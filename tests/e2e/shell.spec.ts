@@ -2,10 +2,14 @@ import { expectHomecliCoreConnected, openAgentHistory } from "./helpers/homecli-
 import { expectTime, fillDate, fillTime } from "./helpers/date-fields.js";
 import { _electron as electron, chromium, expect, test, type Browser, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { nextPlanSlot } from "../../plugins/automations/src/engine/clock.js";
+import { AUTOMATION_DATABASE_PATH } from "../../packages/vault/src/paths.js";
+import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanListPageSchema, PlanMutationResultSchema, type Occurrence } from "../../packages/contracts/src/index.js";
 import type { CapabilityResult, PluginStatus, TaskDto } from "../../packages/contracts/src/index.js";
 import { seedPluginPreferences } from "../../apps/engine/test/fixtures/plugin-preferences.js";
 import { patchFrontmatter } from "../../packages/vault/src/semantic/frontmatter.js";
@@ -3088,59 +3092,53 @@ test("自动化：新 Vault 没有内置规则；新建任务扫描规则后预�
   }
 });
 
-test("自动化：每分钟规则离线 70 天后补跑，重启保留原计划点", async () => {
-  test.setTimeout(90_000);
+test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原发生", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   let app: ElectronApplication | undefined;
   try {
+    seedPluginPreferences(vault, { automations: true, tasks: true });
     app = await launch(vault);
     const page = await app.firstWindow();
     await engineReady(page);
-    const rule = await call<{ id: string; path: string }>(page, "automations.create", {
-      title: "每分钟检查",
-      trigger: { preset: "custom", cron: "* * * * *" },
-      action: { kind: "reminder", mode: "notification", text: "恢复定时检查", taskId: null },
-    });
+    const builtin = PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId: TASK_AUTOMATION_ACTIONS.scan, managementKind: "builtin", limit: 2 })).plans;
+    expect(builtin).toHaveLength(1);
+    const trigger = { kind: "cron", expression: "* * * * *" } as const;
+    const result = PlanMutationResultSchema.parse(await call(page, "automations.plans.createUser", {
+      actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, target: builtin[0]!.target, trigger, params: { mode: "notification", text: "恢复定时检查" }, intent: "enabled", intentId: randomUUID(),
+    }));
+    if (result.outcome !== "completed") throw new Error("未能创建每分钟提醒");
+    const { planId, revision } = result.plan;
+    const settings = await call<{ dateTime: { zone: string } }>(page, "settings.get", {});
     await app.close();
     app = undefined;
 
-    const last = new Date(Math.floor(Date.now() / 60_000) * 60_000 - 70 * 86_400_000).toISOString().replace(".000Z", "Z");
-    const rulePath = path.join(vault, rule.path);
-    writeFileSync(rulePath, patchFrontmatter(readFileSync(rulePath, "utf8"), { enabled: true, updatedAt: last }));
-    const activationsDir = path.join(vault, ".huhu", "automations", "activations");
-    mkdirSync(activationsDir, { recursive: true });
-    writeFileSync(
-      path.join(activationsDir, `${last.slice(0, 7)}.ndjson`),
-      JSON.stringify({
-        activationId: "act-f10-fixture",
-        ruleId: rule.id,
-        trigger: "schedule",
-        scheduledFor: last,
-        startedAt: last,
-        finishedAt: last,
-        summary: { state: "succeeded" },
-      }) + "\n",
-    );
-
-    type Activation = { activationId: string; ruleId: string; scheduledFor: string | null };
-    const read = async (window: Page) => (await call<Activation[]>(window, "automations.activations", {})).filter((row) => row.ruleId === rule.id && row.scheduledFor && row.scheduledFor !== last);
-    const mostRecentBeforeOpen = Math.floor(Date.now() / 60_000) * 60_000;
+    // Reopen the real database with the pending slot it would have had at shutdown.
+    const last = nextPlanSlot(trigger, settings.dateTime.zone, new Date(Date.now() - 70 * 86_400_000))!;
+    const db = new DatabaseSync(path.join(vault, AUTOMATION_DATABASE_PATH));
+    try {
+      expect(db.prepare("UPDATE plans SET next_at = ?, next_at_ms = ?, next_slot_key = ? WHERE plan_id = ? AND revision = ?").run(last.scheduledFor, Date.parse(last.scheduledFor), last.slotKey, planId, revision).changes).toBe(1);
+    } finally {
+      db.close();
+    }
+    const recovered = async (window: Page) => {
+      const { occurrences } = await call<{ occurrences: Occurrence[] }>(window, "automations.plans.history", { planId, limit: 20 });
+      return occurrences.filter(({ timing }) => timing.trigger === "scheduled" && timing.slotKey === last.slotKey);
+    };
     app = await launch(vault);
     const reopened = await app.firstWindow();
     await engineReady(reopened);
-    await expect.poll(() => read(reopened)).not.toEqual([]);
-    const [recovered] = await read(reopened);
-    expect(Date.parse(recovered!.scheduledFor!)).toBeGreaterThanOrEqual(mostRecentBeforeOpen);
+    await expect.poll(() => recovered(reopened)).toHaveLength(1);
+    const [missed] = await recovered(reopened);
+    expect(missed).toMatchObject({ plan: { planId, revision }, state: "missed", timing: { scheduledFor: last.scheduledFor } });
     await reopened.getByRole("button", { name: "自动化", exact: true }).first().click();
-    await reopened.getByRole("button", { name: "激活记录" }).click();
-    await expect(reopened.getByTestId("activation-row").filter({ hasText: "每分钟检查" }).first()).toBeVisible();
-
+    await reopened.locator(`tr[data-plan-id="${planId}"]`).getByTestId("rule-row").click();
+    await reopened.getByTestId("rule-detail").getByRole("button", { name: "查看触发记录" }).click();
+    await expect(reopened.locator(`tr[data-occurrence-id="${missed!.occurrenceId}"]`)).toContainText("已错过");
     await app.close();
-    app = undefined;
     app = await launch(vault);
     const restarted = await app.firstWindow();
     await engineReady(restarted);
-    expect((await read(restarted)).filter(({ scheduledFor }) => scheduledFor === recovered!.scheduledFor)).toEqual([recovered]);
+    expect(await recovered(restarted)).toEqual([missed]);
   } finally {
     await app?.close();
     rmTree(vault);

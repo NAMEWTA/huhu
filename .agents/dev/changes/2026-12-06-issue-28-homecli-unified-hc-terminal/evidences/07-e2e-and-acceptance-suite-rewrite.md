@@ -15,3 +15,5 @@
 ## 同一 AppImage 的六条安装包旅程
 
 `04119c4e4` 的用例在上述 `8213f4cf3` AppImage 上串行通过 6/6，包括 CLI、SSH、任务派遣与恢复新资料库。旧用例将预览细节写入运行历史预期，同时假设 CLI 导出的数据包携带插件启用偏好。修订后的用例在各自入口核对原数据和回执。[完整 6/6](../../../../../temp/dev/2026-12-10-seven-release/packaged-six-restored.log)
+
+12 月 11 日补验桌面普通环境选中后取消，HC 清单不变；选择模板后仅在原工作区启动一次。固定命令在桌面批准、Safe 停用后仍在同一会话输出，撤销批准后保留原回执。两条分别通过 Linux Electron，PowerShell 分支仍待 Windows 验证。[普通环境与模板](../../../../../temp/dev/2026-12-10-seven-release/a8-native.log) · [固定命令](../../../../../temp/dev/2026-12-10-seven-release/plain-terminal-controls.log)

@@ -33,3 +33,5 @@ Linux Electron 构建 `e1d3f79f` 通过实际安装、到点提交笔记、撤�
 在固定的 `79bc46206a6dae080af3b8d5a2de77aee1a8c2eb` 干净检出上，40 次准备副本及落盘的 P50/P95 为 911.74/5948.91 ms。20 次冷恢复的 P50/P95 为 13.74/157.34 ms，20 次预热恢复为 13.55/19.55 ms，重开加冷恢复为 16.92/165.32 ms。首屏冷/暖 P95 为 3.96/4.03 ms，第 5,000 页冷/暖 P95 为 0.48/0.43 ms。重放 SQL 的四个索引分支访问 1/0/0/0 条计划，真实执行恢复两个效果，重复调度零新增。时间口径变更后仍需在最终冻结候选重新采样。[固定开发提交的完整样本](../../../../../temp/dev/2026-12-10-seven-release/plan-scale-79bc-durable.json) · [执行日志](../../../../../temp/dev/2026-12-10-seven-release/plan-scale-79bc-durable.log)
 
 在构建信息标记 `e25ca356` 的 Linux 桌面与私有 CLI 上，`huhu call` 用例已跑通。首次列表请求缺少必填 limit，补入分页参数后经真实命令验证开放前后的投影、混合字段原子拒绝、过期修订、意图重放以及一个发生对应一个来源回执。使用临时 Vault 的人工任务；MCP SDK 用例待正式 Host 注册。[私有 CLI 开发验收](../../../../../temp/dev/2026-12-10-seven-release/read-probe.log)
+
+每分钟的通用提醒在隔离资料库创建，关机后将 SQLite 排期游标置于 70 天前。真实桌面重开将该时刻记录为已错过；再重开仍为原 occurrenceId、slotKey 和修订。[桌面复验](../../../../../temp/dev/2026-12-10-seven-release/missed-slot.log)
