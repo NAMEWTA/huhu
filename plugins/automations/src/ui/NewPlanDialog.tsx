@@ -1,6 +1,6 @@
 import { DOMAIN_AUTOMATION_ACTIONS, TASK_AUTOMATION_ACTIONS, PlanDraftSchema, type HcObservationOption, type ActionDescriptor, type PlanDraft, type PlanFieldError, type PlanFieldView } from "@huhu/contracts";
 import { Button, Dialog, Select, controlMotion } from "@huhu/ui";
-import { focusPlanField, planFieldApplies, PlanFieldInput, PlanPreviewSave, useCapability, useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
+import { focusPlanField, planFieldApplies, PlanFieldInput, PlanPreviewSave, useCapability, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useDraftDismissal } from "@huhu/workbench";
 import { t } from "./i18n.js";
 import { describeCron } from "../shared/schedule-summary.js";
@@ -141,7 +141,8 @@ function DraftFields({
   useLayoutEffect(() => {
     if (firstError && !locked) focusPlanField(form.current, firstError);
   }, [firstError, locked, fieldErrors]);
-  const { zone } = useWorkbenchTimeZone();
+  const timeZone = useWorkbenchTimeZone();
+  const { zone } = timeZone;
   const { vaultId } = useEngine();
   const target = action.selectors.find((s) => s.selectorId === action.targetSelectorId)!;
   const [selected, setSelected] = useState(target.kind === "vault" ? vaultId : "");
@@ -175,6 +176,8 @@ function DraftFields({
     const value = values[field.path];
     return value === undefined || value === "" || (value === null && !field.nullable);
   });
+  const usesZone = values["trigger.kind"] === "cron" || values["trigger.kind"] === "calendar";
+  const waitingForZone = usesZone && !zone;
   const valid = draft.success && missing.length === 0;
   const setBackendErrors = (errors: readonly PlanFieldError[]) => setFieldErrors(Object.fromEntries(errors.map(({ path, message }) => [path, message])));
   function validateDraft() {
@@ -318,13 +321,14 @@ function DraftFields({
             </p>
           )}
           {zone && values["trigger.kind"] === "cron" && typeof values["trigger.expression"] === "string" && values["trigger.expression"] && <p>{describeCron(values["trigger.expression"], zone)}</p>}
+          {usesZone && <WorkbenchTimeZoneStatus status={timeZone} />}
           <PlanPreviewSave
             reasonLabel={(reason) => t.reasons[reason as keyof typeof t.reasons] ?? reason}
             onPending={onPending}
             onBusy={onBusy}
             scope={"centre:" + action.actionId}
-            draft={valid ? draft.data : null}
-            onInvalidDraft={validateDraft}
+            draft={valid && !waitingForZone ? draft.data : null}
+            {...(!waitingForZone && { onInvalidDraft: validateDraft })}
             onFieldErrors={setBackendErrors}
             writable={action.userCreationAllowed}
             saved={saved}
