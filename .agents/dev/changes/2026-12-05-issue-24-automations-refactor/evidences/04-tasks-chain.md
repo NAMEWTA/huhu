@@ -5,3 +5,9 @@
 扫描与模板的持久发生和新计划核心的直接对接、调度执行权交接、默认计划及来源页按 02/03 的存储与事务入口继续，生产 boot 仍按批次顺序移交。
 
 在隔离检出对 `95836d9e` 运行现有领域形式化检查。T3 覆盖 36 种准入、11 处派遣/回执中断、4 处扫描中断和 1 次撤权，三个 Tasks 故障变体均命中，撤回变体后复验一致。稳定 Web 主体另由实际扫描回归验证。在 `b5ad8a32` 从工作台身份守卫构造类型，复跑三个受影响包的类型检查及扫描回归通过。[有限状态结果](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-95836d9e-formal-domains.log) · [Automations 类型检查](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-b5ad8a32-types-plugin-automations.log) · [工作台回归](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/tree-b5ad8a32-web-scan.log)
+
+## 2026-12-10 Linux Electron 任务链
+
+Lead 重建集成分支的桌面端，产物 build-info 为 `2ce0d26a`。在单 worker 下运行 `pnpm e2e tests/e2e/workflows/automation-tasks-chain.spec.ts --workers=1`，使用回环 Responses 夹具与白名单 Codex 0.170.0（SHA-256 `880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971`）。首次只有完成的 To Do 不提醒通过。模板与跟进均已受理，Task 的 session 一直为空。观测 HomeCLI 返回 not_sent / launch_unverified。夹具默认将相对名称 hc 作为显式配置，而启动器要求配置项为可执行文件绝对路径。[首次结果](../../../../../temp/dev/2026-12-10-seven-release/task-chain-e2e.log) · [调度结果观测](../../../../../temp/dev/2026-12-10-seven-release/dispatch-reason.ndjson)
+
+测试提交 `6f672715` 复用宿主 HC 定位。以原命令和同一桌面产物重跑，三例全过，耗时 37.9 秒。两次模板时隙分别创建独立任务，同意图重传保留原发生；跟进沿原任务、派遣与原生会话回读。独立 Web、正式包与冻结候选验收待整合。[复验日志](../../../../../temp/dev/2026-12-10-seven-release/task-chain-hc.log)
