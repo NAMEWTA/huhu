@@ -782,7 +782,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       <MasterDetailPane
         breakpoint={820}
         masterWidth="clamp(290px, 29%, 385px)"
-        className={selected !== null && reading ? "inbox-reading-pane" : undefined}
+        className={selected !== null && reading ? "inbox-reading-pane" : ""}
         open={selected !== null && reading}
         backLabel={t.title}
         onBack={() => {
