@@ -36,7 +36,7 @@ import { WaitingWatcher } from "./waiting.js";
 import { publicSession, sessionGeneration, SessionsService, type LaunchInput, type SessionRecord } from "./sessions.js";
 import { createTerminalBridge } from "./terminal-bridge.js";
 import { createPublicTerminalAccess } from "./public-terminal-access.js";
-import { SpaceStore } from "./spaces.js";
+import type { SpaceStore } from "./spaces.js";
 import { AgentDispatch, type DispatchProvider, type ResumeTarget } from "./dispatch.js";
 import { AgentDispatchStore, type DispatchLookup } from "./dispatch-store.js";
 import { registerDispatch } from "./dispatch-capabilities.js";
@@ -50,7 +50,7 @@ import { createHomecliTerminal } from "./homecli-terminal.js";
 import { launchHash } from "./launch-binding.js";
 import { sessionPlacement } from "../shared/workspace-layout.js";
 import { registerWorkspaceLayout } from "./workspace-layout.js";
-import { agentCoreOptions, readWorkspacePackage, workspaceDocumentName } from "./workspace-package.js";
+import { agentCoreOptions, openWorkspaceSpaces, readWorkspacePackage, workspaceDocumentName } from "./workspace-package.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { registerWorkspaceFiles } from "./workspace-files.js";
 import { registerWorkspaceWorktrees } from "./workspace-worktrees.js";
@@ -111,7 +111,7 @@ export interface HomecliOptions {
 export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { spaces: SpaceStore; detector: AgentDetector; sessions: SessionsService; core: HerdrCore } {
   const environmentProfile = registerAgentEnvironments(api);
   const root = api.vault.files.root;
-  const spaces = new SpaceStore(path.join(api.vault.stateDir, "homecli", "spaces"), machineId(), undefined, { vaultRoot: root, readOnly: api.vault.files.readOnly });
+  const spaces = openWorkspaceSpaces(api.vault.files);
   spaces.ensureDefault(root); // 首次进入：默认以 Vault 根为目录的 Space
   registerWorkspaceFiles(api, spaces);
   const externalOwnership = new ExternalSessionOwnership();
@@ -285,6 +285,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       hasProvider: (provider) => detector.cached().some((entry) => entry.id === provider && entry.installed),
       async launch(spaceId, input, operationRef, signal) {
         binding.assertActive();
+        api.vault.files.assertWritable();
         const space = spaces.get(spaceId);
         await sessions.launch({ spaceId, spaceRevision: space.revision, ...input, requestId: "plan-prompt-" + operationRef }, AbortSignal.any([binding.signal, signal]));
         waiting.poke();
@@ -318,7 +319,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       });
     }),
   );
-  waiting.start();
+  if (!api.vault.files.readOnly) waiting.start();
   ctx.effect(() => () => waiting.stop()); // 停用时关闭订阅连接；重新启用后 apply 再次运行，重连并用快照补齐期间的 blocked
   const workspaceLayout = registerWorkspaceLayout(api, {
     documentName,

@@ -1,8 +1,10 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type { PluginStatus } from "../../packages/contracts/src/plugin-status.js";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
+import { call } from "./knowledge/session-slow-bridge.js";
 
 const MODULES = ["工作台", "任务", "知识库", "收件箱", "账本", "邮件", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
 
@@ -123,6 +125,10 @@ test("ACC-WB-09 状态巡检：只读 Vault 下所有模块可以打开，没有
     await expect(page.getByTestId("vault-readonly")).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("vault-readonly").click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    const plugins = await call<PluginStatus[]>(page, "plugins.list", {});
+    expect(plugins.find(({ id }) => id === "homecli")).toMatchObject({ selectionSource: "user", desiredEnabled: true, runtimeState: "active" });
+    expect(await call(page, "homecli.workspaces.local.list", {})).toEqual([]);
+    await expect(call(page, "homecli.workspaces.local.save", { name: "只读测试", root: dir })).rejects.toThrow("READ_ONLY_VAULT");
     const wide: string[] = [];
     for (const name of MODULES) {
       await openPatrolModule(page, name);
@@ -132,6 +138,7 @@ test("ACC-WB-09 状态巡检：只读 Vault 下所有模块可以打开，没有
     }
     expect(wide).toEqual([]);
     expect(errors).toEqual([]);
+    expect(existsSync(path.join(dir, ".huhu", "homecli", "spaces"))).toBe(false);
   } finally {
     await app.close();
     chmodSync(dir, 0o755);
