@@ -181,13 +181,17 @@ export class EventStream {
     this.ws = ws;
     ws.onopen = () => {
       this.attempt = 0;
-      this.o.onState?.("connected");
+      // A resumed connection may have no missed events and receive no frame.
+      if (this.lastSeq !== null) this.o.onState?.("connected");
     };
     ws.onmessage = (m) => {
       const msg = JSON.parse(String(m.data)) as { type: string; seq: number; epoch?: string; vaultId?: string };
       if (msg.epoch) this.epoch = msg.epoch;
-      if (msg.type === "hello") this.lastSeq = msg.seq;
-      else if (msg.type === "resync") {
+      if (msg.type === "hello") {
+        this.lastSeq = msg.seq;
+        // The server has registered this subscriber before sending its initial sequence.
+        this.o.onState?.("connected");
+      } else if (msg.type === "resync") {
         this.lastSeq = msg.seq;
         this.o.onResync();
       } else {

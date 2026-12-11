@@ -9,7 +9,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-test("事件流重连无需收到重放事件，即可用原查询身份重读列表、依赖图版本和回执", async () => {
+test("首次订阅补上首读后的变更，重连无需重放也能用原身份重读列表、依赖图和回执", async () => {
   const sockets: Socket[] = [];
   class Socket {
     onopen?: () => void;
@@ -32,10 +32,11 @@ test("事件流重连无需收到重放事件，即可用原查询身份重读�
         ? [{ id: task, folderId: connected ? "folder-b" : null }]
         : capability === "tasks.dependencies.graph"
           ? { graphVersion: connected ? "v2" : "v1" }
-          : { ...receipt, state: connected ? "running" : "pending", input };
+          : { ...receipt, state: connected ? "running" : beforeSubscription ? "queued" : "pending", input };
     return new Response(JSON.stringify({ ok: true, data }));
   });
   let connected = false;
+  let beforeSubscription = false;
   function Snapshot() {
     const list = useCapability("tasks.list", { category: "all" });
     const graph = useCapability("tasks.dependencies.graph");
@@ -57,11 +58,17 @@ test("事件流重连无需收到重放事件，即可用原查询身份重读�
         </EngineProvider>,
       ),
     );
-    sockets[0]!.onopen?.();
-    sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "hello", seq: 7, epoch: "epoch-a" }) });
     await act(() => vi.advanceTimersByTimeAsync(20));
     expect(element.textContent).toContain("pending");
     const mounted = element.firstChild;
+    sockets[0]!.onopen?.();
+    beforeSubscription = true;
+    await act(async () => {
+      sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "hello", seq: 7, epoch: "epoch-a" }) });
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(element.textContent).toContain("queued");
+    expect(element.firstChild).toBe(mounted);
     sockets[0]!.close();
     connected = true;
     await act(() => vi.advanceTimersByTimeAsync(500));
@@ -74,7 +81,7 @@ test("事件流重连无需收到重放事件，即可用原查询身份重读�
     expect(JSON.parse(element.textContent!)).toEqual([[{ id: task, folderId: "folder-b" }], { graphVersion: "v2" }, { ...receipt, state: "running", input: receipt }]);
     expect(element.firstChild).toBe(mounted);
     const bodies = requests.mock.calls.map(([, options]) => JSON.parse(String(options.body)));
-    expect(bodies.filter(({ capability }) => capability === "tasks.dispatch.read").map(({ input }) => input)).toEqual([receipt, receipt]);
+    expect(bodies.filter(({ capability }) => capability === "tasks.dispatch.read").map(({ input }) => input)).toEqual([receipt, receipt, receipt]);
     expect(bodies.every((body) => !("idempotencyKey" in body) && !("intentKey" in body))).toBe(true);
   } finally {
     act(() => root.unmount());

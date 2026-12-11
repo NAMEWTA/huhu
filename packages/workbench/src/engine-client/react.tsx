@@ -55,7 +55,6 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
   useEffect(() => {
     const { vaultId } = endpoint;
     let refreshes: AbortController | undefined = new AbortController();
-    let reconnecting = false;
     const stream = new EventStream(endpoint, {
       onEvent: (e) => {
         if (!refreshes) return;
@@ -76,11 +75,9 @@ export function EngineProvider({ endpoint, children, onConnection }: EngineProvi
       },
       onState: (state) => {
         if (!refreshes) return;
-        if (state === "reconnecting") reconnecting = true;
-        else if (reconnecting || refreshes.signal.aborted) {
-          reconnecting = false;
+        if (state === "connected") {
           if (refreshes.signal.aborted) refreshes = new AbortController();
-          // The stream may resume cleanly while a client read failed during the disconnect.
+          // Reads started before subscription or during a disconnect may have missed a change.
           void invalidateVaultQueries(qc, vaultId, refreshes.signal);
         }
         onConnection?.(state);
