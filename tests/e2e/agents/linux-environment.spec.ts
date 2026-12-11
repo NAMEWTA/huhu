@@ -169,7 +169,10 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     const openWorkbench = () => page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const launcher = page.getByRole("dialog", { name: "新建会话" });
     const openLauncher = () => page.getByRole("button", { name: "新建会话", exact: true }).click();
-    const start = () => launcher.getByRole("button", { name: "启动会话", exact: true }).click();
+    const start = async () => {
+      await launcher.getByRole("button", { name: "启动会话", exact: true }).click();
+      await expect(page.locator('dialog[open][data-testid="launch-menu"]')).toHaveCount(0);
+    };
     const typeLine = async (text: string) => {
       await page.keyboard.type(text);
       await page.keyboard.press("Enter");
@@ -185,7 +188,6 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     const shell = await currentSession(page);
     const shellTerminal = sessionPane(page, shell.id).getByTestId("terminal-view");
     await expect(shellTerminal).toHaveAttribute("data-state", "open");
-    await expect(launcher).toHaveCount(0);
     const shellInput = shellTerminal.locator(".xterm-helper-textarea");
     await shellInput.focus();
     await expect(shellInput).toBeFocused();
@@ -265,6 +267,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await expect.poll(coreOutput).toContain("fixture:environment fixture-ordinary");
 
     await input.focus();
+    await expect(input).toBeFocused();
     await page.keyboard.type("fixture-keyboard");
     await expect(screen).toContainText("fixture:command> fixture-keyboard");
     await page.keyboard.press("Enter");

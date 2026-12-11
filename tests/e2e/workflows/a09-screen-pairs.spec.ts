@@ -362,7 +362,7 @@ test("A09 UI P1 已填写任务的四像素键盘焦点", async ({ desktop, page
   await prototype(proto, "ui");
   await proto.locator("#open-demo").click();
   await proto.locator("#wide-focus").check();
-  await proto.locator("#demo [data-close]").click();
+  await Promise.all([proto.evaluate(() => new Promise<void>((resolve) => document.getElementById("demo")!.addEventListener("close", () => resolve(), { once: true }))), proto.locator("#demo [data-close]").click()]);
   await proto.locator("#task-title").fill("草稿");
   await proto.locator("#task-title").press("Tab");
   const left = proto.locator("#task-save");
