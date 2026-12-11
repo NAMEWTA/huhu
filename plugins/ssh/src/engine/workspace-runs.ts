@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { errors, HuhuError } from "@huhu/contracts";
-import type { HuhuApi } from "@huhu/kernel";
+import type { HuhuApi, WebSessionPrincipal } from "@huhu/kernel";
 import { z } from "zod";
 import {
   BoundWorkspacePane,
@@ -45,7 +45,7 @@ const SavedRun = z
 const State = z.strictObject({ version: z.literal(1), runs: z.array(SavedRun) });
 type SavedRun = z.infer<typeof SavedRun>;
 type PaneState = Pick<WorkspaceRunPane, "sessionId" | "error">;
-type LiveRun = { generation: number; panes: Map<string, PaneState>; controllers: Map<string, { controller: AbortController; slot: string; hostId: string }> };
+type LiveRun = { webOwner?: WebSessionPrincipal; generation: number; panes: Map<string, PaneState>; controllers: Map<string, { controller: AbortController; slot: string; hostId: string }> };
 
 export function editWorkspacePanes<Pane extends { paneId: string; hostId: string; label: string }>(current: { layout: WorkspaceLayout; panes: Pane[] }, change: ChangeWorkspaceRun["change"]) {
   const byId = new Map(current.panes.map((pane) => [pane.paneId, pane]));
@@ -94,7 +94,7 @@ export class WorkspaceRuns {
     return this.read().runs.map((run) => this.view(run));
   }
 
-  start(input: z.infer<typeof StartWorkspace>, signal: AbortSignal) {
+  start(input: z.infer<typeof StartWorkspace>, signal: AbortSignal, webOwner?: WebSessionPrincipal) {
     return this.hosts.withStableDirectory(async () => {
       this.files.assertWritable();
       const { runs, fileVersion } = this.read();
@@ -114,12 +114,12 @@ export class WorkspaceRuns {
       }));
       const run: SavedRun = { id: randomUUID(), generation: 1, name: draft.name, ...(template ? { templateId: template.id } : {}), layout: draft.layout, panes };
       await this.write([...runs, run], fileVersion, signal);
-      this.begin(run);
+      this.begin(run, webOwner);
       return this.view(run);
     });
   }
 
-  reconnect(id: string, signal: AbortSignal) {
+  reconnect(id: string, signal: AbortSignal, webOwner?: WebSessionPrincipal) {
     return this.hosts.withStableDirectory(async () => {
       const { runs, fileVersion } = this.read();
       const saved = this.find(runs, id);
@@ -130,7 +130,7 @@ export class WorkspaceRuns {
         fileVersion,
         signal,
       );
-      this.begin(run);
+      this.begin(run, webOwner);
       return this.view(run);
     });
   }
@@ -199,9 +199,9 @@ export class WorkspaceRuns {
     for (const id of this.live.keys()) this.release(id);
   }
 
-  private begin(run: SavedRun): void {
+  private begin(run: SavedRun, webOwner?: WebSessionPrincipal): void {
     if (this.disposed) return;
-    const live: LiveRun = { generation: run.generation, controllers: new Map(), panes: new Map() };
+    const live: LiveRun = { ...(webOwner && { webOwner }), generation: run.generation, controllers: new Map(), panes: new Map() };
     this.live.set(run.id, live);
     for (const pane of run.panes) this.beginPane(run, live, pane);
     this.changed(run.id);
@@ -225,7 +225,7 @@ export class WorkspaceRuns {
         failed,
         reopen: (originalRoute: string, deadline: AbortSignal): Promise<void> => open(AbortSignal.any([controller.signal, deadline]), originalRoute),
       };
-      const shell = await this.manager.openWorkspaceShell(pane, signal, () => this.changed(run.id), slot, recovery, route);
+      const shell = await this.manager.openWorkspaceShell(pane, signal, () => this.changed(run.id), slot, { recovery, ...(route && { recoveryRoute: route }), ...(live.webOwner && { webOwner: live.webOwner }) });
       if (current() && !signal.aborted) {
         live.panes.set(pane.paneId, { sessionId: shell.id });
         this.changed(run.id);

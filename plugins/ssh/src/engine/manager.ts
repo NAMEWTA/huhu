@@ -1200,8 +1200,11 @@ export class SshManager {
     return status?.state === "auth-waiting" && this.attempts.get(status.attemptId)?.routeTarget === target ? status.authPrompt : undefined;
   }
 
-  async openWorkspaceShell(pane: { hostId: string; target: string; loginCommand?: string | undefined }, signal: AbortSignal, onEnd: () => void, slot = pane.hostId, recovery?: WorkspaceRecovery, recoveryRoute?: string): Promise<ShellInfo> {
+  async openWorkspaceShell(pane: { hostId: string; target: string; loginCommand?: string | undefined }, request: AbortSignal, onEnd: () => void, slot = pane.hostId, options: { recovery?: WorkspaceRecovery; recoveryRoute?: string; webOwner?: WebSessionPrincipal } = {}): Promise<ShellInfo> {
     const { hostId, target, loginCommand } = pane;
+    const { recovery, recoveryRoute, webOwner } = options;
+    if (webOwner && isQuickHost(hostId)) throw errors.permissionDenied("快速 SSH 终端");
+    const signal = webOwner ? AbortSignal.any([request, webOwner.signal]) : request;
     const chain = this.route(hostId, await this.d.hosts.list());
     const bindingChanged = () => new HuhuError("VERSION_CONFLICT", "绑定的 SSH 主机、账户或跳板身份已变更");
     if (workspaceTarget(chain) !== target) throw bindingChanged();
@@ -1228,10 +1231,7 @@ export class SshManager {
     if (connection.routeIdentity !== this.routeIdentity(chain) || workspaceTarget(this.route(hostId, await this.d.hosts.list())) !== target) throw bindingChanged();
     signal.throwIfAborted();
     const shell = await this.openShell(hostId, undefined, connection, onEnd, !loginCommand);
-    if (signal.aborted) {
-      this.closeShell(shell.id);
-      signal.throwIfAborted();
-    }
+    this.finishWorkbenchShell(shell, signal, webOwner);
     if (owner && recovery) connection.recovery = recovery;
     if (loginCommand) {
       const rec = this.shells.get(shell.id);

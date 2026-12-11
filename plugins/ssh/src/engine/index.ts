@@ -578,14 +578,14 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.workspaceRunsStart, (context, input) => {
       if ("connections" in input) return publicWorkspaces.start(context, input);
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部工作区需要本主体的原连接和意图");
-      return runs.start(input, context.signal);
+      return runs.start(input, context.signal, context.caller === "desktop" ? undefined : requireWebSession(context));
     }),
   );
   api.defineCapability(
     bindCapability(sshCapabilityDescriptors.workspaceRunsReconnect, (context, input) => {
       if ("connections" in input) return publicWorkspaces.reconnect(context, input);
       if (!isWorkbenchCaller(context.caller)) throw errors.invalidInput("外部工作区重连需要运行代次、本主体连接和意图");
-      return runs.reconnect(input.id, context.signal);
+      return runs.reconnect(input.id, context.signal, context.caller === "desktop" ? undefined : requireWebSession(context));
     }),
   );
   api.defineCapability(

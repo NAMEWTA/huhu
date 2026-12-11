@@ -186,7 +186,20 @@ describe("连接与主机密钥", () => {
     const firstSlot = mgr.newPaneSlot(host.id);
     const secondSlot = mgr.newPaneSlot(host.id);
     const signal = new AbortController().signal;
-    const first = mgr.openWorkspaceShell(pane, signal, () => undefined, firstSlot);
+    const session = new AbortController();
+    const webOwner = {
+      caller: "web:operator" as const,
+      subject: "operator",
+      sessionId: "operator-session",
+      vaultId: "fixture",
+      vaultInstance: "fixture-vault",
+      generation: "generation-one",
+      origin: "http://localhost",
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      signal: session.signal,
+    };
+    const first = mgr.openWorkspaceShell(pane, signal, () => undefined, firstSlot, { webOwner });
     const second = mgr.openWorkspaceShell(pane, signal, () => undefined, secondSlot);
     await expect.poll(() => [firstSlot, secondSlot].every((slot) => mgr.workspacePrompt(slot, pane.target))).toBe(true);
     const firstPrompt = mgr.workspacePrompt(firstSlot, pane.target)!;
@@ -198,6 +211,11 @@ describe("连接与主机密钥", () => {
     expect(mgr.workspacePrompt(secondSlot, pane.target)).toEqual(secondPrompt);
     expect(mgr.decide(secondPrompt.attemptId, 0, true, secondPrompt.promptId, false)).toBe(true);
     const secondShell = await second;
+    expect(mgr.workbenchShellOwner(firstShell.id)).toBe(webOwner);
+    expect(mgr.workbenchShellOwner(secondShell.id)).toBeUndefined();
+    session.abort();
+    expect(mgr.workbenchShellOwner(firstShell.id)).toBeUndefined();
+    expect(mgr.shellInfo(secondShell.id)?.state).toBe("running");
     const firstOrigin = mgr.fileOrigin(host.id, firstShell.id)!;
     const secondOrigin = mgr.fileOrigin(host.id, secondShell.id)!;
     expect(firstOrigin.connectionId).not.toBe(secondOrigin.connectionId);

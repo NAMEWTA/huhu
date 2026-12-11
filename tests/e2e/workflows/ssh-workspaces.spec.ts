@@ -477,9 +477,11 @@ async function verifyDirectoryFollow(kind: "bash" | "zsh") {
     // Zsh can emit the directory integration frame before printing its prompt on a pipe.
     await expect(files.getByText("Shell 已确认空闲")).toBeVisible();
     await expect(files.getByTestId("files-path")).toHaveText(remoteHome);
-    await files.getByRole("button", { name: "更多", exact: true }).click();
+    const fileMenuButton = files.getByRole("button", { name: "更多", exact: true });
+    await fileMenuButton.click();
+    const fileMenu = await controlledMenu(fileMenuButton);
     // 默认偏好只开了 Shell → 文件一个方向：菜单显示混合态，而不是未勾选。
-    await expect(files.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true })).toHaveAttribute("aria-checked", "mixed");
+    await expect(fileMenu.getByRole("menuitemcheckbox", { name: "终端与目录跟随", exact: true })).toHaveAttribute("aria-checked", "mixed");
     await page.keyboard.press("Escape");
     await enter("cd manual");
     const sourceFile = files.getByRole("button", { name: "source-marker.txt", exact: true });
@@ -1348,6 +1350,7 @@ test("H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保
     await page.getByRole("button", { name: "确认覆盖" }).click();
     await expect.poll(() => held).toBe(true);
     await transferAction(cancelling, "取消传输");
+    await expect(cancelling).toHaveAttribute("data-state", /^(cancelling|cancelled)$/);
     delay = false;
     ended.resolve();
     await expect(cancelling).toHaveAttribute("data-state", "cancelled");

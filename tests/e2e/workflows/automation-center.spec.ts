@@ -62,7 +62,7 @@ async function run(page: Page, plan: PlanRef, intentId = randomUUID()) {
   return result.occurrence;
 }
 const rowFor = (page: Page, id: string) => page.getByTestId("plan-directory").locator(`[data-plan-id="${id}"]`);
-const occurrenceRow = (page: Page, id: string) => page.locator(`[data-layer="active"] [data-testid="automation-occurrence-history"] tr[data-occurrence-id="${id}"]`);
+const occurrenceRow = (page: Page, id: string) => page.locator(`[data-layer="active"] [data-testid="automation-occurrence-history"]:not([inert] *) tr[data-occurrence-id="${id}"]`);
 const occurrenceTrigger = (page: Page, id: string) => occurrenceRow(page, id).getByRole("button", { name: /^查看(计划运行回执|触发记录)/ });
 async function openOccurrence(page: Page, id: string) {
   await occurrenceRow(page, id).hover();

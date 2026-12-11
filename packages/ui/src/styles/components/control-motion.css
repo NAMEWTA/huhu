@@ -24,14 +24,16 @@
   animation: hu-motion-highlight-in var(--motion-soft-enter) var(--ease-out);
 }
 
-.hu-motion-highlight {
-  transition:
-    background-color var(--motion-opacity-fast) var(--ease-out),
-    border-color var(--motion-opacity-fast) var(--ease-out),
-    color var(--motion-opacity-fast) var(--ease-out);
-}
-.hu-motion-highlight .hu-swipe-row-face {
-  transition: border-inline-start-color var(--motion-opacity-fast) var(--ease-out);
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-motion-highlight {
+    transition:
+      background-color var(--motion-opacity-fast) var(--ease-out),
+      border-color var(--motion-opacity-fast) var(--ease-out),
+      color var(--motion-opacity-fast) var(--ease-out);
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-motion-highlight .hu-swipe-row-face {
+    transition: border-inline-start-color var(--motion-opacity-fast) var(--ease-out);
+  }
 }
 
 .hu-motion-chevron {

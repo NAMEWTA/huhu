@@ -253,6 +253,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
         await expect(editor.getByLabel("固定监听端口")).toHaveValue(String(listenPort));
       }
       await editor.getByRole("button", { name: "取消" }).click();
+      await expect(editor).toBeHidden();
     }
 
     const local = rules.filter({ has: page.getByText("测试 Local", { exact: true }) });

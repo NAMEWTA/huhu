@@ -30,6 +30,11 @@
   font-size: 13px;
   cursor: pointer;
 }
+/* A new selection also changes the inherited text colour of its children. */
+.hu-swipe-tab,
+.hu-swipe-count {
+  transition: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   :where(:root:not([data-motion="reduced"])) :is(.hu-swipe-tab, .hu-swipe-count) {
     transition:

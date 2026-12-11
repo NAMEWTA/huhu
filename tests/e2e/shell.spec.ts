@@ -931,7 +931,8 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await page.getByRole("button", { name: "编辑账号" }).press("Enter");
     await expect(dialog.getByLabel("备注")).toHaveValue(longNote);
     await expect(dialog.getByLabel("新密码")).toHaveValue("");
-    await expect(dialog.getByLabel("新密码")).toBeDisabled();
+    await expect(dialog.getByRole("switch", { name: "清空密码" })).not.toBeChecked();
+    await expect(dialog.getByLabel("新密码")).toBeEnabled();
     await dialog.getByLabel("备注").fill("只更新第二个账号");
     await save.press("Enter");
     await expect(dialog).toHaveCount(0);
@@ -941,7 +942,6 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await expect(secret).toHaveText(secondPassword);
     await accounts.nth(2).press("Enter");
     await page.getByRole("button", { name: "编辑账号" }).press("Enter");
-    await dialog.getByLabel("密码操作").selectOption("set");
     await dialog.getByLabel("新密码").fill("e2e-added-then-cleared");
     await save.press("Enter");
     await expect(dialog).toHaveCount(0);
@@ -949,7 +949,8 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await page.getByRole("button", { name: "显示密码" }).press("Enter");
     await expect(secret).toHaveText("e2e-added-then-cleared");
     await page.getByRole("button", { name: "编辑账号" }).press("Enter");
-    await dialog.getByLabel("密码操作").selectOption("clear");
+    await dialog.getByRole("switch", { name: "清空密码" }).check();
+    await expect(dialog.getByLabel("新密码")).toBeDisabled();
     await save.press("Enter");
     await expect(secret).toHaveText("未设置");
 
@@ -964,7 +965,6 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await row.press("Enter");
     await expect(secret).toHaveText("••••••••");
     await page.getByRole("button", { name: "编辑账号" }).click();
-    await dialog.getByLabel("密码操作").selectOption("set");
     await dialog.getByLabel("新密码").fill("draft-secret-not-saved");
     await dialog.getByRole("button", { name: "锁定保险箱" }).press("Enter");
     await expect(page.getByTestId("safe-locked")).toBeVisible();

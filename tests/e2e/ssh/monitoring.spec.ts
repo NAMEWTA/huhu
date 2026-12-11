@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
-import type { PlanSummary } from "@huhu/contracts";
+import type { PlanListPageSchema } from "@huhu/contracts";
+import type { z } from "zod";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/monitor-sample.js";
 import { CONTAINER_LIST, IMAGE_LIST, PROCESS_LIST } from "../../../plugins/ssh/src/engine/monitor-tools.js";
@@ -250,7 +251,7 @@ test("Workbench monitors a saved panel in the background and controls the active
     await editor.getByRole("checkbox", { name: /回环 Linux 监控/ }).check();
     await editor.getByRole("button", { name: "保存面板" }).click();
     await expect(dashboard.getByText("历史 1 小时", { exact: false })).toBeVisible();
-    const sshPlans = () => call<{ plans: PlanSummary[] }>(page, "automations.plans.list", { sourcePlugin: "ssh", limit: 100 }).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
+    const sshPlans = () => call<z.infer<typeof PlanListPageSchema>>(page, "automations.plans.list", { sourcePlugin: "ssh", limit: 100 }).then(({ plans }) => plans.filter(({ source }) => source.plugin === "ssh"));
     const dormant = await sshPlans();
     expect(dormant).toHaveLength(1);
     expect(dormant[0]).toMatchObject({ actionId: "ssh.monitor.sample", intent: "paused", lastOccurrence: null });
@@ -266,11 +267,13 @@ test("Workbench monitors a saved panel in the background and controls the active
     await expect.poll(() => reads).toBeGreaterThan(before);
 
     const [plan] = await sshPlans();
-    expect(plan).toMatchObject({ planId: dormant[0]!.planId, title: "回环仪表盘", intent: "enabled", trigger: { kind: "interval", every: 2, unit: "seconds" } });
+    expect(plan).toMatchObject({ planId: dormant[0]!.planId, intent: "enabled", scheduleSummary: "每 2 秒", target: dormant[0]!.target });
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const directory = page.getByTestId("plan-directory");
     if (!(await directory.isVisible())) await page.getByRole("button", { name: "计划", exact: true }).click();
-    await expect(directory.locator(`[data-plan-id="${plan!.planId}"]`)).toContainText("回环仪表盘");
+    const activePlan = directory.locator(`[data-plan-id="${plan!.planId}"]`);
+    await activePlan.getByTestId("rule-row").click();
+    await expect(activePlan).toContainText("回环仪表盘");
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     await call(page, "ssh.workspace.runs.start", { name: "分栏监控验收", layout: { kind: "tabs" }, panes: [{ hostId }] });
     await sshTool(page, "工作区模板");

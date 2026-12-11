@@ -1149,7 +1149,7 @@ test("首页看板：只备份已提交布局并在确认后恢复", async () =>
     const hidden = readFileSync(file, "utf8");
     expect(JSON.parse(hidden).instances).toContainEqual(expect.objectContaining({ instanceId: "default-focus", hidden: true }));
 
-    await dashboard.getByTestId("home-customize").click();
+    await page.getByTestId("home-customize").click();
     const selectBackup = async () => {
       await dashboard.getByRole("button", { name: "恢复布局备份" }).click();
       await page.getByRole("dialog", { name: "选择布局备份" }).getByLabel("布局备份文件（JSON）").setInputFiles(backupPath);

@@ -4,6 +4,7 @@ import type { ShortcutLibrary } from "../../../plugins/ssh/src/shared/shortcuts.
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
+import { call } from "../knowledge/session-slow-bridge.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting, sshTool } from "./workbench.js";
 
@@ -45,14 +46,14 @@ async function trustHost(page: Page, hostId: string) {
   let prompt: Extract<ConnectionStatus, { prompt: unknown }>["prompt"] | undefined;
   await expect
     .poll(async () => {
-      const statuses = await desktopCall<ConnectionStatus[]>(page, "ssh.connections.status");
+      const statuses = await call<ConnectionStatus[]>(page, "ssh.connections.status", {});
       const state = statuses.find((entry) => entry.hostId === hostId);
       prompt = state?.state === "waiting" ? state.prompt : undefined;
       return Boolean(prompt);
     })
     .toBe(true);
   if (!prompt) throw new Error("回环夹具没有待答主机指纹");
-  await desktopCall(page, "ssh.hostKey.decide", { attemptId: prompt.attemptId, promptId: prompt.promptId, hop: prompt.hop, accept: true, remember: true });
+  await call(page, "ssh.hostKey.decide", { attemptId: prompt.attemptId, promptId: prompt.promptId, hop: prompt.hop, accept: true, remember: true });
 }
 
 test("快捷文本排序持久化，预览仅向显式选定的可输入分栏交付", async () => {
@@ -193,8 +194,6 @@ for (const entry of ["桌面", "独立 Web"] as const) {
       const hosts = [];
       const names = ["键入甲", "键入乙", "键入丙"];
       for (let index = 0; index < names.length; index++) hosts.push(await saveHost(page, names[index]!, servers[index]!.port, password));
-      await desktopCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "持续键入验收", layout: { kind: "three" }, panes: hosts.map(({ hostId }) => ({ hostId })) });
-      for (const { hostId } of hosts) await trustHost(page, hostId);
       let view = page;
       if (entry === "独立 Web") {
         const link = await localWebLink(page);
@@ -203,6 +202,8 @@ for (const entry of ["桌面", "独立 Web"] as const) {
         await view.goto(link);
         await expect(view.getByTestId("home-dashboard")).toBeVisible();
       }
+      await call<WorkspaceRun>(view, "ssh.workspace.runs.start", { name: "持续键入验收", layout: { kind: "three" }, panes: hosts.map(({ hostId }) => ({ hostId })) });
+      for (const { hostId } of hosts) await trustHost(view, hostId);
       async function openRun(target: Page) {
         await openSsh(target);
         await sshTool(target, "工作区模板");

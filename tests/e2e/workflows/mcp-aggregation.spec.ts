@@ -462,6 +462,7 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
     mkdirSync(path.join(sandbox, "other"));
     await open(path.join(sandbox, "other"), "new");
     expect(kept.live()).toEqual([]);
+    await call(page, "plugins.setEnabled", { id: "mcp", enabled: true });
     await publishing(true);
     const secondVault = await openClient(page, await issue("Lifecycle other Vault"));
     expect((await secondVault("tools/list")).result.tools.map(({ name }: { name: string }) => name)).not.toContain("kept__echo");
