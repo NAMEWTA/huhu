@@ -171,20 +171,28 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       await openSettingsPage(page, "editor");
       const autosave = page.getByRole("switch", { name: "自动保存" });
       if (await autosave.isChecked()) await autosave.click();
+      await expect(autosave).not.toBeChecked();
       await openWorkbenchModule(page, "知识库");
-      const browse = page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true });
-      if (await browse.isVisible()) {
-        await browse.click();
-        await expect(page.getByRole("dialog", { name: "笔记列表", exact: true })).toBeVisible();
+      const notes = page.getByTestId("notes-module");
+      await expect(notes).toBeVisible();
+      const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
+      const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
+      if (narrow && !(await drawer.isVisible())) {
+        await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
       }
-      const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
-      const files = explorer.getByRole("tab", { name: "文件", exact: true });
-      if ((await files.getAttribute("aria-selected")) !== "true") await files.click();
-      await explorer.getByRole("treeitem", { name: noteName, exact: true }).click({ timeout: 10_000 });
-      const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+      const explorer = (narrow ? drawer : notes).getByRole("complementary", { name: "知识库", exact: true });
+      await explorer.getByTestId("notes-section-all").click();
+      const fileRow = explorer.getByTestId("notes-resource-tree").locator(`[data-item-path="${noteName}"]`);
+      await expect(fileRow).toBeVisible();
+      await fileRow.press("Enter");
+      if (narrow) await expect(drawer).toBeHidden();
+      const noteTitle = noteName.slice(0, -3);
+      await expect(notes.getByTestId("document-tabs").getByRole("tab", { name: noteTitle, exact: true })).toHaveAttribute("aria-selected", "true");
+      const document = notes.getByRole("tabpanel", { name: noteTitle, exact: true });
+      const editor = document.getByTestId("markdown-editor").locator(".ProseMirror");
       await expect(editor).toContainText("初始正文");
 
-      const save = page.getByTestId("note-save");
+      const save = document.getByTestId("note-save");
       const original = readFileSync(file, "utf8");
       const normal = name === "electron" ? "桌面连续中文" : "网页连续中文";
       const pending = name === "electron" ? "桌面失败重试" : "网页失败重试";
@@ -194,6 +202,8 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
         await page.keyboard.insertText(text);
       };
       for (const text of [normal, "再写", "收尾"]) await append(text);
+      await expect(editor).toContainText(normal + "再写收尾");
+      expect(readFileSync(file, "utf8")).toBe(original);
       await expect(save).toBeEnabled();
       await save.click();
       await expect.poll(() => readFileSync(file, "utf8")).toContain(normal + "再写收尾");
@@ -213,15 +223,19 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       try {
         await append(pending);
         await save.click();
-        await expect(page.getByText("保存失败：发生未预期错误", { exact: true })).toBeVisible();
+        const failure = document.getByTestId("note-save-failed");
+        await expect(failure).toBeVisible();
+        await expect(failure).toContainText("保存失败：发生未预期错误");
+        expect(requestId).not.toBe("");
         await expect(editor).toContainText(pending);
         expect(readFileSync(file, "utf8")).toBe(saved);
         await screenshot(info, page, `${name}-04-save-injected`);
       } finally {
         await page.unroute("**/api/v1/call", observeWrite);
       }
-      await save.click();
-      await expect.poll(() => readFileSync(file, "utf8")).toContain(pending);
+      await document.getByTestId("note-retry-save").click();
+      await expect.poll(() => readFileSync(file, "utf8")).toContain(normal + "再写收尾" + pending);
+      await expect(document.getByTestId("note-save-failed")).toBeHidden();
       await info.attach(`${name}-save`, {
         body: JSON.stringify({ normal, pending, injectedErrorCode: "INTERNAL", requestId, savedBytesBefore: Buffer.byteLength(saved), retryBytes: Buffer.byteLength(readFileSync(file)) }),
         contentType: "application/json",
