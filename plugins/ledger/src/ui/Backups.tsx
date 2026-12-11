@@ -180,7 +180,6 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
       setModules(next.modules);
       setName(next.suggestedName);
       setDecisions({});
-      requestAnimationFrame(() => heading.current?.focus());
     } catch (failure) {
       action.setError(failure instanceof Error ? failure.message : "文件读取失败。");
     } finally {
@@ -220,6 +219,7 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
       {...(presentation ?? { open: true })}
       wide
       title="恢复账本包"
+      initialFocusRef={heading}
       error={action.error}
       onClose={() => void cancel()}
       actions={
@@ -265,7 +265,7 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
           </>
         ) : (
           <>
-            <h3 ref={heading} tabIndex={-1}>
+            <h3 key={preview.previewId} ref={heading} tabIndex={-1}>
               核对恢复范围
             </h3>
             <div className="hu-toolbar">

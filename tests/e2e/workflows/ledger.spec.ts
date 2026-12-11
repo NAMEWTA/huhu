@@ -214,11 +214,25 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
     await pane.getByRole("button", { name: "确认导入" }).click();
     await expect(pane.getByRole("status")).toHaveText("已导入 2 笔流水。");
     await pane.getByRole("button", { name: "完成" }).click();
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
     await ledger.getByLabel("搜索流水").fill("文具");
+    await expect(ledger.getByRole("status").filter({ hasText: /^2 笔$/ })).toBeVisible();
     await expect(ledger.getByRole("cell", { name: "文具", exact: true })).toHaveCount(2);
+    const rowIds = await ledger
+      .getByRole("table", { name: "流水明细", exact: true })
+      .locator("tr[data-row-key]")
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-row-key")));
+    expect(new Set(rowIds).size).toBe(2);
     const downloaded = page.waitForEvent("download");
     await ledger.getByRole("button", { name: "导出筛选 CSV" }).click();
     const csv = readFileSync((await (await downloaded).path())!, "utf8");
+    expect(
+      csv
+        .trimEnd()
+        .split("\n")
+        .slice(1)
+        .map((line) => line.split(",")[0]),
+    ).toEqual(rowIds);
     expect(csv.match(/文具/g)).toHaveLength(2);
     expect(csv).not.toContain("测试京东退款");
   } finally {
@@ -537,15 +551,33 @@ for (const host of ["桌面", "独立 Web"] as const) {
 
       const listed = await call<RecordsPage>(desktop, "ledger.records.list", { bookId, filters: { from: start, to: day, currency: "TWD", types: ["expense"], categoryId, offset: false } });
       const expected = listed.rows.map(({ title }) => title);
-      expect(expected).toHaveLength(2);
+      expect([...expected].sort()).toEqual(["午夜车资", "返程车资"]);
 
+      await category.scrollIntoViewIfNeeded();
       const box = (await category.boundingBox())!;
       const ringHeight = box.height - 24;
-      await category.click({ position: { x: box.width / 2 + Math.min(box.width, ringHeight) * 0.29, y: ringHeight * 0.45 } });
+      const sector = { x: box.width / 2 + Math.min(box.width, ringHeight) * 0.29, y: ringHeight * 0.45 };
+      await expect
+        .poll(() =>
+          category.evaluate((canvas: HTMLCanvasElement, point) => {
+            const rect = canvas.getBoundingClientRect();
+            const pixel = canvas.getContext("2d")!.getImageData(Math.floor((point.x * canvas.width) / rect.width), Math.floor((point.y * canvas.height) / rect.height), 1, 1).data;
+            const color = "#" + Array.from(pixel.slice(0, 3), (channel) => channel.toString(16).padStart(2, "0")).join("");
+            return pixel[3] === 255 && color === getComputedStyle(canvas).getPropertyValue("--tag-1").trim().toLowerCase();
+          }, sector),
+        )
+        .toBe(true);
+      await category.click({ position: sector });
       const drill = page.getByRole("dialog", { name: "交通", exact: true });
-      await expect(drill.getByRole("rowheader")).toHaveText(expected);
+      const expectDrillRows = async () => {
+        await expect(drill.getByRole("rowheader")).toHaveText(expected);
+        const ids = await drill.locator("tbody tr[data-row-key]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-row-key")));
+        expect(ids).toEqual(listed.rows.map(({ record }) => record.id));
+      };
+      await expectDrillRows();
       await drill.getByRole("button", { name: "关闭" }).click();
 
+      await expect(page.locator("dialog:modal")).toHaveCount(0);
       const data = ledger.getByText("支出分类分布数据", { exact: true });
       await data.focus();
       await page.keyboard.press("Enter");
@@ -553,7 +585,7 @@ for (const host of ["桌面", "独立 Web"] as const) {
       await expect(table.getByRole("cell", { name: "TWD 5.79" })).toBeVisible();
       await table.getByRole("button", { name: "交通", exact: true }).focus();
       await page.keyboard.press("Enter");
-      await expect(drill.getByRole("rowheader")).toHaveText(expected);
+      await expectDrillRows();
       await drill.getByRole("button", { name: "关闭" }).click();
 
       if (host === "桌面") {
@@ -769,7 +801,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(page, "计划来源账本", "银行");
     const { activeBookId: bookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
-    const { book, accounts, businessDate } = await call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string }>(page, "ledger.accounts.list", { bookId });
+    const { book, accounts, businessDate, zone } = await call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string; zone: string }>(page, "ledger.accounts.list", { bookId });
     const startOn = new Date(Date.parse(businessDate) + 86_400_000).toISOString().slice(0, 10);
     const { plan } = await call<{ plan: { planId: string; revision: string } }>(page, "ledger.recurring.create", {
       bookId,
@@ -780,6 +812,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await createBook(page, "另一个账本", "现金");
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const center = page.getByTestId("plan-directory");
+    if (!(await center.isVisible())) await page.getByRole("button", { name: "计划", exact: true }).click();
     await center.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row").click();
     const inspector = center.getByTestId("rule-detail");
     await inspector.getByRole("button", { name: "打开来源账本" }).click();
@@ -790,7 +823,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await row.hover();
     await row.getByRole("button", { name: "启用计划" }).click();
     const read = () => call<{ planId: string; revision: string; intent: string; nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
-    await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "enabled", nextAt: ledgerBusinessDayRange(startOn, "Asia/Taipei").from });
+    await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "enabled", nextAt: ledgerBusinessDayRange(startOn, zone).from });
     expect((await read()).revision).not.toBe(plan.revision);
     await row.hover();
     await row.getByRole("button", { name: "在自动化中心管理计划" }).click();
@@ -809,7 +842,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await expect.poll(read).toMatchObject({
       planId: plan.planId,
       trigger: { kind: "calendar", startOn: changedStart, frequency: "weekly" },
-      nextAt: ledgerBusinessDayRange(changedStart, "Asia/Taipei").from,
+      nextAt: ledgerBusinessDayRange(changedStart, zone).from,
     });
     await row.hover();
     await row.getByRole("button", { name: "在自动化中心管理计划" }).click();
@@ -828,6 +861,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     expect(await read()).toMatchObject({ planId: plan.planId, trigger: { kind: "calendar", frequency: "daily", startOn: changedStart } });
     await inspector.getByRole("button", { name: "暂停", exact: true }).click();
     await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
     await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "paused", nextAt: null });
     await inspector.getByRole("button", { name: "打开来源账本" }).click();
     await row.hover();
