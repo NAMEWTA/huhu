@@ -96,6 +96,33 @@ jobs:
         run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --reporter=list,json,github'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/journeys.json
+      - name: 准备 Windows 旅程所需的固定 Codex
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path $env:RUNNER_TEMP 'codex-x86_64-pc-windows-msvc.exe'
+          Invoke-WebRequest -Uri 'https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-x86_64-pc-windows-msvc.exe' -OutFile $bin
+          if ((Get-FileHash $bin -Algorithm SHA256).Hash -ne 'cefea4ffee1fff04983a99c0dda99944d8b380e891e740a28b32f4b815a6e0b7') { throw 'Codex SHA-256 校验失败' }
+          "HUHU_CODEX_DISPATCH_BIN=$bin" >> $env:GITHUB_ENV
+      - name: 准备 macOS 旅程所需的固定 Codex
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            arm64) binary=codex-aarch64-apple-darwin; digest=9414c8c967f110b11e8324c0cfa2b20f012094ef890110a561c92ee535a2681a ;;
+            x86_64) binary=codex-x86_64-apple-darwin; digest=6f9b1144ffaa64aa12bf30f312405b266b84c433bae9f070be10245762c7aa44 ;;
+            *) exit 1 ;;
+          esac
+          dir="$RUNNER_TEMP/codex-0.171.0"
+          mkdir -p "$dir"
+          archive="$dir/$binary.tar.gz"
+          curl -fsSL "https://github.com/openai/codex/releases/download/rust-v0.171.0/$binary.tar.gz" -o "$archive"
+          echo "$digest  $archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$dir"
+          test -x "$dir/$binary"
+          echo "HUHU_CODEX_DISPATCH_BIN=$dir/$binary" >> "$GITHUB_ENV"
       - if: runner.os != 'Linux'
         run: pnpm exec playwright install chromium
       - if: runner.os != 'Linux'
