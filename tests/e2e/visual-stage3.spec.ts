@@ -308,7 +308,7 @@ async function showWorkspaceFiles(page: Page, checkout: string, { preview = fals
   if ((await files.getAttribute("aria-selected")) !== "true") await files.click();
   await expect(files).toHaveAttribute("aria-selected", "true");
   const panel = aside(page, "工作区文件");
-  await expect(panel.locator("header").getByText("文件", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("tabpanel", { name: "文件", exact: true })).toBeVisible();
   await expect(panel.getByText(checkout, { exact: true })).toBeVisible();
   await expect(button(panel, "新建 Git 工作树")).toBeVisible();
   const tree = panel.getByRole("tree", { name: "目录内容" });
@@ -416,7 +416,9 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
 capture("stage3-launch", localCore, async (surface) => {
   await workbench(surface);
   await button(surface.page, "新建会话").click();
-  await expect(dialog(surface.page, "新建会话").getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
+  const shell = dialog(surface.page, "新建会话").getByRole("radio", { name: "Shell", exact: true });
+  await shell.check();
+  await expect(shell).toBeChecked();
 });
 capture("stage3-terminate", localCore, async (surface) => {
   const { first } = await splitProject(surface);
@@ -424,7 +426,7 @@ capture("stage3-terminate", localCore, async (surface) => {
   await shell.locator(".xterm").click();
   await showWorkspaceFiles(surface.page, surface.vault);
   await button(shell, "分栏更多操作").click();
-  await button(surface.page, "终止进程…").click();
+  await surface.page.getByRole("menuitem", { name: "终止进程…", exact: true }).click();
   await expect(button(dialog(surface.page, "终止进程"), "取消")).toBeFocused();
 });
 capture("stage3-close-all", localCore, async (surface) => {

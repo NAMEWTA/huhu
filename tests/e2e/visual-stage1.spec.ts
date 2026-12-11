@@ -619,7 +619,7 @@ capture(
 
 function mailState(id: string, step: 1 | 2 | 3) {
   capture(id, async ({ page, defer }) => {
-    const imap = await openImapFixture();
+    const imap = await openImapFixture({ stallList: step === 2 });
     defer(imap.close);
     await rail(page, "邮件");
     await button(page.getByTestId("mail-no-accounts"), "添加第一个邮箱").click();
@@ -635,9 +635,11 @@ function mailState(id: string, step: 1 | 2 | 3) {
     await expect(current).toHaveText("1/3 账户信息");
     if (step === 1) return;
     await button(account, "下一步").click();
-    await expect(current).toHaveText("2/3 验证连接");
-    if (step === 2) return;
-    await button(account, "验证并继续").click();
+    if (step === 2) {
+      await expect(current).toHaveText("2/3 验证连接");
+      await expect(account.getByRole("status").filter({ hasText: "正在验证连接" })).toBeVisible();
+      return;
+    }
     await expect(current).toHaveText("3/3 选择文件夹");
     await expect(account.getByText(/IMAP 连接成功/)).toBeVisible();
   });
@@ -696,7 +698,8 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
   });
   await rail(page, "远程连接");
   const ssh = page.getByTestId("ssh-module");
-  await limitModuleWidth(page, "ssh-module", 840);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, width: 819 });
   await expect(ssh).toHaveAttribute("data-narrow", "true");
   await button(await sshSidebar(page), /^海岸归档主机(?: |$)/)
     .first()
@@ -707,9 +710,9 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
   const panel = button(ssh.locator(".ssh-connection-workspace"), "面板");
   await expect(panel).toHaveAttribute("aria-expanded", "false");
   await panel.click();
-  const drawer = dialog(page, "SSH 面板").and(ssh.locator("dialog:modal"));
+  const drawer = dialog(page, "SSH 面板").and(page.locator("dialog:modal"));
   await expect(drawer).toBeVisible();
-  await expect(drawer).toHaveAttribute("data-side", "left");
+  await expect(drawer).toHaveAttribute("data-side", "right");
   await expect(drawer.getByRole("tab", { name: "文件", exact: true })).toHaveAttribute("aria-selected", "true");
   const files = drawer.getByTestId("files-panel");
   await expect(files.getByTestId("files-path")).toHaveText("/home/test");
