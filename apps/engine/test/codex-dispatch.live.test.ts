@@ -139,8 +139,8 @@ test.skipIf(!bin)(
       const begin = (task: TaskDto, id: string) => call<DispatchReceipt>(engine, "tasks.dispatch", intent(task, id));
       const key = ({ taskId, dispatchId }: DispatchReceipt) => ({ taskId, dispatchId });
       const inspect = (receipt: DispatchReceipt) => internal("homecli.runs.inspect", { ...scope, ...key(receipt), runId: receipt.runId, attempt: receipt.attempt });
-      const poll = (receipt: DispatchReceipt, state: string) =>
-        expect.poll(() => call<DispatchReceipt>(engine, "tasks.dispatch.read", key(receipt)), { timeout: 20_000 }).toMatchObject({ runId: receipt.runId, attempt: receipt.attempt, state });
+      const poll = (receipt: DispatchReceipt, state: DispatchReceipt["state"], reason?: DispatchReceipt["reason"]) =>
+        expect.poll(() => call<DispatchReceipt>(engine, "tasks.dispatch.read", key(receipt)), { timeout: 20_000 }).toMatchObject({ runId: receipt.runId, attempt: receipt.attempt, state, ...(reason !== undefined && { reason }) });
       const taskStatus = (task: TaskDto) => call<TaskDto>(engine, "tasks.read", { id: task.id });
       const turns = (scenario: string) => events().filter((e) => e.event === "turn" && e.scenario === scenario);
 
@@ -178,7 +178,7 @@ test.skipIf(!bin)(
       });
       const existing = await create("existing", { mode: "existing", sessionId: session!.id });
       const waiting = await begin(existing, "fixture-existing");
-      await expect.poll(() => call(engine, "tasks.dispatch.read", key(waiting))).toMatchObject({ state: "pending", reason: "waiting_resource" });
+      await poll(waiting, "pending", "waiting_resource");
       expect(await call(engine, "tasks.dispatch.cancel", key(waiting))).toMatchObject({ state: "cancelled" });
       await expect(create("resume", { mode: "resume", nativeSessionId: turn!.threadId! })).rejects.toThrow("INVALID_INPUT");
       expect(events().filter((e) => e.event === "thread")).toHaveLength(1);
@@ -342,7 +342,7 @@ test.skipIf(!bin)(
       const eTask = await makeTask(e);
       const eRun = await begin(eTask, "resume-e-writer-busy");
       await expect.poll(() => events().filter(({ event, threadId }) => event === "thread/resume" && threadId === e.id).length).toBeGreaterThan(0);
-      await expect.poll(() => call(engine!, "tasks.dispatch.read", key(eRun))).toMatchObject({ state: "claimed", reason: "waiting_resource" });
+      await poll(eRun, "claimed", "waiting_resource");
       expect(events().filter(({ event, threadId }) => event === "turn" && threadId === e.id)).toHaveLength(0);
       writeFileSync(path.join(sandbox, e.writerGate!), "");
       await poll(eRun, "running");

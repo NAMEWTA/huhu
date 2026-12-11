@@ -230,7 +230,7 @@ async function clickCenter(page: Page, target: import("@playwright/test").Locato
     const x = left + width / 2;
     const y = top + height / 2;
     const hit = document.elementFromPoint(x, y);
-    return { x, y, blocker: el.contains(hit) ? null : hit?.outerHTML.slice(0, 160) ?? "视口外" };
+    return { x, y, blocker: el.contains(hit) ? null : (hit?.outerHTML.slice(0, 160) ?? "视口外") };
   });
   expect(blocker, `鼠标中心被遮挡：${target} (${x}, ${y})`).toBeNull();
   await page.mouse.click(x, y);
