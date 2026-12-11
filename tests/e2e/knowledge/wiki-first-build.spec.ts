@@ -55,8 +55,9 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await directory.getByRole("button", { name: "总览" }).click();
     await expect(wiki.getByRole("heading", { name: "Wiki 首页" })).toBeVisible();
     await directory.getByRole("button", { name: "铜湾", exact: true }).click();
-    await expect(wiki.getByRole("article", { name: "铜湾" })).toContainText("Current picture");
-    await wiki
+    const article = wiki.getByRole("article", { name: "铜湾", exact: true });
+    await expect(article).toContainText("Current picture");
+    await article
       .getByRole("button", { name: /打开来源 1/ })
       .first()
       .click();
@@ -65,9 +66,9 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await expect(sidebar.getByText(/引用修订 r-/)).toBeVisible();
     await expect(sidebar.getByTestId("readonly-property-panel")).toBeVisible();
     await sidebar.getByRole("button", { name: "关闭来源", exact: true }).click();
-    const pathText = await wiki.locator("article .notes-wiki-path").innerText();
-    const rel = pathText.split(" · ")[0]!;
-    await wiki.getByRole("button", { name: "打开笔记编辑" }).click();
+    await expect(sidebar).toBeHidden();
+    const rel = await article.locator("header .notes-wiki-path code").innerText();
+    await article.getByRole("button", { name: "打开笔记编辑" }).click();
     const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
     await expect(editor).toBeVisible();
     await editor.click();

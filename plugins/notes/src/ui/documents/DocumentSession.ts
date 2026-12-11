@@ -292,6 +292,10 @@ export class DocumentSession {
     }
   }
 
+  waitForDisconnectDrain(): Promise<void> | null {
+    return this.disconnectDrain;
+  }
+
   get needsConnection(): boolean {
     return !this.connection && this.hasUnsavedText();
   }

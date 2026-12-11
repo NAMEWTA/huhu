@@ -6,7 +6,6 @@ import path from "node:path";
 import { OperationLog, SemanticRepository, VaultFiles } from "../../packages/vault/src/index.js";
 import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { sampleMotion, traceMotion } from "./helpers/motion-perf.js";
-import { treeItem } from "./helpers/tree.js";
 import { openModuleFromDrawer } from "./helpers/workbench-navigation.js";
 import { call as engineCall, engineReady } from "./knowledge/session-slow-bridge.js";
 
@@ -45,7 +44,7 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
   const inboxBody = '[data-layer="active"] > article[data-detail-capture-id] .inbox-knowledge-inbox-detail-title';
   const inboxAnimations = '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
   const catalogTile = page.locator(`[data-image-tile][data-image-path="${motionImage}"]`);
-  const image = page.getByTestId("file-image");
+  const image = page.getByTestId("file-image").and(page.locator(`[data-image-path="${motionImage}"]`));
   const backToImages = page.getByRole("button", { name: "返回图片目录", exact: true });
   const imageAnimations = "[data-shared-image], .notes-image-pane, .notes-image-catalog-pane";
   const imageDetailSelector = `.notes-image-pane:not([hidden]) [data-image-path="${motionImage}"][data-image-cover]`;
@@ -112,7 +111,13 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
       setup: async () => {
         await resize(640);
         await openModuleFromDrawer(page, "知识库");
-        if (!(await image.isVisible())) await treeItem(page, motionImage).click();
+        if (!(await image.isVisible())) {
+          const notes = page.getByTestId("notes-module");
+          await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
+          const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
+          await drawer.locator(`[data-item-path="${motionImage}"]`).click();
+          await expect(drawer).toBeHidden();
+        }
         await expect(image).toHaveAttribute("alt", motionImage);
         await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
       },

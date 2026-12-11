@@ -1561,10 +1561,23 @@ test("F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向
     await expect(page.getByText("工作台引擎未连接")).toBeVisible({ timeout: 10_000 });
     return endpoint.vaultId;
   };
-  const restartEngine = async (vaultId: string) => {
+  const activeTab = page.getByTestId("document-tabs").getByRole("tab", { name: name.slice(0, -3), exact: true });
+  const restartEngine = async (vaultId: string, expectedBody: string) => {
     await page.getByRole("button", { name: "重启引擎" }).click();
     await engineReady(page);
     expect(await page.evaluate(async () => (await window.huhuHost.engine()).vaultId)).toBe(vaultId);
+    await expect(activeTab).toHaveAttribute("aria-selected", "true");
+    const panel = page.getByRole("tabpanel", { name: name.slice(0, -3), exact: true });
+    const restoredBody = panel.locator(".ProseMirror").filter({ hasText: expectedBody });
+    const restore = panel.getByTestId("note-draft-restore");
+    await expect(restoredBody.or(restore).first()).toBeVisible();
+    if (await restore.isVisible()) {
+      const draft = await call<{ text: string }>(page, "notes.draft.get", { path: name });
+      expect(draft.text).toContain(expectedBody);
+      await restore.click();
+    }
+    await expect(restoredBody).toBeVisible();
+    expect(readFileSync(path.join(vault, name), "utf8")).toBe(original);
   };
   const input = async (bytes: string) => {
     await prose(page).click();
@@ -1579,7 +1592,6 @@ test("F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向
     await treeItem(page, parkedName).click();
     await expect(prose(page)).toContainText("停放正文");
     await treeItem(page, name).click();
-    const activeTab = page.getByTestId("document-tabs").getByRole("tab", { name: name.slice(0, -3), exact: true });
     await expect(activeTab).toHaveAttribute("aria-selected", "true");
     await expect(prose(page)).toContainText("初始正文");
     await input("重启前未保存正文");
@@ -1588,17 +1600,19 @@ test("F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向
 
     const vaultId = await crashEngine();
     writeFileSync(path.join(vault, parkedName), "# 停放笔记\n\n第一次外部改写\n");
-    await restartEngine(vaultId);
-    await expect(prose(page)).toContainText("重启前未保存正文");
+    await restartEngine(vaultId, "初始正文重启前未保存正文");
+    await input("两次重启之间的输入");
 
     expect(await crashEngine()).toBe(vaultId);
     writeFileSync(path.join(vault, parkedName), "# 停放笔记\n\n第二次外部改写\n");
-    await restartEngine(vaultId);
-    await expect(prose(page)).toContainText("重启前未保存正文");
+    const latestBody = "初始正文重启前未保存正文两次重启之间的输入";
+    await restartEngine(vaultId, latestBody);
     await page.getByTestId("note-save").click();
-    await expect.poll(() => readFileSync(path.join(vault, name), "utf8")).toContain("重启前未保存正文");
+    await expect.poll(() => readFileSync(path.join(vault, name), "utf8")).toContain(latestBody);
 
-    await page.getByTestId("document-tabs").getByTitle(parkedName, { exact: true }).click();
+    const parkedTab = page.getByTestId("document-tabs").getByRole("tab", { name: parkedName.slice(0, -3), exact: true });
+    await parkedTab.click();
+    await expect(parkedTab).toHaveAttribute("aria-selected", "true");
     await expect(prose(page)).toContainText("第二次外部改写");
     await input("新端点最后输入");
     await page.getByTestId("note-save").click();
@@ -1609,10 +1623,11 @@ test("F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向
     await app.evaluate(({ Notification }) => {
       Notification.isSupported = () => false;
     });
-    await app.close();
+    await Promise.all([app.waitForEvent("close"), app.evaluate(({ app }) => app.quit())]);
     const reopened = await openApp({ HUHU_VAULT: vault });
     try {
       await engineReady(reopened.page);
+      expect(await reopened.page.evaluate(async () => (await window.huhuHost.vault?.state())?.path)).toBe(vault);
       const draft = await call<{ text: string }>(reopened.page, "notes.draft.get", { path: parkedName });
       expect(draft.text).toContain("退出时保留的正文");
       expect(readFileSync(path.join(vault, parkedName), "utf8")).not.toContain("退出时保留的正文");

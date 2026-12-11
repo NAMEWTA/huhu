@@ -703,27 +703,30 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
       const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
       await page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true }).click();
       await expect(drawer).toBeVisible();
-      await openFile(page, name);
+      await drawer.locator(`[data-item-path="${name}"]`).click();
       await expect(drawer).toBeHidden();
     };
-    const naturalWidth = () => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth);
+    const expectSource = async (name: string, bytes: Buffer, width: number) => {
+      const coverImage = image(name).getByRole("img", { name, exact: true });
+      await expect(coverImage).toHaveAttribute("src", `data:image/png;base64,${bytes.toString("base64")}`);
+      await expect.poll(() => coverImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(width);
+    };
 
-    await openImageFromList("甲");
+    await openImageFromList("甲.png");
     await expect(image("甲.png")).toBeVisible();
-    await expect.poll(naturalWidth).toBe(1);
-    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
+    await expectSource("甲.png", PNG_1PX, 1);
 
     // 折叠头图：滚到底后封面收起，标题栏吸顶，窄屏下返回按钮仍在视口内
     const cover = image("甲.png").locator(".hu-collapsible-header-cover");
-    await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).clipPath)).not.toContain("100%");
+    await expect(cover).toHaveCSS("opacity", "1");
     await image("甲.png").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).clipPath)).toContain("100%");
+    await expect.poll(() => cover.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.01);
     await expect(back).toBeInViewport();
     await expect(image("甲.png").locator("header h1")).toBeInViewport();
     // 键盘滚动：焦点在滚动区域内，Home 回到顶部并恢复封面
     await image("甲.png").focus();
     await page.keyboard.press("Home");
-    await expect.poll(() => cover.evaluate((el) => getComputedStyle(el).clipPath)).not.toContain("100%");
+    await expect(cover).toHaveCSS("opacity", "1");
     // 查看原图仍然可用，并把焦点还给按钮
     const original = page.getByRole("button", { name: "查看原图" });
     await original.click();
@@ -750,29 +753,26 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     // 两张图轮流打开：每次详情只显示被点开的那一张
     await tile("乙.png").click();
     await expect(image("乙.png")).toBeVisible();
-    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "乙.png");
-    await expect.poll(naturalWidth).toBe(2);
+    await expectSource("乙.png", PNG_2PX, 2);
     await back.click();
     await expect(tile("乙.png")).toBeFocused();
-    await openImageFromList("甲");
+    await openImageFromList("甲.png");
     await expect(image("甲.png")).toBeVisible();
-    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "甲.png");
-    await expect.poll(naturalWidth).toBe(1);
+    await expectSource("甲.png", PNG_1PX, 1);
     await back.click();
     await expect(tile("甲.png")).toBeFocused();
     await tile("乙.png").click();
-    await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "乙.png");
-    await expect.poll(naturalWidth).toBe(2);
+    await expectSource("乙.png", PNG_2PX, 2);
 
     // 超限的图直接从文件树打开：仍是原来的元信息说明，不读取字节
     await back.click();
     await expect(tile("乙.png")).toBeFocused();
-    await openImageFromList("大图");
+    await openImageFromList("大图.png");
     await expect(page.getByTestId("file-unknown")).toContainText("文件超过 10 MiB");
 
     // 减少动效：缩略图与头图之间直接切换，焦点规则不变，没有残留的共享名称
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await openImageFromList("甲");
+    await openImageFromList("甲.png");
     await back.click();
     await expect(tile("甲.png")).toBeFocused();
     await expect(page.locator("[data-shared-image]")).toHaveCount(0);

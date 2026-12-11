@@ -71,6 +71,9 @@ export class DocumentSessionRegistry {
     const dispose = entry.refs === 0;
     entry.settling = (async () => {
       try {
+        // 卸载后编辑器已解绑，断线时启动的最后一次 flush 仍可能交回新文本。
+        const draining = entry.session.waitForDisconnectDrain();
+        if (draining) await draining;
         const reconnecting = entry.session.waitForConnection();
         if (reconnecting) await reconnecting;
         if (entry.session.needsConnection) return;

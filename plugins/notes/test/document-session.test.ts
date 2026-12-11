@@ -2723,6 +2723,34 @@ describe("F19 引擎连接代次", () => {
     await session.dispose();
   });
 
+  test("编辑器解绑前已开始的末次交付完成后才释放断线会话", async () => {
+    const registry = new DocumentSessionRegistry();
+    const original = new FakeEngine({ "a.md": "base" });
+    const disconnect = registry.bindVault("v", 1, () => ({ engine: original }));
+    const lease = await registry.acquire("v", "a.md", (id) => new DocumentSession({ id, engine: original, autosave: () => false, pollMs: 0 }));
+    await lease.session.load();
+    const pending = Promise.withResolvers<void>();
+    const detach = lease.session.attachDrainer(async () => {
+      await pending.promise;
+      lease.session.setText("末次交付");
+    });
+    disconnect();
+    detach();
+    const releasing = lease.release();
+    await vi.advanceTimersByTimeAsync(0);
+    pending.resolve();
+    await releasing;
+    expect(registry.get("v", "a.md")).toBe(lease.session);
+
+    const replacement = new FakeEngine({ "a.md": "base" });
+    const end = registry.bindVault("v", 2, () => ({ engine: replacement }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(replacement.drafts.get("a.md")?.text).toBe("末次交付");
+    expect(replacement.disk("a.md")).toBe("base");
+    expect(registry.size).toBe(0);
+    end();
+  });
+
   test("断线时最后一个引用释放会保留脏缓冲，重连后结算并注销", async () => {
     const registry = new DocumentSessionRegistry();
     const original = new FakeEngine({ "a.md": "base" });
