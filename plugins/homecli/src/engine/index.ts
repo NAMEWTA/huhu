@@ -367,7 +367,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     return `tool-${launchHash([c.subject, requestId])}`;
   };
   const externalLaunch = <T extends LaunchInput>(c: CapabilityContext, launch: T): T => {
-    if (launch.environment && !("approval" in launch.environment) && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择启动环境");
+    if (launch.environment && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择启动环境");
     if (launch.checkoutRoot && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择 Git 工作树");
     if (launch.args && c.caller !== "desktop") throw errors.permissionDenied("请在本机桌面设置追加参数");
     if (!isAgentTool(c.caller)) return launch;

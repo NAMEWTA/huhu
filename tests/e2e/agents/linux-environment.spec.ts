@@ -4,9 +4,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
+import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { candidateCoreEndpoint, stopCandidateCore } from "../helpers/candidate-desktop.js";
 import { candidateEnvironment, candidateHostHc, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
 import { root as desktopRoot, rmTree } from "../helpers/launch.js";
+import { call } from "../knowledge/session-slow-bridge.js";
 
 const probeSource = readFileSync(new URL("../helpers/interactive-terminal-probe.mjs", import.meta.url), "utf8");
 const node = realpathSync(process.execPath);
@@ -26,23 +28,34 @@ interface Observation {
 }
 interface Session {
   id: string;
-  requestId: string;
+  spaceId: string;
+  generation?: string;
   state: string;
   terminalId: string | null;
-  exitCode?: number;
+  exitCode?: number | null;
 }
 interface Profile {
   id: string;
   revision: string;
   name: string;
 }
-interface Reply<T> {
-  ok: boolean;
-  data: T;
-  error?: { code: string; message: string };
+interface Binding {
+  id: string;
+  generation: string;
+  spaceId: string;
+  spaceRevision: number;
 }
+interface TerminalInfo {
+  address: string;
+  argv: string[];
+  pid: number;
+  created_ms: number;
+  state: string;
+}
+type Output = { text: string; complete: boolean };
 
 test.skip(process.platform !== "linux" || process.arch !== "x64", "需要 Linux x64");
+test.use({ trace: "off" }); // Keep the fixture Tool Key out of browser network traces.
 test.afterAll(disposeCandidate);
 
 function writeProbe(program: string) {
@@ -114,23 +127,6 @@ async function startDesktop() {
   }
 }
 
-async function call<T>(page: Page, capability: string, input: unknown): Promise<T> {
-  const reply = await page.evaluate(
-    async ({ capability, input }) => {
-      const endpoint = await window.huhuHost.engine();
-      const response = await fetch(endpoint.baseUrl + "/api/v1/call", {
-        method: "POST",
-        headers: { authorization: "Bearer " + endpoint.host.token, "content-type": "application/json" },
-        body: JSON.stringify({ capability, input, requestId: crypto.randomUUID(), idempotencyKey: crypto.randomUUID() }),
-      });
-      return (await response.json()) as Reply<T>;
-    },
-    { capability, input },
-  );
-  if (!reply.ok) throw new Error(`${capability} ${reply.error?.code} ${reply.error?.message}`);
-  return reply.data;
-}
-
 function observe(proof: string): Observation[] {
   if (!existsSync(proof)) return [];
   // A resize may be written while Playwright is reading the previous observations.
@@ -161,6 +157,91 @@ async function coreCall<T>(endpoint: string, method: string, params: Record<stri
   }
 }
 
+async function outputBinding(page: Page, { id, spaceId, generation }: Session): Promise<Binding> {
+  const spaces = await call<{ id: string; revision: number }[]>(page, "homecli.workspaces.local.list", {});
+  const space = spaces.find((row) => row.id === spaceId);
+  if (!space || !generation) throw new Error("会话缺少工作区或进程代次");
+  return { id, spaceId, spaceRevision: space.revision, generation };
+}
+
+async function exitedSession(page: Page, original: Session, exitCode: number) {
+  const { id, generation, terminalId } = original;
+  await expect.poll(() => sessionState(page, id)).toMatchObject({ terminalId, generation, state: "exited", exitCode });
+  const session = await sessionState(page, id);
+  if (!session || session.state !== "exited" || session.exitCode !== exitCode) throw new Error("终端退出状态已变化");
+  return { state: session.state, exitCode: session.exitCode };
+}
+
+async function sessionState(page: Page, id: string) {
+  return (await call<Session[]>(page, "homecli.sessions.list", {})).find((session) => session.id === id);
+}
+
+async function openOutputTool(page: Page, token: string) {
+  const { mcp } = await call<{ mcp: { url: string; enabled: boolean } }>(page, "gateway.get", {});
+  expect(mcp.enabled).toBe(true);
+  expect(mcp.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+  const handle = await openMcpSession(mcp.url, token);
+  return async (binding: Binding): Promise<Output | { code: string }> => {
+    const request = mcpRpc("tools/call", { name: "homecli_sessions_output", arguments: { ...binding, lines: 300 } });
+    const response = await mcpRequest(mcp.url, token, request, handle, { signal: AbortSignal.timeout(8000) });
+    expect(response.status).toBe(200);
+    const { id, result, error } = (await response.json()) as {
+      id: string;
+      error?: { data?: { code: string } };
+      result?: { isError?: boolean; content: { text: string }[]; structuredContent?: { data: Output } };
+    };
+    expect(id).toBe(request.id);
+    if (error?.data) return { code: error.data.code };
+    if (result?.isError) return { code: JSON.parse(result.content[0]!.text).code };
+    if (!result?.structuredContent) throw new Error("MCP 未返回终端输出");
+    return result.structuredContent.data;
+  };
+}
+
+async function readOutput(tool: Awaited<ReturnType<typeof openOutputTool>>, binding: Binding) {
+  const output = await tool(binding);
+  if ("code" in output) throw new Error("MCP 读取终端失败 " + output.code);
+  expect(output.complete).toBe(true);
+  expect(output.text).not.toContain("fixture-quiet-input");
+  return output;
+}
+
+// Only retain the probe's own labelled echoes, never the screen or a raw MCP reply.
+function markers(text: string) {
+  const observed = {
+    environment: text.match(/fixture:environment\s+(fixture-ordinary)(?=\s|$)/)?.[1],
+    keyboard: text.match(/fixture:keyboard-accepted\s+(fixture-keyboard)(?=\s|$)/)?.[1],
+    paste: text.match(/fixture:paste-accepted\s+(fixture-paste)(?=\s|$)/)?.[1],
+  };
+  expect(observed).toEqual({ environment: "fixture-ordinary", keyboard: "fixture-keyboard", paste: "fixture-paste" });
+  return observed;
+}
+
+async function attachProof(name: string, record: object) {
+  await test.info().attach(name + ".json", { body: JSON.stringify(record), contentType: "application/json" });
+}
+
+async function recordTarget(endpoint: string, session: Session, program?: string) {
+  const { address, argv, pid, created_ms, state } = await coreCall<TerminalInfo>(endpoint, "terminal.get", { terminal: session.terminalId });
+  expect(address).toBe(session.terminalId);
+  expect(state).toBe("live");
+  expect(created_ms).toBeGreaterThan(0);
+  expect(Number.isSafeInteger(pid) && pid > 0).toBe(true);
+  expect(argv).toEqual(program ? [program, ...probeArgs] : ["/bin/sh"]);
+  const executable = realpathSync("/proc/" + pid + "/exe");
+  expect(executable).toBe(program ? node : realpathSync("/bin/sh"));
+  if (!program) expect(path.basename(executable)).toMatch(/^(sh|dash|bash|zsh)$/);
+  const cmdline = readFileSync("/proc/" + pid + "/cmdline", "utf8")
+    .split("\0")
+    .slice(0, -1);
+  expect(cmdline).toEqual(program ? [node, ...argv] : argv);
+  expect(argv.join("\n") + "\n" + cmdline.join("\n")).not.toMatch(/huhu-agent-pty|protected-launch-helper/);
+  const kind = program ? "ordinary-agent" : "default-shell";
+  const target = { argv, pid, created_ms, state };
+  await attachProof("hc-" + kind, { kind, sessionId: session.id, terminalId: address, generation: session.generation, ...target, cmdline, executable });
+  return target;
+}
+
 test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 Core", async () => {
   test.setTimeout(120_000);
   const desk = await startDesktop();
@@ -177,7 +258,6 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
       await page.keyboard.type(text);
       await page.keyboard.press("Enter");
     };
-    const sessionState = async (id: string) => (await call<Session[]>(page, "homecli.sessions.list", {})).find((session) => session.id === id);
     const appOutput = async (id: string) => (await call<{ text: string }>(page, "homecli.sessions.output", { id })).text;
 
     // Exercise the normal default Shell path before configuring a profile.
@@ -188,13 +268,25 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     const shell = await currentSession(page);
     const shellTerminal = sessionPane(page, shell.id).getByTestId("terminal-view");
     await expect(shellTerminal).toHaveAttribute("data-state", "open");
+    await recordTarget(endpoint, shell);
+    const shellBinding = await outputBinding(page, shell);
     const shellInput = shellTerminal.locator(".xterm-helper-textarea");
     await shellInput.focus();
     await expect(shellInput).toBeFocused();
     await typeLine('printf "fixture:no-profile=%s\\n" "$' + '{HUHU_AGENT_FIXTURE_PLAIN-unset}"');
     await expect.poll(() => appOutput(shell.id)).toContain("fixture:no-profile=unset");
     await typeLine("exit 0");
-    await expect.poll(() => sessionState(shell.id)).toMatchObject({ state: "exited", exitCode: 0 });
+    const shellExit = await exitedSession(page, shell, 0);
+
+    await call(page, "gateway.mcp.update", { enabled: true });
+    const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "HomeCLI 终端回读夹具" });
+    const tool = await openOutputTool(page, token);
+    const closed = await tool(shellBinding);
+    expect(closed).toEqual({ code: "CAPABILITY_NOT_EXPOSED" });
+    await call(page, "gateway.update", { capability: "homecli.sessions.output", exposed: true });
+    const shellOutput = await readOutput(tool, shellBinding);
+    expect(shellOutput.text).toContain("fixture:no-profile=unset");
+    await attachProof("hc-shell-exit", { binding: shellBinding, terminalId: shell.terminalId, closed, ...shellExit, complete: shellOutput.complete, marker: shellOutput.text.match(/fixture:no-profile=unset/)?.[0] });
 
     await page.getByRole("button", { name: "设置", exact: true }).first().click();
     await page.getByTestId("settings-nav-homecli").click();
@@ -244,21 +336,36 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     const terminal = sessionPane(page, session.id).getByTestId("terminal-view");
     const screen = terminal.locator(".xterm-screen");
     const input = terminal.locator(".xterm-helper-textarea");
-    const terminalInfo = () => coreCall<{ argv: string[]; pid: number; created_ms: number; state: string }>(endpoint, "terminal.get", { terminal: session.terminalId });
-    const coreStatus = () => coreCall<{ core: { id: string }; pid: number }>(endpoint, "server.status", {});
+    const terminalInfo = () => coreCall<TerminalInfo>(endpoint, "terminal.get", { terminal: session.terminalId });
+    const coreStatus = async () => {
+      const { core, pid } = await coreCall<{ core: { id: string }; pid: number }>(endpoint, "server.status", {});
+      expect(core.id).toBeTruthy();
+      expect(pid).toBeGreaterThan(0);
+      return { id: core.id, pid };
+    };
     const coreOutput = async () => {
       const frame = await coreCall<{ text?: string; history?: string; screen?: string }>(endpoint, "terminal.read", { terminal: session.terminalId, lines: 300 });
       return frame.text ?? [frame.history, frame.screen].filter(Boolean).join("\n");
     };
     const engineOutput = () => appOutput(session.id);
-    const actual = await terminalInfo();
+    const actual = await recordTarget(endpoint, session, program);
+    expect(actual.pid).toBe(started.pid);
+    const binding = await outputBinding(page, session);
+    expect(binding.generation).not.toBe(shellBinding.generation);
     const originalCore = await coreStatus();
-    expect(actual).toMatchObject({ argv: [program, ...probeArgs], pid: started.pid, state: "live" });
-    const processArgv = readFileSync("/proc/" + started.pid + "/cmdline", "utf8")
-      .split("\0")
-      .slice(0, -1);
-    expect(processArgv).toEqual([node, program, ...probeArgs]);
-    expect(actual.argv.join("\n") + "\n" + processArgv.join("\n")).not.toMatch(/huhu-agent-pty|protected-launch-helper/);
+    const readLive = async (reader: typeof tool) => {
+      await expect(screen).toContainText("fixture:quiet-accepted");
+      const rows = await screen.locator(".xterm-rows > *").allTextContents();
+      const workbench = markers(rows.join("\n"));
+      const hc = markers(await coreOutput());
+      const output = await readOutput(reader, binding);
+      const mcp = markers(output.text);
+      expect(mcp).toEqual(hc);
+      expect(workbench).toEqual(hc);
+      const { address, pid, created_ms, state, argv } = await terminalInfo();
+      expect({ address, pid, created_ms, state, argv }).toEqual({ address: session.terminalId, ...actual });
+      return { terminalId: address, pid, created_ms, state, hc, workbench, mcp, complete: output.complete };
+    };
 
     await expect(screen).toContainText("fixture:environment fixture-ordinary");
     await expect(screen).toContainText("fixture:command>");
@@ -300,7 +407,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await expect.poll(terminalInfo).toMatchObject({ pid: actual.pid, state: "live" });
     await openWorkbench();
-    await expect(screen).toContainText("fixture:quiet-accepted");
+    const before = await readLive(tool);
 
     const engineProcesses = () =>
       app.evaluate(({ app }) =>
@@ -321,16 +428,32 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     expect(replacement[0]).not.toBe(previous[0]);
     await openWorkbench();
     const restartedCore = await coreStatus();
-    expect({ id: restartedCore.core.id, pid: restartedCore.pid }).toEqual({ id: originalCore.core.id, pid: originalCore.pid });
+    expect(restartedCore).toEqual(originalCore);
     await expect.poll(terminalInfo).toMatchObject({ pid: actual.pid, created_ms: actual.created_ms, argv: actual.argv, state: "live" });
-    await expect.poll(() => sessionState(session.id)).toMatchObject({ terminalId: session.terminalId, state: "running" });
+    await expect.poll(() => sessionState(page, session.id)).toMatchObject({ terminalId: session.terminalId, state: "running", generation: binding.generation, spaceId: binding.spaceId });
     await expect.poll(engineOutput).toContain("fixture:environment fixture-ordinary");
-    await expect(screen).toContainText("fixture:quiet-accepted");
+    // Reconnect with the original Tool Key and replay the original process selection unchanged.
+    const reconnected = await openOutputTool(page, token);
+    const after = await readLive(reconnected);
+    expect(after).toEqual(before);
+    const mismatch = await reconnected({ ...binding, generation: shellBinding.generation });
+    expect(mismatch).toEqual({ code: "VERSION_CONFLICT" });
     await input.focus();
     await typeLine("q");
-    await expect.poll(() => sessionState(session.id)).toMatchObject({ terminalId: session.terminalId, state: "exited", exitCode: 17 });
+    const agentExit = await exitedSession(page, session, 17);
+    const retained = await readOutput(reconnected, binding);
+    const exited = markers(retained.text);
+    expect(exited).toEqual(before.mcp);
     expect(observe(proof).filter(({ event }) => event === "ready")).toHaveLength(1);
     expect(observe(proof).filter(({ event }) => event === "input")).toHaveLength(1);
+    await attachProof("hc-session-output", {
+      tool: "homecli_sessions_output",
+      binding,
+      before: { enginePid: previous[0], core: originalCore, ...before },
+      after: { enginePid: replacement[0], core: restartedCore, ...after },
+      mismatch: { generation: shellBinding.generation, ...mismatch },
+      exited: { ...agentExit, complete: retained.complete, mcp: exited },
+    });
   } finally {
     await desk.close();
   }

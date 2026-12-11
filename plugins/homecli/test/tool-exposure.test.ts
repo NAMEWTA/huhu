@@ -471,7 +471,11 @@ test("桌面以配置标识直接启动 Shell 并在工作区启动 Agent，重�
   ] as const) {
     const outcome = await engine.dispatcher.call("web:fixture", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
     expect(outcome).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    const invalid = { ...input, requestId: randomUUID(), environment: { ...input.environment, approval: true } };
+    expect(await manage(capability, invalid)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   }
+  const automated = await engine.dispatcher.call("plugin:automations", { capability: "homecli.sessions.launch", input: { ...shellInput, requestId: randomUUID() }, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  expect(automated).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   const runs = core.rpc.mock.calls.filter(([method]) => method === "terminal.run");
   expect(runs).toHaveLength(2);
   expect(runs[0]?.[1]).toMatchObject({ cwd: root, env: { HUHU_FIXTURE_THEME: fixtureTheme } });
