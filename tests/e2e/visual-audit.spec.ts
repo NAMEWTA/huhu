@@ -1148,8 +1148,8 @@ test.describe("#20 SSH", () => {
     capture(`s20-${state}`, async (audit) => {
       const { page } = audit;
       await pickSshUpload(audit);
-      await button(ssh(page), "传输中心").click();
-      const job = page.getByTestId("ssh-transfer-row").filter({ hasText: "README.md" });
+      await button(ssh(page).locator(".ssh-module-status"), "传输中心").click();
+      const job = dialog(page, "传输中心").getByTestId("ssh-transfer-row").filter({ hasText: "README.md" });
       await expect(job).toHaveAttribute("data-state", "waiting");
       await button(job, "处理冲突").click();
       const conflict = dialog(page, "已存在同名文件");
@@ -1347,6 +1347,7 @@ test.describe("#18 知识库", () => {
     capture(
       `k18-${id}`,
       async ({ page }) => {
+        if (id === "skills") await registerReleaseSource(page);
         if (id === "review") await call(page, "memory.propose", { statement: "独立待审核条目", type: "fact", scope: {} });
         else await seedMemory(page);
         await openNotes(page);
@@ -1356,10 +1357,9 @@ test.describe("#18 知识库", () => {
           const form = dialog(page, "从经验新建技能草案");
           await form.getByLabel("技能名称").fill("发布复核");
           await form.getByLabel("技能 Markdown").fill("# 发布复核\n\n执行前复核配置。");
-          await button(form, /创建|保存/)
-            .first()
-            .click();
-          await confirm(memory(page).getByRole("region", { name: "技能审核详情" }));
+          await button(form, "提交草案").click();
+          await expect(form).toBeHidden();
+          await confirm(memory(page).getByRole("region", { name: "技能审核详情" }).getByRole("heading", { name: "发布复核", exact: true }));
           return;
         }
         await memoryView(page, label);
@@ -1625,7 +1625,9 @@ test.describe("v001 修复", () => {
           let stdout: string;
           if (command === "uname") stdout = "Linux x86_64\n";
           else if (command === "/bin/sh" && typeof script === "string" && script.startsWith("CDPATH=") && directory === homeDirectory) stdout = homeDirectory + "\n";
-          else return;
+          else if (command === "git" && params.cwd === homeDirectory && params.argv.slice(-2).join(" ") === "rev-parse --is-inside-work-tree") {
+            return { result: { code: 128, stdout: "", stderr: Buffer.from("fatal: not a git repository").toString("base64"), truncated: false, timed_out: false } };
+          } else return;
           return { result: { code: 0, stdout: Buffer.from(stdout).toString("base64"), stderr: "", truncated: false, timed_out: false } };
         }),
       async ({ page }, core) => {
@@ -1647,7 +1649,8 @@ test.describe("v001 修复", () => {
             await confirm(save);
             await button(save, "保存并打开").click();
             await expect(save).toBeHidden();
-            await confirm(spaces(page).getByTestId("homecli-space-item").filter({ hasText: "huhu" }));
+            await confirm(host.getByTestId("homecli-space-item").filter({ hasText: "huhu" }));
+            expect(await call(page, "homecli.workspaces.list", { machineId: "host-ubuntu26" })).toEqual([expect.objectContaining({ name: "huhu", root: homeDirectory, machineId: "host-ubuntu26" })]);
             return;
           }
         } else {
