@@ -638,7 +638,6 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
   await proto.getByRole("button", { name: "十二月", exact: true }).click();
   await darkPrototype(proto);
   await expect(proto.locator("#report-selection")).toHaveText("十二月结余 ¥8,000");
-  await app.clock.setFixedTime(new Date("2026-12-31T12:00:00+08:00"));
   await call(app, "plugins.setEnabled", { id: "ledger", enabled: true });
   const { id: bookId } = await call<{ id: string }>(app, "ledger.books.create", { name: "第四季度收支", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
   for (const [month, income, expense] of [
@@ -664,6 +663,8 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
   await app.getByTestId("ledger-nav-reports").click();
   const dates = app.getByRole("search", { name: "筛选报表" }).locator(".hu-date-segments");
   await fillDate(dates.first(), "2026-10-01");
+  await fillDate(dates.last(), "2026-12-31");
+  await expectDate(dates.first(), "2026-10-01");
   await expectDate(dates.last(), "2026-12-31");
   await app.getByTestId("theme-toggle").click();
   await expect(app.locator("html")).toHaveAttribute("data-mode", "dark");
@@ -671,6 +672,30 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
   await expect(trend).toBeVisible();
   await trend.scrollIntoViewIfNeeded();
   await expect(trend).toBeInViewport();
+  // The legend and axes appear before ECharts finishes drawing the monthly series.
+  await expect
+    .poll(
+      () =>
+        trend.evaluate((node: HTMLCanvasElement) => {
+          const context = node.getContext("2d")!;
+          const palette = document.createElement("canvas").getContext("2d")!;
+          const styles = getComputedStyle(node);
+          const colors = ["--success-text", "--danger-text"].map((token) => {
+            palette.fillStyle = styles.getPropertyValue(token).trim();
+            palette.fillRect(0, 0, 1, 1);
+            return palette.getImageData(0, 0, 1, 1).data.slice(0, 3);
+          });
+          const pixels = context.getImageData(Math.floor(node.width * 0.7), 0, Math.ceil(node.width * 0.1), Math.floor(node.height * 0.75)).data;
+          return colors.every((color) => {
+            for (let i = 0; i < pixels.length; i += 4) {
+              if (pixels[i] === color[0] && pixels[i + 1] === color[1] && pixels[i + 2] === color[2] && pixels[i + 3] === 255) return true;
+            }
+            return false;
+          });
+        }),
+      "趋势图的收入与支出折线已画至季度末",
+    )
+    .toBe(true);
   await pair(proto, app, "ui-ledger-quarter", { period: "2026-Q4", currency: "CNY", monthlyNet: [6700, 7200, 8000] });
   await app.getByText("月度趋势数据", { exact: true }).filter({ visible: true }).first().click();
   const net = app.getByRole("button", { name: "2026-12 结余 CNY 8000.00", exact: true });
