@@ -384,7 +384,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         onOpenChange={setOpen}
         onClosed={() => setShowField(false)}
         surfaceRef={resultsRef}
-        className="shell-search-popover"
+        variant="search"
       >
         {(items.length === 0 || (items.length === 1 && items[0]?.id === "search:knowledge")) && (
           <p className="shell-command-empty" role="status">

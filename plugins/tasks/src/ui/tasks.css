@@ -169,19 +169,10 @@
     flex: 1 1 120px;
     min-inline-size: 0;
   }
-  .tasks-form-dialog {
-    inline-size: min(425px, calc(100% - 30px));
-    max-block-size: 85dvh;
-    border-radius: 15px;
+  .tasks-editor {
+    display: grid;
   }
-  .tasks-form-dialog::backdrop {
-    overflow: hidden;
-    backdrop-filter: none;
-  }
-  .tasks-form-dialog .hu-form-primary {
-    gap: 10px;
-  }
-  .tasks-editor .hu-form-primary,
+  .tasks-editor,
   .tasks-editor .tasks-execution-fields {
     gap: var(--space-2);
   }
@@ -261,10 +252,6 @@
   .tasks-reminder-time .hu-date-control > :is(.hu-date-box, .hu-field-error) {
     grid-column: 1 / -1;
   }
-  .tasks-reminder-time .hu-date-control > .hu-date-box:has(:focus-visible) {
-    outline: 2px solid var(--focus);
-    outline-offset: 1px;
-  }
   .tasks-reminder-time > p {
     margin: 0;
   }
@@ -288,7 +275,6 @@
   }
   .tasks-calendar-today {
     justify-self: center;
-    padding-inline: var(--space-1);
   }
   .tasks-calendar-grid {
     width: 100%;
@@ -385,10 +371,6 @@
     margin: 4px 0;
     color: var(--warning-text);
   }
-  .tasks-reference.is-missing button {
-    text-decoration: line-through;
-    color: var(--faint);
-  }
 
   /* ───────── 工作台骨架：三栏 / 左树加列表详情 / 单栏。栏数由容器宽度决定（data-tier），不看视口。 ───────── */
   .tasks-module {
@@ -455,17 +437,8 @@
     position: absolute;
     inset-block: 0;
     inline-size: 8px;
+    display: grid;
     z-index: 2;
-    cursor: col-resize;
-    touch-action: none;
-  }
-  .tasks-column-edge:is(:hover, :focus-visible, :active)::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: 3px;
-    inline-size: 2px;
-    background: var(--accent-strong);
   }
 
   .tasks-truncate {
@@ -473,11 +446,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .tasks-text-button {
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-control);
-    color: var(--accent-text);
   }
 
   /* ───────── 左栏 ───────── */
@@ -513,19 +481,6 @@
     background: var(--muted-bg);
     color: var(--muted);
   }
-  .tasks-search input {
-    inline-size: 100%;
-    min-width: 0;
-    padding: 5px 0;
-    border: 0;
-    outline: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-  }
-  .tasks-folderline.active {
-    background: var(--selection);
-  }
   .tasks-count {
     margin-inline-start: auto;
     color: var(--muted);
@@ -554,7 +509,6 @@
     padding-inline-start: calc(var(--depth, 0) * 11px);
     border-radius: var(--radius-control);
   }
-  .tasks-folder-toggle,
   .tasks-fold-space {
     inline-size: 18px;
     min-height: 24px;
@@ -570,18 +524,6 @@
     flex: none;
     align-items: center;
     justify-content: flex-end;
-  }
-  .tasks-folder-actions > .tasks-folder-more {
-    inline-size: 24px;
-    block-size: 24px;
-    min-block-size: 24px;
-    padding: 0;
-  }
-  @media (hover: hover) {
-    .tasks-folderline:not(:hover, :focus-within, :has(.tasks-folder-more[aria-expanded="true"])) > .tasks-folder-actions {
-      opacity: 0;
-      pointer-events: none;
-    }
   }
   .tasks-folder-glyph,
   .tasks-chip,
@@ -654,68 +596,18 @@
     align-items: center;
     gap: 5px;
   }
-  .tasks-head-actions .is-filtering,
-  .tasks-filter-chip {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-  .tasks-filter-chip {
-    padding: 4px 8px;
-    border-radius: var(--radius-control);
-    font-size: var(--fs-meta);
-  }
   .tasks-entry {
     flex: none;
     margin: 0 clamp(14px, 3%, 32px) 8px;
   }
-  .tasks-quick {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 4px;
-    border: 1px solid var(--line-strong);
-    border-radius: 24px;
-    background: var(--panel);
-  }
-  .tasks-quick input {
-    flex: 1;
-    inline-size: 4rem;
-    min-width: 0;
-    padding: 7px 14px;
-    border: 0;
-    border-radius: 999px;
-    outline: 0;
-    background: var(--muted-bg);
-    color: var(--text);
-    font: inherit;
-  }
-  .tasks-quick input:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 1px;
-  }
   .tasks-quick-target {
     max-inline-size: 11rem;
-    border-radius: 20px;
-    font-size: var(--fs-meta);
+    min-inline-size: 0;
   }
   .tasks-quick-problem {
     margin: 6px 12px 0;
     color: var(--danger-text);
     font-size: var(--fs-meta);
-  }
-  .tasks-field-popover {
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-  @media (any-pointer: coarse) {
-    .tasks-quick > .tasks-quick-target {
-      min-inline-size: 44px;
-      min-block-size: 44px;
-    }
-    .tasks-quick > input {
-      min-block-size: 44px;
-    }
   }
   .tasks-scroll {
     flex: 1;
@@ -750,29 +642,12 @@
   .tasks-next-row-batch + .tasks-next-row-batch {
     border-block-start: 1px solid var(--line);
   }
-  .tasks-swipe {
-    background: var(--panel);
-  }
   @supports (content-visibility: auto) {
     /* Keep the first rows and the height-measured dependency tracks in normal layout. */
-    .tasks-groupbox > .tasks-row-wrap:nth-child(n + 33) > .tasks-swipe:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
+    .tasks-groupbox > .tasks-row-wrap:nth-child(n + 33) > [data-swipe-variant]:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
       content-visibility: auto;
       contain-intrinsic-block-size: auto var(--tasks-row-min-height);
     }
-  }
-  .tasks-swipe:hover {
-    background: var(--muted-bg);
-  }
-  .tasks-swipe[data-selected] {
-    background: var(--selection);
-  }
-  .tasks-swipe .hu-swipe-row-more {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .tasks-swipe:is(:hover, :has(:focus-visible), [data-open]) .hu-swipe-row-more {
-    opacity: 1;
-    pointer-events: auto;
   }
   .tasks-row {
     display: flex;
@@ -856,40 +731,6 @@
   .tasks-piece.is-good {
     color: var(--success-text);
   }
-  .tasks-row-pick {
-    position: relative;
-    display: grid;
-    flex: none;
-    place-items: center;
-    inline-size: 36px;
-    block-size: 36px;
-    border-radius: var(--radius-control);
-    color: var(--text);
-    cursor: pointer;
-  }
-  .tasks-row-pick > input {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    margin: 0;
-    opacity: 0;
-    cursor: inherit;
-  }
-  .tasks-row-pick:has(:focus-visible) {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
-  }
-  .tasks-row-pick:has(:disabled) {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-  @media (pointer: coarse) {
-    .tasks-row-pick {
-      inline-size: 44px;
-      block-size: 44px;
-    }
-  }
   .tasks-row.is-rail > .tasks-row-pick {
     margin-inline-start: var(--rail-x);
   }
@@ -924,34 +765,10 @@
     color: var(--muted);
     font-size: var(--fs-meta);
   }
-  .tasks-chain-toggle {
-    --hu-chevron-open: 180deg;
-    flex: none;
-  }
   .tasks-chain-progress,
   .tasks-detail-type {
     color: var(--muted);
     font-size: var(--fs-meta);
-  }
-  .tasks-swipe[data-chain] .hu-swipe-row-face {
-    position: relative;
-  }
-  .tasks-swipe[data-chain] .hu-swipe-row-more {
-    position: absolute;
-    inset-inline-end: var(--space-8);
-    margin: 0;
-    opacity: 0;
-    pointer-events: none;
-  }
-  .tasks-swipe[data-chain] .hu-swipe-row-more:is(:focus-visible, [aria-expanded="true"]) {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  @media (hover: hover) {
-    .tasks-swipe[data-chain] .hu-swipe-row-face:hover:not(:has(.tasks-chain-toggle:hover)) .hu-swipe-row-more {
-      opacity: 1;
-      pointer-events: auto;
-    }
   }
   .tasks-chain {
     padding-block-end: var(--space-1);
@@ -1106,29 +923,6 @@
     padding-block-start: 16px;
     overflow: visible;
   }
-  .tasks-pane[data-layout="stack"] > .tasks-detail-pane > .hu-master-detail-back {
-    position: absolute;
-    z-index: 1;
-    inset-block-start: calc(28px - var(--tasks-stack-back-size) / 2);
-    inset-inline-end: 16px;
-    justify-content: center;
-    inline-size: var(--tasks-stack-back-size);
-    block-size: var(--tasks-stack-back-size);
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-  }
-  .tasks-pane[data-layout="stack"] > .tasks-detail-pane > .hu-master-detail-back:hover {
-    background: var(--muted-bg);
-  }
-  .tasks-pane[data-layout="stack"] .hu-master-detail-back > span {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .tasks-pane[data-layout="stack"] .tasks-detail-head {
     padding-inline-end: calc(var(--tasks-stack-back-size) + 4px);
   }
@@ -1216,14 +1010,6 @@
     padding-inline: 12px;
     color: var(--muted);
   }
-  .tasks-effective-due > button {
-    padding: 0;
-    font: inherit;
-    color: inherit;
-  }
-  .tasks-effective-due > button:hover {
-    text-decoration: underline;
-  }
   .tasks-detail-section {
     margin-block-start: 18px;
   }
@@ -1291,14 +1077,8 @@
     margin-inline-end: 0;
   }
   .tasks-dispatch-card > .tasks-dispatch-submit {
-    inline-size: calc(100% - 24px);
+    display: grid;
     margin: var(--space-3) 12px;
-  }
-  .tasks-dispatch-card > .tasks-dispatch-submit:disabled {
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--muted);
-    opacity: 1;
   }
   .tasks-dispatch-card > .tasks-reasons {
     margin: 0 12px var(--space-3);
@@ -1401,15 +1181,6 @@
     block-size: 1px;
     background: var(--line);
     pointer-events: none;
-  }
-  .tasks-rail-list .tasks-swipe {
-    background: transparent;
-  }
-  .tasks-rail-list .tasks-swipe:hover {
-    background: color-mix(in srgb, var(--muted-bg), transparent 40%);
-  }
-  .tasks-rail-list .tasks-swipe[data-selected] {
-    background: color-mix(in srgb, var(--selection), transparent 30%);
   }
   .tasks-row.is-rail {
     position: relative;

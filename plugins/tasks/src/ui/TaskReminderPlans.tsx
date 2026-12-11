@@ -114,7 +114,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
           onClosed={() => setCreating((current) => (current === "closing" ? null : current))}
           busy={busy}
           compact
-          className="tasks-form-dialog"
+          layout="small-form"
           title="添加任务提醒"
           {...(!zone || pending ? { initialFocusRef: cancel } : {})}
           onClose={close}

@@ -366,3 +366,14 @@ test("a keyboard activation right after a programmatic scroll opens the row, whi
   act(() => face.click());
   expect(activate).toHaveBeenCalledTimes(1);
 });
+
+test("标记行由核心绘制选中态，确认操作可回到始终可见的触发点", async () => {
+  const onDelete = vi.fn();
+  await mount(<Row name="第一条" variant="marked" selected returnFocus="trigger" onDelete={onDelete} />);
+  expect(row("第一条").getAttribute("data-swipe-variant")).toBe("marked");
+  expect(row("第一条").hasAttribute("data-selected")).toBe(true);
+  act(() => more("第一条").click());
+  expect(document.activeElement).toBe(deleteButton("第一条"));
+  act(() => deleteButton("第一条").click());
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith(more("第一条"));
+});

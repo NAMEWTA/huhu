@@ -54,12 +54,8 @@
     font-size: var(--fs-body);
   }
 
-  .ssh-sidebar-head .ssh-add-host {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
   .ssh-host-search {
+    display: grid;
     inline-size: auto;
     margin: 0 12px 8px;
   }
@@ -98,10 +94,6 @@
     text-align: start;
   }
 
-  button.ssh-group-head:hover,
-  .ssh-host-row:hover {
-    background: var(--muted-bg);
-  }
   .ssh-group-count {
     margin-inline-start: auto;
   }
@@ -113,10 +105,6 @@
     border-radius: var(--radius-control);
   }
 
-  .ssh-host-row[data-selected="true"] {
-    background: var(--accent-soft);
-  }
-
   .ssh-host-select {
     display: grid;
     grid-template-columns: 8px minmax(0, 1fr);
@@ -124,15 +112,7 @@
     column-gap: var(--space-2);
     flex: 1;
     min-inline-size: 0;
-    padding: var(--space-1) var(--space-2);
-    min-block-size: var(--row-h);
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: var(--text);
-    text-align: start;
   }
-
   .ssh-host-select :is(strong, code) {
     grid-column: 2;
     overflow: hidden;
@@ -152,13 +132,6 @@
 
   .ssh-host-select .ssh-dot {
     grid-row: 1 / span 2;
-  }
-
-  @media (pointer: coarse) {
-    .ssh-host-row > .ssh-host-select,
-    button.ssh-group-head {
-      min-block-size: var(--control-hit-size);
-    }
   }
 
   .ssh-dot {
@@ -616,17 +589,7 @@
     background: var(--panel);
   }
 
-  .ssh-session-drawer.hu-slide-drawer {
-    width: min(var(--ssh-panel-width), calc(100vw - 28px));
-  }
-
-  .ssh-session-drawer > .hu-slide-drawer-body {
-    display: flex;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .ssh-session-drawer .ssh-session-panel {
+  .ssh-session-panel[data-in-drawer] {
     flex: 1;
     border: 0;
   }
@@ -634,17 +597,10 @@
   .ssh-session-panel > .ssh-workspace-file-resizer {
     position: absolute;
     z-index: 1;
-    display: block;
+    display: grid;
     inset: 0 auto 0 -4px;
     inline-size: 8px;
-    cursor: col-resize;
-    touch-action: none;
   }
-
-  .ssh-session-panel > .ssh-workspace-file-resizer:is(:hover, :focus-visible) {
-    background: var(--accent-soft);
-  }
-
   .ssh-panel-heading,
   .ssh-panel-footer {
     display: flex;
@@ -745,10 +701,6 @@
 
   .ssh-independent-view > section {
     padding: 12px 16px;
-  }
-
-  .ssh-host-editor .hu-form-aside {
-    min-inline-size: 0;
   }
 
   .ssh-host-endpoint-fields {

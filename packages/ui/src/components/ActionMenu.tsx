@@ -78,7 +78,6 @@ export function ActionMenu({ items, label, open, anchor, onOpenChange, onClosed,
     <ContextMenu
       {...props}
       anchor={anchor}
-      className="hu-action-menu"
       aria-label={label}
       open={open && !pending.current}
       resolveReturnFocus={resolveReturnFocus}

@@ -63,9 +63,11 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
   const canWrite = canEdit && !edits.busy;
   const empty = !relatedIds.before.length && !relatedIds.after.length;
   const addButton = (direction: Direction) => (
-    <Button key={direction} ref={direction === "before" ? addBefore : addAfter} className="tasks-relation-add" controlSize="compact" variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
-      添加{t.graph[direction]}
-    </Button>
+    <span className="tasks-relation-add" key={direction}>
+      <Button ref={direction === "before" ? addBefore : addAfter} controlSize="compact" variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
+        添加{t.graph[direction]}
+      </Button>
+    </span>
   );
 
   async function submitAdd() {

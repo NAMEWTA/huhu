@@ -283,7 +283,7 @@ export function WorkspaceLibrary({
           {runs.data?.map(({ id, name: title, generation, source }) => (
             <Button
               variant="ghost"
-              className={`ssh-resource-row${id === runId ? " active" : ""}`}
+              layout="item"
               type="button"
               key={id}
               aria-current={id === runId}
@@ -305,7 +305,7 @@ export function WorkspaceLibrary({
           {templates.data?.map(({ id, name: title, panes, layout }) => (
             <Button
               variant="ghost"
-              className={`ssh-resource-row${id === selected ? " active" : ""}`}
+              layout="item"
               type="button"
               key={id}
               aria-current={id === selected}

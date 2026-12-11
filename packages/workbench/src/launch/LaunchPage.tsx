@@ -139,9 +139,11 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
                 导入数据包
               </Button>
             </div>
-            <Button ref={tourButtonRef} variant="ghost" icon={Compass} className="shell-vault-launch-tour" disabled={busy} data-testid="vault-tour" onClick={() => setTourOpen(true)}>
-              工作台导览
-            </Button>
+            <span className="shell-vault-launch-tour">
+              <Button ref={tourButtonRef} variant="ghost" icon={Compass} disabled={busy} data-testid="vault-tour" onClick={() => setTourOpen(true)}>
+                工作台导览
+              </Button>
+            </span>
           </div>
           <p className="shell-vault-privacy">
             最近记录仅留在本次运行。关闭应用后不保存目录列表。

@@ -107,7 +107,7 @@ export function TargetHistory({
         <ul className="homecli-history-rows" aria-busy={connected && !panelRows}>
           {visible?.map((row) => (
             <li key={row.sourceId} className="homecli-history-list-row" data-row-actions="" data-testid="history-item">
-              <Button variant="ghost" type="button" className="homecli-history-entry" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
+              <Button variant="ghost" type="button" layout="history" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
                 <AgentIcon id={row.provider} />
                 <strong data-testid="history-title">
                   {row.pinned ? "已固定 · " : ""}

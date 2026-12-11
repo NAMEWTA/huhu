@@ -88,22 +88,6 @@
     padding: 10px 8px 8px;
     letter-spacing: 0.25px;
   }
-  .notes-list-caption button {
-    padding: 0;
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 20px;
-    color: var(--muted);
-    border-radius: 4px;
-  }
-  .notes-list-caption button:hover {
-    background: var(--muted-bg);
-  }
-  .notes-star {
-    color: var(--warning-text);
-    fill: color-mix(in srgb, var(--warning) 13%, transparent);
-  }
   .notes-tag-cloud {
     display: flex;
     flex-wrap: wrap;
@@ -276,17 +260,6 @@
   }
   .notes-document-status .row {
     gap: 8px;
-  }
-  .notes-document-status button {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    color: var(--faint);
-    padding: 2px 0;
-  }
-  .notes-document-status button:hover {
-    color: var(--text);
   }
   .notes-save-dot {
     height: 4px;
@@ -519,32 +492,6 @@
     padding: 11px;
     resize: vertical;
   }
-  .notes-link-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-align: left;
-    font-size: 12px;
-    padding: 9px 8px;
-    width: 100%;
-    color: var(--muted);
-    border-radius: 6px;
-    line-height: 1.55;
-  }
-  .notes-link-row:hover {
-    color: var(--text);
-    background: var(--muted-bg);
-  }
-  .notes-link-row > span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .notes-link-row > svg:last-child {
-    color: var(--faint);
-  }
   .notes-inspector-detail {
     display: grid;
     gap: var(--space-2);
@@ -675,11 +622,6 @@
       padding: 4px 10px;
       min-height: 27px;
       gap: 5px;
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-document-status button {
-      font-size: 12px;
     }
   }
   @media (max-width: 620px) {
@@ -834,14 +776,10 @@
   .notes-reading-pane .markdown h1 {
     font-size: 27px;
   }
-  .notes-document-status,
-  .notes-document-status button {
+  .notes-document-status {
     font-size: 12px;
     min-height: 28px;
     font-variant-numeric: tabular-nums;
-  }
-  .notes-document-status button {
-    min-height: 24px;
   }
   @media (max-width: 1280px) {
     .hu-knowledge-root > .notes-note-list {
@@ -1070,9 +1008,6 @@
     flex-direction: column;
     min-block-size: 0;
   }
-  .notes-archive-swipe {
-    background: var(--panel);
-  }
   .notes-archive-rows {
     display: flex;
     flex-direction: column;
@@ -1081,9 +1016,6 @@
     border-radius: var(--radius-card);
     background: var(--panel);
     overflow: hidden;
-  }
-  .notes-archive-swipe + .notes-archive-swipe {
-    border-block-start: 1px solid var(--line);
   }
   .notes-archive-row {
     display: grid;
@@ -1095,10 +1027,6 @@
     background: transparent;
     border: 0;
     color: inherit;
-  }
-  .notes-archive-row:hover,
-  [aria-current="true"] > .notes-archive-row {
-    background: var(--muted-bg);
   }
   .notes-archive-row-name,
   .notes-archive-row-fields {
@@ -1169,8 +1097,7 @@
     min-width: 0;
     font-size: 12px;
   }
-  .notes-document-status,
-  .notes-document-status button {
+  .notes-document-status {
     font-size: 12px;
     line-height: 18px;
     min-height: 28px;
@@ -1278,15 +1205,6 @@
     align-items: center;
     gap: 6px;
   }
-  .notes-resource-actions button {
-    display: inline-flex;
-    align-items: center;
-    color: var(--muted);
-    font-size: 11px;
-  }
-  .notes-resource-actions button:hover {
-    color: var(--text);
-  }
   .notes-hidden-list {
     margin: 0;
     padding: 4px 10px 6px;
@@ -1308,10 +1226,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
-  }
-  .notes-hidden-list button {
-    color: var(--accent);
-    font-size: 11px;
   }
   .notes-resource-body {
     flex: 1;
@@ -1468,12 +1382,6 @@
     color: var(--muted);
   }
 
-  button.notes-kn-plan {
-    min-block-size: 26px;
-    border-radius: var(--radius-badge);
-    padding-block: 2px;
-  }
-
   .notes-knowledge-memory,
   .notes-kn-wiki {
     flex: 1 1 0%;
@@ -1545,36 +1453,8 @@
   }
 
   .notes-kn-search-input {
-    position: relative;
-    display: flex;
-    align-items: center;
     flex: 1 1 9rem;
     min-inline-size: min(100%, 9rem);
-  }
-
-  .notes-kn-search-input > svg {
-    position: absolute;
-    inset-inline-start: var(--space-2);
-    pointer-events: none;
-    color: var(--muted);
-  }
-
-  .notes-kn-search-input > input {
-    inline-size: 100%;
-    padding-inline-start: 28px;
-  }
-
-  .notes-kn-filter-content {
-    inline-size: min(22rem, calc(100vi - 2 * var(--space-3)));
-    overflow: auto;
-    overscroll-behavior: contain;
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--panel);
-    box-shadow: var(--shadow-popover);
   }
 
   .notes-kn-switch-row,

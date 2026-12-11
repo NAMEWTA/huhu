@@ -73,9 +73,11 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
         </span>
       </label>
       <footer className="hu-dashboard-catalog-actions">
-        <Button id={triggerId} icon={RotateCw} className="hu-dashboard-flip-trigger" aria-pressed={flipped} aria-label={`查看 ${definition.title} 的参数`} onClick={() => setFlipped((current) => !current)}>
-          参数
-        </Button>
+        <span className="hu-dashboard-flip-trigger" aria-label={`查看 ${definition.title} 的参数`} role="group">
+          <Button id={triggerId} icon={RotateCw} aria-pressed={flipped} aria-label={`查看 ${definition.title} 的参数`} onClick={() => setFlipped((current) => !current)}>
+            参数
+          </Button>
+        </span>
         {available &&
           hidden.map((instance, index) => {
             const label = `恢复隐藏卡片 ${instance.title || definition.title}${hidden.length > 1 ? `（${index + 1}）` : ""}`;

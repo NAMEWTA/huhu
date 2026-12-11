@@ -162,18 +162,6 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  .hu-mail-search-trigger {
-    flex: 1;
-    min-inline-size: 0;
-    justify-content: flex-start;
-  }
-
-  .hu-mail-search-trigger span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   /* 窄栏优先保留搜索文字与写信入口。 */
   .hu-mail-conversation-list {
     container: mail-list / inline-size;
@@ -184,7 +172,7 @@
   }
 
   @container mail-list (max-width: 300px) {
-    .hu-mail-search-trigger kbd {
+    .hu-mail-search-shortcut {
       display: none;
     }
   }
@@ -198,14 +186,10 @@
     min-block-size: 12rem;
   }
 
-  .hu-mail-search-trigger kbd {
+  .hu-mail-search-shortcut {
     margin-inline-start: auto;
     color: var(--muted);
     font-size: 0.6875rem;
-  }
-
-  .hu-mail-search-trigger > svg {
-    flex: none;
   }
 
   .hu-mail-reading-switch .hu-mail-reader {
@@ -336,18 +320,6 @@
     overflow-wrap: anywhere;
   }
 
-  .hu-mail-list > button {
-    justify-content: flex-start;
-    min-height: 32px;
-    text-align: start;
-    white-space: normal;
-  }
-
-  .hu-mail-list > button[aria-pressed="true"] {
-    background: var(--sidebar);
-    border-color: var(--accent);
-  }
-
   .hu-mail-provider,
   .hu-mail-provider-accounts:not([hidden]) {
     display: grid;
@@ -355,31 +327,9 @@
     min-width: 0;
   }
 
-  .hu-mail-provider > button {
-    justify-content: flex-start;
-    text-align: start;
-    white-space: normal;
-  }
-
   .hu-mail-folder-list {
     display: grid;
     margin-inline-start: var(--space-3);
-  }
-
-  .hu-mail-folder-list > button {
-    justify-content: flex-start;
-    min-inline-size: 0;
-    text-align: start;
-  }
-
-  .hu-mail-folder-list > button[aria-current] {
-    background: var(--accent-soft);
-  }
-
-  .hu-mail-folder-list > button span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .hu-mail-account-row {
@@ -391,29 +341,6 @@
     min-width: 0;
     border: 1px solid transparent;
     border-radius: var(--radius-control);
-  }
-
-  .hu-mail-account-row[data-selected="true"] {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-  }
-
-  .hu-mail-account-select {
-    min-width: 0;
-    justify-content: flex-start;
-    text-align: start;
-    white-space: normal;
-  }
-
-  .hu-mail-account-select > svg {
-    flex: none;
-  }
-
-  .hu-mail-account-select > span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hu-mail-account-description {
@@ -482,21 +409,6 @@
     min-block-size: 24px;
   }
 
-  .hu-mail-pane-separator::before {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-start: calc(50% - 1px);
-    inline-size: 2px;
-    border-radius: 2px;
-    background: var(--line);
-    pointer-events: none;
-    content: "";
-  }
-
-  .hu-mail-pane-separator:is(:hover, :focus-within)::before {
-    background: var(--accent);
-  }
-
   .hu-mail-conversation-rows {
     padding: 0;
     margin: 0;
@@ -515,14 +427,6 @@
     inline-size: 100%;
     min-block-size: 3.5rem;
     padding: var(--space-2) var(--space-3);
-  }
-
-  .hu-mail-conversation-item:hover {
-    background: var(--sidebar);
-  }
-
-  .hu-mail-conversation-item:has(> [aria-current="true"]) {
-    background: var(--accent-soft);
   }
 
   .hu-mail-avatar {
@@ -978,7 +882,7 @@
   }
 
   @container mail (width < 700px) {
-    .hu-mail-search-trigger kbd {
+    .hu-mail-search-shortcut {
       display: none;
     }
   }

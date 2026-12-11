@@ -507,7 +507,6 @@ export function TaskEditor({
             {tag}
             <IconButton
               icon={X}
-              size={11}
               controlSize="micro"
               label={t.editor.removeTag(tag)}
               onClick={() =>
@@ -680,9 +679,11 @@ export function TaskEditor({
             }}
           />
           {host()?.pickOpenPath ? (
-            <Button className="tasks-pick-directory" icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
-              {t.editor.pickDir}
-            </Button>
+            <span className="tasks-pick-directory">
+              <Button icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
+                {t.editor.pickDir}
+              </Button>
+            </span>
           ) : null}
           {newSession && model && model.efforts.length > 0 ? (
             <Field label={t.editor.effort}>
@@ -853,7 +854,7 @@ export function TaskEditor({
       dismissOnBackdrop
       {...(onClosed && { onClosed })}
       compact
-      className="tasks-form-dialog tasks-editor"
+      layout="small-form"
       testId="task-editor"
       title={t.editor.newTitle}
       initialFocusRef={titleInput}
@@ -871,7 +872,7 @@ export function TaskEditor({
           </Button>
         </>
       )}
-      main={fields}
+      main={<div className="tasks-editor">{fields}</div>}
     />
   );
 }

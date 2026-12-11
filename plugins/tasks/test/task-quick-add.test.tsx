@@ -155,11 +155,13 @@ test("Plus 是非提交的「新建任务」按钮，快速请求在途时不能
     send().click();
   });
   expect(send().disabled).toBe(true);
+  expect(send().getAttribute("aria-busy")).toBe("true");
   expect(plus.disabled).toBe(true);
   await act(async () => plus.click());
   expect(onDetailed).not.toHaveBeenCalled();
   expect(fixture.call).toHaveBeenCalledOnce();
   await act(async () => response.resolve(makeTask("new")));
+  expect(send().getAttribute("aria-busy")).toBe("false");
 });
 
 test("创建失败：输入、目标和同一个意图键都保留，重试不重复创建，成功后才清空", async () => {

@@ -342,3 +342,12 @@
     min-block-size: var(--control-hit-size);
   }
 }
+
+.hu-tabstrip[data-appearance="workspace"] {
+  --hu-tab-height: max(38px, var(--control-h));
+}
+@media (pointer: coarse) {
+  .hu-tabstrip[data-appearance="workspace"] {
+    padding-block: var(--space-2);
+  }
+}

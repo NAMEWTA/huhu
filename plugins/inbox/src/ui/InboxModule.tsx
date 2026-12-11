@@ -1,4 +1,4 @@
-import { ContentButton } from "@huhu/ui/controls";
+import { ContentButton, EntryForm, EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { SystemDeleteDialog } from "@huhu/workbench";
 import type { TaskAttention } from "@huhu/contracts";
@@ -7,6 +7,7 @@ import type { RichEditorPort } from "@huhu/editor/rich";
 import { codeRanges, inCodeRange } from "@huhu/vault/markdown";
 import {
   ActionMenu,
+  SelectionCheckbox,
   Badge,
   Banner,
   Button,
@@ -113,6 +114,7 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
             <li key={`${task.taskId}:${task.questionId ?? task.runId ?? ""}`}>
               <Button
                 variant="ghost"
+                layout="item"
                 onClick={() => {
                   requestOpenTask(task.taskId, task.runId ? { runId: task.runId, questionId: task.questionId } : undefined);
                   onNavigate?.("tasks");
@@ -127,6 +129,7 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
             <li key={operationId}>
               <Button
                 variant="ghost"
+                layout="item"
                 onClick={() => {
                   requestOpenMailDelivery({ vaultId: engine.vaultId, operationId });
                   onNavigate?.("mail");
@@ -164,11 +167,13 @@ interface CaptureListRowProps {
 const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, position, total, onSelect, onCheck, onDelete, onCollapsed }: CaptureListRowProps) {
   return (
     <SwipeActionRow
-      className={`inbox-knowledge-inbox-row ${controlMotion.highlight}`}
+      variant="marked"
+      returnFocus="trigger"
+      data-capture-row=""
       role="listitem"
       aria-posinset={position}
       aria-setsize={total}
-      data-selected={selected ? "" : undefined}
+      selected={selected}
       label={item.title}
       disabled={readOnly}
       disabledReason="当前 Vault 为只读"
@@ -177,7 +182,7 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
       onDelete={(invoker) => onDelete(item, invoker)}
     >
       <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}>
-        <input type="checkbox" aria-label={`选择收集记录 ${item.title}`} checked={checked} onChange={(event) => onCheck(item.id, event.currentTarget.checked)} />
+        <SelectionCheckbox variant="native" label={`选择收集记录 ${item.title}`} checked={checked} onChange={(value) => onCheck(item.id, value)} />
         <ContentButton variant="preview" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
           <div className="inbox-knowledge-inbox-item-meta">
             <span>{sourceLabel(item.source)}</span>
@@ -236,7 +241,7 @@ const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds
       windowed={rows.length > 64}
       estimatedRowHeight={110}
       scrollSelector=".hu-resource-list"
-      rowSelector=".inbox-knowledge-inbox-row"
+      rowSelector="[data-capture-row]"
       groupClassName="inbox-capture-block"
       renderBatch={({ start, end }) =>
         rows
@@ -563,7 +568,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   }, []);
   const deleteRow = useCallback(
     (item: Capture, invoker: HTMLElement) => {
-      deleteReturnFocus.current = invoker.closest(".hu-swipe-row")?.querySelector<HTMLElement>(".hu-swipe-row-more") ?? invoker;
+      deleteReturnFocus.current = invoker;
       rememberOrigin(item.id, listState.current.items);
       openDialog({ kind: "delete", item });
     },
@@ -812,8 +817,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                   </>
                 ) : null}
               </div>
-              <form
-                className="inbox-quick-capture"
+              <EntryForm
                 onSubmit={(event) => {
                   event.preventDefault();
                   const body = draft.trim();
@@ -830,7 +834,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 }}
               >
                 <Sparkles size={15} aria-hidden />
-                <input
+                <EntryInput
                   ref={quickInput}
                   aria-label="快速捕获想法"
                   placeholder={t.placeholder}
@@ -848,7 +852,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                   }}
                 />
                 <Button type="submit" data-control-hit-box="" variant="primary" aria-label="收集" title="收集" icon={ArrowRight} loading={busy} disabled={readOnly || !draft.trim()} />
-              </form>
+              </EntryForm>
               <Button
                 variant="ghost"
                 controlSize="compact"
@@ -867,7 +871,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
             </header>
             <SwipeCategoryBar<Status>
               animateCounts
-              className="inbox-knowledge-inbox-categories"
+
               label="收集状态"
               value={status}
               onChange={(s) => {
@@ -1355,7 +1359,7 @@ function EditDialog({
       open={open}
       busy={saving}
       compact={!item}
-      {...(item ? { description: "先把想法放进来，稍后再决定它应该去哪里。" } : { className: "inbox-create-dialog" })}
+      {...(item && { description: "先把想法放进来，稍后再决定它应该去哪里。" })}
       dismissOnBackdrop={!item}
       initialFocusRef={titleRef}
       error={validation ?? failure ?? error}
@@ -1394,7 +1398,7 @@ function EditDialog({
         </>
       }
     >
-      <div className="hu-form-body">
+      <div className={item ? "hu-form-body" : "hu-form-body inbox-create-dialog"}>
         <Field label="标题" htmlFor={`${fieldId}-title`}>
           <input
             ref={titleRef}
@@ -1443,7 +1447,7 @@ function FilterDialog({ open, source, sources, onApply, onClose }: { open: boole
       }}
       main={
         <Field label="来源" htmlFor={selectId}>
-          <Select ref={selectRef} id={selectId} name="source" className="inbox-dialog-source" value={value} onChange={(e) => setValue(e.target.value)}>
+          <Select ref={selectRef} id={selectId} name="source" value={value} onChange={(e) => setValue(e.target.value)}>
             <option value="">全部来源</option>
             {sources.map((s) => (
               <option key={s} value={s}>

@@ -714,7 +714,6 @@ export function HostEditorDialog({
         {...(presentation ?? { open: true })}
         title={editing ? "编辑主机" : "新建主机"}
         dismissOnBackdrop={!editing}
-        className="ssh-host-editor"
         {...(routeMode !== "address" && { initialFocusRef: routeControl })}
         testId="ssh-host-dialog"
         onClose={close}

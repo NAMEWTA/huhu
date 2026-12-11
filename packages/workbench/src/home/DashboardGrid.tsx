@@ -175,7 +175,7 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
         active.cancelled = true;
         onCancel();
       }
-    } else if (!interactive || !(event.target instanceof browser.Element) || !event.target.closest(".hu-dashboard-drag")) {
+    } else if (!interactive || !(event.target instanceof browser.Element) || !event.target.closest("[data-dashboard-drag]")) {
       return;
     }
     // A cancelled touch never emits touchend. Also release drags interrupted before the start threshold.
@@ -193,7 +193,7 @@ const DashboardGridContent = memo(function DashboardGridContent({ width, narrow,
         positionStrategy={narrow ? flow : transformStrategy}
         constraints={constraints}
         compactor={compactor}
-        dragConfig={{ enabled: interactive, handle: ".hu-dashboard-drag", allowMobileScroll: true }}
+        dragConfig={{ enabled: interactive, handle: "[data-dashboard-drag]", allowMobileScroll: true }}
         resizeConfig={{ enabled: interactive, handles: ["se"] }}
         onDragStart={(_layout, _old, item, _placeholder, event) => begin("move", item, event)}
         onResizeStart={(_layout, _old, item, _placeholder, event) => begin("resize", item, event)}

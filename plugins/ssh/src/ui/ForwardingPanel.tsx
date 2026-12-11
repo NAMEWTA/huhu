@@ -116,7 +116,7 @@ function RuleEditor({
     <Dialog
       {...(presentation ?? { open: true })}
       compact
-      className="ssh-form-dialog"
+      layout="large-form"
       title={previous ? "编辑转发规则" : "新建转发规则"}
       dismissOnBackdrop={!previous}
       busy={busy}

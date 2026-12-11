@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ElementType, type ReactElement, type ReactNode } from "react";
+import { Plus, SquareCheck } from "lucide-react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import * as RovingFocus from "@radix-ui/react-roving-focus";
 import * as Switch from "@radix-ui/react-switch";
@@ -65,21 +66,7 @@ export interface SegmentedItem {
 }
 
 /** Radix owns arrow/Home/End roving focus; Enter/Space activates the focused option. */
-export function ChoiceSegmented({
-  items,
-  value,
-  onChange,
-  className = "",
-  label = "视图选项",
-  appearance,
-}: {
-  items: SegmentedItem[];
-  value: string;
-  onChange: (id: string) => void;
-  className?: string;
-  label?: string;
-  appearance?: "underline";
-}) {
+export function ChoiceSegmented({ items, value, onChange, label = "视图选项", appearance }: { items: SegmentedItem[]; value: string; onChange: (id: string) => void; label?: string; appearance?: "underline" | "navigation" | "stretch" }) {
   const root = useRef<HTMLDivElement>(null);
   const paneActive = useCrossfadePaneActive();
   const [ready, setReady] = useState(false);
@@ -129,7 +116,8 @@ export function ChoiceSegmented({
     <RovingFocus.Root orientation="horizontal" loop asChild>
       <div
         ref={root}
-        className={`hu-segmented ${appearance === "underline" ? "hu-segmented-underline" : "hu-segmented-alt hu-control-group"} ${className}`.trimEnd()}
+        className={`hu-segmented ${appearance === "underline" ? "hu-segmented-underline" : "hu-segmented-alt hu-control-group"}${appearance === "navigation" ? " hu-module-local-tabs" : ""}`}
+        data-segment-layout={appearance}
         role="tablist"
         aria-label={label}
         data-measured={measured ? "true" : undefined}
@@ -167,5 +155,46 @@ export function ChoiceSwitch({ checked, onChange, label, disabled = false }: { c
     >
       <Switch.Thumb />
     </Switch.Root>
+  );
+}
+
+export function RadioChoice({
+  name,
+  label,
+  value,
+  selected,
+  onSelect,
+  disabled,
+  variant,
+  style: _style,
+  className: _className,
+  ...data
+}: {
+  name: string;
+  label: ReactNode;
+  value: string;
+  selected: string;
+  onSelect(value: string): void;
+  disabled?: boolean;
+  variant?: "card";
+  style?: never;
+  className?: never;
+  [attribute: `data-${string}`]: string | undefined;
+}) {
+  return (
+    <label {...data} className="hu-radio-choice" data-choice={variant}>
+      <input type="radio" disabled={disabled} name={name} value={value} checked={value === selected} onChange={() => onSelect(value)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function SelectionCheckbox({ label, checked, disabled, onChange, variant }: { label: string; checked: boolean; disabled?: boolean; onChange(checked: boolean): void; variant?: "native" }) {
+  if (variant === "native") return <input className="hu-native-selection" type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(event) => onChange(event.currentTarget.checked)} />;
+  return (
+    <label className="hu-selection-checkbox">
+      <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(event) => onChange(event.currentTarget.checked)} />
+      {checked ? <SquareCheck size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
+    </label>
   );
 }

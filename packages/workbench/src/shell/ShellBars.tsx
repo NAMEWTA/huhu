@@ -43,7 +43,11 @@ export function ThemeToggle() {
       setPreview(null);
     }
   }
-  return <IconButton icon={dark ? Sun : Moon} label="切换明暗主题" data-testid="theme-toggle" className="shell-theme-toggle" disabled={preview !== null} onClick={() => void toggle()} />;
+  return (
+    <span className="shell-theme-toggle">
+      <IconButton icon={dark ? Sun : Moon} label="切换明暗主题" data-testid="theme-toggle" disabled={preview !== null} onClick={() => void toggle()} />
+    </span>
+  );
 }
 
 /** 底部状态栏（原型 status-bar）：Vault 状态 / 插件数 / MCP 开关 / 命令面板 / 快捷键。 */

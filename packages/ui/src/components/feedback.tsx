@@ -27,7 +27,6 @@ export function CopyFeedbackButton({
   disabled,
   successMessage,
   errorMessage = "复制失败，可重试",
-  className = "",
   rowAction,
 }: {
   label: string;
@@ -35,7 +34,6 @@ export function CopyFeedbackButton({
   disabled?: boolean;
   successMessage?: string;
   errorMessage?: string | ((cause: unknown) => string);
-  className?: string;
   rowAction?: IconButtonProps["rowAction"];
 } & ({ value: string | (() => string); writeText?: ClipboardWriter | undefined; onCopy?: never } | { value?: never; writeText?: never; onCopy(): void | boolean | Promise<void | boolean> })) {
   const [status, setStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
@@ -84,7 +82,7 @@ export function CopyFeedbackButton({
   };
   const showStatus = status === "error" || (status === "success" && successMessage !== undefined);
   return (
-    <div className={`hu-copy-feedback ${className}`.trimEnd()} data-status={status} data-local-feedback={text !== undefined || successMessage !== undefined || undefined}>
+    <div className="hu-copy-feedback" data-status={status} data-local-feedback={text !== undefined || successMessage !== undefined || undefined}>
       {text === undefined ? (
         <IconButton {...button} {...(rowAction && { rowAction })} controlSize="micro" label={label} />
       ) : (

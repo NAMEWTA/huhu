@@ -244,13 +244,6 @@
     margin-block: 0 12px;
   }
 
-  .hu-dashboard-canvas:not([data-dashboard-narrow]) .hu-dashboard-drag {
-    cursor: grab;
-    touch-action: none;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-
   .hu-dashboard-grid .react-grid-item > .react-resizable-handle {
     touch-action: none;
     opacity: 1;

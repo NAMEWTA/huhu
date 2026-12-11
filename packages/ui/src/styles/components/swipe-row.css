@@ -71,7 +71,7 @@
   cursor: not-allowed;
 }
 .hu-swipe-row-delete:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: var(--focus-width) solid var(--danger-fg);
   outline-offset: -3px;
 }
 .hu-swipe-row-delete-label {
@@ -106,5 +106,67 @@
 @media (prefers-reduced-motion: no-preference) {
   :where(:root:not([data-motion="reduced"])) .hu-swipe-row[data-armed] .hu-swipe-row-lead > svg {
     scale: 1.12;
+  }
+}
+
+.hu-swipe-row[data-swipe-variant]:not([data-swipe-variant="plain"], [data-swipe-variant="rail"]) {
+  background: var(--panel);
+}
+.hu-swipe-row[data-swipe-variant="divided"] {
+  border-block-start: 1px solid var(--line);
+}
+.hu-swipe-row[data-swipe-variant="marked"] {
+  border-block-end: 1px solid var(--line);
+}
+.hu-swipe-row[data-swipe-variant="marked"] .hu-swipe-row-scroller {
+  background: inherit;
+}
+.hu-swipe-row[data-swipe-variant="marked"] .hu-swipe-row-face {
+  border-inline-start: 3px solid transparent;
+}
+.hu-swipe-row[data-swipe-variant="marked"][data-selected] .hu-swipe-row-face {
+  border-inline-start-color: var(--accent);
+}
+.hu-swipe-row[data-swipe-variant="marked"] .hu-swipe-row-delete {
+  flex-basis: 78px;
+}
+.hu-swipe-row[data-swipe-variant="marked"] .hu-swipe-row-delete-name {
+  display: none;
+}
+.hu-swipe-row[data-swipe-variant="marked"][data-selected] {
+  background: var(--accent-soft);
+}
+.hu-swipe-row[data-swipe-variant="list"][data-selected] {
+  background: var(--selection);
+}
+.hu-swipe-row[data-swipe-variant="rail"][data-selected] {
+  background: color-mix(in srgb, var(--selection), transparent 30%);
+}
+@media (hover: hover) {
+  .hu-swipe-row:is([data-swipe-variant="marked"], [data-swipe-variant="list"]):hover:not([data-selected]) {
+    background: var(--muted-bg);
+  }
+  .hu-swipe-row[data-swipe-variant="rail"]:hover:not([data-selected]) {
+    background: color-mix(in srgb, var(--muted-bg), transparent 40%);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .hu-swipe-row[data-more-action="inset"] .hu-swipe-row-face {
+    position: relative;
+  }
+  .hu-swipe-row[data-more-action="inset"] .hu-swipe-row-more {
+    position: absolute;
+    inset-inline-end: var(--space-8);
+    margin: 0;
+  }
+  .hu-swipe-row:not([data-more-action="always"], :hover, :focus-within, [data-open]) .hu-swipe-row-more {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (pointer: coarse) {
+  .hu-swipe-row-more {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
   }
 }

@@ -24,7 +24,10 @@ export function placeAnchoredPopover(anchor: Rect, size: Size, view: Rect, align
   return { left, top };
 }
 
-export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange"> {
+export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "onChange" | "style" | "className" | "dangerouslySetInnerHTML"> {
+  style?: never;
+  className?: never;
+  variant?: "menu" | "context" | "options" | "calendar" | "tabs" | "search" | "field" | "filter" | "panel" | "list";
   anchor: HTMLElement | null;
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -39,6 +42,19 @@ export interface AnchoredPopoverProps extends Omit<HTMLAttributes<HTMLDivElement
   returnFocus?: HTMLElement | null;
   surfaceRef?: Ref<HTMLDivElement>;
 }
+
+const surfaces = {
+  menu: "hu-action-menu",
+  context: "hu-action-menu",
+  options: "hu-combobox-list",
+  calendar: "hu-date-popover",
+  tabs: "hu-tabstrip-popup",
+  search: "hu-search-surface",
+  field: "hu-form-surface",
+  filter: "hu-form-surface",
+  panel: "hu-form-surface",
+  list: "hu-form-surface",
+};
 
 /** Controlled nonmodal surface. Keep its anchor available until the exit finishes. */
 export function AnchoredPopover({
@@ -55,7 +71,9 @@ export function AnchoredPopover({
   dismissOnEscape = true,
   returnFocus,
   surfaceRef,
-  className = "",
+  className: _className,
+  style: _style,
+  variant,
   children,
   ...props
 }: AnchoredPopoverProps) {
@@ -250,7 +268,8 @@ export function AnchoredPopover({
               if (typeof surfaceRef === "function") surfaceRef(element);
               else if (surfaceRef) surfaceRef.current = element;
             }}
-            className={`hu-anchored-surface ${className}`.trim()}
+            className={`hu-anchored-surface ${variant ? surfaces[variant] : ""}`.trimEnd()}
+            data-surface={variant}
             tabIndex={props.tabIndex ?? -1}
           >
             {children}

@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type Ref } from "react";
+import { useRef, useState, type ComponentProps, type Ref } from "react";
 
 interface AdjustableSeparatorProps {
   ref?: Ref<HTMLDivElement>;
@@ -13,13 +13,12 @@ interface AdjustableSeparatorProps {
   onReset(): void;
   /** If supplied, pointer motion is a preview and onChange commits only on release. */
   onPreviewChange?(value: number | null): void;
-  className?: string;
-  style?: CSSProperties | undefined;
+  variant?: "pane" | "edge" | "divider";
   "data-column"?: string;
 }
 
 /** A focusable vertical splitter. Its owner supplies the pane geometry and persists width changes. */
-export function AdjustableSeparator({ label, controls, value, min, max, step, edge, onChange, onReset, onPreviewChange, className = "", ...props }: AdjustableSeparatorProps) {
+export function AdjustableSeparator({ label, controls, value, min, max, step, edge, onChange, onReset, onPreviewChange, variant = "pane", ref, "data-column": column }: AdjustableSeparatorProps) {
   const drag = useRef<{ pointer: number; x: number; start: number; width: number } | null>(null);
   const [resizing, setResizing] = useState(false);
   const direction = edge === "start" ? 1 : -1;
@@ -41,8 +40,10 @@ export function AdjustableSeparator({ label, controls, value, min, max, step, ed
 
   return (
     <div
-      {...props}
-      className={`hu-adjustable-separator ${className}`.trimEnd()}
+      ref={ref}
+      data-column={column}
+      className="hu-adjustable-separator"
+      data-separator={variant}
       role="separator"
       tabIndex={0}
       aria-label={label}
@@ -88,4 +89,33 @@ export function AdjustableSeparator({ label, controls, value, min, max, step, ed
       }}
     />
   );
+}
+
+type ResizeHandleProps = Pick<ComponentProps<"span">, "aria-controls" | "aria-disabled" | "aria-valuetext" | "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onKeyDown"> & {
+  "aria-label": string;
+  "aria-orientation": "vertical" | "horizontal";
+  "aria-valuemin": number;
+  "aria-valuemax": number;
+  "aria-valuenow": number;
+  className?: never;
+  style?: never;
+} & ({ variant: "grid"; gridColumn: string; gridRow: string } | { variant: "overlay"; bounds: { left: number; top: number; width: number; height: number } } | { variant: "column" | "panel" });
+
+/** Split layouts own their coordinate system and drag transactions. The handle owns the target and its feedback. */
+export function ResizeHandle({ className: _className, style: _style, ...props }: ResizeHandleProps) {
+  const common = { role: "separator", tabIndex: 0, className: "hu-resize-handle", "data-handle": props.variant } as const;
+  if (props.variant === "grid") {
+    const { gridColumn, gridRow, variant: _variant, ...events } = props;
+    return <span {...events} {...common} style={{ gridColumn, gridRow }} />;
+  }
+  if (props.variant === "overlay") {
+    const {
+      bounds: { left, top, width, height },
+      variant: _variant,
+      ...events
+    } = props;
+    return <span {...events} {...common} style={{ left, top, width, height }} />;
+  }
+  const { variant: _variant, ...events } = props;
+  return <span {...events} {...common} />;
 }

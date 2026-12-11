@@ -86,7 +86,7 @@ export function RailNote({ onGraph }: { onGraph(): void }) {
   return (
     <div className="tasks-rail-note" data-testid="task-rail-note">
       <span>{t.rail.dense}</span>
-      <Button variant="ghost" className="tasks-text-button" data-testid="task-rail-to-graph" onClick={onGraph}>
+      <Button variant="ghost" controlSize="compact" data-testid="task-rail-to-graph" onClick={onGraph}>
         {t.rail.toGraph}
       </Button>
     </div>

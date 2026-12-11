@@ -676,18 +676,19 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
     requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
   };
   const attachmentInspector = (
-    <Button
-      className="notes-kn-attachment-details"
-      icon={PanelRight}
-      aria-expanded={inspector}
-      aria-controls={inspector ? inspectorId : undefined}
-      onClick={(event) => {
-        if (!inspector) setInspectorTab("sources");
-        toggleInspector(event.currentTarget);
-      }}
-    >
-      文档详情
-    </Button>
+    <span className="notes-kn-attachment-details">
+      <Button
+        icon={PanelRight}
+        aria-expanded={inspector}
+        aria-controls={inspector ? inspectorId : undefined}
+        onClick={(event) => {
+          if (!inspector) setInspectorTab("sources");
+          toggleInspector(event.currentTarget);
+        }}
+      >
+        文档详情
+      </Button>
+    </span>
   );
   const detail =
     visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
@@ -821,7 +822,7 @@ export function NotesModule({ active = true, onNavigate }: ModuleProps) {
             onChange={setKnowledgeView}
           />
           {knowledgeView === "files" && writable && vault.data?.readOnly === false && (
-            <Button className="notes-kn-plan" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
+            <Button layout="pill" controlSize="compact" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
               {hasSourceSelection ? "记住所选" : "记住…"}
             </Button>
           )}

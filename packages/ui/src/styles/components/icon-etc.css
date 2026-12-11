@@ -86,3 +86,43 @@
   font-size: var(--fs-meta);
   line-height: 1.6;
 }
+
+.hu-icon-btn[data-icon-variant="primary"] {
+  background: var(--accent-strong);
+  color: var(--accent-fg);
+}
+.hu-icon-btn[data-icon-variant="drag"] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.hu-icon-btn[data-icon-variant="drag"]:active {
+  cursor: grabbing;
+}
+.hu-icon-btn[data-icon-variant="step"] {
+  min-inline-size: var(--control-hit-size);
+  min-block-size: var(--control-hit-size);
+  --control-icon-size: 10px;
+}
+.hu-icon-btn[data-icon-variant="tab-close"] {
+  --control-icon-size: 12px;
+}
+.hu-icon-btn[data-disclosure="down"] {
+  --hu-chevron-open: 180deg;
+}
+@media (any-pointer: coarse) {
+  .hu-icon-btn:is([data-disclosure], [data-icon-variant="drag"]) {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-row-actions] > [data-row-action-group] {
+    transition: opacity var(--motion-opacity-fast) var(--ease-out);
+  }
+  [data-row-actions]:not(:hover, :focus-within) > [data-row-action-group]:not(:has([aria-expanded="true"])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

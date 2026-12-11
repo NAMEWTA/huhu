@@ -146,7 +146,7 @@ export function LedgerRecurringPage({
                 </h3>
               ),
             },
-            { id: "amount", header: "金额", compact: true, className: "ledger-amount", cell: ({ rule }) => displayMoney(rule.amountMinor, rule.currency) },
+            { id: "amount", header: "金额", compact: true, format: "amount", cell: ({ rule }) => displayMoney(rule.amountMinor, rule.currency) },
             {
               id: "frequency",
               header: "频率",

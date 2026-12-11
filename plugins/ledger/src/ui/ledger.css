@@ -107,10 +107,6 @@
     min-inline-size: 0;
     gap: var(--space-2);
   }
-  .ledger-record-table .ledger-nowrap {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
   .ledger-record-actions {
     display: flex;
     align-items: center;
@@ -232,25 +228,13 @@
   .ledger-filter-chip {
     overflow-wrap: anywhere;
   }
-  .ledger-filter-popover {
-    display: grid;
-    gap: var(--space-2);
-    inline-size: min(16rem, calc(100vw - 2 * var(--space-3)));
-    overflow: auto;
-    padding: var(--space-2);
-    background: var(--panel);
-    color: var(--text);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    box-shadow: var(--shadow-popover);
-  }
-  .ledger-filter-popover fieldset {
+  .ledger-filter-options {
     min-inline-size: 0;
     padding: 0;
     border: 0;
     margin: 0;
   }
-  .ledger-filter-popover legend {
+  .ledger-filter-options legend {
     margin-block-end: var(--space-1);
     color: var(--muted);
     font-size: var(--fs-meta);

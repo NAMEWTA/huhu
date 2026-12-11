@@ -88,7 +88,7 @@ function SessionsAudit({ entries, hosts }: { entries: readonly SshAuditEntry[]; 
         rowKey={({ key }) => String(key)}
         rowTestId="ssh-audit-row"
         columns={[
-          { id: "at", header: "时间", width: 170, className: "mono", cell: ({ at }) => new Date(at).toLocaleString("zh-CN") },
+          { id: "at", header: "时间", width: 170, format: "mono", cell: ({ at }) => new Date(at).toLocaleString("zh-CN") },
           { id: "action", header: "动作", width: 140, cell: ({ action }) => action },
           { id: "host", header: "主机", width: 180, cell: ({ hostId }) => hosts.find(({ id }) => id === hostId)?.name ?? "—" },
           { id: "result", header: "结果", width: 220, cell: ({ result, detail }) => [result, detail].filter(Boolean).join(" · ") },

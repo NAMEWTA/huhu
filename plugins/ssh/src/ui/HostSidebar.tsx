@@ -145,7 +145,7 @@ export function HostSidebar({
             <Button
               variant="ghost"
               type="button"
-              className="ssh-host-select"
+              layout="item"
               aria-current={selected === host.id}
               data-autofocus={selected === host.id || undefined}
               aria-label={`${host.name} ${host.host} · ${state}`}
@@ -161,9 +161,11 @@ export function HostSidebar({
                 open(event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
               }}
             >
-              <ConnectionDot tone={tone} label={state} />
-              <strong>{host.name}</strong>
-              <code>{host.host}</code>
+              <span className="ssh-host-select">
+                <ConnectionDot tone={tone} label={state} />
+                <strong>{host.name}</strong>
+                <code>{host.host}</code>
+              </span>
             </Button>
           )}
         </ActionMenu>
@@ -176,9 +178,11 @@ export function HostSidebar({
       <div className="ssh-sidebar-head" data-control-toolbar>
         <h2>远程连接</h2>
         <IconButton icon={Zap} label="快速连接" onClick={onQuick} />
-        <IconButton icon={Plus} label="新建主机" className="ssh-add-host" onClick={() => onAction({ kind: "create" })} />
+        <IconButton icon={Plus} label="新建主机" variant="primary" onClick={() => onAction({ kind: "create" })} />
       </div>
-      <SearchBox className="ssh-host-search" value={query} onChange={search} placeholder="搜索主机、地址、备注" />
+      <span className="ssh-host-search">
+        <SearchBox value={query} onChange={search} placeholder="搜索主机、地址、备注" />
+      </span>
       <nav className="ssh-host-tree" aria-label="主机目录">
         {terms.length === 0 && recentHosts.length > 0 && (
           <section aria-label="最近">
@@ -196,7 +200,8 @@ export function HostSidebar({
               <Button
                 variant="ghost"
                 type="button"
-                className={`ssh-group-head ${controlMotion.highlight}`}
+                layout="item"
+                controlSize="compact"
                 aria-expanded={expanded}
                 onClick={() =>
                   setCollapsed((current) => {
@@ -221,9 +226,11 @@ export function HostSidebar({
             <ul>
               {temporary.map(({ id, name, selected, activate }) => (
                 <li className="ssh-host-row" key={id} data-selected={selected}>
-                  <Button variant="ghost" type="button" className="ssh-host-select" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
-                    <ConnectionDot tone="idle" />
-                    <strong>{name}</strong>
+                  <Button variant="ghost" type="button" layout="item" aria-current={selected} data-autofocus={selected || undefined} onClick={activate}>
+                    <span className="ssh-host-select">
+                      <ConnectionDot tone="idle" />
+                      <strong>{name}</strong>
+                    </span>
                   </Button>
                 </li>
               ))}

@@ -128,7 +128,7 @@ function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl
         }}
       />
       {menu && (
-        <ContextMenu anchor={menu.anchor} point={menu.point} open={menuOpen && props.visible !== false && !props.paused} onOpenChange={setMenuOpen} onClosed={() => setMenu(undefined)} aria-label="终端操作" className="hu-action-menu">
+        <ContextMenu anchor={menu.anchor} point={menu.point} open={menuOpen && props.visible !== false && !props.paused} onOpenChange={setMenuOpen} onClosed={() => setMenu(undefined)} aria-label="终端操作">
           <Button
             variant="ghost"
             role="menuitem"

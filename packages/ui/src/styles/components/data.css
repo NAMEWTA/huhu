@@ -113,7 +113,7 @@
   width: 1%;
 }
 .hu-data-table tbody tr:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 .hu-data-table tbody tr[data-selected] {
@@ -193,4 +193,17 @@
 }
 .hu-col-resizer:focus-visible {
   outline-offset: -2px;
+}
+
+.hu-data-table td[data-cell-format="mono"] {
+  font-family: var(--font-mono);
+}
+.hu-data-table td[data-cell-format="amount"] {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.hu-data-table td[data-cell-format="nowrap"] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

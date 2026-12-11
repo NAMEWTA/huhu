@@ -452,7 +452,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                 {list.map(({ item, hit, hitIndex }) => (
                   <SwipeActionRow
                     key={item.entryId}
-                    className="safe-swipe-row"
+                    variant="divided"
                     label={item.name}
                     testId="safe-entry-row"
                     collapsing={leaving?.kind === "entry" && leaving.row.entryId === item.entryId}
@@ -460,13 +460,12 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                     onDelete={() => confirmRemove({ kind: "entry", entry: item })}
                   >
                     <Button
-                      variant="ghost"
                       ref={(node) => {
                         if (node) rows.current.set(item.entryId, node);
                         else rows.current.delete(item.entryId);
                       }}
                       type="button"
-                      className={`safe-secret-row ${item.entryId === entry?.entryId ? "active" : ""}`}
+                      layout="preview"
                       aria-current={item.entryId === entry?.entryId || undefined}
                       data-testid="safe-item"
                       onClick={() => {
@@ -534,7 +533,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                             {shownAccounts.map((item, index) => (
                               <li key={item.accountId}>
                                 <SwipeActionRow
-                                  className="safe-swipe-row"
+                                  variant="divided"
                                   label={item.account}
                                   testId="safe-account-swipe-row"
                                   collapsing={leaving?.kind === "account" && leaving.row.accountId === item.accountId}
@@ -542,9 +541,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                   onDelete={() => confirmRemove({ kind: "account", entry, account: item })}
                                 >
                                   <Button
-                                    variant="ghost"
                                     type="button"
-                                    className="safe-account-row"
+                                    layout="choice"
                                     {...(item.accountId === account?.accountId ? { ref: selectedAccount } : {})}
                                     aria-pressed={item.accountId === account?.accountId}
                                     data-testid="safe-account-row"

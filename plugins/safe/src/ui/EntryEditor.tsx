@@ -233,7 +233,7 @@ export function EntryEditor({
       {...(presentation ?? { open: true })}
       compact={base.kind === "create"}
       wide={base.kind !== "create"}
-      {...(base.kind === "create" && { className: "safe-entry-create-dialog" })}
+      {...(base.kind === "create" && { layout: "form" as const })}
       title={confirm === "discard" ? "放弃本次编辑？" : confirm === "reload" ? "重读当前版本？" : title}
       onClose={requestClose}
       testId="safe-item-dialog"
@@ -259,7 +259,7 @@ export function EntryEditor({
         )
       }
     >
-      <div ref={root}>
+      <div ref={root} className={base.kind === "create" ? "safe-editor-create" : undefined}>
         {confirm ? (
           <p id={`${formId}-confirm`}>{confirm === "discard" ? "本次编辑尚未确认保存。" : "当前保存的内容会替换表单中的字段。"}</p>
         ) : (
@@ -354,18 +354,19 @@ export function EntryEditor({
                 </fieldset>
               ))}
               {base.kind === "create" ? (
-                <Button
-                  icon={Plus}
-                  variant="ghost"
-                  className="safe-editor-add-account"
-                  onClick={() => {
-                    const key = nextAccountKey.current++;
-                    focusNew.current = key;
-                    update({ ...fields, accounts: [...fields.accounts, blankAccount(key)] });
-                  }}
-                >
-                  再添加一个账号
-                </Button>
+                <span className="safe-editor-add-account">
+                  <Button
+                    icon={Plus}
+                    variant="ghost"
+                    onClick={() => {
+                      const key = nextAccountKey.current++;
+                      focusNew.current = key;
+                      update({ ...fields, accounts: [...fields.accounts, blankAccount(key)] });
+                    }}
+                  >
+                    再添加一个账号
+                  </Button>
+                </span>
               ) : null}
             </fieldset>
             <p ref={status} tabIndex={-1} role={feedback && feedback !== "verified" ? "alert" : "status"} className={feedback && feedback !== "verified" ? "hu-field-error" : undefined}>

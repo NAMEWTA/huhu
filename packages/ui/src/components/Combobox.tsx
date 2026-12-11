@@ -57,7 +57,6 @@ export function Combobox({ label, value, onChange, options, placeholder, allowCu
     <>
       <input
         ref={input}
-
         role="combobox"
         aria-label={label}
         aria-expanded={open}
@@ -102,7 +101,7 @@ export function Combobox({ label, value, onChange, options, placeholder, allowCu
         }}
         matchAnchor
         autoFocus={false}
-        className="hu-combobox-list"
+        variant="options"
         surfaceRef={popup}
       >
         <ul id={`${id}-list`} role="listbox" aria-label={label}>

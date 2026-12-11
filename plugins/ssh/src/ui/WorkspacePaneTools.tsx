@@ -111,7 +111,8 @@ export function WorkspacePaneTools({
           <IconButton
             icon={GripHorizontal}
             label={`移至分栏${dockName[other]}`}
-            className="ssh-pane-toolbar-handle"
+            variant="drag"
+            controlSize={size === "medium" || size === "large" ? size : "standard"}
             data-tool="move"
             data-pane-layout-control
             tabIndex={nativeFocusGroup ? undefined : focused === "move" ? 0 : -1}
@@ -159,7 +160,13 @@ export function WorkspacePaneTools({
         )}
         <div className="ssh-workspace-controls" role="group" aria-label="分栏工具">
           {actions.map((tool) => (
-            <Button key={tool} data-tool={tool} tabIndex={nativeFocusGroup ? undefined : focusTarget === tool ? 0 : -1} onClick={tool === "files" ? onFiles : onMonitor}>
+            <Button
+              key={tool}
+              controlSize={size === "medium" || size === "large" ? size : "standard"}
+              data-tool={tool}
+              tabIndex={nativeFocusGroup ? undefined : focusTarget === tool ? 0 : -1}
+              onClick={tool === "files" ? onFiles : onMonitor}
+            >
               {tool === "files" ? "分栏文件" : "分栏监控"}
             </Button>
           ))}

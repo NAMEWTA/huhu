@@ -407,7 +407,7 @@ test("完成回执与读取先到时，原任务行保留至收行动画结束",
   fixture.engine.call.mockReturnValueOnce(receipt.promise);
   render();
   const original = row(task.id);
-  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  const shell = original.closest<HTMLElement>("[data-swipe-variant]")!;
   await click(circle(task.id));
   expect(circle(task.id).dataset.status).toBe("completed");
   await act(() => vi.advanceTimersByTimeAsync(5000));
@@ -676,7 +676,7 @@ const openFolder = async (id: string) => {
   await settle();
 };
 const openMenu = async (action: string, treeId?: string) => {
-  await click(treeId ? folderLine(treeId).querySelector<HTMLElement>(".tasks-folder-more")! : get("task-folder-menu-open"));
+  await click(treeId ? folderLine(treeId).querySelector<HTMLElement>("[data-folder-menu]")! : get("task-folder-menu-open"));
   const menu = document.querySelector<HTMLElement>('[data-testid="task-folder-menu"]')!;
   await click(button(action, menu));
   expect(menu.isConnected).toBe(false);
@@ -1462,7 +1462,7 @@ test("行删除事件先于回执，原位保留至收缩结束后交接焦点",
   fixture.tasks = [makeTask("before", { order: 1 }), makeTask("origin", { order: 2 }), makeTask("after", { order: 3 })];
   render();
   const original = row("origin");
-  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  const shell = original.closest<HTMLElement>("[data-swipe-variant]")!;
   const deleteButton = shell.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!;
   deleteButton.focus();
   await click(deleteButton);
@@ -1765,7 +1765,7 @@ test("完成前置的回执后仍显示原投影，权威列表到齐才一起�
   ];
   await act(async () => refresh.resolve());
   render();
-  expect(row("first")?.closest(".tasks-swipe")?.hasAttribute("data-collapsing")).toBe(true);
+  expect(row("first")?.closest("[data-swipe-variant]")?.hasAttribute("data-collapsing")).toBe(true);
   await act(() => vi.advanceTimersByTimeAsync(0));
   await settle();
   expect(row("first")).toBeNull();
@@ -1779,7 +1779,7 @@ test.each(["cancel", "refuse", "error"] as const)("取消、拒收或失败（%s
   else fixture.engine.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Tasks/keep.md", token: "token", revision: "version" });
   render();
   const original = row("keep");
-  const shell = original.closest<HTMLElement>(".tasks-swipe")!;
+  const shell = original.closest<HTMLElement>("[data-swipe-variant]")!;
   await click(shell.querySelector<HTMLButtonElement>(".hu-swipe-row-delete")!);
   const dialog = get("task-row-delete-dialog");
   if (entry !== "cancel") await click(button("移到系统回收站", dialog));

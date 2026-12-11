@@ -23,7 +23,6 @@ export function FloatingMenu({
   icon = MoreVertical,
   align = "end",
   disabled = false,
-  className = "",
   testId,
   rowAction,
 }: {
@@ -32,7 +31,6 @@ export function FloatingMenu({
   icon?: LucideIcon;
   align?: "start" | "end";
   disabled?: boolean;
-  className?: string;
   testId?: string;
   rowAction?: "on-interaction";
 }) {
@@ -49,9 +47,7 @@ export function FloatingMenu({
         ref={trigger}
         icon={icon}
         label={label}
-        size={16}
         controlSize="compact"
-        className={className}
         {...(rowAction && { rowAction })}
         aria-haspopup="menu"
         aria-expanded={open && !disabled}
@@ -77,7 +73,6 @@ export function FloatingMenu({
         open={open && !disabled}
         onOpenChange={setOpen}
         surfaceRef={menu}
-        className="hu-action-menu ssh-floating-menu"
         aria-label={label}
         onClosed={() => {
           const run = afterClose.current;

@@ -1,4 +1,5 @@
-import { type DialogPresentation, Button, FormDialog, Select, requestDialogClose } from "@huhu/ui";
+import { EntryInput } from "@huhu/ui/controls";
+import { type DialogPresentation, Button, FormDialog, RadioChoice, Select, requestDialogClose } from "@huhu/ui";
 import { host, scoreText, useCapability } from "@huhu/workbench";
 import { BookOpen, Search } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -154,7 +155,7 @@ export function LaunchMenu({
     <FormDialog
       {...(presentation ?? { open: true })}
       compact
-      className="homecli-launch-dialog"
+
       title="新建会话"
       returnFocusRef={invoker}
       testId="launch-menu"
@@ -212,22 +213,50 @@ export function LaunchMenu({
               {orderedAgents.map((agent) => {
                 const reason = !isEnabled(settings, agent.id) ? "已停用" : !installed.has(agent.id) ? (remoteScope && targetCli.isPending ? "探测中" : unavailable ? "无法探测" : "未安装") : "";
                 return (
-                  <label key={agent.id} data-testid="launch-agent" data-agent={agent.id}>
-                    <input type="radio" name="provider" value={agent.id} checked={provider === agent.id} disabled={!!reason} onChange={() => chooseProgram(agent.id)} />
-                    <AgentIcon id={agent.id} /> {agent.id === "agy" ? "Antigravity CLI" : agent.displayName}
-                    {reason && <small> · {reason}</small>}
-                  </label>
+                  <RadioChoice
+                    key={agent.id}
+                    variant="card"
+                    data-testid="launch-agent"
+                    data-agent={agent.id}
+                    name="provider"
+                    value={agent.id}
+                    selected={provider}
+                    disabled={!!reason}
+                    onSelect={chooseProgram}
+                    label={
+                      <>
+                        <AgentIcon id={agent.id} /> {agent.id === "agy" ? "Antigravity CLI" : agent.displayName}
+                        {reason && <small> · {reason}</small>}
+                      </>
+                    }
+                  />
                 );
               })}
-              <label>
-                <input type="radio" name="provider" value="shell" checked={provider === "shell"} onChange={() => chooseProgram("shell")} />
-                <AgentIcon id="shell" /> Shell
-              </label>
+              <RadioChoice
+                variant="card"
+                name="provider"
+                value="shell"
+                selected={provider}
+                onSelect={chooseProgram}
+                label={
+                  <>
+                    <AgentIcon id="shell" /> Shell
+                  </>
+                }
+              />
               {(!remoteScope || !!templates?.length) && (
-                <label>
-                  <input type="radio" name="provider" value="template" checked={provider === "template"} onChange={() => chooseProgram("template")} />
-                  <BookOpen size={16} aria-hidden /> 会话模板
-                </label>
+                <RadioChoice
+                  variant="card"
+                  name="provider"
+                  value="template"
+                  selected={provider}
+                  onSelect={chooseProgram}
+                  label={
+                    <>
+                      <BookOpen size={16} aria-hidden /> 会话模板
+                    </>
+                  }
+                />
               )}
             </div>
           </fieldset>
@@ -358,7 +387,7 @@ function LaunchConfiguration({ entry, settings }: { entry: AgentCatalogEntry; se
           <input type="hidden" name="model" value={current?.id ?? ""} />
           <label className="homecli-launch-menu-search">
             <Search size={14} aria-hidden />
-            <input type="search" aria-label="搜索模型" placeholder="搜索模型…" data-testid="launch-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={searchKey} />
+            <EntryInput type="search" aria-label="搜索模型" placeholder="搜索模型…" data-testid="launch-menu-search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={searchKey} />
           </label>
           <div className="homecli-launch-models" role="radiogroup" aria-label="模型">
             {matches.map((item) => (

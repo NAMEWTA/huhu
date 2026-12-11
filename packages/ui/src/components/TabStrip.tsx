@@ -39,13 +39,12 @@ interface TabStripProps {
   onClose?: ((ids: readonly string[]) => void | boolean | Promise<boolean>) | undefined;
   orientation?: "horizontal" | "vertical";
   /** Framed tabs keep their visible outer border when selected. */
-  appearance?: "framed";
+  appearance?: "framed" | "workspace";
   activateOnFocus?: boolean;
   /** Evaluated at the moment of closing. Return the consequence shown in the shared confirmation. */
   closeImpact?(tab: StripTab): string | undefined | Promise<string | undefined>;
   extraActions?: ((tab: StripTab) => readonly TabMenuAction[]) | undefined;
   actions?: ReactNode;
-  className?: string;
   testId?: string;
   tabTestId?: string;
   closeLabel?(tab: StripTab): string;
@@ -71,24 +70,7 @@ interface CloseFocus {
   neighbours: string[];
 }
 
-export function TabStrip({
-  label,
-  tabs,
-  activeId,
-  onActivate,
-  onClose,
-  orientation = "horizontal",
-  appearance,
-  activateOnFocus = false,
-  closeImpact,
-  extraActions,
-  actions,
-  className = "",
-  testId,
-  tabTestId,
-  closeLabel,
-  idBase,
-}: TabStripProps) {
+export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientation = "horizontal", appearance, activateOnFocus = false, closeImpact, extraActions, actions, testId, tabTestId, closeLabel, idBase }: TabStripProps) {
   const vertical = orientation === "vertical";
   const preference = useContext(TabLayoutContext);
   const [localLayout, setLocalLayout] = useState<TabLayout>("single");
@@ -324,7 +306,7 @@ export function TabStrip({
   }, [pending, stillPending]);
 
   return (
-    <div className={`hu-tabstrip ${className}`.trimEnd()} data-layout={layout} data-orientation={orientation} data-appearance={appearance} data-testid={testId}>
+    <div className="hu-tabstrip" data-layout={layout} data-orientation={orientation} data-appearance={appearance} data-testid={testId}>
       <RovingFocus.Root asChild orientation={orientation} loop>
         <div className="hu-tabstrip-list" ref={list} onScroll={measure} data-fade-start={leadingFade > 0 || undefined} style={leadingFade > 0 ? ({ "--tab-leading-fade": `${leadingFade}px` } as CSSProperties) : undefined}>
           {/* The visual rows also contain the separate close buttons. */}
@@ -397,9 +379,7 @@ export function TabStrip({
                       {tab.running || tab.dirty ? <span className="hu-tabstrip-status" role="img" aria-label={tab.running ? "运行中" : "有未保存的更改"} /> : null}
                     </button>
                   </RovingFocus.Item>
-                  {onClose && (
-                    <IconButton icon={X} size={12} className="hu-tabstrip-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} data-close-tab={tab.id} onClick={(event) => void requestClose([tab.id], event.currentTarget)} />
-                  )}
+                  {onClose && <IconButton icon={X} variant="tab-close" label={closeLabel?.(tab) ?? `关闭 ${tab.label}`} tabIndex={-1} data-close-tab={tab.id} onClick={(event) => void requestClose([tab.id], event.currentTarget)} />}
                 </div>
               </Fragment>
             );
@@ -413,7 +393,7 @@ export function TabStrip({
             variant="ghost"
             controlSize="compact"
             icon={ChevronDown}
-            className="hu-tabstrip-more"
+            layout="tab-overflow"
             aria-label={`另有 ${hidden.length} 个标签被收起`}
             aria-haspopup="dialog"
             aria-expanded={openMenu?.kind === "overflow"}
@@ -434,7 +414,7 @@ export function TabStrip({
           }}
           {...(popup.point && { point: popup.point })}
           align={popup.kind === "context" ? "start" : "end"}
-          className="hu-tabstrip-popup"
+          variant="tabs"
           role={popup.kind === "overflow" ? "dialog" : "menu"}
           aria-label={popup.kind === "context" ? "标签页操作" : popup.kind === "layout" ? "标签排列" : "被收起的标签"}
         >

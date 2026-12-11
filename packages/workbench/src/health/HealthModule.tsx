@@ -329,7 +329,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                             </Button>
                           )}
                           columns={[
-                            { id: "time", header: "时间", width: 170, className: "mono", cell: (e) => fmt(e.time) },
+                            { id: "time", header: "时间", width: 170, format: "mono", cell: (e) => fmt(e.time) },
                             { id: "module", header: "来源", width: 140, cell: (e) => sourceLabel(e.module) },
                             { id: "message", header: "事件", width: 420, cell: (e) => e.message },
                             {

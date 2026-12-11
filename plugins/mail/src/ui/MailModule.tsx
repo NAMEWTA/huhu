@@ -656,7 +656,12 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         />
         {[...groups].map(([provider, members]) => (
           <div key={provider} className="hu-mail-provider">
-            <Button variant="ghost" aria-expanded={!collapsed.has(provider)} onClick={() => setCollapsed((current) => (current.has(provider) ? new Set([...current].filter((item) => item !== provider)) : new Set([...current, provider])))}>
+            <Button
+              variant="ghost"
+              layout="item"
+              aria-expanded={!collapsed.has(provider)}
+              onClick={() => setCollapsed((current) => (current.has(provider) ? new Set([...current].filter((item) => item !== provider)) : new Set([...current, provider])))}
+            >
               <ChevronRight className={controlMotion.chevron} size={14} aria-hidden="true" />
               {mailPreset(provider).label}
             </Button>
@@ -683,6 +688,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                         <Button
                           key={path}
                           variant="ghost"
+                          layout="item"
                           aria-current={folder === path ? "true" : undefined}
                           title={path}
                           onClick={() => {
@@ -713,13 +719,17 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   );
   const listActions = (
     <div className="hu-mail-list-actions">
-      <Button type="button" className="hu-mail-switch-accounts" aria-haspopup="dialog" ref={switchAccounts} aria-expanded={accountsOpen} aria-controls={accountPaneId} onClick={toggleAccounts}>
-        切换邮箱
-      </Button>
-      <Button type="button" className="hu-mail-search-trigger" ref={searchTrigger} onClick={() => setSearchOpen(true)}>
+      <span className="hu-mail-switch-accounts">
+        <Button type="button" aria-haspopup="dialog" ref={switchAccounts} aria-expanded={accountsOpen} aria-controls={accountPaneId} onClick={toggleAccounts}>
+          切换邮箱
+        </Button>
+      </span>
+      <Button type="button" layout="item" ref={searchTrigger} onClick={() => setSearchOpen(true)}>
         <Search size={14} aria-hidden="true" />
         <span>搜索邮件</span>
-        <kbd aria-hidden="true">{host()?.windowChrome?.platform === "darwin" ? "⌘ K" : "Ctrl K"}</kbd>
+        <kbd className="hu-mail-search-shortcut" aria-hidden="true">
+          {host()?.windowChrome?.platform === "darwin" ? "⌘ K" : "Ctrl K"}
+        </kbd>
       </Button>
       <Button variant="primary" disabled={readOnly} onClick={(event) => showComposer(null, undefined, event.currentTarget)}>
         写信
@@ -907,7 +917,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
             <div className="hu-mail-library">
               <aside className="hu-mail-list" aria-label="草稿列表">
                 {drafts.data.drafts.map((row) => (
-                  <Button key={row.draftId} aria-pressed={row.draftId === draft?.draftId} onClick={() => setDraftId(row.draftId)}>
+                  <Button layout="choice" key={row.draftId} aria-pressed={row.draftId === draft?.draftId} onClick={() => setDraftId(row.draftId)}>
                     {row.subject || "未填写主题"}
                   </Button>
                 ))}
@@ -929,7 +939,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
             <div className="hu-mail-library">
               <aside className="hu-mail-list" aria-label="投递记录列表">
                 {deliveries.data.operations.map((row) => (
-                  <Button key={row.operationId} aria-pressed={row.operationId === activeOperationId} onClick={() => setOperationId(row.operationId)}>
+                  <Button layout="choice" key={row.operationId} aria-pressed={row.operationId === activeOperationId} onClick={() => setOperationId(row.operationId)}>
                     {row.retained ? "保留的投递记录" : row.subject || "未填写主题"} · {deliveryLabels[row.state]}
                   </Button>
                 ))}
@@ -1337,7 +1347,7 @@ export function Mailbox({
                     return (
                       <li key={row.conversationId} className={`hu-mail-conversation-item ${controlMotion.highlight}`}>
                         <ContentButton
-                          variant="row"
+                          variant="selectable"
                           data-testid="mail-conversation-row"
                           aria-current={row.conversationId === conversation?.conversationId ? "true" : undefined}
                           onClick={() => {

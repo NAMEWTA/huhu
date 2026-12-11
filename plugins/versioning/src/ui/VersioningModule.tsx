@@ -1,3 +1,4 @@
+import { EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import {
   Badge,
@@ -597,7 +598,7 @@ function GitPage({ pathTarget, onTarget }: VersionSelection) {
             </div>
             <div className="version-search">
               <Search size={13} aria-hidden />
-              <input
+              <EntryInput
                 ref={listSearch}
                 type="search"
                 aria-label={area === "commits" ? "搜索提交历史" : "搜索变更文件"}

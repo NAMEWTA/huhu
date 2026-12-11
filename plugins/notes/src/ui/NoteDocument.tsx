@@ -320,15 +320,8 @@ export function NoteDocument(props: NoteDocumentProps) {
           </Select>
         </div>
         <IconButton icon={MessageSquarePlus} label={n.addComment} disabled={reading || readOnly || !props.onAddComment} onClick={props.onAddComment} />
-        <IconButton icon={Star} label={props.favorite ? n.unstar : n.star} className={props.favorite ? "notes-star" : ""} onClick={props.onToggleFavorite} />
-        <IconButton
-          icon={PanelRight}
-          label={n.inspector}
-          aria-expanded={props.inspectorOpen}
-          aria-controls={props.inspectorOpen ? props.inspectorId : undefined}
-          className={props.inspectorOpen ? "active" : ""}
-          onClick={(event) => props.onToggleInspector(event.currentTarget)}
-        />
+        <IconButton icon={Star} label={props.favorite ? n.unstar : n.star} aria-pressed={props.favorite} onClick={props.onToggleFavorite} />
+        <IconButton icon={PanelRight} label={n.inspector} aria-expanded={props.inspectorOpen} aria-controls={props.inspectorOpen ? props.inspectorId : undefined} onClick={(event) => props.onToggleInspector(event.currentTarget)} />
         <IconButton icon={MoreHorizontal} label={n.noteActions} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))} />
       </div>
       {state === "conflict" || snap.writeUnconfirmed ? (

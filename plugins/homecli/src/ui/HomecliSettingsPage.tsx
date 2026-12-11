@@ -222,7 +222,7 @@ function AgentRow({
   return (
     <article className={`homecli-row${enabled ? "" : " off"}`} data-testid="homecli-provider-row" data-provider={entry.id}>
       <header className="homecli-row-head">
-        <Button variant="ghost" type="button" className="homecli-row-main" aria-expanded={open} onClick={onToggleOpen}>
+        <Button variant="ghost" type="button" layout="item" aria-expanded={open} onClick={onToggleOpen}>
           <ChevronRight className={controlMotion.chevron} size={14} aria-hidden />
           <AgentIcon id={entry.id} size={20} name={entry.displayName} />
           <span className="homecli-row-title">
@@ -295,7 +295,7 @@ function AgentRow({
               {args.map((a, i) => (
                 <span key={`${a}-${i}`} className="homecli-chip">
                   <code>{a}</code>
-                  <IconButton controlSize="micro" disabled={busy} icon={X} label={`删除参数 ${a}`} size={11} onClick={() => onRemove({ args: args.filter((_, j) => j !== i) }, { args: user.args }, "已删除参数")} />
+                  <IconButton controlSize="micro" disabled={busy} icon={X} label={`删除参数 ${a}`} onClick={() => onRemove({ args: args.filter((_, j) => j !== i) }, { args: user.args }, "已删除参数")} />
                 </span>
               ))}
               <input
@@ -324,7 +324,7 @@ function AgentRow({
             {env.map(([k, v]) => (
               <div key={k} className="row">
                 <code>{k}</code>=<code>{"•".repeat(Math.min(v.length, 8))}</code>
-                <IconButton controlSize="micro" disabled={busy} icon={X} label={`删除环境变量 ${k}`} size={11} onClick={() => onRemove({ env: Object.fromEntries(env.filter(([x]) => x !== k)) }, { env: user.env }, "已删除环境变量")} />
+                <IconButton controlSize="micro" disabled={busy} icon={X} label={`删除环境变量 ${k}`} onClick={() => onRemove({ env: Object.fromEntries(env.filter(([x]) => x !== k)) }, { env: user.env }, "已删除环境变量")} />
               </div>
             ))}
             <div className="row">

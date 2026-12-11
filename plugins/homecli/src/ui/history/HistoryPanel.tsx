@@ -106,7 +106,7 @@ export function HistoryPanel({
               <Button
                 variant="ghost"
                 type="button"
-                className="homecli-history-entry"
+                layout="history"
                 aria-expanded={item.historyId === chosen}
                 aria-label={`查看记录 ${item.title}`}
                 data-testid="history-view"

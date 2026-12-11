@@ -22,7 +22,7 @@ export interface DialogProps {
   /** 触发控件移除或布局变化时，调用方可根据当前页面返回可聚焦目标。 */
   resolveReturnFocus?: (() => HTMLElement | null) | undefined;
   testId?: string;
-  className?: string;
+  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation";
   wide?: boolean;
   /** Compact prototype spacing with a scrollable body and persistent actions. */
   compact?: boolean;
@@ -66,7 +66,7 @@ export function Dialog({
   returnFocusRef,
   resolveReturnFocus,
   testId,
-  className,
+  layout,
   wide = false,
   compact = false,
   narrowGutters,
@@ -230,7 +230,8 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={`hu-modal${wide ? " hu-modal-wide" : ""}${compact ? " hu-modal-compact" : ""}${className ? ` ${className}` : ""}`}
+      className={`hu-modal${wide ? " hu-modal-wide" : ""}${compact ? " hu-modal-compact" : ""}`}
+      data-dialog-layout={layout}
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       aria-busy={busy || undefined}

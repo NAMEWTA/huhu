@@ -25,7 +25,7 @@ export function LedgerLoans({ book, readOnly, onRecord, headingRef }: { book: Bo
           columns={[
             { id: "name", header: "贷款名称", cell: ({ definition }) => definition.name },
             { id: "method", header: "还款方式", cell: ({ definition }) => (definition.method === "equal-payment" ? "等额本息" : "等额本金") },
-            { id: "principal", header: "本金", compact: true, className: "ledger-amount", cell: ({ definition }) => displayMoney(definition.principalMinor, definition.currency) },
+            { id: "principal", header: "本金", compact: true, format: "amount", cell: ({ definition }) => displayMoney(definition.principalMinor, definition.currency) },
             { id: "months", header: "总期数", compact: true, cell: ({ definition }) => `${definition.months} 期` },
             { id: "generated", header: "补记", compact: true, cell: ({ generated }) => `已补记 ${generated} 期` },
           ]}

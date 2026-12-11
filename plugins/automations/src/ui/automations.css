@@ -103,10 +103,6 @@
   .automations-run-list {
     padding: var(--space-3);
   }
-  .automations-filter-popover {
-    inline-size: min(18rem, calc(100vw - 2 * var(--space-3)));
-    padding: var(--space-3);
-  }
   .automations-filter-actions {
     display: flex;
     justify-content: flex-end;
@@ -163,14 +159,9 @@
     font-size: var(--fs-section);
     font-weight: 600;
   }
-  .automations-directory-title small {
+  .automations-directory-source {
     display: block;
     color: var(--muted);
-  }
-  .automations-directory-title button {
-    max-inline-size: 100%;
-    white-space: normal;
-    text-align: start;
   }
   .automations-directory-schedule {
     display: grid;
@@ -235,10 +226,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-  .automations-table-time {
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
   .automations-plan-editor-transition {
     min-inline-size: 0;

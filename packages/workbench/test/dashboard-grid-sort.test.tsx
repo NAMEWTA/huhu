@@ -68,7 +68,7 @@ function Board({ narrow = true, editable = true, placements = initial }: { narro
       }}
       renderTile={(item, sort) => (
         <div key={item.instanceId} className="hu-dashboard-tile" data-instance-id={item.instanceId} {...sort?.itemProps}>
-          <IconButton icon={Grip} {...sort?.handleProps} label={"移动 " + item.instanceId} className="hu-dashboard-drag" />
+          <IconButton icon={Grip} {...sort?.handleProps} label={"移动 " + item.instanceId} variant="drag" data-dashboard-drag="" />
           {sort ? <button type="button" {...sort.moveDownProps} aria-label={"下移 " + item.instanceId} /> : null}
         </div>
       )}

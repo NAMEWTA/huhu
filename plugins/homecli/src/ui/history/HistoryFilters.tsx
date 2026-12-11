@@ -1,3 +1,4 @@
+import { EntryInput } from "@huhu/ui/controls";
 import { SwipeCategoryBar } from "@huhu/ui";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
@@ -27,7 +28,7 @@ export function HistoryFilters({
         <search className="homecli-history-controls">
           <label className="homecli-history-search">
             <Search size={14} aria-hidden />
-            <input className="hu-input" type="search" aria-label="搜索会话历史" placeholder="搜索会话…" maxLength={256} value={query} onChange={(event) => onQuery(event.currentTarget.value)} />
+            <EntryInput type="search" aria-label="搜索会话历史" placeholder="搜索会话…" maxLength={256} value={query} onChange={(event) => onQuery(event.currentTarget.value)} />
           </label>
         </search>
       }

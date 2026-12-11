@@ -20,6 +20,7 @@ export interface MasterDetailPaneProps {
   onBack(): void;
   /** Name of the view the back button returns to; the visible and accessible label is "返回" + this. */
   backLabel: string;
+  backAction?: "corner";
   /**
    * Called when the row that opened the detail no longer exists or can no longer take focus.
    * Return the element that should receive focus (an adjacent row, the "new" button). Without an answer
@@ -77,6 +78,7 @@ export function MasterDetailPane({
   detail,
   onBack,
   backLabel,
+  backAction,
   resolveReturnFocus,
   onLayoutChange,
   masterWidth,
@@ -329,7 +331,7 @@ export function MasterDetailPane({
       </div>
       <div ref={detailRef} className={`hu-master-detail-detail ${detailClassName}`.trim()} tabIndex={-1} inert={!detailActive} aria-hidden={!detailActive ? true : undefined} onKeyDown={onDetailKeyDown} {...swipe}>
         {stack ? (
-          <button type="button" className="hu-master-detail-back" onClick={onBack} data-testid={testId ? `${testId}-back` : undefined}>
+          <button type="button" className="hu-master-detail-back" data-back-action={backAction} onClick={onBack} data-testid={testId ? `${testId}-back` : undefined}>
             <ChevronLeft size={16} aria-hidden />
             <span>返回{backLabel}</span>
           </button>

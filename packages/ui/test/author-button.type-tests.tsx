@@ -1,3 +1,4 @@
+import * as UI from "@huhu/ui";
 import { Button, CompletionButton, ContentButton, RoundSubmitButton } from "@huhu/ui/controls";
 import { ArrowUp } from "lucide-react";
 
@@ -46,3 +47,29 @@ import { ArrowUp } from "lucide-react";
 <ContentButton variant="option" id="result" aria-selected={false} onClick={() => undefined}>
   结果
 </ContentButton>;
+
+// @ts-expect-error 根入口不能转出底层浮层。
+void UI.Popover;
+// @ts-expect-error 根入口与控件入口共用窄接口。
+<UI.Button className="private-row">名称</UI.Button>;
+// @ts-expect-error 展开属性也不能重设按钮外观。
+<UI.Button {...{ style: { color: "red" }, type: "button" as const }}>选择</UI.Button>;
+// @ts-expect-error 图标只能按用途选择样式。
+<UI.IconButton icon={ArrowUp} label="排序" iconClassName="private-icon" />;
+// @ts-expect-error 选择框不透传外观。
+<UI.Select style={{ outline: "none" }} />;
+// @ts-expect-error 内联录入框不能重设焦点。
+<UI.EntryInput className="private-entry" />;
+// @ts-expect-error 共享分隔条只接受具名变体和业务数据。
+<UI.AdjustableSeparator label="宽度" controls="pane" min={10} max={100} value={40} step={10} edge="start" onChange={() => undefined} onReset={() => undefined} style={{ color: "red" }} />;
+// @ts-expect-error 滑动行不能透传私有类。
+<UI.SwipeActionRow className="private-row" label="记录" onDelete={() => undefined}>
+  内容
+</UI.SwipeActionRow>;
+// @ts-expect-error 浮层外观由核心绘制。
+<UI.AnchoredPopover open anchor={null} onOpenChange={() => undefined} style={{ background: "red" }} />;
+// @ts-expect-error 禁止菜单调用方传入自有类名。
+<UI.ContextMenu open anchor={null} onOpenChange={() => undefined} className="private-menu" />;
+<UI.Button layout="choice" aria-pressed type="button" form="edit" data-testid="choose">
+  选择
+</UI.Button>;

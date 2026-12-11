@@ -467,9 +467,8 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 key={narrow ? "mobile-workbench" : "desktop-workbench"}
                 open={navOpen}
                 side="left"
-                {...(narrow ? { variant: "navigation" } : {})}
+                variant={narrow ? "navigation" : "sidebar"}
                 title="工作台导航"
-                className="shell-workbench-drawer"
                 testId="workbench-drawer"
                 returnFocusRef={navButtonRef}
                 initialFocusRef={currentNavItemRef}
@@ -574,7 +573,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 <div className="shell-module-area">
                   <TabStrip
                     idBase={moduleTabId}
-                    className="shell-tab-strip"
+                    appearance="workspace"
                     testId="workbench-tabs"
                     label="已打开的功能"
                     tabs={moduleTabs}
@@ -649,7 +648,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           <AdjustableSeparator
                             ref={sidebarSeparator}
                             key={active.id}
-                            className="shell-column-resizer"
+                            variant="divider"
                             label="调整导航栏宽度"
                             controls={`${sidebarId}-${active.id}`}
                             value={sidebarWidth}
@@ -686,13 +685,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         </Banner>
                       ) : null}
                       {active?.nav === "tabs" && sections.length > 0 ? (
-                        <Segmented
-                          className="hu-module-local-tabs"
-                          label={`${active.title}页面`}
-                          value={section}
-                          options={sections.map((x) => ({ value: x.id, label: x.label, ...(x.tabIcon ? { icon: x.tabIcon } : {}) }))}
-                          onChange={setSection}
-                        />
+                        <Segmented appearance="navigation" label={`${active.title}页面`} value={section} options={sections.map((x) => ({ value: x.id, label: x.label, ...(x.tabIcon ? { icon: x.tabIcon } : {}) }))} onChange={setSection} />
                       ) : null}
                       <div className={`shell-main-body hu-module-${active?.id ?? "none"} hu-module-section-${section}`}>
                         <CrossfadeSwitch

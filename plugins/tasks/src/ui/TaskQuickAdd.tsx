@@ -1,4 +1,4 @@
-import { RoundSubmitButton } from "@huhu/ui/controls";
+import { EntryForm, EntryInput, RoundSubmitButton } from "@huhu/ui/controls";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { AnchoredPopover, Button, IconButton, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
@@ -131,16 +131,16 @@ export function TaskQuickAdd({
 
   return (
     <div className="tasks-entry">
-      <form
-        className="tasks-quick"
-        data-control-hit-box=""
+      <EntryForm
+        variant="pill"
         data-testid="task-quick-add"
         onSubmit={(event) => {
           event.preventDefault();
           if (!readOnly && !sending && !composing.current) onSubmit();
         }}
       >
-        <input
+        <EntryInput
+          variant="pill"
           type="text"
           value={draft}
           aria-label={t.quick.label}
@@ -162,22 +162,24 @@ export function TaskQuickAdd({
           }}
         />
         <IconButton icon={Plus} label={t.create} aria-haspopup="dialog" disabled={readOnly || sending} data-testid="task-new" onClick={() => !composing.current && onDetailed()} />
-        <Button
-          ref={targetButton}
-          className="tasks-quick-target"
-          icon={Folder}
-          disabled={readOnly}
-          aria-expanded={choosing && !readOnly}
-          aria-controls={choosing && !readOnly ? targetPopupId : undefined}
-          aria-label={t.quick.target(targetPath)}
-          title={targetPath}
-          data-testid="task-quick-target"
-          onClick={() => setChoosing((open) => !open)}
-        >
-          <span className="tasks-truncate">{targetName}</span>
-        </Button>
-        <RoundSubmitButton diameter={32} icon={ArrowUp} label={t.quick.send} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send" />
-      </form>
+        <span className="tasks-quick-target">
+          <Button
+            ref={targetButton}
+            layout="pill"
+            icon={Folder}
+            disabled={readOnly}
+            aria-expanded={choosing && !readOnly}
+            aria-controls={choosing && !readOnly ? targetPopupId : undefined}
+            aria-label={t.quick.target(targetPath)}
+            title={targetPath}
+            data-testid="task-quick-target"
+            onClick={() => setChoosing((open) => !open)}
+          >
+            <span className="tasks-truncate">{targetName}</span>
+          </Button>
+        </span>
+        <RoundSubmitButton diameter={32} icon={ArrowUp} label={t.quick.send} aria-busy={sending} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send" />
+      </EntryForm>
       {due ? (
         <span id={dueId} hidden>
           截止日期：{due}
@@ -188,16 +190,7 @@ export function TaskQuickAdd({
           {error || problem}
         </p>
       ) : null}
-      <AnchoredPopover
-        anchor={targetButton.current}
-        returnFocus={targetButton.current}
-        open={choosing && !readOnly}
-        onOpenChange={setChoosing}
-        align="end"
-        id={targetPopupId}
-        className="tasks-field-popover"
-        data-testid="task-target-popover"
-      >
+      <AnchoredPopover anchor={targetButton.current} returnFocus={targetButton.current} open={choosing && !readOnly} onOpenChange={setChoosing} align="end" id={targetPopupId} variant="field" data-testid="task-target-popover">
         <label className="hu-field-label" htmlFor={targetId}>
           {t.quick.targetLabel}
         </label>

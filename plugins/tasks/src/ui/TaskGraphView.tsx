@@ -3,7 +3,7 @@ import { ContentButton } from "@huhu/ui/controls";
 // 选节点高亮经过它的整条链并打开同一个详情；「连线」依次选前置与后续；点线或用键盘面板删除前先确认。
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, controlMotion, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, SelectionCheckbox, controlMotion, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
 import { Check, CheckCheck, GitBranch, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -298,11 +298,11 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
     <div className="tasks-graph" data-testid="task-graph" data-reduced-motion={reduced ? "" : undefined} data-direction={across ? "across" : "down"} role="group" aria-label={t.graph.label}>
       <div className="tasks-graph-tools">
         {writable ? (
-          <Button variant="ghost" icon={linking ? Check : GitBranch} className="tasks-graph-chip" aria-pressed={linking} data-testid="graph-connect-toggle" onClick={toggleConnect}>
+          <Button variant="ghost" icon={linking ? Check : GitBranch} controlSize="compact" aria-pressed={linking} data-testid="graph-connect-toggle" onClick={toggleConnect}>
             {connect ? t.graph.endConnect : t.graph.connect}
           </Button>
         ) : null}
-        <Button variant="ghost" icon={CheckCheck} className="tasks-graph-chip" aria-pressed={includeCompleted} data-testid="graph-done-toggle" onClick={onToggleCompleted}>
+        <Button variant="ghost" icon={CheckCheck} controlSize="compact" aria-pressed={includeCompleted} data-testid="graph-done-toggle" onClick={onToggleCompleted}>
           {includeCompleted ? "隐藏已完成" : t.graph.showDone}
         </Button>
       </div>
@@ -524,7 +524,7 @@ function TaskNodeView({ data, width, height }: NodeProps<TaskNode>) {
       <div className={cls} style={{ width, height }}>
         {data.pick ? (
           <label className="tasks-gnode-pick nodrag nopan">
-            <input type="checkbox" aria-label={`选择 ${data.task.title}`} checked={data.pick.checked} onChange={data.pick.toggle} />
+            <SelectionCheckbox variant="native" label={`选择 ${data.task.title}`} checked={data.pick.checked} onChange={data.pick.toggle} />
           </label>
         ) : null}
         <ContentButton

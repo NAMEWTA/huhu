@@ -60,37 +60,8 @@
   .safe-grid[data-view="detail"] > .hu-master-detail > .hu-master-detail-detail > .hu-master-detail-back {
     display: none;
   }
-  .safe-swipe-row {
-    border-block-start: 1px solid var(--line);
-  }
-  .safe-swipe-row .safe-secret-row {
-    border-block-start: 0;
-  }
-  .safe-secret-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 14px 16px;
-    text-align: left;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-  }
-  .safe-secret-row:hover {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .safe-secret-row.active {
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .safe-secret-row > svg {
-    flex: none;
-  }
-  .safe-secret-row > span,
   .safe-summary h2,
   .hu-safe-detail h2,
-  .safe-account-row,
   .safe-account-head h3 {
     min-inline-size: 0;
     overflow-wrap: anywhere;
@@ -119,25 +90,6 @@
     margin: 0;
     padding: 0;
   }
-  .safe-account-row {
-    display: grid;
-    gap: 3px;
-    inline-size: 100%;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    padding: 8px 10px;
-    text-align: start;
-  }
-  .safe-account-row small {
-    color: var(--muted);
-  }
-  .safe-account-row:hover,
-  .safe-account-row[aria-pressed="true"] {
-    background: var(--accent-soft);
-  }
-  .safe-account-row[aria-pressed="true"] {
-    border-color: var(--accent);
-  }
   .safe-account-card {
     min-inline-size: 0;
     margin: 0;
@@ -154,18 +106,14 @@
     padding: 0;
     border: 0;
   }
-  .safe-entry-create-dialog {
-    width: min(560px, calc(100vw - 24px));
-    max-height: min(78dvh, 680px);
-  }
-  .safe-entry-create-dialog .safe-editor-fields {
+  .safe-editor-create .safe-editor-fields {
     gap: 8px;
   }
-  .safe-entry-create-dialog :is(.safe-account-card, .safe-tag-editor) {
+  .safe-editor-create :is(.safe-account-card, .safe-tag-editor) {
     gap: 8px;
     padding: 8px 10px;
   }
-  .safe-entry-create-dialog .hu-form-body > [role="status"]:empty {
+  .safe-editor-create .hu-form-body > [role="status"]:empty {
     margin: 0;
   }
   .safe-editor-add-account {
@@ -281,17 +229,6 @@
     border-radius: 24px;
     margin-bottom: 27px;
     color: var(--muted);
-  }
-  .safe-secret-row strong {
-    display: block;
-    font-size: 12px;
-    font-weight: 500;
-  }
-  .safe-secret-row small {
-    display: block;
-    font-size: 12px;
-    color: var(--faint);
-    margin-top: 5px;
   }
   .safe-summary h2,
   .hu-safe-detail h2 {

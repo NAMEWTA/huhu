@@ -1,5 +1,5 @@
 import { Button } from "@huhu/ui/controls";
-import { TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
+import { ResizeHandle, TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { ConnectionStatus } from "../shared/trust.js";
 import { paneCount, resizeSplit, type SplitTree, type WorkspaceLayout, type WorkspaceRunPane } from "../shared/workspace.js";
@@ -334,11 +334,9 @@ export function WorkspaceCanvas({
             const boundary = across ? edge(x, cell.x + (cell.w * percent) / 100) : edge(y, cell.y + (cell.h * percent) / 100);
             const first = panes.slice(firstIndex, firstIndex + firstCount);
             return (
-              <div
+              <ResizeHandle
                 key={path.join("/") || "root"}
-                className="ssh-workspace-splitter"
-                role="separator"
-                tabIndex={0}
+                variant="grid"
                 aria-label={`调整 ${first[0]?.label ?? "首段"} 的分隔线`}
                 aria-controls={first.map(spotId).join(" ")}
                 aria-orientation={across ? "vertical" : "horizontal"}
@@ -346,10 +344,8 @@ export function WorkspaceCanvas({
                 aria-valuemax={90}
                 aria-valuenow={percent}
                 aria-disabled={resizingDisabled}
-                style={{
-                  gridColumn: across ? `${boundary - 1} / ${boundary}` : `${edge(x, cell.x)} / ${edge(x, cell.x + cell.w)}`,
-                  gridRow: across ? `${edge(y, cell.y)} / ${edge(y, cell.y + cell.h)}` : `${boundary - 1} / ${boundary}`,
-                }}
+                gridColumn={across ? `${boundary - 1} / ${boundary}` : `${edge(x, cell.x)} / ${edge(x, cell.x + cell.w)}`}
+                gridRow={across ? `${edge(y, cell.y)} / ${edge(y, cell.y + cell.h)}` : `${boundary - 1} / ${boundary}`}
                 onPointerDown={(event) => beginSplit(event, splitter)}
                 onPointerMove={(event) => moveSplit(event, axis)}
                 onPointerUp={(event) => finishSplit(event.pointerId, true)}

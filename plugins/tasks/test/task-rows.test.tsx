@@ -343,7 +343,7 @@ test("长分组末行保留原生焦点，详情与批量选中分别更新行�
 
   await renderGroup(ctx);
   const button = title(last.id);
-  const shell = button.closest(".tasks-swipe")!;
+  const shell = button.closest("[data-swipe-variant]")!;
   button.focus();
   await act(async () => button.click());
   expect(ctx.onOpen).toHaveBeenCalledExactlyOnceWith(last);

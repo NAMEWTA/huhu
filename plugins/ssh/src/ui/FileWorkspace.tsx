@@ -189,15 +189,15 @@ function LocalFiles({ id }: { id: string }) {
         <>
           <div className="ssh-address">
             <div className="ssh-address-history" role="group" aria-label="本机目录导航">
-              <IconButton className="ssh-tool-button" icon={ArrowLeft} label="后退本机目录" disabled={loading || history.back.length === 0} onClick={() => void navigate(history.back.at(-1)!, undefined, "back")} />
-              <IconButton className="ssh-tool-button" icon={ArrowRight} label="前进本机目录" disabled={loading || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")} />
-              <IconButton className="ssh-tool-button" icon={ArrowUp} label="返回上级" disabled={loading || parts.length === 0} onClick={() => void navigate(parts.slice(0, -1))} />
+              <IconButton controlSize="compact" icon={ArrowLeft} label="后退本机目录" disabled={loading || history.back.length === 0} onClick={() => void navigate(history.back.at(-1)!, undefined, "back")} />
+              <IconButton controlSize="compact" icon={ArrowRight} label="前进本机目录" disabled={loading || history.forward.length === 0} onClick={() => void navigate(history.forward.at(-1)!, undefined, "forward")} />
+              <IconButton controlSize="compact" icon={ArrowUp} label="返回上级" disabled={loading || parts.length === 0} onClick={() => void navigate(parts.slice(0, -1))} />
             </div>
             <code className="ssh-local-path" title={where?.path}>
               {where?.path ?? "未选择本机目录"}
             </code>
             <IconButton
-              className="ssh-tool-button"
+              controlSize="compact"
               icon={FolderOpen}
               label="选择本机目录"
               disabled={loading}
@@ -227,7 +227,7 @@ function LocalFiles({ id }: { id: string }) {
                 ...(bookmarks.length ? (["separator", ...bookmarks.map(({ path, parts }) => ({ label: path, run: () => void navigate(parts) }))] as const) : []),
               ]}
             />
-            <IconButton className="ssh-tool-button" icon={Archive} label="本机 ZIP 归档" disabled={!where} onClick={() => setArchive(true)} />
+            <IconButton controlSize="compact" icon={Archive} label="本机 ZIP 归档" disabled={!where} onClick={() => setArchive(true)} />
           </Toolbar>
           {error && <p role="alert">{error}</p>}
           {batch.controls}
@@ -325,9 +325,9 @@ export function FileWorkspace({ active, selectedId, seed, onClose, focus }: { ac
               </span>
             )}
             <div className="ssh-file-session-actions" data-control-hit-box="">
-              {panes.length > 0 && <IconButton className="ssh-tool-button" icon={ArrowLeftRight} label="交换左右位置" onClick={() => setReverse(!reverse)} />}
-              {onClose && !host() && <NewTabIconLink href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })} icon={ExternalLink} size={15} controlSize="compact" label="在浏览器新标签页打开" />}
-              <IconButton className="ssh-tool-button" icon={X} label={current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"} onClick={() => void close()} />
+              {panes.length > 0 && <IconButton controlSize="compact" icon={ArrowLeftRight} label="交换左右位置" onClick={() => setReverse(!reverse)} />}
+              {onClose && !host() && <NewTabIconLink href={sshFileWindowUrl(window.location.href, { vaultId: engine.vaultId, fileSessionId: selectedId })} icon={ExternalLink} controlSize="compact" label="在浏览器新标签页打开" />}
+              <IconButton controlSize="compact" icon={X} label={current.source === "external" ? "关闭外部文件会话" : "关闭独立文件视图"} onClick={() => void close()} />
             </div>
           </header>
           {panes.length > 0 && (localPicker() ? <FileBatchProvider session={current}>{panes}</FileBatchProvider> : <div className="ssh-file-columns">{panes}</div>)}

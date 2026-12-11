@@ -20,7 +20,7 @@ export function WorkbenchMenu({ label, children, testId }: { label: string; chil
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         data-testid={testId}
-        className="homecli-chrome-button"
+        controlSize="micro"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown") return;
@@ -35,7 +35,6 @@ export function WorkbenchMenu({ label, children, testId }: { label: string; chil
         open={open}
         onOpenChange={setOpen}
         surfaceRef={menu}
-        className="hu-action-menu"
         align="end"
         aria-label={label}
         onClosed={() => {
