@@ -40,32 +40,13 @@
     white-space: nowrap;
   }
 
-  .ssh-file-value button {
-    display: block;
-    max-inline-size: 100%;
-    overflow: hidden;
-    text-align: start;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .ssh-file-col-resizer {
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
     inline-size: 16px;
-    cursor: col-resize;
-    touch-action: none;
-    user-select: none;
+    display: grid;
   }
-
-  .ssh-file-col-resizer:hover,
-  .ssh-file-col-resizer:focus-visible {
-    background: var(--selection);
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
-  }
-
   @media (pointer: coarse) {
     .ssh-file-value-header {
       padding-inline-end: 24px;
@@ -78,11 +59,6 @@
 
   .ssh-file-table caption {
     text-align: start;
-  }
-
-  .ssh-file-table [aria-current="location"] {
-    font-weight: 700;
-    text-decoration: underline;
   }
 
   .ssh-file-selection {
@@ -110,7 +86,7 @@
   }
 
   .ssh-file-columns > [data-file-batch-over="true"] {
-    outline: 2px solid var(--accent);
+    outline: var(--focus-width) solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -205,45 +181,9 @@
     overflow: hidden;
   }
 
-  .ssh-crumb {
-    min-inline-size: 0;
-    max-inline-size: 12ch;
-    min-block-size: 24px;
-    padding: 0 3px;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: var(--muted);
-    font-size: var(--fs-meta);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .ssh-crumb[aria-current="location"] {
-    flex-shrink: 0;
-    color: var(--text);
-    font-weight: var(--strong-weight);
-  }
-
-  .ssh-crumb:hover:not(:disabled) {
-    background: var(--muted-bg);
-  }
-
   .ssh-crumb-separator {
     flex: none;
     color: var(--faint);
-  }
-
-  .ssh-crumb-fill {
-    flex: 1 1 4px;
-    align-self: stretch;
-    min-inline-size: 4px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: text;
   }
 
   .ssh-address-edit {
@@ -252,19 +192,6 @@
     align-items: center;
     gap: 2px;
     min-inline-size: 0;
-  }
-
-  .ssh-address-edit > input {
-    flex: 1;
-    min-inline-size: 0;
-    block-size: 28px;
-    padding-inline: 6px;
-    font-family: var(--font-mono);
-  }
-
-  /* 地址栏只有 4px 的上下余量，外扩的焦点环会被抽屉的裁切容器截掉：环画在输入框内侧。 */
-  .ssh-address-edit > input:focus-visible {
-    outline-offset: -2px;
   }
 
   .ssh-files .ssh-toolbar {
@@ -299,7 +226,6 @@
   .ssh-file-search > input[type="search"] {
     flex: 1;
     min-inline-size: 0;
-    block-size: 27px;
   }
 
   .ssh-file-recursive {
@@ -448,9 +374,6 @@
   }
 
   /* 文件名保留紧凑行高；菜单按钮随共享控件密度。 */
-  .ssh-files-compact .ssh-file-table .ssh-file-name {
-    min-block-size: 24px;
-  }
 
   .ssh-files-compact .ssh-file-table th {
     position: sticky;
@@ -463,18 +386,6 @@
 
   .ssh-files-compact .ssh-file-value-header {
     padding-inline-end: 4px;
-  }
-
-  .ssh-file-name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-block-size: 28px;
-  }
-
-  .ssh-file-name > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .ssh-file-table tbody tr:hover {

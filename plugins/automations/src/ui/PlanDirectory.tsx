@@ -215,17 +215,17 @@ export function PlanDirectory({
                   {
                     id: "title",
                     header: "计划",
-                    className: "automations-directory-title",
+
                     cell: (p) => {
                       const vaultName = p.target.kind === "vault" ? vault.data?.name : undefined;
                       const rowTarget = p.planId === detail.data?.planId ? targetName : vaultName;
                       const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
                       return (
                         <>
-                          <Button variant="ghost" data-testid="rule-row" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
+                          <Button variant="ghost" layout="item" data-testid="rule-row" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
                             {title}
                           </Button>
-                          <small>
+                          <small className="automations-directory-source">
                             {sourceTitle(p.source.plugin)} · {p.managementKind === "builtin" ? "内置计划" : "用户计划"}
                           </small>
                         </>
@@ -395,7 +395,7 @@ function PlanFilterDialog({
     if (open && (await apply(filters))) close();
   };
   return (
-    <AnchoredPopover anchor={anchor} open={open} onOpenChange={(next) => !next && close()} onClosed={closed} align="end" autoFocus role="dialog" aria-label="筛选计划" className="automations-filter-popover">
+    <AnchoredPopover anchor={anchor} open={open} onOpenChange={(next) => !next && close()} onClosed={closed} align="end" autoFocus role="dialog" aria-label="筛选计划" variant="panel">
       <form
         onSubmit={(event) => {
           event.preventDefault();

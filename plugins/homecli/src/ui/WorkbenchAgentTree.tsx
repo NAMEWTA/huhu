@@ -71,7 +71,7 @@ export function AgentRow({
       <div className="homecli-tools-tree-row" data-activity={agentActivity(agent)}>
         <Button
           variant="ghost"
-          className="homecli-tools-item"
+          layout="item"
           type="button"
           data-testid="space-session"
           data-session-id={agent.sessionId ?? undefined}
@@ -91,7 +91,7 @@ export function AgentRow({
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </Button>
         {children.length > 0 ? (
-          <IconButton className="homecli-chrome-button" icon={expanded ? ChevronDown : ChevronRight} label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
+          <IconButton controlSize="micro" icon={expanded ? ChevronDown : ChevronRight} label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
         ) : null}
       </div>
       {children.length > 0 ? (

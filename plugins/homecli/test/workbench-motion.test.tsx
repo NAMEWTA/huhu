@@ -261,7 +261,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   expect(terminalTab.closest(".hu-tabstrip")?.getAttribute("data-appearance")).toBe("framed");
   const focus = (id: string) => act(async () => pane(id).focus());
   const row = (path: string) => outer.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
-  const activeToolCount = () => outer.querySelector('.homecli-tool-group-head[aria-expanded="true"] .homecli-tool-group-count')?.textContent;
+  const activeToolCount = () => outer.querySelector('[aria-expanded="true"] > .homecli-tool-group-head .homecli-tool-group-count')?.textContent;
   await click(toolTab("文件"));
   await vi.waitFor(() => expect(release).toBeDefined());
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");

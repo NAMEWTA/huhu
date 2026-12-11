@@ -93,21 +93,14 @@ export function SpaceActionsMenu({
   const version = remote ? targetMachine?.version : localHcVersion;
   const machineDetail = `机器管理 · ${version ? `服务版本 ${version}` : "服务版本待核对"}`;
   const menuTarget = (status: ReactNode) => (
-    <Button
-      role="menuitem"
-      tabIndex={-1}
-      icon={Device}
-      variant="ghost"
-      controlSize="compact"
-      className="homecli-space-menu-machine"
-      aria-label={`管理机器 ${machineName}`}
-      onClick={() => run(() => actions.manage(machineId, invoker.current))}
-    >
-      <span>
-        <strong>{machineName}</strong>
-        {status}
+    <Button role="menuitem" tabIndex={-1} icon={Device} variant="ghost" controlSize="compact" layout="item" aria-label={`管理机器 ${machineName}`} onClick={() => run(() => actions.manage(machineId, invoker.current))}>
+      <span className="homecli-space-menu-machine">
+        <span>
+          <strong>{machineName}</strong>
+          {status}
+        </span>
+        <ChevronRight aria-hidden size={11} />
       </span>
-      <ChevronRight aria-hidden size={11} />
     </Button>
   );
   return (
@@ -119,7 +112,7 @@ export function SpaceActionsMenu({
         label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="homecli-chrome-button"
+        controlSize="micro"
         onContextMenu={context}
         onKeyDown={keyboard}
         onClick={(event) => {
@@ -133,7 +126,7 @@ export function SpaceActionsMenu({
         open={open}
         onOpenChange={setOpen}
         aria-label={label}
-        className="hu-action-menu homecli-space-actions"
+        variant="context"
         align={point ? "start" : "end"}
         onClosed={() => {
           const action = afterClose.current;

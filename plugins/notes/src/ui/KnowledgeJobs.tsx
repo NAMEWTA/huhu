@@ -86,7 +86,8 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
     <div className="notes-kn-head-actions">
       {active && openAutomations ? (
         <Button
-          className="notes-kn-plan"
+          layout="pill"
+          controlSize="compact"
           icon={ArrowUpRight}
           onClick={() => {
             writeAutomationPlanLink(engine.vaultId, active.planId);
@@ -100,10 +101,10 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
       )}
       {writable && (
         <>
-          <Button className="notes-kn-plan" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
+          <Button layout="pill" controlSize="compact" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
             立即整理
           </Button>
-          <Button className="notes-kn-plan" icon={Settings2} onClick={() => setEdit(true)}>
+          <Button layout="pill" controlSize="compact" icon={Settings2} onClick={() => setEdit(true)}>
             模型设置
           </Button>
         </>
@@ -113,7 +114,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           <Button ref={setHistoryAnchor} icon={History} aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>
             整理记录
           </Button>
-          <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} className="notes-kn-filter-content" align="end" role="dialog" aria-label="整理记录">
+          <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} variant="list" align="end" role="dialog" aria-label="整理记录">
             {active?.availability.detail && <p>{active.availability.detail}</p>}
             {latest && <p>{jobStates[latest.state]}</p>}
             {usage && (

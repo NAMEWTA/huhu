@@ -282,22 +282,24 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
         <span>插件与扩展</span>
         <Badge>{list.isPending ? "…" : plugins.length}</Badge>
       </div>
-      <Segmented<PluginStatus["origin"]>
-        className="shell-plugin-origin-tabs"
-        label="插件来源"
-        value={origin}
-        options={[
-          { value: "builtin", label: `内置 ${counts.builtin}` },
-          { value: "external", label: `外部 ${counts.external}` },
-        ]}
-        onChange={switchOrigin}
-      />
+      <div className="shell-plugin-origin-tabs">
+        <Segmented<PluginStatus["origin"]>
+          appearance="stretch"
+          label="插件来源"
+          value={origin}
+          options={[
+            { value: "builtin", label: `内置 ${counts.builtin}` },
+            { value: "external", label: `外部 ${counts.external}` },
+          ]}
+          onChange={switchOrigin}
+        />
+      </div>
       <div className="hu-system-pane-search" data-control-toolbar="">
         <SearchBox inputRef={searchRef} value={query} onChange={setQuery} placeholder="搜索插件…" label="搜索插件" />
       </div>
       <SwipeCategoryBar<Filter>
         label="状态筛选"
-        barClassName="shell-plugin-filter-row"
+        compact
         value={filter}
         onChange={setFilter}
         categories={[

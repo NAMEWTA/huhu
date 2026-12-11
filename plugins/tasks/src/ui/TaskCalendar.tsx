@@ -34,9 +34,11 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
           <strong data-testid="calendar-month" aria-live="polite">
             {title}
           </strong>
-          <Button variant="ghost" className="tasks-calendar-today" onClick={() => onDay(null)}>
-            今天
-          </Button>
+          <span className="tasks-calendar-today">
+            <Button variant="ghost" onClick={() => onDay(null)}>
+              今天
+            </Button>
+          </span>
           <IconButton icon={ChevronRight} label={t.calendar.next} onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)} />
         </div>
         <table className="tasks-calendar-grid" aria-label={title}>

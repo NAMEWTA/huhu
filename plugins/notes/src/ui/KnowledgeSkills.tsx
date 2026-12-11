@@ -261,7 +261,11 @@ function SkillDetails({ skillId, entry, writable, close, showClose }: { skillId:
   return (
     <section aria-label="技能审核详情" className="notes-kn-detail" tabIndex={-1} data-detail-focus>
       <header className="notes-kn-detail-head">
-        {showClose && <IconButton icon={X} label="关闭技能详情" className="notes-kn-detail-close" onClick={close} />}
+        {showClose && (
+          <span className="notes-kn-detail-close">
+            <IconButton icon={X} label="关闭技能详情" onClick={close} />
+          </span>
+        )}
         <h3>{row.title}</h3>
         <div className="notes-knowledge-memory-actions">
           <Badge tone={row.state === "approved" ? "success" : "warning"}>{states[row.state]}</Badge>

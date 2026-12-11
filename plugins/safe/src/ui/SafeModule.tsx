@@ -349,7 +349,7 @@ function Audit() {
           rowKey={(a) => a.key}
           rowTestId="safe-audit-row"
           columns={[
-            { id: "at", header: "时间", width: 170, className: "mono", cell: (a) => fmt(a.at) },
+            { id: "at", header: "时间", width: 170, format: "mono", cell: (a) => fmt(a.at) },
             { id: "action", header: "动作", width: 140, cell: (a) => ACTION_TEXT[a.action] ?? a.action },
             { id: "subject", header: "主体", width: 160, cell: (a) => a.subject },
             { id: "result", header: "结果", width: 100, cell: (a) => <Badge tone={a.result === "ok" ? "success" : "danger"}>{a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}</Badge> },

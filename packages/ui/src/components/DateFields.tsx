@@ -164,7 +164,7 @@ function CalendarPopover({
       onOpenChange={onOpenChange}
       returnFocus={control ? control.anchor : trigger}
       {...(control?.onClosed && { onClosed: control.onClosed })}
-      className="hu-date-popover"
+      variant="calendar"
       align={align}
       autoFocus={false}
     >

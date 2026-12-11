@@ -119,21 +119,13 @@ export function NextHeaderActions({ filters, onOpen }: { filters: readonly { id:
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <IconButton
-        ref={trigger}
-        icon={SlidersHorizontal}
-        label={t.filter.open}
-        aria-haspopup="dialog"
-        data-active={filters.length ? "" : undefined}
-        className={filters.length ? "is-filtering" : undefined}
-        data-testid="task-filter-open"
-        onClick={onOpen}
-      />
+      <IconButton ref={trigger} icon={SlidersHorizontal} label={t.filter.open} aria-haspopup="dialog" data-active={filters.length ? "" : undefined} active={filters.length > 0} data-testid="task-filter-open" onClick={onOpen} />
       {filters.map(({ id, label, remove }) => (
         <Button
           key={id}
           controlSize="compact"
-          className="tasks-filter-chip"
+          layout="chip"
+          active
           aria-label={`移除筛选 ${label}`}
           onClick={() => {
             remove();

@@ -284,8 +284,8 @@ export function WorkspaceRunView({
             </Select>
           </label>
           <div className="ssh-run-actions">
-            {activePane && <IconButton className="ssh-tool-button" icon={maximized ? Minimize : Maximize} label={maximized ? "还原分栏" : "最大化活动分栏"} onClick={() => setMaximized(!maximized)} />}
-            <IconButton className="ssh-tool-button" icon={Settings2} label="本机布局偏好…" onClick={() => setPreferencesOpen(true)} />
+            {activePane && <IconButton controlSize="compact" icon={maximized ? Minimize : Maximize} label={maximized ? "还原分栏" : "最大化活动分栏"} onClick={() => setMaximized(!maximized)} />}
+            <IconButton controlSize="compact" icon={Settings2} label="本机布局偏好…" onClick={() => setPreferencesOpen(true)} />
             <FloatingMenu label="分栏操作" entries={paneMenu} />
           </div>
         </div>

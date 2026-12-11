@@ -930,7 +930,11 @@ function MemoryDetails({
   return (
     <section className="notes-kn-detail" aria-label={candidate ? "候选详情" : "记忆详情"} tabIndex={-1} data-detail-focus>
       <header className="notes-kn-detail-head">
-        {showClose && <IconButton className="notes-kn-detail-close" label="关闭详情" icon={X} onClick={close} />}
+        {showClose && (
+          <span className="notes-kn-detail-close">
+            <IconButton label="关闭详情" icon={X} onClick={close} />
+          </span>
+        )}
         {value && !candidate && (
           <>
             <div className="notes-knowledge-memory-actions">

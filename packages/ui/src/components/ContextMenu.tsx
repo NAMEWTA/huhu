@@ -4,6 +4,7 @@ import { restoreOverlayFocus } from "./host-ui.js";
 export function ContextMenu({ onKeyDown, onOpenChange, anchor, returnFocus, resolveReturnFocus, ...props }: AnchoredPopoverProps) {
   return (
     <AnchoredPopover
+      variant="menu"
       {...props}
       anchor={anchor}
       returnFocus={returnFocus ?? anchor}

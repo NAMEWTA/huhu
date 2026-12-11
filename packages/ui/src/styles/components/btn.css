@@ -207,3 +207,132 @@
     --segmented-hit-size: var(--control-hit-size);
   }
 }
+
+/* Row content is supplied by the caller. All interaction states stay on the button. */
+.hu-btn:is([data-button-layout="item"], [data-button-layout="history"], [data-button-layout="disclosure"], [data-button-layout="preview"], [data-button-layout="choice"]) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  justify-content: flex-start;
+  text-align: start;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.hu-btn[data-button-layout="item"] {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+}
+.hu-btn[data-button-layout="item"] > :is(strong, span:not(.hu-badge)) {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hu-btn[data-button-layout="item"] > :is(svg, small) {
+  flex: none;
+}
+.hu-btn[data-button-layout="item"] > small {
+  color: var(--muted);
+}
+.hu-btn[data-button-layout="preview"] {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: transparent;
+  border-color: transparent;
+}
+.hu-btn[data-button-layout="preview"] > span {
+  min-inline-size: 0;
+  flex: 1;
+}
+.hu-btn[data-button-layout="preview"] :is(strong, small) {
+  display: block;
+}
+.hu-btn[data-button-layout="preview"] small {
+  margin-block-start: var(--space-1);
+}
+.hu-btn:is([data-button-layout="choice"], [data-button-layout="history"]) {
+  display: grid;
+  justify-content: stretch;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.hu-btn[data-button-layout="history"] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+}
+.hu-btn[data-button-layout="history"] > small {
+  grid-column: 1/-1;
+}
+.hu-btn[data-button-layout="history"] :is(strong, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hu-btn:is([data-button-layout="choice"], [data-button-layout="preview"], [data-button-layout="history"]) small {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.hu-btn[data-button-layout="breadcrumb"] {
+  min-inline-size: 0;
+  max-inline-size: 12ch;
+  min-block-size: var(--control-compact-h);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline: var(--space-1);
+}
+.hu-btn[data-button-layout="breadcrumb"][aria-current="location"] {
+  flex-shrink: 0;
+}
+.hu-btn[data-button-layout="edit-area"] {
+  flex: 1 1 4px;
+  align-self: stretch;
+  min-inline-size: 4px;
+  padding: 0;
+  cursor: text;
+}
+.hu-btn:is([data-button-layout="pill"], [data-button-layout="chip"]) {
+  max-inline-size: 100%;
+  border-radius: var(--radius-badge);
+  font-size: var(--fs-meta);
+}
+.hu-btn[data-button-layout="pill"] {
+  border-radius: 999px;
+}
+.hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-current="location"], [aria-pressed="true"], [aria-expanded="true"]),
+:is(.hu-btn, .hu-icon-btn)[data-highlighted] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.hu-btn[data-button-layout="choice"][aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.hu-btn[data-button-layout="item"][aria-current="location"] {
+  text-decoration: underline;
+}
+@media (forced-colors: active) {
+  .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]) {
+    border-color: Highlight;
+  }
+}
+@media (any-pointer: coarse) {
+  .hu-btn[data-button-layout]:not([data-button-layout="tab-overflow"]) {
+    min-block-size: var(--control-hit-size);
+    min-inline-size: var(--control-hit-size);
+  }
+}
+.hu-segmented[data-segment-layout="stretch"] {
+  display: flex;
+}
+.hu-segmented[data-segment-layout="stretch"] > button {
+  flex: 1 1 0;
+}
+
+:is(.hu-btn, .hu-icon-btn)[data-control-size="medium"] {
+  min-inline-size: 36px;
+  min-block-size: 36px;
+}
+:is(.hu-btn, .hu-icon-btn)[data-control-size="large"] {
+  min-inline-size: var(--control-hit-size);
+  min-block-size: var(--control-hit-size);
+}

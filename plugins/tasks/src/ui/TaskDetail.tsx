@@ -203,7 +203,9 @@ export function TaskDetail({
               {task.type === "agent" ? <span className="tasks-detail-type">Agent 任务</span> : null}
             </div>
           </div>
-          <IconButton icon={X} size={16} label={t.detail.close} className="tasks-detail-close" data-testid="detail-close" onClick={onClose} />
+          <span className="tasks-detail-close">
+            <IconButton icon={X} label={t.detail.close} data-testid="detail-close" onClick={onClose} />
+          </span>
         </div>
         {problems.length > 0 ? (
           <div role="alert" className="hu-callout danger" data-testid="detail-problems">

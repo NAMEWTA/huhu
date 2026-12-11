@@ -12,14 +12,22 @@ export interface SwipeRightAction {
   onTrigger(): void;
 }
 
-export interface SwipeActionRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "onSubmit"> {
+export interface SwipeActionRowProps extends React.AriaAttributes {
+  role?: React.AriaRole;
+  inert?: boolean;
+  variant?: "list" | "marked" | "divided" | "rail" | "plain";
+  selected?: boolean;
+  returnFocus?: "delete" | "trigger";
+  moreAction?: "always" | "on-interaction" | "inset";
+  className?: never;
+  style?: never;
   /** The row face. Put the primary control here; it is what the swipe slides away. */
   children: React.ReactNode;
   /** The object's name: the revealed button reads "删除 <label>" and the "…" button is named "<label>的操作". */
   label: string;
   /**
    * The user pressed the revealed delete button. This only requests the confirmation (07); the row never deletes
-   * itself. The invoker is the button that was pressed, for the dialog's focus return.
+   * itself. The invoker is the dialog's return target, optionally the persistent trigger when the panel closes.
    */
   onDelete(invoker: HTMLElement): void;
   /** Delete is unavailable (read-only vault, missing permission): the button stays visible but cannot be pressed. */
@@ -48,9 +56,27 @@ const LEAD_RATIO = 1.4;
  * vertical scrolling keeps priority and a mouse drag never moves the row. Swiping only reveals; deleting is a separate
  * press that goes to the confirmation. An optional right swipe past a threshold triggers one caller action.
  */
-export function SwipeActionRow({ children, label, onDelete, disabled = false, disabledReason, swipeRight, collapsing = false, onCollapsed, className = "", testId, ...rest }: SwipeActionRowProps) {
+export function SwipeActionRow({
+  children,
+  label,
+  onDelete,
+  disabled = false,
+  disabledReason,
+  swipeRight,
+  collapsing = false,
+  onCollapsed,
+  className: _className,
+  style: _style,
+  variant = "plain",
+  selected,
+  moreAction = "always",
+  returnFocus = "delete",
+  testId,
+  ...rest
+}: SwipeActionRowProps) {
   const { reduced } = useMotionPolicy();
   const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const moreRef = React.useRef<HTMLButtonElement>(null);
   const trailRef = React.useRef<HTMLButtonElement>(null);
   const [open, setOpen] = React.useState(false);
   const [armed, setArmed] = React.useState(false);
@@ -211,7 +237,10 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
   return (
     <CollapsibleRow
       {...rest}
-      className={`hu-swipe-row ${className}`.trim()}
+      className={variant === "marked" ? "hu-swipe-row hu-motion-highlight" : "hu-swipe-row"}
+      data-swipe-variant={variant}
+      data-selected={selected ? "" : undefined}
+      data-more-action={moreAction}
       data-open={open ? "" : undefined}
       data-armed={swipeRight && armed ? "" : undefined}
       collapsing={collapsing}
@@ -239,7 +268,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
         ) : null}
         <div className="hu-swipe-row-face" onClickCapture={guardClick}>
           <div className="hu-swipe-row-content">{children}</div>
-          <button type="button" className="hu-swipe-row-more hu-icon-btn" aria-label={`${label}的操作`} title={`${label}的操作`} aria-expanded={open} onClick={toggle}>
+          <button ref={moreRef} type="button" className="hu-swipe-row-more hu-icon-btn" aria-label={`${label}的操作`} title={`${label}的操作`} aria-expanded={open} onClick={toggle}>
             <MoreHorizontal size={16} aria-hidden />
           </button>
         </div>
@@ -252,7 +281,7 @@ export function SwipeActionRow({ children, label, onDelete, disabled = false, di
           tabIndex={open && !disabled ? 0 : -1}
           aria-hidden={open ? undefined : true}
           disabled={disabled}
-          onClick={(event) => onDelete(event.currentTarget)}
+          onClick={(event) => onDelete(returnFocus === "trigger" ? (moreRef.current ?? event.currentTarget) : event.currentTarget)}
         >
           <Trash2 size={16} aria-hidden />
           <span className="hu-swipe-row-delete-label">删除</span>

@@ -12,10 +12,6 @@
     min-block-size: 0;
     background: var(--panel);
   }
-  .homecli-layout button:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
   .homecli-row {
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
@@ -69,9 +65,6 @@
   .homecli-close-impacts li span {
     display: block;
     color: var(--muted);
-  }
-  .homecli-launch-dialog .hu-form-primary {
-    gap: 10px;
   }
   .homecli-close-summary {
     margin: 4px 0;
@@ -140,22 +133,6 @@
   }
   .homecli-workspace-leaf[data-drop-edge="center"]::after {
     inset: 25%;
-  }
-  .homecli-workspace-divider {
-    position: absolute;
-    touch-action: none;
-    outline-offset: -1px;
-    border-radius: 2px;
-  }
-  .homecli-workspace-divider[aria-orientation="vertical"] {
-    cursor: col-resize;
-  }
-  .homecli-workspace-divider[aria-orientation="horizontal"] {
-    cursor: row-resize;
-  }
-  .homecli-workspace-divider:hover,
-  .homecli-workspace-divider:focus-visible {
-    background: var(--focus);
   }
   .homecli-workspace-preview {
     display: flex;
@@ -318,24 +295,6 @@
     background: var(--panel);
     color: var(--muted);
   }
-  .homecli-history-search:focus-within,
-  .homecli-launch-menu-search:focus-within {
-    outline: 2px solid var(--focus);
-    outline-offset: 1px;
-  }
-  .homecli-history-search > input[type="search"],
-  .homecli-launch-menu-search > input[type="search"] {
-    flex: 1;
-    inline-size: 100%;
-    min-inline-size: 0;
-    min-block-size: 28px;
-    border: 0;
-    padding: 4px 0;
-    outline: none;
-    box-shadow: none;
-    background: transparent;
-    color: var(--text);
-  }
   .homecli-history-search > svg,
   .homecli-launch-menu-search > svg {
     flex: none;
@@ -351,17 +310,6 @@
     align-items: center;
     border-block-end: 1px solid var(--line);
     padding-inline-end: var(--space-1);
-  }
-  .homecli-history-entry {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    inline-size: 100%;
-    padding: var(--space-2);
-    border: 0;
-    background: transparent;
-    text-align: start;
   }
   .homecli-history-list-row:is(:hover, :focus-within, :has([aria-expanded="true"])) {
     background: var(--muted-bg);
@@ -379,18 +327,6 @@
     .homecli-history-tail {
       grid-template-columns: auto var(--control-hit-size);
     }
-    .homecli-history-entry {
-      min-block-size: var(--control-hit-size);
-    }
-  }
-  .homecli-history-entry > small {
-    grid-column: 1 / -1;
-    color: var(--muted);
-  }
-  .homecli-history-entry :is(strong, small) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .homecli-history-preview {
     display: grid;
@@ -430,26 +366,6 @@
     gap: 5px;
     margin-block-start: 6px;
   }
-  .homecli-launch-programs label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-block-size: 32px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    overflow-wrap: anywhere;
-  }
-  .homecli-launch-programs label:has(input:checked) {
-    border-color: var(--accent);
-    background: var(--muted-bg);
-  }
-  .homecli-launch-programs label:has(input:disabled) {
-    color: var(--muted);
-  }
-  .homecli-launch-programs :is(img, svg) {
-    flex: none;
-  }
   .homecli-launch-config {
     display: grid;
     gap: 8px;
@@ -479,20 +395,6 @@
     padding: 3px 4px;
     min-block-size: 26px;
     overflow-wrap: anywhere;
-  }
-  .homecli-launch-programs input[type="radio"],
-  .homecli-launch-models > label > input[type="radio"],
-  .homecli-launch-fast > input[type="checkbox"] {
-    appearance: auto;
-    inline-size: 15px;
-    block-size: 15px;
-    min-block-size: 0;
-    min-inline-size: 0;
-    padding: 0;
-    margin: 0;
-    flex: 0 0 auto;
-    accent-color: var(--accent);
-    box-shadow: none;
   }
   .homecli-launch-field {
     display: grid;
@@ -559,14 +461,6 @@
     align-items: center;
     gap: 10px;
     padding: 8px 10px;
-  }
-  .homecli-row-main {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    align-items: center;
-    gap: 8px;
-    text-align: left;
   }
   .homecli-row-title {
     display: flex;

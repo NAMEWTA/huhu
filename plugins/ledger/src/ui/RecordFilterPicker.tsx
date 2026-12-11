@@ -25,8 +25,8 @@ export function RecordFilterPicker<T extends string>({ label, options, value, on
         {label}
         {value.length > 0 && <span className="ledger-filter-count">{value.length}</span>}
       </Button>
-      <AnchoredPopover id={panelId} anchor={trigger} open={open} onOpenChange={setOpen} returnFocus={trigger} className="ledger-filter-popover" role="dialog" aria-label={title}>
-        <fieldset>
+      <AnchoredPopover id={panelId} anchor={trigger} open={open} onOpenChange={setOpen} returnFocus={trigger} variant="filter" role="dialog" aria-label={title}>
+        <fieldset className="ledger-filter-options">
           <legend>{label}</legend>
           {options.map((option) => {
             const id = `${idPrefix}-${option.id}`;

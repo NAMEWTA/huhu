@@ -1,38 +1,9 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  /* 工具栏图标按钮：28px 高，双向命中 ≥24px；底色与悬停沿用共享 .hu-icon-btn。 */
-  .ssh-tool-button {
-    inline-size: 28px;
-    block-size: 28px;
-    min-inline-size: 24px;
-    min-block-size: 24px;
-  }
-
-  .ssh-floating-menu {
-    max-inline-size: min(22rem, var(--hu-popup-max-width, 22rem));
-  }
-
-  .ssh-floating-menu > [role="menuitemcheckbox"] {
-    justify-content: flex-start;
-  }
-
-  .ssh-floating-menu > [role^="menuitem"] > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ssh-floating-menu > [role^="menuitem"] > .ssh-menu-mark {
+  .ssh-menu-mark {
     flex: none;
     inline-size: 1rem;
   }
-
-  .ssh-floating-menu > hr {
-    inline-size: 100%;
-    margin: 4px 0;
-    border: 0;
-    border-block-start: 1px solid var(--line);
-  }
-
   .ssh-floating-heading {
     margin: 0;
     padding: 4px 8px 2px;

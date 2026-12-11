@@ -140,7 +140,7 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
               </ContentButton>
             ),
           },
-          { id: "time", header: "时间", width: 184, className: "automations-table-time", cell: (row) => <time dateTime={row.at ?? undefined}>{fmt(row.at, timeZone.zone)}</time> },
+          { id: "time", header: "时间", width: 184, format: "nowrap", cell: (row) => <time dateTime={row.at ?? undefined}>{fmt(row.at, timeZone.zone)}</time> },
           { id: "state", header: "状态", width: 88, cell: (row) => <Badge tone={runTone[row.state] ?? "neutral"}>{row.label}</Badge> },
         ]}
         rowActionsWidth={96}

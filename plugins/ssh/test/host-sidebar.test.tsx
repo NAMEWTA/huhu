@@ -103,15 +103,15 @@ test("SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢�
     });
   }
   await search("生产环境 tester");
-  expect(container.querySelectorAll(".ssh-host-select")).toHaveLength(1);
-  await act(() => container.querySelector<HTMLButtonElement>(".ssh-host-select")!.click());
+  expect(container.querySelectorAll("button:has(> .ssh-host-select)")).toHaveLength(1);
+  await act(() => container.querySelector<HTMLButtonElement>("button:has(> .ssh-host-select)")!.click());
   expect(select).toHaveBeenCalledWith(prod);
   await search("no match");
   expect(container.textContent).toContain("没有匹配的主机");
   const clear = [...container.querySelectorAll("button")].find((button) => button.textContent === "清除搜索")!;
   await act(() => clear.click());
   expect([...container.querySelectorAll("button")].find((button) => button.textContent?.includes("生产环境"))?.getAttribute("aria-expanded")).toBe("false");
-  expect(container.querySelectorAll(".ssh-host-select")).toHaveLength(2);
+  expect(container.querySelectorAll("button:has(> .ssh-host-select)")).toHaveLength(2);
 });
 
 test("路由按拨号顺序展示并统计真实共享跳板，缺失和环路保留错误", async () => {

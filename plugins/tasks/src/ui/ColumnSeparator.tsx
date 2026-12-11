@@ -26,19 +26,20 @@ export function ColumnSeparator({
   onReset(): void;
 }) {
   return (
-    <AdjustableSeparator
-      className="tasks-column-edge"
-      data-column={column}
-      label={label}
-      controls={controls}
-      min={COLUMN_WIDTHS[column].min}
-      max={max}
-      value={value}
-      step={KEY_STEP}
-      edge={column === "sidebar" ? "start" : "end"}
-      style={style}
-      onChange={onChange}
-      onReset={onReset}
-    />
+    <div className="tasks-column-edge" style={style}>
+      <AdjustableSeparator
+        variant="edge"
+        data-column={column}
+        label={label}
+        controls={controls}
+        min={COLUMN_WIDTHS[column].min}
+        max={max}
+        value={value}
+        step={KEY_STEP}
+        edge={column === "sidebar" ? "start" : "end"}
+        onChange={onChange}
+        onReset={onReset}
+      />
+    </div>
   );
 }

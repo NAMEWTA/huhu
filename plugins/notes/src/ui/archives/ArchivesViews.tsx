@@ -240,7 +240,7 @@ export function ArchiveTypeView({
           <SwipeActionRow
             key={r.path}
             role="listitem"
-            className="notes-archive-swipe"
+            variant="divided"
             label={r.name}
             inert={snapshot?.row === r}
             disabled={!r.deletionRevision || snapshot !== null}
@@ -254,7 +254,7 @@ export function ArchiveTypeView({
               if (r.deletionRevision) setDeleting({ row: r, index, input: { path: r.path, expectedVersion: r.deletionRevision } });
             }}
           >
-            <ContentButton variant="row" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
+            <ContentButton variant="selectable" data-testid="archive-row" aria-current={r.path === activePath ? "true" : undefined} onClick={() => onOpenArchive(r.path)}>
               <span className="notes-archive-row">
                 <span className="notes-archive-row-name">
                   <strong>{r.name}</strong>

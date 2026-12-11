@@ -19,7 +19,6 @@ export interface CollapsibleHeaderProps {
   /** 这块独立滚动区域的无障碍名称。 */
   ariaLabel: string;
   scrollerRef?: Ref<HTMLDivElement>;
-  className?: string;
 }
 
 /** 原生滚动驱动动画（含 animation-range）可用时由 CSS 直接驱动，否则由脚本写入 --hu-fold。 */
@@ -32,7 +31,7 @@ export function supportsScrollTimeline(): boolean {
  * 上滑正文时封面随滚动进度（0..1，写在 --hu-fold 上）从底部收起，标题栏吸顶、字号收紧；下拉恢复。
  * 滚动区域自己可聚焦，所以键盘滚动同样生效。减少动效时封面随内容自然滚走，只保留吸顶标题栏与返回按钮。
  */
-export function CollapsibleHeader({ cover, title, titleRef, backLabel, onBack, actions, children, ariaLabel, scrollerRef, className = "" }: CollapsibleHeaderProps) {
+export function CollapsibleHeader({ cover, title, titleRef, backLabel, onBack, actions, children, ariaLabel, scrollerRef }: CollapsibleHeaderProps) {
   const { reduced } = useMotionPolicy();
   const root = useRef<HTMLDivElement | null>(null);
   const coverBox = useRef<HTMLDivElement>(null);
@@ -68,7 +67,7 @@ export function CollapsibleHeader({ cover, title, titleRef, backLabel, onBack, a
         if (typeof scrollerRef === "function") scrollerRef(element);
         else if (scrollerRef) scrollerRef.current = element;
       }}
-      className={`hu-collapsible-header ${className}`.trim()}
+      className="hu-collapsible-header"
       role="region"
       aria-label={ariaLabel}
       tabIndex={0}

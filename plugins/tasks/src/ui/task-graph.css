@@ -18,15 +18,6 @@
     gap: var(--space-1);
     padding-block: var(--space-2) 0;
   }
-  .tasks-graph-chip {
-    min-block-size: 28px;
-    padding: 4px 7px;
-  }
-  .tasks-graph-chip[aria-pressed="true"] {
-    background: var(--accent-soft);
-    border-color: transparent;
-    color: var(--accent-text);
-  }
   .tasks-graph > .hu-banner {
     flex: none;
     margin: 0 0 var(--space-2);
@@ -139,17 +130,6 @@
     inline-size: 32px;
     pointer-events: auto;
     cursor: pointer;
-  }
-  .tasks-gnode-pick > input {
-    inline-size: 18px;
-    block-size: 18px;
-    margin: 0;
-    accent-color: var(--accent-strong);
-    cursor: inherit;
-  }
-  .tasks-gnode-pick > input:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
   }
   .tasks-gnode-title {
     display: -webkit-box;

@@ -550,17 +550,11 @@ export function MailComposer({
                   多个邮箱地址用逗号分隔。
                 </p>
                 {addressField(primaryAddress)}
-                <Button
-                  variant="ghost"
-                  icon={copiesVisible ? ChevronDown : ChevronRight}
-                  className="hu-mail-copies-toggle"
-                  aria-expanded={copiesVisible}
-                  aria-controls={copiesId}
-                  disabled={copiesLocked}
-                  onClick={() => setCopiesOpen(!copiesOpen)}
-                >
-                  抄送 / 密送
-                </Button>
+                <span className="hu-mail-copies-toggle">
+                  <Button variant="ghost" icon={copiesVisible ? ChevronDown : ChevronRight} aria-expanded={copiesVisible} aria-controls={copiesId} disabled={copiesLocked} onClick={() => setCopiesOpen(!copiesOpen)}>
+                    抄送 / 密送
+                  </Button>
+                </span>
                 <div id={copiesId} className="hu-mail-addresses" hidden={!copiesVisible}>
                   {copiesVisible && copyAddresses.map(addressField)}
                 </div>

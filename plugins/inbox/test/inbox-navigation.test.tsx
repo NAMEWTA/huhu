@@ -203,7 +203,7 @@ test.each([
   // below the plugin exercises the actual CSS at each density.
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
     if (this.classList.contains("inbox-capture-block")) return this.childElementCount * height;
-    if (this.classList.contains("inbox-knowledge-inbox-row")) return height;
+    if (this.hasAttribute("data-capture-row")) return height;
     return this.classList.contains("hu-resource-list") ? 600 : 0;
   });
   vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {

@@ -1,8 +1,8 @@
 import { CompletionButton, ContentButton } from "@huhu/ui/controls";
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
-import { IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
+import { SelectionCheckbox, IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch, Plus, SquareCheck } from "lucide-react";
+import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { startTimeWaitingReason } from "../shared/task-board.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
@@ -361,10 +361,9 @@ const TaskRowFace = memo(function TaskRowFace({
       data-state={state}
     >
       {onPick ? (
-        <label className="tasks-row-pick">
-          <input type="checkbox" aria-label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => onPick(task)} />
-          {chosen ? <SquareCheck size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
-        </label>
+        <span className="tasks-row-pick">
+          <SelectionCheckbox label={`选择 ${task.title}`} checked={chosen} disabled={!canPick} onChange={() => onPick(task)} />
+        </span>
       ) : (
         <TaskCompletion task={task} status={status} previewing={previewing} pending={pending} readOnly={readOnly} onStatus={onStatus} />
       )}
@@ -385,9 +384,8 @@ const TaskRowFace = memo(function TaskRowFace({
       {!onPick && chainId ? (
         <IconButton
           icon={ChevronDown}
-          size={15}
-          className="tasks-chain-toggle"
-          iconClassName={controlMotion.chevron}
+          controlSize="compact"
+          disclosure="down"
           data-testid="task-chain-toggle"
           label={expanded ? t.collapseFollowing(task.title) : t.expandFollowing(task.title)}
           aria-expanded={expanded}
@@ -399,9 +397,9 @@ const TaskRowFace = memo(function TaskRowFace({
   );
   return (
     <SwipeActionRow
-      className="tasks-swipe"
-      data-chain={chainId ? "" : undefined}
-      data-selected={chosen || current ? "" : undefined}
+      variant={railX === undefined ? "list" : "rail"}
+      moreAction={chainId ? "inset" : "on-interaction"}
+      selected={Boolean(chosen || current)}
       label={task.title}
       disabled={readOnly || Boolean(onPick) || Boolean(task.recoveryProblem)}
       disabledReason={t.readOnlyReason}

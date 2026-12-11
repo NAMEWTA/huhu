@@ -135,7 +135,7 @@ function RelatedSections({ path, onNavigate }: { path: string; onNavigate?: ((mo
             <Button
               key={x.id}
               variant="ghost"
-              className="notes-link-row"
+              layout="item"
               data-testid="related-task"
               disabled={!onNavigate}
               onClick={() => {

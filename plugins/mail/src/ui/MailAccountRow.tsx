@@ -69,7 +69,7 @@ export function MailAccountRow({
         }}
       >
         <Button
-          className="hu-mail-account-select"
+          layout="item"
           variant="ghost"
           aria-pressed={selected}
           aria-label={title}
@@ -97,7 +97,6 @@ export function MailAccountRow({
               <IconButton
                 icon={busy ? RefreshSpinner : RefreshCw}
                 label={`刷新 ${title}`}
-                size={14}
                 aria-disabled={busy || !onRefresh}
                 tabIndex={onRefresh ? undefined : -1}
                 onClick={() => {
@@ -108,22 +107,22 @@ export function MailAccountRow({
           )}
         </div>
         {canOpen && (
-          <IconButton
-            ref={trigger}
-            icon={MoreHorizontal}
-            size={16}
-            label={menuLabel}
-            className="hu-mail-account-menu-trigger"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-controls={open ? menuId : undefined}
-            onClick={(event) => (open ? setOpen(false) : showMenu(event.currentTarget))}
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowDown") return;
-              event.preventDefault();
-              showMenu(event.currentTarget);
-            }}
-          />
+          <span className="hu-mail-account-menu-trigger">
+            <IconButton
+              ref={trigger}
+              icon={MoreHorizontal}
+              label={menuLabel}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              aria-controls={open ? menuId : undefined}
+              onClick={(event) => (open ? setOpen(false) : showMenu(event.currentTarget))}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown") return;
+                event.preventDefault();
+                showMenu(event.currentTarget);
+              }}
+            />
+          </span>
         )}
       </div>
       <ActionMenu

@@ -7,7 +7,7 @@ interface ActionProps extends AriaAttributes, Pick<ComponentPropsWithRef<"button
   [attribute: `data-${string}`]: string | number | boolean | undefined;
 }
 
-type ContentVariant = "text" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "footer" | "calendar-day";
+type ContentVariant = "text" | "selectable" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "footer" | "calendar-day";
 
 type ContentButtonProps = ActionProps & {
   children: ReactNode;

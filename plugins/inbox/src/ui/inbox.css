@@ -44,14 +44,6 @@
   .inbox-attention > summary::-webkit-details-marker {
     display: none;
   }
-  .inbox-attention > summary:hover,
-  .inbox-attention > summary:focus-visible {
-    background: var(--muted-bg);
-  }
-  .inbox-attention > summary:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
-  }
   .inbox-attention > summary > svg {
     color: var(--muted);
   }
@@ -71,43 +63,6 @@
   }
   .inbox-attention li {
     border-block-start: 1px solid var(--line);
-  }
-  .inbox-attention li > button {
-    display: flex;
-    inline-size: 100%;
-    min-block-size: var(--control-h);
-    justify-content: flex-start;
-    gap: var(--space-2);
-    padding-block: 0;
-    text-align: start;
-  }
-  .inbox-attention li > button > span:last-child {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .inbox-quick-capture {
-    display: flex;
-    align-items: center;
-    flex: none;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
-    margin: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--panel);
-  }
-  .inbox-quick-capture:focus-within:has(> input:focus) {
-    outline: 2px solid var(--focus);
-    outline-offset: -1px;
-  }
-  .inbox-quick-capture > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
-    flex: 1;
-    min-inline-size: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    outline: none;
   }
   .inbox-list-head {
     display: grid;
@@ -143,9 +98,6 @@
     min-height: 0;
     background: var(--panel);
   }
-  .inbox-knowledge-inbox-categories {
-    flex: 1;
-  }
   .inbox-knowledge-inbox-filters {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -163,51 +115,11 @@
     flex: 1;
     min-height: 0;
   }
-  .inbox-knowledge-inbox-detail-title:focus-visible {
-    outline: 2px solid var(--tag-4);
-    outline-offset: 2px;
-  }
-  .inbox-knowledge-inbox-row {
-    border-block-end: 1px solid var(--line);
-    background: var(--panel);
-  }
-  /* The selected state is on the row itself: a `:has()` subtree query on each of 1,000 rows dominated the style
-     recalculation of every inbox selection. */
-  .inbox-knowledge-inbox-row[data-selected] {
-    background: var(--accent-soft);
-  }
-  .inbox-knowledge-inbox-row:hover:not([data-selected]) {
-    background: var(--muted-bg);
-  }
-  .inbox-knowledge-inbox-row .hu-swipe-row-scroller {
-    background: inherit;
-  }
-  .inbox-knowledge-inbox-row .hu-swipe-row-face {
-    border-inline-start: 3px solid transparent;
-  }
-  .inbox-knowledge-inbox-row[data-selected] .hu-swipe-row-face {
-    border-inline-start-color: var(--accent);
-  }
-  .inbox-knowledge-inbox-row .hu-swipe-row-delete {
-    flex-basis: 78px;
-    align-self: stretch;
-    margin: 0;
-  }
-  .inbox-module .inbox-knowledge-inbox-row .hu-swipe-row-delete:focus-visible {
-    outline-color: var(--danger-fg);
-    outline-offset: -3px;
-  }
-  .inbox-knowledge-inbox-row .hu-swipe-row-delete-name {
-    display: none;
-  }
   .inbox-knowledge-inbox-item {
     display: flex;
     align-items: flex-start;
     gap: var(--space-2);
     padding: 14px 4px 14px var(--space-3);
-  }
-  .inbox-knowledge-inbox-item > input {
-    margin-block-start: 3px;
   }
   .inbox-knowledge-inbox-item > button {
     flex: 1;
@@ -289,10 +201,6 @@
   [data-layout="stack"] .inbox-knowledge-inbox-main {
     touch-action: pan-y pinch-zoom;
   }
-  .inbox-quick-capture > svg {
-    color: var(--faint);
-    flex: none;
-  }
   .inbox-knowledge-inbox-detail {
     box-sizing: border-box;
     inline-size: 100%;
@@ -352,29 +260,16 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
   }
-  .inbox-create-dialog .hu-form-body {
+  .inbox-create-dialog {
     gap: var(--space-3);
   }
-  .inbox-create-dialog input[name="title"],
-  .inbox-create-dialog .inbox-compact-input,
-  .inbox-dialog-source {
+  .inbox-create-dialog .inbox-compact-input {
     border-color: var(--line-strong);
     border-radius: var(--radius-control);
     background: var(--bg);
-  }
-  .inbox-create-dialog .inbox-compact-input {
     block-size: 82px;
     min-block-size: 82px;
     resize: vertical;
-  }
-  .inbox-dialog-source:focus {
-    outline: 2px solid var(--focus);
-    outline-offset: 1px;
-  }
-  @supports (appearance: base-select) {
-    .inbox-dialog-source::picker-icon {
-      color: var(--text);
-    }
   }
   .inbox-knowledge-inbox-note {
     display: grid;
@@ -473,14 +368,8 @@
     line-height: 1.9;
   }
   @media (pointer: coarse) {
-    .inbox-attention > summary,
-    .inbox-quick-capture > input {
+    .inbox-attention > summary {
       min-block-size: 44px;
-    }
-    .inbox-knowledge-inbox-item > input {
-      min-inline-size: 44px;
-      min-block-size: 44px;
-      margin-block: 0;
     }
   }
   @container inbox-reader (max-width: 520px) {

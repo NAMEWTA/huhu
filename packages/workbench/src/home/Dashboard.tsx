@@ -315,7 +315,8 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
                   icon={Grip}
                   controlSize="micro"
                   {...sort?.handleProps}
-                  className="hu-dashboard-drag"
+                  variant="drag"
+                  data-dashboard-drag=""
                   disabled={locked}
                   label={`移动 ${name}`}
                   aria-describedby={layoutHelp}

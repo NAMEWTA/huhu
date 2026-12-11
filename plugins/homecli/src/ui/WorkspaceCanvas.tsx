@@ -1,5 +1,5 @@
 import { terminalToken, type EngineEndpoint } from "@huhu/workbench";
-import { Button, EmptyState, IconButton, type TerminalControl } from "@huhu/ui";
+import { Button, EmptyState, IconButton, ResizeHandle, type TerminalControl } from "@huhu/ui";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize2, Minimize2, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
@@ -394,7 +394,7 @@ export function WorkspaceCanvas({
                     <IconButton
                       icon={Columns2}
                       label={retained ? "向右移动" : "向右分栏"}
-                      className="homecli-chrome-button"
+                      controlSize="micro"
                       data-testid="workspace-split-right"
                       disabled={!editable || isSource || (!retained && !launchable)}
                       onClick={(event) => onRequest(event.currentTarget, leaf.id, "right")}
@@ -402,16 +402,16 @@ export function WorkspaceCanvas({
                     <IconButton
                       icon={Rows2}
                       label={retained ? "向下移动" : "向下分栏"}
-                      className="homecli-chrome-button"
+                      controlSize="micro"
                       data-testid="workspace-split-down"
                       disabled={!editable || isSource || (!retained && !launchable)}
                       onClick={(event) => onRequest(event.currentTarget, leaf.id, "down")}
                     />
                   </>
                 ) : (
-                  <IconButton icon={Plus} label="在此处新建" className="homecli-chrome-button" disabled={!editable || !launchable} data-testid="workspace-pane-launch" onClick={(event) => onRequest(event.currentTarget, leaf.id)} />
+                  <IconButton icon={Plus} label="在此处新建" controlSize="micro" disabled={!editable || !launchable} data-testid="workspace-pane-launch" onClick={(event) => onRequest(event.currentTarget, leaf.id)} />
                 )}
-                {paneCount > 1 ? <IconButton icon={zoom ? Minimize2 : Maximize2} label={zoom ? "还原分栏" : "放大分栏"} aria-pressed={Boolean(zoom)} className="homecli-chrome-button" onClick={() => onZoom(leaf.id)} /> : null}
+                {paneCount > 1 ? <IconButton icon={zoom ? Minimize2 : Maximize2} label={zoom ? "还原分栏" : "放大分栏"} aria-pressed={Boolean(zoom)} controlSize="micro" onClick={() => onZoom(leaf.id)} /> : null}
                 {leaf.sessionId || retained ? (
                   <WorkbenchMenu label="分栏更多操作" testId="workspace-pane-menu">
                     {(close) => (
@@ -578,7 +578,7 @@ export function WorkspaceCanvas({
                     )}
                   </WorkbenchMenu>
                 ) : null}
-                <IconButton icon={X} label="收起视图" className="homecli-chrome-button" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
+                <IconButton icon={X} label="收起视图" controlSize="micro" data-testid="workspace-pane-close" disabled={!editable} onClick={(event) => onClose(leaf.id, event.currentTarget)} />
               </header>
               {directory && (
                 <div className="homecli-pane-directory">
@@ -615,18 +615,16 @@ export function WorkspaceCanvas({
           );
         })}
         {dividers.map((divider) => (
-          <div
+          <ResizeHandle
             key={divider.id}
-            className="homecli-workspace-divider"
-            role="separator"
+            variant="overlay"
             aria-label={divider.vertical ? "左右分栏宽度" : "上下分栏高度"}
             aria-orientation={divider.vertical ? "vertical" : "horizontal"}
             aria-valuenow={Math.round(100 * divider.ratio)}
             aria-valuemin={Math.round(100 * divider.min)}
             aria-valuemax={Math.round(100 * divider.max)}
             aria-disabled={!editable}
-            tabIndex={0}
-            style={divider.bounds}
+            bounds={divider.bounds}
             data-testid="workspace-divider"
             data-saved-ratio={Math.round(100 * divider.savedRatio)}
             onPointerDown={(event) => {

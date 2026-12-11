@@ -68,7 +68,7 @@ export function WorkbenchPalette({ presentation, mode, actions, onClose }: { mod
         <ul className="homecli-tools-command-list">
           {results.map((action, index) => (
             <li key={action.id}>
-              <Button variant="ghost" type="button" className="homecli-tools-item" data-agent-command-active={index === active} onClick={() => choose(action)}>
+              <Button variant="ghost" type="button" layout="item" active={index === active} data-agent-command-active={index === active} onClick={() => choose(action)}>
                 <span className="homecli-command-space-label">
                   {action.colorSlot !== undefined && <SpaceMark slot={action.colorSlot} />}
                   {action.label}
@@ -162,11 +162,13 @@ export function WorkbenchAuxiliary({
 export function WorkbenchToolGroup({ icon: Icon, label, count, expanded, onToggle, children }: { icon: LucideIcon; label: string; count?: number | undefined; expanded: boolean; onToggle?: (() => void) | undefined; children?: ReactNode }) {
   return (
     <section className="homecli-tool-group">
-      <Button variant="ghost" type="button" className="homecli-tool-group-head" aria-expanded={expanded} disabled={!onToggle} onClick={onToggle}>
-        <Icon size={14} aria-hidden />
-        <strong>{label}</strong>
-        <span className="homecli-tool-group-count">{count}</span>
-        <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
+      <Button variant="ghost" type="button" layout="disclosure" aria-expanded={expanded} disabled={!onToggle} onClick={onToggle}>
+        <span className="homecli-tool-group-head">
+          <Icon size={14} aria-hidden />
+          <strong>{label}</strong>
+          <span className="homecli-tool-group-count">{count}</span>
+          <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
+        </span>
       </Button>
       {expanded && children}
     </section>

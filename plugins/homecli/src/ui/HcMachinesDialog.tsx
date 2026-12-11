@@ -347,7 +347,9 @@ export function HcMachinesDialog({
               </div>
             </details>
             {machine && canMaintain && canConnect && (
-              <IconButton icon={retry ? RotateCcw : Cable} className="homecli-machine-connect" label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />
+              <span className="homecli-machine-connect">
+                <IconButton icon={retry ? RotateCcw : Cable} label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />
+              </span>
             )}
             {canMaintain && <HcUpdateControl machine={machine} row onChanged={() => void action(async () => undefined)} />}
           </li>
@@ -359,7 +361,7 @@ export function HcMachinesDialog({
     <Button
       icon={inline ? Plus : Server}
       variant={inline ? "secondary" : "ghost"}
-      className={inline ? undefined : "homecli-sidebar-link"}
+      {...(!inline && { layout: "item" })}
       onClick={() => {
         setWorkspaceMachine(undefined);
         setExpandedMachine(undefined);
@@ -374,7 +376,7 @@ export function HcMachinesDialog({
       }}
       aria-label={inline ? "添加机器" : "机器管理"}
     >
-      <span>{inline ? "添加机器" : "机器管理"}</span>
+      <span className="homecli-sidebar-label">{inline ? "添加机器" : "机器管理"}</span>
     </Button>
   );
   return (
@@ -394,7 +396,7 @@ export function HcMachinesDialog({
       <Dialog
         open={open}
         title="机器管理"
-        className="homecli-machines-dialog"
+        layout="form"
         compact
         narrowGutters="compact"
         dismissOnBackdrop={desktop && !workspaceMachine && !selection}

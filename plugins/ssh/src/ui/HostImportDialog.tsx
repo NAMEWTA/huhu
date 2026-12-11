@@ -234,7 +234,7 @@ export function HostImportDialog({ open, onClose, onResult, returnFocusRef, reso
       title={retry ? "补齐导入分组" : "导入 SSH 主机"}
       {...(!retry && { description: "选择配置文件，预览并确认要导入的主机。" })}
       compact
-      className="ssh-form-dialog"
+      layout="large-form"
       testId="ssh-import-dialog"
       {...(returnFocusRef && { returnFocusRef })}
       resolveReturnFocus={resolveReturnFocus}

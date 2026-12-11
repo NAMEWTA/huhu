@@ -1,3 +1,4 @@
+import { ContentButton } from "@huhu/ui/controls";
 import { Button, Select } from "@huhu/ui";
 import { ArrowRight, Server } from "lucide-react";
 import { useCapability, type HomeWidgetContribution } from "@huhu/workbench";
@@ -14,7 +15,7 @@ export function SshHomeWidget({ onNavigate, config }: ComponentProps<HomeWidgetC
   return (
     <>
       {list.map((h) => (
-        <Button variant="ghost" type="button" className="shell-inbox-preview" key={h.id} data-testid="home-ssh-host" onClick={() => onNavigate("ssh")}>
+        <Button variant="ghost" type="button" layout="preview" key={h.id} data-testid="home-ssh-host" onClick={() => onNavigate("ssh")}>
           <span className="shell-inbox-bullet" />
           <span>
             <strong>{h.name}</strong>
@@ -31,14 +32,14 @@ export function SshHomeWidget({ onNavigate, config }: ComponentProps<HomeWidgetC
         </div>
       ) : null}
       {hosts.isError ? (
-        <Button variant="ghost" type="button" className="hu-card-footer-link" onClick={() => void hosts.refetch()}>
+        <ContentButton variant="footer" onClick={() => void hosts.refetch()}>
           主机读取失败，重试
-        </Button>
+        </ContentButton>
       ) : null}
       {hosts.data && list.length === 0 ? <div className="hu-mini-empty">{hostId ? "找不到所选主机，可在编辑布局中重新选择。" : "还没有保存的主机"}</div> : null}
-      <Button variant="ghost" type="button" className="hu-card-footer-link" onClick={() => onNavigate("ssh")}>
+      <ContentButton variant="footer" onClick={() => onNavigate("ssh")}>
         {t.title} <ArrowRight size={14} aria-hidden />
-      </Button>
+      </ContentButton>
     </>
   );
 }

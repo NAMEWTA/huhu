@@ -15,14 +15,14 @@ export interface SlideDrawerProps {
   description?: string;
   side?: "left" | "right";
   /** Shared presentation and focus behavior for workbench and module navigation. */
-  variant?: "navigation";
+  variant?: "navigation" | "sidebar" | "panel";
   children: ReactNode;
   footer?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** While true every close path is ignored. */
   busy?: boolean;
-  className?: string;
+  panelWidth?: number;
   testId?: string;
   closeLabel?: string;
   /** Keep session-backed content mounted in the closed native dialog. */
@@ -81,7 +81,7 @@ export function SlideDrawer({
   initialFocusRef,
   returnFocusRef,
   busy = false,
-  className,
+  panelWidth,
   testId,
   closeLabel = "关闭",
   keepMounted = false,
@@ -276,7 +276,8 @@ export function SlideDrawer({
   return (
     <dialog
       ref={dialogRef}
-      className={`hu-slide-drawer${className ? ` ${className}` : ""}`}
+      className="hu-slide-drawer"
+      style={variant === "panel" ? { width: panelWidth } : undefined}
       data-side={side}
       data-variant={variant}
       data-testid={testId}

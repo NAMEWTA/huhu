@@ -28,6 +28,8 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
             <Hint label={agent.title} side="right">
               <Button
                 variant="ghost"
+                layout="item"
+                controlSize="compact"
                 type="button"
                 aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
                 aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
@@ -85,19 +87,12 @@ function ProjectCheckout({
   return (
     <li>
       <div className="homecli-project-checkout-row">
-        <IconButton
-          icon={ChevronRight}
-          iconClassName={controlMotion.chevron}
-          controlSize="compact"
-          className="homecli-chrome-button homecli-tree-toggle"
-          label={`${open ? "收起" : "展开"} ${label} 的会话`}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        />
+        <IconButton icon={ChevronRight} disclosure="right" controlSize="compact" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
         <Button
           variant="ghost"
           type="button"
-          className="homecli-space-item"
+          layout="item"
+          controlSize="compact"
           aria-pressed={selected}
           aria-description={`${agents.length} 个会话`}
           title={item.root}
@@ -175,15 +170,7 @@ function SpaceRow({
   return (
     <li>
       <div className="homecli-space-row">
-        <IconButton
-          icon={ChevronRight}
-          iconClassName={controlMotion.chevron}
-          label={`${open ? "收起" : "展开"} ${space.name} 项目`}
-          controlSize="compact"
-          className="homecli-chrome-button homecli-tree-toggle"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        />
+        <IconButton icon={ChevronRight} disclosure="right" label={`${open ? "收起" : "展开"} ${space.name} 项目`} controlSize="compact" aria-expanded={open} onClick={() => setOpen(!open)} />
         <SpaceActionsMenu
           space={space}
           remote={remote}
@@ -197,7 +184,8 @@ function SpaceRow({
             <Button
               variant="ghost"
               type="button"
-              className="homecli-space-item"
+              layout="item"
+              controlSize="compact"
               data-testid="homecli-space-item"
               data-space-id={space.id}
               aria-pressed={selected}
@@ -347,7 +335,7 @@ export function WorkbenchSpaces({
           return (
             <section key={id} aria-label={name}>
               <header className="homecli-machine-row">
-                <Button variant="ghost" type="button" className="homecli-machine-name" aria-expanded={open} onClick={toggle}>
+                <Button variant="ghost" type="button" layout="item" controlSize="compact" aria-expanded={open} onClick={toggle}>
                   <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
                   {machine ? <Server size={16} aria-hidden /> : <Monitor size={16} aria-hidden />}
                   <span>{name}</span>
@@ -362,10 +350,9 @@ export function WorkbenchSpaces({
                 )}
                 <IconButton
                   icon={Plus}
-                  size={13}
                   label={`在 ${name} 新建 Space`}
                   data-testid={id === "local" ? "space-new" : undefined}
-                  className="homecli-chrome-button"
+                  controlSize="micro"
                   disabled={!writable || (!!machine && (!desktop || !connected))}
                   onClick={() => onNew(machine)}
                 />
@@ -395,7 +382,7 @@ export function WorkbenchSpaces({
                     ))}
                   </ul>
                   {loose > 0 && (
-                    <Button variant="ghost" icon={Inbox} className="homecli-inbox-link" onClick={() => onInbox({ id, name })}>
+                    <Button variant="ghost" icon={Inbox} layout="item" onClick={() => onInbox({ id, name })}>
                       未归类 · {loose}
                     </Button>
                   )}

@@ -1,4 +1,5 @@
-import { Button, EmptyState } from "@huhu/ui";
+import { EntryInput } from "@huhu/ui/controls";
+import { Button, EmptyState, RadioChoice } from "@huhu/ui";
 import { Cable, ChevronDown, Inbox, ListFilter, Monitor, PanelsTopLeft, Search, Server, Terminal } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { agentById } from "../shared/catalog.js";
@@ -10,15 +11,6 @@ import { AgentRow } from "./WorkbenchAgentTree.js";
 
 type Machine = { id: string; name: string };
 export type SessionPage = { kind: "all" } | { kind: "inbox"; machine: Machine };
-
-function Choice({ name, label, value, selected, onSelect }: { name: string; label: string; value: string; selected: string; onSelect(value: string): void }) {
-  return (
-    <label className="homecli-session-choice">
-      <input type="radio" name={name} value={value} checked={value === selected} onChange={() => onSelect(value)} />
-      <span>{label}</span>
-    </label>
-  );
-}
 
 export function SessionBrowser({
   page,
@@ -83,11 +75,11 @@ export function SessionBrowser({
               <div className="homecli-session-toolbar">
                 <label className="homecli-session-search">
                   <Search aria-hidden size={16} />
-                  <input ref={search} type="search" name="search" aria-label="搜索会话名称、目录或终端地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
+                  <EntryInput ref={search} type="search" name="search" aria-label="搜索会话名称、目录或终端地址" placeholder="搜索会话" value={query} onChange={(event) => setQuery(event.currentTarget.value)} />
                 </label>
                 <div className="homecli-session-controls">
                   <Button
-                    className="homecli-session-filter"
+                    active={filtered}
                     controlSize="compact"
                     data-applied={filtered || undefined}
                     icon={ListFilter}
@@ -101,21 +93,21 @@ export function SessionBrowser({
                   </Button>
                   <fieldset className="homecli-session-grouping">
                     <legend className="homecli-session-sr-only">会话分组方式</legend>
-                    <Choice name={`${id}-group`} value="priority" label="优先级" selected={grouping} onSelect={setGrouping} />
-                    <Choice name={`${id}-group`} value="space" label="Space" selected={grouping} onSelect={setGrouping} />
+                    <RadioChoice name={`${id}-group`} value="priority" label="优先级" selected={grouping} onSelect={setGrouping} />
+                    <RadioChoice name={`${id}-group`} value="space" label="Space" selected={grouping} onSelect={setGrouping} />
                   </fieldset>
                 </div>
               </div>
               <div className="homecli-session-conditions" id={`${id}-filters`} hidden={!expanded}>
                 <fieldset>
                   <legend>状态</legend>
-                  <Choice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
-                  <Choice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
+                  <RadioChoice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
+                  <RadioChoice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
                 </fieldset>
                 <fieldset>
                   <legend>机器</legend>
                   {[{ id: "", name: "全部" }, ...machines].map((item) => (
-                    <Choice key={item.id} name={`${id}-machine`} label={item.name} value={item.id} selected={machine} onSelect={setMachine} />
+                    <RadioChoice key={item.id} name={`${id}-machine`} label={item.name} value={item.id} selected={machine} onSelect={setMachine} />
                   ))}
                 </fieldset>
                 <Button

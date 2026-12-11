@@ -1833,13 +1833,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         <Button
           variant="ghost"
           icon={Activity}
-          className="homecli-sidebar-link"
+          layout="item"
+          controlSize="compact"
           aria-label="全部会话"
           aria-current={sessionPage?.kind === "all" ? "page" : undefined}
           data-autofocus={sessionPage?.kind === "all" || undefined}
           onClick={() => fromNavigation(() => setSessionPage({ kind: "all" }))}
         >
-          <span>全部会话</span>
+          <span className="homecli-sidebar-label">全部会话</span>
         </Button>
       </div>
       <div className="homecli-tools-sidebar-scroll">
@@ -1876,7 +1877,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         <Button
           icon={Server}
           variant="ghost"
-          className="homecli-sidebar-link"
+          layout="item"
+          controlSize="compact"
           aria-label="机器管理"
           onClick={(event) => {
             const trigger = event.currentTarget;
@@ -1886,7 +1888,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             });
           }}
         >
-          <span>机器管理</span>
+          <span className="homecli-sidebar-label">机器管理</span>
         </Button>
       </footer>
     </>
@@ -2001,7 +2003,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             get current() {
               const previous = [...(mobileNavigation.current?.querySelectorAll<HTMLButtonElement>("[data-space-id]") ?? [])].find((button) => button.dataset.spaceId === browserReturnSpace.current);
               return (
-                previous ?? mobileNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page']") ?? mobileNavigation.current?.querySelector<HTMLElement>(".homecli-space-item[aria-pressed='true']") ?? null
+                previous ??
+                mobileNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page']") ??
+                mobileNavigation.current?.querySelector<HTMLElement>("[data-testid='homecli-space-item'][aria-pressed='true']") ??
+                null
               );
             },
           }}
@@ -2033,8 +2038,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 <SquareTerminal size={15} aria-hidden />
               </span>
               <strong>Home CLI</strong>
-              <IconButton icon={Search} label="转到工作区或 Agent（Ctrl+K）" className="homecli-chrome-button" onClick={() => setPalette("search")} />
-              <IconButton icon={sidebarHidden ? PanelLeft : PanelLeftClose} label={sidebarHidden ? "显示侧栏" : "收起侧栏"} className="homecli-chrome-button" aria-expanded={!sidebarHidden} onClick={() => setSidebarHidden(!sidebarHidden)} />
+              <IconButton icon={Search} label="转到工作区或 Agent（Ctrl+K）" controlSize="micro" onClick={() => setPalette("search")} />
+              <IconButton icon={sidebarHidden ? PanelLeft : PanelLeftClose} label={sidebarHidden ? "显示侧栏" : "收起侧栏"} controlSize="micro" aria-expanded={!sidebarHidden} onClick={() => setSidebarHidden(!sidebarHidden)} />
             </header>
             {sidebarContent}
           </aside>
@@ -2500,7 +2505,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 actions={
                   aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
                     <Hint label="新建 Git 工作树" dismiss="instant">
-                      <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" size={16} onClick={() => showWorktrees(toolSpace.id)} />
+                      <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
                     </Hint>
                   ) : undefined
                 }

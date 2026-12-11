@@ -11,7 +11,7 @@ export interface DataTableColumn<T> {
   width?: number;
   /** Compact, end-aligned columns for metadata. */
   compact?: boolean;
-  className?: string;
+  format?: "mono" | "amount" | "nowrap";
 }
 
 export interface DataTableGroup<T> {
@@ -409,7 +409,7 @@ export function DataTable<T>({
                           {row.getVisibleCells().map((cell) => {
                             const column = cell.column.columnDef.meta as DataTableColumn<T>;
                             return (
-                              <td key={cell.id} data-compact={column.compact || undefined} className={column.className}>
+                              <td key={cell.id} data-compact={column.compact || undefined} data-cell-format={column.format}>
                                 {column.cell(row.original)}
                               </td>
                             );

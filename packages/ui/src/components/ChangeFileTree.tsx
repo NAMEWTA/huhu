@@ -78,7 +78,7 @@ export function ChangeFileTree({
           <div className="hu-change-tree-controls">
             {files.length > 0 &&
               (compactView ? (
-                <IconButton icon={flat ? Folder : ListFilter} label={flat ? "切换为目录树" : "切换为路径列表"} size={14} onClick={() => setView(flat ? "tree" : "list")} />
+                <IconButton icon={flat ? Folder : ListFilter} label={flat ? "切换为目录树" : "切换为路径列表"} onClick={() => setView(flat ? "tree" : "list")} />
               ) : (
                 <Segmented<"tree" | "list"> label="文件显示方式" value={view} options={changeViews} onChange={setView} />
               ))}

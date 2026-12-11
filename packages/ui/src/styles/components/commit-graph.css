@@ -235,7 +235,7 @@
 }
 .hu-graph-resize:focus-visible,
 .hu-graph-table td > button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 @container (max-width: 44rem) {

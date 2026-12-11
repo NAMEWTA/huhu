@@ -1,4 +1,4 @@
-import { Button, IconButton } from "@huhu/ui";
+import { Button, Hint, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { RefreshCw } from "lucide-react";
 import { useRef, type ReactNode } from "react";
@@ -74,15 +74,11 @@ export function HcUpdateControl({
             {note}
           </small>,
         )}
-        <IconButton
-          {...(menuTarget && { role: "menuitem", tabIndex: -1 })}
-          icon={RefreshCw}
-          label="检测与更新"
-          className="homecli-hc-check"
-          aria-description={`${machine?.name ?? "本机"}的终端服务`}
-          aria-disabled={busy}
-          onClick={() => void check()}
-        />
+        <span className="homecli-hc-check">
+          <Hint label="检测与更新" side="left">
+            <IconButton {...(menuTarget && { role: "menuitem", tabIndex: -1 })} icon={RefreshCw} label="检测与更新" aria-description={`${machine?.name ?? "本机"}的终端服务`} aria-disabled={busy} onClick={() => void check()} />
+          </Hint>
+        </span>
         {menuTarget ? (
           <small role="status" className="homecli-hc-check-announcement">
             {note}

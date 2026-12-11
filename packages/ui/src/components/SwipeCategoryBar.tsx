@@ -27,9 +27,7 @@ export interface SwipeCategoryBarProps<T extends string = string> {
   /** Rendered between the bar and the panels; it does not move with them. */
   toolbar?: React.ReactNode;
   animateCounts?: boolean;
-  className?: string;
-  barClassName?: string;
-  panelClassName?: string;
+  compact?: boolean;
   testId?: string;
 }
 
@@ -63,20 +61,7 @@ function readProgress(indicator: HTMLElement, fallback: number) {
  * A vertical gesture is left to the browser (touch-action: pan-y) and a drag only starts on the bar itself, so row
  * swipes inside a panel are never competed with. Reduced motion lands in the final state at once.
  */
-export function SwipeCategoryBar<T extends string = string>({
-  categories,
-  value,
-  onChange,
-  label,
-  renderPanel,
-  panelLayout = "fill",
-  toolbar,
-  animateCounts = false,
-  className = "",
-  barClassName = "",
-  panelClassName = "",
-  testId,
-}: SwipeCategoryBarProps<T>) {
+export function SwipeCategoryBar<T extends string = string>({ categories, value, onChange, label, renderPanel, panelLayout = "fill", toolbar, animateCounts = false, compact, testId }: SwipeCategoryBarProps<T>) {
   const { reduced } = useMotionPolicy();
   const baseId = React.useId();
   const barRef = React.useRef<HTMLDivElement>(null);
@@ -274,12 +259,13 @@ export function SwipeCategoryBar<T extends string = string>({
   const panels = renderPanel ? categories.map((category, i) => ({ category, i })).filter(({ i }) => showAll || i === index) : [];
 
   return (
-    <div className={`hu-swipe-categories ${className}`.trim()} data-panel-layout={renderPanel ? panelLayout : undefined} data-dragging={dragging ? "" : undefined} data-testid={testId}>
+    <div className="hu-swipe-categories" data-panel-layout={renderPanel ? panelLayout : undefined} data-dragging={dragging ? "" : undefined} data-testid={testId}>
       <div
         ref={barRef}
         role="tablist"
         aria-label={label}
-        className={`hu-swipe-bar ${barClassName}`.trim()}
+        className="hu-swipe-bar"
+        data-compact={compact || undefined}
         style={{ "--hu-swipe-count": count } as React.CSSProperties}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -331,7 +317,7 @@ export function SwipeCategoryBar<T extends string = string>({
                 key={category.value}
                 role="tabpanel"
                 aria-labelledby={`${baseId}-tab-${category.value}`}
-                className={`hu-swipe-panel ${panelClassName}`.trim()}
+                className="hu-swipe-panel"
                 style={{ "--hu-swipe-index": i } as React.CSSProperties}
                 data-value={category.value}
                 inert={i !== index}

@@ -111,7 +111,7 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
           { id: "name", header: "账户", cell: (row) => row.name },
           { id: "type", header: "类型", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.accountTypeId)?.name ?? accountTypes[row.type] },
           { id: "bank", header: "银行", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.bankId)?.name ?? "—" },
-          { id: "balance", header: "余额", compact: true, className: "ledger-amount", cell: (row) => displayGroupedMoney(row.balanceMinor, row.currency) },
+          { id: "balance", header: "余额", compact: true, format: "amount", cell: (row) => displayGroupedMoney(row.balanceMinor, row.currency) },
           { id: "status", header: "状态", cell: (row) => (row.status === "active" ? "使用中" : "已归档") },
           {
             id: "actions",

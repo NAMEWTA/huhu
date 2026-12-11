@@ -300,7 +300,7 @@ export function ConnectionWorkspace({
   }
 
   const panelContent = (
-    <aside id={panelId} className="ssh-session-panel" aria-label="SSH 面板" hidden={!narrow && !panelOpen}>
+    <aside id={panelId} className="ssh-session-panel" data-in-drawer={narrow || undefined} aria-label="SSH 面板" hidden={!narrow && !panelOpen}>
       {!narrow && <FileColumnResize label="面板" panelSide="right" width={preview ?? width} preview={setPreview} save={setWidth} />}
       <div className="ssh-panel-heading">
         <Segmented<PanelTab> label={narrow ? "面板页签" : "右侧面板"} value={panelTab} onChange={setPanelTab} options={panelTabs} />
@@ -521,7 +521,7 @@ export function ConnectionWorkspace({
           ))}
         </div>
         {narrow ? (
-          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="right" className="ssh-session-drawer" returnFocusRef={panelButton} onClose={() => showPanel(false)} keepMounted>
+          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="right" variant="panel" panelWidth={preview ?? width} returnFocusRef={panelButton} onClose={() => showPanel(false)} keepMounted>
             {panelContent}
           </SlideDrawer>
         ) : (

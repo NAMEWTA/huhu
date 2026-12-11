@@ -214,7 +214,7 @@ async function openNarrowDrawer() {
   container.className = "ssh-workbench";
   await render();
   const toggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "面板")!;
-  const drawer = container.querySelector<HTMLDialogElement>("dialog.ssh-session-drawer")!;
+  const drawer = container.querySelector<HTMLDialogElement>("dialog[data-variant='panel']")!;
   expect(drawer.open).toBe(false);
   await act(async () => toggle.click());
   expect(drawer.open).toBe(true);

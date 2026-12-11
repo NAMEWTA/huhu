@@ -130,7 +130,7 @@ export function WorkbenchChanges({
                 提交…
               </Button>
             ) : null}
-            <IconButton controlSize="compact" icon={RotateCw} label="刷新" size={14} disabled={changes.isFetching} onClick={() => void changes.refetch()} />
+            <IconButton controlSize="compact" icon={RotateCw} label="刷新" disabled={changes.isFetching} onClick={() => void changes.refetch()} />
           </div>
         </div>
       ) : null}
@@ -142,7 +142,7 @@ export function WorkbenchChanges({
         onSelect={(path) => remember({ selected: path })}
         empty={changes.data ? "工作树干净，没有未提交的变更。" : null}
         actions={
-          <Button className="homecli-change-open-graph" icon={GitBranch} onClick={(event) => onOpenGraph(event.currentTarget)}>
+          <Button controlSize="micro" icon={GitBranch} onClick={(event) => onOpenGraph(event.currentTarget)}>
             打开图谱
           </Button>
         }

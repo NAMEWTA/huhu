@@ -41,12 +41,6 @@
     border-radius: var(--radius-control);
   }
 
-  .hu-tool-toolbar .hu-tool-filter-chip {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-    border-radius: 999px;
-  }
-
   .hu-tool-filter-options {
     min-inline-size: 0;
     margin: 0;

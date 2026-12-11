@@ -223,13 +223,17 @@ export function TaskDispatchPanel({
           ))}
         </dl>
         {request ? (
-          <Button className="tasks-dispatch-submit" loading={submitting} onClick={() => void submit(request)}>
-            核对原请求
-          </Button>
+          <span className="tasks-dispatch-submit">
+            <Button loading={submitting} onClick={() => void submit(request)}>
+              核对原请求
+            </Button>
+          </span>
         ) : task.status === "open" && (summary === undefined || firstDispatch) ? (
-          <Button className="tasks-dispatch-submit" icon={Send} variant="primary" disabled={!canDispatch || submitting} onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}>
-            {canDispatch ? (early ? "提前派遣" : "立即派遣") : "派发给 Agent"}
-          </Button>
+          <span className="tasks-dispatch-submit">
+            <Button icon={Send} variant="primary" disabled={!canDispatch || submitting} onClick={() => (early ? setEarlyDialog(true) : void submit(newRequest(false)))}>
+              {canDispatch ? (early ? "提前派遣" : "立即派遣") : "派发给 Agent"}
+            </Button>
+          </span>
         ) : null}
         {task.status === "open" && blockers.length ? (
           <ul className="tasks-reasons" data-testid="task-readiness-reasons">

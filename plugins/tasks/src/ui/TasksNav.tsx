@@ -1,3 +1,4 @@
+import { EntryInput } from "@huhu/ui/controls";
 import { ContentButton } from "@huhu/ui/controls";
 import type { TaskFolderTree } from "@huhu/contracts";
 import { IconButton, controlMotion } from "@huhu/ui";
@@ -48,36 +49,27 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
         className={`tasks-folderline${active ? " active" : ""}`}
         style={{ "--depth": Math.min(depth, 8) } as CSSProperties}
         data-folder-id={key}
+        data-row-actions=""
         data-control-hit-box=""
         onContextMenu={
           navigation.onMenu
             ? (event) => {
                 event.preventDefault();
-                const anchor = event.currentTarget.querySelector<HTMLButtonElement>(".tasks-folder-more");
+                const anchor = event.currentTarget.querySelector<HTMLButtonElement>("[data-folder-menu]");
                 if (anchor) navigation.onMenu?.({ folder, anchor, point: { x: event.clientX, y: event.clientY } });
               }
             : undefined
         }
         onKeyDown={(event) => {
           if (!navigation.onMenu || event.nativeEvent.isComposing || (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))) return;
-          const anchor = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget.querySelector<HTMLButtonElement>(".tasks-folder-more");
+          const anchor = event.target instanceof HTMLButtonElement ? event.target : event.currentTarget.querySelector<HTMLButtonElement>("[data-folder-menu]");
           if (!anchor) return;
           event.preventDefault();
           navigation.onMenu({ folder, anchor });
         }}
       >
         {children.length ? (
-          <IconButton
-            icon={ChevronRight}
-            size={14}
-            controlSize="micro"
-            iconClassName={controlMotion.chevron}
-            className="tasks-folder-toggle"
-            label={expanded ? t.nav.fold(path) : t.nav.unfold(path)}
-            aria-expanded={expanded}
-            aria-controls={branchId}
-            onClick={() => navigation.toggle(key)}
-          />
+          <IconButton icon={ChevronRight} controlSize="micro" disclosure="right" label={expanded ? t.nav.fold(path) : t.nav.unfold(path)} aria-expanded={expanded} aria-controls={branchId} onClick={() => navigation.toggle(key)} />
         ) : (
           <span className="tasks-fold-space" />
         )}
@@ -89,11 +81,11 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
           </span>
         </ContentButton>
         {navigation.onMenu ? (
-          <div className={`tasks-folder-actions ${controlMotion.opacity}`}>
+          <div className="tasks-folder-actions" data-row-action-group="">
             <IconButton
               icon={Ellipsis}
-              size={14}
-              className="tasks-folder-more"
+              data-folder-menu=""
+              rowAction="always"
               controlSize="micro"
               label={t.nav.folderMenu(path)}
               aria-haspopup="menu"
@@ -199,7 +191,7 @@ export function TasksNav({
         }}
       >
         <Search size={15} aria-hidden />
-        <input
+        <EntryInput
           type="search"
           value={query}
           aria-label={t.search}
@@ -221,8 +213,8 @@ export function TasksNav({
       <NavLink icon={CalendarDays} label={t.categories.calendar} active={!searching && page === "calendar"} testId="task-nav-calendar" onClick={() => onPage("calendar")} />
       <div className="tasks-nav-title">
         <span>{t.nav.folders}</span>
-        <IconButton icon={allFolded ? ChevronsUpDown : ChevronsDownUp} size={14} label={t.nav.toggleAll} disabled={!tree || folders.length === 0} onClick={() => onCollapsed(allFolded ? new Set() : new Set(parents))} />
-        <IconButton icon={FolderPlus} size={14} label={t.nav.newFolder} aria-haspopup="dialog" disabled={!tree || !writable} data-testid="task-folder-new" onClick={() => onNewFolder(navigation.activeId ?? null)} />
+        <IconButton icon={allFolded ? ChevronsUpDown : ChevronsDownUp} label={t.nav.toggleAll} disabled={!tree || folders.length === 0} onClick={() => onCollapsed(allFolded ? new Set() : new Set(parents))} />
+        <IconButton icon={FolderPlus} label={t.nav.newFolder} aria-haspopup="dialog" disabled={!tree || !writable} data-testid="task-folder-new" onClick={() => onNewFolder(navigation.activeId ?? null)} />
       </div>
       {tree ? (
         <ul className="tasks-tree" aria-label={t.nav.folders}>

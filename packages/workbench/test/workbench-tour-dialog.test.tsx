@@ -103,7 +103,7 @@ const open = async (props: Parameters<typeof Harness>[0] = {}) => {
 };
 const q = (testId: string) => host.querySelector<HTMLElement>(`[data-testid=${testId}]`)!;
 const pager = () => q("tour-pager");
-const dots = () => [...host.querySelectorAll<HTMLButtonElement>(".shell-tour-dot")];
+const dots = () => [...host.querySelectorAll<HTMLButtonElement>(".shell-tour-dot > button")];
 const current = () => dots().findIndex((dot) => dot.getAttribute("aria-current") === "step");
 const lit = () => dots().findIndex((dot) => dot.hasAttribute("data-active"));
 const live = () => host.querySelector(".shell-tour-live")!.textContent;

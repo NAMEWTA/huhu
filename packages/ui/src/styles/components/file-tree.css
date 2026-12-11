@@ -78,7 +78,7 @@
   background: var(--accent-soft);
 }
 .hu-file-path-row:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -2px;
 }
 .hu-file-path-name {

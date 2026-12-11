@@ -175,7 +175,7 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
     <Dialog
       open={open}
       compact
-      className="shell-tour-dialog"
+      layout="steps"
       title="工作台导览"
       testId="workbench-tour"
       dismissOnBackdrop
@@ -188,17 +188,17 @@ export function WorkbenchTourDialog({ open, onClose, onClosed, returnFocusRef }:
         <>
           <div className="shell-tour-dots">
             {PAGES.map(({ title }, index) => (
-              <IconButton
-                key={title}
-                icon={index === candidate ? CircleDot : Circle}
-                size={10}
-                controlSize="micro"
-                className="shell-tour-dot"
-                label={`转到第${index + 1}页`}
-                aria-current={index === settled ? "step" : undefined}
-                data-active={index === candidate || undefined}
-                onClick={() => seek(index)}
-              />
+              <span className="shell-tour-dot" key={title} aria-current={index === settled ? "step" : undefined}>
+                <IconButton
+                  icon={index === candidate ? CircleDot : Circle}
+                  controlSize="micro"
+                  variant="step"
+                  label={`转到第${index + 1}页`}
+                  aria-current={index === settled ? "step" : undefined}
+                  data-active={index === candidate || undefined}
+                  onClick={() => seek(index)}
+                />
+              </span>
             ))}
           </div>
           <Button variant="ghost" data-testid="tour-skip" onClick={onClose}>

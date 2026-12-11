@@ -1,3 +1,4 @@
+import { EntryInput } from "@huhu/ui/controls";
 import { Button, IconButton } from "@huhu/ui";
 import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Pencil, RefreshCw, X, MoreHorizontal } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -89,7 +90,7 @@ export function FileAddressBar({
   }
 
   const crumb = ({ path: target, name }: { path: string; name: string }) => (
-    <Button variant="ghost" key={target} type="button" className="ssh-crumb" disabled={!ready} title={target} aria-current={target === path ? "location" : undefined} onClick={() => void onNavigate(target)}>
+    <Button variant="ghost" key={target} type="button" layout="breadcrumb" disabled={!ready} title={target} aria-current={target === path ? "location" : undefined} onClick={() => void onNavigate(target)}>
       {name}
     </Button>
   );
@@ -107,9 +108,9 @@ export function FileAddressBar({
   return (
     <div className="ssh-address">
       <div className="ssh-address-history" role="group" aria-label="目录导航">
-        <IconButton type="button" className="ssh-tool-button" icon={ArrowLeft} label="后退" size={16} disabled={!ready || !canBack} onClick={onBack} data-testid="files-back" />
-        <IconButton type="button" className="ssh-tool-button" icon={ArrowRight} label="前进" size={16} disabled={!ready || !canForward} onClick={onForward} data-testid="files-forward" />
-        <IconButton type="button" className="ssh-tool-button" icon={ArrowUp} label="上级" size={16} disabled={!ready || !canUp} onClick={onUp} data-testid="files-up" />
+        <IconButton type="button" controlSize="compact" icon={ArrowLeft} label="后退" disabled={!ready || !canBack} onClick={onBack} data-testid="files-back" />
+        <IconButton type="button" controlSize="compact" icon={ArrowRight} label="前进" disabled={!ready || !canForward} onClick={onForward} data-testid="files-forward" />
+        <IconButton type="button" controlSize="compact" icon={ArrowUp} label="上级" disabled={!ready || !canUp} onClick={onUp} data-testid="files-up" />
       </div>
       <span className="ssh-visually-hidden" data-testid="files-path">
         {path}
@@ -122,7 +123,8 @@ export function FileAddressBar({
             void submit();
           }}
         >
-          <input
+          <EntryInput
+            variant="inset"
             ref={input}
             name="address"
             value={draft}
@@ -143,18 +145,18 @@ export function FileAddressBar({
               }
             }}
           />
-          <IconButton type="button" className="ssh-tool-button" icon={X} label="取消编辑路径" size={16} onClick={cancel} />
+          <IconButton type="button" controlSize="compact" icon={X} label="取消编辑路径" onClick={cancel} />
         </form>
       ) : (
         <>
           <nav className="ssh-crumbs" aria-label="远端路径导航">
             {separated(shown)}
-            <Button variant="ghost" type="button" className="ssh-crumb-fill" aria-label="编辑路径" tabIndex={-1} disabled={!ready} onClick={startEditing} />
+            <Button variant="ghost" type="button" layout="edit-area" aria-label="编辑路径" tabIndex={-1} disabled={!ready} onClick={startEditing} />
           </nav>
-          <IconButton ref={edit} type="button" className="ssh-tool-button" icon={Pencil} label="编辑路径" size={14} disabled={!ready} onClick={startEditing} data-testid="files-edit-path" />
+          <IconButton ref={edit} type="button" controlSize="compact" icon={Pencil} label="编辑路径" disabled={!ready} onClick={startEditing} data-testid="files-edit-path" />
         </>
       )}
-      <IconButton type="button" className="ssh-tool-button" icon={RefreshCw} label="刷新目录" size={14} disabled={refreshDisabled} onClick={onRefresh} />
+      <IconButton type="button" controlSize="compact" icon={RefreshCw} label="刷新目录" disabled={refreshDisabled} onClick={onRefresh} />
     </div>
   );
 }

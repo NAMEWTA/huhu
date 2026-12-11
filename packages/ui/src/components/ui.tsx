@@ -1,31 +1,91 @@
 import { Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
+import type { AriaAttributes, ComponentProps, ReactNode } from "react";
+import { controlMotion } from "./control-motion.js";
 
-type ControlSize = "standard" | "compact" | "micro";
+type ControlSize = "standard" | "compact" | "micro" | "medium" | "large";
 
-/** Native select semantics, shared workbench styling for the control and its picker. */
-export function Select({ className = "", controlSize, ...props }: ComponentProps<"select"> & { controlSize?: ControlSize }) {
-  return <select {...props} className={`hu-select ${className}`.trimEnd()} data-control-size={controlSize} />;
+interface ControlProps extends AriaAttributes {
+  className?: never;
+  style?: never;
+  "data-testid"?: string | undefined;
 }
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type SelectProps = ControlProps &
+  Pick<ComponentProps<"select">, "children" | "ref" | "id" | "name" | "title" | "autoFocus" | "disabled" | "required" | "form" | "value" | "defaultValue" | "onChange" | "onBlur" | "onFocus" | "onKeyDown" | "multiple"> & {
+    controlSize?: ControlSize;
+  };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  ref?: Ref<HTMLButtonElement>;
-  variant?: ButtonVariant;
+export function Select({ controlSize, style: _style, className: _className, ...props }: SelectProps) {
+  return <select {...props} className="hu-select" data-control-size={controlSize} />;
+}
+
+export function EntryForm({ variant = "inline", children, onSubmit, "data-testid": testId }: Pick<ComponentProps<"form">, "children" | "onSubmit"> & { variant?: "inline" | "pill"; "data-testid"?: string }) {
+  return (
+    <form className="hu-entry-form" data-entry={variant} data-control-hit-box="" data-testid={testId} onSubmit={onSubmit}>
+      {children}
+    </form>
+  );
+}
+
+type EntryProps = ControlProps &
+  Pick<ComponentProps<"input">, "ref" | "id" | "name" | "type" | "value" | "disabled" | "enterKeyHint" | "maxLength" | "autoFocus" | "spellCheck" | "placeholder" | "onChange" | "onCompositionStart" | "onCompositionEnd" | "onKeyDown">;
+
+/** Inline text entry shares a focus ring and a hit target across capture forms. */
+export function EntryInput({ variant = "inline", style: _style, className: _className, ...props }: EntryProps & { variant?: "inline" | "pill" | "inset" }) {
+  return <input {...props} className="hu-entry-input" data-entry={variant} />;
+}
+
+type ActionProps = ControlProps &
+  Pick<
+    ComponentProps<"button">,
+    | "ref"
+    | "id"
+    | "role"
+    | "title"
+    | "type"
+    | "name"
+    | "value"
+    | "form"
+    | "formNoValidate"
+    | "autoFocus"
+    | "tabIndex"
+    | "disabled"
+    | "onClick"
+    | "onFocus"
+    | "onBlur"
+    | "onKeyDown"
+    | "onKeyUp"
+    | "draggable"
+    | "onDragStart"
+    | "onDragEnd"
+    | "onContextMenu"
+    | "onMouseDown"
+    | "onPointerDown"
+    | "onPointerMove"
+    | "onPointerUp"
+    | "onLostPointerCapture"
+  > & { controlSize?: ControlSize };
+
+export interface ButtonProps extends ActionProps {
+  children?: ReactNode;
+  variant?: "primary" | "secondary" | "ghost" | "danger";
+  layout?: "item" | "choice" | "preview" | "history" | "disclosure" | "breadcrumb" | "edit-area" | "pill" | "chip" | "tab-overflow";
+  active?: boolean;
   loading?: boolean;
   icon?: LucideIcon;
-  controlSize?: ControlSize;
 }
 
 /** loading 期间禁止重复触发。 */
-export function Button({ variant = "secondary", loading = false, icon, controlSize, disabled, onClick, className = "", children, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", loading = false, icon, controlSize, disabled, onClick, layout, active, className: _className, style: _style, children, ...rest }: ButtonProps) {
   const Icon = loading ? Loader2 : icon;
+  const tone = variant === "primary" || variant === "ghost" || variant === "danger" ? ` hu-btn-${variant}` : "";
   return (
     <button
       type="button"
       {...rest}
-      className={`hu-btn${variant === "secondary" ? "" : ` hu-btn-${variant}`} ${className}`.trim()}
+      className={`hu-btn${tone}${layout === "tab-overflow" ? " hu-tabstrip-more" : ""}`}
+      data-button-layout={layout}
+      data-highlighted={active || undefined}
       data-control-size={controlSize}
       disabled={disabled || loading}
       aria-busy={loading || rest["aria-busy"]}
@@ -43,17 +103,15 @@ export function Button({ variant = "secondary", loading = false, icon, controlSi
   );
 }
 
-export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
-  ref?: Ref<HTMLButtonElement>;
+export interface IconButtonProps extends ActionProps {
   icon: LucideIcon;
   /** 无障碍名称，同时作为悬停提示。 */
   label: string;
-  controlSize?: ControlSize;
-  iconClassName?: string;
+  variant?: "primary" | "drag" | "step" | "tab-close";
+  active?: boolean;
+  disclosure?: "right" | "down";
   /** Row actions expand their touch target. Use a data-row-actions ancestor to reveal them on interaction. */
   rowAction?: "always" | "on-interaction";
-  /** Explicit glyph size for app-specific symbols such as the 12px tab close. */
-  size?: number;
 }
 
 /** 图标按钮的可操作名称独立于 glyph 和反馈状态。 */
@@ -61,12 +119,15 @@ export function SecretVisibilityButton({ visible, onChange }: { visible: boolean
   return <IconButton icon={visible ? EyeOff : Eye} label={visible ? "隐藏密钥" : "显示密钥"} aria-pressed={visible} onClick={() => onChange(!visible)} />;
 }
 
-export function IconButton({ icon: Icon, label, size, controlSize, className = "", iconClassName, rowAction, onClick, ...rest }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, variant, active, disclosure, controlSize, className: _className, style: _style, rowAction, onClick, ...rest }: IconButtonProps) {
   return (
     <button
       type="button"
       {...rest}
-      className={`hu-icon-btn ${className}`.trim()}
+      className={variant === "tab-close" ? "hu-icon-btn hu-tabstrip-close" : "hu-icon-btn"}
+      data-icon-variant={variant}
+      data-highlighted={active || undefined}
+      data-disclosure={disclosure}
       data-control-size={controlSize}
       data-row-action={rowAction}
       aria-label={label}
@@ -79,7 +140,7 @@ export function IconButton({ icon: Icon, label, size, controlSize, className = "
         onClick?.(event);
       }}
     >
-      <Icon {...(size === undefined ? { className: `hu-control-icon ${iconClassName ?? ""}`.trimEnd() } : { size, className: iconClassName })} aria-hidden />
+      <Icon className={disclosure ? `hu-control-icon ${controlMotion.chevron}` : "hu-control-icon"} aria-hidden />
     </button>
   );
 }
@@ -158,9 +219,11 @@ export function SearchBox({
   onChange,
   placeholder = "搜索…",
   label = placeholder,
-  className = "",
   controlSize,
   inputRef,
+  id,
+  type,
+  required,
   maxLength,
   "data-testid": testId,
 }: {
@@ -168,16 +231,18 @@ export function SearchBox({
   onChange(v: string): void;
   placeholder?: string;
   label?: string;
-  className?: string;
   controlSize?: ControlSize;
   inputRef?: ComponentProps<"input">["ref"];
+  id?: string;
+  type?: "search";
+  required?: boolean;
   maxLength?: number;
   "data-testid"?: string;
 }) {
   return (
-    <div className={`hu-search-box ${className}`.trim()} data-control-size={controlSize}>
+    <div className="hu-search-box" data-control-size={controlSize}>
       <Search className="hu-control-icon" aria-hidden />
-      <input ref={inputRef} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} data-testid={testId} />
+      <input ref={inputRef} id={id} type={type} required={required} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} data-testid={testId} />
       {value ? (
         <button
           type="button"

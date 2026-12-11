@@ -543,10 +543,9 @@ export function FilesPanel({
       <Toolbar label="远端文件操作" controlsId={listId}>
         <IconButton
           type="button"
-          className="ssh-tool-button"
+          controlSize="compact"
           icon={Upload}
           label="上传"
-          size={15}
           disabled={!ready || !cwd}
           onClick={() => {
             setError(null);
@@ -555,10 +554,9 @@ export function FilesPanel({
         />
         <IconButton
           type="button"
-          className="ssh-tool-button"
+          controlSize="compact"
           icon={FolderPlus}
           label={t.files.newFolder}
-          size={15}
           disabled={!ready || !cwd}
           onClick={() => {
             setError(null);
@@ -569,10 +567,9 @@ export function FilesPanel({
         <IconButton
           ref={searchButton}
           type="button"
-          className="ssh-tool-button"
+          controlSize="compact"
           icon={Search}
           label="搜索"
-          size={15}
           aria-pressed={searchOpen}
           disabled={!ready}
           onClick={() => {
@@ -629,8 +626,8 @@ export function FilesPanel({
             />
             递归
           </label>
-          {recursive && <IconButton type="submit" className="ssh-tool-button" icon={Search} label="开始搜索" size={14} disabled={!ready || !query.trim() || searching} />}
-          <IconButton type="button" className="ssh-tool-button" icon={X} label="取消搜索" size={14} onClick={() => void cancelSearch()} />
+          {recursive && <IconButton type="submit" controlSize="compact" icon={Search} label="开始搜索" disabled={!ready || !query.trim() || searching} />}
+          <IconButton type="button" controlSize="compact" icon={X} label="取消搜索" onClick={() => void cancelSearch()} />
         </form>
       )}
       {pickedNames.length > 0 && (
@@ -647,7 +644,7 @@ export function FilesPanel({
           <Button variant="danger" icon={Trash2} controlSize="compact" disabled={!ready || busy} onClick={() => setRemoveSelected(pickedNames)}>
             删除
           </Button>
-          <IconButton type="button" className="ssh-tool-button" icon={X} label="清除选择" size={14} onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()} />
+          <IconButton type="button" controlSize="compact" icon={X} label="清除选择" onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()} />
         </Toolbar>
       )}
       {hasNotices && (
@@ -723,7 +720,7 @@ export function FilesPanel({
                   <Button
                     variant="ghost"
                     type="button"
-                    className="hu-nav-item"
+                    layout="item"
                     disabled={!ready}
                     onClick={() => {
                       setMatches(undefined);

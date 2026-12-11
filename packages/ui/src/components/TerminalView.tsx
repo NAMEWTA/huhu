@@ -585,7 +585,7 @@ export function TerminalView({
               <p role="status">{searchResult}</p>
             </form>
           ) : (
-            <IconButton icon={Search} size={14} label="查找终端回滚" onClick={() => setSearching(true)} />
+            <IconButton icon={Search} label="查找终端回滚" onClick={() => setSearching(true)} />
           )}
         </div>
       )}

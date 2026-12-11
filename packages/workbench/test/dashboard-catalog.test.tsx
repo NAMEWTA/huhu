@@ -65,7 +65,7 @@ async function open(overrides: Partial<Parameters<typeof DashboardCatalog>[0]> =
 }
 
 const card = (name: string) => [...container.querySelectorAll<HTMLElement>("article")].find((element) => element.getAttribute("aria-labelledby") && element.querySelector('[role="heading"][aria-level="3"]')?.textContent === name)!;
-const trigger = (name: string) => card(name).querySelector<HTMLButtonElement>(".hu-dashboard-flip-trigger")!;
+const trigger = (name: string) => card(name).querySelector<HTMLButtonElement>(".hu-dashboard-flip-trigger > button")!;
 const faces = (name: string) => [...card(name).querySelectorAll<HTMLElement>(".hu-dashboard-flip-face")] as [HTMLElement, HTMLElement];
 
 test("默认显示正面；点击触发器翻到背面查看来源和推荐尺寸，只有当前面对读屏可见", async () => {

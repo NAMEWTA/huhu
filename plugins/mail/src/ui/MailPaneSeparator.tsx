@@ -27,5 +27,9 @@ export function useMailColumn(pane: keyof typeof MAIL_PANE_WIDTHS, preferred: nu
 
 export function MailPaneSeparator({ label, controls, column, onResize }: { label: string; controls: string; column: ReturnType<typeof useMailColumn>; onResize(width: number): void }) {
   const { width, min, max, setPreview } = column;
-  return <AdjustableSeparator className="hu-mail-pane-separator" label={label} controls={controls} value={width} min={min} max={max} step={12} edge="start" onPreviewChange={setPreview} onChange={onResize} onReset={() => onResize(min)} />;
+  return (
+    <div className="hu-mail-pane-separator">
+      <AdjustableSeparator label={label} controls={controls} value={width} min={min} max={max} step={12} edge="start" onPreviewChange={setPreview} onChange={onResize} onReset={() => onResize(min)} />
+    </div>
+  );
 }

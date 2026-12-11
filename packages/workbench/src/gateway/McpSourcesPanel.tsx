@@ -495,7 +495,7 @@ export function McpSourcesPanel({ kind, published, builtin, resourcePanels }: { 
           busy={busy}
           onClose={close}
           error={error}
-          className="hu-mcp-delete-dialog"
+          layout="confirmation"
           initialFocusRef={cancelAction}
           returnFocusRef={deleteAction}
           actions={

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { contrast } from "../../../packages/ui/src/themes/color.js";
 import { screen } from "../helpers/a09/screens.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
@@ -7,8 +8,8 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const size = { width: 1280, height: 800 };
 
-async function measureFocus(button: Locator, previous: Locator) {
-  await previous.press("Tab");
+async function measureFocus(button: Locator, previous: Locator, key: "Tab" | "Shift+Tab" = "Tab") {
+  await previous.press(key);
   await expect(button).toBeFocused();
   return button.evaluate((node) => {
     const root = document.documentElement;
@@ -20,6 +21,7 @@ async function measureFocus(button: Locator, previous: Locator) {
       outlineWidth: style.outlineWidth,
       outlineStyle: style.outlineStyle,
       outlineColor: style.outlineColor,
+      panel: getComputedStyle(root).getPropertyValue("--panel").trim(),
       outlineOffset: style.outlineOffset,
       theme: root.dataset["theme"],
       mode: root.dataset["mode"],
@@ -42,12 +44,13 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
   const mail = page.getByTestId("mail-workspace");
   const title = page.getByTestId("task-quick-title");
   const submit = page.getByTestId("task-quick-send");
-  const taskName = `UI09 三处焦点 ${host}`;
+  const taskName = `UI09 焦点传播 ${host}`;
   const measurements: { phase: string; module: string; value: Awaited<ReturnType<typeof measureFocus>> }[] = [];
   async function sample(phase: "原始" | "更改" | "恢复", width: string) {
-    async function record(module: string, button: Locator, previous: Locator) {
-      const value = await measureFocus(button, previous);
+    async function record(module: string, button: Locator, previous: Locator, key: "Tab" | "Shift+Tab" = "Tab") {
+      const value = await measureFocus(button, previous, key);
       measurements.push({ phase, module, value });
+      expect(contrast(value.outlineColor, value.panel), module).toBeGreaterThanOrEqual(3);
       expect(value).toMatchObject({ keyboardFocus: true, token: width, outlineWidth: width, outlineStyle: "solid", density: "default" });
       if (process.env["HUHU_A09_ROOT"] && phase === "更改") await screen(page, `ui-focus-${host}-${module}.product.png`);
       return value;
@@ -57,13 +60,43 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
     const settingsValue = await record("Settings", reset, navWidth);
     await enter("邮件");
     const mailValue = await record("Mail", mail.getByRole("button", { name: "邮件设置", exact: true }), mail.getByRole("button", { name: "发件箱", exact: true }));
+    await enter("收件箱");
+    const inbox = page.getByTestId("inbox-module");
+    const capture = inbox.getByRole("textbox", { name: "快速捕获想法", exact: true });
+    const collect = inbox.getByRole("button", { name: "收集", exact: true });
+    await capture.fill("UI09");
+    await expect(collect).toBeEnabled();
+    const inboxValue = await record("InboxInput", capture, collect, "Shift+Tab");
+    await capture.clear();
     await enter("任务");
     if (phase === "原始") await expect(submit).toBeDisabled();
     await title.fill(taskName);
     await expect(submit).toHaveAccessibleName("添加任务");
     await expect(submit).toHaveCSS("border-radius", "50%");
-    const taskValue = await record("Tasks", submit, page.getByTestId("task-quick-target"));
-    return [settingsValue, mailValue, taskValue];
+    const inputValue = await record("TasksInput", title, page.getByTestId("task-new"), "Shift+Tab");
+    const target = page.getByTestId("task-quick-target");
+    await target.focus();
+    await page.keyboard.down("Space");
+    try {
+      await expect(target).toBeFocused();
+      expect(await target.evaluate((node) => node.matches(":active"))).toBe(true);
+    } finally {
+      await page.keyboard.up("Space");
+    }
+    const picker = page.getByTestId("task-target-popover").getByRole("combobox");
+    await expect(picker).toBeFocused();
+    await expect(picker).toHaveCSS("outline-width", width);
+    await picker.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(target).toBeFocused();
+    await expect(title).toHaveValue(taskName);
+    const taskValue = await record("Tasks", submit, target);
+    const colors = await submit.evaluate((node) => {
+      const { color, backgroundColor } = getComputedStyle(node);
+      return { color, backgroundColor };
+    });
+    expect(contrast(colors.color, colors.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+    return [settingsValue, mailValue, taskValue, inputValue, inboxValue];
   }
 
   try {
@@ -88,6 +121,7 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
     expect(await sample("恢复", "2px")).toEqual(original);
     await submit.press("Enter");
     await expect(title).toHaveValue("");
+    await expect(submit).toBeDisabled();
     const rows = await call<{ title: string }[]>(page, "tasks.list", { category: "all" });
     expect(rows.filter(({ title }) => title === taskName)).toHaveLength(1);
   } finally {
@@ -100,7 +134,7 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
 
 for (const host of ["Electron", "Chromium Web"] as const) {
   test(`UI09 ${host} 单一焦点宽度在设置、邮件和任务间传播并恢复`, async ({ browserName: _browserName }, info) => {
-    const desktop = await openApp({}, withPluginChoices({ mail: true }));
+    const desktop = await openApp({}, withPluginChoices({ mail: true, inbox: true }));
     let web: Browser | undefined;
     try {
       await engineReady(desktop.page);

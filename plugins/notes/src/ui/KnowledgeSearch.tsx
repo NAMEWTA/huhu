@@ -1,7 +1,7 @@
 import { KNOWLEDGE_LIMITS, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, Segmented, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, SearchBox, Segmented, Select } from "@huhu/ui";
 import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { ArrowUpRight, Clock3, Filter, Search } from "lucide-react";
+import { ArrowUpRight, Clock3, Filter } from "lucide-react";
 import { useId, useState } from "react";
 import { TimeQueryField } from "./KnowledgeLifecycle.js";
 import { KnowledgeFilter, MemoryStateBadge } from "./KnowledgeControls.js";
@@ -241,8 +241,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
       >
         <div className="notes-kn-search-line">
           <div className="notes-kn-search-input">
-            <Search size={15} aria-hidden />
-            <input className="hu-input" id={id + "-term"} aria-label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={(event) => setTerm(event.target.value)} />
+            <SearchBox id={id + "-term"} label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={setTerm} />
           </div>
           <Button variant="primary" type="submit">
             检索

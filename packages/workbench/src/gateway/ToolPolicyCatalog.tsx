@@ -354,7 +354,7 @@ export function ToolPolicyCatalog({
           <Filter label="来源" options={directory.sources} value={visibleSources} onChange={onSourceFilter} />
           <Filter label="状态" options={states} value={statusFilter} onChange={setStatusFilter} />
           {selectedFilters.map((item) => (
-            <Button key={item.id} className="hu-tool-filter-chip" variant="ghost" aria-label={`移除筛选 ${item.label}`} onClick={item.clear}>
+            <Button key={item.id} layout="chip" active variant="ghost" aria-label={`移除筛选 ${item.label}`} onClick={item.clear}>
               {item.label}
               <X size={12} aria-hidden />
             </Button>

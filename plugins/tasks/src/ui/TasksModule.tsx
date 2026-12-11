@@ -907,6 +907,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             breakpoint={tier === "wide" ? 1 : Number.POSITIVE_INFINITY}
             open={selected !== null}
             backLabel={pageTitle}
+            backAction="corner"
             onBack={closeDetail}
             resolveReturnFocus={resolveReturnFocus}
             testId="task-pane"

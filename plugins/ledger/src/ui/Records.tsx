@@ -536,8 +536,8 @@ const RecordsList = memo(function RecordsList({
                 </span>
               ),
             },
-            { id: "date", header: "业务日", width: 112, className: "ledger-nowrap", cell: (row) => row.businessDate },
-            { id: "type", header: "类型", width: 80, className: "ledger-nowrap", cell: ({ record }) => recordKinds[record.type] },
+            { id: "date", header: "业务日", width: 112, format: "nowrap", cell: (row) => row.businessDate },
+            { id: "type", header: "类型", width: 80, format: "nowrap", cell: ({ record }) => recordKinds[record.type] },
             {
               id: "account",
               header: "资金账户",
@@ -547,7 +547,7 @@ const RecordsList = memo(function RecordsList({
                 return record.type === "transfer" ? name(record.fromAccountId) + " → " + name(record.toAccountId) : name(record.accountId);
               },
             },
-            { id: "amount", header: "金额", width: 132, compact: true, className: "ledger-amount", cell: ({ record }) => amount(record) },
+            { id: "amount", header: "金额", width: 132, compact: true, format: "amount", cell: ({ record }) => amount(record) },
           ]}
           rowActionsWidth={114}
           rowActions={(row) => (
