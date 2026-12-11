@@ -836,7 +836,7 @@ test("模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点
   expect(launch).not.toHaveBeenCalled();
 });
 
-test.each([false, true])("关闭启动表单后等待入口恢复可用，尊重用户的新焦点（切走=%s）", async (focusElsewhere) => {
+test.each([false, true])("后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=%s）", async (focusElsewhere) => {
   fake.desktop = true;
   fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
@@ -845,6 +845,7 @@ test.each([false, true])("关闭启动表单后等待入口恢复可用，尊重
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   rememberSpaceSelection("fixture", space.id);
   const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  fake.fetching.add("homecli.layout.local.get");
   await render();
   const trigger = button("新建会话");
   expect(trigger.disabled).toBe(false);
@@ -853,7 +854,7 @@ test.each([false, true])("关闭启动表单后等待入口恢复可用，尊重
   const input = dialog().querySelector<HTMLInputElement>('input[name="name"]')!;
   await act(() => input.focus());
   expect(document.activeElement).toBe(input);
-  fake.fetching.add("homecli.layout.local.get");
+  fake.data.set("homecli.runtime.coreStatus", { state: "disconnected" });
   await render();
   expect(trigger.disabled).toBe(true);
   await dismiss("escape");
@@ -862,7 +863,7 @@ test.each([false, true])("关闭启动表单后等待入口恢复可用，尊重
 
   const anotherTrigger = button("全部会话");
   if (focusElsewhere) await act(() => anotherTrigger.focus());
-  fake.fetching.delete("homecli.layout.local.get");
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
   await render();
   expect(trigger.disabled).toBe(false);
   expect(document.activeElement).toBe(focusElsewhere ? anotherTrigger : trigger);
