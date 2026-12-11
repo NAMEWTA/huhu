@@ -437,7 +437,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const checkoutLanding = explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root ? currentCheckout : undefined;
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
-  const editable = Boolean(view?.writable && !busy && !workspace.isFetching && !workspace.isError);
+  const writable = Boolean(view?.writable && !busy && !workspace.isError);
+  const editable = writable && !workspace.isFetching;
+  const canOpenLocalLaunch = writable && boundSpace && !checkoutUnavailable;
   if (tab && !visitedTabs.has(tab.id)) setVisitedTabs(new Set([...visitedTabs, tab.id]));
   const cached = tabOrder.filter(({ id }) => id !== tab?.id && visitedTabs.has(id)).flatMap(({ pane }) => leaves(pane));
 
@@ -499,7 +501,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       pendingLaunchFocus.current = null;
       return;
     }
-    // A layout read can temporarily disable the invoker while the dialog closes.
+    // The invoker can become available again after the dialog closes.
     if (!trigger.disabled) {
       pendingLaunchFocus.current = null;
       trigger.focus({ preventScroll: true });
@@ -584,7 +586,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   function startTarget(target: WorkspaceTarget, trigger?: HTMLButtonElement): LaunchIntent | null {
-    if (!space || !boundSpace || !view || !editable || checkoutUnavailable || writeReceipt.current) return null;
+    // Opening the form uses the selected Space's last confirmed layout. Submission checks its version.
+    if (!space || !view || !canOpenLocalLaunch || writeReceipt.current) return null;
+    if (!trigger && !editable) return null;
     const split = target.kind === "leaf" && target.direction ? target : currentLeaf?.sessionId && currentPaneTarget?.kind === "leaf" ? currentPaneTarget : null;
     const splitSession = target.kind === "leaf" ? openLeaves.find(({ id }) => id === target.leaf)?.sessionId : null;
     const cwd = splitSession ? list.find(({ id }) => id === splitSession)?.cwd : undefined;
@@ -1582,7 +1586,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   function spaceHeader() {
     if (!currentSavedSpace) return null;
-    const canLaunch = remote ? (liveTerminal ? !!targetView.data?.writable && !busy : targetReady === remote.id) : editable && boundSpace;
+    const canLaunch = remote ? (liveTerminal ? !!targetView.data?.writable && !busy : targetReady === remote.id) : canOpenLocalLaunch;
     return (
       <header className="homecli-space-heading">
         <div className="homecli-space-crumb">
@@ -2304,7 +2308,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   <CheckoutLaunch
                     worktree={checkoutLanding}
                     compact={Boolean(preview || (tab && hasPane(tab.pane)))}
-                    disabled={!editable}
+                    disabled={!canOpenLocalLaunch}
                     unavailable={checkoutUnavailable}
                     onLaunch={(trigger) => setMenu(startTarget({ kind: "tab" }, trigger))}
                   />
@@ -2459,7 +2463,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                           title="这个 Space 还没有终端"
                           hint="Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"
                           action={
-                            <Button icon={Plus} disabled={!editable || !boundSpace} onClick={(event) => openLocalLaunch(event.currentTarget)}>
+                            <Button icon={Plus} disabled={!canOpenLocalLaunch} onClick={(event) => openLocalLaunch(event.currentTarget)}>
                               启动第一个会话
                             </Button>
                           }

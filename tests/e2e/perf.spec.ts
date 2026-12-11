@@ -548,7 +548,10 @@ terminalPerfTest("终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 1
   signal.throwIfAborted();
   await page.getByRole("button", { name: "新建会话", exact: true }).click();
   signal.throwIfAborted();
-  await page.getByTestId("launch-shell").click();
+  const launchDialog = page.getByRole("dialog", { name: "新建会话", exact: true });
+  await launchDialog.getByRole("radio", { name: "Shell", exact: true }).check();
+  signal.throwIfAborted();
+  await launchDialog.getByTestId("launch-shell").click();
   signal.throwIfAborted();
   const terminal = page.getByTestId("terminal-view");
   await expect(terminal).toHaveAttribute("data-state", "open", { timeout: 15_000 });

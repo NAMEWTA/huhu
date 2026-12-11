@@ -311,10 +311,12 @@ async function showWorkspaceFiles(page: Page, checkout: string, { preview = fals
   await expect(panel.getByRole("tabpanel", { name: "文件", exact: true })).toBeVisible();
   await expect(panel.getByText(checkout, { exact: true })).toBeVisible();
   await expect(button(panel, "新建 Git 工作树")).toBeVisible();
-  const tree = panel.getByRole("tree", { name: "目录内容" });
+  const browser = panel.getByRole("region", { name: "文档与目录" }).filter({ has: page.getByText(checkout, { exact: true }) });
+  const tree = browser.getByRole("tree", { name: "目录内容" });
   for (const path of ["src/", "src/ui/"]) {
     const directory = tree.locator(`[data-item-path="${path}"]`);
-    if ((await directory.getAttribute("aria-expanded")) !== "true") await directory.press("ArrowRight");
+    if ((await directory.getAttribute("aria-expanded")) !== "true") await directory.click();
+    await expect(directory).toHaveAttribute("aria-expanded", "true");
   }
   await expect(tree.locator('[data-item-path="src/ui/Pane.tsx"]')).toBeVisible();
   const file = tree.locator('[data-item-path="src/workspace.ts"]');

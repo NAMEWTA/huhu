@@ -2739,7 +2739,9 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     const tabs = workspaceTabs(page);
     const shell = async (trigger: ReturnType<Page["getByTestId"]>) => {
       await trigger.click();
-      await page.getByTestId("launch-shell").click();
+      const launchDialog = page.getByRole("dialog", { name: "新建会话", exact: true });
+      await launchDialog.getByRole("radio", { name: "Shell", exact: true }).check();
+      await launchDialog.getByTestId("launch-shell").click();
     };
     await shell(page.getByRole("button", { name: "新建会话", exact: true })); // 空 Space 没有预建分栏
     await expect(panes.first().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
