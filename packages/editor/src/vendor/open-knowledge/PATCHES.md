@@ -342,7 +342,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/GraphView.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。
+- `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。页面列表快照在首次读取时分别生成 Wiki 全路径与文件名索引，供 React 与编辑器使用。
 - `app/src/components/TimelinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。

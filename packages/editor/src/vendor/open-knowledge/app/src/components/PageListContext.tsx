@@ -5,7 +5,7 @@ import {
   createTargetNamespace,
 } from '@inkeep/open-knowledge-core/utils/target-namespace';
 import { t } from '@lingui/core/macro';
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildPageIconsIndex,
   buildPagesByBasenameIndex,
@@ -279,42 +279,58 @@ export function PageListProvider({ children }: { children: ReactNode }) {
     };
   }, [request]);
 
-  const pages = asTargetNamespace('document', mergePageSets(serverPages, optimisticPages));
-  const pageTitles = mergePageTitles(serverPageTitles, optimisticPages);
-  const pageMeta: ReadonlyMap<string, PageMeta> = serverPageMeta;
-  const assetPaths = asTargetNamespace('file', serverAssetPaths);
-  const filePaths = asTargetNamespace('file', serverFilePaths);
-  const folderPaths = createTargetNamespace('folder', [
-    ...deriveKnownFolderPaths(pages),
-    ...serverFolderPaths,
-  ]);
-  const pagesBySlug = buildPagesBySlugIndex(pages, toWikiLinkSlug);
-  const pagesByBasename = buildPagesByBasenameIndex(pages, toWikiLinkSlug);
-  const pageIcons = buildPageIconsIndex(serverPageMeta);
-
-  useEffect(() => {
-    setPageListCache({
+  const snapshot = useMemo(() => {
+    const pages = asTargetNamespace('document', mergePageSets(serverPages, optimisticPages));
+    // Most editor content needs neither Wiki index. Keep each lookup with its
+    // page set and build it only if a consumer reads it.
+    let bySlug: ReadonlyMap<string, string> | undefined;
+    let byBasename: ReadonlyMap<string, string> | undefined;
+    return {
       pages,
-      folderPaths,
-      pagesBySlug,
-      pagesByBasename,
-      assetPaths,
-      filePaths,
-      pageIcons,
-    });
-  }, [pages, folderPaths, pagesBySlug, pagesByBasename, assetPaths, filePaths, pageIcons]);
+      get pagesBySlug() {
+        return (bySlug ??= buildPagesBySlugIndex(pages, toWikiLinkSlug));
+      },
+      get pagesByBasename() {
+        return (byBasename ??= buildPagesByBasenameIndex(pages, toWikiLinkSlug));
+      },
+      folderPaths: createTargetNamespace('folder', [
+        ...deriveKnownFolderPaths(pages),
+        ...serverFolderPaths,
+      ]),
+      assetPaths: asTargetNamespace('file', serverAssetPaths),
+      filePaths: asTargetNamespace('file', serverFilePaths),
+      pageIcons: buildPageIconsIndex(serverPageMeta),
+    };
+  }, [
+    serverPages,
+    optimisticPages,
+    serverFolderPaths,
+    serverAssetPaths,
+    serverFilePaths,
+    serverPageMeta,
+  ]);
+
+  // Multiple editor roots publish to this cache. Reassert this root on commit;
+  // setPageListCache suppresses notifications for equivalent snapshots.
+  useEffect(() => {
+    setPageListCache(snapshot);
+  });
 
   return (
     <PageListContext
       value={{
-        pages,
-        pagesBySlug,
-        pagesByBasename,
-        pageTitles,
-        pageMeta,
-        folderPaths,
-        assetPaths,
-        filePaths,
+        pages: snapshot.pages,
+        get pagesBySlug() {
+          return snapshot.pagesBySlug;
+        },
+        get pagesByBasename() {
+          return snapshot.pagesByBasename;
+        },
+        pageTitles: mergePageTitles(serverPageTitles, optimisticPages),
+        pageMeta: serverPageMeta,
+        folderPaths: snapshot.folderPaths,
+        assetPaths: snapshot.assetPaths,
+        filePaths: snapshot.filePaths,
         loading,
         error,
         refetch,

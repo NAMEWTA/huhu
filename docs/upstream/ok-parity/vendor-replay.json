@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "5ba3b8f09f1ad7da5fa4093c024b38215ad2e1bf90d40bad212ac0c1a5cc6091",
+      "sha256": "d9e0a117b1080e19bbd19c9961d831ad9cc5a0493253df1861defce95b4d6d51",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -763,9 +763,9 @@
       "target": "app/src/components/PageListContext.tsx",
       "upstream": "packages/app/src/components/PageListContext.tsx",
       "blob": "5cd8389b4831ee2f1c5394572bd21d64b4ca1a36",
-      "sha256": "3f2155f2f7d1b22928f1149ffa05cb863a43e590d07d194199e9d338edb8f802",
+      "sha256": "ffcffe5ba290fe6fcf77b30a65b5b44feca9d6bd8eea71828dbb67ef6ad98dbe",
       "method": "patch",
-      "description": "PATCHES.md:345 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:345 - `app/src/components/PageListContext.tsx`：通过 OK 的局部请求入口访问宿主路由。页面列表快照在首次读取时分别生成 Wiki 全路径与文件名索引，供 React 与编辑器使用。"
     },
     {
       "target": "app/src/components/PanelScopeHeader.tsx",
