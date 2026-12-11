@@ -179,8 +179,10 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       await expect(notes).toBeVisible();
       const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
       const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
-      if (narrow && !(await drawer.isVisible())) {
-        await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
+      if (narrow) {
+        if (name === "electron") await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
+        // The Web root route opens the list once the file catalogue has loaded.
+        await expect(drawer).toBeVisible();
       }
       const explorer = (narrow ? drawer : notes).getByRole("complementary", { name: "知识库", exact: true });
       await explorer.getByTestId("notes-section-all").click();
