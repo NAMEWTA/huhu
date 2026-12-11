@@ -8,6 +8,8 @@ import { sshSidebar } from "../ssh/workbench.js";
 
 async function typeCommand(page: Page, command: string) {
   const input = page.locator(".xterm:visible .xterm-helper-textarea").first();
+  await input.focus();
+  await expect(input).toBeFocused();
   await input.pressSequentially(command);
   await input.press("Enter");
 }
@@ -159,10 +161,12 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       const ending = web.getByTestId("ssh-end-session");
       await expect(ending.getByRole("button", { name: "继续使用" })).toBeFocused();
       await ending.getByRole("button", { name: "继续使用" }).tap();
+      await expect(ending).toBeHidden();
       await expect.poll(() => list().then((rows) => rows.find(({ id }) => id === session.id)?.state)).toBe("running");
       await ssh.getByRole("button", { name: "断开", exact: true }).tap();
       await expect(ending).toContainText("断开 SSH 连接？");
       await ending.getByRole("button", { name: "继续使用" }).tap();
+      await expect(ending).toBeHidden();
       await expect(web.locator("html")).toHaveAttribute("data-mode", "light");
       await web.emulateMedia({ colorScheme: "dark" });
       await expect(web.locator("html")).toHaveAttribute("data-mode", "dark");

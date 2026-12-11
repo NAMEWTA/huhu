@@ -183,7 +183,12 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await launcher.getByRole("radio", { name: "Shell", exact: true }).check();
     await start();
     const shell = await currentSession(page);
-    await sessionPane(page, shell.id).locator(".xterm-helper-textarea").focus();
+    const shellTerminal = sessionPane(page, shell.id).getByTestId("terminal-view");
+    await expect(shellTerminal).toHaveAttribute("data-state", "open");
+    await expect(launcher).toHaveCount(0);
+    const shellInput = shellTerminal.locator(".xterm-helper-textarea");
+    await shellInput.focus();
+    await expect(shellInput).toBeFocused();
     await typeLine('printf "fixture:no-profile=%s\\n" "$' + '{HUHU_AGENT_FIXTURE_PLAIN-unset}"');
     await expect.poll(() => appOutput(shell.id)).toContain("fixture:no-profile=unset");
     await typeLine("exit 0");

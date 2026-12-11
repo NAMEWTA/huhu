@@ -3194,6 +3194,7 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   seedPluginPreferences(vault, { automations: true, homecli: true });
   const app = await launch(vault);
+  let verified = false;
   try {
     const page = await app.firstWindow();
     await engineReady(page);
@@ -3234,16 +3235,28 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
     await inspector.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每周" });
     for (const day of ["周一", "周二", "周三", "周四", "周五"]) await inspector.getByRole("checkbox", { name: day, exact: true }).check();
     await fillTime(time, "18:00");
+    await expectTime(time, "18:00");
     await inspector.getByRole("button", { name: "保存调整" }).click();
+    await expect(page.getByText("计划已更新", { exact: true })).toBeVisible();
     await expect.poll(stored).toMatchObject({
       intent: "paused",
       target: { id: space!.id },
       trigger: { kind: "calendar", frequency: "weekly", startOn: "2099-04-13", weekdays: [1, 2, 3, 4, 5], time: "18:00" },
       params: { provider: "codex", prompt: "改成：只列出已完成的事项。" },
     });
+    verified = true;
   } finally {
-    await app.close();
-    rmTree(vault);
+    try {
+      if (verified) await app.close();
+      else {
+        // A failed save leaves a dirty form. Release this disposable app without masking the failed assertion.
+        const closed = app.waitForEvent("close", { timeout: 8000 }).catch(() => undefined);
+        await app.evaluate(({ app: main }) => main.exit(0)).catch(() => undefined);
+        await closed;
+      }
+    } finally {
+      rmTree(vault);
+    }
   }
 });
 

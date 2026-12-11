@@ -667,7 +667,11 @@ test("A09 UI P3 第四季度报表在暗色下查看十二月结余", async ({ d
   await expectDate(dates.last(), "2026-12-31");
   await app.getByTestId("theme-toggle").click();
   await expect(app.locator("html")).toHaveAttribute("data-mode", "dark");
-  await expect(app.getByTestId("ledger-chart-monthly-trend").locator("canvas").first()).toBeVisible();
+  const trend = app.getByTestId("ledger-chart-monthly-trend").locator("canvas").first();
+  await expect(trend).toBeVisible();
+  await trend.scrollIntoViewIfNeeded();
+  await expect(trend).toBeInViewport();
+  await pair(proto, app, "ui-ledger-quarter", { period: "2026-Q4", currency: "CNY", monthlyNet: [6700, 7200, 8000] });
   await app.getByText("月度趋势数据", { exact: true }).filter({ visible: true }).first().click();
   const net = app.getByRole("button", { name: "2026-12 结余 CNY 8000.00", exact: true });
   await net.click();

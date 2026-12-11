@@ -682,6 +682,8 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await expect.poll(() => call(page, "settings.get", {})).toMatchObject({ appearance: { theme, mode, fontSize: 18 } });
     await page.setViewportSize({ width: 1920, height: 940 });
     await page.reload();
+    // Web restores the settings route. Clicking its active rail item would collapse the sidebar.
+    if (name === "web") await expect(page.getByTestId("workbench-tabs").getByRole("tab", { name: "设置", exact: true, selected: true })).toBeVisible();
     await openSettingsPage(page, "appearance");
     await expect(root).toHaveAttribute("data-theme", theme);
     await expect(root).toHaveAttribute("data-mode", mode);
