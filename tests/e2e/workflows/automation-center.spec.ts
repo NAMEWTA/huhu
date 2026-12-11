@@ -2,7 +2,7 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import { fillDate, expectDate } from "../helpers/date-fields.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -29,7 +29,8 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { observeTaskQuit } from "../helpers/perf-diagnostics.js";
 import { disposeCandidate } from "../helpers/candidate-package.js";
-import { openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
+import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
+import { candidateCoreEndpoint, openCandidateDesktop, withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { exerciseTaskReminderLifecycle } from "../helpers/task-reminder-lifecycle.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
@@ -327,7 +328,8 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
   test.skip(!["linux", "win32"].includes(process.platform), "此用例覆盖本机 sh 和 Windows PowerShell");
   const choices = withPluginChoices({ homecli: true, automations: true, safe: true });
   const packaged = process.env["HUHU_ACCEPTANCE_MODE"] === "rule";
-  const { page, close } = packaged ? await openCandidateDesktop({ prepareVault: choices, identityAttachment: "fixed-terminal-plan-candidate" }) : await openApp({}, choices);
+  const desktop = packaged ? await openCandidateDesktop({ prepareVault: choices, identityAttachment: "fixed-terminal-plan-candidate" }) : await openApp({}, choices);
+  const { page, close } = desktop;
   try {
     await engineReady(page);
     const [space] = await call<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list", {});
@@ -339,7 +341,7 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     await dialog.getByRole("combobox", { name: "本机工作区" }).selectOption(space.id);
     const windows = process.platform === "win32";
     await expect(dialog.getByRole("button", { name: "保存计划" })).toBeDisabled();
-    const command = windows ? '[Console]::WriteLine("fixed-plan-ready")' : "printf 'fixed-plan-ready\\n'";
+    const command = windows ? '[Console]::WriteLine("fixed-plan-ready")' : (packaged ? "sleep 2; " : "") + "printf 'fixed-plan-ready\\n'";
     await dialog.getByLabel("命令", { exact: true }).fill(command);
     await dialog.getByRole("combobox", { name: "Shell", exact: true }).selectOption({ label: windows ? "powershell" : "sh" });
     await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
@@ -364,6 +366,34 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     const detail = () => occurrenceDetail(page, occurrence!.occurrenceId);
     await expect.poll(async () => (await detail()).effects[0]?.domainRef?.kind).toBe("homecli-session");
     const sessionId = (await detail()).effects[0]!.domainRef!.id;
+    if (packaged && process.platform === "linux") {
+      if (!("env" in desktop)) throw new Error("缺少实包会话环境");
+      const session = (await call<{ id: string; terminalId: string }[]>(page, "homecli.sessions.list", {})).find((item) => item.id === sessionId);
+      if (!session?.terminalId) throw new Error("计划回执没有对应的终端");
+      const client = new HerdrClient({ endpoint: candidateCoreEndpoint(desktop.env) });
+      const signal = AbortSignal.timeout(8000);
+      try {
+        await client.connect(signal);
+        const { address, pid, argv, state, created_ms } = await client.call<{ address: string; pid: number; argv: string[]; state: string; created_ms: number }>("terminal.get", { terminal: session.terminalId }, signal);
+        expect({ address, argv, state }).toEqual({ address: session.terminalId, argv: ["sh", "-c", command], state: "live" });
+        const executable = realpathSync("/proc/" + pid + "/exe");
+        const cmdline = readFileSync("/proc/" + pid + "/cmdline", "utf8")
+          .split("\0")
+          .slice(0, -1);
+        expect(cmdline).toEqual(argv);
+        expect(executable).toBe(realpathSync("/bin/sh"));
+        const operationRef = (await detail()).effects[0]!.operationRef;
+        expect(operationRef).toBeTruthy();
+        await test
+          .info()
+          .attach("hc-scheduled-shell.json", {
+            contentType: "application/json",
+            body: JSON.stringify({ planId: plan.planId, occurrenceId: occurrence!.occurrenceId, operationRef, sessionId, terminalId: address, pid, created_ms, state, argv, cmdline, executable }),
+          });
+      } finally {
+        client.close();
+      }
+    }
     await expect.poll(async () => (await call<{ text: string }>(page, "homecli.sessions.output", { id: sessionId })).text).toContain("fixed-plan-ready");
     await approval.getByRole("button", { name: "撤销本机批准" }).click();
     await expect(approval.getByRole("status")).toHaveText("此命令待本机批准。");
