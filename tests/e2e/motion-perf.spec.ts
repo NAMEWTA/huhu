@@ -118,10 +118,15 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
       setup: async () => {
         await resize(640);
         await openModuleFromDrawer(page, "知识库");
-        if (!(await image.isVisible())) {
-          const notes = page.getByTestId("notes-module");
-          const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
-          if (!(await drawer.isVisible())) await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
+        const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
+        // On the Web, route hydration opens the list or restores the image.
+        // Wait for that result before interacting with either destination.
+        if (inboxLayout === "stack") await expect.poll(async () => (await drawer.isVisible()) || (await image.isVisible())).toBe(true);
+        else if (!(await image.isVisible()) && !(await drawer.isVisible())) {
+          await page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true }).click();
+          await expect(drawer).toBeVisible();
+        }
+        if (await drawer.isVisible()) {
           const tree = drawer.getByTestId("notes-resource-tree");
           const row = tree.getByRole("treeitem", { name: motionImage, exact: true });
           await row.focus();
