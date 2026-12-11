@@ -178,30 +178,54 @@ function noNativeDates(surface: Locator) {
 async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string) {
   const selected = strip.getByRole("tab", { selected: true });
   await save(`${id}-tabs`, strip, selected);
-  await selected.press("Shift+F10");
-  const menu = page.getByRole("menu", { name: "标签页操作", exact: true });
-  for (const name of ["关闭", "关闭其他", "关闭左侧", "关闭右侧", "全部关闭"]) {
-    await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+  const trace = await page.evaluateHandle(() => {
+    const events: object[] = [];
+    const describe = (target: EventTarget | null) => target instanceof Element && {
+      tag: target.tagName,
+      role: target.getAttribute("role"),
+      label: target.getAttribute("aria-label") ?? target.getAttribute("data-testid") ?? (target.matches("button") ? target.textContent : null),
+      layer: target.closest(".hu-anchored-popover")?.outerHTML.split(">")[0],
+    };
+    const record = (event: Event) => {
+      events.push({ time: performance.now(), type: event.type, key: event instanceof KeyboardEvent ? event.key : undefined, target: describe(event.target), active: describe(document.activeElement) });
+    };
+    const types = ["keydown", "keyup", "focusin", "focusout", "beforetoggle", "toggle"];
+    for (const type of types) document.addEventListener(type, record, true);
+    return () => {
+      for (const type of types) document.removeEventListener(type, record, true);
+      return { events, active: describe(document.activeElement), layers: [...document.querySelectorAll(".hu-tabstrip-popup")].map((surface) => surface.parentElement?.outerHTML) };
+    };
+  });
+  try {
+    await selected.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "标签页操作", exact: true });
+    for (const name of ["关闭", "关闭其他", "关闭左侧", "关闭右侧", "全部关闭"]) {
+      await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+    }
+    await save(`${id}-menu`, menu);
+    await escapeTo(page, menu, selected);
+    const layout = strip.getByRole("button", { name: "标签排列" });
+    await reachWithTab(page, layout);
+    await layout.press("Enter");
+    const modes = page.getByRole("menu", { name: "标签排列", exact: true });
+    await expect(modes).toBeVisible();
+    await page.keyboard.press("End");
+    await expect(modes.getByRole("menuitemradio", { name: /多行/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(strip).toHaveAttribute("data-layout", "multi");
+    await expect(layout).toBeFocused();
+    await save(`${id}-multiline`, strip, { backwards: selected });
+    await layout.press("Enter");
+    await expect(modes).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(modes.getByRole("menuitemradio", { name: /单行/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(strip).toHaveAttribute("data-layout", "single");
+  } finally {
+    const observed = await trace.evaluate((finish) => finish());
+    await trace.dispose();
+    await test.info().attach(id + "-keyboard", { body: JSON.stringify(observed, null, 2), contentType: "application/json" });
   }
-  await save(`${id}-menu`, menu);
-  await escapeTo(page, menu, selected);
-  const layout = strip.getByRole("button", { name: "标签排列" });
-  await reachWithTab(page, layout);
-  await layout.press("Enter");
-  const modes = page.getByRole("menu", { name: "标签排列", exact: true });
-  await expect(modes).toBeVisible();
-  await page.keyboard.press("End");
-  await expect(modes.getByRole("menuitemradio", { name: /多行/ })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(strip).toHaveAttribute("data-layout", "multi");
-  await expect(layout).toBeFocused();
-  await save(`${id}-multiline`, strip, { backwards: selected });
-  await layout.press("Enter");
-  await expect(modes).toBeVisible();
-  await page.keyboard.press("Home");
-  await expect(modes.getByRole("menuitemradio", { name: /单行/ })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(strip).toHaveAttribute("data-layout", "single");
 }
 
 async function knowledge({ app, page, vault }: Desktop, save: Checkpoint) {
