@@ -1,5 +1,5 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { dismissWorkbenchFeedback, showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "./i18n.js";
@@ -68,14 +68,13 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
   }, [onCompletionAccepted]);
 
   const report = useCallback(
-    (message: string, change: Change, retry?: () => void) => {
+    (message: string, retry?: () => void) => {
       if (!pane.active || !pane.mounted) {
         store.departureFailure = message;
         showWorkbenchFeedback(message, "error", { ...(retry && { action: { label: t.retry, onClick: retry } }) });
         return;
       }
       feedback(message, "error", {
-        ...(change.toast !== undefined && { id: change.toast }),
         action: retry ? { label: t.retry, onClick: retry } : null,
       });
     },
@@ -96,7 +95,7 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
         await refreshed;
       } catch (error) {
         change.readFailed = true;
-        report(`${t.loadFailed} ${error instanceof Error ? error.message : String(error)}`, change, () => {
+        report(`${t.loadFailed} ${error instanceof Error ? error.message : String(error)}`, () => {
           if (change.readFailed) void read(change);
         });
         publish();
@@ -114,6 +113,8 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       if (change.write) return change.write;
       if (change.timer !== null) clearTimeout(change.timer);
       change.timer = null;
+      // The undo window and the write receipt have independent lifetimes.
+      if (change.toast !== undefined) dismissWorkbenchFeedback(change.toast);
       const { task, next } = change;
       change.write = Promise.resolve().then(async () => {
         try {
@@ -121,13 +122,13 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
         } catch (error) {
           change.failed = true;
           rejectedVersions.set(task.id, task.version);
-          report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`, change);
+          report(`${t.statusFailed}：${error instanceof Error ? error.message : String(error)}`);
           publish();
         }
         if (!change.failed && next === "completed" && pane.mounted && pane.active) completion.current?.(task);
         const refreshed = await reconcile(change);
         if (!change.failed && refreshed && pane.mounted && pane.active && change.toast !== undefined) {
-          feedback(t.completed(task.title), "success", { id: change.toast, action: null, duration: 1800 });
+          feedback(t.completed(task.title), "success", { action: null, duration: 1800 });
         }
         return !change.failed && refreshed;
       });
@@ -163,7 +164,10 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
     change.timer = null;
     changes.delete(change.task.id);
     publish();
-    if (change.toast !== undefined) feedback(t.completionUndone, "info", { id: change.toast, action: null });
+    if (change.toast !== undefined) {
+      dismissWorkbenchFeedback(change.toast);
+      feedback(t.completionUndone, "info", { action: null });
+    }
   }
 
   const [earlyCompletion, setEarlyCompletion] = useState<{ task: TaskDto; offerUndo: boolean } | null>(null);

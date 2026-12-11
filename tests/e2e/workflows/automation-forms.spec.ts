@@ -26,6 +26,8 @@ test("U07 四种动作在 1280×800、125% 下可一屏创建，排期摘要与�
   const { app, page, close } = await openApp({}, withPluginChoices({ automations: true, tasks: true, homecli: true }));
   try {
     await engineReady(page);
+    const codex = process.env["HUHU_CODEX_DISPATCH_BIN"];
+    if (codex) await call(page, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { codex: { command: codex } } });
     await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
     await page.reload();
     await engineReady(page);

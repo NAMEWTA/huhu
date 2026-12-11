@@ -180,11 +180,19 @@ test("UX08 Electron 千条定位、归档撤销和任务／笔记／档案直达
     }
     await inbox(page).getByRole("tab", { name: "已整理", exact: true }).click();
     await search.fill("需要跟进");
-    await row(page, "需要跟进").click();
-    await inbox(page).getByRole("button", { name: "撤销处理", exact: true }).click();
+    const followUp = await captureByTitle(page, "需要跟进");
+    const followUpRow = row(page, followUp.title);
+    await followUpRow.click();
+    await expect(followUpRow).toHaveAttribute("aria-current", "true");
+    await detailOf(page, followUp).getByRole("button", { name: "撤销处理", exact: true }).click();
     await expect(page.getByText("已撤销处理，原内容仍保留", { exact: true })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect((await readInbox(page)).find(({ title }) => title === "需要跟进")).toMatchObject({ status: "pending", result: null });
+    const afterUndo = await readInbox(page);
+    for (const { kind, record } of destinations) {
+      const capture = afterUndo.find(({ title }) => title === record);
+      if (kind === "task") expect(capture).toMatchObject({ id: followUp.id, status: "pending", result: null });
+      else expect(capture).toMatchObject({ status: "processed", result: { kind } });
+    }
     expect(await call(page, "tasks.list", {})).toEqual(expect.arrayContaining([expect.objectContaining({ title: "真实验收任务" })]));
     complete = true;
   } finally {

@@ -543,6 +543,23 @@ test.each([
   expect(byText(`打开原${label}`)).toBeUndefined();
 });
 
+test("changing the search keeps the processed detail and undo on a matching record", async () => {
+  const makeProcessed = (id: string, title: string): Row => ({ ...row(id, title, "quick", "processed"), result: { kind: "task", id: "task-" + id } });
+  store.rows = [makeProcessed("follow", "需要跟进"), makeProcessed("archive", "需要归档")];
+  await mount();
+  click(tab("processed"));
+  const activeId = () => host.querySelector<HTMLElement>('[data-layer="active"] article[data-detail-capture-id]')?.dataset.detailCaptureId;
+  const search = host.querySelector<HTMLInputElement>('input[aria-label="搜索收集内容…"]')!;
+  expect(activeId()).toBe("archive");
+  typeInto(search, "需要");
+  expect(activeId()).toBe("archive");
+  typeInto(search, "需要跟进");
+  expect(activeId()).toBe("follow");
+  await clickAsync(byText("撤销处理"));
+  expect(store.writes).toEqual([{ capability: "inbox.undo", id: "follow", expectedVersion: "1" }]);
+  expect((store.rows as Row[]).find((item) => item.id === "archive")?.status).toBe("processed");
+});
+
 test("batch keeps rows together through an early Engine refresh and collapses them only once the group settles", async () => {
   let release = () => {};
   const second = new Promise<void>((resolve) => {

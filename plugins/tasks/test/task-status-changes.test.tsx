@@ -10,12 +10,17 @@ import { deferred } from "./ui-task-fixture.js";
 const fixture = vi.hoisted(() => {
   const engine = { vaultId: "vault", call: vi.fn() };
   const cache = { setQueryData: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), invalidateQueries: vi.fn() };
-  const feedback = vi.fn(() => "toast");
+  const feedback = vi.fn<typeof import("@huhu/ui").showWorkbenchFeedback>(() => "toast");
   const registerFlusher = vi.fn((_flush: () => Promise<void>) => () => undefined);
   const globalFeedback = vi.fn<typeof import("@huhu/ui").showWorkbenchFeedback>(() => "global-toast");
   return { engine, cache, feedback, globalFeedback, registerFlusher, active: true };
 });
-vi.mock("@huhu/ui", () => ({ useCrossfadePaneActive: () => fixture.active, useWorkbenchFeedback: () => fixture.feedback, showWorkbenchFeedback: fixture.globalFeedback }));
+vi.mock("@huhu/ui", async (load) => ({
+  dismissWorkbenchFeedback: (await load<typeof import("@huhu/ui")>()).dismissWorkbenchFeedback,
+  useCrossfadePaneActive: () => fixture.active,
+  useWorkbenchFeedback: () => fixture.feedback,
+  showWorkbenchFeedback: fixture.globalFeedback,
+}));
 vi.mock("@huhu/workbench", () => ({
   queryKey: (...args: unknown[]) => args,
   useEngine: () => fixture.engine,
@@ -152,6 +157,37 @@ test("写入失败移除预览，不覆盖查询里的任务，并报错后重�
   expect(fixture.cache.setQueryData).not.toHaveBeenCalled();
   expect(fixture.cache.invalidateQueries).toHaveBeenCalledTimes(1);
   expect(fixture.feedback).toHaveBeenLastCalledWith("任务状态保存失败：文件已变更", "error", expect.objectContaining({ action: null }));
+});
+
+test("撤销提示退场时返回的写入失败仍显示完整回执", async () => {
+  const { WorkbenchToaster, showWorkbenchFeedback } = await vi.importActual<typeof import("@huhu/ui")>("@huhu/ui");
+  fixture.feedback.mockImplementationOnce(showWorkbenchFeedback).mockImplementationOnce(showWorkbenchFeedback);
+  const host = document.body.appendChild(document.createElement("div"));
+  const shell = createRoot(host);
+  const write = deferred<unknown>();
+  fixture.engine.call.mockReturnValueOnce(write.promise);
+  try {
+    await act(async () => shell.render(<WorkbenchToaster />));
+    await act(async () => current.changeStatus(task, "completed", true));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30);
+    });
+    expect(host.querySelector('[data-sonner-toast][data-removed="false"]')?.textContent).toContain("5 秒内可撤销");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(host.querySelector('[data-sonner-toast][data-removed="true"]')?.textContent).toContain("5 秒内可撤销");
+    await act(async () => write.reject(new Error("模拟磁盘拒写")));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    expect(host.querySelector('[data-sonner-toast][data-removed="false"]')?.textContent).toContain("任务状态保存失败：模拟磁盘拒写");
+    expect(current.changes.size).toBe(0);
+    expect(fixture.engine.call).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => shell.unmount());
+    host.remove();
+  }
 });
 
 test("桌面退出将窗口中仍待写的完成提交一次", async () => {

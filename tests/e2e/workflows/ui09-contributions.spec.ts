@@ -141,7 +141,8 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
           await expect(surface).toBeVisible();
           await expect(surface).toContainText(/\S/);
           const notesList = page.getByRole("dialog", { name: "笔记列表" });
-          if (touch && id === "notes" && (await notesList.isVisible())) {
+          if (touch && id === "notes") {
+            await expect(notesList).toBeVisible();
             const explorer = notesList.getByRole("complementary", { name: "知识库" });
             await expect
               .poll(() =>

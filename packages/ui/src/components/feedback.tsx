@@ -106,6 +106,10 @@ export function showWorkbenchFeedback(message: string, kind: FeedbackKind = "suc
   return sonnerToast[method](message, { duration: kind === "error" ? 7000 : options.action ? 5000 : 3500, ...options });
 }
 
+export function dismissWorkbenchFeedback(id: string | number) {
+  sonnerToast.dismiss(id);
+}
+
 export function useWorkbenchFeedback(scope?: string) {
   const owned = useRef(new Set<string | number>());
   useEffect(

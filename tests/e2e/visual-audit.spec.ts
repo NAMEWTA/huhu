@@ -240,7 +240,8 @@ async function agentTaskDialog(page: Page) {
   await editor.getByTestId("task-type").selectOption("agent");
   const expand = button(editor, /展开 Agent 执行目标/);
   const fields = editor.getByTestId("task-agent-fields");
-  await expect(expand.or(fields.filter({ visible: true }))).toBeVisible();
+  const available = fields.getByRole("combobox", { name: "任务 CLI", exact: true }).locator('option:not([value=""])');
+  await expect.poll(async () => (await expand.isVisible()) || (await available.count()) > 0).toBe(true);
   if (await expand.isVisible()) await expand.click();
   await confirm(fields);
   return editor;

@@ -478,6 +478,15 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     setSelected(null);
     setReading(false);
   };
+  const changeFilter = (nextQuery: string, nextSource: string) => {
+    setQuery(nextQuery);
+    setSource(nextSource);
+    setChecked(new Set());
+    if (cur && (cur.status !== status || !matchesFilter(cur, nextSource, nextQuery.toLowerCase()))) {
+      focusOrigin.current = null;
+      clearSelection();
+    }
+  };
   const select = useCallback(
     (id: string) => {
       const { selected, items } = listState.current;
@@ -757,8 +766,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                     variant="ghost"
                     controlSize="compact"
                     onClick={() => {
-                      setQuery("");
-                      setSource("");
+                      changeFilter("", "");
                       searchRef.current?.focus();
                     }}
                   >
@@ -871,15 +879,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               categories={STATUSES.map((s) => ({ value: s, label: t.statuses[s], count: lists[s].length }))}
               toolbar={
                 <div className="inbox-knowledge-inbox-filters" data-control-toolbar="">
-                  <SearchBox
-                    inputRef={searchRef}
-                    value={query}
-                    onChange={(value) => {
-                      setQuery(value);
-                      setChecked(new Set());
-                    }}
-                    placeholder="搜索收集内容…"
-                  />
+                  <SearchBox inputRef={searchRef} value={query} onChange={(value) => changeFilter(value, source)} placeholder="搜索收集内容…" />
                   <IconButton icon={ListFilter} label="筛选" aria-haspopup="dialog" aria-expanded={dialog?.kind === "filter"} onClick={() => openDialog({ kind: "filter" })} />
                   <div className={`inbox-source-reveal ${controlMotion.reveal}`} data-visible={source ? "" : undefined} inert={!source}>
                     <div>
@@ -889,8 +889,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                           tone="accent"
                           aria-label={`清除来源筛选：${sourceLabel(shownSource)}`}
                           onClick={() => {
-                            setSource("");
-                            setChecked(new Set());
+                            changeFilter(query, "");
                             searchRef.current?.focus();
                           }}
                         >
@@ -1099,8 +1098,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           sources={sources}
           onClose={() => setDialog(null)}
           onApply={(next) => {
-            setSource(next);
-            setChecked(new Set());
+            changeFilter(query, next);
             setDialog(null);
           }}
         />
