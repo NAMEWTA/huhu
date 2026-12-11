@@ -169,7 +169,8 @@ export function TabStrip({
         if (bounds.left < viewport.left - 1 && bounds.right > viewport.left) fade = Math.min(14, Math.floor(bounds.right - viewport.left));
       }
     }
-    setLeadingFade(fade);
+    // Mounting the overflow button narrows the list. Its observer will measure the new leading edge.
+    setLeadingFade(more ? fade : 0);
     setHidden((previous) => (previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next));
   }
 

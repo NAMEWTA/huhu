@@ -207,6 +207,50 @@ test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
   expect(onSubmit).toHaveBeenCalledTimes(1);
 });
 
+test("溢出按钮占位后只遮罩仍被裁切的标签", async () => {
+  let resize!: () => void;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(update: () => void) {
+        resize = update;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const tabs = [
+    { id: "home", label: "工作台" },
+    { id: "settings", label: "设置" },
+  ];
+  await act(async () => root.render(<TabStrip label="已打开的功能" tabs={tabs} activeId="settings" onActivate={() => undefined} />));
+  const list = host.querySelector<HTMLElement>(".hu-tabstrip-list")!;
+  const [home, settings] = list.querySelectorAll<HTMLElement>(".hu-tabstrip-item");
+  async function layout(width: number, left: number, homeWidth: number, settingsWidth: number) {
+    Object.defineProperties(list, {
+      clientWidth: { configurable: true, value: width },
+      scrollWidth: { configurable: true, value: Math.round(homeWidth + settingsWidth) },
+    });
+    list.getBoundingClientRect = () => new DOMRect(0, 53, width, 44);
+    home!.getBoundingClientRect = () => new DOMRect(left, 53, homeWidth, 44);
+    settings!.getBoundingClientRect = () => new DOMRect(left + homeWidth, 53, settingsWidth, 44);
+    await act(async () => resize());
+  }
+
+  // 320px 视口：溢出按钮出现前有 17px 的前项可见，按钮出现后可见宽度变为 0。
+  await layout(124, -102, 119, 107);
+  expect(host.querySelector(".hu-tabstrip-more")).not.toBeNull();
+  expect(list.hasAttribute("data-fade-start")).toBe(false);
+  await layout(76, -76, 76, 76);
+  expect(list.hasAttribute("data-fade-start")).toBe(false);
+
+  // 390px 视口保留 39px 的前项，左端应有真实渐隐。
+  await layout(146, -80, 119, 107);
+  expect(list.style.getPropertyValue("--tab-leading-fade")).toBe("14px");
+  await layout(76, -76, 76, 76);
+  expect(list.hasAttribute("data-fade-start")).toBe(false);
+});
+
 test("终端标签关闭前列出后果，取消保持标签、确认后调用关闭一次", async () => {
   const onClose = vi.fn();
   await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "build", label: "构建", running: true }]} activeId="build" onActivate={() => undefined} onClose={onClose} />));
