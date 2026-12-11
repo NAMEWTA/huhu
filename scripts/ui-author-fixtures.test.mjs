@@ -318,3 +318,39 @@ test("UI03 内容控件接受具名角色，阻止插件覆盖内部外观", (t)
     ],
   );
 });
+
+test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实外观声明", (t) => {
+  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-author-consumers-")));
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+  const file = "plugins/tasks/src/ui/Consumer.tsx";
+  const styles = "plugins/tasks/src/ui/consumer.css";
+  mkdirSync(path.join(sandbox, path.dirname(file)), { recursive: true });
+  writeFileSync(
+    path.join(sandbox, file),
+    [
+      'import { Button as Choose, AdjustableSeparator } from "@huhu/ui";',
+      'import "./consumer.css";',
+      'export const Item = ({ active }) => <Choose className={active ? "entry selected" : "entry"}>查看</Choose>;',
+      'export const Grip = () => <AdjustableSeparator className="grip" />;',
+    ].join("\n"),
+  );
+  writeFileSync(
+    path.join(sandbox, styles),
+    [
+      ".entry:hover { border-color: var(--accent); }",
+      ".rows > button[aria-pressed=true] { background: var(--panel); }",
+      ".quick input:focus-visible { outline: 2px solid var(--focus); }",
+      ".grip:focus-within::before { background: var(--accent); }",
+      ".list .hu-swipe-row-delete:focus-visible { outline-offset: -2px; }",
+      ".quick:focus-within:has(>input:focus) { outline: 2px solid var(--focus); }",
+      ".rows > button span { color: var(--text); }",
+      ".rows:has(> button) { background: var(--panel); }",
+      ".entry, .grip { grid-column: 2; }",
+      ".rows > button:not(.other) { flex: 1; }",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    checkUiAuthors(sandbox, [file]).map(({ file, line, boundary }) => [file, line, boundary]),
+    [1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]),
+  );
+});

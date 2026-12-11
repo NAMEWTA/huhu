@@ -165,16 +165,40 @@ export function readAuthorSources(root, entries = rendererEntries) {
   return { sources, plugins, professional };
 }
 
-function collectRenderedClasses(source, classes) {
-  function collect(node) {
+const sharedControlNames = new Set(["Button", "IconButton", "ContentButton", "CompletionButton", "RoundSubmitButton", "AdjustableSeparator", "Select", "Input"]);
+const nativeControlTags = new Set(["button", "input", "select", "textarea"]);
+
+function collectRenderedClasses(source, classes, controls) {
+  const localNames = new Set(nativeControlTags);
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !/^@huhu\/ui(?:\/controls)?$/.test(statement.moduleSpecifier.text)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const binding of bindings.elements) {
+      if (sharedControlNames.has((binding.propertyName ?? binding.name).text)) localNames.add(binding.name.text);
+    }
+  }
+  function collect(node, control) {
+    if (ts.isConditionalExpression(node)) {
+      collect(node.whenTrue, control);
+      collect(node.whenFalse, control);
+      return;
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      collect(node.right, control);
+      return;
+    }
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       for (const token of node.text.split(/\s+/)) {
-        if (/^[A-Za-z_][\w-]*$/.test(token) && !token.endsWith("-")) classes.add(token);
+        if (/^[A-Za-z_][\w-]*$/.test(token) && !token.endsWith("-")) {
+          classes.add(token);
+          if (control) controls.add(token);
+        }
       }
-    } else ts.forEachChild(node, collect);
+    } else ts.forEachChild(node, (child) => collect(child, control));
   }
   function visit(node) {
-    if (ts.isJsxAttribute(node) && ["class", "className"].includes(node.name.getText()) && node.initializer) collect(node.initializer);
+    if (ts.isJsxAttribute(node) && ["class", "className"].includes(node.name.getText()) && node.initializer) collect(node.initializer, localNames.has(node.parent.parent.tagName?.getText()));
     else ts.forEachChild(node, visit);
   }
   visit(source);
@@ -182,6 +206,8 @@ function collectRenderedClasses(source, classes) {
 
 function cssDiagnostics(sources, plugins) {
   const coreTokens = new Set();
+  const controlClasses = new Map();
+  const domain = (file) => file.split("/").slice(0, 2).join("/");
   const pluginClasses = new Set();
   const sharedClasses = new Set();
   const identities = new Set(plugins.flatMap((plugin) => [plugin.id, ...(plugin.contributes?.modules ?? [])]));
@@ -189,7 +215,9 @@ function cssDiagnostics(sources, plugins) {
   const rules = [];
   for (const [file, sheet] of sources) {
     if (!file.endsWith(".css")) {
-      collectRenderedClasses(sheet, file.startsWith("plugins/") ? pluginClasses : sharedClasses);
+      const key = domain(file);
+      if (!controlClasses.has(key)) controlClasses.set(key, new Set());
+      collectRenderedClasses(sheet, file.startsWith("plugins/") ? pluginClasses : sharedClasses, isAuthor(file) ? controlClasses.get(key) : new Set());
       continue;
     }
     if (isCoreCss(file))
@@ -206,7 +234,7 @@ function cssDiagnostics(sources, plugins) {
           .nodes.map((selector) => {
             const nodes = [];
             selector.walk((node) => {
-              if (node.type !== "class" && node.type !== "attribute") return;
+              if (node.type !== "class" && node.type !== "attribute" && node.type !== "tag") return;
               nodes.push(node);
               if (ancestor === rule && node.type === "class" && file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
             });
@@ -226,6 +254,16 @@ function cssDiagnostics(sources, plugins) {
     if (moduleIds.some((id) => [id, "hu-" + id, "hu-module-" + id].some((prefix) => value === prefix || value.startsWith(prefix + "-")))) return true;
     return pluginClasses.has(value) && !sharedClasses.has(value) && !authoredControls.test(value);
   };
+  // Only the last compound receives the rule. A descendant of a button is a separate target.
+  function paintsControl(node, file) {
+    const matches = node.type === "tag" ? nativeControlTags.has(node.value) : node.type === "class" && (controlClasses.get(domain(file))?.has(node.value) || node.value.startsWith("hu-swipe-row-delete"));
+    if (!matches) return false;
+    for (let current = node; current.parent; current = current.parent) {
+      if (current.type === "pseudo" && [":not", ":has"].includes(current.value)) return false;
+      if (current.parent.nodes.slice(current.parent.index(current) + 1).some((next) => next.type === "combinator")) return false;
+    }
+    return true;
+  }
   const isControl = (node) => {
     if (!authoredControls.test(node.type === "class" ? node.value : node.attribute)) return false;
     // Neither an excluded badge nor a button inside :has() receives this declaration.
@@ -251,12 +289,15 @@ function cssDiagnostics(sources, plugins) {
       continue;
     }
     const control = nodes.some(isControl);
+    const styledControl = nodes.some((node) => paintsControl(node, file));
+    const focusSelector = /:focus(?:-visible|-within)?\b/.test(rule.selector);
     rule.each((declaration) => {
       if (declaration.type !== "decl") return;
       const { value } = declaration;
       const prop = declaration.prop.startsWith("--") ? declaration.prop : declaration.prop.toLowerCase();
       if (prop.startsWith("--") && coreTokens.has(prop)) report(file, declaration, "token-redefinition");
-      else if (control && !slotProperty.test(prop)) report(file, declaration, "shared-control-override");
+      else if ((focusSelector && /^outline(?:-width)?$/.test(prop) && /\b[\d.]+(?:px|rem|em)\b/.test(value)) || (control && !slotProperty.test(prop)) || (styledControl && visualProperty.test(prop)))
+        report(file, declaration, "shared-control-override");
       else if (motionProperty.test(prop) || (prop.startsWith("--") && variableNames(value).some((name) => name.startsWith("motion-") || name.startsWith("ease-")))) report(file, declaration, "private-motion");
       else if (colorValue.test(value) && (visualProperty.test(prop) || prop.startsWith("--"))) report(file, declaration, "literal-color");
       else if (prop.startsWith("--") && variableNames(value).some((name) => visualRole.test(name))) report(file, declaration, "private-visual-alias");
