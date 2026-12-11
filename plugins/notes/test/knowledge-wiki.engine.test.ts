@@ -41,6 +41,8 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
     provider,
     invoke,
     call,
+    waitForCleanup: (cleanupId: string) =>
+      expect.poll(async () => (await call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 }).not.toContainEqual(expect.objectContaining({ state: "pending" })),
     write: (rel: string, content: string) => {
       const target = path.join(vault, rel);
       mkdirSync(path.dirname(target), { recursive: true });
@@ -336,15 +338,7 @@ test("forgetting an exact Wiki passage preserves authored prose and rechecks the
       expectedRevision: memory.revision,
     });
     if (deletion.mode !== "apply") throw new Error("missing deletion receipt");
-    await expect
-      .poll(async () =>
-        (
-          await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", {
-            cleanupId: deletion.cleanupId,
-          })
-        ).cleanup.some(({ state }) => state === "pending"),
-      )
-      .toBe(false);
+    await f.waitForCleanup(deletion.cleanupId);
     expect(await f.invoke("knowledge.read", { ref: forgottenPage.sourceRefs[0] })).toMatchObject({ ok: false });
     expect((await f.call<Read>("knowledge.read", { ref: independentPage.sourceRefs[0] })).content).toBe("南港目前开放。");
     const retained = readFileSync(path.join(f.vault, forgottenPage.path), "utf8");
@@ -569,7 +563,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     const read = await f.call<Read>("knowledge.read", { ref: mem.ref });
     const forgotten = await f.call<KnowledgeCapabilityOutput<"memory.forget">>("memory.forget", { mode: "apply", ref: read.ref, expectedRevision: read.revision });
     if (forgotten.mode !== "apply") throw new Error("missing deletion receipt");
-    await expect.poll(async () => (await f.call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", { cleanupId: forgotten.cleanupId })).cleanup.some(({ state }) => state === "pending")).toBe(false);
+    await f.waitForCleanup(forgotten.cleanupId);
     const cleanup = await f.compile();
     await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
     await f.call("sync.run", { mode: "push" });
