@@ -72,7 +72,7 @@ async function ordinaryInput(record) {
       } else if (line === "fixture-keyboard" || line === "fixture-paste") {
         const action = line === "fixture-keyboard" ? "keyboard" : "paste";
         record(action);
-        emit("fixture:" + action + "-accepted\n");
+        emit("fixture:" + action + "-accepted\n" + line + "\n");
       } else {
         return 35;
       }
