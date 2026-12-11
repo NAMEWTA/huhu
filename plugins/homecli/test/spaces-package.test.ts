@@ -4,6 +4,7 @@ import path from "node:path";
 import { Vault, exportPackage, importPackage } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { SessionsService } from "../src/engine/sessions.js";
+import { openWorkspaceSpaces } from "../src/engine/workspace-package.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { SpaceSchema, spaceCanLaunch } from "../src/shared/space.js";
 
@@ -157,6 +158,20 @@ test("Vault 根目录经符号链接打开时，SpaceStore 接受 VaultFiles.abs
   try {
     const readOnlyStore = new SpaceStore(vault.files.abs(".huhu/homecli/spaces"), "m1", undefined, { vaultRoot: vault.files.root, readOnly: true });
     expect(readOnlyStore.packageFiles().size).toBe(0);
+  } finally {
+    await vault.close();
+  }
+});
+
+test("只读打开时从资料库读取已有 Space，并拒绝更新和默认目录标记写入", async () => {
+  const { source } = await fixture();
+  const original = store(source).save({ name: "已有 Space", root: source });
+  const vault = await Vault.open(source, { readOnly: true });
+  try {
+    const spaces = openWorkspaceSpaces(vault.files);
+    expect(spaces.ensureDefault(source)).toMatchObject({ id: original.id, name: original.name, revision: original.revision });
+    expect(() => spaces.setHidden(original.id, original.revision, true)).toThrowError(expect.objectContaining({ code: "READ_ONLY_VAULT" }));
+    expect(existsSync(path.join(catalog(source), ".default-created"))).toBe(false);
   } finally {
     await vault.close();
   }

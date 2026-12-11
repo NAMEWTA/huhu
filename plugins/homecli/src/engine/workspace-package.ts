@@ -54,12 +54,12 @@ export function readWorkspacePackage(files: VaultFiles) {
   throw errors.invalidInput("工作区布局快照无效或超过 1 MiB");
 }
 
-function catalogSpaces(files: VaultFiles) {
-  return new SpaceStore(files.abs(catalog), machineId(), undefined, { vaultRoot: files.root, readOnly: true });
+export function openWorkspaceSpaces(files: VaultFiles, forceReadOnly = false) {
+  return new SpaceStore(files.abs(catalog), machineId(), undefined, { vaultRoot: files.root, readOnly: files.readOnly || forceReadOnly });
 }
 
 export function workspacePackageCatalog(files: VaultFiles) {
-  return new Map([...catalogSpaces(files).packageFiles()].map(([name, data]) => [`${catalog}/${name}`, data]));
+  return new Map([...openWorkspaceSpaces(files, true).packageFiles()].map(([name, data]) => [`${catalog}/${name}`, data]));
 }
 
 export function validateWorkspacePackage(files: VaultFiles, restored: ReadonlyMap<string, string>) {
@@ -72,7 +72,7 @@ export function validateWorkspacePackage(files: VaultFiles, restored: ReadonlyMa
   if (!restored.has(workspacePackagePath)) return;
   const snapshot = readWorkspacePackage(files);
   const spaces = new Set(
-    catalogSpaces(files)
+    openWorkspaceSpaces(files, true)
       .list(true)
       .map(({ id }) => id),
   );
@@ -121,7 +121,7 @@ export async function workspacePackageSnapshot(vault: Pick<Vault, "id" | "files"
     const localDoc = cold?.[name];
     const accepted = client === "absent" ? (localDoc ? parseDocument(localDoc) : undefined) : await readWorkspaceDocument(client, name, signal);
     signal.throwIfAborted();
-    const store = catalogSpaces(vault.files);
+    const store = openWorkspaceSpaces(vault.files, true);
     const layouts = { ...readWorkspacePackage(vault.files), ...accepted?.value.spaces };
     const bound = store.listRemote().filter(({ binding }) => binding?.status === "bound");
     const hello = bound.length && client !== "absent" ? await client.call<{ core: { id: string } }>("hello", { generation: 1 }, signal) : undefined;
