@@ -1,13 +1,19 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const [dir, target] = process.argv.slice(2);
 if (!dir || !target) throw new Error("用法: checksums.mjs <目录> <目标>");
-const exts = target === "server-linux-amd64" ? ["-server-linux-amd64.tar.gz"] : [".exe", ".dmg", ".AppImage", ".deb"];
-const lines = readdirSync(dir)
-  .filter((f) => exts.some((e) => f.endsWith(e)))
-  .sort()
+const extensions = {
+  "win32-x64": ["exe"],
+  "darwin-arm64": ["dmg"],
+  "linux-x64": ["AppImage", "deb"],
+  "server-linux-amd64": ["tar.gz"],
+};
+if (!Object.hasOwn(extensions, target)) throw new Error("未知发行平台 " + target);
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const lines = extensions[target]
+  .map((ext) => `HUHU-${version}-${target}.${ext}`)
   .map(
     (f) =>
       `${createHash("sha256")
