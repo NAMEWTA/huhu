@@ -143,7 +143,19 @@ export async function samplePalette(page: Page, evidence: UxMotionEvidence, poin
   await evidence.measure(page, "command-palette", async (record) => {
     await record(clickMotion(page, trigger, { label: "palette-open", feedback: { selector }, animations: selector }, pointer));
     await expect(palette.getByRole("combobox")).toBeFocused();
-    await page.keyboard.press("Escape");
+    await record(
+      sampleMotion(
+        page,
+        {
+          label: "palette-escape",
+          inputType: "keyboard",
+          feedback: { selector: `${selector}[data-closing]`, opacityBelow: 1 },
+          settled: { selector, absent: true },
+          animations: selector,
+        },
+        () => page.keyboard.press("Escape"),
+      ),
+    );
     await expect(palette).toBeHidden();
     await expect(trigger).toBeFocused();
   });
@@ -162,6 +174,7 @@ export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvi
         page,
         {
           label: "drawer-open-and-reverse",
+          inputType: pointer,
           feedback: { selector: `${selector}[open]` },
           settled: { selector: `${selector}[open]`, absent: true },
           animations: selector,
@@ -169,11 +182,25 @@ export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvi
         async () => {
           const start = performance.now();
           await deliverMotionPointer(page, point, pointer);
-          await delay(Math.max(0, 100 - (performance.now() - start)));
-          const animationInProgress = await drawer.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
-          const reversedAtMs = performance.now() - start;
-          await page.keyboard.press("Escape");
-          rounds.push({ reversedAtMs, animationInProgress });
+          await record(
+            sampleMotion(
+              page,
+              {
+                label: "drawer-escape",
+                inputType: "keyboard",
+                feedback: { selector: `${selector}[open][data-closing]` },
+                settled: { selector: `${selector}[open]`, absent: true },
+                animations: selector,
+              },
+              async () => {
+                await delay(Math.max(0, 100 - (performance.now() - start)));
+                const animationInProgress = await drawer.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
+                const reversedAtMs = performance.now() - start;
+                await page.keyboard.press("Escape");
+                rounds.push({ reversedAtMs, animationInProgress });
+              },
+            ),
+          );
         },
       ),
     );
@@ -208,37 +235,49 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
   const row = page.locator(rowSelector);
   const status = row.getByTestId("task-status");
   const state = (value: string) => `${rowSelector} [data-testid="task-status"][data-status="${value}"]`;
-  const departures: { departureMark: string; collapsingObserved: boolean }[] = [];
-  evidence.observe("taskDepartures", departures);
   await evidence.measure(page, "task-completion", async (record) => {
-    const departureMark = `ux12:task-departure:${randomUUID()}`;
+    const departure = `ux12:task-departure:${randomUUID()}`;
     const watcher = await row.evaluateHandle((node, mark) => {
-      const parent = node.closest(".hu-collapsible-row") ?? node;
-      let collapsingObserved = false;
-      let observe: MutationObserver;
-      let finish: (value: { removalAt: number; collapsingObserved: boolean } | null) => void;
-      const result = new Promise<{ removalAt: number; collapsingObserved: boolean } | null>((resolve) => {
-        finish = resolve;
-        observe = new MutationObserver((mutations) => {
-          if (mutations.some((mutation) => mutation.target === parent && mutation.attributeName === "data-collapsing")) collapsingObserved = true;
+      const owner = node.closest(".hu-collapsible-row");
+      if (!owner || owner.hasAttribute("data-collapsing")) throw new Error("缺少未折叠的任务行");
+      let started = false;
+      let animated = false;
+      let finished = false;
+      let cancel!: () => void;
+      const result = new Promise<boolean>((resolve) => {
+        const observer = new MutationObserver((changes) => {
+          for (const change of changes) {
+            if (change.target !== owner) continue;
+            if (!started && change.attributeName === "data-collapsing" && owner.hasAttribute("data-collapsing") && node.isConnected) {
+              performance.mark(`${mark}:start`);
+              started = true;
+            }
+            if (started && !animated && change.attributeName === "data-collapse-detached" && owner.hasAttribute("data-collapse-detached")) {
+              animated = owner.getAnimations().some((animation) => animation.pending || animation.playState === "running");
+              if (animated) performance.mark(`${mark}:animated`);
+            }
+            if (animated && !finished && change.attributeName === "data-collapse-finished" && change.oldValue === null) {
+              performance.mark(`${mark}:finished`);
+              finished = true;
+            }
+          }
           if (node.isConnected) return;
-          observe.disconnect();
-          performance.mark(mark);
-          resolve({ removalAt: performance.now(), collapsingObserved });
+          performance.mark(`${mark}:removed`);
+          observer.disconnect();
+          resolve(finished);
         });
-        observe.observe(node.closest(".tasks-views") ?? document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsing"] });
+        observer.observe(node.closest(".tasks-views") ?? document.body, { subtree: true, childList: true });
+        observer.observe(owner, { attributes: true, attributeOldValue: true, attributeFilter: ["data-collapsing", "data-collapse-detached", "data-collapse-finished"] });
+        cancel = () => {
+          observer.disconnect();
+          resolve(false);
+        };
       });
-      return {
-        result,
-        cancel: () => {
-          observe.disconnect();
-          finish(null);
-        },
-      };
-    }, departureMark);
+      return { result, cancel };
+    }, departure);
     try {
       const sample = await clickMotion(page, status, { label: "task-complete-preview", feedback: { selector: state("completed") }, animations: `${rowSelector} [data-testid="task-status"] *` });
-      await record(Promise.resolve({ ...sample, followUpMark: departureMark }));
+      await record(Promise.resolve({ ...sample, departure }));
       const removed = await watcher.evaluate(async ({ result, cancel }) => {
         const timeout = setTimeout(cancel, 12_000);
         try {
@@ -247,8 +286,8 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
           clearTimeout(timeout);
         }
       });
-      expect(removed, "撤销窗口结束后任务应退出接下来列表").not.toBeNull();
-      departures.push({ departureMark, collapsingObserved: removed!.collapsingObserved });
+      expect.soft(removed, "撤销窗口结束后同一行必须实际播放折叠并完成移除").toBe(true);
+      await expect(row).toHaveCount(0);
       const completed = await call<TaskDto>(page, "tasks.read", { id });
       expect(completed.status).toBe("completed");
       await call(page, "tasks.setStatus", { id, expectedVersion: completed.version, status: "open" });

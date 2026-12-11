@@ -174,7 +174,7 @@ test("UX12 Electron · 知识库图片头图滚动收起和恢复", async () => 
       await expect(cover).toHaveCSS("opacity", "1");
       const range = await detail.evaluate((node) => node.scrollHeight - node.clientHeight);
       expect(range).toBeGreaterThan(0);
-      evidence.observe("imageScroll", { input: "可信滚轮", restored, range, cssScrollTimeline: (await detail.getAttribute("data-native")) !== null, presentation: "滚轮单列 User Timing/rAF；没有指针 EventTiming 时不计输入呈现" });
+      evidence.observe("imageScroll", { input: "可信滚轮", restored, range, cssScrollTimeline: (await detail.getAttribute("data-native")) !== null, presentation: "可信 wheel 分发，滚动位置和封面透明度首次变化所在帧的显式呈现" });
       const box = (await detail.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await evidence.measure(page, "image-cover-wheel", async (record) => {
