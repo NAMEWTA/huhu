@@ -325,12 +325,13 @@ test("A09 UX S04 紧凑字号保存及恢复默认后可撤销", async ({ deskto
   await prototype(proto, "ux");
   await proto.locator("#ctl-theme").selectOption("claude");
   await proto.locator('[data-rail="settings"]').click();
-  await proto.locator('[data-set-den="compact"]').click();
+  const prototypeSettings = proto.locator('.wb-pane.is-active[data-scene="settings"]');
+  await prototypeSettings.getByRole("tab", { name: "紧凑", exact: true }).click();
   await enter(app, "设置");
   await app.getByTestId("settings-nav-appearance").click();
   const appearance = app.getByTestId("settings-appearance");
   await appearance.getByRole("tab", { name: "紧凑", exact: true }).click();
-  for (const slider of [proto.locator("#set-font-range"), appearance.getByRole("slider", { name: "界面字号" })]) {
+  for (const slider of [prototypeSettings.locator("#set-font-range"), appearance.getByRole("slider", { name: "界面字号" })]) {
     const bounds = (await slider.boundingBox())!;
     const y = bounds.y + bounds.height / 2;
     const mouse = slider.page().mouse;
@@ -347,8 +348,8 @@ test("A09 UX S04 紧凑字号保存及恢复默认后可撤销", async ({ deskto
   await expect(proto.locator("#set-font-val")).toHaveText("18 px");
   await pair(proto, app, "ux-settings", { host: "Electron", density: "compact", fontSize: 18 });
   await button(app, "恢复默认外观").click();
-  await proto.locator("#set-reset-defaults").click();
-  await expect(proto.locator("#set-font-range")).toHaveValue("14");
+  await prototypeSettings.locator("#set-reset-defaults").click();
+  await expect(prototypeSettings.locator("#set-font-range")).toHaveValue("14");
   await expect(appearance.getByRole("slider", { name: "界面字号" })).toHaveValue("14");
   await expect(button(app, "撤销")).toBeVisible();
   await expect(button(proto, "撤销")).toBeVisible();
