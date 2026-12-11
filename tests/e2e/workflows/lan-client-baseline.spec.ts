@@ -354,6 +354,12 @@ async function deepLinks(web: Page, { cdp }: Metrics, origin: string) {
       expect(layout.overflow).toBe(0);
       expect(layout.padding).toEqual([insets.top, insets.right, insets.bottom, insets.left]);
       for (const edge of ["left", "right", "top", "bottom"] as const) expect(layout[edge]).toBeGreaterThanOrEqual(insets[edge]);
+      if (module === "notes") {
+        const browser = web.getByRole("dialog", { name: "笔记列表" });
+        await expect(browser).toBeVisible();
+        await web.keyboard.press("Escape");
+        await expect(browser).toBeHidden();
+      }
       await web.getByTestId("workbench-nav-button").click();
       await expect(web.getByTestId("drawer-module-" + module)).toHaveAttribute("aria-current", "page");
       await web.keyboard.press("Escape");

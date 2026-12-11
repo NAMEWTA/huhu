@@ -35,7 +35,7 @@ client=$(local_docker create "${common[@]}" --cpus=2 \
     const fs = require("node:fs");
     const { chromium } = require("/opt/playwright-core");
     fs.mkdirSync(process.env.HOME, { recursive: true });
-    chromium.launchServer({ host: "0.0.0.0", headless: true }).then(server => {
+    chromium.launchServer({ host: "0.0.0.0", headless: true, args: ["--enable-automation"] }).then(server => {
       const endpoint = new URL(server.wsEndpoint());
       fs.writeFileSync("/tmp/endpoint", endpoint.port + endpoint.pathname);
     });
