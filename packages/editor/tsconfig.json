@@ -14,6 +14,7 @@
     "test/e2e",
     "test/probes",
     "test/compact-agent-highlight.test.tsx",
+    "test/page-list-indexes.test.tsx",
     "test/compact-clipboard-state.test.ts",
     "test/sp5-yaml.test.ts",
     "src/rich",
