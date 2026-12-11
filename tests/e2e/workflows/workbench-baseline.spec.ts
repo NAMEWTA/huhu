@@ -28,6 +28,7 @@ async function runOnHosts(
   prepare?: (vault: string) => void,
   windowSize = size,
   environment: Record<string, string> = {},
+  firstHost: "electron" | "web" = "electron",
 ) {
   const runtime = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-u0-")));
   let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
@@ -58,10 +59,10 @@ async function runOnHosts(
     const web = await browser.newPage({ viewport: { width: 800, height: 576 } });
     await connectWebWorkbench(web, webAccess.link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
-    for (const [name, page] of [
-      ["electron", desktop.page],
-      ["web", web],
-    ] as const) {
+    const hosts = { electron: desktop.page, web };
+    const order = firstHost === "web" ? (["web", "electron"] as const) : (["electron", "web"] as const);
+    for (const name of order) {
+      const page = hosts[name];
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       const geometry = await page.evaluate(() => ({
@@ -936,7 +937,7 @@ async function launchWorkspacePane(page: Page, launch: Locator) {
     ok: true,
     data: { sessionId: expect.any(String), placement: { leaf: expect.any(String) } },
   });
-  await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toBeHidden();
+  await expect(page.getByTestId("launch-menu")).toHaveCount(0);
   const { sessionId, placement } = result.data!;
   const pane = page.getByTestId("workspace-pane").and(page.locator(`[data-pane-id="${placement.leaf}"][data-session-id="${sessionId}"]`));
   await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
@@ -1133,19 +1134,30 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
           try {
             await input.focus();
             await expect(input).toBeFocused();
-            // A focus or split change can send intermediate grids before the renderer settles.
+            await expect(pane).toHaveAttribute("data-active", "true");
+            if (await page.evaluate(() => matchMedia("(width < 820px)").matches)) {
+              await expect(pane.getByRole("group", { name: /输入控制$/u })).toBeVisible();
+            }
+            // 激活窄窗分栏会加入输入控制条；只采样这次布局完成后的控制连接。
+            const focusedAt = performance.now();
             await expect
               .poll(
                 async () => {
-                  const renderedRows = await screenRows.count();
+                  const renderedRows = await screenRows.evaluateAll((rows) => {
+                    const last = rows.at(-1);
+                    const host = last?.closest(".hu-terminal");
+                    if (!host || !last || last.getBoundingClientRect().bottom > host.getBoundingClientRect().bottom + 1) return 0;
+                    return rows.length;
+                  });
                   const active = sizes.get(session);
-                  if (!active || renderedRows !== active.grid.rows || performance.now() - active.changedAt < 150) return undefined;
+                  if (!active || renderedRows !== active.grid.rows || performance.now() - Math.max(focusedAt, active.changedAt) < 150) return undefined;
                   expected = active.grid;
                   return expected;
                 },
                 { message: `${name} ${step}: xterm must settle on the controlling connection` },
               )
               .toMatchObject({ rows: expect.any(Number), cols: expect.any(Number) });
+            await expect(input).toBeFocused();
             await page.keyboard.type(`sh .ux08-terminal.sh ${marker} ${expected!.rows} ${expected!.cols} ${sample}`);
             await page.keyboard.press("Enter");
             observation = await lastRow(terminal, marker);
@@ -1297,11 +1309,12 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
   void browserName;
   test.setTimeout(120_000);
   const otherName = "UX09 第二工作区";
+  type Entry = { id: string; spaceId: string; terminalId: string | null };
+  let launched: Entry[] = [];
   await runOnHosts(
     info,
     async (page, name, vault) => {
       page.setDefaultTimeout(10_000);
-      if (name === "web") await page.reload();
       await showAgent(page);
       const panes = page.getByTestId("workspace-pane");
       const top = page.getByTestId("homecli-workspace-tabstrip");
@@ -1315,7 +1328,8 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         }
       };
       const spaces = page.getByRole("region", { name: "机器与 Space", exact: true }).getByRole("region", { name: "本机", exact: true });
-      if (name === "electron") {
+      // Web 字节流绑定到启动者的会话代次；桌面随后核对同一批终端。
+      if (name === "web") {
         const start = async () => {
           await newTerminalButton(page).click();
           const pane = await launchShellPane(page);
@@ -1325,20 +1339,28 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
           await expect(panes.getByTestId("terminal-view")).toHaveCount(2);
         };
         await start();
+        await openTree();
         await spaces.getByRole("button", { name: "在 本机 新建 Space", exact: true }).click();
         const form = page.getByTestId("space-dialog");
         await form.getByLabel("工作空间名称").fill(otherName);
         await form.getByLabel("工作目录", { exact: true }).fill(path.join(vault, "ux09-other"));
         await form.getByTestId("space-save").click();
         await expect(form).toBeHidden();
+        await openTree();
         await expect(spaces.getByTestId("homecli-space-item").filter({ hasText: otherName })).toHaveAttribute("aria-pressed", "true");
+        if (await drawer.isVisible()) await drawer.getByRole("button", { name: "关闭会话导航" }).click();
         await start();
       }
-      type Entry = { id: string; spaceId: string; terminalId: string | null };
       const list = () => call<Entry[]>(page, "homecli.sessions.list", {});
       const readLayout = async (spaceId: string) => (await call<WorkspaceView>(page, "homecli.layout.local.get", { spaceId })).layout;
       await expect.poll(async () => (await list()).length).toBe(4);
-      const before = await list();
+      const identity = ({ id, spaceId, terminalId }: Entry) => ({ id, spaceId, terminalId });
+      const before = (await list()).map(identity);
+      if (name === "web") launched = before;
+      else {
+        expect(launched).toHaveLength(4);
+        expect(before).toEqual(expect.arrayContaining(launched));
+      }
       const spaceIds = [...new Set(before.map(({ spaceId }) => spaceId))];
       expect(spaceIds).toHaveLength(2);
       const groups = await Promise.all(
@@ -1387,6 +1409,7 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       await spaces.getByRole("button", { name: "本机", exact: true }).click();
       await expect(spaces.getByRole("button", { name: "本机", exact: true })).toHaveAttribute("aria-expanded", "false");
       await expect(spaces.getByTestId("homecli-space-item")).toHaveCount(0);
+      if (await drawer.isVisible()) await drawer.getByRole("button", { name: "关闭会话导航" }).click();
       await expect(items).toHaveCount(1);
       await page.reload();
       await showAgent(page);
@@ -1394,7 +1417,6 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
         await verify(group);
         expect(await readLayout(group.spaceId)).toEqual(group.layout);
       }
-      const identity = ({ id, spaceId, terminalId }: Entry) => ({ id, spaceId, terminalId });
       const after = (await list()).map(identity);
       expect(after).toHaveLength(before.length);
       expect(after).toEqual(expect.arrayContaining(before.map(identity)));
@@ -1402,6 +1424,8 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
     },
     withPluginChoices({ homecli: true }, (vault) => mkdirSync(path.join(vault, "ux09-other"))),
     { width: 1340, height: 950 },
+    {},
+    "web",
   );
 });
 
