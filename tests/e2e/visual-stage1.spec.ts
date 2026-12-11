@@ -407,9 +407,12 @@ withTasks("tasks-dispatch", async (page, { draft, preview }) => {
 withTasks("tasks-empty", async (page) => {
   await folder(page, emptyName);
   await openFolder(page, emptyName);
-  await page.mouse.move(0, 0);
-  await expect(page.locator(".tasks-folderline.active > .tasks-folder-actions")).toHaveCSS("opacity", "0");
-  await expect(taskView(page).getByTestId("task-empty")).toBeVisible();
+  const empty = taskView(page).getByTestId("task-empty");
+  await expect(empty).toBeVisible();
+  await empty.getByRole("heading").click();
+  const activeFolder = page.locator(".tasks-folderline.active");
+  await expect(activeFolder.locator(":focus")).toHaveCount(0);
+  await expect(activeFolder.locator(".tasks-folder-actions")).toHaveCSS("opacity", "0");
 });
 
 const coastTitle = "海岸踏查的取景笔记";
