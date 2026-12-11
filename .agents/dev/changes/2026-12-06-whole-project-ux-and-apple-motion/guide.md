@@ -16,7 +16,7 @@ flowchart TD
   S2["阶段 2: 共享动效与浮层地基 (票 02 -> 03)<br/>dev-build + zh-modern-web-guidance + 定向单测"] --> S3
   S3["阶段 3: 壳层与 10 大插件分波实施 (票 04..11)<br/>dev-build + dev-worktree (受控并发, 独占写入域)"] --> S4
   S4["阶段 4: 整合亲手走查与性能实测 (票 12-A)<br/>dev-verify + dev-benchmark + 正常播放与 trace 取证"] --> S5
-  S5["阶段 5: 独立 GPT 两轴审查与闭环 (票 12-B)<br/>dev-review (Codex gpt-6.2-sol high)"] --> S6
+  S5["阶段 5: 独立 GPT 两轴审查与闭环 (票 12-B)<br/>dev-review (Codex gpt-6.3-astra high)"] --> S6
   S6["阶段 6: 三平台 CI、合并上线与归档收尾 (票 12-C)<br/>dev-pr + dev-archive + worktree/进程回收"]
 ```
 
@@ -129,7 +129,7 @@ flowchart TD
 ## 六、独立 GPT 审查协议（票 12-B · `dev-review`）
 
 用户明确要求「再用 GPT 帮忙做一下审查」：
-1. **独立会话与模型**：按 `.agents/dev/context/team/huhu-development-gpt.md`，由 Lead 另起一个**与实施者完全隔离的只读 Codex 会话**（`codex -m gpt-6.2-sol -c model_reasoning_effort=high`），**不带任何预设结论**。
+1. **独立会话与模型**：按 `.agents/dev/context/team/huhu-development-gpt.md`，由 Lead 另起一个**与实施者完全隔离的只读 Codex 会话**（`codex -m gpt-6.3-astra -c model_reasoning_effort=high`），**不带任何预设结论**。
 2. **交付给 GPT 审查者的完整输入包**：
    - 用户原始目标（`source/request.md`）与 `spec.md`、`design.md`、`decisions.md`
    - 精确基线 SHA 与候选 HEAD SHA（或完整 diff 范围）

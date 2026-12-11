@@ -61,7 +61,7 @@
 3. **协作与质量闭环**（见 [guide.md](guide.md)）：
    - **确认原型先行（`dev-prototype`）**：在规模化修改 10 个模块前，先以离线可交互 HTML 原型对齐物理曲线、Popovers/Dialogs 打断、Chrome 减噪、手机 H5 边滑与核心业务状态切换，取得用户明确版本确认。
    - **亲手走查 + 真实性能测量**：在桌面与 Web/H5 真实入口逐路径亲手操作并录制 Chromium Performance trace 与正常播放连续帧，绝不只靠 `toHaveScreenshot()` 静态截图过关。
-   - **独立 GPT 审查（`dev-review`）**：实施并自验完成后，将原始目标、规则、精确 diff 与真实运行证据交独立 Codex `gpt-6.2-sol high` 会话审查并闭环所有发现。
+   - **独立 GPT 审查（`dev-review`）**：实施并自验完成后，将原始目标、规则、精确 diff 与真实运行证据交独立 Codex `gpt-6.3-astra high` 会话审查并闭环所有发现。
    - **合并与上线边界**：遵循 `dev-huhu-mode`（Linux 验证放宽不放宽三平台 CI 产物交付）与本机资源硬上限（`AGENTS.md` + `.agents/dev/context/environment.md`）。
 
 ---

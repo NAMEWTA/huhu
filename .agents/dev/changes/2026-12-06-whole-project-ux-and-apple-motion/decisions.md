@@ -100,7 +100,7 @@
 
 ## D14 — 独立 GPT 终审（2026-12-10 用户更新）
 - 用户取消原方案中的 A、B、C 三个顾问节点，保留 [UX12 独立终审](tasks/12-integrated-verification-gpt-review-and-release.md)。
-  - **独立 GPT 审查**：全部实现并经亲手走查与性能取证后，由独立上下文的 Codex `gpt-6.2-sol`（`high`）执行 `dev-review` 两轴只读审查（不预设结论，提供精确 diff、规格、正常播放帧与性能轨迹），所有实质问题闭环后复核最终提交。
+  - **独立 GPT 审查**：全部实现并经亲手走查与性能取证后，由独立上下文的 Codex `gpt-6.3-astra`（`high`）执行 `dev-review` 两轴只读审查（不预设结论，提供精确 diff、规格、正常播放帧与性能轨迹），所有实质问题闭环后复核最终提交。
 
 ## D15 — 本机资源上限与分批实施纪律（已定）
 - 严格遵循根 `AGENTS.md` 与 [environment.md](../../context/environment.md)：主检出 + 最多 3 个额外 worktree、最多 7 个存活 Agent CLI 会话、同机一次只跑 1 项重负载（`MemAvailable` ≥ 12 GiB 开工 / ≥ 20 GiB 跑构建与 E2E），实施者只跑单个受影响单测文件，E2E 与全量视觉/性能验收由 Lead 在整合阶段串行完成并彻底回收 worktree 与进程。
