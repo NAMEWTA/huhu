@@ -264,7 +264,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     await ruleAction(local, "核对主机指纹…");
     await page.getByRole("button", { name: "信任并连接" }).click();
     await expect(local.getByRole("status")).toHaveText("监听中");
-    await expect(local).toContainText(`实际绑定 ${FORWARD_BIND}:${localPort}`);
+    await expect(local).toContainText(`服务端实际监听 ${FORWARD_BIND}:${localPort}`);
     await expect(local).toContainText("专用隧道连接");
     await expect(local).toContainText("监听已建立，尚未确认目的地可达");
     const remote = rules.filter({ has: page.getByText("测试 Remote", { exact: true }) });
@@ -276,7 +276,7 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     expect(remotePort).toBeGreaterThan(0);
     await expect(remote).toContainText(`服务端确认端口 ${remotePort}`);
     await expect(remote).toContainText("实际绑定地址由服务端策略");
-    await expect(remote).not.toContainText("实际绑定 127.0.0.1");
+    await expect(remote).not.toContainText("服务端实际监听");
     const bytes = Buffer.from("Workbench forward");
     async function connect(port: number) {
       const socket = await dial(port);

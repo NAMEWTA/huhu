@@ -289,7 +289,7 @@ test("Workbench monitors a saved panel in the background and controls the active
     };
     const sampled = await detail();
     await expect(sampled.getByText("CPU 0 · 50.0%", { exact: true })).toBeVisible({ timeout: 10_000 });
-    await expect(sampled.getByText(/^eth0 · 接收 \d+ B\/s · 发送 \d+ B\/s$/)).toBeVisible();
+    await expect(sampled.getByRole("listitem").filter({ hasText: /^eth0 · 接收 \d+ 字节\/秒 · 发送 \d+ 字节\/秒$/ })).toBeVisible();
     await sampled.getByRole("button", { name: "关闭", exact: true }).click();
     const monitorActions = sidebar.getByRole("button", { name: "监控操作", exact: true });
     await monitorActions.click();

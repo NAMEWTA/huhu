@@ -7,12 +7,13 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
-  calls: [] as { capability: string; input: Record<string, unknown> }[],
+  calls: [] as { capability: string; input: Record<string, unknown>; options?: unknown }[],
   preview: undefined as unknown,
   previewError: undefined as Error | undefined,
   confirmed: undefined as unknown,
   saved: undefined as unknown,
   cancelFailure: false,
+  calendarResponseLost: false,
   recordQueries: [] as unknown[],
   records: undefined as unknown,
   recordSearchPending: false,
@@ -24,8 +25,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-ledger",
-    call: async (capability: string, input: Record<string, unknown>) => {
-      harness.calls.push({ capability, input });
+    call: async (capability: string, input: Record<string, unknown>, options?: unknown) => {
+      harness.calls.push({ capability, input, options });
       if (capability === "ledger.imports.preview") {
         if (harness.previewError) throw harness.previewError;
         return harness.preview;
@@ -37,6 +38,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         if (harness.cancelFailure) throw new Error("暂时无法取消预览");
         return { cancelled: true };
       }
+      if (capability === "ledger.recurring.editCalendar" && harness.calendarResponseLost) throw new Error("日历保存回执中断");
       if (capability === "ledger.recurring.create" || capability === "ledger.recurring.editCalendar") return { plan: {} };
       return null;
     },
@@ -131,6 +133,7 @@ beforeEach(() => {
   harness.previewError = undefined;
   harness.confirmed = { imported: 2 };
   harness.cancelFailure = false;
+  harness.calendarResponseLost = false;
   harness.saved = undefined;
   harness.recordQueries = [];
   harness.recordSearchPending = false;
@@ -297,20 +300,25 @@ test("从固定收支条目保存日历时携带原条目和当前计划修订",
   await click(button("修改日历"));
   const form = host.querySelector<HTMLFormElement>("dialog[open] form")!;
   form.querySelector<HTMLSelectElement>('[name="frequency"]')!.value = "weekly";
+  harness.calendarResponseLost = true;
   await click(button("保存日历"));
-  expect(harness.calls).toMatchObject([
-    {
-      capability: "ledger.recurring.editCalendar",
-      input: {
-        bookId: "b1",
-        ruleId: "rent",
-        expectedPlanRevision: "calendar-revision",
-        frequency: "weekly",
-        startOn: "2026-12-02",
-        intentId: expect.any(String),
-      },
+  expect(host.textContent).toContain("日历保存回执中断");
+  harness.calendarResponseLost = false;
+  await click(button("保存日历"));
+  expect(harness.calls).toHaveLength(2);
+  expect(harness.calls[1]).toEqual(harness.calls[0]);
+  expect(harness.calls[0]).toMatchObject({
+    capability: "ledger.recurring.editCalendar",
+    input: {
+      bookId: "b1",
+      ruleId: "rent",
+      expectedPlanRevision: "calendar-revision",
+      frequency: "weekly",
+      startOn: "2026-12-02",
+      intentId: expect.any(String),
     },
-  ]);
+  });
+  expect(harness.calls[0]?.options).toEqual({ write: true });
   expect(host.textContent).toContain("原计划日历已更新。");
 });
 

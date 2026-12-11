@@ -879,6 +879,9 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
         const separator = page.getByRole("separator", { name: label });
         await separator.hover();
         const preferred = Number(await separator.getAttribute("aria-valuenow"));
+        const maximum = Number(await separator.getAttribute("aria-valuemax"));
+        const delta = preferred + 35 <= maximum ? 35 : -35;
+        expect(preferred + delta).toBeGreaterThanOrEqual(minimum);
         const position = (await separator.boundingBox())!;
         const before = (await pane.boundingBox())!.width;
         const x = position.x + position.width / 2;
@@ -886,10 +889,10 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
         await page.mouse.move(x, y);
         await page.mouse.down();
         await expect(separator).toBeFocused();
-        await page.mouse.move(x + 35, y, { steps: 4 });
+        await page.mouse.move(x + delta, y, { steps: 4 });
         await page.mouse.up();
-        await expect.poll(async () => (await pane.boundingBox())!.width).toBe(before + 35);
-        await expect.poll(() => call("settings.get")).toMatchObject({ mail: { [setting]: preferred + 35 } });
+        await expect.poll(async () => (await pane.boundingBox())!.width).toBe(before + delta);
+        await expect.poll(() => call("settings.get")).toMatchObject({ mail: { [setting]: preferred + delta } });
         await separator.press("Home");
         await expect(separator).toHaveAttribute("aria-valuenow", String(minimum));
         await separator.press("ArrowRight");

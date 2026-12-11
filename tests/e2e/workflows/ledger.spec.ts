@@ -1,3 +1,5 @@
+import type { PlanDetailSchema } from "@huhu/contracts";
+import type { z } from "zod";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { calendarTrigger, fillDate } from "../helpers/date-fields.js";
@@ -822,7 +824,12 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await expect(row).toHaveAttribute("data-plan-id", plan.planId);
     await row.hover();
     await row.getByRole("button", { name: "启用计划" }).click();
-    const read = () => call<{ planId: string; revision: string; intent: string; nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
+    const read = () => call<z.infer<typeof PlanDetailSchema>>(page, "automations.plans.read", { planId: plan.planId });
+    const fixedCalendar = (frequency: "weekly" | "daily", startOn: string) =>
+      expect.arrayContaining([
+        expect.objectContaining({ path: "trigger.frequency", safeValue: frequency }),
+        expect.objectContaining({ path: "trigger.startOn", safeValue: startOn }),
+      ]);
     await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "enabled", nextAt: ledgerBusinessDayRange(startOn, zone).from });
     expect((await read()).revision).not.toBe(plan.revision);
     await row.hover();
@@ -841,7 +848,8 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await expect(calendar).toBeHidden();
     await expect.poll(read).toMatchObject({
       planId: plan.planId,
-      trigger: { kind: "calendar", startOn: changedStart, frequency: "weekly" },
+      action: { triggers: ["calendar"] },
+      policy: { fixedFields: fixedCalendar("weekly", changedStart) },
       nextAt: ledgerBusinessDayRange(changedStart, zone).from,
     });
     await row.hover();
@@ -858,7 +866,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await row.hover();
     await row.getByRole("button", { name: "在自动化中心管理计划" }).click();
     await expect(inspector).toContainText(changedStart);
-    expect(await read()).toMatchObject({ planId: plan.planId, trigger: { kind: "calendar", frequency: "daily", startOn: changedStart } });
+    expect(await read()).toMatchObject({ planId: plan.planId, action: { triggers: ["calendar"] }, policy: { fixedFields: fixedCalendar("daily", changedStart) } });
     await inspector.getByRole("button", { name: "暂停", exact: true }).click();
     await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
     await expect(page.locator("dialog:modal")).toHaveCount(0);

@@ -952,9 +952,12 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await dialog.getByRole("switch", { name: "清空密码" }).check();
     await expect(dialog.getByLabel("新密码")).toBeDisabled();
     await save.press("Enter");
+    await expect(dialog).toHaveCount(0);
     await expect(secret).toHaveText("未设置");
+    await expect(page.getByRole("button", { name: "显示密码" })).toBeDisabled();
 
     await accounts.nth(0).press("Enter");
+    await expect(accounts.nth(0)).toHaveAttribute("aria-pressed", "true");
     await expect(secret).toHaveText("••••••••");
     await expect(page.getByText("0012345", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "显示密码" }).press("Enter");

@@ -113,9 +113,12 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
         await openModuleFromDrawer(page, "知识库");
         if (!(await image.isVisible())) {
           const notes = page.getByTestId("notes-module");
-          await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
           const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
-          await drawer.locator(`[data-item-path="${motionImage}"]`).click();
+          if (!(await drawer.isVisible())) await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
+          const tree = drawer.getByTestId("notes-resource-tree");
+          const row = tree.getByRole("treeitem", { name: motionImage, exact: true });
+          await row.focus();
+          await row.press("Enter");
           await expect(drawer).toBeHidden();
         }
         await expect(image).toHaveAttribute("alt", motionImage);
@@ -327,6 +330,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
   async function sampleHost(page: Page, journeys: MotionJourney[], info: (typeof runs)[number]) {
     runs.push(info);
     const prefix = `${info.fixture}-${info.host}`;
+    page.setDefaultTimeout(20_000);
     await page.emulateMedia({ colorScheme: "light" });
     const setSystemMotion = async (prefersReducedMotion: boolean) => {
       await page.emulateMedia({ reducedMotion: prefersReducedMotion ? "reduce" : "no-preference" });
@@ -340,8 +344,10 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
     const warmTrace = path.join(motionOutput, `${prefix}-warmup.trace.json`);
     await traceMotion(page, warmTrace, true, async () => {
       for (const journey of journeys) {
-        await journey.setup();
-        await journey.run();
+        await test.step(`${prefix} 预热 ${journey.name}`, async () => {
+          await journey.setup();
+          await journey.run();
+        });
       }
     });
     for (const journey of journeys) {

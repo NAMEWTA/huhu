@@ -32,6 +32,7 @@ export function LedgerRecurringPage({
   const engine = useEngine();
   const result = useCapability<RecurringList>("ledger.recurring.list", { bookId: book.id });
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
+  const calendarIntent = useRef<{ body: string; id: string } | null>(null);
   const [calendar, setCalendar] = useState<RecurringList["rows"][number] | null>(null);
   const [draft, setDraft] = useState<{ id: string; revision: string } | null>(null);
   const [cycleTab, setCycleTab] = useState<CycleTarget>("fixed");
@@ -276,20 +277,16 @@ export function LedgerRecurringPage({
                 onSubmit={async (event) => {
                   event.preventDefault();
                   const data = new FormData(event.currentTarget);
-                  const intentId = randomUuidV4();
-                  const saved = await action.run(
-                    "ledger.recurring.editCalendar",
-                    {
-                      bookId: book.id,
-                      ruleId: calendar.rule.id,
-                      expectedPlanRevision: calendar.plan!.revision,
-                      frequency: fieldValue(data, "frequency"),
-                      startOn: fieldValue(data, "date"),
-                      intentId,
-                    },
-                    true,
-                    intentId,
-                  );
+                  const input = {
+                    bookId: book.id,
+                    ruleId: calendar.rule.id,
+                    expectedPlanRevision: calendar.plan!.revision,
+                    frequency: fieldValue(data, "frequency"),
+                    startOn: fieldValue(data, "date"),
+                  };
+                  const body = JSON.stringify(input);
+                  if (calendarIntent.current?.body !== body) calendarIntent.current = { body, id: randomUuidV4() };
+                  const saved = await action.run("ledger.recurring.editCalendar", { ...input, intentId: calendarIntent.current.id });
                   if (saved) {
                     setCalendar(null);
                     setFeedback("原计划日历已更新。");
