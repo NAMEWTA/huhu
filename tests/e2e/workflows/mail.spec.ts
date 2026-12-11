@@ -870,21 +870,26 @@ test("邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄�
       expect(remaining.accounts.map(({ accountId }) => accountId)).toEqual([a.accountId]);
       await expect(firstButton).toHaveAttribute("aria-pressed", "true");
 
+      await expect(page.locator("dialog:modal")).toHaveCount(0);
       const contacts = page.getByRole("complementary", { name: "联系人对话" });
-      for (const [label, pane, minimum] of [
-        ["调整账号栏宽度", sidebar, 220],
-        ["调整联系人栏宽度", contacts, 160],
+      for (const [label, pane, minimum, setting] of [
+        ["调整账号栏宽度", sidebar, 220, "accountWidth"],
+        ["调整联系人栏宽度", contacts, 160, "contactWidth"],
       ] as const) {
         const separator = page.getByRole("separator", { name: label });
+        await separator.hover();
+        const preferred = Number(await separator.getAttribute("aria-valuenow"));
         const position = (await separator.boundingBox())!;
         const before = (await pane.boundingBox())!.width;
         const x = position.x + position.width / 2;
-        const y = position.y + 20;
+        const y = position.y + position.height / 2;
         await page.mouse.move(x, y);
         await page.mouse.down();
+        await expect(separator).toBeFocused();
         await page.mouse.move(x + 35, y, { steps: 4 });
         await page.mouse.up();
-        await expect.poll(async () => (await pane.boundingBox())!.width).toBeGreaterThan(before + 20);
+        await expect.poll(async () => (await pane.boundingBox())!.width).toBe(before + 35);
+        await expect.poll(() => call("settings.get")).toMatchObject({ mail: { [setting]: preferred + 35 } });
         await separator.press("Home");
         await expect(separator).toHaveAttribute("aria-valuenow", String(minimum));
         await separator.press("ArrowRight");

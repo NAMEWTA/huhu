@@ -85,7 +85,7 @@ function RecordDrill({ book, controller }: { book: Book; controller: Ref<(drill:
             </thead>
             <tbody>
               {data.data.rows.map(({ businessDate, title, record }) => (
-                <tr key={record.id}>
+                <tr key={record.id} data-row-key={record.id}>
                   <td>{businessDate}</td>
                   <th scope="row">{title}</th>
                   <td>{record.type === "transfer" ? `${displayMoney(record.fromAmountMinor, record.fromCurrency)} → ${displayMoney(record.toAmountMinor, record.toCurrency)}` : displayMoney(record.amountMinor, record.currency)}</td>
