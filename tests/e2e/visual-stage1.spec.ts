@@ -243,6 +243,7 @@ withTasks("tasks-chain", async (page, { draft }) => {
 });
 withTasks("tasks-rails", async (page) => {
   await openFolder(page);
+  await taskView(page).getByTestId("task-folder-view").getByRole("tab", { selected: true }).click();
   await page.mouse.move(0, 0);
   await expect(page.locator(".tasks-folderline.active > .tasks-folder-actions")).toHaveCSS("opacity", "0");
   const list = taskView(page).getByTestId("task-rail-list");
@@ -257,7 +258,11 @@ function graphState(id: string, width?: number) {
       await taskView(page).getByTestId("task-folder-view").getByRole("tab", { name: "关系图", exact: true }).click();
       const graph = taskView(page).getByTestId("task-graph");
       await expect(graph).toHaveAttribute("data-direction", width ? "down" : "across", { timeout: 15_000 });
-      await expect(graph.getByTestId("graph-node")).toHaveCount(3, { timeout: 15_000 });
+      const nodes = graph.getByTestId("graph-node");
+      await expect(nodes).toHaveCount(4, { timeout: 15_000 });
+      for (const title of [taskTitle, previewTitle, "发布预览链接", archivedTitle]) {
+        await expect(nodes.getByText(title, { exact: true })).toBeVisible();
+      }
       await expect(graph.locator(".react-flow__edge")).toHaveCount(2, { timeout: 15_000 });
       await expect(graph.locator(".react-flow__edge-path[marker-end]")).toHaveCount(0);
     },
@@ -502,8 +507,8 @@ withInbox("motion-06-drawer-dark", async (page) => {
   await expect(drawer).toHaveAttribute("data-side", "left");
   const current = drawer.getByTestId("drawer-module-inbox");
   await expect(current).toHaveAttribute("aria-current", "page");
-  await expect(current).toHaveCSS("background-color", "rgb(46, 35, 30)");
-  await expect(current).toHaveCSS("color", "rgb(204, 120, 92)");
+  await expect(current).toHaveCSS("background-color", "rgb(59, 43, 36)");
+  await expect(current).toHaveCSS("color", "rgb(250, 249, 245)");
 });
 
 async function revealDelete(page: Page) {
@@ -529,10 +534,11 @@ withInbox("motion-08-search", async (page) => {
   const input = palette.getByRole("combobox", { name: "搜索模块、命令和内容" });
   await input.fill("海岸");
   const first = page.getByRole("listbox", { name: "搜索结果" }).getByRole("option").first();
-  await expect(first).toContainText("海岸");
+  await expect(first).toHaveAccessibleName(`${coastTitle} ${coastTitle}.md`);
   await expect(first).toHaveAttribute("aria-selected", "true");
   await expect(input).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!);
-  await expect(first).toHaveCSS("background-color", "rgb(245, 231, 223)");
+  await expect(first).toHaveCSS("background-color", "rgb(245, 240, 232)");
+  await expect(first).toHaveCSS("border-top-color", "rgb(204, 120, 92)");
 });
 withInbox("motion-09-category", async (page) => {
   const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "已归档", exact: true });
@@ -698,9 +704,7 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
   });
   await rail(page, "远程连接");
   const ssh = page.getByTestId("ssh-module");
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Emulation.setDeviceMetricsOverride", { ...viewport, width: 819 });
-  await expect(ssh).toHaveAttribute("data-narrow", "true");
+  await limitModuleWidth(page, "ssh-module", 840);
   await button(await sshSidebar(page), /^海岸归档主机(?: |$)/)
     .first()
     .click();
@@ -717,6 +721,7 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
   const files = drawer.getByTestId("files-panel");
   await expect(files.getByTestId("files-path")).toHaveText("/home/test");
   await expect(button(files, "README.md")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])).toEqual([1280, 800, 1]);
 });
 capture(
   "motion-homecli-space",

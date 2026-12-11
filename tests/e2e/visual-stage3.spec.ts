@@ -402,7 +402,8 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   await expect(heading.getByRole("heading", { name: "发布清单", exact: true })).toBeVisible();
   await expect(heading.locator("code")).toHaveText(release);
   await expect(page.getByRole("heading", { name: "这个 Space 还没有终端" })).toHaveCSS("font-size", "19px");
-  await expect(button(page, "启动第一个会话")).toHaveCSS("min-height", "30px");
+  await expect(button(page, "启动第一个会话")).toHaveCSS("min-height", "36px");
+  await expect(button(page, "启动第一个会话")).toBeEnabled();
   await expect(button(page, "新建会话")).toBeEnabled();
   await expect.poll(async () => (await call<{ phase: string }>(page, "homecli.runtime.status", {})).phase).toBe("ready");
   await expect(page.getByRole("progressbar", { name: "终端服务准备进度" })).toBeHidden();
