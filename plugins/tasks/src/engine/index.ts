@@ -1083,8 +1083,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   } satisfies TaskRuleDispatch);
   api.provide("taskResumeClaims", { abandoned: (key: Parameters<TaskDispatch["resumeAbandoned"]>[0]) => dispatch.resumeAbandoned(key) });
   api.events.subscribe((event) => {
-    const payload = event.payload as { kind?: string; id?: string };
-    if ((event.type === "plugin.stateChanged" && payload.id === "automations") || (event.type === "entity.changed" && ["automation-rule", "task-follow-up"].includes(payload.kind ?? ""))) dispatch.wakeAfterReceipt();
+    const payload = event.payload as { kind?: string; id?: string; sourcePlugin?: string };
+    const taskPlanChanged = event.type === "entity.changed" && payload.sourcePlugin === "tasks" && (payload.kind === "automation-plan" || payload.kind === "automation-occurrence");
+    if ((event.type === "plugin.stateChanged" && payload.id === "automations") || taskPlanChanged) dispatch.wakeAfterReceipt();
   });
   ctx.effect(() => {
     let stopped = false;

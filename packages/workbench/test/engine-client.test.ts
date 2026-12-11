@@ -758,15 +758,15 @@ describe("同步状态事件", () => {
 });
 
 describe("通知与自动化事件失效", () => {
-  test("notification.created 让 notifications.* 失效；automation.activated 让 automations.* 失效", async () => {
+  test("通知只刷新通知列表，计划变更刷新自动化摘要", async () => {
     const qc = new QueryClient();
     qc.setQueryData(queryKey("v", "notifications.list"), []);
-    qc.setQueryData(queryKey("v", "automations.activations"), []);
+    qc.setQueryData(queryKey("v", "automations.plans.summary"), []);
     await invalidateForEvent(qc, "v", { type: "notification.created", payload: { id: "n", title: "t", module: "m" } });
     expect(qc.getQueryState(queryKey("v", "notifications.list"))?.isInvalidated).toBe(true);
-    expect(qc.getQueryState(queryKey("v", "automations.activations"))?.isInvalidated).toBe(false);
-    await invalidateForEvent(qc, "v", { type: "automation.activated", payload: { ruleId: "r", activationId: "a", trigger: "manual" } });
-    expect(qc.getQueryState(queryKey("v", "automations.activations"))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-plan", id: "p", planId: "p", sourcePlugin: "tasks", op: "updated" } });
+    expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(true);
   });
 });
 

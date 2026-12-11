@@ -205,7 +205,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     }
   } else if (e.type === "sync.statusChanged") prefixes.push("sync.", "conflicts.");
   else if (e.type === "notification.created") prefixes.push("notifications.");
-  else if (e.type === "automation.activated" || e.type === "run.stateChanged") prefixes.push("automations.", "tasks.");
+  else if (e.type === "run.stateChanged") prefixes.push("automations.", "tasks.");
   if (prefixes.length === 0) return Promise.resolve();
   // 首页卡片与健康检查汇总了各模块的数据，任何实体/文件变化都可能影响它们
   // 插件启停同样会改变首页卡片（停用插件的卡片隐藏）和健康检查

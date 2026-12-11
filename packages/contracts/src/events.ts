@@ -42,7 +42,6 @@ export const EVENT_PAYLOADS = {
   "plugin.stateChanged": z.object({ id: z.string(), state: z.enum(["active", "disabled", "failed"]), error: z.string().optional() }),
   "task.statusChanged": z.object({ taskId: z.string(), from: TaskStatusSchema, to: TaskStatusSchema }),
   "task.inputChanged": z.object({ taskId: z.string(), inputRevision: z.number().int(), inputHash: z.string() }),
-  "automation.activated": z.object({ ruleId: z.string(), activationId: z.string(), trigger: z.string() }),
   "run.stateChanged": z.object({ runId: z.string(), kind: z.enum(["task-run", "automation-run"]), state: z.string() }),
   "reminder.due": z.object({ taskId: z.string(), reminderId: z.string(), title: z.string() }),
   "notification.created": z.object({ id: z.string(), title: z.string(), module: z.string(), occurrence: PlanOccurrenceLinkSchema.optional() }),
