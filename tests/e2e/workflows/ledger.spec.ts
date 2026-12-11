@@ -826,10 +826,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await row.getByRole("button", { name: "启用计划" }).click();
     const read = () => call<z.infer<typeof PlanDetailSchema>>(page, "automations.plans.read", { planId: plan.planId });
     const fixedCalendar = (frequency: "weekly" | "daily", startOn: string) =>
-      expect.arrayContaining([
-        expect.objectContaining({ path: "trigger.frequency", safeValue: frequency }),
-        expect.objectContaining({ path: "trigger.startOn", safeValue: startOn }),
-      ]);
+      expect.arrayContaining([expect.objectContaining({ path: "trigger.frequency", safeValue: frequency }), expect.objectContaining({ path: "trigger.startOn", safeValue: startOn })]);
     await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "enabled", nextAt: ledgerBusinessDayRange(startOn, zone).from });
     expect((await read()).revision).not.toBe(plan.revision);
     await row.hover();
