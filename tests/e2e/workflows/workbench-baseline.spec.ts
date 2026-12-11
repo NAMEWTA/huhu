@@ -1,4 +1,5 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { expectHomecliCoreConnected } from "../helpers/homecli-tools.js";
 import { calendarTrigger, dateSegment, expectDate, fillDate } from "../helpers/date-fields.js";
 import { chromium, expect, test, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -1235,8 +1236,8 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       await expect(pane).toBeHidden();
       await sibling.getByRole("button", { name: "还原分栏" }).click();
       await expect(pane).toBeVisible();
-      await expect.poll(grid).toEqual(splitGrid);
-      await verify("restored");
+      // 还原后仍由另一分栏激活。重新聚焦原终端并读回 PTY，再比较同一控制条布局。
+      expect(await verify("restored")).toEqual(splitGrid);
       if (name === "electron") {
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 760));
       } else {
@@ -1313,8 +1314,12 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
   let launched: Entry[] = [];
   await runOnHosts(
     info,
-    async (page, name, vault) => {
+    async (page, name, vault, app) => {
       page.setDefaultTimeout(10_000);
+      if (name === "web") {
+        await call(await app.firstWindow(), "homecli.runtime.prepare", {});
+        await expectHomecliCoreConnected(page);
+      }
       await showAgent(page);
       const panes = page.getByTestId("workspace-pane");
       const top = page.getByTestId("homecli-workspace-tabstrip");
