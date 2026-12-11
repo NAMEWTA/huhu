@@ -14,7 +14,8 @@ import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const project = path.resolve(import.meta.dirname, "../../..");
-const cli = ["--import", createRequire(import.meta.url).resolve("tsx"), path.join(project, "apps/cli/src/bin.ts")];
+const cliEntry = path.join(project, "apps/cli/src/bin.ts");
+const cli = ["--import", createRequire(cliEntry).resolve("tsx"), cliEntry];
 type Output = { code: number; stdout: string; stderr: string };
 function runCli(env: NodeJS.ProcessEnv, args: string[]) {
   return new Promise<Output>((resolve, reject) => {
