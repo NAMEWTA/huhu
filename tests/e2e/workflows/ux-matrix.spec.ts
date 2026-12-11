@@ -180,12 +180,13 @@ async function tabMenu(page: Page, strip: Locator, save: Checkpoint, id: string)
   await save(`${id}-tabs`, strip, selected);
   const trace = await page.evaluateHandle(() => {
     const events: object[] = [];
-    const describe = (target: EventTarget | null) => target instanceof Element && {
-      tag: target.tagName,
-      role: target.getAttribute("role"),
-      label: target.getAttribute("aria-label") ?? target.getAttribute("data-testid") ?? (target.matches("button") ? target.textContent : null),
-      layer: target.closest(".hu-anchored-popover")?.outerHTML.split(">")[0],
-    };
+    const describe = (target: EventTarget | null) =>
+      target instanceof Element && {
+        tag: target.tagName,
+        role: target.getAttribute("role"),
+        label: target.getAttribute("aria-label") ?? target.getAttribute("data-testid") ?? (target.matches("button") ? target.textContent : null),
+        layer: target.closest(".hu-anchored-popover")?.outerHTML.split(">")[0],
+      };
     const record = (event: Event) => {
       events.push({ time: performance.now(), type: event.type, key: event instanceof KeyboardEvent ? event.key : undefined, target: describe(event.target), active: describe(document.activeElement) });
     };
