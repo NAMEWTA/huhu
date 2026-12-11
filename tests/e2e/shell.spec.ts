@@ -3191,6 +3191,8 @@ test("每分钟提醒离线 70 天后记录错过的计划点，重启仍是原�
 });
 
 test("固定提示词计划从每日改为工作日，保留原工作区、Agent 和暂停状态", async () => {
+  const provider = process.env["HUHU_CODEX_DISPATCH_BIN"];
+  if (!provider || !path.isAbsolute(provider)) throw new Error("固定提示词计划验收需要固定 Codex 的绝对路径");
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   seedPluginPreferences(vault, { automations: true, homecli: true });
   const app = await launch(vault);
@@ -3198,6 +3200,8 @@ test("固定提示词计划从每日改为工作日，保留原工作区、Agent
   try {
     const page = await app.firstWindow();
     await engineReady(page);
+    // A fresh machine can edit a fixed prompt only after its selected provider is available in this Vault.
+    await call(page, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents: { codex: { command: provider } } });
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const editor = await newWorkbenchPlan(page, DOMAIN_AUTOMATION_ACTIONS.prompt);
