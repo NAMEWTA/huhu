@@ -24,7 +24,7 @@ import {
 } from "@huhu/ui";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { memo, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import { RecordKind, type AccountsView, type BatchPreview, type InputBatch, type RecordFilters, type RecordsPage, type RecordView } from "../shared/entries.js";
@@ -79,16 +79,7 @@ function RecordActions({ row, locked, edit, items }: { row: RecordView; locked: 
   );
 }
 
-export function RecordsSection({
-  book,
-  readOnly,
-  openResource,
-  quickEntry,
-  consumeQuickEntry,
-  linkedRecordId,
-  openLinkedRecord,
-  closeLinkedRecord,
-}: {
+type RecordsSectionProps = {
   book: Book;
   readOnly: boolean;
   quickEntry: boolean;
@@ -97,15 +88,38 @@ export function RecordsSection({
   openLinkedRecord(id: string): void;
   closeLinkedRecord(): void;
   openResource(path: string): void;
-}) {
+};
+
+export function RecordsSection(props: RecordsSectionProps) {
+  const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: props.book.id });
+  const [editor, setEditor] = useState<Editor>();
+  return (
+    <>
+      <RecordsList {...props} view={accounts.data} accountError={accounts.error?.message} openEditor={setEditor} />
+      {editor && accounts.data && <RecordEditor book={editor.book} view={accounts.data} {...(editor.row && { row: editor.row })} onClose={() => setEditor(undefined)} />}
+    </>
+  );
+}
+
+const RecordsList = memo(function RecordsList({
+  book,
+  readOnly,
+  openResource,
+  quickEntry,
+  consumeQuickEntry,
+  linkedRecordId,
+  openLinkedRecord,
+  closeLinkedRecord,
+  view,
+  accountError,
+  openEditor,
+}: RecordsSectionProps & { view: AccountsView | undefined; accountError: string | undefined; openEditor(target: Editor): void }) {
   const dialogForm = useId();
   const [picked, setPicked] = useState<Pick<RecordFilters, "types" | "accountIds">>({});
   const { vaultId } = useEngine();
   const [dates, setDates] = useState<DateRange | null>(null);
   const [offset, setOffset] = useState<boolean>();
   const includeOffset = offset !== false;
-  const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  const view = accounts.data;
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [formValues, setFormValues] = useState<Record<string, string>>({});
@@ -136,7 +150,6 @@ export function RecordsSection({
   const lastRows = useRetainedValue(records.data && !records.isError ? { scope: rowScope, data: records.data } : undefined);
   const updating = records.isPending && lastRows?.scope === rowScope;
   const data = records.data ?? (updating ? lastRows?.data : undefined);
-  const [editor, setEditor] = useState<Editor>();
   const [attachment, setAttachment] = useState<string>();
   const [financialRecord, setFinancialRecord] = useState<RecordView>();
   const [pendingDelete, setPendingDelete] = useState<string>();
@@ -171,10 +184,10 @@ export function RecordsSection({
 
   useEffect(() => {
     if (quickEntry && view && !locked) {
-      setEditor({ book: view.book });
+      openEditor({ book: view.book });
       consumeQuickEntry();
     }
-  }, [consumeQuickEntry, locked, quickEntry, view]);
+  }, [consumeQuickEntry, locked, openEditor, quickEntry, view]);
 
   function changePicked<K extends "types" | "accountIds">(key: K, value: NonNullable<RecordFilters[K]>) {
     setPicked((current) => {
@@ -244,7 +257,7 @@ export function RecordsSection({
     if (preview) setBatch({ input, preview });
   }
 
-  if (!view) return <LedgerLayout title="流水">{accounts.error ? <Banner tone="danger">{accounts.error.message}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
+  if (!view) return <LedgerLayout title="流水">{accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
   const currencyOptions = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)])];
   const optionAccounts = view.accounts.map(({ id, name }) => (
     <option key={id} value={id}>
@@ -387,8 +400,8 @@ export function RecordsSection({
   }
 
   const canAdd = !locked && view.accounts.some(({ status }) => status === "active");
-  const createRecord = () => setEditor({ book: view.book });
-  const editRecord = (row: RecordView) => setEditor({ book: displayBook, row });
+  const createRecord = () => openEditor({ book: view.book });
+  const editRecord = (row: RecordView) => openEditor({ book: displayBook, row });
   const filtered = Object.keys(filters).length > 0 || Boolean(search || formValues["min"] || formValues["max"]);
 
   return (
@@ -576,7 +589,6 @@ export function RecordsSection({
           </div>
         ) : null}
       </section>
-      {editor && <RecordEditor book={editor.book} view={view} {...(editor.row && { row: editor.row })} onClose={() => setEditor(undefined)} />}
       <FormDialog
         open={narrow && filterOpen}
         title="筛选流水"
@@ -684,7 +696,7 @@ export function RecordsSection({
       </DialogPresence>
     </LedgerLayout>
   );
-}
+});
 
 function LinkedRecord({ presentation, book, recordId, close }: { book: Book; recordId: string; close(): void } & { presentation?: DialogPresentation }) {
   const result = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
