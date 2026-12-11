@@ -120,6 +120,7 @@ export function MailComposer({
   const [attachmentNotice, setAttachmentNotice] = useState("");
   const [busy, setBusy] = useState<"save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null>(null);
   const busyRef = useRef(false);
+  const confirmedAction = useRef<"save" | "discard" | null>(null);
   const [discard, setDiscard] = useState<"discard" | "close" | null>(null);
   const [fieldError, setFieldError] = useState<{ name: "to" | "cc" | "bcc" | "subject"; message: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -703,7 +704,14 @@ export function MailComposer({
           {formContent}
         </Dialog>
       )}
-      <DialogPresence>
+      <DialogPresence
+        afterClose={() => {
+          const action = confirmedAction.current;
+          confirmedAction.current = null;
+          if (action === "save") close();
+          if (action === "discard") void run("discard");
+        }}
+      >
         {(presentation) =>
           discard && (
             <Dialog
@@ -720,8 +728,8 @@ export function MailComposer({
                   {discard === "close" && (
                     <Button
                       onClick={() => {
+                        confirmedAction.current = "save";
                         setDiscard(null);
-                        close();
                       }}
                     >
                       保存草稿并关闭
@@ -730,8 +738,8 @@ export function MailComposer({
                   <Button
                     variant="danger"
                     onClick={() => {
+                      confirmedAction.current = "discard";
                       setDiscard(null);
-                      void run("discard");
                     }}
                   >
                     丢弃草稿

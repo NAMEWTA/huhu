@@ -721,7 +721,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         <span>搜索邮件</span>
         <kbd aria-hidden="true">{host()?.windowChrome?.platform === "darwin" ? "⌘ K" : "Ctrl K"}</kbd>
       </Button>
-      <Button variant="primary" disabled={readOnly} onClick={() => showComposer(null)}>
+      <Button variant="primary" disabled={readOnly} onClick={(event) => showComposer(null, undefined, event.currentTarget)}>
         写信
       </Button>
     </div>
@@ -779,7 +779,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 <Button ref={searchTrigger} variant="ghost" icon={Search} onClick={() => setSearchOpen(true)}>
                   搜索邮件
                 </Button>
-                <Button variant="ghost" disabled={readOnly} onClick={() => showComposer(null)}>
+                <Button variant="ghost" disabled={readOnly} onClick={(event) => showComposer(null, undefined, event.currentTarget)}>
                   写信
                 </Button>
               </>
