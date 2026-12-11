@@ -6,7 +6,10 @@ import path from "node:path";
 import { sampleMotion, traceMotion } from "./motion-perf.js";
 import { readUxMotionTrace, traceUxMotion, summarizeUxMotionActions, percentile, uxMotionBudget as budget, uxMotionRepetitions as repetitions } from "./ux-motion-trace.js";
 
-type Sample = Awaited<ReturnType<typeof sampleMotion>> & { followUpMark?: string };
+type Sample = Omit<Awaited<ReturnType<typeof sampleMotion>>, "inputType"> & {
+  inputType: MotionPointer | "keyboard" | "wheel";
+  departure?: string;
+};
 type Probe = Parameters<typeof sampleMotion>[1];
 type Evidence = ReturnType<typeof uxMotionEvidence>;
 export type UxMotionEvidence = Evidence;
@@ -34,10 +37,11 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
     budget,
     repetitions,
     method: {
-      feedback: "可信 pointerdown 到 rAF 首次检测到可见业务反馈；不是 Event Timing INP 或显示器呈现时间",
+      feedback: "可信输入时间到 rAF 首次检测到可见业务反馈。鼠标与触摸区分 pointerType，键盘取 Escape keydown，滚轮检查方向、滚动位置及封面透明度",
       presentation:
-        "同一 Chromium 渲染进程的 CDP 单调微秒时间轴。可信 pointerdown mark 与非零 interactionId 的 EventTiming 相差 ≤150µs；要求显式 EventPresentation 或具有帧身份的 AnimationFrame::Presentation 与 EventTiming 结束匹配（≤2µs），排除 EventFallbackTime。EventTimingEnd 为追踪原值，不等同呈现；业务反馈 rAF 另报",
-      frames: "预算取 Chromium 相邻 AnimationFrame::Render 起点，包含输入前最后一帧至首个输入后帧，每个渲染间隔只计一次。另报输入前 rAF 至反馈 rAF 的实际执行间隔、旧探针间隔及预热 filmstrip",
+        "同一渲染线程上输入标记 callTime 落在对应 EventDispatch，首个反馈标记落在 FireAnimationFrame，按包围它的 AnimationFrame 的唯一帧 ID 关联有合成帧身份的显式呈现。缺失或歧义不计算整组 P95。Event Timing 的下一次绘制另列，滚轮不属 Event Timing",
+      frames: "入口取相邻 AnimationFrame::Render 起点，包含输入前最后一帧至首个输入后帧。退场单独取同一行 data-collapsing 开始至移除并确认实际播放，相邻真实帧计比例，首尾片段单列，排除撤销等待",
+      layout: "同一渲染主线程 Layout、Recalculate Style（UpdateLayoutTree 或 RecalculateStyles）分别在各窗口裁边，同类重叠去重",
       refresh: "静止且前台的 rAF 中位间隔推算渲染节拍；物理刷新率须另核对实际显示模式",
       longTasks: "同一渲染主线程采样窗口重叠的 >50ms RunTask；GC 占比至少 80% 单列，非 GC 任务保留供 trace 核对因果",
     },
@@ -104,19 +108,36 @@ export function uxMotionEvidence(testInfo: TestInfo, scenario: string) {
         await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe("visible");
         const actions = summarizeUxMotionActions(
           tracePath,
-          samples.map(({ step }) => step),
+          samples.map(({ trial, step }) => ({ ...step, trial })),
           cadence.band,
         );
         observation.summary = { cadence, actions, filmstripFrames: readUxMotionTrace(warmupPath).filter(({ name }) => name === "Screenshot").length };
         expect(actions.length, name).toBeGreaterThan(0);
+        expect.soft([60, 120], `${name} 渲染节拍`).toContain(cadence.band);
+        if (name === "task-completion") expect(actions.some((action) => action.exit !== null)).toBe(true);
         for (const action of actions) {
           const label = `${stage.theme}/${name}/${action.label}`;
           expect.soft(action.samples, label).toHaveLength(repetitions);
-          expect.soft(action.frameWindowsObserved, `${label} 有界渲染帧窗口`).toBe(repetitions);
+          expect.soft(new Set(action.samples.map((sample) => sample.trial)).size, label).toBe(repetitions);
           expect.soft(action.businessFeedbackP95Ms ?? Infinity, `${label} rAF 业务反馈`).toBeLessThanOrEqual(budget.feedbackP95Ms);
-          if (action.presentation.budgetMet !== null) expect.soft(action.presentation.budgetMet, `${label} Chromium 输入到首个呈现帧`).toBe(true);
-          if (action.slowFrames60HzPct !== null) expect.soft(action.slowFrames60HzPct, label).toBeLessThan(budget.slowFramesPct);
-          expect.soft(action.nonGcLongTasks, `${label} 非 GC 长任务，因果见 trace`).toBe(0);
+          expect.soft(action.presentation.observed, `${label} 显式反馈呈现 ${JSON.stringify(action.presentation.missingByReason)}`).toBe(repetitions);
+          expect.soft(action.presentation.budgetMet, `${label} 输入到首个业务反馈帧呈现`).toBe(true);
+          if (action.eventTiming.budgetMet !== null) expect.soft(action.eventTiming.budgetMet, `${label} Event Timing 下一次绘制`).toBe(true);
+          for (const window of [action, action.exit]) {
+            if (!window) continue;
+            const phase = window === action ? label : `${label}/延迟退场`;
+            expect.soft(window.sampleCount, phase).toBe(repetitions);
+            expect.soft(window.frameWindowsObserved, `${phase} 有界渲染帧窗口`).toBe(repetitions);
+            if (cadence.band === 60) {
+              expect.soft(window.slowFrames60HzPct ?? Infinity, phase).toBeLessThan(budget.slowFramesPct);
+              if (window.boundaryGapsOverBudget) {
+                const slow = (window.slowFrameCount60Hz ?? 0) + window.boundaryGapsOverBudget;
+                expect.soft((100 * slow) / (window.frameCount + window.boundaryGapsOverBudget), `${phase} 含超预算边界`).toBeLessThan(budget.slowFramesPct);
+              }
+            }
+            if (cadence.band === 120) expect.soft(window.framesOver8_3MsAt120HzPct, phase).not.toBeNull();
+            expect.soft(window.nonGcLongTasks, `${phase} 非 GC 长任务，因果见 trace`).toBe(0);
+          }
         }
       } finally {
         if (observation.summary === undefined) observation.summary = { incomplete: true, trial, cadence };
@@ -159,5 +180,5 @@ export function deliverMotionPointer(page: Page, point: { x: number; y: number }
 
 export async function clickMotion(page: Page, locator: Locator, probe: Probe, pointer: MotionPointer = "mouse") {
   const point = await motionPoint(locator);
-  return sampleMotion(page, probe, () => deliverMotionPointer(page, point, pointer));
+  return sampleMotion(page, { ...probe, inputType: pointer }, () => deliverMotionPointer(page, point, pointer));
 }

@@ -4,24 +4,24 @@ import { writeFileSync } from "node:fs";
 type MotionState = { selector: string; absent?: boolean; text?: string; opacityBelow?: number };
 type MotionProbe = {
   label: string;
+  inputType?: "mouse" | "touch" | "keyboard";
   feedback: MotionState;
   settled?: MotionState;
   animations?: string;
 };
 type Sample = {
   mark: string;
+  inputType: "mouse" | "touch" | "keyboard";
   feedbackMs: number;
   settledMs: number;
   frameGapsMs: number[];
 };
 
-type ProbeWindow = Window & { motionSample?: Promise<Sample | null>; cancelMotionSample?: () => void };
-
 export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Promise<void>): Promise<Sample> {
   const mark = `mo11:${probe.label}:${crypto.randomUUID()}`;
-  await page.evaluate(
-    ({ mark, feedback, settled, animations }) => {
-      const browser = window as ProbeWindow;
+  // A keyboard reversal can overlap the open probe. Keep each listener and result on its own handle.
+  const handle = await page.evaluateHandle(
+    async ({ mark, feedback, settled, animations, inputType = "mouse" }) => {
       const matches = ({ selector, absent, text, opacityBelow }: MotionState) => {
         const element = document.querySelector(selector);
         if (absent) return !element;
@@ -33,42 +33,44 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
       };
       if (matches(feedback)) throw new Error(`反馈状态在输入前已成立: ${feedback.selector}`);
 
-      browser.motionSample = new Promise<Sample | null>((resolve) => {
+      let cancel!: () => void;
+      const sample = new Promise<Sample | null>((resolve) => {
         let inputAt: number | undefined;
         let feedbackAt: number | undefined;
         let settledFrames = 0;
         let previousFrame: number | undefined;
         let currentFrame = 0;
         const frameGapsMs: number[] = [];
-        function input(event: PointerEvent) {
-          if (!event.isTrusted) return;
+        const type = inputType === "keyboard" ? "keydown" : "pointerdown";
+        function input(event: KeyboardEvent | PointerEvent) {
+          if (!event.isTrusted || (event instanceof KeyboardEvent ? event.key !== "Escape" || event.repeat : event.pointerType !== inputType)) return;
           inputAt = event.timeStamp;
           performance.mark(`${mark}:input`, { startTime: inputAt });
-          document.removeEventListener("pointerdown", input, true);
+          document.removeEventListener(type, input, true);
         }
         const cleanup = () => {
-          document.removeEventListener("pointerdown", input, true);
+          document.removeEventListener(type, input, true);
           cancelAnimationFrame(currentFrame);
-          delete browser.cancelMotionSample;
         };
-        browser.cancelMotionSample = () => {
+        cancel = () => {
           cleanup();
           resolve(null);
         };
-        document.addEventListener("pointerdown", input, true);
+        document.addEventListener(type, input, true);
 
         function frame(now: number) {
           if (inputAt !== undefined) {
             if (previousFrame !== undefined) frameGapsMs.push(now - previousFrame);
-            if (feedbackAt === undefined && matches(feedback)) feedbackAt = performance.now();
+            if (feedbackAt === undefined && matches(feedback)) feedbackAt = performance.mark(`${mark}:feedback`).startTime;
             const running = animations ? [...document.querySelectorAll(animations)].some((element) => element.getAnimations().some((animation) => animation.pending || animation.playState === "running")) : false;
             if (feedbackAt !== undefined && (!settled || matches(settled)) && !running) {
               if (++settledFrames >= 2) {
                 const end = performance.mark(`${mark}:settled`);
                 performance.clearMarks(`${mark}:input`);
+                performance.clearMarks(`${mark}:feedback`);
                 performance.clearMarks(end.name);
                 cleanup();
-                resolve({ mark, feedbackMs: feedbackAt - inputAt, settledMs: end.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1) });
+                resolve({ mark, inputType, feedbackMs: feedbackAt - inputAt, settledMs: end.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1) });
                 return;
               }
             } else settledFrames = 0;
@@ -78,28 +80,28 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
         }
         currentFrame = requestAnimationFrame(frame);
       });
-      return new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      return { sample, cancel };
     },
     { ...probe, mark },
   );
   try {
     await act();
-    const result = await page.evaluate(async (label) => {
-      const browser = window as ProbeWindow;
-      const timeout = setTimeout(() => browser.cancelMotionSample?.(), 4_000);
+    const result = await handle.evaluate(async ({ sample, cancel }, label) => {
+      const timeout = setTimeout(cancel, 4_000);
       try {
-        const sample = await browser.motionSample;
-        if (!sample) throw new Error(`${label}: 未观察到可信输入后的反馈和动效终态`);
-        return sample;
+        const result = await sample;
+        if (!result) throw new Error(`${label}: 未观察到可信输入后的反馈和动效终态`);
+        return result;
       } finally {
         clearTimeout(timeout);
-        delete browser.motionSample;
       }
     }, probe.label);
     expect(result.feedbackMs).toBeGreaterThanOrEqual(0);
     return result;
   } finally {
-    await page.evaluate(() => (window as ProbeWindow).cancelMotionSample?.()).catch(() => undefined);
+    await handle.evaluate(({ cancel }) => cancel()).catch(() => undefined);
+    await handle.dispose();
   }
 }
 

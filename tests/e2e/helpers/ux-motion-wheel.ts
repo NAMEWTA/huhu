@@ -19,12 +19,12 @@ export async function sampleImageWheel(page: Page, scroller: Locator, label: str
       let settledFrames = 0;
       let previousFrame: number | undefined;
       const frameGapsMs: number[] = [];
-      let finish!: (sample: { mark: string; feedbackMs: number; settledMs: number; frameGapsMs: number[] } | null) => void;
+      let finish!: (sample: { mark: string; inputType: "wheel"; feedbackMs: number; settledMs: number; frameGapsMs: number[] } | null) => void;
       const sample = new Promise<Parameters<typeof finish>[0]>((resolve) => {
         finish = resolve;
       });
       function input(event: WheelEvent) {
-        if (!event.isTrusted || inputAt !== undefined) return;
+        if (!event.isTrusted || Math.sign(event.deltaY) !== direction || inputAt !== undefined) return;
         inputAt = event.timeStamp;
         performance.mark(`${mark}:input`, { startTime: inputAt });
         node.removeEventListener("wheel", input, true);
@@ -37,14 +37,15 @@ export async function sampleImageWheel(page: Page, scroller: Locator, label: str
         if (inputAt !== undefined) {
           if (previousFrame !== undefined) frameGapsMs.push(now - previousFrame);
           const opacity = fade();
-          if (feedbackAt === undefined && Math.abs(node.scrollTop - initialTop) > 1 && Math.abs(opacity - initialOpacity) > 0.01) feedbackAt = performance.now();
+          if (feedbackAt === undefined && Math.abs(node.scrollTop - initialTop) > 1 && Math.abs(opacity - initialOpacity) > 0.01) feedbackAt = performance.mark(`${mark}:feedback`).startTime;
           if (feedbackAt !== undefined && Math.abs(node.scrollTop - targetTop) <= 1 && (direction === 1 ? opacity <= 0.05 : opacity >= 0.95)) {
             if (++settledFrames >= 2) {
               const end = performance.mark(`${mark}:settled`);
               performance.clearMarks(`${mark}:input`);
+              performance.clearMarks(`${mark}:feedback`);
               performance.clearMarks(end.name);
               cleanup();
-              finish({ mark, feedbackMs: feedbackAt - inputAt, settledMs: end.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1) });
+              finish({ mark, inputType: "wheel", feedbackMs: feedbackAt - inputAt, settledMs: end.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1) });
               return;
             }
           } else settledFrames = 0;
