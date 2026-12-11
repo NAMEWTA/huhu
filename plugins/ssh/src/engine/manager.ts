@@ -1200,7 +1200,13 @@ export class SshManager {
     return status?.state === "auth-waiting" && this.attempts.get(status.attemptId)?.routeTarget === target ? status.authPrompt : undefined;
   }
 
-  async openWorkspaceShell(pane: { hostId: string; target: string; loginCommand?: string | undefined }, request: AbortSignal, onEnd: () => void, slot = pane.hostId, options: { recovery?: WorkspaceRecovery; recoveryRoute?: string; webOwner?: WebSessionPrincipal } = {}): Promise<ShellInfo> {
+  async openWorkspaceShell(
+    pane: { hostId: string; target: string; loginCommand?: string | undefined },
+    request: AbortSignal,
+    onEnd: () => void,
+    slot = pane.hostId,
+    options: { recovery?: WorkspaceRecovery; recoveryRoute?: string; webOwner?: WebSessionPrincipal } = {},
+  ): Promise<ShellInfo> {
     const { hostId, target, loginCommand } = pane;
     const { recovery, recoveryRoute, webOwner } = options;
     if (webOwner && isQuickHost(hostId)) throw errors.permissionDenied("快速 SSH 终端");

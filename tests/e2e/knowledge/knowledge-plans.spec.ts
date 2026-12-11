@@ -36,14 +36,16 @@ test("M07a 暂停的知识整理从知识库运行一次，在中心保留内置
     await expect(settings).toBeHidden();
     await expect(page.getByRole("button", { name: "整理：计划已暂停" })).toBeVisible();
     const plan = (await read()).plan!;
-    const created = PlanMutationResultSchema.parse(await call(page, "automations.plans.createUser", {
-      actionId: "notes.knowledge.run",
-      target: { kind: "knowledge-stage", id: "consolidate" },
-      trigger: { kind: "interval", every: 3600, unit: "seconds" },
-      intent: "paused",
-      params: {},
-      intentId: crypto.randomUUID(),
-    }));
+    const created = PlanMutationResultSchema.parse(
+      await call(page, "automations.plans.createUser", {
+        actionId: "notes.knowledge.run",
+        target: { kind: "knowledge-stage", id: "consolidate" },
+        trigger: { kind: "interval", every: 3600, unit: "seconds" },
+        intent: "paused",
+        params: {},
+        intentId: crypto.randomUUID(),
+      }),
+    );
     if (created.outcome !== "completed") throw new Error(JSON.stringify(created));
     const userPlan = created.plan;
     await page.getByRole("button", { name: "立即整理" }).click();
