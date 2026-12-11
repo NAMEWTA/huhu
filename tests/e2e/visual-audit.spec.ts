@@ -578,7 +578,7 @@ test.describe("已确认工作台修复", () => {
     await button(editor, "保存计划").click();
     await expect(editor).toBeHidden();
     const pane = planDirectory(page).getByTestId("plan-pane");
-    await expect(pane.getByRole("heading", { name: "通用提醒 · vault", exact: true })).toBeVisible();
+    await expect(pane.getByRole("heading", { name: "通用提醒", exact: true })).toBeVisible();
     if ((await pane.getAttribute("data-layout")) === "stack") await button(pane, "返回计划目录").click();
     await confirm(button(pane, "打开计划 通用提醒 · vault"));
   });
@@ -1477,7 +1477,7 @@ test.describe("#18 知识库", () => {
       const purposes = notes(page).getByRole("region", { name: "资料范围与用途" });
       await button(purposes, "添加目录用途…").click();
       const editor = dialog(page, "添加目录用途");
-      await editor.getByLabel("Vault 内目录路径").fill("Memories");
+      await editor.getByLabel("资料库内目录路径").fill("Memories");
       await confirm(button(editor, "保存范围用途"));
       for (const directory of ["Wiki", "Memories"]) {
         expect(readFileSync(path.join(vault, directory, "现有文件.md"), "utf8")).toBe("# 普通未受管文件\n");
