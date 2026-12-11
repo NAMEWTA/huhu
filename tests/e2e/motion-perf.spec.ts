@@ -82,7 +82,14 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
           const first = inbox.locator('[data-record-id="cap-motion0"] [data-testid="capture-item"]');
           if ((await inbox.locator(inboxBody).textContent())?.trim() !== "动效采样收集 0") await first.click();
           await expect(inbox.locator(inboxBody)).toHaveText("动效采样收集 0");
-        } else if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
+        } else {
+          if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
+          // The list displays the oldest record first. Reveal its pinned last
+          // row before sampling so the virtual window mounts records 1 and 2.
+          const last = inbox.getByRole("tabpanel").locator('[data-record-id="cap-motion0"]').getByTestId("capture-item");
+          await last.scrollIntoViewIfNeeded();
+          await expect(last).toBeInViewport();
+        }
       },
       run: async () => {
         const steps: MotionSample[] = [];
