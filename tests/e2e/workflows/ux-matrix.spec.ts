@@ -262,12 +262,16 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await status.press("Space");
   await expect(status).toHaveAttribute("data-status", "open");
 
-  const stackBack = page.getByTestId("task-pane").and(page.locator('[data-layout="stack"]')).getByTestId("task-pane-back");
-  if (await stackBack.isVisible()) {
-    await reachWithTab(page, stackBack);
-    await stackBack.press("Enter");
-    await expect(stackBack).toBeHidden();
-  }
+  const pane = page.getByTestId("task-pane");
+  const returnToList = async () => {
+    if ((await pane.getAttribute("data-detail")) !== "open") return;
+    const back = pane.getByTestId("task-pane-back");
+    await reachWithTab(page, back);
+    await page.keyboard.press("Enter");
+    await expect(pane).toHaveAttribute("data-detail", "closed");
+    await expect(back).toBeHidden();
+  };
+  await returnToList();
   const trigger = page.getByTestId("task-new");
   await reachWithTab(page, trigger);
   await trigger.press("Enter");
@@ -294,6 +298,8 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await save("F1-S1-personal-task", dialog, submit);
   await submit.press("Enter");
   await expect(dialog).toBeHidden();
+  await expect(pane.getByTestId("detail-title")).toHaveText("矩阵新增个人待办");
+  await returnToList();
   await expect(list.getByTestId("task-row").filter({ hasText: "矩阵新增个人待办" })).toBeVisible();
 
   await reachWithTab(page, trigger);
