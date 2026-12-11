@@ -75,7 +75,7 @@ export function PlanDirectory({
   const filterLabels = useId();
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
   const fallback = useRef<HTMLInputElement>(null);
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean; name: string }>("vault.info");
   const plugins = useCapability<PluginStatus[]>("plugins.list", {}, { enabled: active });
   function sourceTitle(plugin: string) {
     const name = planSourceName(plugin);
@@ -217,7 +217,9 @@ export function PlanDirectory({
                     header: "计划",
                     className: "automations-directory-title",
                     cell: (p) => {
-                      const title = p.planId === detail.data?.planId && targetName !== p.title ? `${p.title} · ${targetName}` : p.title;
+                      const vaultName = p.target.kind === "vault" ? vault.data?.name : undefined;
+                      const rowTarget = p.planId === detail.data?.planId ? targetName : vaultName;
+                      const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
                       return (
                         <>
                           <Button variant="ghost" data-testid="rule-row" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
