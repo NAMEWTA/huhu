@@ -5,7 +5,8 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { engineReady } from "../knowledge/session-slow-bridge.js";
+import { expectHomecliCoreConnected } from "../helpers/homecli-tools.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall, fileMore, sshTool } from "../ssh/workbench.js";
 
 test.setTimeout(120_000);
@@ -144,11 +145,15 @@ test("UI09 Web HomeCLI 嵌套分屏切换指针后可触摸与键盘调节，原
   let browser: Browser | undefined;
   try {
     await engineReady(owner.page);
+    await call(owner.page, "homecli.runtime.prepare", {});
+    await expectHomecliCoreConnected(owner.page);
     const { link } = await createWebAccess(owner.page, await startLocalHost(owner.page), "专业分栏");
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, locale: "zh-CN" });
+    page.setDefaultTimeout(15_000);
     await connectWebWorkbench(page, link);
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
+    await expectHomecliCoreConnected(page);
     const panes = page.getByTestId("workspace-pane");
     const start = async (button: Locator, count: number) => {
       await button.click();

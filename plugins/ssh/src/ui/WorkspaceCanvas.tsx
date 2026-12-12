@@ -62,8 +62,9 @@ function tracks(edges: number[], type: "row" | "column"): string {
     .slice(1)
     .map((edge, index) => {
       const fraction = precision(edge - edges[index]!);
-      // 横向滚动时也按比例分配调节余量，否则所有列都在最小宽度，按方向键只会改变保存值。
-      const minimum = type === "row" ? "18rem" : edges.length === 2 ? "0px" : `calc(var(--ssh-split-min, 0px) + ${fraction} * var(--ssh-split-travel, 0px))`;
+      // 两个方向都要留出可按比例分配的空间，否则分栏到达最小尺寸时只会改变保存值。
+      const base = type === "row" ? "18rem" : "var(--ssh-split-min, 0px)";
+      const minimum = edges.length > 2 ? `calc(${base} + ${fraction} * var(--ssh-split-travel, 0px))` : type === "row" ? base : "0px";
       return `minmax(${minimum}, ${fraction}fr)`;
     })
     .join(" ");
