@@ -7,6 +7,15 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
+// Electron 的持久上下文通过 CDP 模拟触摸，不能使用要求 hasTouch 上下文的 Locator.tap。
+async function touchCenter(cdp: CDPSession, target: Locator) {
+  await target.click({ trial: true });
+  const box = (await target.boundingBox())!;
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
 /** 先用键盘进入，再核对实际接收触摸的节点。边界取自按钮或分隔条自身，不计外层留白。 */
 async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, edge: "left" | "right", drag = 0) {
   await expect(target).toBeVisible();
@@ -199,9 +208,9 @@ async function shellTracks(page: Page, cdp: CDPSession, web: boolean) {
     await touchEdge(cdp, action, separator, "right");
     await expect(action).toHaveAttribute("aria-current", "page");
     await expect(separator).toHaveAttribute("aria-valuenow", "260");
-    await toggle.tap();
+    await touchCenter(cdp, toggle);
     await expect(separator).toHaveCount(0);
-    await toggle.tap();
+    await touchCenter(cdp, toggle);
     await expect(separator).toHaveAttribute("aria-valuenow", "260");
     await expect(action).toHaveAttribute("aria-current", "page");
   }
@@ -211,7 +220,7 @@ async function shellTracks(page: Page, cdp: CDPSession, web: boolean) {
   await page.setViewportSize({ ...viewport, width: 819 });
   await expect(separator).toHaveCount(0);
   await expect(toggle).toBeFocused();
-  await toggle.tap();
+  await touchCenter(cdp, toggle);
   const drawer = page.getByTestId("section-nav-drawer");
   await expect(drawer.getByTestId("settings-nav-shortcuts")).toBeFocused();
   await page.setViewportSize({ ...viewport, width: 820 });
@@ -249,7 +258,7 @@ async function taskCalendar(page: Page, cdp: CDPSession, narrow: boolean) {
     const quick = active.getByTestId("task-quick-title");
     await quick.fill("月历详情");
     await quick.press("Enter");
-    await active.getByTestId("calendar-day").getByTestId("task-open").tap();
+    await touchCenter(cdp, active.getByTestId("calendar-day").getByTestId("task-open"));
     await expect(workspace.getByTestId("detail-title")).toHaveText("月历详情");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "月历详情" })).toHaveCount(0);
   }
@@ -302,7 +311,7 @@ async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
   const right = workspace.getByRole("separator", { name: "调整详情栏宽度" });
   const toggle = workspace.getByTestId("task-nav-toggle");
   await expect(workspace).toHaveAttribute("data-tier", "wide");
-  await master.getByTestId("task-open").tap();
+  await touchCenter(cdp, master.getByTestId("task-open"));
   await expect(right).toHaveAttribute("aria-valuenow", "400");
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "核对触摸边界" })).toHaveCount(0);
   await touchEdge(cdp, left, sidebar, "left", -28);
@@ -317,7 +326,7 @@ async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
   await touchEdge(cdp, toggle, left, "left");
   await expect(left).toHaveCount(0);
   await expect(right).toHaveAttribute("aria-valuenow", "388");
-  await toggle.tap();
+  await touchCenter(cdp, toggle);
   await expect(left).toHaveAttribute("aria-valuenow", "260");
   await touchEdge(cdp, detail.getByTestId("detail-close"), right, "left");
   await expect(right).toHaveCount(0);

@@ -216,6 +216,7 @@ test.describe("HomeCLI 触屏", () => {
         const local = page.getByTestId("homecli-settings").locator('[data-machine-id="local"]');
         const summary = local.locator("summary");
         await expect(summary).toContainText("本机终端服务");
+        await expect(local.locator("details")).toHaveJSProperty("open", false);
         await expectTouchTarget(summary);
         await summary.tap({ position: { x: 2, y: 2 } });
         await expect(local.getByText(/服务版本 0\.1\.22/)).toBeVisible();
