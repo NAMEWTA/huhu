@@ -15,6 +15,7 @@ export default function LedgerCanvas({ option, onReady, onSelect }: { option: EC
       echarts={echarts}
       option={option}
       replaceMerge={["series"]}
+      lazyUpdate
       autoResize={false}
       onChartReady={onReady}
       onEvents={
