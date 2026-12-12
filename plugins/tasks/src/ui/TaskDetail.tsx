@@ -204,7 +204,7 @@ export function TaskDetail({
             </div>
           </div>
           <span className="tasks-detail-close">
-            <IconButton icon={X} label={t.detail.close} data-testid="detail-close" onClick={onClose} />
+            <IconButton icon={X} label={t.detail.close} data-control-hit-box="" data-testid="detail-close" onClick={onClose} />
           </span>
         </div>
         <div className={controlMotion.fadeIn} data-testid="detail-content">

@@ -147,6 +147,7 @@ function SectionNavigation({
           <ContentButton
             ref={section.id === current ? currentRef : undefined}
             variant="navigation"
+            data-control-hit-box=""
             data-press
             title={section.label}
             data-testid={`${moduleId}-nav-${section.id}`}

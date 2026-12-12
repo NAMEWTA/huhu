@@ -14,6 +14,8 @@ export interface MasterDetailPaneProps {
   /** A detail is requested. In split the detail is always visible and this only matters once the pane narrows. */
   open: boolean;
   master: React.ReactNode;
+  /** An optional resize track between the two columns, only present in split layout. */
+  separator?: React.ReactNode;
   /** Rendered in both layouts. The owner shows its own empty state in split when nothing is selected. */
   detail: React.ReactNode;
   /** Back button, Esc inside the detail and any other "leave the detail" request in stack. */
@@ -75,6 +77,7 @@ export function MasterDetailPane({
   containerSelector,
   open,
   master,
+  separator,
   detail,
   onBack,
   backLabel,
@@ -329,6 +332,7 @@ export function MasterDetailPane({
       <div ref={masterRef} className={`hu-master-detail-master ${masterClassName}`.trim()} inert={stack && open} aria-hidden={stack && open ? true : undefined} onClickCapture={remember} onFocusCapture={remember}>
         {master}
       </div>
+      {!stack && separator}
       <div ref={detailRef} className={`hu-master-detail-detail ${detailClassName}`.trim()} tabIndex={-1} inert={!detailActive} aria-hidden={!detailActive ? true : undefined} onKeyDown={onDetailKeyDown} {...swipe}>
         {stack ? (
           <button type="button" className="hu-master-detail-back" data-back-action={backAction} onClick={onBack} data-testid={testId ? `${testId}-back` : undefined}>

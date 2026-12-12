@@ -15,7 +15,7 @@ export const ROOT_KEY = "@root";
 
 function NavLink({ icon: Icon, label, count, active, onClick, testId }: { icon: typeof ListChecks; label: string; count?: number | undefined; active: boolean; onClick(): void; testId: string }) {
   return (
-    <ContentButton variant="navigation" aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
+    <ContentButton variant="navigation" data-control-hit-box="" aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
       <Icon size={16} aria-hidden />
       <span className="tasks-truncate">{label}</span>
       {count === undefined ? null : (

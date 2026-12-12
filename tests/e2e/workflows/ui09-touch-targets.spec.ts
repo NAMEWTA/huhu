@@ -28,6 +28,8 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
     const style = getComputedStyle(node);
     const points = [left + 2, (left + right) / 2, right - 2].flatMap((x) => [top + 2, (top + bottom) / 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })));
     return {
+      module: document.querySelector('[data-module-id][aria-current="page"]')?.getAttribute("data-module-id"),
+      controls: node.getAttribute("aria-controls"),
       name: node.getAttribute("aria-label") ?? node.textContent?.trim(),
       pressed: node.getAttribute("aria-pressed"),
       value: node.getAttribute("aria-valuenow"),
@@ -74,7 +76,8 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
       if (drag) {
         await expect(target).toHaveAttribute("data-resizing", "true");
         await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: start.x + drag, y: start.y }] });
-        await expect(target).toHaveAttribute("aria-valuenow", String(Number(sample.value) + drag));
+        // 受控栏在分隔条右侧时向右拖动会减小栏宽。
+        await expect(target).toHaveAttribute("aria-valuenow", String(Number(sample.value) + (edge === "left" ? drag : -drag)));
       }
     } finally {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -88,7 +91,7 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
     });
     await trace.dispose();
     const label = sample.pressed === null ? sample.name : `${sample.name} · pressed=${sample.pressed}`;
-    await test.info().attach(`${label} · ${edge}`, { contentType: "application/json", body: JSON.stringify({ ...sample, initialWidth, changedWidth, adjacent, start, drag, events }, null, 2) });
+    await test.info().attach(`${sample.module ?? "H5"} · ${label} · ${edge} · ${sample.viewport[0]}px`, { contentType: "application/json", body: JSON.stringify({ ...sample, initialWidth, changedWidth, adjacent, start, drag, events }, null, 2) });
   }
   const expected = drag ? ["pointerdown", "pointerup"] : ["pointerdown", "pointerup", "click"];
   expect(events).toMatchObject(expected.map((event) => ({ event, pointer: "touch", trusted: true, hit: true })));
@@ -155,6 +158,204 @@ async function tasks(page: Page, cdp: CDPSession, owner: Page) {
   await touchEdge(cdp, undo, open, "right");
   await expect(complete).toHaveAttribute("data-status", "open");
   await expect(page.getByTestId("task-detail")).toBeHidden();
+}
+
+/** 检查实际相邻的栏和控件，不能靠盖在正文或滚动条上的透明区域补足宽度。 */
+async function checkTrack(left: Locator, separator: Locator, right: Locator) {
+  const start = (await left.boundingBox())!;
+  const track = (await separator.boundingBox())!;
+  const end = (await right.boundingBox())!;
+  const name = await separator.getAttribute("aria-label");
+  const module = await separator.page().locator('[data-region="rail"] [aria-current="page"]').getAttribute("data-module-id");
+  await test.info().attach(`${module} · ${name} · 两侧栏`, { contentType: "application/json", body: JSON.stringify({ left: start, track, right: end }) });
+  expect(track.width).toBeGreaterThanOrEqual(44);
+  expect(track.height).toBeGreaterThanOrEqual(44);
+  expect(start.x + start.width).toBeLessThanOrEqual(track.x);
+  expect(track.x + track.width).toBeLessThanOrEqual(end.x);
+  return { left: start.width, right: end.width };
+}
+
+async function shellTracks(page: Page, cdp: CDPSession, web: boolean) {
+  const separator = page.locator('.shell-module-row > [role="separator"]');
+  const sidebar = page.getByRole("complementary", { name: "模块侧栏" });
+  const content = page.locator('main[data-region="content"]');
+  const toggle = page.getByTestId("section-nav-button");
+  for (const [name, section] of [
+    ["健康中心", "health-nav-logs"],
+    ["账本", "ledger-nav-records"],
+    ["设置", "settings-nav-shortcuts"],
+  ] as const) {
+    await enterMotionModule(page, name);
+    const action = sidebar.getByTestId(section);
+    await expect(action).toBeVisible();
+    await expect(separator).toHaveAccessibleName("调整导航栏宽度");
+    await separator.press("Home");
+    await expect(separator).toHaveAttribute("aria-valuenow", "220");
+    await touchEdge(cdp, separator, sidebar, "left", 28);
+    await expect(separator).toHaveAttribute("aria-valuenow", "248");
+    expect((await checkTrack(sidebar, separator, content)).left).toBe(248);
+    await separator.press("ArrowRight");
+    await expect(separator).toHaveAttribute("aria-valuenow", "260");
+    await touchEdge(cdp, action, separator, "right");
+    await expect(action).toHaveAttribute("aria-current", "page");
+    await expect(separator).toHaveAttribute("aria-valuenow", "260");
+    await toggle.tap();
+    await expect(separator).toHaveCount(0);
+    await toggle.tap();
+    await expect(separator).toHaveAttribute("aria-valuenow", "260");
+    await expect(action).toHaveAttribute("aria-current", "page");
+  }
+  if (!web) return;
+  const viewport = page.viewportSize()!;
+  await separator.focus();
+  await page.setViewportSize({ ...viewport, width: 819 });
+  await expect(separator).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await toggle.tap();
+  const drawer = page.getByTestId("section-nav-drawer");
+  await expect(drawer.getByTestId("settings-nav-shortcuts")).toBeFocused();
+  await page.setViewportSize({ ...viewport, width: 820 });
+  await expect(drawer).toHaveCount(0);
+  await expect(toggle).toBeFocused();
+  await expect(separator).toHaveAttribute("aria-valuenow", "260");
+  await separator.press("End");
+  await expect(separator).toHaveAttribute("aria-valuenow", "300");
+  expect((await checkTrack(sidebar, separator, content)).right).toBeGreaterThanOrEqual(320);
+  await touchEdge(cdp, separator, sidebar, "left", -28);
+  await expect(separator).toHaveAttribute("aria-valuenow", "272");
+  await page.setViewportSize(viewport);
+}
+
+async function taskCalendar(page: Page, cdp: CDPSession, narrow: boolean) {
+  const workspace = page.getByTestId("task-workspace");
+  const active = workspace.locator('.tasks-views > [data-layer="active"]');
+  const nav = workspace.getByTestId("task-nav-calendar");
+  if (narrow) {
+    await active.getByTestId("task-nav-toggle").tap();
+    await nav.tap();
+  } else {
+    await touchEdge(cdp, nav, workspace.getByRole("separator", { name: "调整导航栏宽度" }), "right");
+  }
+  await expect(workspace.getByTestId("task-nav-drawer")).toBeHidden();
+  if (narrow) await expect(active.getByTestId("task-page-title")).toBeFocused();
+  const calendar = active.getByTestId("task-calendar");
+  const month = calendar.getByTestId("calendar-month");
+  const today = calendar.getByRole("button", { name: "今天", exact: true });
+  const next = calendar.getByRole("button", { name: "下个月" });
+  const before = await month.innerText();
+  await touchEdge(cdp, next, today, "left");
+  await expect(month).not.toHaveText(before);
+  if (!narrow) {
+    const quick = active.getByTestId("task-quick-title");
+    await quick.fill("月历详情");
+    await quick.press("Enter");
+    await active.getByTestId("calendar-day").getByTestId("task-open").tap();
+    await expect(workspace.getByTestId("detail-title")).toHaveText("月历详情");
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "月历详情" })).toHaveCount(0);
+  }
+  const days = calendar.locator("button[data-date]");
+  await days.first().scrollIntoViewIfNeeded();
+  const samples = await days.evaluateAll((buttons) =>
+    buttons.map((button) => {
+      button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const { left, top, right, bottom, width, height } = button.getBoundingClientRect();
+      const corners = [left + 1, right - 1].flatMap((x) => [top + 1, bottom - 1].map((y) => ({ x, y, hit: button.contains(document.elementFromPoint(x, y)) })));
+      return { date: button.getAttribute("data-date"), left, right, top, bottom, width, height, corners };
+    }),
+  );
+  const list = await active.getByTestId("task-list").evaluate((node) => ({ width: node.clientWidth, scrollWidth: node.scrollWidth }));
+  await test.info().attach("月历全部日期四角", { contentType: "application/json", body: JSON.stringify({ list, samples }, null, 2) });
+  expect(list.scrollWidth).toBe(list.width);
+  const prefix = samples[0]!.date!.slice(0, 7);
+  const lastDay = new Date(Date.UTC(Number(prefix.slice(0, 4)), Number(prefix.slice(5)), 0)).getUTCDate();
+  expect(samples.map(({ date }) => date)).toEqual(Array.from({ length: lastDay }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`));
+  expect(samples.filter(({ width, height, corners }) => width < 44 || height < 44 || corners.some(({ hit }) => !hit))).toEqual([]);
+
+  // 第二周固定为完整的一周，从相邻边缘点选两天，再用键盘选回第一天。
+  const week = calendar.locator("tbody tr").nth(1).getByRole("button");
+  const first = week.nth(0);
+  const second = week.nth(1);
+  for (const [date, neighbor, edge] of [
+    [first, second, "right"],
+    [second, first, "left"],
+  ] as const) {
+    await touchEdge(cdp, date, neighbor, edge);
+    await expect(date).toHaveAttribute("aria-pressed", "true");
+    await expect(neighbor).toHaveAttribute("aria-pressed", "false");
+    await expect(active.getByTestId("calendar-day")).toContainText((await date.getAttribute("data-date"))!);
+  }
+  await second.press("Shift+Tab");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(first).toHaveAttribute("aria-pressed", "true");
+  await touchEdge(cdp, today, next, "right");
+  await expect(month).toHaveText(before);
+  await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute("aria-pressed", "true");
+}
+
+async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
+  const workspace = page.getByTestId("task-workspace");
+  const sidebar = workspace.locator(".tasks-sidebar");
+  const master = workspace.locator(".tasks-master");
+  const detail = workspace.locator(".tasks-detail-pane");
+  const left = workspace.getByRole("separator", { name: "调整导航栏宽度" });
+  const right = workspace.getByRole("separator", { name: "调整详情栏宽度" });
+  const toggle = workspace.getByTestId("task-nav-toggle");
+  await expect(workspace).toHaveAttribute("data-tier", "wide");
+  await master.getByTestId("task-open").tap();
+  await expect(right).toHaveAttribute("aria-valuenow", "400");
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "核对触摸边界" })).toHaveCount(0);
+  await touchEdge(cdp, left, sidebar, "left", -28);
+  expect((await checkTrack(sidebar, left, master)).left).toBe(244);
+  await left.press("ArrowRight");
+  await expect(left).toHaveAttribute("aria-valuenow", "260");
+  await touchEdge(cdp, right, detail, "right", 28);
+  expect((await checkTrack(master, right, detail)).right).toBe(372);
+  await right.press("ArrowLeft");
+  await expect(right).toHaveAttribute("aria-valuenow", "388");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("huhu.tasks.columns")!))).toEqual({ sidebar: 260, detail: 388 });
+  await touchEdge(cdp, toggle, left, "left");
+  await expect(left).toHaveCount(0);
+  await expect(right).toHaveAttribute("aria-valuenow", "388");
+  await toggle.tap();
+  await expect(left).toHaveAttribute("aria-valuenow", "260");
+  await touchEdge(cdp, detail.getByTestId("detail-close"), right, "left");
+  await expect(right).toHaveCount(0);
+  const viewport = page.viewportSize()!;
+  if (web) {
+    const width = viewport.width - Math.round((await workspace.boundingBox())!.width) + 980;
+    await page.setViewportSize({ ...viewport, width });
+    await expect.poll(async () => (await workspace.boundingBox())?.width).toBe(980);
+  }
+  await taskCalendar(page, cdp, false);
+  await left.press("End");
+  if (web) {
+    await expect(left).toHaveAttribute("aria-valuenow", "252");
+    await expect(right).toHaveAttribute("aria-valuenow", "320");
+    const wider = await page.addStyleTag({ content: ":root { --pane-separator-size: 48px; }" });
+    try {
+      await expect(left).toHaveAttribute("aria-valuemax", "244");
+      await expect(left).toHaveAttribute("aria-valuenow", "244");
+      await expect(right).toHaveCSS("width", "48px");
+      expect((await checkTrack(master, right, detail)).left).toBe(320);
+    } finally {
+      await wider.evaluate((node) => node.remove());
+    }
+    await expect(left).toHaveAttribute("aria-valuenow", "252");
+  }
+  expect((await checkTrack(sidebar, left, master)).right).toBeGreaterThanOrEqual(320);
+  expect((await checkTrack(master, right, detail)).left).toBeGreaterThanOrEqual(320);
+  if (web) {
+    const width = page.viewportSize()!.width;
+    await page.setViewportSize({ ...viewport, width: width - 1 });
+    await expect(workspace).toHaveAttribute("data-tier", "mid");
+    await expect(workspace.getByRole("separator")).toHaveCount(0);
+    await expect(workspace.getByTestId("task-pane")).toHaveAttribute("data-layout", "stack");
+    await expect(workspace.getByTestId("detail-title")).toHaveText("月历详情");
+    await expect(workspace.getByTestId("detail-title")).toBeFocused();
+    await page.setViewportSize(viewport);
+    await expect(right).toHaveAttribute("aria-valuenow", "388");
+  }
 }
 
 async function mail(page: Page, cdp: CDPSession, owner: Page, narrow: boolean) {
@@ -231,7 +432,7 @@ for (const [host, width] of [
     try {
       const desktop = await openApp(
         {},
-        withPluginChoices({ mail: true }, (vault) => {
+        withPluginChoices({ mail: true, ledger: host === "Web" || host === "Electron" }, (vault) => {
           writeFileSync(join(vault, "触控笔记.md"), "---\ntags: [短]\n---\n\n标签筛选\n");
         }),
       );
@@ -270,16 +471,20 @@ for (const [host, width] of [
             for (const button of await footer.getByRole("button").all()) {
               const rect = await button.evaluate((node) => {
                 const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
-                const hit = [left + 2, right - 2].every((x) => [top + 2, bottom - 2].every((y) => node.contains(document.elementFromPoint(x, y))));
-                return { width, height, hit, left, top, bottom, innerHeight, label: node.getAttribute("aria-label") || node.textContent };
+                const corners = [left + 2, right - 2].flatMap((x) => [top + 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })));
+                return { width, height, corners, left, right, top, bottom, innerHeight, label: node.getAttribute("aria-label") || node.textContent };
               });
+              await test.info().attach(`底栏 · ${rect.label}`, { contentType: "application/json", body: JSON.stringify(rect) });
               expect(rect.width).toBeGreaterThanOrEqual(44);
               expect(rect.height).toBeGreaterThanOrEqual(44);
-              expect(rect.hit, JSON.stringify(rect)).toBe(true);
+              expect(rect.corners.every(({ hit }) => hit), JSON.stringify(rect)).toBe(true);
             }
           });
           await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
+          if (!narrow) await test.step("壳层分隔条、相邻导航及 819/820 切换", () => shellTracks(page, cdp, host === "Web"));
           await test.step("任务圆形提交、完成和撤销", () => tasks(page, cdp, owner));
+          if (narrow) await test.step("月历全月日期四角与相邻选择", () => taskCalendar(page, cdp, true));
+          else await test.step("任务双向分隔条与三栏月历", () => taskTracks(page, cdp, host === "Web"));
           await test.step("邮件分隔条与单栏切换", () => mail(page, cdp, owner, narrow));
         } finally {
           await cdp.detach();

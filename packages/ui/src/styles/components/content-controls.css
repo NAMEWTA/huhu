@@ -210,14 +210,14 @@
 }
 @media (any-pointer: coarse) {
   .hu-control-content[data-content-variant],
-  .hu-adjustable-separator[data-separator="pane"],
+  .hu-adjustable-separator[data-separator],
   .hu-control-completion,
   .hu-control-round-submit,
   [data-control-hit-box] :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .hu-master-detail-back),
   button[data-control-hit-box] {
     min-block-size: var(--control-hit-size);
   }
-  .hu-control-content:is([data-content-variant="text"], [data-content-variant="link"], [data-content-variant="chip"], [data-content-variant="compact-chip"]),
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="link"], [data-content-variant="chip"], [data-content-variant="compact-chip"], [data-content-variant="calendar-day"]),
   [data-control-hit-box] .hu-icon-btn,
   button[data-control-hit-box],
   .hu-control-completion,
@@ -225,25 +225,31 @@
     min-inline-size: var(--control-hit-size);
   }
 
-  /* 保留圆形外观，让按钮自身的四角也可点，命中区不伸入相邻控件。 */
-  :is(.hu-control-content[data-content-variant="text"], .hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure]) {
+  /* 保留圆角外观，让按钮自身的四角也可点，命中区不伸入相邻控件。 */
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="chip"], [data-content-variant="calendar-day"]),
+  :is(.hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure], button[data-control-hit-box]) {
     position: relative;
   }
-  :is(.hu-control-content[data-content-variant="text"], .hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure])::before {
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="chip"], [data-content-variant="calendar-day"])::before,
+  :is(.hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure], button[data-control-hit-box])::before {
     position: absolute;
     inset: 0;
     content: "";
   }
-  :is(.hu-control-content[data-content-variant="chip"][data-content-tone="accent"], .hu-icon-btn[data-disclosure])::before {
+  :is(.hu-control-content[data-content-variant="chip"][data-content-tone="accent"], .hu-icon-btn[data-disclosure], .hu-icon-btn[data-control-hit-box], .hu-btn[data-control-hit-box])::before {
     inset: -1px;
+  }
+  .hu-control-content[data-content-variant="calendar-day"]:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
   }
 }
 .hu-adjustable-separator {
   position: relative;
   align-self: stretch;
+  flex: none;
   min-block-size: 24px;
   cursor: col-resize;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   outline: none;
 }
 .hu-adjustable-separator[tabindex]:focus-visible,
@@ -295,9 +301,7 @@ button.hu-control-completion:focus-visible {
 }
 
 .hu-adjustable-separator[data-separator="divider"] {
-  flex: 0 0 1px;
   z-index: 8;
-  background: var(--line);
 }
 .hu-adjustable-separator::before {
   content: "";
@@ -307,22 +311,40 @@ button.hu-control-completion:focus-visible {
   inline-size: 2px;
   border-radius: var(--radius-control);
 }
-.hu-adjustable-separator[data-separator="divider"]::before {
-  inset-inline: -3px;
-  inline-size: auto;
-}
 .hu-adjustable-separator[data-separator="pane"] {
   min-inline-size: var(--pane-separator-size);
-  touch-action: pan-y pinch-zoom;
 }
 .hu-adjustable-separator[data-separator="pane"]::before {
   background: var(--line);
 }
+@media (any-pointer: coarse) {
+  /* 触屏分隔条独占轨道，细线只负责显示，不向相邻栏扩展命中区。 */
+  .hu-adjustable-separator {
+    min-inline-size: var(--pane-separator-size);
+  }
+  .hu-adjustable-separator::before {
+    background: var(--line);
+  }
+}
+@media not all and (any-pointer: coarse) {
+  .hu-adjustable-separator[data-separator="edge"] {
+    inline-size: 8px;
+    margin-inline: -4px;
+  }
+  .hu-adjustable-separator[data-separator="divider"] {
+    inline-size: 1px;
+    background: var(--line);
+  }
+  .hu-adjustable-separator[data-separator="divider"]::before {
+    inset-inline: -3px;
+    inline-size: auto;
+  }
+  .hu-adjustable-separator[data-separator="divider"]:focus-visible {
+    outline-offset: 2px;
+  }
+}
 .hu-adjustable-separator:is(:hover, :focus-visible, [data-resizing])::before {
   background: var(--accent-strong);
-}
-.hu-adjustable-separator[data-separator="divider"]:focus-visible {
-  outline-offset: 2px;
 }
 .hu-date-box:has(:focus-visible) {
   outline: var(--focus-width) solid var(--focus);

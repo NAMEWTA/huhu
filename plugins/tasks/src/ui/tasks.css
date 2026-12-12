@@ -434,11 +434,17 @@
     background: var(--bg);
   }
   .tasks-column-edge {
-    position: absolute;
-    inset-block: 0;
-    inline-size: 8px;
-    display: grid;
+    display: flex;
+    flex: none;
     z-index: 2;
+  }
+  @media (any-pointer: coarse) {
+    .tasks-workspace[data-tier="wide"] > .tasks-sidebar {
+      border-inline-end: 0;
+    }
+    .tasks-pane[data-layout="split"] > .tasks-detail-pane {
+      border-inline-start: 0;
+    }
   }
 
   .tasks-truncate {
@@ -610,12 +616,34 @@
     font-size: var(--fs-meta);
   }
   .tasks-scroll {
+    --tasks-list-gutter: clamp(14px, 3%, 32px);
     flex: 1;
     min-width: 0;
     min-height: 0;
     overflow: auto;
     overflow-x: hidden;
-    padding: 0 clamp(14px, 3%, 32px) 42px;
+    padding: 0 var(--tasks-list-gutter) 42px;
+  }
+  @media (any-pointer: coarse) {
+    /* 七列日期加两侧边框，窄中栏和手机只收窄月历留白，保留下方列表的边距。 */
+    .tasks-scroll:has(> .tasks-calendar) {
+      padding-inline: 0;
+      overflow-x: auto;
+    }
+    .tasks-calendar {
+      inline-size: max(calc(7 * var(--control-hit-size) + 2px), calc(100% - 2 * var(--tasks-list-gutter)));
+      margin-inline: auto;
+    }
+    .tasks-calendar-results {
+      margin-inline: var(--tasks-list-gutter);
+    }
+    .tasks-calendar-head {
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) minmax(max-content, 1fr) auto;
+    }
+    .tasks-calendar-head strong {
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
   }
 
   /* ───────── 分组与任务行 ───────── */

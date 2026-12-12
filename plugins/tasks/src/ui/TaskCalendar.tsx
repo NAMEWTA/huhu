@@ -30,16 +30,16 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
     <>
       <div className="tasks-calendar" data-testid="task-calendar">
         <div className="tasks-calendar-head">
-          <IconButton icon={ChevronLeft} label={t.calendar.prev} onClick={() => onDay(`${shiftMonth(ym, -1)}-01`)} />
+          <IconButton data-control-hit-box="" icon={ChevronLeft} label={t.calendar.prev} onClick={() => onDay(`${shiftMonth(ym, -1)}-01`)} />
           <strong data-testid="calendar-month" aria-live="polite">
             {title}
           </strong>
           <span className="tasks-calendar-today">
-            <Button variant="ghost" onClick={() => onDay(null)}>
+            <Button data-control-hit-box="" variant="ghost" onClick={() => onDay(null)}>
               今天
             </Button>
           </span>
-          <IconButton icon={ChevronRight} label={t.calendar.next} onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)} />
+          <IconButton data-control-hit-box="" icon={ChevronRight} label={t.calendar.next} onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)} />
         </div>
         <table className="tasks-calendar-grid" aria-label={title}>
           <thead>
@@ -84,7 +84,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
           </tbody>
         </table>
       </div>
-      <div data-testid="calendar-day">
+      <div className="tasks-calendar-results" data-testid="calendar-day">
         {selected.length ? (
           <TaskGroup
             id={`cal-${day}`}
