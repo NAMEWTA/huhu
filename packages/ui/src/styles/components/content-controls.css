@@ -226,10 +226,10 @@
   }
 
   /* 保留圆形外观，让按钮自身的四角也可点，命中区不伸入相邻控件。 */
-  :is(.hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure]) {
+  :is(.hu-control-content[data-content-variant="text"], .hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure]) {
     position: relative;
   }
-  :is(.hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure])::before {
+  :is(.hu-control-content[data-content-variant="text"], .hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure])::before {
     position: absolute;
     inset: 0;
     content: "";

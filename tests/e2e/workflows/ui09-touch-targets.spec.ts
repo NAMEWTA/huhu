@@ -271,11 +271,11 @@ for (const [host, width] of [
               const rect = await button.evaluate((node) => {
                 const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
                 const hit = [left + 2, right - 2].every((x) => [top + 2, bottom - 2].every((y) => node.contains(document.elementFromPoint(x, y))));
-                return { width, height, hit };
+                return { width, height, hit, left, top, bottom, innerHeight, label: node.getAttribute("aria-label") || node.textContent };
               });
               expect(rect.width).toBeGreaterThanOrEqual(44);
               expect(rect.height).toBeGreaterThanOrEqual(44);
-              expect(rect.hit).toBe(true);
+              expect(rect.hit, JSON.stringify(rect)).toBe(true);
             }
           });
           await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));

@@ -2781,7 +2781,7 @@
   @media (max-width: 780px) {
     .shell-status-bar {
       font-size: 12px;
-      padding: 0 10px;
+      padding-inline: 10px;
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;
