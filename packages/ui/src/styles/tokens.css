@@ -38,6 +38,7 @@
   --control-micro-h: 20px;
   --control-micro-icon-size: 12px;
   --control-hit-size: 44px;
+  --pane-separator-size: 12px;
   --row-h: 36px;
   --rail-w: 56px;
   --sidebar-w: 220px;
@@ -78,6 +79,11 @@
   --motion-stagger-delay: var(--motion-instant);
   --motion-spinner: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
   --motion-skeleton: none;
+}
+@media (any-pointer: coarse) {
+  :root {
+    --pane-separator-size: var(--control-hit-size);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduced"]) {

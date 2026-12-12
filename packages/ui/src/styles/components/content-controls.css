@@ -13,7 +13,7 @@
   text-align: start;
   cursor: pointer;
 }
-:is(.hu-control-content, .hu-control-completion, .hu-control-round-submit):focus-visible {
+:is(.hu-control-content, .hu-control-round-submit):focus-visible {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: 2px;
 }
@@ -90,7 +90,7 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.hu-control-content[data-content-variant="chip"][data-content-tone="accent"] {
+.hu-control-content[data-content-variant="chip"]:where([data-content-tone="accent"]) {
   min-block-size: 26px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -208,21 +208,34 @@
 .hu-control-round-submit:disabled {
   opacity: 0.5;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .hu-control-content[data-content-variant],
+  .hu-adjustable-separator[data-separator="pane"],
   .hu-control-completion,
-  .hu-control-round-submit {
-    min-block-size: var(--control-hit-size);
-  }
+  .hu-control-round-submit,
   [data-control-hit-box] :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .hu-master-detail-back),
   button[data-control-hit-box] {
     min-block-size: var(--control-hit-size);
   }
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="link"], [data-content-variant="chip"], [data-content-variant="compact-chip"]),
   [data-control-hit-box] .hu-icon-btn,
   button[data-control-hit-box],
   .hu-control-completion,
   .hu-control-round-submit {
     min-inline-size: var(--control-hit-size);
+  }
+
+  /* 保留圆形外观，让按钮自身的四角也可点，命中区不伸入相邻控件。 */
+  :is(.hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure]) {
+    position: relative;
+  }
+  :is(.hu-control-content[data-content-variant="chip"], .hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure])::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  :is(.hu-control-content[data-content-variant="chip"][data-content-tone="accent"], .hu-icon-btn[data-disclosure])::before {
+    inset: -1px;
   }
 }
 .hu-adjustable-separator {
@@ -233,9 +246,10 @@
   touch-action: none;
   outline: none;
 }
-.hu-adjustable-separator:focus-visible {
+.hu-adjustable-separator[tabindex]:focus-visible,
+button.hu-control-completion:focus-visible {
   outline: var(--focus-width) solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--focus-width));
 }
 
 .hu-control-content[data-content-variant="selectable"] {
@@ -296,6 +310,10 @@
 .hu-adjustable-separator[data-separator="divider"]::before {
   inset-inline: -3px;
   inline-size: auto;
+}
+.hu-adjustable-separator[data-separator="pane"] {
+  min-inline-size: var(--pane-separator-size);
+  touch-action: pan-y pinch-zoom;
 }
 .hu-adjustable-separator[data-separator="pane"]::before {
   background: var(--line);

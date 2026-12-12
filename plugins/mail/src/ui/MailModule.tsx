@@ -1281,7 +1281,7 @@ export function Mailbox({
       <MasterDetailPane
         breakpoint={700}
         containerSelector=".hu-mail-workspace"
-        masterWidth={`calc(min(${contactColumn.width}px, 55%) + 12px)`}
+        masterWidth="calc(min(var(--mail-contact-width), 55%) + var(--pane-separator-size))"
         open={reading}
         backLabel="邮件列表"
         onBack={leaveReading}
