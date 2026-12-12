@@ -397,7 +397,7 @@ const TaskRowFace = memo(function TaskRowFace({
   );
   return (
     <SwipeActionRow
-      variant={railX === undefined ? "list" : "rail"}
+      variant={railX === undefined ? "list" : "translucent"}
       moreAction={chainId ? "inset" : "on-interaction"}
       selected={Boolean(chosen || current)}
       label={task.title}

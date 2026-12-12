@@ -1292,7 +1292,7 @@ test("机器管理在收起的本机行提供检测图标", async () => {
   const row = dialog().querySelector('[data-machine-id="local"]')!;
   expect(row.querySelector("details")?.open).toBe(false);
   expect(row.querySelector("summary")?.textContent).toContain("本机终端服务");
-  const check = row.querySelector<HTMLButtonElement>(':scope > button[aria-label="检测与更新"]')!;
+  const check = row.querySelector<HTMLButtonElement>('button[aria-label="检测与更新"]')!;
   expect(check.textContent).toBe("");
   await click(check);
   expect(capability("homecli.machines.checkUpdate")).toEqual([["homecli.machines.checkUpdate", {}, { write: true }]]);

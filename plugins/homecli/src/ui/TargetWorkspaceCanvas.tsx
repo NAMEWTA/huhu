@@ -234,7 +234,7 @@ export function TargetWorkspaceCanvas({
     if (!focusTarget) return;
     const pane = root.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(focusTarget)}"]:not([hidden])`);
     if (!pane || pane.closest("[inert], [hidden]")) return;
-    if (pane.ownerDocument.querySelector("dialog.homecli-launch-dialog[open]")) return;
+    if (pane.ownerDocument.querySelector("dialog[data-testid='launch-menu'][open]")) return;
     (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus({ preventScroll: true });
     if (pane.contains(pane.ownerDocument.activeElement)) setFocusTarget(undefined);
   }, [focusTarget]);

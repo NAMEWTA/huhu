@@ -870,8 +870,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
               {listError ? <Banner tone="danger">{listError}</Banner> : null}
             </header>
             <SwipeCategoryBar<Status>
+              testId="inbox-categories"
               animateCounts
-
               label="收集状态"
               value={status}
               onChange={(s) => {
