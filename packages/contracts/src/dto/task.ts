@@ -71,7 +71,7 @@ export const TaskDtoSchema = z
     references: z.array(TaskReferenceSchema),
     /** 文件级问题（结构标签缺失 / 重复 / 未闭合等）：非空时任务不可派发。 */
     problems: z.array(z.string()),
-    /** 任务自身原因导致的不可派发原因；环境类原因（Space、CLI）由 automations.preview 给出。 */
+    /** 任务自身原因导致的不可派发原因；环境类原因（Space、CLI）由 automations.plans.preview 给出。 */
     dispatchBlockers: z.array(z.string()),
   })
   .refine(taskCompletionMatches, taskCompletionIssue);
