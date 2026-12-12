@@ -1551,10 +1551,7 @@ test("hc07 A17 Space 菜单与机器管理共享指定机器的检测结果", as
     const box = dialog.locator('[data-machine-id="host-box"]');
     await expect(box.getByText("已更新至 0.1.25")).toBeVisible();
     const local = dialog.locator('[data-machine-id="local"]');
-    await local
-      .locator(":scope > button")
-      .and(local.getByRole("button", { name: "检测与更新", exact: true }))
-      .press("Enter");
+    await local.getByRole("button", { name: "检测与更新", exact: true }).press("Enter");
     await expect(local.getByText("已是最新 · 0.1.25")).toBeVisible();
     expect(observed).toEqual([{ target: { id: "host-box", name: "box" } }, {}]);
   } finally {
