@@ -1,0 +1,475 @@
+/* 工作区骨架与机器树。导航宽度由外壳管理，检查器仅占用当前 page 的宽度。 */
+#main[data-page='homecli'] > .split > .side {
+  padding: 9px 7px 14px;
+}
+.hc-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: var(--panel);
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+.hc-board.hc-open {
+  grid-template-columns: minmax(0, 1fr) 1px clamp(270px, var(--inspector), min(600px, 100% - 318px));
+}
+.hc-stage,
+.hc-inspect,
+.hc-side,
+.hc-launch {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.hc-stage,
+.hc-inspect {
+  overflow: hidden;
+}
+.hc-stage {
+  container: stage / inline-size;
+}
+.hc-inspect {
+  background: var(--panel);
+  container: inspector / inline-size;
+}
+.hc-row,
+.hc-toolbar,
+.hc-switch,
+.hc-branch,
+.hc-quick-tools,
+.hc-path,
+.hc-foot,
+.hc-space-row,
+.hc-agent-row,
+.hc-agent,
+.hc-space-row > button,
+.hc-subtitle,
+.hc-subtitle > button,
+.hc-browser-item,
+.hc-browser-item > button,
+.hc-peek-top {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+.hc-provider {
+  flex: none;
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.hc-provider.hc-pi {
+  background: #202425;
+  border-radius: 4px;
+  padding: 1px;
+}
+.hc-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--edge);
+  display: inline-block;
+}
+.hc-dot.hc-working {
+  background: var(--good);
+}
+.hc-dot.hc-done {
+  background: var(--info);
+}
+.hc-dot.hc-waiting {
+  background: var(--amber);
+  box-shadow: 0 0 0 3px var(--amberbg);
+}
+.hc-dot.hc-offline {
+  background: transparent;
+  border: 1px solid var(--faint);
+}
+.hc-side {
+  flex: none;
+  gap: 2px;
+  min-height: min-content;
+}
+.hc-side .side-head {
+  margin-bottom: 3px;
+  padding-inline: 8px 3px;
+}
+.hc-side .side-head h2 {
+  font-size: max(15px, var(--fz));
+  letter-spacing: -0.3px;
+}
+.hc-side .pick {
+  min-height: var(--h);
+  padding-block: 4px;
+}
+.hc-side > .pick[data-a='sessions:pending'] {
+  color: var(--amber);
+}
+.hc-subtitle {
+  padding: 8px 3px 3px 8px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  font-size: var(--meta);
+  font-weight: 560;
+  color: var(--muted);
+}
+.hc-subtitle > button:not(.tool) {
+  min-height: var(--mini);
+  flex: 1;
+}
+.hc-space-row,
+.hc-agent-row {
+  border-radius: var(--r);
+  gap: 0;
+  min-height: var(--h);
+  font-size: var(--small);
+}
+.hc-space-row > button:not(.tool),
+.hc-agent {
+  flex: 1;
+  min-height: var(--h);
+  padding: 3px 4px;
+  border-radius: var(--r);
+}
+.hc-space-row .hc-host-name {
+  font-weight: 560;
+  padding-left: 6px;
+}
+.hc-space-row > .tool,
+.hc-agent-row > .tool {
+  min-width: var(--mini);
+}
+.hc-space-row:hover,
+.hc-agent-row:hover,
+.hc-browser-item:hover {
+  background: var(--hover);
+}
+.hc-space-row.on,
+.hc-agent-row.on {
+  color: var(--accent);
+  background: var(--tint);
+}
+.hc-space-row.on .icon {
+  color: var(--accent);
+}
+.hc-space + .hc-space {
+  margin-top: 3px;
+}
+.hc-space {
+  margin-left: 9px;
+}
+.hc-root-link {
+  margin-left: 23px;
+  position: relative;
+}
+.hc-root-link:before,
+.hc-agent-row.hc-child:before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+}
+.hc-root-link:after,
+.hc-agent-row.hc-child:after {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  width: 8px;
+  border-top: 1px solid var(--line);
+}
+.hc-space-row > .hc-project {
+  padding-left: 0;
+  font-weight: 500;
+}
+.hc-space-row small,
+.hc-agent small {
+  font-size: var(--meta);
+}
+.hc-agent-row {
+  position: relative;
+}
+.hc-agent-row.hc-child {
+  margin-left: 25px;
+}
+.hc-agent {
+  padding: 6px 7px;
+  gap: 8px;
+}
+.hc-agent strong {
+  font-weight: 500;
+}
+.hc-agent .item-text {
+  gap: 1px;
+}
+.hc-agent .hc-dot {
+  margin: 0 2px;
+}
+.hc-hint {
+  padding: 10px;
+}
+.hc-toolbar {
+  min-height: calc(var(--h) + 12px);
+  padding: 5px 9px;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  flex: none;
+}
+.hc-switch {
+  padding: 3px 6px;
+  min-height: var(--tool);
+  font-size: var(--small);
+  border-radius: var(--r);
+}
+.hc-switch:hover,
+.hc-path:hover {
+  background: var(--hover);
+}
+.hc-switch > .icon,
+.hc-slash,
+.hc-machine-name {
+  color: var(--muted);
+}
+.hc-switch strong {
+  font-weight: 560;
+}
+.hc-branch {
+  gap: 4px;
+  font-size: var(--meta);
+  color: var(--muted);
+  background: var(--fill);
+  padding: 2px 6px;
+  border-radius: 5px;
+  max-width: 170px;
+}
+.hc-quick-tools {
+  gap: 2px;
+  flex: none;
+}
+.hc-quick-tools > .on {
+  color: var(--accent);
+  background: var(--tint);
+}
+.hc-foot {
+  flex: none;
+  border-top: 1px solid var(--line);
+  background: var(--chrome);
+  padding: 3px 8px;
+  gap: 4px;
+  color: var(--muted);
+}
+.hc-path {
+  max-width: 62%;
+  font: var(--meta)/1.4 var(--mono);
+  min-height: var(--mini);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.hc-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 10px;
+}
+.hc-pair > * {
+  min-width: 0;
+}
+.hc-launch {
+  gap: 13px;
+}
+.hc-programs {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.hc-programs legend {
+  font-size: var(--small);
+  margin-bottom: 5px;
+}
+.hc-programs > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hc-programs label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--h);
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: var(--small);
+  cursor: pointer;
+  position: relative;
+}
+.hc-programs label:has(input:checked) {
+  background: var(--tint);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.hc-programs input {
+  position: absolute;
+  opacity: 0;
+  left: 0;
+}
+.hc-programs label:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.hc-options {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.hc-options summary {
+  cursor: pointer;
+  font-weight: 520;
+  font-size: var(--small);
+}
+.hc-options .stack {
+  padding-top: 10px;
+}
+.hc-launch textarea {
+  min-height: 64px;
+}
+.hc-browser-group + .hc-browser-group {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.hc-browser-group h3 {
+  margin: 5px 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.hc-browser-item {
+  border-radius: 8px;
+  gap: 4px;
+}
+.hc-browser-item > button:first-child {
+  padding: 8px;
+  flex: 1;
+  text-align: left;
+  font-size: var(--small);
+  min-height: 48px;
+}
+.hc-browser-item > button small {
+  font-size: var(--meta);
+}
+.hc-browser-item > button > small {
+  flex: none;
+}
+.hc-peek-top {
+  margin-bottom: 12px;
+}
+.hc-peek-console {
+  height: clamp(260px, calc(var(--vh) - 300px), 490px);
+  display: flex;
+  border-radius: 10px;
+  overflow: hidden;
+}
+@container page (max-width:689px) {
+  .hc-board.hc-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hc-board.hc-open > .hc-stage,
+  .hc-board.hc-open > .hc-width {
+    display: none;
+  }
+}
+@container stage (max-width:545px) {
+  .hc-machine-name,
+  .hc-slash,
+  .hc-switch > .icon:first-child {
+    display: none;
+  }
+  .hc-toolbar {
+    padding-inline: 6px;
+  }
+  .hc-switch {
+    gap: 5px;
+  }
+  .hc-switch strong {
+    max-width: 140px;
+  }
+}
+@container stage (max-width:455px) {
+  .hc-quick-tools > .tool:not([data-a='hcTool:history']) {
+    display: none;
+  }
+  .hc-foot {
+    padding: 2px 5px;
+  }
+  .hc-foot .btn {
+    padding-inline: 4px;
+  }
+  .hc-foot .hc-path > .icon {
+    display: none;
+  }
+  .hc-branch {
+    max-width: 92px;
+  }
+}
+@container stage (max-width:355px) {
+  .hc-switch {
+    padding-inline: 2px;
+  }
+  .hc-switch strong {
+    max-width: 35cqw;
+  }
+  .hc-foot .btn > .icon {
+    display: none;
+  }
+}
+:root[data-touch='true'] .hc-space {
+  margin-left: 0;
+}
+:root[data-touch='true'] .hc-root-link {
+  margin-left: 14px;
+}
+:root[data-touch='true'] .hc-agent {
+  min-height: 48px;
+}
+
+/* 目录和 Agent 可以各自滚动，活跃的子任务不会被增长的检出列表挤出导航。 */
+#main .side .hc-side {
+  flex: 1;
+  min-height: 400px;
+}
+.hc-tree-scroll {
+  min-height: 88px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+}
+.hc-tree-scroll + .hc-tree-scroll {
+  flex-basis: 42%;
+}
+.hc-tree-scroll > .hc-subtitle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--chrome);
+  margin-top: 0;
+}
+.hc-tree-scroll:has([data-a='hcAgentsFold'][aria-expanded='false']) {
+  min-height: 0;
+  flex: none;
+}
+.dialog-drawer .hc-tree-scroll {
+  overflow: visible;
+  min-height: 0;
+  flex: none;
+}
+.dialog-drawer .hc-tree-scroll > .hc-subtitle {
+  background: var(--elev);
+}

@@ -1,0 +1,271 @@
+# 行为契约与验收
+
+[P4 版本和待确认范围](prototype-review.md) · [产品目标](brief.md) · [审计编号](audit.md) · [可量测设计](design.md) · [交互入口](prototype/index.html) · [场景操作索引](screens.md)
+
+## 范围与验收方式
+
+用户希望把 Huhu 打开后第一眼、连续操作和详情展开都做得更轻、更清楚，重点解决工作台按钮过大，同时保留所有功能。本轮只提交一份独立 Change 和原型。下列条款是设计及未来验收依据，已做过的走查和未做的验证在[走查记录](prototype-review.md)中分开列出。 **以下 J01–J20 同时约束后续产品。** HTML 使用模拟资料和本地状态，涉及引擎、跨端、系统、外部服务和专业工具的验收仍须在产品内完成。P4 的实际表达和限制见[原型说明](prototype/README.md)。
+
+- **权威行为**取 [基线源码 4b3e1ad5c](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11) 的组件、允许操作、权限、路由、持久化与失败处理。P4 以这些处理器的交互为参照，独立管理页面状态。能力有条件时，先达到对应前置状态。已禁用不等于缺失。
+- **权威设计**待本次用户实际确认。尺寸取同状态下原型真实渲染结果。文本说明补充条件、操作顺序和后台边界。场景目录便于定位，正式核验要在应用中操作。
+- **可重复起点**　直接打开 [prototype/index.html](prototype/index.html)。在「场景」搜索页面或点击下方分节链接。重置数据会还原初始工作台。刷新将重新生成当前场景。
+- **证据定位**下文 UI 标识指业务 test id、可访问名称或稳定类名。代码路径相对仓库根。 `W/` 表示 [packages/workbench/src/](../../../../packages/workbench/src/)，`P/模块/` 表示 [plugins/](../../../../plugins/) 内对应模块的 `src/ui/`。通过[入口](prototype/index.html)访问所有场景。[启动逻辑](prototype/js/boot.js)负责初始渲染，[共享控件](prototype/js/core/controls.js)定位页面容器，[场景切换](prototype/js/review/scenes.js)调用各页登记的 `sceneHooks`。下文按职责列出原型脚本与样式。
+- 具名示例之外的动态插件菜单、选区工具、拖动、上下文操作和条件分支同样保留。对任意视口，若原入口自然折叠，须存在同等可达路径。不能靠吞掉点击、静态替身、虚假成功、隐藏错误或删除操作来达成视觉一致。
+
+## J01　启动到切换资料库
+
+**入口**　[启动](prototype/index.html#start)、[导览](prototype/index.html#start-tour)、[切库](prototype/index.html#home-switch)。对应 A01、A12。UI 由 `W/launch/LaunchPage.tsx`、`W/shell/VaultSwitchDialog.tsx` 负责。P4 对应文件为[commands.js](prototype/js/core/commands.js)、[home.css](prototype/css/home.css)，定位到 `launchPanel`、`actions.tour`、`changeVault` 和 `.launch-card`。
+
+1. 选择打开文件夹、示例、新建空白或导入包，进入各自原有入口。原型用内置资料库列表代替系统目录选择器。取消不产生新资料库；忙碌期间防止重复操作，读取失败看得到对应提示。
+2. 本次运行有最近记录时，名称和可辨识路径同时可见，点击同一项只触发一次打开。没有最近记录时主操作仍居于首位。
+3. 导览打开后当前步骤可知。上一步、下一步、圆点、方向键、跳过或完成维持当前逻辑，结束归还焦点。打开真实资料库后由 `engine-state` 反映加载、就绪和异常。
+4. 桌面 `vault-name` 可切换。Web 显示当前名称与现有退出路径，不露出桌面专用目录选择能力。切库前依原流程处理编辑、布局草稿和未完成输入。
+
+## J02　外壳、导航与快捷操作
+
+**入口**　[工作台](prototype/index.html#home)、[命令](prototype/index.html#home-command)、[通知](prototype/index.html#home-notifications)、[移动抽屉](prototype/index.html#phone-drawer)。对应 A02、A04、A12、D01–D05。UI 查 `W/shell/AppShell.tsx`、`ShellBars.tsx`、`QuickCapture.tsx`。P4 对应文件为[shell.js](prototype/js/core/shell.js)、[commands.js](prototype/js/core/commands.js)、[shell.css](prototype/css/shell.css)，定位到 `header`、`nav`、`searchCommands`、`actions.capture` 及 `.tabsbar`。
+
+| 触发 | 状态与结果 | 返回、异常与边界 |
+| --- | --- | --- |
+| 图标栏选择模块或从抽屉选择 | 当前模块、页签和模块内选中项一致；在窄屏先关抽屉，再执行目标的离开检查 | 已打开同一页时沿用现有聚焦策略。模块有草稿时不得跳过保护 |
+| 页签、关闭、更多、打开功能标签、侧栏开关、聚焦模式 | 保留已固定状态、顺序、未保存提示与页签溢出；最右工具不覆盖页签 | 多行模式可用，回到单行后仍能找到当前页。焦点不能落在隐藏标签上 |
+| 名称搜索、Ctrl + K、键盘导航、Enter | 搜索真实模块、命令和索引内容，当前候选可见，允许定位内容 | 无结果可修改关键词。Esc 先关搜索，再回原控件。合成输入不提前提交 |
+| Ctrl + Shift + N 和[快速捕获](prototype/index.html#home-capture) | 空白禁用收集，Shift + Enter 换行，Enter 或收集提交，成功清空并可去收件箱查看 | 取消后重开保留本次草稿。失败说明原因并允许更正重试，已有模态层时不再开第二层 |
+| 明暗和通知 | `theme-toggle` 触发原主题更新，`bell` 展开通知。二者有分离的点击框 | 消息空态、已读未读与跳转保留。引擎异常必须露出可读状态和可用恢复动作 |
+| 调整宽度与抽屉返回 | 可拖边界只作用于该栏。键盘方向与原步长、最小和最大值一致 | 调窄后不能剪掉关闭入口。恢复默认宽度后重新测量图表、网格和终端 |
+
+## J03　从工作台继续工作
+
+**入口**　[默认板](prototype/index.html#home)、[今日任务](prototype/index.html#home-today)、[计时](prototype/index.html#home-timer)。对应 A03–A08。UI 查 `W/home/HomeModule.tsx`、`HabitsCard.tsx`、`FocusCard.tsx`、插件本身提供的卡片。P4 对应文件为[cards.js](prototype/js/workbench/cards.js)、[widgets.js](prototype/js/core/widgets.js)、[home.css](prototype/css/home.css)，定位到 `pages.home`、`renderCard`、`.metrics`、`.home-entry` 和 `.card-center`。
+
+- 欢迎区打开 HomeCLI、关闭欢迎卡，分别检查跳转与当前可见内容。新建要打开原有选项或执行本版本提供的创建动作。关闭单张欢迎卡不能重置其他卡。
+- `card-open`、`card-notes`、`card-inbox`、`card-plans` 依次进入任务、知识库、收件箱、自动化。数量来自同一资料库，读取中与错误不能误报为零。
+- 我的任务中，“全部 / 今天”只改变卡内范围。完成按钮影响对应记录，打开按钮指向该任务，添加与查看所有任务留在原位置。无任务时仍能新建。标题、来源文件夹、到期日、类型与依赖提示不能相互覆盖。
+- 最近笔记中点击真实笔记进入相应文档。摘要与路径帮助区分同名文件。标题超长时完整内容可从详情查看，底部“全部笔记”可到知识库。
+- 开始专注、暂停、恢复、重置分别更新 `focus-time`、动作与当天次数。暂停时间应保持；重置前有独立确认，取消保持当前计时。不要通过修改系统时钟来演示。
+- 习惯来自已添加的卡片。空值不允许新增，输入后回车或添加产生新行，勾选改变真实完成状态。移除、撤销与失败按原组件。最近活动和已安装插件提供的其他卡片仍可从目录加入。
+
+## J04　编辑布局与恢复
+
+**入口**　[自定义](prototype/index.html#home-edit)、[目录](prototype/index.html#home-catalog)、[翻面](prototype/index.html#home-params)、[参数设置](prototype/index.html#home-config)。对应 A09–A11。UI 查 `W/home/{Dashboard,DashboardCatalog,DashboardGrid}.tsx`、`useDashboard.ts`。P4 对应文件为[layout.js](prototype/js/workbench/layout.js)、[home.css](prototype/css/home.css)，定位到 `openCatalog`、`actions.config`、`moveCard`、`checkedLayout`、`beforeLeave.home` 与 `.flip-face`。
+
+| 原状态 | 操作 | 业务结果与验收 |
+| --- | --- | --- |
+| 已加载、可写 | 自定义 | 建立草稿，卡身不能误点；未修改时保存不可用。不可写、定义加载中、无权时依原规则禁用和解释 |
+| 草稿 | 手柄拖动、右下缩放、方向键及 Shift 加方向键 | 保留最小与最大尺寸、边缘和碰撞处理。取消手势恢复起点。窄板允许长按和上移下移，不能只支持拖放 |
+| 草稿 | 添加卡片，按名称或来源找，查看参数，再翻回 | 搜索无结果时显示空结果。前后面只激活一面，按钮和焦点不随翻面移动，选中文字不会误翻 |
+| 草稿 | 添加、再加一个、恢复隐藏、隐藏、设置、复制、移除 | 依据卡片类型的上限、可用性和插件权限决定可用动作。恢复只恢复目标实例，不把其他同类实例合并 |
+| 卡片设置 | 改标题、筛选、恢复推荐尺寸，关闭 | 更新草稿，关闭弹窗不等同取消布局。标题变化后动作名与对象应同步。返回后仍能操作同一卡片 |
+| 有改动 | 保存或取消 | 保存后核对引擎返回、界面、重新加载三处一致。取消废弃整轮修改。保存失败保留本轮修改与错误 |
+| 有改动且尝试离开 | 继续编辑、放弃、保存并离开 | 各选项作用于同一个草稿；保存失败仍留在当前板。Web 和桌面保留原宿主离开策略 |
+| 已有本地布局 | 备份、选择文件、检查预览、取消或确认恢复 | 文件选择可取消，非法文件不写。恢复前核对对象和差异，确认由原版本与摘要检查决定 |
+| 冲突或不可读 | 重新读取、比较、采用最新、保留草稿或按当前提示修复 | 不静默覆盖，前置状态变化时重新核对。原型不引入旧格式迁移或额外开关 |
+
+## J05　知识库、阅读与档案
+
+**入口**　[知识库](prototype/index.html#notes)、[编辑](prototype/index.html#notes-editor)、[源码](prototype/index.html#notes-source)、[档案](prototype/index.html#notes-archives)。对应 B01–B03。UI 查 `P/notes/NotesModule.tsx`、`NoteDialogs.tsx`、`archives/ArchivesViews.tsx`、`viewers/`。P4 对应文件为[notes.js](prototype/js/plugins/notes.js)、[modules.css](prototype/css/modules.css)，定位到 `pages.notes`、`noteTree`、`guardNote`、`viewer`、`.doc-canvas` 及 `archives`。
+
+1. 文件树搜索和文件、星标、日记、标签、档案各入口应在压缩后仍可定位。新建、从模板新建、新建文件夹、隐藏项与导入保留原命令。点击文件行加载对应文档，右键只作用于当前对象。长路径可以省略但完整名称有查看路径。
+2. 打开“旅行书单”，切编辑、阅读、源码，修改一段再保存。切到另一篇后回来，确认标题、正文和保存状态一致。多标签、查找、选区工具、批注、属性、链接、反链及附件不应被新头部盖住。保存冲突和切页保护沿用原文档控制器。
+3. PDF、图片、JSON、未支持或二进制等预览保留真实类型判断和相应工具。可从“参考资料”打开路线图校样和点位文件。预览自身可缩放，外壳不改变命中坐标。
+4. “全部资料 / Wiki / 记忆”使用原活动区。入口和数据不能互换；空态、来源、治理操作、不可用和需要重新构建时保留原有说明。只使用本基线已有能力。
+5. 档案选择“通讯录”后打开记录，编辑或新建字段与条目，按原逻辑保存或放弃。可在档案与 Markdown 视图间切换。返回应能找到原类别及选中对象。
+
+## J06　任务与完成反馈
+
+**入口**　[任务](prototype/index.html#tasks)、[新建](prototype/index.html#tasks-create)、[详情](prototype/index.html#tasks-detail)、[日历](prototype/index.html#tasks-calendar)、[关系图](prototype/index.html#tasks-graph)。对应 B04–B05。UI 查 `P/tasks/{TasksModule,TaskPages,TaskQuickAdd,TaskEditor,TaskGraphView}.tsx`。P4 对应文件为[tasks.js](prototype/js/plugins/tasks.js)、[widgets.js](prototype/js/core/widgets.js)、[modules.css](prototype/css/modules.css)，定位到 `pages.tasks`、`taskEditor`、`toggleTask`、`taskGraph` 及 `.task-row`。
+
+- 快速添加可指定目标目录，空标题不能提交，有效标题按 Enter 后列表只出现一次、输入清空并保留焦点。详细新建保留个人与智能体类型、日期、标签、正文、依赖、提醒和执行配置。只读、不可执行或无可用运行时不能误报成功。
+- 点击勾选区只更改完成状态。在可延迟完成的列表中，行在五秒撤销期内保持原位置，可按 Space 或按钮撤销；到期移至已完成。已完成可重新打开。详情和其他受依赖约束的入口遵守各自的立即完成或提前完成确认。
+- 标题打开详情，长标题换行，右侧操作保持可见。按 Esc 收起回到该行。分栏宽度和窄屏返回正常，控制圆圈与装饰线同轴。表单错误、评论、编辑、复制、移位、删除或批量模式沿用原有确认和状态。
+- 顶部筛选、搜索、日期组折叠、文件夹展开、创建和目录菜单不能互相触发。切换接下来、已完成、日历、目录和关系图，图节点、连线、滚动和选择由现有渲染器处理。
+
+## J07　收件与整理
+
+**入口**　[收件箱](prototype/index.html#inbox)、[完整编辑](prototype/index.html#inbox-create)、[筛选](prototype/index.html#inbox-filter)、[批量](prototype/index.html#inbox-bulk)。对应 B06–B07。UI 查 `P/inbox/InboxModule.tsx`。P4 对应文件为[inbox.js](prototype/js/plugins/inbox.js)、[modules.css](prototype/css/modules.css)，定位到 `pages.inbox`、`actions.convert`、`archiveMany` 和 `.inbox-detail`。
+
+- 快速捕获、完整编辑和全局快捷捕获分别保留当前字段与草稿语义。未写入时不能提前清空。成功后能在待处理中读取，数量和选中项更新。
+- 待处理、已整理和已归档是不同队列。搜索、来源筛选、复选、多选、行内更多和滑动删除均保留。宽屏点记录右侧切换；窄屏进详情再返回，原项可辨。不能把“归档记录”与“转为档案”混成一个入口。
+- 选择“转为任务 / 笔记 / 档案”后看到当前记录和目标参数。取消不创建，成功能从原记录到目标。失败时保留输入和原记录。结果待核实则沿用原核实路径，避免重复创建。
+- 编辑、归档、还原、删除的对象及数量可见。危险确认要保留继续或取消选项。提醒设置和自动化之间按原路径跳转。
+
+## J08　账本
+
+**入口**　[总览](prototype/index.html#ledger)、[记一笔](prototype/index.html#ledger-create)、[报表](prototype/index.html#ledger-reports)、[备份](prototype/index.html#ledger-backups)。对应 B08–B09。UI 查 `P/ledger/{LedgerLayout,LedgerCanvas,RecordEditor,Records,ReportCharts,Backups}.tsx`。P4 对应文件为[ledger.js](prototype/js/plugins/ledger.js)、[workspaces.css](prototype/css/workspaces.css)，定位到 `pages.ledger`、`entryEditor`、`balance`、`trend` 与 `.summary`。
+
+1. 无账本可创建，已存在可选择、新建、进入管理、财务笔记和卡片设置。账本不同，账户、期间、统计、筛选和表单对象随之改变。
+2. “记一笔”中的事项、收支和转账类型、资金账户、金额、业务日期、分类、对方、备注及凭证保持原联动。金额错误不能提交。转账的转入金额与币种不能被截断。保存后明细可检索，返回总览保留原有聚合口径。
+3. 流水页筛选、清除、编辑、对账、表格列宽与行操作沿用产品。账户、预算、固定收支、日历、报表、账本和备份可单独访问。调整宽度时保留图表与表格替代阅读方式。
+4. 导入、导出、备份恢复等保留文件选择与风险确认，预览不写入个人文件。处理失败后返回原账本，不用视觉稿伪造金额变化。
+
+## J09　邮件
+
+**入口**　[联系人](prototype/index.html#mail)、[读信](prototype/index.html#mail-read)、[写信](prototype/index.html#mail-compose)、[设置](prototype/index.html#mail-settings)。对应 B10–B11。UI 查 `P/mail/{MailModule,MailAccountDialog,MailSearch,MailComposer,MailOutbox}.tsx`。P4 对应文件为[mail.js](prototype/js/plugins/mail.js)、[modules.css](prototype/css/modules.css)，定位到 `pages.mail`、`composeMail`、`deliver`、`.mail-row` 和 `.bubble`。
+
+- 未配置可添加。服务提供方、服务器、认证、收信与 SMTP 开关、测试、文件夹及保存保留原步骤。校验失败能返回修改。原型不执行真实第三方登录。
+- 已配置选择全部或单个账户，按时间或搜索限定会话。打开联系人后时间线更新，点击主题查看原邮件。保留刷新、复制地址、阅读、标记、附件、回复与搜索定位。改变分隔宽度不能把写信压到不可达区域。
+- 选择写信，填写发件人、收件人、主题与正文。缺少收件人时按原验证回到对应字段。关闭有修改的草稿时安全选项先获焦，继续保留文字，丢弃才清除。本页发送只更新草稿、模拟发件箱和演示会话。
+- 草稿、发件箱、邮件设置、定时发送、审批、投递结果和重试继续按对应账号能力出现。只收信、无网、无授权时不能显示真实对外发送成功。
+
+## J10　HomeCLI、终端与工作目录历史
+
+**入口**　[工作空间](prototype/index.html#homecli)、[工作树](prototype/index.html#homecli-worktree)、[Agent 树](prototype/index.html#homecli-agents)、[分屏](prototype/index.html#homecli-split)、[会话历史](prototype/index.html#homecli-history)。对应 C01、C02 和原型修正 E03–E06。
+
+**依据**　Huhu [工作区画布](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/ui/WorkspaceCanvas.tsx)、[会话浏览器](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/ui/SessionBrowser.tsx)、[本机历史](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/ui/history/HistoryPanel.tsx)、[目标机历史](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/ui/TargetHistory.tsx)及[启动校验](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/engine/sessions.ts#L465-L474)。终端组织与预览参考 [herdr-app](https://github.com/herdrdev/herdr-app/blob/f1669660ad4449dd26d99846a347b5d03b118abd/README.md#L42-L70) 及其 [Peek 模块](https://github.com/herdrdev/herdr-app/blob/f1669660ad4449dd26d99846a347b5d03b118abd/defaults/mods/peek/main.js)。历史参考 [Orca 的会话历史](https://github.com/stablyai/orca/blob/33751fd037a7df75974c99f4668d27ea51c11bdc/docs/site/content/docs/agents/session-history.mdx)、[工作区身份](https://github.com/stablyai/orca/blob/33751fd037a7df75974c99f4668d27ea51c11bdc/src/renderer/src/components/right-sidebar/ai-vault/scope/ai-vault-panel-workspace.ts)和[路径处理](https://github.com/stablyai/orca/blob/33751fd037a7df75974c99f4668d27ea51c11bdc/src/main/ai-vault-search/scope/session-search-scope-paths.ts)。[复用表](reuse.md)列出来源差异与保留的 Huhu 语义。
+
+### J10.1　机器、工作区与当前目录
+
+1. 一台机器有多个 Space。Space 有主目录和零到多个工作树。每个目录独立保存分屏树、活动标签、焦点、缩放和历史视图。切换机器、工作树或产品模块后返回，可以继续原来的输入。名称相同不会合并状态。
+2. [创建工作区](prototype/index.html#homecli-space-new)选择机器、名称、绝对目录及 Git 状态。拒绝同机已绑定目录。工作树明确分支名、检出路径和来源分支。重命名只改展示名，改根目录或移除配置须提示影响。悬空的进程归入[未归属](prototype/index.html#homecli-unassigned)，重新归入仅能选择原机器的 Space。最后一个 Space 保留。移除工作区不删除来源文件。
+3. [机器管理](prototype/index.html#homecli-machines)可模拟添加、连接与断开。断开后在对应机器上显示离线、保持原布局和输入，停止展示可执行的恢复入口。恢复连接后重新按当前目标取数。桌面、Web 及远程的实际可用性服从产品的授权和宿主能力。
+4. [新建会话](prototype/index.html#homecli-new)中，Shell 与 Codex、Claude Code、Pi、Antigravity 各自显示适用字段。输入名称、首条指令，选择模板或可用模型、推理强度、快速模式和环境。追加参数逐行填写。新标签默认沿用焦点目录，超出范围时回到所属目录。显式选择工作树按其根目录启动。目标变化重新计算可用位置。取消保持原会话与布局。
+
+### J10.2　标签、分屏和 Agent
+
+| 起点与动作 | 可见结果 | 取消、错误与边界 |
+| --- | --- | --- |
+| 标签切换、重命名、拖动排序、右键菜单 | 同一标签的全部窗格一起切换。取消自定义名称后，标签标题跟随焦点窗格 | 切换不改变进程，位置菜单也可完成左右排序 |
+| [嵌套分屏](prototype/index.html#homecli-panes)的标题拖到边缘或中心 | 边缘切分目标，中心交换两个窗格。标题拖至标签栏可单独成为标签。分隔条可拖动、按方向键，双击恢复均分 | 提供移动和交换菜单。仅一个窗格时不提供无效的交换和还原 |
+| [放大窗格](prototype/index.html#homecli-zoom)与还原 | 放大只影响可见范围，其他终端继续保留。还原回原分屏树、比例和输入 | 不为同一运行会话另开副本 |
+| [关闭标签](prototype/index.html#homecli-close) | 列出所有受影响的标题、地址、目录和状态。关闭窗格只列出该窗格。仅收起保留会话，恢复时重建可用的原布局。结束会话释放相应进程和缓冲，保留已记录的 Agent 消息 | 默认可取消。已结束的叶节点不再随恢复出现。预览关闭不会结束会话 |
+| [全部会话](prototype/index.html#homecli-all)与[需要处理](prototype/index.html#homecli-pending) | 按工作区、机器或状态分组，搜索标题、路径、地址。等待输入与未读完成进入需要处理。看过完成结果后显示空闲 | 断线时引导重新连接。已挂载会话定位到原窗格 |
+| [预览子任务](prototype/index.html#homecli-peek) | 子任务跟随父 Agent。没有独立窗格时预览，继续输入或保留为标签。输出中的活动终端地址可用 Ctrl 或 ⌘ 点击预览 | 关预览回原工作区，保留为标签才改变视图树。地址以输出机器为准 |
+| [等待输入](prototype/index.html#homecli-waiting) | 允许后继续，拒绝回空闲，也可补充说明。输入、查看结果、中断、清屏和退出各有不同结果 | 清屏只清缓冲。输入期间不触发全局收集与命令搜索。真实终端输入、字号、行列与快捷键继续由现有终端处理 |
+
+### J10.3　历史从何处来
+
+正式产品按目标机器和授权读取 Agent 自身的原生来源。Huhu 本机入口为 `homecli.history.local.list`，目标机入口为 `homecli.history.list`，配合对应的读取、固定和启动能力。列表项包含来源身份、Agent、会话 ID、目录、时间、状态与展示信息。读取详情和启动前再次核对来源、目标、工作树与当前会话状态。具体文件路径和配置目录见[目标机读取逻辑](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/engine/history/host-files.ts)。不得从 Git 提交、终端可见文本、相似标题或相同分支推断会话身份。
+
+| 历史范围 | 在「沿海步道 / main」看到的演示记录 | 排除项 |
+| --- | --- | --- |
+| [工作目录](prototype/index.html#homecli-history) | 本机 `/demo/coast` 及 `manual`、`notes` 等子目录 | `/demo/coast-map` 与工作室 Linux 的同名目录 |
+| [项目](prototype/index.html#homecli-project) | 上述内容及同一个 Space 的 `feature/map` 工作树 | 本机 Vault、其他机器 |
+| [整台机器](prototype/index.html#homecli-machine-history) | 本机各 Space 与原目录已解绑的本机记录 | 另一台机器 |
+| [远程主目录](prototype/index.html#homecli-remote) | 工作室 Linux 的 `/demo/coast` | 同路径的本机记录 |
+
+- P4 将项目对应到同一 Space。先匹配目标机器，再按绝对路径的完整片段判断相等或子目录，嵌套绑定优先归到最具体的根。原型只模拟 Linux 目录。跨平台路径、真实授权根与符号链接判断仍属现有宿主职责。
+- [筛选](prototype/index.html#homecli-history-filter)可选择一个或多个 Agent、全选、清空、隐藏空记录、只看固定、按更新或创建时间排序，按日期、项目、目录、Agent 分组或取消分组。[搜索](prototype/index.html#homecli-history-search)覆盖标题、原生 ID、路径、分支、模型与对话示例。固定项置顶。输入变化重置页窗。无匹配可清空筛选，空工作区可新建。每次先取 12 条再逐页追加。
+- 刷新历史重新整理所选来源。本机默认目录保留一条首次刷新后可见的外部 Codex 样例，以原生记录为单位显示，不重复生成。原型只操作内存，刷新浏览器会丢弃本页新增记录。正式产品的历史刷新不得创建任何会话或新资料。
+- [详情](prototype/index.html#homecli-history-detail)列出目标机、目录、分支、模型、消息数、完整首条指令与最近三条后续事件，允许展开、复制、固定和查看原始记录。菜单还能复制 ID、日志路径和恢复命令，定位模拟日志或打开原目录。文件和 [Git 提交](prototype/index.html#homecli-commits)、[变更](prototype/index.html#homecli-changes)及[审阅](prototype/index.html#homecli-review)各自保留入口。
+
+### J10.4　恢复与分支
+
+1. [正在运行](prototype/index.html#homecli-live)优先定位到原窗格。已收起则恢复视图，不重复启动。不在已有活动会话上直接创建历史分支。产品若无法判断是否运行，需提示先核对会话列表。
+2. 已结束且可用时，[在原目录恢复](prototype/index.html#homecli-resume)展示原机器、目录、ID 和打开位置。确认后使用同一原生 ID 和原上下文追加消息。拖动记录到终端的边缘预选方向，投到中心或标签栏预选新标签。跨工作目录先展示实际目标，取消不改变当前视图。
+3. [分支为新会话](prototype/index.html#homecli-fork)复制当前已知对话至独立 ID，保留来源关联。新消息仅写入新分支。Codex 与 Claude Code 以原会话 ID 恢复，Pi 使用来源文件，本机 Pi 分支使用所属检出根。Antigravity 只开放恢复。生产路径以[来源与能力核对](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/homecli/src/engine/history/history-capabilities.ts)为准。
+4. [部分内容可读](prototype/index.html#homecli-partial)与[来源文件缺失](prototype/index.html#homecli-missing)分别显示。前者只影响可读范围，能否启动另看来源和能力。后者提供已索引内容与可复制的指令，阻止虚假的恢复。来源变化、目标离线、重复活动、权限不足和工具缺失均不得转为本机启动。
+
+**定位**　[页面装配](prototype/js/plugins/homecli.js)与[模块目录](prototype/js/plugins/homecli/)分别负责导航、模型、启动器、终端、分屏、会话浏览、历史和文件。`hc.listFor`、`hc.reopen`、`hc.restoreAll` 与 `hc.consoleBody` 对应上述主要流程。原型不启动实际 Shell、Core 或模型。布局见[设计细则](design.md)。
+
+## J11　远程连接
+
+**入口**　[主机](prototype/index.html#ssh)、[新建](prototype/index.html#ssh-create)、[连接](prototype/index.html#ssh-trust)、[传输](prototype/index.html#ssh-transfer)。对应 C03–C04。UI 查 `P/ssh/{HostSidebar,HostOverview,HostEditorDialog,HostKeyDialog,ConnectionWorkspace,FileWorkspace,ForwardingPanel}.tsx`。P4 对应文件为[ssh.js](prototype/js/plugins/ssh.js)、[workspaces.css](prototype/css/workspaces.css)，定位到 `pages.ssh`、`editHost`、`actions.connect`、`sshSettings` 与 `.facts`。
+
+1. 快速连接、新建、编辑、分组与查找各自保留。当前对象切换后地址、用户、版本、凭据状态、路由、规则与最近会话一起更新。禁止将实际秘密以普通文本写入测量资料。
+2. 首次连接进入原始主机确认。显示对象和指纹，拒绝返回，确认仅对页面内的模拟主机生效。实际会话打开后保留断开、重连、终端工具、监控、文件管理、传输中心及原有工作区菜单。
+3. SFTP、路由、规则与传输是不同对象。按原流程选择或取消，失败保持可辨的来源、目标与重试。主机配置、授权与访问状态由真实宿主决定，演示不承诺真实网络连通。
+
+## J12　自动化
+
+**入口**　[计划](prototype/index.html#automations)、[详情](prototype/index.html#automations-detail)、[触发记录](prototype/index.html#automations-history)、[运行结果](prototype/index.html#automations-results)。对应 C05–C06。UI 查 `P/automations/{AutomationsModule,NewPlanDialog,OccurrenceHistory,RunsPanel}.tsx`。P4 对应文件为[automations.js](prototype/js/plugins/automations.js)、[shell.css](prototype/css/shell.css)，定位到 `pages.automations`、`actions.jobNew`、`actions.runJob` 及 `.table-wrap`。
+
+- 计划支持搜索、筛选、选择行、列宽调整、更多与新建。保留动作来源、范围、触发方式、下次时间、启用与暂停语义。任务来源计划使用原有任务跳转。
+- 新建时按所选动作展示参数与校验。取消不创建。全局暂停、单条暂停、执行一次和删除遵循原确认。打开全局暂停弹窗并取消，状态不能改变。
+- 通过详情查看触发记录，再打开执行结果。核对计划、触发记录、结果三者的对应关系、筛选、分页、失败说明与重试。没有执行记录时显示真实空态。
+
+## J13　插件中心与网关
+
+**入口**　[插件](prototype/index.html#plugins)、[运行时](prototype/index.html#plugins-runtime)、[网关](prototype/index.html#gateway)、[端口](prototype/index.html#gateway-config)。对应 C07–C10。UI 查 `W/plugins/{PluginCenterModule,DiscoverPanel}.tsx`、`W/gateway/{GatewayModule,ToolPolicyCatalog,McpSourcesPanel,SshHostGrants}.tsx`。P4 对应文件为[plugin-center.js](prototype/js/plugins/plugin-center.js)、[gateway.js](prototype/js/plugins/gateway.js)、[shell.css](prototype/css/shell.css)，定位到 `pages.plugins`、`pages.gateway`、`pluginDetails`、`actions.mcp` 与 `.setting`。
+
+| 对象 | 操作 | 结果边界 |
+| --- | --- | --- |
+| 已安装扩展 | 切换内置与外部，搜索、按启停过滤、选择插件、固定卡片、刷新 | 分清期望状态和运行结果。权限、原因、版本与来源可读。停用后对应卡片按现有不可用状态呈现 |
+| 发现、运行时、权限与依赖 | 浏览本地结果、查看依赖和授权、执行原有允许动作 | 无外网或无可用来源时返回说明。不要模拟真实安装成功。切换资料库覆盖与恢复默认显示作用范围 |
+| MCP 本机入口 | 启停、配置端口、复制配置、管理所属插件 | 真实可用性决定是否可点。状态未就绪不发放可用凭据。未启用外部来源的错误与重试保留 |
+| 能力目录 | 切换 Tools、Resources、Templates、Prompts。筛选来源和状态、选择、打开更多和检查授权 | 记录可用数、匹配数和当前范围。批量授权、导入、导出和开发者测试台保持各自校验、确认及故障结果 |
+| CLI、服务端、桌面宿主 | 选择正确的作用域、查看设置和授权 | 只能看到当前连接允许的能力。取消配置不会更改宿主状态，离线不声称已连通 |
+
+## J14　保险箱、条目、账号与访问记录
+
+**入口**　[初设](prototype/index.html#safe)、[多账号](prototype/index.html#safe-multi)、[一次录入两个账号](prototype/index.html#safe-batch)、[编辑账号](prototype/index.html#safe-account-edit)、[管理标签](prototype/index.html#safe-tags)、[访问记录](prototype/index.html#safe-logs)。对应 C11、E01 和 E02。
+
+**依据**　[PersonalWorkspace](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/safe/src/ui/PersonalWorkspace.tsx)定义两层选择和检索，[EntryEditor](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/safe/src/ui/EntryEditor.tsx)定义创建与编辑边界，[SafeTags](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/safe/src/ui/SafeTags.tsx)与[条目引擎](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/safe/src/engine/personal.ts)管理标签和账号。[SafeModule](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/safe/src/ui/SafeModule.tsx)及[锁定策略](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/safe/src/engine/safe.ts)继续控制真实会话。P4 入口为 [safe.js](prototype/js/plugins/safe.js) 和 [safe.css](prototype/css/safe.css)，关键定位为 `renderEntries`、`renderDetail`、`actions.safeEntry`、`actions.svAccountForm`、`lockVault`。
+
+### J14.1　字段和保存
+
+| 操作 | 允许修改 | 保存与取消 |
+| --- | --- | --- |
+| [新建条目](prototype/index.html#safe-new) | 条目名称、网址、多个标签。首个账号必填，可追加多组账号资料 | 每组账号名不能为空，邮箱按类型校验。至少保留一行，新增后聚焦新账号，移除后聚焦相邻账号。一次保存所有有效行 |
+| [编辑条目](prototype/index.html#safe-entry-edit) | 名称、可选网址、标签 | 可补 https 协议，只接受有效 HTTP 或 HTTPS 网址。保存后更新条目摘要，不覆盖任何账号 |
+| [新增账号](prototype/index.html#safe-account-new) | 账号、密码、手机号、邮箱和备注 | 只追加到选中条目。保存后选中新账号，其他账号资料与密码可见性保持独立 |
+| [编辑账号](prototype/index.html#safe-account-edit) | 当前账号五个字段 | 不预填旧密码。留空保留，输入新值替换，显式「清空密码」后输入框停用。取消清空后仍需主动输入才能替换 |
+| 删除账号与[最后一个账号](prototype/index.html#safe-last-account) | 只操作确认页指明的对象 | 多个账号时仅删除目标，选择相邻项。最后一个账号先说明约束，再经删除整个条目的独立确认。任一步取消保持原条目 |
+| [标签管理](prototype/index.html#safe-tags) | 新增、重命名、蓝绿橙紫四色和删除 | 新建条目内可以新增并选中标签，重名可选用现有项。管理页删除说明受影响条目数，只解除关联，保留条目和账号 |
+
+取消或离开已修改表单时保留「继续编辑」或「放弃」路径。输入错误定位原字段。实际锁定会关闭当前凭据表单。演示不使用真实账户，不写入磁盘。
+
+### J14.2　选择、检索和遮蔽
+
+1. 未初始化时先阅读警告，输入至少 10 个字符的演示主密码、二次确认和知情勾选。也可在尚未创建时选择「打开多账号示例」。已锁定的资料不因场景跳转自动解锁。
+2. 选择「地图印刷」同时看到条目网址、两个标签和三个账号。切换到「林可 · 校对」只改变账号详情。切换到「张三 · 交付」时密码标注未填写，没有无效的显示或复制按钮。账号值、网址、电话、邮箱及备注按字段复制。
+3. 输入「旧码头」[按备注命中](prototype/index.html#safe-search)第二个账号。搜索包含名称、网址、标签、账号名、手机号、邮箱和备注，排除密码。多个标签采用交集，「无标签」与具体标签互斥，筛掉选中项时关闭旧详情。
+4. [窄屏条目下的账号](prototype/index.html#phone-safe-accounts)进入[账号详情](prototype/index.html#phone-safe-detail)后，逐层返回，焦点依次回到原账号和原条目。切换账号、条目、标签、页签、显示对话框、隐藏页面或离开模块时收起明文。锁定清空选中对象与检索词。访问记录显示时间和动作，不写入口令或复制值。
+5. 手动锁定、闲置自动锁定（1、5、15、30 分钟，默认 5 分钟）与离开时锁定分开。连续三次错误触发本页 10 秒演示冷却。修改主密码先核对原值。实际产品保留锁定、会话代际、权限、密钥保护、剪贴板清理与冷却规则。浏览器样例不提供加密或安全保证。
+
+## J15　版本、Git 和同步
+
+**入口**　[版本](prototype/index.html#versioning)、[对比](prototype/index.html#versioning-diff)、[Git](prototype/index.html#versioning-git)、[同步](prototype/index.html#versioning-sync)。对应 C12–C13。UI 查 `P/versioning/VersioningModule.tsx` 和 `sync/`。P4 对应文件为[versioning.js](prototype/js/plugins/versioning.js)、[widgets.js](prototype/js/core/widgets.js)、[workspaces.css](prototype/css/workspaces.css)，定位到 `pages.versioning`、`addVersion`、`actions.restoreVersion` 与 `.diff`。
+
+- 选择文件、填版本名、保存。只有对象和名称满足前置条件才允许提交。新快照出现在该文件历史里，切换与当前或前版比较。没有可比版本的动作禁用。
+- 选择历史后“编辑当前文件”应跳回当前文件，不误把旧正文写回。恢复动作保留预览、确认和原有保护。长文件名与比较动作不能挤压到不可读。
+- P4 的 Git 面板只改变演示列表。后续验收使用独立测试仓库。保留筛选、文件差异、暂存、历史和分支语义。同步对象、认证与配置的失败提示来自真实服务。严禁用原型改动开发仓库或向真实远端推送。
+
+## J16　健康和设置
+
+**入口**　[系统状态](prototype/index.html#health)、[事件日志](prototype/index.html#health-logs)、[通知](prototype/index.html#health-notifications)、[外观](prototype/index.html#settings)。对应 C14–C16。UI 查 `W/health/HealthModule.tsx`、`W/settings/{SettingsModule,AppearancePage,HostAccessPage,StoragePage}.tsx` 和各插件设置页。P4 对应文件为[health.js](prototype/js/plugins/health.js)、[settings.js](prototype/js/plugins/settings.js)、[workspaces.css](prototype/css/workspaces.css)，定位到 `pages.health`、`actions.healthRun`、`settingsContent`、`appearance` 和 `.theme-card`。
+
+- 初次进入未检查，点击运行变为实际检查中，结束显示整体结论和逐项结果。取消不能使之前结果继续冒充有效。失败可再试。日志、通知和导出保留现有筛选、详情、定位和文件选择。
+- 外观页依次验证四个主题、跟随系统、浅色、深色、默认、紧凑、触摸、字号、动效和侧栏宽度。切换后其他页面、弹窗、菜单、日历及输入焦点同步。恢复默认使用原设置动作。
+- 同一位置应能进入当前资料库、编辑器、日期与时间、快捷键、网页与远程访问、数据与存储、关于、保险箱、版本与同步、SSH 设置、智能体及自动化。对应的变更即刻或显式保存沿用各自原行为。禁用或宿主不提供的页面依原描述符处理。
+
+## J17　网页端、触屏与窗口变化
+
+**入口**　[网页](prototype/index.html#web)、[网页任务](prototype/index.html#web-tasks)、[手机](prototype/index.html#phone-390)、[窄屏](prototype/index.html#phone-320)、[导航抽屉](prototype/index.html#phone-drawer)。对应 D01、D02、D04。P4 对应文件为[scenes.js](prototype/js/review/scenes.js)、[shell.js](prototype/js/core/shell.js)、[layers.css](prototype/css/layers.css)、[modules.css](prototype/css/modules.css)，定位到 `showScene`、`setLook`、`resizeShell`、`.dialog-drawer` 和 `.details-grid`。
+
+- P4 提供同一页面的桌面、网页和触摸视图，共享模拟记录。以下跨端要求留给产品验收。通过网页宿主创建本地连接。登录后同一份资料在桌面与网页可见。网页修改任务，桌面应能重新读到。无权限或已失效的会话不得出现虚构内容。桌面专属入口依当前宿主描述符登记与否和权限判断呈现。
+- 触屏打开导航，应能辨认当前模块。依次切换各可用模块，核对标题、关键动作、滚动到底、二级导航、详情与返回。在 [任务详情](prototype/index.html#phone-task-detail) 修改时，屏幕键盘不能挡住最后一个必填项。关闭详情后仍能看见原列表。
+- 内容宽度变化时，不改变已输入的表单、选择、草稿或页签。优先让说明换行、把次要操作排到下一行、把主从栏收进抽屉。卡片与专用表格依内部容器宽度判断。有意的时间轴、正文代码、数据表、横向标签可以在自己的范围滚动，不得带动整个页面横滚。
+- 桌面缩窄到 [820](prototype/index.html#window-820)、[800](prototype/index.html#window-800) 核对状态操作和导航的切换。再放回 1440 检查页签、列表、分隔条与工作台读序。触摸密度和粗指针均需核对实际点击范围。保留键盘等价路径，不依赖仅在悬停后出现的操作。
+- 浏览器模拟触屏不等于真机。移动系统键盘、旋转、安全区、滚动回弹、双指缩放和系统返回的验收留到真实设备。
+
+## J18　键盘、焦点、文字和状态可辨性
+
+**入口**　[命令面板](prototype/index.html#home-command)、[工作台编辑](prototype/index.html#home-edit)、[暗色](prototype/index.html#theme-claude-dark)、[紧凑](prototype/index.html#density-compact)、[触摸](prototype/index.html#density-touch)。对应 A03–A11、B01–B11、D02–D06。P4 对应文件为[layers.js](prototype/js/core/layers.js)、[layers.css](prototype/css/layers.css)、[tokens.css](prototype/css/tokens.css)，定位到 `modal`、`dismiss`、`closeMenu`、`restoreTrigger`、`.dialog-footer` 和 `:focus-visible`。
+
+| 场景 | 操作 | 判定 |
+| --- | --- | --- |
+| 打开一层或多层浮层 | 依次使用 Tab、Shift + Tab、上下键、Enter、Esc 和外点 | 仅最上层按自身语义接收操作。退出后回到仍存在的触发器，触发器消失时落到可继续工作的位置。不能跳到被遮挡内容 |
+| 键盘操作列表 | 切换标签、定位选中项、开详情、返回、继续向下 | 焦点与选中状态分别可见。离屏项滚入视口，焦点环不被吸顶栏、遮罩或底部按钮盖住 |
+| 编辑和输入法 | 在任务标题、搜索和多行输入里输入中文，组合期间按回车或逃逸键 | 输入尚在组合时不抢先提交或关闭。未命中评审快捷键时不改变产品键盘行为。保留原有撤销、重做、粘贴和快捷命令 |
+| 长内容 | 用长中文、英文路径、正负金额、跨时区日期及多行校验信息 | 优先保留动作、状态与单位。被截断的身份、路径和名称在详情或完整文本提示中可读。不可把必要说明只放在鼠标悬停处 |
+| 视觉信号 | 逐个看正常、悬停、聚焦、选中、按下、忙碌、禁用、错误 | 选中、完成和失败不能只以颜色表达。控件的语义、可访问名称与状态仍指向对应对象。焦点外沿与内容不重叠 |
+| 主题和偏好 | 四主题浅暗、系统跟随、减少动效、字号放大、触摸与缩窄分别操作 | 主题切换同时作用于页面和浮层。减少动效不延迟业务状态。窄窗无静默丢失的字段或主按钮 |
+| 视觉与命中 | 对照 DOM 外框、实际命中区域与键盘激活结果 | 矢量图形、复选圆点和分隔细线可以小于外层按钮。普通鼠标动作目标以不小于 24 × 24 为准，触摸优先 44 × 44。内联文本、原生控件和例外按实际上下文单列检查 |
+
+普通信息文字对背景目标至少 4.5∶1，大字和识别交互必需的非文字信息至少 3∶1。分别检查浅暗色、选中和悬停时的最终合成色。装饰线与禁用状态单独判断。有关 WCAG 2.2 的适用条件和例外见[依据](reuse.md)。单项通过不代表整个应用符合某个无障碍等级。
+
+## J19　像素一致与功能保全
+
+**入口**　[页面索引](screens.md)、[逐项量尺](prototype/index.html#home)、[量尺](prototype/index.html)、[布局常量](design.md)。对应所有 A–D 条目。P4 对应文件为[tools.js](prototype/js/review/tools.js)、[shell.js](prototype/js/core/shell.js)、[tokens.css](prototype/css/tokens.css)、[home.css](prototype/css/home.css)，定位到 `measure`、`setLook`、`.widget` 及 `.btn`。
+
+1. 固定源码、字体、视口、数据、缩放、主题、密度、语言、操作路径及当前滚动位置。使用同一视口逐项测量原产品与已认可的设计。P4 内的对照只显示主要尺寸变化。可变时钟、计时、端口及加载中数据单独识别。内容发生变化时单列差异。
+2. 分别读取视口坐标、外框宽高、圆角、左右内距、相邻间距、字体、字重、行高、图标尺寸和实际命中边界。对话框、菜单、打开后的抽屉和首级页面同等核对。不能只看整体缩略图。
+3. 逐项比对产品基线与 P4 的可用操作。对被折行、弹窗遮挡、虚拟化、移入菜单、因触屏或权限变化而消失的项，必须注明继续到达它的方式。名称数量相等不代表点击正确。先输入、点击、保存，再从列表或另一个入口读取结果，随后检查撤销、取消或恢复。
+4. 未来产品和用户实际确认的设计 在相同条件下按 1∶1 对齐。整数控制尺寸相等，小数布局允许浏览器的一次像素栅格舍入。颜色、字号、选中图形、曲线和点击区域使用实际值。差异按具体控件归因，不以大面积空白稀释局部偏差。不得以改基准图、缩放整页、删除按钮或跳过错误通过核验。
+5. P4 的对照、量尺、示例资料与模拟状态属于评审工具。实施不能把这些工具、隔离开关或假数据带入用户工作区。确认以用户亲自操作的版本为准，后续引用见[确认记录](prototype-review.md)。
+
+## J20　保留业务约束和提交边界
+
+- 不改变持久化格式、权限模型、工作台组件定义、模块安装状态、打开资料库的约束、文件读取和撤销逻辑。不能为展示而放宽授权，不能把外部失败改写成成功。新增视觉或交互缺陷要修订原型并复查。基线已有的业务偏差应有独立记录和复现路径。
+- 预览期间可在页面内对模拟条目增删改查。重置或刷新清空模拟数据，文件导出和剪贴板内容由用户管理。不可在本原型中使用真实秘密。
+- 本轮无正式产品提交、无部署与发布。待用户确认后，实际开发需重新核对当时产品最新代码和本记录的变化范围。未发布阶段直接替换旧定义并删除冗余，同步调用方和文档，无双套路径。未来验证范围依[拟议实施顺序](plan.md)和项目规则执行。本记录不代替产品回归。

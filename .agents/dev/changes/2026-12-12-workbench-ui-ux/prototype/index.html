@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light" data-density="default">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src data:; img-src 'self' file: data: blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+    <title>Huhu · 工作台</title>
+    <script src="js/boot.js"></script>
+    <link rel="icon" href="assets/huhu.svg">
+    <link rel="stylesheet" href="assets/inter.css">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/startup.css">
+    <link rel="stylesheet" href="css/shell.css">
+    <link rel="stylesheet" href="css/layers.css">
+    <link rel="stylesheet" href="css/home.css">
+    <link rel="stylesheet" href="css/modules.css">
+    <link rel="stylesheet" href="css/workspaces.css">
+    <link rel="stylesheet" href="css/safe.css">
+    <link rel="stylesheet" href="css/homecli.css">
+    <link rel="stylesheet" href="css/terminal.css">
+    <link rel="stylesheet" href="css/history.css">
+
+    <!-- 使用按顺序执行的普通脚本，可从磁盘直接打开。 -->
+    <script defer src="js/icons.js"></script>
+    <script defer src="js/core/state.js"></script>
+    <script defer src="js/core/controls.js"></script>
+    <script defer src="js/core/layers.js"></script>
+    <script defer src="js/core/widgets.js"></script>
+    <script defer src="js/core/shell.js"></script>
+    <script defer src="js/core/commands.js"></script>
+
+    <script defer src="js/workbench/cards.js"></script>
+    <script defer src="js/workbench/layout.js"></script>
+    <script defer src="js/plugins/tasks.js"></script>
+    <script defer src="js/plugins/inbox.js"></script>
+    <script defer src="js/plugins/notes.js"></script>
+    <script defer src="js/plugins/ledger.js"></script>
+    <script defer src="js/plugins/mail.js"></script>
+    <script defer src="js/plugins/homecli/model.js"></script>
+    <script defer src="js/plugins/homecli/spaces.js"></script>
+    <script defer src="js/plugins/homecli/agents.js"></script>
+    <script defer src="js/plugins/homecli/launch.js"></script>
+    <script defer src="js/plugins/homecli/terminal.js"></script>
+    <script defer src="js/plugins/homecli/panes.js"></script>
+    <script defer src="js/plugins/homecli/history.js"></script>
+    <script defer src="js/plugins/homecli/files.js"></script>
+    <script defer src="js/plugins/homecli.js"></script>
+    <script defer src="js/plugins/ssh.js"></script>
+    <script defer src="js/plugins/automations.js"></script>
+    <script defer src="js/plugins/plugin-center.js"></script>
+    <script defer src="js/plugins/gateway.js"></script>
+    <script defer src="js/plugins/safe.js"></script>
+    <script defer src="js/plugins/versioning.js"></script>
+    <script defer src="js/plugins/health.js"></script>
+    <script defer src="js/plugins/settings.js"></script>
+
+    <script defer src="js/review/catalog.js"></script>
+    <script defer src="js/review/scenes.js"></script>
+    <script defer src="js/review/tools.js"></script>
+  </head>
+  <body>
+    <section id="startup" aria-labelledby="startup-title">
+      <h1 id="startup-title">Huhu 工作台</h1>
+      <p role="status">正在加载本地原型…</p>
+      <small>如果此页一直停留在这里，请用浏览器打开原型目录中的 index.html，并保留同级的 css、js 和 assets 文件夹。</small>
+      <noscript>此预览环境未运行 JavaScript。请在浏览器中直接打开本地入口。</noscript>
+      <button type="button" class="btn primary" hidden>重新加载</button>
+    </section>
+    <div id="canvas">
+      <div id="sizeBar" hidden></div>
+      <div id="device">
+        <div id="prototype-app"></div>
+        <div id="feedback" aria-live="polite" aria-atomic="true"></div>
+        <div class="sr-only" role="status" id="announce"></div>
+      </div>
+    </div>
+    <div id="meter" aria-hidden="true" hidden></div>
+  </body>
+</html>

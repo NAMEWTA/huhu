@@ -1,0 +1,320 @@
+/* 原生对话框保持焦点边界。窄屏菜单与面板仍位于模拟视口内。 */
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: var(--width, 480px);
+  max-width: calc(var(--vw) - 28px);
+  max-height: calc(var(--vh) - 32px);
+  padding: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--elev);
+  box-shadow: var(--shadow);
+  margin: auto;
+  top: var(--inset);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: rise var(--anim);
+}
+dialog::backdrop {
+  background: var(--dim);
+}
+dialog.dialog-drawer {
+  left: calc((100% - var(--vw)) / 2);
+  top: calc((100% - var(--vh) + var(--inset)) / 2);
+  bottom: auto;
+  right: auto;
+  margin: 0;
+  height: var(--vh);
+  max-height: var(--vh);
+  border-radius: 0 13px 13px 0;
+  width: min(332px, calc(var(--vw) - 32px));
+  animation: slide var(--anim);
+}
+dialog.dialog-drawer .dialog-body {
+  padding: 10px;
+}
+.dialog-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 17px 12px 20px;
+  border-bottom: 1px solid var(--hair);
+  flex: none;
+}
+.dialog-title h2 {
+  flex: 1;
+  font-size: max(16px, calc(var(--fz) + 2px));
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.dialog-body {
+  padding: 15px 20px 18px;
+  overflow: auto;
+  min-height: 0;
+  scroll-padding-block: 10px;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.dialog-body > p {
+  line-height: 1.7;
+}
+.dialog-footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 20px;
+  border-top: 1px solid var(--hair);
+  background: var(--chrome);
+}
+.dialog-footer:empty,
+.dialog-error:empty {
+  display: none;
+}
+.dialog-error {
+  font-size: var(--small);
+  color: var(--danger);
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+}
+button.submit {
+  flex: none;
+}
+.menu {
+  position: fixed;
+  inset: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--elev);
+  color: var(--text);
+  padding: 5px;
+  max-width: calc(var(--vw) - 16px);
+  width: 224px;
+  z-index: 801;
+  margin: 0;
+  box-shadow: var(--floating);
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: calc(var(--vh) - 18px);
+  font-size: var(--small);
+}
+.menu > .meta,
+.menu .caption {
+  display: block;
+  padding: 6px 9px;
+}
+.menuitem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 6px;
+  min-height: max(32px, var(--row));
+  padding: 5px 9px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.menuitem > .icon {
+  width: 15px;
+  height: 15px;
+}
+.menuitem > small {
+  margin-left: auto;
+}
+.menuitem:focus-visible {
+  outline-offset: -1px;
+}
+.menu .menuitem.danger:hover {
+  color: var(--danger);
+  background: var(--redbg);
+}
+.drawer-links {
+  display: grid;
+  gap: 3px;
+}
+.drawer-links .pick {
+  padding-inline: 12px;
+}
+.drawer-links .pick .icon {
+  width: 17px;
+  height: 17px;
+}
+.review-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.review-toolbar select {
+  width: auto;
+  flex: 1;
+  min-width: 115px;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 185px) 1fr;
+  gap: 12px;
+  min-height: 0;
+  height: clamp(170px, calc(var(--vh) - 295px), 430px);
+  flex-shrink: 0;
+}
+.review-grid > nav {
+  padding-right: 8px;
+  border-right: 1px solid var(--line);
+}
+.review-grid .results {
+  padding: 3px 4px;
+}
+.review-grid .line {
+  line-height: 1.5;
+}
+.review-grid .line small {
+  font-size: var(--meta);
+}
+.dialog-catalog .dialog-body,
+.dialog-guide .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dialog-guide .dialog-body {
+  padding-bottom: 10px;
+}
+.dialog-guide .dialog-footer {
+  justify-content: space-between;
+  gap: 4px;
+}
+.result-list {
+  padding: 2px;
+  max-height: min(420px, 48vh);
+  overflow: auto;
+}
+.result-list .pick {
+  min-height: max(39px, var(--row));
+}
+.result-list .pick:focus-visible {
+  outline-offset: -2px;
+}
+.tour-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.tour-icon .icon {
+  width: 29px;
+  height: 29px;
+}
+.tour-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--chrome);
+  border-radius: var(--card);
+  padding: 26px;
+  margin: 0 auto;
+}
+.tour-dot {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.tour-dot .dot {
+  color: var(--edge);
+}
+.tour-dot.on .dot {
+  width: 16px;
+  border-radius: 6px;
+  color: var(--accent);
+}
+body[data-phone='true'] dialog {
+  max-width: calc(var(--vw) - 16px);
+  max-height: calc(var(--vh) - 16px);
+}
+body[data-phone='true'] .dialog-drawer {
+  max-height: var(--vh);
+}
+body[data-phone='true'] :is(.dialog-title, .dialog-footer, .dialog-body) {
+  padding: 10px 13px;
+}
+body[data-phone='true'] :is(.two, .three, .formgrid) {
+  grid-template-columns: 1fr;
+}
+body[data-phone='true'] .review-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: calc(var(--vh) - 296px);
+  min-height: 170px;
+  flex-shrink: 0;
+}
+body[data-phone='true'] .review-grid nav {
+  display: flex;
+  overflow-x: auto;
+  border: 0;
+  padding: 3px;
+  flex: none;
+}
+body[data-phone='true'] .review-grid nav .pick {
+  width: auto;
+}
+body[data-phone='true'] .review-grid .results {
+  flex: 1;
+}
+body[data-phone='true'] .review-grid .results a {
+  padding-inline: 6px;
+}
+body[data-phone='true'] .dialog-guide .dialog-footer small {
+  display: none;
+}
+body[data-phone='true'] .dialog-footer .btn {
+  white-space: normal;
+}
+body[data-phone='true'] .review-grid .results .line {
+  display: flex;
+  flex-wrap: wrap;
+}
+body[data-phone='true'] .review-grid .results .line .trunc {
+  white-space: normal;
+}
+
+.review-shortcuts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px;
+  margin: 0 0 8px;
+  border-radius: 9px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+}
+.review-shortcuts strong {
+  font-size: var(--meta);
+  font-weight: 550;
+  color: var(--accent);
+  margin-inline: 3px 6px;
+}
+.review-shortcuts .btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+body[data-phone='true'] .review-shortcuts strong {
+  width: 100%;
+}

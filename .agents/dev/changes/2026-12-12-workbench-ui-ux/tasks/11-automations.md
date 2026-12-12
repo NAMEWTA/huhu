@@ -1,0 +1,25 @@
+# 11　按计划追溯触发和结果
+
+**待确认，未实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J12 · C05、C06、[设计细则](../design.md)和[项目约束](../plan.md)。仅在[用户确认](../prototype-review.md)覆盖本项所需的页面及状态后实施。
+
+从计划目录到表单、启停、触发记录和运行结果，始终能辨认操作对象与结果。
+
+## 开工条件和范围
+
+- 直接依赖[01](01-controls.md) 的公共控件、表面、字级和密度定义，供本页实际布局。
+- 负责自动化目录、过滤、批量操作、编辑与记录。不改调度时区、权限、运行器和虚拟表格的索引。
+- 现有入口以 4b3e1ad5c 为查询起点，实施时复核最新代码。[plugins/automations/src/ui](../../../../../plugins/automations/src/ui)
+
+## 体验基准
+
+按 [P4 资源版本与确认范围](../prototype-review.md)打开 [automations](../prototype/index.html#automations)、[automations-detail](../prototype/index.html#automations-detail)、[automations-history](../prototype/index.html#automations-history)、[automations-results](../prototype/index.html#automations-results)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+
+对应文件为[automations.js](../prototype/js/plugins/automations.js)、[shell.css](../prototype/css/shell.css)，定位到 `pages.automations`、`actions.jobNew`、`actions.runJob` 及 `.table-wrap`。正式产品功能的完整边界仍依规格验收。
+
+## 验收
+
+- [ ] 在受控计划上改筛选和排序，打开详情后核对触发方式与计划。暂停、恢复后列表状态与详情一致。
+- [ ] 取消确认不会执行。无目标与错误参数可就地修正。仅用无外部副作用的计划验证记录与结果，运行失败不能显示成成功。
+- [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。
+
+现有定向验收入口为 [automations-ux09](../../../../../tests/e2e/workflows/automations-ux09.spec.ts)、[automation-workbench-actions](../../../../../tests/e2e/workflows/automation-workbench-actions.spec.ts)、[automation-forms](../../../../../tests/e2e/workflows/automation-forms.spec.ts)。按[执行边界](../plan.md)选择相关用例，缺少的行为检查在本项补齐。

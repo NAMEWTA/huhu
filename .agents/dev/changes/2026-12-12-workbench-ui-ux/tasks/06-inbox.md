@@ -1,0 +1,25 @@
+# 06　按对象处理收件
+
+**待确认，未实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J07 · B06、B07、[设计细则](../design.md)和[项目约束](../plan.md)。仅在[用户确认](../prototype-review.md)覆盖本项所需的页面及状态后实施。
+
+快速收件、搜索、完整编辑及转为不同对象，选中范围和处理结果明确。
+
+## 开工条件和范围
+
+- 直接依赖[01](01-controls.md) 的公共控件、表面、字级和密度定义，供本页实际布局。
+- 负责列表、详情、转换面板及批量工具。转档案、归档、转任务与删除分别保留现有入口和结果语义。
+- 现有入口以 4b3e1ad5c 为查询起点，实施时复核最新代码。[plugins/inbox/src/ui](../../../../../plugins/inbox/src/ui)
+
+## 体验基准
+
+按 [P4 资源版本与确认范围](../prototype-review.md)打开 [inbox](../prototype/index.html#inbox)、[inbox-create](../prototype/index.html#inbox-create)、[inbox-bulk](../prototype/index.html#inbox-bulk)、[inbox-task](../prototype/index.html#inbox-task)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+
+对应文件为[inbox.js](../prototype/js/plugins/inbox.js)、[modules.css](../prototype/css/modules.css)，定位到 `pages.inbox`、`actions.convert`、`archiveMany` 和 `.inbox-detail`。正式产品功能的完整边界仍依规格验收。
+
+## 验收
+
+- [ ] 从一条长记录打开详情，改标题后回列表。筛选两条执行批量动作，核对范围。打开转换检查来源和目标。
+- [ ] 先取消再完成一次转任务，从目标读回，原条目按已有规则更新。必填项不完整、列表为空和窄窗返回仍能继续整理。
+- [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。
+
+现有定向验收入口为 [inbox-ux08](../../../../../tests/e2e/workflows/inbox-ux08.spec.ts)、[inbox-long-list](../../../../../tests/e2e/workflows/inbox-long-list.spec.ts)。按[执行边界](../plan.md)选择相关用例，缺少的行为检查在本项补齐。

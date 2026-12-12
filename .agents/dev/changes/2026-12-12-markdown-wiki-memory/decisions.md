@@ -1,6 +1,6 @@
 # 决策记录
 
-2026-12-12。用户已明确知识库全面删除向量检索、检索与记忆统一到 Markdown Wiki、通过定时自动化整理记忆，并要求核对最新实现后另立 Change。[请求原文](source/request.md)是范围依据。下面将项目约束与本次提出的产品默认值分列，未把设计取舍记成用户签收。
+2026-12-12。用户已明确知识库全面删除向量检索、检索与记忆统一到 Markdown Wiki、通过定时自动化整理记忆，并要求核对最新实现后另立 Change。[请求原文](source/request.md)和[本轮补充](source/follow-up.md)共同确定范围。下面将项目约束与本次提出的产品默认值分列，未把设计取舍记成用户签收。
 
 ## D1 一次替换
 
@@ -32,4 +32,18 @@
 
 同一范围的确切重复可以合并，已过期或被明确替代的结论从活动页及短索引移除。可追溯的修订保留在受控历史，新推断和有争议的替换交所有者审核。自动任务没有永久删除原件、授予权限或执行 Skills 的权力。显式遗忘继续优先于历史、备份、自动化与检索。
 
-沿用 [#29 的记忆边界](../2026-12-07-issue-29-personal-bot-pi-native/tasks/08-automations-and-memory.md)为 Bot 留出独立范围和候选审核，当前 Change 不实施 Bot。普通 Vault 搜索的性能工作归 [#30](../2026-12-08-whole-system-performance/tasks/02-scoped-search.md)，本次不改变其业务语义。
+#29 的 [Bot 私人记忆](../2026-12-07-issue-29-personal-bot-pi-native/tasks/14-private-memory.md)独立于 Notes。[Bot 查 Wiki](../2026-12-07-issue-29-personal-bot-pi-native/tasks/18-wiki-access.md)可消费本案受限工具，只查不登记引用。本次不实施 Bot。普通 Vault 搜索的性能工作归 [#30](../2026-12-08-whole-system-performance/tasks/02-scoped-search.md)，本次不改变其业务语义。
+
+## D6 保留加速索引，区分三种用途
+
+[本轮要求](source/follow-up.md)希望保留索引加速，并用 Markdown 管理长期知识。[现状核查](review.md)没有证据将 Circle Line 指定为某种数据库或依赖。按现有实现保留通用 SQLite FTS5、BM25、文件树、标签、双链与受限语料评分。Wiki 和记忆复用同一套词法实现，保留知识专用分词。向量调用和插件仍按首次要求完整删除。
+
+- `_index.md` 和 `MEMORY.md` 分别服务浏览和启动，二者缺失或被截短不能让正文消失。
+- 可重建的查询索引只提供候选和排序。按可见修订复用，不能从缓存发正文、授权或恢复已删除内容。沿用发布通知与文件观察，不新增数据库服务或另一套扫描器。
+- 身份、接纳、来源、修订、授权、墓碑及任务进度继续由宿主治理。删除所有检索缓存后仍可验证同一份知识。
+
+## D7 对外检索和写入分开
+
+采用[工具核查](tools.md)中的能力边界。保留普通文件查找，默认知识查询联合查有效 Wiki 与记忆。显式核对证据用 `knowledge.read`，`knowledge.cite` 作为可选写入单独授权。不得要求只读调用者先获得写权。现有 `knowledge.index.rebuild` 仅重建向量。`knowledge.index.status` 也有文本进度，但它用模型准入范围检查，不能说明知识全文覆盖。随向量移除两项专用工具，文本进度由 `knowledge.describe/search` 按本次可见语料提供。通用索引管理和知识任务的文本阶段保留。
+
+本案建议把不兼容的知识返回契约一次切到 `contractVersion=2`，保留工具名与修订 URI 结构。调用者依赖的集合、路由、核心摘要和命中通道均有变化，沿用 1 会让客户端误读语义。只提供一个版本，直接更新所有消费者。具体调用与代价见[检索设计](design.md)。

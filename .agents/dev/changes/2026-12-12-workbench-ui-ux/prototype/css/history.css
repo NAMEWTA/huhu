@@ -1,0 +1,332 @@
+/* 右栏固定工具和恢复动作，中间列表与原句单独滚动。 */
+.hc-inspect-tabs,
+.hc-history-head,
+.hc-hist-title,
+.hc-meta,
+.hc-source,
+.hc-hist-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.hc-inspect-tabs {
+  flex: none;
+  min-height: calc(var(--h) + 12px);
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  background: var(--chrome);
+}
+.hc-inspect-tabs .tabs {
+  gap: clamp(11px, 5cqw, 22px);
+  align-self: stretch;
+  min-width: 0;
+}
+.hc-inspect-tabs .tabs button {
+  font-size: var(--small);
+}
+.hc-hist-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 9px;
+  padding: 12px 12px 11px;
+  border-bottom: 1px solid var(--line);
+}
+.hc-hist-top h2,
+.hc-history-head h2 {
+  font-size: var(--fz);
+  letter-spacing: -0.2px;
+}
+.hc-hist-top h2 small {
+  font-size: var(--meta);
+  font-weight: 450;
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.hc-hist-top .segment {
+  width: 100%;
+}
+.hc-hist-top .segment button {
+  flex: 1 0 auto;
+  padding: 3px 7px;
+}
+.hc-hist-top .search {
+  flex: 1;
+  background: var(--chrome);
+  min-width: 0;
+}
+.hc-source {
+  font: var(--meta)/1.4 var(--mono);
+  color: var(--muted);
+}
+.hc-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  min-width: 0;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.hc-inspect > .empty {
+  margin: auto;
+}
+.hc-inspect .empty {
+  padding: 22px 14px;
+}
+.hc-hist-section {
+  padding: 3px 6px 0;
+}
+.hc-hist-group {
+  min-height: var(--h);
+  width: 100%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  gap: 5px;
+  color: var(--muted);
+  font-size: var(--meta);
+  font-weight: 510;
+}
+.hc-hist-group:hover,
+.hc-hist-row:hover {
+  background: var(--hover);
+}
+.hc-hist-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 3px;
+  min-width: 0;
+  border-radius: 9px;
+  position: relative;
+}
+.hc-hist-row + .hc-hist-row:before {
+  content: '';
+  height: 1px;
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 0;
+  background: var(--hair);
+}
+.hc-hist-row > button.tool {
+  margin-top: 2px;
+}
+.hc-hist-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px;
+  flex: 1;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.hc-hist-row[draggable='true'] .hc-hist-hit {
+  cursor: grab;
+}
+.hc-hist-row[draggable='true'] .hc-hist-hit:active {
+  cursor: grabbing;
+}
+.hc-hist-title strong {
+  font-size: var(--small);
+  font-weight: 550;
+  letter-spacing: -0.12px;
+  line-height: 1.55;
+}
+.hc-hist-title > .icon {
+  color: var(--accent);
+}
+.hc-hist-excerpt {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--meta);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.hc-meta {
+  font-size: var(--meta);
+  line-height: 1.5;
+  color: var(--faint);
+  gap: 6px;
+}
+.hc-meta > time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.hc-more {
+  display: flex;
+  margin: 8px auto 14px;
+}
+.hc-history-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  flex: none;
+}
+.hc-detail {
+  padding: 14px 15px;
+  font-size: var(--small);
+  line-height: 1.65;
+}
+.hc-detail > * + * {
+  margin-top: 12px;
+}
+.hc-detail .facts {
+  font-size: var(--meta);
+  margin: 13px 0 10px;
+  grid-template-columns: 3.25em minmax(0, 1fr);
+  gap: 6px 9px;
+  line-height: 1.55;
+}
+.hc-detail .facts dd:nth-child(4),
+.hc-detail .facts dd:nth-child(6) {
+  font-family: var(--mono);
+}
+.hc-origin {
+  font-size: var(--meta);
+  overflow-wrap: anywhere;
+}
+.hc-origin .btn {
+  display: inline;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.hc-first,
+.hc-turn {
+  overflow-wrap: anywhere;
+}
+.hc-first {
+  border-radius: 9px;
+  padding: 9px 11px 12px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+}
+.hc-first p,
+.hc-turn p {
+  white-space: pre-wrap;
+  margin-top: 3px;
+}
+.hc-turn > small {
+  font-weight: 550;
+  font-size: var(--meta);
+}
+.hc-turn-ask > small {
+  color: var(--accent);
+}
+.hc-turn-reply > small {
+  color: var(--info);
+}
+.hc-turn-tool {
+  padding-left: 9px;
+  border-left: 2px solid var(--edge);
+  color: var(--muted);
+  font: var(--meta)/1.6 var(--mono);
+}
+.hc-resume {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
+}
+.hc-resume .actions {
+  gap: 6px;
+}
+.hc-resume .btn {
+  flex: 1 0 auto;
+  min-height: var(--h);
+}
+.hc-resume .callout {
+  padding: 7px 9px;
+  font-size: var(--meta);
+}
+.hc-files {
+  padding: 10px;
+}
+.hc-file-nest {
+  padding-left: 12px;
+  margin-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.hc-files .record {
+  padding-inline: 7px;
+}
+.hc-review {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 9px 3px 15px;
+  font-size: var(--small);
+}
+.hc-review .hc-row {
+  justify-content: space-between;
+}
+.hc-review .btn {
+  align-self: flex-start;
+}
+.hc-review + .hc-review {
+  border-top: 1px solid var(--line);
+}
+.hc-log-path,
+.hc-raw {
+  font: var(--meta)/1.65 var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.hc-raw {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+}
+@container inspector (max-width:299px) {
+  .hc-inspect-tabs {
+    padding-inline: 8px;
+  }
+  .hc-inspect-tabs .tabs {
+    gap: 10px;
+  }
+  .hc-hist-top .segment button {
+    padding-inline: 5px;
+  }
+  .hc-resume .btn {
+    padding-inline: 6px;
+  }
+  .hc-resume .btn > .icon {
+    display: none;
+  }
+}
+@container inspector (min-width:470px) {
+  .hc-hist-top,
+  .hc-detail {
+    padding: 15px 20px;
+  }
+  .hc-hist-section {
+    padding-inline: 12px;
+  }
+  .hc-hist-hit {
+    padding: 9px;
+  }
+}
+@media (max-height: 570px) {
+  .hc-inspect {
+    overflow: auto;
+  }
+  .hc-inspect > .hc-scroll {
+    flex: 1 0 160px;
+  }
+  .hc-hist-top {
+    gap: 6px;
+    padding-block: 8px;
+  }
+}
