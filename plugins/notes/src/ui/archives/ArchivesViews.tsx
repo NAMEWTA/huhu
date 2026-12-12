@@ -640,36 +640,29 @@ export function ArchiveView({
       {d.files.length === 0 ? <p className="small muted">{a.noFiles}</p> : null}
       <div className="archive-files" data-testid="archive-files">
         {d.files.map((f) => (
-          <ContentButton key={f.path} variant="row" data-testid="archive-file" onClick={() => (f.kind === "folder" ? onOpenFolder(f.path) : onOpenFile(f.path))}>
-            <span className="notes-link-row">
-              {f.kind === "folder" ? <Folder size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
-              <span>{f.name}</span>
-              <Badge>{f.kind === "note" ? "笔记" : f.kind === "folder" ? "文件夹" : "附件"}</Badge>
-            </span>
-          </ContentButton>
+          <Button key={f.path} variant="ghost" layout="item" icon={f.kind === "folder" ? Folder : FileText} title={f.name} data-testid="archive-file" onClick={() => (f.kind === "folder" ? onOpenFolder(f.path) : onOpenFile(f.path))}>
+            <span>{f.name}</span>
+            <Badge>{f.kind === "note" ? "笔记" : f.kind === "folder" ? "文件夹" : "附件"}</Badge>
+          </Button>
         ))}
       </div>
       <h3>{a.outgoing}</h3>
       {d.outgoing.length === 0 ? <p className="small muted">{a.noOutgoing}</p> : null}
       {d.outgoing.map((l, i) => (
-        <ContentButton key={`${l.target}:${i}`} variant="row" data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
-          <span className="notes-link-row">
-            <ArrowUpRight size={15} aria-hidden />
-            <span>{l.target}</span>
-            {l.exists ? null : <Badge tone="warning">不存在</Badge>}
-          </span>
-        </ContentButton>
+        <Button key={`${l.target}:${i}`} variant="ghost" layout="item" icon={ArrowUpRight} title={l.target} data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
+          <span>{l.target}</span>
+          {l.exists ? null : <Badge tone="warning">不存在</Badge>}
+        </Button>
       ))}
       <h3>{a.backlinks}</h3>
       {d.backlinks.length === 0 ? <p className="small muted">{a.noBacklinks}</p> : null}
       {d.backlinks.map((b) => (
-        <ContentButton key={b.path} variant="row" data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
-          <span className="notes-link-row">
-            <FileText size={15} aria-hidden />
-            <span>{b.title}</span>
-            <small className="muted">{b.path}</small>
+        <Button key={b.path} variant="ghost" layout="preview" icon={FileText} data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
+          <span>
+            <strong>{b.title}</strong>
+            <small>{b.path}</small>
           </span>
-        </ContentButton>
+        </Button>
       ))}
 
       {shownDialog === "rename" ? (

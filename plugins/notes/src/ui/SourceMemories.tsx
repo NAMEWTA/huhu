@@ -45,8 +45,8 @@ export function SourceMemories({ path, open }: { path: string; open(ref: Knowled
           <ul className="notes-kn-source-memories">
             {rows.map((row) => (
               <li key={row.ref}>
-                <Button variant="ghost" aria-label={row.title} onClick={() => open(row.ref)}>
-                  <span>{row.title}</span>
+                <Button variant="ghost" layout="item" title={row.title} aria-label={row.title} onClick={() => open(row.ref)}>
+                  <span className="hu-flex-fill">{row.title}</span>
                   <span aria-hidden>
                     <MemoryTypeBadge item={row} />
                   </span>

@@ -81,7 +81,17 @@ test("E02 活动档案标签 → 档案树；文件标签 → 文件树；展开
     await page.getByTestId("notes-open-archives").click();
     await expect(page.getByTestId("archives-sidebar")).toBeVisible();
     await expect(page.getByTestId("notes-explorer-tree")).toHaveCount(0);
-    await page.getByTestId("archives-tree-toggle").first().click();
+    const toggle = page.getByTestId("archives-tree-toggle").first();
+    await expect(toggle).toHaveAccessibleName("展开 通讯录");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAccessibleName("折叠 通讯录");
+    await expect(page.getByTestId("archives-tree-record")).toHaveCount(2);
+    await toggle.press("Space");
+    await expect(page.getByTestId("archives-tree-record")).toHaveCount(0);
+    await toggle.press("Enter");
+    await expect(page.getByTestId("archives-home")).toBeVisible();
     await expect(page.getByTestId("archives-tree-record")).toHaveCount(2);
 
     // 回到文件标签：文件树恢复且“资料”仍展开

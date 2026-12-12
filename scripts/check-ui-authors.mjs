@@ -9,7 +9,21 @@ import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
 import { okAliases } from "../packages/editor/build/aliases.mjs";
-import { alternatives, sharedControlNames, authoredControls, colorValue, generatedOkStyles, motionProperty, upstreamReplaySources, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
+import {
+  alternatives,
+  sharedControlNames,
+  authoredControls,
+  colorValue,
+  generatedOkStyles,
+  interactionProperty,
+  interactionState,
+  motionProperty,
+  rowContentVariants,
+  upstreamReplaySources,
+  variableNames,
+  visualProperty,
+  visualRole,
+} from "./ui-author-policy.mjs";
 
 const scriptRoot = path.resolve(import.meta.dirname, "..");
 const rendererEntries = ["apps/desktop/src/renderer/main.tsx", "apps/web/src/main.tsx"];
@@ -168,39 +182,115 @@ export function readAuthorSources(root, entries = rendererEntries) {
 const nativeControlTags = new Set(["button", "input", "select", "textarea"]);
 
 function collectRenderedClasses(source, classes, controls) {
-  const localNames = new Set(nativeControlTags);
+  const localNames = new Map();
   for (const statement of source.statements) {
     if (!ts.isImportDeclaration(statement) || !/^@huhu\/ui(?:\/controls)?$/.test(statement.moduleSpecifier.text)) continue;
     const bindings = statement.importClause?.namedBindings;
-    if (!bindings || !ts.isNamedImports(bindings)) continue;
-    for (const binding of bindings.elements) {
-      if (sharedControlNames.has((binding.propertyName ?? binding.name).text)) localNames.add(binding.name.text);
+    if (!bindings || statement.importClause.isTypeOnly) continue;
+    if (ts.isNamespaceImport(bindings)) {
+      for (const name of sharedControlNames) localNames.set(`${bindings.name.text}.${name}`, name);
+    } else {
+      for (const binding of bindings.elements) {
+        const name = (binding.propertyName ?? binding.name).text;
+        if (!binding.isTypeOnly && sharedControlNames.has(name)) localNames.set(binding.name.text, name);
+      }
     }
   }
-  function collect(node, control) {
+  function collect(node, target) {
     if (ts.isConditionalExpression(node)) {
-      collect(node.whenTrue, control);
-      collect(node.whenFalse, control);
+      collect(node.whenTrue, target);
+      collect(node.whenFalse, target);
       return;
     }
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
-      collect(node.right, control);
+      collect(node.right, target);
       return;
     }
     if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       for (const token of node.text.split(/\s+/)) {
         if (/^[A-Za-z_][\w-]*$/.test(token) && !token.endsWith("-")) {
           classes.add(token);
-          if (control) controls.add(token);
+          target?.add(token);
         }
       }
-    } else ts.forEachChild(node, (child) => collect(child, control));
+    } else ts.forEachChild(node, (child) => collect(child, target));
   }
-  function visit(node) {
-    if (ts.isJsxAttribute(node) && ["class", "className"].includes(node.name.getText()) && node.initializer) collect(node.initializer, localNames.has(node.parent.parent.tagName?.getText()));
-    else ts.forEachChild(node, visit);
+  const attribute = (tag, name) => tag.attributes.properties.find((item) => ts.isJsxAttribute(item) && item.name.getText() === name)?.initializer;
+  function attributeText(tag, name) {
+    const value = attribute(tag, name);
+    return value && ts.isJsxExpression(value) ? value.expression?.text : value?.text;
+  }
+  function collectClass(tag, target) {
+    const value = attribute(tag, "className") ?? attribute(tag, "class");
+    if (value) collect(value, target);
+  }
+  function isRowSibling(node) {
+    if (ts.isJsxExpression(node) || ts.isJsxText(node)) return true;
+    const tag = ts.isJsxElement(node) ? node.openingElement : node;
+    if (!ts.isJsxOpeningElement(tag) && !ts.isJsxSelfClosingElement(tag)) return false;
+    const name = tag.tagName.getText();
+    return localNames.has(name) || ["span", "small", "strong", "time"].includes(name);
+  }
+  function collectWrappers(node, fullRow) {
+    // Follow a single action through grouping markup, not through arbitrary page sections.
+    // A row may also have adjacent badges or a separate action (e.g. a context menu).
+    for (let child = node; child.parent; child = child.parent) {
+      const parent = child.parent;
+      if (ts.isJsxExpression(parent) || ts.isParenthesizedExpression(parent) || ts.isConditionalExpression(parent) || ts.isBinaryExpression(parent) || ts.isJsxFragment(parent)) continue;
+      if (!ts.isJsxElement(parent) || !/^[a-z]/.test(parent.openingElement.tagName.getText())) break;
+      const siblings = parent.children.filter((other) => other !== child && !(ts.isJsxText(other) && !other.text.trim()));
+      if (siblings.length && (!fullRow || !siblings.every(isRowSibling))) break;
+      collectClass(parent.openingElement, controls.wrappers);
+      if (siblings.length) break;
+      fullRow = false;
+    }
+  }
+  function visit(node, inside = false) {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = ts.isJsxElement(node) ? node.openingElement : node;
+      const name = tag.tagName.getText();
+      const shared = localNames.get(name);
+      collectClass(tag, shared || nativeControlTags.has(name) ? controls?.direct : inside ? controls?.contents : undefined);
+      if (controls && shared?.endsWith("Button")) {
+        const variant = attributeText(tag, "variant");
+        const row = shared === "ContentButton" && rowContentVariants.has(variant);
+        if (row || shared !== "ContentButton" || !variant || variant === "text") collectWrappers(node, row || attributeText(tag, "layout") === "item");
+        inside = true;
+      }
+    }
+    ts.forEachChild(node, (child) => visit(child, inside));
   }
   visit(source);
+}
+
+// Only the last compound receives the declaration. :has() and :not() qualify
+// that subject, but the selectors inside their arguments do not identify it.
+function isSubject(node) {
+  for (let current = node; current.parent; current = current.parent) {
+    if (current !== node && current.type === "pseudo" && [":not", ":has"].includes(current.value)) return false;
+    if (current.parent.nodes.slice(current.parent.index(current) + 1).some((next) => next.type === "combinator")) return false;
+  }
+  return true;
+}
+
+function paintsActionState({ nodes, targets }, controls) {
+  if (!nodes.some(interactionState)) return false;
+  // An unclassed label can also receive the button's state via a descendant
+  // selector. An adjacent action or a button inside :has() is independent.
+  for (const node of nodes) {
+    if (node.type !== "tag" || node.value !== "button" || node.parent.parent.type !== "root") continue;
+    const after = node.parent.nodes.slice(node.parent.index(node) + 1);
+    const links = after.filter((part) => part.type === "combinator");
+    if (links.length && links.every((link) => link.value === ">" || link.value === " ") && after.some(interactionState)) return true;
+  }
+  if (!controls) return false;
+  const ownState = targets.some(interactionState);
+  return targets.some((node) => {
+    // A shared modifier such as .is-selected does not identify the element that owns it.
+    if (interactionState(node)) return false;
+    if (node.type !== "class" && !(node.type === "attribute" && node.attribute === "class")) return false;
+    return node.value?.split(/\s+/).some((name) => controls.contents.has(name) || (ownState && controls.wrappers.has(name)));
+  });
 }
 
 function cssDiagnostics(sources, plugins) {
@@ -215,8 +305,8 @@ function cssDiagnostics(sources, plugins) {
   for (const [file, sheet] of sources) {
     if (!file.endsWith(".css")) {
       const key = domain(file);
-      if (!controlClasses.has(key)) controlClasses.set(key, new Set());
-      collectRenderedClasses(sheet, file.startsWith("plugins/") ? pluginClasses : sharedClasses, isAuthor(file) ? controlClasses.get(key) : new Set());
+      if (!controlClasses.has(key)) controlClasses.set(key, { direct: new Set(), contents: new Set(), wrappers: new Set() });
+      collectRenderedClasses(sheet, file.startsWith("plugins/") ? pluginClasses : sharedClasses, isAuthor(file) ? controlClasses.get(key) : undefined);
       continue;
     }
     if (isCoreCss(file))
@@ -225,7 +315,7 @@ function cssDiagnostics(sources, plugins) {
       });
     sheet.walkRules((rule) => {
       if (rule.parent?.type === "atrule" && /keyframes$/i.test(rule.parent.name)) return;
-      let groups = [[]];
+      let groups = [{ nodes: [], targets: [], inherits: true }];
       for (let ancestor = rule; ancestor; ancestor = ancestor.parent) {
         if (ancestor.type !== "rule") continue;
         const selectors = selectorParser()
@@ -233,13 +323,22 @@ function cssDiagnostics(sources, plugins) {
           .nodes.map((selector) => {
             const nodes = [];
             selector.walk((node) => {
-              if (node.type !== "class" && node.type !== "attribute" && node.type !== "tag") return;
+              if (!["class", "attribute", "tag", "pseudo", "nesting"].includes(node.type)) return;
               nodes.push(node);
               if (ancestor === rule && node.type === "class" && file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
             });
-            return nodes;
+            const targets = nodes.filter(isSubject);
+            return { nodes, targets, inherits: targets.some((node) => node.type === "nesting") };
           });
-        groups = groups.flatMap((children) => selectors.map((parents) => parents.concat(children)));
+        // Keep selector-list arms independent. A nested &:hover targets the parent,
+        // whereas a nested descendant has its own subject.
+        groups = groups.flatMap((child) =>
+          selectors.map((parent) => ({
+            nodes: parent.nodes.concat(child.nodes),
+            targets: child.inherits ? parent.targets.concat(child.targets) : child.targets,
+            inherits: child.inherits && parent.inherits,
+          })),
+        );
       }
       rules.push({ file, rule, groups });
     });
@@ -253,15 +352,9 @@ function cssDiagnostics(sources, plugins) {
     if (moduleIds.some((id) => [id, "hu-" + id, "hu-module-" + id].some((prefix) => value === prefix || value.startsWith(prefix + "-")))) return true;
     return pluginClasses.has(value) && !sharedClasses.has(value) && !authoredControls.test(value);
   };
-  // Only the last compound receives the rule. A descendant of a button is a separate target.
   function paintsControl(node, file) {
-    const matches = node.type === "tag" ? nativeControlTags.has(node.value) : node.type === "class" && (controlClasses.get(domain(file))?.has(node.value) || node.value.startsWith("hu-swipe-row-delete"));
-    if (!matches) return false;
-    for (let current = node; current.parent; current = current.parent) {
-      if (current.type === "pseudo" && [":not", ":has"].includes(current.value)) return false;
-      if (current.parent.nodes.slice(current.parent.index(current) + 1).some((next) => next.type === "combinator")) return false;
-    }
-    return true;
+    const matches = node.type === "tag" ? nativeControlTags.has(node.value) : node.type === "class" && (controlClasses.get(domain(file))?.direct.has(node.value) || node.value.startsWith("hu-swipe-row-delete"));
+    return matches && isSubject(node);
   }
   const isControl = (node) => {
     if (!authoredControls.test(node.type === "class" ? node.value : node.attribute)) return false;
@@ -274,7 +367,7 @@ function cssDiagnostics(sources, plugins) {
   for (const { file, rule, groups } of rules) {
     if (isCoreCss(file)) {
       if (!(rule.nodes ?? []).some((node) => node.type === "decl" && !slotProperty.test(node.prop))) continue;
-      const nodes = groups.filter((group) => group.some(isControl)).flat();
+      const nodes = groups.flatMap(({ nodes }) => (nodes.some(isControl) ? nodes : []));
       const pluginId = nodes.some((node) => node.type === "attribute" && moduleAttribute.test(node.attribute) && (identities.has(node.value) || node.value === undefined));
       const pluginClass = nodes.some((node) => (node.type === "class" || (node.type === "attribute" && node.attribute === "class")) && node.value?.split(/\s+/).some(isPluginClass));
       const pageTitle = nodes.some((node) => node.type === "attribute" && ["aria-label", "title", "data-page-title"].includes(node.attribute) && titles.has(node.value));
@@ -282,20 +375,26 @@ function cssDiagnostics(sources, plugins) {
       continue;
     }
     if (!isAuthor(file)) continue;
-    const nodes = groups.flat();
+    const nodes = groups.flatMap((group) => group.nodes);
     if (nodes.some((node) => node.type === "attribute" && themeAttribute.test(node.attribute))) {
       report(file, rule, "theme-branch");
       continue;
     }
     const control = nodes.some(isControl);
     const styledControl = nodes.some((node) => paintsControl(node, file));
+    const actionState = groups.some((group) => paintsActionState(group, controlClasses.get(domain(file))));
     const focusSelector = /:focus(?:-visible|-within)?\b/.test(rule.selector);
     rule.each((declaration) => {
       if (declaration.type !== "decl") return;
       const { value } = declaration;
       const prop = declaration.prop.startsWith("--") ? declaration.prop : declaration.prop.toLowerCase();
       if (prop.startsWith("--") && coreTokens.has(prop)) report(file, declaration, "token-redefinition");
-      else if ((focusSelector && /^outline(?:-width)?$/.test(prop) && /\b[\d.]+(?:px|rem|em)\b/.test(value)) || (control && !slotProperty.test(prop)) || (styledControl && visualProperty.test(prop)))
+      else if (
+        (focusSelector && /^outline(?:-width)?$/.test(prop) && /\b[\d.]+(?:px|rem|em)\b/.test(value)) ||
+        (control && !slotProperty.test(prop)) ||
+        (styledControl && visualProperty.test(prop)) ||
+        (actionState && (visualProperty.test(prop) || interactionProperty.test(prop)))
+      )
         report(file, declaration, "shared-control-override");
       else if (motionProperty.test(prop) || (prop.startsWith("--") && variableNames(value).some((name) => name.startsWith("motion-") || name.startsWith("ease-")))) report(file, declaration, "private-motion");
       else if (colorValue.test(value) && (visualProperty.test(prop) || prop.startsWith("--"))) report(file, declaration, "literal-color");
