@@ -104,7 +104,7 @@ function Segments({ slot }: { slot?: "start" | "end" }) {
 function CalendarTrigger({ label }: { label: string }) {
   const id = useId();
   return (
-    <Button id={id} aria-label={label} aria-labelledby={id} className="hu-date-icon" data-date-trigger="">
+    <Button id={id} aria-label={label} aria-labelledby={id} data-control-hit-box="" className="hu-date-icon" data-date-trigger="">
       <CalendarDays size={16} aria-hidden />
     </Button>
   );
@@ -115,6 +115,7 @@ function ClearDate({ label, anchor, onClear }: { label: string; anchor: RefObjec
     <Button
       slot={null}
       aria-label={label}
+      data-control-hit-box=""
       className="hu-date-icon"
       onPress={() => {
         anchor.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
@@ -186,7 +187,7 @@ function CalendarPopover({
 function MonthButton({ direction }: { direction: "previous" | "next" }) {
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
   return (
-    <Button slot={direction} className="hu-date-icon">
+    <Button slot={direction} data-control-hit-box="" className="hu-date-icon">
       <Icon size={16} aria-hidden />
     </Button>
   );
@@ -215,10 +216,12 @@ function CalendarNavigation({ language }: { language: string }) {
 
 function MonthGrid({ offset = 0, currentDay }: { offset?: number; currentDay: CalendarDate }) {
   return (
-    <CalendarGrid className="hu-date-grid" weekdayStyle="short" offset={{ months: offset }}>
-      <CalendarGridHeader>{(day) => <CalendarHeaderCell>{day}</CalendarHeaderCell>}</CalendarGridHeader>
-      <CalendarGridBody>{(date) => <CalendarCell className="hu-date-day" date={date} data-calendar-date={date.toString()} data-current-day={date.compare(currentDay) === 0 || undefined} />}</CalendarGridBody>
-    </CalendarGrid>
+    <div className="hu-calendar-scroll">
+      <CalendarGrid className="hu-date-grid" weekdayStyle="short" offset={{ months: offset }}>
+        <CalendarGridHeader>{(day) => <CalendarHeaderCell>{day}</CalendarHeaderCell>}</CalendarGridHeader>
+        <CalendarGridBody>{(date) => <CalendarCell className="hu-date-day" date={date} data-calendar-date={date.toString()} data-current-day={date.compare(currentDay) === 0 || undefined} />}</CalendarGridBody>
+      </CalendarGrid>
+    </div>
   );
 }
 
@@ -271,6 +274,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
               <div className="hu-date-actions">
                 {canClear && (
                   <Button
+                    data-control-hit-box=""
                     className="hu-btn"
                     isDisabled={!state.value}
                     onPress={() => {
@@ -281,7 +285,7 @@ export function CalendarDateField({ label, showLabel, disabled, readOnly, requir
                     {labels.clear}
                   </Button>
                 )}
-                <Button className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
+                <Button data-control-hit-box="" className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
                   {labels.today}
                 </Button>
               </div>
@@ -394,6 +398,7 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
               <div className="hu-date-actions">
                 {canClear && (
                   <Button
+                    data-control-hit-box=""
                     className="hu-btn"
                     isDisabled={!wall}
                     onPress={() => {
@@ -404,10 +409,11 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
                     {labels.clear}
                   </Button>
                 )}
-                <Button className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
+                <Button data-control-hit-box="" className="hu-btn" onPress={() => state.setDateValue(currentDay)}>
                   {labels.today}
                 </Button>
                 <Button
+                  data-control-hit-box=""
                   className="hu-btn"
                   onPress={() => {
                     if (pending && resolved?.kind === "unique") commit(pending);
@@ -512,7 +518,7 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
               <CalendarTrigger label={labels.open} />
             </Group>
             <FieldError className="hu-field-error" />
-            {/* 双月弹层约 480px 宽，远宽于触发器：向右展开（start 对齐），不向左压住侧栏；空间不足时翻转并限界。 */}
+            {/* 双月弹层远宽于触发器，向右展开（start 对齐），不向左压住侧栏；空间不足时翻转并限界。 */}
             <CalendarPopover anchor={anchor} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open} align="start">
               <div className="hu-date-range-layout">
                 {presets.length > 0 && (
@@ -520,6 +526,7 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
                     {presets.map((preset) => (
                       <Button
                         key={preset.label}
+                        data-control-hit-box=""
                         className="hu-btn hu-btn-ghost"
                         onPress={() => {
                           onChange(preset.value);
@@ -551,6 +558,7 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
               <div className="hu-date-actions">
                 {clearable && !disabled && !readOnly && (
                   <Button
+                    data-control-hit-box=""
                     className="hu-btn"
                     isDisabled={!selected}
                     onPress={() => {
@@ -562,6 +570,7 @@ export function CalendarDateRangeField({ label, value, disabled, readOnly, requi
                   </Button>
                 )}
                 <Button
+                  data-control-hit-box=""
                   className="hu-btn"
                   onPress={() => {
                     state.setValue({ start: currentDay, end: currentDay });

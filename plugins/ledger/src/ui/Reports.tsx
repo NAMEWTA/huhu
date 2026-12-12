@@ -355,6 +355,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
       toolbarStart={
         <>
           <Button
+            data-control-hit-box=""
             onClick={() => {
               setMonth(today.slice(0, 7));
               setSelectedDate(today);
@@ -374,8 +375,8 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
           title={month + " 业务日历"}
           metadata={
             <div className="ledger-calendar-navigation">
-              <Button icon={ChevronLeft} aria-label="上个月" onClick={() => step(-1)} />
-              <Button icon={ChevronRight} aria-label="下个月" onClick={() => step(1)} />
+              <Button data-control-hit-box="" icon={ChevronLeft} aria-label="上个月" onClick={() => step(-1)} />
+              <Button data-control-hit-box="" icon={ChevronRight} aria-label="下个月" onClick={() => step(1)} />
             </div>
           }
         >
@@ -400,6 +401,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
                         {cellDate ? (
                           <>
                             <Button
+                              data-control-hit-box=""
                               variant={cellDate === today ? "secondary" : "ghost"}
                               controlSize="compact"
                               aria-label={cellDate}
@@ -426,7 +428,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
             </tbody>
           </ReportTable>
         </Card>
-        <Card title={`${date} 流水`} actions={records.data && records.data.total > 0 ? <Button onClick={() => showDrill({ title: `${date} 流水`, filters: dayFilters })}>查看当日完整流水</Button> : null}>
+        <Card title={`${date} 流水`} actions={records.data && records.data.total > 0 ? <Button data-control-hit-box="" onClick={() => showDrill({ title: `${date} 流水`, filters: dayFilters })}>查看当日完整流水</Button> : null}>
           {records.isPending ? <Banner tone="blue">正在读取当日流水…</Banner> : null}
           {records.isError ? <Banner tone="danger">{records.error.message}</Banner> : null}
           {records.data &&

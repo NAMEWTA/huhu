@@ -678,6 +678,18 @@
   .notes-note-list > .hu-month-calendar {
     border-block-end: 1px solid var(--line);
   }
+  @media (any-pointer: coarse) {
+    .hu-knowledge-root > .notes-note-list:has(> .hu-month-calendar) {
+      min-inline-size: min(33%, calc(7 * var(--control-hit-size) + var(--space-4)));
+    }
+    /* 六周月份和日记列表共用纵向滚动，短窗口也能到达「今天」和下方文件。 */
+    .notes-note-list:has(> .hu-month-calendar) {
+      overflow-y: auto;
+    }
+    .notes-note-list > .hu-month-calendar + .notes-explorer-tree {
+      flex: 1 0 auto;
+    }
+  }
   .notes-reading-pane {
     padding: 30px clamp(24px, 5vw, 72px) 48px;
   }
