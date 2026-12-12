@@ -765,6 +765,8 @@ describe("通知与自动化事件失效", () => {
     await invalidateForEvent(qc, "v", { type: "notification.created", payload: { id: "n", title: "t", module: "m" } });
     expect(qc.getQueryState(queryKey("v", "notifications.list"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-activation", id: "retired", op: "updated" } });
+    expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
     await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-plan", id: "p", planId: "p", sourcePlugin: "tasks", op: "updated" } });
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(true);
   });
