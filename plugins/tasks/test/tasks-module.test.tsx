@@ -323,7 +323,7 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   const group = get("task-group");
   const batches = () => Array.from(group.querySelectorAll(".tasks-next-row-batch"));
   const titles = () => Array.from(group.querySelectorAll<HTMLButtonElement>('[data-testid="task-open"]'));
-  expect(batches().map((batch) => batch.children.length)).toEqual([8, 8, 8, 8, 8, 8, 8, 9]);
+  expect(batches().map((batch) => batch.children.length)).toEqual([...Array<number>(15).fill(4), 5]);
   expect(titles().map(({ title }) => title)).toEqual(tasks.map(({ title }) => title));
 
   const chosen = titles()[24]!;
@@ -341,7 +341,7 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   render();
   expect(titles()[24]).toBe(successor);
   expect(successor.getAttribute("aria-label")).toBe("打开任务 task-25");
-  expect(batches()[3]?.contains(successor)).toBe(true);
+  expect(batches()[6]?.contains(successor)).toBe(true);
 });
 
 test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位置和焦点", () => {

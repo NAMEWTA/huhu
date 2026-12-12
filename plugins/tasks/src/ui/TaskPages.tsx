@@ -160,7 +160,7 @@ const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, star
 function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
   // Each pinned neighbour is a whole mounted group. Small groups keep keyboard
   // neighbours available without laying out dozens of offscreen rows on resize.
-  const batches = useStableRowGroups(tasks, 8, 12);
+  const batches = useStableRowGroups(tasks, 4, 6);
 
   // Only expandable chains can reference a selection outside their own batch.
   const chainBatches = useMemo(() => {
