@@ -323,10 +323,11 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   const group = get("task-group");
   const batches = () => Array.from(group.querySelectorAll(".tasks-next-row-batch"));
   const titles = () => Array.from(group.querySelectorAll<HTMLButtonElement>('[data-testid="task-open"]'));
-  expect(batches().map((batch) => batch.children.length)).toEqual([8, 8, 8, 8, 8, 8, 8, 9]);
+  expect(batches().map((batch) => batch.children.length)).toEqual([...Array<number>(32).fill(2), 1]);
   expect(titles().map(({ title }) => title)).toEqual(tasks.map(({ title }) => title));
 
   const chosen = titles()[24]!;
+  const chosenBatch = chosen.closest(".tasks-next-row-batch");
   const successor = titles()[25]!;
   act(() => chosen.click());
   chosen.focus();
@@ -341,7 +342,7 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   render();
   expect(titles()[24]).toBe(successor);
   expect(successor.getAttribute("aria-label")).toBe("打开任务 task-25");
-  expect(batches()[3]?.contains(successor)).toBe(true);
+  expect(chosenBatch?.contains(successor)).toBe(true);
 });
 
 test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位置和焦点", () => {
@@ -349,7 +350,7 @@ test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位�
   render();
   const list = get("task-list");
   const row = (position: number) => list.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
-  expect(list.querySelectorAll('[role="listitem"]').length).toBeLessThan(120);
+  expect(list.querySelectorAll('[role="listitem"]').length).toBeLessThan(36);
   expect(row(1)?.getAttribute("aria-setsize")).toBe("1000");
   expect(row(1000)?.textContent).toContain("row-999");
   expect(row(501)).toBeNull();
