@@ -330,7 +330,10 @@ function summarizePresentation(results: { status: string; inputToPresentationMs:
 }
 
 export function summarizeUxMotionActions<T extends Step>(tracePath: string, samples: T[], refreshBand: number | null) {
-  const readWindow = uxMotionWindows(tracePath, samples.some((step) => step.inputType === "wheel"));
+  const readWindow = uxMotionWindows(
+    tracePath,
+    samples.some((step) => step.inputType === "wheel"),
+  );
   const grouped = new Map<string, (T & ReturnType<typeof readWindow>)[]>();
   for (const step of samples) {
     const label = step.mark.split(":")[1]!;

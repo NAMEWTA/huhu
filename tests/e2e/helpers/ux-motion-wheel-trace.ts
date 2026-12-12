@@ -29,7 +29,7 @@ function validTraceId(id: string | undefined) {
   return BigInt.asIntN(64, value) === value;
 }
 
-const positive = (id: number | string | undefined) => (typeof id === "number" ? Number.isSafeInteger(id) && id > 0 : typeof id === "string" && /^[1-9]\d{0,19}$/.test(id) && BigInt(id) < (1n << 64n));
+const positive = (id: number | string | undefined) => (typeof id === "number" ? Number.isSafeInteger(id) && id > 0 : typeof id === "string" && /^[1-9]\d{0,19}$/.test(id) && BigInt(id) < 1n << 64n);
 const only = <T>(items: T[]) => (items.length === 1 ? items[0] : undefined);
 const pipeline = "cc,benchmark,disabled-by-default-devtools.timeline.frame";
 const submitStage = "SubmitCompositorFrameToPresentationCompositorFrame";
