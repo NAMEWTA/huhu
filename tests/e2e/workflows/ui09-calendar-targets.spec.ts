@@ -10,14 +10,17 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 async function targets(label: string, controls: Locator) {
   await expect(controls.first()).toBeVisible();
   await controls.first().scrollIntoViewIfNeeded();
-  const samples = await controls.evaluateAll((nodes) =>
-    nodes.map((node) => {
+  const samples = await controls.evaluateAll(async (nodes) => {
+    const measurements = [];
+    for (const node of nodes) {
       node.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      // The rect updates synchronously. Give Chromium a paint before hit-testing the scrolled surface.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       const { width, height, left, top, right, bottom } = node.getBoundingClientRect();
       const points = [left + 1, (left + right) / 2, right - 1].flatMap((x) => [top + 1, (top + bottom) / 2, bottom - 1].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })));
       const scroll = node.closest(".hu-calendar-scroll, .hu-data-table-scroll");
       const surface = node.closest(".hu-date-popover, .hu-date-box, .hu-month-calendar, .ledger-calendar-grid");
-      return {
+      measurements.push({
         name: node.getAttribute("data-date") ?? node.getAttribute("data-calendar-date") ?? node.getAttribute("data-segment") ?? node.getAttribute("aria-label") ?? node.textContent,
         width,
         height,
@@ -30,9 +33,10 @@ async function targets(label: string, controls: Locator) {
         viewport: [innerWidth, innerHeight],
         surfaceOverflow: surface ? surface.scrollWidth - surface.clientWidth : 0,
         pageOverflow: document.documentElement.scrollWidth - innerWidth,
-      };
-    }),
-  );
+      });
+    }
+    return measurements;
+  });
   await test.info().attach(label, { contentType: "application/json", body: JSON.stringify(samples, null, 2) });
   expect(samples.length).toBeGreaterThan(0);
   expect(samples.filter((sample) => sample.width < 44 || sample.height < 44 || sample.points.some(({ hit }) => !hit) || sample.pageOverflow > 0 || sample.surfaceOverflow > 0)).toEqual([]);
