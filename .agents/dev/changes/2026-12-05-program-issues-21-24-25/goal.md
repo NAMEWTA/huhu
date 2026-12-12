@@ -14,10 +14,11 @@
 
 - **G01–G03 已确认。** 按[签收记录](../2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md#用户反馈与确认)和[UX 决策台账 D03、D07、D10](../2026-12-06-whole-project-ux-and-apple-motion/decisions.md)实施。沿用 `59901219851b…` 的 `Snappy / Smooth / Settle`，共享入场 `180ms`、退场 `140ms`、减动淡变 `80ms` 并保留加载提示。保留 `HomeCLI` 名称，统一中文术语。桌面最小宽设为 `820px`，Web/H5 和 Versioning 统一用 `< 820px`。实际验证 819/820px 两侧、连点打断与减动。UX01 沿用已签原型。UX02 直接按 D03 实施。
 - **G05 当版豁免。** [#21 F01](../2026-12-05-issue-21-web-h5-unified-host/spec.md#f01) 的 Android Chrome、iPhone Safari 真机证据不要求补齐，不作为本批正式补丁的放行门槛。报告列出实际未测设备、场景和对应验收项，仿真不记作真机通过。保留 Linux Electron、Web/H5 仿真与其余验收、审查和发布矩阵。
+- **A01 跨电脑取证当版豁免。** 2026-12-12 用户确认保留同机独立 LAN 客户端的真实双向读写验证，免除第二台实体电脑取证。不同网络命名空间共用物理机器，未验证跨实体电脑访问。
 
 ## 在同一候选上验收、发布与收尾
 
-1. 先回收实施 worker，核对最新正式 Release 和标签，选定下一个可用的正式补丁号。把版本变更纳入冻结候选。在一个干净检出上，由 Lead 按[批次编排](./program.md)的 Wave 7 串行跑全套门禁与 11 条组合旅程。覆盖真实 Linux Electron、独立 Web/H5、十插件与 AC1–AC6、已签原型并排视觉对照、专业渲染、性能、形式化核验、桌面 AppImage 和 Linux amd64 Server 实包；按 C10 完成独立 `gpt-6.3-astra high` 两轴复核。证据绑定候选 SHA、实际命令、环境与制品哈希。候选内容有变，按影响重验并复核最终 SHA，不沿用失效证据。
+1. 先回收实施 worker，核对最新正式 Release 和标签，选定下一个可用的正式补丁号。把版本变更纳入冻结候选。在一个干净检出上，由 Lead 按[批次编排](./program.md)的 Wave 7 串行跑全套门禁与 11 条组合旅程。覆盖真实 Linux Electron、独立 Web/H5、十插件与 AC1–AC6、已签原型并排视觉对照、专业渲染、性能、形式化核验、桌面 AppImage 和 Linux amd64 Server 实包；按 C10 完成独立 `gpt-6.3-astra xhigh` 两轴复核。证据绑定候选 SHA、实际命令、环境与制品哈希。候选内容有变，按影响重验并复核最终 SHA，不沿用失效证据。
 2. 验收门禁通过后，按[发布手册](../../deploy/github/runbook.md)复核远端 `main`、最新正式 Release 与标签，若远端前进或版本号被占用，先整合并重验候选。将包含本批全部实施提交且已通过验收的候选合入本地 `main`，保留各分支的提交历史。确认合入后的 `main` 对应已验收候选，再推送至 `origin/main` 并打正式补丁标签。核对标签与 CI 实际构建 SHA，确认 Windows x64、macOS arm64、Linux x64 桌面安装包、Linux amd64 Server/Web 资产和 `SHA256SUMS.txt` 全部齐备且校验一致，再公开并回读正式 Release。本机验收聚焦 Linux 不缩减发布矩阵。
 3. 公开发布后，在七成员及父批次的根 `evidence.md` 记录同一发布 SHA、真实结果及未验证项。用 `$dev-archive` 按编排清单逐目录归档这八个目录，修复跨成员、原型和 Goal 的相对引用，另推归档提交。只关闭 #21、#24、#25、#27、#28 并逐个回读确认 `CLOSED`。核对 HC、残留进程和磁盘，只回收本批资源。
 4. **Git 收尾是完成门槛。** 无论中途有多少次提交或用了多少个 worktree，最终都要把本批全部提交合入 `main` 并推送到 `origin/main`。中途按波次回收 worktree 时，先提交改动并保留尚未合入 `main` 的分支。最终逐一确认本批分支的末端提交都在本地 `main` 和 `origin/main` 的历史中，再移除本批剩余的额外 worktree，删除本批创建的本地和远端非 `main` 分支。本批最终只保留 `main` 和主检出。不强删含未保存改动、仍在使用或归属不明的检出与分支；有无法清理的项，记录路径或分支名及原因，不报收尾完成。
