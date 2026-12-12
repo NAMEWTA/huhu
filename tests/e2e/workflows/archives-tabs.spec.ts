@@ -272,7 +272,15 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
     const disk = () => readFileSync(file, "utf8");
     expect(disk()).not.toContain("两种编辑都保留");
     expect(disk()).not.toContain("999");
+    // 字段写入磁盘后，会话仍需通过 notes.read 读回合并版本才会解除未保存状态。
+    const merged = page.waitForResponse(async (response) => {
+      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST" || !response.ok()) return false;
+      if (response.request().postDataJSON()?.capability !== "notes.read") return false;
+      const body = await response.text();
+      return body.includes("999") && body.includes("两种编辑都保留");
+    });
     releaseSave.resolve();
+    await merged;
     await expect.poll(disk).toContain("999");
     await expect.poll(disk).toContain("两种编辑都保留");
 

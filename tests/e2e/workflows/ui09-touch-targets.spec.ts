@@ -264,6 +264,20 @@ for (const [host, width] of [
         try {
           if (host === "Electron") await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
           await expect.poll(() => page.evaluate(() => ({ width: innerWidth, coarse: matchMedia("(pointer: coarse)").matches, touch: navigator.maxTouchPoints > 0 }))).toEqual({ width, coarse: true, touch: true });
+          await test.step("底栏的触控范围完整留在视口内", async () => {
+            const footer = page.locator("footer.shell-status-bar");
+            await expect(footer.getByRole("button", { name: "快捷键" })).toBeVisible();
+            for (const button of await footer.getByRole("button").all()) {
+              const rect = await button.evaluate((node) => {
+                const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+                const hit = [left + 2, right - 2].every((x) => [top + 2, bottom - 2].every((y) => node.contains(document.elementFromPoint(x, y))));
+                return { width, height, hit };
+              });
+              expect(rect.width).toBeGreaterThanOrEqual(44);
+              expect(rect.height).toBeGreaterThanOrEqual(44);
+              expect(rect.hit).toBe(true);
+            }
+          });
           await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
           await test.step("任务圆形提交、完成和撤销", () => tasks(page, cdp, owner));
           await test.step("邮件分隔条与单栏切换", () => mail(page, cdp, owner, narrow));

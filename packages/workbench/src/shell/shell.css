@@ -2520,6 +2520,12 @@
     line-height: 18px;
     background: var(--sidebar);
   }
+  @media (any-pointer: coarse) {
+    .shell-status-bar {
+      height: auto;
+      padding-block: calc(var(--focus-width) + 2px);
+    }
+  }
   .shell-status-local {
     font-size: 12px;
   }
