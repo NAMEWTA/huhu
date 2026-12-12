@@ -18,6 +18,7 @@ import {
   interactionProperty,
   interactionState,
   motionProperty,
+  rowButtonLayouts,
   rowContentVariants,
   upstreamReplaySources,
   variableNames,
@@ -179,7 +180,7 @@ export function readAuthorSources(root, entries = rendererEntries) {
   return { sources, plugins, professional };
 }
 
-const nativeControlTags = new Set(["button", "input", "select", "textarea"]);
+const nativeFormTags = new Set(["button", "input", "select", "textarea"]);
 
 function collectRenderedClasses(source, classes, controls) {
   const localNames = new Map();
@@ -229,6 +230,7 @@ function collectRenderedClasses(source, classes, controls) {
     const tag = ts.isJsxElement(node) ? node.openingElement : node;
     if (!ts.isJsxOpeningElement(tag) && !ts.isJsxSelfClosingElement(tag)) return false;
     const name = tag.tagName.getText();
+    if (name === "div" && ts.isJsxElement(node)) return node.children.every(isRowSibling);
     return localNames.has(name) || ["span", "small", "strong", "time"].includes(name);
   }
   function collectWrappers(node, fullRow) {
@@ -242,7 +244,6 @@ function collectRenderedClasses(source, classes, controls) {
       if (siblings.length && (!fullRow || !siblings.every(isRowSibling))) break;
       collectClass(parent.openingElement, controls.wrappers);
       if (siblings.length) break;
-      fullRow = false;
     }
   }
   function visit(node, inside = false) {
@@ -250,11 +251,19 @@ function collectRenderedClasses(source, classes, controls) {
       const tag = ts.isJsxElement(node) ? node.openingElement : node;
       const name = tag.tagName.getText();
       const shared = localNames.get(name);
-      collectClass(tag, shared || nativeControlTags.has(name) ? controls?.direct : inside ? controls?.contents : undefined);
-      if (controls && shared?.endsWith("Button")) {
+      const summary = name === "summary" || shared === "DisclosureSummary";
+      const direct = shared || nativeFormTags.has(name);
+      collectClass(tag, summary ? controls?.summaries : direct ? controls?.direct : inside ? controls?.contents : undefined);
+      if (controls && summary) {
+        const parent = node.parent;
+        if (ts.isJsxElement(parent) && parent.openingElement.tagName.getText() === "details") collectClass(parent.openingElement, controls.wrappers);
+        inside = true;
+      } else if (controls && shared?.endsWith("Button")) {
         const variant = attributeText(tag, "variant");
         const row = shared === "ContentButton" && rowContentVariants.has(variant);
-        if (row || shared !== "ContentButton" || !variant || variant === "text") collectWrappers(node, row || attributeText(tag, "layout") === "item");
+        if (row || shared !== "ContentButton" || !variant || variant === "text") collectWrappers(node, row || rowButtonLayouts.has(attributeText(tag, "layout")));
+        inside = true;
+      } else if (shared === "ActionListItem") {
         inside = true;
       }
     }
@@ -263,33 +272,49 @@ function collectRenderedClasses(source, classes, controls) {
   visit(source);
 }
 
-// Only the last compound receives the declaration. :has() and :not() qualify
-// that subject, but the selectors inside their arguments do not identify it.
-function isSubject(node) {
+// Only the last compound receives the declaration. A control can also own its
+// descendants (e.g. a disclosure marker), never siblings or :has()/:not() arguments.
+function isSubject(node, includeDescendants = false) {
   for (let current = node; current.parent; current = current.parent) {
     if (current !== node && current.type === "pseudo" && [":not", ":has"].includes(current.value)) return false;
-    if (current.parent.nodes.slice(current.parent.index(current) + 1).some((next) => next.type === "combinator")) return false;
+    const after = current.parent.nodes.slice(current.parent.index(current) + 1);
+    if (after.some((next) => next.type === "combinator" && (!includeDescendants || (next.value !== ">" && next.value !== " ")))) return false;
   }
   return true;
 }
 
+function matchesClass(node, names) {
+  if (node.type !== "class" && !(node.type === "attribute" && node.attribute === "class")) return false;
+  return node.value?.split(/\s+/).some((name) => names?.has(name));
+}
+
+function isSummary(node) {
+  return node.type === "tag" && node.value === "summary";
+}
+
 function paintsActionState({ nodes, targets }, controls) {
+  // A class attached to a summary identifies the control even at rest.
+  if (targets.some((node) => matchesClass(node, controls?.summaries))) return true;
   if (!nodes.some(interactionState)) return false;
-  // An unclassed label can also receive the button's state via a descendant
-  // selector. An adjacent action or a button inside :has() is independent.
+  // Native disclosure state is on details, while the trigger and its marker
+  // are descendants. Adjacent actions and controls inside :has() are independent.
   for (const node of nodes) {
+    if (interactionState(node)) continue;
+    if (isSummary(node) || matchesClass(node, controls?.summaries) || matchesClass(node, controls?.contents)) {
+      if (isSubject(node, true)) return true;
+    }
     if (node.type !== "tag" || node.value !== "button" || node.parent.parent.type !== "root") continue;
     const after = node.parent.nodes.slice(node.parent.index(node) + 1);
     const links = after.filter((part) => part.type === "combinator");
     if (links.length && links.every((link) => link.value === ">" || link.value === " ") && after.some(interactionState)) return true;
   }
-  if (!controls) return false;
   const ownState = targets.some(interactionState);
+  if (!ownState) return false;
   return targets.some((node) => {
-    // A shared modifier such as .is-selected does not identify the element that owns it.
     if (interactionState(node)) return false;
-    if (node.type !== "class" && !(node.type === "attribute" && node.attribute === "class")) return false;
-    return node.value?.split(/\s+/).some((name) => controls.contents.has(name) || (ownState && controls.wrappers.has(name)));
+    if (node.type === "tag") return node.value === "details";
+    if (node.type === "attribute" && node.attribute === "data-row-actions") return true;
+    return matchesClass(node, controls?.wrappers);
   });
 }
 
@@ -305,7 +330,7 @@ function cssDiagnostics(sources, plugins) {
   for (const [file, sheet] of sources) {
     if (!file.endsWith(".css")) {
       const key = domain(file);
-      if (!controlClasses.has(key)) controlClasses.set(key, { direct: new Set(), contents: new Set(), wrappers: new Set() });
+      if (!controlClasses.has(key)) controlClasses.set(key, { direct: new Set(), contents: new Set(), wrappers: new Set(), summaries: new Set() });
       collectRenderedClasses(sheet, file.startsWith("plugins/") ? pluginClasses : sharedClasses, isAuthor(file) ? controlClasses.get(key) : undefined);
       continue;
     }
@@ -327,7 +352,7 @@ function cssDiagnostics(sources, plugins) {
               nodes.push(node);
               if (ancestor === rule && node.type === "class" && file.startsWith("plugins/") && !node.value.startsWith("hu-")) pluginClasses.add(node.value);
             });
-            const targets = nodes.filter(isSubject);
+            const targets = nodes.filter((node) => isSubject(node));
             return { nodes, targets, inherits: targets.some((node) => node.type === "nesting") };
           });
         // Keep selector-list arms independent. A nested &:hover targets the parent,
@@ -353,7 +378,7 @@ function cssDiagnostics(sources, plugins) {
     return pluginClasses.has(value) && !sharedClasses.has(value) && !authoredControls.test(value);
   };
   function paintsControl(node, file) {
-    const matches = node.type === "tag" ? nativeControlTags.has(node.value) : node.type === "class" && (controlClasses.get(domain(file))?.direct.has(node.value) || node.value.startsWith("hu-swipe-row-delete"));
+    const matches = node.type === "tag" ? nativeFormTags.has(node.value) : node.type === "class" && (controlClasses.get(domain(file))?.direct.has(node.value) || node.value.startsWith("hu-swipe-row-delete"));
     return matches && isSubject(node);
   }
   const isControl = (node) => {
@@ -367,7 +392,7 @@ function cssDiagnostics(sources, plugins) {
   for (const { file, rule, groups } of rules) {
     if (isCoreCss(file)) {
       if (!(rule.nodes ?? []).some((node) => node.type === "decl" && !slotProperty.test(node.prop))) continue;
-      const nodes = groups.flatMap(({ nodes }) => (nodes.some(isControl) ? nodes : []));
+      const nodes = groups.flatMap(({ nodes }) => (nodes.some((node) => isControl(node) || (isSummary(node) && isSubject(node, true))) ? nodes : []));
       const pluginId = nodes.some((node) => node.type === "attribute" && moduleAttribute.test(node.attribute) && (identities.has(node.value) || node.value === undefined));
       const pluginClass = nodes.some((node) => (node.type === "class" || (node.type === "attribute" && node.attribute === "class")) && node.value?.split(/\s+/).some(isPluginClass));
       const pageTitle = nodes.some((node) => node.type === "attribute" && ["aria-label", "title", "data-page-title"].includes(node.attribute) && titles.has(node.value));
@@ -382,7 +407,8 @@ function cssDiagnostics(sources, plugins) {
     }
     const control = nodes.some(isControl);
     const styledControl = nodes.some((node) => paintsControl(node, file));
-    const actionState = groups.some((group) => paintsActionState(group, controlClasses.get(domain(file))));
+    const controls = controlClasses.get(domain(file));
+    const actionState = groups.some((group) => paintsActionState(group, controls));
     const focusSelector = /:focus(?:-visible|-within)?\b/.test(rule.selector);
     rule.each((declaration) => {
       if (declaration.type !== "decl") return;

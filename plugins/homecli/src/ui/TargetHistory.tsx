@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, Button, IconButton } from "@huhu/ui";
+import { ActionListItem, Badge, Button, IconButton } from "@huhu/ui";
 import { createRequestId, useCapability, useEngine } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { agentIds, type AgentId } from "../shared/catalog.js";
@@ -106,7 +106,7 @@ export function TargetHistory({
         {visible?.length === 0 ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
         <ul className="homecli-history-rows" aria-busy={connected && !panelRows}>
           {visible?.map((row) => (
-            <li key={row.sourceId} className="homecli-history-list-row" data-row-actions="" data-testid="history-item">
+            <ActionListItem key={row.sourceId} data-testid="history-item">
               <Button variant="ghost" type="button" layout="history" aria-expanded={selected === row.sourceId} onClick={() => setSelected(selected === row.sourceId ? undefined : row.sourceId)}>
                 <AgentIcon id={row.provider} />
                 <strong data-testid="history-title">
@@ -146,7 +146,7 @@ export function TargetHistory({
                   }
                 />
               </span>
-            </li>
+            </ActionListItem>
           ))}
         </ul>
         {active && entry ? (

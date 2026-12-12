@@ -1,4 +1,4 @@
-import { DialogPresence, Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
+import { ActionListItem, DialogPresence, Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
 import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useState } from "react";
@@ -102,7 +102,7 @@ export function HistoryPanel({
         ) : null}
         <ul className="homecli-history-rows" aria-busy={loading}>
           {data?.entries.map((item) => (
-            <li key={item.historyId} className="homecli-history-list-row" data-row-actions="" data-testid="history-item">
+            <ActionListItem key={item.historyId} data-testid="history-item">
               <Button
                 variant="ghost"
                 type="button"
@@ -137,7 +137,7 @@ export function HistoryPanel({
                   }
                 />
               </span>
-            </li>
+            </ActionListItem>
           ))}
         </ul>
         {loading && !data ? <p role="status">{active ? "正在扫描会话历史…" : "选择此分类后读取会话。"}</p> : null}

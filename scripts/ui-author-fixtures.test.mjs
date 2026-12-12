@@ -250,6 +250,8 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
     ".hu-segmented-alt > button.active, .row > .hu-btn { color: var(--text); }",
     ".hu-private-widget, .hu-btn { min-height: 28px; }",
     ".hu-private-widget .hu-btn { color: var(--text); }",
+    ".tasks-grid > details[open] > summary { background: var(--panel); }",
+    ".tasks-grid:has(summary) { display: grid; }",
   ]);
   const scoped = checkUiAuthors(sandbox);
   assert.deepEqual(
@@ -275,6 +277,7 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
       [5, "page-title-in-core"],
       [8, "plugin-class-in-core"],
       [11, "plugin-class-in-core"],
+      [12, "plugin-class-in-core"],
     ],
   );
 });
@@ -336,6 +339,11 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
       'export const Wrong = () => <Actions.Button {...{ iconClassName: "wrong" }} />;',
       "export const Scale = () => <Choose iconSize={48} />;",
       'export const Good = () => <Actions.Button variant="primary" data-item="row" {...{ disabled:true }} />;',
+      'import { ActionListItem, DisclosureSummary as Trigger } from "@huhu/ui";',
+      'export const CustomRow = () => <ActionListItem className="local-row">查看</ActionListItem>;',
+      'export const CustomTrigger = () => <details><Trigger style={{ cursor: "pointer" }}>查看</Trigger></details>;',
+      "export const Sized = () => <details><summary style={{ minBlockSize: 38 }}>查看</summary></details>;",
+      "export const Group = () => <details><summary>详情</summary><div style={{ gridColumn: 2 }}>内容</div></details>;",
     ].join("\n"),
   );
   writeFileSync(
@@ -355,7 +363,7 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
   );
   assert.deepEqual(
     checkUiAuthors(sandbox, [file]).map(({ file, line, boundary }) => [file, line, boundary]),
-    [...[1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]), ...[3, 4, 6, 7].map((line) => [file, line, "inline-visual"])],
+    [...[1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]), ...[3, 4, 6, 7, 10, 11, 12].map((line) => [file, line, "inline-visual"])],
   );
 });
 
@@ -385,6 +393,11 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     'export const Heading = () => <div className="notes-outline-entry"><Action variant="row">标题</Action></div>;',
     'export const Entry = () => <div className="wrapper"><div><Ui.Button layout="item" variant="ghost"><span className="payload">查看</span></Ui.Button></div></div>;',
     'export const Plot = () => <div className="plot"><canvas className="series" /><Ui.Button layout="item">图例</Ui.Button></div>;',
+    'export const History = () => <li className="history-row" data-row-actions=""><Ui.Button layout="history" aria-expanded={false}>查看</Ui.Button><span><time>10:00</time><Ui.IconButton icon={MoreHorizontal} label="固定" /></span></li>;',
+    'export const Preview = () => <li className="preview-row"><Ui.Button layout={"preview"}>查看</Ui.Button><div><Ui.IconButton icon={MoreHorizontal} label="更多" /></div></li>;',
+    'export const Machine = () => <details className="machine"><summary className="machine-summary"><span className="machine-name">本机<svg /></span></summary><div className="info">地址</div></details>;',
+    'export const Shared = () => <Ui.ActionListItem><Ui.Button layout="history">查看</Ui.Button><span className="tail"><time>10:00</time><Ui.IconButton icon={MoreHorizontal} label="固定" /></span></Ui.ActionListItem>;',
+    'export const Details = () => <details><Ui.DisclosureSummary><span className="fields">名称</span></Ui.DisclosureSummary><div className="info">地址</div></details>;',
   ]);
   const invalid = [
     ".version-path-content:hover { background: var(--muted-bg); }",
@@ -403,6 +416,24 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     'button[aria-pressed="true"] > span { color: var(--accent-text); }',
     '[data-button-layout="item"]:hover { background: var(--muted-bg); }',
     '[data-content-variant="row"]:hover { padding: 2px; }',
+    '.history-row:is(:hover, :focus-within, :has([aria-expanded="true"])) { background: var(--muted-bg); }',
+    ".history-row:hover { background: var(--panel); }",
+    ".history-row:focus-within { box-shadow: inset 0 0 0 1px var(--line); }",
+    '.history-row:has(> [aria-expanded="true"]) { color: var(--accent-text); }',
+    ".preview-row:hover { color: var(--muted); }",
+    "[data-row-actions]:focus-within { background: var(--muted-bg); }",
+    ".machine-summary { min-block-size: 38px; }",
+    ".machine-summary { cursor: pointer; }",
+    ".machine-summary { border-radius: var(--radius-control); }",
+    ".machine-summary:hover { background: var(--muted-bg); }",
+    "details[open] > .machine-summary { background: var(--muted-bg); }",
+    "details[open] .machine-name > svg { rotate: 90deg; }",
+    "details:open > summary > svg { transform: rotate(90deg); }",
+    "details[open] > summary { background: var(--muted-bg); }",
+    "summary:focus-visible { outline-offset: -1px; }",
+    ".machine { &[open] { border-color: var(--line); } }",
+    ".machine { &[open] > summary { background: var(--panel); } }",
+    "details[open] .fields { background: var(--panel); }",
   ];
   write(styles, [
     ...invalid,
@@ -418,6 +449,12 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     ".plot:not(.payload):focus-within { border-color: var(--line); }",
     ".plot:has(.wrapper:hover) { color: var(--text); }",
     ".plot:hover, .payload { color: var(--text); }",
+    ".history-row, .machine-summary, .fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1); }",
+    ".tail { display: flex; align-items: center; }",
+    ".machine[open] > .info { margin-block-start: var(--space-2); }",
+    "summary:hover + .info { color: var(--text); }",
+    "details[open] > .info { background: var(--panel); }",
+    ".plot:has(summary:focus-visible) { background: var(--panel); }",
   ]);
   write(neighbor, [".wrapper:hover, .payload:active { background: var(--panel); }"]);
   assert.deepEqual(
