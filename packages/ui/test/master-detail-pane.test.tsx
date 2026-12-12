@@ -125,6 +125,20 @@ test("wide: master and detail sit side by side with no back button and nothing i
   expect(document.activeElement).not.toBe(host.querySelector("[data-testid=title]"));
 });
 
+test("the resize track sits between the panes only in split layout", async () => {
+  await act(() => root.render(<MasterDetailPane breakpoint={820} open master="列表" separator={<div data-track="" />} detail="详情" backLabel="列表" onBack={vi.fn()} />));
+  const master = masterEl();
+  const detail = detailEl();
+  expect(master.nextElementSibling?.hasAttribute("data-track")).toBe(true);
+  expect(master.nextElementSibling?.nextElementSibling).toBe(detail);
+  resize(819);
+  expect(master.nextElementSibling).toBe(detail);
+  expect(pane().querySelector("[data-track]")).toBeNull();
+  resize(820);
+  expect(master.nextElementSibling?.hasAttribute("data-track")).toBe(true);
+  expect(master.nextElementSibling?.nextElementSibling).toBe(detail);
+});
+
 test("narrow: the detail is pushed in from the right while the master slides 7% away and dims", async () => {
   await act(() => root.render(<Harness />));
   resize(700);

@@ -36,9 +36,10 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
  * 三栏宽度：先照用户选择，再按容器剩余空间收窄，右栏先让位，中栏始终不小于 320。
  * 某一栏收起或没有详情时不占位，另一栏恢复到用户选择的宽度。
  */
-export function resolveColumns({ width, sidebarHidden, hasDetail, chosen }: { width: number; sidebarHidden: boolean; hasDetail: boolean; chosen: ColumnWidths }): ResolvedColumns {
+export function resolveColumns({ width, trackWidth, sidebarHidden, hasDetail, chosen }: { width: number; trackWidth: number; sidebarHidden: boolean; hasDetail: boolean; chosen: ColumnWidths }): ResolvedColumns {
   const { sidebar: side, detail: pane } = COLUMN_WIDTHS;
-  const room = width - MIDDLE_MIN;
+  const tracks = (sidebarHidden ? 0 : trackWidth) + (hasDetail ? trackWidth : 0);
+  const room = Math.floor(width - tracks - MIDDLE_MIN);
   const sidebarMax = Math.max(side.min, Math.min(side.max, room - (hasDetail ? pane.min : 0)));
   const sidebar = sidebarHidden ? 0 : clamp(chosen.sidebar, side.min, sidebarMax);
   const detailMax = Math.max(pane.min, Math.min(pane.max, room - sidebar));
@@ -94,23 +95,26 @@ export function useColumnWidths() {
   return { chosen, choose };
 }
 
+export function observeWidth(element: HTMLElement, read: (width: number) => void) {
+  read(element.getBoundingClientRect().width);
+  if (typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    if (entry) read(entry.contentRect.width);
+  });
+  observer.observe(element);
+  return () => observer.disconnect();
+}
+
 /** 容器自己的宽度（ResizeObserver）。读不到时（首帧、无布局环境）沿用 fallback，避免把 0 当成窄屏。 */
 export function useElementWidth(ref: RefObject<HTMLElement | null>, fallback: number): number {
   const [width, setWidth] = useState(fallback);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const read = (value: number) => {
+    return observeWidth(element, (value) => {
       if (value > 0) setWidth(value);
-    };
-    read(element.getBoundingClientRect().width);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (entry) read(entry.contentRect.width);
     });
-    observer.observe(element);
-    return () => observer.disconnect();
   }, [ref]);
   return width;
 }

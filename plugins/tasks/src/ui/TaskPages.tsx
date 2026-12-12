@@ -69,7 +69,7 @@ export function PageShell({
 }
 
 export function NavToggle({ label, expanded, controls, onClick }: { label: string; expanded: boolean; controls: string; onClick(): void }) {
-  return <IconButton icon={PanelLeft} label={label} aria-expanded={expanded} aria-controls={controls} data-testid="task-nav-toggle" onClick={onClick} />;
+  return <IconButton icon={PanelLeft} label={label} aria-expanded={expanded} aria-controls={controls} data-control-hit-box="" data-testid="task-nav-toggle" onClick={onClick} />;
 }
 
 function Skeleton() {
