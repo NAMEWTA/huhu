@@ -115,60 +115,63 @@ export function MonthCalendar({
   return (
     <section className="hu-month-calendar" aria-labelledby={heading}>
       <header>
-        <IconButton icon={ChevronLeft} label={labels.previous} disabled={year === 1 && month === 1} onClick={() => setFocusDay(addMonth(focusDay, -1))} />
+        <IconButton data-control-hit-box="" icon={ChevronLeft} label={labels.previous} disabled={year === 1 && month === 1} onClick={() => setFocusDay(addMonth(focusDay, -1))} />
         <strong id={heading} role="status">
           {title}
         </strong>
-        <IconButton icon={ChevronRight} label={labels.next} disabled={year === 9999 && month === 12} onClick={() => setFocusDay(addMonth(focusDay, 1))} />
+        <IconButton data-control-hit-box="" icon={ChevronRight} label={labels.next} disabled={year === 9999 && month === 12} onClick={() => setFocusDay(addMonth(focusDay, 1))} />
       </header>
-      <table role="grid" aria-labelledby={heading}>
-        <thead>
-          <tr>
-            {Array.from({ length: 7 }, (_, index) => {
-              const weekday = (weekStartsOn + index) % 7;
-              return (
-                <th key={weekday} scope="col">
-                  {formats.weekday.format(Date.UTC(2026, 0, 4 + weekday))}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: weekCount }, (_, week) => (
-            <tr key={week}>
-              {Array.from({ length: 7 }, (_, weekday) => {
-                const number = week * 7 + weekday - leading + 1;
-                if (number < 1 || number > days) return <td key={weekday} />;
-                const date = { year, month, day: number };
-                const iso = dateValue(date);
-                const exists = availableDates.has(iso);
+      <div className="hu-calendar-scroll">
+        <table role="grid" aria-labelledby={heading}>
+          <thead>
+            <tr>
+              {Array.from({ length: 7 }, (_, index) => {
+                const weekday = (weekStartsOn + index) % 7;
                 return (
-                  <td key={weekday} aria-selected={iso === value}>
-                    <button
-                      type="button"
-                      tabIndex={number === day ? 0 : -1}
-                      ref={number === day ? focusButton : undefined}
-                      aria-current={iso === today ? "date" : undefined}
-                      aria-label={`${formats.day.format(utc(date))}${exists ? ` · ${labels.existing}` : ""}`}
-                      data-date={iso}
-                      data-has-note={exists || undefined}
-                      onFocus={() => {
-                        if (number !== day) setFocusDay(date);
-                      }}
-                      onKeyDown={move}
-                      onClick={() => onChange(iso)}
-                    >
-                      {formats.number.format(number)}
-                    </button>
-                  </td>
+                  <th key={weekday} scope="col">
+                    {formats.weekday.format(Date.UTC(2026, 0, 4 + weekday))}
+                  </th>
                 );
               })}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {Array.from({ length: weekCount }, (_, week) => (
+              <tr key={week}>
+                {Array.from({ length: 7 }, (_, weekday) => {
+                  const number = week * 7 + weekday - leading + 1;
+                  if (number < 1 || number > days) return <td key={weekday} />;
+                  const date = { year, month, day: number };
+                  const iso = dateValue(date);
+                  const exists = availableDates.has(iso);
+                  return (
+                    <td key={weekday} aria-selected={iso === value}>
+                      <button
+                        type="button"
+                        tabIndex={number === day ? 0 : -1}
+                        ref={number === day ? focusButton : undefined}
+                        aria-current={iso === today ? "date" : undefined}
+                        aria-label={`${formats.day.format(utc(date))}${exists ? ` · ${labels.existing}` : ""}`}
+                        data-date={iso}
+                        data-has-note={exists || undefined}
+                        onFocus={() => {
+                          if (number !== day) setFocusDay(date);
+                        }}
+                        onKeyDown={move}
+                        onClick={() => onChange(iso)}
+                      >
+                        {formats.number.format(number)}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <Button
+        data-control-hit-box=""
         variant="ghost"
         onClick={() => {
           setFocusDay(dateParts(today));

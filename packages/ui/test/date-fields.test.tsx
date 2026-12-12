@@ -6,6 +6,7 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CalendarDateField, CalendarDateRangeField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
 import { Dialog } from "../src/components/Dialog.js";
+import { MonthCalendar } from "../src/components/MonthCalendar.js";
 import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime } from "../src/components/date-values.js";
 import { HostDateField } from "../src/components/host-ui.js";
@@ -265,6 +266,29 @@ test("区间组件保留两个日期，方向键编辑结束日期", async () =>
   expect(changed).toHaveBeenLastCalledWith({ from: "2026-12-16", to: "2026-12-19" });
 });
 
+test("日记月历在六周网格内跨行移动焦点，翻月和今天留在滚动区外", async () => {
+  const change = vi.fn();
+  await act(() => root.render(<MonthCalendar language="zh-CN" value="2026-08-30" today="2026-08-31" availableDates={new Set(["2026-08-30"])} onChange={change} />));
+  const grid = container.querySelector<HTMLElement>('.hu-calendar-scroll > [role="grid"]')!;
+  const active = () => grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')!;
+  expect(grid.querySelectorAll("tbody tr")).toHaveLength(6);
+  expect(grid.querySelectorAll("button[data-date]")).toHaveLength(31);
+  expect(active().dataset.hasNote).toBe("true");
+  const controls = [...container.querySelectorAll<HTMLButtonElement>("button:not([data-date])")];
+  expect(controls.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["上个月", "下个月", "今天"]);
+  expect(controls.every((button) => button.hasAttribute("data-control-hit-box") && !button.closest(".hu-calendar-scroll"))).toBe(true);
+  await act(() => active().focus());
+  await press(active(), "ArrowRight");
+  expect(active().dataset.date).toBe("2026-08-31");
+  expect(document.activeElement).toBe(active());
+  expect(active().getAttribute("aria-current")).toBe("date");
+  await act(() => controls[1]!.click());
+  expect(active().dataset.date).toBe("2026-09-30");
+  expect(change).not.toHaveBeenCalled();
+  await act(() => controls[2]!.click());
+  expect(change).toHaveBeenCalledExactlyOnceWith("2026-08-31");
+});
+
 test.each([
   ["2026-12-16", ["2026-12", "2027-01"]],
   ["2027-01-10", ["2027-01", "2027-02"]],
@@ -278,7 +302,10 @@ test.each([
   });
   const grids = [...document.querySelectorAll<HTMLElement>(".hu-date-months .hu-date-grid")];
   expect(grids).toHaveLength(2);
+  expect(document.querySelectorAll(".hu-date-months > section > .hu-calendar-scroll")).toHaveLength(2);
   grids.forEach((grid, index) => {
+    expect(grid.parentElement?.matches(".hu-calendar-scroll")).toBe(true);
+    expect(grid.parentElement?.querySelector("header")).toBeNull();
     const dates = [...grid.querySelectorAll<HTMLElement>(".hu-date-day:not([data-outside-month])")].map((cell) => cell.getAttribute("data-calendar-date")!);
     const [year, month] = months[index]!.split("-").map(Number) as [number, number];
     const expected = Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() }, (_, day) => `${months[index]}-${String(day + 1).padStart(2, "0")}`);
@@ -318,6 +345,9 @@ test("原生对话框内的月历通过键盘选日，Esc 恢复日期按钮焦�
   const popup = host.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(popup.getAttribute("aria-label")).toBe("选择日期");
   expect(popup.querySelectorAll('[role="grid"]')).toHaveLength(1);
+  expect(popup.querySelector(".hu-calendar-scroll > .hu-date-grid")).not.toBeNull();
+  expect(trigger.hasAttribute("data-control-hit-box")).toBe(true);
+  expect(host.querySelectorAll(".hu-date-icon:not([data-control-hit-box]), .hu-date-actions button:not([data-control-hit-box])")).toHaveLength(0);
   expect(popup.querySelector(".hu-date-navigation h2")).toBeNull();
   expect(popup.querySelector<HTMLSelectElement>(".hu-date-navigation select")?.selectedOptions[0]?.textContent).toBe("2026年12月");
   const activeDay = popup.querySelector<HTMLElement>(".hu-date-day[data-focused]")!;
