@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
-import { Select, Button, Dialog, IconButton, TerminalView } from "@huhu/ui";
-import { Cable, ChevronRight, Monitor, Plus, RotateCcw, Server } from "lucide-react";
+import { Select, Button, Dialog, DisclosureSummary, IconButton, TerminalView } from "@huhu/ui";
+import { Cable, Monitor, Plus, RotateCcw, Server } from "lucide-react";
 import { HcUpdateControl } from "./HcUpdateControl.js";
 import { TargetWorkspacePanel } from "./TargetWorkspacePanel.js";
 import { host, terminalToken, createRequestId, useCapability, useEngine } from "@huhu/workbench";
@@ -69,7 +69,7 @@ export function HcMachinesDialog({
   const [selection, setSelection] = useState<{ action: "rename" | "remove" | "shell"; machine: MachineStatus; id: string }>();
   const [expandedMachine, setExpandedMachine] = useState<string>();
   const [maintenanceMachine, setMaintenanceMachine] = useState<string>();
-  const requestedRow = useRef<HTMLDetailsElement>(null);
+  const requestedSummary = useRef<HTMLElement>(null);
   const [adding, setAdding] = useState(false);
   const addKind = useRef<HTMLSelectElement>(null);
   const [connecting, setConnecting] = useState<string>();
@@ -98,7 +98,7 @@ export function HcMachinesDialog({
 
   const requestedRowAvailable = requestedMachine?.id === "local" || !!snapshot?.machines.some(({ id }) => id === requestedMachine?.id);
   useEffect(() => {
-    if (open && requestedMachine && requestedRowAvailable) requestedRow.current?.querySelector("summary")?.focus({ preventScroll: true });
+    if (open && requestedMachine && requestedRowAvailable) requestedSummary.current?.focus();
   }, [open, requestedMachine, requestedRowAvailable]);
 
   useEffect(() => {
@@ -266,24 +266,22 @@ export function HcMachinesDialog({
           <li key={row.id} className="homecli-machine-entry" data-testid="homecli-machine-entry" data-machine-id={row.id}>
             <details
               open={expandedMachine === row.id}
-              ref={requestedMachine?.id === row.id ? requestedRow : undefined}
               onToggle={(event) => {
                 if (event.currentTarget.open) setExpandedMachine(row.id);
                 else setExpandedMachine((current) => (current === row.id ? undefined : current));
               }}
             >
-              <summary className="homecli-machine-summary" title={`${row.name} · ${target} · ${status}`}>
-                <Device size={15} aria-hidden />
-                <span className="homecli-machine-summary-name">
+              <DisclosureSummary ref={requestedMachine?.id === row.id ? requestedSummary : undefined} title={`${row.name} · ${target} · ${status}`}>
+                <span className="homecli-machine-fields">
+                  <Device size={15} aria-hidden />
                   <strong>{row.name}</strong>
-                  <ChevronRight size={12} aria-hidden />
+                  <code>{target}</code>
+                  <span className="homecli-machine-summary-state homecli-machine-connection" data-state={state}>
+                    <span className="homecli-machine-dot" aria-hidden />
+                    <span>{status}</span>
+                  </span>
                 </span>
-                <code>{target}</code>
-                <span className="homecli-machine-summary-state homecli-machine-connection" data-state={state}>
-                  <span className="homecli-machine-dot" aria-hidden />
-                  <span>{status}</span>
-                </span>
-              </summary>
+              </DisclosureSummary>
               <div className="homecli-machine-details">
                 <strong>{row.name}</strong>
                 <code>{machine ? target : snapshot?.engineHost || target}</code>
@@ -348,7 +346,7 @@ export function HcMachinesDialog({
             </details>
             {machine && canMaintain && canConnect && (
               <span className="homecli-machine-connect">
-                <IconButton icon={retry ? RotateCcw : Cable} label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />
+                <IconButton rowAction="always" icon={retry ? RotateCcw : Cable} label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />
               </span>
             )}
             {canMaintain && <HcUpdateControl machine={machine} row onChanged={() => void action(async () => undefined)} />}
@@ -558,7 +556,7 @@ export function HcMachinesDialog({
         ) : null}
         {snapshot?.recent.length ? (
           <details>
-            <summary>近期终端</summary>
+            <DisclosureSummary>近期终端</DisclosureSummary>
             <ul aria-label="近期终端">
               {snapshot.recent.map((entry) => (
                 <li key={entry.id}>

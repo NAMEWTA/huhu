@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog } from "@huhu/ui";
+import { Button, Dialog, DisclosureSummary } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 
 type Status = {
@@ -88,7 +88,7 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
         <>
           <h2>终端服务</h2>
           <details>
-            <summary>技术详情</summary>
+            <DisclosureSummary>技术详情</DisclosureSummary>
             <dl className="homecli-runtime-details">
               <dt>宿主</dt>
               <dd>{status?.host ?? "待检测"}</dd>

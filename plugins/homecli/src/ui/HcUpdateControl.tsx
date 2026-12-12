@@ -76,7 +76,15 @@ export function HcUpdateControl({
         )}
         <span className="homecli-hc-check">
           <Hint label="检测与更新" side="left">
-            <IconButton {...(menuTarget && { role: "menuitem", tabIndex: -1 })} icon={RefreshCw} label="检测与更新" aria-description={`${machine?.name ?? "本机"}的终端服务`} aria-disabled={busy} onClick={() => void check()} />
+            <IconButton
+              {...(menuTarget && { role: "menuitem", tabIndex: -1 })}
+              {...(row && { rowAction: "always" as const })}
+              icon={RefreshCw}
+              label="检测与更新"
+              aria-description={`${machine?.name ?? "本机"}的终端服务`}
+              aria-disabled={busy}
+              onClick={() => void check()}
+            />
           </Hint>
         </span>
         {menuTarget ? (

@@ -1,4 +1,4 @@
-export { Badge, Banner, EmptyState, Field, IconButton, PageHead, SearchBox, SecretVisibilityButton, Select, type BadgeTone, type IconButtonProps } from "./components/ui.js";
+export { ActionListItem, Badge, Banner, DisclosureSummary, EmptyState, Field, IconButton, PageHead, SearchBox, SecretVisibilityButton, Select, type BadgeTone, type IconButtonProps } from "./components/ui.js";
 export { Button, type ButtonProps, EntryForm, EntryInput } from "./controls.js";
 export * from "./theme.js";
 export { identityColor } from "./themes/identity-palette.js";

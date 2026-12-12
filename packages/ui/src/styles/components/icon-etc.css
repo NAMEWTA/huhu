@@ -16,7 +16,7 @@
     color: var(--text);
   }
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"] {
     opacity: 0;
     transition:
@@ -31,7 +31,7 @@
     opacity: 1;
   }
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .hu-icon-btn[data-row-action] {
     min-inline-size: var(--control-hit-size);
     min-block-size: var(--control-hit-size);

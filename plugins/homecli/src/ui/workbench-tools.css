@@ -690,55 +690,41 @@
   }
   .homecli-machine-entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 30px 30px;
+    grid-template-columns: minmax(0, 1fr) max-content max-content;
     align-items: start;
-    column-gap: 3px;
-    padding-block: 4px;
+    column-gap: var(--space-1);
+    padding-block: var(--space-1);
   }
   .homecli-machine-entry + .homecli-machine-entry {
     border-block-start: 1px solid var(--line);
   }
   .homecli-machine-entry > details {
     min-inline-size: 0;
+    container: machine-entry / inline-size;
   }
-  .homecli-machine-summary {
+  .homecli-machine-fields {
     display: grid;
-    grid-template-columns: 17px minmax(45px, 0.64fr) minmax(0, 1.36fr) minmax(66px, max-content);
-    min-block-size: 38px;
+    flex: 1;
+    min-inline-size: 0;
+    grid-template-columns: auto minmax(45px, 0.64fr) minmax(0, 1.36fr) max-content;
     align-items: center;
-    padding-inline: 5px;
-    gap: 9px;
-    border-radius: var(--radius-control);
-    cursor: pointer;
-    list-style: none;
+    gap: var(--space-2);
   }
-  .homecli-machine-summary:hover,
-  .homecli-machine-entry details[open] > .homecli-machine-summary {
-    background: var(--muted-bg);
-  }
-  .homecli-machine-summary::-webkit-details-marker {
-    display: none;
-  }
-  .homecli-machine-summary > code,
-  .homecli-machine-summary-name > strong {
+  .homecli-machine-fields > :is(code, strong) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .homecli-machine-summary-name,
   .homecli-machine-summary-state {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-1);
     white-space: nowrap;
   }
   .homecli-machine-summary-state,
-  .homecli-machine-summary > code {
-    font-size: 12px;
+  .homecli-machine-fields > code {
+    font-size: var(--fs-meta);
     color: var(--muted);
-  }
-  .homecli-machine-summary-name > svg {
-    flex: none;
   }
   .homecli-machine-connection > .homecli-machine-dot,
   .homecli-machine-connection .hu-graph-connection::before {
@@ -786,9 +772,6 @@
       background: transparent;
     }
   }
-  .homecli-machine-entry details[open] .homecli-machine-summary-name > svg {
-    rotate: 90deg;
-  }
   .homecli-machine-details {
     display: grid;
     gap: 4px;
@@ -816,8 +799,6 @@
   .homecli-machine-entry > :is(.homecli-machine-connect, .homecli-hc-check) {
     grid-row: 1;
     align-self: start;
-    margin-block-start: 4px;
-    color: var(--muted);
   }
   .homecli-machine-entry > .homecli-machine-connect {
     grid-column: 2;
@@ -833,17 +814,23 @@
   .homecli-machine-entry > .homecli-hc-check-status:empty {
     margin: 0;
   }
-  @media (max-width: 440px) {
-    .homecli-machine-summary {
-      grid-template-columns: 15px minmax(40px, 0.75fr) minmax(0, 1.25fr) 10px;
-      gap: 5px;
+  @container machine-entry (max-width: 22em) {
+    .homecli-machine-fields {
+      grid-template-columns: auto minmax(0, 1fr) max-content;
+      gap: var(--space-1);
     }
-    .homecli-machine-summary .homecli-machine-summary-state > span {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+    .homecli-machine-fields > code {
+      grid-column: 2 / -1;
+      grid-row: 2;
+    }
+  }
+  @container machine-entry (max-width: 13em) {
+    .homecli-machine-fields {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .homecli-machine-fields > .homecli-machine-summary-state {
+      grid-column: 2;
+      white-space: normal;
     }
   }
   .homecli-runtime-details {

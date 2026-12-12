@@ -1291,8 +1291,13 @@ test("机器管理在收起的本机行提供检测图标", async () => {
   await click(manage);
   const row = dialog().querySelector('[data-machine-id="local"]')!;
   expect(row.querySelector("details")?.open).toBe(false);
-  expect(row.querySelector("summary")?.textContent).toContain("本机终端服务");
+  const summary = row.querySelector("details > summary")!;
+  expect(summary.textContent).toContain("本机终端服务");
+  expect(summary.getAttribute("data-button-layout")).toBe("disclosure");
+  expect(summary.querySelector(':scope > .hu-motion-chevron[aria-hidden="true"]')).not.toBeNull();
+  expect(summary.querySelector("button")).toBeNull();
   const check = row.querySelector<HTMLButtonElement>('button[aria-label="检测与更新"]')!;
+  expect(check.getAttribute("data-row-action")).toBe("always");
   expect(check.textContent).toBe("");
   await click(check);
   expect(capability("homecli.machines.checkUpdate")).toEqual([["homecli.machines.checkUpdate", {}, { write: true }]]);
@@ -1637,6 +1642,29 @@ test("新建环境保留普通变量草稿，提交后清空", async () => {
   expect(dialog().querySelector("fieldset")).toBeNull();
 });
 
+test("本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次", async () => {
+  const entry = { historyId: "item", revision: "r1", nativeSessionId: "native", provider: "claude", pinned: false, title: "原始提问", cwd: space.root, updatedAt: "2026-01-01" };
+  fake.data.set("homecli.history.local.list", { entries: [entry], total: 1, nextOffset: null });
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />);
+  const view = button("查看记录 原始提问");
+  const pin = button("固定会话 原始提问");
+  const row = view.closest("li")!;
+  expect(row.classList.contains("hu-control-action-row")).toBe(true);
+  expect(row.contains(pin)).toBe(true);
+  expect(view.contains(pin)).toBe(false);
+  expect(pin.getAttribute("data-row-action")).toBe("on-interaction");
+  expect(view.getAttribute("aria-expanded")).toBe("false");
+  await click(view);
+  await click(pin);
+  expect(capability("homecli.history.local.pin")).toEqual([
+    ["homecli.history.local.pin", { spaceId: space.id, checkoutRoot: undefined, provider: "claude", nativeSessionId: "native", historyId: "item", historyRevision: "r1", allSpaces: false, pinned: true }, { write: true }],
+  ]);
+  expect(view.getAttribute("aria-expanded")).toBe("true");
+  expect(outer.querySelector('[data-testid="history-transcript"]')).not.toBeNull();
+  await click(view);
+  expect(outer.querySelector('[data-testid="history-transcript"]')).toBeNull();
+});
+
 test("历史分类拖动同步移动内容，只在提交分类时查询该 Space", async () => {
   fake.data.set("homecli.history.local.list", { entries: [], total: 0, nextOffset: null });
   fake.qc.getQueryData.mockImplementation((key: readonly unknown[]) => {
@@ -1699,6 +1727,9 @@ test("目标机历史滑动复用已读取的提供方结果，提交时只读�
   const target = { machineId: "remote", spaceId: "space", spaceRevision: 7 };
   const show = (revision = target.spaceRevision) => mount(<TargetHistory target={{ ...target, spaceRevision: revision }} machine="开发机" connected onTerminal={() => {}} />, "full");
   await show();
+  const pin = button("固定会话 目标会话 claude");
+  expect(pin.closest("li.hu-control-action-row")?.querySelector('[data-button-layout="history"]')?.textContent).toContain("目标会话 claude");
+  expect(pin.disabled).toBe(true);
   const reads = () => capability("homecli.history.list");
   const initial = reads().length;
   expect(initial).toBeGreaterThan(1);
