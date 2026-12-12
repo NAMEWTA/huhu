@@ -54,16 +54,31 @@ container.setHTML(untrustedHTML, { sanitizer: mySanitizer });
 <a id="3-parsing-user-input-with-documentparsehtml"></a>
 ## 3. 使用 `Document.parseHTML()` 解析用户输入
 
-如果需要解析不可信 HTML，但不想立即将其插入活动 DOM，使用 `Document.parseHTML()`。此方法返回一个按默认或自定义规则净化后的 `Document`，你可以在插入前检查或转换净化后的节点，例如构建预览或提取文本。
+如果需要解析不可信 HTML，但不想立即将其插入活动 DOM，使用 `Document.parseHTML()`。此方法返回一个按默认或自定义规则净化后的惰性 `Document`，你可以在插入前检查或转换净化后的节点，例如构建预览或提取文本。
 
 将得到的节点直接移动到页面中，不要将其序列化为字符串后再用 `innerHTML` 重新解析，否则可能重新引入变异型 XSS（mXSS）。
 
 ```javascript
 const rawHTML = '<p>Hello <script>console.log("bad")</script></p>';
 
+// 默认净化器包含 'html'、'head' 和 'body'
 const doc = Document.parseHTML(rawHTML);
 // doc.body now contains the sanitized nodes: <p>Hello </p>
 preview.replaceChildren(...doc.body.childNodes);
+```
+
+> [!IMPORTANT]
+> `Document.parseHTML()` 解析完整的 HTML 文档，因此净化器也会处理隐式的 `<html>`、`<head>` 和 `<body>` 元素。向 `Document.parseHTML()` 或 `Document.parseHTMLUnsafe()` 传入自定义 `elements` 允许列表时（无论是普通配置对象还是 `Sanitizer` 实例），**必须**包含 `'html'` 和 `'body'`（若检查文档头内容，还要包含 `'head'`）。漏掉 `'html'` 或 `'body'` 会连同其子节点一起移除该元素，导致 `doc.body` 为 `null`，访问 `doc.body.childNodes` 时抛出 `TypeError`。如果只需要为直接插入 DOM 的片段提供允许列表，改用 `element.setHTML()`。
+
+```javascript
+const customDoc = Document.parseHTML(rawHTML, {
+  sanitizer: {
+    // 这里必须包含 'html' 和 'body'，漏掉任何一个都会使 customDoc.body 为 null
+    elements: ['html', 'body', 'p', 'b', 'i', 'strong', 'em'],
+    attributes: ['class']
+  }
+});
+preview.replaceChildren(...customDoc.body.childNodes);
 ```
 
 <a id="fallbacks--browser-support-for-sanitizer-api"></a>

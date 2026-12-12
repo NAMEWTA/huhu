@@ -85,8 +85,8 @@
 ## 回退策略
 
 scroll-axis-lock 的浏览器支持：有限可用。
-支持版本：Chrome 153（2026 年 9 月）。
-不支持：Edge、Firefox 和 Safari。
+支持版本：Chrome 153（2026 年 9 月）和 Edge 153（2026 年 9 月）。
+不支持：Firefox 和 Safari。
 
 按应用需求选择**渐进增强**或 **JavaScript 回退**：
 

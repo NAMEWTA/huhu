@@ -58,6 +58,8 @@ contrast-color() 的 Baseline 状态：新近可用。自 2026-04-10 起纳入 B
 
 要支持没有 `contrast-color()` 的浏览器，必须提供回退。如果背景色已知且固定，使用硬编码的高对比度颜色。对于可变背景色，例如运行时颜色未知的主题自定义属性，根据界面要求与浏览器支持目标，从下表的五种回退策略中选择。
 
+始终在全部 `@supports` 块外声明静态回退属性 `color`。除非声明值中没有使用任意替换函数（`var()`、`if()` 等），否则相对颜色语法（`color(from ...)`）和 `contrast-color()` 规则**都**要放进 `@supports` 块。
+
 | 策略 | 最适合…… | 注意事项 |
 | :--- | :--- | :--- |
 | **用 `color(xyz)` 计算对比色** | 自动、纯 CSS 的对比色计算，确保符合 WCAG 1.4.3 对比度〔最低要求〕。 | 质量最高的纯 CSS 回退。 |
@@ -75,16 +77,20 @@ contrast-color() 的 Baseline 状态：新近可用。自 2026-04-10 起纳入 B
 支持的浏览器：Chrome 125（2024 年 5 月）、Edge 125（2024 年 5 月）、Firefox 128（2024 年 7 月）和 Safari 18（2024 年 9 月）。
 
 ```css
---wcag-y-threshold: 0.17913;
---y: max(0, sign(var(--wcag-y-threshold) - y));
-color: color(from var(--color) xyz-d65 calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+@supports (color: color(from red xyz x y z)) and (opacity: sign(1)) {
+  .badge {
+    --wcag-y-threshold: 0.17913;
+    --y: max(0, sign(var(--wcag-y-threshold) - y));
+    color: color(from var(--badge-bg) xyz calc(var(--y) * 0.9505) var(--y) calc(var(--y) * 1.089));
+  }
+}
 ```
 
 
 <a id="alternative-css-fallbacks"></a>
 ### 其他 CSS 回退
 
-应当：如果相对颜色语法（RCS）不够用或不受支持，选择最符合设计约束的回退。
+应当：如果相对颜色语法（RCS）不够用或不受支持，选择最符合设计约束的回退。在 `@supports` 外保留基本回退色 `color`，将回退装饰放进 `@supports not (color: contrast-color(red))`，并在 `@supports (color: contrast-color(red))` 中应用 `contrast-color(var(--badge-bg))`，除非声明值中未使用任意替换函数（`var()`、`if()` 等）。
 
 <a id="option-1-text-stroke"></a>
 #### 选项 1：文字描边
@@ -94,7 +100,15 @@ color: color(from var(--color) xyz-d65 calc(var(--y) * 0.9505) var(--y) calc(var
 
 ```css
 .badge--stroke {
-  -webkit-text-stroke: 4px black;
+  --badge-bg: #e02424;
+  background-color: var(--badge-bg);
+  color: #fff;
+}
+
+@supports not (color: contrast-color(red)) {
+  .badge--stroke {
+    -webkit-text-stroke: 4px black;
+  }
 }
 ```
 
@@ -106,9 +120,11 @@ paint-order 的 Baseline 状态：广泛可用。自 2024-03-22 起纳入 Baseli
 支持的浏览器：Chrome 123（2024 年 3 月）、Edge 123（2024 年 3 月）、Firefox ≤66 和 Safari ≤12。
 
 ```css
-.badge--stroke {
-  -webkit-text-stroke: 4px black;
-  paint-order: stroke fill;
+@supports not (color: contrast-color(red)) {
+  .badge--stroke {
+    -webkit-text-stroke: 4px black;
+    paint-order: stroke fill;
+  }
 }
 ```
 
@@ -117,21 +133,18 @@ paint-order 的 Baseline 状态：广泛可用。自 2024-03-22 起纳入 Baseli
 #### 选项 3：半透明背景覆盖层
 
 ```css
-.badge--overlay {
-  position: relative;
-  color: #fff;
-  overflow: hidden;
-}
-.badge--overlay::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-color: rgb(0 0 0 / 0.4);
-  z-index: 0;
-}
-.badge--overlay span {
-  position: relative;
-  z-index: 1;
+@supports not (color: contrast-color(red)) {
+  .badge--overlay::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: rgb(0 0 0 / 0.4);
+    z-index: 0;
+  }
+  .badge--overlay span {
+    position: relative;
+    z-index: 1;
+  }
 }
 ```
 
@@ -140,8 +153,10 @@ paint-order 的 Baseline 状态：广泛可用。自 2024-03-22 起纳入 Baseli
 #### 选项 4：文字阴影
 
 ```css
-.badge--shadow {
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+@supports not (color: contrast-color(red)) {
+  .badge--shadow {
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  }
 }
 ```
 
@@ -186,12 +201,14 @@ SVG 滤镜的 Baseline 状态：广泛可用。自 2015-07-29 起纳入 Baseline
 ```
 
 
-3. 将滤镜应用到 `<span>`。
+3. 当不支持 `contrast-color()` 时，将滤镜应用到 `<span>`。
 
 ```css
-.badge--svg span{
-  color: var(--badge-bg);
-  filter: url(#contrast-filter);
+@supports not (color: contrast-color(red)) {
+  .badge--svg span {
+    color: var(--badge-bg);
+    filter: url(#contrast-filter);
+  }
 }
 ```
 

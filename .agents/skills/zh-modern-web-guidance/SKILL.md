@@ -17,12 +17,12 @@ description: "现代 Web 开发最佳实践的搜索工具。强制要求：所�
 - **示例**：搜索 `"light dismiss dialog"` 或 `"responsive data table"`；**不要**搜索 `"dialog"`（过于简略）、`"responsive table dark mode"`（混合主题，应拆成两次搜索）或 `"close React settings modal on outside click"`（包含框架/应用噪声）。
 
 ```sh
-npx -y modern-web-guidance@latest search "<query>" --skill-version 2026_11_26-0b45137d
+npx -y modern-web-guidance@latest search "<query>" --skill-version 2026_12_03-43a3eefc
 ```
 
 > **注意**：返回 `[{ "id", "description" }, ...]`。根据 `description` 字段判断结果：
 > - **找到匹配项**：直接调用 `retrieve`，不要再运行 `list`。
-> - **结果较弱或为空**：如果 `search` 返回 `[]` 或描述不相关，先使用具体的 HTML/CSS/UI 组件名词或同义词（如 `dialog`、`modal`、`popover`、`table`、`form`）**改写并再搜索一次**，然后才回退到 `list`（进行广泛的 UI 审查时，也可以使用一次 `list`）。
+> - **结果较弱或为空**：如果 `search` 返回 `[]` 或描述不相关，先使用具体的 HTML/CSS/UI 组件名词或同义词（如 `dialog`、`modal`、`popover`、`table`、`form`）**改写并再搜索一次**，然后才回退到 `list --categories` 查看类别，再用 `list -c <name>` 查看其中一类（进行广泛的 UI 审查时，也可以使用一次 `list`）。
 > - **未覆盖该主题**：改写后仍没有匹配的 `description`，则继续任务，不要获取不相关指南。
 
 ### 第 2 步：获取最佳实践

@@ -120,7 +120,7 @@ button:active { scale: 0.97; } /* 示例值 */
 }
 ```
 
-悬停、焦点或长按触发的工具提示和预览，参见 `interest-triggered-tooltips`（通过 `npx -y modern-web-guidance@latest retrieve "interest-triggered-tooltips"` 获取）和 `interest-triggered-action-previews`（通过 `npx -y modern-web-guidance@latest retrieve "interest-triggered-action-previews"` 获取）。
+悬停、焦点或长按触发的工具提示和预览，参见 `tooltip`（通过 `npx -y modern-web-guidance@latest retrieve "tooltip"` 获取）和 `interest-triggered-action-previews`（通过 `npx -y modern-web-guidance@latest retrieve "interest-triggered-action-previews"` 获取）。
 
 <a id="fallback-strategies"></a>
 

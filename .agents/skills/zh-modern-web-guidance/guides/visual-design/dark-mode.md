@@ -222,7 +222,7 @@ button.primary {
 <a id="fallbacks--browser-support-for-light-dark"></a>
 ### light-dark() 的回退与浏览器支持
 
-light-dark() 的 Baseline 状态：新近可用。自 2024-05-13 起纳入 Baseline。
+light-dark() 的 Baseline 状态：广泛可用。自 2024-05-13 起纳入 Baseline。
 支持的浏览器：Chrome 123（2024 年 3 月）、Edge 123（2024 年 3 月）、Firefox 120（2023 年 11 月）和 Safari 17.5（2024 年 5 月）。
 
 对于支持 `color-scheme` 但尚不支持 `light-dark()` 的浏览器，应先将浅色和深色版本定义为自定义属性，再使用 `prefers-color-scheme` 媒体查询设置相应模式的颜色，如下例所示：

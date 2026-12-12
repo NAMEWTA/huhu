@@ -1,18 +1,19 @@
-# 02 · Harness 宿主契约与 Pi 注册
+# 02 · 用唯一生产执行器 Pi 打通宿主
 
-**依赖**　启动条件；依据 01 的身份、账号和执行机器契约。
+执行机可以探测和启动 Pi，测试环境可以用另一套内存实现验证同一契约。
 
-## 实施
+**直接依赖**　无票内依赖，按[实施起点](../goal.md)复核主线。
 
-1. 按 HarnessDefinition、HarnessRegistry、SessionRouter、HarnessAdapter 建立注册、能力校验、所有权与订阅。生产只装配 Pi；测试专用内存实现可不用文件路径和子进程。未来 SDK 使用同一宿主端口。
-2. Pi 用已解析的实际程序和 argv、cwd、环境启动普通子进程。严格 LF 分帧、跨块 UTF-8、限制帧与请求占用，分别处理 stdout、stderr 和背压。Windows 核实 npm shim/Node JS 入口，Linux 核实真实服务账号；保存原生 get_state、程序版本和关闭结果。
+**实现边界**　负责 `plugins/bots` 的会话宿主契约、注册入口与 Pi 适配器。先用独立临时目录和受管测试身份握手。公共 ID 以架构约定为准，接入真实名册由 03 负责。
+
+[产品规格](../spec.md) P02、P09、P19 · [宿主接口](../harness.md) · [接入方式](../extensions.md) · [接线表](../coordination.md) · [体验依据](../experience.md)
 
 ## 签收
 
-同一套业务夹具对两种测试装配执行；重复 ID、未知 ID、能力假报、旧版接口、安装缺失、错误 cwd、畸形帧、超时与 EOF 均有明确信息。验证产物中没有测试适配器或第二种生产依赖。
+- [ ] 真实子进程完成 get_state、会话身份核验和有序关闭；错路径、未配模型、无权限、坏帧、EOF 和超时能区分。
+- [ ] 替身在无 Pi 文件和 PID 时完成发问、答复、取消、恢复或明确拒绝。重复注册、能力缺处理器和错误版本被拒。
+- [ ] 生产可枚举集合只有 pi；无第二个 SDK 依赖。注册替身后改默认项，原会话仍回原 owner。
 
-P02、P09、P19；T01、T02、T10。保存生产清单、两套契约结果与两平台真实 Pi 的握手证据。
+**验证**　[验收矩阵](../validation.md) T01、T02、T10。拟增定向用例 `plugins/bots/test/harness-contract.test.ts`。
 
-[工程计划](../plan.md) · [产品场景](../spec.md) · [验证步骤](../validation.md) · [上游逐项对照](../orca-parity.md) · [模块所有权](../coordination.md)
-
-实施后将实际结果写入 `evidences/02-pi-launch-and-rpc.md`（相对本 Change 根目录），标明候选版本、环境、复现步骤、证据位置及剩余缺口。
+[返回 #29 实施计划](../plan.md)

@@ -13,7 +13,7 @@ this.attachShadow({ mode: 'open', delegatesFocus: true });
 ```
 
 
-`delegatesFocus: true` 使宿主获得焦点时将焦点移到 shadow 树内第一个可聚焦元素，将 `:focus` 样式传递到宿主，并在表单关联自定义元素（`static formAssociated = true`）上，把 `<label>` 点击转发给内部控件。组件包装可聚焦控件时都应设置它。几乎所有情况下都使用 `mode: 'open'`，使开发工具、页面脚本和服务器 hydration 能访问 `element.shadowRoot`（参见 `web-components`，通过 `npx -y modern-web-guidance@latest retrieve "web-components"` 获取）。
+`delegatesFocus: true` 使宿主获得焦点时将焦点移到 shadow 树内第一个可聚焦元素，将 `:focus` 样式传递到宿主，并在表单关联自定义元素（`static formAssociated = true`）上，把 `<label>` 点击转发给内部控件。组件包装可聚焦控件时应设置它，但宿主自身可聚焦且具有角色和状态时不要设置。否则焦点会跳过宿主，其角色和状态将无法播报。几乎所有情况下都使用 `mode: 'open'`，使开发工具、页面脚本和服务器 hydration 能访问 `element.shadowRoot`（参见 `web-components`，通过 `npx -y modern-web-guidance@latest retrieve "web-components"` 获取）。
 
 <a id="templates-construct-the-tree-efficiently"></a>
 

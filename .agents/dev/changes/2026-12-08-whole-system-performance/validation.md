@@ -1,81 +1,125 @@
 # 性能优化验收协议
 
-本文件规定后续候选怎样验收。立项时可核验的是原始提交 `822c3fadb5665b83e06721da020d02dcaa35c6e0` 的组件样本，以及历史候选的整机记录。产品性能结果要等实施票在当时的真实入口重测后填写。比较版本、数据集、命令和失败样本须能追溯到具体票。[基线提交][head] · [历史整机验收][past] · [基线 CI][ci]
+**2026-12-12 修订。** 此处规定后续实验。已发生的结果只见[样本与复算](research/2026-12-12.md)、[原评估](source/assessment.md)及各来源的独立报告。[规格](spec.md)定义功能红线和产品结果，[研究报告](breakthrough.md)解释取舍。下文区分仓库已有门槛与建议用于 #30 的试验条件。
 
-## 一、先确定同一件工作
+## 一、先冻结同一件工作
 
-1. **冻结成对输入。** 记录 A（对照）与 B（候选）的完整 SHA、制品散列及启动方式，固定 OS、Node/Electron/浏览器/HC、插件启停、授权状态、数据集与随机种子、冷热状态、并发、外部服务响应及网络形态。复测时登记旧基线到当前代码的差异。两版均使用当轮已确定的产品契约。新进程、空 profile、冷文件系统缓存分别标识。
-2. **约定可验真的终点。** 每条任务规定开始时刻、完成信号及独立正确性断言。记录预定发起、真实发起、首次反馈、最终成功或失败、持久写入与副作用。首屏出现后才会执行的下载、建索引或恢复工作，计入首次真正使用该功能的旅程；后台积压计到排空。相同数据、结果顺序、数据范围、持久化、授权、超时、取消及恢复均须可对照。
-3. **固定资源与完成量。** 同批请求，测正确完成数、截止时完成数、错误/超时/取消/未完成数及停发后的排空时间。将浏览器、Renderer、Engine、HC、插件子进程及外部委托放入同一个成本边界。不得扩大资源配置、额外派送计算、缩小语料或减少调用次数来产生性能成绩。候选允许删除能以等价对照证明多余的内部工作。
-4. **按库内约束排队执行。** 复用既有测试和当前所有者的功能验收。重型测试、安装、构建、打包及长期采样遵守根目录资源限制与串行条件。无足够资源时，仍可完成静态审查、确定性输出比对和证据整理。记录该提交既有的失败，避免把历史 CI 或其他候选的通过回填成本票的通过。[项目资源与工程约束][agents]
+1. **版本与环境。** 记录 A、B 完整 SHA、制品和依赖散列，实际运行的 Node、SQLite、Electron/Chromium、Web 引擎、HC、平台、虚拟化、显示器刷新率、网络、核心亲和性、各级 cgroup、热状态和机器背景负载。先对照同一份 A，再用相同构建方式的独立副本 A′ 检查目录和缓存效应。[历史成品对照][past]
+2. **功能集合。** 同一份隔离 Vault 种子、清单、身份、授权、外部响应和时钟。保存输入清单、字节散列、路径、相对时间、随机种子与预期结果。每轮从同一基准副本开始，另测重开和原库连续工作。新进程、新 profile、首次访问、冷页缓存分别标识。固定设备和同样的启用集合。新库默认只开 Automations、Notes、Tasks，另测全关、显式启用和重启后恢复。[冷启动夹具][cold]
+3. **计时与验真。** 给每次操作稳定的关联 ID，记录预定发起、实际发起、到达、服务开始、首次反馈、完整结果、确认、持久读回和副作用。客户端用单调时钟量端到端，跨进程按关联 ID 对齐，未校准时不相减。保存失败、取消、重试、逾期和排空。正确性对照来自独立预期及持久事实，故意错一条路径、分数、事件或回执时必须检出。不能只对比两个实现彼此相同。
+4. **资源准入。** 按[仓库规则][agents]在每次启动前实查进程、系统与各级 cgroup、磁盘和 inode。同机一个验证名额，定向单测一文件，E2E、性能、全仓与实包由 Lead 串行安排。定向单测内存至少 12 GiB，重任务至少 20 GiB，各相关卷至少空余 40 GiB，磁盘和 inode 使用率分别不超过 85% 和 90%。不与七项联合验收同跑。出现 OOM、可用内存低于 6 GiB 或磁盘越线，停止自己的重任务并保留现场。只用隔离测试库和测试凭据，不改用户资料或其他任务环境。
 
-## 二、验收矩阵
+## 二、先做最能改变排序的两个实验
+
+### A. 万篇首次打开，01 主持
+
+**问题。** `665e7fff0` 一次超时、一次通过。先区分目录和界面等待、分片索引、全库请求、驱动等待与套件干扰。沿用 [scale-vault][scale] 的 10,000 篇、50 个目录、1,000 任务、1,000 档案及模板，另有 [2k 首页][perf] 作小库对照。现有万篇用例在 Windows 上主动跳过。以下为 Lead 获得名额且完成对应版本构建后的 Linux/macOS 定向入口，本轮未执行。
+
+```sh
+HUHU_PERF_STRICT=1 pnpm e2e tests/e2e/perf.spec.ts -g 'scale-vault' --workers=1 --retries=0
+```
+
+1. **先原样检测。** 该用例会生成并清理临时库，进程内 [USER_DATA_ARG][launch] 共用 profile。它能发现跨线，不能保证每轮字节相同。正式配对使用只生成一次并校验过的副本，由后续 01 补齐驱动。保留“刚生成/复制完”和“落盘并回稳”两层，复制、落盘和恢复各自计时。不得在共享主机清系统缓存。
+2. **复现实验。** 相同 A 的独立进程与固定前序后启动各 5 次起，轮次交错。前序取同文件的 2k 首页、1 MiB 打开、编辑输入、千行滚动及终端洪流，另保留原始整套失败。这是受控前序，未复刻整套历史。若出现分歧，再交叉“新/复用 profile”和“独立/有前序”，保持上一个因素不变。固定缓存已热的对照，冷缓存另报。记录每次树时长、超过 6 s 次数、最大值及中止后缺的观测。
+3. **诊断另跑。** 分开启动、窗口、引擎就绪、进入知识库、根目录请求和返回、目标行首次出现与可接收输入、点击派发、子目录返回、正确子行呈现。以能力名、请求与响应字节对齐 `notes.list`、`vault.indexSnapshot`、`vault.list`，数刷新、编辑器预载、阻塞回调和长帧。对齐三次快照、每批索引、脏路径和首个正确搜索。监测磁盘队列、CPU、内存压力和驱动空隙。没有信号的格子保留未知，现有 test.trace 只给出六段外层跨度。
+4. **验真。** 原用例的“首个文件行可见”保留。再核对 `文件夹0/` 下目标集合与实际呈现的路径、打开正文可编辑、`文件夹49/笔记9999.md` 正确命中且 indexing 结束、1,000 任务、首个编辑保存读回。构建中交错写入、改名、删除、取消重建及失败重开，核对标签、反链和恢复。目录列表与索引覆盖不同，需有空目录、隐藏、链接与受保护项。[列表][list] · [索引测试][index-test]
+5. **改判。** 同一原因至少两轮重现且可消除时间足以覆盖超额，才先投入启动修正。若目录响应迟且与同步批重合，03 比较新索引分批事务或重复遍历。若目标行出现前在等无关投影、重取或渲染，06 比较优先呈现目录。一次只动一个因素。若行已可用而驱动仍等待，修正测量后重取 A，不宣称产品收益。不能复现就保留缺口并推进 B。禁止强制点击、放宽阈值或把 `indexing=false` 当命中。
+
+### B. 受限检索，02 主持，07 同步观察
+
+- **入口。** 用 `huhu call`、已准入的 MCP `vault_search` 和工作台分别验真，先核对发现、开放策略、实际主体、`active` 和 `deniesBulk`。同是 100% 可见，也要分“有守卫全允许”和“未进入受限分支”。权限拒绝有单独的期望结果，不能混入成功检索量。
+- **只读归因。** 同一查询先量真实端到端，再单独采授权快照、实际路径别名、规则比较、文件校验、取八列、写临时库、BM25、结果投影、审计和响应。在相同可见率下改变规则数量，分开记录输入键与真实路径键相同、不同、提前拒绝的次数。再比规则形状相同的 0/1/10/50/100%。固定访问主体与更新序列。用前缀回调的原查询核仅作诊断参照，不替换真实入口的判断。
+- **到达过程。** 复用原 10k 合成夹具和 8/24 次每秒、4 秒的历史点，另在同机独立客户端预排到达、逐档增压。记录驱动是否能按时发出、达到服务端的数量、队列和排空。先空载，再加入 Web 任务操作。用固定冷建和预热后闭环校准服务成本。若 24 次/秒过载，低档同样保留。
+- **选择。** 在 50% 可见条件下先用实测服务成本重算跨过目标到达率所需节省量。字段阶段即使归零也不够时，不靠 rowid 解决该容量问题。若权限判定占主导，先评估同一守卫内缩小规则匹配集合的成本，保留别名、当前版本、撤权与回放重验。若临时建库主导，才检验可见统计路线。窄授权可单独论证，但高可见率真实退化即拒绝。审计占主导交 07，合并时不得再加一次收益。
+
+## 三、主指标与收益裁决
+
+**产品已有门槛。** [perf.spec.ts][perf] 的独立场景包含 2k 首页 ≤3 s、Inbox 停用和启用各 ≤300 ms、1 MiB 打开 ≤500 ms、5,000 行输入到 DOM 更新 P95 ≤16 ms、终端洪流期间输入 P95 ≤100 ms、万篇树可用 ≤6 s、指定 Engine RSS ≤600 MiB。按各自用例核对。[UX 预算][ux]在千条夹具要求首次可见反馈 P95 ≤100 ms、过渡期 >33.4 ms 的帧占比 <5%、动效引起的 >50 ms 主线程长任务为 0。60 Hz 与 120 Hz 对照、正常与减少动效分开。任何单窗 RSS 都不能替代同时刻全树 PSS。
+
+**以下是本次建议的可复现实验设计，尚无生产权重或用户确认的混合 SLO。** 01 在看 B 之前，以 A 的可行性、原有期限和使用场景固定档位与判据。若修改夹具、时间界限或测量工具，旧结果保留，重新取 A。不得根据 B 放宽。
+
+| 项目 | 如何重复与判断 |
+|---|---|
+| 一个旅程组 | 使用一份独立于启动实验的 10k 检索夹具，另含 1,000 个不同 ID 的任务。预排 60 次已授权 MCP 检索（双主体交替，固定命中、无命中和并列词顺序），1 次 Web 编辑独立任务并由桌面读回，1 次外部写入独立 1 MiB 附件并由另一端校验内容，1 个到期动作产生唯一持久回执。事件消费属于相应写入。主档中每个主体可见 10k 检索语料的 50%，分别保存可见 ID 清单。另报含任务和新增文件的实际索引总行数及可见率。其他可见率和 32 MiB 突发另跑 |
+| 节奏 | 每分钟尝试 g 组，从 1、4、8、12、16、20、24 逐档，每分钟预排 60g 次等间隔查询，按先后每 60 次归一组，即 g 次/秒。保存、外写、到期分别安排在每组时间窗的 1/4、1/2 和 3/4 处。轮换任务 ID，固定附件路径与内容序列。用[一次性计划][once]预登记到期时刻，保存操作引用和预期副作用。首轮建库和登录另记。各档从相同种子重开，先预热 1 分钟，再连续 5 分钟，停发后追至排空。首次不达标时回到上个可持续档，按预定顺序补测中间整数档。连续两档积压增长就停止升压。最优可行档做至少 30 分钟持续复验，空闲、重连、休眠及重开单列 |
+| 期限与分母 | 建议自各自预定时点起，查询限 250 ms，保存至异端读回限 1 s，外写至可见和到期至回执各限 2 s。组内缺一或逾期即该组不计。预热工作也要完成，按发起批归属，最后一组允许跨窗在原期限内完成。以计划发起组为分母，另报各项 P50/P95 和分子。超时、取消、拒绝与重试不能充当正确完成。故障注入和预期拒绝单跑 |
+| 主指标 G | 固定同档、同窗口，`G = 全部按时且正确的组数 / 窗口分钟数`。同步公布 g、按时组比例、逐旅程成功率、在途与每分钟队列斜率、排空秒数。可持续档要求按时组比例至少 95%、预定工作全部真实发出、没有错误结果或请求丢失、无持续增长的积压、停发后 2 s 内排空且资源合格。取达标档的最高 G，另列相邻失败档和相同负载对照。全部档均未达、基数为零或最高档仍未饱和时分别报告未达、不可算倍数或容量下界 |
+| 值得采用的差异 | 先做 A/A 与 A/A′ 各至少 5 对，估计自然波动，再做至少 10 对均衡 AB/BA。主要成效建议为相同压力范围下可持续 G 增加 ≥10%，或某个预先指定的真实旅程 P95 至少降低 10% 且减少 ≥1 帧（UI）或 ≥10 ms（服务）。后者只签局部结果。超标修正还必须在复验中守住原门槛。若 A、B 都已满额且没有更高档证据，不能宣称扩容 |
+| 不确定性 | 保留每轮样本、故障和排除理由。以独立运行为单位做配对重采样，每次按相同负载档位重算容量。以提升比例或节省时长为正向差异，报告 95% 区间与最小、最大值。区间下界须超过预定收益门槛与 A/A 波动。轮内事件不可冒充独立轮。低频开机阶段先报逐次值与失败数，报告 P95 前每侧至少积累 100 次可比观测，P99 需额外尾部覆盖。样本不足或区间重叠时补测或标未定，不能选最好一轮 |
+
+**资源与维护逐项判定。** 各档同时报每个正确组消耗及相同计划量的总消耗，逾期、重试、预热、失效和排空耗用都要计入。比较浏览器、Renderer、Engine、SQLite、HC、插件、子进程及委托服务，压测驱动单列且 A/B 保持相同。记录系统峰值与各进程同一时刻的总 PSS、CPU 秒、逻辑与物理读写、原生和 SQLite 页、临时及常驻盘、传输、唤醒、线程、FD、外部请求和模型 token。按实际生命周期操作开关模块、切 Vault、撤权和重开，观察资源回落。比较每项 `B−A`，预算硬线不能超，已确认的增加直接拒绝。目标为非增加，单侧 95% 上界仍高于零且不能由独立计数或确定性界限排除时留待补证。节省一项不能冲销另一项。
+
+**前端计时。** 按 Modern Web Guidance 的交互呈现、INP 归因和性能指南分开输入等待、处理和呈现。Electron 按实际 Chromium，Web 默认 Baseline Widely available。先检测 Event Timing、长动画帧和交互内容呈现支持，缺失时以驱动、浏览器 trace 和目标内容可见及可输入断言交叉验证，标明精度。响应后的正确画面晚于下一帧时继续跟踪。不可只用 React 提交、DOM 更新、计时器、首帧或单个加载指标签收。时间采样与重型 trace、截图分轮执行。
+
+## 四、逐旅程等价矩阵
 
 | 用户操作与完成信号 | 等价断言与可否决输入 | 既有测试或生产入口 |
 |---|---|---|
-| 从已授权 CLI/MCP/工作台发起 Vault 搜索，到最后一个正确结果可用 | 比对路径、实体 ID、种类、标题、分数、同分排序、条数和错误。两主体同时访问，同一主体发生撤权、改名、删除、重插、同大小修改。更改不可见语料后，可见结果与分数保持相同。分别覆盖 0/1/10/50/100% 可见、稀有词/宽词/无命中；高可见率纳入退化对照。Notes 的知识检索另按它自己的召回、片段与融合契约检验。 | [搜索实现][search] · [权限测试][acl] · [已有全文测试][search-test] · [知识检索旅程][hybrid] |
-| 外部工具写入/替换附件，到消费者收到正确事件、索引状态正确 | 空回执、命中、过期、同路径不同内容、两次自写夹外部修改、删除重建、跨批改名、退出/重开。核对事件序列、最多应抑制的回声数及最终文件散列；外部修改不可被吞。分别记录散列调用、文件逻辑读取、物理 I/O、用户旅程时延。 | [监听与回声][watch] · [回执表][receipts] · [监听测试][watch-test] |
-| 选中任务到正确高亮入帧；点击任务到详情可交互、编辑可落盘 | 先逐项比较当前可见子图的键、邻居顺序、上下游集合，覆盖星/链/菱形/环/孤点和跨分类。再核对分类聚合、标签、评论、排序、只读/损坏文档、重复 ID、跨目录依赖及离开时未保存修改。外部编辑后重读、并发保存冲突、刷新后恢复要符合相同契约。 | [图算法][graph] · [图场景测试][graph-test] · [任务服务][tasks] · [任务端到端旅程][tasks-e2e] |
-| Web/H5/桌面首访、已有会话直达和打开首个模块；多人接收同一事件 | 分开记录首次有效反馈、可交互、可保存、再进入另一模块。比对深链、键盘/触摸、输入法、焦点、可访问性、窄屏布局和减少动态效果设置。事件逐项核对身份、投影内容、顺序和次数；断线重连、回放游标失效、epoch 变更、权限撤销和慢消费者都要有预期结果。关闭连接后确认相应资源释放与有效回放保留。 | [Web 入口][web] · [按凭证分发][ws] · [公开工作台测试][public-test] · [Web 分享旅程][web-e2e] |
-| 外部能力调用到确认，并在重开后读取审计 | 499/500/501 条边界、变长记录、不同调用者、并发/重开/清空、适用的中断与错误语义。核对最后 500 条及顺序，计入写入、整理和峰值临时空间。客户端计时要覆盖审计同步写。 | [审计保留][audit] · [分派与计时][dispatcher] |
-| 计划到期到实际副作用和持久回执；同一操作的重试/追赶 | 休眠跨期、时区/时钟变化、停用或撤权、并发领取、崩溃后重开。按当前账本区分未执行、已确认和结果未知；不能把未知登记为成功，亦不能盲目重复外部副作用。统一使用 Automations 业务时钟，核对到期偏差、积压、观察面板与计划事实。 | [统一心跳][tick] · [计划时钟测试][clock] · [恢复测试][journal] |
-| HC 终端输入至可见输出、慢读、断线/关闭及信用归还；SSH 多跳与传输到 EOF | 对真实帧分布和人为拆帧分别测；普通 16 KiB DATA、跨帧头、同块多帧、关闭和流控覆盖。比对通道、逐字节载荷、输入所有权、顺序和退出码。SSH 核对流控、取消清理、独立 EOF 校验及同属性改写。持守已有 HC 终端边界。 | [HC 帧测试][frames] · [HomeCLI 桥接][bridge] · [SSH 传输测试][transfer] |
-| 被改动共享能力所波及的其他插件旅程 | 针对影响面至少回放关联旅程：Inbox 转换丢响应再提交，只生成一个目标；Mail 同步/发件与附件；Ledger 余额精度、业务时区与恢复；Versioning 回退/恢复；Safe 锁定、隔离与解锁强度；外部 CLI/MCP 能力与桌面端授权一致。关闭插件、切 Vault 和重启后重验必要状态。 | [Inbox][inbox] · [Mail][mail] · [Ledger][ledger] · [写入与恢复][restore] · [Safe][safe] · [MCP 聚合][mcp] |
+| 从已授权 CLI/MCP/工作台发起 Vault 搜索，到最后一个正确结果可用 | 比对路径、实体 ID、种类、标题、分数、同分排序、条数和错误。两主体同时访问，同一主体发生撤权、改名、删除、重插、同大小修改。更改不可见语料后，可见结果与分数保持相同。分别覆盖 0/1/10/50/100% 可见、稀有词/宽词/无命中。高可见率纳入退化对照。Notes 另按冻结版召回、片段、授权和排名契约验证。若 Wiki 变更已入，重取其词法验收入口。 | [搜索实现][search] · [权限测试][acl] · [已有全文测试][search-test] · [当前 Notes 检索旅程][hybrid] |
+| 外部工具写入/替换附件，到消费者收到正确事件、索引状态正确 | 空回执、命中、过期、同路径不同内容、两次自写夹外部修改、删除重建、跨批改名、退出/重开。核对事件序列、最多应抑制的回声数及最终文件散列。外部修改不可被吞。分别记录散列调用、文件逻辑读取、物理 I/O、用户旅程时延。 | [监听与回声][watch] · [回执表][receipts] · [监听测试][watch-test] |
+| 选中任务到正确高亮入帧。点击任务到详情可交互、编辑可落盘 | 先逐项比较当前可见子图的键、邻居顺序、上下游集合，覆盖星/链/菱形/环/孤点和跨分类。再核对分类聚合、标签、评论、排序、只读/损坏文档、重复 ID、跨目录依赖及离开时未保存修改。外部编辑后重读、并发保存冲突、刷新后恢复要符合相同契约。 | [图算法][graph] · [图场景测试][graph-test] · [任务服务][tasks] · [任务端到端旅程][tasks-e2e] · [详情入口][task-open] · [UX12][ux12] |
+| Web/H5/桌面首访、已有会话直达和打开首个模块。多人接收同一事件 | 分开记录首次有效反馈、可交互、可保存、再进入另一模块。比对深链、键盘/触摸、输入法、焦点、可访问性、窄屏布局和减少动态效果设置。事件逐项核对身份、投影内容、顺序和次数。断线重连、回放游标失效、epoch 变更、权限撤销和慢消费者都要有预期结果。关闭连接后确认相应资源释放与有效回放保留。 | [Web 入口][web] · [按凭证分发][ws] · [公开工作台测试][public-test] · [Web Key 与工作台旅程][web-e2e] · [LAN 实测][lan] · [Host][host] |
+| 外部能力调用到确认，并在重开后读取审计 | 499/500/501 条边界、变长记录、不同调用者、并发/重开/清空、适用的中断与错误语义。核对最后 500 条及顺序，计入写入、整理和峰值临时空间。客户端计时要覆盖审计同步写。 | [审计保留][audit] · [分派与计时][dispatcher] · [审计查询与清空][audit-ui] |
+| 计划到期到实际副作用和持久回执。同一操作的重试/追赶 | 休眠跨期、时区/时钟变化、停用或撤权、并发领取、崩溃后重开。按当前账本区分未执行、已确认和结果未知。不能把未知登记为成功，亦不能盲目重复外部副作用。统一使用 Automations 业务时钟，核对到期偏差、积压、观察面板与计划事实。 | [统一心跳][tick] · [到期与恢复][scheduler] · [规模][plan-scale] · [计划时钟测试][clock] · [恢复测试][journal] |
+| HC 终端输入至可见输出、慢读、断线/关闭及信用归还。SSH 多跳与传输到 EOF | 对真实帧分布和人为拆帧分别测。普通 16 KiB DATA、跨帧头、同块多帧、关闭和流控覆盖。比对通道、逐字节载荷、输入所有权、顺序和退出码。SSH 核对流控、取消清理、独立 EOF 校验及同属性改写。持守已有 HC 终端边界。 | [HC 帧测试][frames] · [HomeCLI 桥接][bridge] · [SSH 传输测试][transfer] |
+| 被改动共享能力所波及的其他插件旅程 | Inbox 转换丢响应再提交只生成一个目标。按影响面复验 Mail 同步、发件与附件，Ledger 余额精度、业务时区与恢复，Versioning 回退和恢复，以及 Safe 锁定、隔离与解锁强度。外部 CLI/MCP 能力与桌面端授权一致。关闭插件、切 Vault 和重启后重验必要状态。 | [Inbox][inbox] · [Mail][mail] · [Ledger][ledger] · [写入与恢复][restore] · [Safe][safe] · [MCP 聚合][mcp] |
 
-取证阶段按改动的影响面选择用例。例如仅调整当前图内邻接建立，应先核对两种建表输入输出与浏览器入帧；触及共享宿主、权限、监听或持久化时，将其消费者纳入。同一冻结成品的最终回归应覆盖桌面、Web/H5、CLI、MCP 的已交付入口，以及产品与父 Change 所要求的平台/实包。移动设备仿真与 Android/iOS 真机结果分别登记；仓库既有的平台例外由其所属流程处理。[统一 Web/H5 与平台范围][program]
+取证阶段按改动的影响面选择用例。例如仅调整当前图内邻接建立，应先核对两种建表输入输出与浏览器入帧。触及共享宿主、权限、监听或持久化时，将其消费者纳入。同一冻结成品的最终回归应覆盖桌面、Web/H5、CLI、MCP 的已交付入口，以及各宿主实际交付的平台和实包。移动设备仿真与 Android/iOS 真机结果分别登记。仓库既有的平台例外由其所属流程处理。[统一 Web/H5 与平台范围][program]
 
-## 三、收益与资源如何测
-
-- **先写判据再看候选结果。** 每张实施票登记欲改善的旅程、主指标、方向、受影响的次指标、已有 SLO/资源上限、可改变取舍的最小差异、实验次序与中止条件。严格资源约束逐项判断，不能用少写磁盘抵消新增常驻内存。如暂无实际用户权重，分别报告各旅程，不拟造一组综合分。
-- **估计波动。** 在同一机器、相同电源/热状态及数据输入上做 A/A，随后对 A/B 交错或近似均衡随机排序。冷启动每次新建同等 profile；暖态固定预热和样本区间。保留原始轮次、异常、失效条件、排除理由及敏感性复算。相同安装目录副本、缓存、构建方式若可影响数据，照旧仓的 A/A′ 方法排查。只有定向方法改善且真实旅程无结论时，报告定向结果。[历史 A/B 与安装副本控制][past] · [已有性能旅程][perf]
-- **解释区间。** 报中位、P95、样本数、范围及成对差。样本和方法足够时，给成对差或倍数的置信区间，可用配对重采样；同一轮里的多个事件不作为独立整机样本。P99 只有在尾部有足够独立观测时发布。对于有预先声明、符合产品契约的非劣效界限，报告改差方向的单侧区间是否在界内。单纯“差异不显著”无法证明资源或稳定性没有退化；精度不足时标注未定并增加样本或收窄声明。统计容差不改变功能判定、配置和产品硬预算。
-- **记录压力拐点。** 对检索、Web 分发等共享瓶颈，同时运行闭环成功吞吐和预定到达率回放。从低负载、膝点附近至过载，分别报服务耗时和包含排队的响应，明确压测驱动是否独立于服务进程。把短突发和长期稳态区别报告。复用“1 万篇、50% 可见、8/24 次每秒”作为历史可比点，另用同预算 Engine/HTTP 和真实授权跑对应场景。方法级容量不能直接写为服务端容量。
-- **增加混合旅程。** 同一 Vault 中一端编辑或打开任务，另一端持续受限搜索，并穿插文件写入和事件订阅；自动化启用时同时核对到期结果。基线/候选使用相同的节奏、数据、预算与可观测终点。既量主动工作的正确吞吐，也量交互 P95、落盘延迟、空闲恢复和队列排空。后台提升若让交互饿死，该组合不能算获益。
-- **看整树和生命周期。** 比较 CPU 秒/正确操作、整树稳态及峰值 PSS（其他平台登记相应口径）、原生/SQLite 逻辑页、FD/句柄、线程/进程数、逻辑读写与物理 I/O、常驻与临时磁盘峰值、网络字节、空闲唤醒；前端记录传输、解析/执行、长任务、慢帧和输入到呈现。JSON 体积、逻辑槽位、SQLite 逻辑页与磁盘/实际堆各自保留单位。开关窗口/插件、切库/切标签、退出/重开后对照资源回落，代表性长会话检验增长趋势。运行时长按暴露问题所需的周期记录；任何短时样本不得外推全天稳定。
-- **审查可维护性。** 记录新增/删除的状态所有者、数据副本、失效触发、恢复分支、依赖及诊断入口。凡跨模块引入第二事实源、重复调度器或双写，须有替代现有职责的设计、同预算证明与失败恢复验证。候选撤回使用可复现提交/制品；避免为回退在正式系统长期保留旧实现和双通道。
-
-## 四、放行、拒绝与归档
+## 五、放行、拒绝与归档
 
 | 判定 | 要求与动作 |
 |---|---|
-| 候选可以纳入产品 | 指定功能不变量及适用的故障恢复全部通过；真实入口有重复可见的收益；受影响旅程、平台和各资源逐项通过预定条件；共享面在同一冻结候选完成回归。登记哪一类用户、在哪个规模得到何种收益。 |
-| 候选需要补测 | A/A 波动覆盖收益、资源不足以判定、真实入口/平台尚缺、P95 改善但积压未排空等。保留缺口、可复查步骤和责任票；已证实的确定性工作量可独立报告。 |
-| 拒绝或撤回候选 | 可重现的数据丢失、越权、重复副作用、事件遗漏、错误恢复、资源硬预算超限或取消功能换性能，立即拒绝。记录失败输入、错误断言与最后一份正确数据；撤回时验证原路径恢复。无可兑现实惠或维护成本超出边界，可结案保留现行实现。 |
+| 候选可以纳入产品 | 指定功能不变量及适用的故障恢复全部通过。真实入口有重复可见的收益。受影响旅程、平台和各资源逐项通过预定条件。共享面在同一冻结候选完成回归。登记哪一类用户、在哪个规模得到何种收益。 |
+| 候选需要补测 | A/A 波动覆盖收益、资源不足以判定、真实入口/平台尚缺、P95 改善但积压未排空等。保留缺口、可复查步骤和责任票。已证实的确定性工作量可独立报告。 |
+| 拒绝或撤回候选 | 可重现的数据丢失、越权、重复副作用、事件遗漏、错误恢复、资源硬预算超限或取消功能换性能，立即拒绝。记录失败输入、错误断言与最后一份正确数据。撤回时验证原路径恢复。无可重复的收益或维护成本超出边界，可结案保留现行实现。 |
 
-各票保存 A/B SHA、命令、输入散列、环境、原始样本位置、正确性结果、失败案例、资源与统计表和最终裁决。源 Issue、稳定结论和复现清单随 Change 持久保存；高体积过程转储按仓库证据规则放临时目录，给出可重生成步骤，不依赖仅在个人机器可访问的链接。立项来源、历史验收和本轮产品终验分别标明日期及提交。全局结果只计独立验收过的真实旅程。局部工作量倍数不相乘；未达 1,000 倍如实结算。最终报告列明保留、拒绝和未验证项，以及平台、稳态和混合负载的证据范围。
+各票保存 A/B SHA、命令、输入散列、环境、原始样本位置、正确性结果、失败案例、资源与统计表和最终裁决。源 Issue、稳定结论和复现清单随 Change 持久保存。高体积过程转储按仓库证据规则放临时目录，给出可重生成步骤，不依赖仅在个人机器可访问的链接。立项来源、历史验收和本轮产品终验分别标明日期及提交。全局结果只计独立验收过的真实旅程。局部工作量倍数不相乘。未达 1,000 倍如实结算。最终报告列明保留、拒绝和未验证项，以及平台、稳态和混合负载的证据范围。
 
-[head]: https://github.com/NAMEWTA/huhu/commit/822c3fadb5665b83e06721da020d02dcaa35c6e0
-[ci]: https://github.com/NAMEWTA/huhu/actions/runs/47760771067
-[agents]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/AGENTS.md
-[past]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md
-[program]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/.agents/dev/changes/2026-12-05-program-issues-21-24-25/program.md
-[search]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/vault/src/index/search.ts#L114-L145
-[acl]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/kernel/test/knowledge-access.test.ts
-[search-test]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/vault/test/search.test.ts
-[hybrid]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/knowledge/hybrid-search.spec.ts
-[watch]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/vault/src/watch/watcher.ts#L190-L245
-[receipts]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/vault/src/receipts.ts
-[watch-test]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/vault/test/watcher.test.ts
-[graph]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/tasks/src/ui/graph-scene.ts#L13-L41
-[graph-test]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/tasks/test/task-graph-scene.test.ts
-[tasks]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/tasks/src/engine/service.ts#L297-L327
-[tasks-e2e]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/task-journey.spec.ts
-[web]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/apps/web/src/main.tsx
-[ws]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/kernel/src/server/ws-workbench.ts#L71-L94
-[public-test]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/kernel/test/public-workbench.test.ts
-[web-e2e]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/web-share.spec.ts
-[audit]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/kernel/src/gateway-audit.ts#L48-L69
-[dispatcher]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/kernel/src/dispatcher.ts#L154-L177
-[tick]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/automations/src/engine/index.ts#L421-L445
-[clock]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/automations/test/plan-clock.test.ts
-[journal]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/automations/test/plan-journal-recovery.test.ts
-[frames]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/packages/herdr-client/test/frames.test.ts
-[bridge]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/homecli/test/terminal-bridge.test.ts
-[transfer]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/plugins/ssh/test/transfer-publication.test.ts
-[inbox]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/knowledge/compact-inbox.spec.ts
-[mail]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/mail.spec.ts
-[ledger]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/ledger.spec.ts
-[restore]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/write-and-restore.spec.ts
-[safe]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/safe-tags.spec.ts
-[mcp]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/workflows/mcp-aggregation.spec.ts
-[perf]: https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/tests/e2e/perf.spec.ts
+[agents]: ../../../../AGENTS.md
+[past]: ../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md
+[program]: ../2026-12-05-program-issues-21-24-25/program.md
+[search]: ../../../../packages/vault/src/index/search.ts#L114-L142
+[acl]: ../../../../packages/kernel/test/knowledge-access.test.ts
+[search-test]: ../../../../packages/vault/test/search.test.ts
+[hybrid]: ../../../../tests/e2e/knowledge/hybrid-search.spec.ts
+[watch]: ../../../../packages/vault/src/watch/watcher.ts#L190-L245
+[receipts]: ../../../../packages/vault/src/receipts.ts
+[watch-test]: ../../../../packages/vault/test/watcher.test.ts
+[graph]: ../../../../plugins/tasks/src/ui/graph-scene.ts#L13-L41
+[graph-test]: ../../../../plugins/tasks/test/task-graph-scene.test.ts
+[tasks]: ../../../../plugins/tasks/src/engine/service.ts#L297-L327
+[tasks-e2e]: ../../../../tests/e2e/workflows/task-journey.spec.ts
+[web]: ../../../../apps/web/src/main.tsx
+[ws]: ../../../../packages/kernel/src/server/ws-workbench.ts#L71-L94
+[public-test]: ../../../../packages/kernel/test/public-workbench.test.ts
+[web-e2e]: ../../../../tests/e2e/workflows/web-host.spec.ts
+[audit]: ../../../../packages/kernel/src/gateway-audit.ts#L48-L69
+[dispatcher]: ../../../../packages/kernel/src/dispatcher.ts#L154-L177
+[tick]: ../../../../plugins/automations/src/engine/index.ts#L149-L166
+[clock]: ../../../../plugins/automations/test/plan-clock.test.ts
+[once]: ../../../../plugins/automations/src/engine/clock.ts#L58-L66
+[journal]: ../../../../plugins/automations/test/plan-journal-recovery.test.ts
+[frames]: ../../../../packages/herdr-client/test/frames.test.ts
+[bridge]: ../../../../plugins/homecli/test/terminal-bridge.test.ts
+[transfer]: ../../../../plugins/ssh/test/transfer-publication.test.ts
+[inbox]: ../../../../tests/e2e/knowledge/compact-inbox.spec.ts
+[mail]: ../../../../tests/e2e/workflows/mail.spec.ts
+[ledger]: ../../../../tests/e2e/workflows/ledger.spec.ts
+[restore]: ../../../../tests/e2e/workflows/write-and-restore.spec.ts
+[safe]: ../../../../tests/e2e/workflows/safe-tags.spec.ts
+[mcp]: ../../../../tests/e2e/workflows/mcp-aggregation.spec.ts
+[perf]: ../../../../tests/e2e/perf.spec.ts
+[cold]: ../../../../tests/e2e/workflows/plugin-cold-start.spec.ts
+[scale]: ../../../../tests/perf/scale-vault.ts
+[launch]: ../../../../tests/e2e/helpers/launch.ts
+[list]: ../../../../packages/vault/test/list.test.ts
+[index-test]: ../../../../packages/vault/test/vault-index.test.ts
+[ux]: ../2026-12-06-whole-project-ux-and-apple-motion/spec.md
+[ux12]: ../../../../tests/e2e/workflows/ux-motion-budget.spec.ts
+[scheduler]: ../../../../plugins/automations/src/engine/plan-scheduler.ts
+[plan-scale]: ../../../../plugins/automations/test/plan-scale.test.ts
+[task-open]: ../../../../plugins/tasks/src/ui/TasksModule.tsx
+[lan]: ../../../../tests/e2e/workflows/lan-client-baseline.spec.ts
+[host]: ../../../../apps/engine/src/public-host.ts
+[audit-ui]: ../../../../packages/kernel/src/capabilities/system.ts#L377-L402

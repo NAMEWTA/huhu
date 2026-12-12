@@ -46,12 +46,18 @@ ul::before {
 }
 ```
 
-使用边框绘制下划线。不要用背景或 `box-shadow`，强制颜色模式会移除两者，使指示消失。
+添加高度和其他视觉样式。强制颜色模式会替换背景色，因此要在 `@media (forced-colors: active)` 中给指示器设置系统色背景，否则它会消失。
 
 ```css
 ul::before {
   /* 应用项目的指示器样式。 */
-  border-block-end: .25lh solid red;
+  block-size: .25lh;
+  background: red;
+
+  @media (forced-colors: active) {
+    /* 强制颜色模式保留系统色，让指示器始终可见。 */
+    background: CanvasText;
+  }
 }
 ```
 

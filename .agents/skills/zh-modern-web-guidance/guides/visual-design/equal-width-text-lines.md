@@ -58,7 +58,7 @@ text-box 的浏览器支持情况：支持有限。
 <a id="for-text-wrap-balance"></a>
 ### `text-wrap: balance` 的回退
 
-text-wrap: balance 的 Baseline 状态：新近可用。自 2024-05-13 起纳入 Baseline。
+text-wrap: balance 的 Baseline 状态：广泛可用。自 2024-05-13 起纳入 Baseline。
 支持的浏览器：Chrome 114（2023 年 5 月）、Edge 114（2023 年 6 月）、Firefox 121（2023 年 12 月）和 Safari 17.5（2024 年 5 月）。
 
 <a id="for-text-fit"></a>

@@ -4,17 +4,19 @@
 
 **直接依赖**　[01 基线与不变量](01-baseline-and-invariants.md) 提供冻结的夹具、真实入口、资源预算、正确性对照与采样规则。跨 Change 的实际写入归属见[协调约定](../coordination.md)。
 
-**责任与边界**　各域拥有者各自核对基线；同一票统一记录三种结论。终端由 HC、SSH 连接由 SSH 插件、业务定时由 Automations 管理。
+**责任与边界**　HC、SSH、Automations 各自核对本域事实，分别给出保留、补证或采纳结论。沿用唯一 HC 后端、SSH 通道和统一业务时钟。
 
-**接手资料**　[行为规格](../spec.md) · [验证与计量](../validation.md) · [前次实验与边界](../source/assessment.md) · [全局变更协调](../coordination.md)
+**接手资料**　[研究取舍](../breakthrough.md) · [12 月 12 日样本](../research/2026-12-12.md) · [行为规格](../spec.md) · [验收协议](../validation.md) · [交接表](../coordination.md)
 
-**实现与验证入口**　`packages/herdr-client/src/frames.ts`、`plugins/automations/src/engine/plan-scheduler.ts`；可用入口 `packages/herdr-client/test/frames.test.ts`、`plugins/ssh/test/candidate-perf.engine.test.ts`、`plugins/automations/test/plan-journal-recovery.test.ts`。 启动时核对实际分支上的名称、调用方和已有覆盖。功能改动须同时验证真实使用入口与持久化副作用。
+**当前判断**　旧 256 KiB 载荷按 128 B 回调拆分才得到 1,024.5× 累计前缀量。普通 16 KiB 单写对照未见此前缀。SSH 下载在 EOF 仍要比对整文件摘要。#24 到期查询已更新，旧的空查询计时失去可比性。
+
+**实现与验证入口**　`packages/herdr-client/src/frames.ts`、`plugins/ssh/src/engine/sftp.ts`、`plugins/ssh/src/engine/workbench-downloads.ts`、`plugins/automations/src/engine/plan-scheduler.ts`、`plugins/automations/src/engine/plan-database.ts`。对照 `packages/herdr-client/test/frames.test.ts`、`plugins/ssh/test/candidate-perf.engine.test.ts`、`plugins/ssh/test/transfer-publication.test.ts`、`plugins/automations/test/plan-journal-recovery.test.ts` 与 `scripts/measure-automation-plans.sh`。
 
 ## 可观察的交付与验收
 
-- [ ] HC 先抓真实客户端的帧长/分片数、控制与数据分别统计；普通 16 KiB 与极端分片分别测量。若进入候选，核对任意拆头/载荷、通道顺序、信用、限长、慢消费者和终端字节；沿用 HC 单层终端。
-- [ ] SSH 单跳与多跳分别跑连接、终端和 SFTP；记录对端/网络、文件大小及传输率。发送方完成的界限含 EOF 校验、背压及失败反馈。复核下载取消、同属性原地修改、隧道/会话回收和凭证范围。
-- [ ] Automations 采空闲长时与同槽到期高峰，分别取得唤醒、CPU、P95 到期偏差、积压和领取消除。覆盖休眠/时区、并发领取、来源停用及重启后副作用与三相账本一致。
-- [ ] 三个域分别选择采样、保留或推进候选。压力上限只用于记录最坏条件；用真实负载占比与功能证据决定排期。复核 Mail/Inbox、Ledger/版本或保险箱在受影响宿主上的依赖由 09 联验。
+- [ ] HC 核对实机版本、数据与控制帧、回调分布、信用和剩余前缀。区分普通 16 KiB 数据和解码器 16 MiB 载荷上限。验任意拆头、跨帧、慢读、输入所有权、字节、顺序、退出、Engine 重启后同一 Core 与会话。保留普通环境变量和命令审批。
+- [ ] SSH 分单跳和多跳，按链路及文件大小测连接、终端和 SFTP。计入背压、末页 `fileSha256`、下载方核验、取消与释放。覆盖同属性原地修改、错误、凭据范围、通道和隧道回收。单报网络下界与实际完成时间。
+- [ ] Automations 复用 1,000 计划与 100,000 发生记录，分开准备、同步落盘、冷暖恢复、空闲唤醒与同槽高峰。先记录至少 30 分钟空闲，若跨时段才出现问题，再扩大观察窗。观察四条取候选路径、CPU、领取、P95 到期偏差和积压。覆盖时区、睡眠、暂停、停用、并发领取、重启和外部副作用未知，逐项对账。
+- [ ] 分别登记业务频率、可省成本、失效输入和是否推进。无代表性瓶颈则保留当前路径。09 联验受影响的 Mail、Inbox、Ledger、Versioning 和 Safe，不能靠少传、漏执行或额外并发达标。
 
-实际执行后的正式结论归 `evidences/08-terminal-ssh-and-automation.md`，逐次样本、追踪及故障夹具置于项目根 `temp/dev/<本 Change 目录名>/`。记录实测与未验证范围。
+实际执行后的正式结论归 `evidences/08-terminal-ssh-and-automation.md`，逐次样本、追踪及故障夹具置于项目根 `temp/dev/2026-12-08-whole-system-performance/`。记录实测与未验证范围。

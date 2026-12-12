@@ -1,10 +1,12 @@
-# #29 Personal Bot · Orca 架构复刻与可插拔 Harness
+# 虎虎 BOT · 可替换的会话宿主
 
 ## 宿主接口
 
 本文件定义实施契约。Bot 由 Huhu 拥有身份、工作区、权限和协作记录。Harness 是承担模型会话、工具与生成过程的执行实现。一个 Bot 当前选用一个 Harness，一段已经建立的会话固定归属该 Harness。第一版生产注册表仅包含 `pi`，通过执行机器上现成的 Pi Coding Agent CLI 提供能力。以后自研 SDK 只需实现同一宿主接口、注册其定义并通过契约测试。本次交付的是设计文档，以下行为均待实现。
 
 [总体设计](design.md) · [Pi 扩展接入](extensions.md) · [实施与验证](plan.md)
+
+以下 Orca 引用定位到[本轮取样](research.md)的固定文件。新旧适配器的可替换性只在测试装配验证，不开发第二套生产实现。
 
 ## Orca 的实际组成
 
@@ -24,60 +26,20 @@
 | --- | --- | --- |
 | `HarnessDefinition` | 稳定 ID、契约版本、显示信息、能力描述及约束，`probe` 返回执行机上的可用性、实际版本、不可用原因。工厂接收日志、执行机解析、资源读取、事件写入等必要端口。 | 查看 Bot 或目录可只读探测，不启动模型。注册重复 ID、缺必需操作、接口版本不受支持，在装配时明确失败。凭据只保存在执行机，业务配置保存引用。 |
 | `HarnessRegistry` | 接受受信任的定义和工厂。按 ID 获取定义、创建适配器，枚举已注册项目。 | 未知 ID 返回可解释的错误。选择尚未实现的适配器不会自动改投 Pi。测试替身仅由测试组合入口注入。 |
-| `SessionRouter` | 新建时从 Bot 配置取 harnessId，既有会话按持久绑定取值。校验授权、Vault、Bot、工作区、会话、目标代次；建立并释放会话所有权。 | 同一会话相竞争的写入串行，取得所有权后才能投递。修改 Bot 默认 Harness 只影响以后明确新建的会话。跨 Harness 继续须另立显式导入方案。 |
+| `SessionRouter` | 新建时从 Bot 配置取 harnessId，既有会话按持久绑定取值。校验授权、Vault、Bot、工作区、会话、目标代次；建立并释放会话所有权。 | 同一会话相竞争的写入串行，取得所有权后才能投递。修改 Bot 默认 Harness 只影响以后明确新建的会话。跨 Harness 接续使用下文的显式新会话与获准摘要。 |
 | `HarnessAdapter.open / resume` | 输入宿主会话标识、工作区、账号引用、资源修订和可选原生绑定，返回经核验的活动句柄及能力快照。宿主先建立事件接收器，再启动握手。 | 精确恢复从签发绑定的实现读取 opaque 原生标识。未落盘、文件缺失、工作目录或执行机不匹配各自说明。内存 SDK 可返回与适配器作用域绑定的句柄，无需暴露 PID、路径或 RPC 概念。 |
-| `HarnessAdapter.dispatch` | 输入操作 ID、runId、消息/附件引用、会话代次、可选已支持的发送语义；输出 admission。消息增量、工具执行、待答问题、回合收束通过事件通道进入宿主。 | 区分已受理待确认、开始、排队、由本地命令消费、拒绝与不确定。ACK 后发生的错误以随后事件记录。已消费命令可结束而没有模型回合。 |
+| `HarnessAdapter.dispatch` | 输入操作 ID、botRunId、消息/附件引用、会话代次、可选已支持的发送语义；输出 admission。消息增量、工具执行、待答问题、回合收束通过事件通道进入宿主。 | 区分已受理待确认、开始、排队、由本地命令消费、拒绝与不确定。ACK 后发生的错误以随后事件记录。已消费命令可结束而没有模型回合。 |
 | `HarnessAdapter.answer / cancel` | 回答使用当前会话、交互 ID、代次与幂等操作 ID，取消须指定交互或运行范围。返回送达状态，再以协议能够提供的事实补全。 | 过期问题、无授权、重复抢答、目标已结束或能力不支持分别返回。点击取消、写入成功、工具实际终止各自留证。 |
 | `HarnessAdapter.inspect / close` | 检查运行与原生会话证据，订阅可回收；结束后关闭、解绑、排空待处理事件与写入。可选动作包括压缩、分叉、模型切换、运行中输入、原生资源目录等。 | 超时、丢失回执、退出和操作失败分别报告。无法证明已停止时保留恢复线索。插件停用时回收其拥有的全部活动，保留历史和用户材料。 |
 
 域服务只依赖规范化的宿主协议。Bot、Team、任务、收件箱、卡片、HTTP/WS DTO 和 Web/H5 不导入 Pi 包或解析 Pi JSONL。Pi 的模型服务商与模型 ID 属于该 Harness 的模型配置；Pi extension 的增删属于该 Bot 的资源配置。两者都不改变生产 Harness 的数量。
 
-### 最小开发接口草案
+### 每次调用传递什么
 
-以下 TypeScript 描述 Huhu 侧调用形状。产品代码待实施；规范化消息、授权引用、结果和错误由 contracts 中的判别联合细化，事件流归会话宿主订阅处理。
-
-```ts
-type HarnessId = string;
-type Admission =
-  | { kind: "accepted"; operationId: string }
-  | { kind: "admitted"; operationId: string; disposition: "started" | "queued" | "handled" }
-  | { kind: "rejected"; operationId: string; reason: string }
-  | { kind: "unknown"; operationId: string; evidenceRef?: string };
-
-interface HarnessDefinition {
-  readonly id: HarnessId;
-  readonly contractVersion: number;
-  readonly capabilities: CapabilityDeclaration;
-  probe(host: AuthorizedHostRef): Promise<ProbeResult>;
-  createAdapter(ports: HostPorts): HarnessAdapter;
-}
-
-interface OptionalOperations {
-  compact: { input: CompactRequest; result: CompactReceipt };
-  fork: { input: ForkRequest; result: ForkReceipt };
-  // 其他受契约版本管理的可选操作采用相同形式。
-}
-type OperationHandlers = {
-  [K in keyof OptionalOperations]?: (
-    session: LiveHandle, input: OptionalOperations[K]["input"]
-  ) => Promise<OptionalOperations[K]["result"]>;
-};
-
-interface HarnessAdapter {
-  readonly operations: OperationHandlers;
-  open(input: OpenSession, events: SessionEventSink): Promise<OpenedSession>;
-  resume(binding: VerifiedBinding, events: SessionEventSink): Promise<OpenedSession>;
-  dispatch(session: LiveHandle, turn: TurnCommand): Promise<Admission>;
-  answer(session: LiveHandle, answer: InteractionAnswer): Promise<DeliveryReceipt>;
-  cancel(session: LiveHandle, target: CancelTarget): Promise<DeliveryReceipt>;
-  inspect(binding: VerifiedBinding): Promise<SessionEvidence>;
-  close(session: LiveHandle): Promise<CloseEvidence>;
-}
-```
-
-- `HostPorts` 提供被授权的资源、日志与宿主服务；事件接收器在 open/resume 之前准备好。`OpenedSession` 返回短期句柄、适配器私有且可序列化的恢复引用、实际能力和本次代次。宿主检查事件代次后才向读端发布。
-- `TurnCommand` 携带 operationId、runId、目标代次、输入与附件引用。`InteractionAnswer` 还携带原问题及经校验的答复。`SessionEventSink` 接收带 session、run、代次及可关联工具或交互 ID 的事件，宿主分配发布序列。
-- 可选操作按能力登记并有类型化的参数与结果，注册时校验相应 handler；对外的错误需区分永久不支持、暂不可用和执行结果未知。例如调用 compact 时，Router 在本代次核对权限和有效能力，再将参数交给会话 owner 的 operations.compact；未注册或当轮禁用均返回类型化原因。多个模型供应商仍属于一个 Pi 注册项。
+- 创建与恢复先建立事件接收器。宿主只给本次受权材料、工具调用端口、一次运行的日志和取消信号。返回短期句柄、可序列化的私有恢复引用、实际能力和当前代次。恢复引用只能由签发它的实现解释。
+- 每轮都包含 operationId、botRunId、代次、受众、内容与附件引用、配置修订、有效工具摘要、技能摘要和授权版本。涉及 Task 时另带关联引用。事件带原始调用、问题或消息 ID，宿主按会话分配序号。投递请求与模型事件可能乱序，事件缺少命令 ID 时只归属于唯一可证实的当前运行。
+- 宿主配置需求包括结构化交互、受限工具、无工具整理、精确恢复和可选的压缩、分叉、运行中输入。声明支持但无对应实现时拒绝注册。强制能力无法证明时拒绝该工作，禁用可选操作并给原因。模型、供应商切换属于同一个执行器。
+- 运行时修改默认实现仅影响新建会话。需要换底层继续一项工作时，显式新建会话、选择可传递的摘要和证据、关联原工作 ID，旧会话仍回原 owner。测试替身证明这条路径；首发没有可供切换的第二项。
 
 ### 能力协商
 
@@ -92,7 +54,7 @@ interface HarnessAdapter {
 
 ## Pi 唯一生产实现
 
-1. 在执行机器解析实际 Pi 安装、账号和工作目录，逐次核对版本；构造独立 argv，经 `pi --mode rpc` 通信。Pi 上游基线为 `@earendil-works/pi-coding-agent` **1.8.0**；该值描述所核源码，支持的安装版本须经实际协议探测。Windows 测可直接启动的入口或受控 Node 加实际 CLI 入口，Linux 测服务账号。Pi SDK 的 `createAgentSession()` 是独立的进程内 API；首版按 Orca 的进程边界接入。[Pi 包][pi-package] · [官方 RPC][pi-wire] · [官方 SDK][pi-sdk]
+1. 在执行机器解析实际 Pi 安装、账号和工作目录，逐次核对版本；构造独立 argv，经 `pi --mode rpc` 通信。Pi 上游基线为 `@earendil-works/pi-coding-agent` **1.10.0**（本机包元数据 1.9.1）；该值描述所核源码，支持的安装版本须经实际协议探测。Windows 测可直接启动的入口或受控 Node 加实际 CLI 入口，Linux 测服务账号。Pi SDK 的 `createAgentSession()` 是独立的进程内 API；首版按 Orca 的进程边界接入。[Pi 包][pi-package] · [官方 RPC][pi-wire] · [官方 SDK][pi-sdk]
 2. 持续读取 stdout 与 stderr，前者按 LF 分帧，跨块解码 UTF-8 并处理写入背压。命令按唯一 ID 关联应答，扩展问答使用原请求 ID。先监听后 `get_state`、再取得经核验的会话身份。不同进程代次的帧不能覆盖当前状态。[协议与时序][pi-wire] · [会话状态字段][pi-state]
 3. 把 `prompt` 的 `started/queued/handled`、`agent_end`、`agent_settled`、模型错误、取消和工具 `isError` 分别映射。`agent_settled` 仅证明 Pi 当轮没有自动后续工作；向任务或发送者出具结果时必须对齐该业务记录所要求的回执或产物。提问可以早于 `prompt` ACK。[命令行为][pi-prompt] · [扩展问答][pi-ui] · [工具事件][pi-events]
 4. 精确恢复时校验 Bot、主机、工作目录、原生文件与标头。新建、续会话、明确分叉分开记账。进程重启更新代次，旧问题失效；旧操作可核对但不得自动重放。关闭用原生正常退出通路，回收订阅及活动占用。[Orca 的恢复解析][pi-resume] · [Pi 原生会话][pi-session]
@@ -108,23 +70,23 @@ interface HarnessAdapter {
 | 并发与故障 | 两端重复提交与抢答；事件先于 ACK；相同字串不同操作；写入后失联；旧代次迟到；关页与 Engine 重启；检查有序视图、唯一副作用及不确定结果。 |
 | Pi 原生 CLI | 在 Windows 和 Linux 的真实进程进行 `get_state`、具体会话恢复、对话与正常退出。再以已安装真实扩展验证仅 A 加载；配置模型后验证真实工具结果、失败与取消。分开记录模拟、免模型、真实模型及发行环境的执行证据。 |
 
-[registration]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/runtime/agent-session/installation/structured-agent-runtime-registration-types.ts#L132-L159
-[registrations]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/runtime/agent-session/installation/structured-agent-runtime-registrations.ts#L271-L298
-[assembly]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/runtime/agent-session/installation/structured-agent-session-host-assembly.ts#L43-L74
-[router]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter-router.ts#L32-L55
-[outcomes]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter.ts#L94-L116
-[adapter]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter.ts#L191-L234
-[pi-meta]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc-runtime-metadata.ts#L28-L63
-[pi-register]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc-runtime-registration.ts#L20-L89
-[pi-adapter]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc/rpc-session-adapter.ts#L147-L205
-[pi-launch]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc/launch/rpc-launch.ts#L176-L201
-[pi-resume]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc/launch/rpc-launch-resolution.ts#L162-L211
-[pi-def]: https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc-agent-definition.ts#L3-L25
-[pi-package]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/package.json#L1-L24
-[pi-sdk]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/sdk.md#L1-L32
-[pi-wire]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc.md#L3-L94
-[pi-prompt]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc-commands.md#L7-L45
-[pi-state]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc-commands.md#L155-L186
-[pi-ui]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/rpc-extension-ui.md#L3-L29
-[pi-events]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/json.md#L101-L127
-[pi-session]: https://github.com/earendil-works/pi/blob/3a298874ead360c085477277b7d694bff0ecc1e4/packages/coding-agent/docs/session-format.md
+[registration]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/runtime/agent-session/installation/structured-agent-runtime-registration-types.ts
+[registrations]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/runtime/agent-session/installation/structured-agent-runtime-registrations.ts
+[assembly]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/runtime/agent-session/installation/structured-agent-session-host-assembly.ts
+[router]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter-router.ts
+[outcomes]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter.ts
+[adapter]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter.ts
+[pi-meta]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/pi/rpc-runtime-metadata.ts
+[pi-register]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/pi/rpc-runtime-registration.ts
+[pi-adapter]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/pi/rpc/rpc-session-adapter.ts
+[pi-launch]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/pi/rpc/launch/rpc-launch.ts
+[pi-resume]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/pi/rpc/launch/rpc-launch-resolution.ts
+[pi-def]: https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/pi/rpc-agent-definition.ts
+[pi-package]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/package.json
+[pi-sdk]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/sdk.md
+[pi-wire]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/rpc.md
+[pi-prompt]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/rpc-commands.md
+[pi-state]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/rpc-commands.md
+[pi-ui]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/rpc-extension-ui.md
+[pi-events]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/json.md
+[pi-session]: https://github.com/earendil-works/pi/blob/8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2/packages/coding-agent/docs/session-format.md

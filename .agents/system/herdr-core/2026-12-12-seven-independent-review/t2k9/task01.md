@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 host
+外部 Lead 经本机 Herdr Core 收取 t2k9 的回执。共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu ，原候选 2772cebf4。先读根 AGENTS.md 与 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k4/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+处理 P1-04 第二条，program 旅程3。唯一写 tests/e2e/workflows/linux-server-package.spec.ts、独立新增场景和专属 helper。在真实 Linux 发行服务同 Web Key 发起实际派遣，重启对账不重复，同端口 Tool Key 公开 MCP 授权扫描及监听注销等全路径，使用现有受控合成夹具。不改生产、共享 helper 和其他 spec。
+最终答复中文，作为 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k9/report01.md 由 CLI 保存，写明身份、任务、提交、覆盖、待验命令、未交付项。

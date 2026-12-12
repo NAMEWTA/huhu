@@ -184,7 +184,9 @@ HTML setter 方法的浏览器支持情况：Limited availability。
 支持的浏览器：Chrome 157（2026 年 11 月）和 Edge 157（2026 年 11 月）。
 不支持的浏览器：Firefox 和 Safari。
 
-HTML 流式 setter 目前还没有得到任何主流浏览器的原生支持。
+HTML 流式 setter 的浏览器支持：有限可用。
+支持版本：Chrome 157（2026 年 11 月）和 Edge 157（2026 年 11 月）。
+不支持：Firefox 和 Safari。
 
 HTML 处理指令的浏览器支持情况：Limited availability。
 支持的浏览器：Chrome 150（2026 年 6 月）和 Edge 150（2026 年 7 月）。

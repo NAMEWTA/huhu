@@ -57,11 +57,12 @@
 | 协调跨阶段目标、接续后阶段未明的任务或完成约定交付 | `dev-workflow`（`$dev-workflow`） |
 | 保存开发上下文、交给新会话、接手具体旧任务或明确暂停 | [`$dev-handoff`](capabilities.md) |
 | 将想法、Bug 或优化写成可认领 Issue，更新正文或追加评论 | [`$dev-issue`](capabilities.md)；按授权发布或交付草稿 |
-| 把聊天、Issue、截图或日志整理成目标、事实、范围与缺口 | [`$dev-intake`](capabilities.md)（需求整理） |
+| 说完想法后，听 AI 复述整段需求并纠正误解 | [`$dev-restate`](capabilities.md)（意图复述） |
+| 把聊天、Issue、截图或日志整理成有来源的需求简报 | [`$dev-intake`](capabilities.md)（需求整理） |
 | 产品规则尚未决定，需要按依赖逐层做选择 | [`$dev-grill`](capabilities.md)（决策访谈） |
 | 共识已明确，补齐可实施、可验收的行为约定 | [`$dev-spec`](capabilities.md)（行为规格） |
 | 对报告分类、查重与分流，不要求复现 | [`$dev-issue-triage`](capabilities.md) |
-| 发送前深化提示词而不扩大范围：专业人士会增加什么、原始材料与方法是什么、外部如何核验；只返回提示词而不执行 | [`$dev-sharpen`](capabilities.md) |
+| 发送前改写提示词，补出专业遗漏、原始材料、具体方法与独立验证证据 | [`$dev-sharpen`](capabilities.md) |
 | 理解代码现在如何工作、新代码应放在哪里 | `dev-learn`（`$dev-learn`） |
 | 理解代码为何如此组织、某个数字从哪里来 | `dev-why`（`$dev-why`） |
 | 用简单语言理解改动或子系统 | [`$dev-learn`](capabilities.md) |
@@ -69,7 +70,10 @@
 | 用通俗文字与小图回顾本对话自上条消息以来的变化，列全等待自己决定的事项，并让回复本身足以决策 | [`$dev-status`](capabilities.md) |
 | 将真实进展证据做成短字幕幻灯视频，并列出等待决定的事项 | [`$dev-status-video`](capabilities.md) |
 | 知道一个小 diff 可能在自身之外破坏什么 | `dev-review`（`$dev-review`） |
-| 核对明确承诺一致的双宿主产物 | [`$dev-review`](capabilities.md) 的跨边界检查 |
+| 核对所有承诺一致的宿主和预设、检查公开声明 | [`$dev-review`](capabilities.md) 的跨边界与公开内容检查 |
+| 审计已有智能体指令，查找重复或可改成自动检查的规则 | `dev-guardrails` 的指令审计 |
+| 比较技能改动对触发、行为和产物的实际影响 | `dev-review` 的配对评测 |
+| 我只会描述做法，想知道业内术语和适用范围 | `dev-learn` 的术语辨析 |
 | 写跨函数边界代码前确定类型与模块形状 | `dev-architecture`（`$dev-architecture`） |
 | 对同一简报尝试多种方案，融合成最佳结果 | [`$dev-parallel`](capabilities.md) |
 | 为多个已有 Change 安排先后、准备 Goal 目标或推进整批交付 | [`$dev-program`](capabilities.md) |
@@ -107,7 +111,7 @@
 
 容易混淆的选择：
 
-- `$dev-intake` 整理需求材料，`$dev-grill` 逐轮保存产品选择和理由，`$dev-spec` 写入正式的 `spec.md`，`$dev-sharpen` 改写请求表达。按真实缺口调用，已有充分结果直接复用。
+- “把我的意思说详细些”要看说给谁听。给自己核对理解用 `$dev-restate`，给接手人查来源和缺口用 `$dev-intake`，要发给执行者的提示词用 `$dev-sharpen`。未定产品取舍由 `$dev-grill` 逐轮访谈，正式规格由 `$dev-spec` 写入 `spec.md`。
 - 按预期产物区分 Issue 相关请求：完整正文的撰写与维护、增量评论由 `$dev-issue` 负责，来源、目标与缺口整理用 `$dev-intake`，分类、查重与分流用 `$dev-issue-triage`。要求复现或修复时才交 `$dev-debug` 或满足报告流程前提的 `$dev-issue-fix`；材料来自 Issue 不决定路线。
 - 独立 PR 交付使用 `$dev-pr`，独立环境部署使用 `$ops-deploy`；通用项目技能直接使用 `$dev-skill-authoring`。
 - `$dev-formal-verify` 按属性选择工具并维护验证。TLA+ 模型和配置、可信 Lean 文件与目标定理按需交 `$dev-statechart`。JavaScript 有限状态模型沿用检查器报告，普通流程由当前学习或设计任务直接画图。应用验证生成 `dev-verify-<app>`，形式属性验证生成 `dev-formal-verify-<area>`。

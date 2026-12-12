@@ -136,11 +136,11 @@ manifest 省略 `id` 时，浏览器会相对于 manifest URL，而不是安装�
 
 ## 使用 JavaScript `navigator.install()` 方法
 
-需要自定义页面 UI 时，在安全上下文（HTTPS）中使用 `navigator.install()`。在受支持的安装机制可用之前，让按钮保持隐藏。直接从点击处理器中调用 `navigator.install()`，保留所需的瞬时用户激活状态。
+需要自定义页面 UI 时，在安全上下文（HTTPS）中使用 `navigator.install()`。在受支持的安装机制可用之前，让按钮保持隐藏。直接从点击处理器中调用 `navigator.install()`，保留所需的瞬时用户激活状态。若安装成功后要隐藏按钮，先把焦点移到状态消息上（为它设置 `tabindex="-1"`）。否则，隐藏当前聚焦的按钮会让焦点回到页首（WCAG 2.4.3 焦点顺序）。
 
 ```html
 <button id="install-app" type="button" hidden>Install app</button>
-<p id="install-status" role="status"></p>
+<p id="install-status" role="status" tabindex="-1"></p>
 
 <script type="module">
   const installButton = document.querySelector("#install-app");
@@ -163,6 +163,8 @@ manifest 省略 `id` 时，浏览器会相对于 manifest URL，而不是安装�
       // MANDATORY: Call during the click handler; delayed calls lose user activation.
       await navigator.install();
       installStatus.textContent = "The app was installed or opened.";
+      // 隐藏按钮前将焦点移开，以免丢失焦点。
+      installStatus.focus();
       installButton.hidden = true;
     } catch (error) {
       if (error.name === "AbortError") {
@@ -279,7 +281,7 @@ beforeinstallprompt 的浏览器支持情况：Limited availability。
 支持的浏览器：Chrome 76（2019 年 7 月）和 Edge 79（2020 年 1 月）。
 不支持的浏览器：Firefox 和 Safari。
 
-捕获该事件、阻止其自动提示，只在浏览器确认可以弹出安装提示后，才显示自定义安装按钮。使用单个点击处理器：有 `navigator.install()` 时优先使用，否则使用捕获的事件。该事件只能使用一次，因此在等待用户选择之前就丢弃它，并隐藏按钮，除非出现新的 `beforeinstallprompt` 事件。
+捕获该事件、阻止其自动提示，只在浏览器确认可以弹出安装提示后，才显示自定义安装按钮。使用单个点击处理器：有 `navigator.install()` 时优先使用，否则使用捕获的事件。该事件只能使用一次，因此在等待用户选择之前就丢弃它，并隐藏按钮，除非出现新的 `beforeinstallprompt` 事件。隐藏前先把焦点移到状态消息。
 
 ```js
 const installButton = document.querySelector("#install-app");
@@ -314,6 +316,7 @@ installButton.addEventListener("click", async () => {
       // Call directly from this handler to preserve transient user activation.
       await navigator.install();
       installStatus.textContent = "The app was installed or opened.";
+      installStatus.focus();
       installButton.hidden = true;
     } else if (deferredInstallPrompt) {
       // Save and clear the single-use event before awaiting the user's choice.
@@ -327,6 +330,7 @@ installButton.addEventListener("click", async () => {
           ? "The app was installed."
           : "Installation canceled.";
       if (!deferredInstallPrompt) {
+        installStatus.focus();
         installButton.hidden = true;
       }
     }

@@ -1,20 +1,23 @@
 # 01 冻结正确性、资源与整机基线
 
-待实施。交付同一候选可重复的功能对照与测量契约，供所有后续票比较。
+待实施。交付各旅程的同版对照、资源清单、首个故障归因及整机测量协议。先在同一实现上复查自然波动。
 
 **直接依赖**　无。接手时核实当前 `main`、现有功能基线及可运行环境。
 
-**责任与边界**　基线负责人负责夹具、行为对照、计量入口与基线记录。业务模块的既有缺陷归原拥有者处理。
+**责任与边界**　基线负责人维护输入、独立预期、时钟和测量工具，Lead 调度名额并冻结成品。01 不承担业务修正。可复现的缺陷记录归属及受阻旅程。
 
-**接手资料**　[行为规格](../spec.md) · [验证与计量](../validation.md) · [前次实验与边界](../source/assessment.md) · [全局变更协调](../coordination.md)
+**接手资料**　[研究取舍](../breakthrough.md) · [12 月 12 日样本](../research/2026-12-12.md) · [行为规格](../spec.md) · [验收协议](../validation.md) · [交接表](../coordination.md)
 
-**实现与验证入口**　[历史成品整机对照](https://github.com/NAMEWTA/huhu/blob/822c3fadb5665b83e06721da020d02dcaa35c6e0/.agents/dev/archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)、`tests/perf/index.bench.ts`、`tests/e2e/perf.spec.ts` 和 `tests/e2e/motion-perf.spec.ts`。 启动时核对实际分支上的名称、调用方和已有覆盖。功能改动须同时验证真实使用入口与持久化副作用。
+**当前判断**　`665e7fff0` 的万篇资料库一次 8,815 ms 超过 6,000 ms，定向复跑 4,688 ms。失败时第二次 Click 占 4,670.68 ms。该跨度要缩短至少 2,815 ms 才能单独解释超额。两个样本未配平，不能判定根因或收益。
+
+**实现与验证入口**　`tests/e2e/perf.spec.ts`、`tests/perf/scale-vault.ts`、`tests/e2e/helpers/launch.ts`、`tests/e2e/helpers/tree.ts`、`tests/e2e/workflows/plugin-cold-start.spec.ts`。另用 `tests/perf/index.bench.ts`、`tests/e2e/motion-perf.spec.ts` 与[历史整机验收](../../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)核对计量范围。
 
 ## 可观察的交付与验收
 
-- [ ] 固定实施时主干 SHA、候选包、依赖/HC 版本、插件、权限、Vault 散列、设备和限额。分别构造个人桌面、受限 CLI/MCP、Web/H5、空闲后台、终端和文件传输负载。
-- [ ] 同输入重复 A/A，预先登记成功标准及排除退化的测量精度。记录可核验的功能输出、权限、返回错误、持久化与重启结果，并验证至少一个故意破坏结果的负对照能使断言失败。
-- [ ] 冷/暖、新进程/已登录和磁盘缓存分别标明。记录延迟分布、成功操作数、排队与排空、CPU/操作、全进程树 PSS、磁盘峰值/读写、网络、句柄、进程数。计入初始化、缓存维护和失效。
-- [ ] 列出既有 CI 失败、跳过、设备缺失和最早能进行可比测试的提交。未建立可靠基线的旅程保留待补，说明能继续推进的独立票。
+- [ ] 分列实际 main、七项候选和 A 的完整 SHA、制品与依赖散列、平台、HC、插件、权限、资源及已有 CI 失败、跳过与设备缺口。按桌面、受限 CLI/MCP、Web/H5、空闲与计划、终端和传输逐项登记可用的对照。
+- [ ] 先保留原用例的严格模式结果，再从同一份带散列的种子恢复临时副本。将生成、复制与回稳、冷暖缓存、profile 和实际启动分开。独立与固定前序各 5 次起，交错采集逐次耗时、超限次数及中止原因。
+- [ ] 分开启动、引擎就绪、切入知识库、根目录返回、可点击、实际派发、子行出现、可编辑和首次真命中。追踪目录与索引请求、背景批次及渲染。错误文件路径、错误命中或错误持久化回执必须能使对照失败。
+- [ ] 同一产品阻塞重复出现且规模足够时，将时间线和复现分别交 [03](03-vault-watch-receipts.md) 或 [06](06-web-h5-and-event-delivery.md)。驱动等待先修计量，未复现则登记缺口。不要为过线放宽原阈值。
+- [ ] 按协议在看 B 前冻结每组内容、到达序列、期限、可持续指标 G、排空与否决条件。预估 A/A 与独立 A′ 波动，记录正确性、每分钟完成数、CPU、同时刻全树 PSS、磁盘与网络、句柄、后台、维护和恢复开销。交付可供 02–08 分别复用的样本清单。
 
-实际执行后的正式结论归 `evidences/01-baseline-and-invariants.md`，逐次样本、追踪及故障夹具置于项目根 `temp/dev/<本 Change 目录名>/`。记录实测与未验证范围。
+实际执行后的正式结论归 `evidences/01-baseline-and-invariants.md`，逐次样本、追踪及故障夹具置于项目根 `temp/dev/2026-12-08-whole-system-performance/`。记录实测与未验证范围。

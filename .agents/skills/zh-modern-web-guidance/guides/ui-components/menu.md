@@ -139,7 +139,7 @@
 * **在子菜单触发器上按 ArrowRight。** 必要时打开子菜单，并聚焦其第一项。
 * **在子菜单中按 ArrowLeft 或 Escape。** 仅关闭该子菜单，并将焦点恢复到其触发器。父菜单保持打开。
 * **在顶层菜单中按 Escape。** 关闭菜单并将焦点恢复到触发器。
-* **在命令上按 Enter 或 Space。** 激活命令并关闭所有打开的菜单。
+* **在命令上按 Enter 或 Space。** 激活命令并关闭所有打开的菜单。但如果操作使用 `menuitemradio` 或 `menuitemcheckbox`，且可叠加选择（操作控件时在预选项上继续添加，例如把选中的用户加入评审），或者操作只改变显示而不改变其他地方的信息（例如主题选择器），就不要关闭菜单。保持菜单打开，同时更新控件的视觉和语义状态，让用户直接继续操作，免去重新打开菜单的麻烦。
 * **Tab。** 离开菜单系统。不要困住焦点，也不要逐个遍历所有命令。关闭时不得把焦点留在隐藏内容中。
 * **没有触发按钮。** 通过脚本打开的菜单，若由键盘打开则聚焦第一项；关闭时恢复到打开前拥有焦点的元素。
 
@@ -254,7 +254,7 @@ function startBridge(submenu, event) {
 
 ### 分隔线和可勾选项
 
-* 在 focusgroup 内用 `<hr>` 分隔项目组：它是原生 `separator`，不可聚焦，会被 focusgroup 和回退跳过。绝不用带样式的 `<div>`。
+* 在 focusgroup 内用 `<hr aria-hidden="true">` 分隔项目组：它是原生 `separator`，不可聚焦，会被 focusgroup 和回退跳过。绝不用带样式的 `<div>`。`aria-hidden="true"` 属性可防止打乱屏幕阅读器的项目编号，帮助用户了解有多少个可操作的菜单项。
 * 布尔选项使用带 `aria-checked` 和显式 `role="menuitemcheckbox"` 的 `<button type="button">`。Focusgroup 不会推断这些角色，因此这是共享标记中唯一设置项目角色的位置。
 * 一组选项中的单选项使用带 `role="menuitemradio"` 和 `aria-checked` 的 `<button type="button">`，放在同一个 focusgroup 内、具有 `aria-label` 的 `role="group"` 中。
 * 脚本切换 `aria-checked`。
@@ -309,8 +309,9 @@ function startBridge(submenu, event) {
 }
 
 /* 选中项目的勾选标记。此选择器的优先级至少等于上方基础 ::before 规则，否则空 content 会获胜，勾选标记始终不出现。 */
+/* ARIA 会向屏幕阅读器传达状态。为此对勾提供空的替代文本，防止重复播报状态。 */
 [focusgroup~="menu"] button[aria-checked="true"]::before {
-  content: "✓";
+  content: "✓" / "";
 }
 
 /* 行内末端的快捷键或子菜单指示。 */

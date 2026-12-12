@@ -1,18 +1,19 @@
-# 07 · 工作项、群组、委派与项目接管
+# 07 · 建单、正式分派与分支回件
 
-**依赖**　01、03；Tasks 拥有正式 Task/Delivery/验收，Personal 持有独立 Bot 工作项、活动和待人决定的投影，HomeCLI/HC 拥有实际项目执行。
+从一条对话建 Task，分别交给两位 Bot，负责人可以追问、退回和验收。
 
-## 实施
+**直接依赖**　[04](04-native-extensions-and-dialogs.md) 身份受限的 Task 工具及原生会话。
 
-1. 实现 Item 生命周期、评论、链接、转派、needs_you、waiting 与联动首页。Task、Run、Request、Response、Dispatch attempt、worker、gate 和产物使用各自 ID。question、handoff 和无需回件的 status 各自路由。
-2. 本地群/多主题的一次提及绑定目标、来源帖子和成员版本；跨机组的限制与 09 联验。A 同时请求 B/C；B 派 HC D，C 在 H5 等待人。独立分支支持拒绝、阻塞、取消、重试和迟到。绑定宿主项目/工作区、记录工作区交给 Bot 的确认与拒绝后的归属回滚。内部 HC 子任务保留在其上游关联。
+**实现边界**　Tasks 持有 Bot 目标、正式委托、子任务、输入冻结、尝试、回执和验收。Bot 侧持有工作项、提案与原处回报。扩展 `TaskExecutionSchema`、资格、选择器、回复和取消。供 15 接入真实项目执行。
+
+[产品规格](../spec.md) P12、P13、P28、P30 · [工作闭环](../dispatch.md) · [接线表](../coordination.md) · [体验依据](../experience.md)
 
 ## 签收
 
-接手、改派、人工决策和结案需权威记录。实际进入项目看到获准的文件/PR/diff；远端路径不能解析、分支晚报、曾投递收据丢失、目标暂停各自可重现。重连用稳定引用对账。
+- [ ] 人工与 Agent 建单结果分开。仅建单不自动执行。已有 Task 可选 Bot 目标；每个接收者独立可追，分叉不争同一任务输入。
+- [ ] A 收 B 完成及 C 阻塞时显示 2/2 仍待处理。拒绝、改派、问题、过期、取消和旧尝试迟到只改相应边。
+- [ ] 等待外部与需要你可分，评论和附件有来源。已读或报告不能完成根任务。仅有权人能在必要条件满足后验收。
 
-P12、P13、P14、P18；T11、T12、T13。记录两种主体间每条边、请求/正式受理/报告/最终验收；另依 T13 同 08 验证主人仅能对一笔明确未启动的自动化运行再发一次原卡片输入。
+**验证**　[验收矩阵](../validation.md) T11、T20。拟增定向用例 `plugins/tasks/test/bot-dispatch.test.ts`。Lead 在拟增 `tests/e2e/workflows/bots-work.spec.ts` 核验「两份回件后仍需负责人验收」。
 
-[工程计划](../plan.md) · [产品场景](../spec.md) · [验证步骤](../validation.md) · [上游逐项对照](../orca-parity.md) · [模块所有权](../coordination.md)
-
-实施后将实际结果写入 `evidences/07-collaboration-and-work.md`（相对本 Change 根目录），标明候选版本、环境、复现步骤、证据位置及剩余缺口。
+[返回 #29 实施计划](../plan.md)

@@ -293,7 +293,7 @@ transition-duration: calc(var(--scroll-width, 200) * 10ms);
 如果工具提示只是重复标签，应对辅助技术隐藏（`aria-hidden="true"`），否则屏幕阅读器会朗读两遍。
 如果增加了信息，则保持可访问：名称和描述会作为不同内容朗读。如果其中也重复了标签，隐藏工具提示的那部分（设置 `aria-hidden="true"`），使描述只包含新增信息。
 不要只依赖 `title`，键盘和触摸都无法访问它。
-工具提示参见 `interest-triggered-tooltips`（通过 `npx -y modern-web-guidance@latest retrieve "interest-triggered-tooltips"` 获取）。
+工具提示参见 `tooltip`（通过 `npx -y modern-web-guidance@latest retrieve "tooltip"` 获取）。
 
 <a id="detecting-whether-the-text-is-truncated"></a>
 

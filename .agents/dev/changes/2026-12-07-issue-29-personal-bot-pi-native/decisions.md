@@ -1,10 +1,15 @@
-# 产品与架构决定
+# 设计决定与取舍
 
-| 决定 | 实施含义 | 依据 |
+[D01–D04 的产品目标来自本次请求](source/request.md)。具体路径、默认值和接线选择是本次方案给开发的起点。依据与源码见[复用台账](research.md)。
+
+| 编号 | 本版采用 | 取舍与被替换的做法 |
 |---|---|---|
-| D01 复刻 Orca 的完整 Personal Bot 业务体系 | Bot、group/thread、item/work、mail/request/receipt、worker、来源回路、协作与宿主生命周期逐项映射。产品相关的外围工作台能力登记对接位置与验收责任。 | [本次请求](source/request.md) · [上游方法装配](https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/runtime/rpc/methods/bot-rpc-methods.ts) |
-| D02 宿主管理业务，会话由 owner 选择 Harness | 定义、注册、能力校验、按会话路由、事件翻译和恢复构成完整扩展面。身份与会话分别保存。UI 通过能力与事实绘制。 | [注册表](https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/native-chat/agent-session-wire/providers/structured-agent-registry.ts) · [路由](https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/native-chat/agent-session-wire/providers/structured-agent-session-adapter-router.ts) |
-| D03 生产仅 Pi，保留其原生运行方式 | 选择与 Orca 相同的既有 CLI 子进程和普通双向 RPC。Pi 包、Skills、插件 UI 的装载属于 Pi 适配器。当前不开发自有 Agent 循环、SDK 或第二个生产适配器。 | [Pi 启动](https://github.com/stablyai/orca/blob/945b86fc0a4c5cf9af4bb0e945baf30fd7249850/src/main/pi/rpc/launch/rpc-launch.ts) · [Harness 契约](harness.md) |
-| D04 用业务行为判断等价性 | 保留 Orca 的职责划分与可见结果。以 Huhu Kernel、Vault、Web/H5、Tasks、Automations、Notes、HomeCLI 承载各自事实；上游 Electron IPC、原生手机壳、SQL 表或托管中继均按责任映射。 | [跨模块交接](coordination.md) · [Orca 对照](orca-parity.md) |
-| D05 第一版能力真实可证 | 测试专用适配器能在无 Pi 二进制的环境通过宿主用例。真实 Pi 和真实外部业务另行联验。模拟器不会进入生产清单；无法验证的上游能力须公示实际状态及补测条件。 | [验证协议](validation.md) |
-| D06 用新方案整体替换旧规划 | 原票及原路径继续作唯一入口。废止“扩展点仅在 Pi 资源”“业务层直接依赖具体 Pi”“协作以后另议”的有效要求。新规格也不引入旧版选择器、回退机制或旧数据迁移。 | [仓库约束](https://github.com/NAMEWTA/huhu/blob/a1c0c2a82165aeb465ae0be57f70eac5ed48164f/AGENTS.md) |
+| D01 | 内置插件 ID 为 `bots`，显示「虎虎 BOT」。按 Vault 默认关闭。启用后由主人选择默认助理，可直接找其他成员。 | 复刻 Orca 从接活到回报的体验。沿用 Huhu 插件中心、主从工作台和用户选中的 Vault；不在启用时创建模型进程、计划或样例账号。 |
+| D02 | 上层采用 Orca 控制器、会话宿主、按 owner 路由、团队请求与回执。正式任务由 Tasks 登记，项目执行由 HomeCLI 调 HC。只有 Pi 是首发生产 Harness。 | 单纯在 Pi 扩展中实现工作台会把授权、待办和恢复绑定在一个进程。改用宿主拥有业务，增加少量投放和对账记录。更换默认实现只影响新会话。 |
+| D03 | 按执行主机和系统账户设一个指定的 Huhu 全局技能根目录，所有来源走相同安装器。每位 Bot 的 Home 保存选择和目录软链接。 | 采纳 Orca 的托管链接和 Vercel 的中央安装。全局可复用与每位 Bot 实际可见分开。跨主机重新解析同一摘要；不做副本降级，不修改用户外部工具的全局目录。 |
+| D04 | Bot 自己管理长期记忆。Wiki 是按权限调用的独立插件服务。 | 废止旧方案「Notes 的 memory scope 代表 Bot」。私人记忆在无 Notes 时也可用。共享知识保留自己的来源和生命周期。 |
+| D05 | 「home CLI / Home CI / HC」按仓库 HomeCLI 插件及官方 Herdr Core 解释。工具按提供插件分组，按动作、资源和当前主体验权。 | 工作区只查与允许派工独立。复用现有描述符，显式声明可提供给 Bot 的子集。拒绝从 `exposable`、插件安装或自然语言直接推导授权。 |
+| D06 | 用户可配置 Skills、提示、性格、MCP、工具和私人记忆。Pi 会话通过受信扩展调用本轮授权工具。 | 通用工具走 Engine 内部能力，MCP 来源复用现有运行时。拒绝为每个插件另起 MCP 服务或允许 Pi 自动继承宿主工具。普通原生扩展按信任边界隔离。 |
+| D07 | 保留 Task 的显式完成，正式分工加入独立收件和尝试。时间和事件统一归 Automations。 | 会话、任务、计划和派遣的寿命不同。周期触发可只生成摘要，不为每条消息创建 Task。无需第二个调度器、第二套任务状态和独立队列服务。 |
+| D08 | 目标接口一次替换所有调用者，保留不相关业务。 | 遵循未发布规则。上游旧客户端分支、复制兜底、旧数据迁移、废弃别名和双写均不引入。新增记忆历史与技能固定版本用于当前业务，用户项目、原始资料、外部程序全局数据不删除。 |
+| D09 | 旧版大量方法清单继续用于追溯。验收以每项可观察行为为准。 | 如 Orca 的旧模板推荐应答仅供旧客户端，记录其处置理由即可。受供应商限制的巡看、渠道和远端服务分列。未验证功能不得当成通过。 |
