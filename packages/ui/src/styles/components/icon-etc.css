@@ -93,8 +93,10 @@
 }
 .hu-icon-btn[data-icon-variant="drag"] {
   cursor: grab;
-  touch-action: none;
   user-select: none;
+}
+.hu-icon-btn[data-icon-variant="drag"]:not([data-sortable-handle]) {
+  touch-action: none;
 }
 .hu-icon-btn[data-icon-variant="drag"]:active {
   cursor: grabbing;

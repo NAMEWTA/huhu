@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { WEB_MODULE_ROUTES, formatWebLocation } from "@huhu/contracts";
 import { afterEach, expect, it, vi } from "vitest";
+import { onOpenRequest, requestOpenPath, takeOpenRequest } from "../src/state/open-request.js";
 import { createUiStore, registerModuleLeaveGuard } from "../src/state/ui-store.js";
 import { createBrowserNavigation } from "../src/state/web-location.js";
 
@@ -29,6 +30,31 @@ it.each(WEB_MODULE_ROUTES)("opens and restores $module without duplicating histo
   expect(push).not.toHaveBeenCalled();
   off();
   stop();
+});
+
+it("restores the requested review after the parked Notes view consumes it before activation", async () => {
+  window.history.replaceState({}, "", "/notes/earlier.md");
+  const ui = createUiStore({ activeModule: "notes" });
+  const navigation = createBrowserNavigation(ui, window);
+  const consume = onOpenRequest(() => takeOpenRequest());
+  const stop = navigation.start();
+  try {
+    await ui.getState().openModule("ledger");
+    const ledger = window.location.pathname;
+    const path = "财务/纸笔期间复盘.md";
+    requestOpenPath(path, true);
+    expect(takeOpenRequest()).toBeNull();
+    expect(window.location.pathname).toBe(ledger);
+    await ui.getState().openModule("notes");
+    const restore = vi.fn();
+    const off = navigation.listen("notes", restore);
+    expect(restore).toHaveBeenCalledWith(path);
+    expect(window.location.pathname).toBe(formatWebLocation({ module: "notes", target: path }));
+    off();
+  } finally {
+    stop();
+    consume();
+  }
 });
 
 it("retains the task when its editor declines Back", async () => {
