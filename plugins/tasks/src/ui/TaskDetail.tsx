@@ -293,7 +293,7 @@ export function TaskDetail({
             </div>
             <ul className="tasks-detail-card tasks-detail-links">
               {task.references.map((r) => (
-                <li key={`${r.from}:${r.path}`} className={`tasks-reference${r.exists ? "" : " is-missing"}`} title={r.path}>
+                <li key={`${r.from}:${r.path}`} title={r.path}>
                   <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
                     <Paperclip size={14} aria-hidden />
                     {r.path}

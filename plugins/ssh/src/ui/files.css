@@ -98,7 +98,6 @@
     inline-size: 100%;
     min-block-size: 12rem;
     resize: vertical;
-    font-family: var(--font-mono);
   }
 
   .ssh-transfer-list {

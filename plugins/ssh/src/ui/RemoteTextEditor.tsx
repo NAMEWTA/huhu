@@ -305,7 +305,7 @@ export function RemoteTextEditor({
             正文{" "}
             <textarea
               ref={field}
-              className="ssh-file-document"
+              className="ssh-file-document mono"
               spellCheck={false}
               readOnly={busy}
               value={draft}
@@ -352,7 +352,7 @@ export function RemoteTextEditor({
           {remote && (
             <>
               <label>
-                远端新版本 <textarea readOnly className="ssh-file-document" value={editable(remote.text)} />
+                远端新版本 <textarea readOnly className="ssh-file-document mono" value={editable(remote.text)} />
               </label>
               <Button variant="danger" disabled={busy || !ready} onClick={() => void save(remote.version)}>
                 覆盖已核对的远端版本

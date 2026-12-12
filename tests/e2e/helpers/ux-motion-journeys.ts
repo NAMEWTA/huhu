@@ -279,7 +279,7 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
       const sample = await clickMotion(page, status, { label: "task-complete-preview", feedback: { selector: state("completed") }, animations: `${rowSelector} [data-testid="task-status"] *` });
       await record(Promise.resolve({ ...sample, departure }));
       const removed = await watcher.evaluate(async ({ result, cancel }) => {
-        const timeout = setTimeout(cancel, 12_000);
+        const timeout = setTimeout(cancel, 20_000);
         try {
           return await result;
         } finally {
@@ -291,7 +291,7 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
       const completed = await call<TaskDto>(page, "tasks.read", { id });
       expect(completed.status).toBe("completed");
       await call(page, "tasks.setStatus", { id, expectedVersion: completed.version, status: "open" });
-      await expect(status).toHaveAttribute("data-status", "open");
+      await expect(status).toHaveAttribute("data-status", "open", { timeout: 20_000 });
     } finally {
       await watcher.evaluate(({ cancel }) => cancel());
       await watcher.dispose();

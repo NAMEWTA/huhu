@@ -384,12 +384,10 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
         expect(executable).toBe(realpathSync("/bin/sh"));
         const operationRef = (await detail()).effects[0]!.operationRef;
         expect(operationRef).toBeTruthy();
-        await test
-          .info()
-          .attach("hc-scheduled-shell.json", {
-            contentType: "application/json",
-            body: JSON.stringify({ planId: plan.planId, occurrenceId: occurrence!.occurrenceId, operationRef, sessionId, terminalId: address, pid, created_ms, state, argv, cmdline, executable }),
-          });
+        await test.info().attach("hc-scheduled-shell.json", {
+          contentType: "application/json",
+          body: JSON.stringify({ planId: plan.planId, occurrenceId: occurrence!.occurrenceId, operationRef, sessionId, terminalId: address, pid, created_ms, state, argv, cmdline, executable }),
+        });
       } finally {
         client.close();
       }

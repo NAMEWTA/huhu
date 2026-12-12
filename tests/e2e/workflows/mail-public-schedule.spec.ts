@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import {expect} from "@playwright/test";
+import { expect } from "@playwright/test";
 import { PlanDetailSchema, PlanListPageSchema, PlanMutationResultSchema, publicHostOrigin, TASK_AUTOMATION_ACTIONS, type AccessKeyCreateResult } from "../../../packages/contracts/src/index.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { startLocalHost } from "../helpers/public-workbench.js";
 import { test, enable, history, operation, save, schedule, receiver, refused, type Draft } from "../helpers/mail-chain.js";
-  test.use({ trace: "off", video: "off", screenshot: "off" });
+test.use({ trace: "off", video: "off", screenshot: "off" });
 async function publicDraftAccess(origin: string, key: AccessKeyCreateResult, draft: Draft) {
   const capability = "mail.drafts.get";
   const input = { draftId: draft.draftId };
@@ -48,7 +48,6 @@ async function publicDraftAccess(origin: string, key: AccessKeyCreateResult, dra
 }
 
 test.describe("旅程 2", () => {
-
   test("Mail 停用跨过指定草稿排期，公开双入口立即拒权，恢复改期只投递一次", async ({ session, account, smtp }, info) => {
     test.setTimeout(120_000);
     const { call } = session;
@@ -217,4 +216,3 @@ test.describe("旅程 2", () => {
     });
   });
 });
-

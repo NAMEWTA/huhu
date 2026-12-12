@@ -91,7 +91,7 @@ export function NoteExplorer(p: ExplorerProps) {
           <span className="notes-tree-spacer" />
           <FileText size={15} aria-hidden />
           <span className="notes-tree-label">{note.title}</span>
-          {note.favorite ? <Star size={11} className="notes-star" aria-label="已星标" /> : null}
+          {note.favorite ? <Star size={11} aria-label="已星标" /> : null}
         </span>
       </ContentButton>
       {p.section === "tags" && note.tags?.length ? (

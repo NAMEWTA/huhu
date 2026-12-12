@@ -206,17 +206,19 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
   if (!Object.values(data.enabled).some(Boolean)) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (testId: string, icon: ReactNode, [label, unit]: readonly [string, string], value: number, target: string) => (
-    <ContentButton variant="property" data-testid={testId} onClick={() => onNavigate(target)}>
-      {icon}
-      <span className="hu-dashboard-metric-value">
-        <span>{label}</span>
-        <strong>
-          {value}
-          <small>{unit}</small>
-        </strong>
-      </span>
-      <ChevronRight size={14} aria-hidden />
-    </ContentButton>
+    <div className="hu-dashboard-cell">
+      <ContentButton variant="property" data-testid={testId} onClick={() => onNavigate(target)}>
+        {icon}
+        <span className="hu-dashboard-metric-value">
+          <span>{label}</span>
+          <strong>
+            {value}
+            <small>{unit}</small>
+          </strong>
+        </span>
+        <ChevronRight size={14} aria-hidden />
+      </ContentButton>
+    </div>
   );
   return (
     <div className="hu-dashboard-metrics">

@@ -1,4 +1,4 @@
-import { authorMessage, colorValue, cssProperty, drawingSurfaces, motionProperty, professionalDrawing, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
+import { authorMessage, sharedControlNames, colorValue, cssProperty, drawingSurfaces, motionProperty, professionalDrawing, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
 
 function stringValues(node) {
   if (!node) return [];
@@ -49,6 +49,21 @@ export default {
         const painter = drawingSurfaces.get(file);
         const chartTypeNames = new Set();
         const charts = new Set();
+        const controls = new Set();
+        const namespaces = new Set();
+        const appearance = new Set(["style", "className", "iconClassName", "iconSize", "size"]);
+        function checkAppearance(property) {
+          if (!property) return;
+          if (["JSXSpreadAttribute", "SpreadElement"].includes(property.type)) return checkAppearance(property.argument);
+          if (["TSAsExpression", "TSSatisfiesExpression"].includes(property.type)) return checkAppearance(property.expression);
+          if (property.type === "ConditionalExpression") {
+            checkAppearance(property.consequent);
+            checkAppearance(property.alternate);
+          }
+          if (property.type === "LogicalExpression") checkAppearance(property.right);
+          if (property.type === "ObjectExpression") property.properties.forEach(checkAppearance);
+          if (appearance.has(nameOf(property.key ?? property.name))) report(property, "inline-visual");
+        }
         const reported = new Set();
         function report(node, id) {
           const key = `${node.range?.[0] ?? node.start}:${id}`;
@@ -94,9 +109,11 @@ export default {
           if (node.importKind === "type" || node.exportKind === "type" || (node.specifiers?.length && node.specifiers.every(({ importKind, exportKind }) => importKind === "type" || exportKind === "type"))) return;
           if (primitives.test(source)) report(node.source, "primitive-import");
           else if (toasts.test(source)) report(node.source, "toast-import");
-          else if (source === "@huhu/ui") {
+          else if (source === "@huhu/ui" || source === "@huhu/ui/controls") {
             for (const specifier of node.specifiers ?? []) {
               if (specifier.importKind === "type" || specifier.exportKind === "type") continue;
+              if (specifier.type === "ImportNamespaceSpecifier") namespaces.add(nameOf(specifier.local));
+              if (sharedControlNames.has(nameOf(specifier.imported))) controls.add(nameOf(specifier.local));
               if (nameOf(specifier.imported ?? specifier.local) === "Popover") report(specifier, "primitive-reexport-import");
             }
             if (node.type === "ExportAllDeclaration") report(node.source, "primitive-reexport-import");
@@ -130,13 +147,18 @@ export default {
             const tag = node.name.type === "JSXIdentifier" ? node.name.name : null;
             const attr = (name) => node.attributes.find((item) => item.type === "JSXAttribute" && nameOf(item.name) === name);
             const role = stringValues(attr("role")?.value)[0];
+            const fromNamespace = node.name.type === "JSXMemberExpression" && namespaces.has(nameOf(node.name.object));
+            const member = fromNamespace ? nameOf(node.name.property) : null;
+            const shared = controls.has(tag) || sharedControlNames.has(member);
+            if (member === "Popover") report(node.name, "primitive-reexport-import");
+            if (shared) node.attributes.forEach(checkAppearance);
             const control = nativeControl.get(tag);
             if (control) report(node.name, control);
             else if (tag === "input" && ["button", "submit", "reset"].includes(stringValues(attr("type")?.value)[0])) report(node.name, "native-button");
             else if ((tag === "div" || tag === "span" || tag === "li") && (interactiveRoles.has(role) || node.attributes.some((item) => clickHandlers.test(nameOf(item.name) ?? "")))) report(node.name, "clickable-div");
             const classes = stringValues(attr("className")?.value).flatMap((part) => part.split(/\s+/));
             if (classes.some((value) => /^(?:hu-btn|hu-icon-btn)(?:-|$)/.test(value))) report(attr("className"), "imitated-button");
-            if (attr("style")) styleObject(attr("style").value, false, Boolean(painter && role === "toolbar"));
+            if (!shared && attr("style")) styleObject(attr("style").value, false, Boolean(painter && role === "toolbar"));
             if (svgDrawables.has(tag)) {
               for (const item of node.attributes) {
                 if (!svgPaint.has(nameOf(item.name))) continue;

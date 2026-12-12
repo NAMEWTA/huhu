@@ -47,7 +47,9 @@ export function variableNames(value) {
   return [...value.matchAll(/\bvar\(\s*--([\w-]+)/g)].map((match) => match[1]);
 }
 
-export const authoredControls = /^(?:hu-(?:btn|icon-btn|input|select|field|switch|segmented|dialog|modal|popover|anchored-popover|menu|dropdown|toast|badge|control)(?:-|$)|data-(?:sonner|radix)(?:-|$))/;
+export const sharedControlNames = new Set(["EntryInput", "EntryForm", "NewTabIconLink", "Button", "IconButton", "ContentButton", "CompletionButton", "RoundSubmitButton", "AdjustableSeparator", "Select", "Input"]);
+export const authoredControls =
+  /^(?:hu-(?:entry-input|entry-form|swipe-row-delete|btn|icon-btn|input|select|field|switch|segmented|dialog|modal|popover|anchored-popover|menu|dropdown|toast|badge|control)(?:-|$)|data-(?:sonner|radix)(?:-|$))/;
 
 // The replay ledgers enumerate the OK editor implementation and the ORCA PDF rendering substrate.
 // They also record host-owned additions; those entries have no upstream blob.

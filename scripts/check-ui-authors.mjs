@@ -9,7 +9,7 @@ import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
 import ts from "typescript";
 import { okAliases } from "../packages/editor/build/aliases.mjs";
-import { alternatives, authoredControls, colorValue, generatedOkStyles, motionProperty, upstreamReplaySources, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
+import { alternatives, sharedControlNames, authoredControls, colorValue, generatedOkStyles, motionProperty, upstreamReplaySources, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
 
 const scriptRoot = path.resolve(import.meta.dirname, "..");
 const rendererEntries = ["apps/desktop/src/renderer/main.tsx", "apps/web/src/main.tsx"];
@@ -165,7 +165,6 @@ export function readAuthorSources(root, entries = rendererEntries) {
   return { sources, plugins, professional };
 }
 
-const sharedControlNames = new Set(["Button", "IconButton", "ContentButton", "CompletionButton", "RoundSubmitButton", "AdjustableSeparator", "Select", "Input"]);
 const nativeControlTags = new Set(["button", "input", "select", "textarea"]);
 
 function collectRenderedClasses(source, classes, controls) {

@@ -332,6 +332,10 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
       'import "./consumer.css";',
       'export const Item = ({ active }) => <Choose className={active ? "entry selected" : "entry"}>查看</Choose>;',
       'export const Grip = () => <AdjustableSeparator className="grip" />;',
+      'import * as Actions from "@huhu/ui/controls";',
+      'export const Wrong = () => <Actions.Button {...{ iconClassName: "wrong" }} />;',
+      "export const Scale = () => <Choose iconSize={48} />;",
+      'export const Good = () => <Actions.Button variant="primary" data-item="row" {...{ disabled:true }} />;',
     ].join("\n"),
   );
   writeFileSync(
@@ -351,6 +355,6 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
   );
   assert.deepEqual(
     checkUiAuthors(sandbox, [file]).map(({ file, line, boundary }) => [file, line, boundary]),
-    [1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]),
+    [...[1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]), ...[3, 4, 6, 7].map((line) => [file, line, "inline-visual"])],
   );
 });

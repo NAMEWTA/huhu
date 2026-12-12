@@ -406,9 +406,6 @@
   }
   .homecli-launch-field > textarea {
     box-sizing: border-box;
-    padding: 7px 9px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
     resize: vertical;
   }
 

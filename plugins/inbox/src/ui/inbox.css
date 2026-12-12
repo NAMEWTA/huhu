@@ -225,7 +225,7 @@
     margin-block-end: 13px;
     font-variant-numeric: tabular-nums;
   }
-  .inbox-knowledge-inbox-detail > h2 {
+  .inbox-knowledge-inbox-detail-title {
     margin: 0;
     font: var(--title-weight) clamp(27px, 3.3vw, 44px) / 1.25 var(--font-display);
     letter-spacing: var(--title-tracking);

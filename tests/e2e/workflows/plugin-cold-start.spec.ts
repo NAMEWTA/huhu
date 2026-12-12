@@ -37,7 +37,8 @@ function observeColdStart() {
   let firstRailFrame: string[] = [];
   let frame = 0;
   const sample = () => {
-    for (const item of document.querySelectorAll('[data-module-id], [data-testid^="card-"]')) {
+    // Kernel metrics (e.g. card-notes) are host content. Plugin widgets have a dedicated section.
+    for (const item of document.querySelectorAll('[data-module-id], .shell-home-widget[data-testid^="card-"]')) {
       const id = item.getAttribute("data-module-id") ?? item.getAttribute("data-testid")!.split("-")[1]!;
       seen.add(id);
       if (!released) pending.add(id);
@@ -130,14 +131,24 @@ async function schedules(page: Page, vault: string) {
   const notes = rows.filter(({ plugin }) => plugin === "notes");
   const { knowledge, wiki } = DOMAIN_AUTOMATION_ACTIONS;
   expect(notes.map(({ actionId }) => actionId).sort()).toEqual([knowledge, knowledge, knowledge, wiki]);
-  for (const plan of notes) expect(plan).toMatchObject({ state: "paused", scheduled: 0 });
+  // A fresh vault has no model. The directory projects availability over
+  // persisted state, while the scheduler must keep every Notes plan paused.
+  for (const plan of plans.filter(({ source }) => source.plugin === "notes")) {
+    const local = plan.actionId === knowledge && plan.target.id === "index";
+    expect(plan).toMatchObject({
+      intent: "paused",
+      state: local ? "paused" : "blocked",
+      availability: local ? { state: "ready" } : { state: "blocked", reason: "credentials-unavailable" },
+      nextAt: null,
+    });
+  }
 
   // Inspect the complete scheduler store as well, including any rows hidden by discovery.
   const db = new DatabaseSync(path.join(vault, AUTOMATION_DATABASE_PATH), { readOnly: true, timeout: 5_000 });
   try {
     const stored = db.prepare("SELECT plan_id AS planId, revision, action_id AS actionId, source_plugin AS plugin, state, next_at IS NOT NULL AS scheduled FROM plans").all();
     expect(stored).toHaveLength(rows.length);
-    expect(stored).toEqual(expect.arrayContaining(rows));
+    expect(stored).toEqual(expect.arrayContaining([...scans, ...notes.map((row) => ({ ...row, state: "paused" }))]));
     // The default scan may run on a quarter-hour boundary during startup.
     const unexpected = db.prepare("SELECT plan_id, occurrence_id FROM occurrences WHERE plan_id <> ?").all(scans[0]!.planId);
     expect(unexpected).toEqual([]);
@@ -158,7 +169,7 @@ async function cliDirectory(vault: string) {
 test("旅程 1 · 全新 Vault 双端首屏、后台调度与 CLI 和公开 MCP 目录，全关后恢复", async ({ page: web }, info) => {
   test.setTimeout(120_000);
   const directory = mkdtempSync(path.join(tmpdir(), "huhu-cold-start-"));
-  const vault = path.join(directory, "vault");
+  const vault = mkdtempSync(path.join(directory, "vault-"));
   const env = electronEnvironment({ ...testEnv(), HUHU_VAULT: vault });
   let app: ElectronApplication | undefined;
   try {

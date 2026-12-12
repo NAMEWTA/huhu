@@ -1,4 +1,4 @@
-import { IconButton } from "@huhu/ui";
+import { EntryInput, IconButton } from "@huhu/ui";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { FindState, type EventBus } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -66,7 +66,7 @@ export function PdfFind({ open, eventBus, inputRef, onClose }: { open: boolean; 
         else if (e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229) dispatchFind("again", e.shiftKey);
       }}
     >
-      <input ref={inputRef} className="notes-pdf-find-input" data-testid="pdf-find-input" autoFocus value={query} placeholder={v.findPlaceholder} aria-label={v.find} onChange={(e) => setQuery(e.target.value)} />
+      <EntryInput variant="inset" ref={inputRef} data-testid="pdf-find-input" autoFocus value={query} placeholder={v.findPlaceholder} aria-label={v.find} onChange={(e) => setQuery(e.target.value)} />
       {query ? (
         <span className="notes-pdf-find-count" data-testid="pdf-find-count">
           {count && count.total > 0 ? `${count.current} / ${count.total}` : v.noMatches}

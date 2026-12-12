@@ -1,6 +1,6 @@
-import {expect} from "@playwright/test";
-import type {Occurrence,PlanRef} from "../../../packages/contracts/src/index.js";
-import { test, enable, history, operation, save, schedule, receiver, refused,password } from "../helpers/mail-chain.js";
+import { expect } from "@playwright/test";
+import type { Occurrence, PlanRef } from "../../../packages/contracts/src/index.js";
+import { test, enable, history, operation, save, schedule, receiver, refused, password } from "../helpers/mail-chain.js";
 test("草稿变更与过窗均未发送", async ({ session, account, smtp }) => {
   test.setTimeout(150_000);
   const { call } = session;
