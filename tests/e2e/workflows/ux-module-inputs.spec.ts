@@ -1,10 +1,19 @@
+import { execFileSync } from "node:child_process";
 import { appendFile } from "node:fs/promises";
-import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { keyflows, prepareHomecli, prepareKeyflowVault } from "../helpers/ux-module-keyflows.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
-const modules = ["notes", "tasks", "inbox", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"];
+const modules = ["notes", "tasks", "inbox", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"] as const;
+const environments = [
+  ["electron", 1280],
+  ["web", 820],
+  ["h5", 320],
+  ["h5", 390],
+] as const;
+const choices = Object.fromEntries(modules.map((id) => [id, true]));
 const inputs = ["keyboard", "mouse", "touch"] as const;
 type Input = (typeof inputs)[number];
 
@@ -25,17 +34,12 @@ async function activate(page: Page, target: Locator, input: Input) {
 test("UX12 工作台逐模块输入走查", async ({ browserName: _browserName }, info) => {
   test.skip(process.env["HUHU_UX_WALK"] !== "1", "由 Lead 在候选制品逐项取证");
   test.setTimeout(900000);
-  const desktop = await openApp({}, withPluginChoices(Object.fromEntries(modules.map((id) => [id, true]))));
+  const desktop = await openApp({}, withPluginChoices(choices));
   const browser = await chromium.launch();
   try {
     await engineReady(desktop.page);
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "输入走查");
-    for (const [host, width] of [
-      ["electron", 1280],
-      ["web", 820],
-      ["h5", 320],
-      ["h5", 390],
-    ] as const) {
+    for (const [host, width] of environments) {
       const narrow = width < 820;
       const page = host === "electron" ? desktop.page : await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: true, isMobile: narrow });
       if (host === "electron") {
@@ -94,3 +98,105 @@ test("UX12 工作台逐模块输入走查", async ({ browserName: _browserName }
     await desktop.close();
   }
 });
+
+// Keep the empty-Vault input matrix independent. Each environment gets its own disposable
+// business data and one live workbench. Each module can also be selected and rerun alone.
+for (const [host, width] of environments) {
+  test.describe(`UX12 工作台逐模块输入走查 · 关键流程 ${host}-${width}`, () => {
+    test.skip(process.env["HUHU_UX_WALK"] !== "1", "由 Lead 在候选制品逐项取证");
+    let desktop: Awaited<ReturnType<typeof openApp>>;
+    let browser: Browser | undefined;
+    let page: Page;
+    let harnessCommit: string;
+    const narrow = width < 820;
+    test.beforeAll(async () => {
+      test.setTimeout(90_000);
+      harnessCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+      desktop = await openApp({}, withPluginChoices(choices, prepareKeyflowVault));
+      await engineReady(desktop.page);
+      if (host === "electron") {
+        page = desktop.page;
+        const win = await desktop.app.browserWindow(page);
+        await win.evaluate((native, w) => native.setContentSize(w, 800), width);
+      } else {
+        const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "关键流程走查");
+        browser = await chromium.launch();
+        page = await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: true, isMobile: narrow });
+        await connectWebWorkbench(page, access.link);
+      }
+      await page.bringToFront();
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      page.setDefaultTimeout(15_000);
+    });
+    test.afterAll(async () => {
+      try {
+        await browser?.close();
+      } finally {
+        await desktop?.close();
+      }
+    });
+
+    for (const id of modules) {
+      test(id, async ({ browserName: _browserName }, info) => {
+        test.setTimeout(120_000);
+        const key = [host, width, id].join("-");
+        const press = (control: Locator) => (narrow ? control.tap() : control.click());
+        const observations: object[] = [];
+        const capture = async (step: string, result: object) => {
+          const screenshot = `${key}-${observations.length + 1}.png`;
+          await page.screenshot({ path: info.outputPath(screenshot) });
+          observations.push({ step, result, screenshot, width: await page.evaluate(() => innerWidth) });
+        };
+        const runtime = await page.evaluate(() => ({
+          width: innerWidth,
+          height: innerHeight,
+          dpr: devicePixelRatio,
+          userAgent: navigator.userAgent,
+          coarse: matchMedia("(pointer: coarse)").matches,
+          noHover: matchMedia("(hover: none)").matches,
+        }));
+        expect(runtime.width).toBe(width);
+        if (narrow) expect(runtime).toMatchObject({ coarse: true, noHover: true });
+        if (id === "homecli") await prepareHomecli(desktop.page, desktop.vault);
+        const drawer = page.getByTestId("workbench-drawer");
+        if (narrow) await press(page.getByTestId("workbench-nav-button"));
+        await press(narrow ? drawer.getByTestId("drawer-module-" + id) : page.locator(`[data-region="rail"] [data-module-id="${id}"]`));
+        if (narrow) await expect(drawer).toBeHidden();
+        const surface = page.getByTestId(id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
+        await expect(surface).toBeVisible();
+        await expect(page.locator('.shell-page-surface > [data-layer="leaving"]')).toHaveCount(0);
+        // Count delivered events only inside the flow, without saving keystrokes or field values.
+        const input = await page.evaluateHandle(() => {
+          const counts = { keyboard: 0, mouse: 0, touch: 0 };
+          const key = (event: KeyboardEvent) => {
+            if (event.isTrusted) counts.keyboard++;
+          };
+          const pointer = (event: PointerEvent) => {
+            if (event.isTrusted && (event.pointerType === "mouse" || event.pointerType === "touch")) counts[event.pointerType]++;
+          };
+          window.addEventListener("keydown", key, true);
+          window.addEventListener("pointerdown", pointer, true);
+          return {
+            finish() {
+              window.removeEventListener("keydown", key, true);
+              window.removeEventListener("pointerdown", pointer, true);
+              return counts;
+            },
+          };
+        });
+        let completed = false;
+        try {
+          await keyflows[id]({ page, surface, owner: desktop.page, vault: desktop.vault, width, harnessCommit, press, capture });
+          await expect.poll(() => page.evaluate(() => [innerWidth, document.documentElement.scrollWidth])).toEqual([width, width]);
+          expect(observations.length).toBeGreaterThan(0);
+          completed = true;
+        } finally {
+          const events = await input.evaluate((counter) => counter.finish());
+          await input.dispose();
+          const entry = { driver: "Playwright", harnessCommit, host, width, id, runtime, retry: info.retry, completed, events, observations };
+          await appendFile(info.outputPath("keyflows.jsonl"), JSON.stringify(entry) + "\n");
+        }
+      });
+    }
+  });
+}
