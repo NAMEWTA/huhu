@@ -60,7 +60,12 @@ function boundaries(cells: Cell[], start: "x" | "y", size: "w" | "h"): number[] 
 function tracks(edges: number[], type: "row" | "column"): string {
   return edges
     .slice(1)
-    .map((edge, index) => `minmax(${type === "row" ? "18rem" : "var(--ssh-split-min, 0px)"}, ${precision(edge - edges[index]!)}fr)`)
+    .map((edge, index) => {
+      const fraction = precision(edge - edges[index]!);
+      // 横向滚动时也按比例分配调节余量，否则所有列都在最小宽度，按方向键只会改变保存值。
+      const minimum = type === "row" ? "18rem" : edges.length === 2 ? "0px" : `calc(var(--ssh-split-min, 0px) + ${fraction} * var(--ssh-split-travel, 0px))`;
+      return `minmax(${minimum}, ${fraction}fr)`;
+    })
     .join(" ");
 }
 function edge(edges: number[], point: number): number {

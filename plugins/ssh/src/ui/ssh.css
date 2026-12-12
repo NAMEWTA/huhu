@@ -271,6 +271,7 @@
   @media (any-pointer: coarse) {
     .ssh-workspace-grid[data-split] {
       --ssh-split-min: 14rem;
+      --ssh-split-travel: calc(2 * var(--pane-separator-size));
       gap: var(--pane-separator-size);
       overflow: auto;
     }
