@@ -467,6 +467,9 @@ test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，�
   act(() => get("task-open").click());
   expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(1);
   expect(get("task-detail").textContent).toContain("甲");
+  expect(get("detail-title").closest(".hu-motion-fade-in")).toBeNull();
+  expect(get("detail-content").classList.contains("hu-motion-fade-in")).toBe(true);
+  expect(get("detail-content").contains(get("detail-props"))).toBe(true);
   expect(get("task-workspace").style.getPropertyValue("--tasks-detail-width")).toBe("400px");
 
   fixture.width = 800;

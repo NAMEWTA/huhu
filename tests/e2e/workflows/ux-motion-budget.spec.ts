@@ -63,9 +63,8 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
   const rows = activeList.getByTestId("task-row");
   const detailSelector = '[data-testid="task-detail"]';
   const detail = pane.getByTestId("task-detail");
-  // The stack transition runs on the panes. At desktop widths the actual detail
-  // section owns its own fade, independent of the enclosing flex layout.
-  const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"]';
+  // The title identifies the selected task immediately. Wait for the content fade and pane transition.
+  const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"] [data-testid="detail-content"]';
   const search = page.getByTestId("task-search");
   await search.fill("任务 998");
   await expect(pane.getByTitle("任务 998", { exact: true })).toBeInViewport();
@@ -90,7 +89,7 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
       expect(id).toBeTruthy();
       const selected = `${detailSelector}[data-detail-task-id=${JSON.stringify(id)}]`;
       const writableEditors = `${selected}:has([data-testid="task-body"] .ProseMirror[contenteditable="true"]):has([data-testid="comment-input"] .ProseMirror[contenteditable="true"])`;
-      await record(clickMotion(page, trigger, { label: `task-detail-open-${index}`, feedback: { selector: selected }, settled: { selector: writableEditors }, animations }));
+      await record(clickMotion(page, trigger, { label: `task-detail-open-${index}`, feedback: { selector: `${selected} [data-testid="detail-title"]`, text: titles[index]! }, settled: { selector: writableEditors }, animations }));
       await expect(detail).toHaveAttribute("data-detail-task-id", id!);
       await record(clickMotion(page, detail.getByTestId("detail-close"), { label: `task-detail-close-${index}`, feedback: { selector: selected, absent: true }, animations }));
       await expect(detail).toBeHidden();

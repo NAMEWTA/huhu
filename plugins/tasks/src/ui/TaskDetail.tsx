@@ -188,7 +188,7 @@ export function TaskDetail({
   const previewing = previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
   return (
-    <section id={id} className={`tasks-task-detail ${controlMotion.fadeIn}`} aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
+    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
       <div className="tasks-detail-scroll">
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
@@ -207,175 +207,177 @@ export function TaskDetail({
             <IconButton icon={X} label={t.detail.close} data-testid="detail-close" onClick={onClose} />
           </span>
         </div>
-        {problems.length > 0 ? (
-          <div role="alert" className="hu-callout danger" data-testid="detail-problems">
-            <p>
-              <strong>{t.detail.fileProblems}</strong>
+        <div className={controlMotion.fadeIn} data-testid="detail-content">
+          {problems.length > 0 ? (
+            <div role="alert" className="hu-callout danger" data-testid="detail-problems">
+              <p>
+                <strong>{t.detail.fileProblems}</strong>
+              </p>
+              <ul>
+                {problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {task.recoveryProblem ? <p role="status">{task.recoveryProblem}</p> : null}
+          <div className="tasks-props" data-testid="detail-props">
+            <Prop icon={Folder} name={t.detail.folder} value={task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot} onClick={task.folderProblem ? undefined : () => onOpenFolder(task.folderId)} />
+            <Prop
+              icon={CalendarClock}
+              iconSize={14}
+              name={t.detail.startAt}
+              value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone}
+              expanded={startCalendar?.open ?? false}
+              onClick={(event) => openCalendar("startAt", event.currentTarget)}
+              disabled={!writable || task.readOnly}
+            />
+            <Prop icon={CalendarDays} name="截止" value={task.due ?? t.detail.dueNone} expanded={dueCalendar?.open ?? false} onClick={(event) => openCalendar("due", event.currentTarget)} disabled={!writable || task.readOnly} />
+            <Prop
+              icon={Bell}
+              name={t.detail.reminders}
+              value={reminderCount === undefined || plans?.nextCursor ? t.detail.reminderManage : reminderCount === 0 ? t.detail.dueNone : `${reminderCount} 个计划`}
+              onClick={() => reminders.current?.scrollIntoView?.({ block: "nearest" })}
+            />
+          </div>
+          {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
+            <p className="tasks-effective-due" data-testid="detail-effective-due">
+              后续「
+              <ContentButton onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>{tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}</ContentButton>」
+              <time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
             </p>
-            <ul>
-              {problems.map((p) => (
-                <li key={p}>{p}</li>
+          ) : null}
+          {task.type === "human" && reasons.length > 0 ? (
+            <ul className="tasks-reasons" data-testid="task-readiness-reasons">
+              {reasons.map((reason) => (
+                <li key={reason}>{readableReason(reason, zone ?? "UTC")}</li>
               ))}
             </ul>
-          </div>
-        ) : null}
-        {task.recoveryProblem ? <p role="status">{task.recoveryProblem}</p> : null}
-        <div className="tasks-props" data-testid="detail-props">
-          <Prop icon={Folder} name={t.detail.folder} value={task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot} onClick={task.folderProblem ? undefined : () => onOpenFolder(task.folderId)} />
-          <Prop
-            icon={CalendarClock}
-            iconSize={14}
-            name={t.detail.startAt}
-            value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone}
-            expanded={startCalendar?.open ?? false}
-            onClick={(event) => openCalendar("startAt", event.currentTarget)}
-            disabled={!writable || task.readOnly}
-          />
-          <Prop icon={CalendarDays} name="截止" value={task.due ?? t.detail.dueNone} expanded={dueCalendar?.open ?? false} onClick={(event) => openCalendar("due", event.currentTarget)} disabled={!writable || task.readOnly} />
-          <Prop
-            icon={Bell}
-            name={t.detail.reminders}
-            value={reminderCount === undefined || plans?.nextCursor ? t.detail.reminderManage : reminderCount === 0 ? t.detail.dueNone : `${reminderCount} 个计划`}
-            onClick={() => reminders.current?.scrollIntoView?.({ block: "nearest" })}
-          />
-        </div>
-        {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
-          <p className="tasks-effective-due" data-testid="detail-effective-due">
-            后续「
-            <ContentButton onClick={() => onOpenRelated(task.effectiveDueSourceId!)}>{tasks.find(({ id }) => id === task.effectiveDueSourceId)?.title ?? task.effectiveDueSourceId}</ContentButton>」
-            <time dateTime={task.effectiveDue}>{relativeDay(task.effectiveDue, today)}</time>截止
-          </p>
-        ) : null}
-        {task.type === "human" && reasons.length > 0 ? (
-          <ul className="tasks-reasons" data-testid="task-readiness-reasons">
-            {reasons.map((reason) => (
-              <li key={reason}>{readableReason(reason, zone ?? "UTC")}</li>
-            ))}
-          </ul>
-        ) : null}
-        {editing ? (
-          <TaskEditor
-            task={task}
-            onOpenPath={openWiki}
-            open
-            folders={folders}
-            writable={writable}
-            showDates={secondaryReady || Boolean(startCalendar?.open || dueCalendar?.open)}
-            startCalendar={startCalendar}
-            dueCalendar={dueCalendar}
-            onClose={() => {
-              setEditing(false);
-              setCalendars({});
-            }}
-            onSaved={(saved) => {
-              setEditing(false);
-              setCalendars({});
-              onSaved(saved);
-            }}
-          />
-        ) : (
-          <section className="tasks-detail-section">
-            <div className="tasks-detail-section-head">
-              <h3>描述</h3>
-              <Button icon={Pencil} variant="ghost" controlSize="compact" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
-                编辑
-              </Button>
-            </div>
-            <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
-              <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
-            </div>
-          </section>
-        )}
-        {task.references.length > 0 ? (
-          <section className="tasks-detail-section" data-testid="detail-references">
-            <div className="tasks-detail-section-head">
-              <h3>相关资源</h3>
-            </div>
-            <ul className="tasks-detail-card tasks-detail-links">
-              {task.references.map((r) => (
-                <li key={`${r.from}:${r.path}`} title={r.path}>
-                  <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
-                    <Paperclip size={14} aria-hidden />
-                    {r.path}
-                  </ContentButton>
-                  {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {task.tags.length ? (
-          <div className="tasks-detail-tags">
-            {task.tags.map((tag) => (
-              <span key={tag} className="tasks-tag" data-testid="detail-tag">
-                {tag}
-              </span>
-            ))}
-          </div>
-        ) : null}
-        <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
-        <div ref={reminders}>
-          <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} />
-        </div>
-        {task.type === "agent" ? (
-          <section className="tasks-detail-section" data-testid="detail-agent">
-            <div className="tasks-detail-section-head">
-              <h3>{t.detail.agentSection}</h3>
-            </div>
-            <RunRecords task={writable ? task : { ...task, readOnly: true }} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />
-            {agent ? (
-              <dl className="tasks-detail-facts">
-                <div>
-                  <dt>{t.detail.execution}</dt>
-                  <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
-                </div>
-              </dl>
-            ) : null}
-            <TaskFollowUp task={writable ? task : { ...task, readOnly: true }} onNavigate={onNavigate} />
-          </section>
-        ) : null}
-        {secondaryReady && (
-          <>
-            <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
-            <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed")} />
-          </>
-        )}
-        <section className="hu-tw-detail-section" data-testid="detail-activity">
-          <h3>{t.detail.activity}</h3>
-          <dl className="tasks-detail-facts">
-            <div>
-              <dt>{t.detail.createdFrom}</dt>
-              <dd data-testid="task-creation-source">{creationSource(task.origin)}</dd>
-            </div>
-            {task.completedAt ? (
-              <div>
-                <dt>{t.detail.completedAt}</dt>
-                <dd>
-                  <time dateTime={task.completedAt}>{fmt(task.completedAt, zone)}</time>
-                </dd>
+          ) : null}
+          {editing ? (
+            <TaskEditor
+              task={task}
+              onOpenPath={openWiki}
+              open
+              folders={folders}
+              writable={writable}
+              showDates={secondaryReady || Boolean(startCalendar?.open || dueCalendar?.open)}
+              startCalendar={startCalendar}
+              dueCalendar={dueCalendar}
+              onClose={() => {
+                setEditing(false);
+                setCalendars({});
+              }}
+              onSaved={(saved) => {
+                setEditing(false);
+                setCalendars({});
+                onSaved(saved);
+              }}
+            />
+          ) : (
+            <section className="tasks-detail-section">
+              <div className="tasks-detail-section-head">
+                <h3>描述</h3>
+                <Button icon={Pencil} variant="ghost" controlSize="compact" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
+                  编辑
+                </Button>
               </div>
-            ) : null}
-          </dl>
-          <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
-            <summary>更多信息</summary>
+              <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
+                <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
+              </div>
+            </section>
+          )}
+          {task.references.length > 0 ? (
+            <section className="tasks-detail-section" data-testid="detail-references">
+              <div className="tasks-detail-section-head">
+                <h3>相关资源</h3>
+              </div>
+              <ul className="tasks-detail-card tasks-detail-links">
+                {task.references.map((r) => (
+                  <li key={`${r.from}:${r.path}`} title={r.path}>
+                    <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
+                      <Paperclip size={14} aria-hidden />
+                      {r.path}
+                    </ContentButton>
+                    {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {task.tags.length ? (
+            <div className="tasks-detail-tags">
+              {task.tags.map((tag) => (
+                <span key={tag} className="tasks-tag" data-testid="detail-tag">
+                  {tag}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
+          <div ref={reminders}>
+            <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} />
+          </div>
+          {task.type === "agent" ? (
+            <section className="tasks-detail-section" data-testid="detail-agent">
+              <div className="tasks-detail-section-head">
+                <h3>{t.detail.agentSection}</h3>
+              </div>
+              <RunRecords task={writable ? task : { ...task, readOnly: true }} zone={zone} destination={destination} onOpenAgent={onOpenAgent} onNavigate={onNavigate} />
+              {agent ? (
+                <dl className="tasks-detail-facts">
+                  <div>
+                    <dt>{t.detail.execution}</dt>
+                    <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
+                  </div>
+                </dl>
+              ) : null}
+              <TaskFollowUp task={writable ? task : { ...task, readOnly: true }} onNavigate={onNavigate} />
+            </section>
+          ) : null}
+          {secondaryReady && (
+            <>
+              <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
+              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed")} />
+            </>
+          )}
+          <section className="hu-tw-detail-section" data-testid="detail-activity">
+            <h3>{t.detail.activity}</h3>
             <dl className="tasks-detail-facts">
               <div>
-                <dt>{t.detail.path}</dt>
-                <dd className="tasks-path-text">{task.path}</dd>
+                <dt>{t.detail.createdFrom}</dt>
+                <dd data-testid="task-creation-source">{creationSource(task.origin)}</dd>
               </div>
+              {task.completedAt ? (
+                <div>
+                  <dt>{t.detail.completedAt}</dt>
+                  <dd>
+                    <time dateTime={task.completedAt}>{fmt(task.completedAt, zone)}</time>
+                  </dd>
+                </div>
+              ) : null}
             </dl>
-            <pre className="hu-tw-source-preview" data-testid="detail-source">
-              {file.data?.text ?? ""}
-            </pre>
-          </details>
-        </section>
-        <div className="tasks-detail-actions" data-control-toolbar="">
-          <Button icon={Copy} controlSize="compact" disabled={!writable || task.readOnly} onClick={onDuplicate}>
-            {t.detail.duplicate}
-          </Button>
-          <Button variant="danger" icon={Trash2} controlSize="compact" data-testid="detail-delete" disabled={!writable || task.readOnly} onClick={() => setConfirmDelete(true)}>
-            {t.detail.delete}
-          </Button>
+            <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
+              <summary>更多信息</summary>
+              <dl className="tasks-detail-facts">
+                <div>
+                  <dt>{t.detail.path}</dt>
+                  <dd className="tasks-path-text">{task.path}</dd>
+                </div>
+              </dl>
+              <pre className="hu-tw-source-preview" data-testid="detail-source">
+                {file.data?.text ?? ""}
+              </pre>
+            </details>
+          </section>
+          <div className="tasks-detail-actions" data-control-toolbar="">
+            <Button icon={Copy} controlSize="compact" disabled={!writable || task.readOnly} onClick={onDuplicate}>
+              {t.detail.duplicate}
+            </Button>
+            <Button variant="danger" icon={Trash2} controlSize="compact" data-testid="detail-delete" disabled={!writable || task.readOnly} onClick={() => setConfirmDelete(true)}>
+              {t.detail.delete}
+            </Button>
+          </div>
         </div>
       </div>
       {confirmDelete ? (
