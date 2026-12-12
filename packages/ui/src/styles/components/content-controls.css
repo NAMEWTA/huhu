@@ -521,6 +521,36 @@ button.hu-control-completion:focus-visible {
   background: var(--accent-strong);
 }
 
+@media (any-pointer: coarse) {
+  /* 专业分栏由画布留出完整轨道。网格手柄从前一格末端移入间隙，交叉处归父分栏。 */
+  .hu-resize-handle[data-handle="grid"][aria-orientation="vertical"] {
+    inline-size: var(--pane-separator-size);
+    transform: translateX(100%);
+  }
+  .hu-resize-handle[data-handle="grid"][aria-orientation="horizontal"] {
+    block-size: var(--pane-separator-size);
+    transform: translateY(100%);
+  }
+  .hu-resize-handle[data-handle="overlay"] {
+    border-radius: 0;
+  }
+  .hu-resize-handle:is([data-handle="overlay"], [data-handle="column"])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 2px;
+    background: var(--line);
+  }
+  .hu-resize-handle[data-handle="overlay"][aria-orientation="horizontal"]::before {
+    inline-size: auto;
+    block-size: 2px;
+  }
+  .hu-resize-handle[data-handle="column"]::before {
+    margin-inline-end: 0;
+  }
+}
+
 .hu-btn[draggable="true"]:not(:disabled, [aria-disabled="true"]) {
   cursor: grab;
 }

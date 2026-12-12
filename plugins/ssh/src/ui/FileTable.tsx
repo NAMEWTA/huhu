@@ -1,9 +1,9 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { GripVertical } from "lucide-react";
 import { Button, FileIcon } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
-import { fileColumnDefaults, saveDevicePreferences, saveFileColumnWidth, useDevicePreferences, type FileColumn } from "./device-preferences.js";
+import { fileColumnDefaults, fileColumnLimits, saveDevicePreferences, saveFileColumnWidth, useDevicePreferences, type FileColumn } from "./device-preferences.js";
 import { FileColumnResize } from "./FileColumnResize.js";
 import { t } from "./i18n.js";
 
@@ -56,7 +56,9 @@ export function FileTable({
   const selectionWidth = selection?.handle && !compact ? utilityWidths.selection : 34;
   const actionWidth = utilityWidths.actions;
   const tableWidth = shown.reduce((total, { key }) => total + widthFor(key), 0) + (selection ? selectionWidth : 0) + (actions ? actionWidth : 0);
-  const tableStyle = compact ? undefined : fit ? { inlineSize: "100%" } : { inlineSize: tableWidth };
+  // 其余列调宽后，弹性名称列仍需容纳排序和调宽两个独立操作。
+  const fitMinimum = flexible("name") ? tableWidth - widthFor("name") + fileColumnLimits.min : tableWidth;
+  const tableStyle = compact ? undefined : fit ? ({ inlineSize: "100%", "--ssh-file-fit-min": `${fitMinimum}px` } as CSSProperties) : { inlineSize: tableWidth };
   function persist(update: () => void) {
     try {
       update();
@@ -113,10 +115,12 @@ export function FileTable({
               )}
               {shown.map(({ key, label }) => (
                 <th className="ssh-file-value-header" key={key} scope="col" aria-label={label} aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
-                  <Button type="button" variant="ghost" controlSize={compact ? "compact" : "standard"} onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
-                    {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
-                  </Button>
-                  {!compact && <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />}
+                  <span className="ssh-file-heading">
+                    <Button type="button" variant="ghost" data-control-hit-box={!compact || undefined} controlSize={compact ? "compact" : "standard"} onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}>
+                      {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
+                    </Button>
+                    {!compact && <FileColumnResize label={label} width={widthFor(key)} preview={(width) => setPreview(width === undefined ? undefined : { key, width })} save={(width) => persist(() => saveFileColumnWidth(key, width))} />}
+                  </span>
                 </th>
               ))}
               {actions && (

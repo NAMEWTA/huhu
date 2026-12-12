@@ -86,6 +86,17 @@
   .homecli-workspace-surface {
     position: relative;
   }
+  .homecli-workspace-track {
+    position: absolute;
+    visibility: hidden;
+    inline-size: 6px;
+    block-size: 0;
+  }
+  @media (any-pointer: coarse) {
+    .homecli-workspace-track {
+      inline-size: var(--pane-separator-size);
+    }
+  }
   .homecli-workspace-leaf {
     position: absolute;
     display: flex;

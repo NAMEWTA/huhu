@@ -47,13 +47,29 @@
     inline-size: 16px;
     display: grid;
   }
-  @media (pointer: coarse) {
-    .ssh-file-value-header {
-      padding-inline-end: 24px;
+  @media (any-pointer: coarse) {
+    .ssh-file-table table:has(.ssh-file-col-resizer) {
+      min-inline-size: var(--ssh-file-fit-min, 0px);
+      border-spacing: 0;
+    }
+
+    .ssh-file-value-header:has(.ssh-file-col-resizer) {
+      padding-inline: 0;
+    }
+
+    /* 窄至 64px 时调宽手柄换到下一行，排序按钮仍可独立操作。 */
+    .ssh-file-heading:has(.ssh-file-col-resizer) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
     }
 
     .ssh-file-col-resizer {
-      inline-size: 24px;
+      position: static;
+      flex: none;
+      margin-inline-start: auto;
+      inline-size: var(--pane-separator-size);
+      block-size: var(--pane-separator-size);
     }
   }
 
