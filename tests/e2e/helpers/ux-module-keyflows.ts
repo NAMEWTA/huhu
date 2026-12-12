@@ -313,6 +313,8 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
   await password.fill(master);
   await press(unlock);
   const search = surface.getByPlaceholder("搜索名称、账号、标签或备注…");
+  await expect(search).toBeVisible();
+  await returnToEntries();
   await search.fill(title);
   await press(surface.getByTestId("safe-item").filter({ hasText: title }));
   await press(surface.getByTestId("safe-account-row"));
@@ -489,8 +491,11 @@ async function ssh({ page, surface, owner, vault, width, press, capture }: Walk)
     expect(await running()).toEqual(ids);
     const input = terminals.first().locator(".xterm-helper-textarea");
     await input.focus();
-    await input.pressSequentially("printf '%s%s\\n' UX12_ SSH");
-    await input.press("Enter");
+    await expect(input).toBeFocused();
+    // Keep the result in the viewport even when only one row fits above the mobile controls.
+    // The contiguous marker never appears in the command echoed by the PTY.
+    await page.keyboard.insertText("printf UX12_&&printf SSH");
+    await page.keyboard.press("Enter");
     await expect(terminals.first().locator(".xterm-rows")).toContainText("UX12_SSH");
     await capture("取消断开后两分栏仍运行，原终端可执行输入", { ids: await running() });
     await press(button(surface, "断开"));
