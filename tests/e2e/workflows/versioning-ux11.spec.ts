@@ -57,6 +57,17 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     writeFileSync(path.join(vault, "二号待提交.md"), "二号内容\n");
     await versioning.click();
     await page.getByTestId("versioning-nav-git").click();
+    const files = page.getByTestId("git-change").locator("button[aria-pressed]");
+    await expect(files).toHaveCount(2);
+    const second = files.nth(1);
+    await expect(second).toHaveAttribute("aria-pressed", "false");
+    await second.hover();
+    await expect(second).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await second.click();
+    await files.first().hover();
+    await expect(files.first()).toHaveAttribute("aria-pressed", "false");
+    await expect(second).toHaveAttribute("aria-pressed", "true");
+    await expect(second).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.getByRole("searchbox", { name: "搜索变更文件" }).fill("一号");
     await expect(page.getByTestId("git-change")).toHaveCount(1);
     await page.getByRole("button", { name: "全部暂存", exact: true }).click();

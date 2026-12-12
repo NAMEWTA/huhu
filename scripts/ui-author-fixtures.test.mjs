@@ -358,3 +358,70 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
     [...[1, 2, 3, 4, 5, 6].map((line) => [styles, line, "shared-control-override"]), ...[3, 4, 6, 7].map((line) => [file, line, "inline-visual"])],
   );
 });
+
+test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽、相邻操作和画布仍归业务", (t) => {
+  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-author-rows-")));
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+  const write = (file, lines) => {
+    const destination = path.join(sandbox, file);
+    mkdirSync(path.dirname(destination), { recursive: true });
+    writeFileSync(destination, lines.join("\n") + "\n");
+  };
+  const file = "plugins/ledger/src/ui/LedgerChart.tsx";
+  const styles = "plugins/ledger/src/ui/rows.css";
+  const neighbor = "plugins/tasks/src/ui/diagram.css";
+  write(file, [
+    'import type { ECharts } from "echarts";',
+    'import { ContentButton as Action } from "@huhu/ui/controls";',
+    'import * as Ui from "@huhu/ui";',
+    'import { MoreHorizontal } from "lucide-react";',
+    'import "./rows.css";',
+    "export function paint(chart: ECharts, accent: string) { chart.setOption({ series: [{ itemStyle: { color: accent } }] }); }",
+    'export const Path = ({ chosen, motion }) => <Action variant="row" aria-pressed={chosen}><span className={`version-path-content ${motion}`}>文件</span></Action>;',
+    'export const Item = ({ current, depth }) => <div className={`hu-knowledge-tree-line notes-search-tree-line${current ? " is-selected" : ""}`} style={{ ["--tree-depth" as string]: depth }}>',
+    '  <Action variant={"row"} aria-current={current}><span className="notes-tree-item"><span className="title">笔记</span></span></Action>',
+    '  {current && <Ui.IconButton icon={MoreHorizontal} label="操作" />}',
+    "</div>;",
+    'export const Heading = () => <div className="notes-outline-entry"><Action variant="row">标题</Action></div>;',
+    'export const Entry = () => <div className="wrapper"><div><Ui.Button layout="item" variant="ghost"><span className="payload">查看</span></Ui.Button></div></div>;',
+    'export const Plot = () => <div className="plot"><canvas className="series" /><Ui.Button layout="item">图例</Ui.Button></div>;',
+  ]);
+  const invalid = [
+    ".version-path-content:hover { background: var(--muted-bg); }",
+    '[aria-pressed="true"] > .version-path-content { background: var(--accent-soft); }',
+    ".hu-knowledge-tree-line:hover { background: var(--muted-bg); }",
+    ".hu-knowledge-tree-line.is-selected { border-color: var(--line); }",
+    ".hu-knowledge-tree-line.is-selected .notes-tree-item { color: var(--text); }",
+    ".notes-search-tree-line:focus-within .title { font-weight: 600; }",
+    ".notes-outline-entry:hover { color: var(--accent-text); }",
+    '.notes-outline-entry:has(> [aria-current="true"]) { box-shadow: inset 0 0 0 1px var(--line); }',
+    ".wrapper { &:is(:hover, :focus-within) { outline-offset: -2px; } }",
+    ".wrapper { button:focus-visible > .payload { background-color: var(--selection); } }",
+    ".plot, .payload:active { border-radius: var(--radius-control); }",
+    ".wrapper[data-selected] { min-block-size: 24px; }",
+    '.wrapper:has(> button:is([aria-expanded="true"], :focus-visible)) { background: var(--selection); }',
+    'button[aria-pressed="true"] > span { color: var(--accent-text); }',
+    '[data-button-layout="item"]:hover { background: var(--muted-bg); }',
+    '[data-content-variant="row"]:hover { padding: 2px; }',
+  ];
+  write(styles, [
+    ...invalid,
+    ".hu-knowledge-tree-line { display: flex; padding-inline-start: calc(var(--tree-depth) * 16px); }",
+    ".notes-search-tree-line:focus-within { grid-template-columns: minmax(0, 1fr) auto; }",
+    ".notes-tree-item, .version-path-content { display: grid; min-inline-size: 0; gap: var(--space-2); }",
+    ".title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+    ".notes-outline-entry { margin-inline-start: var(--space-4); }",
+    ".wrapper:has(> button) { display: flex; }",
+    ".wrapper:hover > .sibling { color: var(--muted); }",
+    "button:hover + .sibling { color: var(--muted); }",
+    ".plot .series:hover, .plot.is-selected { background: var(--panel); }",
+    ".plot:not(.payload):focus-within { border-color: var(--line); }",
+    ".plot:has(.wrapper:hover) { color: var(--text); }",
+    ".plot:hover, .payload { color: var(--text); }",
+  ]);
+  write(neighbor, [".wrapper:hover, .payload:active { background: var(--panel); }"]);
+  assert.deepEqual(
+    checkUiAuthors(sandbox, [file, neighbor]),
+    invalid.map((line, index) => ({ file: styles, line: index + 1, column: line.lastIndexOf("{ ") + 3, boundary: "shared-control-override", alternative: "@huhu/ui/controls Button" })),
+  );
+});

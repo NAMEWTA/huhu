@@ -1,6 +1,5 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
 import { Button, ChoiceSegmented, controlMotion, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
-import { ContentButton } from "@huhu/ui/controls";
 import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
@@ -55,10 +54,10 @@ export function NoteInspector({
         headings.length ? (
           <div className="notes-outline">
             {headings.map((h) => (
-              <div key={`${h.line}-${h.title}`} className="notes-outline-entry" style={{ paddingInlineStart: 8 + (h.level - 1) * 12 }}>
-                <ContentButton variant="row" onClick={() => onJump(h.line)}>
+              <div key={`${h.line}-${h.title}`} style={{ paddingInlineStart: (h.level - 1) * 12 }}>
+                <Button variant="ghost" layout="item" controlSize="compact" onClick={() => onJump(h.line)}>
                   {h.title}
-                </ContentButton>
+                </Button>
               </div>
             ))}
           </div>
@@ -69,13 +68,11 @@ export function NoteInspector({
         <section className="notes-inspector-detail">
           <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
           {(backlinks.data ?? []).map((b) => (
-            <ContentButton key={b.path} variant="row" onClick={() => onOpen(b.path)}>
-              <span className="notes-link-row">
-                <FileIcon name={b.path} size={15} />
-                <span>{b.title}</span>
-                <ArrowUpRight size={13} aria-hidden />
-              </span>
-            </ContentButton>
+            <Button key={b.path} variant="ghost" layout="item" title={b.title} onClick={() => onOpen(b.path)}>
+              <FileIcon name={b.path} size={15} />
+              <span className="hu-flex-fill">{b.title}</span>
+              <ArrowUpRight size={13} aria-hidden />
+            </Button>
           ))}
           {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
           <RelatedSections path={path} onNavigate={onNavigate} />

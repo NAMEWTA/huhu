@@ -1,4 +1,4 @@
-import { Badge, Button, controlMotion, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
+import { Badge, Button, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { Archive, CalendarDays, FilePlus2, FileText, Folder, FolderPlus, Hash, MoreHorizontal, Star, Upload } from "lucide-react";
 import { useRef } from "react";
@@ -73,27 +73,26 @@ export function NoteExplorer(p: ExplorerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
-  const fileRow = (note: NoteRef, depth: number) => (
-    <div
-      key={note.path}
-      className={`hu-knowledge-tree-line notes-search-tree-line${note.path === p.selected ? " is-selected" : ""}`}
-      data-control-toolbar=""
-      style={{ ["--tree-depth" as string]: depth }}
-      onContextMenu={(event) => {
-        const anchor = event.target instanceof Element ? event.target.closest<HTMLElement>('button[data-testid="note-item"]') : null;
-        if (note.file || !anchor) return;
-        event.preventDefault();
-        p.onMenu(note, anchor, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
-      }}
-    >
-      <ContentButton variant="row" aria-current={note.path === p.selected ? "true" : undefined} data-testid={note.file ? "file-item" : "note-item"} onClick={() => p.onOpen(note.path)}>
-        <span className="notes-tree-item">
-          <span className="notes-tree-spacer" />
-          <FileText size={15} aria-hidden />
-          <span className="notes-tree-label">{note.title}</span>
-          {note.favorite ? <Star size={11} aria-label="已星标" /> : null}
-        </span>
-      </ContentButton>
+  const fileRow = (note: NoteRef) => (
+    <div key={note.path} className="hu-knowledge-tree-line notes-search-tree-line" data-row-actions="">
+      <Button
+        variant="ghost"
+        layout="item"
+        controlSize="compact"
+        icon={FileText}
+        title={note.title}
+        aria-current={note.path === p.selected ? "true" : undefined}
+        data-testid={note.file ? "file-item" : "note-item"}
+        onClick={() => p.onOpen(note.path)}
+        onContextMenu={(event) => {
+          if (note.file) return;
+          event.preventDefault();
+          p.onMenu(note, event.currentTarget, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
+        }}
+      >
+        <span className="hu-flex-fill">{note.title}</span>
+        {note.favorite ? <Star size={11} aria-label="已星标" /> : null}
+      </Button>
       {p.section === "tags" && note.tags?.length ? (
         <span className="notes-row-tags">
           {note.tags.map((tag) => (
@@ -102,17 +101,16 @@ export function NoteExplorer(p: ExplorerProps) {
         </span>
       ) : null}
       {note.file ? null : (
-        <span className={`notes-tree-actions ${controlMotion.opacity}`} data-open={p.menuAnchor?.dataset["notePath"] === note.path || undefined}>
-          <IconButton
-            icon={MoreHorizontal}
-            controlSize="compact"
-            label={`文件操作 ${note.title}`}
-            aria-haspopup="menu"
-            aria-expanded={p.menuAnchor?.dataset["notePath"] === note.path}
-            data-note-path={note.path}
-            onClick={(e) => p.onMenu(note, e.currentTarget)}
-          />
-        </span>
+        <IconButton
+          icon={MoreHorizontal}
+          controlSize="compact"
+          rowAction="on-interaction"
+          label={`文件操作 ${note.title}`}
+          aria-haspopup="menu"
+          aria-expanded={p.menuAnchor?.dataset["notePath"] === note.path}
+          data-note-path={note.path}
+          onClick={(e) => p.onMenu(note, e.currentTarget)}
+        />
       )}
     </div>
   );
@@ -179,7 +177,7 @@ export function NoteExplorer(p: ExplorerProps) {
               isFavorite={p.isFavorite}
             />
           ) : (
-            p.notes.map((note) => fileRow(note, 0))
+            p.notes.map(fileRow)
           )}
           {p.notes.length === 0 && (p.query || p.section !== "all") ? (
             p.section === "tags" && !p.tags.length ? (
