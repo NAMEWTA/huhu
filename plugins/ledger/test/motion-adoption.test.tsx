@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
-import { useRecordDrill } from "../src/ui/Reports.js";
+import { LedgerCalendar, useRecordDrill } from "../src/ui/Reports.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -55,7 +55,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     ...actual,
     useEngine: () => engine,
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
-    useWorkbenchTimeZone: () => ({ zone: "UTC", source: "system" }),
+    useWorkbenchTimeZone: () => ({ zone: "UTC", lastKnownZone: "UTC", source: "system" }),
     WorkbenchTimeZoneStatus: () => null,
     workbenchTimeZoneOptions: () => ["UTC"],
     useCapability: (capability: string, input: unknown) => {
@@ -585,6 +585,29 @@ test("搜索换请求期间保留同一笔流水的菜单，复制使用最新�
   } finally {
     vi.useRealTimers();
   }
+});
+
+test("业务日历逐日使用共享触控区域，翻月与流水选择相互独立", async () => {
+  await act(() => root.render(<LedgerCalendar book={(view as { book: never }).book} readOnly={false} />));
+  const table = host.querySelector<HTMLElement>('.ledger-calendar-grid [role="region"][tabindex="0"] table')!;
+  const dates = () => [...table.querySelectorAll<HTMLButtonElement>("tbody button")];
+  const today = table.querySelector<HTMLButtonElement>('button[aria-current="date"]')!;
+  expect(today.getAttribute("aria-pressed")).toBe("true");
+  expect(table.querySelectorAll("thead th")).toHaveLength(7);
+  expect(dates().length).toBeGreaterThanOrEqual(28);
+  expect([...dates(), button("上个月"), button("下个月"), button("本月")].every((entry) => entry?.hasAttribute("data-control-hit-box"))).toBe(true);
+  await click(button("下个月"));
+  expect(table.querySelector('[aria-current="date"]')).toBeNull();
+  const [first, second] = dates();
+  expect(first!.getAttribute("aria-pressed")).toBe("true");
+  await click(second);
+  expect(first!.getAttribute("aria-pressed")).toBe("false");
+  expect(second!.getAttribute("aria-pressed")).toBe("true");
+  const date = second!.getAttribute("aria-label");
+  expect(host.textContent).toContain(`${date} 流水`);
+  expect(harness.recordQueries).toContainEqual(expect.objectContaining({ filters: expect.objectContaining({ from: date, to: date }) }));
+  await click(button("本月"));
+  expect(table.querySelector('button[aria-pressed="true"]')?.getAttribute("aria-label")).toBe(today.getAttribute("aria-label"));
 });
 
 test("打开和关闭明细不会重新渲染其所属报表", async () => {
