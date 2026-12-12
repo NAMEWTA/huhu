@@ -362,3 +362,32 @@ test("快速启动两次标签切换，先前迟到的结果不会移回焦点",
   await act(async () => finishOlder(true));
   expect(document.activeElement).toBe(button("当前请求"));
 });
+
+test("标签操作退场时立即打开排列菜单，后者独立接收焦点和 End", async () => {
+  await act(async () => root.render(<TabStrip label="终端" tabs={[{ id: "one", label: "主机" }]} activeId="one" onActivate={() => undefined} onClose={() => true} />));
+  const tab = host.querySelector<HTMLButtonElement>('[role="tab"]')!;
+  const key = (target: Element, key: string) =>
+    act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: key === "F10", bubbles: true }));
+    });
+  await key(tab, "F10");
+  const previous = document.querySelector<HTMLElement>('[role="menu"]')!;
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  Object.defineProperty(previous, "getAnimations", { value: () => [{ finished }] });
+  await key(document.activeElement!, "Escape");
+  expect(previous.isConnected).toBe(true);
+  const layout = host.querySelector<HTMLButtonElement>('[aria-label="标签排列"]')!;
+  await act(async () => {
+    layout.focus();
+    layout.click();
+  });
+  expect(previous.isConnected).toBe(false);
+  const items = document.querySelectorAll('[role="menuitemradio"]');
+  expect(document.activeElement).toBe(items[0]);
+  await key(document.activeElement!, "End");
+  await act(async () => finish());
+  expect(document.activeElement).toBe(items[1]);
+});
