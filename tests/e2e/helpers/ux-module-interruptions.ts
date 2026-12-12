@@ -1,6 +1,5 @@
 import { appendFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { call } from "../knowledge/session-slow-bridge.js";
 import type { Walk } from "./ux-module-keyflows.js";
 
 // Leave playback untouched. Sample at event delivery, before the component cancels its entry.
@@ -37,6 +36,8 @@ async function interrupt(page: Page, selector: string, event: "Escape" | "Enter"
   );
   try {
     await action();
+    // CDP may acknowledge a resize before Chromium delivers its trusted resize event.
+    if (event === "resize") await expect.poll(() => probe.evaluate((observer) => observer.read())).not.toBeNull();
     const sample = await probe.evaluate((observer) => observer.read());
     expect(sample, selector).toMatchObject({ running: true, content: true });
     if (!sample) throw new Error("未收到可信输入 " + event);
@@ -103,44 +104,42 @@ async function interruptDrawer(walk: Walk) {
   await reverseFive(walk, "SlideDrawer", trigger, 'dialog[data-testid="workbench-drawer"]');
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-motion", "full");
-  for (const source of ["prefers-reduced-motion", "settings.update"]) {
-    const reduce = (enabled: boolean) =>
-      source === "settings.update" ? call(walk.owner, source, { patch: { appearance: { motion: enabled ? "reduced" : "system" } } }) : page.emulateMedia({ reducedMotion: enabled ? "reduce" : "no-preference" });
-    await press(trigger);
-    const probe = await drawer.evaluateHandle(async (node) => {
-      const motion = node.getAnimations().find((a) => a.effect instanceof KeyframeEffect && !a.effect.pseudoElement && a.playState === "running");
-      if (!motion) throw new Error("抽屉未开始播放");
-      await motion.ready;
-      const start = Number(motion.startTime);
-      const duration = Number(motion.effect?.getComputedTiming().endTime);
-      let elapsed: number | null = null;
-      const html = document.documentElement;
-      const observer = new MutationObserver(() => {
-        if (html.dataset["motion"] === "reduced") elapsed ??= Number(document.timeline.currentTime) - start;
-      });
-      observer.observe(html, { attributeFilter: ["data-motion"] });
-      return { read: () => ({ elapsed, duration, transform: getComputedStyle(node).transform }), stop: () => observer.disconnect() };
+  // A Vault write persists a preference but does not apply it to an already open renderer.
+  // Exercise the live system switch during the transition. ux-motion-foundation covers the settings UI.
+  await press(trigger);
+  const probe = await drawer.evaluateHandle(async (node) => {
+    const motion = node.getAnimations().find((a) => a.effect instanceof KeyframeEffect && !a.effect.pseudoElement && a.playState === "running");
+    if (!motion) throw new Error("抽屉未开始播放");
+    await motion.ready;
+    const start = Number(motion.startTime);
+    const duration = Number(motion.effect?.getComputedTiming().endTime);
+    let elapsed: number | null = null;
+    const html = document.documentElement;
+    const observer = new MutationObserver(() => {
+      if (html.dataset["motion"] === "reduced") elapsed ??= Number(document.timeline.currentTime) - start;
     });
-    try {
-      await reduce(true);
-      await expect(html).toHaveAttribute("data-motion", "reduced");
-      await expect(html).toHaveAttribute("data-motion-preference", source === "settings.update" ? "reduced" : "system");
-      await expect(drawer).toHaveCSS("transform", "none");
-      await expect(drawer.getByTestId("drawer-module-versioning")).toBeFocused();
-      const sample = await probe.evaluate((observer) => observer.read());
-      expect(sample.elapsed).toBeGreaterThanOrEqual(0);
-      expect(sample.elapsed).toBeLessThan(sample.duration);
-      await record(walk, source, sample);
-      await page.keyboard.press("Escape");
-      await expect(drawer).toBeHidden();
-      await expect(trigger).toBeFocused();
-    } finally {
-      await probe.evaluate((observer) => observer.stop());
-      await probe.dispose();
-      await reduce(false);
-    }
-    await expect(html).toHaveAttribute("data-motion", "full");
+    observer.observe(html, { attributeFilter: ["data-motion"] });
+    return { read: () => ({ elapsed, duration, transform: getComputedStyle(node).transform }), stop: () => observer.disconnect() };
+  });
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(html).toHaveAttribute("data-motion", "reduced");
+    await expect(html).toHaveAttribute("data-motion-preference", "system");
+    await expect(drawer).toHaveCSS("transform", "none");
+    await expect(drawer.getByTestId("drawer-module-versioning")).toBeFocused();
+    const sample = await probe.evaluate((observer) => observer.read());
+    expect(sample.elapsed).toBeGreaterThanOrEqual(0);
+    expect(sample.elapsed).toBeLessThan(sample.duration);
+    await record(walk, "prefers-reduced-motion", sample);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+  } finally {
+    await probe.evaluate((observer) => observer.stop());
+    await probe.dispose();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
   }
+  await expect(html).toHaveAttribute("data-motion", "full");
 }
 
 export async function interruptVersioning(walk: Walk, row: Locator, diff: Locator) {

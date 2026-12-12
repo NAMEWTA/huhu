@@ -301,7 +301,7 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
       ["safe-pane", "返回条目"],
     ] as const) {
       const container = surface.getByTestId(pane);
-      if ((await container.getAttribute("data-layout")) === "stack" && (await container.getAttribute("data-detail")) === "open") await press(button(container, label));
+      if ((await container.count()) && (await container.getAttribute("data-layout")) === "stack" && (await container.getAttribute("data-detail")) === "open") await press(button(container, label));
     }
   };
   await expect(surface.getByTestId("safe-account-row")).toContainText("fixture");

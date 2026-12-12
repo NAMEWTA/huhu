@@ -136,6 +136,37 @@ for (const [host, width] of environments) {
       }
     });
 
+    test("首页欢迎卡、编辑看板与删除习惯后撤销", async ({ browserName: _browserName }, info) => {
+      const home = page.getByTestId("home-module");
+      const press = (control: Locator) => (narrow ? control.tap() : control.click());
+      const dismiss = home.getByRole("button", { name: "关闭欢迎卡片" });
+      await press(dismiss);
+      await expect(dismiss).toHaveCount(0);
+      await press(home.getByTestId("home-customize"));
+      await press(page.getByRole("button", { name: "添加卡片", exact: true }));
+      await press(page.getByRole("button", { name: "添加 习惯", exact: true }));
+      await press(page.getByTestId("home-dashboard-save"));
+      const card = home.getByTestId("card-habits");
+      await card.getByLabel("新习惯").fill("午间散步");
+      await press(card.getByRole("button", { name: "添加", exact: true }));
+      const row = card.getByTestId("habit-row");
+      await expect(row).toContainText("午间散步");
+      await press(row.getByRole("checkbox"));
+      await expect(row.getByRole("checkbox")).toBeChecked();
+      await press(row.getByRole("button"));
+      await expect(row).toHaveCount(0);
+      await press(page.locator("[data-sonner-toast]").filter({ hasText: "已移除「午间散步」" }).getByRole("button", { name: "撤销" }));
+      await expect(row.getByRole("checkbox")).toBeChecked();
+      await expect(row).toContainText("午间散步");
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(host + "-" + width + "-undo.png") });
+      await page.reload();
+      await engineReady(page);
+      await expect(home).toBeVisible();
+      await expect(dismiss).toHaveCount(0);
+      await expect(row.getByRole("checkbox")).toBeChecked();
+    });
+
     for (const id of modules) {
       test(id, async ({ browserName: _browserName }, info) => {
         test.setTimeout(120_000);
