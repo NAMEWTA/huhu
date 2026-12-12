@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test";
 import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
+import { indexWheelTrace, preserveWheelIds, type FrameReporter } from "./ux-motion-wheel-trace.ts";
+
+type BeginFrameId = { sequence_number: number | string; source_id: number | string };
 
 export type UxMotionTraceEvent = {
   name: string;
@@ -8,15 +11,36 @@ export type UxMotionTraceEvent = {
   tid: number;
   ph?: string;
   dur?: number;
+  cat?: string;
+  id2?: { local?: string };
   args?: {
     id?: string;
-    begin_frame_id?: { sequence_number: number; source_id: number };
-    data?: { callTime?: number; type?: string; duration?: number; interactionId?: number };
+    begin_frame_id?: BeginFrameId;
+    animation_frame_timing_info?: { begin_frame_id?: BeginFrameId };
+    frame_reporter?: FrameReporter;
+    layerTreeId?: number;
+    frameSeqId?: number | string;
+    frameId?: number;
+    data?: {
+      callTime?: number;
+      type?: string;
+      duration?: number;
+      interactionId?: number;
+      frame?: string;
+      frameId?: number;
+      layerTreeId?: number;
+      nodeId?: number;
+      nodeName?: string;
+      displayName?: string;
+      state?: string;
+    };
   };
 };
 
-export function readUxMotionTrace(file: string) {
-  return (JSON.parse(readFileSync(file, "utf8")) as { traceEvents: UxMotionTraceEvent[] }).traceEvents;
+export function readUxMotionTrace(file: string, wheel?: boolean) {
+  const source = readFileSync(file, "utf8");
+  const hasWheel = wheel ?? source.includes('"wheel"');
+  return (JSON.parse(hasWheel ? preserveWheelIds(source) : source) as { traceEvents: UxMotionTraceEvent[] }).traceEvents;
 }
 
 // The regular motion helper records filmstrips. This measured pass also needs
@@ -101,7 +125,7 @@ function eventPresentation(input: Event, type: string, events: Event[], feedback
 
 // Chromium reuses the async track id across renders. The enclosing AnimationFrame's args.id
 // identifies the exact frame, even when its presentation arrives after the next render.
-function feedbackPresentation(input: Event, type: string, events: Event[], feedbackTs: number, toleranceUs: number) {
+function feedbackPresentation(input: Event, type: string, events: Event[], feedbackTs: number, toleranceUs: number, wheel?: { resolve: ReturnType<typeof indexWheelTrace>; settled: Event }) {
   const callTime = input.args?.data?.callTime;
   if (callTime === undefined || callTime > feedbackTs + toleranceUs) return missing("input-call-time-missing-or-late");
   const dispatch = events.filter((event) => event.name === "EventDispatch" && event.ph === "X" && event.args?.data?.type === type && contains(event, callTime));
@@ -120,19 +144,21 @@ function feedbackPresentation(input: Event, type: string, events: Event[], feedb
   const presents = events.filter((event) => event.name === "AnimationFrame::Presentation" && event.args?.id === frameId);
   if (presents.length !== 1) return missing(presents.length ? "frame-presentation-ambiguous" : "frame-presentation-missing");
   const presented = presents[0]!;
-  if (!validFrame(presented)) return missing("frame-without-compositor-id");
-  if (presented.ts < renderEnd.ts || presented.ts < feedbackTs) return missing("presentation-before-feedback");
+  const proof = validFrame(presented)
+    ? { evidence: presented.name, beginFrame: presented.args!.begin_frame_id, presentationTsUs: presented.ts }
+    : wheel?.resolve({ input, dispatch: dispatch[0]!, callbacks, begin, render, renderEnd, frameEnd, presented, settled: wheel.settled });
+  if (!proof) return missing("frame-without-compositor-id");
+  if (typeof proof === "string") return missing(proof);
+  if (proof.presentationTsUs < renderEnd.ts || proof.presentationTsUs < feedbackTs) return missing("presentation-before-feedback");
   return {
     status: "presented",
-    evidence: presented.name,
+    ...proof,
     dispatchTsUs: dispatch[0]!.ts,
     feedbackTsUs: feedbackTs,
     toleranceUs,
     renderTsUs: render.ts,
     frameId,
-    beginFrame: presented.args!.begin_frame_id,
-    presentationTsUs: presented.ts,
-    inputToPresentationMs: (presented.ts - input.ts) / 1_000,
+    inputToPresentationMs: (proof.presentationTsUs - input.ts) / 1_000,
   };
 }
 
@@ -208,8 +234,9 @@ function measureWindow(start: Event, end: Event, work: Event[], timings: Event[]
   };
 }
 
-export function uxMotionWindows(file: string) {
-  const events = readUxMotionTrace(file);
+export function uxMotionWindows(file: string, hasWheel?: boolean) {
+  const events = readUxMotionTrace(file, hasWheel);
+  let wheel: ReturnType<typeof indexWheelTrace> | undefined;
   const marks = new Map<string, Event>();
   for (const event of events) {
     if (!event.name.startsWith("mo11:") && !event.name.startsWith("ux12:")) continue;
@@ -228,7 +255,10 @@ export function uxMotionWindows(file: string) {
     const feedback = marks.get(`${mark}:feedback`);
     const feedbackTs = feedback?.ts ?? input.ts + feedbackMs * 1_000;
     const type = inputType === "wheel" ? "wheel" : inputType === "keyboard" ? "keydown" : "pointerdown";
-    const presentation = !feedback || !sameThread(input, feedback) || feedbackTs < input.ts || feedbackTs >= end.ts ? missing("feedback-mark-missing-or-invalid") : feedbackPresentation(input, type, thread, feedbackTs, 0);
+    const presentation =
+      !feedback || !sameThread(input, feedback) || feedbackTs < input.ts || feedbackTs >= end.ts
+        ? missing("feedback-mark-missing-or-invalid")
+        : feedbackPresentation(input, type, thread, feedbackTs, 0, type === "wheel" ? { resolve: (wheel ??= indexWheelTrace(events)), settled: end } : undefined);
     const start = marks.get(`${departure}:start`);
     const animated = marks.get(`${departure}:animated`);
     const finished = marks.get(`${departure}:finished`);
@@ -300,7 +330,7 @@ function summarizePresentation(results: { status: string; inputToPresentationMs:
 }
 
 export function summarizeUxMotionActions<T extends Step>(tracePath: string, samples: T[], refreshBand: number | null) {
-  const readWindow = uxMotionWindows(tracePath);
+  const readWindow = uxMotionWindows(tracePath, samples.some((step) => step.inputType === "wheel"));
   const grouped = new Map<string, (T & ReturnType<typeof readWindow>)[]>();
   for (const step of samples) {
     const label = step.mark.split(":")[1]!;
