@@ -314,21 +314,24 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
 
   const pageTitle = searching ? t.searchTitle : page === "folder" ? (folderId === null ? t.folderRoot : (folders.find(({ id }) => id === folderId)?.name ?? t.folderMissing)) : t.categories[page];
   const activePage = useCallback(() => workspace.current?.querySelector('.tasks-views > [data-layer="active"]'), []);
-  const observeTrack = useCallback((track: HTMLDivElement | null) => {
-    if (!track) return;
-    const stop = observeWidth(track, setTrackWidth);
-    return () => {
-      stop?.();
-      // 跨过三栏断点时，正在调宽的键盘焦点随可见页面移动。
-      const doc = track.ownerDocument;
-      if (!track.contains(doc.activeElement)) return;
-      queueMicrotask(() => {
-        if (track.isConnected || doc.activeElement !== doc.body) return;
-        const detail = workspace.current?.querySelector<HTMLElement>(".tasks-detail-pane:not([inert]) [data-detail-focus]");
-        (detail ?? activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'))?.focus({ preventScroll: true });
-      });
-    };
-  }, [activePage]);
+  const observeTrack = useCallback(
+    (track: HTMLDivElement | null) => {
+      if (!track) return;
+      const stop = observeWidth(track, setTrackWidth);
+      return () => {
+        stop?.();
+        // 跨过三栏断点时，正在调宽的键盘焦点随可见页面移动。
+        const doc = track.ownerDocument;
+        if (!track.contains(doc.activeElement)) return;
+        queueMicrotask(() => {
+          if (track.isConnected || doc.activeElement !== doc.body) return;
+          const detail = workspace.current?.querySelector<HTMLElement>(".tasks-detail-pane:not([inert]) [data-detail-focus]");
+          (detail ?? activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'))?.focus({ preventScroll: true });
+        });
+      };
+    },
+    [activePage],
+  );
   const pageHeading = useCallback(() => activePage()?.querySelector<HTMLElement>('[data-testid="task-page-title"]'), [activePage]);
   const focusTitle = () => requestAnimationFrame(() => pageHeading()?.focus({ preventScroll: true }));
   const closeNav = () => setNavOpen(false);

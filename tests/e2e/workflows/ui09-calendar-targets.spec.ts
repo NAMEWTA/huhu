@@ -72,7 +72,7 @@ async function keyboardFocus(target: Locator) {
 }
 
 async function month(cdp: CDPSession, label: string, grid: Locator) {
-  const days = grid.locator('tbody :is(button[data-date], .hu-date-day:not([data-outside-month]), button[aria-pressed])');
+  const days = grid.locator("tbody :is(button[data-date], .hu-date-day:not([data-outside-month]), button[aria-pressed])");
   const scroll = grid.locator("..");
   await expect(grid.locator("thead th")).toHaveCount(7);
   await grid.locator("thead th").nth(3).scrollIntoViewIfNeeded();

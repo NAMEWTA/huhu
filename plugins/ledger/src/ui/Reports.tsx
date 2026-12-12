@@ -428,7 +428,16 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
             </tbody>
           </ReportTable>
         </Card>
-        <Card title={`${date} 流水`} actions={records.data && records.data.total > 0 ? <Button data-control-hit-box="" onClick={() => showDrill({ title: `${date} 流水`, filters: dayFilters })}>查看当日完整流水</Button> : null}>
+        <Card
+          title={`${date} 流水`}
+          actions={
+            records.data && records.data.total > 0 ? (
+              <Button data-control-hit-box="" onClick={() => showDrill({ title: `${date} 流水`, filters: dayFilters })}>
+                查看当日完整流水
+              </Button>
+            ) : null
+          }
+        >
           {records.isPending ? <Banner tone="blue">正在读取当日流水…</Banner> : null}
           {records.isError ? <Banner tone="danger">{records.error.message}</Banner> : null}
           {records.data &&

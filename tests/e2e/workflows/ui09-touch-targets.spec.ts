@@ -100,7 +100,9 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
     });
     await trace.dispose();
     const label = sample.pressed === null ? sample.name : `${sample.name} · pressed=${sample.pressed}`;
-    await test.info().attach(`${sample.module ?? "H5"} · ${label} · ${edge} · ${sample.viewport[0]}px`, { contentType: "application/json", body: JSON.stringify({ ...sample, initialWidth, changedWidth, adjacent, start, drag, events }, null, 2) });
+    await test
+      .info()
+      .attach(`${sample.module ?? "H5"} · ${label} · ${edge} · ${sample.viewport[0]}px`, { contentType: "application/json", body: JSON.stringify({ ...sample, initialWidth, changedWidth, adjacent, start, drag, events }, null, 2) });
   }
   const expected = drag ? ["pointerdown", "pointerup"] : ["pointerdown", "pointerup", "click"];
   expect(events).toMatchObject(expected.map((event) => ({ event, pointer: "touch", trusted: true, hit: true })));
@@ -486,7 +488,10 @@ for (const [host, width] of [
               await test.info().attach(`底栏 · ${rect.label}`, { contentType: "application/json", body: JSON.stringify(rect) });
               expect(rect.width).toBeGreaterThanOrEqual(44);
               expect(rect.height).toBeGreaterThanOrEqual(44);
-              expect(rect.corners.every(({ hit }) => hit), JSON.stringify(rect)).toBe(true);
+              expect(
+                rect.corners.every(({ hit }) => hit),
+                JSON.stringify(rect),
+              ).toBe(true);
             }
           });
           await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
