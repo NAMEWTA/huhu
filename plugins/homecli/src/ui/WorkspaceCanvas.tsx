@@ -36,7 +36,7 @@ const directions = [
   { id: "down", label: "向下分栏", icon: ArrowDown },
 ] as const;
 
-const gap = 6;
+const fineGap = 6;
 // 窗格标题与目录行约 57px；150px 仍留四行终端，并让 700px 高的 Web 视口里上下分栏可调。
 const minPane = { width: 230, height: 150 };
 type Size = { width: number; height: number };
@@ -44,21 +44,21 @@ type Bounds = Size & { left: number; top: number };
 type Cell = { pane: PaneLeaf; bounds: Bounds };
 type Divider = { id: string; vertical: boolean; bounds: Bounds; span: number; ratio: number; savedRatio: number; min: number; max: number };
 type Preview = { id: string; ratio: number };
-function minimum(pane: Pane): Size {
+function minimum(pane: Pane, gap: number): Size {
   if (pane.kind === "leaf") return minPane;
-  const a = minimum(pane.first);
-  const b = minimum(pane.second);
+  const a = minimum(pane.first, gap);
+  const b = minimum(pane.second, gap);
   if (pane.axis === "columns") return { width: a.width + gap + b.width, height: Math.max(a.height, b.height) };
   return { width: Math.max(a.width, b.width), height: a.height + gap + b.height };
 }
 
-function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[], preview: Preview | null) {
+function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[], preview: Preview | null, gap: number) {
   if (pane.kind === "leaf") {
     cells.push({ pane, bounds });
     return;
   }
-  const a = minimum(pane.first);
-  const b = minimum(pane.second);
+  const a = minimum(pane.first, gap);
+  const b = minimum(pane.second, gap);
   const { left, top, width, height } = bounds;
   const vertical = pane.axis === "columns";
   const span = (vertical ? width : height) - gap;
@@ -69,8 +69,8 @@ function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[
   dividers.push({ id: pane.id, vertical, bounds: edge, span, ratio: first / span, savedRatio: pane.ratio, min, max });
   const firstBounds = vertical ? { left, top, width: first, height } : { left, top, width, height: first };
   const secondBounds = vertical ? { left: edge.left + gap, top, width: span - first, height } : { left, top: edge.top + gap, width, height: span - first };
-  positions(pane.first, firstBounds, cells, dividers, preview);
-  positions(pane.second, secondBounds, cells, dividers, preview);
+  positions(pane.first, firstBounds, cells, dividers, preview, gap);
+  positions(pane.second, secondBounds, cells, dividers, preview, gap);
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -201,7 +201,8 @@ export function WorkspaceCanvas({
   status,
 }: CanvasProps) {
   const host = useRef<HTMLDivElement>(null);
-  const [available, setAvailable] = useState<Size>(minPane);
+  const track = useRef<HTMLSpanElement>(null);
+  const [available, setAvailable] = useState({ ...minPane, gap: fineGap });
   const [preview, setPreview] = useState<Preview | null>(null);
   const [drop, setDrop] = useState<{ id: string; direction: PaneDrop } | null>(null);
   const moving = useRef<{ leaf: PaneLeaf; pointer: number; x: number; y: number; active: boolean } | null>(null);
@@ -210,10 +211,13 @@ export function WorkspaceCanvas({
   const drag = useRef<{ divider: Divider; start: number; pointer: number; ratio: number; element: HTMLElement; commit: CanvasProps["onResize"] } | null>(null);
   useLayoutEffect(() => {
     const element = host.current;
-    if (!element) return;
-    const measure = () => setAvailable({ width: element.clientWidth, height: element.clientHeight });
+    const ruler = track.current;
+    if (!element || !ruler) return;
+    // 输入设备变化时画布大小可能不变。轨道和画布共用一次测量，所有层级按同一尺寸排版。
+    const measure = () => setAvailable({ width: element.clientWidth, height: element.clientHeight, gap: ruler.offsetWidth || fineGap });
     const resize = new ResizeObserver(measure);
     resize.observe(element);
+    resize.observe(ruler);
     measure();
     return () => resize.disconnect();
   }, []);
@@ -222,7 +226,7 @@ export function WorkspaceCanvas({
     const body = canvas?.ownerDocument.activeElement?.closest(".homecli-workspace-pane-body");
     const leaf = body?.closest<HTMLElement>("[data-pane-id]:not([hidden])");
     if (canvas && leaf && canvas.contains(leaf)) revealTerminalPane(canvas, leaf);
-  }, [pane, zoom, available.height]);
+  }, [pane, zoom, available.width, available.height, available.gap]);
   useEffect(() => {
     const cancel = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key !== "Escape") return;
@@ -248,14 +252,19 @@ export function WorkspaceCanvas({
       window.removeEventListener("keydown", cancel, true);
     };
   }, []);
-  const needed = zoom ? minPane : minimum(pane);
-  const size = { width: Math.max(available.width, needed.width), height: Math.max(available.height, needed.height) };
+  const needed = zoom ? minPane : minimum(pane, available.gap);
+  // 窄屏由画布局部滚动。给有分隔条的方向留出调节余量，避免两侧都卡在最小值。
+  const travel = available.gap > fineGap ? available.gap : 0;
+  const size = {
+    width: Math.max(available.width, needed.width + (needed.width > minPane.width ? travel : 0)),
+    height: Math.max(available.height, needed.height + (needed.height > minPane.height ? travel : 0)),
+  };
   const bounds = { left: 0, top: 0, ...size };
   const cells: Cell[] = [];
   const dividers: Divider[] = [];
   if (zoom) {
     for (const leaf of leaves(pane)) cells.push({ pane: leaf, bounds });
-  } else positions(pane, bounds, cells, dividers, preview);
+  } else positions(pane, bounds, cells, dividers, preview, available.gap);
   const paneCount = cells.length;
   for (const leaf of [...(retained ? [retained] : []), ...(cached ?? [])]) {
     if (!cells.some(({ pane }) => pane.id === leaf.id)) cells.push({ pane: leaf, bounds });
@@ -340,6 +349,7 @@ export function WorkspaceCanvas({
       }}
     >
       <div className="homecli-workspace-surface" style={size}>
+        <span ref={track} className="homecli-workspace-track" aria-hidden="true" />
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
           const paused = remote && session?.state === "unknown";
@@ -628,9 +638,9 @@ export function WorkspaceCanvas({
             data-testid="workspace-divider"
             data-saved-ratio={Math.round(100 * divider.savedRatio)}
             onPointerDown={(event) => {
-              if (!editable || !event.isPrimary || event.button !== 0) return;
+              if (!editable || !event.isPrimary || event.button !== 0 || drag.current) return;
               const start = divider.vertical ? event.clientX : event.clientY;
-              event.currentTarget.focus();
+              event.currentTarget.focus({ preventScroll: true });
               event.currentTarget.setPointerCapture(event.pointerId);
               drag.current = { divider, start, pointer: event.pointerId, ratio: divider.ratio, element: event.currentTarget, commit: onResize };
             }}
