@@ -81,7 +81,7 @@ export function ChoiceSegmented({ items, value, onChange, label = "视图选项"
         setIndicator(null);
         return;
       }
-      if (appearance === "underline") {
+      if (element.scrollWidth > element.clientWidth) {
         const viewport = element.getBoundingClientRect();
         const bounds = active.getBoundingClientRect();
         if (bounds.left < viewport.left) element.scrollLeft += bounds.left - viewport.left;
@@ -116,7 +116,7 @@ export function ChoiceSegmented({ items, value, onChange, label = "视图选项"
     <RovingFocus.Root orientation="horizontal" loop asChild>
       <div
         ref={root}
-        className={`hu-segmented ${appearance === "underline" ? "hu-segmented-underline" : "hu-segmented-alt hu-control-group"}${appearance === "navigation" ? " hu-module-local-tabs" : ""}`}
+        className={`hu-segmented ${appearance === "underline" || appearance === "navigation" ? "hu-segmented-underline" : "hu-segmented-alt"}${appearance === "navigation" ? " hu-module-local-tabs" : ""}`}
         data-segment-layout={appearance}
         role="tablist"
         aria-label={label}

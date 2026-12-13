@@ -1,8 +1,23 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
+  .shell-appearance {
+    container: appearance-settings / inline-size;
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: 910px;
+    margin-inline: auto;
+  }
+
+  .shell-appearance-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
   .shell-appearance-density-control {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: start;
   }
 
@@ -19,36 +34,111 @@
     color: var(--danger-text);
   }
 
-  .shell-theme-option-frame {
+  .shell-theme-picker {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     min-inline-size: 0;
-    border-radius: var(--radius-card);
   }
 
-  .shell-theme-option-frame:has(> button[aria-pressed="true"]) {
-    outline: 1px solid var(--accent);
-    outline-offset: -1px;
+  .shell-theme-picker > h2 {
+    font-size: var(--fs-section);
+    line-height: 1.45;
   }
 
-  .shell-theme-option-content {
+  .shell-theme-picker .shell-theme-options {
     display: grid;
-    align-content: start;
-    min-inline-size: 0;
-    padding: var(--space-2);
-    overflow-wrap: anywhere;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @container appearance-settings (max-width: 680px) {
+    .shell-theme-picker .shell-theme-options {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .shell-theme-option-name {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: var(--space-2) var(--space-1) var(--space-1);
+    padding: 2px 4px;
+    gap: 8px;
+    font-size: var(--fs-list);
+    font-weight: 500;
   }
 
   .shell-theme-option-description {
-    display: block;
-    padding-inline: var(--space-1);
+    padding-inline: 4px;
     color: var(--muted);
     font-size: var(--fs-meta);
+  }
+
+  .shell-theme-sample {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    block-size: 84px;
+    background: var(--bg);
+    border: 1px solid color-mix(in oklab, var(--text) 15%, var(--bg));
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .shell-theme-sample-rail,
+  .shell-theme-sample-page {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .shell-theme-sample-rail {
+    background: var(--rail-base);
+    color: var(--muted);
+    align-items: center;
+    padding-block-start: 8px;
+  }
+
+  .shell-theme-sample-rail svg {
+    inline-size: 17px;
+    block-size: 17px;
+    padding: 3px;
+  }
+
+  .shell-theme-sample-rail svg:first-child {
+    color: var(--accent-strong);
+    background: var(--rail-active);
+    border-radius: 5px;
+    fill: currentColor;
+    fill-rule: evenodd;
+  }
+
+  .shell-theme-sample-page {
+    padding: 12px 10px 8px;
+  }
+
+  .shell-theme-sample-page i {
+    block-size: 4px;
+    border-radius: 3px;
+    background: var(--text);
+    opacity: 0.22;
+  }
+
+  .shell-theme-sample-page i:first-child {
+    inline-size: 50%;
+    block-size: 6px;
+    opacity: 0.8;
+  }
+
+  .shell-theme-sample-page i:last-of-type {
+    inline-size: 72%;
+  }
+
+  .shell-theme-sample-page svg {
+    align-self: end;
+    margin-block-start: auto;
+    padding: 3px;
+    border-radius: 50%;
+    background: var(--accent-strong);
+    color: var(--accent-fg);
   }
 }

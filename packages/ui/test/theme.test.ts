@@ -36,8 +36,22 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
     on("muted", ["bg", "panel", "sidebar", "muted-bg"], 4.5);
     on("faint", ["bg", "panel", "sidebar", "muted-bg"], 4.5);
   });
+  test("功能栏与主操作使用同一组 P7 配色", () => {
+    const palette = {
+      claude: { light: ["#f5f0e8", "#a9583e", "#ffffff"], dark: ["#241f1c", "#e9a184", "#1b1c1b"] },
+      apple: { light: ["#edf2fa", "#0860cd", "#ffffff"], dark: ["#1b2230", "#75afff", "#15161a"] },
+      notion: { light: ["#f4f2f8", "#6745a3", "#ffffff"], dark: ["#231f2b", "#c1a4f4", "#1b1a1e"] },
+      vercel: { light: ["#f7f7f7", "#171717", "#ffffff"], dark: ["#161616", "#ededed", "#090909"] },
+    };
+    expect([v["rail-base"], v["accent-strong"], v["accent-fg"]]).toEqual(palette[id][mode]);
+    on("muted", ["rail-base"], 4.5);
+    on("accent-strong", ["rail-active", "rail-over"], 3);
+    on("focus", ["rail-base", "rail-active", "elevated"], 3);
+    on("rail-dot", ["rail-base"], 3);
+    on("text", ["rail-active"], 4.5);
+  });
   test("按钮、链接与强调文字", () => {
-    on("accent-fg", ["accent-strong"], 4.5);
+    on("accent-fg", ["accent-strong", "accent-hover", "accent-pressed"], 4.5);
     on("danger-fg", ["danger"], 4.5);
     on("link", ["bg", "panel"], 4.5);
     on("accent-text", ["bg", "panel", "accent-soft"], 4.5);
@@ -64,6 +78,18 @@ describe("生成与漂移（DS-04）", () => {
         for (const name of [
           "bg",
           "sidebar",
+          "rail-base",
+          "rail-active",
+          "rail-over",
+          "rail-dot",
+          "accent-hover",
+          "accent-pressed",
+          "hover",
+          "pressed",
+          "hairline",
+          "glint-strength",
+          "glint-warm",
+          "glint-cool",
           "chrome",
           "panel",
           "elevated",
@@ -115,7 +141,7 @@ describe("DS-05 扩展：自定义主题只覆盖部分字段", () => {
     const base = modeVars(THEMES.notion.modes.light, "light");
     const custom = modeVars(resolved.modes.light, "light");
     const changed = Object.keys(base).filter((k) => base[k] !== custom[k]);
-    expect(changed.every((k) => /^(accent|link|focus|selection|syntax-keyword|syntax-function|term-cursor|term-selection|term-ansi-)/.test(k))).toBe(true);
+    expect(changed.every((k) => /^(accent|rail-over|rail-active|link|focus|selection|syntax-keyword|syntax-function|term-cursor|term-selection|term-ansi-)/.test(k))).toBe(true);
     expect(changed).toContain("accent");
     expect(contrast(custom["accent-fg"]!, custom["accent-strong"]!)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(custom["accent-text"]!, custom["bg"]!)).toBeGreaterThanOrEqual(4.5);

@@ -12,7 +12,7 @@
   --fs-section: calc(var(--font-size) * 16 / 14);
   --fs-body: var(--font-size);
   --fs-list: max(12px, calc(var(--font-size) - 1px));
-  --fs-meta: max(11px, calc(var(--font-size) - 2px));
+  --fs-meta: max(12px, calc(var(--font-size) - 2px));
   --fs-mono: calc(var(--font-size) * 13 / 14);
   --fs-editor: calc(var(--font-size) * 16 / 14);
   --editor-line: 1.8;
@@ -30,17 +30,26 @@
 
   /* 尺寸 */
   --focus-width: 2px;
-  --control-default-h: 36px;
-  --control-h: var(--control-default-h);
-  --control-icon-size: 18px;
-  --control-compact-h: 28px;
-  --control-compact-icon-size: 14px;
-  --control-micro-h: 20px;
-  --control-micro-icon-size: 12px;
   --control-hit-size: 44px;
+  --control-min: 24px;
+  --control-default-h: max(30px, var(--font-size) + 14px);
+  --control-h: var(--control-default-h);
+  --control-icon-h: max(28px, var(--font-size) + 12px);
+  --control-icon-size: 16px;
+  --control-compact-h: max(26px, var(--font-size) + 11px);
+  --control-compact-icon-size: 14px;
+  --control-micro-h: var(--control-min);
+  --control-micro-icon-size: 13px;
+  --field-h: max(32px, var(--font-size) + 16px);
   --pane-separator-size: 12px;
-  --row-h: 36px;
-  --rail-w: 56px;
+  --row-h: 34px;
+  --rail-w: 37px;
+  --rail-hit: 28px;
+  --rail-icon: 15px;
+  --rail-radius: 8px;
+  --rail-gap: 2px;
+  --action-size: 40px;
+  --radius-dialog: 18px;
   --sidebar-w: 220px;
   --detail-w: 400px;
   --resource-wide: 260px;
@@ -63,6 +72,13 @@
   --motion-settle: 280ms;
   --motion-reduced-fade: 80ms;
   --motion-stagger: 25ms;
+  --motion-drop: 320ms;
+  --motion-drop-gap: 55ms;
+  --motion-return-rate: 1.35;
+  --motion-flight: 380ms;
+  --motion-turn: 850ms;
+  --ease-drop-rise: cubic-bezier(0.22, 0.54, 0.47, 1);
+  --ease-drop-expand: cubic-bezier(0.33, 0, 0.25, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -79,11 +95,6 @@
   --motion-stagger-delay: var(--motion-instant);
   --motion-spinner: hu-spinner-pulse 1.6s var(--ease-in-out) infinite;
   --motion-skeleton: none;
-}
-@media (any-pointer: coarse) {
-  :root {
-    --pane-separator-size: var(--control-hit-size);
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduced"]) {
@@ -108,11 +119,43 @@
   }
 }
 :root[data-density="compact"] {
-  --row-h: 32px;
+  --control-default-h: max(28px, var(--font-size) + 12px);
+  --control-icon-h: max(26px, var(--font-size) + 10px);
+  --control-compact-h: max(24px, var(--font-size) + 10px);
+  --field-h: max(30px, var(--font-size) + 14px);
+  --row-h: 30px;
 }
 :root[data-density="touch"] {
-  --control-default-h: 44px;
-  --row-h: 44px;
+  --touch-min: var(--control-hit-size);
+  --calendar-gap: 0px;
+  --control-min: var(--touch-min);
+  --control-default-h: var(--control-hit-size);
+  --control-icon-h: var(--control-hit-size);
+  --control-compact-h: var(--control-hit-size);
+  --field-h: var(--control-hit-size);
+  --row-h: var(--control-hit-size);
+  --rail-w: 53px;
+  --rail-hit: var(--control-hit-size);
+  --rail-icon: 18px;
+  --action-size: var(--control-hit-size);
+}
+@media (any-pointer: coarse) {
+  :root,
+  :root[data-density] {
+    --touch-min: var(--control-hit-size);
+    --calendar-gap: 0px;
+    --control-min: var(--touch-min);
+    --control-default-h: var(--control-hit-size);
+    --control-icon-h: var(--control-hit-size);
+    --control-compact-h: var(--control-hit-size);
+    --field-h: var(--control-hit-size);
+    --row-h: var(--control-hit-size);
+    --pane-separator-size: var(--control-hit-size);
+    --rail-w: 53px;
+    --rail-hit: var(--control-hit-size);
+    --rail-icon: 18px;
+    --action-size: var(--control-hit-size);
+  }
 }
 @media (max-width: 1279px) {
   :root {

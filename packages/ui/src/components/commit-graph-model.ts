@@ -12,7 +12,7 @@ export function graphRows(commits: readonly HistoryCommit[], refs: readonly Hist
   const refColors = new Map(refs.filter((ref) => ref.kind === "remote").map((ref) => [ref.commit, 1]));
   if (head) refColors.set(head, 0);
   let frontier: Lane[] = [];
-  let colorIndex = 2;
+  let colorIndex = 0;
   return commits.map((commit) => {
     const incoming = frontier;
     const outgoing: Lane[] = [];
@@ -29,7 +29,7 @@ export function graphRows(commits: readonly HistoryCommit[], refs: readonly Hist
     }
     for (let parent = continued ? 1 : 0; parent < commit.parents.length; parent++) {
       const id = commit.parents[parent]!;
-      outgoing.push({ id, color: refColors.get(parent === 0 ? commit.id : id) ?? colorIndex++ % 5 });
+      outgoing.push({ id, color: refColors.get(parent === 0 ? commit.id : id) ?? (index === 0 && parent === 0 ? 0 : 1 + (colorIndex++ % 4)) });
     }
     frontier = outgoing;
     const color = (firstParent ? outgoing[index]?.color : incoming[index]?.color) ?? refColors.get(commit.id) ?? 0;
@@ -38,5 +38,34 @@ export function graphRows(commits: readonly HistoryCommit[], refs: readonly Hist
 }
 
 export function commitSelection(commits: readonly HistoryCommit[], head: string | null, requested: string | undefined) {
+  if (!commits.length) return undefined;
   return requested ?? commits.find(({ id }) => id === head)?.id ?? commits[0]?.id;
+}
+
+export type GraphRow = ReturnType<typeof graphRows>[number];
+
+export const laneX = (lane: number) => 10 + 15 * lane;
+
+/** Every pending edge enters at the previous row's outgoing slot. Only edges to this commit converge here. */
+export function graphPaths({ incoming, outgoing, index, commit, color }: GraphRow) {
+  const center = laneX(index);
+  const paths: { d: string; color: number }[] = [];
+  let next = 0;
+  for (const [slot, node] of incoming.entries()) {
+    const x = laneX(slot);
+    if (node.id === commit.id) {
+      paths.push({ color: node.color, d: `M${x} 0 C${x} 16 ${center} 12 ${center} 28` });
+      if (slot === index && commit.parents.length) next++;
+    } else {
+      const end = laneX(next++);
+      paths.push({ color: node.color, d: x === end ? `M${x} 0 V56` : `M${x} 0 C${x} 16 ${end} 40 ${end} 56` });
+    }
+  }
+  if (commit.parents.length) paths.push({ color, d: `M${center} 28 V56` });
+  // Secondary parents are appended, including repeated destinations that have yet to converge.
+  for (let slot = outgoing.length - commit.parents.length + 1; slot < outgoing.length; slot++) {
+    const end = laneX(slot);
+    paths.push({ color: outgoing[slot]!.color, d: `M${center} 28 C${center} 44 ${end} 40 ${end} 56` });
+  }
+  return paths;
 }

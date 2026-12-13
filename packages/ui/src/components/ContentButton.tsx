@@ -7,7 +7,7 @@ interface ActionProps extends AriaAttributes, Pick<ComponentPropsWithRef<"button
   [attribute: `data-${string}`]: string | number | boolean | undefined;
 }
 
-type ContentVariant = "text" | "selectable" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "footer" | "calendar-day";
+type ContentVariant = "text" | "selectable" | "row" | "preview" | "navigation" | "disclosure" | "property" | "link" | "chip" | "compact-chip" | "card" | "sample" | "footer" | "calendar-day";
 
 type ContentButtonProps = ActionProps & {
   children: ReactNode;
@@ -78,7 +78,7 @@ export function CompletionButton({ label, state, ...props }: CompletionButtonPro
     decoration: "hu-control-completion",
     children: (
       <span className="hu-completion-indicator" data-state={state} aria-hidden>
-        {state === "complete" && <Check size={14} aria-hidden />}
+        {state === "complete" && <Check size={12} aria-hidden />}
       </span>
     ),
   });

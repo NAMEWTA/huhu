@@ -97,7 +97,7 @@ test("取消同样不写入，并在退出动画结束后才通知调用方", as
   const onClose = vi.fn();
   await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} />));
   expect(animations[0]?.frames).toEqual([
-    { opacity: 0, transform: "scale(0.98)" },
+    { opacity: 0.25, transform: "translateY(10px)" },
     { opacity: 1, transform: "none" },
   ]);
   expect(animations[0]?.options.duration).toBe(180);

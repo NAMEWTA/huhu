@@ -33,7 +33,16 @@ test("UX03 Electron 标签菜单翻转和键盘归焦，日历 Esc 只关闭内�
         await expect.poll(async () => (await viewportBounds(menu)).within).toBe(true);
         const above = await menu.evaluate((element) => element.getBoundingClientRect().bottom < innerHeight - 24);
         expect(above).toBe(true);
-        expect((await viewportBounds(menu)).origin).not.toBe("0px 0px");
+        await expect(menu).toHaveCSS("transition-duration", "0.18s, 0.18s");
+        await expect(menu).toHaveCSS("scale", "1");
+        const anchor = (await trigger.boundingBox())!;
+        const box = (await menu.boundingBox())!;
+        const [x, y] = (await viewportBounds(menu)).origin.split(" ").map((value) => Number.parseFloat(value));
+        expect(x).toBeCloseTo(anchor.x + anchor.width / 2 - box.x, 0);
+        expect(y).toBeCloseTo(box.height, 0);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await expect(menu).toHaveCSS("transition-property", "opacity");
+        await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       await page.keyboard.press("End");
       await expect(menu.locator('[role="menuitemradio"]').last()).toBeFocused();
@@ -53,6 +62,10 @@ test("UX03 Electron 标签菜单翻转和键盘归焦，日历 Esc 只关闭内�
     await date.press("Enter");
     const calendar = editor.getByRole("dialog", { name: "选择截止日期" });
     await expect(calendar.getByRole("grid")).toBeVisible();
+    await expect.poll(async () => (await viewportBounds(calendar)).within).toBe(true);
+    await page.locator("html").evaluate((root) => root.setAttribute("data-density", "touch"));
+    const day = calendar.locator(".hu-date-day:not([data-outside-month])").first();
+    await expect.poll(() => day.evaluate((element) => Math.min(element.clientWidth, element.clientHeight))).toBeGreaterThanOrEqual(44);
     await expect.poll(async () => (await viewportBounds(calendar)).within).toBe(true);
     await page.keyboard.press("Escape");
     await expect(date).toBeFocused();

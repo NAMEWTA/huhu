@@ -1,0 +1,153 @@
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import type { HistoryRef } from "../git-history/read.js";
+import { graphPaths, laneX, type GraphRow } from "./commit-graph-model.js";
+
+const ink = (color: number) => `var(--lane-${color})`;
+
+function Lanes({ row }: { row: GraphRow }) {
+  const width = laneX(Math.max(row.index, row.incoming.length - 1, row.outgoing.length - 1)) + 10;
+  return (
+    <svg width={width} height="100%" aria-hidden="true" data-graph-node={row.kind}>
+      <svg width={width} height="100%" viewBox={`0 0 ${width} 56`} preserveAspectRatio="none">
+        {graphPaths(row).map(({ d, color }) => (
+          <path key={d} d={d} stroke={ink(color)} fill="none" strokeWidth={1.8} vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
+      <circle cx={laneX(row.index)} cy="50%" r={4.5} strokeWidth={2.6} fill="var(--panel)" stroke={ink(row.color)} />
+    </svg>
+  );
+}
+
+export const commitTime = (at: string) => at.slice(0, 16).replace("T", " ");
+
+interface TableProps {
+  rows: readonly GraphRow[];
+  refsByCommit: ReadonlyMap<string, readonly HistoryRef[]>;
+  matches: ReadonlySet<string>;
+  selected: string | undefined;
+  select(commit: string): void;
+  columnWidth: number | undefined;
+  onWidthChange(width: number): void;
+}
+
+export function CommitGraphTable({ rows, refsByCommit, matches, selected, select, columnWidth, onWidthChange }: TableProps) {
+  const heading = useId();
+  const table = useRef<HTMLTableElement>(null);
+  const gesture = useRef<{ pointer: number; x: number; width: number } | null>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const list = table.current?.parentElement;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setCompact(entry.contentRect.width < 340);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+  const width = columnWidth ?? (compact ? 44 : 132);
+  const lanes = rows.reduce((max, row) => Math.max(max, row.index, row.outgoing.length - 1), 0);
+  function resize(next: number) {
+    onWidthChange(Math.max(44, Math.min(220, Math.round(next))));
+  }
+  return (
+    <table
+      ref={table}
+      aria-label="Git 提交历史"
+      className="hu-graph-table"
+      style={{ "--graph-width": `${width}px`, "--graph-lanes": `${laneX(lanes) + 10}px` } as CSSProperties}
+    >
+      <thead>
+        <tr>
+          <th scope="col">分支 / 标签</th>
+          <th scope="col">
+            <span className="hu-graph-lane-heading">
+              图谱
+              <span
+                className="hu-graph-resize"
+                role="separator"
+                tabIndex={0}
+                aria-label="调整图谱列宽"
+                aria-orientation="vertical"
+                aria-valuemin={44}
+                aria-valuemax={220}
+                aria-valuenow={width}
+                onPointerDown={(event) => {
+                  if (gesture.current || event.button !== 0 || event.isPrimary === false) return;
+                  event.currentTarget.focus({ preventScroll: true });
+                  gesture.current = { pointer: event.pointerId, x: event.clientX, width };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  if (gesture.current?.pointer === event.pointerId) resize(gesture.current.width + event.clientX - gesture.current.x);
+                }}
+                onLostPointerCapture={(event) => {
+                  if (gesture.current?.pointer === event.pointerId) gesture.current = null;
+                }}
+                onDoubleClick={() => resize(132)}
+                onKeyDown={(event) => {
+                  const step: Record<string, number> = { ArrowLeft: width - 11, ArrowRight: width + 11, Home: 132, End: 220 };
+                  const next = step[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  resize(next);
+                }}
+              />
+            </span>
+          </th>
+          <th scope="col">提交说明</th>
+          <th scope="col">作者</th>
+          <th scope="col">日期</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const { id, subject, author, at, parents } = row.commit;
+          const description = `${heading}-meta-${id}`;
+          const badges = refsByCommit.get(id) ?? [];
+          const title = subject || "无提交说明";
+          return (
+            <tr key={id} data-commit={id} data-selected={id === selected} data-matched={matches.has(id)}>
+              <td id={description + "-refs"}>
+                {row.kind === "head" ? <span className="hu-graph-ref" data-kind="head">HEAD</span> : null}
+                {badges.map((item) => (
+                  <span key={item.id} className="hu-graph-ref" data-kind={item.kind} title={item.id}>
+                    {item.name}
+                  </span>
+                ))}
+              </td>
+              <td className="hu-graph-lanes">
+                <Lanes row={row} />
+              </td>
+              <td>
+                <button
+                  type="button"
+                  title={[title, id, author, commitTime(at), ...badges.map((item) => item.name)].join(" · ")}
+                  aria-pressed={id === selected}
+                  aria-describedby={`${description} ${description}-time ${description}-refs`}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                    const tr = event.currentTarget.closest("tr");
+                    const next = event.key === "ArrowDown" ? tr?.nextElementSibling : event.key === "ArrowUp" ? tr?.previousElementSibling : null;
+                    if (!next) return;
+                    event.preventDefault();
+                    next.querySelector("button")?.focus();
+                  }}
+                  onClick={() => select(id)}
+                >
+                  <span>{title}</span>
+                </button>
+              </td>
+              <td id={description}>
+                <code>{id.slice(0, 7)}</code> · {parents.length > 1 ? "合并 · " : ""}
+                {author}
+              </td>
+              <td id={description + "-time"}>
+                <time dateTime={at}>{commitTime(at).slice(5)}</time>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}

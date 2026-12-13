@@ -1,13 +1,13 @@
 .hu-settings-section-group {
   min-inline-size: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .hu-settings-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+  gap: 22px;
 }
 
 .hu-settings-group-heading {
@@ -34,12 +34,13 @@
 .hu-settings-group {
   container: setting / inline-size;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
   min-inline-size: 0;
 }
 
 .hu-settings-group > * + * {
-  border-block-start: 1px solid var(--line);
+  border-block-start: 1px solid var(--hairline);
 }
 
 .hu-settings-group > *,
@@ -49,6 +50,7 @@
 
 .hu-settings-row {
   display: grid;
+  min-block-size: 54px;
   gap: 8px;
   border-radius: 0;
 }
@@ -69,6 +71,7 @@
 }
 
 .hu-settings-row-copy > strong {
+  font-size: var(--fs-body);
   font-weight: 500;
 }
 
@@ -97,6 +100,10 @@
   .hu-settings-group > *,
   .hu-settings-row {
     padding-inline: 16px;
+  }
+
+  .hu-settings-row:not([data-full-width]) > .hu-settings-row-control {
+    justify-content: flex-end;
   }
 
   .hu-settings-row:not([data-full-width]) {

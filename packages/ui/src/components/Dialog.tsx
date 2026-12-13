@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
-import { MOTION_TOKENS, springEasing, useMotionPolicy } from "./motion.js";
+import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
 export interface DialogProps {
@@ -144,7 +144,10 @@ export function Dialog({
         if (!explicit && target && d.ownerDocument.activeElement !== target) target.focus();
       }
       setPresent(true);
-      play([bodyStart ?? { opacity: 0, transform: "scale(0.98)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], { duration: MOTION_TOKENS.enter, easing: springEasing("snappy") });
+      play([bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], {
+        duration: MOTION_TOKENS.enter,
+        easing: MOTION_TOKENS.easeOut,
+      });
       return;
     }
 
@@ -174,7 +177,7 @@ export function Dialog({
     d.setAttribute("data-closing", "");
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
-    const exit = play([bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], [backdropStart ?? { opacity: 1 }, { opacity: 0 }], {
+    const exit = play([bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(10px)" }], [backdropStart ?? { opacity: 1 }, { opacity: 0 }], {
       duration: MOTION_TOKENS.exit,
       easing: MOTION_TOKENS.easeExit,
       fill: "forwards",

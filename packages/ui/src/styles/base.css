@@ -146,7 +146,7 @@ b {
   color: var(--text);
 }
 .hu-terminal-search > .hu-icon-btn {
-  --control-h: 24px;
+  --control-h: var(--control-micro-h);
   padding: 0;
   background: var(--chrome);
 }

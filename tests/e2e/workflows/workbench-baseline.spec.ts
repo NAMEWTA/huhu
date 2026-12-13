@@ -663,10 +663,10 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await expect.poll(metrics).toMatchObject({ columns: 4, scrollFillsWidth: true, pageFits: true, lastColumnFillsGrid: true });
     const firstWide = await metrics();
     await page.setViewportSize({ width: 1200, height: 850 });
-    await expect.poll(metrics).toMatchObject({ columns: 2, pageFits: true, lastColumnFillsGrid: true });
+    await expect.poll(metrics).toMatchObject({ columns: 4, pageFits: true, lastColumnFillsGrid: true });
     await page.setViewportSize({ width: 490, height: 830 });
     await expect(page.locator('[data-region="sidebar"]')).toHaveCount(0);
-    await expect.poll(metrics).toMatchObject({ columns: 1, pageFits: true });
+    await expect.poll(metrics).toMatchObject({ columns: 2, pageFits: true });
     const theme = name === "electron" ? "vercel" : "notion";
     const mode = name === "electron" ? "dark" : "light";
     await appearance.getByTestId(`theme-${theme}`).click();
@@ -677,7 +677,7 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await font.press("Home");
     await expect.poll(metrics).toMatchObject({ fontSize: "12px" });
     await font.press("End");
-    await expect.poll(metrics).toMatchObject({ fontSize: "18px", columns: 1, pageFits: true });
+    await expect.poll(metrics).toMatchObject({ fontSize: "18px", columns: 2, pageFits: true });
     const narrow = await metrics();
     await expect.poll(() => call(page, "settings.get", {})).toMatchObject({ appearance: { theme, mode, fontSize: 18 } });
     await page.setViewportSize({ width: 1920, height: 940 });

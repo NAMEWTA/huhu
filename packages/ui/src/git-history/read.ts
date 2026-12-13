@@ -8,7 +8,8 @@ export const gitHistoryPath = z
   .refine((value) => !/^[\\/]/u.test(value) && !value.includes("\0") && value.split("/").every((part) => part && part !== "." && part !== ".."));
 const ref = z.object({ id: z.string(), name: z.string(), commit: oid, kind: z.enum(["branch", "remote", "tag"]) });
 const commit = z.object({ id: oid, parents: z.array(oid), author: z.string(), at: z.string(), subject: z.string() });
-const change = z.object({ path: gitHistoryPath, oldPath: gitHistoryPath.nullable(), status: z.string() });
+const lineCount = z.int().nonnegative().nullable();
+const change = z.object({ path: gitHistoryPath, oldPath: gitHistoryPath.nullable(), status: z.string(), additions: lineCount, deletions: lineCount });
 const content = z.discriminatedUnion("kind", [z.object({ kind: z.literal("text"), text: z.string() }), z.object({ kind: z.enum(["absent", "binary", "truncated", "unavailable", "restricted"]) })]);
 export const gitHistoryRequest = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("history"), ref: z.string().max(1024), limit: z.int().min(1).max(1000) }),
@@ -17,7 +18,7 @@ export const gitHistoryRequest = z.discriminatedUnion("kind", [
 ]);
 export const gitHistoryResponse = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("history"), head: oid.nullable(), branch: z.string().nullable(), refs: z.array(ref), commits: z.array(commit), more: z.boolean() }),
-  z.object({ kind: z.literal("commit"), commit, changes: z.array(change), truncated: z.boolean(), comparisonError: z.string().optional() }),
+  z.object({ kind: z.literal("commit"), commit, changes: z.array(change), truncated: z.boolean(), restricted: z.boolean(), comparisonError: z.string().optional() }),
   z.object({ kind: z.literal("file"), before: content, after: content }),
 ]);
 export type GitHistoryRequest = z.infer<typeof gitHistoryRequest>;
@@ -63,6 +64,41 @@ export function historyCounts(text: string) {
   return { ahead: Number(match[1]), behind: Number(match[2]) };
 }
 
+// --raw 和 --numstat 共用一次树比较。按完整路径关联，改名两端都获准才展示或计数。
+function historyChanges(output: string, canRead: (path: string) => boolean) {
+  const fields = output.split("\0");
+  const visible = new Map<string, Pick<z.infer<typeof change>, "path" | "oldPath" | "status">>();
+  const changes: z.infer<typeof change>[] = [];
+  let restricted = false;
+  let truncated = false;
+  let index = 0;
+  while (fields[index]?.startsWith(":")) {
+    const status = fields[index++]!.split(" ").at(-1)!.charAt(0);
+    const oldPath = status === "R" || status === "C" ? fields[index++] : null;
+    const path = fields[index++];
+    if (!path || oldPath === undefined) throw new Error("Git 返回的变更路径不完整。");
+    if (!gitHistoryPath.safeParse(path).success || !canRead(path) || (oldPath !== null && (!gitHistoryPath.safeParse(oldPath).success || !canRead(oldPath)))) {
+      restricted = true;
+      continue;
+    }
+    if (visible.size >= maxPaths) truncated = true;
+    else visible.set(path, { path, oldPath, status });
+  }
+  // 与 HomeCLI reviewDiff 一样，只拆前两个制表符。改名时路径另占两个 NUL 字段。
+  while (fields[index]) {
+    const stat = /^(\d+|-)\t(\d+|-)\t(.*)$/su.exec(fields[index++]!);
+    if (!stat) throw new Error("Git 未返回有效的增删行数。");
+    const oldPath = stat[3] ? null : fields[index++];
+    const path = stat[3] || fields[index++];
+    const entry = path && visible.get(path);
+    if (!entry || entry.oldPath !== oldPath) continue;
+    changes.push({ ...entry, additions: stat[1] === "-" ? null : Number(stat[1]), deletions: stat[2] === "-" ? null : Number(stat[2]) });
+    visible.delete(entry.path);
+  }
+  if (visible.size) throw new Error("Git 返回的文件统计不完整。");
+  return { changes, truncated, restricted };
+}
+
 /** 这里只接受固定读操作。引用选择先匹配 Git 返回的完整 ref，再用对象 ID 调 Git。 */
 export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryRequest, canRead: (path: string) => boolean): Promise<GitHistoryResponse> {
   const run = (args: string[]) => git(["--no-replace-objects", "--no-optional-locks", "--literal-pathspecs", ...args]);
@@ -96,20 +132,9 @@ export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryR
   const parent = selected.parents[0];
 
   if (request.kind === "commit") {
-    const comparison = await run(["diff-tree", "--no-commit-id", "--root", "-r", "-M", "--no-ext-diff", "--no-textconv", "--name-status", "-z", ...(parent ? [parent] : []), selected.id, "--"]);
-    if (comparison.code !== 0) return { kind: "commit", commit: selected, changes: [], truncated: false, comparisonError: "比较所需的父提交或文件对象不可用。" };
-    const fields = comparison.stdout.split("\0");
-    const changes: z.infer<typeof change>[] = [];
-    for (let index = 0; fields[index];) {
-      const status = fields[index++]!.charAt(0);
-      const first = fields[index++];
-      const oldPath = status === "R" || status === "C" ? (first ?? null) : null;
-      const name = oldPath ? fields[index++] : first;
-      if (!name || !gitHistoryPath.safeParse(name).success || !canRead(name) || (oldPath && (!gitHistoryPath.safeParse(oldPath).success || !canRead(oldPath)))) continue;
-      changes.push({ path: name, oldPath, status });
-      if (changes.length > maxPaths) break;
-    }
-    return { kind: "commit", commit: selected, changes: changes.slice(0, maxPaths), truncated: changes.length > maxPaths };
+    const comparison = await run(["diff-tree", "--no-commit-id", "--root", "-r", "-M", "--no-ext-diff", "--no-textconv", "--no-color", "--raw", "--numstat", "-z", ...(parent ? [parent] : []), selected.id, "--"]);
+    if (comparison.code !== 0) return { kind: "commit", commit: selected, changes: [], truncated: false, restricted: false, comparisonError: "比较所需的父提交或文件对象不可用。" };
+    return { kind: "commit", commit: selected, ...historyChanges(comparison.stdout, canRead) };
   }
 
   const before = await readHistoryBlob(run, parent, request.oldPath ?? request.path, canRead);

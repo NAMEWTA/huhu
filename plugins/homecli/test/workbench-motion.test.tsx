@@ -227,7 +227,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
       const { request, checkoutRoot } = value as { request: { kind: string; id?: string }; checkoutRoot?: string };
       if (checkoutRoot !== review) return {};
       if (request.kind === "history") return { kind: "history", head: head.id, branch: "refs/heads/review", commits: [head, parent], refs: [], more: false };
-      if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "src/source.md", oldPath: null, status: "A" }], truncated: false };
+      if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "src/source.md", oldPath: null, status: "A", additions: 1, deletions: 0 }], restricted: false, truncated: false };
       return { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "图谱中的版本" } };
     }
     if (name === "homecli.workspaces.review.diff") {

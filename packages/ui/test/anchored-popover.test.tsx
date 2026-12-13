@@ -33,7 +33,7 @@ test("fallback flips and clamps the placement at the bottom-right corner", () =>
   const viewport = { left: 0, top: 0, right: 390, bottom: 800 };
   const anchor = { left: 340, right: 373, top: 755, bottom: 780 };
   const size = { width: 160, height: 180 };
-  expect(placeAnchoredPopover(anchor, size, viewport, "start")).toEqual({ left: 213, top: 571 });
+  expect(placeAnchoredPopover(anchor, size, viewport, "start")).toEqual({ left: 213, top: 570 });
   expect(placeAnchoredPopover(anchor, { width: 370, height: 780 }, viewport, "start")).toEqual({ left: 12, top: 12 });
 });
 
@@ -69,6 +69,41 @@ test("fallback retains the overlay under the host dialog and returns keyboard fo
   await key(menu, "Escape");
   expect(document.activeElement).toBe(trigger);
   expect(host.querySelector('[role="menu"]')).toBeNull();
+  expect(host.querySelector("dialog")?.open).toBe(true);
+});
+
+test("搜索弹窗内的二级菜单逐层收起，合成输入不抢 Esc，焦点逐级返回", async () => {
+  function Fixture() {
+    const trigger = useRef<HTMLButtonElement>(null);
+    const more = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [child, setChild] = useState(false);
+    return (
+      <dialog open>
+        <input type="search" aria-label="搜索" />
+        <button ref={trigger} onClick={() => setOpen(true)}>操作</button>
+        <ContextMenu anchor={trigger.current} open={open} onOpenChange={setOpen} aria-label="操作">
+          <button ref={more} role="menuitem" aria-haspopup="menu" onClick={() => setChild(true)}>更多</button>
+          <ActionMenu anchor={more.current} open={child} onOpenChange={setChild} label="更多" items={[{ id: "remove", label: "删除", tone: "danger", run: vi.fn() }]} />
+        </ContextMenu>
+      </dialog>
+    );
+  }
+  await act(() => root.render(<Fixture />));
+  const trigger = host.querySelector("button")!;
+  await act(() => trigger.click());
+  const more = host.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
+  await act(() => more.click());
+  const remove = host.querySelector('[data-tone="danger"]')!;
+  expect(document.activeElement).toBe(remove);
+  await act(() => remove.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })));
+  expect(host.querySelectorAll('[role="menu"]')).toHaveLength(2);
+  await key(remove, "Escape");
+  expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  expect(document.activeElement).toBe(more);
+  await key(more, "Escape");
+  expect(host.querySelector('[role="menu"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
   expect(host.querySelector("dialog")?.open).toBe(true);
 });
 

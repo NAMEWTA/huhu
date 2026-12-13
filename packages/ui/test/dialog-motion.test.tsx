@@ -142,7 +142,7 @@ test("deactivating a pane releases its busy drawer and nested modal, then restor
   expect(host.querySelector('[aria-label="Draft"]')).toBe(draft);
 });
 
-test("opens centred with a micro-scale fade and a soft backdrop, focusing the first field", async () => {
+test("opens with a 10px lift and a soft backdrop, focusing the first field", async () => {
   await act(() => root.render(<Harness />));
   expect(dialog()).toBeNull();
   const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
@@ -153,10 +153,10 @@ test("opens centred with a micro-scale fade and a soft backdrop, focusing the fi
   const [body, backdrop] = animations;
   expect(body?.target).toBe(dialog());
   expect(body?.frames).toEqual([
-    { opacity: 0, transform: "scale(0.98)" },
+    { opacity: 0.25, transform: "translateY(10px)" },
     { opacity: 1, transform: "none" },
   ]);
-  expect(body?.options).toMatchObject({ duration: 180, easing: MOTION_TOKENS.easeSpringSnappy });
+  expect(body?.options).toMatchObject({ duration: 180, easing: MOTION_TOKENS.easeOut });
   expect(backdrop?.frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   expect(backdrop?.options).toMatchObject({ pseudoElement: "::backdrop", duration: 180 });
 });
@@ -196,7 +196,7 @@ test("focuses the new step's target once, even when a stable ref points at a rep
   expect(document.activeElement).toBe(target.current);
 });
 
-test("closes with scale .98 / opacity 0 over 140ms, only then closes the dialog, returns focus and reports once", async () => {
+test("closes with a 10px drop / opacity 0 over 140ms, only then closes the dialog, returns focus and reports once", async () => {
   const onClosed = vi.fn();
   await act(() => root.render(<Harness onClosed={onClosed} />));
   const invoker = host.querySelector<HTMLButtonElement>("[data-testid=invoker]")!;
@@ -211,7 +211,7 @@ test("closes with scale .98 / opacity 0 over 140ms, only then closes the dialog,
   const [body, backdrop] = animations;
   expect(body?.frames).toEqual([
     { opacity: 1, transform: "none" },
-    { opacity: 0, transform: "scale(0.98)" },
+    { opacity: 0, transform: "translateY(10px)" },
   ]);
   expect(body?.options).toMatchObject({ duration: 140, easing: "cubic-bezier(0.32, 0, 0.67, 0)", fill: "forwards" });
   expect(backdrop?.frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
@@ -461,7 +461,7 @@ test("FormDialog keeps its own props and gets the same motion", async () => {
       </MotionProvider>,
     ),
   );
-  expect(animations[0]?.frames[0]).toEqual({ opacity: 0, transform: "scale(0.98)" });
+  expect(animations[0]?.frames[0]).toEqual({ opacity: 0.25, transform: "translateY(10px)" });
   expect(document.activeElement).toBe(host.querySelector("input[aria-label=名称]"));
   await act(async () => host.querySelector<HTMLButtonElement>("button[type=submit]")!.click());
   expect(onSubmit).toHaveBeenCalledTimes(1);
