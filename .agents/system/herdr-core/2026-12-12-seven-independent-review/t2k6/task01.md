@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 motion
+外部 Lead 经本机 Herdr Core 收取 t2k6 的回执。共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu/.agents/dev/worktree/recheck-motion ，原候选 2772cebf4。先读根 AGENTS.md 与 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k4/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+处理 P1-03，唯一写 UX12 测量、trace、性能专用 spec、配套脚本与涉及的测量用例。给出真实发生的退场开始到移除独立预算、首次呈现含键盘/触摸/滚轮的有据关联与缺失分类、Layout 和 Recalculate Style 对照复算；原门槛、生产代码与原样本强度不变。写明旧同机原件可复用性及原命令。
+最终答复中文，作为 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k6/report01.md 由 CLI 保存，写明身份、任务、提交、覆盖、待验命令、未交付项。

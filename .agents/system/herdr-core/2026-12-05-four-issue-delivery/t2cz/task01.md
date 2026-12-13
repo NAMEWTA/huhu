@@ -1,6 +1,6 @@
 # 27 / 01 实施派发
 
-本机 t2cz，Lead t2cw。配合本目录 [topic](../topic.md) 和 [manifest](../manifest.tsv)。使用 /home/wta/projects/huhu 现有主检出，起点 1a02b18e。原票 [01-subtree-scope](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/tasks/01-subtree-scope.md)。读取该票、对应 spec.md / plan.md / decisions.md / reuse.md 与原 Issue 快照、根 AGENTS.md、dev-build。核实已有代码后按本票唯一写入范围直接实施并维护对应单测。
+本机 t2cz，Lead t2cw。配合本目录 [topic](../topic.md) 和 [manifest](../manifest.tsv)。使用 /home/wta/projects/huhu 现有主检出，起点 1a02b18e。原票 [01-subtree-scope](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/tasks/01-subtree-scope.md)。读取该票、对应 spec.md / plan.md / decisions.md / reuse.md 与原 Issue 快照、根 AGENTS.md、dev-build。核实已有代码后按本票唯一写入范围直接实施并维护对应单测。
 
 落实完整 #27 01 的纯数据契约与实际纯投影，覆盖 A/根/未知分类、去重、完成及拓扑顺序、图仅补直接外部邻居、列表/图/计数一致。只改 folders.ts 公共范围、task-lists.ts、graph-scene.ts 及本票测试；若范围需扩展先回报。UI 树、批选、卡片、详情留待原型确认。前端生产代码前按根 AGENTS 执行 zh-modern-web-guidance search/retrieve，可沿用 Lead 本次搜索 render accessible lists 并基于对应指南完成核对，或按本票实际需求重新检索。
 

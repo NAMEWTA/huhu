@@ -5,7 +5,7 @@
 - task — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/report01.md`
-- 业务验收报告 — [#28 01 分票证据](../../../../dev/changes/2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/01-contracts-kernel-and-homecli-unified-hc-engine.md)
+- 业务验收报告 — [#28 01 分票证据](../../../../dev/archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/01-contracts-kernel-and-homecli-unified-hc-engine.md)
 - 执行结果 — done，本回执涵盖普通环境引擎切片，#28 01 整票由 Lead 验收。
 
 ## 成果与运行指针

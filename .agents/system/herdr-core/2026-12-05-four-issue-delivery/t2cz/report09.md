@@ -4,7 +4,7 @@
 - terminal_address — `t2cz`，Lead `t2cw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task09.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report09.md`
-- 原票 — [04-public-host-routing](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
+- 原票 — [04-public-host-routing](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
 - 执行结果 — `done`。公开 WS 上游 `8dbebdf9e09c35617f36b5351f7f8dcdb9916027`，SSH 下载注册 `5c49f2b9`，本票验证时主检出基线 `32fed4b9f191849746508706aff3bb91c481fa83`，本票改动由 Lead 提交。
 
 ## 实现

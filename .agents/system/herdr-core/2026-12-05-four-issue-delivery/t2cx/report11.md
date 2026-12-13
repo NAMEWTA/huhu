@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-改动在主检出 `/home/wta/projects/huhu`，验证时 HEAD 为 `6d197a8f`，Homecli 的改动留在工作树供 Lead 验收。沿用 `8dbebdf9e09c35617f36b5351f7f8dcdb9916027` 的 Kernel 公开工作台接口及 `6d29cf13` 的 Web 会话查询。 [04 原票](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
+改动在主检出 `/home/wta/projects/huhu`，验证时 HEAD 为 `6d197a8f`，Homecli 的改动留在工作树供 Lead 验收。沿用 `8dbebdf9e09c35617f36b5351f7f8dcdb9916027` 的 Kernel 公开工作台接口及 `6d29cf13` 的 Web 会话查询。 [04 原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
 
 - `SessionsService` 只把首次写入新会话记录且随后核实启动结果的通知交给实际创建者。普通启动、工作区启动以及受既有历史审批和代次检查的历史启动使用这个通知。已存在的启动记录、并发复用、列表、`sessions.recover` 和原始 Core 地址均无法取得归属。桌面专用受保护启动、模板和目标工作区继续使用既有能力限制。 [创建判定](../../../../../plugins/homecli/src/engine/sessions.ts#L769) · [能力入口](../../../../../plugins/homecli/src/engine/index.ts#L490) · [历史入口](../../../../../plugins/homecli/src/engine/index.ts#L1028)
 - `publicTerminalAccess:homecli` 使用当前 Vault 的 Web caller、Key subject 和完全相同的会话 `AbortSignal`，并核对运行中 Homecli session 的 Core 地址及进程代次。桥接时进一步用 Core 握手、`terminal.get` 及 attach 回包核对进程身份。注销清除该会话的公开归属，取消在途附着并释放终端控制，保留 Core 进程。公开与私有桥共用终端输入控制，私有 `terminalBridge:homecli` 仍可按三参数调用。归属存在于内存中，插件停用或公开监听代次关闭后须以活跃会话重新建立归属。 [归属实现](../../../../../plugins/homecli/src/engine/public-terminal-access.ts#L17) · [共享桥](../../../../../plugins/homecli/src/engine/terminal-bridge.ts#L133) · [Core 身份复核](../../../../../plugins/homecli/src/engine/sessions.ts#L1441)

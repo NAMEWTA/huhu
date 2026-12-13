@@ -3,7 +3,7 @@
 - 执行者为本机 Herdr Core 的 `t2cq`，Codex `gpt-6.2-sol` high。外部 Lead 直接读取回执。
 - 项目为 `/home/wta/projects/huhu`，基线 `b391f0a6993dc616db1ba985c9532411cac8a6f2`。核对 `HC_TERMINAL_ID` 与[当前清单](../manifest.tsv) 的 `t2cq / task01.md`。
 - 审查工作树中三个成员 Change 的全部文件和批次 `program.md`。共 57 件，SHA-256 为 `ca8ef505035a324120301c940d620c3dee35fa0ff1b4748cffb7c15e43d6b1c4`。取仓根相对路径按字典序排序，逐件拼接 UTF-8 路径、一个 NUL 和文件 SHA-256 的原始 32 字节，再取总 SHA-256。协调记录、审查报告另行维护。
-- 对照[批次](../../../../dev/changes/2026-12-05-program-issues-21-24-25/program.md)、[前两轮审查](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md)、[上一轮回执](../t2cp/report02.md) 与真实源码，用 `dev-review` 做独立判断。前两轮已闭环的项目按本轮受影响的范围复查。
+- 对照[批次](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/program.md)、[前两轮审查](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md)、[上一轮回执](../t2cp/report02.md) 与真实源码，用 `dev-review` 做独立判断。前两轮已闭环的项目按本轮受影响的范围复查。
 
 ## 重点
 

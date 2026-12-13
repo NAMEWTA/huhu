@@ -12,7 +12,7 @@
 - SSH `15693d3c`。分栏关闭、断开和标签关闭共享运行中终端筛选，保留模板和外部对象的归属。主动结束需在对话框中确认，回焦使用源按钮或面板入口。右侧面板从右缘滑入，连接操作复用共享锚点浮层，专业文件菜单保留原多选与键盘行为并使用共享动效时值。监控使用底部缩放柱、可读吞吐和运行时长，移除占位 GPU。计划入口按真实 `state === "retired"` 隐藏，保留现行的启用与暂停意图。资料库切换旅程以目标路径、顶栏名称、引擎就绪和页面时间原点为证，继续核对旧 SSH 对象回收与迟到答复拒收。
 - HomeCLI `511e0df5`。可用的默认智能体置顶并预选，普通终端仍可明确选择或由原快捷键启动。文件、变更、历史工具再次点击即可收起，分段滑块恢复。创建工作空间先填写或选择目录，未手工命名时自动推导名称。删除工作空间显示活动会话，复用原关闭预览和确认回执，仅在可终止对象已退出后继续删除配置。删除参数和普通环境变量使用共享 5 秒撤销，回写携带原变更修订号。专项主题、ANSI 数据及终端输入继续由共享终端组件承接。
 - `a0e64ef7`、`60ac7d57` 提交专用桌面与独立手机浏览器旅程，并同步已有工作空间选择器。共享 `shell.spec.ts`、`acceptance.spec.ts`、`task-journey.spec.ts`、`workbench-baseline.spec.ts` 和视觉 specs 只更新这些既有 HomeCLI 选择器。
-- 按 S10 与 UI06 的业务契约复用已有 #21 主从、抽屉与普通会话，采用 Modern Web Guidance 核对焦点、右缘浮层和减少动效。存量凭据边界等待产品选择，属于后续工作。 [UX11](../../../../dev/changes/2026-12-06-whole-project-ux-and-apple-motion/tasks/11-safe-ssh-homecli-and-versioning-ux-motion.md) · [UI06](../../../../dev/changes/2026-12-07-core-ui-plugin-contract/tasks/06-homecli-ssh-and-safe.md)
+- 按 S10 与 UI06 的业务契约复用已有 #21 主从、抽屉与普通会话，采用 Modern Web Guidance 核对焦点、右缘浮层和减少动效。存量凭据边界等待产品选择，属于后续工作。 [UX11](../../../../dev/archive/changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/tasks/11-safe-ssh-homecli-and-versioning-ux-motion.md) · [UI06](../../../../dev/archive/changes/implemented/architecture_2026-12-07-core-ui-plugin-contract/tasks/06-homecli-ssh-and-safe.md)
 
 ## Versioning 返工与实证
 

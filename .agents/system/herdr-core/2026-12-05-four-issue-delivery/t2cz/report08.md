@@ -4,7 +4,7 @@
 - terminal_address — `t2cz`，Lead `t2cw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task08.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report08.md`
-- 原票 — [08-browser-file-transfer-and-preview](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md)
+- 原票 — [08-browser-file-transfer-and-preview](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md)
 - 执行结果 — `done`，接续 [流式传输回执](report07.md)，本票将生产 SSH 能力接到已有传输契约
 
 ## 实现

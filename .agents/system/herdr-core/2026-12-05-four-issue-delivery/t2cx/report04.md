@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`。从 `ac85bc5e284d37a20415d223bd7d267600ae8435` 开始，复核时 HEAD 为 `fa803a5a0d15c5b710d63b4650e56dd63eafb7e1`。以下两个实现和验证文件待 Lead 保存提交。 [06 原票](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/06-server-credentials-and-linux-release.md)
+工作目录为 `/home/wta/projects/huhu`。从 `ac85bc5e284d37a20415d223bd7d267600ae8435` 开始，复核时 HEAD 为 `fa803a5a0d15c5b710d63b4650e56dd63eafb7e1`。以下两个实现和验证文件待 Lead 保存提交。 [06 原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/06-server-credentials-and-linux-release.md)
 
 - `new ServerCredentialProtection(stateRoot, rootKeyFile)` 接收两个绝对路径，实现现有 `LocalCredentialProtection` 的 `read/create/remove`。沿用 `createModuleCredentialHost(vault, stateRoot, protection)` 的 Vault 外状态目录检查。根文件从文件描述符校验普通文件、当前 UID、最多 `0600` 与精确 32 字节，拒绝文件符号链接。状态根由当前 UID 持有且禁止其他用户写入，模块凭据目录和包裹条目目录使用 `0700`。 [实现](../../../../../apps/engine/src/server-credential-protection.ts)
 - 条目路径为 `module-credentials/protected/<sha256(keyId)>.json`。格式 1 记录 nonce、tag 和密文。HKDF-SHA256 的 info 与 AES-256-GCM 的附加认证数据均绑定 `HUHU.Workbench.ModuleCredentials.v1` 和该 keyId 的 SHA-256。每次创建使用独立的随机 nonce。根和派生密钥缓冲区用后清零。 [Node.js 24 Crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html)

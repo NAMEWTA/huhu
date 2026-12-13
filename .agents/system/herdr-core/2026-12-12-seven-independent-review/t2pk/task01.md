@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 divider
+外部 Lead 经本机 Herdr Core 收取 t2pk 的回执。共享根 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu-qa7/.agents/dev/worktree/close-divider ，原候选 4dd548fe3。先读根 AGENTS.md 与 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2ph/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra xhigh。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+负责 P1-02，独占共享 content-controls.css、分隔条、Tasks、对应壳层和月历布局及测试。按报告补同等强度实际 E2E 可直接扩展 ui09-touch-targets.spec.ts 或独立文件。避免改动无关界面。补查其他同源缺口。
+最终答复即 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2pk/report01.md ，由 CLI 保存。列出本票身份、执行结果、提交、验证命令与缺口。

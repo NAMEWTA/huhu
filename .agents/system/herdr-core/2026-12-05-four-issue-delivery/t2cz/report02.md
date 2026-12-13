@@ -5,7 +5,7 @@
 - task — `task02.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task02.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report02.md`
-- 原票 — [02-folder-color-allocation](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/tasks/02-folder-color-allocation.md)
+- 原票 — [02-folder-color-allocation](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/tasks/02-folder-color-allocation.md)
 - 业务验收报告 — `.agents/dev/changes/2026-12-05-issue-27-task-tree-and-detail/evidences/02-folder-color-allocation.md`，由 Lead 写入
 - 执行结果 — `done`，待 Lead 验收
 - 工作版本 — `/home/wta/projects/huhu` 从 `d9a01b768d39900a8d3eec41c52163010830e805` 接手，交回时共享 `main` 为 `8edc33d4631e62c8af10a0fdc22a87e04ee283a6`，本票补丁由 Lead 提交后登记 SHA
@@ -53,4 +53,4 @@
 
 ## Lead 验收
 
-已核对 27 条变更路径、11 份原始 Vitest 日志及分类存储、版本控制、删除/恢复和 Git 同步路径。Lead 在 Linux 使用 Node 24.22.1 运行 `pnpm --filter @huhu/plugin-tasks run typecheck`，退出码 0。[类型检查日志](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/types-tasks-02.log)。代码提交 `f456ee71bc21b8bcca021e38ef51bfe02f85c272`。#27 03 可在原型确认后接手表单与树；#24 04 可在其余依赖满足后接手 Tasks 引擎注册。[单票证据](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/evidences/02-folder-color-allocation.md)
+已核对 27 条变更路径、11 份原始 Vitest 日志及分类存储、版本控制、删除/恢复和 Git 同步路径。Lead 在 Linux 使用 Node 24.22.1 运行 `pnpm --filter @huhu/plugin-tasks run typecheck`，退出码 0。[类型检查日志](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/types-tasks-02.log)。代码提交 `f456ee71bc21b8bcca021e38ef51bfe02f85c272`。#27 03 可在原型确认后接手表单与树；#24 04 可在其余依赖满足后接手 Tasks 引擎注册。[单票证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/evidences/02-folder-color-allocation.md)

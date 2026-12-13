@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d6/task01.md
 - 回执文件 — /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d6/report01.md
-- 业务验收报告 — [02](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md)，由 Lead 更新
+- 业务验收报告 — [02](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md)，由 Lead 更新
 - 执行结果 — done，等 Lead 验收
 
 ## 成果

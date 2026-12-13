@@ -12,4 +12,4 @@
 
 ## Lead 验收
 
-已对照当前候选、票据和浏览器走查接受复核结果，回收本次审查终端。[整批验收记录](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#独立审查后的修订)
+已对照当前候选、票据和浏览器走查接受复核结果，回收本次审查终端。[整批验收记录](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md#独立审查后的修订)

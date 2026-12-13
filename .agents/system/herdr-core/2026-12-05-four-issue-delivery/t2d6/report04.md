@@ -4,7 +4,7 @@
 - 派发 — [task04.md](task04.md)
 - 结果 — done，待 Lead 验收及提交
 - 前置 — 03 `a9217546390fe2c1ac92d726e8693255368e2789`，04 `24125ae96c81a45d99eaf040e0cd3afa81136f6f`，05 `99e66069`
-- 原型 — 重新运行仓库指纹脚本核对 11 个文件，目录 SHA-256 为 `9f6ebd0ae2d2ac3f0b9b5a49514ecd36747d2dd252b15b61a9939ae4fc37ce49`，与确认一致。[用户确认及原型定位](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/prototype-review.md)
+- 原型 — 重新运行仓库指纹脚本核对 11 个文件，目录 SHA-256 为 `9f6ebd0ae2d2ac3f0b9b5a49514ecd36747d2dd252b15b61a9939ae4fc37ce49`，与确认一致。[用户确认及原型定位](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/prototype-review.md)
 
 ## 页面与状态
 

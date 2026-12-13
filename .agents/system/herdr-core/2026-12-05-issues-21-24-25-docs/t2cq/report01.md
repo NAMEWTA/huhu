@@ -8,7 +8,7 @@
 - 候选 — 57 件，SHA-256 `ca8ef505035a324120301c940d620c3dee35fa0ff1b4748cffb7c15e43d6b1c4`，与任务指定值一致
 - 执行结果 — `done`
 
-**审查结论为修订后通过。** 已保留前两轮发现及结论，第三轮的源码证据和解除条件见批次审查。 [任务](task01.md) · [第三轮正文](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#第三轮独立复核) · [总体结论](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#结论)
+**审查结论为修订后通过。** 已保留前两轮发现及结论，第三轮的源码证据和解除条件见批次审查。 [任务](task01.md) · [第三轮正文](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md#第三轮独立复核) · [总体结论](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md#结论)
 
 | 编号 | 结论 | 依据或待补内容 |
 | --- | --- | --- |

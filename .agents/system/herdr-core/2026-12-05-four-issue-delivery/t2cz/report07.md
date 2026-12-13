@@ -4,7 +4,7 @@
 - terminal_address — `t2cz`，Lead `t2cw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task07.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report07.md`
-- 原票 — [08-browser-file-transfer-and-preview](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md)
+- 原票 — [08-browser-file-transfer-and-preview](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md)
 - 执行结果 — `done`，覆盖通用流式传输、生产 SSH 领域适配及定向验证。基于 `eaf08120` 和 `20bef4a2` 的公开路由和会话，按 [传输与 SSH 接口交接](transfer-integration.md) 对齐最终接口。
 
 ## 实现

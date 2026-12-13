@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 keyflows
+外部 Lead 经本机 Herdr Core 收取 t2pm 的回执。共享根 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu-qa7 ，原候选 4dd548fe3。先读根 AGENTS.md 与 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2ph/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra xhigh。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+负责 P1-03 第4项，在 tests/e2e/workflows/ux-module-inputs.spec.ts 及本 spec 新建专用 helper 内补实十模块关键业务流程、跨断点与连续打断。四个环境走真实操作和结果，保持现有120行记录及截图并增独立可核对记录。能复用业务验收的已有测试就复用。不能把自动操作记成人手。只写测试，严禁更改生产、其他测试。你与 Lead 同一检出，我负责 query.ts 等其他文件，本票请尽快交付便于实跑。
+最终答复即 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2pm/report01.md ，由 CLI 保存。列出本票身份、执行结果、提交、验证命令与缺口。

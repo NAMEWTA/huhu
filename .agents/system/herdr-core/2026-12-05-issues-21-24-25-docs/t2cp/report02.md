@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-- [独立审查 `review.md`](../../../../../.agents/dev/changes/2026-12-05-program-issues-21-24-25/review.md) 已保留首轮发现并新增第二轮结论。基线 `main@b391f0a6993dc616db1ba985c9532411cac8a6f2`。
+- [独立审查 `review.md`](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md) 已保留首轮发现并新增第二轮结论。基线 `main@b391f0a6993dc616db1ba985c9532411cac8a6f2`。
 - **结论 — 修订阻塞缺陷后通过。** B03、B04、B06、B07 仍阻塞，N03 有非阻塞残留。
 
 | 编号 | 状态 | 摘要 |

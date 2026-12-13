@@ -5,7 +5,7 @@
 - task — `task03.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d2/task03.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d2/report03.md`
-- 业务验收报告 — [04 外部安装与信任](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md) 由 Lead 更新
+- 业务验收报告 — [04 外部安装与信任](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md) 由 Lead 更新
 - 执行结果 — `done`
 
 ## 成果与运行指针
@@ -27,4 +27,4 @@
 
 ## Lead 验收
 
-Lead 提交 `2ae885964ca471c9bfd26f85874f27277209a4d7`。集成时复核仅有两个构造点，移除没有调用者的自定义安装目录参数，将 Vault 的写检查设为必填并更新自动化测试夹具。最终 22 + 101 + 10 项定向单测、Kernel 和 Engine 类型检查、真实只读重开均通过。boot.ts 中本次只改插件管理注册和外部安装发现两处；所有权仍在 #25。[最终证据](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md)
+Lead 提交 `2ae885964ca471c9bfd26f85874f27277209a4d7`。集成时复核仅有两个构造点，移除没有调用者的自定义安装目录参数，将 Vault 的写检查设为必填并更新自动化测试夹具。最终 22 + 101 + 10 项定向单测、Kernel 和 Engine 类型检查、真实只读重开均通过。boot.ts 中本次只改插件管理注册和外部安装发现两处；所有权仍在 #25。[最终证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md)

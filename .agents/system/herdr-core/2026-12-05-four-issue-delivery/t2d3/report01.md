@@ -5,7 +5,7 @@
 - task — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d3/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d3/report01.md`
-- 业务验收报告 — [02 对应报告](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md)，由 Lead 写入
+- 业务验收报告 — [02 对应报告](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md)，由 Lead 写入
 - 执行结果 — `done`，交回实现与定向证据
 
 ## 成果与运行指针
@@ -44,4 +44,4 @@ worker 没有运行逐包类型检查、构建、打包、Playwright、安装包
 
 ## Lead 验收
 
-Lead 验收提交 `85858721c50a2b1012e889fc9c6f1ebb9d4bf796`。Web、工作台、Desktop 类型检查均通过；干净检出的独立构建、源码版两端用例、Linux AppImage 两个包内回归及 Web 全目录逐文件比对通过。worker 的终端已回收。[整票 Linux 验收](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md)
+Lead 验收提交 `85858721c50a2b1012e889fc9c6f1ebb9d4bf796`。Web、工作台、Desktop 类型检查均通过；干净检出的独立构建、源码版两端用例、Linux AppImage 两个包内回归及 Web 全目录逐文件比对通过。worker 的终端已回收。[整票 Linux 验收](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md)

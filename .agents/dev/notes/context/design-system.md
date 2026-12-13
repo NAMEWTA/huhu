@@ -76,3 +76,9 @@
 
 ## 已知债务
 见 `.agents/dev/archive/changes/implemented/feature_2026-11-14-design-system-completion/progress.md`“偏差与未做”：最大的一块顺序耦合规则仍在 `core.css`；小文件多为 `*-etc.css` 混合命名；`card` / `row` / `segmented` / `spin` 与已有 `hu-` 类并存；172 条历史重复选择器已登记；无用规则只有 5 个候选（`.board-card*` 与 `.hu-callout` 的 warning / success / info 变体），未删除；启动页没有进入视觉验证屏幕清单；`pnpm css:purge` 是报告工具，判定“无用”必须再过渲染比对。
+
+## 真实命中与列表布局
+
+粗指针的实际命中区按控件逐一测量。分隔条保留可见细线和独立的操作轨。月历在窄屏保留日期格的操作面积，局部滚动后等待画面提交，再用边缘和中心的实际目标核对命中。焦点、可访问名称、命中面积和颜色职责分别验证。[分隔条](../../../../packages/ui/src/components/AdjustableSeparator.tsx) · [日历用例](../../../../tests/e2e/workflows/ui09-calendar-targets.spec.ts)
+
+长列表用稳定身份保留首尾、焦点、相邻行和在途操作。分组越大，宽度变化时重新布局的离屏行越多。调节分组后须重走三密度的实际滚动、键盘越界、返焦和批选，不能仅以首屏挂载数替代交互结论。[共享分组](../../../../packages/ui/src/components/VirtualRowGroups.tsx) · [长表实测](../../../../tests/e2e/workflows/tasks-long-list.spec.ts)

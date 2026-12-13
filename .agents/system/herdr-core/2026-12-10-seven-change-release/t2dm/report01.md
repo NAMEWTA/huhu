@@ -1,6 +1,6 @@
 # #24 04 任务派遣回执修复
 
-执行结果为 done，交 Lead 验收。共享根为 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release`，终端为 `t2dm`，派发单为 [task01.md](task01.md)，终稿为 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dm/report01.md`。业务验收由 Lead 记录到 [04-tasks-chain.md](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md)。
+执行结果为 done，交 Lead 验收。共享根为 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release`，终端为 `t2dm`，派发单为 [task01.md](task01.md)，终稿为 `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dm/report01.md`。业务验收由 Lead 记录到 [04-tasks-chain.md](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/evidences/04-tasks-chain.md)。
 
 ## 修复与证据
 

@@ -20,7 +20,7 @@
 
 ## #28 05 交接
 
-UI08 作者入口是 `skills/huhu-dev/references/builtin-plugins.md` 的「用具名控件添加表单动作」「登记专业绘图表面」「提交前检查」。设计规范指向该作者示例。#28 05 的产品说明继续在 `README.md`、`docs/mcp.md`、`skills/huhu-guide/` 描述终端输入、启动环境、无人值守、CLI/MCP 协议和凭据；这些路径没有本票改动。根 lint、CI 和实际集成门禁由 Lead 按 C14 接手，指南在切换后再更新启用状态。[#28 05 业务票](../../../../dev/changes/2026-12-06-issue-28-homecli-unified-hc-terminal/tasks/05-docs-huhu-guide-and-mcp-alignment.md)
+UI08 作者入口是 `skills/huhu-dev/references/builtin-plugins.md` 的「用具名控件添加表单动作」「登记专业绘图表面」「提交前检查」。设计规范指向该作者示例。#28 05 的产品说明继续在 `README.md`、`docs/mcp.md`、`skills/huhu-guide/` 描述终端输入、启动环境、无人值守、CLI/MCP 协议和凭据；这些路径没有本票改动。根 lint、CI 和实际集成门禁由 Lead 按 C14 接手，指南在切换后再更新启用状态。[#28 05 业务票](../../../../dev/archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/tasks/05-docs-huhu-guide-and-mcp-alignment.md)
 
 ## 未运行
 

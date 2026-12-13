@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 controls
+外部 Lead 经本机 Herdr Core 收取 t2k5 的回执。共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu/.agents/dev/worktree/recheck-controls ，原候选 2772cebf4。先读根 AGENTS.md 与 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k4/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+处理 P1-01 实现及公共接口清理，唯一写 packages/ui、plugins 的相关控件和样式、受影响的其他生产控件消费方及单测。覆盖报告四域及同类越界，满足 UI09 AC1/2/5/6。可改 ui09-focus-token.spec.ts 补 TaskQuickAdd 等验证。脚本门禁与作者夹具归 Lead，不要修改 scripts，交接应加入的规则。不要写 engine 或其他 E2E。
+最终答复中文，作为 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k5/report01.md 由 CLI 保存，写明身份、任务、提交、覆盖、待验命令、未交付项。

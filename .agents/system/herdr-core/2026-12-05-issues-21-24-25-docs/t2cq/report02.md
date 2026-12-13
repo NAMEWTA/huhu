@@ -7,7 +7,7 @@
 - 候选 — 57 件，SHA-256 `4d83d4ad2ecf28cdadd1866e5cfec230581b0e4f4227f382550e74b2338a47a8`，复算与派发一致
 - 执行结果 — `done`
 
-**实施前文档复核通过。** 已保留前三轮轨迹并更新当前结论。 [任务](task02.md) · [第四轮证据](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#第四轮独立复核) · [当前结论](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#结论)
+**实施前文档复核通过。** 已保留前三轮轨迹并更新当前结论。 [任务](task02.md) · [第四轮证据](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md#第四轮独立复核) · [当前结论](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md#结论)
 
 | 编号 | 状态 | 本轮证据 |
 | --- | --- | --- |
@@ -19,4 +19,4 @@
 
 ## Lead 验收
 
-确认审查身份、57 件候选指纹及[第四轮结论](../../../../dev/changes/2026-12-05-program-issues-21-24-25/review.md#结论)一致。B01–B07、N01–N05 均已结清，本次文档交付通过。
+确认审查身份、57 件候选指纹及[第四轮结论](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md#结论)一致。B01–B07、N01–N05 均已结清，本次文档交付通过。

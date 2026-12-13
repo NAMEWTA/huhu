@@ -4,7 +4,7 @@
 - terminal_address — `t2dw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dw/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dw/report01.md`
-- 原票 — [UX12](../../../../../.agents/dev/changes/2026-12-06-whole-project-ux-and-apple-motion/tasks/12-integrated-verification-gpt-review-and-release.md)
+- 原票 — [UX12](../../../../dev/archive/changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/tasks/12-integrated-verification-gpt-review-and-release.md)
 - 执行结果 — `done`，取证夹具交回 Lead，候选终验待 Lead 执行。
 - 检出 — `/home/wta/projects/huhu/.agents/dev/worktree/seven-ux-perf`，`batch/seven-ux-perf`
 - 交付提交 — `f13c8ebab545b37a33d249c68a6317a2cc27fb5a`。从 `f6c41e22` 起依次为 `83307273`、`d6ca6396`、`9bc3fc62`、`038d3241`、`3acfbbbc`、`f13c8eba`。

@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`。从 `ac03205859915256c9b113531820c154cf67fc59` 开始，最终复核时 HEAD 为 `dc37cbeef466f4cc698bc8cca5364c85d6434283`。下列文件待 Lead 保存提交。 [原票](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/tasks/02-registry-builtin-plan-store.md)
+工作目录为 `/home/wta/projects/huhu`。从 `ac03205859915256c9b113531820c154cf67fc59` 开始，最终复核时 HEAD 为 `dc37cbeef466f4cc698bc8cca5364c85d6434283`。下列文件待 Lead 保存提交。 [原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/tasks/02-registry-builtin-plan-store.md)
 
 - Kernel 使用 Cordis 的 `provide`、`inject` 和 effect 实现 `provideScoped/useService`。提供者只能发布自己插件前缀下的服务。绑定包含双方实际插件 ID、来源、Vault、fiber 代次、实时授权和取消信号。任一方停止时撤销绑定并清理已登记资源，迟到的 setup 清理函数返回后执行一次。真实授权由 Kernel 管理入口供给，`PluginEntry.grantedPermissions()` 为后续外部装配入口，缺少授权来源时外部权限集合为空。 [context.ts](../../../../../packages/kernel/src/context.ts) · [plugin-manager.ts](../../../../../packages/kernel/src/plugin-manager.ts) · [scoped-services.test.ts](../../../../../packages/kernel/test/scoped-services.test.ts)
 - `ActionRegistry.provide(api)` 向真实作用域暴露 `automations.host`。复用 01 的动作和内置定义校验，按 Vault 及绑定核验动作、定义和对象选择器，领域对象校验由已登记回调回答。注销动作时撤销处理器及其内置定义，在途调用接收合并后的作用域取消信号。快照仅由后续 PlanService 持久化。外部授权 `automations.register` 只允许登记动作，本身无业务能力。 [action-registry.ts](../../../../../plugins/automations/src/engine/action-registry.ts) · [Engine 导出](../../../../../plugins/automations/src/engine/index.ts) · [权限表](../../../../../packages/kernel/src/permissions.ts) · [action-registry.test.ts](../../../../../plugins/automations/test/action-registry.test.ts)

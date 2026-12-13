@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`。验证基于 `8edc33d4631e62c8af10a0fdc22a87e04ee283a6` 与下列三个未提交文件。 [原票](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/tasks/02-preferences-and-startup-reconcile.md)
+工作目录为 `/home/wta/projects/huhu`。验证基于 `8edc33d4631e62c8af10a0fdc22a87e04ee283a6` 与下列三个未提交文件。 [原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/tasks/02-preferences-and-startup-reconcile.md)
 
 - `PluginPreferences(vault.files)` 通过 Vault 根的 `.huhu/plugins.json` 提供 `status()`、`selection(id)` 和 `update(changes)`。缺失和无法识别的状态从修订号 0 开始。可读的旧格式或损坏文件在显式写入时以原字节版本校验，并从修订号 1 写入新格式。无安全写入基准的文件路径返回错误。空批次保持现有文件状态。 [plugin-preferences.ts](../../../../../packages/kernel/src/plugin-preferences.ts)
 - 每个更新批次通过一次 `VaultFiles.write` 原子提交，复用其文件版本 CAS。创建竞态和读后删除归为 `VERSION_CONFLICT`。与清单默认同值的显式选择保留 `user` 来源，`null` 删除指定覆盖。 [批次与冲突用例](../../../../../packages/kernel/test/plugin-preferences.test.ts#L93)
@@ -29,4 +29,4 @@
 
 ## Lead 验收
 
-已核对三份交付文件、真实 Vault 的冲突与只读用例及 15 项通过的原始日志。偏好存取提交 `ac85bc5e284d37a20415d223bd7d267600ae8435`。#25 02 的实际启动与停用仍待 K2 和 P03。[分项证据](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md)
+已核对三份交付文件、真实 Vault 的冲突与只读用例及 15 项通过的原始日志。偏好存取提交 `ac85bc5e284d37a20415d223bd7d267600ae8435`。#25 02 的实际启动与停用仍待 K2 和 P03。[分项证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/02-preferences-and-startup-reconcile.md)

@@ -4,7 +4,7 @@
 
 ## 这部分负责什么
 
-Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作台：统一知识库（原文/Wiki/长期记忆）、任务、档案、收件箱、账本、邮件、保险箱、SSH、homecli、自动化、版本与同步，外加 CLI 和 MCP 入口。0.0.1 的完整规格、决定和实施记录归档在
+Huhu 是以本地资料库（文档保存在文件中，计划与运行回执由 SQLite 保存）为根的桌面工作台：统一知识库（原文/Wiki/长期记忆）、任务、档案、收件箱、账本、邮件、保险箱、SSH、homecli、自动化、版本与同步，外加 CLI 和 MCP 入口。0.0.1 的完整规格、决定和实施记录归档在
 [`feature_2026-11-09-huhu-workbench-definition`](../../archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition/README.md)；
 其中 `decisions.md` 是 D-01…D-43 的完整台账（理由与否决做法），下面只列仍会约束后续开发、且容易踩错的部分。
 
@@ -12,7 +12,7 @@ Huhu 是以本地 Vault（Markdown 为唯一事实来源）为根的桌面工作
 
 | 问题 | 入口 | 需要知道的约束 |
 | --- | --- | --- |
-| 业务调用怎么进来 | [Dispatcher](../../../../packages/kernel/src/dispatcher.ts)、[浏览器共享](../../../../packages/kernel/src/server/web-share.ts)、[桌面入口](../../../../apps/desktop/src/renderer/main.tsx)、[浏览器入口](../../../../apps/desktop/src/web/main.tsx) | 业务走 Engine 能力。桌面通过 `window.huhuHost` preload 调用宿主功能；浏览器入口使用 Web 宿主与已受理的共享会话。CLI/MCP 的工具开放、授权与撤销在引擎中落实。 |
+| 业务调用怎么进来 | [Dispatcher](../../../../packages/kernel/src/dispatcher.ts)、[公开服务](../../../../apps/engine/src/public-host.ts)、[桌面入口](../../../../apps/desktop/src/renderer/main.tsx)、[浏览器入口](../../../../apps/web/src/main.tsx) | 业务走 Engine 能力。桌面通过 `window.huhuHost` preload 调用宿主功能；浏览器入口使用 Web 宿主与已受理的共享会话。CLI/MCP 的工具开放、授权与撤销在引擎中落实。 |
 | 桌面窗口标题栏与窗控（P01） | [window-chrome.ts](../../../../apps/desktop/src/main/window-chrome.ts) | 桌面 `titleBarOverlay` 底色固定透明（`#00000000`），仅随主题与失焦切换 `symbolColor`，防止原生物理遮挡模态遮罩；若用户实机反馈透明叠加对比度或命中异常，按 R1 决策启用二号方案。 |
 | 工作台单一全局时区（P02） | [settings.ts](../../../../packages/contracts/src/settings.ts)（`time.zone`）、[boot.ts](../../../../apps/engine/src/boot.ts) | 全工作台任务、提醒、自动化计划与所有账本业务日动态读取同一 Vault 时区，删除所有分散的规则级/账本级时区设置（仅第三方 CSV 与 HomiBook 导入保留来源时区参数）。 |
 | 知识库/Wiki/长期记忆（#18） | [knowledge-memory.md](knowledge-memory.md) | 原文、Wiki、记忆三层统一经 `knowledge.*`/`memory.*` 提供；仅 YAML `tags` 生效；受管属性只读；删除走系统回收站，遗忘墓碑跨还原持续拦截。 |
@@ -38,7 +38,11 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 ## 独立 Web 构建
 
-2026-11-23 收尾补齐独立浏览器入口。`apps/desktop` 的 `build:web` 用独立 Vite 配置产出 `out/web`。桌面 `build` 同时构建两端，Engine 从 `out/web` 提供公开静态资源和深链。两端共享 `WorkbenchApp`，浏览器通过邀请与同源 bootstrap 连接，桌面通过 preload 取得 Engine。MCP 由 kernel 的统一能力网关承接。12 月阶段三的组合验收覆盖桌面和获准的邀请 Web。#21 的独立 Host 与 H5 部署仍在实施前阶段。[共享工作台](../../../../apps/desktop/src/renderer/workbench.tsx) · [Web 配置](../../../../apps/desktop/vite.config.ts) · [Engine 宿主](../../../../apps/desktop/src/main/engine-supervisor.ts) · [阶段三验收](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidences/08-integrated-acceptance.md) · [#21 规格](../../changes/2026-12-05-issue-21-web-h5-unified-host/spec.md)
+桌面通过 preload 获取私有 Engine，浏览器由网页访问密钥建立同源会话。两者使用[共享工作台](../../../../packages/workbench-app/src/workbench.tsx)。[Web 构建](../../../../apps/web/vite.config.ts)产出 `apps/web/dist`。桌面开发态从该目录加载，打包后从资源目录中的 `web` 加载。Linux 服务用[服务入口](../../../../apps/engine/src/serve.ts)决定资源根。调试深链时先核对实际监听器返回的静态文件和会话身份。[桌面资源选择](../../../../apps/desktop/src/main/engine-supervisor.ts) · [密钥边界](mcp-gateway.md)
+
+## 插件发现与启停
+
+清单的 `defaultEnabled` 缺省为关闭。新资料库默认启用笔记、任务和自动化。资料库内的明确选择优先于缺省值。插件可被发现，不代表其后台、命令或工具应当运行。检查启停问题时分别核对清单、持久选择、依赖、运行时及实际调用方可见的能力。停用后再启用时检查原计划与来源身份，避免重复创建。[偏好](../../../../packages/kernel/src/plugin-preferences.ts) · [运行态](../../../../packages/kernel/src/plugin-manager.ts)
 
 共享构建选项接受调用者显式传入的仓库根目录。Babel 插件从根工作区解析，PDF.js 从 Notes 插件解析。Vite 与 electron-vite 各自加载入口配置以核对依赖和本地资源。[构建选项](../../../../scripts/workbench-vite-options.ts)
 

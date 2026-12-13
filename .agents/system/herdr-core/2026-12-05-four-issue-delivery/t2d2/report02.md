@@ -5,7 +5,7 @@
 - task — `task02.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d2/task02.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d2/report02.md`
-- 业务验收报告 — [07 普通 HTTP 浏览器能力](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md) 由 Lead 更新
+- 业务验收报告 — [07 普通 HTTP 浏览器能力](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md) 由 Lead 更新
 - 执行结果 — `done`
 
 ## 成果与运行指针
@@ -26,4 +26,4 @@
 
 ## Lead 验收
 
-Lead 提交 `09aa92f4cf8e83bc550432f57751be0e4f4736ad`。新增的宿主测试纳入编辑器现有的严格宿主类型项目。编辑器、Notes 的类型检查以及 vendor 固定上游重放、来源目录和清单检查通过。Linux Chromium 已从 `85858721` 的独立产物验证中文笔记、PNG 解码与阅读重开。[实际 LAN 与截图](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md)
+Lead 提交 `09aa92f4cf8e83bc550432f57751be0e4f4736ad`。新增的宿主测试纳入编辑器现有的严格宿主类型项目。编辑器、Notes 的类型检查以及 vendor 固定上游重放、来源目录和清单检查通过。Linux Chromium 已从 `85858721` 的独立产物验证中文笔记、PNG 解码与阅读重开。[实际 LAN 与截图](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md)

@@ -5,7 +5,7 @@
 - task — `task05.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/task05.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/report05.md`
-- 业务验收报告 — [#28 07 分票证据](../../../../dev/changes/2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md)（由 Lead 写入）
+- 业务验收报告 — [#28 07 分票证据](../../../../dev/archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md)（由 Lead 写入）
 - 执行结果 — done，修正普通 Linux 旅程的桌面定位，交 Lead 复跑。
 
 ## 修改与证据

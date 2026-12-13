@@ -14,7 +14,7 @@
 - 冲突文件显示已选项与总项数，手工编辑由操作按钮移焦，窄容器把两侧从双列改为单列，采用「共同祖先」和可读文件大小。历史差异、Git 差异、同步对比及提交图谱使用具名语义表面。删除模块级通配动效覆盖，加载骨架和颜色过渡沿用共享令牌。
 - `db6504356eb8ab66b35427132cb15c3a8e68724b` 独立提交三个获授权的 `shell.spec.ts` 用例。保存正文后按 UX04 直接返回资料库启动页并验证重开修订顺序与数量。另两处覆盖未配置远端时的聚焦与同步入口缺席、分目标认证以及远端和认证同次提交。
 - `99a58d2f82c91f1112339fdf5438a4b6c42262f6` 保留桌面取消历史恢复后回焦到所选修订的契约，手机侧把焦点还给差异内容的操作入口或标题，并补回归单测。
-- 对照 S10 与 P3 已签原型、T3 Code 的差异加载表面及 Modern Web Guidance 的主从返回和减少动效指导，落地复用项目共有组件。 [UX 原型](../../../../dev/changes/2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) · [UI 原型](../../../../dev/changes/2026-12-07-core-ui-plugin-contract/prototype-review.md#p3) · [固定参考源码](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/DiffPanelShell.tsx)
+- 对照 S10 与 P3 已签原型、T3 Code 的差异加载表面及 Modern Web Guidance 的主从返回和减少动效指导，落地复用项目共有组件。 [UX 原型](../../../../dev/archive/changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/prototype-review.md) · [UI 原型](../../../../dev/archive/changes/implemented/architecture_2026-12-07-core-ui-plugin-contract/prototype-review.md#p3) · [固定参考源码](https://github.com/pingdotgg/t3code/blob/5c9b36d97d1b41777f054ab7707557b455fa5771/apps/web/src/components/DiffPanelShell.tsx)
 
 ## 已验证
 

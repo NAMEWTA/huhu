@@ -5,7 +5,7 @@
 - task — `task04.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task04.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report04.md`
-- 原票 — [04-public-host-routing](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
+- 原票 — [04-public-host-routing](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
 - 业务验收报告 — `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md`，由 Lead 写入
 - 执行结果 — `done`，覆盖独立配置与监听派发
 - 工作版本 — 主检出从 `ac032058` 接手，本票改动由 Lead 提交

@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`。沿用 01 `8bfa7eef0ac67682e8931f26eaa317787086f4cc` 的四类排期契约和 02 `1be283079e0ccffa370c592e56f0314a7cde7d47` 的交接边界。原票的来源、实现与已交付测试链接已核对。阅读 Modern Web Guidance 的 IANA 时区与日历规则后，沿用仓库已有的时间工具和锁定依赖。 [03 原票](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/tasks/03-clock-journal-recovery.md)
+工作目录为 `/home/wta/projects/huhu`。沿用 01 `8bfa7eef0ac67682e8931f26eaa317787086f4cc` 的四类排期契约和 02 `1be283079e0ccffa370c592e56f0314a7cde7d47` 的交接边界。原票的来源、实现与已交付测试链接已核对。阅读 Modern Web Guidance 的 IANA 时区与日历规则后，沿用仓库已有的时间工具和锁定依赖。 [03 原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/tasks/03-clock-journal-recovery.md)
 
 - `planSlotsAfter` 按顺序返回严格晚于查询基准的时隙和稳定键。`once` 保留契约提供的 UTC 时刻，`interval` 复用 Unix 纪元边界算子。月历每次按原月日夹到实际月底，短月过后恢复原锚点。账本的月末函数移至 Contracts，与周期收支和贷款共用。 [纯时钟](../../../../../plugins/automations/src/engine/clock.ts#L59) · [时间算子](../../../../../packages/contracts/src/ledger.ts#L178) · [周期收支](../../../../../plugins/ledger/src/engine/recurring.ts#L1) · [贷款](../../../../../plugins/ledger/src/domain/loans.ts#L1)
 - Croner 计算名义墙上时刻，日历和 cron 共用工作台时区的现有精确匹配。缺口跳过，重叠选较早的 UTC 时刻，墙上时隙以本地时刻加时区为键。现役 Croner 调度沿用其已验收行为，新计划的字段策略使用与纯时钟相同的 Cron 表达式校验。 [Croner 算子](../../../../../plugins/automations/src/shared/cron.ts#L21) · [字段校验](../../../../../plugins/automations/src/engine/policy-fields.ts#L128)
@@ -29,7 +29,7 @@
 
 ## 阻碍与接续
 
-纯计算没有表结构依赖。新预览在完成字段、权限与对象核对后可直接调用 `previewPlanSchedule`。计划服务可用 `nextPlanSlot` 计算 `next_at`，到期及有限补跑窗口直接遍历 `planSlotsAfter` 并采用返回的 `slotKey`。推进、唯一领取、并发校验、断点恢复及真实动作交付仍依赖 02 同库事务、D10 和 Engine 装配，由 Lead 按原票继续。 [时钟入口](../../../../../plugins/automations/src/engine/clock.ts) · [D10](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/decisions.md#d10-计划存储位置与旧规则文件)
+纯计算没有表结构依赖。新预览在完成字段、权限与对象核对后可直接调用 `previewPlanSchedule`。计划服务可用 `nextPlanSlot` 计算 `next_at`，到期及有限补跑窗口直接遍历 `planSlotsAfter` 并采用返回的 `slotKey`。推进、唯一领取、并发校验、断点恢复及真实动作交付仍依赖 02 同库事务、D10 和 Engine 装配，由 Lead 按原票继续。 [时钟入口](../../../../../plugins/automations/src/engine/clock.ts) · [D10](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/decisions.md#d10-计划存储位置与旧规则文件)
 
 ### 未运行的验证
 

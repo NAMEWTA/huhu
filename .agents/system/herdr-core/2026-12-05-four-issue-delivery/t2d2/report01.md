@@ -5,7 +5,7 @@
 - task — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d2/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d2/report01.md`
-- 业务验收报告 — [04 外部安装与信任](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md) 由 Lead 更新
+- 业务验收报告 — [04 外部安装与信任](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md) 由 Lead 更新
 - 执行结果 — `done`
 
 ## 成果与运行指针

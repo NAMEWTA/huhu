@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-- 独立双轴审查 — [/home/wta/projects/huhu/.agents/dev/changes/2026-12-05-program-issues-21-24-25/review.md](../../../../../.agents/dev/changes/2026-12-05-program-issues-21-24-25/review.md)
+- 独立双轴审查 — [/home/wta/projects/huhu/.agents/dev/changes/2026-12-05-program-issues-21-24-25/review.md](../../../../dev/archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md)
 - 工作目录 — /home/wta/projects/huhu，`main@b391f0a6993dc616db1ba985c9532411cac8a6f2`。
 - 程序化核验 — 55 份 Markdown、757 处本地引用（319 处含锚点），断链与无效锚点均为 0。26 张票与计划 1:1，三个局部 DAG 和批次图均无环。三个成员的 `check-evidence.mjs` 均退出 0，各有 0 份已执行报告。31 个基线文件另作源码抽查，跟踪文件 diff 为空。
 - 总体结论 — **修订阻塞缺陷后通过**。7 项阻塞缺陷、5 项建议修订。待确认与未运行项见审查正文。Wave 2 Codex 接续稿由同家族独立会话审查。

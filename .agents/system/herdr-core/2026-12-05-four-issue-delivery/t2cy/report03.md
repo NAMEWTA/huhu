@@ -5,7 +5,7 @@
 - task — `task03.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/task03.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/report03.md`
-- 业务验收报告 — [04-public-host-routing.md](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md)，由 Lead 维护
+- 业务验收报告 — [04-public-host-routing.md](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md)，由 Lead 维护
 - 执行结果 — `done`，待 Lead 验收
 
 ## 成果与运行指针

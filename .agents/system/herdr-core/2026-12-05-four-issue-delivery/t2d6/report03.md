@@ -4,7 +4,7 @@
 - 派发 — [task03.md](task03.md)
 - 结果 — done，待 Lead 验收和固化提交
 - 前置 — #25 03 已验收提交 `a9217546390fe2c1ac92d726e8693255368e2789`
-- 业务验收由 Lead 更新。[04 业务记录](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md)
+- 业务验收由 Lead 更新。[04 业务记录](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/04-external-install-and-trust.md)
 
 ## 实现和事务边界
 

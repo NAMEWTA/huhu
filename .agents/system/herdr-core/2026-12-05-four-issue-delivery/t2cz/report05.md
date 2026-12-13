@@ -4,7 +4,7 @@
 - terminal_address — `t2cz`，Lead `t2cw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task05.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report05.md`
-- 原票 — [04-public-host-routing](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
+- 原票 — [04-public-host-routing](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/04-public-host-routing.md)
 - 业务验收报告 — `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/04-public-host-routing.md`，由 Lead 汇总
 - 执行结果 — `done`，主检出从 `dc37cbeef466f4cc698bc8cca5364c85d6434283` 接手，本票改动由 Lead 提交
 
@@ -31,9 +31,9 @@
 ## 后续接线
 
 - **#21 03 会话与 Cookie**。在 `handlers.session` 接 `POST/DELETE /api/v1/session` 与 `GET /api/v1/bootstrap`。由 `WebSessions.openGeneration(generation)` 提供登录、认证、注销和清退。使用 D02 的 Host Cookie 命名及属性；`hasSessionCookie(cookie, ingress)` 按同一规则检查名字是否出现，过期或失效值仍计为出现。登录把旧 cookie 交给 session 交换，使用 `req.socket.remoteAddress` 做限流输入。Cookie 安全属性依据 D02 与已匹配来源，保留统一 bootstrap 和草稿作用域。生产默认值由 03 和 Lead 确认。[WebSessions](../../../../../packages/kernel/src/server/web-sessions.ts)
-- **#21 03／04 Capability HTTP**。在 `handlers.capabilities` 接现有 `registerCapabilityHttp`，用当前代次的 Web session 或公开 Tool Bearer 构建 principal，继续传 `subject` 与 `signal`。访问 Key 管理继续依赖能力自身权限、用途和 Dispatcher 曝光。邮箱附件接现有 Mail 上传服务。#21 08 在 `transfer`、`preview` 与 `mailOAuth` 接受控句柄、沙箱和精确回调，继续验证句柄、当前会话及授权，待后续覆盖真实业务。[Capability HTTP](../../../../../packages/kernel/src/server/capability-http.ts) · [08 票](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md)
+- **#21 03／04 Capability HTTP**。在 `handlers.capabilities` 接现有 `registerCapabilityHttp`，用当前代次的 Web session 或公开 Tool Bearer 构建 principal，继续传 `subject` 与 `signal`。访问 Key 管理继续依赖能力自身权限、用途和 Dispatcher 曝光。邮箱附件接现有 Mail 上传服务。#21 08 在 `transfer`、`preview` 与 `mailOAuth` 接受控句柄、沙箱和精确回调，继续验证句柄、当前会话及授权，待后续覆盖真实业务。[Capability HTTP](../../../../../packages/kernel/src/server/capability-http.ts) · [08 票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md)
 - **#21 04 boot、WS 与 MCP registry**。Lead 在 Kernel 根导出 `createPublicHostHttpHandler`、`createPublicMcpHttpHandler`、`checkPublicIngress` 和需要的类型。取得 #25 04 与 #24 07 的 boot 交接后，`boot.ts` 消费同一个 `PublicHostConfigService.status()`，在 `onBound` 按活动代次登记公开 `McpSessions`、Web session 和 `attachWorkbenchStreams`。WS 使用 `checkPublicIngress(req, status, true)` 加该代 cookie 鉴权，沿用事件过滤与终端归属。私有与公开持各自 registry，由 `McpRegistries` 聚合，复用 `McpSessionResources` 和协议服务信号。Engine 完成启动后标 ready，关闭时先标 closing，再清退公开入口，然后按既定顺序关闭私有入口和 Vault。公开解绑仅清理该公开代次。[boot.ts](../../../../../apps/engine/src/boot.ts) · [WS 接口](../../../../../packages/kernel/src/server/ws-workbench.ts) · [MCP 聚合](../../../../../packages/kernel/src/server/mcp-registries.ts)
-- **发行与 UI**。#21 06／07 将已装配的独立 Web 构建绝对路径与 Host 启动选项交 boot，按发行实物核对缺资源、反代与服务生命周期。#21 03／04 的登录和 Host 设置交 P1 确认后接线；#21 09 浏览器导航沿用 `WEB_MODULE_ROUTES`，H5 随 P2 确认。[规格](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/spec.md)
+- **发行与 UI**。#21 06／07 将已装配的独立 Web 构建绝对路径与 Host 启动选项交 boot，按发行实物核对缺资源、反代与服务生命周期。#21 03／04 的登录和 Host 设置交 P1 确认后接线；#21 09 浏览器导航沿用 `WEB_MODULE_ROUTES`，H5 随 P2 确认。[规格](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/spec.md)
 
 ## 未运行的验证
 

@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 lan
+外部 Lead 经本机 Herdr Core 收取 t2kb 的回执。共享根 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu ，原候选 2772cebf4。先读根 AGENTS.md 与 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2k4/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+处理 P1-04 第三条，旅程4及 #21 F05 固定数据设备基线。仅新增独立 tests/e2e/workflows/lan-client-baseline.spec.ts 和专属 helper/运行脚本，复用已有服务/浏览器用例。真实另一客户端用独立网络命名空间容器 Chromium 客户端访问非环回 HTTP，保留地址、非安全上下文、跨模块证据、各段资源及响应和恢复数据，记录虚拟客户端条件。无额外物理设备。限定在本机拥有的合成验收网络与数据，不访问他人系统。不改共享 helper/生产。
+最终答复中文，作为 /home/wta/projects/huhu/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2kb/report01.md 由 CLI 保存，写明身份、任务、提交、覆盖、待验命令、未交付项。
