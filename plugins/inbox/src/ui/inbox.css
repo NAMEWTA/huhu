@@ -229,6 +229,11 @@
       width: auto;
       border-right: 0;
     }
+    /* The virtual list owns its height. Keep its nodes and focused trigger for
+       the handoff, but skip layout of covered rows until the list is exposed. */
+    .inbox-reading-pane:not([data-moving], [data-dragging], [data-settling]) > .hu-master-detail-master .hu-virtual-row-groups > .inbox-capture-block:not(:focus-within) {
+      display: none;
+    }
     .inbox-detail-crumb {
       display: none;
     }

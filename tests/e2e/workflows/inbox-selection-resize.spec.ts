@@ -193,6 +193,24 @@ test("V01 Web 1280 · 收件预选、反向切换与 100ms 缩窄打断", async 
             const next = 1 - first;
             await test.step(`${mode} #${round} · ${first} → ${next}`, () => replay(page, first, next, (data) => save({ mode, round, data })));
           }
+          // Exercise return from the covered virtual list separately from the timed interruptions.
+          const pane = page.getByTestId("inbox-pane");
+          const selected = pane.locator('[data-testid="capture-item"][aria-current="true"]');
+          const trigger = await selected.elementHandle();
+          await page.setViewportSize(narrow);
+          await expect(pane).toHaveAttribute("data-detail", "open");
+          await expect(page.locator(detail)).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(pane).toHaveAttribute("data-detail", "closed");
+          await expect(pane).not.toHaveAttribute("data-moving");
+          await expect.poll(() => trigger.evaluate((node) => node.isConnected && node === document.activeElement)).toBe(true);
+          const origin = pane.locator('[data-testid="capture-item"]:focus');
+          await expect(origin).toBeInViewport();
+          await origin.click();
+          await expect(page.locator(detail)).toBeFocused();
+          await page.setViewportSize(wide);
+          await expect(pane).toHaveAttribute("data-layout", "split");
+          await trigger.dispose();
         } finally {
           const readback = await readPair(desktop);
           save({ mode, readback });

@@ -148,6 +148,7 @@ export function MasterDetailPane({
   }, [breakpoint, containerSelector]);
 
   const cancelAnimations = () => {
+    rootRef.current?.removeAttribute("data-settling");
     for (const animation of animations.current) animation.cancel();
     animations.current = [];
   };
@@ -303,8 +304,11 @@ export function MasterDetailPane({
         const options = { duration: MOTION_TOKENS.settle, easing: springEasing("settle") };
         const returning = [detailElement.animate([detailFrame(from), detailFrame(0)], options), masterElement.animate([masterFrame(from), masterFrame(0)], options)];
         animations.current = returning;
+        rootRef.current?.setAttribute("data-settling", "");
         void Promise.allSettled(returning.map(({ finished }) => finished)).then(() => {
-          if (animations.current === returning) animations.current = [];
+          if (animations.current !== returning) return;
+          rootRef.current?.removeAttribute("data-settling");
+          animations.current = [];
         });
       }
       if (dismiss) onBack();
