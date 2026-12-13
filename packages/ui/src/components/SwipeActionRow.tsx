@@ -15,7 +15,7 @@ export interface SwipeRightAction {
 export interface SwipeActionRowProps extends React.AriaAttributes {
   role?: React.AriaRole;
   inert?: boolean;
-  variant?: "list" | "marked" | "divided" | "rail" | "plain";
+  variant?: "list" | "marked" | "divided" | "translucent" | "plain";
   selected?: boolean;
   returnFocus?: "delete" | "trigger";
   moreAction?: "always" | "on-interaction" | "inset";

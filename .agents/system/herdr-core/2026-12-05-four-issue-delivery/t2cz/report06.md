@@ -4,7 +4,7 @@
 - terminal_address — `t2cz`，Lead `t2cw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task06.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report06.md`
-- 原票 — [05-headless-cli-and-control](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/05-headless-cli-and-control.md)
+- 原票 — [05-headless-cli-and-control](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/05-headless-cli-and-control.md)
 - 业务验收报告 — `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/05-headless-cli-and-control.md`，由 Lead 汇总
 - 执行结果 — `done`，从公开路由交接 `eaf0812035f15d53d9c8a93cc43e7449b1ec7d6c` 接手，按同轮最终 `webSessions` 导出复测
 

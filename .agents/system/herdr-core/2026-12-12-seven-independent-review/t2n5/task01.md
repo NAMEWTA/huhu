@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 notes-rows
+外部 Lead 经本机 Herdr Core 收取 t2n5 的回执。共享根 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu-qa7/.agents/dev/worktree/recheck-notes-rows ，原候选 758a21e44。先读根 AGENTS.md 与 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2n3/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra xhigh。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+P1-01、P2-02。独占 Notes 和 Versioning 普通行与老按钮样式清理、scripts/ 作者门禁与夹具。Notes 档案箭头也由你迁到公共触发控件，移除让外容器挤小真实箭头的样式。核心 content-controls.css 与 Mail 归另一位，他会负责 chip 以及粗指针44px和触摸旅程。新门禁不得按业务类硬编码。
+最终答复中文，作为 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2n5/report01.md 由 CLI 保存，写明身份、任务、提交、覆盖、待验命令、未交付项。

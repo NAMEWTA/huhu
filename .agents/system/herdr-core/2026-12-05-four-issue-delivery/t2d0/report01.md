@@ -3,7 +3,7 @@
 - 共享根 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery`
 - terminal_address — `t2d0`，Lead `t2cw`
 - 任务与回执 — [task01.md](task01.md) · [D06 校正](d06.md) · `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2d0/report01.md`
-- 原票 — [07 实施票](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/07-http-lan-browser-capabilities.md) · [D06](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/decisions.md#d06)
+- 原票 — [07 实施票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/07-http-lan-browser-capabilities.md) · [D06](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/decisions.md#d06)
 - 执行结果 — `done`。改动在共享检出 `/home/wta/projects/huhu`，基线 `d1d694976d54458b71b15c634e034ab5ab9d8105`，待 Lead 验收和提交。
 - 业务验收报告 — 交 Lead 写入 `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md`。
 
@@ -36,4 +36,4 @@
 
 ## Lead 验收
 
-已核对 `9ffd51044ed8a8ea7bce7262309b3542c2a333bb` 的八处业务调用、D06 计划意图入口和五份定向结果。Linux Chromium 158 在真实 LAN HTTP 完成固定收支创建、启用与刷新，SSH 高亮设置保存后刷新也保留。四个受影响包逐包类型检查通过。已回收本 worker。[业务证据与截图](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md)
+已核对 `9ffd51044ed8a8ea7bce7262309b3542c2a333bb` 的八处业务调用、D06 计划意图入口和五份定向结果。Linux Chromium 158 在真实 LAN HTTP 完成固定收支创建、启用与刷新，SSH 高亮设置保存后刷新也保留。四个受影响包逐包类型检查通过。已回收本 worker。[业务证据与截图](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/07-http-lan-browser-capabilities.md)

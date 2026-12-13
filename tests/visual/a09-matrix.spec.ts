@@ -129,6 +129,7 @@ async function historicalWeb(page: Page, desktop: Page, host: Host, applicationR
 
 async function capture(page: Page, desktop: Page, host: Host, resize: (width: number) => Promise<void>, unpairedDir?: string) {
   const result = [];
+  const zoom = [];
   const html = page.locator("html");
   const appearance = page.getByTestId("settings-appearance");
   const widths = host === "h5" ? [320, 390] : [820, 1280];
@@ -174,11 +175,40 @@ async function capture(page: Page, desktop: Page, host: Host, resize: (width: nu
               result.push({ id, ...observed });
               if (unpairedDir) await page.screenshot({ path: path.join(unpairedDir, `${id}.png`), animations: "disabled", caret: "hide" });
               else await expect.soft(page, id).toHaveScreenshot(`a09-${id}.png`, { animations: "disabled", caret: "hide", threshold: 0, maxDiffPixels: NOISE_PIXELS, timeout: 3500 });
+              if (!baseline && fontSize === 14 && !reduced) {
+                const style = await page.addStyleTag({ content: ":root { --font-size: 28px !important; }" });
+                try {
+                  await expect(page.locator("body")).toHaveCSS("font-size", "28px");
+                  const geometry = await appearance.evaluate(async (panel) => {
+                    await document.fonts.ready;
+                    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+                    const controls = [...panel.querySelectorAll<HTMLElement>("button, input, [role=tab]")].filter((node) => node.offsetWidth && node.offsetHeight);
+                    const clipped = controls
+                      .filter((node) => {
+                        const bounds = node.getBoundingClientRect();
+                        return bounds.left < -1 || bounds.right > innerWidth + 1;
+                      })
+                      .map((node) => node.getAttribute("aria-label") || node.textContent || node.tagName);
+                    return { font: getComputedStyle(document.body).fontSize, overflow: document.documentElement.scrollWidth - innerWidth, controls: controls.length, clipped };
+                  });
+                  zoom.push({ id, ...geometry });
+                  expect.soft(geometry.controls, id).toBeGreaterThan(0);
+                  expect.soft(geometry.clipped, id).toEqual([]);
+                  expect.soft(geometry.overflow, id).toBe(0);
+                  await page.screenshot({ path: path.join(dir, "text-200", process.env["VISUAL_BUILD_SHA"]!, id + ".png"), animations: "disabled" });
+                } finally {
+                  await style.evaluate((node) => node.remove());
+                }
+              }
             }
           }
         }
       }
     }
+  }
+  if (!baseline) {
+    expect(zoom).toHaveLength(48);
+    writeFileSync(path.join(dir, "text-200", process.env["VISUAL_BUILD_SHA"]!, host + ".json"), JSON.stringify(zoom, null, 2));
   }
   return result;
 }

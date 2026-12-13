@@ -407,6 +407,7 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
       </div>
       {popup ? (
         <Popup
+          key={popup.kind}
           anchor={popup.trigger}
           open={openMenu !== null}
           onOpenChange={(open) => {

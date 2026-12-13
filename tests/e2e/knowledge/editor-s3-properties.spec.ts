@@ -257,7 +257,11 @@ test("B10：大纲只列解析树标题，并跳到第二个同名标题的实�
     await inspector.getByRole("tab", { name: "大纲" }).click();
     const outline = inspector.locator(".notes-outline");
     await expect(outline.getByRole("button")).toHaveText(["重复", "短标题", "重复"]);
-    await outline.getByRole("button", { name: "重复" }).last().click();
+    const heading = outline.getByRole("button", { name: "重复" }).last();
+    await heading.hover();
+    await expect(heading).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(heading.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await heading.click();
     await expect
       .poll(() =>
         editor.evaluate((el) => {

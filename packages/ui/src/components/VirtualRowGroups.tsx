@@ -20,7 +20,7 @@ interface RowLayout<T> {
 function groupRows<T extends { id: string }>(rows: readonly T[], size: number, limit: number, previous?: RowLayout<T>): RowLayout<T> {
   const batches: VirtualRowGroup[] = [];
   let nextKey = previous?.nextKey ?? 0;
-  let key = previous?.batches[0]?.key ?? nextKey++;
+  let key = nextKey++;
   let start = 0;
 
   function append(end: number) {
@@ -33,11 +33,12 @@ function groupRows<T extends { id: string }>(rows: readonly T[], size: number, l
     start = end;
   }
 
-  if (previous && previous.batches.length > 1) {
+  if (previous && previous.batches.length > 0) {
     // Keep a boundary at the first surviving row in each batch so a routine
     // insertion or removal does not remount controls in every later batch.
     const positions = new Map(rows.map(({ id }, index) => [id, index]));
-    for (const batch of previous.batches.slice(1)) {
+    // A prefix inserted before the first surviving row needs its own key too.
+    for (const batch of previous.batches) {
       const boundary = previous.rows.slice(batch.start, batch.end).find(({ id }) => (positions.get(id) ?? -1) >= start);
       if (!boundary) continue;
       append(positions.get(boundary.id)!);

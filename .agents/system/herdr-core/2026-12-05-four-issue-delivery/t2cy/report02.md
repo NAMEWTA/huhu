@@ -5,7 +5,7 @@
 - task — `task02.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/task02.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/report02.md`
-- 业务验收报告 — [01-contracts-policy-engine.md](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)，由 Lead 维护
+- 业务验收报告 — [01-contracts-policy-engine.md](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)，由 Lead 维护
 - 执行结果 — `done`，待 Lead 验收
 
 ## 成果与运行指针
@@ -30,4 +30,4 @@
 
 ## Lead 验收
 
-主体联验已核对。Lead 在类型检查中将可选日历字段的 undefined 从 JSON 投影排除，Automations 类型检查和字段策略 17 项复跑通过。代码提交 `8bfa7eef0ac67682e8931f26eaa317787086f4cc`。[验收证据](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)
+主体联验已核对。Lead 在类型检查中将可选日历字段的 undefined 从 JSON 投影排除，Automations 类型检查和字段策略 17 项复跑通过。代码提交 `8bfa7eef0ac67682e8931f26eaa317787086f4cc`。[验收证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)

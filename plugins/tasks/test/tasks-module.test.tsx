@@ -323,10 +323,11 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   const group = get("task-group");
   const batches = () => Array.from(group.querySelectorAll(".tasks-next-row-batch"));
   const titles = () => Array.from(group.querySelectorAll<HTMLButtonElement>('[data-testid="task-open"]'));
-  expect(batches().map((batch) => batch.children.length)).toEqual([8, 8, 8, 8, 8, 8, 8, 9]);
+  expect(batches().map((batch) => batch.children.length)).toEqual([...Array<number>(32).fill(2), 1]);
   expect(titles().map(({ title }) => title)).toEqual(tasks.map(({ title }) => title));
 
   const chosen = titles()[24]!;
+  const chosenBatch = chosen.closest(".tasks-next-row-batch");
   const successor = titles()[25]!;
   act(() => chosen.click());
   chosen.focus();
@@ -341,7 +342,23 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   render();
   expect(titles()[24]).toBe(successor);
   expect(successor.getAttribute("aria-label")).toBe("打开任务 task-25");
-  expect(batches()[3]?.contains(successor)).toBe(true);
+  expect(chosenBatch?.contains(successor)).toBe(true);
+});
+
+test.each([2, 1000])("接下来 %i 项首组前插后保留第二行的展开与焦点", (count) => {
+  const tasks = Array.from({ length: count }, (_, order) => makeTask("prefix-" + order, { order, ...(order === 1 ? { dependentIds: ["later"] } : {}) }));
+  fixture.tasks = [...tasks, makeTask("later", { readiness: "waiting", nextGroup: "none", prerequisiteIds: ["prefix-1"] })];
+  render();
+  const toggle = () => get("task-list").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!;
+  const original = toggle();
+  act(() => original.click());
+  original.focus();
+  expect(original.getAttribute("aria-expanded")).toBe("true");
+  fixture.tasks = [makeTask("prefix-new", { order: -1 }), ...fixture.tasks];
+  render();
+  expect(toggle()).toBe(original);
+  expect(document.activeElement).toBe(original);
+  expect(original.getAttribute("aria-expanded")).toBe("true");
 });
 
 test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位置和焦点", () => {
@@ -349,7 +366,7 @@ test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位�
   render();
   const list = get("task-list");
   const row = (position: number) => list.querySelector<HTMLElement>(`[role="listitem"][aria-posinset="${position}"]`);
-  expect(list.querySelectorAll('[role="listitem"]').length).toBeLessThan(120);
+  expect(list.querySelectorAll('[role="listitem"]').length).toBeLessThan(36);
   expect(row(1)?.getAttribute("aria-setsize")).toBe("1000");
   expect(row(1000)?.textContent).toContain("row-999");
   expect(row(501)).toBeNull();
@@ -467,6 +484,9 @@ test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，�
   act(() => get("task-open").click());
   expect(host.querySelectorAll('[role="separator"][data-column="detail"]')).toHaveLength(1);
   expect(get("task-detail").textContent).toContain("甲");
+  expect(get("detail-title").closest(".hu-motion-fade-in")).toBeNull();
+  expect(get("detail-content").classList.contains("hu-motion-fade-in")).toBe(true);
+  expect(get("detail-content").contains(get("detail-props"))).toBe(true);
   expect(get("task-workspace").style.getPropertyValue("--tasks-detail-width")).toBe("400px");
 
   fixture.width = 800;

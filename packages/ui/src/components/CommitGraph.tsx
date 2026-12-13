@@ -181,7 +181,7 @@ export function CommitGraph({
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => back.current?.focus({ preventScroll: true }), []);
   const [revision, setRevision] = useState(0);
-  const gesture = useRef<{ x: number; width: number } | null>(null);
+  const gesture = useRef<{ pointer: number; x: number; width: number } | null>(null);
   const result = useGraphRead<"history">({ kind: "history", ref, limit }, load, revision);
   const data = result?.data;
   const Device = context?.device.icon;
@@ -288,36 +288,39 @@ export function CommitGraph({
                   <tr>
                     <th scope="col">分支 / 标签</th>
                     <th scope="col">
-                      图谱
-                      <span
-                        className="hu-graph-resize"
-                        role="separator"
-                        tabIndex={0}
-                        aria-label="调整图谱列宽"
-                        aria-orientation="vertical"
-                        aria-valuemin={44}
-                        aria-valuemax={220}
-                        aria-valuenow={width}
-                        onPointerDown={(event) => {
-                          if (event.button !== 0) return;
-                          gesture.current = { x: event.clientX, width };
-                          event.currentTarget.setPointerCapture(event.pointerId);
-                        }}
-                        onPointerMove={(event) => {
-                          if (gesture.current) resize(gesture.current.width + event.clientX - gesture.current.x);
-                        }}
-                        onLostPointerCapture={() => {
-                          gesture.current = null;
-                        }}
-                        onDoubleClick={() => resize(132)}
-                        onKeyDown={(event) => {
-                          const step: Record<string, number> = { ArrowLeft: width - 11, ArrowRight: width + 11, Home: 132, End: 220 };
-                          const next = step[event.key];
-                          if (next === undefined) return;
-                          event.preventDefault();
-                          resize(next);
-                        }}
-                      />
+                      <span className="hu-graph-lane-heading">
+                        图谱
+                        <span
+                          className="hu-graph-resize"
+                          role="separator"
+                          tabIndex={0}
+                          aria-label="调整图谱列宽"
+                          aria-orientation="vertical"
+                          aria-valuemin={44}
+                          aria-valuemax={220}
+                          aria-valuenow={width}
+                          onPointerDown={(event) => {
+                            if (gesture.current || event.button !== 0 || event.isPrimary === false) return;
+                            event.currentTarget.focus({ preventScroll: true });
+                            gesture.current = { pointer: event.pointerId, x: event.clientX, width };
+                            event.currentTarget.setPointerCapture(event.pointerId);
+                          }}
+                          onPointerMove={(event) => {
+                            if (gesture.current?.pointer === event.pointerId) resize(gesture.current.width + event.clientX - gesture.current.x);
+                          }}
+                          onLostPointerCapture={(event) => {
+                            if (gesture.current?.pointer === event.pointerId) gesture.current = null;
+                          }}
+                          onDoubleClick={() => resize(132)}
+                          onKeyDown={(event) => {
+                            const step: Record<string, number> = { ArrowLeft: width - 11, ArrowRight: width + 11, Home: 132, End: 220 };
+                            const next = step[event.key];
+                            if (next === undefined) return;
+                            event.preventDefault();
+                            resize(next);
+                          }}
+                        />
+                      </span>
                     </th>
                     <th scope="col">提交说明</th>
                     <th scope="col">作者</th>

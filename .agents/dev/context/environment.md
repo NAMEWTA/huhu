@@ -40,7 +40,6 @@
 | 项目 | 本机核验 | 仓库要求或入口 |
 | --- | --- | --- |
 | Node / pnpm | Node `24.22.1`，pnpm `12.10.1` | [`.node-version`](../../../.node-version) 与 [`package.json`](../../../package.json)：Node 24 / `>=24`，pnpm `12.10.1`。 |
-| Go | `1.27.1` | [`native/agent-pty/go.mod`](../../../native/agent-pty/go.mod) 最低 `1.26.0`；发布 CI 固定 `1.26.7`。 |
 | Agent CLI 与协调 | Pi `1.8.0`、Codex `0.174.0`、Claude Code `2.1.337`；宿主官方 `hc 0.1.22` | 本轮只验证所用 Pi/Codex/HC；其余额度、模型和角色按任务选定的团队文件，不因本报告切换。 |
 | 桌面与验证 | 主检出存在 Electron `44.9.1`、Vitest、Playwright 的本地入口，以及 `xvfb-run`、`xauth`；未运行应用 | [`vitest.config.ts`](../../../vitest.config.ts) `maxWorkers: 3`；[`playwright.config.ts`](../../../playwright.config.ts) `workers: 1`；根 `pnpm typecheck` 两阶段显式用 `--workspace-concurrency=1`。 |
 | 额外检出 | `four-issue-linux` 有 `node_modules` 目录，依赖可用性未验证；新检出默认不继承已安装依赖 | 安装前按实际卷、lockfile 与初始化成本复测，不能用主检出依赖状态作替代。 |

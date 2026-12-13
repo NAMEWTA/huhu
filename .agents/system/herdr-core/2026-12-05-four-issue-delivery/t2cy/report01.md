@@ -5,7 +5,7 @@
 - task — `task01.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cy/report01.md`
-- 业务验收报告 — [01-contracts-policy-engine.md](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)，由 Lead 维护
+- 业务验收报告 — [01-contracts-policy-engine.md](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/evidences/01-contracts-policy-engine.md)，由 Lead 维护
 - 执行结果 — `done`，待 Lead 验收
 
 ## 成果与运行指针

@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-在主检出 `/home/wta/projects/huhu` 承接 `1a95ea9e731d3a2c04477d68d936d1061fc8d2df` 的文件凭据提供者。Linux x86_64、Node v26.11.1 的测试进程移除了 X11、Wayland、D-Bus 与 SSH agent 环境变量。测试使用新建临时 Vault、现有私有根文件夹具和 Engine 的 provider 注入点，经真实私有 HTTP 入口调用已有能力。首次启动显式将 Mail、SSH、Safe 设为开启。 [原票 E06](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/06-server-credentials-and-linux-release.md) · [Engine 验证](../../../../../apps/engine/test/server-module-credentials.test.ts#L53) · [根文件夹具](../../../../../apps/engine/test/fixtures/server-credentials.ts#L7)
+在主检出 `/home/wta/projects/huhu` 承接 `1a95ea9e731d3a2c04477d68d936d1061fc8d2df` 的文件凭据提供者。Linux x86_64、Node v26.11.1 的测试进程移除了 X11、Wayland、D-Bus 与 SSH agent 环境变量。测试使用新建临时 Vault、现有私有根文件夹具和 Engine 的 provider 注入点，经真实私有 HTTP 入口调用已有能力。首次启动显式将 Mail、SSH、Safe 设为开启。 [原票 E06](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/06-server-credentials-and-linux-release.md) · [Engine 验证](../../../../../apps/engine/test/server-module-credentials.test.ts#L53) · [根文件夹具](../../../../../apps/engine/test/fixtures/server-credentials.ts#L7)
 
 | 路径 | 已核对的结果 |
 | --- | --- |
@@ -31,7 +31,7 @@
 
 ## 阻碍与接续
 
-本分项无阻碍。D05 生产根初始化、前台 `serve`／bootstrap、发行包布局及独立进程停启仍走原票 05/06 的装配和验收。此次两次 boot 由同一个定向测试进程驱动。 [D05](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/decisions.md#d05-headless-linux-server-凭据宿主)
+本分项无阻碍。D05 生产根初始化、前台 `serve`／bootstrap、发行包布局及独立进程停启仍走原票 05/06 的装配和验收。此次两次 boot 由同一个定向测试进程驱动。 [D05](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/decisions.md#d05-headless-linux-server-凭据宿主)
 
 ### 未运行的验证
 

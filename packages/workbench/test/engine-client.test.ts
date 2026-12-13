@@ -596,7 +596,8 @@ describe("查询失效", () => {
     qc.setQueryData(graph, { graphVersion: "old", edges: [] });
     qc.setQueryData(receipt, { dispatchId: "dispatch-1" });
     qc.setQueryData(queryKey("vault-a", "automations.plans.list"), []);
-    qc.setQueryData(queryKey("vault-a", "automations.preview"), []);
+    qc.setQueryData(queryKey("vault-a", "automations.plans.preview"), []);
+    qc.setQueryData(queryKey("vault-b", "automations.plans.preview"), []);
     qc.setQueryData(queryKey("vault-a", "notes.list"), []);
     qc.setQueryData(queryKey("vault-b", "tasks.list"), []);
     await invalidateForEvent(qc, "vault-a", { type: "entity.changed", payload: { kind: "task", id: "task-1", op: "updated" } });
@@ -604,7 +605,8 @@ describe("查询失效", () => {
     expect(qc.getQueryState(graph)?.isInvalidated).toBe(true);
     expect(qc.getQueryState(receipt)?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "automations.plans.list"))?.isInvalidated).toBe(true);
-    expect(qc.getQueryState(queryKey("vault-a", "automations.preview"))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(queryKey("vault-a", "automations.plans.preview"))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(queryKey("vault-b", "automations.plans.preview"))?.isInvalidated).toBe(false);
     expect(qc.getQueryState(queryKey("vault-a", "notes.list"))?.isInvalidated).toBe(false);
     expect(qc.getQueryState(queryKey("vault-b", "tasks.list"))?.isInvalidated).toBe(false);
   });
@@ -764,6 +766,8 @@ describe("通知与自动化事件失效", () => {
     qc.setQueryData(queryKey("v", "automations.plans.summary"), []);
     await invalidateForEvent(qc, "v", { type: "notification.created", payload: { id: "n", title: "t", module: "m" } });
     expect(qc.getQueryState(queryKey("v", "notifications.list"))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-activation", id: "retired", op: "updated" } });
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(false);
     await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "automation-plan", id: "p", planId: "p", sourcePlugin: "tasks", op: "updated" } });
     expect(qc.getQueryState(queryKey("v", "automations.plans.summary"))?.isInvalidated).toBe(true);

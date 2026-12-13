@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import type { AriaAttributes, ComponentProps, ReactNode } from "react";
 import { controlMotion } from "./control-motion.js";
 
@@ -100,6 +100,25 @@ export function Button({ variant = "secondary", loading = false, icon, controlSi
       {Icon ? <Icon className={loading ? "hu-control-icon hu-spin" : "hu-control-icon"} aria-hidden /> : null}
       {children}
     </button>
+  );
+}
+
+/** The primary action and its independent trailing actions share one row highlight. */
+export function ActionListItem({ children, "data-testid": testId }: { children: ReactNode; "data-testid"?: string }) {
+  return (
+    <li className="hu-control-action-row" data-row-actions="" data-testid={testId}>
+      {children}
+    </li>
+  );
+}
+
+/** First child of a native details element. The browser owns toggling and keyboard activation. */
+export function DisclosureSummary({ children, ref, title }: Pick<ComponentProps<"summary">, "children" | "ref" | "title">) {
+  return (
+    <summary ref={ref} className="hu-btn hu-btn-ghost" data-button-layout="disclosure" title={title}>
+      <ChevronRight className={`hu-control-icon ${controlMotion.chevron}`} aria-hidden />
+      {children}
+    </summary>
   );
 }
 

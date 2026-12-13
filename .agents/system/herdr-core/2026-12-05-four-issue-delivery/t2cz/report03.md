@@ -5,7 +5,7 @@
 - task — `task03.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task03.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report03.md`
-- 原票 — [02-standalone-web-assembly](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/02-standalone-web-assembly.md)
+- 原票 — [02-standalone-web-assembly](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/02-standalone-web-assembly.md)
 - 业务验收报告 — `.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/02-standalone-web-assembly.md`，由 Lead 写入
 - 执行结果 — `done`，仅覆盖共享构建配置派发
 - 工作版本 — 共享主检出 `/home/wta/projects/huhu`，接手基线 `ac85bc5e284d37a20415d223bd7d267600ae8435`
@@ -19,7 +19,7 @@
 
 - 共享 helper 及两个调用入口。[scripts/workbench-vite-options.ts](../../../../../scripts/workbench-vite-options.ts) · [scripts/pdfjs-viewer-assets.ts](../../../../../scripts/pdfjs-viewer-assets.ts) · [apps/desktop/vite.config.ts](../../../../../apps/desktop/vite.config.ts) · [apps/desktop/electron.vite.config.ts](../../../../../apps/desktop/electron.vite.config.ts)
 - 依赖清单。[package.json](../../../../../package.json) · [apps/desktop/package.json](../../../../../apps/desktop/package.json)
-- 源台账与项目引用。[scripts/ok-patches.mjs](../../../../../scripts/ok-patches.mjs) · [docs/upstream/ledger.md](../../../../../docs/upstream/ledger.md) · [docs/upstream/ok-parity/source-file-catalog.jsonl.gz](../../../../../docs/upstream/ok-parity/source-file-catalog.jsonl.gz) · [.agents/dev/notes/context/workbench.md](../../../../dev/notes/context/workbench.md) · [.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/reuse.md](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/reuse.md)
+- 源台账与项目引用。[scripts/ok-patches.mjs](../../../../../scripts/ok-patches.mjs) · [docs/upstream/ledger.md](../../../../../docs/upstream/ledger.md) · [docs/upstream/ok-parity/source-file-catalog.jsonl.gz](../../../../../docs/upstream/ok-parity/source-file-catalog.jsonl.gz) · [.agents/dev/notes/context/workbench.md](../../../../dev/notes/context/workbench.md) · [.agents/dev/changes/2026-12-05-issue-21-web-h5-unified-host/reuse.md](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/reuse.md)
 - 配置加载回归测试。[apps/desktop/test/workbench-vite-options.test.ts](../../../../../apps/desktop/test/workbench-vite-options.test.ts)
 
 `pnpm-lock.yaml` 由 Lead 按原锁定版本更新。Lead 联网执行冻结安装，1703 项供应链校验通过，根依赖链接就位。[Lead 安装日志](../../../../../temp/dev/2026-12-05-program-issues-21-24-25/runs/vite-helper-online-install.log)

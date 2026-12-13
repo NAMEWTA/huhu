@@ -9,11 +9,11 @@
 
 ## 交付
 
-- 可直接用 `file://` 打开的中文 [原型入口](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/prototype/index.html)。
-- [确认记录与浏览器走查路线](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/prototype-review.md)列出桌面与窄屏场景、源码定位和模拟边界。
+- 可直接用 `file://` 打开的中文 [原型入口](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/prototype/index.html)。
+- [确认记录与浏览器走查路线](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/prototype-review.md)列出桌面与窄屏场景、源码定位和模拟边界。
 - 14 个本地文件，完整资源 SHA-256 为 `91f11710d75d0389e20c88b42b466efdf07daaf82ca7a622b5e2ed85a598fa8a`。复用基线为 `b391f0a6993dc616db1ba985c9532411cac8a6f2` 的 Tasks 与已归档 #22/T3。
 - 默认 A 可浏览 T1、T2、T4 及完成组 T3。关系图显示外部 T5，批操作取可见勾选。树和列表跟随分类改名、移动及任务改归属。接下来只列可做的未完成任务。标签按 NFC 去重、区分大小写，采用生产上限。样例八个分类占现有八色，独立空白 Vault 支持从零连续创建九个分类。
-- 宽窄版共用直接编辑及三选草稿保护，支持只读、模拟失败重试和核对冲突。T2 的来源投影与自动化演示同用 `plan-task-t2`，确认记录链接 [#24 T2 来源](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/prototype/index.html#tasks/T2/reminders)，两份夹具均以 T2 和 `occ-task-t2-01` 为对应标识。
+- 宽窄版共用直接编辑及三选草稿保护，支持只读、模拟失败重试和核对冲突。T2 的来源投影与自动化演示同用 `plan-task-t2`，确认记录链接 [#24 T2 来源](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/prototype/index.html#tasks/T2/reminders)，两份夹具均以 T2 和 `occ-task-t2-01` 为对应标识。
 
 ## 已检查
 
@@ -27,4 +27,4 @@
 
 ## Lead 验收
 
-Lead 已核对资源指纹，并在 Chromium 实走宽屏和窄屏的关键操作，派发验收完成。用户确认独立记录于[成员原型走查](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/prototype-review.md)。
+Lead 已核对资源指纹，并在 Chromium 实走宽屏和窄屏的关键操作，派发验收完成。用户确认独立记录于[成员原型走查](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/prototype-review.md)。

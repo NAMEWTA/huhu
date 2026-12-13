@@ -21,7 +21,7 @@
 
 先沿同一状态 ID 对齐原型版本、视口、所选记录、数据和滚动位置。阶段一第二轮中，派发截图没拍到执行区，切回收件箱也没拍到指定记录。这时要按原路径补拍。如果原型这一页只演示通用样式，就按那一项验收。能在同一输入下影响操作的差异交给产品修复，例如 390px 宽度下快速添加按钮截断分类名，用户无法分辨要把任务放到哪个分类。该问题在 `d9b3eb9a` 修复，候选 7 重新取图确认。[Pi 第二轮回执](../../../system/herdr-core/2026-12-02-tasks-motion-efficiency-program/t27r/report02.md) · [Tasks 视觉验收](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/10-integrated-acceptance.md)
 
-涉及两个原型时，用相同业务 ID 核对直达、往返和刷新。#27 与 #24 都能打开提醒页，但一次深链走查实际落到了另一项提醒。修订后，从 Tasks 的 `#tasks/T2/reminders` 到 Automations 的 `#plans/plan-task-t2`，能核对同一条 T2 提醒、分类 A/a1 和 16:30 的时间。负责人的浏览器复验和用户对版本的确认各有记录位置。[批次走查与确认状态](../../changes/2026-12-05-program-issues-21-24-25/review.md)
+涉及两个原型时，用相同业务 ID 核对直达、往返和刷新。#27 与 #24 都能打开提醒页，但一次深链走查实际落到了另一项提醒。修订后，从 Tasks 的 `#tasks/T2/reminders` 到 Automations 的 `#plans/plan-task-t2`，能核对同一条 T2 提醒、分类 A/a1 和 16:30 的时间。负责人的浏览器复验和用户对版本的确认各有记录位置。[批次走查与确认状态](../../archive/changes/implemented/process_2026-12-05-program-issues-21-24-25/review.md)
 
 ## 用四种 CLI 的原生记录找回决定
 

@@ -6,7 +6,7 @@
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/task06.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/report06.md`
 - 执行结果 — Notes 实现和独立验收用例已提交，交 Lead 在集成候选上运行 Electron 与 Web 旅程。
-- 范围 — [UX07 Notes 与编辑器](../../../../dev/changes/2026-12-06-whole-project-ux-and-apple-motion/tasks/07-notes-editor-and-knowledge-ux-motion.md) · [UI05 Notes 部分](../../../../dev/changes/2026-12-07-core-ui-plugin-contract/tasks/05-notes-and-versioning.md)
+- 范围 — [UX07 Notes 与编辑器](../../../../dev/archive/changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/tasks/07-notes-editor-and-knowledge-ux-motion.md) · [UI05 Notes 部分](../../../../dev/archive/changes/implemented/architecture_2026-12-07-core-ui-plugin-contract/tasks/05-notes-and-versioning.md)
 
 ## 版本与接续
 

@@ -1,6 +1,7 @@
 import { formatWebLocation, parseWebLocation, WEB_MODULE_ROUTES, type WebLocation, type WebModule } from "@huhu/contracts";
 import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import type { StoreApi } from "zustand/vanilla";
+import { onOpenRequest } from "./open-request.js";
 import type { UiState } from "./ui-store.js";
 
 const automationParams = ["automation-plan", "automation-vault", "occurrence-vault", "occurrence-plan", "occurrence-id"];
@@ -53,6 +54,11 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
       } finally {
         restoring = false;
       }
+      // A cross-module request can be consumed by the parked Notes view before it
+      // subscribes again. Restore the requested file, not the last tab from history.
+      const stopOpen = onOpenRequest((request) => {
+        if (request.kind === "path" && !request.folder && ui.getState().activeModule !== "notes") retained.set("notes", request.path);
+      });
       const unsubscribe = ui.subscribe((state, before) => {
         const module = WEB_MODULE_ROUTES.find(({ module }) => module === state.activeModule)?.module;
         if (module && (module !== before.activeModule || (sections.has(module) && state.sections[module] !== before.sections[module]))) {
@@ -100,6 +106,7 @@ export function createBrowserNavigation(ui: StoreApi<UiState>, win: Window) {
       win.addEventListener("popstate", pop);
       return () => {
         ++generation;
+        stopOpen();
         unsubscribe();
         win.removeEventListener("popstate", pop);
       };

@@ -422,7 +422,7 @@ test("MO02 收件箱状态分类：点击、方向键、横向拖动与减少动
     await openInbox(page);
 
     const tabs = page.getByRole("tablist", { name: "收集状态" });
-    const categories = page.locator(".inbox-knowledge-inbox-categories");
+    const categories = page.getByTestId("inbox-categories");
     await expect(tabs.getByRole("tab", { name: "待处理", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(tabs.getByRole("tab", { name: "待处理", exact: true })).toContainText("2");
     await expect(page.getByTestId("capture-item")).toHaveCount(2);
@@ -568,7 +568,7 @@ test("MO03 收件箱筛选弹窗：应用才生效，取消与 Esc 丢弃，无�
 
     // 已整理分类下没有 homecli 记录：空状态，筛选入口仍在，可以清除
     await page.getByRole("tab", { name: /已整理/ }).click();
-    const category = page.locator(".inbox-knowledge-inbox-categories").getByRole("tabpanel");
+    const category = page.getByTestId("inbox-categories").getByRole("tabpanel");
     await expect(category.getByRole("heading", { name: "没有匹配的内容", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "筛选", exact: true })).toBeVisible();
     await page.getByRole("button", { name: /清除来源筛选/ }).click();

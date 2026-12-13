@@ -1,4 +1,4 @@
-import { Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
+import { DisclosureSummary, Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
 import { ArrowLeftRight, Maximize, Minimize, PanelRight, Plus, Terminal, Unplug, X } from "lucide-react";
 import { terminalToken, host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -111,8 +111,8 @@ export function ConnectionProgress({ host, hosts, status, pending, actions }: { 
             </p>
           </div>
         )}
-        <details className="ssh-progress-log">
-          <summary>连接日志（{log.length}）</summary>
+        <details>
+          <DisclosureSummary>连接日志（{log.length}）</DisclosureSummary>
           <ol className="ssh-connection-log">
             {log.map(({ at, stage, name, index }, row) => (
               <li key={row}>

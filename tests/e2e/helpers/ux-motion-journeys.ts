@@ -1,9 +1,9 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 import type { TaskDto } from "../../../packages/contracts/src/index.js";
 import { call } from "../knowledge/session-slow-bridge.js";
-import { fillDate } from "./date-fields.js";
+import { dateSegment, expectDate, fillDate } from "./date-fields.js";
 import { sampleMotion } from "./motion-perf.js";
 import { clickMotion, deliverMotionPointer, motionPoint, type MotionPointer, type UxMotionEvidence } from "./ux-motion-evidence.js";
 import { uxMotionRecordCount } from "./ux-motion-vault.js";
@@ -100,14 +100,141 @@ export async function sampleLedgerOverlays(page: Page, evidence: UxMotionEvidenc
   });
 }
 
+async function changeLedgerMonth(page: Page, month: Locator, target: 1 | 2) {
+  const key = target === 2 ? "ArrowUp" : "ArrowDown";
+  const mark = `mo11:ledger-chart-period-${target === 2 ? "february" : "january"}:${randomUUID()}`;
+  const probe = await month.evaluateHandle(
+    (segment, { mark, key, target }) => {
+      // The bundled chart isn't a window global. Read just the owning echarts-for-react
+      // wrapper and subscribe to the live instance without replacing any drawing methods.
+      type Chart = {
+        getDom(): HTMLElement;
+        getOption(): { animation: boolean; xAxis: { data: string[] }[] };
+        on(name: string, listener: () => void): void;
+        off(name: string, listener: () => void): void;
+      };
+      const host = document.querySelector<HTMLElement>('[data-testid="ledger-chart-monthly-trend"] .echarts-for-react');
+      const fiber = host && Object.keys(host).find((key) => key.startsWith("__reactFiber$"));
+      const owner = host && fiber && Reflect.get(host, fiber).return?.stateNode;
+      const chart: Chart | undefined = owner?.getEchartsInstance?.();
+      const canvas = host?.querySelector("canvas");
+      if (!host || !canvas || !chart || chart.getDom() !== host) throw new Error("无法订阅实际月度趋势图");
+      const months = (start: number) => ["2026-01", "2026-02", "2026-03"].slice(start - 1).join(",");
+      const axes = () => chart.getOption().xAxis[0]?.data.join(",");
+      const from = months(3 - target);
+      const to = months(target);
+      if (!chart.getOption().animation || axes() !== from || document.activeElement !== segment) throw new Error("图表动效、起始月份或输入焦点不符");
+      // Read a copy, so repeated pixel checks don't switch the measured canvas to software rendering.
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const context = copy.getContext("2d", { willReadFrequently: true })!;
+      context.globalCompositeOperation = "copy";
+      const pixels = () => {
+        context.drawImage(canvas, 0, 0);
+        return new Uint32Array(context.getImageData(0, 0, copy.width, copy.height).data.buffer);
+      };
+      const before = pixels();
+      const changed = (current: Uint32Array, other: Uint32Array) => current.some((pixel, i) => pixel !== 0 && pixel !== other[i]);
+      let frame = 0;
+      let previous: number | undefined;
+      let inputAt: number | undefined;
+      let feedbackAt: number | undefined;
+      let firstPixels: Uint32Array | undefined;
+      let finishedAt: number | undefined;
+      let renders = 0;
+      let stable = 0;
+      const frameGapsMs: number[] = [];
+      const { promise, resolve } = Promise.withResolvers<null | { feedbackMs: number; settledMs: number; frameGapsMs: number[]; chart: { from: string; to: string; key: string; renders: number } }>();
+      const input = (event: KeyboardEvent) => {
+        if (inputAt !== undefined || !event.isTrusted || event.repeat || event.key !== key || event.target !== segment) return;
+        inputAt = event.timeStamp;
+        performance.mark(`${mark}:input`, { startTime: inputAt });
+      };
+      const rendered = () => {
+        if (inputAt === undefined || (!renders && axes() !== to)) return;
+        if (++renders === 1) performance.mark(`${mark}:rendered`);
+        finishedAt = undefined;
+        stable = 0;
+      };
+      const finished = () => {
+        if (renders > 1 && feedbackAt !== undefined && axes() === to) finishedAt = performance.now();
+      };
+      const watch = (now: number) => {
+        if (inputAt !== undefined && previous !== undefined) frameGapsMs.push(now - previous);
+        previous = now;
+        if (inputAt !== undefined && renders && canvas.isConnected && canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+          const box = canvas.getBoundingClientRect();
+          if (box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth) {
+            if (feedbackAt === undefined) {
+              const current = pixels();
+              if (changed(current, before)) {
+                firstPixels = current;
+                feedbackAt = performance.mark(`${mark}:feedback`).startTime;
+              }
+            } else if (finishedAt !== undefined && ++stable >= 2) {
+              const final = pixels();
+              if (axes() !== to || !changed(final, before) || !changed(final, firstPixels!)) return resolve(null);
+              performance.mark(`${mark}:finished`, { startTime: finishedAt });
+              const settled = performance.mark(`${mark}:settled`);
+              return resolve({ feedbackMs: feedbackAt - inputAt, settledMs: settled.startTime - inputAt, frameGapsMs: frameGapsMs.slice(0, -1), chart: { from, to, key, renders } });
+            }
+          }
+        }
+        frame = requestAnimationFrame(watch);
+      };
+      document.addEventListener("keydown", input, true);
+      chart.on("rendered", rendered);
+      chart.on("finished", finished);
+      frame = requestAnimationFrame(watch);
+      return {
+        promise,
+        cancel() {
+          document.removeEventListener("keydown", input, true);
+          chart.off("rendered", rendered);
+          chart.off("finished", finished);
+          cancelAnimationFrame(frame);
+          for (const phase of ["input", "rendered", "feedback", "finished", "settled"]) performance.clearMarks(`${mark}:${phase}`);
+          resolve(null);
+        },
+      };
+    },
+    { mark, key, target },
+  );
+  try {
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    await page.keyboard.press(key);
+    const sample = await probe.evaluate(async ({ promise, cancel }) => {
+      const deadline = setTimeout(cancel, 4_000);
+      try {
+        return await promise;
+      } finally {
+        clearTimeout(deadline);
+      }
+    });
+    if (!sample) throw new Error(`${mark} 未观察到期间变化后的趋势图首帧、后续绘制和完成事件`);
+    return { ...sample, mark, inputType: "keyboard" as const };
+  } finally {
+    await probe.evaluate(({ cancel }) => cancel()).catch(() => undefined);
+    await probe.dispose();
+  }
+}
+
 export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) {
   const ledger = page.getByTestId("ledger-module");
   await page.getByTestId("ledger-nav-reports").click();
   const period = ledger.getByRole("group", { name: "报表期间", exact: true }).locator(".hu-date-segments");
   await expect(period).toHaveCount(2);
-  await fillDate(period.first(), "2026-01-01");
+  // Load both query keys before the measured updates so the same chart stays mounted.
+  await fillDate(period.first(), "2026-02-01");
   await fillDate(period.last(), "2026-03-01");
   const chart = ledger.getByTestId("ledger-chart-monthly-trend");
+  const months = ledger.locator('[data-testid="ledger-chart-monthly-trend"] + details tbody th');
+  const month = dateSegment(period.first(), "month");
+  await expect(months).toHaveText(["2026-02", "2026-03"], { timeout: 20_000 });
+  await month.press("ArrowDown");
+  await expectDate(period.first(), "2026-01-01");
+  await expect(months).toHaveText(["2026-01", "2026-02", "2026-03"], { timeout: 20_000 });
   await expect(chart.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
   const income = ledger.getByRole("button", { name: "查看收入明细", exact: true });
   const drill = page.getByRole("dialog", { name: "收入明细", exact: true });
@@ -126,37 +253,75 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
     );
     await expect(drill).toBeHidden();
   });
-  const canvas = chart.locator("canvas").first();
-  const pixels = () => canvas.evaluate((node: HTMLCanvasElement) => node.toDataURL());
-  const before = await pixels();
-  await evidence.filmstrip(page, "ledger-chart-period-change", async () => {
-    await fillDate(period.first(), "2026-02-01");
-    await expect.poll(pixels).not.toBe(before);
+  await month.focus();
+  await expect(chart.locator("canvas").first()).toBeInViewport();
+  await evidence.measure(page, "ledger-chart-period-change", async (record) => {
+    for (const target of [2, 1] as const) {
+      await record(changeLedgerMonth(page, month, target));
+      await expectDate(period.first(), `2026-0${target}-01`);
+      await expectDate(period.last(), "2026-03-01");
+      await expect(months).toHaveText(["2026-01", "2026-02", "2026-03"].slice(target - 1));
+    }
   });
-  evidence.observe("ledgerChartPeriod", { before: "2026-01-01", after: "2026-02-01", end: "2026-03-01" });
+  evidence.observe("ledgerChartPeriod", { starts: ["2026-01-01", "2026-02-01"], end: "2026-03-01", input: "ArrowUp / ArrowDown", cache: "两个期间已读取" });
 }
 
-export async function samplePalette(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {
+export async function samplePalette(page: Page, evidence: UxMotionEvidence, mode: "normal" | "reverse" | "reduced") {
   const trigger = page.getByTestId("search-toggle");
   const selector = '[data-testid="command-palette"]';
+  const field = `${selector} > .hu-palette-search`;
+  const surface = '.hu-anchored-surface[data-surface="search"]';
+  const layer = `.hu-anchored-popover:has(> ${surface})`;
+  const animations = [selector, field, layer, surface].join(", ");
+  const closed = { selector: `${selector}, ${layer}`, absent: true };
   const palette = page.getByTestId("command-palette");
-  await evidence.measure(page, "command-palette", async (record) => {
-    await record(clickMotion(page, trigger, { label: "palette-open", feedback: { selector }, animations: selector }, pointer));
-    await expect(palette.getByRole("combobox")).toBeFocused();
-    await record(
-      sampleMotion(
-        page,
-        {
-          label: "palette-escape",
-          inputType: "keyboard",
-          feedback: { selector: `${selector}[data-closing]`, opacityBelow: 1 },
-          settled: { selector, absent: true },
-          animations: selector,
-        },
-        () => page.keyboard.press("Escape"),
-      ),
-    );
-    await expect(palette).toBeHidden();
+  const suffix = mode === "normal" ? "" : `-${mode}`;
+  const label = `palette${suffix}`;
+  const reduced = mode === "reduced";
+  await expect(page.locator("html")).toHaveAttribute("data-motion", reduced ? "reduced" : "full");
+  await evidence.measure(page, `command-${label}`, async (record) => {
+    const escape = (act: () => Promise<void>) =>
+      record(
+        sampleMotion(
+          page,
+          {
+            label: `${label}-escape`,
+            inputType: "keyboard",
+            feedback: { selector: `${selector}[data-closing]`, opacityBelow: 1 },
+            settled: closed,
+            animations,
+          },
+          act,
+        ),
+      );
+    const open = { label: `${label}-open`, feedback: { selector: field }, animations };
+    const input = palette.getByRole("combobox");
+    if (mode === "reverse") {
+      // The outer probe spans both inputs and the entire exit. The trace must
+      // place the trusted Escape dispatch inside this field's expansion.
+      const point = await motionPoint(trigger);
+      await record(
+        sampleMotion(page, { ...open, settled: closed }, async () => {
+          const start = performance.now();
+          await deliverMotionPointer(page, point, "mouse");
+          await expect(input).toBeFocused();
+          await escape(async () => {
+            await delay(Math.max(0, 100 - (performance.now() - start)));
+            await page.keyboard.press("Escape");
+          });
+        }),
+      );
+    } else {
+      await record(clickMotion(page, trigger, { ...open, settled: { selector: `${surface} [role="listbox"]` } }));
+      await expect(input).toBeFocused();
+      if (reduced) {
+        await expect(page.locator(field)).toHaveCSS("animation-name", "none");
+        await expect(page.locator(surface)).toHaveCSS("transition-duration", "0.08s, 0.08s");
+      }
+      await escape(() => page.keyboard.press("Escape"));
+    }
+    await expect(palette).toHaveCount(0);
+    await expect(page.locator(surface)).toHaveCount(0);
     await expect(trigger).toBeFocused();
   });
 }

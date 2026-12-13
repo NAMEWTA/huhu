@@ -36,4 +36,4 @@
 
 ## Lead 验收
 
-已核对 `0cd957c9b5a2e787bb7d18ad88a6411640346e36` 的改动和五份定向结果。Linux 真实浏览器和 Electron 均确认首屏保留内核入口，列表返回后只恢复应显示的业务入口。浏览器另验了真实事件连接的断开、重连与后台刷新。测试文件格式在 `814c2642363688de35738051e93842d3507becaf` 整理，同一用例复跑通过。已回收本 worker。[业务证据与前后截图](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)
+已核对 `0cd957c9b5a2e787bb7d18ad88a6411640346e36` 的改动和五份定向结果。Linux 真实浏览器和 Electron 均确认首屏保留内核入口，列表返回后只恢复应显示的业务入口。浏览器另验了真实事件连接的断开、重连与后台刷新。测试文件格式在 `814c2642363688de35738051e93842d3507becaf` 整理，同一用例复跑通过。已回收本 worker。[业务证据与前后截图](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)

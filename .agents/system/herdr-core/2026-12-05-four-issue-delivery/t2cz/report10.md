@@ -3,7 +3,7 @@
 - 共享根 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery`
 - terminal_address — `t2cz`，Lead `t2cw`
 - 任务与回执 — [task10.md](task10.md) · `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report10.md`
-- 原票 — [03 访问 Key 与浏览器会话](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/03-access-keys-and-browser-sessions.md) · [08 浏览器文件传输与预览](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md) · [D02](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/decisions.md#d02)
+- 原票 — [03 访问 Key 与浏览器会话](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/03-access-keys-and-browser-sessions.md) · [08 浏览器文件传输与预览](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/08-browser-file-transfer-and-preview.md) · [D02](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/decisions.md#d02)
 - 执行结果 — `done`。定向验证时共享检出 HEAD 为 `d937c947c91ca8e90ecc6eb20debea63338af5c6`，本票的 Mail 改动由 Lead 提交并装配生产 Boot。
 
 ## 实现

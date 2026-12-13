@@ -5,7 +5,7 @@
 - task — `task03.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/task03.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/report03.md`
-- 业务验收报告 — [#21 09 分票证据](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md)
+- 业务验收报告 — [#21 09 分票证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/09-deep-links-and-h5.md)
 - 执行结果 — done，交回 #21 09 的 HomeCLI 切片。
 
 ## 成果与运行指针

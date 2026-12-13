@@ -69,7 +69,7 @@ export function PageShell({
 }
 
 export function NavToggle({ label, expanded, controls, onClick }: { label: string; expanded: boolean; controls: string; onClick(): void }) {
-  return <IconButton icon={PanelLeft} label={label} aria-expanded={expanded} aria-controls={controls} data-testid="task-nav-toggle" onClick={onClick} />;
+  return <IconButton icon={PanelLeft} label={label} aria-expanded={expanded} aria-controls={controls} data-control-hit-box="" data-testid="task-nav-toggle" onClick={onClick} />;
 }
 
 function Skeleton() {
@@ -160,7 +160,7 @@ const NextBatch = memo(function NextBatch({ tasks, data, selectedId, fresh, star
 function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
   // Each pinned neighbour is a whole mounted group. Small groups keep keyboard
   // neighbours available without laying out dozens of offscreen rows on resize.
-  const batches = useStableRowGroups(tasks, 8, 12);
+  const batches = useStableRowGroups(tasks, 2, 2);
 
   // Only expandable chains can reference a selection outside their own batch.
   const chainBatches = useMemo(() => {

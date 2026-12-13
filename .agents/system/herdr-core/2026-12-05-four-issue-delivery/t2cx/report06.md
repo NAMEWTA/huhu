@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`，起点 `c7da7bc875d78849ae56a0df2156d2850cbc097c`，包含 01 和 02 的验收提交。Lead 统一保存改动。实现前执行 Modern Web Guidance 的批选查询和 `js,accessibility` 指南检索。已按实际文件恢复原票的规格来源及验证入口，并核对链接文件均存在。 [原票](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/tasks/03-tree-graph-and-selection.md)
+工作目录为 `/home/wta/projects/huhu`，起点 `c7da7bc875d78849ae56a0df2156d2850cbc097c`，包含 01 和 02 的验收提交。Lead 统一保存改动。实现前执行 Modern Web Guidance 的批选查询和 `js,accessibility` 指南检索。已按实际文件恢复原票的规格来源及验证入口，并核对链接文件均存在。 [原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/tasks/03-tree-graph-and-selection.md)
 
 - `batchTaskSelection` 复用与 `folderTasksInScope` 和关系图共用的 `taskFolderScope` 判定。它按任务 ID 去重，保留页面行顺序，并从范围内当前渲染且可组织的任务中取显式勾选。图中范围外直接邻居被排除。模块复用既有的只读、恢复保护、写入在途和状态预览判据，排除留在动画中的已删除行，折叠或刷新使勾选失效时及时清除。主动导航沿用现有退出批选行为。 [共享范围](../../../../../plugins/tasks/src/shared/folders.ts#L24) · [读模型](../../../../../plugins/tasks/src/ui/task-lists.ts#L108) · [模块消费](../../../../../plugins/tasks/src/ui/TasksModule.tsx#L333)
 - 当前工具栏只接收该交集，无需变更命令协议。模块用例确认只勾 T2 时只有它的 ID 和版本进入 `tasks.batch.setStatus`，完成组折叠后再展开也不会恢复失效勾选。服务用例确认单项批更新只改 T2，其他文件逐字节相同。 [命令组装](../../../../../plugins/tasks/src/ui/TaskOrganization.tsx#L217) · [模块用例](../../../../../plugins/tasks/test/tasks-module.test.tsx#L820) · [服务用例](../../../../../plugins/tasks/test/service.test.ts#L719)
@@ -27,7 +27,7 @@
 
 ## 阻碍与接续
 
-本分项无阻碍。原型确认后，从 `TasksModule` 当前的 `folderRows` 和 `GraphBody` 两处传入同一 `folderIds`。列表以 `folderTasksInScope` 提供子树行，关系图继续使用现有 `sceneOf`，批选继续与实际渲染行取交集。分类树、排序入口和卡片按确认后的票据接续。 [列表入口](../../../../../plugins/tasks/src/ui/TasksModule.tsx#L330) · [关系图入口](../../../../../plugins/tasks/src/ui/TaskFolderViews.tsx#L118) · [图读模型](../../../../../plugins/tasks/src/ui/graph-scene.ts#L15) · [原型范围](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/prototype-review.md)
+本分项无阻碍。原型确认后，从 `TasksModule` 当前的 `folderRows` 和 `GraphBody` 两处传入同一 `folderIds`。列表以 `folderTasksInScope` 提供子树行，关系图继续使用现有 `sceneOf`，批选继续与实际渲染行取交集。分类树、排序入口和卡片按确认后的票据接续。 [列表入口](../../../../../plugins/tasks/src/ui/TasksModule.tsx#L330) · [关系图入口](../../../../../plugins/tasks/src/ui/TaskFolderViews.tsx#L118) · [图读模型](../../../../../plugins/tasks/src/ui/graph-scene.ts#L15) · [原型范围](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/prototype-review.md)
 
 ### 未运行的验证
 

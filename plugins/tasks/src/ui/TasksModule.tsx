@@ -23,7 +23,7 @@ import { indexDependencies } from "../shared/dependency-index.js";
 import type { TaskDraft } from "../shared/draft.js";
 import { taskFolderScope } from "../shared/folders.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
-import { COLUMN_WIDTHS, MID_SIDEBAR, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
+import { COLUMN_WIDTHS, MID_SIDEBAR, observeWidth, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
 import { ColumnSeparator } from "./ColumnSeparator.js";
 import { useStoredCollapsed, useStoredFilter, useStoredSidebarHidden } from "./device-prefs.js";
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
@@ -202,13 +202,15 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const width = useElementWidth(workspace, 1280);
   const tier = tierOf(width);
   const { chosen, choose } = useColumnWidths();
+  // 两条分隔轨沿用相同核心尺寸。量外层实际占宽，细指针下叠在栏边的把手不占布局空间。
+  const [trackWidth, setTrackWidth] = useState(0);
   const listedTask = tasks.find((task) => task.id === selectedId);
   // An indexed hit can precede the list refresh. Resolve that identity without waiting on the list cache.
   const requestedId = selectedId === taskRequest?.taskId && !listedTask ? selectedId : null;
   const requested = useCapability<TaskDto>("tasks.read", { id: requestedId }, { enabled: requestedId !== null });
   const selected = listedTask ?? (requestedId && !requested.error ? requested.data : undefined) ?? null;
-  const columns = resolveColumns({ width, sidebarHidden, hasDetail: selected !== null, chosen });
-  const detailWidth = resolveColumns({ width, sidebarHidden, hasDetail: true, chosen }).detail;
+  const columns = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: selected !== null, chosen });
+  const detailWidth = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: true, chosen }).detail;
   const narrow = tier === "narrow";
   const showSidebar = narrow ? navOpen : !sidebarHidden;
   const sidebarWidth = tier === "wide" ? columns.sidebar : MID_SIDEBAR;
@@ -312,6 +314,24 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
 
   const pageTitle = searching ? t.searchTitle : page === "folder" ? (folderId === null ? t.folderRoot : (folders.find(({ id }) => id === folderId)?.name ?? t.folderMissing)) : t.categories[page];
   const activePage = useCallback(() => workspace.current?.querySelector('.tasks-views > [data-layer="active"]'), []);
+  const observeTrack = useCallback(
+    (track: HTMLDivElement | null) => {
+      if (!track) return;
+      const stop = observeWidth(track, setTrackWidth);
+      return () => {
+        stop?.();
+        // 跨过三栏断点时，正在调宽的键盘焦点随可见页面移动。
+        const doc = track.ownerDocument;
+        if (!track.contains(doc.activeElement)) return;
+        queueMicrotask(() => {
+          if (track.isConnected || doc.activeElement !== doc.body) return;
+          const detail = workspace.current?.querySelector<HTMLElement>(".tasks-detail-pane:not([inert]) [data-detail-focus]");
+          (detail ?? activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'))?.focus({ preventScroll: true });
+        });
+      };
+    },
+    [activePage],
+  );
   const pageHeading = useCallback(() => activePage()?.querySelector<HTMLElement>('[data-testid="task-page-title"]'), [activePage]);
   const focusTitle = () => requestAnimationFrame(() => pageHeading()?.focus({ preventScroll: true }));
   const closeNav = () => setNavOpen(false);
@@ -882,6 +902,18 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             {navigation}
           </aside>
         )}
+        {tier === "wide" && showSidebar ? (
+          <ColumnSeparator
+            ref={observeTrack}
+            column="sidebar"
+            label={t.nav.sidebarEdge}
+            controls={navId}
+            value={columns.sidebar}
+            max={columns.sidebarMax}
+            onChange={(value) => choose("sidebar", value)}
+            onReset={() => choose("sidebar", COLUMN_WIDTHS.sidebar.standard)}
+          />
+        ) : null}
         <main className="tasks-main">
           {timeZone.error ? (
             <div className="tasks-time-zone-status">
@@ -912,6 +944,20 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             resolveReturnFocus={resolveReturnFocus}
             testId="task-pane"
             master={<CrossfadeSwitch className="tasks-views" paneClassName="tasks-view" activeKey={viewKey} panes={[{ key: viewKey, node: pageNode }]} />}
+            separator={
+              tier === "wide" && selected ? (
+                <ColumnSeparator
+                  ref={observeTrack}
+                  column="detail"
+                  label={t.nav.detailEdge}
+                  controls={detailId}
+                  value={columns.detail}
+                  max={columns.detailMax}
+                  onChange={(value) => choose("detail", value)}
+                  onReset={() => choose("detail", COLUMN_WIDTHS.detail.standard)}
+                />
+              ) : null
+            }
             detail={
               selected ? (
                 <TaskDetail
@@ -956,30 +1002,6 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             }
           />
         </main>
-        {tier === "wide" && showSidebar ? (
-          <ColumnSeparator
-            column="sidebar"
-            label={t.nav.sidebarEdge}
-            controls={navId}
-            value={columns.sidebar}
-            max={columns.sidebarMax}
-            style={{ insetInlineStart: `calc(var(--tasks-sidebar-width) - 4px)` }}
-            onChange={(value) => choose("sidebar", value)}
-            onReset={() => choose("sidebar", COLUMN_WIDTHS.sidebar.standard)}
-          />
-        ) : null}
-        {tier === "wide" && selected ? (
-          <ColumnSeparator
-            column="detail"
-            label={t.nav.detailEdge}
-            controls={detailId}
-            value={columns.detail}
-            max={columns.detailMax}
-            style={{ insetInlineEnd: `calc(var(--tasks-detail-width) - 4px)` }}
-            onChange={(value) => choose("detail", value)}
-            onReset={() => choose("detail", COLUMN_WIDTHS.detail.standard)}
-          />
-        ) : null}
       </div>
       <EarlyTaskCompletionDialog task={earlyCompletion} zone={zone} onCancel={cancelEarlyCompletion} onConfirm={confirmEarlyCompletion} />
       {filtering ? (

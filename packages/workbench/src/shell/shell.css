@@ -142,10 +142,6 @@
     align-items: center;
     padding-right: 8px;
   }
-  .hu-vault-recent:hover {
-    background: var(--sidebar);
-    border-color: var(--faint);
-  }
   .shell-vault-file-icon {
     width: 38px;
     height: 38px;
@@ -784,29 +780,6 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .shell-nav-bottom {
-    margin-top: auto;
-    padding-top: 22px;
-    flex-shrink: 0;
-  }
-  .shell-nav-bottom > button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    width: 100%;
-    border-radius: 6px;
-    color: var(--muted);
-    font-size: 12px;
-    text-align: left;
-    min-height: 32px;
-  }
-  .shell-nav-bottom > button:hover {
-    background: var(--muted-bg);
-  }
-  .shell-nav-bottom > button > span:nth-child(2) {
-    flex: 1;
-  }
   .shell-module-area,
   .shell-module-row {
     display: flex;
@@ -1032,17 +1005,6 @@
   .shell-card-head .row {
     gap: 5px;
   }
-  .shell-link-button {
-    font-size: 12px;
-    color: var(--muted);
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0;
-  }
-  .shell-link-button:hover {
-    color: var(--text);
-  }
   .hu-field-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1149,17 +1111,6 @@
     gap: 20px;
     min-width: 0;
   }
-  .shell-task-check {
-    height: 15px;
-    min-width: 15px;
-    border: 1.4px solid var(--line);
-    border-radius: 5px;
-    padding: 0;
-  }
-  .shell-task-check:hover {
-    background: var(--success-bg);
-    border-color: var(--success);
-  }
   .shell-task-open {
     text-align: left;
     padding: 0;
@@ -1179,24 +1130,6 @@
     color: var(--faint);
     margin-top: 4px;
   }
-  .shell-recent-note-grid {
-    padding: 0 17px 17px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .shell-recent-note {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    text-align: left;
-    padding: 13px 12px;
-    background: var(--bg);
-    min-width: 0;
-  }
-  .shell-recent-note:hover {
-    background: var(--sidebar);
-    border-color: var(--faint);
-  }
   .shell-note-symbol {
     width: 30px;
     height: 31px;
@@ -1206,29 +1139,6 @@
     place-items: center;
     margin-bottom: 10px;
     color: var(--muted);
-  }
-  .shell-recent-note > strong {
-    font-size: 12px;
-    font-weight: 550;
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .shell-recent-note > p {
-    color: var(--muted);
-    font-size: 12px;
-    margin: 5px 0 14px;
-    line-height: 1.7;
-    height: 34px;
-    overflow: hidden;
-  }
-  .shell-recent-note > div:last-child {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--faint);
   }
   .hu-focus-card .shell-card-head {
     padding-bottom: 8px;
@@ -1298,9 +1208,6 @@
     padding: 11px 18px;
     text-align: left;
   }
-  .shell-inbox-preview:hover {
-    background: var(--sidebar);
-  }
   .shell-inbox-preview > span:nth-child(2) {
     flex: 1;
     min-width: 0;
@@ -1329,41 +1236,6 @@
   .shell-inbox-preview > svg {
     color: var(--faint);
     margin-top: 4px;
-  }
-  .shell-home-inbox .hu-card-footer-link {
-    margin-top: 8px;
-  }
-  .shell-agent-invitation {
-    text-align: left;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: 20px;
-    background: var(--sidebar);
-  }
-  .shell-agent-invitation:hover {
-    border-color: var(--faint);
-  }
-  .shell-agent-invitation-top {
-    display: flex;
-    justify-content: space-between;
-    color: var(--muted);
-    margin-bottom: 20px;
-  }
-  .shell-agent-invitation h3 {
-    font-size: 13px;
-    letter-spacing: -0.2px;
-  }
-  .shell-agent-invitation p {
-    color: var(--muted);
-    font-size: 12px;
-    margin: 7px 0 17px;
-    line-height: 1.8;
-  }
-  .shell-agent-invitation > span {
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
   }
   .shell-home-footnote {
     padding: 25px 0 19px;
@@ -1472,11 +1344,6 @@
     }
   }
   @media (max-width: 900px) {
-    .shell-agent-invitation {
-      display: none;
-    }
-  }
-  @media (max-width: 900px) {
     .shell-status-local {
       display: none;
     }
@@ -1512,12 +1379,6 @@
     }
   }
   @media (max-width: 520px) {
-    .shell-recent-note-grid {
-      gap: 8px;
-      padding: 0 12px 12px;
-    }
-  }
-  @media (max-width: 520px) {
     .shell-card-head {
       padding: 13px 12px;
     }
@@ -1550,50 +1411,6 @@
     font-size: 12px;
     color: var(--muted);
     cursor: pointer;
-  }
-  .shell-knowledge-file-menu {
-    position: fixed;
-    z-index: 80;
-    width: 230px;
-    padding: 5px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 9px;
-    box-shadow: 0 12px 38px color-mix(in srgb, var(--shadow-ink) 9%, transparent);
-    max-height: calc(100dvh - 24px);
-    overflow: auto;
-  }
-  .shell-knowledge-file-menu > button {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: 100%;
-    min-height: 33px;
-    text-align: left;
-    padding: 6px 9px;
-    border-radius: 5px;
-    color: var(--text);
-    font-size: 13px;
-  }
-  .shell-knowledge-file-menu > button:hover {
-    background: var(--muted-bg);
-  }
-  .shell-knowledge-file-menu > button.danger {
-    color: var(--danger-text);
-  }
-  .shell-knowledge-file-menu > button > kbd {
-    margin-left: auto;
-    font-size: 12px;
-    color: var(--faint);
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .shell-knowledge-file-menu > hr {
-    height: 1px;
-    border: 0;
-    background: var(--line);
-    margin: 4px;
   }
   .shell-system-section {
     margin-top: 20px;
@@ -1750,17 +1567,6 @@
     padding-top: 15px;
     margin-top: 20px;
     flex-wrap: wrap;
-  }
-  .shell-gateway-meta button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--muted);
-    padding: 0;
-  }
-  .shell-gateway-meta button:hover {
-    color: var(--text);
   }
   .shell-gateway-meta label {
     font-size: 12px;
@@ -2375,14 +2181,6 @@
     line-height: 1.8;
     padding: 0 8px;
   }
-  .hu-breadcrumb button {
-    padding: 0;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .hu-breadcrumb button:hover {
-    color: var(--text);
-  }
   .hu-module-nav-hidden .shell-system-layout > .hu-resource-pane {
     display: none;
   }
@@ -2491,12 +2289,9 @@
     font-size: var(--fs-meta);
     line-height: 1.65;
   }
-  .hu-breadcrumb,
-  .hu-breadcrumb button {
+  .hu-breadcrumb {
     font-size: 12px;
     line-height: 20px;
-  }
-  .hu-breadcrumb {
     min-width: 0;
     gap: 9px;
   }
@@ -2519,6 +2314,12 @@
     font-size: 12px;
     line-height: 18px;
     background: var(--sidebar);
+  }
+  @media (any-pointer: coarse) {
+    .shell-status-bar {
+      height: auto;
+      padding-block: calc(var(--focus-width) + 2px);
+    }
   }
   .shell-status-local {
     font-size: 12px;
@@ -2559,10 +2360,6 @@
     font-weight: 600;
     gap: 9px;
   }
-  .shell-link-button {
-    font-size: var(--fs-meta);
-    font-weight: 500;
-  }
   .shell-home-grid {
     grid-template-columns: minmax(0, 1fr) minmax(256px, 30%);
     gap: 28px;
@@ -2586,85 +2383,6 @@
   }
   .shell-home-main-column .shell-card-head {
     padding: 4px 0 14px;
-  }
-  .shell-home-main-column .hu-card-footer-link {
-    background: transparent;
-    border: 0;
-    justify-content: flex-start;
-    padding-left: 0;
-    color: var(--muted);
-  }
-  .shell-home-main-column .hu-card-footer-link:hover {
-    color: var(--text);
-  }
-  .shell-task-check {
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    border-color: var(--line-strong);
-    border-radius: 5px;
-  }
-  .shell-recent-note-grid {
-    padding: 0;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 16px;
-    row-gap: 4px;
-  }
-  .shell-recent-note {
-    display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    column-gap: 10px;
-    row-gap: 5px;
-    padding: 12px 8px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background: transparent;
-  }
-  .shell-recent-note:hover {
-    border-color: transparent;
-    background: var(--sidebar);
-  }
-  .shell-recent-note > .shell-note-symbol {
-    grid-row: 1 / 4;
-    grid-column: 1;
-    width: 28px;
-    height: 30px;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    color: var(--muted);
-  }
-  .shell-recent-note > strong {
-    grid-column: 2;
-    font-size: var(--fs-list);
-    font-weight: 500;
-    line-height: 20px;
-  }
-  .shell-recent-note > p {
-    grid-column: 2;
-    margin: 0;
-    height: 36px;
-    font-size: var(--fs-meta);
-    line-height: 18px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-  .shell-recent-note > div:last-child {
-    grid-column: 2;
-    font-size: 12px;
-    line-height: 18px;
-    overflow: hidden;
-  }
-  .shell-recent-note > div:last-child > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .shell-recent-note > div:last-child > span:last-child {
-    flex-shrink: 0;
   }
   .hu-focus-card {
     background: var(--sidebar);
@@ -2693,25 +2411,6 @@
     font-size: var(--fs-list);
     font-weight: 500;
     line-height: 20px;
-  }
-  .shell-agent-invitation {
-    background: transparent;
-    border: 0;
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    padding: 20px 0 0;
-  }
-  .shell-knowledge-file-menu {
-    border-radius: 10px;
-    box-shadow: var(--shadow-popover);
-    padding: 5px;
-    border-color: var(--line);
-    background: var(--panel);
-  }
-  .shell-knowledge-file-menu > button {
-    min-height: 34px;
-    border-radius: 6px;
-    gap: 9px;
   }
   .shell-storage-ownership {
     padding: 24px;
@@ -2762,20 +2461,9 @@
     }
   }
   @media (max-width: 780px) {
-    .shell-recent-note-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-recent-note > p {
-      height: 18px;
-      -webkit-line-clamp: 1;
-    }
-  }
-  @media (max-width: 780px) {
     .shell-status-bar {
       font-size: 12px;
-      padding: 0 10px;
+      padding-inline: 10px;
       overflow-x: auto;
       overflow-y: hidden;
       scrollbar-width: none;

@@ -4,7 +4,7 @@
 - terminal_address — `t2dw`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dw/task02.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dw/report02.md`
-- 原票 — [#24 06](../../../../../.agents/dev/changes/2026-12-05-issue-24-automations-refactor/tasks/06-remaining-consumers.md) 和 [#28 02](../../../../../.agents/dev/changes/2026-12-06-issue-28-homecli-unified-hc-terminal/tasks/02-automations-direct-hc-env-and-approval-simplification.md)
+- 原票 — [#24 06](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/tasks/06-remaining-consumers.md) 和 [#28 02](../../../../dev/archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/tasks/02-automations-direct-hc-env-and-approval-simplification.md)
 - 执行结果 — `done`，普通、无凭据配置子切片交回 Lead，整票验收待 Lead。
 - 检出 — `/home/wta/projects/huhu/.agents/dev/worktree/seven-ux-perf`，分支 `batch/seven-approved-terminal`，基线 `e14852bf` 包含 `8445fb04`。
 - 交付提交 — `469b414b15ed299c849c2e2c17b6468ac6b0b8a3`，提交后工作树干净。

@@ -214,6 +214,64 @@ test("reordering and shrinking keep the focused terminal visible without remount
   expect(document.activeElement).toBe(originalInput);
 });
 
+test("390px 连续向右分栏时内层仍能键盘和拖动调节", async () => {
+  const onResize = vi.fn();
+  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: { kind: "leaf", id: "other", sessionId: null }, second: split("columns") };
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active="original" onResize={onResize} />));
+  vi.spyOn(canvas().querySelector<HTMLElement>(".homecli-workspace-track")!, "offsetWidth", "get").mockReturnValue(44);
+  await act(() => notifyResize());
+  const inner = canvas().querySelectorAll<HTMLElement>('[aria-orientation="vertical"]')[1]!;
+  const terminal = input();
+  expect(Number(inner.getAttribute("aria-valuemin"))).toBeLessThan(50);
+  expect(Number(inner.getAttribute("aria-valuemax"))).toBeGreaterThan(50);
+  await act(() => void inner.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.52);
+  inner.setPointerCapture = vi.fn();
+  inner.hasPointerCapture = () => false;
+  const send = (type: string, clientX: number) =>
+    act(() => {
+      const event = Object.assign(new MouseEvent(type, { bubbles: true, clientX }), { isPrimary: true, pointerId: 4 });
+      inner.dispatchEvent(event);
+    });
+  await send("pointerdown", 250);
+  await send("pointermove", 260);
+  await send("pointerup", 260);
+  expect(onResize).toHaveBeenCalledTimes(2);
+  expect(onResize).toHaveBeenLastCalledWith("split", expect.closeTo(0.5 + 10 / 504, 5));
+  expect(input()).toBe(terminal);
+});
+
+test("分隔轨变宽时两层分栏各自预留空间，保留终端和键盘调节余量", async () => {
+  const onResize = vi.fn();
+  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: split("rows"), second: { kind: "leaf", id: "other", sessionId: null } };
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active="original" onResize={onResize} />));
+  const terminal = input();
+  const vertical = canvas().querySelector<HTMLElement>('[aria-orientation="vertical"]')!;
+  const horizontal = canvas().querySelector<HTMLElement>('[aria-orientation="horizontal"]')!;
+  const right = canvas().querySelector<HTMLElement>('[data-pane-id="other"]')!;
+  const upper = canvas().querySelector<HTMLElement>('[data-pane-id="sibling"]')!;
+  expect([vertical.style.width, horizontal.style.height]).toEqual(["6px", "6px"]);
+  const ruler = canvas().querySelector<HTMLElement>(".homecli-workspace-track")!;
+  const width = vi.spyOn(ruler, "offsetWidth", "get").mockReturnValue(44);
+  horizontal.focus();
+  await act(() => notifyResize());
+  expect(document.activeElement).toBe(horizontal);
+  expect([vertical.style.width, horizontal.style.height]).toEqual(["44px", "44px"]);
+  expect(vertical.style.left).toBe(leaf().style.width);
+  expect(horizontal.style.width).toBe(vertical.style.left);
+  expect(Number.parseFloat(right.style.left)).toBe(Number.parseFloat(vertical.style.left) + 44);
+  expect(horizontal.style.top).toBe(upper.style.height);
+  expect(Number.parseFloat(leaf().style.top)).toBe(Number.parseFloat(horizontal.style.top) + 44);
+  expect(Number.parseFloat(leaf().style.height)).toBeGreaterThanOrEqual(150);
+  await act(() => void horizontal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.52);
+  width.mockReturnValue(6);
+  await act(() => notifyResize());
+  expect([vertical.style.width, horizontal.style.height]).toEqual(["6px", "6px"]);
+  expect(input()).toBe(terminal);
+});
+
 test("retained panes preserve their terminal instance and cannot accept focus while hidden", async () => {
   await render("columns");
   const terminal = input();

@@ -1,0 +1,4 @@
+# 七项批次独立审查返工 history
+外部 Lead 经本机 Herdr Core 收取 t2pj 的回执。共享根 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review 。本终端工作目录 /home/wta/projects/huhu-qa7/.agents/dev/worktree/close-history ，原候选 4dd548fe3。先读根 AGENTS.md 与 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2ph/report01.md 指定项、对应规格。按用户 12 月 12 日决定全 GPT 6.3 Astra xhigh。本票不派发、不启动任何验证/安装/构建，不操作远端，不读取真实凭据。前端先按 zh-modern-web-guidance 运行 search 与 retrieve。只修改获授权范围，保留原验收强度，直接替换，维护单测或 E2E。只用 git commit --only 明确列出自己写的文件，其他人同根工作。禁止全局暂存和清理。无需等待其他人，交独立提交。由 Lead 集中复验。
+负责 P1-01 全部。独占 HomeCLI 与对应共享行和机器控件、scripts 作者检查/夹具和 HomeCLI 专用测试；不动 content-controls.css、分隔条和日期。补独立 E2E homecli-control-ownership.spec.ts，含真实展开、悬停、聚焦、触控尺寸。清查同类残留。
+最终答复即 /home/wta/projects/huhu-qa7/.agents/system/herdr-core/2026-12-12-seven-independent-review/t2pj/report01.md ，由 CLI 保存。列出本票身份、执行结果、提交、验证命令与缺口。

@@ -31,22 +31,6 @@
     border-radius: var(--radius-control);
     background: var(--panel);
   }
-  .inbox-attention > summary {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-block-size: var(--control-h);
-    padding-inline: var(--space-3);
-    border-radius: inherit;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .inbox-attention > summary::-webkit-details-marker {
-    display: none;
-  }
-  .inbox-attention > summary > svg {
-    color: var(--muted);
-  }
   .inbox-attention-notice {
     padding: var(--space-2) var(--space-3);
     border-block-start: 1px solid var(--line);
@@ -366,11 +350,6 @@
     color: var(--muted);
     margin-top: 6px;
     line-height: 1.9;
-  }
-  @media (pointer: coarse) {
-    .inbox-attention > summary {
-      min-block-size: 44px;
-    }
   }
   @container inbox-reader (max-width: 520px) {
     .hu-knowledge-inbox-detail-meta {

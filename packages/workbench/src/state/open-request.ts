@@ -18,7 +18,7 @@ export interface OpenOrigin {
 }
 
 let pending: OpenRequest | null = null;
-const listeners = new Set<() => void>();
+const listeners = new Set<(request: OpenRequest) => void>();
 
 export function requestOpenPath(target: string, literal = false, origin?: OpenOrigin): void {
   const folder = target.endsWith("/");
@@ -31,7 +31,7 @@ export function requestKnowledgeSearch(vaultId: string, query: string): void {
 
 function open(request: OpenRequest): void {
   pending = request;
-  for (const listener of listeners) listener();
+  for (const listener of listeners) listener(request);
 }
 
 export function takeOpenRequest(): OpenRequest | null {
@@ -40,7 +40,7 @@ export function takeOpenRequest(): OpenRequest | null {
   return p;
 }
 
-export function onOpenRequest(fn: () => void): () => void {
+export function onOpenRequest(fn: (request: OpenRequest) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }

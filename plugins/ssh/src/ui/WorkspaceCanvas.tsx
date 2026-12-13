@@ -60,7 +60,13 @@ function boundaries(cells: Cell[], start: "x" | "y", size: "w" | "h"): number[] 
 function tracks(edges: number[], type: "row" | "column"): string {
   return edges
     .slice(1)
-    .map((edge, index) => `minmax(${type === "row" ? "18rem" : "0"}, ${precision(edge - edges[index]!)}fr)`)
+    .map((edge, index) => {
+      const fraction = precision(edge - edges[index]!);
+      // 两个方向都要留出可按比例分配的空间，否则分栏到达最小尺寸时只会改变保存值。
+      const base = type === "row" ? "18rem" : "var(--ssh-split-min, 0px)";
+      const minimum = edges.length > 2 ? `calc(${base} + ${fraction} * var(--ssh-split-travel, 0px))` : type === "row" ? base : "0px";
+      return `minmax(${minimum}, ${fraction}fr)`;
+    })
     .join(" ");
 }
 function edge(edges: number[], point: number): number {
@@ -157,10 +163,13 @@ export function WorkspaceCanvas({
     const horizontal = splitter.axis === "row";
     const first = Math.min(...bounds.map((bound) => (horizontal ? bound.left : bound.top)));
     const last = Math.max(...bounds.map((bound) => (horizontal ? bound.right : bound.bottom)));
-    if (last <= first) return;
+    const handle = event.currentTarget.getBoundingClientRect();
+    const reserved = window.matchMedia?.("(any-pointer: coarse)").matches ? (horizontal ? handle.width : handle.height) : 0;
+    const length = last - first - reserved;
+    if (length <= 0) return;
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
-    splitDrag.current = { id: event.pointerId, tree: layout.tree, revision: layoutRevision, path: splitter.path, origin: horizontal ? event.clientX : event.clientY, start: splitter.percent, next: splitter.percent, length: last - first };
+    splitDrag.current = { id: event.pointerId, tree: layout.tree, revision: layoutRevision, path: splitter.path, origin: horizontal ? event.clientX : event.clientY, start: splitter.percent, next: splitter.percent, length };
   }
 
   function moveSplit(event: PointerEvent<HTMLElement>, axis: Splitter["axis"]) {
@@ -270,7 +279,7 @@ export function WorkspaceCanvas({
             }
           />
         )}
-        <div ref={parent} className="ssh-workspace-grid" style={{ gridTemplateColumns: tracks(x, "column"), gridTemplateRows: tracks(y, "row") }}>
+        <div ref={parent} className="ssh-workspace-grid" data-split={splitters.length > 0 || undefined} style={{ gridTemplateColumns: tracks(x, "column"), gridTemplateRows: tracks(y, "row") }}>
           {panes.map((pane, index) => {
             const { x: left, y: top, w, h } = rects[index]!;
             const style: CSSProperties = { gridColumn: `${edge(x, left)} / ${edge(x, left + w)}`, gridRow: `${edge(y, top)} / ${edge(y, top + h)}` };

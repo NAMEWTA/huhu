@@ -57,7 +57,7 @@
 
 ### 样式守护
 
-`node scripts/check-ui-authors.mjs` 直接执行作者检查，从桌面渲染与 Web 入口追踪脚本和样式，并报告越界位置及共用入口。当前以独立命令执行，根 `pnpm lint` 尚未接入。专业绘图只在登记的文件、绘图库、操作和绘图角色内使用语义绘图色和动效配置。适配层旁的工具栏仍由普通控件提供。 [检查入口](../../../../scripts/check-ui-authors.mjs) · [专业表面登记](../../../../scripts/ui-author-policy.mjs) · [正反夹具](../../../../scripts/ui-author-fixtures.test.mjs)
+`node scripts/check-ui-authors.mjs` 直接执行作者检查，从桌面渲染与 Web 入口追踪脚本和样式，并报告越界位置及共用入口。可单独运行该检查。根 `pnpm lint` 已包含它，CI 通过根 lint 执行。专业绘图只在登记的文件、绘图库、操作和绘图角色内使用语义绘图色和动效配置。适配层旁的工具栏仍由普通控件提供。 [检查入口](../../../../scripts/check-ui-authors.mjs) · [专业表面登记](../../../../scripts/ui-author-policy.mjs) · [正反夹具](../../../../scripts/ui-author-fixtures.test.mjs)
 
 2026-11-23 按 `fc43ceef` 核对 OK 样式守护。桌面构建扫描所有 CSS 资产中的 `vendor.ok-*` 与 `properties.huhu-ok`。A 检查与宿主层的类名交集，B 检查宿主使用但自身缺少 CSS 规则的类名，C 检查选择器是否限定在 `.ok-root`；任一违规均失败。映射文件现在位于 `vendor.ok-host`，纳入检查，取代早期放在 `modules.huhu-ok` 的做法和仅 C 阻断的说明。产物守护与真实浮层视觉验证各有验收证据。 [碰撞守护](../../../../scripts/check-ok-class-collisions.mjs) · [主题映射](../../../../packages/editor/src/rich/token-map.css)
 
@@ -76,3 +76,9 @@
 
 ## 已知债务
 见 `.agents/dev/archive/changes/implemented/feature_2026-11-14-design-system-completion/progress.md`“偏差与未做”：最大的一块顺序耦合规则仍在 `core.css`；小文件多为 `*-etc.css` 混合命名；`card` / `row` / `segmented` / `spin` 与已有 `hu-` 类并存；172 条历史重复选择器已登记；无用规则只有 5 个候选（`.board-card*` 与 `.hu-callout` 的 warning / success / info 变体），未删除；启动页没有进入视觉验证屏幕清单；`pnpm css:purge` 是报告工具，判定“无用”必须再过渲染比对。
+
+## 真实命中与列表布局
+
+粗指针的实际命中区按控件逐一测量。分隔条保留可见细线和独立的操作轨。月历在窄屏保留日期格的操作面积，局部滚动后等待画面提交，再用边缘和中心的实际目标核对命中。焦点、可访问名称、命中面积和颜色职责分别验证。[分隔条](../../../../packages/ui/src/components/AdjustableSeparator.tsx) · [日历用例](../../../../tests/e2e/workflows/ui09-calendar-targets.spec.ts)
+
+长列表用稳定身份保留首尾、焦点、相邻行和在途操作。分组越大，宽度变化时重新布局的离屏行越多。调节分组后须重走三密度的实际滚动、键盘越界、返焦和批选，不能仅以首屏挂载数替代交互结论。[共享分组](../../../../packages/ui/src/components/VirtualRowGroups.tsx) · [长表实测](../../../../tests/e2e/workflows/tasks-long-list.spec.ts)

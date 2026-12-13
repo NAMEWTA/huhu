@@ -480,7 +480,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     if (!focusTarget || !workspaceActive) return;
     const pane = document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(focusTarget)}"]`);
     if (!pane || pane.hidden || pane.closest("[inert], [hidden]")) return;
-    if (pane.ownerDocument.querySelector("dialog.homecli-launch-dialog[open]")) return;
+    if (pane.ownerDocument.querySelector("dialog[data-testid='launch-menu'][open]")) return;
     (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus({ preventScroll: true });
     if (pane.contains(pane.ownerDocument.activeElement)) setFocusTarget(null);
   }, [focusTarget, workspaceActive]);
@@ -494,7 +494,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     // A dismissed dialog can still contain the focused input until React unmounts it.
     const hasOtherFocus = (target: EventTarget | null) => {
       if (!(target instanceof Element) || target === trigger || target === document.body || target === document.documentElement) return false;
-      const dialog = target.closest<HTMLDialogElement>("dialog.homecli-launch-dialog");
+      const dialog = target.closest<HTMLDialogElement>("dialog[data-testid='launch-menu']");
       return !dialog || (dialog.open && !dialog.hasAttribute("data-closing"));
     };
     if (menu || !workspaceActive || pending.navigation !== navigation.current || !trigger.isConnected || trigger.closest("[hidden], [inert]") || hasOtherFocus(document.activeElement)) {

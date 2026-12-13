@@ -1,5 +1,5 @@
 import { AdjustableSeparator } from "@huhu/ui";
-import type { CSSProperties } from "react";
+import type { Ref } from "react";
 import { COLUMN_WIDTHS, KEY_STEP, type Column } from "./columns.js";
 
 /**
@@ -12,7 +12,7 @@ export function ColumnSeparator({
   controls,
   value,
   max,
-  style,
+  ref,
   onChange,
   onReset,
 }: {
@@ -21,12 +21,12 @@ export function ColumnSeparator({
   controls: string;
   value: number;
   max: number;
-  style?: CSSProperties;
+  ref?: Ref<HTMLDivElement>;
   onChange(width: number): void;
   onReset(): void;
 }) {
   return (
-    <div className="tasks-column-edge" style={style}>
+    <div className="tasks-column-edge" ref={ref}>
       <AdjustableSeparator
         variant="edge"
         data-column={column}

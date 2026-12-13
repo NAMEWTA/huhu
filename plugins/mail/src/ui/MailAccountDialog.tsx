@@ -1,4 +1,4 @@
-import { type DialogPresentation, CopyFeedbackButton, Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
+import { DisclosureSummary, type DialogPresentation, CopyFeedbackButton, Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { MailAccountSettings, MailFolder } from "../engine/account-definition.js";
@@ -502,7 +502,7 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                     {credentialField}
                     {form.auth !== "oauth2" && (
                       <details ref={serverDetails} open={form.provider === "custom_imap"}>
-                        <summary>收发服务器</summary>
+                        <DisclosureSummary>收发服务器</DisclosureSummary>
                         <div className="hu-mail-step-server-settings">
                           <ServerFields label="IMAP" endpoint={form.imap} onChange={(imap) => change({ ...form, imap })} />
                           <label className="hu-mail-check">
@@ -520,7 +520,7 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                       </label>
                     )}
                     <details>
-                      <summary>配置指南</summary>
+                      <DisclosureSummary>配置指南</DisclosureSummary>
                       {guide}
                     </details>
                   </div>

@@ -5,7 +5,7 @@ import { NoteIndexDeltaSchema, type HuhuEvent, type NoteIndexDelta, type VaultIn
 export const queryKey = (vaultId: string, capability: string, input: unknown = {}): readonly unknown[] => [vaultId, capability, input];
 
 const ENTITY_CAPS: Record<string, string[]> = {
-  task: ["tasks.", "automations.plans.", "automations.preview"],
+  task: ["tasks.", "automations.plans."],
   "task-folder": ["tasks."],
   "task-run": ["tasks.", "automations.plans."],
   "automation-state": ["automations.plans."],
@@ -26,7 +26,6 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "mcp-source": ["mcp.sources.", "mcp.catalog.", "mcp.diagnostics."],
   ledger: ["ledger."],
   gateway: ["gateway.get", "host.status", "access.keys.list"],
-  "automation-activation": ["automations.activations", "automations.plans."],
   "automation-plan": ["automations.plans.", "automations.terminal.approval.review"],
   "automation-occurrence": ["automations.plans."],
   "mail-ai-settings": ["mail.ai.getSettings"],

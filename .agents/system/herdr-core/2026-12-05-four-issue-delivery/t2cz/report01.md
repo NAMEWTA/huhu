@@ -5,7 +5,7 @@
 - task — `task01.md`，本目录的 [派发单](task01.md)
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/task01.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-05-four-issue-delivery/t2cz/report01.md`
-- 原票 — [01-subtree-scope](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/tasks/01-subtree-scope.md)
+- 原票 — [01-subtree-scope](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/tasks/01-subtree-scope.md)
 - 业务验收报告 — `.agents/dev/changes/2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md`，由 Lead 写入
 - 执行结果 — `done`，待 Lead 验收
 - 工作版本 — `/home/wta/projects/huhu` 的 `main@1a02b18e6fd98f59c9db23369a3e3cb8bea6487c` 与下列未提交改动
@@ -32,10 +32,10 @@
 
 ## 阻碍与接续
 
-无阻碍。#27 03 在 `TasksModule` 用同一份分类快照和任务集合生成 `taskFolderScope`，将其 `folderIds` 交给 `folderTasksInScope` 和 `TaskGraphView` 中的 `sceneOf`，并以列表内的可组织任务为批选候选。归属徽标可使用 `unavailableFolderIds` 配合原始 `folderId`。#27 02 可接手引擎分类文件。[03 实施票](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/tasks/03-tree-graph-and-selection.md)
+无阻碍。#27 03 在 `TasksModule` 用同一份分类快照和任务集合生成 `taskFolderScope`，将其 `folderIds` 交给 `folderTasksInScope` 和 `TaskGraphView` 中的 `sceneOf`，并以列表内的可组织任务为批选候选。归属徽标可使用 `unavailableFolderIds` 配合原始 `folderId`。#27 02 可接手引擎分类文件。[03 实施票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/tasks/03-tree-graph-and-selection.md)
 
 未运行全量单测、E2E、构建、打包、类型检查、Lint、安装包检查、Knip 或桌面与 Web 截图。产品交互验收在分类页面接线之后，由 Lead 按计划运行 `tests/e2e/workflows/tasks-layout.spec.ts` 的「父分类聚合与批选」用例。
 
 ## Lead 验收
 
-Lead 已核对 d9a01b768d39900a8d3eec41c52163010830e805、7 个变更文件与 44 个通过用例。单票已验收。[业务证据](../../../../dev/changes/2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md)
+Lead 已核对 d9a01b768d39900a8d3eec41c52163010830e805、7 个变更文件与 44 个通过用例。单票已验收。[业务证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-27-task-tree-and-detail/evidences/01-subtree-scope.md)

@@ -4,10 +4,10 @@ cd "$(dirname "$0")/../../../.."
 out=$(mktemp -d "${1:?传入已存在的验收输出父目录}/a09.XXXXXXXX")
 export HUHU_A09_ROOT="$(realpath "$out")"
 echo "A09: $HUHU_A09_ROOT"
-changes=.agents/dev/changes
-unzip -qo "$changes/2026-12-05-program-issues-21-24-25/recovery/huhu-previews-f250c3e65322.zip" -d "$out/frozen"
-unzip -qo "$changes/2026-12-07-core-ui-plugin-contract/recovery/aceeaddf9a42.zip" -d "$out/frozen/ui"
-cp -R "$changes/2026-12-06-whole-project-ux-and-apple-motion/prototype" "$out/frozen/ux"
+changes=.agents/dev/archive/changes/implemented
+unzip -qo "$changes/process_2026-12-05-program-issues-21-24-25/recovery/huhu-previews-f250c3e65322.zip" -d "$out/frozen"
+unzip -qo "$changes/architecture_2026-12-07-core-ui-plugin-contract/recovery/aceeaddf9a42.zip" -d "$out/frozen/ui"
+cp -R "$changes/feature_2026-12-06-whole-project-ux-and-apple-motion/prototype" "$out/frozen/ux"
 while read -r dir hash; do
   node .agents/skills/dev-prototype/scripts/fingerprint.mjs "$out/frozen/$dir" --expect "$hash"
 done > "$out/fingerprints.log" <<'HASHES'

@@ -5,7 +5,7 @@
 - task — `task04.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/task04.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/report04.md`
-- 业务验收报告 — [#28 07 分票证据](../../../../dev/changes/2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md)（由 Lead 写入）
+- 业务验收报告 — [#28 07 分票证据](../../../../dev/archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/07-e2e-and-acceptance-suite-rewrite.md)（由 Lead 写入）
 - 执行结果 — done，交回 #28 07 的普通 Linux 终端旅程和零 Go E2E 探针切片。
 
 ## 成果与运行指针

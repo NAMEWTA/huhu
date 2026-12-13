@@ -47,9 +47,34 @@ export function variableNames(value) {
   return [...value.matchAll(/\bvar\(\s*--([\w-]+)/g)].map((match) => match[1]);
 }
 
-export const sharedControlNames = new Set(["EntryInput", "EntryForm", "NewTabIconLink", "Button", "IconButton", "ContentButton", "CompletionButton", "RoundSubmitButton", "AdjustableSeparator", "Select", "Input"]);
+export const sharedControlNames = new Set([
+  "EntryInput",
+  "EntryForm",
+  "NewTabIconLink",
+  "Button",
+  "IconButton",
+  "ContentButton",
+  "CompletionButton",
+  "RoundSubmitButton",
+  "ActionListItem",
+  "DisclosureSummary",
+  "AdjustableSeparator",
+  "Select",
+  "Input",
+]);
+export const rowButtonLayouts = new Set(["item", "history", "disclosure", "preview", "choice"]);
+export const rowContentVariants = new Set(["row", "selectable", "navigation", "preview", "property", "disclosure", "option"]);
+export const interactionProperty = /^(?:cursor|pointer-events|text-decoration|(?:min-|max-)?(?:height|block-size|width|inline-size)|padding|line-height|transform|scale|translate|rotate)(?:-|$)/;
+export function interactionState(node) {
+  if (node.type === "pseudo") return /^:(?:hover|active|focus(?:-within|-visible)?|disabled|enabled|checked|open)$/.test(node.value) || node.nodes.some((selector) => selector.some(interactionState));
+  if (node.type === "attribute" && node.attribute === "open") return true;
+  if (node.type === "attribute" && /^(?:aria|data)-(?:pressed|current|selected|expanded|active|checked|disabled|highlighted|focused|busy)$/.test(node.attribute)) return true;
+  if (node.type === "class" || (node.type === "attribute" && ["class", "data-state"].includes(node.attribute)))
+    return /^(?:is-)?(?:hover|active|pressed|current|selected|expanded|checked|disabled|highlighted|focused|busy)$/.test(node.value);
+  return false;
+}
 export const authoredControls =
-  /^(?:hu-(?:entry-input|entry-form|swipe-row-delete|btn|icon-btn|input|select|field|switch|segmented|dialog|modal|popover|anchored-popover|menu|dropdown|toast|badge|control)(?:-|$)|data-(?:sonner|radix)(?:-|$))/;
+  /^(?:hu-(?:entry-input|entry-form|swipe-row-delete|btn|icon-btn|input|select|field|switch|segmented|dialog|modal|popover|anchored-popover|menu|dropdown|toast|badge|control)(?:-|$)|data-(?:sonner|radix|button-layout|content-variant)(?:-|$))/;
 
 // The replay ledgers enumerate the OK editor implementation and the ORCA PDF rendering substrate.
 // They also record host-owned additions; those entries have no upstream blob.

@@ -108,6 +108,7 @@ test("文件历史把含井号的确切路径交给 Notes 并在返回时保留�
   const view = <VersioningModule section="" onSection={() => {}} onNavigate={onNavigate} />;
   await render(view);
   const row = () => [...container.querySelectorAll<HTMLButtonElement>('[data-testid="history-entry"]')].find((entry) => entry.textContent?.startsWith("旧版"))!;
+  expect(row().getAttribute("data-button-layout")).toBe("history");
   await clickButton(row());
   await click("history-edit-current");
   expect(requestOpenPath).toHaveBeenCalledExactlyOnceWith(path, true);
@@ -142,8 +143,16 @@ test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命�
   data.set("git.log", []);
   await mount();
   await click("versioning-nav-git");
+  const change = (path: string) => container.querySelector<HTMLButtonElement>(`[data-testid="git-change"] button[title="${path}"]`)!;
+  expect(change("alpha.md").getAttribute("aria-pressed")).toBe("true");
+  expect(change("beta.md").getAttribute("data-button-layout")).toBe("item");
+  await clickButton(change("beta.md"));
+  expect(change("alpha.md").getAttribute("aria-pressed")).toBe("false");
+  expect(change("beta.md").getAttribute("aria-pressed")).toBe("true");
+  expect(call).not.toHaveBeenCalled();
   await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "alpha");
   expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(1);
+  expect(change("alpha.md").getAttribute("aria-pressed")).toBe("true");
   let finish!: (result: unknown) => void;
   call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   await clickButton(button("全部暂存"));

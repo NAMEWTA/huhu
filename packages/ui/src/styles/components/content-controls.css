@@ -13,7 +13,7 @@
   text-align: start;
   cursor: pointer;
 }
-:is(.hu-control-content, .hu-control-completion, .hu-control-round-submit):focus-visible {
+:is(.hu-control-content, .hu-control-round-submit):focus-visible {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: 2px;
 }
@@ -90,7 +90,7 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-.hu-control-content[data-content-variant="chip"][data-content-tone="accent"] {
+.hu-control-content[data-content-variant="chip"]:where([data-content-tone="accent"]) {
   min-block-size: 26px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -208,34 +208,54 @@
 .hu-control-round-submit:disabled {
   opacity: 0.5;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .hu-control-content[data-content-variant],
+  .hu-adjustable-separator[data-separator],
   .hu-control-completion,
-  .hu-control-round-submit {
-    min-block-size: var(--control-hit-size);
-  }
+  .hu-control-round-submit,
   [data-control-hit-box] :is(.hu-btn, .hu-icon-btn, .hu-swipe-tab, .hu-master-detail-back),
   button[data-control-hit-box] {
     min-block-size: var(--control-hit-size);
   }
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="link"], [data-content-variant="chip"], [data-content-variant="compact-chip"], [data-content-variant="calendar-day"]),
   [data-control-hit-box] .hu-icon-btn,
   button[data-control-hit-box],
   .hu-control-completion,
   .hu-control-round-submit {
     min-inline-size: var(--control-hit-size);
   }
+
+  /* 保留圆角外观，让按钮自身的四角也可点，命中区不伸入相邻控件。 */
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="chip"], [data-content-variant="calendar-day"]),
+  :is(.hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure], button[data-control-hit-box]) {
+    position: relative;
+  }
+  .hu-control-content:is([data-content-variant="text"], [data-content-variant="chip"], [data-content-variant="calendar-day"])::before,
+  :is(.hu-control-completion, .hu-control-round-submit, .hu-icon-btn[data-disclosure], button[data-control-hit-box])::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+  }
+  :is(.hu-control-content[data-content-variant="chip"][data-content-tone="accent"], .hu-icon-btn[data-disclosure], .hu-icon-btn[data-control-hit-box], .hu-btn[data-control-hit-box])::before {
+    inset: -1px;
+  }
+  .hu-control-content[data-content-variant="calendar-day"]:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
 }
 .hu-adjustable-separator {
   position: relative;
   align-self: stretch;
+  flex: none;
   min-block-size: 24px;
   cursor: col-resize;
-  touch-action: none;
+  touch-action: pan-y pinch-zoom;
   outline: none;
 }
-.hu-adjustable-separator:focus-visible {
+.hu-adjustable-separator[tabindex]:focus-visible,
+button.hu-control-completion:focus-visible {
   outline: var(--focus-width) solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--focus-width));
 }
 
 .hu-control-content[data-content-variant="selectable"] {
@@ -281,9 +301,7 @@
 }
 
 .hu-adjustable-separator[data-separator="divider"] {
-  flex: 0 0 1px;
   z-index: 8;
-  background: var(--line);
 }
 .hu-adjustable-separator::before {
   content: "";
@@ -293,18 +311,40 @@
   inline-size: 2px;
   border-radius: var(--radius-control);
 }
-.hu-adjustable-separator[data-separator="divider"]::before {
-  inset-inline: -3px;
-  inline-size: auto;
+.hu-adjustable-separator[data-separator="pane"] {
+  min-inline-size: var(--pane-separator-size);
 }
 .hu-adjustable-separator[data-separator="pane"]::before {
   background: var(--line);
 }
+@media (any-pointer: coarse) {
+  /* 触屏分隔条独占轨道，细线只负责显示，不向相邻栏扩展命中区。 */
+  .hu-adjustable-separator {
+    min-inline-size: var(--pane-separator-size);
+  }
+  .hu-adjustable-separator::before {
+    background: var(--line);
+  }
+}
+@media not all and (any-pointer: coarse) {
+  .hu-adjustable-separator[data-separator="edge"] {
+    inline-size: 8px;
+    margin-inline: -4px;
+  }
+  .hu-adjustable-separator[data-separator="divider"] {
+    inline-size: 1px;
+    background: var(--line);
+  }
+  .hu-adjustable-separator[data-separator="divider"]::before {
+    inset-inline: -3px;
+    inline-size: auto;
+  }
+  .hu-adjustable-separator[data-separator="divider"]:focus-visible {
+    outline-offset: 2px;
+  }
+}
 .hu-adjustable-separator:is(:hover, :focus-visible, [data-resizing])::before {
   background: var(--accent-strong);
-}
-.hu-adjustable-separator[data-separator="divider"]:focus-visible {
-  outline-offset: 2px;
 }
 .hu-date-box:has(:focus-visible) {
   outline: var(--focus-width) solid var(--focus);
@@ -479,6 +519,36 @@
 
 .hu-resize-handle[data-handle="grid"]:is(:hover, :focus-visible, :active):not([aria-disabled="true"])::before {
   background: var(--accent-strong);
+}
+
+@media (any-pointer: coarse) {
+  /* 专业分栏由画布留出完整轨道。网格手柄从前一格末端移入间隙，交叉处归父分栏。 */
+  .hu-resize-handle[data-handle="grid"][aria-orientation="vertical"] {
+    inline-size: var(--pane-separator-size);
+    transform: translateX(100%);
+  }
+  .hu-resize-handle[data-handle="grid"][aria-orientation="horizontal"] {
+    block-size: var(--pane-separator-size);
+    transform: translateY(100%);
+  }
+  .hu-resize-handle[data-handle="overlay"] {
+    border-radius: 0;
+  }
+  .hu-resize-handle:is([data-handle="overlay"], [data-handle="column"])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    inline-size: 2px;
+    background: var(--line);
+  }
+  .hu-resize-handle[data-handle="overlay"][aria-orientation="horizontal"]::before {
+    inline-size: auto;
+    block-size: 2px;
+  }
+  .hu-resize-handle[data-handle="column"]::before {
+    margin-inline-end: 0;
+  }
 }
 
 .hu-btn[draggable="true"]:not(:disabled, [aria-disabled="true"]) {

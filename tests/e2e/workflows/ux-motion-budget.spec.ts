@@ -27,17 +27,17 @@ async function prepareDesktop(desktop: Awaited<ReturnType<typeof openUxMotionApp
   expect(counts).toEqual({ tasks: uxMotionRecordCount, inbox: uxMotionRecordCount, ledger: uxMotionRecordCount });
 }
 
-async function prepareTheme(desktop: Page, page: Page, mode: (typeof themes)[number], viewport: typeof desktopViewport, pointer: MotionPointer = "mouse") {
+async function prepareTheme(desktop: Page, page: Page, mode: (typeof themes)[number], viewport: typeof desktopViewport, pointer: MotionPointer = "mouse", reduced = false) {
   await call(desktop, "settings.update", { patch: { appearance: { theme: "apple", mode, motion: "system", density: "default", fontSize: 14 } } });
   // On startup the renderer binds the settings stored in this Vault. A raw RPC does not refresh an open workbench.
   await page.reload();
   await engineReady(page);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
   await page.bringToFront();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "apple");
   await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
   await expect.poll(() => page.evaluate(() => ({ width: innerWidth, height: innerHeight }))).toEqual(viewport);
-  await expect(page.locator("html")).toHaveAttribute("data-motion", "full");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", reduced ? "reduced" : "full");
   return page.evaluate(
     (input) => ({
       width: innerWidth,
@@ -63,9 +63,8 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
   const rows = activeList.getByTestId("task-row");
   const detailSelector = '[data-testid="task-detail"]';
   const detail = pane.getByTestId("task-detail");
-  // The stack transition runs on the panes. At desktop widths the actual detail
-  // section owns its own fade, independent of the enclosing flex layout.
-  const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"]';
+  // The title identifies the selected task immediately. Wait for the content fade and pane transition.
+  const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"] [data-testid="detail-content"]';
   const search = page.getByTestId("task-search");
   await search.fill("任务 998");
   await expect(pane.getByTitle("任务 998", { exact: true })).toBeInViewport();
@@ -90,7 +89,7 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
       expect(id).toBeTruthy();
       const selected = `${detailSelector}[data-detail-task-id=${JSON.stringify(id)}]`;
       const writableEditors = `${selected}:has([data-testid="task-body"] .ProseMirror[contenteditable="true"]):has([data-testid="comment-input"] .ProseMirror[contenteditable="true"])`;
-      await record(clickMotion(page, trigger, { label: `task-detail-open-${index}`, feedback: { selector: selected }, settled: { selector: writableEditors }, animations }));
+      await record(clickMotion(page, trigger, { label: `task-detail-open-${index}`, feedback: { selector: `${selected} [data-testid="detail-title"]`, text: titles[index]! }, settled: { selector: writableEditors }, animations }));
       await expect(detail).toHaveAttribute("data-detail-task-id", id!);
       await record(clickMotion(page, detail.getByTestId("detail-close"), { label: `task-detail-close-${index}`, feedback: { selector: selected, absent: true }, animations }));
       await expect(detail).toBeHidden();
@@ -101,7 +100,7 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
 type Desktop = Awaited<ReturnType<typeof openUxMotionApp>>;
 type Journey = (page: Page, evidence: UxMotionEvidence) => Promise<void>;
 
-async function desktopRun(evidence: UxMotionEvidence, desktop: Desktop, journey: Journey) {
+async function desktopRun(evidence: UxMotionEvidence, desktop: Desktop, journey: Journey, reduced: boolean) {
   await prepareDesktop(desktop, evidence);
   const { app, page } = desktop;
   const native = await app.browserWindow(page);
@@ -112,7 +111,7 @@ async function desktopRun(evidence: UxMotionEvidence, desktop: Desktop, journey:
   });
   for (const mode of themes) {
     evidence.start(mode);
-    evidence.metrics.runtime[mode] = await prepareTheme(page, page, mode, desktopViewport);
+    evidence.metrics.runtime[mode] = await prepareTheme(page, page, mode, desktopViewport, "mouse", reduced);
     await journey(page, evidence);
   }
 }
@@ -121,7 +120,7 @@ const desktopJourneys: readonly [string, string, Journey][] = [
   ["electron-baseline", "UX12 Electron baseline · 1,000 tasks open and close detail", sampleTaskDetails],
   [
     "electron-ledger",
-    "UX12 Electron · Ledger dialog, anchored popover and chart drill",
+    "UX12 Electron · Ledger dialog, anchored popover and chart drill, monthly trend period change",
     async (page, evidence) => {
       await sampleLedgerOverlays(page, evidence, "mouse");
       await sampleLedgerChart(page, evidence);
@@ -130,12 +129,14 @@ const desktopJourneys: readonly [string, string, Journey][] = [
   ["electron-task-completion", "UX12 Electron · task completion and five-second departure", sampleTaskCompletion],
   [
     "electron-shell",
-    "UX12 Electron · command palette and drawer interruption",
+    "UX12 Electron · command palette normal open and close, drawer interruption",
     async (page, evidence) => {
-      await samplePalette(page, evidence, "mouse");
+      await samplePalette(page, evidence, "normal");
       await sampleDrawerInterruption(page, evidence, "mouse");
     },
   ],
+  ["electron-palette-reverse", "UX12 Electron · command palette 100ms Escape reversal", (page, evidence) => samplePalette(page, evidence, "reverse")],
+  ["electron-palette-reduced", "UX12 Electron · command palette reduced motion", (page, evidence) => samplePalette(page, evidence, "reduced")],
 ];
 
 for (const [scenario, title, journey] of desktopJourneys) {
@@ -145,7 +146,7 @@ for (const [scenario, title, journey] of desktopJourneys) {
     await evidence.capture(async () => {
       const desktop = await openUxMotionApp();
       try {
-        await desktopRun(evidence, desktop, journey);
+        await desktopRun(evidence, desktop, journey, scenario === "electron-palette-reduced");
       } finally {
         await desktop.close();
       }

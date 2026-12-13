@@ -431,9 +431,9 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
             <ul className="notes-kn-core-list" aria-label="常驻条目">
               {data.items.map((item) => (
                 <li key={item.ref}>
-                  <ContentButton variant="row" title={item.summary && item.summary !== item.title ? item.summary : item.title} onClick={() => select(item.ref)}>
-                    <span className="notes-kn-core-title">{item.title}</span>
-                  </ContentButton>
+                  <Button variant="ghost" layout="item" controlSize="compact" title={item.summary && item.summary !== item.title ? item.summary : item.title} onClick={() => select(item.ref)}>
+                    <span>{item.title}</span>
+                  </Button>
                   <span className="notes-kn-meta">已确认 · {item.rootEvidenceIds.length} 条独立证据</span>
                   {writable && item.contentKind === "memory" && (
                     <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
@@ -456,9 +456,9 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
             <ul className="notes-kn-core-list" aria-label="可晋升的候选">
               {candidates.map((item) => (
                 <li key={item.ref}>
-                  <ContentButton variant="row" title={item.title} onClick={() => select(item.ref)}>
-                    <span className="notes-kn-core-title">{item.title}</span>
-                  </ContentButton>
+                  <Button variant="ghost" layout="item" controlSize="compact" title={item.title} onClick={() => select(item.ref)}>
+                    <span>{item.title}</span>
+                  </Button>
                   <span className="notes-kn-meta">已确认 · 来源可信 · 预算允许</span>
                 </li>
               ))}
@@ -472,4 +472,3 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
     </section>
   );
 }
-import { ContentButton } from "@huhu/ui/controls";

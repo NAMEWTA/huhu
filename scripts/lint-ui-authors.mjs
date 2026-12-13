@@ -1,4 +1,4 @@
-import { authorMessage, sharedControlNames, colorValue, cssProperty, drawingSurfaces, motionProperty, professionalDrawing, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
+import { authorMessage, sharedControlNames, colorValue, cssProperty, drawingSurfaces, interactionProperty, motionProperty, professionalDrawing, variableNames, visualProperty, visualRole } from "./ui-author-policy.mjs";
 
 function stringValues(node) {
   if (!node) return [];
@@ -71,21 +71,22 @@ export default {
           reported.add(key);
           context.report({ node, message: authorMessage(id) });
         }
-        function styleObject(node, runtime, toolbar = false) {
+        function styleObject(node, runtime, surface) {
           if (!node) return;
-          if (node.type === "JSXExpressionContainer" || node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression") return styleObject(node.expression, runtime, toolbar);
+          if (node.type === "JSXExpressionContainer" || node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression") return styleObject(node.expression, runtime, surface);
           if (node.type === "ConditionalExpression") {
-            styleObject(node.consequent, runtime, toolbar);
-            styleObject(node.alternate, runtime, toolbar);
+            styleObject(node.consequent, runtime, surface);
+            styleObject(node.alternate, runtime, surface);
           }
           if (node.type !== "ObjectExpression") return;
           for (const property of node.properties) {
             if (property.type === "SpreadElement") {
-              styleObject(property.argument, runtime, toolbar);
+              styleObject(property.argument, runtime, surface);
               continue;
             }
-            const id = styleBoundary(nameOf(property.key), stringValues(property.value), runtime);
-            if (id) report(property, toolbar && id === "inline-visual" ? "toolbar-outside-chart" : id);
+            const key = nameOf(property.key);
+            const id = surface === "summary" && key && interactionProperty.test(cssProperty(key)) ? "inline-visual" : styleBoundary(key, stringValues(property.value), runtime);
+            if (id) report(property, surface === "toolbar" && id === "inline-visual" ? "toolbar-outside-chart" : id);
           }
         }
         function styleText(node, text) {
@@ -158,7 +159,7 @@ export default {
             else if ((tag === "div" || tag === "span" || tag === "li") && (interactiveRoles.has(role) || node.attributes.some((item) => clickHandlers.test(nameOf(item.name) ?? "")))) report(node.name, "clickable-div");
             const classes = stringValues(attr("className")?.value).flatMap((part) => part.split(/\s+/));
             if (classes.some((value) => /^(?:hu-btn|hu-icon-btn)(?:-|$)/.test(value))) report(attr("className"), "imitated-button");
-            if (!shared && attr("style")) styleObject(attr("style").value, false, Boolean(painter && role === "toolbar"));
+            if (!shared && attr("style")) styleObject(attr("style").value, false, painter && role === "toolbar" ? "toolbar" : tag);
             if (svgDrawables.has(tag)) {
               for (const item of node.attributes) {
                 if (!svgPaint.has(nameOf(item.name))) continue;

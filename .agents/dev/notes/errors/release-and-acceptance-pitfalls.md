@@ -26,3 +26,10 @@
 先固定已经签收的界面与交互作为基线，在同一工作量下比较两个打包版本。阶段二的 Home CLI 在 2,500 条会话中做四次点查，耗时从 86.1 ms 降至 3.83 ms（速度为原来的 22.5 倍）。同一候选在 2k 夹具上的索引就绪时间从 2,144.1 ms 到 2,163.6 ms。整机启动看用户何时能操作，内存看整个进程树，包体看各平台制品的字节数。关系图和动效都属于基线，效率复测还要重放原有操作。[基线决定](../../archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md) · [同候选结算](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)
 
 比 Linux 内存时用同一夹具、新 profile，交错启动两份 `linux-unpacked`，采整个进程树的 PSS。空库曾测得新候选高 13 MiB。把旧包原样复制到另一个目录再交错测，两个相同版本也相差约 11 MiB。遇到这种小差值，先加做同一制品两个副本的对照，再判断是否来自代码。[桌面测量脚本](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/bench/ab-desktop.mjs) · [同包副本对照](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md#三项目标结算)
+
+## 怎样判断一次整体验收是否足够
+
+- 固定源码、驱动、运行构建和包摘要。平台、显示频率、输入设备与是否仿真分开记录。同一台主机中的隔离网络能验证协议和双向写入，不能证明跨物理机器的链路。
+- 在采集基线前先定义输入、业务反馈、显式呈现、过渡结束和延迟退场。早期未埋标记的动作应标不可比。慢帧要核对输入之前的帧起点，按完整区间判定。系统压力同步记录，只能作为相关信息。
+- 保留首次失败的调用、界面和回执。点击后只有超时日志时，后续通过不能说明原故障已经定位。固定包重复验证时先核对运行参数与摘要，按完整场景归档，不把多次尝试相加充作覆盖量。
+- 主检出并行处理其他事项时，先在独立检出整理已提交的工作。合入前核对目标分支、新提交、暂存区和未跟踪文件。用户只授权开发合并时，发布与关单分别按明确指示处理。

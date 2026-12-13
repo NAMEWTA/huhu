@@ -1,5 +1,5 @@
 import { mailSize } from "./MailPresentation.js";
-import { type DialogPresentation, DialogPresence, Banner, Button, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
+import { DisclosureSummary, type DialogPresentation, DialogPresence, Banner, Button, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -514,7 +514,7 @@ export function MailComposer({
           <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
             <legend className="hu-mail-visually-hidden">邮件内容</legend>
             <details className="hu-mail-compose-addresses" open={inline ? undefined : true}>
-              <summary>发件人、收件人和主题</summary>
+              <DisclosureSummary>发件人、收件人和主题</DisclosureSummary>
               <div className="hu-mail-address-fields">
                 <MailField
                   label="发件人"

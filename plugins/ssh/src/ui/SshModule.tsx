@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { DialogPresence, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
+import { DisclosureSummary, DialogPresence, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, IconButton, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import { createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -739,7 +739,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                       断开
                     </Button>
                     <details>
-                      <summary>技术详情</summary>
+                      <DisclosureSummary>技术详情</DisclosureSummary>
                       <code>{attemptId}</code>
                     </details>
                   </div>
@@ -763,7 +763,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                       结束外部终端
                     </Button>
                     <details>
-                      <summary>技术详情</summary>
+                      <DisclosureSummary>技术详情</DisclosureSummary>
                       <code>{id}</code>
                     </details>
                   </div>

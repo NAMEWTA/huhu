@@ -1,6 +1,6 @@
 # 21 / 01 实施派发
 
-本机 t2cx，Lead t2cw。配合本目录 [topic](../topic.md) 和 [manifest](../manifest.tsv)。使用 /home/wta/projects/huhu 现有主检出，起点 1a02b18e。原票 [01-shared-principal-and-contracts](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/01-shared-principal-and-contracts.md)。读取该票、对应 spec.md / plan.md / decisions.md / reuse.md 与原 Issue 快照、根 AGENTS.md、dev-build。核实已有代码后按本票唯一写入范围直接实施并维护对应单测。
+本机 t2cx，Lead t2cw。配合本目录 [topic](../topic.md) 和 [manifest](../manifest.tsv)。使用 /home/wta/projects/huhu 现有主检出，起点 1a02b18e。原票 [01-shared-principal-and-contracts](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/01-shared-principal-and-contracts.md)。读取该票、对应 spec.md / plan.md / decisions.md / reuse.md 与原 Issue 快照、根 AGENTS.md、dev-build。核实已有代码后按本票唯一写入范围直接实施并维护对应单测。
 
 落实完整 #21 01，优先提供 Web Key 的持久主体、用途、Host、bootstrap、15 个路由及正反样例。核对同一个模块及所有保留段、客户端可导入性。只拥有本票共享契约和对应测试。你是本轮 packages/contracts/src/index.ts 唯一写者（仅加本票导出）。其他生产接线分别由 03/04/07 和 #24 接手。
 

@@ -81,7 +81,17 @@ test("E02 活动档案标签 → 档案树；文件标签 → 文件树；展开
     await page.getByTestId("notes-open-archives").click();
     await expect(page.getByTestId("archives-sidebar")).toBeVisible();
     await expect(page.getByTestId("notes-explorer-tree")).toHaveCount(0);
-    await page.getByTestId("archives-tree-toggle").first().click();
+    const toggle = page.getByTestId("archives-tree-toggle").first();
+    await expect(toggle).toHaveAccessibleName("展开 通讯录");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveAccessibleName("折叠 通讯录");
+    await expect(page.getByTestId("archives-tree-record")).toHaveCount(2);
+    await toggle.press("Space");
+    await expect(page.getByTestId("archives-tree-record")).toHaveCount(0);
+    await toggle.press("Enter");
+    await expect(page.getByTestId("archives-home")).toBeVisible();
     await expect(page.getByTestId("archives-tree-record")).toHaveCount(2);
 
     // 回到文件标签：文件树恢复且“资料”仍展开
@@ -262,7 +272,15 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
     const disk = () => readFileSync(file, "utf8");
     expect(disk()).not.toContain("两种编辑都保留");
     expect(disk()).not.toContain("999");
+    // 字段写入磁盘后，会话仍需通过 notes.read 读回合并版本才会解除未保存状态。
+    const merged = page.waitForResponse(async (response) => {
+      if (!response.url().endsWith("/api/v1/call") || response.request().method() !== "POST" || !response.ok()) return false;
+      if (response.request().postDataJSON()?.capability !== "notes.read") return false;
+      const body = await response.text();
+      return body.includes("999") && body.includes("两种编辑都保留");
+    });
     releaseSave.resolve();
+    await merged;
     await expect.poll(disk).toContain("999");
     await expect.poll(disk).toContain("两种编辑都保留");
 

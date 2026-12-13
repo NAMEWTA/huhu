@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`。从 `82cea674dcd6610289c0244a36ea12d57cb128f9` 开始，验证在同一共享检出串行执行，复核时 HEAD 为 `d9a01b768d39900a8d3eec41c52163010830e805`。本次改动待 Lead 保存提交。 [原票](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/tasks/01-manifest-default-contract.md)
+工作目录为 `/home/wta/projects/huhu`。从 `82cea674dcd6610289c0244a36ea12d57cb128f9` 开始，验证在同一共享检出串行执行，复核时 HEAD 为 `d9a01b768d39900a8d3eec41c52163010830e805`。本次改动待 Lead 保存提交。 [原票](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/tasks/01-manifest-default-contract.md)
 
 - `PluginManifestSchema` 保留可选的 `defaultEnabled` 布尔字面值和字段省略，拒绝字符串、数字及 `null`。内置与外部用同一解析入口，字段诊断指向 `defaultEnabled`。 [plugin-manifest.ts](../../../../../packages/contracts/src/plugin-manifest.ts)
 - `desiredEnabled(manifest, selection)` 统一计算当前 Vault 的期望值。显式选择优先，清单省略时跟随默认得到关闭。共享 `PluginStatus` 给出期望、来源和实际运行态。共享诊断以 `PluginDiagnosticReasonCodeSchema` 提供八项，`PluginReasonCodeSchema` 补上 `awaiting-activation` 和 `cleanup-unconfirmed`。已核对 DeepSeek Harness 固定提交的实际方法区分持久选择与运行结果。本次沿用 Huhu 的 Vault 选择类型。 [plugin-status.ts](../../../../../packages/contracts/src/plugin-status.ts) · [主入口](../../../../../packages/contracts/src/index.ts) · [固定源码](https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/boot/plugin-manager/src/index.ts#L969-L985)
@@ -26,7 +26,7 @@
 
 ## 阻碍与接续
 
-K2 待 Lead 转达用户确认。待确认范围为十个实际清单 `plugins/{tasks,notes,automations,inbox,ledger,mail,safe,homecli,ssh,versioning}/huhu-plugin.json`、`packages/kernel/src/mcp-sources/index.ts` 的内联 `mcp` 清单，以及 P03 加载十一项实际声明逐 ID 比对的断言和逐项理由。作者最小样例的解析证据已交付。 [D02 和 K2](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/decisions.md#d02-11-个内置插件的-defaultenabled-矩阵)
+K2 待 Lead 转达用户确认。待确认范围为十个实际清单 `plugins/{tasks,notes,automations,inbox,ledger,mail,safe,homecli,ssh,versioning}/huhu-plugin.json`、`packages/kernel/src/mcp-sources/index.ts` 的内联 `mcp` 清单，以及 P03 加载十一项实际声明逐 ID 比对的断言和逐项理由。作者最小样例的解析证据已交付。 [D02 和 K2](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/decisions.md#d02-11-个内置插件的-defaultenabled-矩阵)
 
 ### 未运行的验证
 
@@ -35,4 +35,4 @@ P02 的实际安装拒绝、安装后损坏包的扫描诊断和入口零执行�
 ## Lead 验收
 
 
-Lead 已核对提交 8edc33d4631e62c8af10a0fdc22a87e04ee283a6 与 33 项定向用例。本次派发验收通过，业务 01 的 K2/P03 待决。[分项结果](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/01-manifest-default-contract.md)
+Lead 已核对提交 8edc33d4631e62c8af10a0fdc22a87e04ee283a6 与 33 项定向用例。本次派发验收通过，业务 01 的 K2/P03 待决。[分项结果](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/01-manifest-default-contract.md)

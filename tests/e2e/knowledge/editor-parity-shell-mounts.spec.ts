@@ -113,8 +113,18 @@ test("YAML 标签筛选列出匹配笔记并能跳转", async () => {
     await expect(rows.getByTestId("note-item")).toHaveCount(1);
     await expect(rows).toContainText("project/child");
     const target = rows.getByTestId("note-item").filter({ hasText: "标签目标" });
+    await target.click({ button: "right" });
+    const menu = page.getByRole("menu", { name: "文件操作菜单", exact: true });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(target).toBeFocused();
     await target.press("Enter");
     await expect(editor(page)).toContainText("YAML 标签命中");
+    await tag.hover();
+    await expect(target).toHaveAttribute("aria-current", "true");
+    await expect(target).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(target.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   } finally {
     await close();
   }

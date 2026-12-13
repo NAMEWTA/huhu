@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录为 `/home/wta/projects/huhu`。验证基于 `main@1a02b18e6fd98f59c9db23369a3e3cb8bea6487c` 及下列未提交文件。原票见 [01 共享主体与入口契约](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/tasks/01-shared-principal-and-contracts.md)。
+工作目录为 `/home/wta/projects/huhu`。验证基于 `main@1a02b18e6fd98f59c9db23369a3e3cb8bea6487c` 及下列未提交文件。原票见 [01 共享主体与入口契约](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/tasks/01-shared-principal-and-contracts.md)。
 
 - `stablePrincipal(caller, subject)` 将认证生成的 `web:<sessionId>` 与 Web Key ID 归一化为 `["web", webKeyId]`。其余 caller 原样保留，调用方以物理 `vaultInstance` 为外层域。会话 A/B 原 caller 各自独立。 [capability.ts](../../../../../packages/contracts/src/capability.ts)
 - 访问 Key 创建输入、创建结果和列表元数据均要求 `purpose` 为 `web` 或 `tool`。创建结果为 `{ id, purpose, token }`，列表元数据为 `{ id, name, purpose, createdAt }`。Host 配置使用 IPv4 或不带方括号的 IPv6。端口 0 由系统分配，其余端口复用浏览器禁用端口表。可选 `publicOrigin` 接受 HTTP(S) 根 URL 和可选尾斜线，来源比较使用 `URL.origin`。公开反代的 HTTPS 部署及 OAuth 条件由消费票实现。 [public-host.ts](../../../../../packages/contracts/src/public-host.ts)
@@ -32,4 +32,4 @@
 ## Lead 验收
 
 
-Lead 已核对提交 82cea674dcd6610289c0244a36ea12d57cb128f9、五个文件与 67 个通过用例。单票已验收。[业务证据](../../../../dev/changes/2026-12-05-issue-21-web-h5-unified-host/evidences/01-shared-principal-and-contracts.md)
+Lead 已核对提交 82cea674dcd6610289c0244a36ea12d57cb128f9、五个文件与 67 个通过用例。单票已验收。[业务证据](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-21-web-h5-unified-host/evidences/01-shared-principal-and-contracts.md)

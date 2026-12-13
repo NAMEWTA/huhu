@@ -5,7 +5,7 @@
 - task — `task02.md`
 - 任务文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/task02.md`
 - 回执文件 — `/home/wta/projects/huhu/.agents/system/herdr-core/2026-12-10-seven-change-release/t2dx/report02.md`
-- 业务验收报告 — [#28 03 分票证据](../../../../dev/changes/2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/03-homecli-workbench-ui-convergence.md)（由 Lead 验收时写入）
+- 业务验收报告 — [#28 03 分票证据](../../../../dev/archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/03-homecli-workbench-ui-convergence.md)（由 Lead 验收时写入）
 - 执行结果 — done，仅交回 #28 03 的桌面普通环境切片。
 
 ## 成果与运行指针

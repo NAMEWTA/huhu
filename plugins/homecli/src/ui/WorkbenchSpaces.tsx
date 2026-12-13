@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { controlMotion, Button, EmptyState, Hint, IconButton } from "@huhu/ui";
+import { controlMotion, Button, DisclosureSummary, EmptyState, Hint, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useState } from "react";
@@ -389,7 +389,7 @@ export function WorkbenchSpaces({
                   {!spaces.length && <EmptyState variant="compact" icon={Inbox} title="暂无 Space" />}
                   {tucked.length ? (
                     <details className="homecli-hidden-spaces">
-                      <summary>已隐藏 {tucked.length}</summary>
+                      <DisclosureSummary>已隐藏 {tucked.length}</DisclosureSummary>
                       {tucked.map((row) => (
                         <Button key={row.id} variant="ghost" disabled={!writable} onClick={() => actions.visibility(row, false)}>
                           <SpaceMark slot={row.colorSlot} />

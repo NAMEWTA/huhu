@@ -3,7 +3,7 @@
 - 终端 — t2d6
 - 派发 — [task02.md](task02.md)
 - 结果 — done，待 Lead 验收和提交
-- 业务验收记录由 Lead 更新。[03 验收记录](../../../../dev/changes/2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)
+- 业务验收记录由 Lead 更新。[03 验收记录](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-25-plugin-default-enabled/evidences/03-management-projection-and-dependencies.md)
 
 ## 交付
 

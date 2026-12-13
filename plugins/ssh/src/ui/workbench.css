@@ -419,11 +419,6 @@
     min-inline-size: 0;
   }
 
-  .ssh-progress-log > summary {
-    cursor: pointer;
-    font-weight: 600;
-  }
-
   .ssh-connection-log {
     padding-inline-start: 1.5rem;
   }
@@ -513,7 +508,7 @@
 
   .ssh-terminal-grid[data-count="2"][data-direction="right"][data-maximized="false"],
   .ssh-terminal-grid:is([data-count="3"], [data-count="4"])[data-maximized="false"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(var(--ssh-terminal-min, 0px), 1fr));
   }
 
   .ssh-terminal-grid[data-count="3"][data-direction="right"][data-maximized="false"] .ssh-terminal-pane:first-child {
@@ -525,7 +520,7 @@
   }
 
   .ssh-terminal-grid:is([data-count="5"], [data-count="6"])[data-maximized="false"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(var(--ssh-terminal-min, 0px), 1fr));
   }
 
   .ssh-terminal-pane:not([hidden]) {
@@ -600,6 +595,23 @@
     display: grid;
     inset: 0 auto 0 -4px;
     inline-size: 8px;
+  }
+  @media (any-pointer: coarse) {
+    .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
+      column-gap: var(--pane-separator-size);
+    }
+
+    .ssh-connection-workspace[data-panel="true"] .ssh-terminal-grid {
+      --ssh-terminal-min: 16rem;
+      grid-auto-columns: minmax(var(--ssh-terminal-min), 1fr);
+      overflow: auto;
+    }
+
+    .ssh-session-panel > .ssh-workspace-file-resizer {
+      /* 从面板内边缘跨过 1px 边框，恰好占满与终端之间的间隙。 */
+      inset-inline: auto calc(100% + 1px);
+      inline-size: var(--pane-separator-size);
+    }
   }
   .ssh-panel-heading,
   .ssh-panel-footer {

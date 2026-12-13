@@ -86,6 +86,17 @@
   .homecli-workspace-surface {
     position: relative;
   }
+  .homecli-workspace-track {
+    position: absolute;
+    visibility: hidden;
+    inline-size: 6px;
+    block-size: 0;
+  }
+  @media (any-pointer: coarse) {
+    .homecli-workspace-track {
+      inline-size: var(--pane-separator-size);
+    }
+  }
   .homecli-workspace-leaf {
     position: absolute;
     display: flex;
@@ -304,29 +315,13 @@
     padding: 0;
     list-style: none;
   }
-  .homecli-history-list-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content;
-    align-items: center;
-    border-block-end: 1px solid var(--line);
-    padding-inline-end: var(--space-1);
-  }
-  .homecli-history-list-row:is(:hover, :focus-within, :has([aria-expanded="true"])) {
-    background: var(--muted-bg);
-  }
   .homecli-history-tail {
-    display: grid;
-    grid-template-columns: auto var(--control-compact-h);
-    place-items: center;
+    display: flex;
+    align-items: center;
     gap: var(--space-1);
     color: var(--muted);
     font-size: var(--fs-meta);
     font-variant-numeric: tabular-nums;
-  }
-  @media (pointer: coarse) {
-    .homecli-history-tail {
-      grid-template-columns: auto var(--control-hit-size);
-    }
   }
   .homecli-history-preview {
     display: grid;

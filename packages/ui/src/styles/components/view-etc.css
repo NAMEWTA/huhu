@@ -175,7 +175,7 @@
   font-weight: 600;
 }
 
-.hu-date-navigation .hu-date-icon {
+:where(.hu-date-navigation) .hu-date-icon {
   inline-size: 28px;
   min-block-size: 28px;
 }
@@ -288,11 +288,6 @@
   padding-block-start: var(--space-2);
 }
 
-.hu-date-actions > button {
-  min-block-size: var(--control-h);
-  border-radius: var(--radius-control);
-}
-
 .hu-date-occurrences {
   display: flex;
   flex-wrap: wrap;
@@ -376,6 +371,79 @@
 .hu-month-calendar > .hu-btn {
   justify-self: start;
 }
+
+@media (any-pointer: coarse) {
+  .hu-date-segments {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+  .hu-date-segment:not([data-segment="literal"]) {
+    min-inline-size: var(--control-hit-size);
+    line-height: max(1.5em, var(--control-hit-size));
+    border-radius: 0;
+  }
+  .hu-date-month-picker,
+  .hu-date-month-picker option,
+  .hu-date-occurrences > label {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
+  }
+
+  /* 七列共用同一尺寸下限。抽屉、侧栏或浮层不足一周宽时，只有日期和星期一起滚动。 */
+  .hu-month-calendar,
+  .hu-date-popup {
+    --calendar-week-size: calc(7 * var(--control-hit-size));
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hu-month-calendar {
+    padding-inline: clamp(0px, (100% - var(--calendar-week-size)) / 2, var(--space-2));
+  }
+  .hu-month-calendar > header strong,
+  .hu-date-grid th,
+  .hu-date-navigation h2 {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .hu-date-calendar,
+  .hu-date-months > section {
+    inline-size: var(--calendar-week-size);
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .hu-date-months {
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+  .hu-calendar-scroll {
+    min-inline-size: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+  .hu-calendar-scroll > table {
+    min-inline-size: var(--calendar-week-size);
+    border-spacing: 0;
+  }
+  .hu-month-calendar td button,
+  .hu-date-day {
+    min-inline-size: var(--control-hit-size);
+    min-block-size: var(--control-hit-size);
+  }
+  .hu-month-calendar td button::before,
+  .hu-date-day::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .hu-month-calendar td button::before {
+    inset: -1px;
+  }
+  .hu-month-calendar td button:focus-visible,
+  .hu-date-day:focus-visible {
+    outline-offset: calc(-1 * var(--focus-width));
+  }
+}
+
 .hu-select {
   min-inline-size: 0;
   max-inline-size: 100%;

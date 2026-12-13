@@ -76,6 +76,6 @@ export function CaptureForm({ onCapture, onCancel, pending }: { onCapture(body: 
 
 ## 提交前检查
 
-在源码根执行 `node scripts/check-ui-authors.mjs`。检查从桌面渲染进程和 Web 工作台入口追踪可达的脚本与样式。它遇到违规会返回非零，并输出文件、行列、规则及替代写法。该入口目前单独运行，根 `pnpm lint` 尚未接入。
+在源码根执行 `node scripts/check-ui-authors.mjs`。检查从桌面渲染进程和 Web 工作台入口追踪可达的脚本与样式。它遇到违规会返回非零，并输出文件、行列、规则及替代写法。可单独运行该检查。根 `pnpm lint` 已包含它，CI 通过根 lint 执行。
 
 在插件的 `test/` 下覆盖变更的业务行为，按根 `AGENTS.md` 定向运行具体测试文件。在实际入口核对清单、能力和界面能一起启用，停用后命令、视图和事件订阅均撤下。首页卡片还要核对能添加到看板，桌面与 Web 共享的行为分别从两个入口验证。

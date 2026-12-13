@@ -1,6 +1,6 @@
 # 24 / 01 实施派发
 
-本机 t2cy，Lead t2cw。配合本目录 [topic](../topic.md) 和 [manifest](../manifest.tsv)。使用 /home/wta/projects/huhu 现有主检出，起点 1a02b18e。原票 [01-contracts-policy-engine](../../../../dev/changes/2026-12-05-issue-24-automations-refactor/tasks/01-contracts-policy-engine.md)。读取该票、对应 spec.md / plan.md / decisions.md / reuse.md 与原 Issue 快照、根 AGENTS.md、dev-build。核实已有代码后按本票唯一写入范围直接实施并维护对应单测。
+本机 t2cy，Lead t2cw。配合本目录 [topic](../topic.md) 和 [manifest](../manifest.tsv)。使用 /home/wta/projects/huhu 现有主检出，起点 1a02b18e。原票 [01-contracts-policy-engine](../../../../dev/archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/tasks/01-contracts-policy-engine.md)。读取该票、对应 spec.md / plan.md / decisions.md / reuse.md 与原 Issue 快照、根 AGENTS.md、dev-build。核实已有代码后按本票唯一写入范围直接实施并维护对应单测。
 
 落实完整 #24 01，交付通用计划、动作、发生、效果、策略与写入校验、虚拟动作样本、字段级失败及权限测试。只写 automation-plan.ts 系列契约、新 policy.ts、对应同目录文件和测试。现有 packages/contracts/src/index.ts 已 export * from automation-plan，请通过该文件导出本票入口。旧生产消费者切换在后续专票，留意 D14。D03/D10 未决不能阻塞本票，纯契约与策略不选存储、不实施界面。
 
