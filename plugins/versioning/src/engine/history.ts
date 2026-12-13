@@ -180,7 +180,7 @@ export class FileHistory {
   async timeline(rel: string): Promise<HistoryEntry[]> {
     const p = normalizeRelPath(rel);
     const governed = this.resolveManaged(p);
-    if (governed) return governed.id && !governed.blocked ? this.managed.timeline(governed.id) : [];
+    if (governed) return governed.id && !governed.blocked ? this.managed.timeline(governed.id, (bytes) => this.canRecord(p, bytes)) : [];
     if (this.forgottenPaths.has(p)) return [];
     return this.shadowTimeline(p);
   }
@@ -227,7 +227,9 @@ export class FileHistory {
     const governed = this.resolveManaged(entry.path);
     if (governed) {
       if (!governed.id || governed.blocked) throw errors.notFound("该版本不存在");
-      return this.managed.read(governed.id, entry.id);
+      const text = this.managed.read(governed.id, entry.id);
+      if (!this.canRecord(entry.path, Buffer.from(text))) throw errors.notFound("该版本不存在");
+      return text;
     }
     if (this.forgottenPaths.has(entry.path)) throw errors.notFound("该版本不存在");
     // id 必须是完整提交哈希：以 -- 开头的值会被 git 当成选项（可写任意文件）

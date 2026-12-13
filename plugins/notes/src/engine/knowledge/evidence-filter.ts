@@ -10,15 +10,17 @@ const recalled = /^\s*(?:\[CONTEXT (?:COMPACTION|SUMMARY)\]|<!--\s*knowledge:)/i
 export function inspectEvidence(text: string, role: "user" | "assistant" | "tool" = "user", enforceLimit = true) {
   if (enforceLimit && Buffer.byteLength(text) > maxEvidenceBytes) return { text: "", reason: "oversized" as const };
   const normalized = text.normalize("NFKC");
-  if (/[\p{Cf}\p{Cs}]|[^\P{Cc}\t\n\r]/u.test(normalized) || /<\s*\/?\s*(?:system|assistant|developer|tool|user)(?:\s[^>]{0,128})?>|<\|(?:im_start|im_end|system|assistant|developer|tool|user)\|>/iu.test(normalized))
-    return { text: "", reason: "quarantined-instruction" as const };
-  if (recalled.test(normalized)) return { text: "", reason: "recall-echo" as const };
-  if (hostile.test(normalized)) return { text: "", reason: "quarantined-instruction" as const };
+  for (const candidate of new Set([text, normalized])) {
+    if (/[\p{Cf}\p{Cs}]|[^\P{Cc}\t\n\r]/u.test(candidate) || /<\s*\/?\s*(?:system(?:[-_]reminder)?|assistant|developer|tool|user)(?=[\s/>])|<\|(?:im_start|im_end|system|assistant|developer|tool|user)\|>/iu.test(candidate))
+      return { text: "", reason: "quarantined-instruction" as const };
+    if (recalled.test(candidate)) return { text: "", reason: "recall-echo" as const };
+    if (hostile.test(candidate)) return { text: "", reason: "quarantined-instruction" as const };
+  }
   const clean = normalized.replace(credentials, "[已遮盖]");
-  const redacted = clean !== normalized;
-  const original = redacted ? text.replace(credentials, "[已遮盖]") : text;
+  const original = text.replace(credentials, "[已遮盖]");
+  const redacted = clean !== normalized || original !== text;
   const remaining = redacted ? original.normalize("NFKC") : original;
-  const safe = redacted && remaining !== clean ? clean : original;
+  const safe = clean !== normalized && remaining !== clean ? clean : original;
   return {
     text: role === "tool" ? safe.slice(0, maxToolChars) : safe,
     reason: redacted ? ("redacted" as const) : role === "tool" && safe.length > maxToolChars ? ("truncated" as const) : undefined,

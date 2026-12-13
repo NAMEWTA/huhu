@@ -249,7 +249,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       exposable: true,
       defaultExposed: false,
       handler: (c, i) => {
-        const r = index.query(i.query, { limit: i.limit, ...(i.kind ? { kind: i.kind } : {}), ...(c.knowledge?.deniesBulk && { allow: c.knowledge.allowPath }) });
+        const r = index.query(i.query, { limit: i.limit, ...(i.kind ? { kind: i.kind } : {}), ...(c.knowledge?.filterSearch && { allow: c.knowledge.allowPath }) });
         return { ...r, hits: r.hits.map((h) => ({ ...h, archive: h.path.startsWith("Archives/") })) }; // 档案是普通笔记，另加标记供命令面板分组
       },
     }),

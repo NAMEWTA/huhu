@@ -1,14 +1,12 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { KnowledgeAccessResource, KnowledgePolicy, KnowledgePurpose, KnowledgeRef, decodeKnowledgeRef, errors, type KnowledgeSource, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
+import { KnowledgePolicy, KnowledgePurpose, errors, type KnowledgeSource, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
 import { normalizeRelPath, protectedKindOf, resolveReadableAsset, type VaultFiles } from "@huhu/vault";
-import { z } from "zod";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
 export const knowledgePolicyPath = `${KNOWLEDGE_DIR}/governance/policy.json`;
 export const initialKnowledgePolicy = { revision: "r0", grants: [], vaultRules: [], policyEpoch: 0, deletionEpoch: 0 } satisfies ReturnType<typeof KnowledgePolicy.parse>;
-const memoryProvenance = z.object({ sourceRefs: z.array(KnowledgeRef) });
 
 export function vaultPurposeRules(view: KnowledgeSnapshot): KnowledgeVaultPurposeRule[] {
   const file = view.read(knowledgePolicyPath);
@@ -90,23 +88,4 @@ export function vaultPurposeResolver(view: KnowledgeSnapshot, files: VaultFiles)
       return { ...source, locator, scope: matching.find((rule) => rule.scope !== undefined)?.scope ?? source.scope, permissions, admittedHash };
     },
   };
-}
-
-export function memoryVaultPurposes(view: KnowledgeSnapshot, policy: ReturnType<typeof vaultPurposeResolver>, sources: ReadonlyMap<string, KnowledgeSource>, memoryId: string) {
-  const record = view.read(`${KNOWLEDGE_DIR}/records/memory/${memoryId}.json`);
-  const refs = record ? memoryProvenance.parse(JSON.parse(record.bytes.toString("utf8"))).sourceRefs : [];
-  const proofs = refs
-    .flatMap<{ id: string; revision?: string | undefined }>((ref) => {
-      const { id, revision, kind } = decodeKnowledgeRef(ref);
-      if (kind !== "wiki") return [{ id, revision }];
-      const page = view.read(`${KNOWLEDGE_DIR}/governance/resources/${id}.json`);
-      const resource = page && KnowledgeAccessResource.parse(JSON.parse(page.bytes.toString("utf8")));
-      return resource?.wiki?.sources.map((source) => ({ id: source.id, revision: undefined })) ?? [];
-    })
-    .flatMap(({ id, revision }) => {
-      const source = sources.get(id);
-      if (source?.locator.kind !== "vault" || !policy.covers(source.locator.path)) return [];
-      return [{ current: (!revision || source.sourceRevision === revision) && policy.current(source), permissions: source.permissions }];
-    });
-  return (purpose: (typeof KnowledgePurpose.options)[number]) => proofs.every((proof) => proof.current && proof.permissions[purpose] === true);
 }

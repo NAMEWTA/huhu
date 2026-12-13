@@ -181,6 +181,12 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
     const moved = path.join(trash, path.basename(rel));
     success(await call("notes.delete", { path: rel }));
     expect(existsSync(moved)).toBe(true);
+    expect(await call("knowledge.read", { ref: before.ref })).toMatchObject({ ok: false });
+    expect(await call("memory.timeline", { ref: before.ref })).toMatchObject({ ok: false });
+    const preview = await k("memory.forget", { mode: "preview", ref: before.ref });
+    expect(preview).toMatchObject({ mode: "preview", ref: before.ref });
+    expect(JSON.stringify(preview)).not.toContain(statement);
+    expect(await call("memory.forget", { mode: "apply", ref: before.ref, expectedRevision: "r999" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     const pending = call("notes.delete", { path: unrelated });
     await enteredTrash.promise;
     const forgotten = await k("memory.forget", { mode: "apply", ref: before.ref, expectedRevision: before.revision });
@@ -195,6 +201,12 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
     expect(await call("notes.read", { path: rel })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await call("knowledge.read", { ref: before.ref })).toMatchObject({ ok: false });
     expect((await k("knowledge.search", { view: "auto", query: statement })).hits).toHaveLength(0);
+    const copy = "Restored copy.md";
+    writeFileSync(path.join(vault, copy), readFileSync(path.join(vault, rel)));
+    engine.index.refreshPaths([copy]);
+    expect(await call("notes.read", { path: copy })).toMatchObject({ ok: false });
+    expect((await k("knowledge.search", { view: "raw", query: statement })).hits).toHaveLength(0);
+    expect(await call("memory.forget", { mode: "preview", ref: before.ref })).toMatchObject({ ok: false });
     await expect.poll(() => call("notes.read", { path: unrelated })).toMatchObject({ ok: true, data: { text: original } });
   } finally {
     finishTrash.resolve();

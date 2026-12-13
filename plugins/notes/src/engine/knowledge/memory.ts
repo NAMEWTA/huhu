@@ -194,7 +194,8 @@ export class KnowledgeMemory {
       this.validateSources(ctx, old.sourceRefs, view);
     }
     const { contentHash: _hash, ...recorded } = old;
-    const row: MemoryRecord = { ...recorded, path, statement, revision: `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString(), ...(text === null && { status: "deleted", core: false }) };
+    // Removal withdraws the last accepted revision. It does not create a new Markdown revision.
+    const row: MemoryRecord = { ...recorded, path, statement, revision: text === null ? old.revision : `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString(), ...(text === null && { status: "deleted", core: false }) };
     const contentHash = text === null ? null : hashKnowledgeBytes(text);
     const fingerprint = hashKnowledgeBytes(JSON.stringify([old.id, old.revision, path, contentHash]));
     await this.catalog.writer.commit({
@@ -230,8 +231,12 @@ export class KnowledgeMemory {
   versions(view: KnowledgeSnapshot, id: string): MemoryRecord[] {
     const current = this.get(view, id);
     if (!current || current.status === "deleted" || tombstones(view).some(({ entities }) => entities.includes(id))) return [];
+    return this.withHistory(view, current);
+  }
+
+  private withHistory(view: KnowledgeSnapshot, current: MemoryRecord): MemoryRecord[] {
     const rows = [current];
-    for (const file of view.entries(versions + id + "/")) {
+    for (const file of view.entries(versions + current.id + "/")) {
       if (!file.endsWith(".json")) continue;
       const row = readMemory(view, readKnowledgeRecord(view, file, metadata)!.data, true);
       if (row) rows.push(row);
@@ -301,6 +306,9 @@ export class KnowledgeMemory {
     const removes = new Set(forget?.removes);
     if (current && activePage(current) && (current.path !== row.path || !activePage(row))) removes.add(current.path);
     for (const path of retired) removes.add(path);
+    // Observe an absent page instead of issuing a delete against an unverified replacement.
+    const missing = forget && !view.live(row.path);
+    if (missing) removes.delete(row.path);
     const receipt = await this.catalog.writer.commit({
       expectedCommitSeq: view.commitSeq,
       epochs,
@@ -308,6 +316,7 @@ export class KnowledgeMemory {
       fingerprint: hashKnowledgeBytes(JSON.stringify(row)),
       writes: [...this.memoryWrites(view, row), ...extras, ...(forget?.writes ?? [])],
       removes: [...removes],
+      ...(missing && { observed: [{ path: row.path, contentHash: null }] }),
       fence: (phase) => {
         ctx.assertCapabilityCurrent?.();
         if (phase === "writing") this.authorize(ctx, row.scope);
@@ -531,43 +540,52 @@ export class KnowledgeMemory {
   }
 
   forget(ctx: CapabilityContext, id: string, input: KnowledgeCapabilityInput<"memory.forget">) {
+    const target = (view: KnowledgeSnapshot) => {
+      const ref = decodeKnowledgeRef(input.ref);
+      if (ctx.caller !== "desktop" || (ctx.subject && ctx.subject !== "desktop") || ref.kind !== "memory" || ref.id !== id || ref.fragmentId || !ctx.currentKnowledge?.().allowForget(id, ref.revision))
+        throw errors.notFound("资料不存在或不可访问");
+      const data = readKnowledgeRecord(view, prefix + id + ".json", metadata)?.data;
+      if (!data || data.revision !== ref.revision || knowledgeIsolated(view) || tombstones(view).some(({ entities }) => entities.includes(id))) throw errors.notFound("资料不存在或不可访问");
+      this.authorize(ctx, data.scope);
+      // Only compute deletion selectors from the signed-off archive. Never expose it via get, read or timeline.
+      const row = readMemory(view, data.status === "deleted" ? { ...data, status: "active" } : data, true);
+      if (!row || row.id !== id) throw errors.notFound("资料不存在或不可访问");
+      return row;
+    };
     if (input.mode === "preview") {
       const view = this.catalog.writer.snapshot();
-      const row = this.load(ctx, view, id, true);
-      const plan = this.forgetter.plan(view, row, this.versions(view, id));
+      const row = target(view);
+      const plan = this.forgetter.plan(view, row, this.withHistory(view, row));
       return { mode: "preview" as const, ref: memoryRef(row), cleanup: plan.intent.cleanup };
     }
-    return this.mutate(
-      ctx,
-      id,
-      input.expectedRevision,
-      async (view, row) => {
-        const plan = this.forgetter.plan(view, row, this.versions(view, id));
-        const next = { ...row, revision: `r${view.commitSeq + 1}`, statement: "", sourceRefs: [], status: "deleted" as const };
-        delete next.condition;
-        delete next.fact;
-        delete next.replaces;
-        delete next.supersedes;
-        delete next.passages;
-        const result = await this.save(ctx, view, next, [], plan);
-        return { ...result, mode: "apply" as const, cleanupId: plan.intent.cleanupId, cleanup: plan.intent.cleanup };
-      },
-      true,
-    );
+    return this.enqueue(async () => {
+      const view = this.catalog.writer.snapshot();
+      const row = target(view);
+      if (row.revision !== input.expectedRevision) throw errors.versionConflict(row.revision);
+      const plan = this.forgetter.plan(view, row, this.withHistory(view, row));
+      const next = { ...row, revision: `r${view.commitSeq + 1}`, statement: "", sourceRefs: [], status: "deleted" as const };
+      delete next.condition;
+      delete next.fact;
+      delete next.replaces;
+      delete next.supersedes;
+      delete next.passages;
+      const result = await this.save(ctx, view, next, [], plan);
+      return { ...result, mode: "apply" as const, cleanupId: plan.intent.cleanupId, cleanup: plan.intent.cleanup };
+    });
   }
 
-  private load(ctx: CapabilityContext, view: KnowledgeSnapshot, id: string, forgetting = false) {
+  private load(ctx: CapabilityContext, view: KnowledgeSnapshot, id: string) {
     const row = this.get(view, id);
     if (!row || row.status === "deleted" || knowledgeIsolated(view) || tombstones(view).some(({ entities }) => entities.includes(id))) throw errors.notFound("资料不存在或不可访问");
     this.authorize(ctx, row.scope);
-    if (!(forgetting && ctx.caller === "desktop") && !ctx.currentKnowledge?.().allowReceiptId(id)) throw errors.notFound("资料不存在或不可访问");
+    if (!ctx.currentKnowledge?.().allowReceiptId(id)) throw errors.notFound("资料不存在或不可访问");
     return row;
   }
 
-  private mutate<T>(ctx: CapabilityContext, id: string, expected: string, apply: (view: KnowledgeSnapshot, row: MemoryRecord) => Promise<T>, forgetting = false) {
+  private mutate<T>(ctx: CapabilityContext, id: string, expected: string, apply: (view: KnowledgeSnapshot, row: MemoryRecord) => Promise<T>) {
     return this.enqueue(async () => {
       const view = this.catalog.writer.snapshot();
-      const row = this.load(ctx, view, id, forgetting);
+      const row = this.load(ctx, view, id);
       if (row.revision !== expected) throw errors.versionConflict(row.revision);
       return apply(view, row);
     });

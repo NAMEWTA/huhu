@@ -53,6 +53,46 @@ test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserv
   }
 });
 
+test("each document requires the same subject and purpose on all dependencies, including during delivery", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-page-access-"));
+  const page = { scopeId: "scope-page" };
+  const source = { scopeId: "scope-source" };
+  let current = true;
+  let deletionEpoch = 0;
+  const reader = { caller: "web:a", subject: "web:a" };
+  const gate = new KnowledgeAccessGate(
+    dir.path,
+    () => ({
+      active: true,
+      available: true,
+      deletionEpoch,
+      roots: ["Wiki"],
+      grants: [
+        { subject: "web:a", scope: page, purposes: ["recall", "export"] },
+        { subject: "web:a", scope: source, purposes: ["recall"] },
+        { subject: "web:b", scope: page, purposes: ["recall"] },
+      ],
+      paths: [
+        { path: "Wiki/public.md", id: "wiki-public1", revision: "r1", state: "admitted", scope: page, purposes: ["recall"] },
+        { path: "Wiki/bound.md", id: "wiki-bound01", revision: "r2", state: "admitted", scope: page, purposes: ["recall", "export"], permits: (_, allow) => current && allow(source) },
+      ],
+    }),
+    () => [page.scopeId!, source.scopeId!],
+  );
+  const a = gate.guard(reader);
+  const b = gate.guard({ caller: "web:b", subject: "web:b" });
+  expect(a.allowDocument("wiki-bound01", "r2")).toBe(true);
+  expect(a.allowDocument("wiki-bound01", "r1")).toBe(false);
+  expect(a.allowDocument("wiki-bound01", "r2", "export")).toBe(false);
+  expect(b.allowPath("Wiki/bound.md")).toBe(false);
+  expect(b.allowPath("Wiki/public.md")).toBe(true);
+  current = false;
+  expect(a.allowPath("Wiki/bound.md")).toBe(false);
+  expect(() => gate.project(reader, "knowledge.search", undefined, { hits: [{ path: "Wiki/bound.md" }], dropped: 4 })).toThrow();
+  deletionEpoch++;
+  expect(gate.guard(reader).stamp).not.toBe(a.stamp);
+});
+
 test("one live authority protects listing, search, bytes, deferred results, export, and event recovery", async () => {
   using workspace = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-access-"));
   const root = path.join(workspace.path, "vault");

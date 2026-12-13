@@ -7,7 +7,9 @@ import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki
 import { DEFAULT_MANAGED_ROOTS, readKnowledgeRecord } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
-import { knowledgePolicyPath, memoryVaultPurposes, vaultPurposeResolver } from "./vault-purpose.js";
+import { allowOrdinaryFile, documentPolicy } from "./document-policy.js";
+import { safeEvidenceText } from "./evidence-filter.js";
+import { knowledgePolicyPath, vaultPurposeResolver } from "./vault-purpose.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, PUBLICATION_PATH } from "./publication.js";
 import { RESTORE_ISOLATION, TOMBSTONES, containsFingerprint, deniesRef, knowledgeIsolated, tombstones, type MemoryTombstone } from "./tombstones.js";
 
@@ -42,6 +44,7 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
   const purposes = vaultPurposeResolver(view, files);
   const sources = view.entries(sourcePrefix).map((rel) => purposes.resolve(readKnowledgeRecord(view, rel, KnowledgeSource)!.data));
   const bySourceId = new Map(sources.map((source) => [source.sourceId, source]));
+  const permits = documentPolicy(view, authorities, bySourceId);
   const byPath = new Map(authorities.map((row) => [folded(row.path), row]));
   const pathSources = sources.flatMap((source) => (source.locator.kind === "vault" ? [[folded(source.locator.path), source] as const] : []));
   const bySourcePath = new Map(pathSources);
@@ -79,18 +82,20 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
     }
     if (resource || roots.some((root) => matchPath(key, root))) {
       if (!resource || (!preservedManual && resource.state !== "admitted") || (!backup && (knowledgeIsolated(view) || !resource.purposes.includes("export")))) return false;
-      if (!backup && purposes.rules.length && resource.id.startsWith("mem-") && !memoryVaultPurposes(view, purposes, bySourceId, resource.id)("export")) return false;
-      if (resource.wiki && !preservedManual && (resource.wiki.deletionEpoch !== (view.publication?.deletionEpoch ?? 0) || (!backup && resource.wiki.sources.some(({ id }) => !bySourceId.get(id)?.permissions.export)))) return false;
+      if (!backup && !permits(resource, "export", () => true, false)) return false;
     }
     const source = bySourcePath.get(key);
     if (!backup && !resource && !source && purposes.covers(path)) return false;
+    const shareLink = (target: string) => !byPath.has(folded(target)) && !bySourcePath.has(folded(target)) && !purposes.covers(target) && !roots.some((root) => matchPath(folded(target), root));
+    const original = source || deleted.some((item) => item.sourcePaths.some((rel) => samePath(rel, path)));
+    if (!resource && !key.startsWith(".huhu/") && (!backup || !original) && !allowOrdinaryFile(view, path, deleted, !backup, backup ? undefined : shareLink)) return false;
     if (!backup && ((source && (source.admittedHash !== source.contentHash || !source.permissions.export)) || deleted.some((row) => row.sourcePaths.some((p) => samePath(path, p)) || (source && row.sourceIds.includes(source.sourceId)))))
       return false;
     if (resource || source) {
       const current = files.read(path);
       if (!current) return false;
       const hash = hashKnowledgeBytes(current.bytes);
-      if ((!backup || preservedManual || (resource && !resource.wiki?.editable)) && hash !== (resource?.contentHash ?? source?.contentHash)) return false;
+      if ((!backup || resource) && hash !== (resource?.contentHash ?? source?.contentHash)) return false;
       included.set(path, hash);
     }
     return true;
@@ -99,7 +104,10 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
     includeFile,
     verifyFiles(written: ReadonlyMap<string, string>) {
       if (view.commitSeq !== writer.snapshot().commitSeq) throw errors.versionConflict(String(view.commitSeq));
-      for (const [relative, hash] of included) if (written.get(relative) !== hash) throw errors.versionConflict(String(view.commitSeq));
+      for (const [relative, hash] of included) {
+        const page = byPath.get(folded(relative));
+        if (written.get(relative) !== hash || (!backup && page && !permits(page, "export", () => true, false))) throw errors.versionConflict(String(view.commitSeq));
+      }
       if (backup)
         for (const [relative, hash] of captured) {
           if (relative.startsWith(KNOWLEDGE_DIR + "/") && written.get(relative) !== hash) throw errors.versionConflict(String(view.commitSeq));
@@ -116,10 +124,11 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
   const received = tombstones(incoming);
   const current = sameVault && local ? tombstones(local) : [];
   const merged = new Map(received.map((row) => [row.id, row]));
-  for (const row of current) if ((merged.get(row.id)?.deletionEpoch ?? 0) < row.deletionEpoch) merged.set(row.id, row);
+  // An incoming epoch alone cannot replace a local deletion decision.
+  for (const row of current) merged.set(row.id, row);
   const selectors = [...merged.values()];
-  const deletionEpoch = Math.max(incoming.publication?.deletionEpoch ?? 0, ...selectors.map((row) => row.deletionEpoch));
-  const isolated = !sameVault || !local?.publication || knowledgeIsolated(incoming) || current.some((row) => !received.some((prior) => prior.id === row.id && prior.deletionEpoch >= row.deletionEpoch));
+  const deletionEpoch = Math.max(incoming.publication?.deletionEpoch ?? 0, sameVault ? local?.publication?.deletionEpoch ?? 0 : 0, ...selectors.map((row) => row.deletionEpoch));
+  const isolated = !sameVault || !local?.publication || knowledgeIsolated(incoming) || current.some((row) => !received.some((prior) => prior.id === row.id && JSON.stringify(prior) === JSON.stringify(row)));
   const policyEpoch = Math.max(local?.publication?.policyEpoch ?? 0, incoming.publication?.policyEpoch ?? 0) + 1;
   const commitSeq = Math.max(incoming.commitSeq, sameVault ? (local?.commitSeq ?? 0) : 0) + 1;
   const opId = "knowledge-" + randomUUID();
@@ -146,7 +155,9 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
         continue;
       }
       if (!internal && isCoreIndex(relative, coreRoot)) {
-        add(relative, Buffer.from(pruneCoreReferences(currentFile.bytes.toString("utf8"), deniedCoreIds)));
+        const kept = pruneCoreReferences(currentFile.bytes.toString("utf8"), deniedCoreIds);
+        if (safeEvidenceText(kept) && !affected(kept, selectors)) add(relative, Buffer.from(kept));
+        else rmSync(staged.abs(relative), { force: true });
         continue;
       }
       const typed = relative.endsWith(".json") ? json(currentFile.bytes) : currentFile.bytes.toString("utf8");
@@ -156,7 +167,8 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
         if (!internal) {
           const text = currentFile.bytes.toString("utf8");
           const blocks = generatedBlocks(text);
-          if (blocks) add(relative, Buffer.from(replaceBody(text, blocks.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + blocks.after)));
+          const kept = blocks && replaceBody(text, blocks.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + blocks.after);
+          if (kept && safeEvidenceText(kept) && !affected(kept, selectors)) add(relative, Buffer.from(kept));
           else rmSync(staged.abs(relative), { force: true });
         }
         continue;
