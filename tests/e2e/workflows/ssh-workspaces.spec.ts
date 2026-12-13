@@ -3,6 +3,8 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, sy
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
+import { startFixtureAgent, supportsFixtureAgent } from "../../../plugins/ssh/test/key-auth-fixture.js";
+import { withFixtureCleanup } from "../helpers/candidate-desktop.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { VaultPreferencesSnapshot } from "../../../plugins/ssh/src/shared/preferences.js";
 import type { WorkspaceRun, WorkspaceTemplate } from "../../../plugins/ssh/src/shared/workspace.js";
@@ -54,30 +56,39 @@ async function closeTransferCenter(page: Page) {
   await page.getByRole("dialog", { name: "传输中心", exact: true }).getByRole("button", { name: "完成", exact: true }).click();
 }
 
-async function configureLoopback(page: Page, name: string, port: number, password: string) {
+async function configureLoopback(page: Page, name: string, port: number, password: string | undefined) {
   const result = await sshCall<{ hostId: string; revision: string }>(page, "ssh.hosts.configure", {
     name,
     host: "127.0.0.1",
     port,
     user: "workspace-fixture",
-    authKind: "password",
+    authKind: password === undefined ? "agent" : "password",
     expectedRevision: null,
     connectTimeoutSec: 5,
-    credentials: [{ purpose: "password", action: "replace", value: password }],
+    credentials: password === undefined ? [] : [{ purpose: "password", action: "replace", value: password }],
   });
   expect(result.ok, result.error?.message).toBe(true);
   return result.data;
 }
 
 test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", async () => {
-  const password = randomUUID();
-  const server = await startFakeSsh({ password });
-  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
   const release = Promise.withResolvers<void>();
-  try {
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  let server: Awaited<ReturnType<typeof startFakeSsh>> | undefined;
+  let agent: Awaited<ReturnType<typeof startFixtureAgent>> | undefined;
+  await withFixtureCleanup(async () => {
+    // Never store test credentials in the developer's Linux login keyring.
+    if (supportsFixtureAgent()) agent = await startFixtureAgent();
+    else if (process.platform === "linux") {
+      expect(process.env.DBUS_SESSION_BUS_ADDRESS, "需要隔离的 SSH Agent 或测试 Secret Service").toBeTruthy();
+      expect(process.env.HUHU_ACCEPTANCE_DBUS_ADDRESS).toBe(process.env.DBUS_SESSION_BUS_ADDRESS);
+    }
+    const password = randomUUID();
+    server = await startFakeSsh(agent ? { publicKey: agent.publicKey } : { password });
+    fixture = await openApp(agent ? { SSH_AUTH_SOCK: agent.socket } : {}, withPluginChoices({ ssh: true }));
     const { page } = fixture;
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const { hostId } = await configureLoopback(page, "冷启动回环", server.port, password);
+    const { hostId } = await configureLoopback(page, "冷启动回环", server.port, agent ? undefined : password);
     let firstRead: { ok: boolean; data: WorkspaceRun[] } | undefined;
     // Hold the real empty snapshot until the run exists and its library is mounted.
     await page.route("**/api/v1/call", async (route) => {
@@ -105,11 +116,12 @@ test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", a
     await run.getByRole("button", { name: "信任并连接", exact: true }).click();
     await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-phase", "ready");
     expect(server.conns).toHaveLength(1);
-  } finally {
-    release.resolve();
-    await fixture.close();
-    await server.close();
-  }
+  }, [
+    ["释放首次列表", () => release.resolve()],
+    ["关闭桌面", () => fixture?.close()],
+    ["关闭回环服务", () => server?.close()],
+    ["关闭隔离 Agent", () => agent?.close()],
+  ]);
 });
 
 test("A12 disabling connection sharing isolates same-host workspace shells", async () => {
