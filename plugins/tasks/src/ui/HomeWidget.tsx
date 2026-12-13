@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
 import { Badge, EmptyState, IconButton, Segmented, Select } from "@huhu/ui";
-import { CapabilityError, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
+import { CapabilityError, requestOpenTask, useQuickActions, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
 import { ArrowRight, CheckCircle2, ChevronRight, Plus, Square } from "lucide-react";
 import { useCallback, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
@@ -20,6 +20,7 @@ export function TasksHomeWidget({ config, onNavigate }: Props) {
 
 function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavigate: Props["onNavigate"] }) {
   const engine = useEngine();
+  const create = useQuickActions().find((action) => action.id === "tasks.new");
   const qc = useQueryClient();
   const tasks = useCapability<TaskDto[]>("tasks.list", { status: ["open"] });
   const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
@@ -74,7 +75,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
         />
       ) : null}
       <div className="shell-card-head">
-        <span>待办 {tasks.data && !datePending ? <Badge>{matching.length}</Badge> : null}</span>
+        <h2>我的任务 {tasks.isSuccess && !datePending ? <Badge>{matching.length}</Badge> : null}</h2>
         <div className="row">
           <Segmented<Filter>
             label="任务范围"
@@ -85,7 +86,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               { value: "today", label: "今天" },
             ]}
           />
-          <IconButton icon={Plus} label="添加任务" onClick={() => onNavigate("tasks")} />
+          <IconButton icon={Plus} label="添加任务" disabled={!create} onClick={(event) => create?.open(event.currentTarget)} />
         </div>
       </div>
       {error ? (
@@ -99,12 +100,13 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
         <div>
           {matching.slice(0, 5).map((task) => (
             <div className="tasks-home-widget-row" key={task.id}>
-              <IconButton icon={Square} label={`完成任务 ${task.title}`} disabled={!canComplete || completing !== null} onClick={() => void complete(task)} />
+              <IconButton icon={Square} label={`完成任务 ${task.title}`} disabled={!canComplete || task.readOnly || completing !== null} onClick={() => void complete(task)} />
               <div className="hu-flex-fill tasks-home-widget-task">
-                <strong>{task.title}</strong>
+                <strong title={task.title}>{task.title}</strong>
                 <span>
                   {task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot}
                   {task.due ? ` · ${task.due}` : ""}
+                  {task.prerequisiteIds.length ? " · 有依赖" : ""}
                 </span>
               </div>
               <span className="tasks-home-widget-type">

@@ -3,6 +3,8 @@ import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWi
 import { Button, IconButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
 import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useStore } from "zustand";
+import { HomeQuickActions } from "./HomeQuickActions.js";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
@@ -41,6 +43,8 @@ function HomeVisit(props: HomeProps) {
 const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
   const { homeWidgets: contributed, modules, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
+  const focusMode = useStore(ui, (state) => state.focusMode);
+  const editing = Boolean(dashboard.draft);
   const available = useDiscoveredCapabilities();
   const { vaultId } = useEngine();
   const welcomeKey = `huhu.home.welcome:${vaultId}`;
@@ -113,9 +117,11 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     const Widget = widget.component;
     return (
       <section className="hu-panel-frame shell-home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
-        <div className="shell-card-head">
-          <h2>{instance.title || widget.title}</h2>
-        </div>
+        {instance.widgetType !== "widget:tasks:tasks" || instance.title ? (
+          <div className="shell-card-head">
+            <h2>{instance.title || widget.title}</h2>
+          </div>
+        ) : null}
         <Widget onNavigate={navigate} config={instance.config} />
       </section>
     );
@@ -125,22 +131,20 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     <div className="hu-module-layout home-layout" data-testid="home-module">
       <div className="hu-view-content hu-home-content">
         <PageHead
-          eyebrow={tHome.eyebrow}
-          title={tHome.headline.overview}
-          description={tHome.description}
-          actions={
+          title={editing ? tHome.customize.title : tHome.headline.overview}
+          actions={!editing && (
             <>
-              <Button icon={LayoutGrid} aria-pressed={Boolean(dashboard.draft)} disabled={!dashboard.snapshot.data?.writable || Boolean(dashboard.draft)} data-testid="home-customize" onClick={dashboard.start}>
+              <Button icon={LayoutGrid} aria-pressed={Boolean(dashboard.draft)} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
                 {tHome.customize.open}
               </Button>
               <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
                 {tHome.newItem}
               </Button>
             </>
-          }
+          )}
         />
         <div className="shell-home-scroll hu-scroll">
-          {welcome ? (
+          {welcome && !editing ? (
             <section className="shell-home-welcome hu-card" aria-labelledby="home-welcome-title">
               <BrandMark className="shell-brand-mark shell-home-welcome-mark" />
               <div className="hu-flex-fill" data-control-toolbar="">
@@ -187,6 +191,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
             }}
           />
         </div>
+        <HomeQuickActions hidden={editing || focusMode} />
       </div>
     </div>
   );
@@ -211,7 +216,7 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
         {icon}
         <span className="hu-dashboard-metric-value">
           <span>{label}</span>
-          <strong>
+          <strong key={value}>
             {value}
             <small>{unit}</small>
           </strong>
@@ -221,7 +226,7 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
     </div>
   );
   return (
-    <div className="hu-dashboard-metrics">
+    <div className="hu-dashboard-metrics" aria-label={title || kernelHomeWidgets.metrics.title}>
       {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, tHome.metrics.tasks, data.tasksOpen, "tasks") : null}
       {data.enabled.notes ? metric("card-notes", <FileText size={19} aria-hidden />, tHome.metrics.notes, data.notes, "notes") : null}
       {data.enabled.inbox ? metric("card-inbox", <Inbox size={19} aria-hidden />, tHome.metrics.inbox, data.inboxPending, "inbox") : null}

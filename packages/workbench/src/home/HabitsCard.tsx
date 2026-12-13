@@ -17,6 +17,7 @@ export function HabitsCard() {
   const qc = useQueryClient();
   const habits = useCapability<HabitsView>("home.habits.get", {});
   const [title, setTitle] = useState("");
+  const adding = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const pendingRemoval = useRef(new Set<string>());
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -106,10 +107,12 @@ export function HabitsCard() {
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          if (title.trim())
-            void act({ action: "add", title }).then((ok) => {
-              if (ok) setTitle("");
-            });
+          if (!title.trim() || adding.current) return;
+          adding.current = true;
+          void act({ action: "add", title: title.trim() }).then((ok) => {
+            adding.current = false;
+            if (ok) setTitle((current) => current === title ? "" : current);
+          });
         }}
       >
         <input aria-label={tHome.habits.newLabel} placeholder={tHome.habits.newLabel} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
