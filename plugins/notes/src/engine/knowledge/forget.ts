@@ -398,7 +398,7 @@ export class KnowledgeForget {
     try {
       this.invalidateRecall();
       // Refresh changed or removed projections, including shared core indexes.
-      this.api.vault.index.refreshPaths([...projections]);
+      if (this.api.vault.index.refreshPaths([...projections]).size) failed.add("index");
     } catch {
       failed.add("index");
     }

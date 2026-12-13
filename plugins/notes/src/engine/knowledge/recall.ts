@@ -212,7 +212,7 @@ export class KnowledgeRecall {
   private metadata(view: KnowledgeSnapshot, scanPartial = false) {
     const indexing = this.api.vault.index.indexing;
     const uncertain = this.catalog.reconcileFailed || scanPartial;
-    const partial = indexing || uncertain;
+    const partial = indexing || this.api.vault.index.searchIncomplete || uncertain;
     const indexedSeq = partial ? 0 : view.commitSeq;
     return {
       index: { commitSeq: view.commitSeq, indexedSeq, indexing, partial, relaxed: false },
@@ -513,22 +513,17 @@ export class KnowledgeRecall {
     const { index, coverage, policyEpoch, deletionEpoch } = this.metadata(view);
     const scope = input.scope ?? {};
     const budget = this.budget(ctx, input.budget);
-    const title = "Vault";
+    const vault: KnowledgeCapabilityOutput<"knowledge.describe">["collections"][number] = {
+      collectionId: "vault",
+      membershipRulesRevision: 0,
+      corpusEpoch: view.commitSeq,
+      scope,
+      title: "Vault",
+      views: ["raw", "memory", "auto"],
+      coverage,
+    };
     const active = !input.scope || this.permitted(ctx, scope);
-    const collections: KnowledgeCapabilityOutput<"knowledge.describe">["collections"] =
-      active && budget.accept(title)
-        ? [
-            {
-              collectionId: "vault",
-              membershipRulesRevision: 0,
-              corpusEpoch: view.commitSeq,
-              scope,
-              title,
-              views: ["raw", "memory", "auto"],
-              coverage,
-            },
-          ]
-        : [];
+    const collections = active && budget.accept(JSON.stringify(vault)) ? [vault] : [];
     for (const collection of this.wiki.collections(ctx, view, input.scope)) {
       if (budget.accept(JSON.stringify(collection))) collections.push({ ...collection, views: [...collection.views] });
     }
@@ -547,8 +542,7 @@ export class KnowledgeRecall {
   async search(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.search">): Promise<KnowledgeCapabilityOutput<"knowledge.search">> {
     let view = this.catalog.writer.snapshot();
     const { view: requested, query, limit } = input;
-    const { cursor, budget: _requestedBudget, ...cursorKey } = input;
-    const offset = this.offset(ctx, view, cursorKey, cursor);
+    const { cursor, budget: _requestedBudget, ...parameters } = input;
     const deadline = performance.now() + Math.min(3000, input.budget?.maxMs ?? 3000);
     const allMemories = requested === "memory" && query === "*";
     const exactSource = /\.(?:md|txt)$/i.test(query);
@@ -572,10 +566,14 @@ export class KnowledgeRecall {
       ctx.assertCapabilityCurrent?.();
       if (this.version(this.catalog.writer.snapshot(), ctx) !== authority) return;
       const ranked = ("preRanked" in selection && selection.preRanked) || rankKnowledge(selection.documents, query, allMemories, deadline);
-      // A file can change while the scan yields, before the watcher advances treeRevision.
-      for (const { item } of ranked.hits.slice(offset, offset + limit)) {
+      // Every raw document can affect BM25, even if it did not match or was deduplicated.
+      // Recheck before pagination because disk changes can precede the watcher revision.
+      const gate = ctx.currentKnowledge?.();
+      for (const { item } of selection.documents) {
         if (item.corpus !== "raw") continue;
-        const file = item.path && this.rawBytes(item.path);
+        if (performance.now() >= deadline) return { selection, ranked: { hits: [], relaxed: false, partial: true } };
+        if (!item.path || gate?.allowPath(item.path, "recall") === false) return;
+        const file = this.rawBytes(item.path);
         if (!file || vaultEvidenceRoot(file.sha256) !== item.rootEvidenceIds[0]) return;
       }
       return { selection, ranked };
@@ -588,6 +586,8 @@ export class KnowledgeRecall {
       if (!page) throw known();
     }
     const { selection, ranked } = page;
+    const cursorKey = [parameters, selection.documents.map(({ item }) => item.ref)];
+    const offset = this.offset(ctx, view, cursorKey, cursor);
     const selectedWiki = "preRanked" in selection && !!selection.preRanked;
     const wikiMeta = "wiki" in selection ? selection.wiki : undefined;
     const wikiStale = wikiMeta && wikiMeta.freshness.state !== "current" && wikiMeta.freshness.state !== "missing";

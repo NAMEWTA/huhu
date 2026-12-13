@@ -65,6 +65,45 @@ test("首树为共享父目录、兄弟分支和根文件各保留一份正确�
 });
 
 describe("VaultIndex.refreshPaths", () => {
+  test.each(["open", "short", "replace", "stat", "directory"])("重写后读取失败或文件变化时清除旧投影并报告失败，可按路径重试 (%s)", async (fault) => {
+    const rel = "shared.md";
+    const root = vault({ [rel]: "---\ntags: [oldtag]\n---\noldword [[oldtarget]]", "deleted.md": "gone" });
+    const file = path.join(root, rel);
+    const ix = new VaultIndex(root);
+    await ix.build();
+    expect(ix.query("oldword").hits).toHaveLength(1);
+    expect(ix.tagsOf(rel)).toEqual(["oldtag"]);
+    expect(ix.backlinks("oldtarget.md")).toHaveLength(1);
+    writeFileSync(file, "newword");
+    rmSync(path.join(root, "deleted.md"));
+    const fail = () => {
+      throw Object.assign(new Error("read failed"), { code: "EIO" });
+    };
+    if (fault === "open") vi.mocked(openSync).mockImplementationOnce(fail);
+    if (fault === "stat") vi.mocked(lstatSync).mockImplementationOnce(fail);
+    if (fault === "directory") vi.mocked(readdirSync).mockImplementationOnce(fail);
+    if (fault === "short") vi.mocked(readSync).mockReturnValueOnce(0);
+    if (fault === "replace") {
+      const { readSync: diskRead } = await vi.importActual<typeof import("node:fs")>("node:fs");
+      vi.mocked(readSync).mockImplementationOnce((...args) => {
+        writeFileSync(file + ".next", "changed");
+        renameSync(file + ".next", file);
+        return diskRead(...args);
+      });
+    }
+
+    expect(ix.refreshPaths([rel])).toEqual(new Set([rel]));
+    expect(ix.searchIncomplete).toBe(true);
+    expect(ix.query("oldword").hits).toEqual([]);
+    expect(ix.query("newword").hits).toEqual([]);
+    expect(ix.tagsOf(rel)).toEqual([]);
+    expect(ix.backlinks("oldtarget.md")).toEqual([]);
+    expect(ix.refreshPaths([rel, "deleted.md"])).toEqual(new Set());
+    expect(ix.searchIncomplete).toBe(false);
+    expect(ix.query("gone").hits).toEqual([]);
+    expect(ix.query(fault === "replace" ? "changed" : "newword").hits).toMatchObject([{ path: rel }]);
+  });
+
   test.each([
     { from: "notes/readme.md", to: "notes/README.md", children: [""], dirsRead: ["", "notes"] },
     { from: "docs", to: "DOCS", children: ["/deep/first.md", "/deep/second.md"], dirsRead: ["", "DOCS", "DOCS/deep"] },
@@ -508,6 +547,27 @@ describe("VaultIndex", () => {
 });
 
 describe("VaultIndex.clearSearch", () => {
+  test("清空后取消重建不恢复覆盖，读失败的重建由后续刷新补全", async () => {
+    const root = vault(Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`${i}.md`, "indexed"])));
+    const ix = new VaultIndex(root);
+    await ix.build();
+    expect(ix.searchIncomplete).toBe(false);
+    expect(ix.clearSearch()).toBe(true);
+    const pending = ix.reindex();
+    ix.cancel();
+    await expect(pending).resolves.toBe(false);
+    expect(ix.searchIncomplete).toBe(true);
+    expect(ix.query("indexed").hits).toEqual([]);
+    vi.mocked(openSync).mockImplementationOnce(() => {
+      throw new Error("EIO");
+    });
+    await ix.reindex();
+    expect(ix.searchIncomplete).toBe(true);
+    ix.refreshPaths(ix.entries().map(({ path }) => path));
+    expect(ix.searchIncomplete).toBe(false);
+    expect(ix.query("indexed", { limit: 60 }).hits).toHaveLength(51);
+  });
+
   test("清除搜索索引：搜索没有结果，路径树与笔记元数据不动；重建后恢复", async () => {
     const root = vault({ "甲.md": "# 甲\n独特词汇\n" });
     const ix = new VaultIndex(root);

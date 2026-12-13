@@ -23,17 +23,20 @@ function success<T>(answer: CapabilityResult<T>) {
   return answer.data;
 }
 
-async function start(root: string) {
+async function start(
+  root: string,
+  originals: [string, string, typeof scope][] = [
+    ["allowed.md", text, scope],
+    ["other.md", "# 服務\n海灣專案。", outside],
+    ["sensitive.md", "服務 password=fixture-secret-abc-123", scope],
+  ],
+) {
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "desktop");
   mkdirSync(vaultPath);
   mkdirSync(desktopUserData);
   const fixture = knowledgeFixture(vaultPath);
-  for (const [file, body, project] of [
-    ["allowed.md", text, scope],
-    ["other.md", "# 服務\n海灣專案。", outside],
-    ["sensitive.md", "服務 password=fixture-secret-abc-123", scope],
-  ] as const) {
+  for (const [file, body, project] of originals) {
     fixture.put(file, body);
     const source = await fixture.catalog.observeFile(file, project);
     const view = fixture.catalog.writer.snapshot();
@@ -155,6 +158,62 @@ test("only permitted safe originals enter ranking, and revocation removes access
   }
 }, 20_000);
 
+test("an off-page revision changed during scoring cannot affect ordering, counts or cursors", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-local-page-"));
+  const { fixture, engine, request, call } = await start(dir.path, [
+    ["a.md", "First independent original.", scope],
+    ["b.md", "See a.md", scope],
+  ]);
+  const input = { query: "a.md", view: "raw", scope, limit: 1 };
+  const search = () => call("knowledge.search", input);
+  const add = KnowledgeLexicalIndex.prototype.add;
+  try {
+    const first = await search();
+    expect(first).toMatchObject({ hits: [{ path: "a.md" }], dropped: 1, nextCursor: expect.any(String) });
+    const next = { ...input, cursor: first.nextCursor };
+    expect((await call("knowledge.search", next)).hits).toMatchObject([{ path: "b.md" }]);
+    const change = vi.spyOn(KnowledgeLexicalIndex.prototype, "add").mockImplementationOnce(function (this: KnowledgeLexicalIndex, doc) {
+      add.call(this, doc);
+      fixture.put("b.md", "See z.zz");
+    });
+    try {
+      const page = await search();
+      expect(change).toHaveBeenCalled();
+      expect(page).toMatchObject({ hits: [{ path: "a.md", relevance: { rank: 1 } }], dropped: 0 });
+      expect(page.nextCursor).toBeUndefined();
+      const fresh = await search();
+      expect(page.hits.map(({ ref, relevance }) => ({ ref, relevance }))).toEqual(fresh.hits.map(({ ref, relevance }) => ({ ref, relevance })));
+      expect(page.dropped).toBe(fresh.dropped);
+      expect(page.nextCursor).toBe(fresh.nextCursor);
+      expect(await request("knowledge.search", next)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    } finally {
+      change.mockRestore();
+    }
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("describe charges the full Vault collection in UTF-8 and accepts the exact byte boundary", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-local-budget-"));
+  const { engine, call } = await start(dir.path);
+  const project = { projectId: "星港" };
+  const describe = (maxBytes: number) => call("knowledge.describe", { scope: project, budget: { maxBytes } });
+  try {
+    const full = await describe(4096);
+    expect(full.collections).toMatchObject([{ collectionId: "vault" }]);
+    const serialized = JSON.stringify(full.collections[0]);
+    const bytes = Buffer.byteLength(serialized);
+    expect(bytes).toBeGreaterThan(serialized.length);
+    for (const limit of [5, bytes - 1]) {
+      expect(await describe(limit)).toMatchObject({ collections: [], budget: { budgetExceeded: true, returnedChars: 0, sessionChars: full.budget.sessionChars } });
+    }
+    expect(await describe(bytes)).toMatchObject({ collections: full.collections, budget: { budgetExceeded: false, returnedChars: serialized.length, sessionChars: full.budget.sessionChars + serialized.length } });
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
 test("the index stage rebuilds Vault text, propagates cancellation and clears forgotten projections", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-local-index-"));
   const { engine, request, call } = await start(dir.path);
@@ -166,18 +225,22 @@ test("the index stage rebuilds Vault text, propagates cancellation and clears fo
   };
   const state = async (jobId: string) => (await call("knowledge.jobs.read", { jobId })).state;
   const search = async () => success(await request<{ hits: { path: string }[] }>("vault.search", { query: "backoff" })).hits;
+  const indexStatus = async () => (await call("knowledge.describe", {})).index;
   const held = Promise.withResolvers<boolean>();
   const reindex = vi.spyOn(engine.index, "reindex");
   const cancel = vi.spyOn(engine.index, "cancel");
   try {
     expect(await search()).toMatchObject([{ path: "allowed.md" }]);
+    expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
     expect(success(await request("vault.clearIndex", {}))).toEqual({ cleared: true });
+    expect(await indexStatus()).toMatchObject({ indexing: false, partial: true, indexedSeq: 0 });
     expect(await search()).toEqual([]);
     const source = (await call("knowledge.search", { query: "backoff", view: "raw", scope })).hits[0]!;
     expect(source.path).toBe("allowed.md");
     const job = await run();
     await expect.poll(() => state(job), { timeout: 8000 }).toBe("committed");
     expect(reindex).toHaveBeenCalledTimes(1);
+    expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
     expect(await search()).toMatchObject([{ path: source.path }]);
 
     success(await request("knowledge.model.configure", settings));
@@ -188,6 +251,7 @@ test("the index stage rebuilds Vault text, propagates cancellation and clears fo
     expect(cancel).toHaveBeenCalledOnce();
     held.resolve(false);
     await expect.poll(() => state(running), { timeout: 8000 }).toBe("cancelled");
+    expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
     expect(await search()).toMatchObject([{ path: source.path }]);
     expect(transport).not.toHaveBeenCalled();
 
