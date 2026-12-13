@@ -37,21 +37,23 @@ const directions = [
 ] as const;
 
 const fineGap = 6;
-// 窗格标题与目录行约 57px；150px 仍留四行终端，并让 700px 高的 Web 视口里上下分栏可调。
-const minPane = { width: 230, height: 150 };
+const minPane = { width: 230, height: 215 };
 type Size = { width: number; height: number };
 type Bounds = Size & { left: number; top: number };
 type Cell = { pane: PaneLeaf; bounds: Bounds };
 type Divider = { id: string; vertical: boolean; bounds: Bounds; span: number; ratio: number; savedRatio: number; min: number; max: number };
 type Preview = { id: string; ratio: number };
+function minimumSpan(a: number, b: number, gap: number) {
+  // Reserve travel even when one subtree reaches the 85% limit.
+  return gap + Math.max(a + b + 64, Math.ceil((Math.max(a, b) + 64) / 0.85));
+}
+
 function minimum(pane: Pane, gap: number): Size {
-  if (pane.kind === "leaf") return minPane;
+  if (pane.kind === "leaf") return gap > fineGap ? { width: 232, height: 284 } : minPane;
   const a = minimum(pane.first, gap);
   const b = minimum(pane.second, gap);
-  // Each split needs travel within its own subtree, even at a parent clamp.
-  const track = gap > fineGap ? 2 * gap : gap;
-  if (pane.axis === "columns") return { width: a.width + track + b.width, height: Math.max(a.height, b.height) };
-  return { width: Math.max(a.width, b.width), height: a.height + track + b.height };
+  if (pane.axis === "columns") return { width: minimumSpan(a.width, b.width, gap), height: Math.max(a.height, b.height) };
+  return { width: Math.max(a.width, b.width), height: minimumSpan(a.height, b.height, gap) };
 }
 
 function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[], preview: Preview | null, gap: number) {
@@ -64,8 +66,8 @@ function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[
   const { left, top, width, height } = bounds;
   const vertical = pane.axis === "columns";
   const span = (vertical ? width : height) - gap;
-  const min = (vertical ? a.width : a.height) / span;
-  const max = 1 - (vertical ? b.width : b.height) / span;
+  const min = Math.max(0.15, (vertical ? a.width : a.height) / span);
+  const max = Math.min(0.85, 1 - (vertical ? b.width : b.height) / span);
   const first = Math.round(clamp(preview?.id === pane.id ? preview.ratio : pane.ratio, min, max) * span);
   const edge = vertical ? { left: left + first, top, width: gap, height } : { left, top: top + first, width, height: gap };
   dividers.push({ id: pane.id, vertical, bounds: edge, span, ratio: first / span, savedRatio: pane.ratio, min, max });
@@ -101,10 +103,10 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement) {
   }
 }
 
-function dropDirection(bounds: DOMRect, clientX: number, clientY: number): PaneDrop {
-  const x = (clientX - bounds.left) / bounds.width - 0.5;
-  const y = (clientY - bounds.top) / bounds.height - 0.5;
-  if (Math.max(Math.abs(x), Math.abs(y)) < 0.22) return "center";
+export function dropDirection(bounds: DOMRect, clientX: number, clientY: number): PaneDrop {
+  const x = (clientX - bounds.left - bounds.width / 2) / bounds.width;
+  const y = (clientY - bounds.top - bounds.height / 2) / bounds.height;
+  if (Math.max(Math.abs(x), Math.abs(y)) < 0.23) return "center";
   return Math.abs(x) >= Math.abs(y) ? (x < 0 ? "left" : "right") : y < 0 ? "up" : "down";
 }
 
@@ -149,6 +151,7 @@ interface CanvasProps {
   onMoveDrop(id: string, direction: PaneDrop): void;
   onHoverTab?(id: string): void;
   onSwap?(source: string, target: string): void;
+  onDetach?(leaf: PaneLeaf): void;
   onMoveCancel(): void;
   onClose(id: string, trigger: HTMLButtonElement): void;
   onPark?(id: string): void;
@@ -187,6 +190,7 @@ export function WorkspaceCanvas({
   onMoveDrop,
   onHoverTab,
   onSwap,
+  onDetach,
   onMoveCancel,
   onClose,
   onPark,
@@ -254,7 +258,7 @@ export function WorkspaceCanvas({
       window.removeEventListener("keydown", cancel, true);
     };
   }, []);
-  const needed = zoom ? minPane : minimum(pane, available.gap);
+  const needed = zoom || pane.kind === "leaf" ? { width: 0, height: 0 } : minimum(pane, available.gap);
   // 窄屏由画布局部滚动。给有分隔条的方向留出调节余量，避免两侧都卡在最小值。
   const size = {
     width: Math.max(available.width, needed.width),
@@ -278,7 +282,7 @@ export function WorkspaceCanvas({
     const pane = element?.closest<HTMLElement>("[data-pane-id]:not([hidden])");
     const destination =
       pane && event.currentTarget.contains(pane) && pane.dataset.paneId !== moving.current?.leaf.id ? { id: pane.dataset.paneId!, direction: dropDirection(pane.getBoundingClientRect(), event.clientX, event.clientY) } : null;
-    return { tab, destination };
+    return { tab, destination, strip: element?.closest('[data-testid="homecli-workspace-tabstrip"]') };
   }
 
   function cancelMove(event: PointerEvent<HTMLDivElement>) {
@@ -317,12 +321,13 @@ export function WorkspaceCanvas({
       onPointerUp={(event) => {
         const gesture = moving.current;
         if (!gesture || gesture.pointer !== event.pointerId) return;
-        const { destination } = pointerLocation(event);
+        const { destination, strip } = pointerLocation(event);
         moving.current = null;
         setDrop(null);
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         if (!gesture.active) return;
-        if (destination) onMoveDrop(destination.id, destination.direction);
+        if (strip && onDetach) onDetach(gesture.leaf);
+        else if (destination) onMoveDrop(destination.id, destination.direction);
         else onMoveCancel();
       }}
       onPointerCancel={cancelMove}
@@ -349,7 +354,11 @@ export function WorkspaceCanvas({
         }
       }}
     >
-      <div className="homecli-workspace-surface" style={size}>
+      <div className="homecli-workspace-surface" style={size} onDoubleClick={(event) => {
+        if (!editable || !(event.target instanceof HTMLElement)) return;
+        const id = event.target.dataset.divider;
+        if (id && dividers.some((divider) => divider.id === id)) onResize(id, 0.5);
+      }}>
         <span ref={track} className="homecli-workspace-track" aria-hidden="true" />
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
@@ -476,6 +485,12 @@ export function WorkspaceCanvas({
                         >
                           {isSource ? "取消移动" : "移动分栏"}
                         </Button>
+                        {onDetach && paneCount > 1 && !retained && (
+                          <Button role="menuitem" tabIndex={-1} variant="ghost" disabled={!editable} onClick={() => {
+                            close();
+                            onDetach(leaf);
+                          }}>移至新标签页</Button>
+                        )}
                         {retained && !isSource && (
                           <Button
                             role="menuitem"
@@ -637,6 +652,7 @@ export function WorkspaceCanvas({
             aria-disabled={!editable}
             bounds={divider.bounds}
             data-testid="workspace-divider"
+            data-divider={divider.id}
             data-saved-ratio={Math.round(100 * divider.savedRatio)}
             onPointerDown={(event) => {
               if (!editable || !event.isPrimary || event.button !== 0 || drag.current) return;
@@ -672,7 +688,7 @@ export function WorkspaceCanvas({
               const increase = divider.vertical ? "ArrowRight" : "ArrowDown";
               if (![decrease, increase, "Home", "End"].includes(event.key)) return;
               event.preventDefault();
-              const step = event.shiftKey ? 0.1 : 0.02;
+              const step = event.shiftKey ? 0.1 : 0.05;
               const desired = event.key === "Home" ? divider.min : event.key === "End" ? divider.max : divider.ratio + (event.key === increase ? step : -step);
               const ratio = resizeRatio(divider, desired);
               if (ratio !== divider.ratio) onResize(divider.id, ratio);

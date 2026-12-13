@@ -1,7 +1,7 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
 import type { PlanListPageSchema } from "@huhu/contracts";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
-import { DialogPresence, Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, SlideDrawer, TabStrip, stripTabId, useNarrowNavigation, type StripTab, type TerminalControl } from "@huhu/ui";
+import { AdjustableSeparator, DialogPresence, Button, ChoiceSegmented, Dialog, EmptyState, Field, FormDialog, Hint, IconButton, SlideDrawer, TabStrip, stripTabId, useNarrowNavigation, type StripTab, type TerminalControl } from "@huhu/ui";
 import { Activity, ArrowLeft, FileText, FolderOpen, FolderTree, GitBranch, History, Monitor, PanelLeft, PanelLeftClose, Plus, Search, Server, SquareTerminal, X } from "lucide-react";
 import {
   terminalToken,
@@ -21,8 +21,9 @@ import {
   type ModuleProps,
 } from "@huhu/workbench";
 import { emptyAgentSettings, type AgentSettingsFile } from "../shared/index.js";
-import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { HistoryPanel, type HistoryAction, type HistorySelection } from "./history/HistoryPanel.js";
+import { type CSSProperties, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Options as HistoryOptions, Source as HistorySource } from "./history/catalog.js";
+import { HistoryPanel, type HistoryAction, type HistorySelection, type LaunchPlan } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog, machineStateLabel } from "./HcMachinesDialog.js";
@@ -36,7 +37,8 @@ import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, WorkbenchToolGroup, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
 import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
-import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
+import { useWorkspaceTabs } from "./WorkspaceTabs.js";
+import { detachPane, locatePane, paneCheckout, paneToolKey, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
 import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
@@ -46,7 +48,7 @@ import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
-import { leaves, SpaceLayoutSchema, movePane, moveTab, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
+import { leaves, SpaceLayoutSchema, movePane, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
@@ -68,6 +70,7 @@ interface LaunchIntent {
   id: string;
   trigger?: HTMLButtonElement;
   checkoutRoot?: string | undefined;
+  cwd?: string | undefined;
   split?: Extract<WorkspaceTarget, { kind: "leaf" }> | null;
   preferredTemplate?: string;
 }
@@ -329,7 +332,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || !(event.ctrlKey || event.metaKey) || event.altKey) return;
       const key = event.key.toLowerCase();
       if (!(key === "k" && !event.shiftKey) && !(event.shiftKey && (key === "p" || key === "n"))) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]") || (event.target instanceof Element && event.target.closest(".xterm, input, textarea, [contenteditable=true]"))) return;
       event.preventDefault();
       event.stopPropagation();
       if (key === "k") setPalette("search");
@@ -341,6 +344,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [workspaceActive, remote, machine, openNewSpace]);
   const view = space && workspace.data?.spaceId === space.id ? workspace.data : undefined;
   const recovery = space ? recoveries[space.id] : null;
+  const tabKey = (id: string) => JSON.stringify([space?.machineId, space?.id, space?.revision, id]);
   const focusSpaceId = space?.id;
   const savedFocus = useMemo(() => (focusSpaceId && view ? resolveSavedFocus(view.layout, readSpaceFocus(engine.vaultId, focusSpaceId)) : undefined), [engine.vaultId, focusSpaceId, view]);
   const inSpace = space ? (selections[space.id] ?? (savedFocus ? { ...savedFocus, zoom: null } : null)) : null;
@@ -348,7 +352,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const visibleTabs = tabOrder.filter(({ id }) => !settledTabs.has(id));
   const tab = browserRestore ? undefined : (visibleTabs.find(({ id }) => id === inSpace?.tab) ?? visibleTabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ?? visibleTabs[0]);
   const openLeaves = tab ? leaves(tab.pane) : [];
-  const remembered = tab?.id === inSpace?.tab ? inSpace : tab && focusByTab.current.get(tab.id);
+  const remembered = tab?.id === inSpace?.tab ? inSpace : tab && focusByTab.current.get(tabKey(tab.id));
   const currentLeaf = openLeaves.find(({ id }) => id === remembered?.leaf) ?? openLeaves[0];
   const currentPaneTarget: WorkspaceTarget | null = tab && currentLeaf ? { kind: "leaf", tab: tab.id, leaf: currentLeaf.id, ...(currentLeaf.sessionId && { direction: "right" }) } : null;
   useWebSelection("homecli", browserTarget ?? null, restoreBrowserTarget, !desktop && workspaceActive && (spaces.isSuccess || spaces.isError));
@@ -405,9 +409,38 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       Boolean(remote && !paneContext && targetView.data?.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId))));
   const checkoutUnavailable = checkout.unavailable || checkoutPending || Boolean(checkoutRoot && checkoutListing.isError) || Boolean(paneContext?.sessionId && !observedDirectory && !explicitCheckout);
   const toolKey = toolSpace ? paneToolKey(engine.vaultId, toolSpace, paneContext, checkoutRoot) : "";
-  const [graphScope, setGraphScope] = useState<string>();
+  const historyMemory = useRef(new Map<string, HistoryOptions>());
+  const sidebarId = useId();
+  const inspectorId = useId();
+  const body = useRef<HTMLDivElement>(null);
+  const [bodyWidth, setBodyWidth] = useState(0);
+  const [sidebarWidth, setSidebarWidth] = useState(232);
+  const [inspectorWidth, setInspectorWidth] = useState(324);
+  const [detailWidth, setDetailWidth] = useState(600);
+  useLayoutEffect(() => {
+    const element = body.current!;
+    const measure = () => setBodyWidth(element.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+  const directoryKey = JSON.stringify([engine.vaultId, engine.connectionGeneration, hosts.data?.core?.id, remote ? "target" : "local", toolSpace?.machineId, toolSpace?.id, toolSpace?.revision, checkoutRoot ?? toolSpace?.root]);
+  const [graphScope, setGraphScope] = useState<{ key: string; review: boolean }>();
   const graphTrigger = useRef<HTMLButtonElement>(null);
-  const graphShown = !!graphScope && graphScope === toolKey && !sessionPage && aux === "changes" && !checkoutUnavailable;
+  const graphKey = JSON.stringify([directoryKey, toolKey]);
+  const graphShown = !!graphScope && graphScope.key === graphKey && !(remote ? remoteSpaces.isError : spaces.isError) && !sessionPage && (graphScope.review ? showReview : aux === "changes") && !checkoutUnavailable && spaceCanLaunch(toolSpace);
+  const graphMemoryKey = JSON.stringify([directoryKey, checkoutListing.data?.repository, graphScope?.review]);
+  const graphSelection = workspaceChangeBrowsing[graphMemoryKey]?.graph;
+  const enlarged = graphShown && graphSelection?.expanded === true;
+  const overlay = bodyWidth > 0 && bodyWidth < 690;
+  const maxInspector = Math.min(600, Math.max(270, bodyWidth - 319));
+  const inspector = Math.min(maxInspector, enlarged ? detailWidth : inspectorWidth);
+  function openGraph(trigger: HTMLButtonElement, review: boolean) {
+    graphTrigger.current = trigger;
+    setDetailWidth(600);
+    setGraphScope({ key: graphKey, review });
+  }
   const graphConnected = remote ? remoteOnline : !core.isError && core.data?.state === "connected";
   const graphMachineState = graphConnected ? "connected" : machine && machine.state !== "connected" ? machine.state : "disconnected";
   useLayoutEffect(() => {
@@ -437,6 +470,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const checkoutLanding = explicitCheckout && explicitCheckout.root !== worktreeForDirectory(projectTrees ?? [], observedDirectory)?.root ? currentCheckout : undefined;
   const moving = moveSource?.spaceId === space?.id ? moveSource : null;
   const zoom = openLeaves.find(({ id }) => id === remembered?.zoom)?.id ?? null;
+  const directoryFocus = useRef(new Map<string, string>());
+  const focusKey = (item: Space, root: string) => JSON.stringify([engine.vaultId, hosts.data?.core?.id, item.machineId, item.id, item.revision, root]);
+  useLayoutEffect(() => {
+    if (!workspaceActive || !toolSpace || !paneContext?.sessionId || !observedDirectory || checkoutUnavailable) return;
+    const actual = worktreeForDirectory<{ root: string }>(projectTrees ?? [{ root: toolSpace.root }], observedDirectory);
+    if (actual) directoryFocus.current.set(focusKey(toolSpace, actual.root), paneContext.sessionId);
+  }, [workspaceActive, toolSpace, paneContext?.sessionId, observedDirectory, projectTrees, checkoutUnavailable]);
   const writable = Boolean(view?.writable && !busy && !workspace.isError);
   const editable = writable && !workspace.isFetching;
   const canOpenLocalLaunch = writable && boundSpace && !checkoutUnavailable;
@@ -595,7 +635,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const selected = cwd ? paneCheckout(space.root, cwd, projectTrees) : checkout;
     if (selected.unavailable || (splitSession && !cwd)) return null;
     const selectedRoot = selected.checkoutRoot;
-    const intent: LaunchIntent = { space, view, target, split, navigation: navigation.current, id: createRequestId(), ...(selectedRoot && { checkoutRoot: selectedRoot }) };
+    // A manually selected checkout always starts at its root. The local host accepts
+    // subdirectories only for the primary Space, and validates the real path again.
+    const inherit = !explicitCheckout && !selectedRoot && target.kind === "tab" && observedDirectory && observedDirectory !== space.root &&
+      worktreeForDirectory([{ root: space.root }], observedDirectory) && !observedDirectory.replaceAll("\\", "/").split("/").some((part) => part === "." || part === "..");
+    const intent: LaunchIntent = { space, view, target, split, ...(inherit && { cwd: observedDirectory }), navigation: navigation.current, id: createRequestId(), ...(selectedRoot && { checkoutRoot: selectedRoot }) };
     return trigger ? { ...intent, trigger } : intent;
   }
 
@@ -621,6 +665,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           target,
           ...(template ? { template } : { provider }),
           ...(intent.checkoutRoot && { checkoutRoot: intent.checkoutRoot }),
+          ...(intent.cwd && !intent.checkoutRoot && !history && !template && target.kind === "tab" && { cwd: intent.cwd }),
           ...settings,
           ...history,
         },
@@ -630,6 +675,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       await rememberWorkspace(result.workspace);
       confirmed = result.placement !== null;
       if (stay()) {
+        if (history) {
+          if (space.id !== view?.spaceId) selectSpace(space.id);
+          setCheckoutSelection(undefined);
+          if (overlay) setAux(null);
+        }
         setActive(result.sessionId);
         if (result.placement) {
           const { tab, leaf } = result.placement;
@@ -656,23 +706,34 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     }
   }
 
-  function planHistory(selection: HistorySelection, action: HistoryAction) {
-    const newTab = startTarget({ kind: "tab" });
-    const current = currentPaneTarget && startTarget(currentPaneTarget);
-    if (!newTab) return null;
+  function planHistory(selection: HistorySelection, action: HistoryAction, owner: HistorySource, leaf?: string): LaunchPlan | null {
+    if (!space || !view || !editable || space.machineId !== owner.space.machineId) return null;
     const options = { history: { ...selection, action } };
+    const navigationId = navigation.current;
+    const sameSpace = space.id === owner.space.id;
+    const pane = leaf ? openLeaves.find((item) => item.id === leaf) : currentLeaf;
+    const sameRoot = sameSpace && owner.root === (checkoutRoot ?? space.root);
+    const paneId = sameRoot && pane && tab ? { kind: "leaf" as const, tab: tab.id, leaf: pane.id } : undefined;
+    const start = async (target: WorkspaceTarget) => {
+      const saved = sameSpace ? view : await engine.call<WorkspaceView>("homecli.layout.local.get", { spaceId: owner.space.id });
+      if (currentToolKey.current !== toolKey || navigation.current !== navigationId || saved.spaceId !== owner.space.id || !saved.writable) throw new Error("工作区已变化，请重新选择。");
+      await launch({ space: owner.space, view: saved, checkoutRoot: owner.checkoutRoot, target, navigation: navigationId, id: createRequestId() }, selection.provider, options);
+    };
     return {
-      tab: () => launch(newTab, selection.provider, options),
-      ...(current && { pane: () => launch(current, selection.provider, options) }),
-      paneLabel: currentLeaf?.sessionId ? "在当前分栏右侧打开" : "在当前空分栏打开",
+      tab: () => start({ kind: "tab" }),
+      ...(paneId && !pane?.sessionId && { pane: () => start(paneId) }),
+      ...(paneId && pane?.sessionId && { split: (direction) => start({ ...paneId, direction }) }),
+      paneLabel: "在当前空分栏打开",
     };
   }
 
-  async function locateHistory(selection: HistorySelection) {
-    if (!space) return;
+  async function locateHistory(selection: HistorySelection, owner: HistorySource) {
+    if (!space || space.machineId !== owner.space.machineId) return;
     const startedAt = navigation.current;
-    const result = await engine.call<HistoryLocation>("homecli.history.locate", { spaceId: space.id, checkoutRoot, ...selection });
+    const result = await engine.call<HistoryLocation>("homecli.history.locate", { spaceId: owner.space.id, checkoutRoot: owner.checkoutRoot, ...selection });
+    if (result.spaceId !== owner.space.id) throw new Error("原会话所在空间已变化。");
     if (navigation.current !== startedAt || currentToolKey.current !== toolKey) return;
+    setCheckoutSelection(undefined);
     ++navigation.current;
     setRequestedSession({ spaceId: result.spaceId, sessionId: result.sessionId, exact: result });
     setSpaceId(result.spaceId);
@@ -761,7 +822,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       setBrowserRestore(undefined);
       if (!browserTarget || tabId !== tab?.id || leafId !== currentLeaf?.id || active !== sessionId) setBrowserTarget(workspacePaneLocation(space.id, { tab: tabId, leaf: leafId, sessionId }));
     }
-    focusByTab.current.set(tabId, { tab: tabId, leaf: leafId, zoom: zoomId });
+    focusByTab.current.set(tabKey(tabId), { tab: tabId, leaf: leafId, zoom: zoomId });
     setSelections((previous) => {
       const remembered = previous[space.id];
       if (remembered?.tab === tabId && remembered.leaf === leafId && remembered.zoom === zoomId) return previous;
@@ -857,7 +918,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const keep = saved.layout.tabs.find(({ id }) => id === tab?.id && !settledTabs.has(id)) ?? saved.layout.tabs.find(({ id }) => !settledTabs.has(id));
     if (!keep) return null;
     const leavesInTab = leaves(keep.pane);
-    const preferred = keep.id === tab?.id ? currentLeaf?.id : focusByTab.current.get(keep.id)?.leaf;
+    const preferred = keep.id === tab?.id ? currentLeaf?.id : focusByTab.current.get(tabKey(keep.id))?.leaf;
     return { tab: keep.id, leaf: leavesInTab.find(({ id }) => id === preferred) ?? leavesInTab[0]! };
   }
 
@@ -1162,7 +1223,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setShowReview(false);
     setRequestedSession(null);
     dismissMenu(false);
-    const previous = focusByTab.current.get(id);
+    const previous = focusByTab.current.get(tabKey(id));
     const leavesInTab = leaves(destination.pane);
     const target = leavesInTab.find(({ id }) => id === previous?.leaf) ?? leavesInTab[0]!;
     tabFocus(id, target.id, target.sessionId, previous?.zoom ?? null);
@@ -1170,30 +1231,26 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     return true;
   }
 
-  function reorderTab(id: string, direction: -1 | 1) {
-    const index = tabOrder.findIndex((entry) => entry.id === id);
-    const neighbor = tabOrder[index + direction];
-    if (!view || !neighbor || moving) return;
-    void edit(view, moveTab(view.layout, id, neighbor.id));
-  }
+  const tabTools = useWorkspaceTabs(JSON.stringify([engine.vaultId, space?.machineId, space?.id, space?.revision]), view?.layout, editable && !moving, (layout) => {
+    if (view) void edit(view, layout);
+  });
 
   function tabDisplay(entry: SpaceLayout["tabs"][number]): StripTab {
     const leavesInTab = leaves(entry.pane);
     const first = leavesInTab.find(({ sessionId }) => sessionId);
-    const selected = entry.id === tab?.id ? currentLeaf : (leavesInTab.find(({ id }) => id === focusByTab.current.get(entry.id)?.leaf) ?? first);
-    const firstSession = list.find(({ id }) => id === first?.sessionId);
+    const selected = entry.id === tab?.id ? currentLeaf : (leavesInTab.find(({ id }) => id === focusByTab.current.get(tabKey(entry.id))?.leaf) ?? first);
     const session = list.find(({ id }) => id === selected?.sessionId);
     const status = session && sessionStatus(session);
     const waiting = session?.state === "running" && session.waiting?.active;
-    const label = workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话");
+    const label = tabTools.name(entry.id) ?? workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话", selected?.sessionId);
     return {
       id: entry.id,
       label,
-      icon: firstSession && <AgentIcon id={firstSession.provider} size={14} name={firstSession.name} />,
+      icon: session && <AgentIcon id={session.provider} size={14} name={session.name} />,
       status: status && <SessionMarker {...status} text testId={waiting ? "session-waiting" : undefined} />,
       ...(session &&
         status && {
-          title: [label, firstSession?.id !== session.id ? session.name : null, session.terminalId ?? "待核对", waiting ? t.needsYou : status.label].filter(Boolean).join(" · "),
+          title: [label, tabTools.name(entry.id) ? session.name : null, session.terminalId ?? "待核对", waiting ? t.needsYou : status.label].filter(Boolean).join(" · "),
         }),
     };
   }
@@ -1313,7 +1370,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (remote) setRemoteFocus({ id: sessionId, request: liveTerminal.request, retainNavigationFocus: Boolean(liveTerminal.retainNavigationFocus) });
       else {
         setSettledTabs((prior) => new Set([...prior].filter((id) => id !== location.tab)));
-        tabFocus(location.tab, location.leaf, sessionId, null, false);
+        tabFocus(location.tab, location.leaf, sessionId, focusByTab.current.get(tabKey(location.tab))?.zoom === location.leaf ? location.leaf : null, false);
         if (!liveTerminal.retainNavigationFocus) setLivePaneFocus({ leaf: location.leaf, request: liveTerminal.request });
       }
       return;
@@ -1392,7 +1449,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     if (address) {
       const prefix = machine ? `${machine.name}/` : "";
       const exact = address.includes("/") ? address : prefix + address;
-      const agent = agentRows.find((entry) => entry.address === exact);
+      const agent = agentRows.find((entry) => entry.address === exact && (entry.machineId ?? null) === (machine?.id ?? null) && !entry.offline && entry.activity !== "ended");
       if (agent) chooseAgent(agent);
       else setError("所选机器上找不到该终端地址。");
       return;
@@ -1535,12 +1592,20 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   };
   function openCheckout(location: WorktreeLocation, item: Space | null = toolSpace) {
     if (!item || item.id !== location.spaceId || item.revision !== location.spaceRevision) return;
-    const active = agentRows.find((agent) => {
+    const last = directoryFocus.current.get(focusKey(item, location.worktree.root));
+    const candidates = agentRows.filter((agent) => {
       if (agent.spaceId !== item.id || agent.activity === "ended" || agent.offline) return false;
       const trees = checkoutListing.data?.worktrees ?? [location.worktree];
-      return worktreeForDirectory(trees, agent.cwd)?.root === location.worktree.root;
+      return worktreeForDirectory(trees, agent.checkoutRoot ?? agent.cwd)?.root === location.worktree.root;
     });
-    if (active) chooseAgent(active, item);
+    const active = candidates.find((agent) => agent.sessionId === last) ?? candidates[0];
+    const placement = active?.sessionId && item.id === toolSpace?.id && !liveTerminal && !remote && view && locatePane(view.layout, active.sessionId);
+    if (placement && active) {
+      setSettledTabs((previous) => new Set([...previous].filter((id) => id !== placement.tab)));
+      const saved = focusByTab.current.get(tabKey(placement.tab));
+      tabFocus(placement.tab, placement.leaf, active.sessionId, saved?.zoom === placement.leaf ? placement.leaf : null);
+      setFocusTarget(placement.leaf);
+    } else if (active) chooseAgent(active, item);
     else if (toolSpace?.id !== item.id || liveTerminal) selectWorkbenchSpace(item);
     setCheckoutSelection(location);
     setWorktreeSpace(undefined);
@@ -1774,6 +1839,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       setFileLink(undefined);
       setWorktreeSpace(undefined);
     }
+    if (view === "history") setShowReview(false);
     setAux(view);
   }
   const mainTools = (
@@ -1781,7 +1847,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       <ChoiceSegmented
         appearance="underline"
         label="工作空间工具"
-        items={spaceViews.map((item) => ({ ...item, disabled: toolsDisabled }))}
+        items={spaceViews.filter((item) => !bodyWidth || bodyWidth - (toolsOpen && !overlay ? inspector : 0) >= 456 || item.id === "history" || item.id === aux).map((item) => ({ ...item, disabled: toolsDisabled }))}
         value={aux ?? ""}
         onChange={(id) => {
           const view = spaceViews.find((item) => item.id === id);
@@ -1956,27 +2022,33 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           checkoutRoot={checkoutRoot}
           browsing={workspaceChangeBrowsing[toolKey]}
           onChangeCount={countChanges}
-          onOpenGraph={(trigger) => {
-            graphTrigger.current = trigger;
-            setGraphScope(toolKey);
-          }}
+          onOpenGraph={(trigger) => openGraph(trigger, false)}
           remember={(patch) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))}
           writable={desktop && (remote ? remoteOnline && targetView.data?.writable === true : view?.writable === true)}
         />
+      ) : !spaceCanLaunch(toolSpace) || (remote ? remoteSpaces.isError || targetView.isError : spaces.isError || workspace.isError) || (canCheckWorktrees && checkoutListing.isError) ? (
+        <p role="alert">无法核对目录授权，暂不显示历史。</p>
       ) : remote ? (
         <TargetHistory
-          key={toolKey}
-          target={{ machineId: remote.machineId, spaceId: remote.id, spaceRevision: remote.revision, checkoutRoot }}
+          key={JSON.stringify([toolKey, directoryKey])}
+          space={remote} spaces={remoteSpaces.data} checkoutRoot={checkoutRoot} worktrees={projectTrees}
+          coreId={hosts.data?.core?.id} desktop={desktop} directoryKey={directoryKey} memory={historyMemory.current} onNew={openHeadingLaunch}
           machine={machine?.name ?? remote.machineId}
           connected={remoteOnline}
-          view={targetView.data}
-          onTerminal={(saved, id) => {
-            qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", scope), saved);
-            if (currentToolKey.current === toolKey) setRemoteFocus({ id, request: createRequestId() });
+          view={targetReady === remote.id ? targetView.data : undefined}
+          onTerminal={(saved, id, owner) => {
+            qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", { spaceId: owner.id, spaceRevision: owner.revision }), saved);
+            if (currentToolKey.current !== toolKey) return;
+            if (owner.id !== remote.id) selectTarget(owner);
+            setCheckoutSelection(undefined);
+            setRemoteFocus({ id, request: createRequestId() });
+            if (overlay) setAux(null);
           }}
         />
       ) : (
-        <HistoryPanel key={toolKey} space={toolSpace} checkoutRoot={checkoutRoot} writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
+        <HistoryPanel key={JSON.stringify([toolKey, directoryKey, view?.version])} space={toolSpace} spaces={availableSpaces} checkoutRoot={checkoutRoot} worktrees={projectTrees} desktop={desktop}
+          memory={historyMemory.current} directoryKey={directoryKey} onNew={openHeadingLaunch}
+          writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
       )
     ) : null;
   return (
@@ -2027,12 +2099,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         </SlideDrawer>
       )}
       <div
-        className={`hu-module-layout homecli-layout${!sessionPage && !graphShown && toolsOpen && toolSpace ? " homecli-aux-open" : ""}${narrow ? " homecli-mobile-layout" : sidebarHidden ? " homecli-sidebar-hidden" : ""}`}
+        className={`hu-module-layout homecli-layout${!sessionPage && toolsOpen && toolSpace ? " homecli-aux-open" : ""}${narrow ? " homecli-mobile-layout" : sidebarHidden ? " homecli-sidebar-hidden" : ""}`}
+        style={{ "--homecli-nav-width": `${sidebarWidth}px` } as CSSProperties}
         data-testid="homecli-module"
         data-session-view={sessionPage?.kind}
       >
         {!narrow && (
-          <aside ref={desktopNavigation} className="homecli-spaces" aria-label="Home CLI 导航">
+          <aside id={sidebarId} ref={desktopNavigation} className="homecli-spaces" aria-label="Home CLI 导航">
             <header className="homecli-brand">
               <span className="homecli-brand-mark">
                 <SquareTerminal size={15} aria-hidden />
@@ -2043,6 +2116,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             </header>
             {sidebarContent}
           </aside>
+        )}
+        {!narrow && !sidebarHidden && (
+          <AdjustableSeparator variant="edge" label="调整工作区导航宽度" controls={sidebarId} value={sidebarWidth} min={176} max={440} step={8} edge="start" onChange={setSidebarWidth} onReset={() => setSidebarWidth(232)} />
         )}
         {narrow && (
           <div className="homecli-mobile-navigation" data-control-toolbar>
@@ -2057,8 +2133,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             <IconButton icon={Search} label="转到工作区或 Agent（Ctrl+K）" onClick={() => setPalette("search")} />
           </div>
         )}
+        {tabTools.dialog}
         <SessionBrowser page={sessionPage} focusHeading={!narrow} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={chooseAgent} footer={footer} />
-        <section className="homecli-main" aria-label={liveTerminal?.owner.name ?? toolSpace?.name} hidden={!!sessionPage || graphShown}>
+        <section className="homecli-main" aria-label={liveTerminal?.owner.name ?? toolSpace?.name} hidden={!!sessionPage}>
           {currentSavedSpace && (
             <div className="homecli-space-frame">
               {spaceHeader()}
@@ -2066,12 +2143,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               {mainTools}
             </div>
           )}
-          {workspaceActive && !sessionPage && !graphShown && currentDirectory && (
+          {workspaceActive && !sessionPage && currentDirectory && (
             <WorkspaceDirectory directory={currentDirectory} scope={JSON.stringify([toolKey, paneContext?.leaf, paneContext?.sessionId, paneContext?.generation, liveTerminal?.request, aux, reviewOpen])} />
           )}
-          <div className="homecli-space-body">
+          <div ref={body} className="homecli-space-body" data-overlay={overlay || undefined} style={{ "--inspector-width": `${inspector}px` } as CSSProperties}>
             {liveTerminal ? (
-              <div className="homecli-space-content" {...terminalPanel}>
+              <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
                 {error && <p role="status">{error}</p>}
                 {taskRunLink(liveTerminal.agent.sessionId)}
                 {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
@@ -2080,7 +2157,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                   key={`${liveTerminal.connection}:${attachedAgent?.address ?? liveTerminal.agent.address ?? ""}`}
                   selection={liveTerminal}
                   endpoint={engine.endpoint}
-                  visible={workspaceActive && !graphShown}
+                  visible={workspaceActive}
                   showSpaceHeading={!currentSavedSpace}
                   ended={liveEnded}
                   invalid={liveInvalid}
@@ -2140,7 +2217,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 {footer}
               </div>
             ) : remote ? (
-              <div className="homecli-space-content" {...terminalPanel}>
+              <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
                 {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
                 {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
                 {targetView.data ? (
@@ -2193,7 +2270,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 {footer}
               </div>
             ) : (
-              <div className="homecli-space-content" {...terminalPanel}>
+              <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
                 <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
                 {presetStatus ? <p role="status">{presetStatus}</p> : null}
                 {space ? <SpaceDirectoryNotice space={space} onBind={view?.writable ? () => setSpaceForm({ id: space.id, revision: space.revision, name: space.name, folder: "" }) : undefined} /> : null}
@@ -2221,7 +2298,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                       ))
                   : null}
                 <div
-                  className="homecli-tabs"
+                  className="homecli-tabs" {...tabTools.gestures}
                   hidden={!visibleTabs.some(({ pane }) => hasPane(pane)) && !tabOrder.some(({ id }) => settledTabs.has(id))}
                   onContextMenuCapture={(event) => {
                     closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
@@ -2243,17 +2320,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     tabTestId="workspace-tab"
                     onActivate={selectTab}
                     {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }, closeTrigger.current ?? (document.activeElement as HTMLElement | null)) })}
-                    extraActions={(entry) => {
-                      const index = tabOrder.findIndex(({ id }) => id === entry.id);
-                      return [
-                        { label: "收起标签", run: () => settleTab(entry.id) },
-                        { label: "左移标签", disabled: !editable || index <= 0, run: () => reorderTab(entry.id, -1) },
-                        { label: "右移标签", disabled: !editable || index >= tabOrder.length - 1, run: () => reorderTab(entry.id, 1) },
-                      ];
-                    }}
+                    extraActions={(entry) => [{ label: "收起标签", run: () => settleTab(entry.id) }, ...tabTools.actions(entry.id)]}
                     testId="homecli-workspace-tabstrip"
                     actions={
                       <>
+                        <IconButton icon={Plus} label="新建工作区标签" disabled={!canOpenLocalLaunch} onClick={(event) => openLocalLaunch(event.currentTarget)} />
                         {tabOrder.some(({ id }) => settledTabs.has(id)) && (
                           <WorkbenchMenu label={`已收起 ${tabOrder.filter(({ id }) => settledTabs.has(id)).length} 个标签`}>
                             {(close) =>
@@ -2356,7 +2427,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                           baseUrl={engine.endpoint.baseUrl}
                           token={terminalToken(engine.endpoint)}
                           sessionId={preview.id}
-                          visible={workspaceActive && !graphShown}
+                          visible={workspaceActive}
                           scrollbackSearch
                           onOpenLink={terminalLink}
                           ariaLabel={t.terminalLabel}
@@ -2372,7 +2443,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     <WorkspaceCanvas
                       key={space?.id}
                       pane={tab.pane}
-                      visible={workspaceActive && !graphShown}
+                      visible={workspaceActive}
                       active={currentLeaf?.id ?? null}
                       terminalFocus={livePaneFocus}
                       zoom={zoom}
@@ -2401,6 +2472,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                         if (!view) return;
                         dismissMenu(false);
                         setMoveSource({ spaceId: view.spaceId, tab: tab.id, leaf, version: view.version });
+                      }}
+                      onDetach={(leaf) => {
+                        if (!view) return;
+                        const id = createRequestId();
+                        const layout = detachPane(view.layout, moving?.tab ?? tab.id, leaf, id);
+                        if (!layout || !editable || (moving && moving.version !== view.version)) return cancelMove();
+                        setMoveSource(null);
+                        void edit(view, layout, { tab: id, leaf });
                       }}
                       onMoveDrop={moveTo}
                       onHoverTab={(id) => {
@@ -2487,91 +2566,109 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               </div>
             )}
             {toolsOpen && toolSpace ? (
-              <WorkbenchAuxiliary
-                hidden={graphShown}
-                title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : aux === "changes" ? "变更" : "预览与审查"}
-                regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
-                panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
-                bodyRef={auxiliaryBody}
-                scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
-                onClose={() => {
-                  if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
-                  else {
-                    setAux(null);
-                    if (!aux) setShowReview(false);
+              <div id={inspectorId} className="homecli-inspector">
+                {!overlay && (
+                  <AdjustableSeparator variant="divider" label="调整工作区工具宽度" controls={inspectorId} value={inspector} min={270} max={maxInspector}
+                    step={8} edge="end" onChange={enlarged ? setDetailWidth : setInspectorWidth} onReset={() => enlarged ? setDetailWidth(600) : setInspectorWidth(324)} />
+                )}
+                <WorkbenchAuxiliary
+                  hidden={graphShown}
+                  title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : aux === "changes" ? "变更" : "预览与审查"}
+                  regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
+                  panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
+                  bodyRef={auxiliaryBody}
+                  scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
+                  onClose={() => {
+                    if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
+                    else {
+                      setAux(null);
+                      if (!aux) setShowReview(false);
+                    }
+                  }}
+                  onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
+                  actions={
+                    aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
+                      <Hint label="新建 Git 工作树" dismiss="instant">
+                        <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+                      </Hint>
+                    ) : undefined
                   }
-                }}
-                onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
-                actions={
-                  aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
-                    <Hint label="新建 Git 工作树" dismiss="instant">
-                      <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
-                    </Hint>
-                  ) : undefined
-                }
-              >
-                <WorkbenchToolGroup
-                  icon={FolderOpen}
-                  label="工作区文件"
-                  count={aux === "files" ? countFor("files") : undefined}
-                  expanded={aux === "files"}
-                  onToggle={!toolsDisabled ? () => selectTool(aux === "files" ? null : "files") : undefined}
                 >
-                  {aux === "files" && toolContent}
-                </WorkbenchToolGroup>
-                <WorkbenchToolGroup
-                  icon={GitBranch}
-                  label="Git 变更"
-                  count={aux === "changes" ? countFor("changes") : undefined}
-                  expanded={aux === "changes"}
-                  onToggle={!toolsDisabled ? () => selectTool(aux === "changes" ? null : "changes") : undefined}
-                >
-                  {aux === "changes" && toolContent}
-                </WorkbenchToolGroup>
-                <WorkbenchToolGroup icon={FileText} label="预览与审查" count={reviewOpen ? countFor("review") : undefined} expanded={reviewOpen} onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}>
-                  {reviewOpen &&
-                    cur &&
-                    space &&
-                    (checkoutUnavailable ? (
-                      <p role="status">请选择有效工作树后重开审查。</p>
-                    ) : (
-                      <ReviewPanel
-                        key={toolKey}
-                        spaceId={space.id}
-                        spaceRevision={space.revision}
-                        checkoutRoot={checkoutRoot}
-                        sessionId={cur.id}
-                        running={cur.state === "running"}
-                        provider={cur.provider}
-                        control={reviewControl}
-                        onCommentCount={countReviewComments}
-                      />
-                    ))}
-                </WorkbenchToolGroup>
-                {aux === "history" && toolContent}
-              </WorkbenchAuxiliary>
+                  <ChoiceSegmented label="检查器页签" items={[...spaceViews.map((item) => ({ ...item, label: item.label + "面板" })), { id: "review", label: "审阅", icon: FileText, disabled: !canReviewPane }]}
+                    value={aux ?? "review"} onChange={(id) => {
+                      setShowReview(id === "review");
+                      selectTool(id === "review" ? null : id as AuxiliaryView);
+                    }} />
+                  <div hidden={aux === "history" && !reviewOpen}>
+                    <WorkbenchToolGroup
+                      icon={FolderOpen}
+                      label="工作区文件"
+                      count={aux === "files" ? countFor("files") : undefined}
+                      expanded={aux === "files"}
+                      onToggle={!toolsDisabled ? () => selectTool(aux === "files" ? null : "files") : undefined}
+                    >
+                      {aux === "files" && toolContent}
+                    </WorkbenchToolGroup>
+                    <WorkbenchToolGroup
+                      icon={GitBranch}
+                      label="Git 变更"
+                      count={aux === "changes" ? countFor("changes") : undefined}
+                      expanded={aux === "changes"}
+                      onToggle={!toolsDisabled ? () => selectTool(aux === "changes" ? null : "changes") : undefined}
+                    >
+                      {aux === "changes" && toolContent}
+                    </WorkbenchToolGroup>
+                    <WorkbenchToolGroup icon={FileText} label="预览与审查" count={reviewOpen ? countFor("review") : undefined} expanded={reviewOpen} onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}>
+                      {reviewOpen && !checkoutUnavailable && <Button icon={GitBranch} onClick={(event) => openGraph(event.currentTarget, true)}>提交图谱</Button>}
+                      {reviewOpen &&
+                        cur &&
+                        space &&
+                        (checkoutUnavailable ? (
+                          <p role="status">请选择有效工作树后重开审查。</p>
+                        ) : (
+                          <ReviewPanel
+                            key={toolKey}
+                            spaceId={space.id}
+                            spaceRevision={space.revision}
+                            checkoutRoot={checkoutRoot}
+                            sessionId={cur.id}
+                            running={cur.state === "running"}
+                            provider={cur.provider}
+                            control={reviewControl}
+                            onCommentCount={countReviewComments}
+                          />
+                        ))}
+                    </WorkbenchToolGroup>
+                  </div>
+                  {aux === "history" && toolContent}
+                </WorkbenchAuxiliary>
+                {graphShown && (
+                  <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
+                    {remote && !remoteOnline ? (
+                      <div role="status">目标机离线，无法读取提交图谱。<Button onClick={closeGraph}>返回工作区变更</Button></div>
+                    ) : <WorkspaceChangeGraph
+                      key={graphKey}
+                      scopeKey={graphMemoryKey}
+                      review={graphScope?.review === true}
+                      space={toolSpace}
+                      remote={!!remote}
+                      device={{
+                        name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
+                        icon: remote ? Server : Monitor,
+                        connected: graphConnected,
+                        status: machineStateLabel[graphMachineState] ?? "需要更新",
+                      }}
+                      checkoutRoot={checkoutRoot}
+                      selection={graphSelection}
+                      onSelectionChange={(graph) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [graphMemoryKey]: { ...previous[graphMemoryKey], graph } }))}
+                      onClose={closeGraph}
+                    />}
+                  </div>
+                )}
+              </div>
             ) : null}
           </div>
         </section>
-        {graphShown && toolSpace && (
-          <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
-            <WorkspaceChangeGraph
-              key={toolKey}
-              space={toolSpace}
-              remote={!!remote}
-              device={{
-                name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
-                icon: remote ? Server : Monitor,
-                connected: graphConnected,
-                status: machineStateLabel[graphMachineState] ?? "需要更新",
-              }}
-              checkoutRoot={checkoutRoot}
-              selection={workspaceChangeBrowsing[toolKey]?.graph}
-              onSelectionChange={(graph) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], graph } }))}
-              onClose={closeGraph}
-            />
-          </div>
-        )}
         <DialogPresence>
           {(presentation) =>
             assigning && (
@@ -2603,6 +2700,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 presentation={presentation}
                 kind={closing.request.selection.kind}
                 preview={closing.preview}
+                sessions={list}
                 trigger={closeTrigger}
                 busy={busy}
                 onCancel={cancelClose}
@@ -2827,7 +2925,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 templateError={templates.error?.message}
                 preferredTemplate={menu.preferredTemplate}
                 settings={agentSettings.data?.settings ?? emptyAgentSettings()}
-                onLaunch={({ provider, options, target, checkoutRoot }) => void launch({ ...menu, target, checkoutRoot }, provider, options)}
+                onLaunch={({ provider, options, target, checkoutRoot, cwd }) => void launch({ ...menu, target, checkoutRoot, cwd }, provider, options)}
                 onOpenSettings={() => (dismissMenu(false), onNavigate?.("settings", "homecli"))}
                 onClose={() => dismissMenu()}
               />

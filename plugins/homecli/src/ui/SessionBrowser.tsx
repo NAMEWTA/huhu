@@ -52,7 +52,12 @@ export function SessionBrowser({
     if (page && focusHeading) heading.current?.focus({ preventScroll: true });
   }, [focusHeading, page]);
   const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
-  const groups = all ? sessionGroups(agents, ownerNames, { query, machine, attention, grouping: grouping === "priority" ? "priority" : "space" }, (provider) => agentById(provider)?.displayName ?? provider) : [];
+  const grouped = (machine: string) => sessionGroups(agents, ownerNames, { query, machine, attention, grouping: grouping === "space" ? "space" : "priority" }, (provider) => agentById(provider)?.displayName ?? provider);
+  const groups: ReturnType<typeof sessionGroups> = !all ? [] : grouping === "machine" ?
+    machines.filter(({ id }) => !machine || id === machine).flatMap(({ id, name }) => {
+      const items = grouped(id);
+      return items.length ? [{ key: id, title: name, count: items.reduce((sum, item) => sum + item.count, 0), branches: items.flatMap((item) => item.branches) }] : [];
+    }) : grouped(machine);
   const total = groups.reduce((count, group) => count + group.count, 0);
   const clear = () => {
     setMachine("");
@@ -94,6 +99,7 @@ export function SessionBrowser({
                   <fieldset className="homecli-session-grouping">
                     <legend className="homecli-session-sr-only">会话分组方式</legend>
                     <RadioChoice name={`${id}-group`} value="priority" label="优先级" selected={grouping} onSelect={setGrouping} />
+                    <RadioChoice name={`${id}-group`} value="machine" label="机器" selected={grouping} onSelect={setGrouping} />
                     <RadioChoice name={`${id}-group`} value="space" label="Space" selected={grouping} onSelect={setGrouping} />
                   </fieldset>
                 </div>

@@ -1,278 +1,294 @@
-import { ActionListItem, DialogPresence, Select, Badge, Button, Dialog, IconButton } from "@huhu/ui";
-import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { ActionListItem, Badge, Button, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
+import { useEngine, useEngineEvents } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { agentById, type AgentId } from "../../shared/catalog.js";
-import type { Space } from "../../shared/space.js";
+import type { SplitDirection } from "../../shared/workspace-layout.js";
 import { AgentIcon } from "../AgentIcon.js";
+import { dropDirection } from "../WorkspaceCanvas.js";
 import { HistoryFilters } from "./HistoryFilters.js";
+import { HistoryDetail } from "./HistoryDetail.js";
+import { verifyLocal, collect, defaults, localInput, ordered, readTranscript, type Catalog, type Context, type HistoryAction, type HistorySelection, type Options, type Row, type Source } from "./catalog.js";
 
-interface Entry {
-  provider: AgentId;
-  historyId: string;
-  revision: string;
-  nativeSessionId: string;
-  cwd: string;
-  title: string;
-  updatedAt: string;
-  active: boolean;
-  pinned: boolean;
-  partial?: boolean;
-  canResume: boolean;
-  canFork: boolean;
-  resumeBlocked: string | null;
-  forkBlocked: string | null;
-}
-type Browse = { entries: Entry[]; nextOffset: number | null; total: number; skipped: number };
-export type HistoryAction = "resume" | "fork";
-export type HistorySelection = Pick<Entry, "provider" | "nativeSessionId" | "historyId"> & { allSpaces: boolean; historyRevision: string };
-type LaunchPlan = { tab: () => Promise<void>; pane?: () => Promise<void>; paneLabel: string };
-const pageSize = 50;
-const reference = ({ provider, nativeSessionId, historyId, revision }: Entry): HistorySelection => ({ provider, nativeSessionId, historyId, historyRevision: revision, allSpaces: false });
-
-type Transcript = { messages: { role: "user" | "assistant"; text: string; at: string | null }[]; truncated: boolean };
-
-export function HistoryPanel({
-  space,
-  checkoutRoot,
-  writable,
-  canLaunch,
-  planLaunch,
-  onLocate,
-}: {
-  space: Space;
-  checkoutRoot?: string | undefined;
+export type { HistoryAction, HistorySelection } from "./catalog.js";
+export type LaunchPlan = { tab: () => Promise<void>; pane?: () => Promise<void>; paneLabel: string; split?(direction: SplitDirection): Promise<void> };
+export type Preferences = { memory?: Map<string, Options>; directoryKey?: string; onNew?(button: HTMLButtonElement): void };
+type Props = Context & Preferences & {
+  machine?: string;
   writable: boolean;
   canLaunch: boolean;
-  planLaunch(selection: HistorySelection, action: HistoryAction): LaunchPlan | null;
-  onLocate(selection: HistorySelection): Promise<void>;
-}) {
+  planLaunch?(selection: HistorySelection, action: HistoryAction, owner: Source, leaf?: string): LaunchPlan | null;
+  targetLaunch?(row: Row, action: HistoryAction): Promise<void>;
+  onLocate?(selection: HistorySelection, owner: Source): Promise<void>;
+};
+type Confirmation = { row: Row; action: HistoryAction; plan: LaunchPlan; checked: boolean };
+type Destination = "tab" | "pane" | SplitDirection;
+
+function heading(row: Row, group: Options["group"], sort: Options["sort"]) {
+  if (row.pinned) return "已固定";
+  if (group === "project") return row.owner.space.name;
+  if (group === "folder") return row.cwd;
+  if (group === "agent") return agentById(row.provider)?.displayName;
+  if (group === "none") return "";
+  const stamp = sort === "first" ? row.sample?.first : row.updatedAt;
+  return stamp ? new Date(stamp).toLocaleDateString("zh-CN") : "日期未知";
+}
+
+export function HistoryPanel(props: Props) {
   const engine = useEngine();
-  const qc = useQueryClient();
-  const [query, setQuery] = useState("");
-  const [provider, setProvider] = useState<AgentId | "">("");
-  const [offset, setOffset] = useState(0);
-  const [leaving, setLeaving] = useState<{ scope: string; provider: AgentId | ""; offset: number; data: Browse | undefined }>();
+  const { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees, directoryKey, memory } = props;
+  // Only filters survive navigation. A new authorization context always starts without rows or actions.
+  const scope = JSON.stringify([engine.vaultId, engine.connectionGeneration, { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees }]);
+  return <Browser key={scope} {...props} initial={directoryKey && memory?.get(directoryKey) || defaults} />;
+}
+
+function Browser(props: Props & { initial: Options }) {
+  const { machine = "本机", writable, canLaunch, onLocate, initial, memory, directoryKey, remote } = props;
+  const engine = useEngine();
+  const [options, setOptions] = useState(initial);
+  const [reload, setReload] = useState(0);
+  const [catalog, setCatalog] = useState<Catalog>();
+  const [outgoing, setOutgoing] = useState<{ catalog: Catalog; options: Options }>();
   const [chosen, setChosen] = useState<string>();
+  const [returning, setReturning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [confirmation, setConfirmation] = useState<{ entry: Entry; action: HistoryAction; plan: LaunchPlan }>();
-  const [destination, setDestination] = useState<"tab" | "pane">("tab");
-  const historyScope = JSON.stringify([engine.vaultId, space.id, checkoutRoot, query]);
-  const historyInput = (category: AgentId | "", pageOffset: number) => ({ spaceId: space.id, checkoutRoot, allSpaces: false, query, filter: "all", provider: category || undefined, offset: pageOffset, limit: pageSize });
-  const cachedPage = (category: AgentId | "", pageOffset: number) => qc.getQueryData<Browse>(queryKey(engine.vaultId, "homecli.history.local.list", historyInput(category, pageOffset)));
-  const history = useCapability<Browse>("homecli.history.local.list", historyInput(provider, offset));
-  const currentPage = history.data ?? cachedPage(provider, offset);
-  const entry = currentPage?.entries.find(({ historyId }) => historyId === chosen);
-  const preview = useCapability<Transcript>("homecli.history.local.read", { spaceId: space.id, checkoutRoot, ...(entry && reference(entry)) }, { enabled: !!entry });
+  const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [destination, setDestination] = useState<Destination>("tab");
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const dragging = useRef<Row | null>(null);
+  const operation = useRef<AbortController | null>(null);
+  const { range, provider, hideEmpty, sort, dialogue, query } = options;
+  const search = dialogue ? query.trim() : "";
+  const entry = catalog?.rows.find((row) => row.key === chosen);
+  const context = useRef<Context>(props);
+  const lastScroll = useRef(0);
+  useLayoutEffect(() => () => operation.current?.abort(), []);
 
-  async function perform(action: () => Promise<void>) {
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const load = () => void collect(engine, context.current, { ...defaults, range, provider, hideEmpty, sort, dialogue, query: search }, signal).then((page) => {
+      if (signal.aborted) return;
+      setCatalog(page);
+      if (page.errors.length) setOutgoing(undefined);
+    }).catch((failure: unknown) => {
+      if (signal.aborted) return;
+      setOutgoing(undefined);
+      setError(failure instanceof Error ? failure.message : String(failure));
+    });
+    const timer = search ? window.setTimeout(load, 300) : undefined;
+    if (!search) load();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [engine, range, provider, reload, hideEmpty, sort, dialogue, search]);
+
+  useEngineEvents((event) => {
+    if (remote || event.type !== "entity.changed" || operation.current) return;
+    const { kind } = event.payload as { kind?: string };
+    if (kind === "homecli-session" || kind === "homecli-catalog") refresh();
+  });
+
+  function update(next: Options) {
+    if (directoryKey) memory?.set(directoryKey, next);
+    setOptions(next);
+  }
+  function reset() {
+    setChosen(undefined);
+    setConfirmation(undefined);
+    setError(undefined);
+    dragging.current = null;
+    setOutgoing(undefined);
+  }
+  function change(value: Partial<Options>) {
+    if (operation.current) return;
+    const next = { ...options, ...value, limit: 12 };
+    reset();
+    if (next.range !== range || next.provider !== provider || next.sort !== sort || next.hideEmpty !== hideEmpty || next.dialogue !== dialogue || (dialogue && next.query.trim() !== search)) {
+      if (catalog && next.provider !== provider && next.range === range && !catalog.errors.length) setOutgoing({ catalog, options });
+      setCatalog(undefined);
+    }
+    update(next);
+  }
+  function refresh() {
+    if (operation.current) return;
+    reset();
+    setCatalog(undefined);
+    setReload((value) => value + 1);
+  }
+
+  async function perform(action: (signal: AbortSignal) => Promise<void>) {
+    if (operation.current) return;
+    const controller = new AbortController();
+    operation.current = controller;
     setError(undefined);
     setBusy(true);
     try {
-      await action();
+      await action(controller.signal);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : String(failure));
+        setCatalog(undefined);
+        setOutgoing(undefined);
+        setChosen(undefined);
+      }
     } finally {
-      setBusy(false);
+      if (operation.current === controller) { operation.current = null; setBusy(false); }
     }
   }
-
-  function selectLaunch(item: Entry, action: HistoryAction) {
-    const plan = planLaunch(reference(item), action);
-    if (!plan) return;
-    setDestination("tab");
-    setConfirmation({ entry: item, action, plan });
+  function pin(row: Row) {
+    void perform(async (signal) => {
+      await verifyLocal(engine, row, signal);
+      signal.throwIfAborted();
+      const pinned = !row.pinned;
+      const local = "historyId" in row.source;
+      await engine.call(local ? "homecli.history.local.pin" : "homecli.history.pin", local ? { ...localInput(row), pinned } : { source: row.source, pinned }, { write: true, signal });
+      if (signal.aborted) return;
+      setCatalog((page) => page && { ...page, rows: page.rows.map((item) => item === row ? { ...item, pinned } : item) });
+      if (!pinned && options.pinned) setChosen(undefined);
+    });
   }
+  function selectLaunch(row: Row, action: HistoryAction, leaf?: string, direction?: SplitDirection) {
+    if (!canLaunch || busy || row.local?.active || row.local?.possiblyActive) return;
+    if (row.local && !(action === "resume" ? row.local.canResume : row.local.canFork)) return;
+    const plan: LaunchPlan | undefined | null = "historyId" in row.source ? props.planLaunch?.(row.source, action, row.owner, leaf)
+      : props.targetLaunch && { tab: () => props.targetLaunch!(row, action), paneLabel: "" };
+    if (!plan) { setError("无法核对打开位置，请刷新工作区。"); return; }
+    setDestination(direction && plan.split ? direction : "tab");
+    setConfirmation({ row, action, plan, checked: !remote });
+  }
+  useEffect(() => {
+    const workspace = panel.current?.closest<HTMLElement>(".homecli-space-body");
+    if (!workspace || !canLaunch) return;
+    const drop = (event: DragEvent) => {
+      const row = dragging.current;
+      if (!row || !catalog?.rows.includes(row) || !(event.target instanceof Element)) return;
+      const pane = event.target.closest<HTMLElement>("[data-pane-id]:not([hidden])");
+      if (!pane && !event.target.closest('[data-testid="homecli-workspace-tabstrip"]')) return;
+      event.preventDefault();
+      if (event.type !== "drop") return;
+      dragging.current = null;
+      const edge = pane && dropDirection(pane.getBoundingClientRect(), event.clientX, event.clientY);
+      selectLaunch(row, "resume", pane?.dataset.paneId, edge && edge !== "center" ? edge : undefined);
+    };
+    workspace.addEventListener("dragover", drop);
+    workspace.addEventListener("drop", drop);
+    return () => {
+      workspace.removeEventListener("dragover", drop);
+      workspace.removeEventListener("drop", drop);
+    };
+  });
 
+  function close() {
+    setChosen(undefined);
+    setReturning(true);
+    requestAnimationFrame(() => {
+      const viewport = panel.current?.querySelector<HTMLElement>(".hu-swipe-viewport");
+      if (viewport) viewport.scrollTop = lastScroll.current;
+      trigger.current?.focus({ preventScroll: true });
+    });
+  }
   function renderPanel(category: AgentId | "") {
     const active = category === provider;
-    const outgoing = !active && leaving?.scope === historyScope && leaving.provider === category ? leaving : undefined;
-    const pageOffset = active ? offset : (outgoing?.offset ?? 0);
-    // Swiping previews cached results. Selecting a tab is what executes the category query.
-    const data = active ? currentPage : (outgoing?.data ?? cachedPage(category, pageOffset));
-    const loading = active ? history.isFetching : !data;
-    return (
-      <>
-        {active && (error || history.isError) ? <p role="alert">{error ?? history.error?.message}</p> : null}
-        {data && data.total > pageSize ? (
-          <p role="status">
-            共 {data.total} 条记录，显示第 {pageOffset + 1}–{pageOffset + data.entries.length} 条
-          </p>
-        ) : null}
-        <ul className="homecli-history-rows" aria-busy={loading}>
-          {data?.entries.map((item) => (
-            <ActionListItem key={item.historyId} data-testid="history-item">
-              <Button
-                variant="ghost"
-                type="button"
-                layout="history"
-                aria-expanded={item.historyId === chosen}
-                aria-label={`查看记录 ${item.title}`}
-                data-testid="history-view"
-                onClick={() => setChosen(item.historyId === chosen ? undefined : item.historyId)}
-              >
-                <AgentIcon id={item.provider} />
-                <strong data-testid="history-title">{item.title}</strong>
-                <Badge tone={item.partial ? "warning" : "success"}>{item.partial ? "部分" : "完整"}</Badge>
-                <small title={item.cwd}>本机 · {agentById(item.provider)?.displayName}</small>
-              </Button>
-              <span className="homecli-history-tail">
-                <time dateTime={item.updatedAt} title={new Date(item.updatedAt).toLocaleString("zh-CN")}>
-                  {new Date(item.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
-                </time>
-                <IconButton
-                  icon={item.pinned ? PinOff : Pin}
-                  label={item.pinned ? `取消固定 ${item.title}` : `固定会话 ${item.title}`}
-                  aria-pressed={item.pinned}
-                  controlSize="compact"
-                  rowAction="on-interaction"
-                  data-testid="history-pin"
-                  disabled={!writable || busy}
-                  onClick={() =>
-                    void perform(async () => {
-                      await engine.call("homecli.history.local.pin", { spaceId: space.id, checkoutRoot, ...reference(item), pinned: !item.pinned }, { write: true });
-                      await qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId && queryKey[1] === "homecli.history.local.list" });
-                    })
-                  }
-                />
-              </span>
-            </ActionListItem>
-          ))}
-        </ul>
-        {loading && !data ? <p role="status">{active ? "正在扫描会话历史…" : "选择此分类后读取会话。"}</p> : null}
-        {data && !data.entries.length ? <p role="status">当前 Space 没有匹配的会话。</p> : null}
-        {data?.skipped ? <p data-testid="history-skipped">已跳过 {data.skipped} 个不可读取的记录。</p> : null}
-        {(active || outgoing) && (pageOffset || data?.nextOffset != null) ? (
-          <div className="row" role="group" aria-label="历史分页">
-            <Button
-              type="button"
-              disabled={!pageOffset}
-              onClick={() => {
-                setOffset(Math.max(0, offset - pageSize));
-                setChosen(undefined);
-              }}
-            >
-              上一页
+    const leaving = outgoing?.options.provider === category ? outgoing : undefined;
+    const data = catalog ?? outgoing?.catalog;
+    const pending = !catalog;
+    const filters = !active && leaving ? leaving.options : options;
+    const sorted = ordered((!active && leaving ? leaving.catalog : data)?.rows ?? [], filters, category);
+    const groups = new Map<string, Row[]>();
+    for (const row of sorted) {
+      const label = heading(row, filters.group, filters.sort);
+      const groupKey = row.pinned ? "pinned" : filters.group === "project" ? row.owner.space.id : label ?? "";
+      const bucket = groups.get(groupKey) ?? [];
+      bucket.push(row);
+      groups.set(groupKey, bucket);
+    }
+    const rows = [...groups.values()].flat();
+    const visible = rows.slice(0, filters.limit);
+    let group: string | undefined;
+    return <>
+      {active && error && <p role="alert">{error}</p>}
+      {active && catalog?.errors.map((failure, index) => <p key={index} role="alert">{failure}</p>)}
+      {active && !pending && rows.length > 0 && !entry && <small role="status">已显示 {visible.length} 条{visible.length < rows.length ? "，可继续加载" : ""}</small>}
+      {active && range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
+      {active && catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
+      {active && !!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
+      {active && pending && !error && <p role="status">正在扫描会话历史…</p>}
+      {active && catalog && !rows.length && <div role="status">
+        当前范围没有匹配的会话。
+        <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>
+        {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
+      </div>}
+      <ul className="homecli-history-rows" data-returning={returning || undefined} aria-busy={pending} inert={pending || !active}>
+        {(entry && active ? [entry] : visible).map((row) => {
+          const selected = row.key === chosen;
+          const title = heading(row, filters.group, filters.sort);
+          const showHeading = title && group !== title;
+          group = title;
+
+          return <ActionListItem key={row.key} data-testid="history-item">
+            <Button variant="ghost" type="button" layout="history" aria-expanded={selected} aria-label={`查看记录 ${row.title}`} data-testid="history-view"
+              draggable={canLaunch && !row.local?.active && (!row.local || row.local.canResume)}
+              onDragStart={(event) => { dragging.current = row; event.dataTransfer.setData("application/x-huhu-history", "resume"); }}
+              onDragEnd={() => { dragging.current = null; }}
+              onClick={(event) => {
+                if (pending || !active) return;
+                if (selected) close();
+                else { lastScroll.current = event.currentTarget.closest(".hu-swipe-viewport")?.scrollTop ?? 0; trigger.current = event.currentTarget; setReturning(false); setChosen(row.key); }
+              }}>
+              <AgentIcon id={row.provider} />
+              <strong data-testid="history-title">{row.title || "未命名会话"}</strong>
+              <Badge tone={row.partial ? "warning" : "success"}>{row.local?.active ? "运行中" : row.partial ? "部分" : "完整"}</Badge>
+              <small title={row.cwd}>{showHeading ? `${title} · ` : ""}{machine} · {agentById(row.provider)?.displayName} · {row.owner.branch ?? row.cwd}</small>
+              {row.sample?.match && <small className="homecli-history-sample">{row.sample.match}</small>}
             </Button>
-            <Button
-              type="button"
-              disabled={data?.nextOffset == null}
-              onClick={() => {
-                setOffset(data?.nextOffset ?? offset);
-                setChosen(undefined);
-              }}
-            >
-              下一页
-            </Button>
-          </div>
-        ) : null}
-        {active && entry ? (
-          <div
-            className="homecli-history-preview"
-            data-testid="history-transcript"
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-                event.stopPropagation();
-                setChosen(undefined);
-              }
-            }}
-          >
-            <header className="homecli-tools-section-head">
-              <strong>{entry.title}</strong>
-            </header>
-            <small title={entry.cwd}>
-              {entry.cwd} · {entry.nativeSessionId}
-            </small>
-            {preview.isFetching ? <p role="status">正在读取原句…</p> : null}
-            {preview.isError ? <p role="alert">{preview.error.message}</p> : null}
-            {preview.data?.truncated ? <p role="status">仅有部分记录可读。</p> : null}
-            <div className="homecli-history-transcript">
-              {preview.data?.messages.slice(-12).map((message, index) => (
-                <div key={index} data-testid="transcript-message" data-role={message.role}>
-                  <strong>{message.role === "user" ? "你" : "助手"}</strong>
-                  <div>{message.text}</div>
-                </div>
-              ))}
-            </div>
-            <div className="homecli-history-actions">
-              {entry.active ? (
-                <Button data-testid="history-locate" disabled={busy} onClick={() => void perform(() => onLocate(reference(entry)))}>
-                  前往会话
-                </Button>
-              ) : (
-                <Button variant="primary" data-testid="history-resume" disabled={busy || !canLaunch || !entry.canResume} title={entry.resumeBlocked ?? undefined} onClick={() => selectLaunch(entry, "resume")}>
-                  在原目录恢复
-                </Button>
-              )}
-              {entry.provider !== "agy" ? (
-                <Button data-testid="history-fork" disabled={busy || !canLaunch || !entry.canFork} title={entry.forkBlocked ?? undefined} onClick={() => selectLaunch(entry, "fork")}>
-                  分支为新会话
-                </Button>
-              ) : null}
-            </div>
-            {!entry.active && entry.resumeBlocked ? <small>{entry.resumeBlocked}</small> : null}
-          </div>
-        ) : null}
-      </>
-    );
+            <span className="homecli-history-tail">
+              <time dateTime={row.updatedAt} title={new Date(row.updatedAt).toLocaleString("zh-CN")}>{new Date(row.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</time>
+              <IconButton icon={row.pinned ? PinOff : Pin} label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`} aria-pressed={row.pinned}
+                controlSize="compact" rowAction="on-interaction" data-testid="history-pin" disabled={!writable || busy || pending} onClick={() => pin(row)} />
+            </span>
+          </ActionListItem>;
+        })}
+      </ul>
+      {active && !entry && visible.length < rows.length && <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>}
+      {active && entry && <HistoryDetail key={entry.key} row={entry} machine={machine} busy={busy} canLaunch={canLaunch} canPin={writable} close={close}
+        pin={() => pin(entry)} locate={() => {
+          const { source, owner } = entry;
+          if ("historyId" in source && onLocate) void perform(() => onLocate(source, owner));
+        }} launch={(action) => selectLaunch(entry, action)} />}
+    </>;
   }
 
-  return (
-    <section className="homecli-history-section" aria-label="本机会话历史" data-testid="homecli-history">
-      <HistoryFilters
-        provider={provider}
-        renderPanel={renderPanel}
-        query={query}
-        onProvider={(value) => {
-          setLeaving({ scope: historyScope, provider, offset, data: currentPage });
-          setProvider(value);
-          setOffset(0);
-          setChosen(undefined);
-        }}
-        onQuery={(value) => {
-          setLeaving(undefined);
-          setQuery(value);
-          setOffset(0);
-          setChosen(undefined);
-        }}
-      />
-      <DialogPresence>
-        {(presentation) =>
-          confirmation ? (
-            <Dialog
-              {...presentation}
-              title={confirmation.action === "resume" ? "恢复原会话" : "创建会话分支"}
-              description={confirmation.entry.title}
-              testId="history-launch"
-              onClose={() => setConfirmation(undefined)}
-              actions={
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    const run = confirmation.plan[destination];
-                    setConfirmation(undefined);
-                    if (run) void perform(run);
-                  }}
-                >
-                  {confirmation.action === "resume" ? "恢复会话" : "创建分支"}
-                </Button>
-              }
-            >
-              <p>
-                {space.name} · {confirmation.action === "fork" && confirmation.entry.provider === "pi" ? (checkoutRoot ?? space.root) : confirmation.entry.cwd}
-              </p>
-              <label>
-                打开位置{" "}
-                <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value === "pane" ? "pane" : "tab")}>
-                  <option value="tab">打开新标签页</option>
-                  {confirmation.plan.pane ? <option value="pane">{confirmation.plan.paneLabel}</option> : null}
-                </Select>
-              </label>
-            </Dialog>
-          ) : null
-        }
-      </DialogPresence>
-    </section>
-  );
+  return <section ref={panel} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
+    <HistoryFilters options={options} change={change} refresh={refresh} renderPanel={renderPanel} />
+    <DialogPresence>{(presentation) => {
+      if (!confirmation) return null;
+      const { row, action, plan, checked } = confirmation;
+      return <Dialog {...presentation} title={action === "resume" ? "恢复原会话" : "创建会话分支"} description={row.title} testId="history-launch" onClose={() => setConfirmation(undefined)}
+        actions={<Button variant="primary" disabled={busy || !canLaunch || !checked} onClick={() => {
+          setConfirmation(undefined);
+          void perform(async (signal) => {
+            await verifyLocal(engine, row, signal, action);
+            const data = await readTranscript(engine, row, signal);
+            signal.throwIfAborted();
+            if (data.unavailable) throw new Error("原生来源已变化，请刷新历史。");
+            if (destination === "tab") await plan.tab();
+            else if (destination === "pane") await plan.pane?.();
+            else await plan.split?.(destination);
+          });
+        }}>{action === "resume" ? "恢复会话" : "创建分支"}</Button>}>
+        <p>{machine} · {row.owner.space.name} · {row.nativeSessionId}</p>
+        <code>{action === "fork" && row.provider === "pi" && !remote ? row.owner.root : row.cwd}</code>
+        {remote && <Button aria-pressed={checked} onClick={() => setConfirmation({ ...confirmation, checked: !checked })}>{checked ? "已核对，原会话未运行" : "确认已核对目标机，原会话未运行"}</Button>}
+        <label>打开位置<Select value={destination} onChange={(event) => setDestination(event.currentTarget.value as Destination)}>
+          <option value="tab">打开新标签页</option>
+          {plan.pane && <option value="pane">{plan.paneLabel}</option>}
+          {plan.split && <><option value="left">向左分栏</option><option value="right">向右分栏</option><option value="up">向上分栏</option><option value="down">向下分栏</option></>}
+        </Select></label>
+      </Dialog>;
+    }}</DialogPresence>
+  </section>;
 }

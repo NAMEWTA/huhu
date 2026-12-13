@@ -15,6 +15,7 @@ export function WorkspaceCloseDialog({
   presentation,
   kind,
   preview,
+  sessions,
   space,
   trigger,
   busy,
@@ -23,6 +24,7 @@ export function WorkspaceCloseDialog({
 }: {
   kind: CloseSelection["kind"];
   preview: ClosePreview;
+  sessions?: readonly { terminalId: string | null; cwd?: string | undefined }[];
   space?: { name: string; root?: string; running: number };
   trigger: RefObject<HTMLElement | null>;
   busy: boolean;
@@ -83,6 +85,9 @@ export function WorkspaceCloseDialog({
           {preview.terminals.map((entry) => (
             <li key={entry.address}>
               <strong>{entry.name}</strong> · <code>{entry.address}</code>
+              <small className="homecli-close-space-context">
+                {entry.state === "running" ? "运行中" : entry.state === "ended" ? "已结束" : "状态待核对"} · {sessions?.find(({ terminalId }) => terminalId === entry.address)?.cwd ?? "目录待核对"}
+              </small>
               {(!single || entry.action !== "terminate" || entry.parent) && (
                 <span>
                   {entry.action === "terminate"

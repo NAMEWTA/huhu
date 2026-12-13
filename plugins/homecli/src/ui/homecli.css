@@ -163,6 +163,7 @@
     font-size: var(--fs-list);
   }
   .homecli-workspace-pane-header {
+    min-block-size: 32px;
     touch-action: none;
   }
   .homecli-pane-drag-handle {
@@ -209,6 +210,10 @@
     color: var(--accent-text);
   }
   .homecli-workspace-pane-body {
+    --term-bg: #1d2023;
+    --term-fg: #e0e5e5;
+    --term-cursor: #e0e5e5;
+    --term-selection: #adb7bf55;
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
@@ -498,5 +503,145 @@
   .homecli-settings-loading > span {
     block-size: 1em;
     inline-size: min(66%, 25rem);
+  }
+}
+
+@layer modules {
+  .homecli-tabs .hu-tabstrip {
+    min-block-size: 36px;
+  }
+  .homecli-tabs .hu-tabstrip-list {
+    gap: 3px;
+  }
+  .homecli-tabs .hu-tabstrip-item {
+    max-inline-size: 205px;
+    border-radius: 7px;
+  }
+  .homecli-tabs [data-strip-tab] {
+    touch-action: pan-y pinch-zoom;
+    padding: 3px 9px;
+  }
+  @container homecli-tabs (max-width: 455px) {
+    .homecli-tabs .hu-tabstrip-item {
+      max-inline-size: 165px;
+    }
+  }
+  .homecli-workspace-surface > [data-divider]::before {
+    content: "";
+    position: absolute;
+    inset: 0 -2px;
+  }
+  .homecli-workspace-surface > [data-divider][aria-orientation="horizontal"]::before {
+    inset: -2px 0;
+  }
+  @media (any-pointer: coarse) {
+    .homecli-workspace-surface > [data-divider]::before {
+      inset: 0;
+      inline-size: 10px;
+    }
+    .homecli-workspace-surface > [data-divider][aria-orientation="horizontal"]::before {
+      inset: 0;
+      inline-size: auto;
+      block-size: 10px;
+    }
+  }
+}
+@layer modules {
+  .homecli-history-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    min-inline-size: 0;
+  }
+  .homecli-history-search {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .homecli-history-filter {
+    display: grid;
+    gap: 9px;
+    max-block-size: 35dvh;
+    overflow: auto;
+  }
+  .homecli-history-filter > label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .homecli-history-controls {
+    padding: 12px;
+    gap: 9px;
+  }
+  .homecli-history-rows strong {
+    font-size: 13px;
+  }
+  .homecli-history-section :is(small, time) {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .homecli-history-sample {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .homecli-history-preview :is(pre, code, [data-role]) {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    min-inline-size: 0;
+  }
+  .homecli-history-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homecli-history-preview > .homecli-history-bar:first-child,
+  .homecli-history-preview > .homecli-history-actions {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--panel);
+  }
+  .homecli-history-preview > .homecli-history-actions {
+    inset-block: auto 0;
+  }
+  .homecli-inspector .homecli-tools-scroll:has(.homecli-history-section) {
+    display: flex;
+    flex-direction: column;
+  }
+  .homecli-history-section {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 16rem;
+  }
+  .homecli-history-section .hu-swipe-categories {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 0;
+  }
+  .homecli-history-section .hu-swipe-viewport {
+    min-block-size: 0;
+    flex: 1 1 auto;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .homecli-history-section .hu-swipe-bar,
+  .homecli-history-section .homecli-history-controls {
+    flex: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="reduced"]) .homecli-history-preview {
+      animation: homecli-detail-in 180ms ease-out;
+    }
+    :root:not([data-motion="reduced"]) .homecli-history-rows[data-returning] {
+      animation: homecli-detail-return 160ms ease-out;
+    }
+  }
+  @keyframes homecli-detail-in {
+    from { transform: translateX(12px); opacity: 0; }
+  }
+  @keyframes homecli-detail-return {
+    from { transform: translateX(-8px); opacity: 0; }
   }
 }

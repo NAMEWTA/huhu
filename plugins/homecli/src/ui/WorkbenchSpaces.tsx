@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import { controlMotion, Button, DisclosureSummary, EmptyState, Hint, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { activityLabels, agentActivity, agentBranches, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
@@ -16,6 +16,8 @@ import type { Worktree } from "../engine/project-worktrees.js";
 
 type GitSummary = { branch: string };
 function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { rows: AgentBranch[]; selected: string | null; onSelect(agent: WorkbenchAgent): void; sessionStarts: ReadonlyMap<string, string>; nested?: boolean }) {
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const branch = useId();
   if (!rows.length) return null;
   return (
     <ul className="homecli-project-sessions">
@@ -25,36 +27,53 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
         const started = sessionStarts.get(JSON.stringify([agent.spaceId, agent.sessionId]));
         return (
           <li key={agent.id}>
-            <Hint label={agent.title} side="right">
-              <Button
-                variant="ghost"
-                layout="item"
-                controlSize="compact"
-                type="button"
-                aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
-                aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
-                title={[agent.title, agent.address].filter(Boolean).join(" · ")}
-                data-testid="space-session"
-                data-session-id={agent.sessionId ?? undefined}
-                onClick={() => onSelect(agent)}
-              >
-                <span className="homecli-session-glyph">
-                  {nested && <CornerDownRight size={12} aria-hidden />}
-                  <AgentIcon id={agent.provider} name={agent.title} size={14} />
-                </span>
-                <span className="homecli-session-title">{agent.title}</span>
-                <span className="homecli-session-end">
-                  {origin && <small>{origin}</small>}
-                  {started && (
-                    <time dateTime={started} title={new Date(started).toLocaleString("zh-CN")}>
-                      {new Date(started).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
-                    </time>
-                  )}
-                  <SessionMarker activity={activity} decorative />
-                </span>
-              </Button>
-            </Hint>
-            <SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested />
+            <div className="homecli-agent-line">
+              <Hint label={agent.title} side="right">
+                <Button
+                  variant="ghost"
+                  layout="item"
+                  controlSize="compact"
+                  type="button"
+                  aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
+                  aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
+                  title={[agent.title, agent.address].filter(Boolean).join(" · ")}
+                  data-testid="space-session"
+                  data-session-id={agent.sessionId ?? undefined}
+                  onClick={() => onSelect(agent)}
+                >
+                  <span className="homecli-session-glyph">
+                    {nested && <CornerDownRight size={12} aria-hidden />}
+                    <AgentIcon id={agent.provider} name={agent.title} size={14} />
+                  </span>
+                  <span className="homecli-session-title">{agent.title}</span>
+                  <span className="homecli-session-end">
+                    {origin && <small>{origin}</small>}
+                    {started && (
+                      <time dateTime={started} title={new Date(started).toLocaleString("zh-CN")}>
+                        {new Date(started).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                      </time>
+                    )}
+                    <SessionMarker activity={activity} decorative />
+                  </span>
+                </Button>
+              </Hint>
+              {children.length > 0 && (
+                <IconButton icon={ChevronRight} disclosure="right" controlSize="compact"
+                  label={`${folded.has(agent.id) ? "展开" : "收起"} ${agent.title} 的子 Agent`}
+                  aria-expanded={!folded.has(agent.id)} aria-controls={branch + agent.id}
+                  onClick={() => setFolded((current) => {
+                    const next = new Set(current);
+                    if (next.has(agent.id)) next.delete(agent.id);
+                    else next.add(agent.id);
+                    return next;
+                  })} />
+              )}
+            </div>
+            {children.length > 0 && (
+              <div id={branch + agent.id} className="homecli-branch" inert={folded.has(agent.id)}>
+                <div><SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested /></div>
+              </div>
+            )}
           </li>
         );
       })}

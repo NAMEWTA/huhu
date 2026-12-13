@@ -56,6 +56,11 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     const pending = node(changes.getByRole("tree", { name: "未提交变更" }), "pending.md");
     await pending.click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const inspector = page.getByRole("separator", { name: "调整工作区工具宽度" });
+    await expect(inspector).toHaveAttribute("aria-valuenow", "324");
+    await inspector.press("ArrowLeft");
+    await expect(inspector).toHaveAttribute("aria-valuenow", "332");
     const before = fingerprint(vault);
     await changes.getByRole("button", { name: "打开图谱" }).click();
     const graph = page.getByRole("region", { name: "Git 提交图谱" });
@@ -64,6 +69,10 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await expect(row(graph, source.head).locator("[data-graph-node]")).toHaveAttribute("data-graph-node", "head");
     await expect(row(graph, source.side)).toContainText("review-v1");
     const details = graph.getByRole("complementary", { name: "所选提交详情" });
+    await expect(details).toBeHidden();
+    await row(graph, source.head).getByRole("button").click();
+    await expect(inspector).toHaveAttribute("aria-valuenow", "600");
+    await expect(graph.locator(".hu-graph-layout")).toHaveAttribute("data-layout", "split");
     await expect(details.getByRole("heading", { name: "工作区 合并分叉" })).toBeVisible();
     await node(details, "cover.png").click();
     await expect(details.getByRole("status").filter({ hasText: "二进制文件" })).toBeVisible();
@@ -74,10 +83,14 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await renamed.click();
     await details.getByRole("tab", { name: "并排", exact: true }).click();
     await expect(details.getByRole("region", { name: "差异 renamed.md" })).toContainText("工作区 共同版本");
+    await details.getByRole("button", { name: "返回图谱" }).click();
+    await expect(inspector).toHaveAttribute("aria-valuenow", "332");
+    await expect(row(graph, source.side).getByRole("button")).toBeFocused();
     await graph.getByLabel("范围").selectOption("refs/remotes/origin/side");
     await expect(row(graph, source.head)).toHaveCount(0);
     await expect(row(graph, source.side)).toBeVisible();
     const width = graph.getByRole("separator", { name: "调整图谱列宽" });
+    await width.press("Home");
     await width.press("ArrowRight");
     await expect(width).toHaveAttribute("aria-valuenow", "143");
     await page.setViewportSize({ width: 828, height: 650 });

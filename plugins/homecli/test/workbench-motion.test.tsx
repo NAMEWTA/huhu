@@ -35,7 +35,6 @@ const fake = vi.hoisted(() => ({
   data: new Map<string, unknown>(),
   fetching: new Set<string>(),
   call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => ({})),
-  historyReads: vi.fn(),
   terminalView: vi.fn<(props: TerminalViewProps) => void>(),
   qc: { cancelQueries: vi.fn(async () => undefined), invalidateQueries: vi.fn(async () => undefined), getQueryData: vi.fn(), setQueryData: vi.fn() },
   refetch: vi.fn(async () => undefined),
@@ -54,8 +53,7 @@ vi.mock("@huhu/workbench", async (original) => {
     useEngine: () => engine,
     useEngineEvents: () => undefined,
     useQueryClient: () => fake.qc,
-    useCapability: (name: string, input: unknown) => {
-      if (name === "homecli.history.local.list") fake.historyReads(input);
+    useCapability: (name: string) => {
       const data = fake.data.get(name);
       return { data, isFetching: fake.fetching.has(name), isSuccess: data !== undefined, refetch: fake.refetch };
     },
@@ -77,7 +75,7 @@ beforeEach(() => {
   fake.data.clear();
   fake.fetching.clear();
   fake.call.mockReset();
-  fake.historyReads.mockClear();
+  fake.call.mockImplementation(async (name) => name === "homecli.history.local.list" ? fake.data.get(name) : name === "homecli.history.local.read" ? { messages: [], truncated: false } : {});
   fake.terminalView.mockClear();
   fake.qc.getQueryData.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -266,14 +264,14 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await vi.waitFor(() => expect(release).toBeDefined());
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await focus("right");
-  expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
+  expect(terminalTab.getAttribute("aria-label")).toBe("右终端 · 2 栏");
   const tabLabel = terminalTab.querySelector(".hu-tabstrip-label")!;
   const tabStatus = terminalTab.querySelector('[data-testid="session-waiting"]')!;
-  expect(tabLabel.textContent).toBe("左终端 · 2 栏");
+  expect(tabLabel.textContent).toBe("右终端 · 2 栏");
   expect(tabStatus.textContent).toBe("需要处理");
   expect(tabLabel.nextElementSibling).toBe(tabStatus);
-  expect(terminalTab.getAttribute("title")).toBe("左终端 · 2 栏 · 右终端 · t2 · 需要你操作");
-  expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("shell");
+  expect(terminalTab.getAttribute("title")).toBe("右终端 · 2 栏 · t2 · 需要你操作");
+  expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("codex");
   expect(pane("right").textContent).toContain("需要处理");
   await vi.waitFor(() => expect(row("right.md")).toBeTruthy());
   expect(activeToolCount()).toBe("1");
@@ -379,12 +377,21 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
     await vi.waitFor(() => expect(currentRow()?.getAttribute("aria-label")).toContain("same.md"));
     await act(() => void currentRow()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true })));
     expect(reviewPanel()?.textContent).toContain(text);
+    if (checkoutRoot === review) {
+      const original = reviewPanel();
+      await click(button("提交图谱"));
+      expect(graph().closest(".homecli-inspector")).toBeTruthy();
+      await click(button("返回审阅"));
+      expect(reviewPanel()).toBe(original);
+      expect(reviewPanel()?.textContent).toContain(text);
+      expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+    }
     expect(capability("homecli.workspaces.review.diff").at(-1)?.[1]).toMatchObject({ checkoutRoot });
     await toggleReview();
     expect(reviewPanel()).toBeNull();
   }
   await click(toolTab("历史"));
-  expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ checkoutRoot: review }));
+  expect(capability("homecli.history.local.list").at(-1)?.[1]).toMatchObject({ checkoutRoot: review, allSpaces: false });
 });
 
 test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端", async () => {
@@ -883,7 +890,7 @@ test("在同一检出切换分栏后，重选原生历史能看到运行中会�
     [fork, restored].map(({ sessionId }) => ({ id: sessionId, spaceId: space.id, cwd: space.root, name: sessionId, provider: "claude", state: "running" })),
   );
   const entry = { historyId: "original", title: "Claude 原始历史", provider: "claude", nativeSessionId: "native", cwd: space.root, updatedAt: "2026-12-01", active: false, canResume: true };
-  const readHistory = (active: boolean) => fake.data.set("homecli.history.local.list", { entries: [{ ...entry, active }], total: 1, nextOffset: null });
+  const readHistory = (active: boolean) => fake.data.set("homecli.history.local.list", { entries: [{ ...entry, active }], total: 1, nextOffset: null, skipped: 0, limitedProviders: [] });
   readHistory(false);
   rememberSpaceSelection("fixture", space.id);
   const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
@@ -1198,6 +1205,13 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
   expect(outer.querySelector('[data-agent-id="one"]')?.textContent).not.toContain("受控任务");
   expect(outer.querySelector('[data-agent-id="two"]')?.textContent).toContain("外部");
   expect(outer.querySelector('[data-agent-id="three"]')?.textContent).toContain("受控任务");
+  const nested = outer.querySelector('[data-agent-id="three"]')!;
+  await click(button("收起子 Agent"));
+  expect(nested.closest("[inert]")).not.toBeNull();
+  await click(button("展开子 Agent"));
+  expect(outer.querySelector('[data-agent-id="three"]')).toBe(nested);
+  expect(nested.closest("[inert]")).toBeNull();
+  expect(open).not.toHaveBeenCalled();
   await fill(search, "修订");
   await click(button("筛选会话 · 筛选"));
   await pick("action");
@@ -1644,7 +1658,7 @@ test("新建环境保留普通变量草稿，提交后清空", async () => {
 
 test("本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次", async () => {
   const entry = { historyId: "item", revision: "r1", nativeSessionId: "native", provider: "claude", pinned: false, title: "原始提问", cwd: space.root, updatedAt: "2026-01-01" };
-  fake.data.set("homecli.history.local.list", { entries: [entry], total: 1, nextOffset: null });
+  fake.data.set("homecli.history.local.list", { entries: [entry], total: 1, nextOffset: null, skipped: 0, limitedProviders: [] });
   await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />);
   const view = button("查看记录 原始提问");
   const pin = button("固定会话 原始提问");
@@ -1657,7 +1671,7 @@ test("本机历史的固定按钮与查看按钮独立，固定保留预览且�
   await click(view);
   await click(pin);
   expect(capability("homecli.history.local.pin")).toEqual([
-    ["homecli.history.local.pin", { spaceId: space.id, checkoutRoot: undefined, provider: "claude", nativeSessionId: "native", historyId: "item", historyRevision: "r1", allSpaces: false, pinned: true }, { write: true }],
+    ["homecli.history.local.pin", { spaceId: space.id, checkoutRoot: undefined, provider: "claude", nativeSessionId: "native", historyId: "item", historyRevision: "r1", allSpaces: false, pinned: true }, { write: true, signal: expect.any(AbortSignal) }],
   ]);
   expect(view.getAttribute("aria-expanded")).toBe("true");
   expect(outer.querySelector('[data-testid="history-transcript"]')).not.toBeNull();
@@ -1665,67 +1679,54 @@ test("本机历史的固定按钮与查看按钮独立，固定保留预览且�
   expect(outer.querySelector('[data-testid="history-transcript"]')).toBeNull();
 });
 
-test("历史分类拖动同步移动内容，只在提交分类时查询该 Space", async () => {
-  fake.data.set("homecli.history.local.list", { entries: [], total: 0, nextOffset: null });
-  fake.qc.getQueryData.mockImplementation((key: readonly unknown[]) => {
-    const input = key[2] as { provider?: string };
-    return input.provider === "claude" ? { entries: [{ historyId: "item", title: "缓存会话", provider: "claude", cwd: "/work/example", updatedAt: "2026-01-01" }], total: 1, nextOffset: null } : undefined;
-  });
-  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />);
+test("分类滑动只预览本次有权读取的数据，提交后按提供方重新核对", async () => {
+  const animations = installFakeAnimate();
+  const history = (title: string, provider: string) => ({ historyId: title, title, provider, cwd: space.root, updatedAt: "2026-01-01" });
+  fake.data.set("homecli.history.local.list", { entries: [history("已授权", "claude"), history("其它提供方", "pi")], skipped: 0, limitedProviders: [], nextOffset: null });
+  fake.qc.getQueryData.mockReturnValue({ entries: [history("已撤权", "claude")] });
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />, "full");
   const pointer = swipeHistory();
   await pointer("pointerdown", 100);
   await pointer("pointermove", 160);
   expect(outer.querySelector<HTMLElement>(".hu-swipe-indicator")!.style.transform).toBe("translateX(60%)");
   expect(outer.querySelector<HTMLElement>(".hu-swipe-track")!.style.transform).toBe("translateX(-60%)");
-  expect(outer.querySelector('[role="tabpanel"][data-value="claude"]')?.textContent).toContain("缓存会话");
-  expect(fake.historyReads.mock.calls.every(([args]) => args.provider === undefined)).toBe(true);
+  expect(historyPanel("claude")?.textContent).toContain("已授权");
+  expect(historyPanel("claude")?.textContent).not.toContain("已撤权");
+  expect(capability("homecli.history.local.list")).toHaveLength(1);
+  fake.call.mockRejectedValueOnce(new Error("已撤销授权"));
   await pointer("pointerup", 160);
-  expect(fake.historyReads).toHaveBeenLastCalledWith({ spaceId: "local", allSpaces: false, filter: "all", query: "", provider: "claude", offset: 0, limit: 50 });
-  expect(outer.querySelector('[role="tabpanel"]:not([inert])')?.getAttribute("data-value")).toBe("claude");
+  expect(capability("homecli.history.local.list").at(-1)?.[1]).toMatchObject({ provider: "claude", spaceId: space.id, allSpaces: false, offset: 0, limit: 50 });
+  expect(animations.some(({ target }) => target.classList.contains("hu-swipe-track"))).toBe(true);
+  expect(historyPanel("claude")?.textContent).toContain("已撤销授权");
+  expect(outer.querySelector('[data-testid="history-item"]')).toBeNull();
 });
 
-test("确认本机历史分类后，吸附仍显示离场的第二页和目标预览", async () => {
-  const animations = installFakeAnimate();
-  const history = (title: string, provider: string, nextOffset: number | null) => ({
-    entries: [{ historyId: title, title, provider, cwd: space.root, updatedAt: "2026-01-01" }],
-    total: 51,
-    nextOffset,
+test("按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条", async () => {
+  const entries = Array.from({ length: 57 }, (_, n) => ({ title: `记录${n}`, historyId: String(n), provider: "pi", cwd: space.root, updatedAt: "2026-01-01", pinned: n === 56 }));
+  fake.call.mockImplementation(async (_, args) => {
+    const { offset } = args as { offset: number };
+    return { entries: offset ? entries.slice(49) : entries.slice(0, 50), nextOffset: offset ? null : 71, limitedProviders: [], skipped: 0 };
   });
-  fake.data.set("homecli.history.local.list", history("第一页", "codex", 50));
-  fake.qc.getQueryData.mockImplementation((key: readonly unknown[]) => {
-    const input = key[2] as { provider?: string; offset: number };
-    if (input.provider === "claude") return history("Claude 预览", "claude", null);
-    if (input.offset === 0) return history("第一页", "codex", 50);
-    return undefined;
-  });
-  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />, "full");
-  fake.data.set("homecli.history.local.list", history("第二页离场会话", "codex", null));
-  await click(button("下一页"));
-  expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 }));
-  const pointer = swipeHistory();
-  await pointer("pointerdown", 100);
-  await pointer("pointermove", 160);
-  expect(historyPanel("")?.textContent).toContain("第二页离场会话");
-  expect(historyPanel("claude")?.textContent).toContain("Claude 预览");
-  expect(fake.historyReads.mock.calls.every(([args]) => args.provider === undefined)).toBe(true);
-
-  fake.data.delete("homecli.history.local.list");
-  await pointer("pointerup", 160);
-  expect(fake.historyReads).toHaveBeenLastCalledWith(expect.objectContaining({ provider: "claude", offset: 0 }));
-  expect(animations.some(({ target, state }) => target.classList.contains("hu-swipe-track") && state === "running")).toBe(true);
-  expect(historyPanel("")?.textContent).toContain("第二页离场会话");
-  expect(historyPanel("")?.textContent).toContain("显示第 51–51 条");
-  expect(historyPanel("claude")?.textContent).toContain("Claude 预览");
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />);
+  const titles = () => [...outer.querySelectorAll('[data-testid="history-title"]')].map((node) => node.textContent);
+  expect(titles()).toHaveLength(12);
+  expect(capability("homecli.history.local.list").map(([, input]) => input)).toMatchObject([{ offset: 0 }, { offset: 71 }]);
+  for (let index = 0; index < 4; index++) await click(button("加载更多"));
+  expect(titles()).toEqual([entries.at(-1)!.title, ...entries.slice(0, -1).map(({ title }) => title)]);
+  await fill(outer.querySelector('input[type="search"]')!, "记录");
+  expect(titles()).toHaveLength(12);
+  await click(button("刷新历史"));
+  expect(capability("homecli.history.workspaceLaunch")).toHaveLength(0);
 });
 
 test("目标机历史滑动复用已读取的提供方结果，提交时只读取选中的提供方", async () => {
   const animations = installFakeAnimate();
   fake.call.mockImplementation(async (_name, args) => {
     const { provider } = args as { provider: string };
-    return { limited: false, entries: [{ sourceId: provider, provider, title: `目标会话 ${provider}`, cwd: "/work/example", updatedAt: "2026-01-01", nativeSessionId: provider }] };
+    return { limited: false, entries: [{ ...target, vaultId: "fixture", sourceId: provider, provider, title: `目标会话 ${provider}`, cwd: "/work/example", updatedAt: "2026-01-01", nativeSessionId: provider }] };
   });
   const target = { machineId: "remote", spaceId: "space", spaceRevision: 7 };
-  const show = (revision = target.spaceRevision) => mount(<TargetHistory target={{ ...target, spaceRevision: revision }} machine="开发机" connected onTerminal={() => {}} />, "full");
+  const show = (revision = target.spaceRevision) => mount(<TargetHistory space={{ ...space, machineId: target.machineId, id: target.spaceId, revision }} machine="开发机" connected onTerminal={() => {}} />, "full");
   await show();
   const pin = button("固定会话 目标会话 claude");
   expect(pin.closest("li.hu-control-action-row")?.querySelector('[data-button-layout="history"]')?.textContent).toContain("目标会话 claude");
@@ -1749,11 +1750,11 @@ test("目标机历史滑动复用已读取的提供方结果，提交时只读�
   expect(animations.some(({ target, state }) => target.classList.contains("hu-swipe-track") && state === "running")).toBe(true);
   expect(historyPanel("")?.textContent).toContain("目标会话 codex");
   expect(historyPanel("claude")?.textContent).toContain("目标会话 claude");
-  expect(historyPanel("claude")?.textContent).not.toContain("正在扫描会话历史");
-  await act(() => finish({ limited: false, entries: [{ sourceId: "fresh", provider: "claude", title: "已刷新", cwd: "/work/example", updatedAt: "2026-01-02", nativeSessionId: "fresh" }] }));
+  expect(historyPanel("claude")?.querySelector("ul")?.hasAttribute("inert")).toBe(true);
+  await act(() => finish({ limited: false, entries: [{ ...target, vaultId: "fixture", sourceId: "fresh", provider: "claude", title: "已刷新", cwd: "/work/example", updatedAt: "2026-01-02", nativeSessionId: "fresh" }] }));
   expect(historyPanel("claude")?.textContent).toContain("已刷新");
   fake.call.mockReturnValueOnce(new Promise(() => {}));
   await show(8);
-  expect(historyPanel("claude")?.textContent).not.toContain("已刷新");
-  expect(historyPanel("claude")?.textContent).not.toContain("目标会话 claude");
+  expect(outer.textContent).not.toContain("已刷新");
+  expect(outer.textContent).not.toContain("目标会话 claude");
 });
