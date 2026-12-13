@@ -1,15 +1,5 @@
 # Goal · 完成 Huhu 整体优化并通过联合验收
 
-## 启动目标模式
-
-在 Huhu 仓库根目录打开目标模式，粘贴下方整段后启动。
-
-```text
-请作为 Huhu 本批次的 Lead，按 .agents/dev/changes/2026-12-13-program-system-alignment/goal.md 执行，直至完成 38 张成员票和 4 张组合票。我已确认工作台 P7 全部原型。按该版本完成工作台 UI/UX、Markdown Wiki 与记忆、全系统性能 #30 和七项遗留验证。先核实现状并保全改前证据，再依次实施、修复、复验，持续更新 program.md。仅运行当前宿主机能执行的测试，无法执行的逐项记录原因并跳过，不等待异平台实测。所有 worktree 的工作和所有分支最终必须合入 main。完成本机验收后提交、推送 main，安全回收额外 worktree 并清理已合入的其他分支。最终交付时本地和远端都只能有 main，且 SHA 一致。交付可运行的产品、证据和组合 04 结论。Windows、macOS、Linux 等发行包由发布 CI/CD 生成。公开发行、打标签和部署另行授权。
-```
-
-根据[用户确认](source/request.md#2026-12-13-原型确认与交付要求)，[整套 P7 原型](../2026-12-12-workbench-ui-ux/prototype/index.html)，共 23 组 276 个入口。设计确认覆盖全部页面、配色、交互与动效。目标模式启动后直接实施，保留产品既有功能及权限边界。产品验收仍需实测。
-
 ## 启动与恢复
 
 1. 读[项目约束](../../../../AGENTS.md)、[批次接续点](program.md)、[审查结论](review.md)、[共同规格](spec.md)、[联合计划](plan.md)与[补验清单](validation.md)。按 `dev-program` 协调成员，按需使用 `dev-workflow`、`dev-build`、`dev-verify`、`dev-review` 和 `dev-benchmark`。沿用原票、规格及报告，避免再建一套进度表。
