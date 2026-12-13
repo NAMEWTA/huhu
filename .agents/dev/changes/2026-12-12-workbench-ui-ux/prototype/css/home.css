@@ -58,16 +58,17 @@
   height: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0 clamp(16px, 3.2cqw, 50px) 14px;
+  padding: 0 clamp(54px, 4cqw, 64px) 6px;
   overflow: auto;
   scrollbar-gutter: stable both-edges;
   overscroll-behavior: contain;
 }
 .hu-home-content > .page-head {
-  padding: 18px 0 14px;
+  padding: 16px 0 12px;
 }
 .hu-home-content h1 {
-  font-size: calc(var(--fz)*22/14);
+  font-size: calc(var(--fz)*24/14);
+  display: inline-block;
   font-weight: 600;
   letter-spacing: -0.35px;
   line-height: 1.4;
@@ -84,8 +85,8 @@
   margin-bottom: 12px;
   padding: 9px 12px 9px 16px;
   border: 1px solid var(--hair);
-  border-radius: 10px;
-  background: var(--rail);
+  border-radius: var(--card);
+  background: var(--chrome);
   display: flex;
   font-size: var(--small);
 }
@@ -110,7 +111,7 @@
   grid-auto-rows: 100px;
   gap: 12px;
   grid-auto-flow: row dense;
-  padding: 0 0 8px;
+  padding: 0;
   list-style: none;
 }
 .widget {
@@ -122,7 +123,7 @@
   position: relative;
   min-width: 0;
   min-height: 0;
-  box-shadow: 0 1px 2px #00000005;
+  box-shadow: var(--surface-shadow);
   container: widget / inline-size;
   overflow: hidden;
 }
@@ -201,7 +202,7 @@
   align-items: center;
   height: 100%;
   overflow: auto;
-  padding: 9px 0;
+  padding: 8px 0;
 }
 .metric {
   padding: 0 10px;
@@ -219,10 +220,10 @@
 }
 .metric button {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: calc(var(--card) - 4px);
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 14px;
   width: 100%;
   min-height: 60px;
 }
@@ -237,14 +238,15 @@
 }
 .metric-value {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 9px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
   font-size: var(--small);
   line-height: 1.35;
   font-weight: 500;
 }
 .metric-value b {
+  display: inline-block;
   font-size: calc(var(--fz)*22/14);
   font-weight: 600;
   line-height: 1.25;
@@ -324,7 +326,7 @@
   display: grid;
   place-items: center;
   color: transparent;
-  transition: all var(--anim);
+  transition: color var(--anim), border-color var(--anim), background-color var(--anim);
 }
 .ring .icon {
   width: 12px;
@@ -375,7 +377,9 @@
   position: absolute;
   bottom: 0;
   left: 0;
-  transition: width 0.3s;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--fraction));
 }
 .habit {
   min-height: max(34px, var(--mini));
@@ -504,6 +508,7 @@
   padding: 2px;
 }
 .catalog-item {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -517,7 +522,6 @@
   display: grid;
   grid-template-areas: 'face';
   transform-style: preserve-3d;
-  transition: transform 0.28s var(--ease);
 }
 .flip.back {
   transform: rotateY(180deg);
@@ -559,9 +563,6 @@
 .card-tail .btn {
   white-space: normal;
 }
-[data-reduce='true'] .flip {
-  transition: none;
-}
 [data-compare='true'] .welcome {
   padding-block: 26px;
   flex-wrap: wrap;
@@ -584,7 +585,6 @@
     padding: 0 6px;
   }
   .metric-value {
-    flex-direction: column-reverse;
     gap: 1px;
   }
   .metric-value b {
@@ -710,7 +710,7 @@
 }
 @container device (max-width:820px) {
   .hu-home-content {
-    padding-inline: 14px;
+    padding: 0 14px 14px;
     scrollbar-gutter: auto;
   }
   .hu-home-content > .page-head {

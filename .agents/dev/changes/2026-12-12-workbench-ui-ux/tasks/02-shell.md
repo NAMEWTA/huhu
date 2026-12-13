@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [start](../prototype/index.html#start)、[home-switch](../prototype/index.html#home-switch)、[home-command](../prototype/index.html#home-command)、[home-notifications](../prototype/index.html#home-notifications)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [start](../prototype/index.html#start)、[home-switch](../prototype/index.html#home-switch)、[home-command](../prototype/index.html#home-command)、[home-notifications](../prototype/index.html#home-notifications)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[commands.js](../prototype/js/core/commands.js)、[home.css](../prototype/css/home.css)、[shell.js](../prototype/js/core/shell.js)、[shell.css](../prototype/css/shell.css)，定位到 `launchPanel`、`actions.tour`、`changeVault` 和 `.launch-card`、`header`、`nav`、`searchCommands`、`actions.capture` 及 `.tabsbar`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M05](../motion.md)复核已确认的交互。从 Huhu 标志开菜单再返回。量 37px 全高栏、28px 按钮、15px 图形和 30px 节距，核对上下分组、提示、短窗滚动、近距离换位与跨组定位。小屏在文字抽屉找到同一入口。
 - [ ] 打开导览再退出。在有效演示资料库中用导航、命令、页签、关闭和恢复重走同一路径，状态按钮与最后一个页签没有重叠。
 - [ ] 打开新建、捕获和切库，取消后保持原模块与输入。断开、窄窗、多行、无标签和聚焦模式能读到需要的状态，不会误拖窗口。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

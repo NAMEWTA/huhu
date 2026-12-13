@@ -35,7 +35,7 @@
       const kids = list.filter((c) => c.parent === s.id),
         folded = x.agentCollapsed.includes(s.id)
       const isActive = focused() === s
-      return `<div class="hc-agent-row${child ? ' hc-child' : ''}${active(isActive)}">
+      return `<div data-branch="agent-${s.id}" data-state="${classOf(s)}" class="hc-agent-row${child ? ' hc-child' : ''}${active(isActive)}">
       ${kids.length ? I(folded ? 'chevron-right' : 'chevron-down', folded ? '展开子任务' : '收起子任务', 'hcAgentFold:' + s.id, 'mini', `data-stay aria-expanded="${!folded}"`) : ''}
       <button class="hc-agent" type="button" data-a="hcVisit:${s.id}" data-hc-agent="${s.id}"
         ${titleAttr(s.title + ' · ' + project(s) + ' · ' + status(s) + ' · ' + address(s))} ${press(isActive)}>
@@ -60,11 +60,11 @@
     x.agentCollapsed = x.agentCollapsed.includes(id)
       ? x.agentCollapsed.filter((i) => i !== id)
       : x.agentCollapsed.concat(id)
-    draw()
+    draw({ agentFold: true })
   }
   actions.hcAgentsFold = () => {
     desk().agentFold = !desk().agentFold
-    draw()
+    draw({ agentFold: true })
   }
   actions.hcAgentFilter = () => {
     const x = desk()

@@ -58,7 +58,7 @@ const opts = (o, current = '') =>
       `<option value="${e(k)}"${String(k) === String(current) ? ' selected' : ''}>${e(name)}</option>`,
   )
 const segment = (data, k, cmd, tabs = false, name = '切换视图') =>
-  `<div class="${tabs ? 'tabs' : 'segment'}" role="group" aria-label="${e(name)}">${join(options(data), ([key, n]) => `<button type="button" class="${active(key === k)}" ${attr(cmd + ':' + key)} ${press(key === k)}>${e(n)}</button>`)}</div>`
+  `<div class="${tabs ? 'tabs' : 'segment'}" role="group" data-switch="${e(cmd)}" aria-label="${e(name)}">${join(options(data), ([key, n]) => `<button type="button" class="${active(key === k)}" ${attr(cmd + ':' + key)} ${press(key === k)}>${key === k ? '<span class="selection-mark" aria-hidden="true"></span>' : ''}${e(n)}</button>`)}</div>`
 const field = (text, key, val = '', type = 'text', extra = '', hint = '') =>
   `<label class="field"><span>${e(text)}</span>${type === 'area' ? `<textarea name="${key}" ${extra}>${e(val)}</textarea>` : `<input name="${key}" type="${type}" value="${e(val)}" ${extra}>`}${hint ? `<small>${e(hint)}</small>` : ''}</label>`
 const sel = (text, key, o, v = '', extra = '') =>
@@ -136,11 +136,11 @@ function fire(key, source, dict) {
   throw Error('表单入口缺失 ' + key)
 }
 let toastTimer, toastAction
-function toast(message, title = '', fn = null, ms = 4000) {
+function toast(message, title = '', fn = null, ms = 4000, icon = 'info') {
   clearTimeout(toastTimer)
   toastAction = fn
   $('#feedback').innerHTML =
-    `<div class="toast">${svg('circle-check', 16)}<span class="break">${e(message)}</span>${title ? B(title, 'toastAction', '', 'mini') : ''}${I('x', '关闭提示', 'toastClose', 'mini')}</div>`
+    `<div class="toast${icon === 'circle-check' ? ' success' : ''}">${svg(icon, 16)}<span class="break">${e(message)}</span>${title ? B(title, 'toastAction', '', 'mini') : ''}${I('x', '关闭提示', 'toastClose', 'mini')}</div>`
   toastTimer = setTimeout(clearToast, ms)
 }
 function clearToast() {

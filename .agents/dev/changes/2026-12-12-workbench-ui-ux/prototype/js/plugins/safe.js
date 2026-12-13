@@ -187,7 +187,7 @@ function setupExampleSafe() {
         : `<div class="sv-pad">
       <div class="sv-line">${I('arrow-left', '返回账号列表', 'svBack:accounts', 'sv-account-back')}<h2 tabindex="-1" data-sv-heading="detail">账号详情</h2>${B('编辑账号', 'svAccountForm:' + a.id, 'pencil', 'compact') + I('trash-2', '删除账号', 'svDeleteAccount:' + a.id, 'danger')}</div>
     </div><div class="sv-scroll" data-scroll="sv-d-${a.id}"><div class="sv-record">
-      <div class="sv-identity"><span class="sv-person">${svg('user', 18)}</span>${label(a.account, item.title + ' · 第 ' + (item.accounts.indexOf(a) + 1) + ' 个账号', true)}</div>
+      <div class="sv-identity"><span class="sv-person" aria-hidden="true">${e([...a.account][0])}</span>${label(a.account, item.title + ' · 第 ' + (item.accounts.indexOf(a) + 1) + ' 个账号', true)}</div>
       ${join(['account', 'secret', 'phone', 'email', 'note'], (k) => valueField(k, a[k]))}
     </div></div>`
     }
@@ -397,7 +397,12 @@ function setupExampleSafe() {
     const hit = match(item)?.hit
     showSelection(item, hit, hit ? 'detail' : 'accounts')
   }
-  actions.svAccount = (id) => showSelection(entry(), find(entry().accounts, id), 'detail')
+  actions.svAccount = (id, button) => {
+    const from = button?.querySelector('.sv-person')?.getBoundingClientRect()
+    const changed = u().aid !== id || u().step !== 'detail'
+    showSelection(entry(), find(entry().accounts, id), 'detail')
+    if (changed) flyIdentity(from, $('.sv-identity .sv-person'))
+  }
   actions.revealSafe = () => {
     if (d.safe.locked || !account()?.secret) return
     u().shown = !u().shown

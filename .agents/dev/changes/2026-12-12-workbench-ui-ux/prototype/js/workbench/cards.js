@@ -48,7 +48,7 @@ function renderCard(c) {
       ['inbox', '等待整理', incoming.length, '条', 'green'],
       ['automations', '已启用计划', jobs.length, '个', 'blue'],
     ].filter(([k]) => enabled(k))
-    return `<div class="metrics" aria-label="${e(c.title)}">${join(values, ([k, name, n, unit, cls]) => `<div class="metric"><button data-a="nav:${k}">${tile(modules[k][1], cls)}<span class="metric-value fill"><strong>${name}</strong><span class="num"><b>${n}</b><small>${unit}</small></span></span>${svg('chevron-right')}</button></div>`) || empty('blocks', '暂无概览指标')}</div>`
+    return `<div class="metrics" aria-label="${e(c.title)}">${join(values, ([k, name, n, unit, cls]) => `<div class="metric"><button data-a="nav:${k}">${tile(modules[k][1], cls)}<span class="metric-value fill"><strong>${name}</strong><span class="num"><b data-count="${c.id}:${k}">${n}</b><small>${unit}</small></span></span>${svg('chevron-right')}</button></div>`) || empty('blocks', '暂无概览指标')}</div>`
   }
   if (c.type === 'tasks') {
     const f = u['scope' + c.id] || c.filter || 'all'
@@ -94,7 +94,7 @@ function renderCard(c) {
       started = running || t.left < t.total
     return (
       cardHead(c, `<small class="num">今日完成 ${t.count} 次</small>`) +
-      `<div class="card-center"><div class="clock" role="timer" data-clock="${c.id}">${formatTime(t.left)}</div><div class="actions">${B(running ? '暂停' : started ? '继续' : '开始专注', 'timer:' + c.id, running ? 'pause' : 'play', started ? '' : 'primary')}${started ? B('重置', 'resetTimer:' + c.id, 'rotate-ccw') : ''}</div></div><div class="focus-progress" data-progress="${c.id}" style="width:${100 - (t.left / t.total) * 100}%"></div>`
+      `<div class="card-center"><div class="clock" role="timer" data-clock="${c.id}">${formatTime(t.left)}</div><div class="actions">${B(running ? '暂停' : started ? '继续' : '开始专注', 'timer:' + c.id, running ? 'pause' : 'play', started ? '' : 'primary')}${started ? B('重置', 'resetTimer:' + c.id, 'rotate-ccw') : ''}</div></div><div class="focus-progress" data-progress="${c.id}" style="--fraction:${1 - t.left / t.total}"></div>`
     )
   }
   if (c.type === 'habits') {
@@ -163,6 +163,33 @@ function renderWidget(c, idx, shown) {
     : ''
   return `<section class="widget" data-card="${c.id}" data-kind="${c.type}" aria-label="${e(c.title)}" style="--w:${c.w};--rows:${c.h}">${controls}<div class="card-core" ${edit ? 'inert' : ''}>${renderCard(c)}</div>${edit ? I('move-diagonal-2', '调整大小 ' + c.title, 'config:' + c.id, 'resize-grip', 'data-size="' + c.id + '"') : ''}</section>`
 }
+function quickDock() {
+  const shortcuts = quickCommands.filter(([, , , key]) => enabled(key))
+  if (!shortcuts.length) return ''
+  return `<div class="quick-dock">
+    <button class="quick-trigger" type="button" data-a="quickMenu" aria-label="快捷操作"
+      aria-haspopup="menu" aria-controls="quick-options" aria-expanded="false">${svg('plus', 21)}</button>
+    <div id="quick-options" class="quick-options" role="menu" aria-label="快捷操作" hidden inert>
+      ${join(shortcuts, ([name, action, icon]) =>
+        `<button class="menuitem" type="button" role="menuitem" data-a="${action}">
+          <span class="drop-shape" aria-hidden="true"></span>
+          <span class="drop-label">${svg(icon)}${e(name)}</span>
+        </button>`)}
+    </div>
+  </div>`
+}
+actions.quickMenu = (_, button) => {
+  hideTip()
+  const panel = $('#quick-options')
+  if (!panel || !button) return
+  pop = panel
+  popAnchor = button
+  button.setAttribute('aria-expanded', 'true')
+  panel.hidden = panel.inert = false
+  animateQuick(panel, true)
+  $('.menuitem', panel).focus()
+}
+
 pages.home = () => {
   const edit = !!U.home.draft
   const title = edit ? '自定义工作台' : '从这里继续今天的工作'
@@ -181,7 +208,7 @@ pages.home = () => {
     : ''
   const shown = dashboard().filter((c) => !c.hidden)
   return `<div class="hu-home-content" data-scroll="dashboard">${head(title, buttons)}${welcome}${tools}
- <div class="dashboard">${shown.length ? `<div class="board ${edit ? 'edit' : ''}">${join(shown, renderWidget)}</div>` : empty('layout-grid', '还没有显示的卡片', '从卡片目录添加，或恢复之前隐藏的卡片。', B('添加卡片', 'catalog', 'plus'))}</div></div>`
+ <div class="dashboard">${shown.length ? `<div class="board ${edit ? 'edit' : ''}">${join(shown, renderWidget)}</div>` : empty('layout-grid', '还没有显示的卡片', '从卡片目录添加，或恢复之前隐藏的卡片。', B('添加卡片', 'catalog', 'plus'))}</div></div>${edit || S.focus || narrow() ? '' : quickDock()}`
 }
 actions.dismissWelcome = () => {
   d.welcome = false
@@ -228,13 +255,13 @@ setInterval(() => {
     const display = $('[data-clock="' + id + '"]')
     if (display) {
       display.innerHTML = formatTime(n)
-      $('[data-progress="' + id + '"]').style.width = 100 - (n / t.total) * 100 + '%'
+      $('[data-progress="' + id + '"]').style.setProperty('--fraction', 1 - n / t.total)
     }
   }
 }, 500)
 changes.habit = (el, id) => {
   find(d.habits, id).done = el.checked
-  draw()
+  draw({ habit: id })
 }
 inputs.habit = (el) => {
   U.home.habit = el.value
@@ -261,6 +288,7 @@ actions.habitRemove = (id) => {
 // 从场景目录或网址片段直接进入对应状态。
 sceneHooks.home = (k) => {
   const cmd = {
+    quick: 'quickMenu',
     switch: 'switch',
     notifications: 'alerts',
     command: 'command',

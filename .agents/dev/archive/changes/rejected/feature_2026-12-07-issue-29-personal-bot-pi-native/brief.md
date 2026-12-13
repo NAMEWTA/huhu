@@ -1,6 +1,12 @@
 # 虎虎 BOT
 
-**开发交接版 · 2026-12-12 · [#29](https://github.com/NAMEWTA/huhu/issues/29) · 方案已重订，产品未实施**
+**已拒绝 · 2026-12-12 · feature · [#29](https://github.com/NAMEWTA/huhu/issues/29)**
+
+用户[决定](source/request.md)当前不实施这套 Personal Bot 方案。19 张实施票均未开工，原定在前序工作归档后启动的安排取消。保留需求、设计、分票及交互原型供查阅，未交付插件，也未进行产品验收。
+
+归档时核对了 `275d17084`。原目录 `.agents/dev/changes/2026-12-07-issue-29-personal-bot-pi-native/` 已移至 `.agents/dev/archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/`。
+
+## 原方案
 
 在虎虎 BOT 里选一位长期助理，直接说「每个工作日早上九点检查项目进展，整理 Wiki，缺的工作写成任务，开发交给项目组」。助理先让你核对范围、写入权限、计划和回报位置。以后从同一个对话就能看谁接了任务、项目在哪台机器、哪一步等你、结果写到了哪里。
 

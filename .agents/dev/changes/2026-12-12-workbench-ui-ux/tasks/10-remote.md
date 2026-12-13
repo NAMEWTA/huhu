@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [ssh](../prototype/index.html#ssh)、[ssh-create](../prototype/index.html#ssh-create)、[ssh-trust](../prototype/index.html#ssh-trust)、[ssh-transfer](../prototype/index.html#ssh-transfer)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [ssh](../prototype/index.html#ssh)、[ssh-create](../prototype/index.html#ssh-create)、[ssh-trust](../prototype/index.html#ssh-trust)、[ssh-transfer](../prototype/index.html#ssh-transfer)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[ssh.js](../prototype/js/plugins/ssh.js)、[workspaces.css](../prototype/css/workspaces.css)，定位到 `pages.ssh`、`editHost`、`actions.connect`、`sshSettings` 与 `.facts`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M04、M05](../motion.md)复核已确认的交互。从窄栏进入连接页，在锚点菜单和主机确认框间逐层返回。核对长地址、指纹、焦点、原主机与连接结果，关闭过程不能触发连接。
 - [ ] 选主机后核对地址、用户、端口和指纹未被遮盖。首次确认先拒绝，返回无已连接假象。重新打开后连接受控端。
 - [ ] 验证会话、文件和传输页可达。编辑草稿取消后原值保留。失败、指纹变化或配置不全时保持原错误、取消和重试。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

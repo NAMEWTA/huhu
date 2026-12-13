@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [notes](../prototype/index.html#notes)、[notes-editor](../prototype/index.html#notes-editor)、[notes-read](../prototype/index.html#notes-read)、[notes-source](../prototype/index.html#notes-source)、[notes-archives](../prototype/index.html#notes-archives)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [notes](../prototype/index.html#notes)、[notes-editor](../prototype/index.html#notes-editor)、[notes-read](../prototype/index.html#notes-read)、[notes-source](../prototype/index.html#notes-source)、[notes-archives](../prototype/index.html#notes-archives)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[notes.js](../prototype/js/plugins/notes.js)、[modules.css](../prototype/css/modules.css)，定位到 `pages.notes`、`noteTree`、`guardNote`、`viewer`、`.doc-canvas` 及 `archives`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M03、M04](../motion.md)复核已确认的交互。从工作台「新建」进知识库，从[快捷操作](../prototype/index.html#home-quick)进新建笔记，分别核对原焦点、路径与命令。切换编辑模式时保留选区、内容和未保存提示。
 - [ ] 默认宽度下五个筛选项完整，切换视图和路径过滤后能打开指定文件。编辑并在阅读和源码视图核对保存内容。
 - [ ] 收窄侧栏、切换工作区，检查长路径、空结果、附件和档案列表。取消重命名或新建，不应产生额外文件或清空当前正文。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

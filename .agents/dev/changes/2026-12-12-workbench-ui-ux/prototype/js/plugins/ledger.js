@@ -113,8 +113,11 @@ pages.ledger = () => {
       ['本月结余', income - expense, ''],
       ['账户总额', b.accounts.reduce((s, a) => s + balance(a, b), 0), ''],
     ],
-    ([title, val, c]) =>
-      `<button class="panel stack" data-a="sub:records"><small>${title}</small><strong class="num ${c}">${money(val)}</strong></button>`,
+    ([title, val, c], i) => {
+      const [amount, fraction] = money(val).slice(b.currency.length + 1).split('.')
+      return `<button class="panel stack" data-a="sub:records"><small>${title}</small>
+        <strong class="num ${c}" data-count="book-${i}"><span>${e(b.currency)}</span> ${e(amount)}<span class="fraction">.${e(fraction)}</span></strong></button>`
+    },
   )}</div>`
   const accounts = join(b.accounts, (a) =>
     row(

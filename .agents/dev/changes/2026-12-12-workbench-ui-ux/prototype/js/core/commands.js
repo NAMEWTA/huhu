@@ -1,19 +1,25 @@
 'use strict'
 
 // 全局检索、快速捕获、通知与资料库入口。
+// 工作台加号引用同一组命令，模块关闭时隐藏对应快捷入口。
+const quickCommands = [
+  ['快速捕获', 'capture', 'square-pen', 'inbox'],
+  ['新建任务', 'taskNew', 'list-todo', 'tasks'],
+  ['新建笔记', 'noteNew', 'file-plus', 'notes'],
+  ['记一笔', 'entryNew', 'wallet', 'ledger'],
+]
+const commandEntry = ([name, action, icon, module]) => [name, action, icon, modules[module][0]]
 function commandRows() {
   return [
     ...Object.entries(modules)
       .filter(([k]) => enabled(k))
       .map(([k, [n, i]]) => [n, 'nav:' + k, i, '功能']),
-    ['快速捕获', 'capture', 'square-pen', '收件箱'],
-    ['新建任务', 'taskNew', 'plus', '任务'],
-    ['新建笔记', 'noteNew', 'file-plus', '知识库'],
+    ...quickCommands.slice(0, 3).map(commandEntry),
     ['写信', 'compose', 'send', '邮件'],
     ['自定义工作台', 'scene:home-edit', 'layout-grid', '工作台'],
-    ['记一笔', 'entryNew', 'wallet', '账本'],
+    commandEntry(quickCommands[3]),
     ['工作台导览', 'tour:0', 'book-open', '帮助'],
-    ['场景与原型工具', 'guide', 'layers', 'P4'],
+    ['场景与原型工具', 'guide', 'layers', 'P5'],
     ...d.notes.map((n) => [n.title, 'noteOpen:' + n.id, 'file-text', '笔记 · ' + n.folder]),
     ...d.tasks.map((t) => [t.title, 'taskOpen:' + t.id, 'circle-check', '任务 · ' + t.folder]),
     ...d.inbox.map((x) => [x.title, 'captureOpen:' + x.id, 'inbox', '收件箱']),

@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [health](../prototype/index.html#health)、[health-logs](../prototype/index.html#health-logs)、[health-notifications](../prototype/index.html#health-notifications)、[settings-host-access](../prototype/index.html#settings-host-access)、[settings-data](../prototype/index.html#settings-data)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [health](../prototype/index.html#health)、[health-logs](../prototype/index.html#health-logs)、[health-notifications](../prototype/index.html#health-notifications)、[settings-host-access](../prototype/index.html#settings-host-access)、[settings-data](../prototype/index.html#settings-data)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[health.js](../prototype/js/plugins/health.js)、[settings.js](../prototype/js/plugins/settings.js)、[workspaces.css](../prototype/css/workspaces.css)，定位到 `pages.health`、`actions.healthRun`、`settingsContent`、`appearance` 和 `.theme-card`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M01、M02](../motion.md)复核已确认的交互。[运行诊断](../prototype/index.html#health-report)时核对分支、辅助行、真实结果和定位。立即取消后不回写完成。断连和锁定有各自文案，减少动效时仍能辨认状态和重新运行。
 - [ ] 在新资料库运行检查，逐项查看状态和建议，核对日志、通知、过滤与空结果。重复启动不能把前次结果显示成新结论。
 - [ ] 访问快捷键、存储、网络和插件设置，改变宽度后仍能找到长路径、来源和取消。受限或失败时不捏造导出与授权成功。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

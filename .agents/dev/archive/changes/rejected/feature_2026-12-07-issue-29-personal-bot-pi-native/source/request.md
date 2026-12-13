@@ -1,5 +1,11 @@
 # 需求与版本
 
+## 2026-12-12 用户决定拒绝
+
+用户在本次会话中指定这个 Change，要求「先拒绝，然后对应的 issue 也先 close 掉，当前先不实现这种」。该决定取消下文的实施安排，并授权关闭 [NAMEWTA/huhu#29](https://github.com/NAMEWTA/huhu/issues/29)。
+
+GitHub 于 `2026-12-12T15:29:05Z` 关闭对象 `I_kwDOVmq61M8AAAABl3K2yw`。当日 23 时 29 分（台北时间）回读确认状态为 `closed`，原因为 `not_planned`。标题与正文和[原快照](github-com-NAMEWTA-huhu-29.md)一致，评论 0 条。快照保留 Issue 当时的链接，归档资料从[本地入口](../brief.md)查阅。
+
 ## 2026-12-12 用户重订
 
 用户指定原位全面重构本 Change，交付可以交给开发人员的文档方案和架构，期间只研究和写文档。完整意图按原请求顺序留存如下。
@@ -11,7 +17,7 @@
 5. Bot 的长期记忆属于自身，与外挂的 Wiki 长期记忆彼此独立。其他 Agent 或 Bot 可以按权访问 Wiki。
 6. 作为个人助理和统一入口，可整理知识库、开发项目、写 Task，定时任务要与 Bot 和 Task 联动。
 
-2026-12-12 按[项目读取办法](../../../project/issue-automation/README.md)核对 [NAMEWTA/huhu#29](https://github.com/NAMEWTA/huhu/issues/29)，对象 `I_kwDOVmq61M8AAAABl3K2yw`，OPEN，updatedAt 为 2026-12-08T23:03:39Z，评论 0。保留[远端原文](github-com-NAMEWTA-huhu-29.md)和原型供追溯。新指示优先，冲突已在[决定](../decisions.md)裁定。没有远端写入授权。本次检索版本与证据见[复用台账](../research.md)。
+2026-12-12 按[项目读取办法](../../../../../project/issue-automation/README.md)核对 [NAMEWTA/huhu#29](https://github.com/NAMEWTA/huhu/issues/29)，对象 `I_kwDOVmq61M8AAAABl3K2yw`，OPEN，updatedAt 为 2026-12-08T23:03:39Z，评论 0。保留[远端原文](github-com-NAMEWTA-huhu-29.md)和原型供追溯。新指示优先，冲突已在[决定](../decisions.md)裁定。没有远端写入授权。本次检索版本与证据见[复用台账](../research.md)。
 
 ## 2026-12-09 历史要求
 

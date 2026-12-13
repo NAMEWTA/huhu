@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [plugins](../prototype/index.html#plugins)、[plugins-permissions](../prototype/index.html#plugins-permissions)、[gateway](../prototype/index.html#gateway)、[gateway-config](../prototype/index.html#gateway-config)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [plugins](../prototype/index.html#plugins)、[plugins-permissions](../prototype/index.html#plugins-permissions)、[gateway](../prototype/index.html#gateway)、[gateway-config](../prototype/index.html#gateway-config)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[plugin-center.js](../prototype/js/plugins/plugin-center.js)、[gateway.js](../prototype/js/plugins/gateway.js)、[shell.css](../prototype/css/shell.css)，定位到 `pages.plugins`、`pages.gateway`、`pluginDetails`、`actions.mcp` 与 `.setting`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M03、M05](../motion.md)复核已确认的交互。在原权限下停用再启用相关插件，功能栏与工作台加号同步移除、恢复相应项。验证旧菜单不再可点，入口顺序、授权与失败提示仍正确。
 - [ ] 切换来源、过滤和插件详情，核对依赖、运行时与权限。试用可恢复的本地插件启停，确认导航与已打开页按原规则更新。
 - [ ] 在未启用与端口错误下分别查看目录、修改和取消配置。保留错误及恢复入口，不能将外部不可达解释为没有能力。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

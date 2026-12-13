@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [settings](../prototype/index.html#settings)、[theme-claude-dark](../prototype/index.html#theme-claude-dark)、[density-touch](../prototype/index.html#density-touch)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [settings](../prototype/index.html#settings)、[theme-claude-dark](../prototype/index.html#theme-claude-dark)、[density-touch](../prototype/index.html#density-touch)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[layers.js](../prototype/js/core/layers.js)、[layers.css](../prototype/css/layers.css)、[tokens.css](../prototype/css/tokens.css)、[tools.js](../prototype/js/review/tools.js)、[shell.js](../prototype/js/core/shell.js)、[home.css](../prototype/css/home.css)，定位到 `modal`、`dismiss`、`closeMenu`、`restoreTrigger`、`.dialog-footer` 和 `:focus-visible`、`measure`、`setLook`、`.widget` 及 `.btn`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M02、M04](../motion.md)复核已确认的交互。在浅暗色下用键盘连续换段，焦点和文字留在按钮内，底片按实际宽度移动。打开锚定菜单，核对出现方向、危险项和焦点返回。任一减少动效偏好即时生效。
 - [ ] 默认 14px 下核对普通 30、图标 28、微型 24 三类目标。改触摸密度，常规操作按 44 目标核验，长文字不裁切。
 - [ ] 在浅暗色打开带搜索的弹窗和二级菜单。逐层 Esc 回退，焦点可辨且正确归还。缩小窗口或减少动效后还能提交和取消。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

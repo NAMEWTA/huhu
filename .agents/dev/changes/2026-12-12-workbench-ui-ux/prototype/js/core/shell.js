@@ -20,11 +20,13 @@ function setLook() {
     mode: themeMode(),
     density: pref.density,
     touch: String(pref.density === 'touch' || coarse.matches || hostType === 'phone'),
-    reduce: String(pref.motion === 'reduce'),
+    reduce: String(reducedMotion.matches || pref.motion === 'reduce'),
     compare: String(compare),
     measure: String(measuring),
+    short: String(h < 410),
     sized: String(fit),
   })
+  if (root.dataset.reduce === 'true') stopMotion()
   const css = {
     '--vw': w + 'px',
     '--vh': h + 'px',
@@ -45,10 +47,13 @@ function resizeShell() {
   const prev = narrow(),
     old = phone()
   setLook()
+  hideTip()
+  clearLight()
   closeMenu(false)
   if (prev !== narrow() || old !== phone()) draw()
 }
 window.addEventListener('resize', resizeShell)
+reducedMotion.addEventListener('change', setLook)
 darkSystem.addEventListener('change', setLook)
 coarse.addEventListener('change', resizeShell)
 function storeLocation(key, replace = false) {
@@ -95,6 +100,26 @@ function nav(id, setup, log = true) {
 }
 actions.nav = (k) => nav(k)
 actions.home = () => nav('home')
+function moduleRail() {
+  // 主功能和系统入口按原顺序分组，隐藏插件时不留空位。
+  const ids = Object.keys(modules).filter(enabled)
+  const render = (key) => {
+    const [name, icon] = modules[key]
+    const current = section === key
+    const unread = key === 'mail' && d.mail.filter((item) => item.unread).length
+    const hint = unread ? name + ' · ' + unread + ' 封未读' : name
+    return `<button type="button" class="tool${active(current)}" data-a="nav:${key}" data-rail="${key}"
+      aria-label="${e(hint)}" ${current ? 'aria-current="page"' : ''}>
+      ${current ? '<span class="selection-mark" aria-hidden="true"></span>' : ''}${svg(key === 'home' ? 'home' : icon)}${unread ? '<span class="rail-dot" aria-hidden="true"></span>' : ''}
+    </button>`
+  }
+  const split = ids.indexOf('plugins')
+  return `<nav class="rail" aria-label="工作台功能栏">
+    <button type="button" class="rail-logo" data-a="appMenu" aria-label="Huhu 应用菜单" aria-haspopup="menu">${logo(20)}</button>
+    <div class="rail-group" data-scroll="rail">${join(ids.slice(0, split), render)}</div>
+    <div class="rail-group rail-system" data-scroll="system">${join(ids.slice(split), render)}</div>
+  </nav>`
+}
 function header() {
   const item = modules[section],
     count = d.alerts.filter((a) => !a.read).length
@@ -105,8 +130,8 @@ function header() {
   const guide = `<div class="review-link"><button type="button" class="btn ghost" data-a="guide" aria-label="场景与原型工具">${svg('layers')}<span class="hide-phone">场景</span></button></div>`
   const top = `<header class="top">
   <div class="flex tight">${I('panel-left', '工作台导航', 'navigation', '', 'aria-expanded="' + Boolean(!narrow() && S.rail) + '"')}
-   <button type="button" class="brand flex" data-a="appMenu" title="Huhu 应用菜单">${logo(22)}huhu</button>
-   <small class="extended">/　模拟资料</small>
+   <button type="button" class="brand flex" data-a="appMenu" aria-label="Huhu 应用菜单" aria-haspopup="menu">${S.rail && !narrow() ? '' : logo(20)}huhu</button>
+   <small class="extended">模拟资料</small>
   </div>
   <button type="button" class="vault flex" data-a="switch" aria-label="${hostType === 'desktop' ? '切换资料库' : '当前资料库'}">${svg('folder-closed')}<span class="trunc">${e(d.name)}</span>${svg('chevron-down')}</button>
   <div class="flex top-right">${search}<span class="extended">${quick}</span>${guide}</div>
@@ -128,37 +153,29 @@ function header() {
   const crumb = breadcrumbs
     ? `<div class="breadcrumb">${section !== 'home' && S.side ? I('panel-left', '展开' + item[0] + '导航', 'subnav', 'compact') : ''}<strong class="trunc">${item[0]}</strong><div class="grow"></div>${narrow() ? quick : ''}${theme}${bell}</div>`
     : ''
-  const rail = `<nav class="rail" data-scroll="rail" aria-label="工作台功能栏">${join(
-    Object.keys(modules).filter(enabled),
-    (k) => {
-      const [name, g] = modules[k]
-      return (
-        (k === 'plugins' ? '<div class="rail-tail"></div><hr>' : '') +
-        I(
-          g,
-          name,
-          'nav:' + k,
-          active(section === k),
-          `data-rail="${k}" ${section === k ? 'aria-current="page"' : ''}`,
-        )
-      )
-    },
-  )}</nav>`
+  const bottom = narrow() && section === 'home' && !U.home.draft && !S.focus && quickDock()
+  const rail = S.rail && !narrow() ? moduleRail() : ''
   const notice = offline
     ? `<div class="bar offline">模拟连接已中断，草稿保留在此页。${B('重新连接', 'offline', 'refresh-cw', 'compact')}</div>`
     : ''
   const status = `<footer class="status">
   <button data-a="nav:health"><span class="dot ${offline ? 'warn' : 'good'}"></span>${offline ? '连接中断' : '就绪'}</button>
-  <button data-a="guide">${svg('layers')}P4 · 模拟数据</button>
+  <button data-a="guide">${svg('layers')}P5 · 模拟数据</button>
   ${compare ? B('退出尺寸对照', 'compare', '', 'mini') : ''}
   <div class="grow"></div><button data-a="nav:plugins">${svg('blocks')}${pluginIds.filter(enabled).length} 个插件</button>
   <button data-a="nav:gateway">${svg('plug')}MCP ${d.mcp ? '已启用' : '已关闭'}</button>
   <button data-a="command">${svg('command')}命令面板</button>
  </footer>`
-  return { top, rail: S.rail ? rail : '', tabs, crumb, notice, status }
+  return {
+    top, rail, tabs, notice,
+    crumb: bottom ? '' : crumb,
+    status: bottom ? `<footer class="mobile-tools">${crumb}${bottom}</footer>` : status,
+  }
 }
 function draw(opt = {}) {
   if (d.desk && $('#main[data-page="homecli"]', app)) hc.beforeDraw()
+  if (pop?.id === 'quick-options') closeMenu(false)
+  const prior = beforeMotion(opt)
   const old = document.activeElement,
     key = inputId(old),
     pos = old && 'selectionStart' in old ? [old.selectionStart, old.selectionEnd] : null
@@ -174,11 +191,15 @@ function draw(opt = {}) {
   if (S.launch) app.innerHTML = content
   else {
     const { top, rail, tabs, crumb, notice, status } = header()
-    app.innerHTML = `<div class="product">${S.focus ? '' : top}<div class="work">${S.focus ? '' : rail}<div class="workspace">${S.focus ? '' : tabs + crumb}${notice}<main id="main" tabindex="-1" data-page="${section}">${content}</main></div></div>${S.focus ? I('minimize', '退出专注模式', 'focus', 'backFocus') : status}</div>`
+    app.innerHTML = `<div class="product">${S.focus ? '' : rail}
+      <div class="workspace">${S.focus ? '' : top + tabs + crumb}${notice}
+        <main id="main" tabindex="-1" data-page="${section}">${content}</main>
+        ${S.focus ? I('minimize', '退出专注模式', 'focus', 'backFocus') : status}
+      </div></div>`
   }
   for (const node of $$('[data-scroll]', app)) {
     const p = scrolls.get(node.dataset.scroll)
-    if (p && (!opt.fresh || ['tabs', 'rail'].includes(node.dataset.scroll))) node.scrollTo(...p)
+    if (p && (!opt.fresh || ['tabs', 'rail', 'system'].includes(node.dataset.scroll))) node.scrollTo(...p)
   }
   if (section === 'homecli' && !S.launch) hc.afterDraw()
   const drawer = topDialog()
@@ -196,11 +217,16 @@ function draw(opt = {}) {
   }
   if (!drawer && !pop) {
     if (opt.focus) focusEl(findControl(opt.focus))
-    else if (key && !opt.fresh) focusEl(findControl(key), pos)
+    else if (key && old?.closest('[data-switch]')) {
+      const selected = findControl(key)
+      focusEl(selected)
+      selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    } else if (key && !opt.fresh) focusEl(findControl(key), pos)
   }
   if (opt.fresh) {
     for (const t of $$('.tabpill.on,.rail .on', app)) t.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
+  afterMotion(prior, opt)
 }
 actions.tone = () => {
   pref.mode = themeMode() === 'light' ? 'dark' : 'light'

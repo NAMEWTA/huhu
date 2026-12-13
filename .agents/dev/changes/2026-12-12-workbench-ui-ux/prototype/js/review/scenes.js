@@ -136,7 +136,7 @@ function showScene(key, historyUpdate = true) {
         view.id = firstId(d.tasks)
         draw()
       } else if (suffix === 'settings-nav') actions.subnav()
-      else if (['edit', 'catalog', 'params', 'notifications'].includes(suffix)) sceneHooks.home(suffix)
+      else if (['quick', 'edit', 'catalog', 'params', 'notifications'].includes(suffix)) sceneHooks.home(suffix)
       return
     }
     if (group === 'home' && suffix === 'new') {

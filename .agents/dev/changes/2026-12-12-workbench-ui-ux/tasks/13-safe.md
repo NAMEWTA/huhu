@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [safe](../prototype/index.html#safe)、[safe-list](../prototype/index.html#safe-list)、[safe-new](../prototype/index.html#safe-new)、[safe-tags](../prototype/index.html#safe-tags)、[safe-logs](../prototype/index.html#safe-logs)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [safe](../prototype/index.html#safe)、[safe-list](../prototype/index.html#safe-list)、[safe-new](../prototype/index.html#safe-new)、[safe-tags](../prototype/index.html#safe-tags)、[safe-logs](../prototype/index.html#safe-logs)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 首选[多个账号](../prototype/index.html#safe-multi)、[两组录入](../prototype/index.html#safe-batch)、[编辑账号](../prototype/index.html#safe-account-edit)、[搜索命中](../prototype/index.html#safe-search)、[最后一项](../prototype/index.html#safe-last-account)和[触屏详情](../prototype/index.html#phone-safe-detail)。对应 [safe.js](../prototype/js/plugins/safe.js)、[safe.css](../prototype/css/safe.css) 与[初设样式](../prototype/css/workspaces.css)。定位 `renderEntries`、`renderDetail`、`actions.safeEntry`、`actions.svAccountForm`、`lockVault` 与 `.sv-inner`。
 
 ## 验收
 
+- [ ] 按[M04](../motion.md)复核已确认的交互。在[多账号](../prototype/index.html#safe-multi)和[手机列表](../prototype/index.html#phone-safe-accounts)连续换项、锁定和返回。先遮蔽旧密码，移动层只含首字。中断后不残留原详情，复制和编辑使用当前账号。
 - [ ] 新建条目时追加和移除账号，保留至少一组。已有条目新增账号后选中新账号。只改条目元数据不改变账号内容。
 - [ ] 针对第二个账号分别演练保留、替换与清空密码，再核对第一、第三个账号。取消表单保留原值。最后一个账号不能留下空条目。
 - [ ] 两个标签取交集，无标签排他。按邮箱、手机或备注找到匹配账号，密码不纳入搜索。删除标签不影响原条目与账号。

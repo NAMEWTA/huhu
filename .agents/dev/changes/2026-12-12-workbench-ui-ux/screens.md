@@ -1,8 +1,8 @@
-# P4 场景与操作索引
+# P5 场景与操作索引
 
-[打开原型](prototype/index.html) · [Change](brief.md) · [操作说明](prototype/README.md) · [设计](design.md) · [实际验证](prototype-review.md)
+[打开原型](prototype/index.html) · [Change](brief.md) · [操作说明](prototype/README.md) · [设计](design.md) · [动效与反向操作](motion.md) · [实际验证](prototype-review.md)
 
-共 **274 个入口，23 组**。点击表格第一列，或在 HTML 右上角「场景」中搜索相同名称。片段名是这个文件内的定位标识，包含页面、操作中状态、菜单、表单、视口和主题组合。保留整个 `prototype/` 目录，只打开其中的 `index.html`，即可在同一页面里继续操作。入口数不等于完成验收的数量。
+共 **276 个入口，23 组**。点击表格第一列，或在 HTML 右上角「场景」中搜索相同名称。片段名是这个文件内的定位标识，包含页面、操作中状态、菜单、表单、视口和主题组合。保留整个 `prototype/` 目录，只打开其中的 `index.html`，即可在同一页面里继续操作。入口数不等于完成验收的数量。
 
 [场景表](prototype/js/review/catalog.js)中定义 `scenes` 和 `catalog`，[入口分派](prototype/js/review/scenes.js)中的 `showScene` 选择页面。[工作台](prototype/js/workbench/cards.js)和[各模块](prototype/js/plugins/)在 `sceneHooks` 登记对应的操作。直接打开片段会用样例数据构造界面。已经改变的数据可能影响后续场景，选择「重置数据」即可还原。触屏和网页使用模拟展示，终端与发送不会连接真实服务。
 
@@ -41,6 +41,7 @@
 | 直接打开 | 片段 | 操作路径 |
 | --- | --- | --- |
 | [继续今天的工作](prototype/index.html#home) | `#home` | 打开山海工作室 |
+| [快捷操作 · 加号展开](prototype/index.html#home-quick) | `#home-quick` | 工作台右下角 → 快捷操作 |
 | [切换资料库](prototype/index.html#home-switch) | `#home-switch` | 标题栏 → 山海工作室 |
 | [通知](prototype/index.html#home-notifications) | `#home-notifications` | 右上角 → 通知 |
 | [命令面板](prototype/index.html#home-command) | `#home-command` | Ctrl + K |
@@ -467,6 +468,7 @@
 | [添加卡片](prototype/index.html#phone-catalog) | `#phone-catalog` | 自定义 → 添加卡片 |
 | [翻面看参数](prototype/index.html#phone-params) | `#phone-params` | 自定义 → 添加卡片 → 专注 → 参数 |
 | [通知](prototype/index.html#phone-notifications) | `#phone-notifications` | 通知 |
+| [快捷操作 · 触屏](prototype/index.html#phone-quick) | `#phone-quick` | 手机工作台 → 快捷操作 |
 | [知识库 · 触屏](prototype/index.html#phone-notes) | `#phone-notes` | 导航抽屉 → 知识库 |
 | [任务 · 触屏](prototype/index.html#phone-tasks) | `#phone-tasks` | 导航抽屉 → 任务 |
 | [收件箱 · 触屏](prototype/index.html#phone-inbox) | `#phone-inbox` | 导航抽屉 → 收件箱 |

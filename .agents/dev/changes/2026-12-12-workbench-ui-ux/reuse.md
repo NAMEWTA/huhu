@@ -1,6 +1,20 @@
 # 设计依据与复用记录
 
-本次新建 [2026-12-12-workbench-ui-ux](brief.md)。审阅日期为 2026-12-12（台北）。可见请求里没有逐帧参考图、Figma 文件或一份可直接照搬的 OpenAI 像素规范。以下公开资料用来决定产品取舍。所有具体尺寸、颜色和断点都是这次为 Huhu 提出的设计，确认范围见[原型走查](prototype-review.md)。
+[工作台 Change](brief.md) 自 2026-12-12 记录，2026-12-13 按用户提供的四段 MP4 和侧栏附件复核。原始设计以 Huhu 4b3e1ad5c 为产品基线，P5 在 275d17084 上对照现有处理器和动效。尺寸、颜色与节奏中属于 Huhu 的适配项见[设计细则](design.md)，确认范围见[原型走查](prototype-review.md)。
+
+## P5 交互来源与落点
+
+| 顺序与固定来源 | 复用方式 |
+| --- | --- |
+| 1　[Huhu 工作台](https://github.com/NAMEWTA/huhu/blob/275d1708476a6d7f2ed82b225fe9344723035466/packages/workbench/src/home/HomeModule.tsx)、[外壳](https://github.com/NAMEWTA/huhu/blob/275d1708476a6d7f2ed82b225fe9344723035466/packages/workbench/src/shell/AppShell.tsx)、[外壳样式](https://github.com/NAMEWTA/huhu/blob/275d1708476a6d7f2ed82b225fe9344723035466/packages/workbench/src/shell/shell.css) | 保留「新建」到知识库、分组导航、未读提示和抽屉。加号从原型已有命令取动作，适配到 M03、M05 |
+| 1　[Huhu 令牌](https://github.com/NAMEWTA/huhu/blob/275d1708476a6d7f2ed82b225fe9344723035466/packages/ui/src/styles/tokens.css)、[控件动效](https://github.com/NAMEWTA/huhu/blob/275d1708476a6d7f2ed82b225fe9344723035466/packages/ui/src/styles/components/control-motion.css)、[P4 入口](https://github.com/NAMEWTA/huhu/blob/275d1708476a6d7f2ed82b225fe9344723035466/.agents/dev/changes/2026-12-12-workbench-ui-ux/prototype/index.html) | 沿用现有时长、缓出、退出和回弹采样，新增局部间隔、首字头像及滴形时序。保留普通脚本加载、模块、对象标识、场景、菜单与模拟状态 |
+| 2　[Orca 工作区过渡](https://github.com/stablyai/orca/blob/33751fd037a7df75974c99f4668d27ea51c11bdc/src/renderer/src/components/dashboard/board/agent-board-transitions.css) | 在 `temp/sources/orca-latest` 核对局部过渡和位移。P5 依据可见控件的起终位置移动底片、补位或移动首字。终端仍按原布局与会话标识操作 |
+| 3　浏览器原生能力 | 复用 CSS 自定义属性、媒体查询、SVG 路径和 Web Animations API。旧动画可取消或反向，缺少能力按最终态展示。无需增加依赖 |
+| 用户直接提供的视觉依据 | [分支 0–12s](source/20261213-092054.mp4)、[反馈 0.17–5.5s](source/20261213-092135.mp4)、[加号 1.30–4.44s](source/20261213-092250.mp4)、[分段和头像 1.04–9.38s](source/20261213-092318.mp4)、[侧栏](source/sidebar.png)。按[逐段记录](motion.md)的时间、映射和文件摘要复查 |
+
+本轮使用 `video-tool:video-understanding` 的原生 `video_view` 检查四份上传的原片，按 `dev-ui-design` 与 `dev-prototype` 更新本地演示和评审记录。素材仅用于本次设计参考，原型无需网络或视频播放器。
+
+**Modern Web Guidance**　依照 `zh-modern-web-guidance` 先 search 再 retrieve，版本 `2026_12_03-43a3eefc`。阅读 `motion`、`animate-element-entry-exit`、`natural-interactions`、`menu`、`tooltip`、`responsive-design`、`dark-mode`、`color`、`accessibility`、`css`、`html`、`js`、`performance`。对应处理为按意图触发、减少动效优先、固定热区、菜单键盘返回、提示可关闭、动画与业务结果分开。遮罩合成与弹簧采样分别通过 `@supports` 增强。
 
 ## 从公开资料到具体界面
 
@@ -11,7 +25,7 @@
 | [OpenAI Apps SDK UI 按钮说明](https://github.com/openai/apps-sdk-ui/blob/0f00143c7a639906f1621fe58e1b6be7b5bea46d/src/components/Button/Button.mdx#L39-L56) 将高度、横向留白、字号和图标尺寸分开控制。 | 先确定可点区域，再确定画出来多大。图标按钮保持方形，主按钮按文本自然扩展，危险操作保留文字。使用 Huhu 原有 Button 家族，不引入该组件库。 | [工作台](prototype/index.html#home) · [卡片目录](prototype/index.html#home-catalog) |
 | [Codex 2026 年 12 月 10 日更新](https://openai.com/products/release-notes/?category=codex) 中的项目折叠保留名称，代码审阅里的未完成评论可在返回时恢复。 | 收起导航后保留能判断当前模块的选中项，展开菜单后仍能回到发起对象。评审时直接检查未提交文字，切换评审样式时不能重新创建输入控件。各插件原本的跨会话恢复规则照旧。 | [HomeCLI](prototype/index.html#homecli) · [任务详情](prototype/index.html#tasks-detail) |
 | [OpenAI 的应用体验方法](https://developers.openai.com/blog/what-makes-a-great-chatgpt-app)从用户要获取什么、完成什么、看清什么来判断组件价值。 | 示例任务卡首先展示今天需要处理的对象，完成、打开及筛选在卡片内可用。概览数值关联到可追溯的任务、笔记、收件和自动化页面。保留原桌面软件的完整导航。 | [今日任务](prototype/index.html#home-today) · [任务详情](prototype/index.html#tasks-detail) · [收件](prototype/index.html#inbox) |
-| [OpenAI 的前端界面迭代示例](https://developers.openai.com/blog/building-frontend-uis-with-codex-and-figma) 将变量、布局和空状态纳入同一轮设计迭代。 | 本次以产品的实际布局为设计起点，在同一份页面状态上切换局部尺寸对照和 P4，记录失败、搜索无结果、空资料、已填写和打开后的几何。未创建或修改 Figma 文件。 | [空资料](prototype/index.html#empty) · [无匹配卡片](prototype/index.html#home-catalog-empty) · [输入中](prototype/index.html#home-input) |
+| [OpenAI 的前端界面迭代示例](https://developers.openai.com/blog/building-frontend-uis-with-codex-and-figma) 将变量、布局和空状态纳入同一轮设计迭代。 | 本次以产品的实际布局为设计起点，在同一份页面状态上切换局部尺寸对照和 P5，记录失败、搜索无结果、空资料、已填写和打开后的几何。未创建或修改 Figma 文件。 | [空资料](prototype/index.html#empty) · [无匹配卡片](prototype/index.html#home-catalog-empty) · [输入中](prototype/index.html#home-input) |
 | [WCAG 2.2 目标尺寸说明](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) 给出 24 CSS px 以及间距、行内等例外。[增强目标](https://www.w3.org/TR/WCAG22/#target-size-enhanced) 使用 44 CSS px。 | 图标可以是 14–16px，工具点击框保持 24–32px，主触屏操作以 44px 为目标。小于 24 的图形先查外层按钮或关联标签，再判断间距和例外。拖动分隔条、行内链接和第三方编辑器分开审。 | [触屏](prototype/index.html#phone-390) · [控件与量尺](design.md) |
 | [WCAG 2.2 Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) 和[焦点不被遮挡](https://www.w3.org/TR/WCAG22/#focus-not-obscured-minimum) 要求缩窄后仍能读、能操作。 | 取 320 CSS px 检查标题、主要操作和表单。图谱、电子表格、代码 diff、终端和图表等确需二维空间的区域允许局部滚动。全局窗口不应因此横移。 | [320px](prototype/index.html#phone-320) · [版本历史](prototype/index.html#versioning) |
 | [WCAG 2.2 最小对比度](https://www.w3.org/TR/WCAG22/#contrast-minimum)、[非文本对比度](https://www.w3.org/TR/WCAG22/#non-text-contrast) 与[操作引发的动画](https://www.w3.org/TR/WCAG22/#animation-from-interactions) | 普通正文以 4.5∶1 为目标，承担识别作用的边界、图标和状态以 3∶1 为目标。选中同时用字重、文字或图标。减少动效保留最终状态。这里是判据，具体抽测见走查记录。 | [健康中心](prototype/index.html#health) · [外观](prototype/index.html#settings) |
@@ -22,22 +36,22 @@
 
 | 范围 | 固定来源 | 复用与排除 |
 | --- | --- | --- |
-| 宿主和控件 | [Huhu 应用](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/apps) · [共享 UI](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/ui/src) · [工作台](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/workbench/src) | 核对桌面与网页的操作入口。P4 以原生对话框、本地样例和浏览器指针事件表达，不调用宿主。 |
-| 卡片 | [Huhu 默认板](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/contracts/src/home.ts) · [本机 RGL](https://github.com/react-grid-layout/react-grid-layout/blob/ec4ab79c97448947b04601c2237b2861d94a0fcb/src/react/components/GridLayout.tsx) · [RGL 2.3.0 发布源码](https://github.com/react-grid-layout/react-grid-layout/tree/9b01a614bcdd13e7e921cf3f4b1c7e77942421c1) | 沿用六列格点、草稿和保存语义。P4 使用 CSS Grid 与顺序调整，产品保持已有碰撞策略。没有对网格做 transform 缩放，任务列表在卡片内部响应宽度。 |
+| 宿主和控件 | [Huhu 应用](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/apps) · [共享 UI](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/ui/src) · [工作台](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/workbench/src) | 核对桌面与网页的操作入口。P5 以原生对话框、本地样例和浏览器指针事件表达，不调用宿主。 |
+| 卡片 | [Huhu 默认板](https://github.com/NAMEWTA/huhu/blob/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/contracts/src/home.ts) · [本机 RGL](https://github.com/react-grid-layout/react-grid-layout/blob/ec4ab79c97448947b04601c2237b2861d94a0fcb/src/react/components/GridLayout.tsx) · [RGL 2.3.0 发布源码](https://github.com/react-grid-layout/react-grid-layout/tree/9b01a614bcdd13e7e921cf3f4b1c7e77942421c1) | 沿用六列格点、草稿和保存语义。P5 使用 CSS Grid 与顺序调整，产品保持已有碰撞策略。没有对网格做 transform 缩放，任务列表在卡片内部响应宽度。 |
 | 知识库 | [Open Knowledge 文件树](https://github.com/inkeep/open-knowledge/blob/44a2e0a6acce5952da0764746e3693fded5025b4/packages/app/src/components/OkFileTree.tsx) · [Huhu 编辑器](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/editor) | 已有文件树、右键、选区、批注、预览器和撤销历史。外层按钮和滚动区可变，树的虚拟坐标与文档模型不动。 |
 | 表单与时间 | [React Aria 日期选择器](https://github.com/adobe/react-spectrum/blob/740c6c5c4a717ca8c82fc4d15d199f6166cd42dc/packages/react-aria-components/src/DatePicker.tsx) · [Huhu 控件定义](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/packages/ui/src/styles/components) | 核对日期段焦点、弹层定位和输入语义。缩小普通工具按钮时避开日期段和数字步进器。 |
 | 邮件 | [one-mail 三栏工作区](https://github.com/zhihui-hu/one-mail/blob/d1be24d5bb83c2da7123b167f119d5abd169b0af/src/features/mailbox/mailbox-workspace/mailbox-workspace-view.tsx) · [Huhu 邮件](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/mail/src/ui) | 沿用账户、会话和阅读的层次。草稿和模拟投递只保存在本页。 |
-| 账本 | [HomiBook 统计概览](https://github.com/saaangxy/HomiBook/blob/5f477bb96859c86c1c9fb9826ce16c066c220cc9/frontend/src/components/StatsOverview.tsx) · [Huhu 账本](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/ledger/src/ui) | 核对总览、无账本和图表的层次。P4 按整数分值计算演示收支，产品账务以原内核为准。 |
+| 账本 | [HomiBook 统计概览](https://github.com/saaangxy/HomiBook/blob/5f477bb96859c86c1c9fb9826ce16c066c220cc9/frontend/src/components/StatsOverview.tsx) · [Huhu 账本](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/ledger/src/ui) | 核对总览、无账本和图表的层次。P5 按整数分值计算演示收支，产品账务以原内核为准。 |
 | 远程工作 | [Netcatty 连接配置](https://github.com/binaricat/Netcatty/blob/9d579c10ff1895dc6065f95be3b11a5555b59ab7/components/HostDetailsConnectionSections.tsx) · [Huhu SSH](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins/ssh) | 按已有主机表单、首次确认、终端、文件和传输视图建立样例。保留凭据与信任的现有确认顺序。 |
-| 交互核查 | [原有 Playwright 场景](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/tests/e2e) · [插件目录](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins) | 参考原有可访问名称和高频路径。P4 量尺与场景目录仅在[评审工具](prototype/js/review/)中，用户此次要求无需运行测试。 |
+| 交互核查 | [原有 Playwright 场景](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/tests/e2e) · [插件目录](https://github.com/NAMEWTA/huhu/tree/4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11/plugins) | 参考原有可访问名称和高频路径。P5 量尺与场景目录仅在[评审工具](prototype/js/review/)中，用户此次要求无需运行测试。 |
 
 ## 方法与约束
 
-本次使用项目的 `dev-ui-design`、`dev-prototype`、`dev-spec`、`dev-plan` 和 `zh-modern-web-guidance`。先检索布局响应、交互按钮、滚动区、色彩、弹层、对话框、键盘和减少动效，再通过 Modern Web Guidance 的 retrieve 阅读对应指南。复查时可在项目根目录用 `pnpx modern-web-guidance@latest search "style interactive buttons"` 检索，按返回的指南名执行 retrieve。
+初稿使用项目的 `dev-ui-design`、`dev-prototype`、`dev-spec`、`dev-plan` 和 `zh-modern-web-guidance`。先检索布局响应、交互按钮、滚动区、色彩、弹层、对话框、键盘和减少动效，再通过 Modern Web Guidance 的 retrieve 阅读对应指南。复查时可在项目根目录用 `pnpx modern-web-guidance@latest search "style interactive buttons"` 检索，按返回的指南名执行 retrieve。
 
 桌面取实际捆绑 Chromium。Web 采用 Baseline Widely available 为默认范围。较新的文字平衡或卷动边缘留白属于增强，浏览器忽略时由普通换行、原有间距与滚动承接。表单、菜单、工作台落点和宿主调用不依赖这些增强。不能由一次 Chromium 走查推出 Firefox、Safari 或真机全面通过。
 
-[12 月 6 日全仓 UX 与动效记录](../2026-12-06-whole-project-ux-and-apple-motion/decisions.md) 的 D17 界定了当时的方向校准用途。这次重新取当前代码，保留每个独立入口和二级页。任何此前反馈都不作为 P4 的确认。
+[12 月 6 日全仓 UX 与动效记录](../2026-12-06-whole-project-ux-and-apple-motion/decisions.md) 的 D17 界定了当时的方向校准用途。这次重新取当前代码，保留每个独立入口和二级页。任何此前反馈都不作为 P5 的确认。
 
 
 ## 模块拆分与本地资产

@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [inbox](../prototype/index.html#inbox)、[inbox-create](../prototype/index.html#inbox-create)、[inbox-bulk](../prototype/index.html#inbox-bulk)、[inbox-task](../prototype/index.html#inbox-task)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [inbox](../prototype/index.html#inbox)、[inbox-create](../prototype/index.html#inbox-create)、[inbox-bulk](../prototype/index.html#inbox-bulk)、[inbox-task](../prototype/index.html#inbox-task)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[inbox.js](../prototype/js/plugins/inbox.js)、[modules.css](../prototype/css/modules.css)，定位到 `pages.inbox`、`actions.convert`、`archiveMany` 和 `.inbox-detail`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M03、M04](../motion.md)复核已确认的交互。从加号和快速捕获快捷键打开同一表单。取消再进核对草稿。用方向键切换筛选、进入详情再返回，焦点与所选对象一致，转为任务只创建一次。
 - [ ] 从一条长记录打开详情，改标题后回列表。筛选两条执行批量动作，核对范围。打开转换检查来源和目标。
 - [ ] 先取消再完成一次转任务，从目标读回，原条目按已有规则更新。必填项不完整、列表为空和窄窗返回仍能继续整理。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

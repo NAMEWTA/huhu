@@ -6,11 +6,12 @@ const topDialog = () => layers.at(-1)
 let pop = null,
   popAnchor = null,
   tipTimer,
-  tip
+  tipOrigin
+const tip = $('#tooltip')
 function hideTip() {
   clearTimeout(tipTimer)
-  tip?.remove()
-  tip = null
+  tip.hidden = true
+  tipOrigin = null
 }
 function restoreTrigger(el, id) {
   const parent = topDialog() || app
@@ -24,11 +25,13 @@ function closeMenu(focus = true) {
     prev = popAnchor
   pop = null
   popAnchor = null
-  if (el.matches?.(':defined') && el.hidePopover)
-    try {
-      el.hidePopover()
-    } catch {}
-  el.remove()
+  if (el.id === 'quick-options') {
+    el.inert = true
+    animateQuick(el, false)
+  } else {
+    el.hidePopover?.()
+    el.remove()
+  }
   if (prev) {
     prev.setAttribute('aria-expanded', 'false')
     if (focus) restoreTrigger(prev, inputId(prev))
@@ -70,7 +73,11 @@ function menu(anchor, html, width = 228, xy) {
   if (y + box.height > v.bottom && r.top - box.height >= v.top) y = r.top - box.height - 5
   el.style.left = Math.max(v.left, Math.min(x, v.right - box.width)) + 'px'
   el.style.top = Math.max(v.top, Math.min(y, v.bottom - box.height)) + 'px'
-  focusEl($('.menuitem.on:not(:disabled),.menuitem:not(:disabled),input', el))
+  const left = parseFloat(el.style.left), top = parseFloat(el.style.top)
+  el.style.transformOrigin = `${Math.max(0, Math.min(r.left + (r.width || 0) / 2 - left, box.width))}px ${top >= r.bottom ? 0 : box.height}px`
+  playMotion(el, [{ transform: 'scale(.93)', opacity: .2 }, { transform: 'none', opacity: 1 }])
+  focusEl($('.menuitem.on:not(:disabled)', el) || $('.menuitem:not(:disabled),input', el))
+  if (el.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' })
   return el
 }
 function closeDialog(dialog = topDialog(), restore = true) {
@@ -272,24 +279,51 @@ document.addEventListener('keydown', (ev) => {
     return
   }
 })
+const tipTarget = '.rail button, .tab-extra button, .quick-trigger'
+function showTip(button) {
+  if (!button.isConnected || pop || topDialog()) return
+  const r = button.getBoundingClientRect(), bounds = inside()
+  const rail = button.closest('.rail')
+  tipOrigin = button
+  button.removeAttribute('title')
+  tip.textContent = button.getAttribute('aria-label')
+  tip.hidden = false
+  const x = rail ? r.right + 9 : r.right - tip.offsetWidth
+  const y = rail ? r.top + (r.height - tip.offsetHeight) / 2 :
+    r.bottom + 7 + tip.offsetHeight <= bounds.bottom ? r.bottom + 7 : r.top - tip.offsetHeight - 7
+  tip.dataset.side = rail ? 'right' : y < r.top ? 'above' : 'below'
+  tip.style.left = Math.max(bounds.left, Math.min(x, bounds.right - tip.offsetWidth)) + 'px'
+  tip.style.top = Math.max(bounds.top, Math.min(y, bounds.bottom - tip.offsetHeight)) + 'px'
+}
 document.addEventListener('pointerover', (ev) => {
-  const button = ev.target.closest('.rail button,.tab-extra button')
+  const button = ev.target.closest(tipTarget)
   if (!button || button.contains(ev.relatedTarget) || ev.pointerType === 'touch') return
   hideTip()
   tipTimer = setTimeout(() => {
-    if (!button.isConnected || !button.matches(':hover') || topDialog() || pop) return
-    tip = document.createElement('div')
-    tip.id = 'tooltip'
-    tip.textContent = button.getAttribute('aria-label')
-    document.body.append(tip)
-    const r = button.getBoundingClientRect(),
-      rail = button.closest('.rail')
-    tip.style.left = (rail ? r.right + 10 : Math.max(4, r.right - tip.offsetWidth)) + 'px'
-    tip.style.top = (rail ? r.top + (r.height - tip.offsetHeight) / 2 : r.bottom + 7) + 'px'
+    if (button.matches(':hover')) showTip(button)
   }, 280)
 })
 document.addEventListener('pointerout', (ev) => {
-  if (ev.target.closest('.rail button,.tab-extra button')) hideTip()
+  const button = ev.target.closest(tipTarget)
+  if (!button || button.contains(ev.relatedTarget) || ev.relatedTarget === tip) return
+  if (tipOrigin !== document.activeElement) hideTip()
+})
+tip.addEventListener('pointerleave', (ev) => {
+  if (tipOrigin !== document.activeElement && !tipOrigin?.contains(ev.relatedTarget)) hideTip()
+})
+document.addEventListener('focusin', (ev) => {
+  hideTip()
+  if (ev.target.matches(tipTarget) && ev.target.matches(':focus-visible')) showTip(ev.target)
+})
+document.addEventListener('focusout', (ev) => {
+  if (tipOrigin === ev.target) hideTip()
+})
+document.addEventListener('scroll', hideTip, true)
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && !tip.hidden && !composing) {
+    ev.preventDefault()
+    hideTip()
+  }
 })
 actions.close = () => dismiss()
 actions.sub = (key) => {

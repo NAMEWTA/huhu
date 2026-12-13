@@ -2,6 +2,32 @@
 
 // 健康中心、系统设置与主题参数。
 const healthItems = ['插件', '文件', '索引', '文件监听', 'HomeCLI', '保险箱']
+function checkTree(u, state, busy, done) {
+  const phase = busy ? 'running' : done ? 'result' : 'idle'
+  const destinations = ['plugins', 'notes', 'notes', 'settings', 'homecli', 'safe']
+  const summary = done ? '本页模拟检查完成 · ' + u.at : '运行后在这里查看各项状态。'
+  const tone = busy ? 'violet' : !done ? '' : u.result.includes('连接中断') ? 'red' : 'ok'
+  return `<section class="check-tree" data-phase="${phase}" aria-label="运行诊断">
+    <header class="health-header">${tile('activity')}
+      ${label('运行诊断', summary, true)}
+      <span class="health-state badge ${tone}">${busy ? '<i class="run-ring"></i>' : ''}${e(state)}</span>
+    </header>
+    <ol aria-busy="${busy}">${join(healthItems, (name, i) => {
+      const result = done ? u.result[i] : busy ? '检查中' : '未检查'
+      const type = !done ? phase : result === '正常' ? 'pass' : result === '连接中断' ? 'fail' : 'notice'
+      const icon = busy ? '<i class="run-ring"></i>' : svg({
+        idle: 'circle', pass: 'circle-check', fail: 'x', notice: 'info',
+      }[type], 15)
+      return `<li class="check-branch" data-branch="check-${i}" data-result="${type}">
+        ${icon}<strong>${name}</strong>
+        <span class="branch-result">${e(result)}</span>
+        ${done ? I('arrow-up-right', '前往 ' + name, 'nav:' + destinations[i]) : ''}
+        <span class="check-wait">${busy ? '<span>等待本页诊断</span><i></i>' : ''}</span>
+      </li>`
+    })}</ol>
+    <footer><small>导出只包含模拟诊断状态，不包含口令、笔记或演示邮件。</small></footer>
+  </section>`
+}
 pages.health = () => {
   const u = U.health,
     v = u.view || 'checks'
@@ -39,10 +65,8 @@ pages.health = () => {
       B('导出诊断', 'exportHealth', 'download', 'compact', dis(!done)) +
         B(busy ? '取消检查' : '运行诊断', busy ? 'stopHealth' : 'healthRun', busy ? 'x' : 'play', 'primary'),
     ) +
-      `<div class="panel health-header ${busy ? 'busy' : ''}">${tile('activity', done ? 'green' : 'blue')}${label(state, done ? '本页模拟检查完成 · ' + u.at : '运行后在这里查看各项状态。', true)}</div>
- <div class="group">${join(healthItems, (n, i) => setting(n, done ? u.result[i] : '等待本页诊断', badge(done ? u.result[i] : busy ? '检查中' : '未检查', done ? (u.result[i] === '正常' ? 'ok' : 'yellow') : '') + (done ? I('arrow-up-right', '前往 ' + n, 'nav:' + ['plugins', 'notes', 'notes', 'settings', 'homecli', 'safe'][i]) : '')))}</div>
- <p class="sub">导出只包含模拟诊断状态，不包含口令、笔记或演示邮件。</p>`,
-    'readable',
+      checkTree(u, state, busy, done),
+    'diagnostic',
   )
 }
 let healthTimer
@@ -51,7 +75,8 @@ actions.healthRun = () => {
   clearTimeout(healthTimer)
   u.check = '正在检查'
   u.result = null
-  draw()
+  draw({ focus: 'stopHealth' })
+  announce(u.check)
   healthTimer = setTimeout(() => {
     if (U.health !== u) return
     u.result = offline
@@ -60,14 +85,19 @@ actions.healthRun = () => {
     u.check = offline ? '模拟连接异常' : '模拟诊断完成'
     u.at = nowKey()
     d.events.unshift(u.check + ' · ' + u.at)
-    if (section === 'health') draw()
+    if (section === 'health') {
+      const restore = inputId(document.activeElement) === 'stopHealth'
+      draw(restore ? { focus: 'healthRun' } : {})
+      announce(u.check)
+    }
   }, 760)
 }
 actions.stopHealth = () => {
   clearTimeout(healthTimer)
   U.health.check = '已取消'
   U.health.result = null
-  draw()
+  draw({ focus: 'healthRun' })
+  announce(U.health.check)
 }
 actions.exportHealth = () =>
   saveFile(

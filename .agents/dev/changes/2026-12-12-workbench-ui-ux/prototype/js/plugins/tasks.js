@@ -364,8 +364,8 @@ function toggleTask(id, immediate = false) {
       }
     }, 5020)
   }
-  draw()
-  if (t.done) toast('已完成任务', '撤销', () => toggleTask(id), 5000)
+  draw({ task: id })
+  if (t.done) toast('已完成任务', '撤销', () => toggleTask(id), 5000, 'circle-check')
   else toast('任务已恢复')
 }
 actions.taskToggle = (id) => {

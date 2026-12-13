@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [automations](../prototype/index.html#automations)、[automations-detail](../prototype/index.html#automations-detail)、[automations-history](../prototype/index.html#automations-history)、[automations-results](../prototype/index.html#automations-results)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [automations](../prototype/index.html#automations)、[automations-detail](../prototype/index.html#automations-detail)、[automations-history](../prototype/index.html#automations-history)、[automations-results](../prototype/index.html#automations-results)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[automations.js](../prototype/js/plugins/automations.js)、[shell.css](../prototype/css/shell.css)，定位到 `pages.automations`、`actions.jobNew`、`actions.runJob` 及 `.table-wrap`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M01、M02](../motion.md)复核已确认的交互。开关反馈以真实启停结果为准。检查等待、运行、取消和失败文案，禁止提前画勾。查看记录后返回同一计划，虚拟行和滚动位置不漂移。
 - [ ] 在受控计划上改筛选和排序，打开详情后核对触发方式与计划。暂停、恢复后列表状态与详情一致。
 - [ ] 取消确认不会执行。无目标与错误参数可就地修正。仅用无外部副作用的计划验证记录与结果，运行失败不能显示成成功。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [homecli](../prototype/index.html#homecli)、[homecli-new](../prototype/index.html#homecli-new)、[homecli-files](../prototype/index.html#homecli-files)、[homecli-history](../prototype/index.html#homecli-history)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [homecli](../prototype/index.html#homecli)、[homecli-new](../prototype/index.html#homecli-new)、[homecli-files](../prototype/index.html#homecli-files)、[homecli-history](../prototype/index.html#homecli-history)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 详细走查见 [Agent 树](../prototype/index.html#homecli-agents)、[预览](../prototype/index.html#homecli-peek)、[分屏](../prototype/index.html#homecli-panes)、[恢复](../prototype/index.html#homecli-resume)、[分支](../prototype/index.html#homecli-fork)、[受限来源](../prototype/index.html#homecli-missing)。对应 [HomeCLI 页面](../prototype/js/plugins/homecli.js)、[状态和事件](../prototype/js/plugins/homecli/)、[布局](../prototype/css/homecli.css)、[终端](../prototype/css/terminal.css)和[历史](../prototype/css/history.css)。核心定位为 `hc.attach`、`hc.restoreAll`、`hc.listFor`、`hc.reopen` 和 `.hc-board`。外部参考与适配边界见[复用表](../reuse.md)。
 
 ## 验收
 
+- [ ] 按[M01、M04](../motion.md)复核已确认的交互。快速折叠再展开 [Agent 树](../prototype/index.html#homecli-agents)，检查子任务补位、人工等待与草稿。切换工作目录、项目、整机，再进入和退出详情，底片、键盘焦点和会话来源一致。
 - [ ] 主目录、另一检出、相同前缀的兄弟目录、另一台机器同路径分别有记录。切换范围，按来源核对包含与排除。正式实现只调用已授权的历史能力。
 - [ ] 标签内四向分屏、换位、调比例、缩放、收起、恢复和结束均限定在对应会话。验证滚动、草稿、焦点及非活动子任务的保留路径。
 - [ ] 活动会话定位、无窗格预览、未归属会话分配、等待输入和未读完成有明确反馈。不重复创建原生会话。

@@ -18,7 +18,7 @@
 
 ## 独立计划与历史收益
 
-- [#29 Personal Bot](../2026-12-07-issue-29-personal-bot-pi-native/goal.md)计划先建可切换 Harness 的宿主，发行端接 Pi。它按自身前序归档条件启动。现在用已经开放的 CLI、MCP 和 Web 主体测试。未来若接入，在相同工具链、响应、授权、模型和 token 预算下重测派遣、恢复及回报。不得把模拟 Bot 请求当作真实用户占比。
+- [#29 Personal Bot](../../archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/brief.md) 已拒绝，当前不实施。性能测试使用已经开放的 CLI、MCP 和 Web 主体。不得把模拟 Bot 请求当作真实用户占比。
 - 本机同期草案 `../2026-12-12-markdown-wiki-memory/brief.md` 与 `reuse.md` 计划移除向量能力，保留文本和通用 Vault 搜索，按授权从导航补读最多 5 页，整理走统一计划。该工作尚未实施。02 仍以当前 `vault.search` 为准，Notes 混合检索保持独立验证。若草案先落地，改按新契约重建 02、03、08 的检索、文件失效和到期对照。删除功能产生的差额归原 Change，不为比较保留旧入口。
 - [归档效率项目](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)的 `7ce75818` 曾将 10k 索引可查 2,778.0 ms 降到 2,706.9 ms。沿用固定 Vault、交错启动及进程树 PSS 口径。[索引](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/06-vault-index.md)、[受限查询单事务](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/07-knowledge-search.md)和[任务解析去重](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/11-tasks.md)已属于基线。[#13](https://github.com/NAMEWTA/huhu/issues/13)、[#15](https://github.com/NAMEWTA/huhu/issues/15)的历史交付也不重复计入。
 

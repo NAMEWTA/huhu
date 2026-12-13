@@ -1,12 +1,22 @@
-# Huhu P4 · 双击打开
+# Huhu P5 · 双击打开
 
 **[打开 index.html](index.html)**，或把它拖进浏览器。无需运行脚本、安装工具、启动本地服务或登录。已经打开旧页面时，刷新原标签即可。
 
 只有一个 HTML 入口。**移动或分享时复制整个 `prototype/` 目录**，保留 `css/`、`js/`、`assets/` 与 `index.html` 的相对位置。编辑器内只显示代码或禁用脚本的预览窗口无法执行页面交互。
 
-## P4 从这里开始
+## P5 从这里开始
 
-从工作台打开「场景」，最上方的「P4 更新」可直达多账号、终端分屏、Agent 预览和会话历史。也可以搜索下方标题、场景名，或直接点击文档链接。各入口都是同一个 `index.html` 的不同状态。下面的账号、消息、日志路径与目录都是演示值。不要填写真实密码。
+从工作台打开「场景 → 工作台 → P5 更新」，也可搜索场景名或直接点击文档链接。23 组共 276 个入口都是同一文件的不同状态。下方账号、消息、日志路径与目录都是演示值。不要填写真实密码。
+
+### 先试几次连续操作
+
+1. [工作台](index.html#home)最左列的 Huhu 标志打开应用菜单。选中图标下面是移动的圆角方块。鼠标停留或用 Tab 聚焦可读名称，邮件有未读才出现橙点。顶部左侧面板按钮收起或展开导航。
+2. 点[右下加号](index.html#home-quick)。展开一半时反向，或用上下键、Home、End 选择。按 Enter 进入原表单，取消后再试一次。「新建」仍直接进入知识库。到[手机](index.html#phone-quick)看底栏和菜单能否同时够到。
+3. 在[暗色工作台](index.html#theme-claude-dark)沿卡片缝移动指针，切换「全部 / 今天」，完成一项任务再撤销。输入时留意是否只更新有关记录。点[卡片目录](index.html#home-catalog)看同一光源沿边移动。
+4. 打开[运行诊断](index.html#health-report)，完成后重跑，中途取消。用「场景 → 模拟断连」对比异常。在 [Agent 树](index.html#homecli-agents)展开、收起和预览子任务。
+5. 进入[会话历史](index.html#homecli-history)快速换范围，打开某条再返回。对照[账本](index.html#ledger)的金额层次与[多账号](index.html#safe-multi)的首字头像。系统或外观设置开启减少动效后，重复以上操作，内容与焦点仍应对应同一对象。
+
+完整对照见随 Change 提供的[录像说明](../motion.md)。单独复制原型时，无需把视频或截图放在网页旁。
 
 ### 一个条目多个账号
 
@@ -35,6 +45,7 @@
 | 入口与首屏提示 | [index.html](index.html)、[boot.js](js/boot.js) 和 [startup.css](css/startup.css)。入口在 `#device` 内的 `div#prototype-app`，资源缺失或启动出错时保留说明 |
 | 图标与字体 | [Huhu 标志](assets/huhu.svg)、[图形字典](js/icons.js)、[Inter](assets/inter.css) 和 [许可](assets/NOTICE.txt) |
 | 颜色与控件 | [tokens.css](css/tokens.css)、[controls.js](js/core/controls.js) 与[通用控件](js/core/widgets.js) |
+| 局部动效与回退 | [动效样式](css/motion.css)和[进度与中断](js/core/motion.js)，时长与曲线取自 [tokens.css](css/tokens.css) |
 | 应用外壳、菜单和弹层 | [shell.css](css/shell.css)、[layers.css](css/layers.css)、[页面外壳](js/core/shell.js)、[弹层](js/core/layers.js)及[全局命令](js/core/commands.js) |
 | 工作台 | [home.css](css/home.css)、[卡片内容](js/workbench/cards.js)、[布局、卡片设置及备份](js/workbench/layout.js) |
 | 保险箱 | [表单与账号选择](js/plugins/safe.js)、[三栏和窄屏](css/safe.css) |
@@ -47,7 +58,7 @@
 
 ## 从工作台开始
 
-- 左侧图标进入模块，顶部标签可切换、关闭、右键固定和排列。左上角收起导航。小屏用导航抽屉与标题栏中的二级导航。
+- 左侧图标进入模块，顶部标签可切换、关闭、右键固定和排列。小屏用导航抽屉和二级导航，工作台底部保留快速捕获、明暗、通知与加号。
 - 右上角「场景」可以搜索「卡片」「账单」「触屏」等词，点结果直接显示相应页面或弹层。桌面也可按 `/`。在弹层里先按 Esc 退出当前层，或用 Ctrl + Alt + 0 打开场景目录。
 - 试用中新增的数据只保留在当前页面内。先点「场景 → 重置数据」可回到初始工作台。刷新会在当前网址对应的场景重新生成样例。场景名位于网址末尾，分享完整的原型目录与 `#home-params` 之类的片段即可复现初始状态。
 - 如果已经改动布局，离开前请选择保留或放弃。切换情境保留同一页的已存资料。已删除记录、已停用插件或已锁定的保险箱会影响后续入口的可用状态。

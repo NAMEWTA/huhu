@@ -12,12 +12,13 @@
 
 ## 体验基准
 
-按 [P4 资源版本与确认范围](../prototype-review.md)打开 [ledger](../prototype/index.html#ledger)、[ledger-create](../prototype/index.html#ledger-create)、[ledger-records](../prototype/index.html#ledger-records)、[ledger-reports](../prototype/index.html#ledger-reports)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P5 资源版本与确认范围](../prototype-review.md)打开 [ledger](../prototype/index.html#ledger)、[ledger-create](../prototype/index.html#ledger-create)、[ledger-records](../prototype/index.html#ledger-records)、[ledger-reports](../prototype/index.html#ledger-reports)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[ledger.js](../prototype/js/plugins/ledger.js)、[workspaces.css](../prototype/css/workspaces.css)，定位到 `pages.ledger`、`entryEditor`、`balance`、`trend` 与 `.summary`。正式产品功能的完整边界仍依规格验收。
 
 ## 验收
 
+- [ ] 按[M03、M04](../motion.md)复核已确认的交互。从加号进入记一笔，核对当前账本和默认值。切换月份时仅变化的金额反馈，币种、正负号、整数、小数与两位精度可辨。和原流水逐笔对齐。
 - [ ] 录入带小数的支出，核对正负号、单位、小数位、排序与筛选，切换时段和窄栏检查图表尺寸更新。
 - [ ] 用无效金额尝试提交，留在原表单。取消后无流水变化。更换账本、备份恢复预览均明确作用对象。
 - [ ] 同视口、主题、字号和密度与已确认设计逐项对齐。按 J18–J20 复核键盘、可访问名称、可点击区域、紧凑与触摸布局。记录未覆盖条件。

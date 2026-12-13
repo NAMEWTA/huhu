@@ -1,0 +1,252 @@
+/* 视觉终态默认可用。空间位移同时服从系统和原型中的减少动效偏好。 */
+#motion-overlay {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 80;
+  pointer-events: none;
+}
+.identity-flight {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--accent);
+  font-size: var(--small);
+  transform-origin: top left;
+}
+
+/* 加号和四个快捷动作保持同一右边线。每个按钮的实际命中区固定。 */
+.quick-dock {
+  position: absolute;
+  z-index: 7;
+  right: 10px;
+  bottom: max(15px, env(safe-area-inset-bottom));
+}
+.quick-trigger {
+  display: grid;
+  place-items: center;
+  width: var(--action-size);
+  height: var(--action-size);
+  isolation: isolate;
+  color: var(--panel);
+  position: relative;
+  z-index: 1;
+}
+.quick-trigger::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--text);
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #0001, 0 5px 13px #0002, inset 0 1px 1px #fff3;
+}
+.quick-trigger .icon {
+  stroke-width: 2.5;
+}
+.quick-trigger[aria-expanded='true'] .icon {
+  transform: rotate(45deg);
+}
+.quick-trigger:hover { filter: brightness(1.16); }
+.quick-options {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(var(--vw) - 30px);
+  pointer-events: none;
+}
+.quick-options .menuitem {
+  width: auto;
+  min-height: max(36px, var(--row));
+  padding: 6px 14px;
+  border-radius: 999px;
+  position: relative;
+  isolation: isolate;
+  color: var(--action-text);
+  background: none;
+  pointer-events: auto;
+}
+.quick-options[inert] .menuitem { pointer-events: none; }
+.drop-shape {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  --drop-color: var(--action-surface);
+  background: var(--drop-color);
+  box-shadow: inset 0 0 0 1px #ffffff12, 0 2px 4px #0001, 0 5px 15px #0002;
+  transition: background-color var(--anim);
+}
+.drop-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--small);
+  font-weight: 500;
+}
+.quick-options .menuitem:is(:hover, :focus-visible) {
+  color: var(--action-ink);
+  background: transparent;
+  outline-offset: 2px;
+}
+.quick-options .menuitem:is(:hover, :focus-visible) .drop-shape {
+  --drop-color: var(--action-over);
+  box-shadow: 0 0 0 1px #0002, 0 3px 16px #0002;
+}
+.quick-options .menuitem:active .drop-shape { --drop-color: #dbdbdc; }
+.quick-dock:has(.quick-options:not([hidden]))::before {
+  content: '';
+  position: absolute;
+  inset: -249px -8px -4px -185px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 70% 58%, color-mix(in srgb, var(--bg) 95%, transparent), transparent 66%);
+}
+.mobile-tools {
+  z-index: 7;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 5px 14px max(5px, env(safe-area-inset-bottom)) 4px;
+  border-top: 1px solid var(--line);
+  background: var(--chrome);
+}
+.mobile-tools .breadcrumb {
+  flex: 1;
+  border: 0;
+  padding-block: 0;
+  min-width: 0;
+}
+.mobile-tools .quick-dock {
+  position: relative;
+  right: auto;
+  bottom: auto;
+}
+:root[data-short='true'] .quick-options {
+  max-height: calc(var(--vh) - 96px);
+  overflow: auto;
+  pointer-events: auto;
+  padding: 4px;
+  right: -4px;
+}
+:root[data-short='true'] .quick-options[inert] { pointer-events: none; }
+/* 菜单展开期间给手机上的撤销提示留出独立区域。 */
+body[data-narrow='true'] #device:has(.quick-trigger[aria-expanded='true']) #feedback {
+  bottom: calc(68px + var(--action-size) + 4 * max(36px, var(--row)) + env(safe-area-inset-bottom));
+}
+:root[data-short='true'] body[data-narrow='true'] #device:has(.quick-trigger[aria-expanded='true']) #feedback {
+  left: 10px;
+  max-width: calc(100% - 160px);
+  bottom: 70px;
+  transform: none;
+}
+:root[data-short='true'] .toast { flex-wrap: wrap; }
+@media (forced-colors: active) {
+  .rail .tool.on, .segment button.on, .tabs button.on {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+  .rail-dot { background: Highlight; }
+  .quick-trigger, .quick-options .menuitem { border: 1px solid ButtonText; }
+}
+
+/* 两道光只落在相邻边缘。没有 mask 合成时只保留实际焦点环和边界。 */
+@supports (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (forced-colors: none) {
+    :root[data-reduce='false'] :is(.widget, .catalog-item)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.5px;
+      z-index: 2;
+      pointer-events: none;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      background:
+        radial-gradient(ellipse 46px 45px at var(--light-x) var(--light-y), #fff 0%, transparent 52%),
+        radial-gradient(circle 96px at var(--light-x) var(--light-y), var(--glint-warm), var(--glint-cool) 48%, transparent);
+      opacity: 0;
+      transition: opacity var(--motion-exit) var(--ease-exit);
+    }
+    :root[data-reduce='false'] :is(.widget, .catalog-item)[data-lit]::after {
+      opacity: var(--glint-strength);
+    }
+  }
+}
+@keyframes lift {
+  from { opacity: .25; transform: translateY(10px); }
+}
+@keyframes sheet-in {
+  from { opacity: .5; transform: translateX(-24px); }
+}
+@keyframes ink-check {
+  from { stroke-dashoffset: 26; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes settle {
+  from { transform: scale(.72); }
+}
+@keyframes turn {
+  to { transform: rotate(1turn); }
+}
+@keyframes grow-line {
+  from { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-reduce='false'] {
+    & dialog[open], & .toast {
+      animation: lift var(--motion-enter) var(--ease-out);
+    }
+    & dialog.dialog-drawer[open] {
+      animation: sheet-in var(--motion-move) var(--ease-out);
+    }
+    & .quick-trigger .icon {
+      transition: transform var(--motion-settle) var(--ease-spring-settle);
+    }
+    & .quick-trigger::before, & .quick-options .drop-label {
+      transition: transform var(--motion-fast) var(--ease-out), color var(--anim);
+    }
+    & .quick-trigger[aria-expanded='true']::before {
+      transform: scale(.9);
+    }
+    & .quick-trigger:active::before, & .quick-options .menuitem:active .drop-label {
+      transform: scale(.94);
+    }
+    & :is(.btn, .tool, .pick, .metric button, .card-foot) > .icon {
+      transition: transform var(--motion-peer) var(--ease-out);
+    }
+    & :is(.btn, .tool, .pick):active:enabled > .icon {
+      transform: scale(.86);
+    }
+    & :is(.card-foot, .metric button):hover > .icon:last-child {
+      transform: translateX(2px);
+    }
+    & .mark-change .ring, & .habit.mark-change input {
+      animation: settle var(--motion-settle) var(--ease-spring-settle);
+    }
+    & .mark-change.checked path, & .toast.success > .icon:first-child path,
+    & .check-tree.arrived .check-branch[data-result='pass'] > svg path {
+      stroke-dasharray: 26;
+      animation: ink-check var(--motion-move) var(--ease-out);
+    }
+    & .focus-progress { transition: transform var(--motion-move) linear; }
+    & .switch::after { transition: transform var(--motion-peer) var(--ease-out); }
+    & .flip { transition: transform var(--motion-settle) var(--ease-out); }
+    & .run-ring, & .hc-agent-row.arrived .hc-dot.hc-working {
+      animation: turn var(--motion-turn) linear 2;
+    }
+    & .check-wait i {
+      transform-origin: left;
+      animation: grow-line var(--motion-settle) var(--ease-out);
+    }
+  }
+}

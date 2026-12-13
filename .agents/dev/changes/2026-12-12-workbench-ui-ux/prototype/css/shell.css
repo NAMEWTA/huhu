@@ -49,6 +49,9 @@
   display: flex;
   flex-direction: column;
 }
+.product {
+  flex-direction: row;
+}
 .top {
   min-height: 40px;
   padding: 4px 10px;
@@ -56,7 +59,6 @@
   grid-template-columns: 1fr minmax(0, auto) 1fr;
   gap: 8px;
   align-items: center;
-  border-bottom: 1px solid var(--line);
   background: var(--chrome);
   flex: none;
 }
@@ -65,9 +67,9 @@
   letter-spacing: -0.35px;
   font-weight: 650;
   gap: 7px;
-  cursor: pointer;
 }
-.brand small {
+.top .extended {
+  margin-left: 4px;
   font-size: 12px;
   letter-spacing: 0;
 }
@@ -83,7 +85,7 @@
   justify-self: center;
 }
 .vault:hover,
-.brand:hover {
+button.brand:hover {
   color: var(--accent);
 }
 .vault .icon {
@@ -105,62 +107,89 @@
   font-size: var(--meta);
   min-height: var(--tool);
 }
-.work {
-  flex: 1;
-  display: flex;
-  min-height: 0;
-}
 .rail {
-  width: max(52px, calc(var(--hit) + 8px));
-  background: var(--rail);
-  border-right: 1px solid var(--line);
-  padding: 8px 0;
+  width: var(--rail-w);
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0 8px;
+  color: var(--rail-text);
+  background: var(--rail-base);
+  box-shadow: inset 1px 0 var(--rail-active);
+  --ring: var(--rail-ring);
+}
+.rail-group {
+  isolation: isolate;
   display: flex;
   align-items: center;
   flex-direction: column;
-  gap: 3px;
+  width: 100%;
+  min-height: 0;
+  gap: var(--rail-gap);
+  padding: 2px 0;
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: none;
 }
-.rail hr {
-  width: 24px;
+.rail-system {
+  margin-top: auto;
+}
+.rail .tool,
+.rail-logo {
   flex: none;
-  margin: 6px 0;
-  border-color: var(--line);
+  display: grid;
+  place-items: center;
+  width: var(--rail-hit);
+  height: var(--rail-hit);
+  min-height: 0;
+  min-width: 0;
+  border-radius: var(--rail-radius);
+  color: inherit;
 }
-.rail .tool {
-  width: var(--hit);
-  height: var(--hit);
-  border-radius: 9px;
+.rail-logo,
+.rail-logo .logo {
+  color: var(--rail-mark);
+}
+.rail .tool:hover:not(:disabled),
+.rail-logo:hover {
+  background: var(--rail-over);
+  color: var(--rail-current);
+}
+.rail .tool.on,
+.rail .tool.on:hover:not(:disabled) {
+  color: var(--rail-current);
+  background: transparent;
+}
+.rail .selection-mark {
+  background: var(--rail-active);
   box-shadow: none;
-  position: relative;
-  color: var(--muted);
-}
-.rail .tool.on {
-  color: var(--accent);
-  background: var(--selected);
 }
 .rail .tool .icon {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1.75;
+  width: var(--rail-icon);
+  height: var(--rail-icon);
+  stroke-width: 1.9;
 }
 .rail .tool.on .icon {
-  stroke-width: 2;
+  stroke-width: 2.35;
 }
-.rail .tool.on::after {
-  content: '';
+.rail [data-rail='home'].on .icon {
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+.rail button:focus-visible {
+  outline-offset: 0;
+}
+.rail-dot {
   position: absolute;
-  height: 18px;
-  width: 3px;
-  background: var(--accent);
-  border-radius: 0 3px 3px 0;
-  left: calc((var(--hit) - 51px) / 2);
-}
-.rail-tail {
-  min-height: 4px;
-  flex: 1;
+  right: 4px;
+  top: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--rail-dot);
+  box-shadow: 0 0 0 1px var(--rail-base);
 }
 .workspace {
   display: flex;
@@ -171,10 +200,10 @@
 .tabsbar {
   min-height: 40px;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 3px 10px 4px;
   display: flex;
   align-items: center;
-  background: var(--rail);
+  background: var(--chrome);
   border-bottom: 1px solid var(--line);
   flex: none;
 }
@@ -199,7 +228,7 @@
   min-height: max(var(--h), 30px);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--r);
+  border-radius: 9px;
   padding: 0 2px 0 9px;
   flex: none;
   color: var(--muted);
@@ -345,7 +374,6 @@
   background: var(--ink);
   color: var(--on-ink);
   padding: 7px 10px 7px 13px;
-  border-radius: 10px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -354,7 +382,7 @@
   max-width: 100%;
   box-shadow: var(--floating);
   pointer-events: auto;
-  animation: rise var(--anim);
+  border-radius: 19px;
 }
 .toast .btn,
 .toast .tool {
@@ -366,49 +394,27 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+#announce { inset: 0 auto auto 0; }
 #tooltip {
   position: fixed;
   z-index: 1010;
-  pointer-events: none;
-  border: 0;
   padding: 5px 9px;
   font-size: var(--meta);
-  color: var(--on-ink);
-  background: var(--ink);
-  border-radius: 6px;
+  color: var(--action-text);
+  background: var(--action-surface);
+  border-radius: 7px;
   box-shadow: var(--floating);
-  max-width: 250px;
+  max-width: min(250px, var(--vw) - 16px);
   overflow-wrap: anywhere;
 }
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+#tooltip::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0 0;
 }
-@keyframes slide {
-  from {
-    opacity: 0.6;
-    transform: translateX(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
+#tooltip[data-side='right']::before { inset: 0 0 0 -9px; }
+#tooltip[data-side='above']::before { inset: 0 0 -7px; }
+
 /* 复合页面骨架 */
 .split {
   display: flex;
@@ -458,7 +464,7 @@
 .sash:hover,
 .sash:focus-visible,
 .sash.drag {
-  background: var(--selection);
+  background: var(--selected);
   box-shadow: inset 0 0 0 1px var(--accent);
   outline: none;
 }
@@ -599,7 +605,6 @@
   position: absolute;
   left: 2px;
   top: 2px;
-  transition: transform var(--anim);
 }
 .setting input.switch:checked {
   background: var(--accent);
@@ -844,6 +849,9 @@ body[data-narrow='true'] .tabsbar {
 body[data-narrow='true'] .breadcrumb {
   display: flex;
 }
+body[data-narrow='true'] #device:has(.mobile-tools) #feedback {
+  bottom: calc(74px + env(safe-area-inset-bottom));
+}
 body[data-narrow='true'] #feedback {
   bottom: 16px;
 }
@@ -861,6 +869,7 @@ body[data-phone='true'] .top {
   justify-content: space-between;
   gap: 2px;
 }
+body[data-narrow='true'] .top .extended,
 body[data-phone='true'] .top .brand,
 body[data-phone='true'] .top .search-key,
 body[data-phone='true'] .top .extended,

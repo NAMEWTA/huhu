@@ -144,7 +144,7 @@ const settingsContent = {
         setting('重置原型', '恢复初始资料及外观。', B('重置模拟数据', 'reset', '', 'danger')),
     ),
   about: () =>
-    `<div class="panel stack"><div class="flex gap">${logo(32)}<h2>huhu · P4</h2></div><p>工作台与全模块交互原型</p>${facts(
+    `<div class="panel stack"><div class="flex gap">${logo(32)}<h2>huhu · P5</h2></div><p>工作台与全模块交互原型</p>${facts(
       [
         ['资料', '山海工作室 · 虚构样例'],
         ['代码基线', '4b3e1ad5c'],

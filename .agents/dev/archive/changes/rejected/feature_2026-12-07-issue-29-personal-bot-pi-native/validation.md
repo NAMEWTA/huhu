@@ -59,7 +59,7 @@
 
 ### 验证执行次序
 
-先用每张票的定向测试复现正反例。测试文件和 E2E 为**拟新增**，位置由票据给出；现成回归入口包括 `apps/cli/test/engine-lifecycle.test.ts`、`packages/kernel/test/mcp-routing.test.ts`、`tests/e2e/agents/homecli-machines.spec.ts` 与 `tests/e2e/workflows/automation-tools.spec.ts`。按[根指令](../../../../AGENTS.md)先查资源，实施者每次只运行一个受影响的单测文件，编写并交给 Lead 对应的 Playwright 用例。Lead 依次验真实启动、受控通信、真实模型和目标服务，最后在单一候选上集中验收。全量验证前回收空闲 worker，整机同一时刻只运行一项验证。禁止把计划、文档核对或样例原型计为产品通过。
+先用每张票的定向测试复现正反例。测试文件和 E2E 为**拟新增**，位置由票据给出；现成回归入口包括 `apps/cli/test/engine-lifecycle.test.ts`、`packages/kernel/test/mcp-routing.test.ts`、`tests/e2e/agents/homecli-machines.spec.ts` 与 `tests/e2e/workflows/automation-tools.spec.ts`。按[根指令](../../../../../../AGENTS.md)先查资源，实施者每次只运行一个受影响的单测文件，编写并交给 Lead 对应的 Playwright 用例。Lead 依次验真实启动、受控通信、真实模型和目标服务，最后在单一候选上集中验收。全量验证前回收空闲 worker，整机同一时刻只运行一项验证。禁止把计划、文档核对或样例原型计为产品通过。
 
 每张票实施后按[计划](plan.md)保存与任务同名的结果；反复复测更新原报告。发布判定列出实测平台、真实可用的外部服务、仍有缺口的功能与具体原因。只有整个 Change 完成后再形成根 evidence.md。本文件是验证规范，不承担实测报告职责。
 

@@ -21,7 +21,7 @@ actions.month = (step) => {
   draw()
 }
 const detailPanel = (title, html, close, tools = '', cls = '') =>
-  `<section class="detail ${cls}"><header>${I('arrow-left', '返回列表', close, 'touch-only')}<h2>${e(title)}</h2><div class="actions">${tools}${I('x', '关闭详情', close, 'desktop-only')}</div></header><div class="scroll stack grow" data-scroll="detail">${html}</div></section>`
+  `<section class="detail ${cls}" data-target="${e(section + ':' + view.id)}"><header>${I('arrow-left', '返回列表', close, 'touch-only')}<h2>${e(title)}</h2><div class="actions">${tools}${I('x', '关闭详情', close, 'desktop-only')}</div></header><div class="scroll stack grow" data-scroll="detail">${html}</div></section>`
 function dual(side, body, detail, width = 0, cls = '') {
   const content = `<div class="page-body" data-scroll="page"><div class="sheet-inner ${cls}">${body}</div></div>`
   return layout(side, detail ? `<div class="details-grid">${content}${detail}</div>` : content, '', width, true)

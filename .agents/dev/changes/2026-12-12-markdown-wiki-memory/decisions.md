@@ -32,7 +32,7 @@
 
 同一范围的确切重复可以合并，已过期或被明确替代的结论从活动页及短索引移除。可追溯的修订保留在受控历史，新推断和有争议的替换交所有者审核。自动任务没有永久删除原件、授予权限或执行 Skills 的权力。显式遗忘继续优先于历史、备份、自动化与检索。
 
-#29 的 [Bot 私人记忆](../2026-12-07-issue-29-personal-bot-pi-native/tasks/14-private-memory.md)独立于 Notes。[Bot 查 Wiki](../2026-12-07-issue-29-personal-bot-pi-native/tasks/18-wiki-access.md)可消费本案受限工具，只查不登记引用。本次不实施 Bot。普通 Vault 搜索的性能工作归 [#30](../2026-12-08-whole-system-performance/tasks/02-scoped-search.md)，本次不改变其业务语义。
+[#29 Personal Bot](../../archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/brief.md) 已拒绝。原案中的 [Bot 私人记忆](../../archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/tasks/14-private-memory.md)和 [Bot 查 Wiki](../../archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/tasks/18-wiki-access.md)均不纳入本次工作。普通 Vault 搜索的性能工作归 [#30](../2026-12-08-whole-system-performance/tasks/02-scoped-search.md)，本次不改变其业务语义。
 
 ## D6 保留加速索引，区分三种用途
 

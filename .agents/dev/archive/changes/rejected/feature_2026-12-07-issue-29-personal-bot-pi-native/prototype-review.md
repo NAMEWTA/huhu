@@ -30,5 +30,5 @@
 六文件目录指纹为 `6c1cdc5a6e1e321b6865f8088e4c0bcf386d97c3a824710f70cdc4eff2b5ed11`。在仓库根运行以下只读命令可核对相同资源。
 
 ```sh
-node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/dev/changes/2026-12-07-issue-29-personal-bot-pi-native/prototype --expect 6c1cdc5a6e1e321b6865f8088e4c0bcf386d97c3a824710f70cdc4eff2b5ed11
+node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/dev/archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/prototype --expect 6c1cdc5a6e1e321b6865f8088e4c0bcf386d97c3a824710f70cdc4eff2b5ed11
 ```
