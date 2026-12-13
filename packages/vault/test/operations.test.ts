@@ -232,8 +232,12 @@ describe("VaultFiles", () => {
     let t = 0;
     const r = new ReceiptLog(() => t);
     r.record("a", "v");
-    t = 20_000;
+    t = 9_999;
+    expect(r.hasPending("a")).toBe(true);
+    // A slow read can cross the expiry boundary.
+    t = 10_000;
     expect(r.consume("a", "v")).toBe(false);
+    expect(r.hasPending("a")).toBe(false);
   });
   test("路径越界被拒", async () => {
     const { root } = init();

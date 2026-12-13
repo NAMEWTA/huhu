@@ -1,9 +1,14 @@
-import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, type FileChange } from "../src/index.js";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, readFileSync: vi.fn(fs.readFileSync) };
+});
 
 const dirs: string[] = [];
 const watchers: VaultWatcher[] = [];
@@ -26,6 +31,17 @@ async function until(cond: () => boolean, ms = process.platform === "win32" ? 10
   const end = Date.now() + ms;
   while (!cond() && Date.now() < end) await new Promise((r) => setTimeout(r, 25));
 }
+
+test("没有有效回执时不为判断回声读取大附件", async () => {
+  const { root, seen, w } = await setup({ forcePolling: true });
+  const file = path.join(root, "外写.bin");
+  writeFileSync(file, Buffer.alloc(2 * 1024 * 1024));
+  const read = vi.mocked(readFileSync);
+  read.mockClear();
+  w.poll();
+  expect(seen).toEqual([{ path: "外写.bin", change: "created" }]);
+  expect(read.mock.calls.some(([name]) => name === file)).toBe(false);
+});
 
 test.each(["native", "polling"] as const)("系统回收站立即还原同一文件会在 %s 模式上报新建事件", async (mode) => {
   const { root, receipts, seen, w } = await setup({ forcePolling: mode === "polling" });

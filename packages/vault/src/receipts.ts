@@ -43,6 +43,16 @@ export class ReceiptLog {
     if (list.length === 0) this.map.delete(path);
   }
 
+  /** 在读取内容前排除没有待匹配回执的路径。读取完成时仍由 consume 复核时效。 */
+  hasPending(path: string): boolean {
+    const list = this.map.get(path);
+    if (!list) return false;
+    const t = this.now();
+    if (list.some((r) => t - r.at < TTL_MS)) return true;
+    this.map.delete(path);
+    return false;
+  }
+
   /** 当前文件版本与某条未过期回执匹配则消耗它并返回 true。 */
   consume(path: string, version: string): boolean {
     const list = this.map.get(path);

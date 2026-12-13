@@ -235,6 +235,7 @@ export class VaultWatcher {
   }
 
   private isEcho(rel: string): boolean {
+    if (!this.o.receipts.hasPending(rel)) return false;
     try {
       const bytes = readFileSync(path.join(this.o.root, rel));
       return this.o.receipts.consume(rel, versionOf(bytes));
