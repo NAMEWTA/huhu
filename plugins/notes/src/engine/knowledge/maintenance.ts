@@ -91,12 +91,9 @@ export class KnowledgeMaintenance {
 
   private async ensureRoots(stage: Stage) {
     const roots = this.catalog.managedRoots();
-    for (const kind of ["core", "skill"] as const) {
-      if (roots[kind] || (kind === "core" && stage === "reflect") || (kind === "skill" && (stage === "promote" || stage === "demote"))) continue;
-      const preview = this.catalog.previewRoot(kind, DEFAULT_MANAGED_ROOTS[kind]);
-      // Existing folders require the normal managed-root adoption flow.
-      if (!preview.exists) await this.catalog.acceptRoot(preview, false);
-    }
+    if (roots.skill || stage === "promote" || stage === "demote") return;
+    const preview = this.catalog.previewRoot("skill", DEFAULT_MANAGED_ROOTS.skill);
+    if (!preview.exists) await this.catalog.acceptRoot(preview, false);
   }
 
   private next(stage: Stage, input: Input, requested: KnowledgeModelBudget) {
@@ -303,16 +300,17 @@ export class KnowledgeMaintenance {
           }
         }
       }
-      if (stage !== "reflect" && roots.core) {
-        const core = coreWrites(ready, this.api.vault.files, roots.core, batch, rows, evidenceByRow, edits, this.now(), stage);
+      if (stage !== "reflect" && roots.wiki) {
+        const core = coreWrites(ready, this.api.vault.files, roots.wiki, this.api.vault.vaultId, batch, rows, evidenceByRow, edits, this.now(), stage);
         writes.push(...core.writes);
         changes.push(...core.changes);
       }
       writes.push(...this.memory().maintenanceWrites(ready, [...edits.values()]));
       const state = writes.length ? "committed" : "no-op";
+      const removes = rows.filter((row) => row.status === "active" && edits.has(row.id) && edits.get(row.id)!.status !== "active").map(({ path }) => path);
       const result = await this.work.settle(lease, state, usage, changes, writes, current, undefined, () => {
         if (!verified.every((item) => item.current())) throw errors.versionConflict(String(ready.commitSeq));
-      });
+      }, removes);
       if (!result) return "skipped";
       if (rows.length > batch.length) ctx.wake(1_000);
     } catch (error) {

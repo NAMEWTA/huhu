@@ -206,8 +206,8 @@ export function registerKnowledgeJobs(
     }
     if (!ctx.isCurrent()) return "skipped";
     let view = catalog.writer.snapshot();
-    if (name === "extract" && !catalog.managedRoots(view).memory && catalog.sources(view).some((source) => ingestion.mayExtract(source, view, manual) && scopeMatches(source.scope, input.scope))) {
-      await catalog.acceptRoot(catalog.previewRoot("memory", DEFAULT_MANAGED_ROOTS.memory), false);
+    if (name === "extract" && !catalog.managedRoots(view).wiki && catalog.sources(view).some((source) => ingestion.mayExtract(source, view, manual) && scopeMatches(source.scope, input.scope))) {
+      await catalog.acceptRoot(catalog.previewRoot("wiki", DEFAULT_MANAGED_ROOTS.wiki), false);
       view = catalog.writer.snapshot();
     }
     if (!ctx.isCurrent()) return "skipped";

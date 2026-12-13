@@ -44,6 +44,7 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
     const bytes = files.read(relative)?.bytes;
     return !!bytes && hashKnowledgeBytes(bytes) === contentHash;
   };
+  const memoryState = z.object({ status: z.string(), locked: z.boolean().optional(), confirmed: z.boolean() });
   const asRule = (r: AccessResource, relative = r.path): KnowledgePathRule => {
     const dependencies =
       r.wiki?.sources.map(({ id, scope }) => {
@@ -55,15 +56,23 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
       }) ?? [];
     const deleted = forgotten.some(({ entities, paths, deletionEpoch }) => (entities.includes(r.id) || paths.includes(relative)) && (!r.wiki || r.wiki.deletionEpoch < deletionEpoch));
     const live = !isolated && !deleted && (!r.wiki || (r.wiki.deletionEpoch === view.publication!.deletionEpoch && dependencies.every((source) => source?.admittedHash && source.permissions.wiki && source.permissions.model)));
+    const memory = r.id.startsWith("mem-")
+      ? readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/memory/" + r.id + ".json", memoryState)?.data
+      : undefined;
     const memoryAllows = purposes.rules.length && r.id.startsWith("mem-") ? memoryVaultPurposes(view, purposes, sourceById, r.id) : undefined;
     return {
       path: relative,
       id: r.id,
       scope: r.scope,
       purposes: r.purposes.filter((purpose) => dependencies.every((source) => source?.permissions[purpose] === true) && memoryAllows?.(purpose) !== false),
-      state: notesEnabled && live ? r.state : "withdrawn",
-      current: verified(relative, r.contentHash),
-      ...(r.wiki?.editable && { ownerEditable: true }),
+      state: notesEnabled && live && (!r.id.startsWith("mem-") || memory) ? r.state : "withdrawn",
+      current: memory?.status === "candidate" || memory?.status === "superseded"
+        ? () => {
+            const revision = view.read(KNOWLEDGE_DIR + "/records/memory-versions/" + r.id + "/" + r.revision + ".md");
+            return !files.exists(relative) && !!revision && hashKnowledgeBytes(revision.bytes) === r.contentHash;
+          }
+        : verified(relative, r.contentHash),
+      ...((r.wiki?.editable || (memory?.status === "active" && memory.confirmed && !memory.locked)) && { ownerEditable: true }),
     };
   };
   const paths = [
@@ -278,7 +287,7 @@ export function managedKnowledgeHistory(writer: KnowledgeWriter) {
       const deleted = tombstones(view);
       const text = Buffer.from(bytes).toString("utf8");
       const content = deleted.filter((row) => row.sourcePaths.includes(path)).flatMap((row) => row.content);
-      const coreRoot = readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data.core ?? DEFAULT_MANAGED_ROOTS.core;
+      const coreRoot = readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data.wiki ?? DEFAULT_MANAGED_ROOTS.wiki;
       return !containsFingerprint(text, content) && (!isCoreIndex(path, coreRoot) || pruneCoreReferences(text, new Set(deleted.flatMap(({ entities }) => entities))) === text);
     },
   };

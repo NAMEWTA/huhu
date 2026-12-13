@@ -28,6 +28,6 @@ export const KINDS: Readonly<Record<KindName, KindSpec>> = {
   "task-run": { dir: "Task Runs", plugin: "automations", currentSchema: 1, schema: TaskRunFrontmatterSchema, titleField: "taskId" },
   capture: { dir: "Inbox", plugin: "inbox", currentSchema: 1, schema: CaptureFrontmatterSchema, titleField: "title" },
   comment: { dir: "Comments", plugin: "notes", currentSchema: 1, schema: CommentFrontmatterSchema, titleField: "documentId" },
-  memory: { dir: "Memories", plugin: "notes", currentSchema: 1, schema: MemoryFrontmatterSchema, titleField: "title" },
+  memory: { dir: "Wiki", plugin: "notes", currentSchema: 1, schema: MemoryFrontmatterSchema, titleField: "title", nested: true },
   wiki: { dir: "Wiki", plugin: "notes", currentSchema: 1, schema: WikiFrontmatterSchema, titleField: "title", nested: true },
 };

@@ -60,6 +60,11 @@ export class SemanticRepository {
     const found: Entity[] = [];
     const dir = this.resolveDirectory(kind);
     for (const rel of dir ? this.documents(dir, spec.nested === true) : []) {
+      if (kind === "memory" || kind === "wiki") {
+        const parts = rel.slice(dir!.length + 1).split("/");
+        const memory = parts[1] === "memories";
+        if ((kind === "memory") !== memory || (parts.length === 2 && parts[1] === "MEMORY.md")) continue;
+      }
       const file = this.files.read(rel);
       if (!file) continue;
       const text = file.bytes.toString("utf8");

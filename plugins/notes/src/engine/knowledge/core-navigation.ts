@@ -5,7 +5,7 @@ export function coreIndexText(refs: readonly KnowledgeRef[]) {
 }
 
 export function isCoreIndex(path: string, root: string) {
-  return path.startsWith(root + "/") && /^[a-f0-9]{24}\/index\.md$/.test(path.slice(root.length + 1));
+  return path.startsWith(root + "/") && /^wiki-[a-f0-9]{24}\/MEMORY\.md$/.test(path.slice(root.length + 1));
 }
 
 export function pruneCoreReferences(text: string, denied: ReadonlySet<string>) {

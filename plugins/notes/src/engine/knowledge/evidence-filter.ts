@@ -9,13 +9,15 @@ const recalled = /^\s*(?:\[CONTEXT (?:COMPACTION|SUMMARY)\]|<!--\s*knowledge:)/i
 
 export function inspectEvidence(text: string, role: "user" | "assistant" | "tool" = "user", enforceLimit = true) {
   if (enforceLimit && Buffer.byteLength(text) > maxEvidenceBytes) return { text: "", reason: "oversized" as const };
-  const normalized = text.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/gu, "");
+  const normalized = text.normalize("NFKC");
+  if (/[\p{Cf}\p{Cs}]|[^\P{Cc}\t\n\r]/u.test(normalized) || /<\s*\/?\s*(?:system|assistant|developer|tool|user)(?:\s[^>]{0,128})?>|<\|(?:im_start|im_end|system|assistant|developer|tool|user)\|>/iu.test(normalized))
+    return { text: "", reason: "quarantined-instruction" as const };
   if (recalled.test(normalized)) return { text: "", reason: "recall-echo" as const };
   if (hostile.test(normalized)) return { text: "", reason: "quarantined-instruction" as const };
   const clean = normalized.replace(credentials, "[已遮盖]");
   const redacted = clean !== normalized;
   const original = redacted ? text.replace(credentials, "[已遮盖]") : text;
-  const remaining = redacted ? original.normalize("NFKC").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/gu, "") : original;
+  const remaining = redacted ? original.normalize("NFKC") : original;
   const safe = redacted && remaining !== clean ? clean : original;
   return {
     text: role === "tool" ? safe.slice(0, maxToolChars) : safe,
@@ -24,8 +26,5 @@ export function inspectEvidence(text: string, role: "user" | "assistant" | "tool
 }
 
 export function safeEvidenceText(text: string) {
-  for (let start = 0; start < text.length; start += 16_000) {
-    if (inspectEvidence(text.slice(start, start + 17_024), "user", false).reason) return false;
-  }
-  return true;
+  return !inspectEvidence(text, "user", false).reason;
 }

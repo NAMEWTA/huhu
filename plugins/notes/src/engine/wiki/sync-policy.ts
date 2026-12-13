@@ -9,7 +9,7 @@ import { memoryVaultPurposes, vaultPurposeResolver } from "../knowledge/vault-pu
 import { containsFingerprint, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { SkillDraftRecord, skillDraftPrefix } from "../knowledge/skill-drafts.js";
 import { GeneratedStart, GeneratedEnd } from "../../shared/wiki.js";
-import { PREFIX, wikiPage } from "./store.js";
+import { PREFIX, readWikiRevision } from "./store.js";
 
 const folded = (path: string) => path.normalize("NFC").toLowerCase();
 const textPath = /\.(?:md|markdown|txt)$/i;
@@ -44,8 +44,9 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
       return !!source?.permissions.wiki && !!source.permissions.model && scopeMatches(source.scope, scope) && scopeMatches(scope, source.scope) && authorizedSource(id);
     };
     const roots = view.read(KNOWLEDGE_DIR + "/governance/managed-roots.json");
-    const coreRoot = roots ? ((JSON.parse(roots.bytes.toString("utf8")) as Record<string, string>)["core"] ?? DEFAULT_MANAGED_ROOTS.core) : DEFAULT_MANAGED_ROOTS.core;
+    const coreRoot = roots ? ((JSON.parse(roots.bytes.toString("utf8")) as Record<string, string>)["wiki"] ?? DEFAULT_MANAGED_ROOTS.wiki) : DEFAULT_MANAGED_ROOTS.wiki;
     const privatePaths = new Set([
+      ...authorities.filter(({ id }) => id.startsWith("mem-")).map(({ path }) => folded(path)),
       ...view.entries(skillDraftPrefix).flatMap((rel) => {
         const draft = readKnowledgeRecord(view, rel, SkillDraftRecord)?.data;
         return draft ? [folded(draft.path)] : [];
@@ -58,10 +59,12 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
     const known = (path: string) => resources.has(folded(path)) || forgottenPaths.has(folded(path)) || privatePaths.has(folded(path));
     const historical = (id: string, hash: string) =>
       view.entries(PREFIX.revisions + id + "/").some((rel) => {
-        const revision = readKnowledgeRecord(view, rel, wikiPage)?.data;
+        if (!rel.endsWith(".json")) return false;
+        const revision = readWikiRevision(view, id, rel.slice((PREFIX.revisions + id + "/").length, -5));
         if (
           !revision ||
           revision.renderedHash !== hash ||
+          revision.override ||
           !revision.facts.length ||
           (revision.authoredEpoch !== undefined && revision.authoredEpoch !== deletionEpoch) ||
           revision.sourceIds.some((sourceId) => !authorizedWikiSource(sourceId, revision.scope)) ||

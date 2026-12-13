@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { HuhuError, KnowledgeCollectionVersion, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSequence, KnowledgeVaultPath, errors } from "@huhu/contracts";
 import { versionOf, type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
+import { assertUnlinkedPath } from "../vault-path.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 
 export const KNOWLEDGE_DIR = ".huhu/knowledge";
@@ -42,6 +43,8 @@ export interface KnowledgeCommit {
   fingerprint: string;
   writes: readonly WriteStep[];
   removes?: readonly string[];
+  /** Bind an externally edited file or retire a missing path without writing either. */
+  observed?: readonly { path: string; contentHash: string | null }[];
   work?: readonly KnowledgeWorkIntent[];
   collections?: readonly z.infer<typeof KnowledgeCollectionVersion>[];
   fence?: (phase: "writing" | "finalizing") => void;
@@ -70,12 +73,24 @@ export class KnowledgeSnapshot {
     return this.publication?.commitSeq ?? 0;
   }
 
+  live(path: string) {
+    assertUnlinkedPath(this.files, path);
+    const stat = lstatSync(this.files.abs(path), { throwIfNoEntry: false });
+    if (!stat) return null;
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) throw sourceChanged();
+    return this.files.read(path, "sha256");
+  }
+
   read(logicalPath: string): { bytes: Buffer; version: string } | null {
     const entry = this.filesByLogicalPath.get(logicalPath);
     if (!entry) return null;
-    const value = this.files.read(entry.path);
+    const value = logicalPath.startsWith(KNOWLEDGE_DIR + "/") ? this.files.read(entry.path) : this.live(entry.path);
     if (!value || hashKnowledgeBytes(value.bytes) !== entry.contentHash) throw sourceChanged();
     return value;
+  }
+
+  has(path: string) {
+    return this.filesByLogicalPath.has(path);
   }
 
   entries(prefix: string): string[] {
@@ -100,6 +115,13 @@ export class KnowledgeWriter {
     private readonly operations: OperationLog,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  private readonly subscribers = new Set<(change: { commitSeq: number; paths: readonly string[]; previous: KnowledgeSnapshot; current: KnowledgeSnapshot }) => void>();
+
+  subscribe(notify: (change: { commitSeq: number; paths: readonly string[]; previous: KnowledgeSnapshot; current: KnowledgeSnapshot }) => void) {
+    this.subscribers.add(notify);
+    return () => this.subscribers.delete(notify);
+  }
 
   private readPublication() {
     const raw = this.files.read(PUBLICATION_PATH);
@@ -210,10 +232,24 @@ export class KnowledgeWriter {
         entry = { path: stored, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
         steps.push({ ...write, path: stored, expectedVersion: null });
       } else {
+        assertUnlinkedPath(this.files, rel);
+        if (write.expectedVersion !== null) snapshot.live(rel);
         entry = { path: rel, logicalPath: rel, contentHash: hashKnowledgeBytes(write.bytes) };
         steps.push(write);
       }
       manifest.set(rel, entry);
+    };
+    for (const { path, contentHash } of request.observed ?? []) {
+      const rel = KnowledgeVaultPath.parse(path);
+      if (seen.has(rel) || rel.startsWith(".huhu/")) throw errors.invalidInput("观察路径重复或保留");
+      seen.add(rel);
+      if (contentHash === null) manifest.delete(rel);
+      else manifest.set(rel, { logicalPath: rel, path: rel, contentHash });
+    }
+    const verifyObserved = () => {
+      for (const { path, contentHash } of request.observed ?? []) {
+        if ((snapshot.live(path)?.sha256 ?? null) !== contentHash) throw sourceChanged();
+      }
     };
     for (const path of request.removes ?? []) {
       const rel = KnowledgeVaultPath.parse(path);
@@ -223,7 +259,7 @@ export class KnowledgeWriter {
       if (!entry) continue;
       manifest.delete(rel);
       if (!rel.startsWith(KNOWLEDGE_DIR + "/")) {
-        const version = this.files.currentVersion(rel);
+        const version = snapshot.read(rel)?.version;
         if (version) steps.push({ action: "delete", path: rel, expectedVersion: version });
       }
     }
@@ -260,6 +296,7 @@ export class KnowledgeWriter {
       ...hooks,
       retainCommitProof: true,
       beforeCommit: () => {
+        verifyObserved();
         const current = this.readPublication();
         if ((current?.version ?? null) !== (existing?.version ?? null)) throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));
         request.fence?.("writing");
@@ -268,12 +305,27 @@ export class KnowledgeWriter {
         if (index === steps.length - 1) request.fence?.("writing");
       },
       beforeFinalize: () => {
+        verifyObserved();
+        for (const step of request.writes) {
+          if (step.path.startsWith(KNOWLEDGE_DIR + "/")) continue;
+          // OperationLog still owns the extra creation-stage hard link until it commits.
+          assertUnlinkedPath(this.files, step.path);
+          if (this.files.read(step.path, "sha256")?.sha256 !== manifest.get(step.path)?.contentHash) throw sourceChanged();
+        }
         request.fence?.("finalizing");
         if (versionOf(bytes) !== this.files.currentVersion(PUBLICATION_PATH)) throw publicationPending();
       },
     });
     hooks?.afterCommitted?.();
     await this.finishProof(publication, hashKnowledgeBytes(bytes));
+    const published = new KnowledgeSnapshot(this.files, publication, { commitSeq, files: [...manifest.values()], collections: [...collections.values()] });
+    for (const notify of this.subscribers) {
+      try {
+        notify({ commitSeq, paths: [...seen], previous: snapshot, current: published });
+      } catch {
+        // A listener cannot roll back an already committed publication.
+      }
+    }
     return receipt;
   }
 

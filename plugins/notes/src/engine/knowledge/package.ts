@@ -46,7 +46,8 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
   const pathSources = sources.flatMap((source) => (source.locator.kind === "vault" ? [[folded(source.locator.path), source] as const] : []));
   const bySourcePath = new Map(pathSources);
   const rootsValue = view.read(rootsPath);
-  const roots = Object.values(rootsValue ? (json(rootsValue.bytes) as Record<string, string>) : {}).map(folded);
+  const managed = rootsValue ? (json(rootsValue.bytes) as Record<string, string>) : {};
+  const roots = Object.values(managed).map(folded);
   const captured = new Map(view.manifest.files.map(({ path, contentHash }) => [path, contentHash]));
   if (view.publication) {
     captured.set(view.publication.manifest.path, view.publication.manifest.contentHash);
@@ -70,6 +71,12 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
     const preservedManual = backup && resource?.state === "withdrawn" && resource.wiki && resource.revision.startsWith("r-redacted-");
     const forbidden = deleted.some((row) => row.paths.some((p) => samePath(path, p)) && (!resource?.wiki || resource.wiki.deletionEpoch < row.deletionEpoch));
     if (forbidden) return false;
+    if (backup && managed.wiki && isCoreIndex(path, managed.wiki)) {
+      const file = view.read(path);
+      if (!file) return false;
+      included.set(path, hashKnowledgeBytes(file.bytes));
+      return true;
+    }
     if (resource || roots.some((root) => matchPath(key, root))) {
       if (!resource || (!preservedManual && resource.state !== "admitted") || (!backup && (knowledgeIsolated(view) || !resource.purposes.includes("export")))) return false;
       if (!backup && purposes.rules.length && resource.id.startsWith("mem-") && !memoryVaultPurposes(view, purposes, bySourceId, resource.id)("export")) return false;
@@ -119,7 +126,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
   const generation = KNOWLEDGE_DIR + "/generations/" + opId;
   const dir = mkdtempSync(path.join(staged.root, ".knowledge-restore-"));
   const storedRoots = incoming.read(rootsPath);
-  const coreRoot = (storedRoots && (json(storedRoots.bytes) as Record<string, string>)["core"]) || DEFAULT_MANAGED_ROOTS.core;
+  const coreRoot = (storedRoots && (json(storedRoots.bytes) as Record<string, string>)["wiki"]) || DEFAULT_MANAGED_ROOTS.wiki;
   const deniedCoreIds = new Set(selectors.flatMap(({ entities }) => entities));
   const output = new Map<string, KnowledgePublicationManifest["files"][number]>();
   const add = (logicalPath: string, file: Uint8Array) => {

@@ -99,6 +99,7 @@ export class MaintenanceWork {
     current: () => boolean,
     reason?: string,
     validate?: (phase: "writing" | "finalizing") => void,
+    removes: readonly string[] = [],
   ) {
     const success = state === "committed" || state === "no-op";
     const view = success ? lease.view : this.writer.snapshot();
@@ -130,17 +131,19 @@ export class MaintenanceWork {
       ],
       success ? () => current() && this.now() < stored.data.until : () => true,
       validate,
+      removes,
     );
     return result;
   }
 
-  private async writeResult(view: KnowledgeSnapshot, occurrence: string, result: MaintenanceResult, writes: readonly Write[], current: () => boolean, validate?: (phase: "writing" | "finalizing") => void) {
+  private async writeResult(view: KnowledgeSnapshot, occurrence: string, result: MaintenanceResult, writes: readonly Write[], current: () => boolean, validate?: (phase: "writing" | "finalizing") => void, removes: readonly string[] = []) {
     const path = resultPath(occurrence);
     await this.writer.commit({
       expectedCommitSeq: view.commitSeq,
       expectedEpochs: epoch(view),
       intentKey: "maintenance-result:" + randomUUID(),
       fingerprint: maintenanceFingerprint(result),
+      removes,
       writes: [...writes, knowledgeRecordStep(path, result, view.read(path)?.version ?? null)],
       fence: (phase) => {
         if (!current()) throw new HuhuError("VERSION_CONFLICT", "整理租约、来源或计划已变化");

@@ -13,6 +13,7 @@ import {
 import type { CapabilityContext } from "@huhu/kernel";
 import { parseFrontmatter } from "@huhu/vault";
 import { readKnowledgeRecord } from "../knowledge/catalog.js";
+import { documentFields, evidenceLines } from "../knowledge/documents.js";
 import { safeKnowledgeText, scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
@@ -158,7 +159,10 @@ export class WikiReader {
     };
   }
 
-  private item(page: WikiPage, freshness: Freshness): KnowledgeReadItem {
+  private item(page: WikiPage, freshness: Freshness, facts = page.facts): KnowledgeReadItem {
+    const edges = facts.flatMap((fact) => fact.evidence);
+    const sourceRefs = [...new Set(edges.map(evidenceRef))];
+    const rootEvidenceIds = [...new Set(edges.map((edge) => edge.root))];
     return {
       id: page.id,
       revision: page.revision,
@@ -167,14 +171,14 @@ export class WikiReader {
       corpus: "wiki",
       contentKind: "wiki",
       title: page.title,
-      sourceRefs: page.sourceRefs,
-      claimIds: page.facts.map(({ id }) => id),
-      rootEvidenceIds: page.rootEvidenceIds,
-      evidence: page.facts.flatMap((fact) => fact.evidence.map((edge) => ({ relation: edge.relation, ref: evidenceRef(edge) }))),
-      evidenceStatus: page.sourceRefs.length ? "verified" : "none",
+      sourceRefs,
+      claimIds: facts.map(({ id }) => id),
+      rootEvidenceIds,
+      evidence: edges.map((edge) => ({ relation: edge.relation, ref: evidenceRef(edge) })),
+      evidenceStatus: sourceRefs.length ? "verified" : "none",
       freshness,
       coverage: page.coverage,
-      trust: { origin: "system", status: "active", epistemic: page.facts.some(({ check }) => check === "disputed") ? "disputed" : "observed", confirmed: false, independentRoots: page.rootEvidenceIds.length },
+      trust: { origin: "system", status: "active", epistemic: facts.some(({ check }) => check === "disputed") ? "disputed" : "observed", confirmed: false, independentRoots: rootEvidenceIds.length },
       time: { validFrom: null, validTo: null, recordedAt: page.generatedAt },
       applicability: { scope: page.scope },
     };
@@ -198,11 +202,18 @@ export class WikiReader {
       if (checked.state !== "current" && input.freshness !== "allow_stale") continue;
       for (const id of build.pageIds) {
         const page = this.store.page(view, id);
-        if (!page || !this.visible(ctx, view, page, build) || (input.query !== "*" && !page.facts.length && !page.questions.length)) continue;
+        if (!page || page.override || !this.visible(ctx, view, page, build) || ["index", "schema", "usage"].includes(page.category)) continue;
         const selected = page.facts.filter((fact) => !input.validAt || ((!fact.validFrom || fact.validFrom <= input.validAt) && (!fact.validTo || fact.validTo > input.validAt)));
         if ((input.knownAt && page.generatedAt > input.knownAt) || (input.validAt && !selected.length)) continue;
-        const body = selected.length ? selected.map(({ statement }) => statement).join("\n") : page.questions.map(({ question }) => question).join("\n");
-        documents.push({ item: this.item(page, checked), body, tags: page.category });
+        const fields = documentFields(page.retained);
+        const query = input.query.normalize("NFKC").toLowerCase();
+        const matching = selected.filter(({ statement }) => statement.normalize("NFKC").toLowerCase().includes(query));
+        const body = input.validAt ? selected.map(({ statement }) => statement).join("\n") : [fields.body, ...fields.links].join("\n");
+        documents.push({
+          item: this.item(page, checked, input.query === "*" ? selected : matching),
+          body,
+          tags: [page.category, ...fields.aliases, ...fields.tags].join(" "),
+        });
       }
     }
     return { documents, scope, freshness, coverage, partial: false };
@@ -211,18 +222,22 @@ export class WikiReader {
   read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale") {
     const current = this.store.page(view, target.id);
     const build = current && this.store.build(view, current.collection.collectionId);
-    if (!current || !build || !this.visible(ctx, view, current, build)) throw absent();
+    if (!current || current.override || !build || !this.visible(ctx, view, current, build)) throw absent();
     const state = this.freshness(view, build);
     if (state.state !== "current" && requirement === "required") {
       throw new HuhuError("VERSION_CONFLICT", "Wiki 需要按当前语料重新核对", { details: { reason: "WIKI_STALE" } });
     }
     const row = target.revision && target.revision !== current.revision ? this.store.revision(view, current.id, target.revision) : current;
-    if (!row || row.sourceIds.some((id) => !this.store.sourceAvailable(view, id, row.scope) || (ctx.caller !== "desktop" && !ctx.currentKnowledge?.().allowId(id)))) {
+    if (!row || row.override || row.sourceIds.some((id) => !this.store.sourceAvailable(view, id, row.scope) || (ctx.caller !== "desktop" && !ctx.currentKnowledge?.().allowId(id)))) {
       throw new HuhuError("NOT_FOUND", "找不到指定的 Wiki 修订", { details: { reason: "REVISION_UNAVAILABLE" } });
     }
     const freshness = row.revision === current.revision ? state : { ...state, state: "stale" as const, reason: "source_changed" as const };
     if (freshness.state !== "current" && requirement === "required") throw new HuhuError("VERSION_CONFLICT", "该修订已过期", { details: { reason: "WIKI_STALE" } });
-    return { item: this.item(row, freshness), content: row.retained };
+    const blocks = generatedBlocks(row.retained)!;
+    const manual = blocks.before.trim() || blocks.after.trim() !== "## 人工记录";
+    // A page-level answer with extra authored sections cannot claim their provenance.
+    const facts = manual ? [] : row.facts;
+    return { item: this.item(row, freshness, facts), content: row.retained, evidence: evidenceLines(row.retained, row.sourceRefs) };
   }
 
   assertEvidence(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
@@ -359,7 +374,7 @@ export class WikiReader {
     const to = this.store.revision(view, page.id, input.toRevision);
     if (!from || !to || ![from, to].every((rev) => this.visible(ctx, view, rev, build))) throw absent();
     const draft = ctx.caller === "desktop" ? to.override : undefined;
-    const text = draft ? ["--- 共同底稿", draft.base, "--- 人工版本", draft.local, "+++ 最新生成", draft.generated].join("\n") : ["--- " + from.revision, from.generated, "+++ " + to.revision, to.generated].join("\n");
+    const text = draft ? ["--- 共同底稿", draft.base, "--- 人工版本", draft.local, "+++ 最新生成", draft.generated].join("\n") : ["--- " + from.revision, from.retained, "+++ " + to.revision, to.retained].join("\n");
     const limit = Math.min(10000, input.budget?.maxBytes ?? 10000, input.budget?.maxTokens ?? 10000);
     const buffer = Buffer.from(text);
     let end = Math.min(limit, buffer.length);

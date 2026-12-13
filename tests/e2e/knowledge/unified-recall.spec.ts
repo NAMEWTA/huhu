@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openApp, rmTree, stopVaultCore, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 test("M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据", async () => {
@@ -65,9 +66,10 @@ test("M04 CLI 与真实 MCP SDK 共用记忆修订和原文证据", async () => 
     expect(await client.callTool({ name: "knowledge_search", arguments: { view: "auto", query: "Qt6", scope } })).toMatchObject({ structuredContent: { data: { hits: [{ ref: saved.data.ref, contentKind: "memory" }] } } });
     expect(await client.callTool({ name: "knowledge_read", arguments: { ref: saved.data.ref } })).toMatchObject({ structuredContent: { data: { content: statement, sourceRefs: [source.ref] } } });
     expect(await client.readResource({ uri: source.ref })).toMatchObject({ contents: [{ text: expect.stringContaining(statement) }] });
-    const files = readdirSync(path.join(vault, "Memories"));
-    expect(files).toHaveLength(1);
-    expect(readFileSync(path.join(vault, "Memories", files[0]!), "utf8")).toContain(statement);
+    const item = await call<KnowledgeCapabilityOutput<"knowledge.read">>(page, "knowledge.read", { ref: saved.data.ref });
+    const file = path.join(vault, item.path!);
+    expect(readdirSync(path.dirname(file))).toEqual([path.basename(file)]);
+    expect(readFileSync(file, "utf8")).toContain(statement);
   } finally {
     await sdk?.close();
     await desktop.close();
@@ -182,5 +184,50 @@ test("MO08 记忆详情：窄屏推入与返回原行；范围筛选在居中对
     await expect(memory.getByText("没有匹配的记忆")).toBeVisible();
   } finally {
     await desktop.close();
+  }
+});
+
+test("外部编辑 Wiki 记忆并重开", async () => {
+  test.setTimeout(90_000);
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-wiki-reopen-"));
+  const env = { HUHU_VAULT: vault };
+  type Read = KnowledgeCapabilityOutput<"knowledge.read">;
+  type Search = KnowledgeCapabilityOutput<"knowledge.search">;
+  const input = { statement: "铜湾启用甲线", type: "decision", scope: { projectId: "铜湾" }, condition: "工作日" };
+  try {
+    const first = await openApp(env);
+    let original: Read;
+    try {
+      await engineReady(first.page);
+      const remember = () => call<KnowledgeCapabilityOutput<"memory.remember">>(first.page, "memory.remember", input);
+      const saved = await remember();
+      expect((await remember()).ref).toBe(saved.ref);
+      original = await call<Read>(first.page, "knowledge.read", { ref: saved.ref });
+      expect(original.path).toMatch(/^Wiki\/wiki-[a-f0-9]{24}\/memories\/mem-[a-z0-9]+\.md$/u);
+    } finally {
+      await first.close();
+      await stopVaultCore(vault);
+    }
+    const file = path.join(vault, original.path!);
+    const edited = readFileSync(file, "utf8").replace(/\n铜湾启用甲线\n$/u, "\n铜湾启用乙线\n") + "\n## 值班\n\n晨间换乘\n";
+    writeFileSync(file, edited);
+    const second = await openApp(env);
+    try {
+      await engineReady(second.page);
+      const search = () => call<Search>(second.page, "knowledge.search", { view: "memory", scope: input.scope, query: "晨间换乘" });
+      await expect.poll(async () => (await search()).hits.length).toBe(1);
+      const item = (await search()).hits[0]!;
+      expect(item.id).toBe(original.id);
+      expect(item.revision).not.toBe(original.revision);
+      const result = await call<Read>(second.page, "knowledge.read", { ref: item.ref, section: "值班" });
+      expect(result.content).toContain("晨间换乘");
+      expect(readFileSync(file, "utf8")).toBe(edited);
+      expect(readdirSync(path.dirname(file))).toEqual([path.basename(file)]);
+    } finally {
+      await second.close();
+    }
+  } finally {
+    await stopVaultCore(vault);
+    rmTree(vault);
   }
 });

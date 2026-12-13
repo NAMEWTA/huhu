@@ -1,4 +1,5 @@
 import { KNOWLEDGE_LIMITS, type KnowledgeRef } from "@huhu/contracts";
+import { collectionId } from "./documents.js";
 import { coreIndexText } from "./core-navigation.js";
 import type { VaultFiles } from "@huhu/vault";
 import { memoryFingerprint, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
@@ -87,6 +88,7 @@ export function coreWrites(
   view: KnowledgeSnapshot,
   files: VaultFiles,
   root: string,
+  vaultId: string,
   batch: readonly MemoryRecord[],
   all: readonly MemoryRecord[],
   evidence: ReadonlyMap<string, ReadonlySet<string>>,
@@ -136,7 +138,7 @@ export function coreWrites(
     }
     const affected = scopeRows.filter((row) => row.core !== core.has(row.id));
     if (!affected.length) continue;
-    const path = root + "/" + hashKnowledgeBytes(group).slice(0, 24) + "/index.md";
+    const path = root + "/" + collectionId(vaultId, scopeRows[0]!.scope) + "/MEMORY.md";
     const expectedVersion = physicalVersion(view, files, path);
     if (expectedVersion === undefined) {
       for (const row of affected) changes.push({ kind: "skipped", ref: memoryRef(row), reason: "core-file-changed" });

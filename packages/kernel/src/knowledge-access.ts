@@ -57,7 +57,7 @@ export const KnowledgeBindingSchema = z.strictObject({
   stamp: z.string().optional(),
 });
 
-const DEFAULT_ROOTS = ["Memories", "Evidence", "Wiki", "Memory/Core", "SkillDrafts"];
+const DEFAULT_ROOTS = ["Evidence", "Wiki", "SkillDrafts"];
 const PATH_KEYS = ["path", "dir", "folder", "targetDir", "notePath", "templatePath", "from", "to", "rel", "sourcePath", "originalPath"];
 const ID_KEYS = ["id", "noteId", "documentId", "sourceId", "pageId"];
 const VISIBLE_IDS = /^(?:note|src|mem|wiki|evd|clm)-[a-z0-9]+$/;
@@ -140,7 +140,7 @@ export class KnowledgeAccessGate {
     const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
-      if (!state.available || rule.state !== "admitted" || (!(owner && rule.ownerEditable) && rule.current?.() === false)) return false;
+      if (!state.available || rule.state !== "admitted" || (!(owner && rule.ownerEditable && !rule.id?.startsWith("mem-")) && rule.current?.() === false)) return false;
       if (owner) return true;
       return rule.externalRestricted?.() !== true && rule.purposes.includes(purpose) && allowScope(rule.scope, purpose);
     };

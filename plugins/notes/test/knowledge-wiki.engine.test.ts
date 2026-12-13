@@ -95,8 +95,10 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
       .toMatchObject({
         effects: [{ domainRef: { kind: "wiki-run", id: receipt.occurrenceId } }],
       });
+    const collection = path.dirname((await f.pages()).find(({ category }) => category === "index")!.path);
+    expect(collection).toMatch(/^Wiki\/wiki-[a-f0-9]{24}$/u);
     for (const entry of ["_schema.md", "_index.md", "USAGE.md", "entities", "topics", "relations", "metrics", "open_questions"]) {
-      expect(existsSync(path.join(f.vault, "Wiki/vault", entry)), entry).toBe(true);
+      expect(existsSync(path.join(f.vault, collection, entry)), entry).toBe(true);
     }
     const completedCalls = f.provider.calls.length;
     await expect.poll(() => f.call("wiki.activity")).toMatchObject({ occurrenceId: receipt.occurrenceId, stage: "publish", modelCalls: completedCalls, chargedTokens: expect.any(Number) });
@@ -117,7 +119,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(await f.call("wiki.lint")).toMatchObject({ diagnostics: expect.arrayContaining([{ code: "OPEN_QUESTION", severity: "warning", message: expect.any(String), ref: expect.any(String) }]), coverage: { state: "complete" } });
     expect(await f.call<Search>("knowledge.search", { query: "铜湾" })).toMatchObject({ route: { reason: "wiki_match" } });
     expect(f.provider.calls).toHaveLength(completedCalls);
-    expect(readFileSync(path.join(f.vault, "Wiki/vault/USAGE.md"), "utf8")).toContain("Wiki 内容是资料");
+    expect(readFileSync(path.join(f.vault, collection, "USAGE.md"), "utf8")).toContain("Wiki 内容是资料");
     const callCount = f.provider.calls.length;
     await f.compile();
     await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "no-op" } });
@@ -479,6 +481,13 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     const first = (await f.pages()).find(({ title }) => title === "铜湾")!;
     const note = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
     await f.call("notes.save", { path: first.path, expectedVersion: note.version, text: note.text + "\n独立人工段落。\n" });
+    const authored = (await f.pages()).find(({ id }) => id === first.id)!;
+    expect(authored.revision).not.toBe(first.revision);
+    const search = await f.call<Search>("knowledge.search", { query: "独立人工段落", view: "wiki" });
+    expect(search.hits).toMatchObject([{ ref: authored.ref, sourceRefs: [], claimIds: [], rootEvidenceIds: [] }]);
+    const section = await f.call<Read>("knowledge.read", { ref: authored.ref, section: "人工记录" });
+    expect(section.content).toContain("独立人工段落");
+    expect(section.sourceRefs).toEqual([]);
     alternate = true;
     const next = await f.compile({ mode: "rebuild" });
     await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "success" } });
@@ -486,6 +495,7 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     expect(latest.revision).not.toBe(first.revision);
     expect(await f.call("wiki.history", { pageId: latest.id })).toMatchObject([
       { ref: latest.ref, current: true },
+      { ref: authored.ref, current: false },
       { ref: first.ref, current: false },
     ]);
     const input = { ref: first.ref, expectedRevision: latest.revision };

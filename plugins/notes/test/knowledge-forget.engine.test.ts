@@ -214,7 +214,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     const files = new VaultFiles(vault);
     const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(vault, ".huhu", "operations")));
     const before = writer.snapshot();
-    const index = "Memory/Core/" + hashKnowledgeBytes("fixture").slice(0, 24) + "/index.md";
+    const index = path.posix.dirname(path.posix.dirname(item.path!)) + "/MEMORY.md";
     const draft = writeSkillDraft(before, "SkillDrafts", {}, "task-fixture", {
       title: "Unreviewed procedure",
       description: "Reusable verification",
@@ -237,14 +237,14 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
         .entries(".huhu/knowledge/governance/resources/")
         .some((rel) => rel.includes("skill-")),
     ).toBe(false);
-    const checkpoint = success(await call<{ id: string }>("history.checkpoint", { path: index, title: "Earlier Core navigation" }));
+    expect(await call("history.checkpoint", { path: index, title: "Earlier Core navigation" })).toMatchObject({ ok: false });
     const zipPath = path.join(tmp.path, "old.zip");
     success(await call("vault.exportPackage", { dest: zipPath }));
     const gone = await k("memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
     if (gone.mode !== "apply") throw new Error("missing deletion receipt");
     expect(readFileSync(path.join(vault, index), "utf8")).toBe(coreIndexText([two.ref!]) + "\nIndependent annotation.\n");
     expect(existsSync(path.join(vault, skillPath))).toBe(false);
-    expect(await call("history.read", { path: index, entryId: checkpoint.id })).toMatchObject({ ok: false });
+    expect(await call("history.timeline", { path: index })).toMatchObject({ ok: false });
     await expect
       .poll(async () => (await k("memory.cleanup.read", { cleanupId: gone.cleanupId })).cleanup, { timeout: 10_000 })
       .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "skill", state: "cleared" }), expect.objectContaining({ kind: "snapshot", state: "cleared" })]));

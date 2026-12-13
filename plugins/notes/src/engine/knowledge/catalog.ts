@@ -3,7 +3,6 @@ import { lstatSync, readdirSync } from "node:fs";
 import {
   HuhuError,
   KINDS,
-  KnowledgeClaim,
   KnowledgeEvidence,
   KnowledgeId,
   KnowledgeRevision,
@@ -18,12 +17,14 @@ import {
 import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf, takeSnapshot, type OpStep, type OperationLog, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { NotesService } from "../service.js";
+import { KnowledgeDocuments } from "./documents.js";
+import { safeEvidenceText } from "./evidence-filter.js";
 import { detectSourceFormat, hashKnowledgeBytes, normalizeVaultSource, type NormalizedSource, type SourceParser } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter, type KnowledgeWorkIntent } from "./publication.js";
 import { knowledgeIsolated, redactSource } from "./tombstones.js";
 import { regularVaultPurposeFile, vaultPurposeResolver, withinVaultPurposePath } from "./vault-purpose.js";
-export const DEFAULT_MANAGED_ROOTS = { memory: "Memories", evidence: "Evidence", wiki: "Wiki", core: "Memory/Core", skill: "SkillDrafts" } as const;
-const managedKind = z.enum(["memory", "evidence", "wiki", "core", "skill"]);
+export const DEFAULT_MANAGED_ROOTS = { evidence: "Evidence", wiki: "Wiki", skill: "SkillDrafts" } as const;
+const managedKind = z.enum(["evidence", "wiki", "skill"]);
 type ManagedKind = z.infer<typeof managedKind>;
 const Roots = z.partialRecord(managedKind, KnowledgeVaultPath);
 const ROOTS_PATH = `${KNOWLEDGE_DIR}/governance/managed-roots.json`;
@@ -44,6 +45,7 @@ export function readKnowledgeRecord<T>(view: KnowledgeSnapshot, path: string, sc
 }
 
 export class KnowledgeCatalog {
+  readonly documents: KnowledgeDocuments;
   readonly semantic: SemanticRepository;
   readonly writer: KnowledgeWriter;
   private reconciling: Promise<unknown> = Promise.resolve();
@@ -52,12 +54,14 @@ export class KnowledgeCatalog {
   constructor(
     private readonly files: VaultFiles,
     ops: OperationLog,
-    private readonly notes: Pick<NotesService, "ensureId" | "identities">,
+    private readonly notes: Pick<NotesService, "ensureId" | "identities" | "saveKnowledgePage">,
     private readonly now: () => Date = () => new Date(),
     private readonly dirty?: () => void,
   ) {
     this.writer = new KnowledgeWriter(files, ops, now);
-    this.semantic = new SemanticRepository(files, ops, (kind) => (kind === "memory" || kind === "wiki" ? (this.managedRoots()[kind] ?? null) : KINDS[kind].dir));
+    this.documents = new KnowledgeDocuments(files, this.writer, (view) => this.managedRoots(view).wiki);
+    this.notes.saveKnowledgePage = this.documents.save.bind(this.documents);
+    this.semantic = new SemanticRepository(files, ops, (kind) => (kind === "memory" || kind === "wiki" ? (this.managedRoots().wiki ?? null) : KINDS[kind].dir));
   }
 
   managedRoots(view = this.writer.snapshot()) {
@@ -100,6 +104,7 @@ export class KnowledgeCatalog {
     const view = this.writer.snapshot();
     const saved = readKnowledgeRecord(view, ROOTS_PATH, Roots);
     const roots = saved?.data ?? {};
+    if (roots[current.kind]) throw errors.nameConflict(current.root);
     const lower = current.root.toLowerCase();
     if (Object.entries(roots).some(([kind, root]) => kind !== current.kind && (lower === root.toLowerCase() || lower.startsWith(root.toLowerCase() + "/") || root.toLowerCase().startsWith(lower + "/")))) {
       throw errors.nameConflict(current.root);
@@ -132,6 +137,7 @@ export class KnowledgeCatalog {
   reconcile(paths?: readonly string[]): Promise<void> {
     if (this.files.readOnly) return Promise.resolve();
     const work = this.reconciling.then(async () => {
+      await this.documents.reconcile(paths);
       const initial = this.writer.snapshot();
       const purposes = vaultPurposeResolver(initial, this.files);
       const identities = new Map(Object.entries(this.notes.identities()).map(([rel, id]) => [id, rel]));
@@ -218,7 +224,15 @@ export class KnowledgeCatalog {
     const format = detectSourceFormat(normalized);
     for (let attempt = 0; attempt < 3; attempt++) {
       const view = this.writer.snapshot();
-      const document = await normalizeVaultSource(this.files.root, normalized, format, parser);
+      const observed = await normalizeVaultSource(this.files.root, normalized, format, parser);
+      // Keep the original discoverable by name without admitting unsafe bytes as evidence.
+      const document: NormalizedSource = observed.text !== undefined && !safeEvidenceText(observed.text)
+        ? {
+            contentHash: observed.contentHash,
+            normalizedTextHash: null,
+            coverage: { ...observed.coverage, state: "raw-only", covered: [], missing: [{ reason: "unsafe-content" }] },
+          }
+        : observed;
       const sourceId = await this.notes.ensureId(normalized);
       try {
         return await this.observe(
@@ -255,6 +269,7 @@ export class KnowledgeCatalog {
     const locator = KnowledgeSourceLocator.parse({ kind: "session", session });
     const sourceId = `src-${fullHash(JSON.stringify([locator, fragment.id]))}`;
     const text = fragment.text;
+    if (!safeEvidenceText(text)) throw errors.invalidInput("来源片段包含不安全内容");
     const hash = fullHash(text);
     return this.observe(
       sourceId,
@@ -335,7 +350,9 @@ export class KnowledgeCatalog {
     if (version.retained) {
       const retained = view.read(revisionPath(id, revision) + ".txt");
       if (!retained || fullHash(retained.bytes) !== version.normalizedTextHash) throw unavailable();
-      return redactSource(view, id, retained.bytes.toString("utf8"));
+      const text = redactSource(view, id, retained.bytes.toString("utf8"));
+      if (!safeEvidenceText(text)) throw unavailable();
+      return text;
     }
     const current = this.source(id, view);
     if (current?.locator.kind !== "vault" || current.sourceRevision !== revision) throw unavailable();
@@ -345,7 +362,9 @@ export class KnowledgeCatalog {
       throw error;
     });
     if (observed.contentHash !== version.contentHash || observed.text === undefined) throw unavailable();
-    return redactSource(view, id, observed.text, rel);
+    const text = redactSource(view, id, observed.text, rel);
+    if (!safeEvidenceText(text)) throw unavailable();
+    return text;
   }
 
   async recordEvidence(input: KnowledgeEvidence): Promise<void> {
@@ -365,20 +384,13 @@ export class KnowledgeCatalog {
     await this.publish(view, [step], "knowledge-evidence");
   }
 
-  async recordClaim(input: KnowledgeClaim): Promise<void> {
-    const view = this.writer.snapshot();
-    const claim = KnowledgeClaim.parse(input);
-    const step = knowledgeRecordStep(`${KNOWLEDGE_DIR}/records/claims/${claim.claimId}/${claim.revision}.json`, claim, null);
-    await this.publish(view, [step], "knowledge-claim");
-  }
-
   inspectManaged(kind: "wiki" | "memory", text: string, admittedHash: string | null) {
     const fm = parseFrontmatter(text);
     if (fm.errors.length || fm.doc.yaml === null) return "bad-yaml";
     const meta = fm.data.huhu as { schema?: unknown } | undefined;
     if (typeof meta?.schema === "number" && meta.schema > KINDS[kind].currentSchema) return "future-schema";
     const parsed = KINDS[kind].schema.safeParse(fm.data);
-    if (!parsed.success) return "invalid-schema";
+    if (!parsed.success || !safeEvidenceText(text)) return "invalid-schema";
     return hashKnowledgeBytes(text) === admittedHash ? "admitted" : "pending";
   }
 }

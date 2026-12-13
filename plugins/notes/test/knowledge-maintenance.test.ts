@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { encodeKnowledgeRef, type KnowledgeSource } from "@huhu/contracts";
 import { expect, test } from "vitest";
+import { collectionId } from "../src/engine/knowledge/documents.js";
 import { knowledgeRecordStep } from "../src/engine/knowledge/catalog.js";
 import { readMaintenanceEvidence, type MaintenanceEvidence } from "../src/engine/knowledge/maintenance-evidence.js";
 import { consolidateRows, coreWrites } from "../src/engine/knowledge/maintenance-policy.js";
@@ -20,7 +21,7 @@ const day = 86_400_000;
 const row = (id: string, patch: Partial<MemoryRecord> = {}): MemoryRecord => ({
   id: "mem-" + id.padEnd(5, "0"),
   revision: "r1",
-  path: "Memories/" + id + ".md",
+  path: "Wiki/" + collectionId("vault-example01", { projectId: "p" }) + "/memories/" + id + ".md",
   statement: "项目使用 Qt6",
   scope: { projectId: "p" },
   sourceRefs: [],
@@ -159,24 +160,25 @@ test("core promotion needs two distinct use sessions and refuses to replace an e
   await f.catalog.writer.commit({ expectedCommitSeq: view.commitSeq, intentKey: key + "managed", fingerprint: key, writes: seed });
   const prepared = f.catalog.writer.snapshot();
   const edits = new Map<string, MemoryRecord>();
-  const selected = coreWrites(prepared, f.files, "Memory/Core", [a, weak], [a, weak], evidence, edits, now, "promote");
+  const selected = coreWrites(prepared, f.files, "Wiki", "vault-example01", [a, weak], [a, weak], evidence, edits, now, "promote");
   expect(selected.changes).toMatchObject([{ kind: "promoted", ref: memoryRef(a) }]);
   expect(edits.has(weak.id)).toBe(false);
   const index = selected.writes[0]!.path;
+  expect(index).toBe(path.posix.dirname(path.posix.dirname(a.path)) + "/MEMORY.md");
   await f.catalog.writer.commit({ expectedCommitSeq: prepared.commitSeq, intentKey: key + "index", fingerprint: key, writes: selected.writes });
   const written = path.join(dir.path, index);
   const generated = readFileSync(written, "utf8");
   expect(generated).toContain(a.id);
   const promoted = { ...a, core: true };
   writeFileSync(written, "人工编辑保留");
-  const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
+  const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Wiki", "vault-example01", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
   expect(declined.writes).toEqual([]);
   expect(declined.changes).toMatchObject([{ kind: "skipped", reason: "core-file-changed" }]);
   expect(readFileSync(written, "utf8")).toBe("人工编辑保留");
 
   writeFileSync(written, generated);
   const demoted = new Map<string, MemoryRecord>();
-  const again = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, demoted, now + 91 * day, "demote");
+  const again = coreWrites(f.catalog.writer.snapshot(), f.files, "Wiki", "vault-example01", [promoted], [promoted], evidence, demoted, now + 91 * day, "demote");
   expect(again.changes).toMatchObject([{ kind: "demoted", reason: "inactive-expired-or-unused" }]);
   expect(demoted.get(a.id)).toMatchObject({ core: false, status: "active", statement: a.statement });
 });

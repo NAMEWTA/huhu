@@ -5,6 +5,7 @@ import {
   encodeKnowledgeRef,
   KNOWLEDGE_CAPABILITY_CONTRACTS,
   KNOWLEDGE_LIMITS,
+  KINDS,
   KnowledgeCoverage,
   KnowledgeError,
   KnowledgeReadInput,
@@ -49,7 +50,9 @@ describe("knowledge reference", () => {
 describe("knowledge capabilities", () => {
   it("converts every request and response schema for discovery with distinct MCP names", () => {
     const names = Object.keys(KNOWLEDGE_CAPABILITY_CONTRACTS);
-    expect(names).toHaveLength(43);
+    expect(names).toHaveLength(41);
+    expect(names).not.toContain("knowledge.index.status");
+    expect(names).not.toContain("knowledge.index.rebuild");
     expect(new Set(names.map((name) => name.replaceAll(".", "_"))).size).toBe(names.length);
     for (const { input, output } of Object.values(KNOWLEDGE_CAPABILITY_CONTRACTS)) {
       expect(z.toJSONSchema(input, { io: "input" })).toHaveProperty("$schema");
@@ -100,4 +103,21 @@ describe("knowledge capabilities", () => {
       }).success,
     ).toBe(true);
   });
+});
+
+it("keeps memory and Wiki in one root and accepts only typed provenance and user annotations", () => {
+  expect(KINDS.memory.dir).toBe(KINDS.wiki.dir);
+  expect(KINDS.memory.nested).toBe(true);
+  const source = encodeKnowledgeRef({ kind: "source", id: "src-example01", revision: "r1" });
+  const page = {
+    huhu: { kind: "memory", id: "mem-example01", schema: 1 },
+    title: "开发环境", tags: ["本机"], aliases: ["环境"],
+    memory: { type: "decision", scope: { projectId: "p" }, condition: "测试时", sources: [source] },
+  };
+  const parse = KINDS.memory.schema.safeParse;
+  expect(parse(page).success).toBe(true);
+  for (const changes of [{ sources: ["example.md"] }, { confirmed: true }, { locked: false }, { permissions: { export: true } }]) {
+    expect(parse({ ...page, memory: { ...page.memory, ...changes } }).success).toBe(false);
+  }
+  expect(parse({ ...page, confirmed: true }).success).toBe(false);
 });

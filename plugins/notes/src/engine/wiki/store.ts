@@ -4,7 +4,10 @@ import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeCollectionVersion, KnowledgeHa
 import type { HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, type OpStep } from "@huhu/vault";
 import { z } from "zod";
-import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "../knowledge/catalog.js";
+import { knowledgeAccessResourceStep } from "../knowledge/access.js";
+import { collectionId, documentResource, type DocumentEdit } from "../knowledge/documents.js";
+import { deniesAdmission } from "../knowledge/tombstones.js";
+import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "../knowledge/catalog.js";
 import { scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
@@ -92,12 +95,71 @@ function scopeKey(scope: KnowledgeScope) {
   return JSON.stringify(Object.entries(scope).sort(([left], [right]) => left.localeCompare(right)));
 }
 const markdownText = (value: string) => value.replace(/[\n\r]+/gu, " ").replace(/[\\<>&[\]()*_`]/gu, "\\$&");
-const slug = (label: string) =>
-  label
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 44);
+const span = z.tuple([z.int().nonnegative(), z.int().nonnegative()]);
+const storedPage = wikiPage.omit({ title: true, retained: true, generated: true, override: true, facts: true, questions: true }).extend({
+  override: z.boolean(),
+  facts: z.array(wikiFact.omit({ statement: true }).extend({ span })),
+  questions: z.array(wikiQuestion.omit({ question: true }).extend({ span })),
+});
+const pointer = z.object({ id: KnowledgeId, revision: z.string() });
+
+export function wikiPageSteps(view: KnowledgeSnapshot, page: WikiPage): Write[] {
+  const current = PREFIX.pages + page.id + ".json";
+  const base = PREFIX.revisions + page.id + "/" + page.revision;
+  const { title: _title, generated, retained, override, facts, questions, ...meta } = page;
+  const machine = override?.generated ?? generated;
+  const locate = (value: string) => {
+    const encoded = markdownText(value);
+    const start = machine.indexOf(encoded);
+    if (start < 0) throw errors.invalidInput("Wiki 修订缺少对应段落");
+    return [start, start + encoded.length];
+  };
+  const stored = storedPage.parse({
+    ...meta,
+    override: !!override,
+    facts: facts.map(({ statement, ...item }) => ({ ...item, span: locate(statement) })),
+    questions: questions.map(({ question, ...item }) => ({ ...item, span: locate(question) })),
+  });
+  const archive = (suffix: string, text: string): Write => ({ action: "write", path: base + suffix, bytes: Buffer.from(text), expectedVersion: null });
+  return [
+    knowledgeRecordStep(current, pointer.parse(page), view.read(current)?.version ?? null),
+    knowledgeRecordStep(base + ".json", stored, null),
+    archive(".md", retained),
+    ...(override ? [archive(".base.md", override.base), archive(".incoming.md", override.generated)] : []),
+  ];
+}
+
+export function readWikiRevision(view: KnowledgeSnapshot, id: string, revision: string, live = false) {
+  const base = PREFIX.revisions + id + "/" + revision;
+  const stored = readKnowledgeRecord(view, base + ".json", storedPage)?.data;
+  if (!stored || stored.id !== id || stored.revision !== revision) return;
+  const file = view.read(live ? stored.path : base + ".md");
+  if (!file || hashKnowledgeBytes(file.bytes) !== stored.renderedHash) return;
+  const retained = file.bytes.toString("utf8");
+  const blocks = generatedBlocks(retained);
+  if (!blocks) return;
+  const { generated } = blocks;
+  const { override, questions, facts, ...meta } = stored;
+  const incoming = override ? view.read(base + ".incoming.md")?.bytes.toString("utf8") : generated;
+  if (incoming === undefined) return;
+  const extract = ([start, end]: [number, number]) => incoming.slice(start, end).replace(/\\(.)/gu, "$1");
+  return wikiPage.parse({
+    ...meta, retained, generated, title: parseFrontmatter(retained).data.title,
+    facts: facts.map(({ span, ...item }) => ({ ...item, statement: extract(span) })),
+    questions: questions.map(({ span, ...item }) => ({ ...item, question: extract(span) })),
+    ...(override && { override: { base: view.read(base + ".base.md")?.bytes.toString("utf8"), local: generated, generated: incoming } }),
+  });
+}
+
+export function archivedPages(view: KnowledgeSnapshot) {
+  return view.entries(PREFIX.pages).map((rel) => {
+    const { id, revision } = readKnowledgeRecord(view, rel, pointer)!.data;
+    const page = readWikiRevision(view, id, revision);
+    if (!page) throw errors.versionConflict(revision);
+    return page;
+  });
+}
+
 export function pageId(collection: string, key: string) {
   return "wiki-" + hashKnowledgeBytes(JSON.stringify([collection, key])).slice(0, 40);
 }
@@ -106,17 +168,16 @@ export class WikiStore {
   constructor(
     readonly api: HuhuApi,
     readonly catalog: KnowledgeCatalog,
-  ) {}
+  ) {
+    catalog.documents.register("wiki", (edit) => this.publishEdit(edit));
+  }
 
   scopeFolder(scope: KnowledgeScope) {
-    return (
-      scope.scopeId ??
-      (scope.projectId || scope.userId || scope.teamId || scope.agentId ? (slug(scope.projectId ?? scope.userId ?? scope.teamId ?? scope.agentId ?? "scope") || "scope") + "-" + hashKnowledgeBytes(scopeKey(scope)).slice(0, 12) : "vault")
-    );
+    return this.collectionId(scope);
   }
 
   collectionId(scope: KnowledgeScope) {
-    return "wiki-" + hashKnowledgeBytes(scopeKey(scope)).slice(0, 24);
+    return collectionId(this.api.vault.vaultId, scope);
   }
 
   build(view: KnowledgeSnapshot, collectionId: string) {
@@ -126,13 +187,22 @@ export class WikiStore {
     return view.entries(PREFIX.builds).map((rel) => readKnowledgeRecord(view, rel, wikiPublication)!.data);
   }
   page(view: KnowledgeSnapshot, id: string) {
-    return readKnowledgeRecord(view, PREFIX.pages + id + ".json", wikiPage)?.data;
+    if (!this.catalog.documents.available(id)) return;
+    const current = readKnowledgeRecord(view, PREFIX.pages + id + ".json", pointer)?.data;
+    const resource = documentResource(view, id);
+    if (!current || !resource?.wiki || resource.state !== "admitted" || resource.revision !== current.revision) return;
+    try {
+      const page = readWikiRevision(view, id, current.revision, true);
+      if (page?.renderedHash === resource.contentHash && page.path === resource.path) return page;
+    } catch {
+      // A draft or missing file cannot be served from history.
+    }
   }
   revision(view: KnowledgeSnapshot, id: string, rev: string) {
-    return readKnowledgeRecord(view, PREFIX.revisions + id + "/" + rev + ".json", wikiPage)?.data;
+    return readWikiRevision(view, id, rev);
   }
   pages(view: KnowledgeSnapshot) {
-    return view.entries(PREFIX.pages).map((rel) => readKnowledgeRecord(view, rel, wikiPage)!.data);
+    return archivedPages(view);
   }
   evidenceRootOwner(view: KnowledgeSnapshot, collection: string, rootId: string) {
     return readKnowledgeRecord(view, PREFIX.roots + collection + "/" + rootId + ".json", rootOwner)?.data.sourceId;
@@ -164,7 +234,7 @@ export class WikiStore {
     if (selected && selected.length > 2000) throw errors.invalidInput("单个 Wiki 集合最多明确选择 2000 份来源");
     const members = this.members(view, scope, selected).sort((left, right) => left.sourceId.localeCompare(right.sourceId));
     const roots = Object.values(this.catalog.managedRoots(view)).map((item) => item.toLowerCase());
-    roots.push("wiki", "memories", "evidence", "memory/core", "skilldrafts");
+    roots.push(...Object.values(DEFAULT_MANAGED_ROOTS).map((value) => value.toLowerCase()));
     const currentById = this.currentPaths();
     const sources = this.catalog.sources(view);
     const unsupported = sources.filter(
@@ -246,7 +316,7 @@ export class WikiStore {
     this.api.events.publish("entity.changed", { kind: "wiki-build", id: collection, op: "updated" });
   }
 
-  drafts(collection: string, rootPath: string, facts: WikiFact[], questions: WikiQuestion[], order: string[], scope: KnowledgeScope): PageDraft[] {
+  drafts(collection: string, rootPath: string, facts: WikiFact[], questions: WikiQuestion[], order: string[], scope: KnowledgeScope, prior?: ReadonlyMap<string, WikiPage>): PageDraft[] {
     const result: PageDraft[] = [];
     const groups = new Map<string, Map<string, WikiFact[]>>();
     const byTopic = new Map<string, WikiQuestion[]>();
@@ -279,7 +349,7 @@ export class WikiStore {
           facts: entries,
           questions: related,
           links: [],
-          generated: `## Current picture\n\n${examples.slice(0, 5).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}`,
+          generated: `## Current picture\n\n${examples.slice(0, 5).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
         });
       }
     }
@@ -291,8 +361,12 @@ export class WikiStore {
       .map(([kind, directory]) => {
         const lines = result
           .filter((page) => page.category === kind)
-          .slice(0, 24)
-          .map((page) => `- [[${rootPath}/${directory}/${pageId(collection, page.key)}.md|${markdownText(page.title).replaceAll("|", "｜")}]]`);
+          .map((page) => {
+            const id = pageId(collection, page.key);
+            const previous = prior?.get(id);
+            const location = previous?.path ?? `${rootPath}/${directory}/${id}.md`;
+            return `- [[${location}|${markdownText(previous?.title ?? page.title).replaceAll("|", "｜")}]]`;
+          });
         return lines.length ? `## ${kind}\n\n${lines.join("\n")}` : "";
       })
       .filter(Boolean);
@@ -321,11 +395,15 @@ export class WikiStore {
     previous: WikiPage | undefined,
     authoredProvenance: { bindings: NonNullable<WikiPage["authoredScope"]>; deletionEpoch: number },
     restoreReason?: string,
+    view = this.catalog.writer.snapshot(),
   ) {
     const id = pageId(collection.collectionId, draft.key);
     const filename = draft.category === "index" ? "_index.md" : draft.category === "schema" ? "_schema.md" : draft.category === "usage" ? "USAGE.md" : `${PAGE_TYPES[draft.category]}/${id}.md`;
-    const rel = path.join(rootPath, filename);
-    const file = this.api.vault.files.read(rel);
+    const rel = previous?.path ?? path.join(rootPath, filename);
+    const file = view.live(rel);
+    if (previous && !view.has(rel)) throw errors.versionConflict(previous.revision);
+    if (previous && (!file || !this.catalog.documents.available(id))) throw errors.versionConflict(previous.revision);
+    if (file && previous) this.catalog.documents.validate(rel, file.bytes.toString("utf8"), "wiki", previous.retained);
     if (file && !previous) throw errors.nameConflict(rel);
     if ((draft.category === "schema" || draft.category === "usage") && previous && file && hashKnowledgeBytes(file.bytes) !== previous.renderedHash) {
       throw errors.versionConflict(file.version);
@@ -356,7 +434,7 @@ export class WikiStore {
       previous.generated === generated &&
       JSON.stringify([previous.sourceRefs, previous.facts, previous.questions, previous.override, previous.coverage]) === JSON.stringify([sourceRefs, draft.facts, draft.questions, machine, metadata.coverage]);
     if (stable) return { page: { ...previous, collection }, steps: [] as Write[], version: file.version, path: rel };
-    const revision = "r-" + hashKnowledgeBytes(JSON.stringify([metadata.inputManifestHash, baseText, sourceRefs, machine])).slice(0, 24);
+    const revision = "r-" + hashKnowledgeBytes(JSON.stringify([previous?.revision, metadata.inputManifestHash, baseText, sourceRefs, machine])).slice(0, 24);
     const history = [...(previous?.history ?? []), { at: metadata.generatedAt, revision, reason: restoreReason ?? (machine ? "人工覆盖保留" : previous ? "语料重核" : "首版发布") }].slice(-30);
     const bytes = Buffer.from(
       patchFrontmatter(baseText, {
@@ -367,7 +445,7 @@ export class WikiStore {
           pageId: id,
           pageType: draft.category,
           scopeId: scope.scopeId ?? collection.collectionId,
-          pageRevision: revision,
+          scope,
           generatorVersion: WIKI_STAGE_VERSION,
           inputManifestHash: metadata.inputManifestHash,
           sourceRefs,
@@ -379,8 +457,10 @@ export class WikiStore {
         },
       }),
     );
+    this.catalog.documents.validate(rel, bytes.toString("utf8"), "wiki");
     const page = wikiPage.parse({
       ...draft,
+      title: properties?.data.title ?? draft.title,
       id,
       path: rel,
       revision,
@@ -402,8 +482,56 @@ export class WikiStore {
   }
 
   pageSteps(view: KnowledgeSnapshot, page: WikiPage) {
-    const current = PREFIX.pages + page.id + ".json";
-    const revision = PREFIX.revisions + page.id + "/" + page.revision + ".json";
-    return [knowledgeRecordStep(current, page, view.read(current)?.version ?? null), ...(view.read(revision) ? [] : [knowledgeRecordStep(revision, page, null)])];
+    return wikiPageSteps(view, page);
+  }
+
+  private async publishEdit(edit: DocumentEdit) {
+    const { view, resource, path, text, expectedVersion } = edit;
+    const old = readWikiRevision(view, resource.id, resource.revision);
+    if (!old || !resource.wiki || old.renderedHash !== resource.contentHash || old.path !== resource.path) throw errors.versionConflict(resource.revision);
+    const contentHash = text === null ? null : hashKnowledgeBytes(text);
+    const fingerprint = hashKnowledgeBytes(JSON.stringify([old.id, old.revision, path, contentHash]));
+    const revision = "r-" + fingerprint.slice(0, 24);
+    const writes: Write[] = [];
+    const fence = () => {
+      edit.beforeCommit?.();
+      if (text === null) return;
+      if (resource.wiki!.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)) throw errors.versionConflict(old.revision);
+      for (const { id, scope } of resource.wiki!.sources) {
+        const source = this.sourceAvailable(view, id, scope);
+        if (
+          !source || source.locator.kind !== "vault" ||
+          view.live(this.currentPaths().get(id) ?? source.locator.path)?.sha256 !== source.admittedHash ||
+          old.facts.some((fact) => fact.evidence.some((edge) => edge.sourceId === id && edge.sourceRevision !== source.sourceRevision))
+        ) throw errors.versionConflict(old.revision);
+      }
+    };
+    if (text !== null) {
+      const parsed = this.catalog.documents.validate(path, text, "wiki", old.retained);
+      const blocks = generatedBlocks(text);
+      if (!resource.wiki.editable || !blocks || deniesAdmission(view, text, old.sourceRefs)) throw errors.versionConflict(old.revision);
+      fence();
+      if (blocks.generated !== old.generated || old.override) {
+        // Leave the draft outside the publication. The compiler preserves the three versions for review.
+        if (expectedVersion !== undefined) await this.api.vault.files.write(path, Buffer.from(text), { expectedVersion, beforeCommit: fence });
+        return;
+      }
+      const at = new Date().toISOString();
+      const page = wikiPage.parse({
+        ...old, path, revision, title: parsed.data.title, retained: text, renderedHash: contentHash,
+        authoredScope: resource.wiki.sources, authoredEpoch: resource.wiki.deletionEpoch,
+        history: [...old.history, { at, revision, reason: old.path === path ? "人工编辑" : "页面更名" }].slice(-30),
+      });
+      writes.push(...wikiPageSteps(view, page));
+      if (expectedVersion !== undefined) writes.push({ action: "write", path, bytes: Buffer.from(text), expectedVersion });
+    }
+    writes.push(knowledgeAccessResourceStep({
+      ...resource, path, revision,
+      ...(contentHash === null ? { state: "withdrawn" as const, purposes: [] } : { contentHash }),
+    }, view));
+    await this.catalog.writer.commit({
+      expectedCommitSeq: view.commitSeq, intentKey: "wiki-edit:" + fingerprint, fingerprint, writes, fence,
+      observed: expectedVersion !== undefined ? [] : [{ path, contentHash }, ...(old.path === path ? [] : [{ path: old.path, contentHash: null }])],
+    });
   }
 }

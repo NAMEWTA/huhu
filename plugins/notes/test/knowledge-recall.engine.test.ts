@@ -34,10 +34,13 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const saved = success(await call("memory.remember", input));
     const duplicated = success(await call("memory.remember", input));
     expect(duplicated.ref).toBe(saved.ref);
-    const markdown = readdirSync(path.join(directory.path, "Memories"));
-    expect(markdown).toHaveLength(1);
-    expect(readFileSync(path.join(directory.path, "Memories", markdown[0]!), "utf8")).toContain("项目 A 采用 Qt6。");
     const memory = success(await call("knowledge.read", { ref: saved.ref }));
+    expect(memory.path).toMatch(/^Wiki\/wiki-[0-9a-f]{24}\/memories\/mem-[a-z0-9]+\.md$/u);
+    const folder = path.dirname(path.join(directory.path, memory.path!));
+    expect(readdirSync(folder)).toEqual([path.basename(memory.path!)]);
+    const page = readFileSync(path.join(directory.path, memory.path!), "utf8");
+    expect(page).toContain(input.statement);
+    expect(page).toContain(source.ref);
     expect(memory).toMatchObject({ sourceRefs: [source.ref], rootEvidenceIds: source.rootEvidenceIds, trust: { status: "active", confirmed: true } });
     const auto = success(await call("knowledge.search", { query: "Qt6", view: "auto" }));
     expect(auto.hits).toHaveLength(1);
@@ -51,6 +54,7 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const candidate = success(await call("memory.propose", proposal));
     const review = success(await call("knowledge.read", { ref: candidate.ref }));
     expect(review.trust.status).toBe("candidate");
+    expect(readdirSync(folder)).toEqual([path.basename(memory.path!)]);
     expect(success(await call("memory.review", { ref: candidate.ref, expectedRevision: review.revision, action: "reject", suppressRepeat: true })).state).toBe("committed");
     expect(await call("memory.propose", proposal)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const corrected = success(await call("memory.correct", { ref: saved.ref, expectedRevision: memory.revision, statement: "项目 A 采用 Qt7。", reason: "更正", resolution: "correct" }));
@@ -58,7 +62,10 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     const current = success(await call("knowledge.read", { ref: corrected.ref }));
     const beforeRebuild = success(await call("knowledge.context.get", {}));
+    const activeBytes = readFileSync(path.join(directory.path, current.path!));
     expect(await engine.index.reindex()).toBe(true);
+    expect(readFileSync(path.join(directory.path, current.path!))).toEqual(activeBytes);
+    expect(success(await call("knowledge.read", { ref: corrected.ref }))).toMatchObject({ content: "项目 A 采用 Qt7。", sourceRefs: [source.ref], revision: current.revision });
     expect(success(await call("knowledge.context.check", { snapshotId: beforeRebuild.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     expect(success(await call("memory.forget", { mode: "apply", ref: corrected.ref, expectedRevision: current.revision }))).toMatchObject({ mode: "apply", deletionEpoch: 1 });
     expect(await call("knowledge.read", { ref: corrected.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
@@ -232,6 +239,37 @@ test("required search freshness becomes unknown when the source check exhausts i
     expect(limited.coverage).toMatchObject({ state: "partial", reason: "check_budget" });
     expect(limited.index.partial).toBe(true);
     expect(limited.hits.every(({ freshness }) => freshness.state === "unknown")).toBe(true);
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("publishes owner edits through notes.save and refuses stale or locked writes", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-edit-"));
+  const engine = await boot({ vaultPath: dir.path, create: true });
+  const call = <T>(capability: string, input: object) =>
+    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<T>>;
+  type Read = KnowledgeCapabilityOutput<"knowledge.read">;
+  try {
+    for (const locked of [false, true]) {
+      const statement = locked ? "固定班线" : "普通班线";
+      const saved = success(await call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { type: "fact", scope: {}, statement, locked }));
+      const first = success(await call<Read>("knowledge.read", { ref: saved.ref }));
+      const note = success(await call<{ text: string; version: string }>("notes.read", { path: first.path }));
+      const edit = { path: first.path, text: note.text + "\n## 发车\n\n晨班首发\n", expectedVersion: note.version };
+      const answer = await call("notes.save", edit);
+      expect(answer.ok, JSON.stringify(answer)).toBe(!locked);
+      if (locked) {
+        expect(readFileSync(path.join(dir.path, first.path!), "utf8")).toBe(note.text);
+        continue;
+      }
+      expect(await call("notes.save", { ...edit, text: note.text + "过期修改" })).toMatchObject({ ok: false });
+      const hits = success(await call<KnowledgeCapabilityOutput<"knowledge.search">>("knowledge.search", { view: "memory", query: "晨班首发" })).hits;
+      expect(hits).toHaveLength(1);
+      expect(hits[0]!.revision).not.toBe(first.revision);
+      expect(success(await call<Read>("knowledge.read", { ref: hits[0]!.ref, section: "发车" })).content).toContain("晨班首发");
+      expect(readFileSync(path.join(dir.path, first.path!), "utf8")).toBe(edit.text);
+    }
   } finally {
     await engine.shutdown();
   }
