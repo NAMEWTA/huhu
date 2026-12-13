@@ -426,8 +426,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     return () => observer.disconnect();
   }, []);
   const directoryKey = JSON.stringify([engine.vaultId, engine.connectionGeneration, hosts.data?.core?.id, remote ? "target" : "local", toolSpace?.machineId, toolSpace?.id, toolSpace?.revision, checkoutRoot ?? toolSpace?.root]);
-  const [graphScope, setGraphScope] = useState<{ key: string; review: boolean }>();
-  const graphTrigger = useRef<HTMLButtonElement>(null);
+  const [graphScope, setGraphScope] = useState<{ key: string; review: boolean; trigger: HTMLButtonElement }>();
+  const graphReturn = useRef<typeof graphScope>(undefined);
   const graphKey = JSON.stringify([directoryKey, toolKey]);
   const graphShown = !!graphScope && graphScope.key === graphKey && !(remote ? remoteSpaces.isError : spaces.isError) && !sessionPage && (graphScope.review ? showReview : aux === "changes") && !checkoutUnavailable && spaceCanLaunch(toolSpace);
   const graphMemoryKey = JSON.stringify([directoryKey, checkoutListing.data?.repository, graphScope?.review]);
@@ -437,18 +437,23 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const maxInspector = Math.min(600, Math.max(270, bodyWidth - 319));
   const inspector = Math.min(maxInspector, enlarged ? detailWidth : inspectorWidth);
   function openGraph(trigger: HTMLButtonElement, review: boolean) {
-    graphTrigger.current = trigger;
     setDetailWidth(600);
-    setGraphScope({ key: graphKey, review });
+    setGraphScope({ key: graphKey, review, trigger });
   }
   const graphConnected = remote ? remoteOnline : !core.isError && core.data?.state === "connected";
   const graphMachineState = graphConnected ? "connected" : machine && machine.state !== "connected" ? machine.state : "disconnected";
   useLayoutEffect(() => {
     if (graphScope && !graphShown) setGraphScope(undefined);
-  }, [graphScope, graphShown]);
+    // Return focus as soon as the inspector is unhidden. A later frame could dismiss a newly opened pane menu.
+    const pending = graphReturn.current;
+    graphReturn.current = undefined;
+    if (!graphScope && workspaceActive && pending?.key === graphKey && pending.trigger.isConnected) {
+      pending.trigger.focus({ preventScroll: true });
+    }
+  }, [graphScope, graphShown, graphKey, workspaceActive]);
   function closeGraph() {
+    graphReturn.current = graphScope;
     setGraphScope(undefined);
-    requestAnimationFrame(() => graphTrigger.current?.focus({ preventScroll: true }));
   }
   const currentToolKey = useRef(toolKey);
   const [toolCounts, setToolCounts] = useState<Partial<Record<CountedTool, { scope: string; count: number | undefined }>>>({});

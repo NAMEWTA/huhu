@@ -177,8 +177,8 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await changes.getByRole("button", { name: "打开图谱" }).click();
     const graph = page.getByRole("region", { name: "Git 提交图谱" });
     await expect(changes).toBeHidden();
-    await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
     await graph.getByRole("button", { name: "右侧提交", exact: true }).click();
+    await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
     await graph.getByRole("treeitem", { name: /review\.md/ }).press("Enter");
     await expect(graph.getByRole("region", { name: "差异 review.md" })).toContainText("仅右栏的提交");
     await graph.getByRole("button", { name: "共同提交", exact: true }).click();

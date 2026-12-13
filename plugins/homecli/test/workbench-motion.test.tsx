@@ -104,6 +104,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+function stubNarrowNavigation() {
+  const media = Object.assign(new EventTarget(), { media: "(max-width: 820px)", matches: true });
+  vi.stubGlobal("matchMedia", (query: string) => (query === media.media ? media : Object.assign(new EventTarget(), { media: query, matches: false })));
+  return media;
+}
+
 const mount = (node: ReactNode, preference: MotionPreference = "reduced") => act(async () => root.render(<MotionProvider preference={preference}>{node}</MotionProvider>));
 const button = (label: string) => [...outer.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
 const toolTab = (label: string) => [...outer.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="工作空间工具"] [role="tab"]')].find((item) => item.textContent?.trim() === label)!;
@@ -353,6 +359,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await vi.waitFor(() => expect(comparison()?.textContent).toContain("图谱中的版本"));
   await click(button("返回工作区变更"));
   expect(changes().hidden).toBe(false);
+  expect(document.activeElement).toBe(graphTrigger);
   expect(pane("right").dataset.active).toBe("true");
   expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
   await focus("left");
@@ -379,9 +386,11 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
     expect(reviewPanel()?.textContent).toContain(text);
     if (checkoutRoot === review) {
       const original = reviewPanel();
-      await click(button("提交图谱"));
+      const reviewTrigger = button("提交图谱");
+      await click(reviewTrigger);
       expect(graph().closest(".homecli-inspector")).toBeTruthy();
       await click(button("返回审阅"));
+      expect(document.activeElement).toBe(reviewTrigger);
       expect(reviewPanel()).toBe(original);
       expect(reviewPanel()?.textContent).toContain(text);
       expect(pane("right").querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
@@ -418,6 +427,7 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
   expect(tablist.classList.contains("hu-segmented-underline")).toBe(true);
   const last = toolTab("历史");
   const box = (left: number, right: number) => ({ left, right, top: 0, bottom: 24, width: right - left, height: 24 }) as DOMRect;
+  Object.defineProperties(tablist, { clientWidth: { value: 80 }, scrollWidth: { value: 112 } });
   tablist.getBoundingClientRect = () => box(0, 80);
   last.getBoundingClientRect = () => box(76, 112);
   await act(() => filesTab.focus());
@@ -442,8 +452,7 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
 });
 
 test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点", async () => {
-  const media = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  const media = stubNarrowNavigation();
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "leaf", sessionId: "shell" } }] } });
   fake.data.set("homecli.sessions.list", [{ id: "shell", spaceId: space.id, name: "原终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running" }]);
@@ -471,8 +480,7 @@ test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实�
 });
 
 test("浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端", async () => {
-  const media = new EventTarget();
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(media, { matches: query === "(width < 820px)" }));
+  stubNarrowNavigation();
   const other = { ...space, id: "other", name: "另一工作区" };
   fake.data.set("homecli.workspaces.local.list", [other, space]);
   fake.data.set("homecli.layout.local.get", {
@@ -553,7 +561,7 @@ test("终端选区菜单用方向键移动，Escape 回到原终端且没有发�
 });
 
 test("手机终端控制条复用本会话的输入授权，观察和隐藏时撤下", async () => {
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" }));
+  stubNarrowNavigation();
   const render = (visible: boolean, paused = false) =>
     mount(<ScopedTerminal workspace={{ id: space.id, revision: space.revision }} baseUrl="http://127.0.0.1:8765" token={undefined} sessionId="test-shell" ariaLabel="Shell" visible={visible} paused={paused} />);
   const toolbar = () => outer.querySelector('[aria-label="Shell 输入控制"]');
@@ -594,8 +602,7 @@ test("手机终端控制条复用本会话的输入授权，观察和隐藏时�
 });
 
 test("窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮", async () => {
-  const media = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  stubNarrowNavigation();
   fake.desktop = true;
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });

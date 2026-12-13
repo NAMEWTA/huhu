@@ -29,6 +29,9 @@ for (const surface of ["工作区", "同步"] as const) {
         await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
         await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
         await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
+        const inspector = page.getByRole("separator", { name: "调整工作区工具宽度" });
+        await inspector.press("End");
+        await expect(inspector).toHaveAttribute("aria-valuenow", "600");
       } else {
         await page.getByRole("button", { name: "版本历史" }).first().click();
         await page.getByTestId("versioning-nav-sync").click();

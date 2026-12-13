@@ -263,6 +263,12 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await expect(row).toContainText("已固定");
     }
     await workbench.getByRole("button", { name: "在原目录恢复", exact: true }).click();
+    const confirmation = page.getByTestId("history-launch");
+    const resume = confirmation.getByRole("button", { name: "恢复会话", exact: true });
+    await expect(confirmation).toContainText("历史 lab");
+    await expect(resume).toBeDisabled();
+    await confirmation.getByRole("button", { name: "确认已核对目标机，原会话未运行" }).click();
+    await resume.click();
     await expect(workbench.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel")).toContainText(/lab\/t/);
     expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params).toMatchObject({ on: "host-lab", cwd: "/srv/app", argv: ["/opt/fixture/codex", "resume", expect.stringMatching(/^019a7c31/)] });
   } finally {

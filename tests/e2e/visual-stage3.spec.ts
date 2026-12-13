@@ -465,6 +465,7 @@ capture("stage3-changes", localCore, async (surface) => {
 capture("stage3-graph", localCore, async (surface) => {
   const panel = await changes(surface);
   await button(panel, "打开图谱").click();
+  await surface.page.getByTestId("commit-graph").locator('tr[data-commit]:has([data-graph-node="head"])').getByRole("button").click();
   await expectGraphReady(surface.page);
 });
 capture("stage3-vault", { sync: true }, syncPreview);
