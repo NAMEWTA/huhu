@@ -1,7 +1,7 @@
 import { expect, type ElectronApplication, type Page } from "@playwright/test";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync } from "node:fs";
 import { chmod, copyFile, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
@@ -19,6 +19,22 @@ async function digest(file: string) {
   const hash = createHash("sha256");
   for await (const bytes of createReadStream(file)) hash.update(bytes);
   return hash.digest("hex");
+}
+
+function desktopAsar() {
+  const desktopRequire = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url));
+  const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
+  const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
+  return libraryRequire("@electron/asar") as { extractFile(file: string, entry: string): Buffer; listPackage(file: string): string[] };
+}
+
+export function expectNoVectorResources(directory: string, archive?: string) {
+  const retired = /(?:^|[\\/])(?:knowledge-vector|sqlite-vec(?:[-.@][^\\/]*)?|vec0\.(?:so|dll|dylib))(?:[\\/]|$)/iu;
+  const matches = readdirSync(directory, { recursive: true, withFileTypes: true })
+    .filter((entry) => retired.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name));
+  if (archive) matches.push(...desktopAsar().listPackage(archive).filter((entry) => retired.test(entry)));
+  expect(matches, "发行物包含已移除的向量资源").toEqual([]);
 }
 
 async function extractCandidate() {
@@ -48,10 +64,7 @@ async function extractCandidate() {
   expect(executablePath).toBe(path.join(directory, "squashfs-root", "huhu"));
   const resources = path.join(path.dirname(executablePath), "resources");
   const archive = path.join(resources, "app.asar");
-  const desktopRequire = createRequire(new URL("../../../apps/desktop/package.json", import.meta.url));
-  const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
-  const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
-  const { extractFile } = libraryRequire("@electron/asar") as { extractFile(file: string, entry: string): Buffer };
+  const { extractFile } = desktopAsar();
   const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8")) as { commit: string; version: string };
   expect(build.commit).toBe(commit);
   expect(existsSync(path.join(resources, "herdr"))).toBe(false);

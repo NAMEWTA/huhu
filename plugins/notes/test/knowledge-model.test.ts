@@ -12,12 +12,12 @@ const usage = { prompt_tokens: 6, completion_tokens: 6, total_tokens: 12 };
 const response = (content: string, finish_reason = "stop", counts = usage) => ({ choices: [{ finish_reason, message: { content } }], usage: counts });
 
 async function fixture(handler: (req: { path: string; body: Record<string, unknown> }, response: ServerResponse) => void) {
-  const requests: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const requests: Array<{ path: string; body: Record<string, unknown>; authenticated: boolean }> = [];
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk);
     const request = { path: req.url ?? "", body: JSON.parse(Buffer.concat(chunks).toString("utf8")) };
-    requests.push(request);
+    requests.push({ ...request, authenticated: !!req.headers.authorization });
     handler(request, res);
   });
   server.listen(0, "127.0.0.1");
@@ -39,22 +39,26 @@ function json(res: ServerResponse, data: unknown, status = 200) {
   res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(data));
 }
 
-test("completion and embeddings use bounded independent requests, validate usage and share a call limit", async () => {
-  const f = await fixture((req, res) => {
-    if (req.path.endsWith("embeddings")) json(res, { data: [{ index: 0, embedding: [0.2, 0.8] }], usage: { prompt_tokens: 3, total_tokens: 3 } });
-    else json(res, response('{"chosen":true}'));
-  });
+test("completion requests use the approved endpoint, validate usage and share a call limit", async () => {
+  const f = await fixture((_req, res) => json(res, response('{"chosen":true}')));
   try {
-    expect(modelEndpoint("http://127.example.invalid", "embeddings")).toBeUndefined();
-    expect(modelEndpoint("https://name:pass@example.invalid/v1", "chat/completions")).toBeUndefined();
-    const model = new KnowledgeModel({ endpoint: f.endpoint, model: "fake-chat", embeddingModel: "fake-embed" }, undefined, budget, new AbortController().signal);
+    expect(modelEndpoint("http://127.example.invalid")).toBeUndefined();
+    expect(modelEndpoint("https://name:pass@example.invalid/v1")).toBeUndefined();
+    expect(modelEndpoint("https://example.invalid/v1?key=hidden")).toBeUndefined();
+    expect(modelEndpoint("https://example.invalid/proxy/chat/completions/")).toBe("https://example.invalid/proxy/chat/completions");
+    const signal = new AbortController().signal;
+    const missingKey = new KnowledgeModel({ endpoint: "https://example.invalid", model: "fake-chat" }, undefined, budget, signal);
+    await expect(missingKey.complete(messages, shape)).rejects.toMatchObject({ reason: "configuration" });
+    expect(missingKey.usage().calls).toBe(0);
+    const model = new KnowledgeModel({ endpoint: f.endpoint, model: "fake-chat" }, "fixture-key", budget, signal);
     expect(await model.complete(messages, shape)).toEqual({ chosen: true });
-    expect(await model.embed(["abcd"], 2)).toEqual([[0.2, 0.8]]);
-    expect(f.requests).toMatchObject([
-      { path: "/v1/chat/completions", body: { model: "fake-chat", stream: false, max_tokens: 60 } },
-      { path: "/v1/embeddings", body: { model: "fake-embed", input: ["abcd"], dimensions: 2 } },
-    ]);
+    expect(await model.complete(messages, shape, 32)).toEqual({ chosen: true });
     await expect(model.complete(messages, shape)).rejects.toMatchObject({ reason: "budget" });
+    expect(model.usage()).toEqual({ calls: 2, chargedTokens: 24 });
+    expect(f.requests).toMatchObject([
+      { path: "/v1/chat/completions", authenticated: false, body: { model: "fake-chat", stream: false, max_tokens: 60 } },
+      { path: "/v1/chat/completions", authenticated: false, body: { model: "fake-chat", stream: false, max_tokens: 32 } },
+    ]);
   } finally {
     await f.close();
   }

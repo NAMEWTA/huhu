@@ -25,7 +25,6 @@ import { knowledgeSkillDescriptors, registerKnowledgeSkills } from "./knowledge/
 import { KnowledgeSkills } from "./knowledge/skills.js";
 import { deniesAdmission, knowledgeIsolated } from "./knowledge/tombstones.js";
 import { KnowledgeRecall } from "./knowledge/recall.js";
-import { KnowledgeSearchIndex } from "./knowledge/search-index.js";
 import { knowledgeJobDescriptors, registerKnowledgeJobs } from "./knowledge/jobs.js";
 import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/model-settings.js";
 import { registerWiki, wikiDescriptors } from "./wiki/capabilities.js";
@@ -531,24 +530,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   });
   const ingestion = new KnowledgeIngestion(api, knowledge, now, () => wakeKnowledgePlans?.());
   registerKnowledgeIngestion(api, ingestion);
-  const jobs = registerKnowledgeJobs(
-    api,
-    knowledge,
-    lifetime.signal,
-    opts.credentialHost,
-    (input, occurrence) => recall.rebuildScheduledIndex(input, occurrence),
-    () => hybrid.status().generation === 0,
-    ingestion,
-    () => recall.memory,
-  );
+  const jobs = registerKnowledgeJobs(api, knowledge, lifetime.signal, opts.credentialHost, ingestion, () => recall.memory);
   wakeKnowledgePlans = jobs.wakeDirty;
-  const hybrid = new KnowledgeSearchIndex(jobs.model, lifetime.signal);
   const wiki = new WikiReader(jobs.wiki.store);
   registerWiki(api, jobs.wiki, wiki, jobs.runWiki);
   const forgetter = new KnowledgeForget(
     api,
     knowledge,
-    (ids) => recall.invalidateForgotten(ids),
+    () => recall.invalidateForgotten(),
     async (selection) => {
       const service = api.service<{ purge: HistoryCleanup }>("versioningHistory");
       if (service) await service.purge(selection);
@@ -561,13 +550,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     knowledge,
     (rel) => svc.noteId(rel),
     now,
-    jobs.configured,
-    hybrid,
     wiki,
     forgetter,
     (rel) => svc.ensureId(rel),
   );
-  api.provide("knowledgeSearchIndex", hybrid);
   registerKnowledgeRead(api, recall, forgetter);
   registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory, (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs), now));
 

@@ -1,8 +1,7 @@
-export type ModelOperation = "chat/completions" | "embeddings";
 export type ModelTransportResult = { ok: true; value: unknown } | { ok: false; reason: "cancelled" | "timeout" | "auth" | "redirect" | "response" | "size" | "network"; retryable?: boolean };
 
 /** Only loopback may use plain HTTP. A key is sent only to the exact configured HTTPS endpoint. */
-export function modelEndpoint(input: string, operation: ModelOperation): string | undefined {
+export function modelEndpoint(input: string): string | undefined {
   if (!/^https?:\/\/[^/]/i.test(input) || /[\s\\?#]/u.test(input) || /^https?:\/\/[^/]*@/i.test(input)) return;
   const url = URL.parse(input);
   if (!url || url.username || url.password) return;
@@ -10,8 +9,8 @@ export function modelEndpoint(input: string, operation: ModelOperation): string 
     if (url.hostname === "localhost") url.hostname = "127.0.0.1";
     if (url.hostname !== "[::1]" && !/^127(?:\.\d{1,3}){3}$/.test(url.hostname)) return;
   }
-  const base = url.pathname.replace(/\/+$/, "").replace(/\/(?:chat\/completions|embeddings)$/, "");
-  url.pathname = `${base || "/v1"}/${operation}`;
+  const base = url.pathname.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+  url.pathname = `${base || "/v1"}/chat/completions`;
   return url.href;
 }
 

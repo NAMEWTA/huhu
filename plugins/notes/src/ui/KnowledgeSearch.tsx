@@ -82,7 +82,7 @@ export function KnowledgeReference({
   );
 }
 
-const lanes = { fts: "词法", vector: "向量", exact: "精确命中" };
+const lanes = { fts: "词法", exact: "精确命中" };
 const views: { value: View; label: string }[] = [
   { value: "auto", label: "auto" },
   { value: "raw", label: "原文" },
@@ -137,7 +137,6 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
               {[
                 data.coverage.state === "complete" ? "覆盖完整" : gaps[data.coverage.reason],
                 data.index.partial ? "索引待追平" : undefined,
-                data.index.vector === "exact-cosine" ? "使用精确余弦计算" : data.index.vector !== "sqlite-vec" ? "使用词法检索" : undefined,
                 data.index.relaxed ? "已放宽匹配" : undefined,
                 data.budget.budgetExceeded ? "已达到默认读取上限" : undefined,
               ]

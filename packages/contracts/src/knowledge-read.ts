@@ -43,43 +43,12 @@ export const KnowledgeCoverage = z.discriminatedUnion("state", [
   }),
 ]);
 export const KnowledgeEvidenceStatus = z.enum(["verified", "partial", "missing", "unavailable", "none"]);
-export const KnowledgeVectorSpace = z.strictObject({
-  id: z.string().min(1),
-  model: z.string().min(1),
-  dimensions: z.int().positive(),
-  tokenizerVersion: z.string().min(1),
-});
-export const KnowledgeIndexReason = z.enum([
-  "model-unconfigured",
-  "model-unavailable",
-  "model-not-authorized",
-  "extension-unavailable",
-  "exact-budget",
-  "budget-exhausted",
-  "snapshot-changed",
-  "space-mismatch",
-  "index-failed",
-  "index-pending",
-  "index-busy",
-  "operation-not-found",
-]);
-export const KnowledgeIndexRun = z.strictObject({
-  operationId: z.string().min(1),
-  state: z.enum(["running", "committed", "cancelled", "failed"]),
-  reason: KnowledgeIndexReason.optional(),
-});
 export const KnowledgeIndexStatus = z.strictObject({
   commitSeq: KnowledgeSequence,
   indexedSeq: KnowledgeSequence,
   indexing: z.boolean(),
   partial: z.boolean(),
-  vector: z.enum(["off", "sqlite-vec", "exact-cosine", "unavailable"]),
   relaxed: z.boolean(),
-  generation: KnowledgeSequence.optional(),
-  backlog: KnowledgeSequence.optional(),
-  space: KnowledgeVectorSpace.optional(),
-  reason: KnowledgeIndexReason.optional(),
-  rebuild: KnowledgeIndexRun.optional(),
 });
 export const KnowledgeBudget = z.strictObject({
   maxTokens: z.int().positive().optional(),
@@ -145,7 +114,7 @@ export const KnowledgeDescribeOutput = z.strictObject({
   ),
   textFormats: z.array(z.enum(KNOWLEDGE_INITIAL_TEXT_FORMATS)),
   index: KnowledgeIndexStatus,
-  model: z.enum(["configured", "unconfigured", "unavailable"]),
+  budget: KnowledgeBudgetUsage,
   readOrder: z.array(z.enum(["describe", "context", "search", "read", "evidence"])),
   ...KnowledgeEpochs.shape,
 });
@@ -180,7 +149,7 @@ export const KnowledgeSearchOutput = z.strictObject({
     KnowledgeReadItem.extend({
       snippet: z.string().optional(),
       sourcePassages: z.array(z.discriminatedUnion("state", [z.strictObject({ state: z.literal("located"), passage: KnowledgePassage }), z.strictObject({ state: z.literal("unavailable") })])).optional(),
-      relevance: z.strictObject({ rank: z.int().positive(), lanes: z.array(z.enum(["exact", "fts", "vector"])) }),
+      relevance: z.strictObject({ rank: z.int().positive(), lanes: z.array(z.enum(["exact", "fts"])) }),
     }),
   ),
   budget: KnowledgeBudgetUsage,

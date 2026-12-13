@@ -224,7 +224,7 @@ const result = (title: string) => ({
     },
   ],
   coverage: { state: "complete" },
-  index: { partial: false, vector: "sqlite-vec", relaxed: false },
+  index: { partial: false, relaxed: false },
   budget: { budgetExceeded: false },
 });
 const sessions = { status: "exact", sessions: [{ sourceId: "source-aaaa1", session: { machine: "dev", sessionId: "s1" }, status: "exact", updatedAt: "2026-01-02T00:00:00Z", hits: [] }] };
@@ -248,6 +248,8 @@ test("知识检索视图 03：文档结果与会话结果互相淡入淡出，�
   await waitFor(expectLoadingMessage);
   await act(async () => documents.resolve(ok(result("深色主题"))));
   await waitFor(() => expect(container.textContent).toContain("深色主题"));
+  expect(results().textContent).toContain("词法");
+  expect(results().textContent).not.toMatch(/向量|余弦|使用词法检索/);
   expect(loading()).toBeNull();
   expect(layers(results())).toEqual(["active"]);
 

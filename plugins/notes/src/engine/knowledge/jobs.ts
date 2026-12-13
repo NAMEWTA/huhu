@@ -41,7 +41,7 @@ const stages: Record<Stage, { title: string; summary: string }> = {
   extract: { title: "知识提取", summary: "从已许可来源提取带原句的候选。" },
   consolidate: { title: "知识整理", summary: "整理有来源的长期知识候选。" },
   compile: { title: "Wiki 更新", summary: "用已许可资料更新 Wiki，核对覆盖和来源修订后发布。" },
-  index: { title: "知识索引", summary: "从 Vault 文件重建词法索引。" },
+  index: { title: "Vault 文本索引", summary: "从 Vault 文件重建词法索引。" },
 };
 const stageDefinition = "notes.knowledge-stage";
 const wikiDefinition = "notes.wiki-build";
@@ -62,7 +62,7 @@ const run = describe({
   title: "立即处理知识",
   description: "创建一次有预算的手动发生，可在当前计划暂停时执行。",
 });
-const cancel = describe({ ...namespace, ...durableExternal, ...contracts["knowledge.jobs.cancel"], name: "knowledge.jobs.cancel", scope: "write", risk: "high", title: "取消知识任务", description: "取消原自动化发生和在途模型请求。" });
+const cancel = describe({ ...namespace, ...durableExternal, ...contracts["knowledge.jobs.cancel"], name: "knowledge.jobs.cancel", scope: "write", risk: "high", title: "取消知识任务", description: "取消原自动化发生及正在执行的文本索引重建或模型请求。" });
 const planOutput = z.strictObject({
   plan: z.object({ planId: z.string(), revision: z.string(), title: z.string(), intent: z.enum(["enabled", "paused", "deleted"]), availability: z.object({ state: z.enum(["ready", "blocked"]), detail: z.string().optional() }) }).nullable(),
   schedulerAvailable: z.boolean(),
@@ -98,8 +98,6 @@ export function registerKnowledgeJobs(
   catalog: KnowledgeCatalog,
   lifetime: AbortSignal,
   host: KnowledgeModelHost | undefined,
-  rebuildIndex: (input: JobRequest, occurrence: KnowledgeRunContext) => Promise<"committed" | "cancelled" | "failed" | "running">,
-  needsVectorIndex: () => boolean,
   ingestion: KnowledgeIngestion,
   candidateStore: () => KnowledgeMemory,
 ) {
@@ -122,7 +120,6 @@ export function registerKnowledgeJobs(
         (name === "consolidate" && maintenance.hasRows({ stage: name })) ||
         (name === "compile" && wiki.nextBatch()) ||
         dirty.some(({ key }) => !seen.has(key)) ||
-        needsInitialIndex(name) ||
         (name === "extract" && ingestion.hasPendingSweep(view))
       )
         wakeStage(name);
@@ -147,7 +144,6 @@ export function registerKnowledgeJobs(
     if (event.type === "vault.fileChanged" || event.type === "knowledge.policyChanged" || (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-use")) wakeDirty();
   });
   const wiki = new WikiCompiler(api, catalog, model);
-  const needsInitialIndex = (name: Stage) => name === "index" && !!model.embeddingConfig() && needsVectorIndex();
 
   function publishRun(
     name: Stage,
@@ -215,10 +211,9 @@ export function registerKnowledgeJobs(
       view = catalog.writer.snapshot();
     }
     if (!ctx.isCurrent()) return "skipped";
-    const config = model.stamp();
     const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
     const dirty = view.pendingWork().filter(({ key }) => !seen.has(key));
-    if (!manual && !dirty.length && !needsInitialIndex(name)) return;
+    if (!manual && !dirty.length) return;
     if (name === "index") {
       if (api.vault.index.indexing) return "skipped";
       const abort = () => api.vault.index.cancel();
@@ -228,11 +223,6 @@ export function registerKnowledgeJobs(
       } finally {
         ctx.signal.removeEventListener("abort", abort);
       }
-      if (model.embeddingConfig()) {
-        const index = await rebuildIndex(input, ctx);
-        if (index === "failed") throw new Error("知识混合索引重建失败");
-        if (index !== "committed" || !ctx.isCurrent()) return "skipped";
-      }
       await publishRun(
         name,
         catalog.writer.snapshot(),
@@ -240,10 +230,11 @@ export function registerKnowledgeJobs(
         dirty.map(({ key }) => key),
         undefined,
         true,
-        config,
+        null,
       );
       return;
     }
+    const config = model.stamp();
     const eligible = catalog
       .sources(view)
       .filter(
@@ -568,7 +559,7 @@ export function registerKnowledgeJobs(
       return { ...receiptId(ctx), state: "committed" as const };
     }),
   );
-  return { wakeDirty, configured: model.configured, model, wiki, runWiki: (ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => runStage(ctx, "compile", input) };
+  return { wakeDirty, wiki, runWiki: (ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.compile">) => runStage(ctx, "compile", input) };
 }
 
 function receiptId(ctx: CapabilityContext) {

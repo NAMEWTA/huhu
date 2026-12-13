@@ -43,7 +43,6 @@ const rawFragmentPrefix = KNOWLEDGE_DIR + "/ingestion/fragments/";
 const absent = () => errors.notFound("资料不存在或不可访问");
 
 export type HistoryCleanup = (selection: { ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean }) => Promise<void>;
-type ProjectionCleanup = (entities: ReadonlySet<string>) => void;
 export type ForgetPlan = { intent: CleanupIntent; tombstone: MemoryTombstone; writes: Write[]; removes: string[] };
 
 function recordMatches(value: unknown, ids: ReadonlySet<string>, tombstone: MemoryTombstone): boolean {
@@ -74,7 +73,7 @@ export class KnowledgeForget {
   constructor(
     private readonly api: HuhuApi,
     private readonly catalog: KnowledgeCatalog,
-    private readonly purgeProjection: ProjectionCleanup,
+    private readonly invalidateRecall: () => void,
     private readonly history: HistoryCleanup,
     private readonly signal: AbortSignal,
   ) {}
@@ -387,9 +386,12 @@ export class KnowledgeForget {
     const entities = new Set(intent.entities);
     const paths = new Set(intent.paths);
     const sources = new Set(intent.sources);
+    const projections = new Set([...paths, ...intent.logical.filter((rel) => sources.has(rel))]);
     this.signal.throwIfAborted();
     try {
-      this.purgeProjection(entities);
+      this.invalidateRecall();
+      // Refresh changed or removed projections, including shared core indexes.
+      this.api.vault.index.refreshPaths([...projections]);
     } catch {
       failed.add("index");
     }
@@ -405,7 +407,7 @@ export class KnowledgeForget {
     }
     this.signal.throwIfAborted();
     try {
-      await this.catalog.writer.purgeVersions(new Set(intent.logical), new Set([...paths, ...intent.logical.filter((rel) => sources.has(rel))]));
+      await this.catalog.writer.purgeVersions(new Set(intent.logical), projections);
     } catch {
       for (const { kind } of intent.cleanup) if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);
     }

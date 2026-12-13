@@ -1,29 +1,22 @@
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { KNOWLEDGE_LIMITS, type KnowledgeReadItem } from "@huhu/contracts";
-import { fuseKnowledgeRanks, KnowledgeLexicalIndex, knowledgeTerms, tokenize, type KnowledgeMatch } from "@huhu/vault";
+import { fuseKnowledgeRanks, KnowledgeLexicalIndex, knowledgeTerms, tokenize } from "@huhu/vault";
 import { safeKnowledgeText } from "./memory.js";
 
 export type SearchDocument = {
   item: KnowledgeReadItem & Pick<KnowledgeCapabilityOutput<"knowledge.search">["hits"][number], "sourcePassages">;
   body: string;
   tags: string;
-  canEmbed: boolean;
-  canQueryModel: boolean;
 };
 
 const MAX_RESULTS = 500;
 const MAX_LEXICAL_BYTES = 32 * 1024 * 1024;
 
-export function vectorKeys(documents: readonly SearchDocument[]) {
-  return new Set(documents.filter((row) => row.canEmbed && row.canQueryModel).map(({ item }) => item.ref));
-}
-
-function snippet(body: string, query: string, offset: number | undefined, relaxed: boolean) {
+function snippet(body: string, query: string, relaxed: boolean) {
   const q = knowledgeTerms(query);
   const words = tokenize(q);
-  const text = offset === undefined ? body : body.slice(offset, offset + 1200);
   let position = 0;
-  const line = text.split(/(?<=\n)/).find((line) => {
+  const line = body.split(/(?<=\n)/).find((line) => {
     const value = knowledgeTerms(line);
     if (value.includes(q) || (relaxed ? words.some((term) => value.includes(term)) : words.length && words.every((term) => value.includes(term)))) return true;
     position += line.length;
@@ -31,13 +24,13 @@ function snippet(body: string, query: string, offset: number | undefined, relaxe
   });
   const quoted = line && line.toLowerCase().indexOf(query.toLowerCase());
   const point = line ? position + Math.max(0, quoted || 0) : 0;
-  return body.slice(Math.max(offset ?? 0, (offset ?? 0) + point - 60), (offset ?? 0) + point + 180);
+  return body.slice(Math.max(0, point - 60), point + 180);
 }
 
-export function rankKnowledge(documents: readonly SearchDocument[], query: string, listAll: boolean, vector: readonly KnowledgeMatch[], deadline: number) {
+export function rankKnowledge(documents: readonly SearchDocument[], query: string, listAll: boolean, deadline: number) {
   const index = new KnowledgeLexicalIndex();
   const map = new Map<string, SearchDocument>();
-  const exact: KnowledgeMatch[] = [];
+  const exact: string[] = [];
   let bytes = 0;
   let partial = false;
   try {
@@ -46,31 +39,26 @@ export function rankKnowledge(documents: readonly SearchDocument[], query: strin
       const path = item.path ?? item.ref;
       bytes += Buffer.byteLength(body);
       map.set(item.ref, row);
-      if (listAll || path === query) exact.push({ key: item.ref });
+      if (listAll || path === query) exact.push(item.ref);
       if (bytes > MAX_LEXICAL_BYTES || performance.now() >= deadline) {
         partial = true;
         continue;
       }
       if (!listAll) index.add({ path, id: item.ref, body, kind: item.corpus, tags, title: item.title });
     }
-    const fts = listAll ? { hits: [], relaxed: false } : index.search(query, MAX_RESULTS);
-    const selected = fuseKnowledgeRanks(
-      {
-        exact,
-        fts: fts.hits.map(({ id }) => ({ key: id! })),
-        vector: vector.filter(({ key }) => map.has(key)),
-      },
-      (key) => {
-        const { item } = map.get(key)!;
-        return !listAll && item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.id;
-      },
-    );
+    const fts = listAll ? { hits: [], relaxed: false } : index.search(query, MAX_RESULTS + 1);
+    if (fts.hits.length > MAX_RESULTS) partial = true;
+    const ftsKeys = fts.hits.slice(0, MAX_RESULTS).map(({ id }) => id!);
+    const selected = fuseKnowledgeRanks({ exact, fts: ftsKeys }, (key) => {
+      const { item } = map.get(key)!;
+      return !listAll && item.rootEvidenceIds.length ? [...item.rootEvidenceIds].sort().join(",") : item.id;
+    });
     return {
       partial,
       relaxed: fts.relaxed,
-      hits: selected.flatMap(({ key, lanes, offset }) => {
+      hits: selected.flatMap(({ key, lanes }) => {
         const { item, body } = map.get(key)!;
-        const source = snippet(body, query, lanes.some((lane) => lane !== "vector") ? undefined : offset, fts.relaxed);
+        const source = snippet(body, query, fts.relaxed);
         if (!safeKnowledgeText(source)) return [];
         return [{ item, snippet: source.slice(0, Math.min(320, KNOWLEDGE_LIMITS.responseChars)), lanes }];
       }),

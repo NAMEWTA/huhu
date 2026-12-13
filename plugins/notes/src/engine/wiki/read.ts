@@ -202,7 +202,7 @@ export class WikiReader {
         const selected = page.facts.filter((fact) => !input.validAt || ((!fact.validFrom || fact.validFrom <= input.validAt) && (!fact.validTo || fact.validTo > input.validAt)));
         if ((input.knownAt && page.generatedAt > input.knownAt) || (input.validAt && !selected.length)) continue;
         const body = selected.length ? selected.map(({ statement }) => statement).join("\n") : page.questions.map(({ question }) => question).join("\n");
-        documents.push({ item: this.item(page, checked), body, tags: page.category, canEmbed: false, canQueryModel: false });
+        documents.push({ item: this.item(page, checked), body, tags: page.category });
       }
     }
     return { documents, scope, freshness, coverage, partial: false };

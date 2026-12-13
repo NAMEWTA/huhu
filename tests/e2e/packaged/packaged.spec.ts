@@ -14,7 +14,7 @@ import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { FileDocument, FileSession } from "../../../plugins/ssh/src/shared/files.js";
 import type { ForwardRule, ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
-import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate } from "../helpers/candidate-package.js";
+import { candidateEnvironment, candidatePackage, confirmCandidate, disposeCandidate, expectNoVectorResources } from "../helpers/candidate-package.js";
 import { candidateCoreEndpoint } from "../helpers/candidate-desktop.js";
 import { stopScopedCore } from "../helpers/core-cleanup.js";
 import { stopVaultCore } from "../helpers/launch.js";
@@ -197,6 +197,7 @@ test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.
   try {
     // 随包命令行的位置：Windows / Linux 在可执行文件旁的 resources/bin；macOS 在 HUHU.app/Contents/Resources/bin
     const resources = await s.app.evaluate(() => process.resourcesPath);
+    expectNoVectorResources(resources, path.join(resources, "app.asar"));
     const bin = path.join(resources, "bin", process.platform === "win32" ? "huhu.cmd" : "huhu");
     expect(existsSync(bin)).toBe(true);
     // Node 不允许不经 shell 直接 spawn .cmd（EINVAL）

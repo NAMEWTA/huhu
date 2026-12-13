@@ -444,7 +444,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const shared = catalogEntries.filter((item) => item.name !== "notes.preview.grant" && !isKnowledge(item));
     const knowledge = catalogEntries.filter(isKnowledge);
     expect(shared).toHaveLength(48);
-    expect(knowledge).toHaveLength(48);
+    expect(knowledge).toHaveLength(46);
     expect(
       knowledge
         .filter(({ exposable }) => exposable)
@@ -455,7 +455,6 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       "knowledge.context.check",
       "knowledge.context.get",
       "knowledge.describe",
-      "knowledge.index.status",
       "knowledge.read",
       "knowledge.search",
       "knowledge.sessions.read",
@@ -475,11 +474,48 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       "wiki.pages",
       "wiki.status",
     ]);
+    expect(
+      knowledge
+        .filter(({ exposable }) => !exposable)
+        .map(({ name }) => name)
+        .sort(),
+    ).toEqual([
+      "knowledge.jobs.cancel",
+      "knowledge.jobs.list",
+      "knowledge.jobs.plan",
+      "knowledge.jobs.read",
+      "knowledge.jobs.run",
+      "knowledge.model.configure",
+      "knowledge.model.read",
+      "knowledge.policy.read",
+      "knowledge.policy.update",
+      "knowledge.restore.approve",
+      "knowledge.restore.status",
+      "knowledge.sources.configure",
+      "memory.cleanup.list",
+      "memory.cleanup.read",
+      "memory.cleanup.retry",
+      "memory.core.remove",
+      "memory.correct",
+      "memory.forget",
+      "memory.review",
+      "memory.skills.review",
+      "memory.skills.update",
+      "wiki.activity",
+      "wiki.compile",
+      "wiki.restore",
+    ]);
     const initialTools = new Set((await f.tools()).map(({ name }) => name));
+    for (const name of ["knowledge.index.status", "knowledge.index.rebuild"]) {
+      expect(f.engine().registry.knownPlugin(name)).toBeUndefined();
+      expect(f.engine().registry.getDescriptor(name)).toBeUndefined();
+      expect(initialTools.has(entry === "mcp" ? name.replaceAll(".", "_") : name)).toBe(false);
+    }
     expect(initialTools.has(entry === "mcp" ? "notes_preview_grant" : "notes.preview.grant")).toBe(false);
     for (const item of knowledge) {
       expect(item).toMatchObject({ availability: "active", exposed: false });
       expect(f.engine().registry.get(item.name)?.defaultExposed).toBe(false);
+      if (!item.exposable) expect(f.engine().registry.get(item.name)?.desktopOnly).toBe(true);
       expect(initialTools.has(entry === "mcp" ? item.name.replaceAll(".", "_") : item.name)).toBe(false);
     }
     const commentNames = shared
