@@ -143,7 +143,7 @@ export async function readGitHistory(git: GitHistoryRunner, request: GitHistoryR
 }
 
 export async function readHistoryBlob(run: GitHistoryRunner, revision: string | undefined, name: string, canRead: (path: string) => boolean): Promise<HistoryFileContent> {
-  if (!canRead(name)) return { kind: "unavailable" };
+  if (!canRead(name)) return { kind: "restricted" };
   if (!revision) return { kind: "absent" };
   const entry = await run(["ls-tree", "-z", revision, "--", name]);
   if (entry.code !== 0) return { kind: "unavailable" };

@@ -246,3 +246,35 @@ test("Tab focus keeps the combobox closed; arrows open and Enter selects", async
   expect(changed).toHaveBeenCalledExactlyOnceWith("甲");
   expect(input.getAttribute("aria-expanded")).toBe("false");
 });
+
+test("子层不抢焦点时，留在父层的 Esc 仍只收起子层", async () => {
+  function Fixture() {
+    const entry = useRef<HTMLButtonElement>(null);
+    const sub = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [child, setChild] = useState(false);
+    return (
+      <dialog open>
+        <button ref={entry} onClick={() => setOpen(true)}>打开</button>
+        <AnchoredPopover anchor={entry.current} open={open} onOpenChange={setOpen} aria-label="外层">
+          <button ref={sub} onClick={() => setChild(true)}>更多</button>
+          <AnchoredPopover anchor={sub.current} open={child} onOpenChange={setChild} autoFocus={false} aria-label="内层">
+            <button>选项</button>
+          </AnchoredPopover>
+        </AnchoredPopover>
+      </dialog>
+    );
+  }
+  await act(() => root.render(<Fixture />));
+  const entry = host.querySelector("button")!;
+  await act(() => entry.click());
+  const sub = host.querySelectorAll("button")[1]!;
+  await act(() => sub.click());
+  expect(document.activeElement).toBe(sub);
+  expect(host.querySelectorAll(".hu-anchored-popover[data-open]")).toHaveLength(2);
+  await key(sub, "Escape");
+  expect(host.querySelectorAll(".hu-anchored-popover[data-open]")).toHaveLength(1);
+  expect(document.activeElement).toBe(sub);
+  await key(sub, "Escape");
+  expect(document.activeElement).toBe(entry);
+});

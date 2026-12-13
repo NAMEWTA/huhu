@@ -224,8 +224,10 @@ export function AnchoredPopover({
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       if (event.target instanceof Element) {
-        const inner = event.target.closest(".hu-anchored-popover");
-        if (inner && inner !== node && ownsSurface(node, inner)) return;
+        // A submenu may leave focus on its trigger. Only the deepest open layer handles Escape.
+        for (const child of doc.querySelectorAll(".hu-anchored-popover[data-open]")) {
+          if (child !== node && ownsSurface(node, child)) return;
+        }
         if (event.target.closest("dialog[open]") !== node.closest("dialog[open]")) return;
       }
       event.preventDefault();

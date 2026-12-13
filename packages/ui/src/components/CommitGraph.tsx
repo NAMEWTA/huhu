@@ -165,7 +165,9 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
   function select(commit: string) {
     previousRow.current = list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button') ?? previousRow.current;
     reveal.current = true;
-    change({ commit, file: undefined, expanded: true });
+    // A merge parent can lie several pages behind the selected node.
+    const beyondPage = data?.more && !data.commits.some((item) => item.id === commit);
+    change({ commit, file: undefined, expanded: true, limit: beyondPage ? 1000 : limit });
   }
   function returnToGraph() {
     restore.current = true;
@@ -204,7 +206,7 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
   const expanded = current.expanded === true;
   const collapsed = current.expanded === false;
   useLayoutEffect(() => {
-    if (!restore.current && !reveal.current) return;
+    if (!result || (!restore.current && !reveal.current)) return;
     const button = list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button');
     if (restore.current) {
       const target = button ?? (previousRow.current?.isConnected ? previousRow.current : list.current);
@@ -331,6 +333,7 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
                     </Button>
                   ) : null}
                   {data.more && limit >= 1000 ? <p role="status">已显示前 1,000 个提交，可按引用缩小范围。</p> : null}
+                  {requested && rows.length > 0 && !rows.some((row) => row.commit.id === requested) ? <p role="status">所选提交不在当前图谱范围内。</p> : null}
                   {!rows.length ? <p>当前范围没有提交。</p> : null}
                 </>
               ) : null}
@@ -349,7 +352,7 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
                   id={selected}
                   load={load}
                   selected={file?.commit === selected ? file.path : undefined}
-                  onSelect={(path) => change({ expanded: true, file: { commit: selected, path } })}
+                  onSelect={(path) => change({ commit: selected, expanded: true, file: { commit: selected, path } })}
                   onParent={select}
                 />
               </aside>

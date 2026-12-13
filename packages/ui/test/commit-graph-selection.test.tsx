@@ -125,3 +125,38 @@ test("删除前正文与二进制、截断、受保护和不可用提示互不�
     expect(host.querySelector("pre")).toBeNull();
   }
 });
+
+test("选择默认预览的第二个文件后，刷新不能跟着新 HEAD 跳走", async () => {
+  const updated = { ...head, id: "c".repeat(40), parents: [head.id], subject: "后来提交" };
+  let moved = false;
+  const load: LoadGitHistory = async (request) => {
+    if (request.kind === "history") return moved ? { ...history, head: updated.id, commits: [updated, head, base] } : history;
+    if (request.kind === "commit") return detail(request.id === updated.id ? updated : head);
+    return file(request.id + "/" + request.path);
+  };
+  await show(load);
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="切换为路径列表"]')!);
+  await click(host.querySelector<HTMLButtonElement>('[title="old.md → two.md"]')!);
+  moved = true;
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="刷新提交"]')!);
+  expect(row(head.id).getAttribute("aria-pressed")).toBe("true");
+  await click(tab("文件内容"));
+  expect(host.querySelector("pre")?.textContent).toBe(head.id + "/two.md");
+});
+
+test("跳到下一页父提交后返回图谱，焦点落在新加载的父节点", async () => {
+  const commits = Array.from({ length: 101 }, (_, index) => ({ ...head, id: index.toString(16).padStart(40, "0"), parents: [(index + 1).toString(16).padStart(40, "0")] }));
+  const load: LoadGitHistory = async (request) => {
+    if (request.kind === "history") return { ...history, head: commits[0]!.id, commits: commits.slice(0, request.limit), more: request.limit < commits.length };
+    if (request.kind === "commit") return detail(commits.find((entry) => entry.id === request.id)!);
+    return file("正文");
+  };
+  await show(load);
+  await click(row(commits[99]!.id));
+  const parent = commits[100]!.id;
+  await click(host.querySelector<HTMLButtonElement>('[aria-label="跳转到父提交 ' + parent + '"]')!);
+  const details = host.querySelector<HTMLElement>(".hu-graph-details")!;
+  await act(async () => { details.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+  expect(row(parent)).not.toBeNull();
+  expect(document.activeElement).toBe(row(parent));
+});
