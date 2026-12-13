@@ -69,6 +69,49 @@ async function configureLoopback(page: Page, name: string, port: number, passwor
   return result.data;
 }
 
+test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", async () => {
+  const password = randomUUID();
+  const server = await startFakeSsh({ password });
+  const fixture = await openApp({}, withPluginChoices({ ssh: true }));
+  const release = Promise.withResolvers<void>();
+  try {
+    const { page } = fixture;
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const { hostId } = await configureLoopback(page, "冷启动回环", server.port, password);
+    let firstRead: { ok: boolean; data: WorkspaceRun[] } | undefined;
+    // Hold the real empty snapshot until the run exists and its library is mounted.
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (firstRead || request.method() !== "POST" || request.postDataJSON().capability !== "ssh.workspace.runs.list") return route.continue();
+      const response = await route.fetch();
+      firstRead = await response.json();
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    await expect.poll(() => firstRead).toMatchObject({ ok: true, data: [] });
+    const started = await sshCall<WorkspaceRun>(page, "ssh.workspace.runs.start", { name: "首次工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+    expect(started).toMatchObject({ ok: true, data: { generation: 1 } });
+    await sshTool(page, "工作区模板");
+    const library = page.getByTestId("ssh-workspace-library");
+    await expect(library).toBeVisible();
+    release.resolve();
+    const button = library.getByRole("button", { name: /首次工作区.*代次 1/ });
+    await expect(button).toBeVisible();
+    await button.click();
+    const run = library.getByTestId("ssh-workspace-run");
+    await expect(run).toHaveAttribute("data-run-id", started.data.id);
+    await expect(run).toHaveAttribute("data-generation", "1");
+    await run.getByRole("button", { name: "信任并连接", exact: true }).click();
+    await expect(run.getByTestId("ssh-workspace-run-pane")).toHaveAttribute("data-phase", "ready");
+    expect(server.conns).toHaveLength(1);
+  } finally {
+    release.resolve();
+    await fixture.close();
+    await server.close();
+  }
+});
+
 test("A12 disabling connection sharing isolates same-host workspace shells", async () => {
   const password = randomUUID();
   const server = await startFakeSsh({ password });

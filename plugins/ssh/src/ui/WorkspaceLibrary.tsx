@@ -147,7 +147,7 @@ export function WorkspaceLibrary({
   const name = (hostId: string) => hosts.find((host) => host.hostId === hostId)?.name ?? `已移除的主机（${hostId}）`;
 
   useEngineEvents((event) => {
-    if (event.type === "ssh.hostKeyPrompt" || event.type === "ssh.connectionChanged" || (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "ssh-workspace-run")) {
+    if (event.type === "ssh.hostKeyPrompt" || event.type === "ssh.connectionChanged") {
       void qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === engine.vaultId && query.queryKey[1] === "ssh.workspace.runs.list" });
     }
   });

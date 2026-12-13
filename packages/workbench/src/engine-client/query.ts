@@ -170,6 +170,10 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     if (parsed.success && parsed.data.entry.path === p["path"] && parsed.data.entry.type === "file") return refreshNoteCommit(qc, vaultId, parsed.data, signal);
   }
   const entityKind = e.type === "entity.changed" ? String(p["kind"]) : "";
+  if (entityKind === "ssh-workspace-run") {
+    // 创建回执可能先于首次空列表返回。两处观察者共用一次后继读取，不刷新首页汇总。
+    return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId, "ssh.workspace.runs.list"] }, [signal]), signal);
+  }
   if (entityKind === "settings") {
     const prefixes = p["id"] === "date-time-zone" ? ["settings.get", "ledger.", "automations.", "tasks.", "home.", "notes.", "inbox."] : ["settings.get"];
     const filters: QueryFilters = {

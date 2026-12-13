@@ -287,7 +287,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       "ssh-external-connection": CONNECTIONS,
       "ssh-external-shell": "ssh.shells.list",
       "ssh-external-file-session": "ssh.fileSessions.list",
-      "ssh-workspace-run": "ssh.workspace.runs.list",
       "ssh-outbound-proxy": "ssh.outboundProxies.preview",
       "ssh-exec-job": "ssh.jobs.list",
       "ssh-host-directory": "ssh.hosts.directory",

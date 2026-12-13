@@ -401,15 +401,18 @@ describe("查询失效", () => {
     }
   });
 
-  test("冷加载期间的文件事件会触发后继刷新", async () => {
+  test.each([
+    ["tasks.list", fileChanged],
+    ["ssh.workspace.runs.list", { type: "entity.changed", payload: { kind: "ssh-workspace-run", id: "run-1", op: "updated" } }],
+  ] as const)("冷加载期间的变更会触发 %s 后继刷新", async (capability, event) => {
     const qc = new QueryClient();
     let version = 1;
-    const { requests, observer, stop } = watchVersion(qc, queryKey("vault-a", "tasks.list"), () => version, false);
+    const { requests, observer, stop } = watchVersion(qc, queryKey("vault-a", capability), () => version, false);
     try {
       expect(observer.getCurrentResult().data).toBeUndefined();
       expect(requests).toHaveLength(1);
       version = 2;
-      const refresh = invalidateForEvent(qc, "vault-a", fileChanged);
+      const refresh = invalidateForEvent(qc, "vault-a", event);
       expect(requests).toHaveLength(1);
       requests[0]?.finish();
       await expect.poll(() => requests.map((request) => request.version)).toEqual([1, 2]);

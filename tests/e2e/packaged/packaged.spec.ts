@@ -261,10 +261,17 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
-      await call("ssh.workspace.runs.start", { name: "打包 SSH 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
-      await sshTool(page, "工作区模板");
-      await page.getByRole("button", { name: /打包 SSH 工作区.*代次 1/ }).click();
+      const created = await call<{ id: string; generation: number }>("ssh.workspace.runs.start", { name: "打包 SSH 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
+      expect(created.generation).toBe(1);
+      await test.step("从工作区模板选择创建回执对应的首代运行", async () => {
+        await sshTool(page, "工作区模板");
+        const library = page.getByTestId("ssh-workspace-library");
+        await expect(library).toBeVisible();
+        await library.getByRole("button", { name: /打包 SSH 工作区.*代次 1/ }).click();
+      });
       const run = page.getByTestId("ssh-workspace-run");
+      await expect(run).toHaveAttribute("data-run-id", created.id);
+      await expect(run).toHaveAttribute("data-generation", String(created.generation));
       await expect(run).toContainText(server.fingerprint);
       await run.getByRole("button", { name: "信任并连接", exact: true }).click();
       const pane = run.getByTestId("ssh-workspace-run-pane");
