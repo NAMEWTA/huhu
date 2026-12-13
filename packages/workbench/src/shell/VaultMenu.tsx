@@ -58,6 +58,7 @@ export function VaultMenu({ vaultName, onSwitch }: { vaultName: string; onSwitch
         data-vault-switch-trigger=""
         data-testid="vault-name"
         aria-label="切换资料库"
+        title={vaultName}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

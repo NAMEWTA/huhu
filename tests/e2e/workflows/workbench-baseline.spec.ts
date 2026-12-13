@@ -149,7 +149,7 @@ async function openSettingsPage(page: Page, section: string) {
   if (!(await current.isVisible())) await openWorkbenchModule(page, "设置");
   await expect(current).toBeVisible();
   const trigger = page.getByTestId("section-nav-button");
-  const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
+  const narrow = await page.evaluate(() => matchMedia("(max-width: 820px)").matches);
   if (narrow) {
     await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     await trigger.click();
@@ -177,7 +177,7 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       await openWorkbenchModule(page, "知识库");
       const notes = page.getByTestId("notes-module");
       await expect(notes).toBeVisible();
-      const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
+      const narrow = await page.evaluate(() => matchMedia("(max-width: 820px)").matches);
       const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
       if (narrow) {
         if (name === "electron") await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
@@ -1140,7 +1140,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
             await input.focus();
             await expect(input).toBeFocused();
             await expect(pane).toHaveAttribute("data-active", "true");
-            if (await page.evaluate(() => matchMedia("(width < 820px)").matches)) {
+            if (await page.evaluate(() => matchMedia("(max-width: 820px)").matches)) {
               await expect(pane.getByRole("group", { name: /输入控制$/u })).toBeVisible();
             }
             // 激活窄窗分栏会加入输入控制条；只采样这次布局完成后的控制连接。

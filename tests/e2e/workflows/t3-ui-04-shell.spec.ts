@@ -22,7 +22,7 @@ async function withSharedWorkbench(run: (page: Page) => Promise<void>) {
   }
 }
 
-test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async () => {
+test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", async () => {
   await withSharedWorkbench(async (page) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const rail = page.getByRole("navigation", { name: "功能图标栏" });
@@ -33,10 +33,10 @@ test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async (
     const sidebar = page.locator('[data-region="sidebar"]');
     const search = page.getByTestId("search-toggle");
     const breadcrumb = page.locator(".hu-breadcrumb-bar");
-    for (const width of [320, 390, 819]) {
+    for (const width of [300, 320, 390, 819, 820]) {
       await page.setViewportSize({ width, height: 700 });
       await expect(rail).toHaveCount(0);
-      await expect(breadcrumb).toHaveCSS("padding-left", width < 530 ? "12px" : "20px");
+      await expect(breadcrumb).toHaveCSS("padding-left", width <= 560 ? "6px" : "12px");
       await nav.click();
       await expect(workbench.locator('[aria-current="page"]')).toBeFocused();
       const dialog = await workbench.evaluate((element) => ({
@@ -46,7 +46,7 @@ test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async (
         width: element.getBoundingClientRect().width,
       }));
       expect(dialog).toMatchObject({ modal: true, animations: 0, left: 0 });
-      expect(dialog.width).toBeCloseTo(Math.min(380, width * 0.9), 0);
+      expect(dialog.width).toBeCloseTo(Math.min(332, width - 32), 0);
       const first = workbench.getByRole("button").first();
       const last = workbench.getByRole("button").last();
       await last.focus();
@@ -89,11 +89,11 @@ test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async (
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await section.click();
     await expect(settings).toBeVisible();
-    await page.setViewportSize({ width: 820, height: 700 });
+    await page.setViewportSize({ width: 821, height: 700 });
     await expect(settings).toHaveCount(0);
     await expect(section).toBeFocused();
-    await expect(rail).toHaveCSS("width", "56px");
-    await expect(breadcrumb).toHaveCSS("padding-left", "24px");
+    await expect(rail).toHaveCSS("width", "37px");
+    await expect(breadcrumb.locator(".hu-breadcrumb")).toBeHidden();
     await expect(sidebar.getByTestId("settings-nav-shortcuts")).toHaveAttribute("aria-current", "page");
     await section.click();
     await expect(sidebar).toHaveCount(0);
@@ -104,7 +104,7 @@ test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async (
     await expect(section).toBeFocused();
     await section.click();
     await expect(settings).toBeVisible();
-    await page.setViewportSize({ width: 820, height: 700 });
+    await page.setViewportSize({ width: 821, height: 700 });
     await expect(settings).toHaveCount(0);
     await expect(sidebar).toHaveCount(0);
   });
@@ -112,6 +112,7 @@ test("T3 工作台及设置左抽屉 819／820、归焦与减少动态", async (
 
 test("T3 命令面板图槽、输入法与焦点恢复", async () => {
   await withSharedWorkbench(async (page) => {
+    await page.locator("[data-phone-tabs]").click();
     const plus = page.getByRole("button", { name: "打开功能标签", exact: true });
     const palette = page.getByTestId("command-palette");
     const input = palette.getByRole("combobox");

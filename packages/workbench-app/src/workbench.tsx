@@ -31,7 +31,7 @@ import {
   requestOpenTask,
   writeAutomationOccurrenceLink,
   readAutomationOccurrenceLink,
-  QuickCapture,
+  QuickActionsProvider,
   EngineClient,
   GatewayModule,
   NotificationBell,
@@ -45,6 +45,7 @@ import {
   TaskAutomationViewsContext,
   queryKey,
   useCapability,
+  useHasCapability,
   useEngine,
   useQueryClient,
   WorkbenchTourDialog,
@@ -53,15 +54,32 @@ import {
   type VaultHostState,
 } from "@huhu/workbench";
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
 
+/** 与邮件账号栏共用同一个查询。未启动、未授权或任一账号的摘要未知时不推测未读数。 */
+function useMailUnread() {
+  const plugins = useCapability<PluginStatus[]>("plugins.list");
+  const permitted = useHasCapability("mail.accounts.list");
+  const enabled = permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
+  const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>("mail.accounts.list", { includeMailboxSummary: true }, { enabled });
+  const rows = accounts.data?.accounts;
+  if (!enabled || accounts.isError || !rows?.every((row) => row.mailbox)) return null;
+  return rows.reduce((total, row) => total + (row.mailbox?.unread ?? 0), 0);
+}
+
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
-function PluginFilter({ registry, resetList }: { registry: ContributionRegistry; resetList: RefObject<(() => void) | null> }) {
+function PluginFilter({ registry, resetList, onVaultName }: {
+  registry: ContributionRegistry;
+  resetList: RefObject<(() => void) | null>;
+  onVaultName(name: string): void;
+}) {
   const { vaultId } = useEngine();
   const qc = useQueryClient();
+  const vault = useCapability<{ name: string }>("vault.info");
+  useLayoutEffect(() => onVaultName(vault.data?.name ?? "HUHU"), [onVaultName, vault.data?.name]);
   const plugins = useCapability<PluginStatus[]>("plugins.list");
   useLayoutEffect(() => {
     resetList.current = () => {
@@ -217,14 +235,22 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       }),
     );
     r.register(inboxUi);
-    r.register(
-      createLedgerContributions(() => {
-        const state = ui.getState();
-        state.setSection("ledger", "records");
-        state.openModule("ledger");
-      }),
-    );
-    r.register(createMailContributions(() => ui.getState().openModule("mail")));
+    // 通过当前页的离开检查后，再让账本命令设置新记录标志。取消时不留下待打开的表单。
+    const ledger = createLedgerContributions(() => ui.getState().setSection("ledger", "records"));
+    r.register({
+      ...ledger,
+      commands: ledger.commands.map((command) => ({
+        ...command,
+        run: () => {
+          void ui.getState().openModule("ledger", {
+            isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("ledger"),
+            onOpen: command.run,
+          });
+        },
+      })),
+    });
+    const mail = createMailContributions(() => ui.getState().openModule("mail"));
+    r.register({ ...mail, modules: mail.modules.map((module) => ({ ...module, badge: useMailUnread })) });
     r.register(safeUi);
     r.register(createHomecliContributions(() => ui.getState().openModule("homecli")));
     r.register(automationsUi);
@@ -350,12 +376,6 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         if (!appearanceRead.signal.aborted && appearance.get() === initialAppearance) appearance.setForVault(client.endpoint, settings.appearance);
       })
       .catch(() => undefined);
-    void client
-      .call<{ name: string }>("vault.info", {}, { signal: appearanceRead.signal })
-      .then((vault) => {
-        if (!appearanceRead.signal.aborted) setVaultName(vault.name);
-      })
-      .catch(() => undefined);
     return () => {
       appearanceRead.abort();
       releaseVaultAppearance();
@@ -363,7 +383,6 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   }, [client]);
 
   const shellState: EngineState = endpoint ? state : state === "ready" ? "starting" : state;
-  const visibleModules = useSyncExternalStore(registry.subscribe, registry.getSnapshot).modules;
   const [tourOpen, setTourOpen] = useState(false);
   const shell = (
     <>
@@ -392,17 +411,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
-      {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} /> : null}
-      {endpoint && client && visibleModules.some(({ id }) => id === "inbox") ? (
-        <QuickCapture
-          onOpenCapture={(id) =>
-            void ui.getState().openModule("inbox", {
-              isCurrent: () => currentEndpoint.current === endpoint && registry.hasVisiblePlugin("inbox"),
-              onOpen: () => requestOpenCapture(client, id),
-            })
-          }
-        />
-      ) : null}
+      {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} onVaultName={setVaultName} /> : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
         <ReminderToasts
@@ -421,7 +430,20 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   return client ? (
     <EngineProvider key={client.connectionGeneration} endpoint={client.endpoint} onConnection={handleConnection}>
       <BrowserNavigation.Provider value={navigation}>
-        <TaskAutomationViewsContext.Provider value={taskAutomationViews}>{withFilter}</TaskAutomationViewsContext.Provider>
+        <TaskAutomationViewsContext.Provider value={taskAutomationViews}>
+          <QuickActionsProvider
+            registry={registry}
+            ready={shellState === "ready"}
+            onOpenCapture={(id) =>
+              void ui.getState().openModule("inbox", {
+                isCurrent: () => currentEndpoint.current === endpoint && registry.hasVisiblePlugin("inbox"),
+                onOpen: () => requestOpenCapture(client, id),
+              })
+            }
+          >
+            {withFilter}
+          </QuickActionsProvider>
+        </TaskAutomationViewsContext.Provider>
       </BrowserNavigation.Provider>
     </EngineProvider>
   ) : (

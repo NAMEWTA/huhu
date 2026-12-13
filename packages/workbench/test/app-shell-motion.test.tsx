@@ -135,6 +135,64 @@ const box = (element: Element, rect: { left: number; top: number; width: number;
 };
 const drawer = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-drawer"]');
 
+test("功能栏相邻项移动底片，跨组在目标处出现，减少动效时不启动新动画", async () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      private notify: () => void;
+      constructor(notify: () => void) {
+        this.notify = notify;
+      }
+      observe(node: Element) {
+        if (node.matches(".hu-rail-scroll, .hu-rail-bottom")) this.notify();
+      }
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  const appearance = appearanceController();
+  const original = appearance.get();
+  try {
+    await act(() => appearance.set({ ...original, motion: "standard" }));
+    await mount();
+    for (const title of ["首页", "收件箱", "设置"]) {
+      Object.defineProperty(rail(title), "offsetHeight", { value: 28 });
+    }
+    const marks = () => animations.filter(({ target }) => target.classList.contains("shell-rail-mark"));
+    await click(rail("收件箱"));
+    expect(marks().map(({ options }) => options.duration)).toEqual([MOTION_TOKENS.move]);
+    await click(rail("设置"));
+    expect(marks()[0]?.state).toBe("cancelled");
+    expect(marks()[1]?.options.duration).toBe(MOTION_TOKENS.enter);
+    expect(marks()[1]?.target.parentElement?.classList.contains("hu-rail-bottom")).toBe(true);
+    await act(() => appearance.set({ ...original, motion: "reduced" }));
+    await click(rail("首页"));
+    expect(marks()).toHaveLength(2);
+    expect(marks()[1]?.state).toBe("cancelled");
+  } finally {
+    await act(() => appearance.set(original));
+  }
+});
+
+test("邮件提示随真实未读数增减，抽屉和功能栏使用相同的名称和数量", async () => {
+  let unread: number | null = null;
+  registry.register({ modules: [{ ...module("mail", "邮件", 3), badge: () => unread }] });
+  await mount();
+  const mail = rail("邮件");
+  expect(mail.querySelector(".shell-rail-dot")).toBeNull();
+  unread = 4;
+  await mount();
+  expect(mail.getAttribute("aria-description")).toBe("4 封未读");
+  expect(mail.querySelector(".shell-rail-dot")).not.toBeNull();
+  await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
+  expect(drawer()!.querySelector('[data-testid="drawer-module-mail"]')?.textContent).toContain("4 封未读");
+  unread = 0;
+  await mount();
+  expect(mail.hasAttribute("aria-description")).toBe(false);
+  expect(mail.querySelector(".shell-rail-dot")).toBeNull();
+  expect(drawer()!.querySelector('[data-testid="drawer-module-mail"]')?.textContent).toBe("邮件");
+});
+
 test("工作台动效设置即时更新根属性和真实模块转场", async () => {
   const appearance = appearanceController();
   const original = appearance.get();
@@ -367,7 +425,7 @@ test("切换 Vault 或引擎离开就绪状态立即释放已保留的收件箱"
 
 test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
   registry.register({
     modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
     settingsPages: [{ id: "appearance", plugin: "kernel", title: "外观", order: 1, icon: null, component: () => null }],
@@ -634,9 +692,9 @@ test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧",
   expect(ui.getState().paletteOpen).toBe(false);
 });
 
-test("手机工作台和设置共用左抽屉，选择后归焦，820px 恢复桌面侧栏", async () => {
+test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复桌面侧栏", async () => {
   const media = Object.assign(new EventTarget(), { matches: true });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
   registry.register({
     modules: [{ ...module("settings", "设置", 9, "system"), nav: "shell" }],
     settingsPages: [

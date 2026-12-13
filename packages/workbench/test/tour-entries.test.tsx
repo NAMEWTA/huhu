@@ -92,6 +92,29 @@ test("启动页：工作台导览与打开/示例/新建/导入入口并存；�
   expect(document.activeElement).toBe(trigger);
 });
 
+test("同名资料库分别显示路径，连点只打开一次，选择器失败后可以重试", async () => {
+  const open = vi.fn(async () => ({ ok: false, code: "READ_ONLY_VAULT", message: "目录只读" }));
+  const pickOpenPath = vi.fn().mockRejectedValueOnce(new Error("目录不可用")).mockResolvedValue(null);
+  (globalThis as { huhuHost?: unknown }).huhuHost = { pickOpenPath, vault: { open } };
+  const recent = ["/one/工作", "/two/工作"].map((path) => ({ name: "工作", path, at: "" }));
+  await act(async () => root.render(<LaunchPage state={{ ...state, recent }} onOpened={vi.fn()} />));
+  const rows = document.querySelectorAll<HTMLButtonElement>('[data-testid="vault-recent"]');
+  expect([...rows].map((row) => row.querySelector("small")?.textContent)).toEqual(recent.map(({ path }) => path));
+  await act(async () => {
+    rows[1]!.click();
+    rows[1]!.click();
+  });
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(open).toHaveBeenCalledWith("/two/工作", { kind: "open" });
+  await click(q("vault-readonly"));
+  expect(open).toHaveBeenLastCalledWith("/two/工作", { kind: "open", readOnly: true });
+  await click(q("vault-open"));
+  expect(q("vault-error").textContent).toContain("目录不可用");
+  await click(q("vault-open"));
+  expect(pickOpenPath).toHaveBeenCalledTimes(2);
+  expect(open).toHaveBeenCalledTimes(2);
+});
+
 const Page = ({ id }: ModuleProps & { id: string }) => <section data-testid={`module-${id}`}>{id}</section>;
 const module = (id: string, title: string, order: number): ModuleContribution => ({ id, plugin: "kernel", title, group: "primary", order, icon: <i />, component: (props: ModuleProps) => <Page id={id} {...props} /> });
 

@@ -31,6 +31,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
   const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] = [];
   const calls: string[] = [];
   const activeSsh = [
+    { id: "inbox", runtimeState: "active", desiredEnabled: true, title: "收件箱" },
     { id: "ssh", runtimeState: "active", desiredEnabled: true, title: "远程连接" },
     { id: "ledger", runtimeState: "inactive", desiredEnabled: false, title: "账本" },
   ];
@@ -38,10 +39,10 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     { id: "ssh", runtimeState: "inactive", desiredEnabled: false, title: "远程连接" },
     { id: "ledger", runtimeState: "active", desiredEnabled: true, title: "账本" },
   ];
-  const coldSsh = [{ id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" }, activeSsh[1]!];
+  const coldSsh = [{ id: "ssh", runtimeState: "inactive", desiredEnabled: true, reasonCode: "awaiting-activation", title: "远程连接" }, activeSsh[2]!];
   vi.stubGlobal("fetch", (url: string, options?: RequestInit) => {
     const { origin, pathname } = new URL(url);
-    if (pathname === "/api/v1/capabilities") return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }])));
+    if (pathname === "/api/v1/capabilities") return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }, { name: "inbox.capture" }])));
     const { capability } = JSON.parse(String(options?.body)) as { capability: string };
     calls.push(capability);
     if (capability === "plugins.list") {
@@ -50,7 +51,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
       });
     }
     if (capability === "home.dashboard.get") return Promise.resolve(response({ vaultId: origin === nextVault.baseUrl ? nextVault.vaultId : endpoint.vaultId, board, writable: true, source: "stored" }));
-    if (capability === "vault.info") return Promise.resolve(response({ name: "测试 Vault" }));
+    if (capability === "vault.info") return Promise.resolve(response({ name: "测试 Vault", readOnly: origin === nextVault.baseUrl }));
     if (capability === "settings.get") return Promise.resolve(response({ appearance: origin === nextVault.baseUrl ? { mode: "dark", density: "touch" } : { mode: "light", density: "compact" } }));
     if (capability === "ssh.hosts.list") return Promise.resolve(response([]));
     return Promise.resolve(new Response(JSON.stringify({ ok: false, error: { code: "NOT_FOUND", message: capability } })));
@@ -69,9 +70,11 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
       root.render(<WorkbenchApp endpoint={target} state="ready" />);
     });
   const rail = (label: string) => container.querySelector(`[data-shell-rail-item][aria-label="${label}"]`);
+  const capture = () => container.querySelector('[data-testid="capture-trigger"]');
   const widget = () => container.querySelector('[data-testid="card-ssh-hosts"]');
   const pinnedCard = () => container.querySelector('[data-instance-id="pinned-ssh"]');
   const expectPending = () => {
+    expect(capture()).toBeNull();
     expect(rail("插件中心")).not.toBeNull();
     expect(rail("远程连接")).toBeNull();
     expect(rail("账本")).toBeNull();
@@ -95,6 +98,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     expect(calls).not.toContain("ssh.hosts.list");
 
     await respond(0, coldSsh);
+    expect(capture()).toBeNull();
     expect(document.documentElement.dataset).toMatchObject({ mode: "light", density: "compact" });
     expect(rail("远程连接")).not.toBeNull();
     expect(rail("账本")).toBeNull();
@@ -110,6 +114,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     await pluginEvent(1);
     expect(pluginRequests).toHaveLength(2);
     await respond(1, activeSsh);
+    expect(capture()).not.toBeNull();
     expect(widget()).not.toBeNull();
     expect(calls).toContain("ssh.hosts.list");
 
@@ -129,6 +134,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     await respond(2, activeSsh);
     expectPending();
     await respond(3, activeLedger);
+    expect(capture()).toBeNull();
     expect(rail("账本")).not.toBeNull();
     expect(rail("远程连接")).toBeNull();
     expect(pinnedCard()?.textContent).toContain("卡片所需的插件已停用");
@@ -140,6 +146,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
       expect(pluginRequests[index]?.baseUrl).toBe(next.baseUrl);
       expectPending();
       await respond(index, activeSsh);
+      expect(Boolean(capture())).toBe(next !== nextVault);
       expect(rail("远程连接")).not.toBeNull();
       expect(rail("账本")).toBeNull();
     }

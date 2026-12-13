@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import type { PluginStatus } from "@huhu/contracts";
 import { IconButton, appearanceController, useWorkbenchFeedback, type Mode, type ThemeId } from "@huhu/ui";
 import { Command, Keyboard, Moon, Sun } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
@@ -12,7 +12,13 @@ interface Settings {
 }
 const prefersDark = (): boolean => window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true;
 
-/** 面包屑栏的明暗切换（原型 月亮 / 太阳按钮）：在浅色和深色之间切换并保存到设置。 */
+function subscribeToMode(notify: () => void) {
+  const query = window.matchMedia?.("(prefers-color-scheme: dark)");
+  query?.addEventListener("change", notify);
+  return () => query?.removeEventListener("change", notify);
+}
+
+/** 跟随系统时，切换按钮要反映此刻的实际明暗。 */
 export function ThemeToggle() {
   const engine = useEngine();
   const qc = useQueryClient();
@@ -21,7 +27,8 @@ export function ThemeToggle() {
   const writing = useRef(false);
   const [preview, setPreview] = useState<Mode | null>(null);
   const mode = preview ?? settings.data?.appearance.mode ?? "system";
-  const dark = mode === "dark" || (mode === "system" && prefersDark());
+  const systemDark = useSyncExternalStore(subscribeToMode, prefersDark, () => false);
+  const dark = mode === "dark" || (mode === "system" && systemDark);
   async function toggle() {
     if (writing.current) return;
     writing.current = true;
@@ -60,7 +67,7 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
     <>
       <div className="row">
         <ContentButton onClick={() => open("plugins")}>{plugins.data ? `${active} 个插件` : "插件状态"}</ContentButton>
-        <ContentButton onClick={() => open("gateway")}>MCP {gw.data?.mcp.enabled ? "已开启" : "已关闭"}</ContentButton>
+        <ContentButton onClick={() => open("gateway")}>MCP {gw.data ? (gw.data.mcp.enabled ? "已开启" : "已关闭") : "状态未知"}</ContentButton>
       </div>
       <div className="row">
         <ContentButton onClick={() => ui.getState().setPaletteOpen(true)}>

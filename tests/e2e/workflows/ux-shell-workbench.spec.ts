@@ -10,7 +10,7 @@ async function checkViewport(page: Page) {
   const width = page.viewportSize()!.width;
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  for (const selector of [".shell-web-access-card", ".shell-window-titlebar-content", ".shell-status-bar", '[data-testid="notification-panel"]']) {
+  for (const selector of [".shell-web-access-card", ".shell-window-titlebar-content", ".shell-status-bar", ".hu-breadcrumb-bar", '[data-testid="notification-panel"]']) {
     const element = page.locator(selector);
     if (!(await element.isVisible())) continue;
     const box = (await element.boundingBox())!;
@@ -28,16 +28,27 @@ test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换
     const minWidth = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getMinimumSize()[0]);
     expect(minWidth).toBe(820);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(819, 720));
-    await expect.poll(() => page.evaluate(() => innerWidth)).toBeGreaterThanOrEqual(820);
-    await expect(page.getByRole("navigation", { name: "功能图标栏" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(820);
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    await expect(rail).toHaveCount(0);
+    await page.getByTestId("workbench-nav-button").click();
+    await expect(page.getByTestId("workbench-drawer")).toBeVisible();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(821, 720));
+    await expect(page.getByTestId("workbench-nav-button")).toBeFocused();
+    await expect(rail).toHaveCSS("width", "37px");
     await expect(page.getByTestId("section-nav-button")).toHaveCount(0);
 
     const modal = page.getByTestId("quick-capture");
     const text = modal.getByRole("textbox", { name: "快速捕获内容" });
-    await page.keyboard.press("Control+Shift+n");
+    await page.getByTestId("capture-trigger").click();
+    await expect(modal.getByTestId("quick-capture-save")).toBeDisabled();
     await text.fill("UX04 桌面收集内容");
+    await text.press("Shift+Enter");
+    await expect(text).toHaveValue("UX04 桌面收集内容\n");
+    await text.press("Backspace");
     await page.keyboard.press("Escape");
     await expect(modal).toHaveCount(0);
+    await expect(page.getByTestId("capture-trigger")).toBeFocused();
     await page.keyboard.press("Control+Shift+n");
     await expect(text).toHaveValue("UX04 桌面收集内容");
 
@@ -114,7 +125,7 @@ test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换
   }
 });
 
-test("UX04 公开 Web 320／390 安全布局、导览命中和 819／820 断点", async () => {
+test("UX04 公开 Web 300／320／390 安全布局、导览命中和 819／820／821 断点", async () => {
   test.setTimeout(90_000);
   const desktop = await openApp();
   try {
@@ -138,7 +149,7 @@ test("UX04 公开 Web 320／390 安全布局、导览命中和 819／820 断点"
       const nav = page.getByTestId("workbench-nav-button");
       const drawer = page.getByTestId("workbench-drawer");
       const rail = page.getByRole("navigation", { name: "功能图标栏" });
-      for (const width of [320, 390]) {
+      for (const width of [300, 320, 390]) {
         await page.setViewportSize({ width, height: 720 });
         await checkViewport(page);
         await expect(page.getByTestId("home-dashboard")).toBeVisible();
@@ -157,7 +168,9 @@ test("UX04 公开 Web 320／390 安全布局、导览命中和 819／820 断点"
       await page.setViewportSize({ width: 819, height: 720 });
       await expect(rail).toHaveCount(0);
       await page.setViewportSize({ width: 820, height: 720 });
-      await expect(rail).toBeVisible();
+      await expect(rail).toHaveCount(0);
+      await page.setViewportSize({ width: 821, height: 720 });
+      await expect(rail).toHaveCSS("width", "53px");
     } finally {
       await browser.close();
     }

@@ -97,7 +97,7 @@ test("HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条
       await page.getByLabel("组合键字母").selectOption("M");
       await page.getByRole("button", { name: "发送 Ctrl+M" }).click();
       await expect(terminal.locator(".xterm-rows > div").filter({ hasText: /^中文主题取回$/u })).toHaveCount(1);
-      await page.setViewportSize({ width: 820, height: 520 });
+      await page.setViewportSize({ width: 821, height: 520 });
       await expect(controls).toHaveCount(0);
       await expect(terminal).toHaveAttribute("data-state", "open");
       await page.setViewportSize({ width: 390, height: 844 });
@@ -140,16 +140,16 @@ test("模块深链与中文路径", async ({ page }) => {
   });
 });
 
-test("手机主从在 320、390、819 与 820 像素的导航断点", async ({ page }) => {
+test("手机主从在 320、390、819、820 与 821 像素的导航断点", async ({ page }) => {
   test.setTimeout(120_000);
   await withHost(page, async (desktop, link) => {
     const task = await call<TaskDto>(desktop, "tasks.create", { type: "human", title: "手机详情 T2" });
     await page.goto(new URL("/tasks/" + task.id, link.origin).href);
-    for (const width of [320, 390, 819, 820]) {
+    for (const width of [320, 390, 819, 820, 821]) {
       await page.setViewportSize({ width, height: 844 });
       const trigger = page.getByRole("button", { name: "工作台导航", exact: true });
       const rail = page.getByRole("navigation", { name: "功能图标栏" });
-      if (width === 820) {
+      if (width === 821) {
         await expect(rail).toBeVisible();
         await expect(rail.getByRole("button", { name: "任务", exact: true })).toHaveAttribute("aria-current", "page");
         continue;
@@ -160,6 +160,8 @@ test("手机主从在 320、390、819 与 820 像素的导航断点", async ({ p
       await expect(page.getByRole("navigation", { name: "工作台导航" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
+      // 主从内容按自己的可用宽度响应，820 只断言工作台抽屉和详情选择。
+      if (width === 820) continue;
       await page.getByRole("button", { name: "返回接下来", exact: true }).click();
       await expect(page).toHaveURL(new URL("/tasks", link.origin).href);
       await page.goBack();
@@ -247,7 +249,7 @@ test("手机主从与终端控制条", async ({ page }) => {
         await expect.poll(() => received.join("")).toContain(sequence);
       }
       await expect.poll(() => received.join("")).toContain("手动粘贴");
-      await page.setViewportSize({ width: 820, height: 390 });
+      await page.setViewportSize({ width: 821, height: 390 });
       await expect(controls).toBeHidden();
     });
   } finally {

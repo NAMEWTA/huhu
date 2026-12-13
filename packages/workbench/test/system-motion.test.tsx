@@ -94,7 +94,7 @@ const pointer = (element: Element, type: string, x: number, y = 0) =>
   });
 
 test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还焦点且旧弹层无挂载", async () => {
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" && width < 820 }));
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && width <= 820 }));
   function Shell() {
     const [nav, setNav] = useState(false);
     return (

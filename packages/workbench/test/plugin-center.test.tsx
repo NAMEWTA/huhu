@@ -58,7 +58,7 @@ beforeEach(() => {
   readList = async () => rows;
   reply = () => failed("NOT_FOUND");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" && narrow }));
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && narrow }));
   vi.stubGlobal(
     "WebSocket",
     class {

@@ -10,218 +10,6 @@
   .shell-plugin-v3 .shell-resource-footer {
     font-size: 12px;
   }
-  .shell-vault-launch {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    background: var(--sidebar);
-    overflow: auto;
-    scroll-padding-block-start: 48px;
-  }
-  .shell-vault-launch > .shell-window-titlebar {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-  }
-  .shell-vault-launch-main {
-    width: min(960px, calc(100% - 64px));
-    margin: auto;
-    display: grid;
-    grid-template-columns: 0.95fr 1.1fr;
-    gap: 72px;
-    align-items: center;
-    padding: 44px 0 60px;
-  }
-  .shell-vault-launch-intro h1 {
-    font-size: 30px;
-    font-weight: 600;
-    letter-spacing: -1px;
-    margin: 28px 0 15px;
-    line-height: 1.35;
-  }
-  .shell-vault-launch-intro > p {
-    font-size: 13px;
-    line-height: 1.9;
-    max-width: 340px;
-    color: var(--muted);
-  }
-  .shell-vault-illustration {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    color: var(--text);
-  }
-  .shell-brand-logo img {
-    display: block;
-    height: 64px;
-    width: auto;
-    max-width: 100%;
-  }
-  .shell-brand-logo .shell-brand-logo-dark,
-  [data-mode="dark"] .shell-brand-logo .shell-brand-logo-light {
-    display: none;
-  }
-  [data-mode="dark"] .shell-brand-logo .shell-brand-logo-dark {
-    display: block;
-  }
-  .shell-vault-illustration > div {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    font-size: 12px;
-    color: var(--muted);
-    letter-spacing: 1px;
-  }
-  .shell-vault-intro-points {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    margin: 30px 0;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .shell-vault-intro-points > div {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .shell-vault-local-note {
-    border-top: 1px solid var(--line);
-    padding-top: 20px;
-    margin-top: 30px;
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    font-size: 12px;
-    line-height: 1.8;
-    color: var(--muted);
-  }
-  .shell-vault-local-note .shell-status-dot {
-    margin-top: 6px;
-  }
-  .shell-vault-local-note small {
-    font-size: 12px;
-    color: var(--faint);
-  }
-  .shell-vault-launch-card {
-    border: 1px solid var(--line);
-    background: var(--panel);
-    border-radius: 16px;
-    padding: 28px;
-    box-shadow: 0 8px 32px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
-    min-width: 0;
-  }
-  .shell-vault-card-heading {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 22px;
-  }
-  .shell-vault-card-heading h2 {
-    font-size: 18px;
-    font-weight: 600;
-  }
-  .shell-vault-card-heading p {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 7px;
-    line-height: 1.7;
-  }
-  .shell-vault-recents {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-height: 330px;
-    overflow: auto;
-    margin-bottom: 24px;
-  }
-  .hu-vault-recent {
-    display: flex;
-    gap: 3px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    align-items: center;
-    padding-right: 8px;
-  }
-  .shell-vault-file-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    background: var(--accent-soft);
-    display: grid;
-    place-items: center;
-    color: var(--accent-text);
-    flex-shrink: 0;
-  }
-  .hu-vault-launch-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-  }
-  .shell-vault-privacy {
-    color: var(--faint);
-    font-size: 12px;
-    text-align: center;
-    line-height: 1.8;
-    margin-top: 18px;
-  }
-  .shell-vault-launch-footer {
-    padding: 18px 32px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    color: var(--faint);
-    gap: 20px;
-  }
-  .shell-vault-launch-error {
-    margin-top: 20px;
-    font-size: 12px;
-    line-height: 1.6;
-  }
-  @media (max-width: 800px) {
-    .shell-vault-launch-main {
-      max-width: 480px;
-      grid-template-columns: 1fr;
-      gap: 24px;
-      margin: 0 auto;
-      width: calc(100% - 32px);
-      padding: 24px 0;
-    }
-  }
-  @media (max-width: 800px) {
-    .shell-vault-launch-intro h1 {
-      margin: 16px 0 10px;
-      font-size: 24px;
-    }
-  }
-  @media (max-width: 800px) {
-    .shell-vault-launch-intro > p {
-      max-width: none;
-    }
-  }
-  @media (max-width: 800px) {
-    .shell-vault-intro-points,
-    .shell-vault-local-note,
-    .shell-vault-illustration > div {
-      display: none;
-    }
-  }
-  @media (max-width: 800px) {
-    .shell-brand-logo img {
-      height: 44px;
-    }
-  }
-  @media (max-width: 800px) {
-    .shell-vault-launch-card {
-      padding: 22px;
-    }
-  }
-  @media (max-width: 800px) {
-    .shell-vault-launch-footer {
-      padding: 16px 20px;
-      flex-wrap: wrap;
-    }
-  }
   .hu-v9-core-note .shell-status-dot {
     width: 5px;
     height: 5px;
@@ -233,11 +21,6 @@
     color: var(--muted);
     padding: 15px 8px 20px;
     margin: 0;
-  }
-  .hu-vault-secondary-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
   }
   .shell-storage-ownership {
     display: flex;
@@ -535,10 +318,25 @@
     }
   }
   .hu-app {
+    --shell-rail-offset: 0px;
+    display: grid;
+    grid-template-columns: var(--shell-rail-offset) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     container: app-shell / inline-size;
     min-inline-size: 0;
     padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  .hu-app[data-rail] {
+    --shell-rail-offset: var(--rail-w);
+  }
+  .hu-app > .shell-window-titlebar {
+    grid-area: 1 / 2;
+    min-inline-size: 0;
+  }
+  .hu-app > .workbench {
+    grid-area: 2 / 2;
+    min-inline-size: 0;
   }
   .shell-visually-hidden {
     position: absolute;
@@ -563,7 +361,7 @@
   .hu-app > .workbench {
     --page-gutter: var(--space-6);
   }
-  @container app-shell (inline-size < 820px) {
+  @container app-shell (inline-size <= 820px) {
     .hu-app > .workbench {
       --page-gutter: var(--space-5);
     }
@@ -589,20 +387,20 @@
     /* The expanded search floats over the module area; keep it above the module surfaces. */
     position: relative;
     z-index: var(--z-palette);
-    --shell-title-inset: var(--space-3);
+    --shell-title-inset: 10px;
     --shell-title-x: 0px;
     --shell-title-y: 0px;
     --shell-title-width: 100%;
     --shell-title-height: var(--shell-window-height, 40px);
     flex: none;
     padding-block-start: var(--shell-title-y);
-    background: var(--sidebar);
-    border-bottom: 1px solid var(--line);
+    background: var(--chrome);
   }
   .shell-window-titlebar[data-platform]:not([data-window-fullscreen="true"]) {
     --shell-title-x: env(titlebar-area-x, var(--shell-title-fallback-left, 0px));
     --shell-title-y: env(titlebar-area-y, 0px);
-    --shell-title-width: env(titlebar-area-width, calc(100% - var(--shell-title-fallback-left, 0px) - var(--shell-title-fallback-right, 0px)));
+    --shell-title-width: env(titlebar-area-width, calc(100% + var(--shell-rail-offset, 0px) - var(--shell-title-fallback-left, 0px) - var(--shell-title-fallback-right, 0px)));
+    --shell-title-start: max(0px, var(--shell-rail-offset, 0px) - var(--shell-title-x));
     --shell-title-height: max(var(--shell-window-height, 40px), env(titlebar-area-height, 0px));
   }
   .shell-window-titlebar-content {
@@ -614,7 +412,10 @@
     min-block-size: var(--shell-title-height);
     /* The system overlay gives a physical rectangle from the left edge. */
     margin-left: var(--shell-title-x);
-    padding-inline: var(--shell-title-inset);
+    padding-inline: calc(var(--shell-title-inset) + var(--shell-title-start, 0px)) var(--shell-title-inset);
+  }
+  .shell-window-titlebar[data-platform]:not([data-window-fullscreen="true"]) .shell-window-titlebar-content {
+    margin-left: calc(var(--shell-title-x) - var(--shell-rail-offset, 0px));
   }
   .shell-window-titlebar-controls {
     display: flex;
@@ -637,23 +438,38 @@
   .shell-window-titlebar[data-window-focused="false"] .brand {
     color: var(--muted);
   }
+  .brand,
+  [data-brand-menu] {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.35px;
+  }
+  .brand {
+    gap: 4px;
+  }
+  .brand > button {
+    min-block-size: var(--rail-hit);
+  }
+  .brand > button:hover {
+    color: var(--accent);
+  }
+  .shell-brand-suffix {
+    font-size: var(--fs-meta);
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0;
+  }
   @container window-title (inline-size < 500px) {
-    .shell-window-titlebar-content .shell-brand-suffix {
+    .brand > button:has(.shell-brand-suffix) {
       display: none;
     }
   }
-  .brand {
-    display: flex;
-    gap: 9px;
-    align-items: center;
-    font-size: 17px;
-    font-weight: 600;
-    letter-spacing: -0.4px;
-    padding: 0;
-  }
   .shell-brand-mark {
-    width: 23px;
-    height: 23px;
+    inline-size: 20px;
+    block-size: 20px;
     flex: none;
   }
   .shell-mono-mark {
@@ -664,70 +480,149 @@
   :root[data-mode="dark"] .shell-mono-mark {
     filter: invert(1);
   }
-  .shell-brand-suffix {
-    font-size: 12px;
-    font-weight: 500;
-    margin-left: 9px;
-    color: var(--muted);
-    letter-spacing: 0.8px;
+  /* Color the alpha silhouette without a file:// cross-origin CSS mask. */
+  [data-brand-menu] .shell-brand-mark,
+  .shell-launch-brand .shell-brand-mark {
+    overflow: clip;
+    color: var(--accent-strong);
+  }
+  :root :is([data-brand-menu], .shell-launch-brand) .shell-mono-mark {
+    transform: translateX(-100%);
+    filter: drop-shadow(var(--mark-size, 20px) 0 currentColor);
+  }
+  .hu-app[data-rail] .brand .shell-brand-mark {
+    display: none;
   }
   .rail {
-    inline-size: var(--rail-w);
-    flex: 0 0 var(--rail-w);
-    background: var(--sidebar);
-    border-inline-end: 1px solid var(--line);
-    padding-block: var(--space-2);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 14px;
-  }
-  /* Match useNarrowNavigation during the first layout, before React removes the rail. */
-  @media (width < 820px) {
-    .workbench > .rail {
-      display: none;
-    }
-  }
-  .hu-rail-scroll {
+    grid-area: 1 / 1 / -1 / 2;
+    position: relative;
+    z-index: calc(var(--z-palette) + 1);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-1);
-    overflow-y: auto;
+    min-block-size: 0;
+    padding: 4px 0 8px;
+    gap: 6px;
+    color: var(--muted);
+    background: var(--rail-base);
+    box-shadow: inset -1px 0 var(--line);
+    -webkit-app-region: no-drag;
+  }
+  .hu-app:has(> [data-platform="darwin"]:not([data-window-fullscreen="true"])) .rail {
+    padding-block-start: 44px;
+  }
+  .hu-rail-scroll,
+  .hu-rail-bottom {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--rail-gap);
+    padding-block: 2px;
+    inline-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     scrollbar-width: none;
-    min-height: 0;
   }
   .hu-rail-bottom {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    align-items: center;
+    margin-block-start: auto;
   }
-  .rail [data-shell-rail-item] {
-    flex: none;
-    inline-size: 40px;
-    block-size: 40px;
+  .rail :is([data-shell-rail-item], [data-brand-menu]) {
+    position: relative;
     display: grid;
     place-items: center;
-    position: relative;
+    flex: none;
+    inline-size: var(--rail-hit);
+    block-size: var(--rail-hit);
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    border-radius: var(--rail-radius);
+    color: inherit;
+    background: transparent;
   }
-  .rail [data-shell-rail-item][aria-current="page"]::before {
+  .rail button::after {
     content: "";
     position: absolute;
-    inset-inline-start: calc((40px - var(--rail-w)) / 2 + 1px);
-    inset-block: 11px;
-    inline-size: 2px;
-    background: var(--accent-strong);
-    border-radius: 0 2px 2px 0;
+    inset: 0;
   }
-  .shell-rail-dot {
+  .rail button:focus-visible {
+    outline-offset: 0;
+  }
+  .rail button:not([aria-current]):hover {
+    background: var(--rail-over);
+    color: var(--accent-strong);
+  }
+  .rail [aria-current="page"] {
+    background: transparent;
+    color: var(--accent-strong);
+  }
+  .rail .shell-nav-icon {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: var(--rail-icon);
+  }
+  .rail .shell-nav-icon svg {
+    stroke-width: 1.9;
+  }
+  .rail [aria-current="page"] svg {
+    stroke-width: 2.35;
+  }
+  .rail [data-module-id="home"][aria-current="page"] svg {
+    fill: currentColor;
+    fill-rule: evenodd;
+  }
+  .shell-rail-mark {
+    position: absolute;
+    inset-inline-start: calc((100% - var(--rail-hit)) / 2);
+    inline-size: var(--rail-hit);
+    block-size: var(--rail-hit);
+    pointer-events: none;
+    border-radius: var(--rail-radius);
+    background: var(--rail-active);
+    visibility: hidden;
+  }
+  .shell-rail-mark:has(~ [aria-current="page"]) {
+    visibility: visible;
+  }
+  .shell-rail-mark::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -4px;
+    inset-block: 28%;
+    inline-size: 2px;
+    border-radius: 2px;
+    background: var(--accent-strong);
+  }
+  .hu-tooltip:has(> [data-rail-tip]) {
+    padding: 5px 9px;
+    color: var(--text);
+    background: var(--elevated);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    box-shadow: var(--shadow-popover);
+  }
+  .rail .shell-rail-dot {
     position: absolute;
     right: 4px;
     top: 4px;
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background: var(--warning);
+    background: var(--rail-dot);
+    box-shadow: 0 0 0 1.5px var(--rail-base);
+  }
+  @media (forced-colors: active) {
+    .shell-rail-mark {
+      border: 1px solid Highlight;
+    }
+    .shell-rail-dot,
+    .shell-rail-mark::before {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
   }
   .hu-primary-nav {
     position: relative;
@@ -780,18 +675,230 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .shell-module-area,
-  .shell-module-row {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-  }
   .shell-module-area {
-    flex-direction: column;
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-inline-size: 0;
+    min-block-size: 0;
   }
   .shell-module-row {
     position: relative;
+    grid-area: 3 / 1 / 4 / -1;
+    display: flex;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .shell-module-area > .hu-tabstrip {
+    --hu-tab-height: max(30px, var(--control-h));
+    grid-area: 1 / 1 / 2 / -1;
+    min-block-size: 40px;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px 4px;
+    background: var(--chrome);
+  }
+  .shell-module-area > .hu-tabstrip .hu-tabstrip-list {
+    gap: 4px;
+    padding: 1px;
+  }
+  .shell-module-area > .hu-tabstrip[data-layout="multi"] .hu-tabstrip-list {
+    overflow: auto;
+    max-block-size: 124px;
+  }
+  .shell-module-area > .hu-tabstrip .hu-tabstrip-item {
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 9px;
+  }
+  .shell-module-area > .hu-tabstrip .hu-tabstrip-item:not([data-selected]):is(:hover, :focus-within) {
+    background: var(--pressed);
+  }
+  .shell-module-area > .hu-tabstrip .hu-tabstrip-item[data-selected] {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--line);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
+  }
+  .shell-module-area > .hu-tabstrip [role="tab"] {
+    gap: 6px;
+    padding-inline-start: 9px;
+    font-weight: 500;
+  }
+  .shell-module-area > .hu-tabstrip .hu-tabstrip-tools {
+    gap: 4px;
+    padding-inline: 0;
+  }
+  .hu-breadcrumb-bar {
+    grid-area: 2 / 1 / 3 / -1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-inline-size: 0;
+    min-block-size: 38px;
+    padding: 4px 12px;
+    background: var(--chrome);
+    border-block-end: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-list);
+    -webkit-app-region: no-drag;
+  }
+  .hu-breadcrumb-bar :is(.hu-icon-btn, [data-phone-tabs])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .hu-breadcrumb,
+  [data-phone-tabs] > span {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .shell-navigation-trigger,
+  .shell-theme-toggle,
+  .shell-notification-button,
+  .shell-quiet-button,
+  .shell-connection {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .shell-quiet-button {
+    color: var(--warning);
+  }
+  [data-phone-tabs],
+  [data-quick-dock] {
+    display: none;
+  }
+  /* 合并时状态区自己占一列。页签列表按剩余宽度计算溢出。 */
+  @media (width > 820px) and (not (any-pointer: coarse)) {
+    :root:not([data-density="touch"]) .shell-module-area[data-inline-status] > .hu-tabstrip {
+      grid-column: 1;
+      padding-inline-end: 0;
+    }
+    :root:not([data-density="touch"]) .shell-module-area[data-inline-status] > .hu-breadcrumb-bar {
+      grid-area: 1 / 2;
+      min-inline-size: 80px;
+      justify-content: flex-end;
+      padding: 3px 10px 4px 5px;
+    }
+    :root:not([data-density="touch"]) .shell-module-area[data-inline-status] .hu-breadcrumb {
+      display: none;
+    }
+  }
+  .shell-status-bar {
+    grid-area: 3 / 2;
+    flex-wrap: wrap;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-block-size: 28px;
+    padding: 1px 10px;
+    font-size: var(--fs-meta);
+    line-height: 1.35;
+    color: var(--muted);
+    border-block-start: 1px solid var(--line);
+    background: var(--chrome);
+  }
+  .shell-status-bar > .row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .shell-status-bar > .row:first-of-type {
+    margin-inline-start: auto;
+  }
+  .shell-status-bar button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 2px 6px;
+    min-inline-size: var(--control-min);
+    min-block-size: var(--control-min);
+    border-radius: 6px;
+  }
+  .shell-status-bar button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .shell-status-bar button:hover,
+  [data-phone-tabs]:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .shell-status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--warning);
+  }
+  .shell-connection[data-ready="true"] .shell-status-dot {
+    background: var(--success);
+  }
+  @media (max-width: 820px) {
+    .shell-module-area {
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    .shell-module-row {
+      grid-row: 2;
+    }
+    .shell-module-area > .hu-tabstrip {
+      min-block-size: 38px;
+      padding: 4px 8px;
+    }
+    .hu-breadcrumb-bar {
+      grid-row: 3;
+      border-block-start: 1px solid var(--line);
+      border-block-end: 0;
+    }
+    [data-quick-dock]:not(:empty) {
+      display: flex;
+      position: relative;
+    }
+    .shell-status-bar {
+      display: none;
+    }
+  }
+  @media (max-width: 560px) {
+    .hu-app .brand,
+    .hu-breadcrumb,
+    .shell-module-area:not([data-tabs-expanded]) > .hu-tabstrip:not(:focus-within) {
+      display: none;
+    }
+    .hu-app .shell-window-titlebar-drag {
+      min-inline-size: 0;
+    }
+    .hu-app .shell-window-titlebar-content,
+    .hu-app .shell-window-titlebar-controls,
+    .hu-breadcrumb-bar {
+      gap: 3px;
+    }
+    .hu-breadcrumb-bar {
+      padding-inline: 6px;
+    }
+    [data-phone-tabs] {
+      position: relative;
+      display: flex;
+      flex: 1;
+      min-inline-size: var(--control-min);
+      min-block-size: var(--control-icon-h);
+      align-items: center;
+      text-align: start;
+      border-radius: var(--radius-control);
+    }
+    [data-phone-tabs][aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+  }
+  @media (any-pointer: coarse) {
+    .shell-module-area > .hu-tabstrip {
+      padding-block: 8px;
+    }
   }
   /* 08 展开搜索：放大镜留在原位，输入框以放大镜为右缘向左展开，宽度随标题栏容器收缩，不越过原生窗控。 */
   .shell-search {
@@ -862,11 +969,11 @@
     }
   }
   .hu-slide-drawer[data-variant="navigation"] {
-    inline-size: min(380px, 90vw);
+    inline-size: min(332px, calc(100vw - 32px));
     border: 0;
     border-inline-end: 1px solid var(--line);
     border-radius: 0 var(--radius-popover) var(--radius-popover) 0;
-    background: var(--elevated);
+    background: var(--rail-base);
   }
   .hu-slide-drawer[data-variant="navigation"]::backdrop {
     --motion-enter: var(--motion-move);
@@ -874,16 +981,48 @@
     background: color-mix(in srgb, var(--shadow-ink) 36%, transparent);
   }
   .hu-slide-drawer[data-variant="navigation"] > .hu-slide-drawer-body {
-    padding: var(--space-2);
+    padding: 10px;
+    scroll-padding-block: 4px;
+    overscroll-behavior: contain;
   }
-  .shell-section-nav-space {
-    display: none;
+  .shell-drawer-nav {
+    gap: 3px;
   }
-  @media (width >= 820px) {
-    .hu-tabstrip[data-layout="multi"] .shell-section-nav-space {
-      display: block;
-      inline-size: var(--control-h);
-    }
+  .shell-drawer-nav .shell-nav-icon {
+    position: relative;
+    inline-size: 17px;
+  }
+  .shell-drawer-nav .shell-nav-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .shell-drawer-nav button {
+    position: relative;
+    padding-inline: 12px;
+  }
+  .shell-drawer-nav button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .shell-drawer-nav button:not([aria-current]):hover {
+    background: var(--rail-over);
+  }
+  .shell-drawer-nav [aria-current="page"] {
+    background: var(--rail-active);
+    color: var(--text);
+  }
+  .shell-drawer-nav [aria-current="page"] .shell-nav-icon {
+    color: var(--accent-strong);
+  }
+  .shell-drawer-nav [aria-current="page"]::after {
+    content: "";
+    margin-inline-start: auto;
+    inline-size: 6px;
+    block-size: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent-strong);
   }
   .hu-main-shell {
     flex: 1;
@@ -891,41 +1030,6 @@
     display: flex;
     flex-direction: column;
     background: var(--bg);
-  }
-  .hu-breadcrumb-bar {
-    height: 40px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding-inline: var(--page-gutter);
-    background: var(--panel);
-    border-bottom: 1px solid var(--line);
-  }
-  .hu-breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-size: 12px;
-    color: var(--faint);
-    white-space: nowrap;
-    overflow: hidden;
-  }
-  .hu-breadcrumb .current {
-    color: var(--muted);
-  }
-  .shell-quiet-button {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-    padding: 3px 7px;
-    font-size: 12px;
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .shell-quiet-button svg {
-    color: var(--success-text);
   }
   .shell-notification-button {
     position: relative;
@@ -946,41 +1050,6 @@
     flex: 1;
     overflow: hidden;
     position: relative;
-  }
-  .shell-status-bar {
-    height: 24px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-top: 1px solid var(--line);
-    background: var(--sidebar);
-    padding: 0 12px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .shell-status-bar .row {
-    gap: 12px;
-  }
-  .shell-status-divider {
-    width: 1px;
-    height: 10px;
-    background: var(--line);
-  }
-  .shell-status-dot {
-    display: inline-block;
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--success);
-    flex-shrink: 0;
-  }
-  .shell-status-local {
-    color: var(--faint);
-    font-size: 12px;
-  }
-  .hu-focus-mode .hu-breadcrumb-bar {
-    height: 34px;
   }
   .shell-success-text {
     color: var(--success-text);
@@ -1322,11 +1391,6 @@
     }
   }
   @media (max-width: 1080px) {
-    .shell-quiet-button span {
-      display: none;
-    }
-  }
-  @media (max-width: 1080px) {
     .shell-home-grid {
       grid-template-columns: minmax(0, 1.6fr) minmax(215px, 1fr);
     }
@@ -1344,21 +1408,6 @@
     }
   }
   @media (max-width: 900px) {
-    .shell-status-local {
-      display: none;
-    }
-  }
-  @media (max-width: 900px) {
-    .hu-breadcrumb > span:not(.current) {
-      display: none;
-    }
-  }
-  @media (max-width: 900px) {
-    .shell-status-bar .row {
-      gap: 8px;
-    }
-  }
-  @media (max-width: 900px) {
     .hu-field-grid {
       grid-template-columns: 1fr;
     }
@@ -1366,11 +1415,6 @@
   @media (max-width: 700px) {
     .shell-home-side-column {
       grid-template-columns: 1fr 1fr;
-    }
-  }
-  @media (max-width: 700px) {
-    .shell-status-bar .row:first-child button:nth-of-type(2) {
-      display: none;
     }
   }
   @media (max-width: 520px) {
@@ -1381,22 +1425,6 @@
   @media (max-width: 520px) {
     .shell-card-head {
       padding: 13px 12px;
-    }
-  }
-  @media (max-width: 520px) {
-    .hu-breadcrumb .current {
-      display: none;
-    }
-  }
-  @media (max-width: 520px) {
-    .hu-breadcrumb > svg:nth-of-type(2) {
-      display: none;
-    }
-  }
-  @media (max-width: 520px) {
-    .shell-status-bar {
-      font-size: 12px;
-      padding: 0 8px;
     }
   }
   @media (max-width: 520px) {
@@ -1772,25 +1800,6 @@
   .shell-settings-content {
     inline-size: 100%;
     max-inline-size: none;
-  }
-  .shell-appearance {
-    container: appearance-settings / inline-size;
-    min-inline-size: 0;
-  }
-  .shell-theme-options {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: clamp(10px, 2cqi, 16px);
-  }
-  @container appearance-settings (min-width: 30rem) {
-    .shell-theme-options {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @container appearance-settings (min-width: 64rem) {
-    .shell-theme-options {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
   }
   .shell-about-hero {
     padding: 35px;
@@ -2233,9 +2242,6 @@
     margin-top: 7px;
     color: var(--muted);
   }
-  .shell-status-bar {
-    font-variant-numeric: tabular-nums;
-  }
   .shell-system-layout .hu-resource-pane {
     width: 244px;
     flex: 0 0 244px;
@@ -2263,16 +2269,6 @@
       flex-basis: 198px;
     }
   }
-  @media (max-width: 780px) {
-    .shell-status-bar {
-      font-size: 12px;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-status-local {
-      display: none;
-    }
-  }
   .shell-source-full-url {
     display: block;
     font-size: var(--fs-meta);
@@ -2288,45 +2284,6 @@
   .shell-nav-module-description {
     font-size: var(--fs-meta);
     line-height: 1.65;
-  }
-  .hu-breadcrumb {
-    font-size: 12px;
-    line-height: 20px;
-    min-width: 0;
-    gap: 9px;
-  }
-  .hu-breadcrumb > span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .hu-breadcrumb-bar > .row {
-    flex-shrink: 0;
-    gap: 4px;
-  }
-  .shell-quiet-button {
-    font-size: 12px;
-    min-height: 28px;
-    color: var(--muted);
-  }
-  .shell-status-bar {
-    height: 26px;
-    min-height: 26px;
-    font-size: 12px;
-    line-height: 18px;
-    background: var(--sidebar);
-  }
-  @media (any-pointer: coarse) {
-    .shell-status-bar {
-      height: auto;
-      padding-block: calc(var(--focus-width) + 2px);
-    }
-  }
-  .shell-status-local {
-    font-size: 12px;
-  }
-  .shell-status-bar .row {
-    min-width: 0;
-    gap: 12px;
   }
   .hu-main-shell,
   .shell-main-body {
@@ -2444,35 +2401,10 @@
       align-items: start;
     }
   }
-  @media (max-width: 1080px) {
-    .shell-status-bar {
-      gap: 12px;
-    }
-  }
   @media (max-width: 900px) {
     .shell-system-layout .hu-resource-pane {
       width: 196px;
       flex-basis: 196px;
-    }
-  }
-  @media (max-width: 780px) {
-    .hu-breadcrumb {
-      gap: 7px;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-status-bar {
-      font-size: 12px;
-      padding-inline: 10px;
-      overflow-x: auto;
-      overflow-y: hidden;
-      scrollbar-width: none;
-    }
-  }
-  @media (max-width: 780px) {
-    .shell-status-bar > .row {
-      flex-shrink: 0;
-      gap: 10px;
     }
   }
   @media (max-width: 560px) {
@@ -2522,31 +2454,8 @@
       transform: scale(1);
     }
   }
-  @media (pointer: coarse) {
-    .rail [data-shell-rail-item] {
-      min-inline-size: var(--control-hit-size, 44px);
-      min-block-size: var(--control-hit-size, 44px);
-    }
-    .rail [data-shell-rail-item][aria-current="page"]::before {
-      inset-inline-start: -5px;
-    }
-    .shell-window-titlebar-content {
-      min-block-size: max(var(--shell-title-height), var(--control-hit-size, 44px));
-      gap: 12px;
-    }
-    .shell-window-titlebar-controls {
-      gap: 12px;
-    }
-  }
   .shell-gateway-meta label.row select {
     width: auto;
-  }
-  .rail,
-  .hu-rail-bottom {
-    overflow-x: hidden;
-  }
-  .hu-rail-bottom {
-    scrollbar-width: none; /* 原型 .rail-bottom { overflow-y:auto } 会让横向也变成 auto，在齿轮下方出现 ‹▬› 滚动条 */
   }
   .shell-plugin-mini-icon > svg {
     width: 17px;
@@ -2639,72 +2548,6 @@
   }
 
   /* 外观页的主题预览卡：局部套用 data-theme / data-mode，只使用主题 token */
-  .shell-theme-mini {
-    display: grid;
-    grid-template-columns: 28% 1fr;
-    height: 92px;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-ui);
-  }
-  .shell-theme-mini-side {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 8px;
-    background: var(--sidebar);
-  }
-  .shell-theme-mini-side i {
-    height: 6px;
-    border-radius: 3px;
-    background: var(--line-strong);
-  }
-  .shell-theme-mini-side i:first-child {
-    background: var(--accent);
-  }
-  .shell-theme-mini-main {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px;
-  }
-  .shell-theme-mini-main strong {
-    font-family: var(--font-display);
-    font-weight: var(--title-weight);
-    letter-spacing: var(--title-tracking);
-    font-size: 14px;
-  }
-  .shell-theme-mini-main span {
-    height: 5px;
-    border-radius: 3px;
-    background: var(--muted-bg);
-  }
-  .shell-theme-mini-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: auto;
-  }
-  .shell-theme-mini-row b {
-    padding: 2px 8px;
-    border-radius: var(--radius-button-primary);
-    background: var(--accent-strong);
-    color: var(--accent-fg);
-    font-size: 10px;
-    font-weight: var(--strong-weight);
-  }
-  .shell-theme-mini-row em {
-    padding: 2px 6px;
-    border-radius: var(--radius-badge);
-    background: var(--tag-1-bg);
-    color: var(--tag-1-text);
-    font-family: var(--font-label);
-    font-size: 10px;
-    font-style: normal;
-  }
   .shell-tour {
     position: relative;
     min-width: 0;
@@ -2767,9 +2610,6 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-  }
-  .shell-vault-launch-tour {
-    align-self: center;
   }
 }
 @layer components {

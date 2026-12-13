@@ -46,7 +46,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     await filesTab.click();
     await expect(module.getByRole("complementary", { name: "工作区文件", exact: true })).toBeHidden();
     const cdp = await page.context().newCDPSession(page);
-    for (const width of [320, 390, 819]) {
+    for (const width of [320, 390, 819, 820]) {
       await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false });
       const trigger = module.getByRole("button", { name: "会话导航", exact: true });
       const drawer = page.getByTestId("homecli-sidebar-drawer");
@@ -56,7 +56,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
       await expect(focusedCurrent).toHaveAttribute("aria-current", "true");
       if (width === 320) await page.keyboard.press("Escape");
       if (width === 390) await drawer.getByRole("button", { name: "关闭会话导航" }).click();
-      if (width === 819) {
+      if (width >= 819) {
         await expect.poll(async () => (await drawer.boundingBox())!.x).toBeCloseTo(0, 0);
         const { x, y, width: drawerWidth, height } = (await drawer.boundingBox())!;
         const right = x + drawerWidth;
@@ -83,7 +83,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     }
     await module.getByRole("button", { name: "会话导航", exact: true }).click();
     await expect(page.getByTestId("homecli-sidebar-drawer")).toBeVisible();
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 820, height: 760, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 821, height: 760, deviceScaleFactor: 1, mobile: false });
     await expect(page.getByTestId("homecli-sidebar-drawer")).toHaveCount(0);
     await expect(module.getByRole("complementary", { name: "Home CLI 导航" })).toBeVisible();
     await expect(terminal).toHaveAttribute("data-t3-continuity", "original");
@@ -152,7 +152,7 @@ test("T3 SSH 同排工具、主机概览和左右断点导航", async () => {
         element.dataset["t3Continuity"] = "original";
       });
       const cdp = await page.context().newCDPSession(page);
-      for (const width of [320, 390, 819]) {
+      for (const width of [320, 390, 819, 820]) {
         await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false });
         const trigger = module.getByRole("button", { name: "主机目录", exact: true });
         const drawer = module.getByTestId("ssh-sidebar-drawer");
@@ -164,7 +164,7 @@ test("T3 SSH 同排工具、主机概览和左右断点导航", async () => {
         await expect(trigger).toBeFocused();
         await expect(terminal).toHaveAttribute("data-t3-continuity", "original");
       }
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width: 820, height: 760, deviceScaleFactor: 1, mobile: false });
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width: 821, height: 760, deviceScaleFactor: 1, mobile: false });
       await expect(module.getByTestId("ssh-sidebar-drawer")).toHaveCount(0);
       await expect(module.getByRole("complementary", { name: "远程连接" })).toBeVisible();
       await expect(terminal).toHaveAttribute("data-state", "open");
