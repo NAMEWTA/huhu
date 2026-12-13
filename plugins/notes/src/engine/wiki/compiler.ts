@@ -444,7 +444,8 @@ export class WikiCompiler {
         ...(!complete && { reason: "source_unreachable" as const }),
       };
       const summary = update(complete ? "success" : "partial", complete ? undefined : "COVERAGE_INCOMPLETE");
-      const drafts = this.store.drafts(collectionId, rootPath, result.facts, result.questions, result.order, scope, pagesBefore);
+      const drafts = this.store.drafts(view, collectionId, rootPath, result.facts, result.questions, result.order, scope, pagesBefore);
+      const generatedAt = now();
       const pages = drafts.map((draft) => {
         const prior = pagesBefore.get(pageId(collectionId, draft.key));
         const allBefore = prior?.category === "index" ? [...pagesBefore.values()] : prior ? [prior] : [];
@@ -461,7 +462,7 @@ export class WikiCompiler {
           {
             inputManifestHash: signature,
             coverage: summary.coverage,
-            generatedAt: checkedAt,
+            generatedAt,
           },
           prior,
           { bindings: [...bindings.values()], deletionEpoch: previous?.deletionEpoch ?? deletionEpoch },

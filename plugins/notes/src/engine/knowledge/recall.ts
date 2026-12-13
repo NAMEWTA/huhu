@@ -649,25 +649,29 @@ export class KnowledgeRecall {
             return { item, content: row.statement };
           })()
         : ref.kind === "wiki"
-          ? this.wiki.read(ctx, view, ref, input.freshness)
+          ? this.wiki.read(ctx, view, ref, input.freshness, input.section)
           : ref.kind === "evidence"
             ? ((await this.wiki.evidence(ctx, view, ref)) ?? this.raw(ctx, view, ref))
             : this.raw(ctx, view, ref);
     ctx.assertCapabilityCurrent?.();
     const budget = this.budget(ctx, input.budget);
-    const { item } = value;
-    const content = input.section ? readMarkdownSection(value.content, input.section) : value.content;
-    const key = [item.ref, input.section ?? null];
+    const content = input.section && ref.kind !== "wiki" ? readMarkdownSection(value.content, input.section) : value.content;
+    const key = [value.item.ref, input.section ?? null];
     const offset = this.offset(ctx, view, key, input.cursor);
+    const project = "project" in value ? value.project : undefined;
     const eligible = safeKnowledgeText(content);
     let end = offset;
     let upper = Math.min(content.length, offset + KNOWLEDGE_LIMITS.responseChars);
     while (eligible && end < upper) {
       const middle = Math.ceil((end + upper) / 2);
-      if (budget.available(JSON.stringify([item, content.slice(offset, middle)]))) end = middle;
+      const candidate = project?.(offset, middle).item ?? value.item;
+      if (budget.available(JSON.stringify([candidate, content.slice(offset, middle)]))) end = middle;
       else upper = middle - 1;
     }
     if (end > offset && /[\ud800-\udbff]/u.test(content[end - 1]!)) end--;
+    const page = project?.(offset, end);
+    const item = page?.item ?? value.item;
+    end = page?.end ?? end;
     const part = end > offset ? content.slice(offset, end) : undefined;
     if (!budget.accept(JSON.stringify([item, part]))) throw errors.invalidInput("本次可读预算不足");
     const truncated = !eligible || end < content.length;

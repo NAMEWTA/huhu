@@ -2,7 +2,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path/posix";
 import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeCollectionVersion, KnowledgeHash, KnowledgeId, KnowledgeRef, KnowledgeScope, encodeKnowledgeRef, errors, type KnowledgeSource } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
-import { parseFrontmatter, patchFrontmatter, type OpStep } from "@huhu/vault";
+import { parseFrontmatter, patchFrontmatter, versionOf, type OpStep } from "@huhu/vault";
 import { z } from "zod";
 import { knowledgeAccessResourceStep } from "../knowledge/access.js";
 import { collectionId, documentResource, type DocumentEdit } from "../knowledge/documents.js";
@@ -90,6 +90,7 @@ export type WikiPublication = z.infer<typeof wikiPublication>;
 type Write = Extract<OpStep, { action: "write" }>;
 type PageDraft = Pick<WikiPage, "key" | "title" | "category" | "facts" | "questions" | "links"> & { generated: string };
 export const pageRef = (row: WikiPage) => encodeKnowledgeRef({ kind: "wiki", id: row.id, revision: row.revision });
+export const currentPicture = <T>(entries: T[]) => entries.slice(0, 5);
 
 function scopeKey(scope: KnowledgeScope) {
   return JSON.stringify(Object.entries(scope).sort(([left], [right]) => left.localeCompare(right)));
@@ -162,6 +163,19 @@ export function archivedPages(view: KnowledgeSnapshot) {
 
 export function pageId(collection: string, key: string) {
   return "wiki-" + hashKnowledgeBytes(JSON.stringify([collection, key])).slice(0, 40);
+}
+
+function navigation(pages: Pick<WikiPage, "id" | "category" | "path" | "title">[]) {
+  const nav = Object.keys(PAGE_TYPES)
+    .map((kind) => {
+      const lines = pages.filter((page) => page.category === kind).map((page) => `- [[${page.path}|${markdownText(page.title).replaceAll("|", "｜")}]]`);
+      return lines.length ? `## ${kind}\n\n${lines.join("\n")}` : "";
+    })
+    .filter(Boolean);
+  return {
+    links: pages.map((page) => page.id),
+    generated: `## 从哪里开始\n\n先阅读主题目录，再打开结论所引的准确来源修订。\n\n${nav.join("\n\n")}`,
+  };
 }
 
 export class WikiStore {
@@ -316,8 +330,13 @@ export class WikiStore {
     this.api.events.publish("entity.changed", { kind: "wiki-build", id: collection, op: "updated" });
   }
 
-  drafts(collection: string, rootPath: string, facts: WikiFact[], questions: WikiQuestion[], order: string[], scope: KnowledgeScope, prior?: ReadonlyMap<string, WikiPage>): PageDraft[] {
-    const result: PageDraft[] = [];
+  drafts(view: KnowledgeSnapshot, collection: string, rootPath: string, facts: WikiFact[], questions: WikiQuestion[], order: string[], scope: KnowledgeScope, prior: ReadonlyMap<string, WikiPage>): PageDraft[] {
+    // External deletion retires the pointer but keeps the withdrawn resource, even on a full rebuild.
+    const deleted = (key: string) => {
+      const id = pageId(collection, key);
+      return !prior.has(id) && documentResource(view, id)?.state === "withdrawn";
+    };
+    const result: (PageDraft & { category: keyof typeof PAGE_TYPES })[] = [];
     const groups = new Map<string, Map<string, WikiFact[]>>();
     const byTopic = new Map<string, WikiQuestion[]>();
     for (const question of questions) {
@@ -335,6 +354,7 @@ export class WikiStore {
     }
     for (const key of order) {
       for (const [group, entries] of groups.get(key) ?? []) {
+        if (deleted(group)) continue;
         const first = entries[0]!;
         const examples = entries.map((item) => {
           const times = item.validFrom || item.validTo ? `（${item.validFrom ?? "起点未知"} 至 ${item.validTo ?? "有效"}）` : "";
@@ -349,28 +369,18 @@ export class WikiStore {
           facts: entries,
           questions: related,
           links: [],
-          generated: `## Current picture\n\n${examples.slice(0, 5).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
+          generated: `## Current picture\n\n${currentPicture(examples).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
         });
       }
     }
-    if (questions.length) {
+    if (questions.length && !deleted("questions")) {
       result.push({ key: "questions", title: "未解问题", category: "open-question", facts: [], questions, links: [], generated: `## 未解问题\n\n${questions.map((item) => `- ${markdownText(item.question)}（${item.state}）`).join("\n")}` });
     }
-    const links = result.map((item) => pageId(collection, item.key));
-    const nav = Object.entries(PAGE_TYPES)
-      .map(([kind, directory]) => {
-        const lines = result
-          .filter((page) => page.category === kind)
-          .map((page) => {
-            const id = pageId(collection, page.key);
-            const previous = prior?.get(id);
-            const location = previous?.path ?? `${rootPath}/${directory}/${id}.md`;
-            return `- [[${location}|${markdownText(previous?.title ?? page.title).replaceAll("|", "｜")}]]`;
-          });
-        return lines.length ? `## ${kind}\n\n${lines.join("\n")}` : "";
-      })
-      .filter(Boolean);
-    result.unshift(
+    const entries = result.map(({ key, category, title }) => {
+      const id = pageId(collection, key);
+      return prior.get(id) ?? { id, category, title, path: `${rootPath}/${PAGE_TYPES[category]}/${id}.md` };
+    });
+    const guides: PageDraft[] = [
       { key: "schema", title: "Wiki 页面规范", category: "schema", facts: [], questions: [], links: [], generated: wikiSchema },
       { key: "usage", title: "Wiki 阅读指南", category: "usage", facts: [], questions: [], links: [], generated: wikiUsage },
       {
@@ -379,11 +389,10 @@ export class WikiStore {
         category: "index",
         facts: [],
         questions: [],
-        links,
-        generated: `## 从哪里开始\n\n先阅读主题目录，再打开结论所引的准确来源修订。\n\n${nav.join("\n\n")}`,
+        ...navigation(entries),
       },
-    );
-    return result;
+    ];
+    return [...guides.filter(({ key }) => !deleted(key)), ...result];
   }
 
   prepare(
@@ -485,6 +494,38 @@ export class WikiStore {
     return wikiPageSteps(view, page);
   }
 
+  private pruneIndex(view: KnowledgeSnapshot, build: WikiPublication, indexId: string, removed: string) {
+    const index = this.page(view, indexId);
+    if (!index || index.override) return;
+    if (!index.links.includes(removed)) return [];
+    const resource = documentResource(view, indexId);
+    if (!resource?.wiki) return;
+    const remaining: WikiPage[] = [];
+    for (const id of index.links) {
+      if (id === removed) continue;
+      const page = this.page(view, id);
+      if (!page || !build.pageIds.includes(id)) return;
+      remaining.push(page);
+    }
+    const next = this.prepare(
+      { ...index, ...navigation(remaining) },
+      path.dirname(index.path),
+      build.collection,
+      build.scope,
+      { inputManifestHash: index.inputManifestHash, coverage: index.coverage, generatedAt: new Date().toISOString() },
+      index,
+      { bindings: resource.wiki.sources, deletionEpoch: resource.wiki.deletionEpoch },
+      "移除已删除页面的链接",
+      view,
+    );
+    if (next.version !== versionOf(Buffer.from(index.retained))) return;
+    return [
+      ...next.steps,
+      ...wikiPageSteps(view, next.page),
+      knowledgeAccessResourceStep({ ...resource, revision: next.page.revision, contentHash: next.page.renderedHash }, view),
+    ];
+  }
+
   private async publishEdit(edit: DocumentEdit) {
     const { view, resource, path, text, expectedVersion } = edit;
     const old = readWikiRevision(view, resource.id, resource.revision);
@@ -493,6 +534,7 @@ export class WikiStore {
     const fingerprint = hashKnowledgeBytes(JSON.stringify([old.id, old.revision, path, contentHash]));
     const revision = "r-" + fingerprint.slice(0, 24);
     const writes: Write[] = [];
+    const removes: string[] = [];
     const fence = () => {
       edit.beforeCommit?.();
       if (text === null) return;
@@ -524,14 +566,39 @@ export class WikiStore {
       });
       writes.push(...wikiPageSteps(view, page));
       if (expectedVersion !== undefined) writes.push({ action: "write", path, bytes: Buffer.from(text), expectedVersion });
+    } else {
+      removes.push(PREFIX.pages + old.id + ".json");
+      const collection = old.collection.collectionId;
+      const rel = PREFIX.builds + collection + ".json";
+      const publication = readKnowledgeRecord(view, rel, wikiPublication);
+      if (publication?.data.pageIds.includes(old.id)) {
+        const build = publication.data;
+        const retired = new Set([old.id]);
+        const indexId = pageId(collection, "index");
+        if (old.id !== indexId && build.pageIds.includes(indexId)) {
+          const steps = this.pruneIndex(view, build, indexId, old.id);
+          if (steps) writes.push(...steps);
+          // Keep a concurrent index draft intact and out of circulation until the next compilation.
+          else retired.add(indexId);
+        }
+        writes.push(knowledgeRecordStep(rel, {
+          ...build,
+          inputFingerprint: fingerprint,
+          pageIds: build.pageIds.filter((id) => !retired.has(id)),
+          checks: build.checks.filter(({ pageId }) => !retired.has(pageId)),
+        }, publication.version));
+      }
     }
     writes.push(knowledgeAccessResourceStep({
       ...resource, path, revision,
       ...(contentHash === null ? { state: "withdrawn" as const, purposes: [] } : { contentHash }),
     }, view));
     await this.catalog.writer.commit({
-      expectedCommitSeq: view.commitSeq, intentKey: "wiki-edit:" + fingerprint, fingerprint, writes, fence,
+      expectedCommitSeq: view.commitSeq, intentKey: "wiki-edit:" + fingerprint, fingerprint, writes, removes, fence,
       observed: expectedVersion !== undefined ? [] : [{ path, contentHash }, ...(old.path === path ? [] : [{ path: old.path, contentHash: null }])],
     });
+    for (const write of writes) {
+      if (write.path !== path && !write.path.startsWith(KNOWLEDGE_DIR + "/")) this.api.events.publish("vault.fileChanged", { path: write.path, change: "modified" });
+    }
   }
 }

@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { decodeKnowledgeRef, type CapabilityResult, type KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { WikiFrontmatterSchema, decodeKnowledgeRef, type CapabilityResult, type KnowledgeCapabilityOutput, type KnowledgeScope } from "@huhu/contracts";
+import { parseFrontmatter } from "@huhu/vault";
 import { expect, test } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
@@ -41,6 +42,7 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
     provider,
     invoke,
     call,
+    web: (capability: string, input: object) => engine.dispatcher.call("web:fixture", { capability, input, requestId: randomUUID() }),
     waitForCleanup: (cleanupId: string) =>
       expect.poll(async () => (await call<KnowledgeCapabilityOutput<"memory.cleanup.read">>("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 }).not.toContainEqual(expect.objectContaining({ state: "pending" })),
     write: (rel: string, content: string) => {
@@ -48,13 +50,14 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, content);
     },
-    register: (rel: string, allowed = permissions) =>
+    register: (rel: string, allowed = permissions, scope?: KnowledgeScope) =>
       call<Configure>(
         "knowledge.sources.configure",
         {
           registration: { kind: "vault", path: rel },
           expectedRevision: "r0",
           permissions: allowed,
+          ...(scope && { scope }),
         },
         randomUUID(),
       ),
@@ -177,6 +180,158 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     await f.close();
   }
 }, 50_000);
+
+test("external Wiki deletion retires A and its link while authorized readers can follow B through recompilation", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-delete-"));
+  const f = await fixture(dir.path);
+  try {
+    const scope = { scopeId: "scope-wikidelete" };
+    await f.call("knowledge.policy.update", { expectedRevision: "r0", grants: [{ subject: "web:fixture", scope, purposes: ["recall", "evidence"] }] });
+    const resources = { "knowledge.scopes": [scope.scopeId] };
+    const { revision, catalogRevision } = await f.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
+    await f.call("gateway.policy.update", { resources, expectedRevision: revision, catalogRevision });
+    f.write("A.md", "铜湾目前开放。\n");
+    f.write("B.md", "南港目前开放。\n");
+    await f.register("A.md", permissions, scope);
+    const source = await f.register("B.md", permissions, scope);
+    await f.configure();
+    const compile = async (mode: "incremental" | "rebuild") => {
+      const { occurrenceId } = await f.compile({ scope, mode });
+      await expect.poll(() => f.call<Status>("wiki.status", { scope }), { timeout: 12_000 }).toMatchObject({
+        latestAttempt: { occurrenceId, state: "success", manifest: { expected: 2, processed: 2 } },
+      });
+    };
+    await compile("incremental");
+    const pages = async () => (await f.call<WikiPages>("wiki.pages", { scope })).pages;
+    const initial = await pages();
+    const a = initial.find(({ title }) => title === "铜湾")!;
+    const b = initial.find(({ title }) => title === "南港")!;
+    const index = initial.find(({ category }) => category === "index")!;
+    const directory = () => readFileSync(path.join(f.vault, index.path), "utf8");
+    const search = () => f.web("knowledge.search", { scope, view: "wiki", query: "南港" });
+    expect(directory()).toContain(a.path);
+    expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: b.ref }] } });
+    rmSync(path.join(f.vault, a.path));
+    await expect.poll(directory, { timeout: 10_000 }).not.toContain(a.path);
+    expect(directory()).toContain(b.path);
+    expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: b.ref }] } });
+    expect(await f.invoke("knowledge.read", { ref: index.ref, freshness: "allow_stale" })).toMatchObject({ ok: false });
+
+    const prior = await f.call<{ version: string }>("notes.read", { path: "B.md" });
+    await f.call("notes.save", { path: "B.md", expectedVersion: prior.version, text: "南港改为夜间开放。\n" });
+    await f.call("knowledge.sources.configure", { sourceId: source.sourceId, expectedRevision: source.configurationRevision, permissions }, randomUUID());
+    for (const mode of ["incremental", "rebuild"] as const) {
+      await compile(mode);
+      const active = await pages();
+      const updated = active.find(({ id }) => id === b.id)!;
+      expect(updated.ref).not.toBe(b.ref);
+      expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: updated.ref }] } });
+      expect(await f.web("knowledge.read", { ref: updated.ref })).toMatchObject({ ok: true, data: { content: expect.stringContaining("南港改为夜间开放。") } });
+      expect(active.some(({ id }) => id === a.id)).toBe(false);
+      expect(existsSync(path.join(f.vault, a.path))).toBe(false);
+      expect(directory()).not.toContain(a.path);
+      expect(directory()).toContain(updated.path);
+      expect(await f.invoke("knowledge.read", { ref: a.ref, freshness: "allow_stale" })).toMatchObject({ ok: false });
+    }
+  } finally {
+    await f.close();
+  }
+}, 45_000);
+
+test("Wiki knownAt selects the accepted revision before and at a manual edit", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-known-"));
+  const f = await fixture(dir.path);
+  try {
+    f.write("A.md", "铜湾目前开放。\n");
+    await f.register("A.md");
+    await f.configure();
+    const { occurrenceId } = await f.compile();
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId, state: "success" } });
+    const first = (await f.pages()).find(({ title }) => title === "铜湾")!;
+    const file = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
+    const term = "manualrevisioncanary";
+    await f.call("notes.save", { path: first.path, expectedVersion: file.version, text: file.text + "\n" + term + "\n" });
+    const history = await f.call<KnowledgeCapabilityOutput<"wiki.history">>("wiki.history", { pageId: first.id });
+    const edit = history[0]!;
+    const before = new Date(Date.parse(edit.at) - 1).toISOString();
+    expect(before > first.generatedAt).toBe(true);
+    const search = (query: string, knownAt: string) => f.call<Search>("knowledge.search", { view: "wiki", query, knownAt });
+    expect(await search(term, before)).toMatchObject({ hits: [] });
+    const prior = await search("铜湾", before);
+    expect(prior.hits).toMatchObject([{ ref: first.ref, time: { recordedAt: first.generatedAt }, freshness: { state: "stale" } }]);
+    expect(prior.hits[0]!.snippet).not.toContain(term);
+    expect(await f.invoke("knowledge.read", { ref: first.ref })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    const old = await f.call<Read>("knowledge.read", { ref: first.ref, freshness: "allow_stale", section: "人工记录" });
+    expect(old.content).not.toContain(term);
+    expect(await search(term, edit.at)).toMatchObject({ hits: [{ ref: edit.ref, time: { recordedAt: edit.at }, sourceRefs: [] }] });
+    expect(await f.call<Read>("knowledge.read", { ref: edit.ref, section: "人工记录" })).toMatchObject({ content: expect.stringContaining(term), time: { recordedAt: edit.at } });
+    expect(await search("铜湾", new Date(Date.parse(first.generatedAt) - 1).toISOString())).toMatchObject({ hits: [], coverage: { state: "partial", gaps: [expect.anything()] } });
+  } finally {
+    await f.close();
+  }
+}, 25_000);
+
+test("Wiki evidence follows complete generated lines in each section and cursor page", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-lines-"));
+  const f = await fixture(dir.path);
+  try {
+    for (let i = 0; i < 6; i++) {
+      const rel = `fact-${i}.md`;
+      f.write(rel, `铜湾第 ${i} 项独立记录。\n` + (i === 0 ? "待核\n" : ""));
+      await f.register(rel);
+    }
+    await f.configure();
+    const { occurrenceId } = await f.compile();
+    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId, state: "success" } });
+    const topic = async () => (await f.pages()).find(({ title }) => title === "铜湾")!;
+    const first = await topic();
+    const file = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
+    const { wiki } = WikiFrontmatterSchema.parse(parseFrontmatter(file.text).data);
+    expect(first.sourceRefs).toHaveLength(6);
+    expect(wiki.claimIds).toHaveLength(6);
+    expect(wiki.rootEvidenceIds).toHaveLength(6);
+    const check = (part: Read, from: number, to: number) => {
+      const refs = first.sourceRefs.slice(from, to);
+      expect(part.sourceRefs).toEqual(refs);
+      expect(part.claimIds).toEqual(wiki.claimIds!.slice(from, to));
+      expect(part.rootEvidenceIds).toEqual(wiki.rootEvidenceIds!.slice(from, to));
+      expect(part.evidence).toEqual(refs.map((ref) => ({ ref, relation: "supports" })));
+      expect(part.trust.independentRoots).toBe(refs.length);
+      expect(part.evidenceStatus).toBe(refs.length ? "verified" : "none");
+    };
+    const picture = await f.call<Read>("knowledge.read", { ref: first.ref, section: "Current picture" });
+    expect(picture.truncated).toBe(false);
+    check(picture, 0, 5);
+    expect(picture.content).not.toContain(first.sourceRefs[5]);
+    check(await f.call<Read>("knowledge.read", { ref: first.ref, section: "相关问题" }), 0, 0);
+    await f.call("notes.save", { path: first.path, expectedVersion: file.version, text: file.text + `\n人工摘录 [原句](${first.sourceRefs[5]})\n` });
+    const { ref } = await topic();
+    expect(ref).not.toBe(first.ref);
+    check(await f.call<Read>("knowledge.read", { ref, section: "人工记录" }), 0, 0);
+    check(await f.call<Read>("knowledge.read", { ref, section: "Current picture" }), 0, 5);
+    const entire = await f.call<Read>("knowledge.read", { ref, section: "关键结论" });
+    expect(entire.truncated).toBe(false);
+    check(entire, 0, 6);
+    let offset = 0;
+    let content = "";
+    let cursor: string | undefined;
+    do {
+      const part = await f.call<Read>("knowledge.read", { ref, section: "关键结论", budget: { maxBytes: 2600 }, cursor });
+      const refs = first.sourceRefs.filter((source) => part.content?.includes(source));
+      expect(refs.length).toBeGreaterThan(0);
+      expect(refs.length).toBeLessThan(6);
+      check(part, offset, offset + refs.length);
+      offset += refs.length;
+      content += part.content;
+      cursor = part.nextCursor;
+      expect(part.truncated).toBe(!!cursor);
+    } while (cursor);
+    expect(offset).toBe(6);
+    expect(content).toBe(entire.content);
+  } finally {
+    await f.close();
+  }
+}, 30_000);
 
 test("isolates failed and concurrent builds, preserves authored content, and reports three-way overrides", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-fences-"));

@@ -12,16 +12,18 @@ import {
 } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { parseFrontmatter } from "@huhu/vault";
+import { knownAt, validAt } from "../knowledge/bitemporal.js";
 import { readKnowledgeRecord } from "../knowledge/catalog.js";
 import { documentFields, evidenceLines } from "../knowledge/documents.js";
 import { safeKnowledgeText, scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
+import { markdownHeadings, readMarkdownSection } from "../knowledge/read-section.js";
 import type { SearchDocument } from "../knowledge/search.js";
 import { generatedBlocks, type WikiPages } from "../../shared/wiki.js";
 import { deniesFragment, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { evidenceRef } from "./pipeline.js";
-import { evidenceAuthority, pageRef, PREFIX, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
+import { currentPicture, evidenceAuthority, pageRef, PREFIX, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
 
 const absent = () => errors.notFound("资料不存在或不可访问");
 const missing = { state: "missing", checkedAt: null, manifestRevision: null, processedThrough: null, reason: "never_built" } as const;
@@ -29,6 +31,7 @@ const unknown = { state: "unknown", reason: "no_manifest", gaps: [] } as const;
 type Freshness = KnowledgeReadItem["freshness"];
 type Selector = KnowledgeCapabilityInput<"wiki.status">;
 type Target = Omit<KnowledgeRefParts, "revision"> & { revision?: string | undefined };
+const historical = (state: Freshness): Freshness => ({ ...state, state: "stale", reason: "source_changed" });
 
 export class WikiReader {
   constructor(readonly store: WikiStore) {}
@@ -48,7 +51,8 @@ export class WikiReader {
       !this.visibleScope(ctx, page.scope) ||
       build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0) ||
       (page.authoredEpoch !== undefined && page.authoredEpoch !== (view.publication?.deletionEpoch ?? 0)) ||
-      !build.pageIds.includes(page.id)
+      !build.pageIds.includes(page.id) ||
+      page.links.some((id) => !build.pageIds.includes(id))
     )
       return false;
     const gate = ctx.currentKnowledge?.();
@@ -179,15 +183,29 @@ export class WikiReader {
       freshness,
       coverage: page.coverage,
       trust: { origin: "system", status: "active", epistemic: facts.some(({ check }) => check === "disputed") ? "disputed" : "observed", confirmed: false, independentRoots: rootEvidenceIds.length },
-      time: { validFrom: null, validTo: null, recordedAt: page.generatedAt },
+      time: { validFrom: null, validTo: null, recordedAt: page.history.at(-1)!.at },
       applicability: { scope: page.scope },
     };
+  }
+
+  private priorRevision(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication, current: WikiPage, revision: string) {
+    let row: WikiPage | undefined;
+    try {
+      row = this.store.revision(view, current.id, revision);
+    } catch {
+      // An absent or damaged archive cannot be replaced by the current Markdown.
+      return;
+    }
+    if (!row || row.history.at(-1)?.revision !== revision || row.override || !this.visible(ctx, view, row, build)) return;
+    if (ctx.caller !== "desktop" && row.authoredScope?.some(({ id }) => !ctx.currentKnowledge?.().allowId(id, "recall"))) return;
+    return row;
   }
 
   search(ctx: CapabilityContext, view: KnowledgeSnapshot, input: KnowledgeCapabilityInput<"knowledge.search">, deadline: number) {
     const documents: SearchDocument[] = [];
     let freshness: Freshness = missing;
     let coverage = unknownCoverage();
+    let historyGap = false;
     let scope: KnowledgeScope | undefined;
     const collectionId = input.collectionId === "vault" ? this.store.collectionId(input.scope ?? {}) : input.collectionId;
     for (const build of this.store.builds(view)) {
@@ -201,25 +219,38 @@ export class WikiReader {
       }
       if (checked.state !== "current" && input.freshness !== "allow_stale") continue;
       for (const id of build.pageIds) {
-        const page = this.store.page(view, id);
-        if (!page || page.override || !this.visible(ctx, view, page, build) || ["index", "schema", "usage"].includes(page.category)) continue;
-        const selected = page.facts.filter((fact) => !input.validAt || ((!fact.validFrom || fact.validFrom <= input.validAt) && (!fact.validTo || fact.validTo > input.validAt)));
-        if ((input.knownAt && page.generatedAt > input.knownAt) || (input.validAt && !selected.length)) continue;
+        const current = this.store.page(view, id);
+        if (!current || current.override || !this.visible(ctx, view, current, build) || ["index", "schema", "usage"].includes(current.category)) continue;
+        let page = current;
+        const instant = input.knownAt;
+        if (instant) {
+          const entry = current.history.findLast(({ at }) => knownAt({ recordedAt: at }, instant));
+          const row = entry && (entry.revision === current.revision ? current : this.priorRevision(ctx, view, build, current, entry.revision));
+          if (!row) {
+            historyGap = true;
+            continue;
+          }
+          page = row;
+        }
+        const effective = input.validAt;
+        const selected = effective ? page.facts.filter((fact) => validAt(fact, effective)) : page.facts;
+        if (effective && !selected.length) continue;
         const fields = documentFields(page.retained);
         const query = input.query.normalize("NFKC").toLowerCase();
         const matching = selected.filter(({ statement }) => statement.normalize("NFKC").toLowerCase().includes(query));
         const body = input.validAt ? selected.map(({ statement }) => statement).join("\n") : [fields.body, ...fields.links].join("\n");
         documents.push({
-          item: this.item(page, checked, input.query === "*" ? selected : matching),
+          item: this.item(page, page === current ? checked : historical(checked), input.query === "*" ? selected : matching),
           body,
           tags: [page.category, ...fields.aliases, ...fields.tags].join(" "),
         });
       }
     }
+    if (historyGap) coverage = { state: "partial", reason: "source_unreachable", gaps: [...(coverage.state === "complete" ? [] : coverage.gaps), { reason: "指定时点缺少可用的 Wiki 修订" }] };
     return { documents, scope, freshness, coverage, partial: false };
   }
 
-  read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale") {
+  read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale", section?: string) {
     const current = this.store.page(view, target.id);
     const build = current && this.store.build(view, current.collection.collectionId);
     if (!current || current.override || !build || !this.visible(ctx, view, current, build)) throw absent();
@@ -227,17 +258,32 @@ export class WikiReader {
     if (state.state !== "current" && requirement === "required") {
       throw new HuhuError("VERSION_CONFLICT", "Wiki 需要按当前语料重新核对", { details: { reason: "WIKI_STALE" } });
     }
-    const row = target.revision && target.revision !== current.revision ? this.store.revision(view, current.id, target.revision) : current;
-    if (!row || row.override || row.sourceIds.some((id) => !this.store.sourceAvailable(view, id, row.scope) || (ctx.caller !== "desktop" && !ctx.currentKnowledge?.().allowId(id)))) {
+    const row = target.revision && target.revision !== current.revision ? this.priorRevision(ctx, view, build, current, target.revision) : current;
+    if (!row) {
       throw new HuhuError("NOT_FOUND", "找不到指定的 Wiki 修订", { details: { reason: "REVISION_UNAVAILABLE" } });
     }
-    const freshness = row.revision === current.revision ? state : { ...state, state: "stale" as const, reason: "source_changed" as const };
+    const freshness = row === current ? state : historical(state);
     if (freshness.state !== "current" && requirement === "required") throw new HuhuError("VERSION_CONFLICT", "该修订已过期", { details: { reason: "WIKI_STALE" } });
-    const blocks = generatedBlocks(row.retained)!;
-    const manual = blocks.before.trim() || blocks.after.trim() !== "## 人工记录";
-    // A page-level answer with extra authored sections cannot claim their provenance.
-    const facts = manual ? [] : row.facts;
-    return { item: this.item(row, freshness, facts), content: row.retained, evidence: evidenceLines(row.retained, row.sourceRefs) };
+    const content = section ? readMarkdownSection(row.retained, section) : row.retained;
+    const { body } = parseFrontmatter(row.retained).doc;
+    const start = section ? markdownHeadings(row.retained).find(({ start }) => body.startsWith(content, start))!.start : body.length - row.retained.length;
+    // A quote can support several claims. Match the compiler's line order, including the repeated summary.
+    const occurrences = [...currentPicture(row.facts), ...row.facts];
+    const lines = evidenceLines(row.retained, row.sourceRefs).flatMap((line, index) => {
+      const fact = occurrences[index];
+      if (!fact || line.start < start || line.end > start + content.length || !fact.evidence.every((edge) => line.sourceRefs.includes(evidenceRef(edge)))) return [];
+      return [{ start: line.start - start, end: line.end - start, fact }];
+    });
+    const item = this.item(row, freshness, []);
+    return {
+      item,
+      content,
+      project: (offset: number, end: number) => {
+        const facts = new Set(lines.filter((line) => line.start >= offset && line.end <= end).map((line) => line.fact));
+        const split = lines.find((line) => line.start > offset && line.start < end && end < line.end);
+        return { item: facts.size ? this.item(row, freshness, [...facts]) : item, end: split?.start ?? end };
+      },
+    };
   }
 
   assertEvidence(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
