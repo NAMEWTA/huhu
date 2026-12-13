@@ -104,7 +104,7 @@ function invoke(dir, phase, scratch, profileDir) {
   const report = read(json);
   assert.deepEqual(report.errors, []);
   const specs = report.suites.flatMap((s) => s.specs);
-  const records = specs.flatMap((spec) => spec.tests.flatMap((t) => t.results.map((r) => ({ title: spec.title, status: r.status, errors: r.errors }))));
+  const records = specs.flatMap((spec) => spec.tests.flatMap((t) => t.results.map((r) => ({ title: spec.title, status: r.status, error: r.error, errors: r.errors }))));
   const failures = before ? prefixFailures(records) : [];
   if (!before)
     assert.deepEqual(

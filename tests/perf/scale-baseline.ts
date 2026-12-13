@@ -13,13 +13,13 @@ export const prefix = ["冷启动到工作台可交互", "打开 1 MiB Markdown"
 
 // A completed prefix can miss a timing budget. Keep measuring the subsequent
 // launch, but flag that pair and fail the run. Any other failure stops sampling.
-export function prefixFailures(results: { title: string; status: string; errors: { stack?: string }[] }[]) {
+export function prefixFailures(results: { title: string; status: string; error?: { stack?: string }; errors: unknown[] }[]) {
   assert.equal(results.length, prefix.length);
   const failures: string[] = [];
   for (const [index, result] of results.entries()) {
     assert(result.title.startsWith(prefix[index]!), `Unexpected prefix order: ${result.title}`);
     if (result.status === "passed" && !result.errors.length) continue;
-    const timingOnly = result.errors.length === 1 && /at atMost \(.*perf\.spec\.ts:/.test(result.errors[0]?.stack ?? "");
+    const timingOnly = result.errors.length === 1 && /at atMost \(.*perf\.spec\.ts:/.test(result.error?.stack ?? "");
     // Only document open and typing end at the budget assertion. The terminal still needs its exit check.
     assert((index === 1 || index === 2) && result.status === "failed" && timingOnly, `Incomplete prefix: ${result.title}`);
     failures.push(result.title);
