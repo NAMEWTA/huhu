@@ -1,8 +1,16 @@
 # Huhu 整体优化与迭代编排
 
-**当前接续点 · 2026-12-13**　用户已确认 [P7 全部原型](../2026-12-12-workbench-ui-ux/prototype-review.md#用户反馈与决定)。产品实施和本候选验证待开始。本轮审查基准为 `main@bb0e2d7c42b68cca6017396991c1762fffc2007b`。接手先读[差异与依据](review.md)，再按[联合计划](plan.md)取票。每次候选、确认范围或前置产物改变，在这里更新下一项和对应的原票链接。
+**当前接续点 · 2026-12-13 已启动**　开工时主检出干净，本地和远端仅有 `main@429675fd3cbb01436078e01055377609d304f8d3`。已核对 [P7 确认稿](../2026-12-12-workbench-ui-ux/prototype-review.md#用户反馈与决定) 63 份资源，指纹 `e4c2e1970ba2`。本地主检出首项修复为 `c7c9813e7f0bef78c4ffaa98d560f607449a9ef9`，未推送。尚未冻结产品候选，成员与组合票均未签收。
 
-**下一步**　启动 [Goal](goal.md#启动目标模式) 后，先保全[Web 1280 原失败](../2026-12-13-seven-integrated-verification/tasks/01-web.md)及[实包和 trace](../2026-12-13-seven-integrated-verification/tasks/02-traces.md)，在改变相关路径前按[性能 01](../2026-12-08-whole-system-performance/tasks/01-baseline-and-invariants.md)冻结受影响的对照。Wiki 01–03 可分别准备，工作台从 U01 公共控件开始，U02 外壳接续。所有成员以 P7 为界面基准。
+**已保全**　[Web 1280 首轮与四轮复跑](../2026-12-13-seven-integrated-verification/evidences/01-web.md)、[原实包、首次超时和重跑](../2026-12-13-seven-integrated-verification/evidences/02-traces.md)、[开工版本和依赖](../2026-12-08-whole-system-performance/evidences/01-baseline-and-invariants.md)。已重建桌面、Web 和 CLI。万篇原样严格测试 1/1 通过，树可用 4,236 ms。
+
+**进行中**　[Core 派发](../../../system/herdr-core/2026-12-13-alignment/topic.md)按[清单](../../../system/herdr-core/2026-12-13-alignment/manifest.tsv)接续。改前构建保存在开工原件的 build/prechange.tar。P01 在主检出增加万篇、混合负载和空回执测量。两个源码检出均从开工 SHA 分出，直接父分支均为 main。仓库根下 `.agents/dev/worktree/alignment-wiki` 的 `alignment/wiki` 承接 W01、02、03、05。`.agents/dev/worktree/alignment-ui` 的 `alignment/ui` 承接 U01 控件和提交图、U02 外壳、U09 工作区。[U01 读取与比较组件](../2026-12-12-workbench-ui-ux/evidences/01-controls.md)已交回，待接入和实测。[W01](../2026-12-12-markdown-wiki-memory/evidences/01-local-search.md) 和 [W02 源码](../2026-12-12-markdown-wiki-memory/evidences/02-distribution.md)已在 `eb7a359f0` 生成声明并提交，检索单测 22/22、3/3。W01 正跟进独立审查提出的遗忘索引风险。[W03 源码](../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md)已交回。
+
+**局部候选**　主树 `d812019323bda1e698de805c634aa1e31745e83e` 含 [P03 回执改动和数据](../2026-12-08-whole-system-performance/evidences/03-vault-watch-receipts.md)，需排查 8 MiB 反例。`.agents/dev/worktree/alignment-integration` 为 `alignment/integration@f31bb5925`，直接父分支 main，先作独立对照，后续推进到集成基线。当前四个检出已满。U01 在 `c0a57c74f`、W03 在 `cd83dd275`，均为子分支提交，未集成。独立审查见各票报告。
+
+**首轮实测**　SSH 工作区首次列表竞态已复现，修复后单测 52/52、桌面回归 1/1 通过。实包仍需复验。Web 1280 暗色收件缩窄慢帧 9.89%，未达标。旧轨迹复算完毕，94 对中 69 对有成本增加。万篇采样校正了 Markdown 转义预期，固定前序的编辑延迟为 16.3 ms，超预算须保留。V01 双主题选择诊断 1/1 通过，旧预选故障未复现。原始失败和条件跳过已按 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md) 回读。
+
+**下一步**　Lead 复核 P01 对照样本、跟进 V01 布局和 U01 图谱焦点。W03 处理删除、人工时间与分段证据的反例。候选改变后按影响重取等价基线。
 
 [启动 Goal](goal.md) · [用户请求](source/request.md) · [跨模块行为](spec.md) · [先后顺序与写入分工](plan.md) · [旧失败、跳过及最终验收](validation.md)
 
@@ -10,8 +18,8 @@
 
 | 代号 | 既有 Change | 交付给整批的结果 | 当前状态 |
 | --- | --- | --- | --- |
-| U | [工作台 UI/UX](../2026-12-12-workbench-ui-ux/plan.md) · [规格](../2026-12-12-workbench-ui-ux/spec.md) | 17 票。统一布局、输入、动效和返回。U17 对照确认范围，覆盖 J01–J20、M01–M05。 | P7 延续 23 组 276 个场景，沿用[D21 主题配色](../2026-12-12-workbench-ui-ux/decisions.md#d21-侧栏和按钮跟随主题)，更新[提交图、会话返回与档案目录](../2026-12-12-workbench-ui-ux/prototype/README.md#从四张反馈图开始)。全部已确认，产品待实施。 |
-| W | [Markdown Wiki 与记忆](../2026-12-12-markdown-wiki-memory/plan.md) · [规格](../2026-12-12-markdown-wiki-memory/spec.md) | 9 票。保留通用全文，撤向量，交付按授权读写、增量检索和定时归档。按 S8 A–H 验收。 | 01、02、03 无票据前置。运行时仍为现有实现。 |
+| U | [工作台 UI/UX](../2026-12-12-workbench-ui-ux/plan.md) · [规格](../2026-12-12-workbench-ui-ux/spec.md) | 17 票。统一布局、输入、动效和返回。U17 对照确认范围，覆盖 J01–J20、M01–M05。 | P7 延续 23 组 276 个场景，沿用[D21 主题配色](../2026-12-12-workbench-ui-ux/decisions.md#d21-侧栏和按钮跟随主题)，更新[提交图、会话返回与档案目录](../2026-12-12-workbench-ui-ux/prototype/README.md#从四张反馈图开始)。全部已确认，U01 实施中。 |
+| W | [Markdown Wiki 与记忆](../2026-12-12-markdown-wiki-memory/plan.md) · [规格](../2026-12-12-markdown-wiki-memory/spec.md) | 9 票。保留通用全文，撤向量，交付按授权读写、增量检索和定时归档。按 S8 A–H 验收。 | 01、02、03 无票据前置。W05 实施中，W01、02、03 已交回源码，待修复审查问题及联验。 |
 | P | [全系统性能 #30](../2026-12-08-whole-system-performance/plan.md) · [规格](../2026-12-08-whole-system-performance/spec.md) | 9 票。逐旅程取证，P09 在同预算、同功能下核算整体容量 G、资源和回归。 | 现有研究可复用。A/B 未冻结，不能承诺提速倍数。 |
 | V | [七项复杂验证](../2026-12-13-seven-integrated-verification/plan.md) · [判据](../2026-12-13-seven-integrated-verification/spec.md) | 3 票。定位 Web 动效与收件选择、复核布局成本与实包超时，V03 对账历史验证和新候选。 | 原实现已合入本次检出。旧失败仍待追因和复验。 |
 
@@ -19,10 +27,10 @@
 
 ## 调度与收尾
 
-Lead 统一管理[本机资源](../../../../AGENTS.md)。当前无实施派发或重任务预留。进入执行时用 `hc ls --all`、进程、`git worktree list --porcelain`、内存与逐级 cgroup、各卷空间和 inode 复测。含主检出最多 4 个工作树，含 Lead 最多 7 个会话，逐一放行。同机验证和重任务共一个名额。创建检出、启动会话和定向单测需至少 12 GiB 可用内存，重任务需 20 GiB，各级有限 cgroup 也须满足。相关卷预计写入后仍需空余至少 40 GiB，空间使用率 ≤85%，inode 使用率 ≤90%。运行中低于 6 GiB、出现 OOM 或磁盘越线时停止本任务重负载并保留现场。
+Lead 统一管理[本机资源](../../../../AGENTS.md)。验证名额由 Lead 串行调度。启动前用 `hc ls --all`、进程、`git worktree list --porcelain`、内存与逐级 cgroup、各卷空间和 inode 复测。含主检出最多 4 个工作树，含 Lead 最多 7 个会话，逐一放行。同机验证和重任务共一个名额。创建检出、启动会话和定向单测需至少 12 GiB 可用内存，重任务需 20 GiB，各级有限 cgroup 也须满足。相关卷预计写入后仍需空余至少 40 GiB，空间使用率 ≤85%，inode 使用率 ≤90%。运行中低于 6 GiB、出现 OOM 或磁盘越线时停止本任务重负载并保留现场。
 
 最终由 Lead 在同一候选集中验收。每张票有实际结果或确认阻塞后，在所属 Change 的 `evidences/` 写同名报告，重试更新原报告。原件分别留 `temp/dev/<change-id>/tasks/<票名去扩展名>/<run-id>/` 或 `temp/dev/<change-id>/integration/<run-id>/`，共用运行只存一份。失败、跳过、不可比、未运行与豁免分开写。各成员达到自己的终点才写根报告，整批再按[组合 04](tasks/04-acceptance.md)汇总。本次按[用户要求](source/request.md#2026-12-13-原型确认与交付要求)提交并推送文档与原型。Goal 启动后按[宿主机范围](validation.md#本批测试范围)验收，将所有 worktree 成果和分支[合回 `main`](goal.md#合并与分支收尾)，最终本地和远端仅保留同步的 `main`。发行打包由 CI/CD 负责，打标签、公开发布和部署另行授权。
 
 ## 后续迭代目标
 
-从 [goal.md](goal.md) 复制启动文本。启动后按本页顶部的接续点继续，最终按[组合 04](tasks/04-acceptance.md)核实整批交付。
+按 [Goal](goal.md#启动与恢复) 和本页顶部的接续点继续，最终按[组合 04](tasks/04-acceptance.md)核实整批交付。

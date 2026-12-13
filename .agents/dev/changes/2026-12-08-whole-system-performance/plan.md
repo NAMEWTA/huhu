@@ -1,6 +1,6 @@
 # Issue #30 整体性能优化实施计划
 
-**2026-12-13 · 0/9 票签收。** [整体编排](../2026-12-13-program-system-alignment/program.md)已接入七项补验、工作台与 Wiki。待执行工作从 01 开始。当前最有价值的问题是万篇资料库为何偶尔超时，以及实际授权下的检索能否与编辑和后台任务共用同一 Engine 进程。
+**2026-12-13 · 0/9 票签收。** [整体编排](../2026-12-13-program-system-alignment/program.md)已接入七项补验、工作台与 Wiki。[01 采样中](evidences/01-baseline-and-invariants.md)，首轮原样严格用例通过。另有超时样本和[03 回执对照](evidences/03-vault-watch-receipts.md)待复核。当前最有价值的问题是万篇资料库为何偶尔超时，以及实际授权下的检索能否与编辑和后台任务共用同一 Engine 进程。
 
 [研究取舍](breakthrough.md) · [当日复核](research/2026-12-12.md) · [行为规格](spec.md) · [测量与放行](validation.md) · [交接表](coordination.md) · [项目规范](../../../../AGENTS.md) · [执行环境](../../context/environment.md)
 

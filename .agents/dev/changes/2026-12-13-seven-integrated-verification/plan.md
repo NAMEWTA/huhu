@@ -1,6 +1,6 @@
 # 七项遗留验证的执行顺序
 
-**2026-12-13 已纳入[整体编排](../2026-12-13-program-system-alignment/program.md)，三票待执行。** [背景与版本](brief.md) · [验收范围](spec.md) · [补验账](../2026-12-13-program-system-alignment/validation.md)
+**2026-12-13 已纳入[整体编排](../2026-12-13-program-system-alignment/program.md)，01、02 已保全改前现场，03 追溯历史清单。** [背景与版本](brief.md) · [验收范围](spec.md) · [补验账](../2026-12-13-program-system-alignment/validation.md)
 
 | 票据 | 实际前置 | 交付物 |
 | --- | --- | --- |
