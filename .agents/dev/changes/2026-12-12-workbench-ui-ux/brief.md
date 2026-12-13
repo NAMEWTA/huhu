@@ -1,10 +1,24 @@
 # Huhu 工作台与全模块交互设计
 
-**[打开 P5 工作台原型](prototype/index.html)**　双击本 Change 中的 `prototype/index.html`，直接进入山海工作室的工作台。如需移动，请一起复制整个 `prototype/` 目录，保留入口旁的 `css/`、`js/` 与 `assets/`。无需终端、安装依赖、启动服务或登录。
+**[打开 P7 工作台原型](prototype/index.html)**　双击本 Change 中的 `prototype/index.html`，直接进入山海工作室的工作台。如需移动，请一起复制整个 `prototype/` 目录，保留入口旁的 `css/`、`js/` 与 `assets/`。无需终端、安装依赖、启动服务或登录。
 
-2026-12-12 新建，2026-12-13 更新至 **P5，待实看确认**。本轮只改文档和可操作的本地原型。原有模块、工作台「新建」、多账号与终端工作区的功能约束保留。用户确认的布局、交互和动效必须在后续产品逐项实现。
+2026-12-12 新建，2026-12-13 更新至 **P7，全部原型已确认**。本轮只改文档和可操作的本地原型。原有模块、工作台「新建」、多账号与终端工作区的功能约束保留。用户确认的布局、交互和动效必须在后续产品逐项实现。
 
-## 先按这五条路线看
+本 Change 是[整体优化](../2026-12-13-program-system-alignment/program.md)的 UI 设计依据。产品现状、演示边界和 Wiki 功能替换见[决策 D20](decisions.md#d20-跨-change-的体验与功能)。
+
+## 先试四张反馈图里的操作
+
+- [版本与 Git](prototype/index.html#versioning-git)与 [HomeCLI 变更](prototype/index.html#homecli-commits)同用提交图。点提交，右侧列出文件。点文件，直接读差异或该版内容。同步和审阅也有入口。
+- [SSH 资料站](prototype/index.html#ssh-session)输入一行，切到文件、概况、设置或另一主机，再点「已连接」回来。终端和远端目录可并排。
+- [档案目录](prototype/index.html#notes-person)把字段、正文和文件放在一起。在子文件夹新建笔记、文件或添加附件，再从文件树打开同一份资料。
+
+[反馈原图](source/request.md#2026-12-13-提交图谱与会话和档案) · [连续走查](prototype/README.md#从四张反馈图开始) · [依据与范围](decisions.md#d22-git-提交图谱)
+
+## 对照配色
+
+打开[设置 → 外观](prototype/index.html#settings)，选一个主题，点击「查看工作台」。对照缩略图和左栏，再试「新建」、右下加号与菜单的悬停、方向键和 Esc。切换日月按钮，或选「跟随系统」。[八种明暗组合](design.md#全高功能栏和局部强调)可直接打开。布局、按钮尺寸和已有操作沿用上一版。
+
+## 再看五条操作路线
 
 | 参考与入口 | 试着这样操作 |
 | --- | --- |
@@ -14,7 +28,7 @@
 | [分段与对象移动](source/20261213-092318.mp4) → [历史范围](prototype/index.html#homecli-history) · [账本](prototype/index.html#ledger) · [多账号](prototype/index.html#safe-multi) | 连切三个范围，核对选中底片。切换账本月份和账号，留意金额与首字头像 |
 | [窄侧栏](source/sidebar.png) → [默认板](prototype/index.html#home) | 从工作台切到知识库，再到设置。用 Tab 读图标名，观察当前项、邮件未读点和底部系统组 |
 
-[录像时间点、原型落点与逆向走查](motion.md)记录每个动作的开始、中断和结束。右上角「场景 → 工作台 → P5 更新」也能直达重点页面。首次打开建议保持系统和原型的动效开启，再复核减少动效模式。
+[录像时间点、原型落点与逆向走查](motion.md)记录每个动作的开始、中断和结束。右上角「场景 → 工作台 → P7 更新」也能直达重点页面。首次打开建议保持系统和原型的动效开启，再复核减少动效模式。
 
 ## 继续核对原有工作区
 
@@ -24,7 +38,7 @@
 | [HomeCLI · 终端与 Agent](prototype/index.html#homecli-panes) | 在同一标签拖动分隔线，切换工作树再回来。点左侧「核对地图编号」预览子任务，保留为标签后收起或结束它 |
 | [HomeCLI · 工作目录历史](prototype/index.html#homecli-history) | 比较工作目录、项目、整台机器。打开「北入口无障碍路线」，查看首条指令并恢复。再对比[远端同名目录](prototype/index.html#homecli-remote)与[Git 提交](prototype/index.html#homecli-commits) |
 
-[此次修订与待确认范围](prototype-review.md) · [操作细节](spec.md) · [设计尺寸](design.md) · [Orca、herdr-app 和 Huhu 的源码依据](reuse.md)。所有终端、历史和账号都来自虚构示例。页面不会扫描真实 CLI 或读取保险箱。
+[此次修订与确认范围](prototype-review.md) · [操作细节](spec.md) · [设计尺寸](design.md) · [Orca、herdr-app 和 Huhu 的源码依据](reuse.md)。所有终端、历史和账号都来自虚构示例。页面不会扫描真实 CLI 或读取保险箱。
 
 ## 工作台及跨模块体验
 
@@ -42,8 +56,8 @@
 | [设计细则](design.md) | 尺寸与间距、圆角、字号、颜色、动效、断点和交互层次 |
 | [动效逐段对照](motion.md) | 四段 MP4、侧栏、动作时序、取消与实施检查 |
 | [交互与验收规格](spec.md) | 20 组约束，明确模拟与产品验收的边界 |
-| [本版走查与待确认范围](prototype-review.md) | 版本、实际检查、未验证部分与反馈位置 |
-| [实施计划](plan.md) | 17 张任务票，用户认可具体范围后才启用 |
+| [本版走查与确认范围](prototype-review.md) | 版本、实际检查、未验证部分与反馈位置 |
+| [实施计划](plan.md) | 17 张任务票，P7 设计已确认，按依赖推进 |
 | [原始要求](source/request.md) · [决策](decisions.md) · [复用与参考](reuse.md) | 用户补充、改版原因、项目设计来源及公开资料 |
 
 ## 评审范围

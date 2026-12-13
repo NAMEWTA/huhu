@@ -19,7 +19,7 @@ function commandRows() {
     ['自定义工作台', 'scene:home-edit', 'layout-grid', '工作台'],
     commandEntry(quickCommands[3]),
     ['工作台导览', 'tour:0', 'book-open', '帮助'],
-    ['场景与原型工具', 'guide', 'layers', 'P5'],
+    ['场景与原型工具', 'guide', 'layers', 'P7'],
     ...d.notes.map((n) => [n.title, 'noteOpen:' + n.id, 'file-text', '笔记 · ' + n.folder]),
     ...d.tasks.map((t) => [t.title, 'taskOpen:' + t.id, 'circle-check', '任务 · ' + t.folder]),
     ...d.inbox.map((x) => [x.title, 'captureOpen:' + x.id, 'inbox', '收件箱']),

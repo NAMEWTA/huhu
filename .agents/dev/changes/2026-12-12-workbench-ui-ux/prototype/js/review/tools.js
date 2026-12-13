@@ -12,6 +12,11 @@ function guide() {
     ...Object.keys(areas).filter((x) => !['home', 'safe', 'homecli'].includes(x)),
   ]
   const highlights = [
+    ['versioning-git', '提交图谱', 'git-branch'],
+    ['homecli-commits', '工作区变更', 'file-diff'],
+    ['ssh-session', '终端与文件', 'square-terminal'],
+    ['notes-person', '档案目录', 'folder-open'],
+    ['settings', '主题配色', 'palette'],
     ['home-quick', '快捷操作', 'plus'],
     ['health-report', '诊断分支', 'activity'],
     ['theme-claude-dark', '暗色工作台', 'moon'],
@@ -67,7 +72,7 @@ function guide() {
     if (!query && group === 'home') {
       results.insertAdjacentHTML(
         'afterbegin',
-        '<div class="review-shortcuts"><strong>P5 更新</strong>' +
+        '<div class="review-shortcuts"><strong>P7 更新</strong>' +
           join(
             highlights,
             ([key, text, g]) =>
@@ -151,7 +156,7 @@ actions.reviewHelp = () =>
   modal(
     '使用说明',
     `<div class="stack">
- ${callout('Huhu P5 · 本地原型，所有数据仅在此页面内。请使用虚构信息。刷新或重置可还原初始内容。', 'info')}
+ ${callout('Huhu P7 · 本地原型，所有数据仅在此页面内。请使用虚构信息。刷新或重置可还原初始内容。', 'info')}
  <h3>建议先试</h3><p>工作台 → 自定义 → 添加卡片 → 参数。也可以从收件箱把一条记录转为任务，再去工作台核对。</p>
  ${facts([
    ['Ctrl + Alt + 0', '场景目录'],
@@ -171,7 +176,7 @@ actions.compare = () => {
   compare = !compare
   setLook()
   draw()
-  toast(compare ? '控件与留白对照 · 再次切换可返回设计稿' : '已回到 P5 设计尺寸')
+  toast(compare ? '控件与留白对照 · 再次切换可返回设计稿' : '已回到 P7 设计尺寸')
 }
 const meter = $('#meter')
 function hideMeter() {

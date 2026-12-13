@@ -1,12 +1,31 @@
-# Huhu P5 · 双击打开
+# Huhu P7 · 双击打开
 
 **[打开 index.html](index.html)**，或把它拖进浏览器。无需运行脚本、安装工具、启动本地服务或登录。已经打开旧页面时，刷新原标签即可。
 
 只有一个 HTML 入口。**移动或分享时复制整个 `prototype/` 目录**，保留 `css/`、`js/`、`assets/` 与 `index.html` 的相对位置。编辑器内只显示代码或禁用脚本的预览窗口无法执行页面交互。
 
-## P5 从这里开始
+## P7 从这里开始
 
-从工作台打开「场景 → 工作台 → P5 更新」，也可搜索场景名或直接点击文档链接。23 组共 276 个入口都是同一文件的不同状态。下方账号、消息、日志路径与目录都是演示值。不要填写真实密码。
+从工作台打开「场景 → 工作台 → P7 更新」，也可搜索场景名或直接点击文档链接。23 组共 276 个入口都是同一文件的不同状态。下方账号、消息、日志路径与目录都是演示值。不要填写真实密码。
+
+### 从四张反馈图开始
+
+1. 在 [Git 提交图谱](index.html#versioning-git)点「修改导览图说明」。右边先列出四个文件并显示首个差异。换到「走访记录.md」看文件内容，点父提交 `11e87f4` 比较两个分支，再沿任一父提交回看。也可展开工作区文件、暂存、写说明、模拟提交，刚提交的文件会出现在图首。
+2. 到 [HomeCLI 变更](index.html#homecli-commits)重复一次。桌面有空间时，右栏展开并保留图线。窄栏直接进入详情，点「返回图谱」回到原节点。[审阅](index.html#homecli-review)和[同步](index.html#versioning-sync)也能进入同一套图谱。查找会标记匹配项，保留中间连线。
+3. 在 [SSH 会话](index.html#ssh-session)输入 `pwd` 并回车，再留一段未发送的文字。进「文件 · SFTP → 手册」，切「并排 → 主机概况」，再点左侧「已连接」里的资料站。去设置后点「返回会话」，或再连接预览站后切回来。原终端和目录应仍在。命令与传输始终为模拟。
+4. 打开[张三的档案](index.html#notes-person)，编辑字段、正文，再以 Markdown 打开。保存后点「返回档案」。在「校样」目录里新建笔记、文件或子文件夹，添加一个测试附件。打开[文件树](index.html#notes-all)沿 `Archives → 通讯录 → 张三` 找到同一份资料。也可以[新建类型](index.html#notes-directory)再从[收件箱](index.html#inbox-archive)转入。只选虚构测试文件，刷新会清空。
+
+
+### 对照侧栏和主按钮
+
+打开[设置 → 外观](index.html#settings)。四张预览卡随明暗模式变化。选一个主题，点击「查看工作台」，对照左栏、当前图标、右上「新建」与右下加号。打开加号，用方向键切换四项，再按 Esc。页签旁的日月按钮可以直接切换明暗。「跟随系统」在外观页选择。
+
+| 主题 | 浅色 | 深色 |
+| --- | --- | --- |
+| Claude | [暖米色与陶土](index.html#theme-claude-light) | [暖棕与杏色](index.html#theme-claude-dark) |
+| Apple | [雾蓝与蓝色](index.html#theme-apple-light) | [藏蓝与浅蓝](index.html#theme-apple-dark) |
+| Notion | [淡紫灰与紫色](index.html#theme-notion-light) | [深紫灰与藤紫](index.html#theme-notion-dark) |
+| Vercel | [浅灰与炭黑](index.html#theme-vercel-light) | [炭灰与亮灰](index.html#theme-vercel-dark) |
 
 ### 先试几次连续操作
 
@@ -36,7 +55,7 @@
 - [工作目录](index.html#homecli-history)包含本机 `/demo/coast` 及子目录。[项目](index.html#homecli-project)还包含 `feature/map` 工作树。[整台机器](index.html#homecli-machine-history)还包含 Vault。切换到[工作室 Linux](index.html#homecli-remote)，相同的 `/demo/coast` 下会显示另一组历史。
 - 在默认主目录点刷新，第一次会发现一条外部 Codex 示例。再刷新不会重复。搜索「旧码头」，用[筛选](index.html#homecli-history-filter)改变 Agent、排序和分组。对照[文件](index.html#homecli-files)、[Git 提交](index.html#homecli-commits)与[审阅](index.html#homecli-review)。
 - [首条指令和最近对话](index.html#homecli-history-detail)中，查看完整原句或复制。对已结束的记录可选[原 ID 恢复](index.html#homecli-resume)或[新 ID 分支](index.html#homecli-fork)。详情和确认框会列出对应机器、目录和打开位置。拖动可恢复的记录到窗格边缘，可预选分屏方向。
-- [仍在运行](index.html#homecli-live)的记录会定位到原终端。[部分对话可读](index.html#homecli-partial)与[原始文件缺失](index.html#homecli-missing)分别显示。面板刷新整理演示来源，**浏览器刷新重置所有示例**。网页不会接触真实日志、文件或模型。
+- [仍在运行](index.html#homecli-live)的记录会定位到原终端。[部分对话可读](index.html#homecli-partial)与[原始文件缺失](index.html#homecli-missing)分别显示。面板刷新整理演示来源，**浏览器刷新重置所有示例**。工作区不会读取真实会话日志、项目文件或模型。
 
 ## 文件怎么分
 
@@ -51,6 +70,9 @@
 | 保险箱 | [表单与账号选择](js/plugins/safe.js)、[三栏和窄屏](css/safe.css) |
 | HomeCLI | [工作区装配](js/plugins/homecli.js)、[会话与布局模型](js/plugins/homecli/model.js)、[机器与 Space](js/plugins/homecli/spaces.js)、[Agents](js/plugins/homecli/agents.js)、[启动](js/plugins/homecli/launch.js)、[终端](js/plugins/homecli/terminal.js)、[窗格](js/plugins/homecli/panes.js)、[原生记录](js/plugins/homecli/history.js)、[文件与变更](js/plugins/homecli/files.js) |
 | HomeCLI 视觉 | [工作区](css/homecli.css)、[终端](css/terminal.css)、[历史](css/history.css)、[Agent 图标](assets/agents/) |
+| 提交图谱 | [图线、路径及前后版本](js/core/git.js)、[图谱样式](css/git.css)、[版本与同步](js/plugins/versioning.js)与 [HomeCLI 变更](js/plugins/homecli/files.js) |
+| 远程连接 | [会话和 SFTP](js/plugins/ssh.js)及[并排视图](css/workspaces.css) |
+| 档案 | [类型、记录和目录](js/plugins/archives.js)、[列表与详情](css/archives.css)、[笔记编辑器](js/plugins/notes.js)、[收件转换](js/plugins/inbox.js) |
 | 其他模块 | [js/plugins/](js/plugins/) 按页面分文件，共用 [modules.css](css/modules.css) 和 [workspaces.css](css/workspaces.css)。例如[任务](js/plugins/tasks.js)、[知识库](js/plugins/notes.js)、[插件中心](js/plugins/plugin-center.js) |
 | 样例和场景 | [共享状态](js/core/state.js)、[场景清单](js/review/catalog.js)、[场景分派](js/review/scenes.js)和[评审工具](js/review/tools.js) |
 

@@ -1,6 +1,6 @@
 # 07　记账后在明细核对金额
 
-**待确认，未实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J08 · B08、B09、[设计细则](../design.md)和[项目约束](../plan.md)。仅在[用户确认](../prototype-review.md)覆盖本项所需的页面及状态后实施。
+**P7 已确认，待实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J08 · B08、B09、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
 
 在同一账本录入，能在明细、摘要、账户与报表之间核对同一笔交易。
 
@@ -8,11 +8,11 @@
 
 - 直接依赖[01](01-controls.md) 的公共控件、表面、字级和密度定义，供本页实际布局。
 - 负责账本导航、摘要、表格、表单、报表和备份页面。保留币种、金额精度、统计时段和恢复保护。
-- 现有入口以 4b3e1ad5c 为查询起点，实施时复核最新代码。[plugins/ledger/src/ui](../../../../../plugins/ledger/src/ui)
+- 按[整合基线](../decisions.md#d20-跨-change-的体验与功能)核对开工日入口。[plugins/ledger/src/ui](../../../../../plugins/ledger/src/ui)
 
 ## 体验基准
 
-按 [P5 资源版本与确认范围](../prototype-review.md)打开 [ledger](../prototype/index.html#ledger)、[ledger-create](../prototype/index.html#ledger-create)、[ledger-records](../prototype/index.html#ledger-records)、[ledger-reports](../prototype/index.html#ledger-reports)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P7 资源版本与确认范围](../prototype-review.md)打开 [ledger](../prototype/index.html#ledger)、[ledger-create](../prototype/index.html#ledger-create)、[ledger-records](../prototype/index.html#ledger-records)、[ledger-reports](../prototype/index.html#ledger-reports)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[ledger.js](../prototype/js/plugins/ledger.js)、[workspaces.css](../prototype/css/workspaces.css)，定位到 `pages.ledger`、`entryEditor`、`balance`、`trend` 与 `.summary`。正式产品功能的完整边界仍依规格验收。
 

@@ -1,6 +1,6 @@
 # 13　保险箱多账号与锁定
 
-**待确认，未实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J14 · C11、E01、E02、[设计细则](../design.md)和[项目约束](../plan.md)。仅在[用户确认](../prototype-review.md)覆盖本项所需的页面及状态后实施。
+**P7 已确认，待实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J14 · C11、E01、E02、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
 
 初设或解锁后管理演示条目、标签与记录，锁定后内容不可见。
 
@@ -8,11 +8,11 @@
 
 - 直接依赖[01](01-controls.md) 的公共控件、表面、字级和密度定义，供本页实际布局。
 - 只负责保险箱 UI。禁止改变凭据读写、加密、锁定、剪贴板保护或权限。取景和日志不得记录真实密钥与输入值。
-- 现有入口以 4b3e1ad5c 为查询起点，实施时复核最新代码。[plugins/safe/src/ui](../../../../../plugins/safe/src/ui)
+- 按[整合基线](../decisions.md#d20-跨-change-的体验与功能)核对开工日入口。[plugins/safe/src/ui](../../../../../plugins/safe/src/ui)
 
 ## 体验基准
 
-按 [P5 资源版本与确认范围](../prototype-review.md)打开 [safe](../prototype/index.html#safe)、[safe-list](../prototype/index.html#safe-list)、[safe-new](../prototype/index.html#safe-new)、[safe-tags](../prototype/index.html#safe-tags)、[safe-logs](../prototype/index.html#safe-logs)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P7 资源版本与确认范围](../prototype-review.md)打开 [safe](../prototype/index.html#safe)、[safe-list](../prototype/index.html#safe-list)、[safe-new](../prototype/index.html#safe-new)、[safe-tags](../prototype/index.html#safe-tags)、[safe-logs](../prototype/index.html#safe-logs)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 首选[多个账号](../prototype/index.html#safe-multi)、[两组录入](../prototype/index.html#safe-batch)、[编辑账号](../prototype/index.html#safe-account-edit)、[搜索命中](../prototype/index.html#safe-search)、[最后一项](../prototype/index.html#safe-last-account)和[触屏详情](../prototype/index.html#phone-safe-detail)。对应 [safe.js](../prototype/js/plugins/safe.js)、[safe.css](../prototype/css/safe.css) 与[初设样式](../prototype/css/workspaces.css)。定位 `renderEntries`、`renderDetail`、`actions.safeEntry`、`actions.svAccountForm`、`lockVault` 与 `.sv-inner`。
 

@@ -6,12 +6,13 @@ const makeSession = (title, kind = 'Shell') => ({
   title,
   kind,
   lines: ['模拟会话 · 输入 help 查看可用示例。'],
-  connected: true,
+  last: 'terminal',
+  dir: '/public',
 })
 const machine = () => find(d.hosts, U.ssh.host) || d.hosts[0]
 function terminal(session) {
   const name = machine().title
-  return `<div class="terminal" data-scroll="terminal"><span class="hint">${e(name)} · ${e(session.kind)}　/　仅本页模拟</span>
+  return `<div class="terminal" data-scroll="terminal-${session.id}"><span class="hint">${e(name)} · ${e(session.kind)}　/　仅本页模拟</span>
  <pre>${e(session.lines.join('\n'))}</pre><form class="cmdline" data-form="terminal"><span class="prompt">demo · ${e(name)} ❯</span>
  <input type="text" data-live="term" value="${e(session.input)}" aria-label="模拟终端输入" spellcheck="false" autocomplete="off" autocapitalize="off"></form></div>`
 }
@@ -64,17 +65,57 @@ function sshSettings(k) {
         ? d.hosts.flatMap((x) => x.logs)
         : names
   const tools = k === 'known' || k === 'logs' ? '' : B('新增', 'sshConfigNew:' + k, 'plus', 'primary')
-  return `<div class="stack">${head('SSH 设置', B('返回主机', 'hostOverview', 'arrow-left', 'compact'))}
+  return `<div class="stack">${head('SSH 设置', B(machine()?.connected ? '返回会话' : '返回主机', 'hostResume', 'arrow-left', 'compact'))}
  <div class="wrap" aria-label="SSH 设置分类">${join(Object.entries(sshSections), ([id, n]) => B(n, 'sshSettings:' + id, '', 'compact' + active(id === k), press(id === k)))}</div>
  ${sectionBlock(sshSections[k], join(rows, (x, i) => setting(x, '本页模拟', k === 'logs' || k === 'known' ? '' : I('trash-2', '移除', 'configRemove:' + k + ':' + i))) || empty('server', '还没有' + sshSections[k] + '记录'), tools)}
  ${k === 'keys' ? callout('这里只登记示例名称，不要输入密钥材料。', 'warn') : ''}</div>`
 }
+
+const sshTabs = {
+  terminal: '终端',
+  files: '文件 · SFTP',
+  split: '并排',
+  monitor: '监控',
+  overview: '主机概况',
+}
+const remoteFiles = {
+  '/public': ['路线图校样.pdf', '采访稿.md', '说明.txt'],
+  '/public/手册': ['图例.md', '采访提纲.md'],
+}
+function sshFiles(h) {
+  const dir = h.session.dir
+  return `<section class="stack ssh-files" aria-label="SFTP 文件">
+    <div class="bar"><strong class="break">${e(dir)}</strong>${B('传输中心', 'transfers', 'arrow-right-left', 'compact ghost')}</div>
+    <div class="group">
+      ${dir === '/public' ? row('手册', '文件夹', 'sshDir:guide', 'folder', false, svg('chevron-right')) : pick('上一级', 'sshDir:root', 'arrow-left')}
+      ${join(remoteFiles[dir], (n, i) => setting(n, '演示文件', B('模拟传输', 'transfer:' + i, 'download', 'compact')))}
+    </div></section>`
+}
+actions.sshDir = (k) => {
+  machine().session.dir = k === 'guide' ? '/public/手册' : '/public'
+  draw({ focus: 'sshDir:' + (k === 'guide' ? 'root' : 'guide') })
+}
+
 pages.ssh = () => {
   const h = machine(),
-    u = U.ssh
+    u = U.ssh,
+    sessions = d.hosts.filter((x) => x.connected),
+    tab = h?.connected ? u.view || h.session.last : 'overview'
   const side =
     sideTitle('远程连接', I('plus', '新建主机', 'hostNew')) +
     B('快速连接', 'quickHost', 'zap') +
+    (sessions.length
+      ? `<div class="section-title">已连接 · ${sessions.length}</div>${join(sessions, (x) =>
+          row(
+            x.title,
+            '返回' + sshTabs[x.session.last],
+            'resumeSession:' + x.session.id,
+            'square-terminal',
+            h === x && !u.setting && tab === x.session.last,
+            '<i class="dot good"></i>',
+          ),
+        )}`
+      : '') +
     search('搜索主机', 'search', u.q) +
     `<div class="section-title">主机目录</div>${join(
       d.hosts.filter((x) => has(x.title + x.address + x.group, u.q)),
@@ -84,8 +125,8 @@ pages.ssh = () => {
           x.address,
           'selectHost:' + x.id,
           'server',
-          h === x,
-          x.connected ? '<i class="dot good"></i>' : '',
+          h === x && !u.setting && tab === 'overview',
+          x.connected ? badge('已连接', 'ok') : '',
         ),
     )}
  <div class="grow"></div>${pick('设置', 'sshSettings:grants', 'settings')}${pick('命令', 'sshPalette', 'command', false, 'Ctrl K')}${pick('传输中心', 'transfers', 'arrow-right-left', false, d.transfers.length)}`
@@ -105,38 +146,30 @@ pages.ssh = () => {
     (h.connected
       ? B('断开', 'disconnect', 'unplug')
       : B('连接', 'connect', 'plug', 'primary', 'aria-label="连接 ' + e(h.title) + '"')) +
-      B('SFTP', 'sftp', 'folder-open') +
+      (h.connected ? '' : B('SFTP', 'sftp', 'folder-open')) +
       B('编辑', 'hostEdit', 'pencil') +
       I('ellipsis', '更多操作', 'hostMore'),
     h.user + '@' + h.address + ':' + h.port + '　·　' + (h.connected ? '模拟会话已连接' : '未连接'),
   )
-  if (h.connected && u.view !== 'overview') {
-    const tabs = segment(
-      { terminal: '终端', files: '文件', monitor: '监控', overview: '主机概况' },
-      u.view || 'terminal',
-      'hostTab',
-      true,
-    )
+  const tabs = h.connected ? segment(sshTabs, tab, 'hostTab', true, '会话视图') : ''
+  if (tab !== 'overview') {
     const panel =
-      u.view === 'files'
-        ? sectionBlock(
-            '演示文件 · /public',
-            join(['路线图校样.pdf', '采访稿.md', '说明.txt'], (n, i) =>
-              setting(n, '模拟目录', B('模拟传输', 'transfer:' + i, 'download', 'compact')),
-            ),
-            B('传输中心', 'transfers'),
-          )
-        : u.view === 'monitor'
-          ? sectionBlock(
-              '资源示例',
-              setting('CPU', '模拟数据', '12%') + setting('内存', '模拟数据', '2.1 / 8 GB'),
-            )
-          : terminal(h.session)
+      tab === 'files'
+        ? sshFiles(h)
+        : tab === 'split'
+          ? `<div class="ssh-split">${terminal(h.session)}${sshFiles(h)}</div>`
+          : tab === 'monitor'
+            ? sectionBlock(
+                '资源示例',
+                setting('CPU', '模拟数据', '12%') + setting('内存', '模拟数据', '2.1 / 8 GB'),
+              )
+            : terminal(h.session)
     return layout(side, header + tabs + panel)
   }
   return layout(
     side,
     header +
+      tabs +
       `<div class="two"><section class="panel stack"><h3>连接信息</h3>${facts([
         ['地址', h.address],
         ['端口', h.port],
@@ -160,21 +193,30 @@ pages.ssh = () => {
   )
 }
 actions.selectHost = (id) => {
-  Object.assign(view, { host: id, setting: '', view: 'overview' })
-  draw()
+  const h = find(d.hosts, id)
+  if (!h) return
+  Object.assign(view, { host: id, setting: '' })
+  actions.hostTab(h.session?.last || 'overview')
+}
+actions.resumeSession = (id) => {
+  const h = d.hosts.find((x) => x.connected && x.session.id === id)
+  if (h) actions.selectHost(h.id)
 }
 actions.hostTab = (k) => {
+  const h = machine()
+  if (h?.connected && ['terminal', 'files', 'split'].includes(k)) h.session.last = k
   view.view = k
-  draw()
+  draw({ focus: k === 'terminal' ? 'term' : 'hostTab:' + k })
+  findControl('hostTab:' + k)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 actions.sshSettings = (k) => {
   view.setting = k
   draw()
 }
-actions.hostOverview = () => {
+actions.hostResume = () => {
   view.setting = ''
-  view.view = 'overview'
-  draw()
+  if (machine()) actions.selectHost(machine().id)
+  else draw()
 }
 actions.sshConfigNew = (k) =>
   promptText(
@@ -205,6 +247,7 @@ actions.removeHost = () =>
     '删除',
     () => {
       remove(d.hosts, machine().id)
+      Object.assign(view, { host: '', view: '' })
       draw()
     },
     true,
@@ -231,11 +274,16 @@ function editHost(mode = 'new') {
       field('主机名称', 'title', item.title, 'text', 'required autofocus') +
       field('地址', 'address', item.address, 'text', 'required placeholder="demo.example.test"') +
       `<div class="formgrid">${field('端口', 'port', item.port, 'number', 'required min="1" max="65535"')}${field('用户名', 'user', item.user, 'text', 'required')}</div>` +
-      field('分组', 'group', item.group),
-    (v) => {
-      if (item.address !== v.address || item.port !== v.port) {
+      field('分组', 'group', item.group) +
+      (item.connected ? callout('修改地址、端口或用户名之前，请先断开当前会话。') : ''),
+    (v, f) => {
+      const changed = item.address !== v.address || item.port !== v.port || item.user !== v.user
+      if (item.connected && changed) return error(f, '当前会话仍在使用此目标，请先断开。', 'address')
+      if (mode === 'edit' && changed) {
         item.trusted = false
         item.connected = false
+        item.session = null
+        item.logs.unshift(nowKey() + ' · 已变更连接目标')
       }
       Object.assign(item, v)
       if (mode !== 'edit') d.hosts.push(item)
@@ -254,18 +302,18 @@ actions.connect = (type = 'terminal') => {
   const h = machine()
   if (!h) return actions.hostNew()
   const start = () => {
+    if (h.connected) return actions.selectHost(h.id)
     if (offline) {
       toast('连接中断，请先恢复模拟连接')
       return
     }
     h.trusted = true
     h.connected = true
-    h.session ??= makeSession(h.title, 'SSH')
+    h.session = makeSession(h.title, 'SSH')
     h.logs.unshift(nowKey() + ' · ' + h.title + ' · 模拟连接')
-    view.view = type === 'files' ? 'files' : 'terminal'
-    draw({ focus: 'term' })
+    actions.hostTab(type === 'files' ? 'files' : 'terminal')
   }
-  if (h.trusted) {
+  if (h.trusted && type !== 'trust') {
     start()
     return
   }
@@ -328,21 +376,23 @@ actions.hostAction = (k) => {
   closeDialog()
   trigger(k)
 }
-actions.transfer = (i) =>
-  confirmAction('模拟传输文件？', '来源为资料站演示目录，目标为本页工作区。', '开始', () => {
-    d.transfers.unshift({
-      name: ['路线图校样.pdf', '采访稿.md', '说明.txt'][i],
-      state: offline ? '失败' : '模拟完成',
-    })
+actions.transfer = (i) => {
+  const h = machine(),
+    dir = h.session.dir,
+    name = remoteFiles[dir][i]
+  const source = h.title + ' · ' + dir
+  confirmAction('模拟传输文件？', source + '/' + name + ' → 本页工作区', '开始', () => {
+    d.transfers.unshift({ name, source, state: offline ? '失败' : '模拟完成' })
     actions.transfers()
   })
+}
 actions.transfers = () =>
   modal(
     '传输中心',
     join(d.transfers, (x, i) =>
       setting(
         x.name,
-        '演示目录 → 本页工作区',
+        x.source + ' → 本页工作区',
         x.state === '失败' ? B('重试', 'tryTransfer:' + i) : badge(x.state, 'ok'),
       ),
     ) || empty('arrow-right-left', '没有传输任务', '在 SFTP 文件列表中选择模拟传输。'),
@@ -364,11 +414,8 @@ sceneHooks.ssh = (k) => {
   if (k === 'host-more') return actions.hostMore('', anchor('hostMore'))
   if (k === 'trust' || k === 'session') {
     const h = machine()
-    if (k === 'trust') h.trusted = false
-    if (k === 'session') h.trusted = true
-    h.connected = false
-    draw()
-    actions.connect()
+    if (k === 'session' && !h.connected) h.trusted = true
+    actions.connect(k)
     return
   }
   trigger(

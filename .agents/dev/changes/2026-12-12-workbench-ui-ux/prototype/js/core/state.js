@@ -109,6 +109,15 @@ function makeBook(name = '工作室收支', sample = false) {
       : [],
   }
 }
+
+// 档案记录的标识与对应 index.md 相同。正文只在笔记集合保存一次。
+function archiveData(notes, type, title, body, values = {}) {
+  const index = noteData('index', body, 'Archives/' + type.title + '/' + title, { tag: '档案', index: true })
+  index.archive = index.id
+  notes.push(index)
+  return { id: index.id, type: type.id, title, values, files: [] }
+}
+
 function makeData(name = '山海工作室', empty = false) {
   const tasks = [
     ['补充北入口到旧码头沿途的无障碍设施位置与夜间照明记录', '步道调研', -1, '走访'],
@@ -233,6 +242,25 @@ function makeData(name = '山海工作室', empty = false) {
     logs: [],
     connected: false,
   }
+  const contacts = { id: uid(), title: '通讯录', fields: [
+    { id: 'mail', label: '电子邮箱', kind: 'text' }, { id: 'role', label: '负责事项', kind: 'text' },
+    { id: 'date', label: '下次见面', kind: 'date' },
+  ] }
+  const archives = []
+  if (!empty) {
+    const contact = archiveData(notes, contacts, '张三', '印刷校对，周五在工作室碰面。\n请带上第二版地图。', {
+      mail: 'zhang@example.test', role: '印刷与校对', date: '2026-12-18',
+    })
+    const other = archiveData(notes, contacts, '林可', '路线图设计。', { mail: 'ke@example.test', role: '设计' })
+    archives.push(contact, other)
+    const folder = notes.find((x) => x.id === contact.id).folder
+    notes.push(noteData('校对纪要', '对齐图例和入口标注。', folder, { archive: contact.id, parent: '', tag: '校对' }))
+    const proofs = { id: uid(), name: '校样', kind: 'folder', parent: '' }
+    contact.files.push(proofs,
+      { id: uid(), parent: '', kind: 'text', name: '送印清单.txt', body: '第二版地图\n入口折页' },
+      { id: uid(), parent: proofs.id, kind: 'attachment', name: '尺寸.csv',
+        blob: new File(['项目,宽度\n展架,60cm'], '尺寸.csv', { type: 'text/csv' }) })
+  }
   const alerts = [
     ['地图第二版校样', '林可发来了一封新邮件', 'mail'],
     ['工作室日报', '自动化计划将在 18:00 触发', 'automations'],
@@ -251,12 +279,8 @@ function makeData(name = '山海工作室', empty = false) {
     folders: ['未分类', '山海计划', '步道调研', '手册编排', '日常', '读书与写作'],
     notes: empty ? [] : notes,
     dirs: ['项目', '工作日志', '参考资料', '读书与写作'],
-    persons: empty
-      ? []
-      : [
-          { id: uid(), title: '张三', email: 'zhang@example.test', body: '印刷校对，周五在工作室碰面。' },
-          { id: uid(), title: '林可', email: 'ke@example.test', body: '路线图设计。' },
-        ],
+    archiveTypes: [contacts],
+    archives,
     inbox: empty ? [] : inbox,
     books: [makeBook('工作室收支', !empty)],
     mail: empty ? [] : mail,
@@ -264,7 +288,9 @@ function makeData(name = '山海工作室', empty = false) {
     drafts: [],
     outbox: [],
     desk: null,
-    hosts: empty ? [] : [host],
+    hosts: empty ? [] : [host,
+      { ...host, id: uid(), title: '工作室 · 预览站', address: 'preview.example.test', logs: [], rules: [] },
+    ],
     transfers: [],
     sshConfig: {},
     jobs: empty ? [] : jobs,

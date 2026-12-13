@@ -22,7 +22,7 @@
 
 ## D4 调度与整理资格分开
 
-沿用 [#24 计划职责](../2026-12-05-issue-24-automations-refactor/spec.md)及现有 `extract`、`consolidate`、`compile` 分工。直接改造内置整理计划。初始暂停，用户在自动化中心启用后默认每小时检查。**建议按同库同范围距上次成功至少 24 小时且有至少 5 个不同会话的新材料，两个条件同时满足才自动归档。** 这是 Huhu 选取的初始策略，依据是[早期 AutoDream 样本](https://github.com/razakiau/claude-code/blob/4b9d30f7953273e567a18eb819f4eddd45fcc877/src/services/autoDream/autoDream.ts#L54-L99)和用户举例。
+沿用 [#24 计划职责](../../archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/spec.md)及现有 `extract`、`consolidate`、`compile` 分工。直接改造内置整理计划。初始暂停，用户在自动化中心启用后默认每小时检查。**建议按同库同范围距上次成功至少 24 小时且有至少 5 个不同会话的新材料，两个条件同时满足才自动归档。** 这是 Huhu 选取的初始策略，依据是[早期 AutoDream 样本](https://github.com/razakiau/claude-code/blob/4b9d30f7953273e567a18eb819f4eddd45fcc877/src/services/autoDream/autoDream.ts#L54-L99)和用户举例。
 
 [Anthropic 的夜间脚本](https://github.com/anthropics/claude-cookbooks/blob/5484c267fba9131143ec5490643ad424faba18b4/managed_agents/dreaming_nightly.py#L61-L87)提供失败重试窗口，[Codex](https://github.com/openai/codex/blob/a49cf80459963ad73fc23a6bebd34d4561b7f7f8/codex-rs/state/src/runtime/memories.rs#L1169-L1183)提供领取与冷却思路。Huhu 用逐来源进度解决跨窗口才空闲的会话，使用已有发布记录判断变更。检查频率可按现有计划调整，两个资格门槛与审核策略不由模型改写。
 

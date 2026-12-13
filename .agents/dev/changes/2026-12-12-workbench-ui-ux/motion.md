@@ -1,4 +1,4 @@
-# P5 · 四段录像与侧栏的交互对照
+# P7 · 四段录像与侧栏的交互对照
 
 [双击进入工作台](prototype/index.html) · [版面和尺寸](design.md) · [全部场景](screens.md) · [评审决定](prototype-review.md)
 
@@ -33,15 +33,17 @@
 
 [原片 09:22:50](source/20261213-092250.mp4)　692 × 524，约 6.43 秒。[桌面展开](prototype/index.html#home-quick) · [触屏展开](prototype/index.html#phone-quick)
 
-| 原片时间 | 可见变化 | P5 可重放的动作 |
+| 原片时间 | 可见变化 | P7 可重放的动作 |
 | --- | --- | --- |
-| 3.08–3.15 秒 | 白色加号转为关闭符号，圆底轻收 | 加号旋转 45°，内圆缩到 90%。按钮本身保持 40px，触摸 44px。底色与当前主题反相 |
-| 3.22–3.35 秒 | 小白滴从同一点先后飞出，最远一颗先发 | 由远到近依次为快速捕获、新建任务、新建笔记、记一笔。每颗相隔 55ms，从圆心向上抛，越过目标 3px 后停下 |
-| 3.42–3.62 秒 | 亮滴横向展开成深色胶囊，字稍后显现 | 单项 320ms。前 48% 上行，65% 开始显字，84% 时底片宽度约 102.5%，最后收齐右边。四项共 485ms。只拉伸底片，字和图标始终等比 |
-| 4.44 秒 | 一项反白，其他项保持深色 | 鼠标经过或键盘聚焦时反白，焦点有轮廓。按下只收紧图文，不改变命中区 |
+| 3.08–3.15 秒 | 白色加号转为关闭符号，圆底轻收 | 加号旋转 45°，内圆缩到 90%。按钮本身保持 40px，触摸 44px。圆底和加号沿用「新建」的主色与前景色 |
+| 3.22–3.35 秒 | 小白滴从同一点先后飞出，最远一颗先发 | 色滴取当前主色。由远到近依次为快速捕获、新建任务、新建笔记、记一笔。每颗相隔 55ms，从圆心向上抛，越过目标 3px 后停下 |
+| 3.42–3.62 秒 | 亮滴横向展开成深色胶囊，字稍后显现 | 单项 320ms。前 48% 上行，65% 开始显字，84% 时底片宽度约 102.5%，最后收齐右边。四项共 485ms。底片展开为带主题色的浮层。只拉伸底片，字和图标始终等比 |
+| 4.44 秒 | 一项反白，其他项保持深色 | 鼠标经过或键盘聚焦时切到主色实底和对应前景，其他项保留浅染或深染底。焦点有轮廓。按下使用主色按压态并收紧图文，命中区不变 |
 | 1.30–1.89 秒 | 近端先收，字先淡出，胶囊变回亮滴落回按钮 | 再点、外点或 Esc 都能关闭。按当前进度反向，完整收回约 359ms。开始收回就禁止命中，连按可从中途折返 |
 
-沿用[命令清单](prototype/js/core/commands.js)的 `capture`、`taskNew`、`noteNew`、`entryNew`。停用对应模块就移除该项，全部不可用时隐藏按钮。原工作台「新建」仍进入知识库。原片中的上传、分享和扫描没有新增为产品能力。工作台编辑与专注模式让出该位置。窄屏把加号放回底部工具行，短屏菜单可滚动。
+[原型动作](prototype/js/core/commands.js)为 `capture`、`taskNew`、`noteNew`、`entryNew`。停用对应模块就移除该项，全部不可用时隐藏按钮。原工作台「新建」仍进入知识库。原片中的上传、分享和扫描没有新增为产品能力。工作台编辑与专注模式让出该位置。窄屏把加号放回底部工具行，短屏菜单可滚动。
+
+产品中，[任务](../../../../plugins/tasks/src/ui/index.tsx)和[账本](../../../../plugins/ledger/src/ui/index.tsx)已有 `tasks.new` 和 `ledger.record`。快速捕获沿用[外壳挂载的 QuickCapture](../../../../packages/workbench-app/src/workbench.tsx)，新建笔记沿用[NotesModule 的 NewNoteDialog](../../../../plugins/notes/src/ui/NotesModule.tsx)。这两项在原入口接通共用的打开动作，不能假设四个原型名已注册成产品命令。[标题栏新建](../../../../packages/workbench/src/home/HomeModule.tsx)继续仅导航至 Notes。
 
 **逆向走查**　连续两次开合，按方向键、Home、End，再按 Enter。取消表单应回到加号。Esc 只收当前层。用 Tab 离开时没有可再次落入的透明菜单。切到减少动效后复做，四项仍能直接调用。
 
@@ -49,7 +51,7 @@
 
 [原片 09:23:18](source/20261213-092318.mp4)　704 × 514，约 12.29 秒。[目录历史](prototype/index.html#homecli-history) · [账本](prototype/index.html#ledger) · [多账号](prototype/index.html#safe-multi) · [手机账号列表](prototype/index.html#phone-safe-accounts)
 
-| 原片时间 | 可见变化 | P5 的布局和连续性 |
+| 原片时间 | 可见变化 | P7 的布局和连续性 |
 | --- | --- | --- |
 | 1.04、2.08 秒 | 顶部选择器改变位置，省略号旁出现菜单，危险项单列红色 | 普通菜单从触发点附近以 0.93 倍展开，180ms 落位，边缘自动避让。危险操作保留原有确认与取消 |
 | 3.13–4.56、8.11 秒 | 金额主数字明显大于币种和小数，选人后金额重算 | 账本摘要突出有效数值，降低币种和小数的字重，保留两位精度、正负号和单位。只让值变化的数字移动 6px，直接写入新值，不滚过虚假金额 |
@@ -58,13 +60,13 @@
 
 **逆向走查**　显示演示密码后快速换两个账号，检查密文、备注和复制对象，返回原列表。取消删除最后一组账号。切换历史范围再回工作目录，核对机器、路径、筛选和会话归属。保留原有记账与账号关系，原片的分摊和付款逻辑未引入。
 
-## M05　侧栏留一条稳定的深色边
+## M05　全高侧栏随主题切换
 
 [用户附件原图](source/sidebar.png)　37 × 660。深色底贯穿上下，顶部为标志。第一块选中底约从 (5, 40) 起，宽高约 28，相邻中心距约 30。上组图标紧凑，下方大段留白，最底两项独立，橙点只占图标右上角。
 
-[打开工作台](prototype/index.html#home)并切到知识库，再切到设置。P5 采用 Huhu 标志和原有功能顺序。桌面默认上组九项、下组六项，系统组靠底。高度不足两组分别可滚，当前项自动可见。邮件确有未读才显示橙点，悬停或键盘聚焦能读到名称和数量。相邻项的圆角底沿纵向移动，跨组或相距超过四个行框时就地出现，避免扫过空白。图标保持原位。
+[后续反馈](source/sidebar-theme-feedback.png)要求颜色跟随外观。参考图只约束分组、尺度和位置。[打开工作台](prototype/index.html#home)并切到知识库，再切到[设置](prototype/index.html#settings)。P7 采用 Huhu 标志和原有功能顺序。演示资料的桌面上组九项、下组六项，系统组靠底。高度不足两组分别可滚，当前项自动可见。邮件确有未读才显示橙点，悬停或键盘聚焦能读到名称和数量。当前项用主题色图标、圆角底片和左侧短线区分。相邻项的底片与短线一起沿纵向移动，跨组或相距超过四个行框时就地出现，避免扫过空白。图标保持原位。
 
-默认宽 37，图标按钮 28，图形 15，半径 8，组内间距 2。触摸布局放大到 53 / 44 / 18。宽度 ≤820 时仍使用带文字的导航抽屉。完整分层与可用宽度见[设计细则](design.md)。以[手机工作台](prototype/index.html#phone-390)回查同一功能的可达性。
+默认宽 37，图标按钮 28，图形 15，半径 8，组内间距 2。触摸布局放大到 53 / 44 / 18。宽度 ≤820 时使用同底色的导航抽屉。当前行显示主色图标、正文色名称和末端圆点。完整分层与可用宽度见[设计细则](design.md)。以[手机工作台](prototype/index.html#phone-390)回查同一功能的可达性。
 
 ## 原型定位
 
@@ -74,7 +76,7 @@
 | M02 | [卡片](prototype/js/workbench/cards.js) `renderCard`、`changes.habit` 和 [任务](prototype/js/plugins/tasks.js) `toggleTask` | [工作台](prototype/css/home.css) `.widget`、`.metric-value`、`.focus-progress`。`[data-lit]` 标记相邻边，`.mark-change` 只标记本次目标 |
 | M03 | [工作台](prototype/js/workbench/cards.js) `quickDock`、`actions.quickMenu` 和 [菜单](prototype/js/core/layers.js) `closeMenu` | `.quick-dock`、`.drop-shape`、`.drop-label` 与 `animateQuick` 分离热区、底片和图文。`#home-quick` 和 `#phone-quick` 可直接访达 |
 | M04 | [共用分段](prototype/js/core/controls.js) `segment`、[账本](prototype/js/plugins/ledger.js) `pages.ledger`、[账号](prototype/js/plugins/safe.js) `actions.svAccount` | `selectionPositions` 读取 `.selection-mark`，`afterMotion` 对照 `[data-count]`。[账号布局](prototype/css/safe.css) `.sv-person` 提供 `flyIdentity` 的起终位置。临时层在[入口](prototype/index.html) `#motion-overlay` |
-| M05 | [外壳](prototype/js/core/shell.js) `moduleRail`、`header`、`setLook`，提示由 `showTip`、`hideTip` 处理 | [外壳样式](prototype/css/shell.css) `.rail`、`.rail-group`、`.rail-system`、`.rail-dot` 和 `#tooltip`。跨组、断点与触摸尺度见[设计](design.md) |
+| M05 | [外壳](prototype/js/core/shell.js) `moduleRail`、`header`、`setLook`，提示由 `showTip`、`hideTip` 处理 | [外壳样式](prototype/css/shell.css) `.rail`、`.rail-group`、`.rail-system`、`.rail-dot` 和 `#tooltip`。[抽屉样式](prototype/css/layers.css)查 `.drawer-links`。预览及四主题明暗组合见[设计](design.md#全高功能栏和局部强调) |
 
 ## 实施与复核
 
@@ -95,3 +97,4 @@
 | 092250 | `ec8f5a0f234c9e0c65e9294a91aaa916e8047a7cb1fd3f4606c20756ba0f0414` |
 | 092318 | `6317f2b934a2ec7e41b58a81eba9acccf5d0a891a4f609c6561abc1e1cda57bd` |
 | sidebar.png | `15ff4ccdc556eb362a3d353dfafb8b663c700034be90b0e184f1e68fb6ca9f0d` |
+| sidebar-theme-feedback.png | `51262eb8112f0a949d767836cdb79624cffc0ea829052e033133679079379b41` |

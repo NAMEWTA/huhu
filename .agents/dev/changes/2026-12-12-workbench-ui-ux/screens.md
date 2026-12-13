@@ -1,8 +1,12 @@
-# P5 场景与操作索引
+# P7 场景与操作索引
 
 [打开原型](prototype/index.html) · [Change](brief.md) · [操作说明](prototype/README.md) · [设计](design.md) · [动效与反向操作](motion.md) · [实际验证](prototype-review.md)
 
 共 **276 个入口，23 组**。点击表格第一列，或在 HTML 右上角「场景」中搜索相同名称。片段名是这个文件内的定位标识，包含页面、操作中状态、菜单、表单、视口和主题组合。保留整个 `prototype/` 目录，只打开其中的 `index.html`，即可在同一页面里继续操作。入口数不等于完成验收的数量。
+
+[P7 连续操作](prototype/README.md#从四张反馈图开始)从 [Git](prototype/index.html#versioning-git)、[HomeCLI 提交](prototype/index.html#homecli-commits)、[SSH 会话](prototype/index.html#ssh-session)和[档案目录](prototype/index.html#notes-person)进入。清单计入原有入口，点击后的路径与反向操作见 [J05、J10、J11、J15](spec.md)。
+
+P7 配色从[外观](prototype/index.html#settings)开始。可从[配色表](design.md#全高功能栏和局部强调)进入八种工作台，再点加号或切换模块。回到「场景」可直接选择明暗模式和主题。
 
 [场景表](prototype/js/review/catalog.js)中定义 `scenes` 和 `catalog`，[入口分派](prototype/js/review/scenes.js)中的 `showScene` 选择页面。[工作台](prototype/js/workbench/cards.js)和[各模块](prototype/js/plugins/)在 `sceneHooks` 登记对应的操作。直接打开片段会用样例数据构造界面。已经改变的数据可能影响后续场景，选择「重置数据」即可还原。触屏和网页使用模拟展示，终端与发送不会连接真实服务。
 
@@ -75,7 +79,7 @@
 
 ## 知识库
 
-从 264px 文件栏进入正文后，选择、文本光标、滚动和标签仍指向同一对象。
+从文件树或档案打开正文。核对选中记录、字段、笔记、子目录与附件归属，返回同一层。
 
 | 直接打开 | 片段 | 操作路径 |
 | --- | --- | --- |
@@ -91,7 +95,7 @@
 | [记忆](prototype/index.html#notes-memory) | `#notes-memory` | 记忆 |
 | [档案分类](prototype/index.html#notes-archives) | `#notes-archives` | 档案 |
 | [通讯录](prototype/index.html#notes-directory) | `#notes-directory` | 档案 → 通讯录 |
-| [档案记录](prototype/index.html#notes-person) | `#notes-person` | 档案 → 通讯录 → 张三 |
+| [档案字段与文件](prototype/index.html#notes-person) | `#notes-person` | 档案 → 通讯录 → 张三 |
 | [新建笔记](prototype/index.html#notes-new) | `#notes-new` | 新建笔记 |
 | [新建文件夹](prototype/index.html#notes-new-folder) | `#notes-new-folder` | 新建文件夹 |
 | [从模板新建](prototype/index.html#notes-template) | `#notes-template` | 从模板新建 |
@@ -193,7 +197,7 @@
 
 ## HomeCLI
 
-切换机器、主目录与工作树。区分收起、结束、定位和恢复，检查任务树、分屏与原目录历史。
+切换机器、主目录与工作树。检查任务树、分屏与原目录历史。点 Git 提交进入图谱，逐文件核对差异。
 
 | 直接打开 | 片段 | 操作路径 |
 | --- | --- | --- |
@@ -230,14 +234,14 @@
 | [来源缺失与受限恢复](prototype/index.html#homecli-missing) | `#homecli-missing` | 历史 → 归档的访谈摘录 |
 | [文件](prototype/index.html#homecli-files) | `#homecli-files` | 打开工作目录工具 → 文件 |
 | [变更](prototype/index.html#homecli-changes) | `#homecli-changes` | 变更 → 工作区 |
-| [Git 提交](prototype/index.html#homecli-commits) | `#homecli-commits` | 变更 → Git 提交 |
+| [Git 提交图谱](prototype/index.html#homecli-commits) | `#homecli-commits` | 变更 → Git 提交 |
 | [变更审阅](prototype/index.html#homecli-review) | `#homecli-review` | 审阅 → 查看差异或添加意见 |
 
 <a id="section-10"></a>
 
 ## 远程连接
 
-核对主机名称、地址、指纹、取消和返回。仅演示资料站会话。
+核对主机名称、地址和指纹。在两台演示主机上切换终端、SFTP、概况和设置，返回原会话。
 
 | 直接打开 | 片段 | 操作路径 |
 | --- | --- | --- |
@@ -249,7 +253,7 @@
 | [新建规则](prototype/index.html#ssh-rule) | `#ssh-rule` | 新建规则 |
 | [编辑主机](prototype/index.html#ssh-edit) | `#ssh-edit` | 编辑 |
 | [首次连接确认](prototype/index.html#ssh-trust) | `#ssh-trust` | 工作室 · 资料站 → 连接 |
-| [本地演示会话](prototype/index.html#ssh-session) | `#ssh-session` | 连接资料站 → 信任并连接 |
+| [终端与 SFTP 会话](prototype/index.html#ssh-session) | `#ssh-session` | 连接资料站 → 信任并连接 |
 | [SSH 命令](prototype/index.html#ssh-palette) | `#ssh-palette` | 主机目录 → 命令 |
 | [授权](prototype/index.html#ssh-settings-grants) | `#ssh-settings-grants` | 主机目录 → 设置 → 授权 |
 | [已知主机](prototype/index.html#ssh-settings-known) | `#ssh-settings-known` | 主机目录 → 设置 → 已知主机 |
@@ -341,13 +345,13 @@
 
 ## 版本历史
 
-比较历史版本与当前内容，恢复前必须明确文件与版本。不要对真实仓库推送。
+区分文件快照和 Git 提交。从图谱点进提交和文件，沿父提交回看。演示操作只影响本页。
 
 | 直接打开 | 片段 | 操作路径 |
 | --- | --- | --- |
 | [文件历史](prototype/index.html#versioning) | `#versioning` | 打开版本历史 |
 | [保存版本与比较](prototype/index.html#versioning-diff) | `#versioning-diff` | 输入“校对前” → 保存当前版本 |
-| [Git](prototype/index.html#versioning-git) | `#versioning-git` | Git |
+| [Git 变更与提交图谱](prototype/index.html#versioning-git) | `#versioning-git` | Git |
 | [同步](prototype/index.html#versioning-sync) | `#versioning-sync` | 同步 |
 
 <a id="section-16"></a>

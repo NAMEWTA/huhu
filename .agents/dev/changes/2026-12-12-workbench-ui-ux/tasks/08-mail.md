@@ -1,6 +1,6 @@
 # 08　从会话读信并回到草稿
 
-**待确认，未实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J09 · B10、B11、[设计细则](../design.md)和[项目约束](../plan.md)。仅在[用户确认](../prototype-review.md)覆盖本项所需的页面及状态后实施。
+**P7 已确认，待实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J09 · B10、B11、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
 
 读未读邮件、搜索、回复、保存草稿并在测试邮箱核对投递状态。
 
@@ -8,11 +8,11 @@
 
 - 直接依赖[01](01-controls.md) 的公共控件、表面、字级和密度定义，供本页实际布局。
 - 负责邮箱侧栏、会话、时间线、账号、写信、收发状态和离开保护。只使用隔离测试账户，禁止向真实地址写入。
-- 现有入口以 4b3e1ad5c 为查询起点，实施时复核最新代码。[plugins/mail/src/ui](../../../../../plugins/mail/src/ui)
+- 按[整合基线](../decisions.md#d20-跨-change-的体验与功能)核对开工日入口。[plugins/mail/src/ui](../../../../../plugins/mail/src/ui)
 
 ## 体验基准
 
-按 [P5 资源版本与确认范围](../prototype-review.md)打开 [mail](../prototype/index.html#mail)、[mail-read](../prototype/index.html#mail-read)、[mail-compose](../prototype/index.html#mail-compose)、[mail-drafts](../prototype/index.html#mail-drafts)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
+按 [P7 资源版本与确认范围](../prototype-review.md)打开 [mail](../prototype/index.html#mail)、[mail-read](../prototype/index.html#mail-read)、[mail-compose](../prototype/index.html#mail-compose)、[mail-drafts](../prototype/index.html#mail-drafts)。上述场景共用一个[入口](../prototype/index.html)。移动时按[操作说明](../prototype/README.md)保留完整目录。
 
 对应文件为[mail.js](../prototype/js/plugins/mail.js)、[modules.css](../prototype/css/modules.css)，定位到 `pages.mail`、`composeMail`、`deliver`、`.mail-row` 和 `.bubble`。正式产品功能的完整边界仍依规格验收。
 

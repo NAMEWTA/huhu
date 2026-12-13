@@ -49,9 +49,16 @@ pages.versioning = () => {
   if (v === 'git')
     body = `<div class="bar">${badge('演示仓库 · ' + d.branch, 'blue')}${B('切换分支', 'branch', 'git-branch', 'compact')}</div>
   ${search('筛选变更', 'search', u.q)}
-  ${sectionBlock('工作区', join(changesDemo, ([name], i) => (d.git.some((x) => x.indices.includes(i)) || !has(name, u.q) ? '' : setting(name, d.staged.includes(i) ? '已暂存' : '已修改', B('差异', 'fileDiff:' + i, '', 'mini') + B(d.staged.includes(i) ? '取消暂存' : '暂存', 'stage:' + i, '', 'compact')))) || callout('没有匹配的变更。'))}
+  ${sectionBlock(
+    '工作区',
+    join(changesDemo, ([name], i) =>
+      d.git.some((x) => x.branch === d.branch && x.indices.includes(i)) || !has(name, u.q)
+        ? ''
+        : gitGraph.workFile(i, B(d.staged.includes(i) ? '取消暂存' : '暂存', 'stage:' + i, '', 'compact')),
+    ) || callout('没有匹配的变更。'),
+  )}
   <form class="quick" data-form="commit"><input type="text" name="message" placeholder="提交说明" aria-label="提交说明" value="${e(u.message)}" data-live="commit" required>${submit('模拟提交', 'primary', 'git-commit-horizontal', dis(!d.staged.length))}</form>
-  ${sectionBlock('本页历史', join(d.git, (x) => setting(x.message, x.branch + ' · ' + x.time, badge(x.indices.length + ' 个文件'))) || callout('未在此页面提交任何变更。'))}${callout('此处只演示差异和暂存，不访问项目仓库。')}`
+  ${gitGraph.render()}<small>此页使用演示数据，所有操作都留在当前页面。</small>`
   if (v === 'sync')
     body =
       sectionBlock(
@@ -62,8 +69,10 @@ pages.versioning = () => {
             d.sync.result || '尚未检查',
             B('检查连接', 'syncTest', 'refresh-cw', 'compact', dis(!d.sync.name)),
           ),
-      ) + callout('此原型不与外部仓库通信，检查结果仅供演示。')
-  return layout(side, heading + body, 'readable')
+      ) +
+      gitGraph.render() +
+      callout('此原型不与外部仓库通信，检查结果仅供演示。')
+  return layout(side, heading + body, v === 'file' ? 'readable' : '')
 }
 actions.versionNav = (k) => {
   view.view = k
@@ -97,20 +106,31 @@ actions.previous = (k) => {
 actions.restoreVersion = (id) => {
   const x = find(d.versions, id),
     n = versionFile()
-  confirmAction('恢复「' + n.title + '」？', '将先保留当前正文，再恢复版本「' + x.name + '」。', '恢复', () => {
-    addVersion('恢复前 · ' + nowKey())
-    n.body = x.body
-    view.id = x.id
-    draw()
-    toast('已恢复笔记内容')
-  })
+  confirmAction(
+    '恢复「' + n.title + '」？',
+    '将先保留当前正文，再恢复版本「' + x.name + '」。',
+    '恢复',
+    () => {
+      addVersion('恢复前 · ' + nowKey())
+      n.body = x.body
+      view.id = x.id
+      draw()
+      toast('已恢复笔记内容')
+    },
+  )
 }
 actions.branch = () =>
   editor(
     '切换演示分支',
     sel('分支', 'branch', ['main', 'review/notes'], d.branch),
     (v) => {
+      if (d.branch === v.branch) return
+      const drafts = (d.gitDrafts ??= {})
+      drafts[d.branch] = { staged: d.staged, message: view.message }
       d.branch = v.branch
+      d.graph = {}
+      d.staged = drafts[v.branch]?.staged || []
+      view.message = drafts[v.branch]?.message || ''
     },
     '切换',
   )
@@ -123,10 +143,7 @@ actions.stage = (i) => {
 }
 submits.commit = ({ message }) => {
   if (!message.trim() || !d.staged.length) return
-  d.git.unshift({ message, time: nowKey(), indices: [...d.staged], branch: d.branch })
-  d.staged = []
-  view.message = ''
-  draw()
+  gitGraph.commit(message.trim())
 }
 actions.syncConfig = () =>
   editor(
@@ -144,6 +161,7 @@ actions.syncTest = () => {
 
 // 从场景目录或网址片段直接进入对应状态。
 sceneHooks.versioning = (k) => {
+  if (k === 'git' || k === 'sync') d.graph = {}
   if (k === 'diff') {
     if (versionFile()) addVersion('校对前')
     draw()

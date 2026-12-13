@@ -158,7 +158,7 @@ const announce = (text) => {
   $('#announce').textContent = text
 }
 function saveFile(name, text, type = 'application/json') {
-  const blob = new Blob([text], { type: type + ';charset=utf-8' })
+  const blob = text instanceof Blob ? text : new Blob([text], { type: type + ';charset=utf-8' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
   link.download = name

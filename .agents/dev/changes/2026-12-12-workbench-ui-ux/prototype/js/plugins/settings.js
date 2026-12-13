@@ -20,24 +20,21 @@ function rangeSetting(name, key, min, max, val) {
   return `<div class="flex"><input type="range" aria-label="${name}" min="${min}" max="${max}" value="${val}" data-live="prefRange:${key}" data-change="prefRange:${key}"><span class="num">${val}px</span></div>`
 }
 function appearance() {
-  const palettes = {
-    claude: ['#fcfcfa', '#efede8', '#282725', '#b65d40'],
-    apple: ['#f7f9fb', '#e7ecf3', '#2a303a', '#0860cd'],
-    notion: ['#fff', '#f2f1ef', '#282522', '#7453b2'],
-    vercel: ['#161616', '#282828', '#fff', '#eee'],
-  }
-  const previews = join(Object.entries(themes), ([k, name]) => {
-    const [bg, rail, fg, ink] = palettes[k]
-    return `<button type="button" class="theme-card ${active(pref.theme === k)}" data-a="theme:${k}" ${press(pref.theme === k)} style="--sample-bg:${bg};--sample-rail:${rail};--sample-fg:${fg};--sample-primary:${ink}">
-   <span class="sample"><span><i></i><i></i><i></i></span><span><i></i><i></i><i></i><b></b></span></span><span class="between" style="width:100%">${name}${pref.theme === k ? svg('check') : ''}</span>
-  </button>`
-  })
+  const previews = join(Object.entries(themes), ([k, name]) =>
+    `<button type="button" class="theme-card${active(pref.theme === k)}" data-a="theme:${k}"${press(pref.theme === k)}>
+      <span class="sample" data-theme="${k}" aria-hidden="true">
+        <span class="sample-rail">${svg('home')}${svg('notebook-pen')}${svg('list-todo')}</span>
+        <span class="sample-page"><i></i><i></i><i></i>${svg('plus')}</span>
+      </span>
+      <span class="between">${name}${pref.theme === k ? svg('check') : ''}</span>
+    </button>`,
+  )
   return (
     sectionBlock(
       '颜色模式',
       setting(
         '外观模式',
-        '面板、菜单与编辑区域同步切换。',
+        '侧栏、按钮和菜单随主题一起切换。',
         segment(modes, pref.mode, 'mode', false, '颜色模式'),
       ),
     ) +
@@ -144,7 +141,7 @@ const settingsContent = {
         setting('重置原型', '恢复初始资料及外观。', B('重置模拟数据', 'reset', '', 'danger')),
     ),
   about: () =>
-    `<div class="panel stack"><div class="flex gap">${logo(32)}<h2>huhu · P5</h2></div><p>工作台与全模块交互原型</p>${facts(
+    `<div class="panel stack"><div class="flex gap">${logo(32)}<h2>huhu · P7</h2></div><p>工作台与全模块交互原型</p>${facts(
       [
         ['资料', '山海工作室 · 虚构样例'],
         ['代码基线', '4b3e1ad5c'],

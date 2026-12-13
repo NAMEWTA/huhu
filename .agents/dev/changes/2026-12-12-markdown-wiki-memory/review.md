@@ -2,6 +2,8 @@
 
 2026-12-12，`batch/seven-validated-patch@4b3e1ad5c200dc8cd71d6c5d2baaa5b405d83c11`。核查开始时工作树干净。按[本轮要求](source/follow-up.md)核对当前行为及原规划。下文描述现有代码，目标另见[规格](spec.md)。[对外工具清单与调用示例](tools.md)单列。
 
+**12 月 13 日复核。** 在 `main@bb0e2d7c4` 对比 `4b3e1ad5c`，Notes 引擎与测试、Vault、Kernel、知识契约、Engine、CLI 无差异。按[工具表](tools.md)重新核数仍为 48 个注册名。界面和手册已改动，实施从当前 [KnowledgeSearch](../../../../plugins/notes/src/ui/KnowledgeSearch.tsx)、[SourceMemories](../../../../plugins/notes/src/ui/SourceMemories.tsx)、[归档任务面板](../../../../plugins/notes/src/ui/KnowledgeJobs.tsx)和现行接入指南出发。前两者仍分别含向量通道与回查文案、按 `sourcePath` 反查记忆。尚未切到契约 2。旧全量中两项 Wiki 异常及复验见[补验账](../2026-12-13-program-system-alignment/validation.md)，不能由下列单次成功抵销。
+
 **现有全文索引值得保留。** 用户可以直接打开 Wiki 和记忆的 MD，但知识查询还依赖发布记录里的正文。普通全文检索、知识查找和会话历史各有独立入口。融合的重点是让长期知识的搜索结果与用户打开的同一修订一致，并省去重复建索引的工作。
 
 ## 同一问题从哪里查

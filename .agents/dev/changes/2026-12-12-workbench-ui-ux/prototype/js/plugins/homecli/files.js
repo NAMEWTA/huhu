@@ -1,21 +1,23 @@
 'use strict'
 // 工作目录的文件、Git 提交和审阅与 Agent 会话各用独立的数据和操作。
 ;(() => {
-  const { current, spaceOf, online, machineOf } = hc
-  const commits = [
-    ['修改导览图说明', 'a14c56b', 1],
-    ['更新北入口集合时间', 'dd7a064', 0],
-    ['初始化工作空间', '8f1d2ae', 0],
-  ]
+  const { current, online, machineOf } = hc
   function workspaceFiles(r) {
-    if (spaceOf(r).name === 'Vault' || r.dir === '/demo/vault')
-      return d.notes.map((n) => ({ name: n.title + '.' + n.kind, id: n.id }))
+    if (r.demoPreview) return [{ name: '预览说明.md', body: '预览站\n仅开放北入口。' }]
+    if (!machineOf(r).local) return []
+    if (r.dir === '/demo/vault')
+      return d.notes.map((n) => ({
+        name: n.title + '.' + n.kind,
+        id: n.id,
+        folder: n.archive ? n.folder : '',
+      }))
     if (r.dir === '/demo/coast' || r.dir === '/demo/coast-map') {
       const names = ['走访记录.md', '地图校样.pdf', '手册/图例.md', '手册/采访提纲.md']
       return names.map((name, i) => ({
         name,
-        id: d.notes.find((n) => n.title === ['沿海步道调研', '路线图校样', '地图符号与印刷规格', '采访提纲'][i])
-          ?.id,
+        id: d.notes.find(
+          (n) => n.title === ['沿海步道调研', '路线图校样', '地图符号与印刷规格', '采访提纲'][i],
+        )?.id,
       }))
     }
     return []
@@ -28,7 +30,9 @@
     const r = current(),
       list = workspaceFiles(r)
     const node = (f, i) =>
-      pick(f.name.split('/').at(-1), 'hcFile:' + i, f.name.endsWith('.pdf') ? 'file' : 'file-text')
+      f.folder
+        ? row(f.name, f.folder, 'hcFile:' + i, 'file-text')
+        : pick(f.name.split('/').at(-1), 'hcFile:' + i, f.name.endsWith('.pdf') ? 'file' : 'file-text')
     return `<div class="hc-hist-top"><h2>文件</h2><div class="hc-source">${svg('folder-open', 14)}<span class="trunc fill" title="${e(r.dir)}">${e(r.dir)}</span>${I('copy', '复制目录路径', 'hcCopyDir:' + r.id, 'mini')}</div></div>
     <div class="hc-scroll hc-files file-tree">
       ${
@@ -59,7 +63,7 @@
       diff = changed(current()).find((x) => x.name === f.name)
     modal(
       f.name,
-      `<p class="prose">${e(n?.body || '示例中没有此文件的内容。')}</p>` +
+      `<p class="prose">${e(n?.body || f.body || '示例中没有此文件的内容。')}</p>` +
         (diff ? diffBlock(...changesDemo[diff.i].slice(1)) : ''),
       B('关闭', 'close') + (n ? B('在知识库打开', 'noteOpen:' + n.id, 'arrow-up-right', 'primary') : ''),
       { width: 610 },
@@ -67,19 +71,15 @@
   }
   function changesPanel() {
     const r = current(),
-      list = changed(r),
-      log = workspaceFiles(r).length && r.branch ? commits : []
+      list = changed(r)
     return `<div class="hc-hist-top">
       <div class="hc-row"><h2 class="fill">Git 变更</h2>${badge(r.branch || '无仓库')}</div>
       ${segment({ work: '工作区 · ' + list.length, commits: 'Git 提交' }, r.changed, 'hcGit')}
     </div><div class="hc-scroll hc-files">
       ${
         r.changed === 'commits'
-          ? join(log, ([text, sha], i) => row(text, sha, 'commitView:' + i, 'git-commit-horizontal')) ||
-            empty('git-commit-horizontal', '暂无提交')
-          : join(list, (x) =>
-              row(x.name, '已修改', 'fileDiff:' + x.i, 'file-diff', false, badge('M', 'yellow')),
-            ) || empty('file-diff', '没有待提交的变更')
+          ? gitGraph.render()
+          : join(list, (x) => gitGraph.workFile(x.i)) || empty('file-diff', '没有待提交的变更')
       }
     </div>`
   }
@@ -87,23 +87,15 @@
     current().changed = k
     draw()
   }
-  actions.commitView = (i) => {
-    const [name, sha, index] = commits[i]
-    modal(
-      name,
-      facts([
-        ['提交', sha],
-        ['分支', current().branch],
-        ['作者', '山海工作室'],
-      ]) + diffBlock(...changesDemo[index].slice(1)),
-      B('关闭', 'close'),
-    )
+  actions.hcGraph = () => {
+    current().changed = 'commits'
+    hc.openTool('changes')
   }
   function review() {
     const r = current(),
       list = changed(r)
     return `<div class="hc-hist-top">
-      <div class="hc-row"><h2 class="fill">变更审阅</h2>${badge(r.review.length + ' / ' + list.length)}</div>
+      <div class="hc-row"><h2 class="fill">变更审阅</h2>${r.branch ? B('提交图谱', 'hcGraph', 'git-branch', 'mini') : ''}${badge(r.review.length + ' / ' + list.length)}</div>
       ${list.length ? `<progress value="${r.review.length}" max="${list.length}" aria-label="已审阅文件数"></progress>` : ''}
     </div><div class="hc-scroll hc-files">
       ${

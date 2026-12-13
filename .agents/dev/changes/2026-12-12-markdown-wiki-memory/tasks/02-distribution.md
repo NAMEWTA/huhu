@@ -2,7 +2,7 @@
 
 **待实施，直接依赖无。** [S1](../spec.md#s1-完整撤掉向量搜索) · [分发清单](../reuse.md) · [项目约束](../../../../../AGENTS.md)
 
-本票拥有分发脚本、工作流、探针、原生资源、环境注入、依赖清单和现行分发说明。可单独核对这些入口，最终装包由 Lead 在同一整合版本上完成。
+本票拥有分发脚本、工作流、探针、原生资源、环境注入、依赖清单和现行分发说明。可单独核对这些入口，Lead 在同一整合版本上核对所有发行配置并检查本机适用的成品，其他平台由发布 CI/CD 打包。[本批测试范围](../../2026-12-13-program-system-alignment/validation.md#本批测试范围)
 
 **代码入口**　沿 `.github/workflows/preview-platforms.yml`、`apps/desktop/{scripts/before-pack.cjs,electron-builder.yml,src/main/engine-supervisor.ts}`、`apps/server/{scripts/package.mjs,bin/huhu,deploy/Dockerfile.dockerignore}` 核对。清理 [台账](../../../../../docs/upstream/ledger.md) 中失效的探针和混合检索说明，保留仍用的字典与来源。按新方案注明固定来源，交 Lead 运行 `pnpm notices` 再核对生成文件。不要手改生成文件或删除共享缓存。
 

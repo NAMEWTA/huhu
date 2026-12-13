@@ -171,20 +171,19 @@ function animateQuick(panel, open) {
       const size = 15 / rect.width, height = 15 / rect.height
       const offset = (progress) => (index * gap + time * progress) / total
       const shape = $('.drop-shape', item), label = $('.drop-label', item)
-      const light = motionStyle.getPropertyValue('--action-text').trim()
       const start = {
         transform: `translate(${dx}px,${dy}px) scale(${size},${height})`,
-        borderRadius: '50%', backgroundColor: light, opacity: 0,
+        borderRadius: '50%', backgroundColor: 'var(--ink)', opacity: 0,
       }
       return [
         playMotion(shape, [
           { ...start, offset: 0 },
           { ...start, offset: offset(0) },
           { transform: `translate(${dx}px,${dy * .73}px) scale(${size},${height * 1.8})`,
-            borderRadius: '50%', backgroundColor: light, opacity: 1, offset: offset(.18),
+            borderRadius: '50%', backgroundColor: 'var(--ink)', opacity: 1, offset: offset(.18),
             easing: easing('drop-rise') },
           { transform: `translate(${dx * .9}px,-3px) scale(${size * 1.28},${height * 1.12})`,
-            borderRadius: '50%', backgroundColor: light, offset: offset(.48),
+            borderRadius: '50%', backgroundColor: 'var(--ink)', offset: offset(.48),
             easing: easing('drop-expand') },
           { transform: 'translate(0,1px) scale(1.025,1)', borderRadius: '999px',
             backgroundColor: 'var(--drop-color)', offset: offset(.84) },

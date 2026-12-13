@@ -11,8 +11,8 @@ function captureDetail(item) {
   const target = item.target
   const task = target?.type === 'task' ? find(d.tasks, target.id) : null
   const note = target?.type === 'note' ? find(d.notes, target.id) : null
-  const person = target?.type === 'archive' ? find(d.persons, target.id) : null
-  const dest = task || note || person
+  const record = target?.type === 'archive' ? find(d.archives, target.id) : null
+  const dest = task || note || record
   const result = target
     ? dest
       ? row(
@@ -181,11 +181,11 @@ actions.convert = (type, el, id) => {
       ? sel('任务文件夹', 'folder', d.folders) + field('到期日期', 'date', today, 'date')
       : type === 'note'
         ? sel('保存到', 'folder', d.dirs)
-        : sel('档案分类', 'folder', ['通讯录']) + field('电子邮箱', 'email', '', 'email')
+        : archiveUI.destination()
   editor(
     '转为' + targets[type],
     callout('来源 · ' + x.title) +
-      field(type === 'archive' ? '姓名' : '标题', 'title', x.title, 'text', 'required autofocus') +
+      field(type === 'archive' ? '档案名称' : '标题', 'title', x.title, 'text', 'required autofocus') +
       extra +
       field('内容', 'body', x.body, 'area') +
       (blocked ? callout('请先启用目标插件。', 'warn') : ''),
@@ -202,8 +202,9 @@ actions.convert = (type, el, id) => {
         d.notes.unshift(target)
       }
       if (type === 'archive') {
-        target = { id: uid(), title: v.title, body: v.body, email: v.email, source: x.id }
-        d.persons.unshift(target)
+        target = archiveUI.create(v, f)
+        if (!target) return false
+        target.source = x.id
       }
       x.target = { id: target.id, type }
       x.state = 'done'
@@ -219,7 +220,7 @@ actions.convert = (type, el, id) => {
 }
 actions.captureTarget = (id) => {
   const t = find(d.inbox, id)?.target
-  if (t) trigger({ task: 'taskOpen', note: 'noteOpen', archive: 'person' }[t.type] + ':' + t.id)
+  if (t) trigger({ task: 'taskOpen', note: 'noteOpen', archive: 'archiveOpen' }[t.type] + ':' + t.id)
 }
 actions.remindCapture = (id) => actions.jobNew('', null, find(d.inbox, id).title)
 changes.batch = (el, id) => {

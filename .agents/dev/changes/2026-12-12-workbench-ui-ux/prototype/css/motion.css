@@ -32,7 +32,8 @@
   width: var(--action-size);
   height: var(--action-size);
   isolation: isolate;
-  color: var(--panel);
+  color: var(--on-ink);
+  border-radius: 50%;
   position: relative;
   z-index: 1;
 }
@@ -41,7 +42,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--text);
+  background: var(--ink);
   border-radius: 50%;
   box-shadow: 0 2px 4px #0001, 0 5px 13px #0002, inset 0 1px 1px #fff3;
 }
@@ -51,7 +52,8 @@
 .quick-trigger[aria-expanded='true'] .icon {
   transform: rotate(45deg);
 }
-.quick-trigger:hover { filter: brightness(1.16); }
+.quick-trigger:hover::before { background: var(--ink-hover); }
+.quick-trigger:active::before { background: var(--ink-pressed); }
 .quick-options {
   position: absolute;
   bottom: calc(100% + 9px);
@@ -71,7 +73,7 @@
   border-radius: 999px;
   position: relative;
   isolation: isolate;
-  color: var(--action-text);
+  color: var(--text);
   background: none;
   pointer-events: auto;
 }
@@ -81,9 +83,9 @@
   z-index: -1;
   inset: 0;
   border-radius: inherit;
-  --drop-color: var(--action-surface);
+  --drop-color: color-mix(in oklab, var(--ink) 5%, var(--elev));
   background: var(--drop-color);
-  box-shadow: inset 0 0 0 1px #ffffff12, 0 2px 4px #0001, 0 5px 15px #0002;
+  box-shadow: inset 0 0 0 1px var(--line), var(--floating);
   transition: background-color var(--anim);
 }
 .drop-label {
@@ -93,16 +95,19 @@
   font-size: var(--small);
   font-weight: 500;
 }
-.quick-options .menuitem:is(:hover, :focus-visible) {
-  color: var(--action-ink);
+.quick-options .menuitem:not(:hover, :focus-visible, :active) .icon {
+  color: var(--ink);
+}
+.quick-options .menuitem:is(:hover, :focus-visible, :active) {
+  color: var(--on-ink);
   background: transparent;
   outline-offset: 2px;
 }
-.quick-options .menuitem:is(:hover, :focus-visible) .drop-shape {
-  --drop-color: var(--action-over);
-  box-shadow: 0 0 0 1px #0002, 0 3px 16px #0002;
+.quick-options .menuitem:is(:hover, :focus-visible, :active) .drop-shape {
+  --drop-color: var(--ink);
+  box-shadow: var(--floating);
 }
-.quick-options .menuitem:active .drop-shape { --drop-color: #dbdbdc; }
+.quick-options .menuitem:active .drop-shape { --drop-color: var(--ink-pressed); }
 .quick-dock:has(.quick-options:not([hidden]))::before {
   content: '';
   position: absolute;
@@ -154,7 +159,8 @@ body[data-narrow='true'] #device:has(.quick-trigger[aria-expanded='true']) #feed
     outline: 2px solid Highlight;
     outline-offset: -3px;
   }
-  .rail-dot { background: Highlight; }
+  .rail-dot, .drawer-links .pick.on::after { border: 2px solid ButtonText; }
+  .btn.primary, .btn.destructive { border-color: ButtonText; }
   .quick-trigger, .quick-options .menuitem { border: 1px solid ButtonText; }
 }
 

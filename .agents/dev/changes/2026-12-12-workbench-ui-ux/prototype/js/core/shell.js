@@ -6,6 +6,7 @@ const darkSystem = matchMedia('(prefers-color-scheme:dark)'),
 const narrow = () => document.body.dataset.narrow === 'true'
 const phone = () => document.body.dataset.phone === 'true'
 const themeMode = () => (pref.mode === 'system' ? (darkSystem.matches ? 'dark' : 'light') : pref.mode)
+const toneIcon = () => (themeMode() === 'dark' ? 'sun' : 'moon')
 function setLook() {
   const w = Math.min(deviceW || innerWidth, innerWidth),
     fit = !!deviceW
@@ -54,7 +55,13 @@ function resizeShell() {
 }
 window.addEventListener('resize', resizeShell)
 reducedMotion.addEventListener('change', setLook)
-darkSystem.addEventListener('change', setLook)
+darkSystem.addEventListener('change', () => {
+  if (pref.mode !== 'system') return
+  setLook()
+  // 只更新图形，保留打开的菜单及键盘焦点。
+  const toggle = $('[data-a="tone"]', app)
+  if (toggle) toggle.innerHTML = svg(toneIcon())
+})
 coarse.addEventListener('change', resizeShell)
 function storeLocation(key, replace = false) {
   if (location.hash === '#' + key) return
@@ -123,7 +130,7 @@ function moduleRail() {
 function header() {
   const item = modules[section],
     count = d.alerts.filter((a) => !a.read).length
-  const theme = I(themeMode() === 'dark' ? 'sun' : 'moon', '切换明暗主题', 'tone')
+  const theme = I(toneIcon(), '切换明暗主题', 'tone')
   const bell = I('bell', '通知 · ' + count + ' 条未读', 'alerts', count ? 'notification' : '')
   const quick = I('square-pen', '快速捕获', 'capture')
   const search = `<button class="btn ghost" data-a="command" aria-label="搜索与命令">${svg('search')}<span class="search-key">搜索</span><kbd class="search-key">Ctrl K</kbd></button>`
@@ -160,7 +167,7 @@ function header() {
     : ''
   const status = `<footer class="status">
   <button data-a="nav:health"><span class="dot ${offline ? 'warn' : 'good'}"></span>${offline ? '连接中断' : '就绪'}</button>
-  <button data-a="guide">${svg('layers')}P5 · 模拟数据</button>
+  <button data-a="guide">${svg('layers')}P7 · 模拟数据</button>
   ${compare ? B('退出尺寸对照', 'compare', '', 'mini') : ''}
   <div class="grow"></div><button data-a="nav:plugins">${svg('blocks')}${pluginIds.filter(enabled).length} 个插件</button>
   <button data-a="nav:gateway">${svg('plug')}MCP ${d.mcp ? '已启用' : '已关闭'}</button>

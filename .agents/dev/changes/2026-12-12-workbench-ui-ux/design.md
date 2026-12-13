@@ -1,4 +1,4 @@
-# P5 设计细则
+# P7 设计细则
 
 [评审状态与运行入口](prototype-review.md) · [工作台试用与场景导航](prototype/index.html) · [场景操作索引](screens.md) · [问题清单](audit.md) · [交互契约](spec.md) · [录像与侧栏对照](motion.md)
 
@@ -16,18 +16,18 @@
 
 ## 02　底色、图形、分隔与焦点
 
-各主题见[主题变量](prototype/css/tokens.css)，[设置页](prototype/index.html#settings)的预览见 [`appearance`](prototype/js/plugins/settings.js)。默认 Claude 主题采用暖白底与陶土色标记。大面积工作区与白色内容区保持小幅亮度差。深色主动作用于创建或确认，陶土色标识位置与焦点。危险、警告与成功各有独立的语义颜色。
+各主题见[主题变量](prototype/css/tokens.css)，[设置页](prototype/index.html#settings)的预览见 [`appearance`](prototype/js/plugins/settings.js)。默认 Claude 主题采用暖白底与陶土色标记。大面积工作区与白色内容区保持小幅亮度差。主按钮沿用本主题强调色，暗色模式提高按钮底色的明度并切换文字色。危险、警告与成功各有独立的语义颜色。
 
 | 用途 | Claude 浅色 | Claude 深色 | 使用位置 |
 | --- | --- | --- | --- |
-| 阅读底与次级栏 | `#FCFCFA` / `#F6F6F3` | `#1B1C1B` / `#171817` | 正文背景、次级导航、底部状态 |
+| 阅读底与次级表面 | `#FCFCFA` / `#F6F6F3` | `#1B1C1B` / `#171817` | 正文背景、启动页和卡片编辑工具条 |
 | 面板与浮层 | `#FFFFFF` / `#FFFFFF` | `#232422` / `#292A28` | 卡片、输入、弹窗 |
 | 主文字与次文字 | `#242421` / `#63645F` | `#F2F2EF` / `#B6B6AF` | 标题、按钮、说明 |
 | 元信息 | `#6B6C67` | `#A8A9A3` | 时间、数量、路径 |
 | 分隔与较强边线 | `#E6E6E1` / `#C7C8C2` | `#373935` / `#545650` | 装饰性边界与层级 |
 | 强调文字与浅底 | `#984226` / `#FAEEE8` | `#F3AB8D` / `#3E2D26` | 内容区当前图标、状态提示 |
 | 选中与焦点 | `#F7E5DB` / `#A34A2E` | `#473228` / `#F5AF90` | 次级导航选中项、内容区焦点环 |
-| 主操作 | 主文字作底，面板色为字 | 主文字作底，面板色为字 | 新建、保存、开始专注 |
+| 主操作 | `#A9583E` / `#FFFFFF` | `#E9A184` / `#1B1C1B` | 新建、保存、开始专注、圆形加号 |
 
 - 悬停、按下和选中使用 `--hover`、`--pressed` 和 `--selected`。焦点使用独立描边。强制对比度下使用系统颜色。不可用按钮应有原生禁用语义。
 - 当前项同时依靠文字、标记、勾或下划线。浅线只做分区。承担必要识别的图形、选中态和焦点要单独测对比度。不能用“边框可见”代替检查。
@@ -36,21 +36,34 @@
 
 ### 全高功能栏和局部强调
 
-[原图](source/sidebar.png)给出深浅关系、起点、间距和上下分组。P5 的功能栏占满窗口左边，顶部、页签和底栏从它右侧起排。顶部 Huhu 标志和标题栏品牌文字都能打开应用菜单，原面板按钮切换导航。默认九个主要入口和六个系统入口。系统组贴底，短屏两组独立滚动。图标形状来自 Huhu，未读点来自邮件数据，停用插件时按原顺序收拢。
+[原图](source/sidebar.png)用于起点、间距和上下分组。[配色反馈](source/sidebar-theme-feedback.png)已取代原图的固定黑底。P7 的功能栏占满窗口左边，顶部、页签和底栏从它右侧起排。顶部 Huhu 标志和标题栏品牌文字都能打开应用菜单，原面板按钮切换导航。全开样例有九个主要入口和六个系统入口。新库按实际启用集合呈现。系统组贴底，短屏两组独立滚动。图标形状来自 Huhu，未读点来自邮件数据，停用插件时按原顺序收拢。
+
+在[外观页](prototype/index.html#settings)选主题后，左边栏使用该主题的低饱和底色。当前位置、Huhu 标志与主要动作取同一强调色。普通图标使用次文字色，未读点仍代表邮件状态。下表每格按「功能栏底 / 主按钮底 / 按钮文字」排列。
+
+| 主题 | 浅色工作台 | 深色工作台 |
+| --- | --- | --- |
+| Claude | [暖米与陶土](prototype/index.html#theme-claude-light)　`#F5F0E8 / #A9583E / #FFFFFF` | [暖棕与杏色](prototype/index.html#theme-claude-dark)　`#241F1C / #E9A184 / #1B1C1B` |
+| Apple | [雾蓝与蓝色](prototype/index.html#theme-apple-light)　`#EDF2FA / #0860CD / #FFFFFF` | [藏蓝与浅蓝](prototype/index.html#theme-apple-dark)　`#1B2230 / #75AFFF / #15161A` |
+| Notion | [淡紫灰与紫色](prototype/index.html#theme-notion-light)　`#F4F2F8 / #6745A3 / #FFFFFF` | [深紫灰与藤紫](prototype/index.html#theme-notion-dark)　`#231F2B / #C1A4F4 / #1B1A1E` |
+| Vercel | [浅灰与炭黑](prototype/index.html#theme-vercel-light)　`#F7F7F7 / #171717 / #FFFFFF` | [炭灰与亮灰](prototype/index.html#theme-vercel-dark)　`#161616 / #EDEDED / #090909` |
+
+[主题变量](prototype/css/tokens.css)的 `[data-theme]` 同时作用于页面和[预览卡](prototype/css/workspaces.css)的 `.sample`。卡片内的图标栏、选中块和圆形加号分别取自身主题值，明暗随当前页面。卡片外框的勾只表示当前选择。设置页不另存一套示意色。明暗取[外壳](prototype/js/core/shell.js)的 `themeMode` 与 `setLook`，系统变化保留当前菜单和焦点。
 
 | 令牌 | 默认取值 | 适用条件 |
 | --- | --- | --- |
-| `--rail-w` / `--rail-hit` / `--rail-icon` | 37 / 28 / 15 | 触摸或粗指针 53 / 44 / 18。`--rail` 只控制主题次级表面 |
+| `--rail-w` / `--rail-hit` / `--rail-icon` | 37 / 28 / 15 | 触摸或粗指针 53 / 44 / 18。`--rail` 仍供启动页等次级表面使用 |
 | `--rail-radius` / `--rail-gap` | 8 / 2 | 顶部标志 20，首个选中块约 (5, 40)，行中心距 30。图标描边 1.9，当前项 2.35 |
-| `--rail-base` / `--rail-over` / `--rail-active` | `#0E0E0E` / `#1A1A1A` / `#222222` | 浅暗主题共用。指针经过与当前项分别着色，选中底片留在图标背后 |
-| `--rail-text` / `--rail-current` / `--rail-mark` | `#ACACAC` / `#EEEEEE` / `#CFCFCF` | 常态、当前、标志。选中项有 `aria-current`，首页图形填实 |
-| `--rail-dot` / `--rail-ring` | `#ED8B35` / `#F3B893` | 未读点直径 5，偏右上各 4。焦点环 2，强制颜色用系统色 |
-| `--action-size` / `--action-surface` / `--action-text` | 40 / `#303032` / `#FAFAFA` | 加号在触屏用 44。四个快捷项右对齐，间距 8。悬停或键盘聚焦切为 `--action-over` 浅底与 `--action-ink` 深字 |
+| `--rail-base` / `--rail-over` / `--rail-active` | 见上表 | 在栏底分别混入 8% 和 18% 主色，得到悬停和选中底片。选中项另有 2px 竖线、加粗图形和 `aria-current` |
+| `--muted` / `--ink` / `--on-ink` | 次文字 / 主色 / 主色上的文字 | 标志、当前项和悬停图标取主色。首页图形填实。主按钮和加号共用主色及其前景，悬停和按下取 `--ink-hover`、`--ink-pressed` |
+| `--rail-dot` / `--ring` | 未读点浅色 `#B64F0B`、深色 `#FFAD67` | 直径 5，偏右上各 4。独立焦点环 2，强制颜色使用系统边界 |
+| `--action-size` / `--drop-color` | 40，触摸 44 | 四项右对齐，间距 8。常态为浮层色混入 5% 主色，图标用主色。悬停与键盘聚焦时改用实色主按钮配色 |
 | `--glint-warm` / `--glint-cool` / `--glint-strength` | `#EFAC86` / `#9A95ED` / 0.55 | 暗色取 `#FFBF96` / `#9BAEFF` / 0.9。仅用于近指针边缘，卡片表面和文字不改色 |
+
+[常驻栏](prototype/css/shell.css)查 `.rail`、`.selection-mark` 和 `#tooltip`。≤820px 的[抽屉](prototype/css/layers.css)共享栏底与选中底，当前行以正文色显示名称，以主色强调图标和末端圆点。快捷项见[动作样式](prototype/css/motion.css)的 `.quick-trigger`、`.drop-shape` 与[动画](prototype/js/core/motion.js)的 `animateQuick`。产品落地时沿用[现有主题源](../../../../packages/ui/src/themes/)统一生成样式。
 
 ### 关键色的对比度预算
 
-按 [WCAG 相对亮度定义](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) 把上表不透明的 sRGB 分量线性化，以较亮亮度加 0.05 除以较暗亮度加 0.05。保留两位小数。这里说明默认色的取舍，浮层、渐变、透明图层和主题覆盖还要检查最终背景。
+按 [WCAG 相对亮度定义](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance) 把上表不透明的 sRGB 分量线性化，以较亮亮度加 0.05 除以较暗亮度加 0.05。保留两位小数。下表取 Claude 两种模式，混色按浏览器换算为 8 位 sRGB。四主题实测见[走查记录](prototype-review.md)。这里说明默认色的取舍，浮层、渐变、透明图层和主题覆盖还要检查最终背景。
 
 | 对象 | 浅色 | 深色 |
 | --- | ---: | ---: |
@@ -58,11 +71,11 @@
 | 次要内容 / 白色或深色面板 | 5.97∶1 | 7.65∶1 |
 | 日期和计数 / 次级栏 | 4.89∶1 | 7.52∶1 |
 | 强调文字 / 浅强调底 | 5.87∶1 | 6.85∶1 |
-| 功能栏图标 / 栏底 | 8.50∶1 | 8.50∶1 |
-| 功能栏当前图标 / 选中底 | 13.71∶1 | 13.71∶1 |
+| 功能栏图标 / 栏底 | 5.26∶1 | 8.00∶1 |
+| 功能栏当前图标 / 选中底 | 3.54∶1 | 5.60∶1 |
 | 次级栏选中图标 / 选中底 | 5.47∶1 | 6.28∶1 |
 | 焦点 / 面板 | 5.87∶1 | 8.48∶1 |
-| 主动作文字 / 按钮 | 15.56∶1 | 13.90∶1 |
+| 主动作文字 / 按钮 | 5.06∶1 | 8.06∶1 |
 | 分隔 / 面板 | 1.25∶1 | 1.34∶1 |
 
 最后一行只供装饰分区。凡必须依靠轮廓才能辨认的输入、焦点或选中项，不能单独依赖该颜色。需要共同核对标签、图形、文字、背景或焦点描边，尤其是禁用后重新可用的操作。
@@ -90,7 +103,7 @@
 | 紧凑按钮 | 26 | 24 | 44 | 图形 14，左右 8，间隔 5 |
 | 微型按钮 | 24 | 24 | 44 | 图形 13，主要用于卡片工具与列表 |
 | 普通字段与表单确认 | 32 | 30 | 44 | 自填文字不参与缩小，长字段自然增长 |
-| 页面功能图标 | 28 × 28 | 28 × 28 | 44 × 44 | 固定深色功能栏，当前项用圆角底片和图形强调 |
+| 页面功能图标 | 28 × 28 | 28 × 28 | 44 × 44 | 主题色功能栏，当前项用圆角底片、竖线和图形强调 |
 | 快捷操作 | 40 × 40 | 40 × 40 | 44 × 44 | 图形转为关闭符号，热区不随之缩小 |
 | 分组导航常规行 | 34 | 30 | 44 | 允许换行增高。数量靠近右边，名称优先 |
 | 完成目标 | 36 × 36 | 36 × 36 | 44 级目标 | 圆圈图形 17，任务轨道保留原始 40 × 44 定位 |
@@ -99,7 +112,7 @@
 
 ## 04　工作台空间预算
 
-[工作台](prototype/index.html#home)与[空资料](prototype/index.html#empty)共用[卡片渲染](prototype/js/workbench/cards.js)的 `pages.home`、`renderWidget` 和[工作台样式](prototype/css/home.css)的 `.board`。产品格点与持久化分支见 [DashboardGrid.tsx](../../../../packages/workbench/src/home/DashboardGrid.tsx) 和 [Dashboard.tsx](../../../../packages/workbench/src/home/Dashboard.tsx)。P5 在内存里保存卡片顺序和列高，以下目标以内容宽度足够为前提。
+[工作台](prototype/index.html#home)与[空资料](prototype/index.html#empty)共用[卡片渲染](prototype/js/workbench/cards.js)的 `pages.home`、`renderWidget` 和[工作台样式](prototype/css/home.css)的 `.board`。产品格点与持久化分支见 [DashboardGrid.tsx](../../../../packages/workbench/src/home/DashboardGrid.tsx) 和 [Dashboard.tsx](../../../../packages/workbench/src/home/Dashboard.tsx)。P7 在内存里保存卡片顺序和列高，以下目标以内容宽度足够为前提。
 
 | 从顶到底 | 目标几何 | 看哪里 |
 | --- | --- | --- |
@@ -117,7 +130,7 @@
 
 1440 × 900 默认桌面下，扣去 37px 左栏、两个 40px 顶栏和 28px 状态栏，主区域为 1403 × 792。加号独立于滚动板。正文、标题与卡片共用同一条起线，内容加高后在板内滚动。
 
-网格可用宽度为 W，单列宽为 (W − 5 × 12) ÷ 6。占 n 列外框宽为 n × 单列宽 + (n − 1) × 12。占 m 行高度为 m × 100 + (m − 1) × 12。P5 使用 CSS Grid 计算同一格点，卡片手柄改变顺序，释放时提交位置。产品沿用 RGL 的像素舍入与碰撞算法。容器宽度小于等于 620 时按应用已有排序切换单列自然高度。卡片内部根据**实际卡片宽度**在 450px 左右切换任务标题区和笔记元信息排列，不能将这个阈值套给整窗。
+网格可用宽度为 W，单列宽为 (W − 5 × 12) ÷ 6。占 n 列外框宽为 n × 单列宽 + (n − 1) × 12。占 m 行高度为 m × 100 + (m − 1) × 12。P7 使用 CSS Grid 计算同一格点，卡片手柄改变顺序，释放时提交位置。产品沿用 RGL 的像素舍入与碰撞算法。容器宽度小于等于 620 时按应用已有排序切换单列自然高度。卡片内部根据**实际卡片宽度**在 450px 左右切换任务标题区和笔记元信息排列，不能将这个阈值套给整窗。
 
 ### 从阅读到编辑
 
@@ -142,7 +155,7 @@
 
 ## 06　模块级排版
 
-P5 由每个模块各自的页面函数和共用 CSS 控制。外壳与表格见 [shell.css](prototype/css/shell.css)，内容视图见 [modules.css](prototype/css/modules.css)，专业工作区与系统面板见 [workspaces.css](prototype/css/workspaces.css)。下表第一列可直接进入场景，最后一列定位模块代码。下表约束原型的体验和后续产品布局。产品实现还必须保留[交互规格](spec.md)中的条件入口。
+P7 由每个模块各自的页面函数和共用 CSS 控制。外壳与表格见 [shell.css](prototype/css/shell.css)，内容视图见 [modules.css](prototype/css/modules.css)，专业工作区与系统面板见 [workspaces.css](prototype/css/workspaces.css)。下表第一列可直接进入场景，最后一列定位模块代码。下表约束原型的体验和后续产品布局。产品实现还必须保留[交互规格](spec.md)中的条件入口。
 
 | 模块与预览 | 关键外观约束 | 选择器所在文件 |
 | --- | --- | --- |
@@ -178,6 +191,8 @@ P5 由每个模块各自的页面函数和共用 CSS 控制。外壳与表格见
 
 [HomeCLI](prototype/index.html#homecli)将侧栏留给工作目录和运行状态。当前机器、Space、分支合为一个可切换路径。新会话的主入口是标签栏末端的加号，初次进入空目录时另给一个有文字的入口。终端标题与操作条保持紧凑，背景延续工作台主题，终端内容使用固定深色表面。关闭右栏将宽度还给终端。
 
+下表记录 P7 的演示几何。真实产品把可见分隔线与命中区域分开。[当前画布](../../../../plugins/homecli/src/ui/WorkspaceCanvas.tsx)按 230 × 150 的叶区下限和嵌套子树计算可调余量，方向键步长 2 个百分点，Shift 组合为 10，支持 Home、End 和 Esc。保留这些操作及[粗指针命中](../../../../tests/e2e/workflows/ui09-professional-tracks.spec.ts)，原型的 5%、15%–85% 和触屏分隔线宽不覆盖实际约束。按 J18 复核邻区和焦点。
+
 | 区域 | 默认几何，单位为 CSS px | 操作与收缩规则 |
 | --- | --- | --- |
 | 工作区导航 | 初始宽 232，可调 176–440。外壳分隔条命中宽 7、两侧负边距合计 7。树行最低 30，工作树缩进 23，节点解释线 1 | 机器、Space、检出逐层显示。目录树和 Agent 分开滚动。收起箭头与选中目录分别可点，子任务可折叠。小窗从导航抽屉进入 |
@@ -189,6 +204,21 @@ P5 由每个模块各自的页面函数和共用 CSS 控制。外壳与表格见
 | 预览和启动 | 预览宽 730，终端内容区高 260–490，全部会话宽 620，启动器宽 570，恢复确认宽 495，关闭影响列表宽 490 | 受实际视口限宽和限高。预览关闭回到原位置，保留为标签才改变布局。退出确认按影响对象列出实际会话 |
 
 在 1440px 桌面默认宽度时，37px 功能栏、232px 工作区、1px 检查器分隔与 324px 历史栏之外，中央预算 846px。左右均分扣去 6px 后，每侧约 420px。每次调整观察内容区的剩余空间，不能用整个浏览器宽度决定窗格内控件。实际实现见 [HomeCLI 骨架](prototype/css/homecli.css)、[终端与分隔线](prototype/css/terminal.css)、[会话历史](prototype/css/history.css)。以上为设计值，尚未进行像素截图核验。
+
+### 06.3 提交图与文件比较
+
+[版本页](prototype/index.html#versioning-git)、[同步](prototype/index.html#versioning-sync)和 [HomeCLI 右栏](prototype/index.html#homecli-commits)共用 [git.js](prototype/js/core/git.js) 与 [git.css](prototype/css/git.css)。图线在左，标题和作者、短哈希、时间用两行，右边标示 HEAD 或分支。常规行高取 56px 与字号的 3.5 倍中的较大值。两条示例线中心相隔 15px，点半径 4.5px，主线和支线取主题强调色与信息色。查找用下划线和边标记，不裁掉中间节点。
+
+- 点提交后直接展开右侧详情。标题、哈希、作者、时间、父提交在上，文件数与增删行数紧接其后。首文件默认显示差异。点击路径切换下方预览，可读该版正文、旧名或删除前内容。二进制条目显示可读说明。
+- 图谱内容宽 ≥560px 时保留两栏，列表取 43% 且至少 240px，详情有细分隔线。HomeCLI 默认检查器 324px，选中后目标 600px，受工作区和拖动限制。返回图谱恢复原工具宽度及选中行焦点。窄于 560px 时原位进入详情，返回键始终可达。未提交文件就地展开，不占用提交节点。
+
+### 06.4 切换远程会话
+
+[SSH](prototype/index.html#ssh-session)左侧分「已连接」和「主机目录」。前者不随搜索过滤。概况也显示终端、文件、并排、监控及概况五个入口。主机名和状态与断开操作保持在同一上下文。并排时终端与文件区间距 16px，文件区至少 290px，内容区 ≤720px 时改为上下排列。设置有「返回会话」，传输中心关闭回发起视图。见[会话选择](prototype/js/plugins/ssh.js)与 `.ssh-split` 的[布局](prototype/css/workspaces.css)。
+
+### 06.5 档案目录
+
+[档案](prototype/index.html#notes-person)左侧按类型浏览。内容区 ≥768px 时，记录列表宽度取 26%，限制在 238–300px。右侧从上到下是名称和路径、字段、正文、文件。列表、详情各自滚动。窄屏逐级打开，顶端返回当前类型。记录内的目录路径可逐级点击。新建笔记、文件、文件夹和添加附件都对当前层生效。子笔记和 `index.md` 顶部有返回所属档案的控件。见[档案逻辑](prototype/js/plugins/archives.js)与[布局](prototype/css/archives.css)。
 
 ## 07　曲线、动效与输入连续性
 

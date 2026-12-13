@@ -66,6 +66,8 @@
   actions.hcCopyPath = () => copy(focused()?.cwd || current().dir)
   pages.homecli = () => {
     const x = desk()
+    const r = current()
+    const width = x.tool === 'changes' && r.changed === 'commits' && r.graph?.id ? r.graph.width ?? 600 : x.width
     const stage = `<div class="hc-stage">
     ${toolbar()}${hc.tabBar()}
     <div class="hc-terminal-area${tab() ? '' : ' hc-terminal-empty'}">${hc.canvas()}</div>
@@ -73,9 +75,9 @@
   </div>`
     return layout(
       hc.side(),
-      `<div class="hc-board${x.open ? ' hc-open' : ''}" style="--inspector:${x.width}px">
+      `<div class="hc-board${x.open ? ' hc-open' : ''}" style="--inspector:${width}px">
     ${stage}
-    ${x.open ? `<div class="hc-divider hc-width" data-hc-width tabindex="0" role="separator" aria-orientation="vertical" aria-label="调整右侧工具宽度" aria-valuemin="270" aria-valuemax="600" aria-valuenow="${x.width}"></div>${inspector()}` : ''}
+    ${x.open ? `<div class="hc-divider hc-width" data-hc-width tabindex="0" role="separator" aria-orientation="vertical" aria-label="调整右侧工具宽度" aria-valuemin="270" aria-valuemax="600" aria-valuenow="${width}"></div>${inspector()}` : ''}
   </div>`,
       '',
       232,
@@ -230,6 +232,7 @@ sceneHooks.homecli = (k) => {
     }
     return
   }
+  if (k === 'commits') r.graph = {}
   if (k === 'commits' || k === 'changes') r.changed = k === 'commits' ? 'commits' : 'work'
   if (['files', 'changes', 'commits', 'review'].includes(k)) return hc.openTool(k === 'commits' ? 'changes' : k)
   x.open = false

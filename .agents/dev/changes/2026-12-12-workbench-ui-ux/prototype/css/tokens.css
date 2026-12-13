@@ -1,37 +1,23 @@
-/* 主题、字体、基本控件。P5 以 CSS px 量取真实外框。 */
+/* 主题、字体、基本控件。P6 以 CSS px 量取真实外框。 */
 :root {
-  color-scheme: light;
-  --bg: #fcfcfa;
+  color-scheme: light dark;
   --panel: #fff;
   --rail: #f6f6f3;
-  /* 全高功能栏独立于主题侧栏和阅读区。 */
+  /* 功能栏的尺寸只随输入方式变化。 */
   --rail-w: 37px;
   --rail-hit: 28px;
   --rail-icon: 15px;
   --rail-radius: 8px;
   --rail-gap: 2px;
-  --rail-base: #0e0e0e;
-  --rail-over: #1a1a1a;
-  --rail-active: #222;
-  --rail-text: #acacac;
-  --rail-current: #eee;
-  --rail-mark: #cfcfcf;
-  --rail-ring: #f3b893;
-  --rail-dot: #ed8b35;
+  --rail-dot: light-dark(#b64f0b, #ffad67);
   --surface-shadow: 0 1px 2px #16161008, 0 3px 9px #16161003;
   --action-size: 40px;
-  --action-surface: #303032;
-  --action-text: #fafafa;
-  --action-over: #f6f6f7;
-  --action-ink: #151516;
   --glint-warm: #efac86;
   --glint-cool: #9a95ed;
   --glint-strength: .55;
   --chrome: #fafaf8;
   --elev: #fff;
   --fill: #f1f1ee;
-  --text: #242421;
-  --muted: #63645f;
   --faint: #6b6c67;
   --line: #e6e6e1;
   --edge: #c7c8c2;
@@ -39,8 +25,6 @@
   --tint: #faeee8;
   --selected: #f7e5db;
   --ring: #a34a2e;
-  --ink: #242421;
-  --on-ink: #fff;
   --danger: #ac342e;
   --good: #287653;
   --info: #365f9a;
@@ -110,9 +94,11 @@
     --vh: 100dvh;
   }
 }
+:root[data-mode='light'] {
+  color-scheme: light;
+}
 :root[data-mode='dark'] {
   color-scheme: dark;
-  --bg: #1b1c1b;
   --panel: #232422;
   --rail: #171817;
   --surface-shadow: 0 1px 2px #0002;
@@ -122,8 +108,6 @@
   --chrome: #1d1e1d;
   --elev: #292a28;
   --fill: #30312f;
-  --text: #f2f2ef;
-  --muted: #b6b6af;
   --faint: #a8a9a3;
   --line: #373935;
   --edge: #545650;
@@ -131,8 +115,6 @@
   --tint: #3e2d26;
   --selected: #473228;
   --ring: #f5af90;
-  --ink: #f2f2ef;
-  --on-ink: #232422;
   --danger: #ffa9a0;
   --good: #87d6ab;
   --info: #a1c7ff;
@@ -150,11 +132,45 @@
   --shadow: 0 16px 60px #0007;
   --floating: 0 2px 5px #0003, 0 14px 36px #0005;
 }
+/* 外壳与外观页缩略图共用同一组颜色，明暗由页面统一决定。 */
+[data-theme='claude'] {
+  --bg: light-dark(#fcfcfa, #1b1c1b);
+  --text: light-dark(#242421, #f2f2ef);
+  --muted: light-dark(#63645f, #b6b6af);
+  --rail-base: light-dark(#f5f0e8, #241f1c);
+  --ink: light-dark(#a9583e, #e9a184);
+}
+[data-theme='apple'] {
+  --bg: light-dark(#f6f7fa, #15161a);
+  --text: light-dark(#1a1d23, #f1f4fb);
+  --muted: light-dark(#566175, #b3bfd3);
+  --rail-base: light-dark(#edf2fa, #1b2230);
+  --ink: light-dark(#0860cd, #75afff);
+}
+[data-theme='notion'] {
+  --bg: light-dark(#fff, #1b1a1e);
+  --text: light-dark(#37352f, #f2f0f6);
+  --muted: light-dark(#655f71, #bdb6cc);
+  --rail-base: light-dark(#f4f2f8, #231f2b);
+  --ink: light-dark(#6745a3, #c1a4f4);
+}
+[data-theme='vercel'] {
+  --bg: light-dark(#fff, #090909);
+  --text: light-dark(#151515, #ededed);
+  --muted: light-dark(#606060, #b7b7b7);
+  --rail-base: light-dark(#f7f7f7, #161616);
+  --ink: light-dark(#171717, #ededed);
+}
+[data-theme] {
+  --on-ink: light-dark(#fff, var(--bg));
+  --ink-hover: color-mix(in oklab, var(--ink) 88%, var(--text));
+  --ink-pressed: color-mix(in oklab, var(--ink) 76%, var(--text));
+  --rail-over: color-mix(in oklab, var(--ink) 8%, var(--rail-base));
+  --rail-active: color-mix(in oklab, var(--ink) 18%, var(--rail-base));
+}
 :root[data-theme='apple'] {
   --r: 8px;
   --card: 14px;
-  --ink: #0860cd;
-  --on-ink: white;
   --accent: var(--info);
   --ring: var(--info);
   --tint: var(--bluebg);
@@ -164,8 +180,6 @@
   --r: 5px;
   --card: 8px;
   --pill: var(--r);
-  --ink: #6745a3;
-  --on-ink: white;
   --accent: var(--lilac);
   --ring: var(--lilac);
   --tint: var(--lilacbg);
@@ -175,48 +189,47 @@
   --r: 6px;
   --card: 9px;
   --pill: var(--r);
+  --ink-hover: light-dark(#363636, #d7d7d7);
+  --ink-pressed: light-dark(#484848, #bebebe);
   --accent: var(--text);
   --ring: var(--text);
   --tint: var(--fill);
   --selected: var(--pressed);
 }
 :root[data-theme='apple'][data-mode='light'] {
-  --bg: #f6f7fa;
   --rail: #eeeff3;
   --chrome: #f5f6f9;
   --line: #dee2e9;
-  --text: #1a1d23;
   --info: #135fb7;
 }
 :root[data-theme='notion'][data-mode='light'] {
-  --bg: #fff;
   --rail: #f7f7f5;
-  --text: #37352f;
   --line: #e9e8e5;
 }
 :root[data-theme='vercel'][data-mode='light'] {
-  --bg: #fff;
   --rail: #fafafa;
   --chrome: #fff;
-  --text: #151515;
-  --ink: #111;
   --line: #e6e6e6;
 }
 :root[data-theme='vercel'][data-mode='dark'] {
-  --bg: #090909;
   --panel: #121212;
   --rail: #0f0f0f;
   --chrome: #0b0b0b;
-  --text: #ededed;
+  --elev: #202020;
   --line: #303030;
 }
 :root[data-theme='apple'][data-mode='dark'] {
-  --bg: #15161a;
   --panel: #23252b;
   --rail: #1b1c20;
   --chrome: #1c1d20;
-  --ink: #458ef4;
-  --on-ink: #0c1020;
+  --elev: #292d36;
+  --line: #383d48;
+}
+:root[data-theme='notion'][data-mode='dark'] {
+  --panel: #25232a;
+  --chrome: #1f1e23;
+  --elev: #2e2a34;
+  --line: #39363f;
 }
 :root[data-density='compact'] {
   --h: max(28px, calc(var(--fz) + 12px));
@@ -605,13 +618,13 @@ summary:hover {
   border-color: transparent;
   border-radius: var(--pill);
 }
-.btn.primary:hover:not(:disabled) {
-  background: var(--ink);
+.btn.primary:is(:hover, .demo-hover):enabled {
+  background: var(--ink-hover);
   color: var(--on-ink);
-  filter: brightness(1.22);
 }
-[data-mode='dark'] .btn.primary:hover:not(:disabled) {
-  filter: brightness(0.92);
+.btn.primary:active:enabled {
+  background: var(--ink-pressed);
+  color: var(--on-ink);
 }
 .btn.destructive {
   background: var(--danger);

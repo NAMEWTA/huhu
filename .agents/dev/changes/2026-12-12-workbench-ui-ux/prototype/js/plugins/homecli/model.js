@@ -378,6 +378,7 @@ const hc = (() => {
     const map = createRoot(spaceOf(coast), '/demo/coast-map', 'feature/map')
     const vault = createSpace(local.id, 'Vault', '/demo/vault')
     const remoteRoot = createSpace(remote.id, '预览站', '/demo/coast')
+    remoteRoot.demoPreview = true
     const sample = (r, kind, title, age, lines, meta = {}) =>
       createRecord(r, kind, title, lines, { created: 940 - age - 22, updated: 940 - age, ...meta })
     const lead = sample(coast, 'codex', '整理步道导览', 3, [

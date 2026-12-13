@@ -19,7 +19,7 @@
 | 真实桌面 | `665e7fff0` 万篇打开超限，复跑通过。2k 首页 1,670 ms，1 MiB 编辑器 444 ms。千项任务已窗口化，滚动时 DOM 25 行 | 首次打开存在真实失败。既有短路径仍要守住，无法从行数判断图高亮或保存成本 |
 | 真实浏览器 | `a22cb78b2` 独立 LAN Chromium 登录前收 4,854,533 B，任务保存到 Web 行更新 168.2 ms，恢复联网到回放和界面更新 864.0 ms。各一轮 | Host 已接线，首访与恢复有可复用旅程。首访成本与事件分组分别裁决 |
 | 单组件 | 立项包 14 个对象中 12 个沿用。1 万篇半可见、前缀判权、单核闭环 90/90 正确。每秒 24 次，4 秒内完成 67/96，最终 96/96 | 证明旧查询核在该负载会排队。真实授权、入口开销与多人争用均待测 |
-| 反例 | [旧索引验收](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/06-vault-index.md)中纯树物化中位从 8.888 降到 3.170 ms，整机索引可查只快 1.026×。[UX12 试验](../2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)中编辑器属性全扫从 20 次减到 2 次，首次反馈中位从 66.05 升到 90.60 ms | 省去操作和缩短用户等待要分别证明。旧 10k 文件对照和本轮含任务、档案的混合夹具不能互除 |
+| 反例 | [旧索引验收](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/06-vault-index.md)中纯树物化中位从 8.888 降到 3.170 ms，整机索引可查只快 1.026×。[UX12 试验](../../archive/changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/evidences/12-integrated-verification-gpt-review-and-release.md)中编辑器属性全扫从 20 次减到 2 次，首次反馈中位从 66.05 升到 90.60 ms | 省去操作和缩短用户等待要分别证明。旧 10k 文件对照和本轮含任务、档案的混合夹具不能互除 |
 
 资源同时算前台、后台、预热、回收和故障恢复。CPU 秒/正确操作、全进程树稳态与峰值内存、SQLite 页、读写、临时盘峰值、网络、唤醒、句柄、子进程及外部请求和 token 分别受限。可维护性看谁写入、如何失效、谁恢复、改权限或加插件时要改几处。任何确定的功能回归或资源上涨均否决。[行为契约](spec.md)
 
@@ -55,9 +55,9 @@
 
 [公开事件投影](../../../../packages/kernel/src/server/public-workbench.ts)还会判断 Automations 可见性和当前知识权限。[分发器](../../../../packages/kernel/src/server/ws-workbench.ts) 按会话信号分组，桌面共用一个日志。断线不等于撤权，离线组仍要能回放。现有 `credentials.clients` 也含终端，直接拿来广播会串流。可以只重组在线事件连接，保留每组投影、策略变更时重置、回放前重验和[字节限额](../../../../packages/kernel/src/server/ws-events.ts)。
 
-[Automations 入口](../../../../plugins/automations/src/engine/index.ts) 等调度就绪后启动并 tick，停用要清理。[PlanScheduler](../../../../plugins/automations/src/engine/plan-scheduler.ts) 默认 1 秒心跳，按到期、暂停和两个时区范围取候选，再受归属、并发与账本约束。[#24 的 1,000 计划、100,000 发生记录](../2026-12-05-issue-24-automations-refactor/evidences/09-registration-scale-e2e.md)已把一次查询的四分支访问数降至 1/0/0/0。固定 `79bc46206`，已落盘副本冷/暖恢复各 20 次，P95 为 157.34/19.55 ms。准备及落盘另 40 次 P95 为 5,948.91 ms。副本成本和恢复成本要分别计，旧空查询不再用于评估当前实现。
+[Automations 入口](../../../../plugins/automations/src/engine/index.ts) 等调度就绪后启动并 tick，停用要清理。[PlanScheduler](../../../../plugins/automations/src/engine/plan-scheduler.ts) 默认 1 秒心跳，按到期、暂停和两个时区范围取候选，再受归属、并发与账本约束。[#24 的 1,000 计划、100,000 发生记录](../../archive/changes/implemented/feature_2026-12-05-issue-24-automations-refactor/evidences/09-registration-scale-e2e.md)已把一次查询的四分支访问数降至 1/0/0/0。固定 `79bc46206`，已落盘副本冷/暖恢复各 20 次，P95 为 157.34/19.55 ms。准备及落盘另 40 次 P95 为 5,948.91 ms。副本成本和恢复成本要分别计，旧空查询不再用于评估当前实现。
 
-[HC 帧解码](../../../../packages/herdr-client/src/frames.ts) 只在有残余前缀时拼接。普通帧与极细分片要分层。终端沿用 [#28 普通环境及同代回读](../2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/08-integrated-verification-packaged-evidence-and-closeout.md)。[SFTP 末页](../../../../plugins/ssh/src/engine/sftp.ts#L240-L261)携带整文件摘要，[下载端](../../../../plugins/ssh/src/engine/workbench-downloads.ts#L130-L138)在 EOF 比对实际收到的内容。取消与释放也在验收内，最后一次写入返回不足以证明完成。
+[HC 帧解码](../../../../packages/herdr-client/src/frames.ts) 只在有残余前缀时拼接。普通帧与极细分片要分层。终端沿用 [#28 普通环境及同代回读](../../archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/evidences/08-integrated-verification-packaged-evidence-and-closeout.md)。[SFTP 末页](../../../../plugins/ssh/src/engine/sftp.ts#L240-L261)携带整文件摘要，[下载端](../../../../plugins/ssh/src/engine/workbench-downloads.ts#L130-L138)在 EOF 比对实际收到的内容。取消与释放也在验收内，最后一次写入返回不足以证明完成。
 
 ## 候选路线与收益依据
 

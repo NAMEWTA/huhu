@@ -115,10 +115,9 @@ button.brand:hover {
   align-items: center;
   gap: 6px;
   padding: 4px 0 8px;
-  color: var(--rail-text);
+  color: var(--muted);
   background: var(--rail-base);
-  box-shadow: inset 1px 0 var(--rail-active);
-  --ring: var(--rail-ring);
+  box-shadow: inset -1px 0 var(--line);
 }
 .rail-group {
   isolation: isolate;
@@ -148,23 +147,32 @@ button.brand:hover {
   border-radius: var(--rail-radius);
   color: inherit;
 }
-.rail-logo,
-.rail-logo .logo {
-  color: var(--rail-mark);
+.rail-logo .logo,
+.brand .logo {
+  color: var(--ink);
 }
 .rail .tool:hover:not(:disabled),
 .rail-logo:hover {
   background: var(--rail-over);
-  color: var(--rail-current);
+  color: var(--ink);
 }
 .rail .tool.on,
 .rail .tool.on:hover:not(:disabled) {
-  color: var(--rail-current);
+  color: var(--ink);
   background: transparent;
 }
 .rail .selection-mark {
   background: var(--rail-active);
   box-shadow: none;
+}
+.rail .selection-mark::before {
+  content: '';
+  position: absolute;
+  inset-block: 28%;
+  left: -4px;
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
 }
 .rail .tool .icon {
   width: var(--rail-icon);
@@ -189,7 +197,7 @@ button.brand:hover {
   height: 5px;
   border-radius: 50%;
   background: var(--rail-dot);
-  box-shadow: 0 0 0 1px var(--rail-base);
+  box-shadow: 0 0 0 1.5px var(--rail-base);
 }
 .workspace {
   display: flex;
@@ -337,9 +345,6 @@ button.brand:hover {
   outline: 2px solid var(--ring) !important;
   outline-offset: 2px;
 }
-.btn.demo-hover {
-  filter: brightness(1.24);
-}
 #meter {
   pointer-events: none;
   position: fixed;
@@ -354,8 +359,8 @@ button.brand:hover {
   display: block;
   white-space: pre-line;
   border-radius: 7px;
-  background: #232421;
-  color: #fff;
+  background: var(--ink);
+  color: var(--on-ink);
   font: 12px/1.6 var(--mono);
   width: 215px;
   padding: 7px 10px;
@@ -400,8 +405,9 @@ button.brand:hover {
   z-index: 1010;
   padding: 5px 9px;
   font-size: var(--meta);
-  color: var(--action-text);
-  background: var(--action-surface);
+  color: var(--text);
+  background: var(--elev);
+  border: 1px solid var(--line);
   border-radius: 7px;
   box-shadow: var(--floating);
   max-width: min(250px, var(--vw) - 16px);

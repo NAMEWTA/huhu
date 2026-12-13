@@ -310,7 +310,10 @@
   function applyResize(el, value) {
     if (el.hasAttribute('data-hc-width')) {
       const max = Math.max(270, Math.min(600, $('.hc-board').clientWidth - 318))
-      const width = (desk().width = Math.min(max, Math.max(270, Math.round(value))))
+      const width = Math.min(max, Math.max(270, Math.round(value)))
+      const r = current()
+      if (desk().tool === 'changes' && r.changed === 'commits' && r.graph?.id) r.graph.width = width
+      else desk().width = width
       $('.hc-board').style.setProperty('--inspector', width + 'px')
       el.setAttribute('aria-valuemax', max)
       el.setAttribute('aria-valuenow', width)

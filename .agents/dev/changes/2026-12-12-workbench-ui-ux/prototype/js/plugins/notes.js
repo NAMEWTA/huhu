@@ -15,8 +15,7 @@ function noteTree(u) {
     `<div class="flex tight" data-note="${n.id}">${pick(n.title + '.' + n.kind, 'noteOpen:' + n.id, n.star ? 'star' : n.kind === 'json' ? 'file-json' : n.kind === 'pdf' ? 'file' : 'file-text', n.id === u.id)}${I('ellipsis', '文档菜单 ' + n.title, 'docMenu:' + n.id, 'mini')}</div>`
   const groups = v === 'tags' ? [...new Set(files.map((n) => n.tag || '无标签'))] : d.dirs
   let tree = ''
-  if (v === 'archives' || v === 'directory')
-    tree = pick('通讯录', 'archiveDirectory', 'contact', v === 'directory', d.persons.length)
+  if (v === 'archives' || v === 'directory') tree = archiveUI.tree(u)
   else if (['favorites', 'daily'].includes(v)) tree = join(files, file)
   else
     tree = join(groups, (name, i) => {
@@ -26,14 +25,16 @@ function noteTree(u) {
         fold = u[key] && !u.q
       return `<div>${pick(name, 'foldDir:' + key, v === 'tags' ? 'tag' : fold ? 'folder' : 'folder-open', false, list.length, 'aria-expanded="' + !fold + '"')}${!fold ? `<div style="padding-left:12px" class="plain-list">${join(list, file)}</div>` : ''}</div>`
     })
+  if (v === 'all') tree += archiveUI.fileTree(u, file)
   return (
     sideTitle(
       '知识库',
-      I('file-plus', '新建笔记', 'noteNew') +
-        I('folder-plus', '新建文件夹', 'dirNew') +
+      (archiveUI.browsing(u)
+        ? I('folder-plus', '新建档案类型', 'archiveSchema:new')
+        : I('file-plus', '新建笔记', 'noteNew') + I('folder-plus', '新建文件夹', 'dirNew')) +
         I('ellipsis', '知识库操作', 'noteMore'),
     ) +
-    search('搜索文件和内容', 'search', u.q) +
+    search(archiveUI.browsing(u) ? '搜索档案类型' : '搜索文件和内容', 'search', u.q) +
     `<div class="notes-nav">${segment(docsMenu, v === 'directory' ? 'archives' : v, 'docSection', false, '资料分类')}</div>
  <div class="plain-list">${tree || empty('search', '没有匹配的资料')}</div>`
   )
@@ -44,12 +45,12 @@ function notesPanel(u) {
   const actions = I('panel-left', '收起导航', 'subnav', 'desktop-only') + active
   const opened = (u.opened || []).map((id) => find(d.notes, id)).filter(Boolean)
   const tabs = opened.length
-    ? `<div class="docbar scroll-x" style="flex-wrap:nowrap">${join(opened, (n) => `<div class="tabpill ${activeClass(n.id === u.id)}"><button class="label flex" data-a="noteOpen:${n.id}">${svg('file-text')}<span class="trunc" style="max-width:160px">${e(n.title)}</span>${d.editor[n.id] ? '·' : ''}</button>${I('x', '关闭 ' + n.title, 'noteClose:' + n.id, 'mini')}</div>`)}</div>`
+    ? `<div class="docbar scroll-x" style="flex-wrap:nowrap">${join(opened, (n) => `<div class="tabpill ${activeClass(n.id === u.id)}"><button class="label flex" data-a="noteOpen:${n.id}">${svg('file-text')}<span class="trunc" style="max-width:160px">${e(n.index ? find(d.archives, n.archive).title + '/index.md' : n.title)}</span>${d.editor[n.id] ? '·' : ''}</button>${I('x', '关闭 ' + n.title, 'noteClose:' + n.id, 'mini')}</div>`)}</div>`
     : ''
   const current = find(d.notes, u.id)
-  const header = `<div class="docbar">${actions}<div class="grow"></div>${I('files', '从模板新建', 'noteTemplate')}${I('plus', '新建笔记', 'noteNew')}</div>`
+  const header = `<div class="docbar">${actions}<div class="grow"></div>${archiveUI.browsing(u) ? archiveUI.tools(u) : I('files', '从模板新建', 'noteTemplate') + I('plus', '新建笔记', 'noteNew')}</div>`
   if (tab !== 'all') return header + knowledgeSection(tab)
-  if (u.view === 'archives' || u.view === 'directory') return header + archives(u)
+  if (u.view === 'archives' || u.view === 'directory') return header + archiveUI.render(u)
   if (!current)
     return (
       header +
@@ -87,12 +88,13 @@ function noteEditor(n, u) {
   const title =
     mode === 'read'
       ? `<h1>${e(data.title)}</h1>`
-      : `<input type="text" class="doc-title" data-live="noteTitle" value="${e(data.title)}" aria-label="笔记标题" required>`
+      : `<input type="text" class="doc-title" ${n.index ? 'readonly' : ''} data-live="noteTitle" value="${e(data.title)}" aria-label="笔记标题" required>`
   const body =
     mode === 'read'
       ? `<article class="rendered">${markdown(data.body)}</article>`
       : `<textarea spellcheck="false" class="doc-body ${mode === 'source' ? 'source' : ''}" data-live="noteBody" placeholder="开始写作…" aria-label="笔记正文">${e(data.body)}</textarea>`
   return (
+    (n.archive ? archiveUI.breadcrumb(n) : '') +
     toolbar +
     fmt +
     `<div class="grow scroll" data-scroll="doc"><div class="doc-canvas" style="--editor-fz:${Number(d.prefs.editorSize) || 16}px">
@@ -152,7 +154,8 @@ actions.noteClose = (id) => {
 }
 actions.docSection = (k) =>
   guardNote(() => {
-    Object.assign(view, { area: 'all', view: k, q: '', id: k === 'archives' ? '' : view.id })
+    if (k === 'archives') archiveUI.enter()
+    Object.assign(view, { area: 'all', view: k, q: '' })
     draw()
   })
 actions.noteArea = (k) =>
@@ -192,9 +195,10 @@ function saveNote(id) {
   if (
     offline ||
     !draft.title.trim() ||
+    !archiveUI.validNote(n, draft.title.trim()) ||
     d.notes.some((x) => x !== n && x.folder === n.folder && x.title === draft.title.trim())
   ) {
-    toast(offline ? '连接已中断，笔记草稿仍保留' : '标题不能为空，也不能与同目录的笔记重名')
+    toast(offline ? '连接已中断，笔记草稿仍保留' : '请使用有效标题，避免同目录重名或使用路径分隔符')
     focusEl($('[data-live=noteTitle]'))
     return false
   }
@@ -292,7 +296,8 @@ actions.properties = () => {
   const n = find(d.notes, U.notes.id)
   editor(
     '笔记属性',
-    sel('文件夹', 'folder', d.dirs, n.folder) + field('标签', 'tag', n.tag, 'text', 'required'),
+    (n.archive ? callout(n.folder) : sel('文件夹', 'folder', d.dirs, n.folder)) +
+      field('标签', 'tag', n.tag, 'text', 'required'),
     (v) => {
       Object.assign(n, v)
     },
@@ -309,6 +314,7 @@ actions.backlinks = () => {
   )
 }
 actions.noteNew = (template) => {
+  const archive = archiveUI.context()
   const seed = {
     daily: ['日记 · ' + today, '## 今天\n\n## 明天\n', '工作日志'],
     meeting: ['走访会议记录', '## 参与者\n\n## 结论\n\n## 后续事项\n', '项目'],
@@ -317,12 +323,16 @@ actions.noteNew = (template) => {
   editor(
     '新建笔记',
     field('标题', 'title', seed[0], 'text', 'autofocus required maxlength="160"') +
-      sel('文件夹', 'folder', d.dirs, seed[2]) +
+      (archive ? callout('保存到 ' + archive.folder) : sel('文件夹', 'folder', d.dirs, seed[2])) +
       field('正文', 'body', seed[1], 'area', 'rows="4"'),
     (v, f) => {
+      if (archive) {
+        v.folder = archive.folder
+        if (!archiveUI.validNote(archive, v.title.trim())) return error(f, '笔记名称无效或已占用。', 'title')
+      }
       if (d.notes.some((x) => x.title === v.title.trim() && x.folder === v.folder))
         return error(f, '该目录已有同名笔记。', 'title')
-      const item = noteData(v.title.trim(), v.body, v.folder)
+      const item = noteData(v.title.trim(), v.body, v.folder, archive || {})
       d.notes.unshift(item)
       return () => switchDocument(item.id)
     },
@@ -391,9 +401,11 @@ actions.docMenu = (id, el, xy) => {
     el,
     M('打开', 'noteOpen:' + id, 'file') +
       M(n.star ? '取消星标' : '添加星标', 'noteStar:' + id, 'star') +
-      M('重命名', 'docRename:' + id, 'pencil') +
+      (n.index
+        ? M('以档案视图打开', 'archiveReturn:' + n.id, 'folder-open')
+        : M('重命名', 'docRename:' + id, 'pencil')) +
       M('版本历史', 'docVersion:' + id, 'history') +
-      M('删除', 'docDelete:' + id, 'trash-2', '', 'danger'),
+      (n.index ? '' : M('删除', 'docDelete:' + id, 'trash-2', '', 'danger')),
     208,
     xy,
   )
@@ -412,7 +424,7 @@ document.addEventListener('contextmenu', (ev) => {
 actions.docRename = (id) =>
   promptText('重命名', '文档名称', find(d.notes, id).title, (v, f) => {
     const n = find(d.notes, id)
-    if (d.notes.some((x) => x !== n && x.title === v && x.folder === n.folder))
+    if (!archiveUI.validNote(n, v) || d.notes.some((x) => x !== n && x.title === v && x.folder === n.folder))
       return error(f, '这个名称已被使用。', 'value')
     n.title = v
     if (d.editor[id]) d.editor[id].title = v
@@ -471,7 +483,11 @@ inputs.pdfQuery = (el) => {
   view.pdfQuery = el.value
   const q = el.value,
     txt = '北入口 · 灯塔 · 旧码头　　全程 1.6 公里。请留意潮汐。'
-  $('#matches').textContent = q ? (txt.includes(q) ? '找到 ' + (txt.split(q).length - 1) + ' 处' : '无匹配') : ''
+  $('#matches').textContent = q
+    ? txt.includes(q)
+      ? '找到 ' + (txt.split(q).length - 1) + ' 处'
+      : '无匹配'
+    : ''
   $('#route-copy').innerHTML = q
     ? txt
         .split(q)
@@ -492,59 +508,6 @@ actions.reindex = () => {
   draw()
   toast('已更新本页示例索引')
 }
-function archives(u) {
-  const dir = u.view === 'directory'
-  return `<div class="page-body"><div class="sheet-inner readable">
- <div class="bar"><div class="flex">${dir ? I('arrow-left', '返回档案', 'docSection:archives') : ''}<h1>${dir ? '通讯录' : '档案'}</h1></div>${dir ? B('新增记录', 'person', 'plus', 'primary') : ''}</div>
- ${dir ? `<div class="group">${join(d.persons, (p) => row(p.title, p.email || p.body, 'person:' + p.id, 'contact', false, svg('chevron-right'))) || empty('contact', '还没有联系人')}</div>` : row('通讯录', d.persons.length + ' 条记录', 'archiveDirectory', 'contact', false, svg('chevron-right'))}
- </div></div>`
-}
-actions.archiveDirectory = () => {
-  view.area = 'all'
-  view.view = 'directory'
-  view.id = ''
-  draw()
-}
-actions.person = (id) => {
-  const show = () => {
-    const x = find(d.persons, id) || { id: uid() }
-    const dlg = editor(
-      id ? '编辑档案记录' : '新增档案记录',
-      field('姓名', 'title', x.title, 'text', 'required autofocus') +
-        field('电子邮箱', 'email', x.email, 'email') +
-        field('备注', 'body', x.body, 'area') +
-        '<div id="extraFields" class="stack"></div>' +
-        B('新增字段', 'personField', 'plus', 'compact ghost'),
-      (v) => {
-        const fields = $$('.pair', dlg).map((el) => $$('input', el).map((i) => i.value))
-        Object.assign(x, v, { fields })
-        if (!id) d.persons.unshift(x)
-      },
-    )
-    const add = (k = '', v = '') => {
-      const el = document.createElement('div')
-      el.className = 'formgrid pair'
-      el.innerHTML = field('字段名', '', k, 'text', 'required') + field('内容', '', v)
-      $('#extraFields', dlg).append(el)
-    }
-    ;(x.fields || []).forEach((pair) => add(...pair))
-    actions.personField = () => {
-      add()
-      $('#extraFields .pair:last-child input').focus()
-    }
-  }
-  if (section === 'notes') {
-    show()
-    return
-  }
-  nav('notes', (u) => {
-    u.area = 'all'
-    u.id = ''
-    u.view = 'directory'
-    queueMicrotask(show)
-  })
-}
-
 // 从场景目录或网址片段直接进入对应状态。
 sceneHooks.notes = (k) => {
   const u = U.notes,
@@ -555,9 +518,9 @@ sceneHooks.notes = (k) => {
     return
   }
   if (['all', 'favorites', 'daily', 'tags', 'archives', 'directory', 'person'].includes(k)) {
-    u.view = k === 'person' ? 'directory' : k
+    if (['archives', 'directory', 'person'].includes(k)) return archiveUI.scene(k)
+    u.view = k
     draw()
-    if (k === 'person') actions.person(firstId(d.persons))
     return
   }
   if (['wiki', 'memory'].includes(k)) {

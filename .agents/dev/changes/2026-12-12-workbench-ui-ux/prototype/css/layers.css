@@ -21,6 +21,7 @@ dialog::backdrop {
   background: var(--dim);
 }
 dialog.dialog-drawer {
+  background: var(--rail-base);
   left: calc((100% - var(--vw)) / 2);
   top: calc((100% - var(--vh) + var(--inset)) / 2);
   bottom: auto;
@@ -146,6 +147,24 @@ button.submit {
 }
 .drawer-links .pick {
   padding-inline: 12px;
+}
+.drawer-links .pick:hover {
+  background: var(--rail-over);
+}
+.drawer-links .pick.on {
+  background: var(--rail-active);
+  color: var(--text);
+}
+.drawer-links .pick.on .icon {
+  color: var(--ink);
+}
+.drawer-links .pick.on::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  background: var(--ink);
 }
 .drawer-links .pick .icon {
   width: 17px;

@@ -90,7 +90,7 @@
 | E05 | 缺少跨工作区的 Agent 树，等待确认的任务、无窗格子任务和未读完成状态难以发现。 | [需要处理](prototype/index.html#homecli-pending) → [回应等待](prototype/index.html#homecli-waiting) → [子任务预览](prototype/index.html#homecli-peek) → 保留为标签。核对原进程只出现一次 |
 | E06 | 历史页显示固定的 Git 提交，找不到实际工作目录里的 Agent 会话，更无法保留上下文。 | [历史](prototype/index.html#homecli-history)和[Git 提交](prototype/index.html#homecli-commits)分开。试同一记录的定位、原 ID 恢复、新 ID 分支、仅部分可读和来源缺失。确认其他目录的记录不越界 |
 
-## F　P5 对照录像后的操作风险
+## F　P6 对照录像后的操作风险
 
 四段素材和附件的关键画面见 [M01–M05](motion.md)。下列风险和预期用于后续对照，实际走查范围另见[版本记录](prototype-review.md)。
 
@@ -101,6 +101,17 @@
 | F03 | 加号与「新建」混淆，收回阶段有透明热区，窄屏盖住最后一张卡 | [桌面](prototype/index.html#home-quick)和[手机](prototype/index.html#phone-quick)快速反向、取消表单、停用插件。确认热区不缩小、焦点返回和四项命令归属，保留原「新建」去向 |
 | F04 | 换项后旧值滞留，金额错读，动画复制敏感字段 | 切[历史范围](prototype/index.html#homecli-history)和[账本月份](prototype/index.html#ledger)，核对标识和金额。切换[账号](prototype/index.html#safe-multi)时检查遮蔽和复制目标，移动层只有首字 |
 | F05 | 窄侧栏丢入口、当前项不清楚、未读点脱离来源 | [工作台](prototype/index.html#home)在短窗滚动两组，用 Tab 和 Esc 查看并关闭提示。切换主题、[触摸](prototype/index.html#density-touch)和[抽屉](prototype/index.html#phone-drawer)，回查模块与邮件状态 |
+| F06 | [用户反馈](source/sidebar-theme-feedback.png)指出功能栏和按钮固定为黑色。P5 的快捷项、加号和外观缩略图各取不同颜色 | 在[外观](prototype/index.html#settings)选取四主题和两种明暗，比较缩略图、侧栏、主按钮、加号与悬停菜单。核对系统切换、焦点、触屏抽屉和恢复默认，见[走查](prototype-review.md) |
+
+## G　P7 对四张反馈图的复核
+
+以下问题可在 P6 原型代码中定位。产品实现按 [Huhu 当前源码和复用对照](reuse.md#p7-交互来源)单独核实。
+
+| 反馈 | 原型缺口与代码差异 | 复验路径 |
+| --- | --- | --- |
+| [版本页](source/git-feedback.png)、[变更侧栏](source/homecli-git-feedback.png) | 旧 Git 页只有本次模拟提交，HomeCLI 把固定三行映射到两份无关差异。产品同步与工作区已共用 `CommitGraph`，资料库 Git 页另读日志。 | [J15](spec.md#j15版本git-和同步)统一显示合并线、父提交、路径和内容。回看两个不同提交中同名文件。 |
+| [SSH 概况](source/ssh-feedback.png) | P6 切到概况便不再渲染页签，重新选择主机又强制回概况。产品已有连接标签，不据此认定实机会话丢失。 | [会话](prototype/index.html#ssh-session)留输入、进子目录，经概况、设置、另一台主机和其他模块返回。核实没有重复连接。 |
+| [档案](source/archives-feedback.png) | P6 目录和主区都只列通讯录，记录弹窗没有持有文件的目录。产品本来就维护类型和 `index.md` 会话。 | [档案](prototype/index.html#notes-person)改字段、编辑正文、创建子项，再由文件树、收件目标和子笔记返回，核对同一标识和路径。 |
 
 ## 读数边界
 
@@ -110,7 +121,7 @@
 
 ## 逐项复核可能被隐藏的内容
 
-按 P5 样式中的 `display: none`、`clip-path`、点击穿透和条件选择器回查原始 DOM。下面列出需要特别关注的收缩点，实际可见与可达性还要按 [J19](spec.md) 在相同前置条件操作。
+按 P6 样式中的 `display: none`、`clip-path`、点击穿透和条件选择器回查原始 DOM。下面列出需要特别关注的收缩点，实际可见与可达性还要按 [J19](spec.md) 在相同前置条件操作。
 
 | 变化 | 原始内容与风险 | 留在界面的对应入口 |
 | --- | --- | --- |

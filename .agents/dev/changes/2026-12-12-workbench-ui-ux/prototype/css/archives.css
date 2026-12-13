@@ -1,0 +1,100 @@
+.archive-browser {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(238px, 26%, 300px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.archive-list,
+.archive-record {
+  min-width: 0;
+  padding: 20px 16px 36px;
+  overflow: auto;
+  scroll-padding: 12px;
+  overscroll-behavior: contain;
+}
+.archive-list {
+  background: var(--chrome);
+  border-right: 1px solid var(--line);
+}
+.archive-list > *,
+.archive-record > * {
+  flex-shrink: 0;
+}
+.archive-record {
+  gap: 18px;
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 3.5cqw, 44px);
+}
+.archive-record .stack {
+  gap: 8px;
+}
+.archive-record section {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.archive-record .prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.archive-record .facts {
+  grid-template-columns: minmax(70px, 27%) minmax(0, 1fr);
+}
+.archive-record dt,
+.archive-record dd,
+.archive-record .btn,
+.archive-crumb .btn {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.archive-hint {
+  margin: auto;
+}
+.archive-nest {
+  margin-inline-start: 7px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--line);
+}
+.archive-field {
+  display: grid;
+  align-items: end;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, 28%) auto;
+}
+.archive-field .tool {
+  margin-bottom: 4px;
+}
+.archive-shelf .group > .flex {
+  padding-right: 8px;
+}
+.archive-shelf .record {
+  flex: 1;
+}
+.archive-crumb {
+  min-height: 36px;
+  padding-block: 5px;
+}
+#attachmentPreview img {
+  max-width: 100%;
+  max-height: 48vh;
+  object-fit: contain;
+}
+#attachmentPreview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container page (max-width: 767.99px) {
+  .archive-browser {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .archive-browser.has-record .archive-list,
+  .archive-hint {
+    display: none;
+  }
+  .archive-list {
+    border-right: 0;
+    background: var(--panel);
+  }
+}
