@@ -1,6 +1,6 @@
 # 09　终端布局和工作目录历史
 
-**P7 已确认，接入 [01 提交图](../evidences/01-controls.md)及终端交互实施中。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J10 · C01、C02、E03–E06、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
+**P7 已确认，[初测](../evidences/09-terminal.md)有六项交互失败，修正后单文件复测通过，待独立审查项与联验。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J10 · C01、C02、E03–E06、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
 
 同一机器的目录、工作树、会话和窗格各有独立身份。Agent 运行状态与历史互相可定位。
 

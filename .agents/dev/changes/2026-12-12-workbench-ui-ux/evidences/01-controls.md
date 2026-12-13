@@ -15,3 +15,7 @@
 `pnpm gen:themes` 通过。U01 首次代码提交 `c0a57c74f6df9d0e6725184eaa427a0740717b3a`，UI 检出含 U02、09 并行修改。以 `pnpm exec vitest run` 单文件执行，原件在 `temp/dev/2026-12-12-workbench-ui-ux/tasks/01-controls/` 的 `ui-<文件名主干>/`。theme 52、commit-graph 4、commit-graph-selection 3、commit-graph-resize 1、anchored-popover 8、dialog-motion 22、appearance-density 9、system-delete-dialog 12，均通过。
 
 [独立审查](../../../../system/herdr-core/2026-12-13-alignment/t2s9/report03.md)要求跟进越过当前页的父提交定位、默认预览显式选文件后刷新、未转移焦点的子层 Esc 以及拒读状态区分。两端实际容器和 P7 色样仍需核对。
+
+`a6b635a64` 修复上述四项。修前 `ui-*-red` 的读取、选择、弹层分别失败 1、2、1 项，修后 `ui-*-fix` 依次通过 4/4、5/5、9/9。父节点在已取范围外会补读到既有上限，过界保留提示。
+
+[独立复核](../../../../system/herdr-core/2026-12-13-alignment/t2s9/report05.md)确认四个反例有对应修正。另需核对跨页读取失败重试时的焦点。

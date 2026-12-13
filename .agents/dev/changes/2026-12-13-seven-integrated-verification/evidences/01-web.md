@@ -22,3 +22,5 @@
 [诊断入口及历史时间线](../../../../system/herdr-core/2026-12-13-alignment/t2s3/report01.md)记录 steady5 的 pointerdown、pointerup 与 click 同一节点，节点 ID 无法直接映射记录，之前一次 scrollend 的容器不明。尚无法确认是否被行内滑动保护拦截。
 
 恢复 `429675fd3` 制品并核对散列后，在 `selection-a/` 串行运行 `pnpm e2e tests/e2e/workflows/inbox-selection-resize.spec.ts -g 'V01 Web 1280' --workers=1 --retries=0`，1/1 通过。原件 `results/*/inbox-selection.jsonl` 共 45 条。两主题各预热 1 次、正式 20 次，核对双向切换、活动层与选中 ID、键盘焦点、路由、缩至 390 和恢复，以及桌面读回和持久版本。未复现旧标题失败。该轮包含探针，不能用于慢帧预算。
+
+`464da142e` 在小于 820px 的阅读布局中跳过被完全遮住且无焦点的虚拟行，保留拖动、回弹及进退场。`master-1` 单测 22/22，`inbox-1` 17/17，`build-464da142e` 成功，`selection-464da` 双主题诊断 1/1 通过，含缩窄后 Escape 返回原按钮并再次点开。此轮未集成 U02 外壳。

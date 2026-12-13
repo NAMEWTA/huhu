@@ -1,10 +1,10 @@
 terminal_address	task	status
 t2rk	task01.md	done
 t2s3	task01.md	done
-t2rq	task02.md	active
-t2rn	task02.md	active
 t2rp	task03.md	done
 t2rv	task03.md	done
-t2s9	task04.md	done
-t2rm	task04.md	active
-t2w3	task01.md	active
+t2rm	task04.md	done
+t2w3	task01.md	done
+t2s9	task05.md	done
+t2rn	task03.md	done
+t2rq	task03.md	done

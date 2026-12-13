@@ -1,6 +1,6 @@
 # 02　进入资料库并在模块间往返
 
-**P7 已确认，依 [U01 配色与尺寸](../evidences/01-controls.md)接入外壳中。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J01、J02 · A01、A02、A04、A12、D03、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
+**P7 已确认，[外壳源码](../evidences/02-shell.md)已交回，待联验。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J01、J02 · A01、A02、A04、A12、D03、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
 
 打开、切换资料库，从页签或命令到达目标并返回，始终能认出当前对象。
 

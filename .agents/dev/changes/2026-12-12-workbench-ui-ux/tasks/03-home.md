@@ -1,6 +1,6 @@
 # 03　一屏继续工作并编辑卡片
 
-**P7 已确认，待实施。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J03、J04 · A03–A11、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
+**P7 已确认，[首批交回](../evidences/03-home.md)，动效与联验待补。** 依据[原始要求](../source/request.md)、[行为规格](../spec.md) J03、J04 · A03–A11、[设计细则](../design.md)和[项目约束](../plan.md)。[用户确认记录](../prototype-review.md#用户反馈与决定)覆盖本票。
 
 从卡片看见足够记录并直接操作，在编辑模式修改布局、取消、恢复和保存。
 

@@ -7,3 +7,5 @@
 在 `alignment/wiki@eb7a359f08c0fd4327e808a854707d04fe60a0c9` 加 W03 在途差异上，用 `pnpm exec vitest run` 逐文件执行 `packages/vault/test/knowledge-lexical.test.ts` 通过 22/22、`plugins/notes/test/knowledge-local-search.engine.test.ts` 通过 3/3。覆盖同根修订不重复、三种模型状态下的本地查询、来源权限与撤销、取消和清理。原件在主检出的 `temp/dev/2026-12-12-markdown-wiki-memory/tasks/01-local-search/wiki-knowledge-{lexical,local-search}/`。
 
 [独立审查](../../../../system/herdr-core/2026-12-13-alignment/t2s9/report02.md)发现现有通过样例不能排除刷新失败时保留旧词条、页外修订变化参与排名、清空后错误报告就绪以及集合字节预算偏差。正在补充反例，不据首轮结果签收。
+
+[修复交回](../../../../system/herdr-core/2026-12-13-alignment/t2rm/report03.md)见 `97771b081`。含 W05 在途差异的 `wiki-*-r1` 逐文件执行 vault-index 29/29、knowledge-local-search 5/5。knowledge-forget 2/3，系统回收站删除后遗忘在第 186 行返回 NOT_FOUND，已转 W05，待复验。
