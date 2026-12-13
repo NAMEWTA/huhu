@@ -6,6 +6,7 @@ import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { codeRanges, inCodeRange } from "@huhu/vault/markdown";
 import {
+  DisclosureSummary,
   ActionMenu,
   SelectionCheckbox,
   Badge,
@@ -98,10 +99,9 @@ function InboxAttention({ onNavigate }: { onNavigate: ModuleProps["onNavigate"] 
   const deliveryRows = (mail.data?.operations ?? []).filter((entry): entry is typeof entry & { state: keyof typeof DELIVERY_TEXT } => entry.state !== "accepted" && entry.state !== "sending");
   return (
     <details className={`inbox-attention ${controlMotion.disclosure}`}>
-      <summary>
-        <ChevronRight size={15} className={controlMotion.chevron} aria-hidden />
+      <DisclosureSummary>
         待处理事项 <Badge>{taskRows.length + deliveryRows.length}</Badge>
-      </summary>
+      </DisclosureSummary>
       {tasks.error || mail.error ? (
         <div className="inbox-attention-notice" role="status">
           {tasks.error ? "暂时无法查看任务摘要。" : ""}

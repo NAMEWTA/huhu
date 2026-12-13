@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@huhu/ui";
+import { DisclosureSummary, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useLayoutEffect, useRef, useState } from "react";
 import { mailSize } from "./MailPresentation.js";
@@ -44,7 +44,7 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
         if (event.currentTarget.open) void usage.refetch();
       }}
     >
-      <summary>邮件缓存</summary>
+      <DisclosureSummary>邮件缓存</DisclosureSummary>
       {used && (
         <p>
           邮件副本 · {number.format(used.files)} 份 · {mailSize(used.bytes)}

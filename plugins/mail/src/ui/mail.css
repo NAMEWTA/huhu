@@ -210,11 +210,6 @@
     overflow-wrap: anywhere;
   }
 
-  .hu-mail-settings > details > summary {
-    padding-block: 4px;
-    cursor: pointer;
-  }
-
   .hu-mail-reading-empty {
     flex: 1;
     display: grid;
@@ -691,7 +686,6 @@
 
   .hu-mail-compose-addresses > summary {
     margin-block-end: var(--space-2);
-    cursor: pointer;
   }
 
   .hu-mail-compose-window .hu-mail-compose-addresses > summary {

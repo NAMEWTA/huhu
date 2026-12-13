@@ -1,4 +1,4 @@
-import { Button } from "@huhu/ui";
+import { DisclosureSummary, Button } from "@huhu/ui";
 import { AutomationPlanLink, SourcePlanFields, type AutomationPlanDetail, type useCapability, type ModuleProps } from "@huhu/workbench";
 import type { Ref } from "react";
 
@@ -27,7 +27,7 @@ export function MailSyncSettings({
 }) {
   return (
     <details open={openInitially}>
-      <summary ref={summaryRef}>邮件同步设置</summary>
+      <DisclosureSummary ref={summaryRef}>邮件同步设置</DisclosureSummary>
       {settings.error && (
         <p role="alert">
           {settings.error.message} <Button onClick={() => void settings.refetch()}>重新读取</Button>
@@ -40,9 +40,9 @@ export function MailSyncSettings({
       {settings.data?.accounts.map(({ accountId, plan, phase, minutes }) => (
         <section key={accountId} data-plan-id={plan.planId}>
           <details open={selectedAccount === accountId || undefined}>
-            <summary>
+            <DisclosureSummary>
               {accountNames.get(accountId) ?? accountId} · 每 {minutes} 分钟 · {phases[phase]}
-            </summary>
+            </DisclosureSummary>
             <p>{plan.intent === "paused" ? "已暂停" : plan.scheduleSummary}</p>
             <SourcePlanFields planId={plan.planId} writable={!readOnly} changed={settings.refetch} />
             <AutomationPlanLink planId={plan.planId} onNavigate={onNavigate} />

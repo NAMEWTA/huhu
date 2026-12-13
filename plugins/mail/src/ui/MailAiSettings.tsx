@@ -1,4 +1,4 @@
-import { Button, Select } from "@huhu/ui";
+import { DisclosureSummary, Button, Select } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailAiSettings as Settings } from "../engine/ai-settings.js";
@@ -77,7 +77,7 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
         if (event.currentTarget.open) void settings.refetch();
       }}
     >
-      <summary>邮件 AI 设置</summary>
+      <DisclosureSummary>邮件 AI 设置</DisclosureSummary>
       {saved && (
         <p className="hu-mail-help">
           已保存 · {saved.enabled ? "启用" : "关闭"} · Key {keyStates[saved.keyState]}

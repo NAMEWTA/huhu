@@ -57,7 +57,7 @@
 
 ### 样式守护
 
-`node scripts/check-ui-authors.mjs` 直接执行作者检查，从桌面渲染与 Web 入口追踪脚本和样式，并报告越界位置及共用入口。当前以独立命令执行，根 `pnpm lint` 尚未接入。专业绘图只在登记的文件、绘图库、操作和绘图角色内使用语义绘图色和动效配置。适配层旁的工具栏仍由普通控件提供。 [检查入口](../../../../scripts/check-ui-authors.mjs) · [专业表面登记](../../../../scripts/ui-author-policy.mjs) · [正反夹具](../../../../scripts/ui-author-fixtures.test.mjs)
+`node scripts/check-ui-authors.mjs` 直接执行作者检查，从桌面渲染与 Web 入口追踪脚本和样式，并报告越界位置及共用入口。可单独运行该检查。根 `pnpm lint` 已包含它，CI 通过根 lint 执行。专业绘图只在登记的文件、绘图库、操作和绘图角色内使用语义绘图色和动效配置。适配层旁的工具栏仍由普通控件提供。 [检查入口](../../../../scripts/check-ui-authors.mjs) · [专业表面登记](../../../../scripts/ui-author-policy.mjs) · [正反夹具](../../../../scripts/ui-author-fixtures.test.mjs)
 
 2026-11-23 按 `fc43ceef` 核对 OK 样式守护。桌面构建扫描所有 CSS 资产中的 `vendor.ok-*` 与 `properties.huhu-ok`。A 检查与宿主层的类名交集，B 检查宿主使用但自身缺少 CSS 规则的类名，C 检查选择器是否限定在 `.ok-root`；任一违规均失败。映射文件现在位于 `vendor.ok-host`，纳入检查，取代早期放在 `modules.huhu-ok` 的做法和仅 C 阻断的说明。产物守护与真实浮层视觉验证各有验收证据。 [碰撞守护](../../../../scripts/check-ok-class-collisions.mjs) · [主题映射](../../../../packages/editor/src/rich/token-map.css)
 

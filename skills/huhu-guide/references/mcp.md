@@ -4,8 +4,8 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 
 ## 接入顺序
 
-1. 在「能力网关 → MCP」启用 Streamable HTTP，核对生效的本机 `/mcp` 地址。修改端口后重启 Engine。
-2. 从服务页复制 HTTP 客户端配置。在「服务端」创建入站令牌，填入配置的 Authorization 请求头。回环地址只能从同一台机器访问。
+1. 在插件中心启用 MCP，在能力网关打开 MCP 服务。到「设置 → 网页与远程访问」核对已生效的监听地址。回环地址只供同机使用。
+2. 在「设置 → 网页与远程访问」为每个客户端创建独立的外部工具访问密钥，从 MCP 页复制客户端配置。将密钥保存在客户端凭据存储中，通过 Authorization 请求头发送。停用时在原页面撤销对应密钥，再移除客户端配置。更换密钥后更新客户端凭据并重新连接。
 3. 初始化后读取 tools/list、resources/list、resources/templates/list 与 prompts/list。
 4. 对照实际开放的能力调用；模块停用后其工具不可调用，即使客户端缓存了旧列表。
 
@@ -23,6 +23,8 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 写能力要同时满足：模块可用、MCP 已启用、该能力已开放、调用者已授权。本指南不是授权凭据，不会替客户端放行任何工具。
 
 ### HomeCLI 的会话输出
+
+通过工具调用 `homecli.sessions.output` 时，未开放该能力会返回 `CAPABILITY_NOT_EXPOSED`。开放后仍须使用当前主体获准的会话绑定。Engine 重启后请按原会话身份重新连接并回读，不要重复启动。只有本机桌面可以选择启动环境。外部调用 `homecli.sessions.launch` 或 `homecli.sessions.launchInWorkspace` 时传入 `environment` 会被拒绝，返回 `PERMISSION_DENIED`。无人值守的固定命令须由桌面核对目标与修订后批准。
 
 在工具目录确认已开放 `homecli_sessions_output` 后，按当前主体获准的会话身份读取 Core 保留的屏幕和历史。输出遵循原程序的回显行为。普通启动环境的选择和固定命令计划的批准在桌面完成。
 

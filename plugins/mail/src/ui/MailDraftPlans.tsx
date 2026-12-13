@@ -1,5 +1,5 @@
 import type { PlanListPageSchema } from "@huhu/contracts";
-import { Button, ScheduledInstantField } from "@huhu/ui";
+import { DisclosureSummary, Button, ScheduledInstantField } from "@huhu/ui";
 import { AutomationPlanLink, PlanPreviewSave, SourcePlanFields, useCapability, useHasCapability, usePlanSubmission, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useState } from "react";
 import type { z } from "zod";
@@ -22,7 +22,7 @@ export function MailDraftPlans({ draftId, revision, writable, onNavigate }: { dr
 
   return (
     <details>
-      <summary>定时发送</summary>
+      <DisclosureSummary>定时发送</DisclosureSummary>
       {!canRead ? (
         <p>自动化计划不可用。</p>
       ) : !revision ? (

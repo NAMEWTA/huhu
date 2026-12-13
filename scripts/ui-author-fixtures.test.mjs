@@ -423,6 +423,9 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     ".preview-row:hover { color: var(--muted); }",
     "[data-row-actions]:focus-within { background: var(--muted-bg); }",
     ".machine-summary { min-block-size: 38px; }",
+    ".machine > summary { cursor: pointer; }",
+    ".machine > summary { min-block-size: 24px; }",
+    "summary { padding-inline: 2px; }",
     ".machine-summary { cursor: pointer; }",
     ".machine-summary { border-radius: var(--radius-control); }",
     ".machine-summary:hover { background: var(--muted-bg); }",
@@ -455,6 +458,8 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     "summary:hover + .info { color: var(--text); }",
     "details[open] > .info { background: var(--panel); }",
     ".plot:has(summary:focus-visible) { background: var(--panel); }",
+    ".layout:has(> summary) { padding-inline: var(--space-2); }",
+    ".machine > summary { margin-block-end: var(--space-2); }",
   ]);
   write(neighbor, [".wrapper:hover, .payload:active { background: var(--panel); }"]);
   assert.deepEqual(

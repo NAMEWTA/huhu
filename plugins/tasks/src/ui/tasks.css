@@ -1127,9 +1127,6 @@
   .tasks-detail-source {
     margin-block-start: var(--space-3);
   }
-  .tasks-detail-source > summary {
-    cursor: pointer;
-  }
   .tasks-reasons {
     padding-inline-start: var(--space-4);
   }

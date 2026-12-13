@@ -1,4 +1,4 @@
-import { DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
+import { DisclosureSummary, DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Button, Dialog } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -30,7 +30,7 @@ function PlainBody({ text }: { text: string }) {
     <>
       <div className="hu-mail-plain">{lines.slice(0, quoted).join("\n").trimEnd()}</div>
       <details>
-        <summary>展开引用与签名</summary>
+        <DisclosureSummary>展开引用与签名</DisclosureSummary>
         <div className="hu-mail-plain">{lines.slice(quoted).join("\n")}</div>
       </details>
     </>

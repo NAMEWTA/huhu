@@ -419,11 +419,6 @@
     min-inline-size: 0;
   }
 
-  .ssh-progress-log > summary {
-    cursor: pointer;
-    font-weight: 600;
-  }
-
   .ssh-connection-log {
     padding-inline-start: 1.5rem;
   }

@@ -293,7 +293,8 @@ function isSummary(node) {
 }
 
 function paintsActionState({ nodes, targets }, controls) {
-  // A class attached to a summary identifies the control even at rest.
+  // Static selectors also target classless native disclosure controls.
+  if (nodes.some((node) => isSummary(node) && isSubject(node))) return true;
   if (targets.some((node) => matchesClass(node, controls?.summaries))) return true;
   if (!nodes.some(interactionState)) return false;
   // Native disclosure state is on details, while the trigger and its marker

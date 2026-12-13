@@ -1,4 +1,4 @@
-import { DialogPresence, Banner, Button, Dialog } from "@huhu/ui";
+import { DisclosureSummary, DialogPresence, Banner, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliverySummary, Draft, MailAccount } from "./mail-types.js";
@@ -125,7 +125,7 @@ export function MailOutbox({
       {row.state === "unknown" && <Banner>邮件服务商是否接收尚未确认。可使用技术详情中的投递编号核对。</Banner>}
       {recheck && <p role="status">本机记录仍待核实。请与邮件服务商核对这次投递。</p>}
       <details>
-        <summary>技术详情</summary>
+        <DisclosureSummary>技术详情</DisclosureSummary>
         {row.retry && (
           <p className="hu-mail-help">
             重试自 <code>{row.retry.parentMessageId}</code>

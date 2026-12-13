@@ -1,3 +1,4 @@
+import { checkDisclosure } from "./disclosure-target.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -98,6 +99,7 @@ async function tasks({ page, surface, owner, width, press, capture }: Walk) {
   await expect(detail.getByTestId("detail-title")).toHaveText(title);
   const id = await detail.getAttribute("data-detail-task-id");
   const read = () => call<TaskDto>(owner, "tasks.read", { id });
+  if (width < 820) await checkDisclosure(detail.locator(".tasks-detail-source > summary"));
   await press(button(detail, "添加后续"));
   const picker = page.getByTestId("detail-dependency-add");
   const combo = picker.getByRole("combobox", { name: "选择任务" });
@@ -244,6 +246,13 @@ async function mail({ page, surface, press, capture, width }: Walk) {
     await expect(add.getByLabel("认证方式")).toHaveValue("oauth2");
     await email.fill("fixture@qq.com");
     await expect(provider).toHaveValue("qq");
+    if (width < 820) {
+      const server = add.getByText("收发服务器", { exact: true });
+      const guide = add.getByText("配置指南", { exact: true });
+      await checkDisclosure(server);
+      await checkDisclosure(guide);
+      expect(await server.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(await guide.evaluate((node) => node.getBoundingClientRect().top));
+    }
     await capture("域名切换后自动更新提供商", { provider: await provider.inputValue() });
     await email.fill(address);
     await add.locator('input[name="password"]').fill("fixture-loopback-password");
@@ -254,6 +263,13 @@ async function mail({ page, surface, press, capture, width }: Walk) {
     await press(button(add, "下一步"));
     await press(add.getByRole("button", { name: "保存邮箱" }));
     await expect(add).toBeHidden();
+    if (width < 820) {
+      await press(button(surface, "邮件设置"));
+      const settings = dialog(page, "邮件设置");
+      await checkDisclosure(settings.getByText("邮件同步设置", { exact: true }));
+      await page.keyboard.press("Escape");
+      await expect(settings).toBeHidden();
+    }
     const period = surface.getByLabel("时间", { exact: true });
     await expect(period).toHaveValue("all");
     if (width <= 820) await press(button(surface, "切换邮箱"));

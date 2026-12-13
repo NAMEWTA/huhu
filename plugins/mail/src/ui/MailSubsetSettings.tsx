@@ -1,4 +1,4 @@
-import { DialogPresence, Button, Dialog } from "@huhu/ui";
+import { DisclosureSummary, DialogPresence, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailSubsetPreview } from "../engine/subset-data.js";
@@ -157,7 +157,7 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
 
   return (
     <details>
-      <summary>邮件备份和恢复</summary>
+      <DisclosureSummary>邮件备份和恢复</DisclosureSummary>
       <div className="hu-mail-row">
         <Button type="button" disabled={!accounts.size} onClick={() => setDialog("export")}>
           创建邮件备份

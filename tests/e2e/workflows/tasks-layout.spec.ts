@@ -1,3 +1,4 @@
+import { checkDisclosure } from "../helpers/disclosure-target.js";
 import { randomUUID } from "node:crypto";
 import { fillDate } from "../helpers/date-fields.js";
 import { expect, test, type Page } from "@playwright/test";
@@ -231,6 +232,14 @@ test("分类轨道与关系图共用依赖", async () => {
     const relations = graph.getByTestId("graph-relations");
     const relationSummary = relations.locator("summary");
     await expect(relationSummary).toHaveText("查看连线（2）");
+    const touchSession = await page.context().newCDPSession(page);
+    try {
+      await touchSession.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+      await checkDisclosure(relationSummary);
+    } finally {
+      await touchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await touchSession.detach();
+    }
     await expect(relations).not.toHaveAttribute("open", "");
     await relationSummary.press("Enter");
     await expect(relations.getByRole("listitem")).toHaveCount(2);

@@ -345,6 +345,22 @@ test("接下来长组保留标题顺序，前段增删后后段标题仍持有�
   expect(chosenBatch?.contains(successor)).toBe(true);
 });
 
+test.each([2, 1000])("接下来 %i 项首组前插后保留第二行的展开与焦点", (count) => {
+  const tasks = Array.from({ length: count }, (_, order) => makeTask("prefix-" + order, { order, ...(order === 1 ? { dependentIds: ["later"] } : {}) }));
+  fixture.tasks = [...tasks, makeTask("later", { readiness: "waiting", nextGroup: "none", prerequisiteIds: ["prefix-1"] })];
+  render();
+  const toggle = () => get("task-list").querySelector<HTMLButtonElement>('[data-testid="task-chain-toggle"]')!;
+  const original = toggle();
+  act(() => original.click());
+  original.focus();
+  expect(original.getAttribute("aria-expanded")).toBe("true");
+  fixture.tasks = [makeTask("prefix-new", { order: -1 }), ...fixture.tasks];
+  render();
+  expect(toggle()).toBe(original);
+  expect(document.activeElement).toBe(original);
+  expect(original.getAttribute("aria-expanded")).toBe("true");
+});
+
 test("千条 Next 分组只装配窗口内的任务，跨窗口保留集合位置和焦点", () => {
   fixture.tasks = Array.from({ length: 1000 }, (_, order) => makeTask(`row-${order}`, { order }));
   render();

@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
-import { Badge, Button, IconButton, controlMotion, type DateCalendarControl } from "@huhu/ui";
+import { DisclosureSummary, Badge, Button, IconButton, controlMotion, type DateCalendarControl } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import { useDeferredValue, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
@@ -358,7 +358,7 @@ export function TaskDetail({
               ) : null}
             </dl>
             <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
-              <summary>更多信息</summary>
+              <DisclosureSummary>更多信息</DisclosureSummary>
               <dl className="tasks-detail-facts">
                 <div>
                   <dt>{t.detail.path}</dt>

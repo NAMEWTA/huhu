@@ -48,8 +48,10 @@ function minimum(pane: Pane, gap: number): Size {
   if (pane.kind === "leaf") return minPane;
   const a = minimum(pane.first, gap);
   const b = minimum(pane.second, gap);
-  if (pane.axis === "columns") return { width: a.width + gap + b.width, height: Math.max(a.height, b.height) };
-  return { width: Math.max(a.width, b.width), height: a.height + gap + b.height };
+  // Each split needs travel within its own subtree, even at a parent clamp.
+  const track = gap > fineGap ? 2 * gap : gap;
+  if (pane.axis === "columns") return { width: a.width + track + b.width, height: Math.max(a.height, b.height) };
+  return { width: Math.max(a.width, b.width), height: a.height + track + b.height };
 }
 
 function positions(pane: Pane, bounds: Bounds, cells: Cell[], dividers: Divider[], preview: Preview | null, gap: number) {
@@ -254,10 +256,9 @@ export function WorkspaceCanvas({
   }, []);
   const needed = zoom ? minPane : minimum(pane, available.gap);
   // 窄屏由画布局部滚动。给有分隔条的方向留出调节余量，避免两侧都卡在最小值。
-  const travel = available.gap > fineGap ? available.gap : 0;
   const size = {
-    width: Math.max(available.width, needed.width + (needed.width > minPane.width ? travel : 0)),
-    height: Math.max(available.height, needed.height + (needed.height > minPane.height ? travel : 0)),
+    width: Math.max(available.width, needed.width),
+    height: Math.max(available.height, needed.height),
   };
   const bounds = { left: 0, top: 0, ...size };
   const cells: Cell[] = [];

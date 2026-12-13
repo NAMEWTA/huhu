@@ -41,6 +41,8 @@
 
 用能力目录确认当前 Vault 开放的 `homecli.*` 能力。读取选定机器、工作区或会话的 ID 和修订后，沿用同一目标发起调用。宿主安装、机器登录与终端输入控制使用桌面工作台。
 
+通过工具调用 `homecli.sessions.output` 时，未开放该能力会返回 `CAPABILITY_NOT_EXPOSED`。开放后仍须使用当前主体获准的会话绑定。Engine 重启后请按原会话身份重新连接并回读，不要重复启动。只有本机桌面可以选择启动环境。外部调用 `homecli.sessions.launch` 或 `homecli.sessions.launchInWorkspace` 时传入 `environment` 会被拒绝，返回 `PERMISSION_DENIED`。无人值守的固定命令须由桌面核对目标与修订后批准。
+
 Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序，回显由该程序决定。重启 Engine 后可打开原会话，继续查看 Core 保留的屏幕与历史。
 
 在桌面「智能体设置 → 启动环境」保存普通变量，例如 `CODEX_HOME`。在原工作区的「新建会话 → 启动选项 → 启动环境」选择配置。普通变量随资料库保存，程序输出的内容会进入终端记录。
