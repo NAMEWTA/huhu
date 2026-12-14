@@ -156,7 +156,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             {describe.error && diagnose && <p role="alert">{describe.error.message}</p>}
             {describe.data && !describe.error && diagnose && (
               <p role="status">
-                协议 {describe.data.contractVersion} · {describe.data.collections.length} 个可用范围 · 模型 {describe.data.model === "configured" ? "已配置" : "未配置"} · 索引 {describe.data.index.partial ? "待追平" : "已就绪"}
+                协议 {describe.data.contractVersion} · {describe.data.collections.length} 个可用范围 · Vault 文本索引 {describe.data.index.indexing ? "正在重建" : describe.data.index.partial ? "覆盖不完整" : "未在重建"}
               </p>
             )}
           </li>

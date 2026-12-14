@@ -11,7 +11,7 @@ type Model = {
   available: boolean;
   configured: boolean;
   revision: string | null;
-  definition: { enabled: boolean; endpoint: string; model: string; embeddingModel?: string; embeddingDimensions?: number; maintenanceDailyTokens?: number; maintenanceBatchSize?: number } | null;
+  definition: { enabled: boolean; endpoint: string; model: string; maintenanceDailyTokens?: number; maintenanceBatchSize?: number } | null;
 };
 const errors: Record<string, string> = {
   "scheduler-unavailable": "自动化中心已停用",
@@ -159,8 +159,6 @@ function ModelForm({ presentation, model, close }: { model: Model; close(): void
   const [enabled, setEnabled] = useState(model.definition?.enabled ?? true);
   const [endpoint, setEndpoint] = useState(model.definition?.endpoint ?? "");
   const [name, setName] = useState(model.definition?.model ?? "");
-  const [embedding, setEmbedding] = useState(model.definition?.embeddingModel ?? "");
-  const [dimensions, setDimensions] = useState(model.definition?.embeddingDimensions?.toString() ?? "");
   const [daily, setDaily] = useState(model.definition?.maintenanceDailyTokens ?? 48_000);
   const [batch, setBatch] = useState(model.definition?.maintenanceBatchSize ?? 6);
   const [key, setKey] = useState("");
@@ -182,8 +180,6 @@ function ModelForm({ presentation, model, close }: { model: Model; close(): void
           enabled,
           maintenanceDailyTokens: daily,
           maintenanceBatchSize: batch,
-          ...(embedding.trim() && { embeddingModel: embedding.trim() }),
-          ...(embedding.trim() && dimensions && { embeddingDimensions: Number(dimensions) }),
           key: clearKey ? { action: "clear" } : key ? { action: "replace", value: key } : { action: "keep" },
         },
         { write: true },
@@ -234,12 +230,6 @@ function ModelForm({ presentation, model, close }: { model: Model; close(): void
         </Field>
         <Field label="生成模型" htmlFor={id + "-name"}>
           <input className="hu-input" id={id + "-name"} required value={name} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <Field label="嵌入模型（可选）" htmlFor={id + "-embedding"}>
-          <input className="hu-input" id={id + "-embedding"} value={embedding} onChange={(event) => setEmbedding(event.target.value)} />
-        </Field>
-        <Field label="嵌入维度" htmlFor={id + "-dimensions"}>
-          <input className="hu-input" id={id + "-dimensions"} type="number" min={1} max={8192} value={dimensions} required={!!embedding.trim()} disabled={!embedding.trim()} onChange={(event) => setDimensions(event.target.value)} />
         </Field>
         <Field label="每日整理预算（tokens）" htmlFor={id + "-daily"}>
           <input className="hu-input" id={id + "-daily"} type="number" min={100} max={1_000_000} required value={daily} onChange={(event) => setDaily(Number(event.target.value))} />

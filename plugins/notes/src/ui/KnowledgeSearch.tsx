@@ -82,7 +82,7 @@ export function KnowledgeReference({
   );
 }
 
-const lanes = { fts: "词法", vector: "向量", exact: "精确命中" };
+const lanes = { fts: "词法", exact: "精确命中" };
 const views: { value: View; label: string }[] = [
   { value: "auto", label: "Wiki 与记忆" },
   { value: "raw", label: "原文" },

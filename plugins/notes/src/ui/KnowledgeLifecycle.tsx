@@ -10,7 +10,7 @@ const categories: Record<Cleanup["cleanup"][number]["kind"], string> = {
   revision: "来源修订",
   evidence: "证据片段",
   claim: "结论记录",
-  index: "搜索与向量索引",
+  index: "文本索引",
   wiki: "Wiki",
   memory: "记忆版本",
   skill: "技能草案",
