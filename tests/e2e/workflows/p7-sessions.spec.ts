@@ -73,13 +73,13 @@ const other = "预览站";
 async function configure(page: Page, server: Server, name: string) {
   const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", {
     name, host: "127.0.0.1", port: server.port, user: "fixture", authKind: "password", expectedRevision: null,
-    credentials: [{ purpose: "password", action: "replace", value: "fixture" }],
+    credentials: [],
   });
   return hostId;
 }
 
 test("P7 U10 主机概况、命令、编辑和新建取消不连接或保存", async () => {
-  const server = await startFakeSsh({ password: "fixture" });
+  const server = await startFakeSsh({ password: randomUUID() });
   try {
     await desktop({ ssh: true }, async ({ page }) => {
       const hostId = await configure(page, server, station);
@@ -133,10 +133,12 @@ test("P7 U10 主机概况、命令、编辑和新建取消不连接或保存", a
 });
 
 test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连接身份，断开仅清理原主机", async () => {
-  const a = await startFakeSsh({ password: "fixture" });
+  const firstPassword = randomUUID();
+  const secondPassword = randomUUID();
+  const a = await startFakeSsh({ password: firstPassword });
   let b: Server | undefined;
   try {
-    const second = b = await startFakeSsh({ password: "fixture" });
+    const second = b = await startFakeSsh({ password: secondPassword });
     a.fs.dirs.add("/home/test/maps");
     await desktop({ ssh: true, tasks: true }, async ({ page }) => {
       const firstId = await configure(page, a, station);
@@ -162,6 +164,10 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
         await expect(button(trust, "取消连接")).toBeFocused();
         if (server === a) await scene(page, "ssh-trust", trust);
         await button(trust, server === a ? "信任并连接" : "仅本次信任").click();
+        const prompt = dialog(page, "输入密码");
+        await prompt.getByLabel("本次连接密码").fill(server === a ? firstPassword : secondPassword);
+        await button(prompt, "提交回答").click();
+        await expect(prompt).toBeHidden();
         await expect(terminal).toHaveAttribute("data-state", "open");
         const shell = await identity(pane, "data-session-id");
         const connection = await identity(session, "data-connection");
@@ -356,6 +362,14 @@ type Session = { id: string; terminalId: string; nativeSessionId?: string; cwd: 
 const sessions = (page: Page) => desktopCall<Session[]>(page, "homecli.sessions.list");
 const panes = (page: Page) => page.getByTestId("workspace-pane");
 const spaceRow = (page: Page, id: string) => page.locator('[data-testid="homecli-space-item"][data-space-id="' + id + '"]');
+async function draftInShell(pane: Locator, marker: string) {
+  // A connected ConPTY can still be loading the shell. Wait for its prompt before typing.
+  const screen = pane.locator(".xterm-rows");
+  if (process.platform === "win32") await expect(screen).toContainText(/[>$#❯]/, { timeout: 20_000 });
+  await pane.locator(".xterm-helper-textarea").pressSequentially("echo " + marker);
+  await expect(screen).toContainText(marker);
+}
+
 const newShell = async (page: Page) => {
   await button(page, "新建会话").click();
   await page.getByTestId("launch-shell").click();
@@ -385,8 +399,7 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
       const sessionId = await identity(pane, "data-session-id");
       const paneId = await identity(pane, "data-pane-id");
       const screen = pane.locator(".xterm-rows");
-      await pane.locator(".xterm-helper-textarea").pressSequentially("p7-draft");
-      await expect(screen).toContainText("p7-draft");
+      await draftInShell(pane, "p7-draft");
       const count = observe(page);
       const before = snapshot(workspace);
       await tab(page, "文件").click();
@@ -515,8 +528,7 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关�
         const pane = panesHere.last();
         await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
         const marker = "draft-p7-" + size;
-        await pane.locator(".xterm-helper-textarea").pressSequentially(marker);
-        await expect(pane.locator(".xterm-rows")).toContainText(marker);
+        await draftInShell(pane, marker);
         await scene(page, key, pane);
         return { session: await identity(pane, "data-session-id"), leaf: await identity(pane, "data-pane-id"), marker };
       };
@@ -551,7 +563,8 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关�
       for (const { session, leaf, marker } of opened) {
         const restored = panesHere.and(page.locator('[data-session-id="' + session + '"]'));
         await expect(restored).toHaveAttribute("data-pane-id", leaf);
-        await expect(restored.locator(".xterm-rows")).toContainText(marker);
+        await expect(restored.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+        await expect(restored.locator(".xterm-rows")).toContainText(marker, { timeout: 15_000 });
       }
       expect((await sessions(page)).map((s) => s.id).sort()).toEqual(original.map((s) => s.id).sort());
       const operations = count("homecli.sessions.launchInWorkspace", "homecli.workspaces.local.save");
@@ -622,8 +635,10 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
       await expect(rows).toHaveText(["地图分支专属"]);
       await scene(page, "homecli-worktree", rows);
       await checkout.filter({ hasText: "main" }).click();
+      await expect(rows).toContainText(["北入口无障碍路线"]);
       await tab(panel, "项目").click();
-      await expect(rows).toContainText(["地图分支专属"]);
+      await expect(tab(panel, "项目")).toHaveAttribute("aria-selected", "true");
+      await expect(rows).toContainText(["地图分支专属"], { timeout: 20_000 });
       await expect(panel.getByText("预览站项目专属")).toHaveCount(0);
       await scene(page, "homecli-project", panel);
       await tab(panel, "整台机器").click();
@@ -636,6 +651,7 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
       await button(panel, "Pi").click();
       await panel.getByRole("combobox", { name: "分组", exact: true }).selectOption("agent");
       await panel.getByRole("switch", { name: "搜索可读对话" }).click();
+      await button(panel, "重置筛选").scrollIntoViewIfNeeded();
       await scene(page, "homecli-history-filter", button(panel, "重置筛选"));
       await filter.click();
       await query.fill("旧码头");
@@ -662,7 +678,7 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
       // Remove only this test's source from the provider directory after the listing has settled.
       renameSync(missing, path.join(base, "removed.jsonl"));
       await archived.click();
-      await expect(detail.getByRole("alert")).toContainText(/缺失|撤权|变化|不存在/);
+      await expect(detail.getByRole("alert")).toContainText("历史文件或其原工作目录已不可用");
       await expect(detail.getByTestId("history-resume")).toBeDisabled();
       await expect(detail.getByTestId("history-fork")).toBeDisabled();
       await expect(detail.getByTestId("transcript-message")).toHaveCount(0);

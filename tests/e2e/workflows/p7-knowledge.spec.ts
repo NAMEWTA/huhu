@@ -51,7 +51,6 @@ async function capture(page: Page, id: string, subject: Locator, state: object =
   await test.step(id, async () => {
     if (!output) throw new Error("缺少 HUHU_P7_DIR");
     await expect(subject).toBeVisible();
-    await expect(subject).toBeInViewport();
     await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -64,6 +63,8 @@ async function capture(page: Page, id: string, subject: Locator, state: object =
       });
       await Promise.allSettled(transitions.map((animation) => animation.finished));
     });
+    await subject.scrollIntoViewIfNeeded();
+    await expect(subject).toBeInViewport();
     const anchor = await subject.boundingBox();
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     // Playwright's CSS locator includes the file tree's open shadow root.
@@ -415,8 +416,11 @@ test("P7 U05 接下来、筛选、详情、撤销、已完成和日历", async (
   await expect(taskRow(page, rows[4]!.id)).toBeHidden();
   await active(page).getByTestId("task-filter-open").click();
   await button(filter, "清除筛选").click();
+  await expect(filter).toBeHidden();
   await expect(taskRow(page, rows[4]!.id)).toBeVisible();
-  await open.press("Enter");
+  await open.focus();
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
   const detail = page.getByTestId("task-detail");
   await expect(detail).toHaveAttribute("data-detail-task-id", first.id);
   await expect(detail.getByTestId("detail-title")).toHaveText(first.title);

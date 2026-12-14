@@ -7,3 +7,7 @@
 ## Windows 初验
 
 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/13-safe/win-workspace，personal-workspace.test.tsx 22/22，含模拟离场、锁定、空密码及演示隔离。真实桌面、剪贴板及空闲计时未测。
+
+### Windows P7 操作复核
+
+620535ef8 和 b846a126e 同模块构建。win-p7-domains-r3 以真实页签进入访问记录并返回，双账号、末账号删除取消与手动锁定通过，使用隔离库。 取证原件在本成员临时目录 tasks/17-integration/，保留首次结果。视觉对照与整合验收另列于 [U17](17-integration.md)。

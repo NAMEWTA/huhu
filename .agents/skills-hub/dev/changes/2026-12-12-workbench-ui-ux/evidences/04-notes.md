@@ -29,3 +29,7 @@ e4fd51990，原件 2026-12-13-program-system-alignment/integration/windows-1214/
 ### Windows 第二次整合
 
 43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。档案浏览 archive-browser 15 项、类型编辑 type-editor 4 项、目录 archive-directory 3 项、标签 tabs 11 项与外壳状态 shell 8 项通过，notes 类型通过。改名先结算当前文档会话，成功后按回执目录更新已打开的标签，跨页重名按实际回执区分。多标签连续输入、跨端权限与恢复须实测。
+
+### Windows P7 操作复核
+
+b846a126e 构建，win-p7-knowledge。U04 六项通过。资料、分类与星标，旅行书单的编辑、阅读与源码写回，新建笔记、文件夹和模板取消与落盘，文本与 PDF 查找返回，隔离模型下知识编译及记忆读回，档案通讯录、字段与文件。未把隔离模型当真实供应商结果。 取证原件在本成员临时目录 tasks/17-integration/，保留首次结果。视觉对照与整合验收另列于 [U17](17-integration.md)。

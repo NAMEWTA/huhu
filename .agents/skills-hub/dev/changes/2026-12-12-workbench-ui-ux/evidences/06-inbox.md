@@ -31,3 +31,7 @@ win-domain-r1 CLI 通过，MCP 两次并发调用均报 INTERNAL。临时诊断 
 be9de2e60 在 Windows 新建时优先复用 renameNoReplace，保留替换时的版本核对及退避。win-move-domain-1 至 -3 各 2/2，win-move-service 15/15。win-move 48/49 暴露大小写改名后以旧拼法写入会还原文件名，realpath.txt 对照普通解析及 Windows 原生返回值。用磁盘实际拼法复核和替换后 win-move-case 49/49、win-case-domain 2/2、win-case-service 15/15。Wiki f5d5b6ce4 同步对应三文件。待整合版复查和 E2E。
 
 2026-12-14。主线 27415998a 加本轮修改，原件 tasks/06-inbox/win-partial 17/17，prepared 和 needs_attention 重开仍按原操作核对，完成回滚后才允许重新创建。 真实交互与整仓验收待执行。
+
+### Windows P7 操作复核
+
+b846a126e 构建，win-p7-knowledge。U06 首轮 4/5。已整理、已归档、批量还原、任务成功回执丢失后的核对返回、转笔记和转档案（取消、重名拒绝、原文件不变、字段和子目录）通过。首轮待处理条目位于滚动视口外，win-p7-knowledge-r2 等过渡结束后滚动到条目，保留可见与视口断言。筛选、展开编辑、创建、读写复测通过。 取证原件在本成员临时目录 tasks/17-integration/，保留首次结果。视觉对照与整合验收另列于 [U17](17-integration.md)。

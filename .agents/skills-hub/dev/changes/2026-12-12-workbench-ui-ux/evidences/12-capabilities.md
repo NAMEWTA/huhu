@@ -7,3 +7,7 @@
 ## Windows 初验
 
 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/12-capabilities/。win-tool-directory 5/5、win-plugin-center 8/8、win-system-motion 选中 5/5（另 10 项不在筛选内）。打包边界和真实交互未测。
+
+### Windows P7 操作复核
+
+620535ef8 和 b846a126e 同模块构建。win-p7-domains-r3 在隔离资料库启用 MCP 后，网关目录、端口和导入取消通过。插件中心经历过渡层双匹配、搜索框角色错误，win-p7-domains-r5 明确等待唯一详情、按标签定位搜索并通过恢复默认取消、发现和页签复测。 取证原件在本成员临时目录 tasks/17-integration/，保留首次结果。视觉对照与整合验收另列于 [U17](17-integration.md)。

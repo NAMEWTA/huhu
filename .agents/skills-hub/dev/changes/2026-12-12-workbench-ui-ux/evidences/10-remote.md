@@ -15,3 +15,15 @@ win-workbench-motion-r2 17/17，win-host-sidebar-r2 6/6。合计三文件 35 项
 ### Windows 第二次整合
 
 43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。ssh-motion 选 4 过 3，另 14 项未选。失败用例取了标题栏的“关闭”，实际取消了操作。改为点击底部动作区，ssh-r1 所选 4 项通过，包括在连接变化后拒绝并保留原标签、请求未包含新增会话。ssh-pref 选 1 过 1，另 1 项未选。ssh-domain 3/3，ssh 类型通过。真实往返另验。
+
+## Windows 具名主机初始化诊断 · 交回待验
+
+[原票](../tasks/10-remote.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dc/report02.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。只读顾问核对两条配置路径，建议区分仅本次输入与 Windows 持久化，仍须真机验证。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 本次连接与持久化分开验证
+
+win-p7-sessions 首轮两项在设置持久化密码时报告 SSH_AUTH_FAILED，本机受保护的凭据存储不可用。联合临时目录 integration/windows-1214/keyring-isolated 下的 check.cjs 只针对新随机命名空间和随机条目，Node 24 同安装的 @napi-rs/keyring 能加载，两个全新标识均在写入时报 Windows error code 8，均未写成。未读取用户已有条目，不据此解释系统错误的具体成因。持久化不计通过。
+
+win-p7-sessions-r3 关闭 trace，两项均通过。针对回环夹具仅保存主机定义，每台独立随机口令，在核对指纹后本次提交，无预置秘密。创建与编辑取消不写、不连接；双主机往返保留原 SFTP 路径、终端草稿和连接身份，断开仅清理指定会话。保留相同产品交互与连接计数。

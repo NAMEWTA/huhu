@@ -320,6 +320,8 @@ test("P7 U03 布局备份、目录筛选、草稿离开与隐藏恢复不改原�
     await search.fill("未安装的卡片名称");
     await expect(panel.getByRole("article")).toHaveCount(0);
     await scene(desktop, "home-catalog-empty", panel.getByText("没有符合条件的卡片。"));
+    // Chromium's search field consumes Escape to clear a non-empty query.
+    await search.clear();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
 
@@ -390,7 +392,7 @@ test("P7 U03 今日任务、专注暂停和重置、习惯打卡重开读回", a
     await habits.getByLabel("新习惯").fill("喝水");
     await button(habits, "添加").click();
     const water = habits.getByRole("checkbox", { name: "喝水" });
-    await water.check();
+    await water.click();
     await expect(water).toBeChecked();
     await habits.scrollIntoViewIfNeeded();
     await scene(desktop, "home-habits", water);
@@ -487,7 +489,9 @@ test("P7 U15 减少动效下的紧凑与触摸密度、字号两端及大字号�
     await panel.getByLabel("搜索卡片").fill("专注");
     await button(panel, "查看 专注 的参数").scrollIntoViewIfNeeded();
     await expect(button(panel, "查看 专注 的参数")).toBeInViewport();
+    await panel.getByLabel("搜索卡片").clear();
     await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
     await cancelEdit(page);
     await resetAppearance(page, original);
   });
@@ -620,6 +624,8 @@ test("P7 U15 五个插件设置入口，返回、筛选、展开和取消", asyn
 test("P7 U15 健康中心真实诊断、事件与通知筛选恢复并定位存储", async () => {
   await workbench(async (desktop) => {
     const { page } = desktop;
+    await call(page, "inbox.capture", { title: "核实沿海步道", body: "询问南入口开放时间。", source: "quick" });
+    await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("收件箱");
     await button(rail(page), "健康中心").click();
     const run = page.getByTestId("health-run");
     const save = page.getByTestId("health-export");
@@ -654,5 +660,5 @@ test("P7 U15 健康中心真实诊断、事件与通知筛选恢复并定位存�
     await expect(page.getByTestId("settings-storage")).toBeVisible();
     await home(page).click();
     await expect(customize(page)).toBeEnabled();
-  }, { safe: true });
+  }, { safe: true, homecli: true, inbox: true });
 });

@@ -41,3 +41,7 @@
 [原票](../tasks/01-baseline-and-invariants.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report04.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。5f2d96b32 在 merge-wiki4/sample 中 4/4，包括真实子进程、PID 重用、缺样和命令退出。工作集和逻辑 IO 各自列示。 混合负载、实测样本和独立审查待执行。
+
+### Windows 混合校准首轮
+
+eded7bca8，构建 b846a126e。tasks/01-baseline-and-invariants/win-mixed-calibrate 下 argv、run.log、business、resources。Playwright 混合校准 0/1。9 次预排均发起，两主体 6 次检索和外写、编辑完成，但检索均超过 250 ms。注册时计划可用，未观察到通知事件，60 s 等待取消，磁盘对账缺 notifications.ndjson。保留错误，不以接收代替送达。采样 333 轮、15 进程，无失败扫描、未识别身份或残留，但 5 个读数缺项，汇总 incomplete。记录到的总工作集峰值 1,636,712,448 B，含共享页重复及驱动，非 PSS。校准不满足正式计时前提，G 不计。

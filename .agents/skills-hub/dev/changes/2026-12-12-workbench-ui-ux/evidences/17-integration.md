@@ -472,3 +472,7 @@
 ### Windows 浏览器和桌面分组首轮
 
 win-p7-web 16/17，win-p7-web-r2 17/17，详情见 [U16](16-web.md)。win-p7-domains 0/6，原生 Electron 未设置 Playwright 视口，实际 1440 × 900，已按内容区实测尺寸校验。win-p7-domains-r2 3/6，账本、邮件、自动化通过。插件切换残留退出层，网关夹具未启用 MCP，保险箱使用了错误的导航标识。win-p7-domains-r3 2/3，网关、保险箱通过。win-p7-domains-r4 已通过切换，停在搜索框的错误角色，改为按标签查找。原件各自保留，未取得完整结果的页面不据此计通过。
+
+### 首批配置与几何核对
+
+win-pairs-1 读取 win-p7-web-r2、win-p7-knowledge 及 r2、win-p7-shell 及 r2、win-p7-domains-r2/r3/r5、win-p7-sessions 及 r2。250 个键，306 个尝试，305 个配置一致。window-819 的 PNG 宽度不同，未计算像素。缺失 26 项含 19 项 SSH、5 项历史、2 项健康中心。首轮只说明采集范围，包含中断试验和内容不同项。win-p7-web-r2 的 phone-homecli-agents 已能展开，但仅有空会话，顺序与历史入口有偏差，交由 U09 再处理。
