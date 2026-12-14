@@ -3,7 +3,7 @@ import "../src/ok/ok-globals.css";
 import { I18nProvider } from "@lingui/react";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TiptapEditor } from "@/editor/TiptapEditor";
@@ -17,6 +17,8 @@ import { coreRoutes } from "../src/host/routes/core";
 import { PageListProvider } from "@/components/PageListContext";
 import { LocalDocProvider } from "../src/host/hocuspocus-provider";
 import { setDocSource } from "../src/host/doc-source";
+import { CompactMarkdownInput } from "../src/rich/compact";
+import type { ReferenceCandidate } from "../src/rich/at-reference";
 
 installHostFetch();
 const docs = new Map<string, string>();
@@ -36,6 +38,7 @@ declare global {
       seed(name: string, text: string): void;
       open(name: string): void;
       setSourceMode(on: boolean): void;
+      setReferencePaths(paths: string[]): void;
       ytext(name: string): string;
       docs: Map<string, string>;
       writes: typeof writes;
@@ -45,6 +48,9 @@ declare global {
 }
 
 function App() {
+  const [pages, setPages] = useState<ReferenceCandidate[] | null>(null);
+  const candidates = useRef<ReferenceCandidate[]>([]);
+  const search = useCallback((query: string) => candidates.current.filter(({ path }) => path.startsWith(query)), []);
   const [active, setActive] = useState<string | null>(null);
   const [source, setSource] = useState(false);
   const [ready, setReady] = useState(0);
@@ -61,12 +67,17 @@ function App() {
         setActive(n);
       },
       setSourceMode: setSource,
+      setReferencePaths(paths) {
+        candidates.current = paths.map((path) => ({ path, kind: "file" }));
+        setPages(candidates.current);
+      },
       ytext: (n) => providers.get(n)?.document.getText("source").toString() ?? "",
       docs,
       writes,
       providers,
     };
   }, []);
+  if (pages) return <CompactMarkdownInput id="references" value="" onChange={(text) => writes.push({ name: "references", text })} pages={pages} referenceSearch={search} />;
   const provider = active ? providers.get(active) : undefined;
   void ready;
   return (

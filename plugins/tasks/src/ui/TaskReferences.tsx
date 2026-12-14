@@ -3,7 +3,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 
 const snapshot = "vault.indexSnapshot";
 // Run details can also be shown outside Tasks. Only the workbench retains a read.
-const ReferenceScope = createContext<number | null>(0);
+const ReferenceScope = createContext<number | null | undefined>(undefined);
 
 function KeepPendingSnapshot() {
   // A disabled observer keeps the last editor's in-flight read alive without
@@ -64,7 +64,13 @@ export function TaskReferenceScope({ active, children }: { active: boolean; chil
 type References = Pick<ReferenceIndex, "pages" | "search">;
 const emptyPages: References["pages"] = [];
 const Subscribe = memo(function Subscribe({ publish }: { publish(value: References | null): void }) {
+  const scoped = useContext(ReferenceScope) !== undefined;
   const { pages, search } = useReferenceIndex();
+  // Invalidate the stable search in the event itself. Query notifications for
+  // the scope's reset are batched and may arrive after a selection attempt.
+  useEngineEvents((event) => {
+    if (scoped && event.type === "knowledge.policyChanged") publish(null);
+  });
   useLayoutEffect(() => {
     publish({ pages, search });
     return () => publish(null);

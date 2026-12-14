@@ -85,6 +85,7 @@ export function CompactMarkdownInput(
         {...(props.placeholder ? { placeholder: props.placeholder } : {})}
         {...(props.ariaLabel ? { ariaLabel: props.ariaLabel } : {})}
         {...(props.referenceSearch ? { referenceSearch: props.referenceSearch } : {})}
+        {...(props.pages ? { referencePages: props.pages } : {})}
       />
     </OkRoot>
   );

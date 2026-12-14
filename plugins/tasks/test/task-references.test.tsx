@@ -227,10 +227,15 @@ test("浏览器重同步移除查询后原编辑器重新订阅，撤权中断�
   await finish(1, "late.md");
   expect(search("")[0]?.path).toBe("public.md");
   act(() => emit("vault.dirChanged"));
-  act(() => emit("knowledge.policyChanged"));
-  await settle();
+  act(() => {
+    emit("knowledge.policyChanged");
+    // A selection can run before React commits the cleared list.
+    expect(search("")).toEqual([]);
+  });
   expect(requests[3]!.signal.aborted).toBe(true);
-  expect(search("")).toEqual([]);
+  expect(element.textContent).toBe("");
+  expect(requests).toHaveLength(5);
+  expect(requests[4]!.signal.aborted).toBe(false);
   await finish(4, "allowed.md");
   await finish(3, "old.md");
   expect(element.textContent).toBe("allowed.md");
@@ -267,4 +272,12 @@ test("同库切换连接和会话均隔离旧快照，冻结和关闭期间不�
   await finish(4, "closed.md");
   expect(search("")).toEqual([]);
   expect(requests).toHaveLength(5);
+  act(() => emit("hello"));
+  await settle();
+  expect(search("")).toEqual([]);
+  expect(requests).toHaveLength(5);
+  endpoint = endpointFor("fourth");
+  await render(input("body"));
+  await finish(5, "reopened.md");
+  expect(search("")[0]?.path).toBe("reopened.md");
 });

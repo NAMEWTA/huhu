@@ -54,6 +54,7 @@ export interface RichMarkdownEditorProps {
   fontSize?: number;
   contentWidth?: number | null;
   referenceSearch?: (query: string) => readonly { path: string; kind: "file" | "folder" }[];
+  referencePages?: readonly { path: string }[];
   onPort?(port: RichEditorPort | null): void;
   onError?(error: Error): void;
   className?: string;

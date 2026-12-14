@@ -14,18 +14,19 @@ export interface ReferenceCandidate {
 
 const key = new PluginKey("huhuAtReference");
 
-export function registerAtReference(editor: Editor, search: (query: string) => readonly ReferenceCandidate[]): () => void {
+export function registerAtReference(editor: Editor, search: (query: string) => readonly ReferenceCandidate[]) {
   let menu: HTMLDivElement | null = null;
-  let items: ReferenceCandidate[] = [];
+  let items: readonly ReferenceCandidate[] = [];
   let index = 0;
-  let apply: ((c: ReferenceCandidate) => void) | null = null;
-  let readCaret: () => DOMRect | null = () => null;
+  let suggestion: SuggestionProps<ReferenceCandidate> | null = null;
+  const readCaret = () => suggestion?.clientRect?.() ?? null;
   let position: (() => void) | undefined;
   let stopPosition: (() => void) | undefined;
 
   const paint = () => {
     if (!menu) return;
     menu.replaceChildren();
+    menu.hidden = items.length === 0;
     items.forEach((c, i) => {
       const row = document.createElement("div");
       row.className = `editor-ref-item${i === index ? " editor-ref-item-active" : ""}`;
@@ -39,10 +40,27 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
       row.append(tag);
       row.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        apply?.(c);
+        if (menu?.contains(row)) select(c);
       });
       menu?.append(row);
     });
+  };
+  // Suggestion only updates when the match changes. The host index can change
+  // while the caret is stationary, including during Suggestion's async update.
+  const updateItems = (candidates: readonly ReferenceCandidate[]) => {
+    items = candidates;
+    index = Math.min(index, Math.max(0, items.length - 1));
+    paint();
+    if (items.length && stopPosition) position?.();
+  };
+  const refresh = () => {
+    if (menu && suggestion) updateItems(search(suggestion.query));
+  };
+  const select = (candidate: ReferenceCandidate) => {
+    if (!suggestion || !menu?.isConnected) return;
+    const current = search(suggestion.query);
+    if (current.some((item) => item.path === candidate.path && item.kind === candidate.kind)) suggestion.command(candidate);
+    else updateItems(current);
   };
   const close = () => {
     stopPosition?.();
@@ -50,7 +68,8 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
     position = undefined;
     menu?.remove();
     menu = null;
-    apply = null;
+    suggestion = null;
+    items = [];
   };
 
   const plugin = Suggestion<ReferenceCandidate>({
@@ -58,7 +77,6 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
     pluginKey: key,
     char: "@",
     allowedPrefixes: [" ", "\n", "，", "。"],
-    items: ({ query }) => [...search(query)],
     command: ({ editor: ed, range, props }) => {
       ed.chain()
         .focus()
@@ -68,6 +86,8 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
     },
     render: () => ({
       onStart: (p: SuggestionProps<ReferenceCandidate>) => {
+        if (editor.isDestroyed || !key.getState(editor.state)?.active) return;
+        if (menu) close();
         const invoker = editor.view.dom;
         const container = invokerOverlayContainer(invoker);
         if (!container) return;
@@ -77,11 +97,10 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
         menu.setAttribute("data-testid", "editor-ref-menu");
         container.append(menu);
         const popup = menu;
-        readCaret = () => p.clientRect?.() ?? null;
         const anchor = { contextElement: invoker, getBoundingClientRect: () => readCaret() ?? invoker.getBoundingClientRect() };
         const collision = container.matches("dialog[open]") ? { boundary: container, padding: 8 } : { padding: 8 };
         position = () => {
-          if (!readCaret()) return;
+          if (popup.hidden || !readCaret()) return;
           void computePosition(anchor, popup, {
             strategy: "fixed",
             placement: "bottom-start",
@@ -108,19 +127,15 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
               if (popup.isConnected) console.warn("Reference menu positioning failed", error);
             });
         };
-        items = p.items;
+        suggestion = p;
         index = 0;
-        apply = (c) => p.command(c);
-        paint();
+        refresh();
         stopPosition = autoUpdate(anchor, popup, position);
       },
       onUpdate: (p: SuggestionProps<ReferenceCandidate>) => {
-        items = p.items;
-        index = Math.min(index, Math.max(0, items.length - 1));
-        apply = (c) => p.command(c);
-        paint();
-        readCaret = () => p.clientRect?.() ?? null;
-        position?.();
+        if (!menu) return;
+        suggestion = p;
+        refresh();
       },
       onKeyDown: (p: SuggestionKeyDownProps) => {
         if (!menu || p.event.isComposing || p.event.keyCode === 229) return false;
@@ -138,7 +153,7 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
         }
         if (p.event.key === "Enter" || p.event.key === "Tab") {
           const c = items[index];
-          if (c) apply?.(c);
+          if (c) select(c);
           return true;
         }
         return false;
@@ -148,8 +163,11 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
   });
   // 放在最前：Enter / 方向键要先给候选菜单，再轮到 StarterKit 的键位
   editor.registerPlugin(plugin, (added, existing) => [added, ...existing]);
-  return () => {
-    close();
-    if (!editor.isDestroyed) editor.unregisterPlugin(key);
+  return {
+    refresh,
+    destroy() {
+      close();
+      if (!editor.isDestroyed) editor.unregisterPlugin(key);
+    },
   };
 }
