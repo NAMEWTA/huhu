@@ -36,7 +36,7 @@ export function KnowledgeTabs<T extends string>({
   label: string;
   value: T;
   onChange(value: T): void;
-  tabs: readonly { id: T; label: string; icon?: LucideIcon; count?: number | undefined; emphasis?: boolean }[];
+  tabs: readonly { id: T; label: string; icon?: LucideIcon; count?: number | string | undefined; emphasis?: boolean }[];
 }) {
   return (
     <div className="notes-kn-tabs-scroll">

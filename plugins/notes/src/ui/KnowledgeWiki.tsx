@@ -346,7 +346,7 @@ export function KnowledgeWiki({
               </section>
             </>
           ) : current ? (
-            <WikiArticle key={current.id} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
+            <WikiArticle key={current.ref + current.freshness.state} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
           ) : !rows.length && !catalog.isLoading && !catalog.error ? (
             <div className="notes-kn-wiki-empty" data-testid="wiki-empty">
               <EmptyState
@@ -628,9 +628,17 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
   const [error, setError] = useState<string | null>(null);
   const versions = useCapability<KnowledgeCapabilityOutput<"wiki.history">>("wiki.history", { pageId: page.id }, { enabled: compare });
   const older = versions.data?.find(({ revision, current }) => !current && revision === selectedRevision) ?? versions.data?.find(({ current }) => !current);
-  const restorable = writable && older && ["entity", "topic", "relation", "metric"].includes(page.category);
+  const historical = page.freshness.state !== "current";
+  const [showHistory, setShowHistory] = useState(false);
+  const document = useCapability<Read>("knowledge.read", {
+    ref: page.ref,
+    freshness: historical ? "allow_stale" : "required",
+  }, { enabled: !historical || showHistory });
+  const article = (!historical || showHistory) && !document.error && !document.isFetching ? document.data : undefined;
+  const editable = writable && !historical && !!article && !article.historical && article.freshness.state === "current";
+  const restorable = editable && older && ["entity", "topic", "relation", "metric"].includes(page.category);
   async function restore() {
-    if (!older || busy) return;
+    if (!restorable || !older || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -644,9 +652,16 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
       setBusy(false);
     }
   }
-  const document = useCapability<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" });
   const diff = useCapability<KnowledgeCapabilityOutput<"wiki.diff">>("wiki.diff", { pageId: page.id, fromRevision: older?.revision ?? page.previousRevision ?? page.revision, toRevision: page.revision }, { enabled: compare });
-  const text = document.error ? undefined : document.data?.content;
+  const text = article?.content;
+  const sources = article?.sourceRefs ?? [];
+  useEngineEvents(({ type }) => {
+    if (type !== "knowledge.policyChanged" && type !== "engine.closing") return;
+    setRef(undefined);
+    setCompare(false);
+    setShowHistory(false);
+    setConfirm(false);
+  });
   const blocks = text ? generatedBlocks(text) : undefined;
   const generated = blocks?.generated.split(/(?=^## )/m) ?? (text ? [text] : []);
   const authored = [blocks?.before?.trim(), blocks?.after?.trim()].filter(Boolean).join("\n\n");
@@ -660,7 +675,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
         <div className="notes-knowledge-memory-actions">
           <Badge tone="blue">{category[page.category]}</Badge>
           <Badge tone={page.freshness.state === "current" ? "success" : "warning"}>{freshness[page.freshness.state]}</Badge>
-          {document.data?.coverage.state === "partial" && <Badge tone="warning">编译集合部分覆盖</Badge>}
+          {article?.coverage.state === "partial" && <Badge tone="warning">编译集合部分覆盖</Badge>}
           <Badge>{page.revision}</Badge>
         </div>
         <h2>{page.title}</h2>
@@ -671,7 +686,9 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
         {page.freshness.state !== "current" && <Banner>此页需要核对最新来源。最近检查 {timestamp(page.freshness.checkedAt)}。</Banner>}
         {page.override && <Banner>生成区有人工改动，更新预览中可查三方差异。</Banner>}
         <div className="notes-knowledge-memory-actions">
-          {writable && page.category !== "schema" && page.category !== "usage" && <Button onClick={() => open(page.path)}>打开笔记编辑</Button>}
+          {historical && !showHistory && <Button onClick={() => setShowHistory(true)}>查看历史修订</Button>}
+          {historical && showHistory && <Badge tone="warning">历史修订 · 只读</Badge>}
+          {editable && page.category !== "schema" && page.category !== "usage" && <Button onClick={() => open(page.path)}>打开笔记编辑</Button>}
           {(page.previousRevision || page.override) && <Button onClick={() => setCompare(!compare)}>{compare ? "关闭版本比较" : "版本比较"}</Button>}
         </div>
       </header>
@@ -705,7 +722,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           {page.override ? <WikiOverride page={page} /> : diff.error ? <Banner tone="danger">{message(diff.error)}</Banner> : diff.data && <pre className="notes-knowledge-memory-text">{diff.data.diff}</pre>}
         </section>
       )}
-      {older && (
+      {restorable && older && (
         <Dialog
           compact
           open={confirm}
@@ -730,14 +747,14 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           <p>将核对 {older.revision} 的来源和当前许可。通过后发布新生成区，保留当前人工段落。</p>
         </Dialog>
       )}
-      {document.error && <Banner tone="danger">{message(document.error)}</Banner>}
+      {(!historical || showHistory) && document.error && <p role="alert">{message(document.error)} 请刷新 Wiki 目录后重新选择。</p>}
       {document.isLoading && <p role="status">正在读取页面…</p>}
       <Suspense fallback={<p role="status">正在读取页面…</p>}>
         {generated
           .filter((section) => section.trim())
           .map((section, index) => {
             const picture = section.trimStart().startsWith("## Current picture");
-            const refs = page.sourceRefs.filter((reference) => section.includes(`[原句](${reference})`));
+            const refs = sources.filter((reference) => section.includes(`[原句](${reference})`));
             const markdown = refs.reduce((body, reference) => body.replaceAll(`[原句](${reference})`, ""), section);
             return (
               <section key={index} className="notes-kn-card notes-kn-wiki-block" data-picture={picture || undefined}>
@@ -747,7 +764,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
                   <div className="notes-knowledge-memory-actions">
                     {refs.map((reference) => (
                       <Button key={reference} variant="ghost" onClick={() => setRef(reference)}>
-                        打开来源 {page.sourceRefs.indexOf(reference) + 1} · {decodeKnowledgeRef(reference).revision.slice(0, 14)}
+                        打开来源 {sources.indexOf(reference) + 1} · {decodeKnowledgeRef(reference).revision.slice(0, 14)}
                       </Button>
                     ))}
                   </div>
@@ -762,11 +779,11 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           </section>
         )}
       </Suspense>
-      {page.sourceRefs.length > 0 && !generated.some((section) => page.sourceRefs.some((reference) => section.includes(`[原句](${reference})`))) && (
+      {sources.length > 0 && !generated.some((section) => sources.some((reference) => section.includes(`[原句](${reference})`))) && (
         <section className="notes-kn-card">
           <h3>来源与修订</h3>
           <div className="notes-knowledge-memory-actions">
-            {page.sourceRefs.map((reference, index) => (
+            {sources.map((reference, index) => (
               <Button key={reference} onClick={() => setRef(reference)}>
                 打开来源 {index + 1} · {decodeKnowledgeRef(reference).revision.slice(0, 14)}
               </Button>
@@ -774,19 +791,19 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           </div>
         </section>
       )}
-      {document.data?.truncated && <p role="status">预览已达到默认读取上限。打开笔记可查看全文。</p>}
-      <DialogPresence>{(presentation) => ref && <SourcePanel presentation={presentation} key={ref} reference={ref} close={() => setRef(undefined)} open={open} />}</DialogPresence>
+      {article?.truncated && <p role="status">预览已达到默认读取上限。{editable && "打开笔记可查看全文。"}</p>}
+      <DialogPresence>{(presentation) => ref && sources.includes(ref) && <SourcePanel presentation={presentation} key={ref} reference={ref} historical={historical || !!article?.historical} close={() => setRef(undefined)} open={open} />}</DialogPresence>
     </article>
   );
 }
 
-function SourcePanel({ presentation, reference, close, open }: { reference: KnowledgeRef; close(): void; open(path: string, locate?: string): void } & { presentation?: DialogPresentation }) {
-  const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale" });
+function SourcePanel({ presentation, reference, close, open, historical }: { reference: KnowledgeRef; historical: boolean; close(): void; open(path: string, locate?: string): void } & { presentation?: DialogPresentation }) {
+  const result = useCapability<Read>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required" });
   const item = result.error ? undefined : result.data;
   const properties = item?.sourceProperties;
   const [original, setOriginal] = useState(false);
   const sourceRef = item?.contentKind === "evidence" ? item.sourceRefs[0] : undefined;
-  const source = useCapability<Read>("knowledge.read", { ref: sourceRef, freshness: "allow_stale" }, { enabled: original && !!sourceRef });
+  const source = useCapability<Read>("knowledge.read", { ref: sourceRef, freshness: historical || item?.historical ? "allow_stale" : "required" }, { enabled: original && !!sourceRef });
   return (
     <Dialog
       compact
@@ -816,7 +833,7 @@ function SourcePanel({ presentation, reference, close, open }: { reference: Know
         {item?.content && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content}</blockquote>}
         {original && source.error && <Banner tone="danger">{message(source.error)}</Banner>}
         {original && !source.error && source.data?.content && <pre className="notes-knowledge-memory-text">{source.data.content}</pre>}
-        {original && !source.error && source.data?.path && source.data.freshness.state !== "stale" && <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>}
+        {original && !historical && !item?.historical && !source.error && source.data?.path && !source.data.historical && source.data.freshness.state === "current" && <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>}
       </div>
     </Dialog>
   );

@@ -1,4 +1,4 @@
-import { KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
+import { encodeKnowledgeRef, KnowledgePurpose, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
 import { DialogPresence, type DialogPresentation, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, FormDialog, Select, type BadgeTone, type DataTableColumn } from "@huhu/ui";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Database, Plus, RefreshCw } from "lucide-react";
@@ -50,7 +50,6 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   const [editing, edit] = useState(false);
   const [sessionChange, setSessionChange] = useState<{ purpose: SessionPurpose; checked: boolean }>();
   const model = useCapability<{ configured: boolean }>("knowledge.model.read", {}, { enabled: canWrite && !path });
-  const [readError, setReadError] = useState("");
   const [reference, setReference] = useState<KnowledgeCapabilityOutput<"knowledge.read">["ref"]>();
   const list = useCapability<SourceList>("knowledge.sources.list", { ...(path && { path }), ...(cursor && { cursor }), limit: path ? 1 : 20 });
   const source = !list.error ? (path ? list.data?.sources[0] : list.data?.sources.find((row) => row.sourceId === selected)) : undefined;
@@ -74,10 +73,9 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
   }
 
   useEngineEvents((event) => {
-    if (event.type === "knowledge.policyChanged") {
-      setReadError("");
+    if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") {
       setReference(undefined);
-      refresh();
+      if (event.type === "knowledge.policyChanged") refresh();
     }
   });
 
@@ -263,7 +261,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               <div className="notes-kn-stack">
                 {wikiLinks.map((page) => (
                   <Button key={page.ref} onClick={() => setReference(page.ref)}>
-                    {page.title}
+                    {page.title}{page.freshness.state !== "current" && " · 查看历史修订"}
                   </Button>
                 ))}
               </div>
@@ -281,16 +279,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               </Button>
             )}
             {source.locator.kind === "vault" && (
-              <Button
-                onClick={() => {
-                  setReadError("");
-                  const ref = { kind: "source", id: source.sourceId, revision: source.sourceRevision };
-                  void api.call<KnowledgeCapabilityOutput<"knowledge.read">>("knowledge.read", { ref }).then(
-                    (value) => setReference(value.ref),
-                    (failure: unknown) => setReadError(errorMessage(failure)),
-                  );
-                }}
-              >
+              <Button onClick={() => setReference(encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision }))}>
                 读取准确原文
               </Button>
             )}
@@ -299,8 +288,7 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
       )}
       {path && canWrite && !source && !list.error && list.data && <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>}
       {memoryPath && <SourceMemories key={memoryPath} path={memoryPath} open={setReference} />}
-      {readError && <p role="alert">{readError}</p>}
-      <DialogPresence>{(presentation) => reference && <KnowledgeReference presentation={presentation} key={reference} reference={reference} close={() => setReference(undefined)} choose={setReference} />}</DialogPresence>
+      <DialogPresence>{(presentation) => reference && <KnowledgeReference presentation={presentation} key={reference} reference={reference} historical={wikiLinks.some((page) => page.ref === reference && page.freshness.state !== "current")} close={() => setReference(undefined)} />}</DialogPresence>
       <DialogPresence>
         {(presentation) =>
           editing && (

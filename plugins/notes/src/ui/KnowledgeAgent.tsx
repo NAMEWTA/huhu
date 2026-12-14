@@ -3,7 +3,7 @@ import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptySt
 import { createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
-import { KnowledgeReference } from "./KnowledgeSearch.js";
+import { KnowledgeReference, SearchStatus, visibleHits } from "./KnowledgeSearch.js";
 
 type Gateway = { mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean };
 type Search = KnowledgeCapabilityOutput<"knowledge.search">;
@@ -22,22 +22,32 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
   const [fetchContext, setFetchContext] = useState(false);
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState("");
-  const [corpus, setCorpus] = useState("memory");
+  const [corpus, setCorpus] = useState<Search["route"]["requested"]>("auto");
+  const invalidQuery = query.trim() === "*" && (corpus === "auto" || corpus === "raw");
+  const [cursor, setCursor] = useState<string>();
   const [reference, setReference] = useState<KnowledgeRef>();
   const [evidence, setEvidence] = useState<KnowledgeRef>();
   const [changing, setChanging] = useState<string>();
   const [error, setError] = useState("");
   const describe = useCapability<KnowledgeCapabilityOutput<"knowledge.describe">>("knowledge.describe", {}, { enabled: diagnose });
   const context = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get", { maxTokens: 512, maxBytes: 4096 }, { enabled: fetchContext });
-  const hits = useCapability<Search>("knowledge.search", { query: submitted, view: corpus, limit: 3, budget: { maxBytes: 4096 } }, { enabled: !!submitted });
-  const item = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 4096 } }, { enabled: !!reference });
+  const hits = useCapability<Search>("knowledge.search", { query: submitted, view: corpus, limit: 5, ...(cursor && { cursor }) }, { enabled: !!submitted });
+  const page = submitted && !hits.error && !hits.isFetching ? hits.data : undefined;
+  const rows = page ? visibleHits(page, corpus) : [];
+  const selected = reference && rows.some((row) => row.ref === reference);
+  const item = useCapability<Read>("knowledge.read", { ref: reference, freshness: "required", budget: { maxBytes: 4096 } }, { enabled: !!selected });
+  const detail = selected && !item.error && !item.isFetching ? item.data : undefined;
+  function turn(next?: string) {
+    setCursor(next);
+    setReference(undefined);
+    setEvidence(undefined);
+  }
   useEngineEvents((event) => {
     if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
     setDiagnose(false);
     setFetchContext(false);
     setSubmitted("");
-    setReference(undefined);
-    setEvidence(undefined);
+    turn();
   });
   const status = gateway.error ? undefined : gateway.data;
   const tools = catalog.error ? [] : (catalog.data?.filter(({ name }) => /^(knowledge|memory|wiki)\./.test(name)) ?? []);
@@ -150,14 +160,21 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             {fetchContext && context.error && <p role="alert">{context.error.message}</p>}
             {fetchContext && !context.error && context.data && (
               <p role="status">
-                已取得 {context.data.items.length} 条上下文 · 有效至 {new Date(context.data.expiresAt).toLocaleString()}
+                已取得 {context.data.items.length} 条短导航 · 省略 {context.data.omittedCount} 条 · 有效至 {new Date(context.data.expiresAt).toLocaleString()}
               </p>
             )}
             {describe.error && diagnose && <p role="alert">{describe.error.message}</p>}
             {describe.data && !describe.error && diagnose && (
-              <p role="status">
+              <div role="status">
                 协议 {describe.data.contractVersion} · {describe.data.collections.length} 个可用范围 · Vault 文本索引 {describe.data.index.indexing ? "正在重建" : describe.data.index.partial ? "覆盖不完整" : "未在重建"}
-              </p>
+                <ul>
+                  {describe.data.collections.map((collection) => (
+                    <li key={collection.collectionId}>
+                      {collection.title} · {collection.views.join(" / ")}{collection.coverage.state !== "complete" && " · 覆盖不全"}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </li>
           <li>
@@ -167,19 +184,20 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
               aria-label="试运行知识检索"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!query.trim()) return;
-                if (submitted === query.trim()) void hits.refetch();
+                if (!query.trim() || invalidQuery) return;
+                if (!cursor && submitted === query.trim()) void hits.refetch();
                 setSubmitted(query.trim());
-                setReference(undefined);
-                setEvidence(undefined);
+                turn();
               }}
             >
               <Select aria-label="试运行范围" value={corpus} onChange={(event) => {
+                const view = event.target.value;
+                if (view !== "auto" && view !== "wiki" && view !== "memory" && view !== "raw") return;
                 setSubmitted("");
-                setReference(undefined);
-                setEvidence(undefined);
-                setCorpus(event.target.value);
+                turn();
+                setCorpus(view);
               }}>
+                <option value="auto">Wiki 与记忆</option>
                 <option value="memory">记忆</option>
                 <option value="wiki">Wiki</option>
                 <option value="raw">原文</option>
@@ -187,41 +205,40 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
               <Field label="试运行查询" htmlFor={id}>
                 <input className="hu-input" id={id} type="search" required value={query} onChange={(event) => setQuery(event.target.value)} />
               </Field>
-              <Button type="submit" icon={Play} loading={!!submitted && hits.isFetching}>
+              <Button type="submit" icon={Play} disabled={invalidQuery} loading={!!submitted && hits.isFetching}>
                 试运行
               </Button>
             </form>
+            {invalidQuery && <p role="alert">列举全部条目时，请选择 Wiki 或记忆。</p>}
             {hits.error && submitted && <p role="alert">{hits.error.message}</p>}
-            {submitted && !hits.error && hits.data && <p role="status">{hits.data.hits.filter((hit) => hit.trust.status !== "candidate").length} 条命中</p>}
+            {page && <SearchStatus data={page} count={rows.length} />}
+            {cursor && <Button onClick={() => turn()}>返回第一页</Button>}
+            {page?.nextCursor && <Button onClick={() => turn(page.nextCursor)}>下一页</Button>}
           </li>
           <li>
             <strong>读取准确修订</strong>
-            {submitted &&
-              !hits.error &&
-              hits.data?.hits.filter((hit) => hit.trust.status !== "candidate").map((hit) => (
-                <Button
-                  key={hit.ref}
-                  onClick={() => {
-                    setReference(hit.ref);
-                    setEvidence(undefined);
-                  }}
-                >
-                  {hit.title}
-                </Button>
-              ))}
-            {reference && item.error && <p role="alert">{item.error.message}</p>}
-            {reference && !item.error && item.data && <p className="notes-knowledge-memory-text">{item.data.content ?? item.data.title}</p>}
+            {rows.map((hit) => (
+              <Button
+                key={hit.ref}
+                onClick={() => {
+                  setReference(hit.ref);
+                  setEvidence(undefined);
+                }}
+              >
+                {hit.title}
+              </Button>
+            ))}
+            {selected && item.error && <p role="alert">{item.error.message}</p>}
+            {detail && <p className="notes-knowledge-memory-text">{detail.content ?? detail.title}</p>}
           </li>
           <li>
             <strong>打开证据</strong>
-            {reference &&
-              !item.error &&
-              item.data?.sourceRefs.map((ref, index) => (
-                <Button key={ref} onClick={() => setEvidence(ref)}>
-                  打开证据 {index + 1}
-                </Button>
-              ))}
-            <DialogPresence>{(presentation) => evidence && <KnowledgeReference presentation={presentation} key={evidence} reference={evidence} close={() => setEvidence(undefined)} choose={setEvidence} />}</DialogPresence>
+            {detail?.sourceRefs.filter((ref) => ref !== reference).map((ref, index) => (
+              <Button key={ref} onClick={() => setEvidence(ref)}>
+                打开证据 {index + 1}
+              </Button>
+            ))}
+            <DialogPresence>{(presentation) => evidence && detail?.sourceRefs.includes(evidence) && <KnowledgeReference presentation={presentation} key={evidence} reference={evidence} close={() => setEvidence(undefined)} />}</DialogPresence>
           </li>
         </ol>
       </section>

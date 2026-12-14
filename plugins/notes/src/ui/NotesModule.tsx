@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useDiscoveredCapabilities, useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
 import { useCrossfadePaneActive, useTextCopy, Button, Dialog, EmptyState, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
-import type { EventPayload, KnowledgeCapabilityOutput, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
+import type { EventPayload, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
 import { BookOpen, Brain, FileText, Folder, Layers, PanelRight, Plus } from "lucide-react";
@@ -31,7 +31,7 @@ import { hasProtectedSegment } from "../shared/attachments.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { dailyNoteDate, dailyNotePath, todayInZone } from "../shared/daily.js";
 import { noteTemplateInput } from "./explorer/filesDeps.js";
-import { KnowledgeMemoryPanel, RememberMemory, type RememberDraft } from "./KnowledgeMemory.js";
+import { KnowledgeMemoryPanel, RememberMemory, usePendingMemories, type RememberDraft } from "./KnowledgeMemory.js";
 import { KnowledgeWiki } from "./KnowledgeWiki.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeLifecycle.js";
 import { KnowledgeTabs } from "./KnowledgeControls.js";
@@ -111,10 +111,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const configureGranted = useHasCapability("knowledge.sources.configure");
   const writable = engine.endpoint.host.kind === "desktop" && configureGranted;
   const reviewGranted = useHasCapability("memory.review");
-  const canReview = engine.endpoint.host.kind === "desktop" && reviewGranted && writable;
-  const memoryBadges = useCapability<KnowledgeCapabilityOutput<"knowledge.search">>("knowledge.search", { view: "memory", query: "*" }, { enabled: canReview && knowledgeView === "memory" });
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
+  const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
+  const pendingMemories = usePendingMemories(canReview && knowledgeView === "memory");
   const wikiBadges = useCapability<WikiPages>("wiki.pages", wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {});
-  const pendingMemories = !canReview || memoryBadges.error || memoryBadges.data?.nextCursor ? 0 : (memoryBadges.data?.hits.filter(({ trust }) => trust.status === "candidate").length ?? 0);
   const wikiNeedsAttention = wikiBadges.error
     ? 0
     : (wikiBadges.data?.pages.filter((page) => ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) && (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0)).length ?? 0);
@@ -135,10 +135,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   }, [active, vaultId]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {
+      setSearchRequest(undefined);
+      setMemoryRef(undefined);
       documentSessions.revalidateBrowserAccess(vaultId);
       void qc.resetQueries({
         predicate: ({ queryKey: [id, name] }) =>
-          id === vaultId && typeof name === "string" && (["knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.sources.list"].includes(name) || name.startsWith("wiki.") || name.startsWith("memory.skills.")),
+          id === vaultId && typeof name === "string" && (["knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.describe", "knowledge.sources.list", "knowledge.sessions.search", "memory.timeline"].includes(name) || name.startsWith("wiki.") || name.startsWith("memory.skills.")),
       });
     }
     if (event.type === "vault.fileChanged" || event.type === "vault.dirChanged" || (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")) {
@@ -256,7 +258,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const calendarDate = (selected && dailyNoteDate(selected)) || calendarToday;
   const folders = useCapability<string[]>("notes.folders", {});
   const tags = useCapability<{ tag: string; count: number }[]>("notes.tags", {});
-  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   async function run<T>(capability: string, input: unknown): Promise<T | null> {
@@ -409,6 +410,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   useEffect(() => {
     if (restoredVault.current === vaultId) return;
     restoredVault.current = vaultId;
+    setSearchRequest(undefined);
     setQuery("");
     setArchiveQuery("");
     setDirectories(new Map());
@@ -1120,10 +1122,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                     key: "memory",
                     node: (
                       <KnowledgeMemoryPanel
-                        key={memoryPanelVersion}
+                        key={[vaultId, engine.connectionGeneration, memoryPanelVersion].join(":")}
                         sourceAction={manageKnowledgeSource}
                         writable={writable && vault.data?.readOnly === false}
-                        canReview={canReview && vault.data?.readOnly === false}
+                        canReview={canReview}
                         pendingCount={pendingMemories}
                         selection={memoryRef}
                         searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
