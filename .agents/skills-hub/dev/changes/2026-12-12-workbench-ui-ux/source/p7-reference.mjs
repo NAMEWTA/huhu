@@ -31,7 +31,27 @@ try {
     assert.ok(index.includes("prototype/index.html#"+row.key+")"),row.key);
   }
   writeFileSync(join(dest,"catalog.json"), JSON.stringify({expected, chromium:browser.version(), scenes:all},null,2));
+  const previous = process.argv[2];
+  const prior = new Map();
+  if (previous) {
+    const catalog = JSON.parse(readFileSync(join(previous, "catalog.json"), "utf8"));
+    assert.deepEqual(catalog, { expected, chromium: browser.version(), scenes: all });
+    for (const line of readFileSync(join(previous, "reference.ndjson"), "utf8").trim().split("\n")) {
+      const row = JSON.parse(line);
+      prior.set(row.key, row);
+    }
+  }
   for(const row of all) {
+    const entry = prior.get(row.key);
+    if (entry) {
+      const original = readFileSync(join(previous, row.key + ".png"));
+      assert.equal(sha(original), entry.sha256);
+      if (original.readUInt32BE(16) === entry.w && original.readUInt32BE(20) === entry.h) {
+        writeFileSync(join(dest, row.key + ".png"), original, { flag: "wx" });
+        appendFileSync(join(dest, "reference.ndjson"), JSON.stringify(entry) + "\n");
+        continue;
+      }
+    }
     const viewport={width:1440,height:["phone","window"].includes(row.group)?1100:900};
     const page=await browser.newPage({viewport,deviceScaleFactor:1,colorScheme:"light",locale:"zh-CN",timezoneId:"Asia/Taipei"});
     const errors=[];
@@ -47,6 +67,12 @@ try {
         await Promise.allSettled(finite.map(a=>a.finished));
       });
       const device=page.locator("#device");
+      // Centering an odd CSS width in an even viewport adds a pixel to the native crop.
+      const bounds = await device.boundingBox();
+      if (bounds && bounds.x % 1 !== 0) {
+        await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+      }
       const geometry=await device.evaluate(el=>{
         const box=el.getBoundingClientRect();
         const controls=[...el.querySelectorAll("button,a,input,select,textarea,[role=button],[role=tab]")].filter(n=>!n.closest("[inert],[hidden]") && n.getClientRects().length).map(n=>{
@@ -59,6 +85,7 @@ try {
       assert.equal(decodeURIComponent(page.url().split("#")[1]),row.key);
       assert.ok(geometry.w>0 && geometry.h>0);
       const image=await device.screenshot({path:join(dest,row.key+".png"),animations:"disabled",caret:"hide",timeout:5000});
+      assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [geometry.w, geometry.h], row.key);
       assert.deepEqual(errors,[]);
       appendFileSync(join(dest,"reference.ndjson"),JSON.stringify({key:row.key,sha256:sha(image),...geometry})+"\n");
     } catch(error) {

@@ -476,3 +476,7 @@ win-p7-web 16/17，win-p7-web-r2 17/17，详情见 [U16](16-web.md)。win-p7-dom
 ### 首批配置与几何核对
 
 win-pairs-1 读取 win-p7-web-r2、win-p7-knowledge 及 r2、win-p7-shell 及 r2、win-p7-domains-r2/r3/r5、win-p7-sessions 及 r2。250 个键，306 个尝试，305 个配置一致。window-819 的 PNG 宽度不同，未计算像素。缺失 26 项含 19 项 SSH、5 项历史、2 项健康中心。首轮只说明采集范围，包含中断试验和内容不同项。win-p7-web-r2 的 phone-homecli-agents 已能展开，但仅有空会话，顺序与历史入口有偏差，交由 U09 再处理。
+
+### Windows 全部入口的图片索引
+
+原型指纹复查一致。在 p7-2026-12-14T11-04-28-478Z 按原始摘要复用同尺寸图片，对居中半像素导致 820 像素截图的 window-819 重新拍摄。只改变外侧浏览器宽度 1 像素，内部仍为 819 × 680。win-pairs-2 增加 win-p7-shell-r3、win-p7-sessions-r3、win-p7-sessions-r4，win-pairs-3 再加入 726b03082 的 win-p7-web-r3。后者 276 个键、350 次采集、350 次环境一致，报告 index.json 和 pairs.ndjson。桌面双仓、三分栏的图可能来自未走完的流程，未签收。
