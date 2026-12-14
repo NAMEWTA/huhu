@@ -669,8 +669,9 @@ function shellDrafts(page: Page) {
         const pending = opened[index]!.session === options.prompt;
         if (pending && process.platform === "win32" && !reading.prompt) return "未见提示符";
         if (reading.hits.some((count, i) => count !== (i === index && !pending ? 1 : 0))) return "草稿缺失、重复或串栏";
-        if (options.restored && !reading.draftEnd) return "屏幕未见完整草稿";
-        if (options.restored && !reading.cursorAtEnd) return "草稿完整但输入光标不在末尾";
+        const checkCursor = options.restored || (process.platform === "win32" && opened.length === 3 && !pending);
+        if (checkCursor && !reading.draftEnd) return "屏幕未见完整草稿";
+        if (checkCursor && !reading.cursorAtEnd) return "草稿完整但输入光标不在末尾";
         if (!pending && !reading.draft) return "光标行缺少完整草稿";
         return "就绪";
       };

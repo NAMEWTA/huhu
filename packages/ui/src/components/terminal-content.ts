@@ -4,6 +4,11 @@ import type { HighlightMatch } from "./terminal-highlight-patterns.js";
 type TerminalPosition = IBufferRange["start"];
 type Part = { row: number; line: IBufferLine; offset: number; text: string };
 
+export function wrappedColumns(line: IBufferLine, next: IBufferLine, cols: number) {
+  // A wide cell pushed to the next row leaves one empty padding cell.
+  return next.getCell(0)?.getWidth() === 2 && line.getCell(cols - 1)?.getChars() === "" ? cols - 1 : cols;
+}
+
 function readLine(buffer: IBuffer, cols: number, row: number) {
   const parts: Part[] = [];
   let text = "";
@@ -12,8 +17,7 @@ function readLine(buffer: IBuffer, cols: number, row: number) {
     if (!line) break;
     const next = buffer.getLine(row + 1);
     const wrapped = next?.isWrapped ?? false;
-    const padding = wrapped && next?.getCell(0)?.getWidth() === 2 && line.getCell(cols - 1)?.getChars() === "";
-    const value = line.translateToString(!wrapped, 0, padding ? cols - 1 : cols);
+    const value = line.translateToString(!wrapped, 0, next?.isWrapped ? wrappedColumns(line, next, cols) : cols);
     parts.push({ row, line, offset: text.length, text: value });
     text += value;
     row++;
@@ -100,8 +104,7 @@ export function terminalHighlightViewport(buffer: IBuffer, cols: number, firstRo
     if (!line) break;
     const next = row + 1 < firstRow + rows ? buffer.getLine(row + 1) : undefined;
     const wrapped = next?.isWrapped ?? false;
-    const padding = wrapped && next?.getCell(0)?.getWidth() === 2 && line.getCell(cols - 1)?.getChars() === "";
-    const value = line.translateToString(!wrapped, 0, padding ? cols - 1 : cols);
+    const value = line.translateToString(!wrapped, 0, next?.isWrapped ? wrappedColumns(line, next, cols) : cols);
     parts.push({ row, line, offset: text.length, text: value });
     text += value;
     if (next && !wrapped) text += "\n";

@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { expect, test } from "vitest";
 import { searchTerminal, terminalHighlightViewport, terminalHttpUrl, terminalLinks } from "../src/components/terminal-content.js";
 import { matchTerminalHighlights, validTerminalPattern } from "../src/components/terminal-highlight-patterns.js";
+import { beginShellPaint, resizeShellGrid } from "../src/components/terminal-shell-grid.js";
 
 const write = (terminal: Terminal, text: string) => new Promise<void>((resolve) => terminal.write(text, resolve));
 
@@ -21,9 +22,10 @@ test.each(["", " echo p7-draft"])("Windows Shell 分栏缩放保留未重绘的�
       [57, 7],
       [92, 15],
     ] as const) {
-      terminal.resize(cols, rows);
+      resizeShellGrid(terminal, { cols, rows });
       const wrapped = cols < line.length;
       expect(buffer.cursorY).toBe(wrapped ? 2 : 1);
+      expect(buffer.cursorX).toBe(wrapped ? line.length - cols : line.length);
       expect(buffer.getLine(2)?.isWrapped).toBe(wrapped);
       expect(searchTerminal(buffer, cols, line, "next")).toEqual({
         start: { x: 0, y: 1 },
@@ -34,6 +36,55 @@ test.each(["", " echo p7-draft"])("Windows Shell 分栏缩放保留未重绘的�
     expect(Array.from({ length: 4 }, (_, i) => buffer.getLine(i)?.translateToString(true))).toEqual(["before", line, "after", ""]);
   } finally {
     terminal.dispose();
+  }
+});
+
+test.each([
+  { x: 68, mode: "h" },
+  { x: 66, mode: "l" },
+  { x: 57, mode: "h" },
+])("HC 首屏按原网格解码，重排保留真实列 $x 与后续输出顺序", async ({ x, mode }) => {
+  const term = new Terminal({ cols: 64, rows: 13 });
+  const line = "a".repeat(68);
+  try {
+    const sent: string[] = [];
+    term.onData((data) => sent.push(data));
+    let done = 0;
+    beginShellPaint(term, { cols: 200, rows: 120 }, () => done++);
+    await write(term, "\x18\x1b[!p\x1b[193G\x1b[H" + line + "\x1b[1;");
+    await write(term, String(x + 1) + "H\x1b[?90");
+    expect([term.cols, term.rows, done]).toEqual([200, 120, 0]);
+    await write(term, "01" + mode);
+    const buffer = term.buffer.active;
+    for (const cols of [64, 139, 65, 64, 139, 64]) {
+      resizeShellGrid(term, { cols, rows: 13 });
+      expect([term.cols, term.rows, done]).toEqual([cols, 13, 1]);
+      expect([buffer.cursorY, buffer.cursorX]).toEqual([Math.floor(x / cols), x % cols]);
+      expect(searchTerminal(buffer, cols, line, "next")).toBeDefined();
+    }
+    await write(term, "Z");
+    const text = [0, 1].map((i) => buffer.getLine(i)?.translateToString(true)).join("");
+    expect(text).toBe(line.slice(0, x) + "Z" + line.slice(x + 1));
+    expect(sent).toEqual([]);
+  } finally {
+    term.dispose();
+  }
+});
+
+test("HC 最后一个模式和实时输出同帧，宽字符换行填充不计入光标偏移", async () => {
+  const term = new Terminal({ cols: 8, rows: 5 });
+  try {
+    beginShellPaint(term, { cols: 20, rows: 5 }, () => {});
+    await write(term, "1234567界xy\x1b[1;10H\x1b[?9001lZ");
+    const buffer = term.buffer.active;
+    expect(buffer.getLine(1)?.translateToString(true)).toBe("界Zy");
+    expect([buffer.cursorY, buffer.cursorX]).toEqual([1, 3]);
+    resizeShellGrid(term, { cols: 20, rows: 5 });
+    expect([buffer.cursorY, buffer.cursorX]).toEqual([0, 10]);
+    await write(term, "\x1b[?9001h\x1b[1;69H");
+    expect([term.cols, buffer.cursorY, buffer.cursorX]).toEqual([20, 0, 19]);
+  } finally {
+    term.dispose();
   }
 });
 
