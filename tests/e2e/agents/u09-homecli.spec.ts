@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import type { WorkspaceLaunchView, WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,7 +57,33 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     const panel = page.getByTestId("homecli-history");
     const rows = panel.getByTestId("history-title");
     await expect(rows).toHaveCount(12);
-    for (const count of [24, 36, 48, 53]) {
+    await panel.getByRole("searchbox").fill("原生指令");
+    await panel.getByRole("button", { name: "加载更多" }).click();
+    await expect(rows).toHaveCount(24);
+    const chosen = panel.getByTestId("history-view").nth(17);
+    const name = (await chosen.getAttribute("aria-label"))!;
+    const viewport = panel.locator(".hu-swipe-viewport");
+    await chosen.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    const scroll = await viewport.evaluate((node) => node.scrollTop);
+    expect(scroll).toBeGreaterThan(0);
+    await chosen.click();
+    await expect(panel.getByTestId("transcript-message")).toContainText(name.replace("查看记录 ", ""));
+    const sidebar = page.getByTestId("homecli-module").getByRole("region", { name: "本机", exact: true });
+    await sidebar.getByRole("button", { name: /^展开 .+ 项目$/ }).click();
+    const checkout = sidebar.getByTestId("homecli-checkout");
+    await checkout.filter({ hasText: "review" }).click();
+    await expect(rows).toHaveText(["原生指令 53"]);
+    await expect(panel.getByRole("searchbox")).toHaveValue("");
+    await expect(panel.getByTestId("history-transcript")).toHaveCount(0);
+    await checkout.filter({ hasText: "main" }).click();
+    await expect(panel.getByTestId("transcript-message")).toContainText(name.replace("查看记录 ", ""));
+    await panel.getByRole("button", { name: "返回历史" }).click();
+    await expect(rows).toHaveCount(24);
+    await expect(panel.getByRole("searchbox")).toHaveValue("原生指令");
+    await expect(chosen).toHaveAttribute("aria-label", name);
+    await expect(chosen).toBeFocused();
+    await expect.poll(() => viewport.evaluate((node) => node.scrollTop)).toBe(scroll);
+    for (const count of [36, 48, 53]) {
       await panel.getByRole("button", { name: "加载更多" }).click();
       await expect(rows).toHaveCount(count);
     }
@@ -93,6 +121,66 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     await expect(detail.getByTestId("transcript-message")).toHaveCount(0);
     await expect(detail.getByTestId("history-resume")).toBeDisabled();
     expect(await sessions()).toEqual(initial);
+  } finally {
+    await fixture?.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变更", async () => {
+  const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-u09-checkouts-")));
+  const linked = path.join(scratch, "linked");
+  const other = path.join(scratch, "other");
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    mkdirSync(other);
+    fixture = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
+      for (const cwd of [root, other]) {
+        git(cwd, "init", "-b", "main", "--template=");
+        git(cwd, "commit", "--allow-empty", "-m", "initial");
+      }
+      git(root, "worktree", "add", "-b", "review", linked);
+      writeFileSync(path.join(linked, "review.md"), "仅关联检出");
+    }));
+    const { page, vault } = fixture;
+    await engineReady(page);
+    const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
+    const primary = spaces.find(({ root }) => root === vault)!;
+    const away = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { name: "其他项目", root: other });
+    const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: primary.id });
+    const launch = (baseVersion: number, target: object, checkoutRoot?: string) => desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
+      spaceId: primary.id, spaceRevision: primary.revision, baseVersion, target, requestId: randomUUID(), provider: "shell", checkoutRoot,
+    });
+    const main = await launch(basis.version, { kind: "tab" });
+    const review = await launch(main.workspace.version, { kind: "leaf", ...main.placement!, direction: "right" }, linked);
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
+    const project = (id: string) => page.locator(`[data-testid="homecli-space-item"][data-space-id="${id}"]`);
+    await project(primary.id).click();
+    const pane = (id: string) => page.locator(`[data-testid="workspace-pane"][data-session-id="${id}"]`);
+    const right = pane(review.sessionId);
+    await expect(right.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    await right.locator(".xterm-helper-textarea").focus();
+    await page.keyboard.insertText("draft-u09-linked");
+    await expect(right.locator(".xterm-rows")).toContainText("draft-u09-linked");
+    await pane(main.sessionId).locator(".xterm-helper-textarea").focus();
+    await expect(pane(main.sessionId)).toHaveAttribute("data-active", "true");
+    await project(away.id).click();
+    await expect(page.locator(".homecli-space-heading code")).toHaveText(other);
+    const checkouts = page.getByTestId("homecli-checkout");
+    await expect(checkouts.filter({ hasText: "main" }).and(page.locator('[aria-pressed="true"]'))).toHaveCount(1);
+    const reviewRow = checkouts.filter({ hasText: "review" });
+    await expect(reviewRow).toHaveAttribute("aria-description", "1 个会话");
+    await reviewRow.click();
+    await expect(right).toHaveAttribute("data-active", "true");
+    await expect(right).toHaveAttribute("data-pane-id", review.placement!.leaf);
+    await expect(right.locator(".xterm-rows")).toContainText("draft-u09-linked");
+    const sessions = await desktopCall<{ id: string; cwd: string }[]>(page, "homecli.sessions.list");
+    expect(sessions.find(({ id }) => id === review.sessionId)?.cwd).toBe(linked);
+    await page.getByRole("tab", { name: "变更", exact: true }).click();
+    const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
+    await expect(changes.locator(".homecli-tools-scope code")).toHaveText(linked);
+    await expect(changes.getByRole("treeitem", { name: /review\.md/ })).toBeVisible();
   } finally {
     await fixture?.close();
     rmSync(scratch, { recursive: true, force: true });

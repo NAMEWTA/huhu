@@ -61,9 +61,19 @@ type WorkspaceTab = {
   hostId: string;
   file?: FileSession;
   quick?: QuickSession;
-  position?: ResumeSession & { current: SessionView };
+  position?: ResumeSession & { current: SessionView; views: ReadonlyMap<string, ResumeSession["view"]> };
   resume?: ResumeSession;
 };
+
+type DisconnectScope = { connection: string | null; ids: readonly string[] };
+
+function lastView(position: WorkspaceTab["position"], shellId: string | undefined, narrow: boolean) {
+  return (shellId ? position?.views.get(shellId) : position?.view) ?? (narrow ? "terminal" : "split");
+}
+
+function workspaceShellIds(runs: WorkspaceRun[]) {
+  return new Set(runs.flatMap(({ panes }) => panes.flatMap(({ sessionId }) => sessionId ? [sessionId] : [])));
+}
 
 function ownedStatus(entry: ConnectionStatus) {
   return entry.source !== "external" && !entry.purpose && !("workspace" in entry && entry.workspace);
@@ -125,7 +135,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const audit = useCapability<SshAuditEntry[]>("ssh.audit.list", { limit: 100 });
   const fileSessions = useCapability<FileSession[]>("ssh.fileSessions.list", {});
   const workspaceRuns = useCapability<WorkspaceRun[]>("ssh.workspace.runs.list", {});
-  const workspaceShells = workspaceRuns.data && new Set(workspaceRuns.data.flatMap(({ panes }) => panes.flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))));
+  const workspaceShells = workspaceRuns.data && workspaceShellIds(workspaceRuns.data);
   const shells = useCapability<(Shell & { hostId: string })[]>("ssh.shells.list", {});
   const { refetch: refetchConnections } = connections;
   const root = useRef<HTMLDivElement>(null);
@@ -159,6 +169,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [knownReview, setKnownReview] = useState<HostKeyPrompt | null>(null);
   const [error, setError] = useState("");
   const requests = useRef(new Set<string>());
+  const closeScopes = useRef(new Map<string, DisconnectScope>());
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   const [openingFiles, setOpeningFiles] = useState<{ hostId: string; controller: AbortController }>();
   const [fileFocus, setFileFocus] = useState<{ id: string; path: string }>();
@@ -363,7 +374,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     const connection = status.connectionId ?? status.attemptId;
     setTabs((items) => {
       const previous = items.find((item) => item.id === host.id);
-      const view = requestedView ?? (previous?.position?.connection === connection ? previous.position.view : narrow ? "terminal" : "split");
+      const view = requestedView ?? lastView(previous?.position?.connection === connection ? previous.position : undefined, shellId, narrow);
       const resume: ResumeSession = { connection, view, ...(shellId && { shellId }) };
       return previous
         ? items.map((item) => item === previous ? { ...item, resume } : item)
@@ -420,16 +431,9 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     await refetchConnections();
   }
 
-  async function disconnectTab(hostId: string, expected?: readonly string[]) {
-    const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId });
-    const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
-    const templateShells = new Set(runs.flatMap(({ panes }) => panes.map(({ sessionId }) => sessionId)).filter((sessionId) => sessionId !== undefined));
-    const affected = runningConnectionShells(currentShells, templateShells);
-    if (expected && (expected.length !== affected.length || affected.some(({ id }) => !expected.includes(id)))) {
-      throw new Error("运行中的终端已变化，请取消后重新核对。");
-    }
-    for (const shell of affected) await engine.call("ssh.shells.close", { id: shell.id }, { write: true });
-    await disconnect(hostId);
+  async function disconnectTab(hostId: string, expected: DisconnectScope) {
+    await engine.call("ssh.disconnect", { hostId, expected }, { write: true });
+    await refetchConnections();
     await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
   }
 
@@ -439,6 +443,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   }
 
   async function closeTabs(ids: readonly string[]) {
+    setError("");
     let closed = true;
     const closedIds = new Set<string>();
     for (const id of ids) {
@@ -447,7 +452,12 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       try {
         if (tab.quick) await engine.call("ssh.quickConnections.close", { id: tab.quick.id }, { write: true });
         else if (tab.file) await engine.call("ssh.fileSessions.close", { fileSessionId: tab.file.fileSessionId }, { write: true });
-        else await disconnectTab(id);
+        else {
+          const scope = closeScopes.current.get(id);
+          closeScopes.current.delete(id);
+          if (!scope) throw new Error("请重新核对要关闭的终端。");
+          await disconnectTab(id, scope);
+        }
         closedIds.add(id);
       } catch (cause) {
         closed = false;
@@ -744,15 +754,17 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                     if (!connection) return;
                     setTabs((items) => items.map((item) => {
                       if (item.id !== tab.id) return item;
-                      const last = item.position?.connection === connection ? item.position.view : narrow ? "terminal" : "split";
-                      const view = current === "monitor" || current === "overview" ? last : current;
-                      return { ...item, position: { connection, current, view, ...(shellId && { shellId }) } };
+                      const previous = item.position?.connection === connection ? item.position : undefined;
+                      const view = current === "monitor" || current === "overview" ? lastView(previous, shellId, narrow) : current;
+                      const views = new Map(previous?.views);
+                      if (shellId) views.set(shellId, view);
+                      return { ...item, position: { connection, current, view, views, ...(shellId && { shellId }) } };
                     }));
                   }}
                   active={active && shown && isReady}
                   workspaceShells={workspaceShells}
                   tunnels={tunnels(host.id)}
-                  onDisconnect={(ids) => disconnectTab(host.id, ids)}
+                  onDisconnect={(ids) => disconnectTab(host.id, { connection: connection ?? null, ids })}
                   onReconnect={() => void connect(host)}
                   onFiles={(session) => openFiles(session, true)}
                   onTransfers={() => showTransfers(true)}
@@ -879,13 +891,13 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     if (status?.state !== "connected" || (status.route?.length && !connectionTarget(status, host))) continue;
     const connection = status.connectionId ?? status.attemptId;
     const position = tabs.find((tab) => tab.id === host.id && tab.position?.connection === connection)?.position;
-    const view = position?.view ?? (narrow ? "terminal" : "split");
     const running = workspaceShells ? runningConnectionShells((shells.data ?? []).filter((shell) => shell.hostId === host.id), workspaceShells) : [];
     for (const shell of running.length ? running : [undefined]) {
+      const view = lastView(position, shell?.id, narrow);
       linked.push({
         id: shell?.id ?? connection,
         name: host.name,
-        detail: `${shell?.name ?? hostEndpoint(host)} · ${position && position.current !== view ? sessionLabels[position.current] + " · " : ""}返回${sessionLabels[view]}`,
+        detail: `${shell?.name ?? hostEndpoint(host)} · ${position && position.shellId === shell?.id && position.current !== view ? sessionLabels[position.current] + " · " : ""}返回${sessionLabels[view]}`,
         selected: !settings && activeTab === host.id && (!shell || position?.shellId === shell.id),
         activate: () => fromDirectory(() => resumeHost(host, shell?.id)),
       });
@@ -959,7 +971,11 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                 }
                 if (!tab || tab.file) return undefined;
                 const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId: tab.hostId });
-                return runningConnectionShells(currentShells, workspaceShells).length ? "断开连接并结束仍在运行的终端。" : undefined;
+                const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
+                const ids = runningConnectionShells(currentShells, workspaceShellIds(runs)).map(({ id }) => id);
+                const status = byHost.get(tab.hostId);
+                closeScopes.current.set(tab.id, { connection: status?.connectionId ?? status?.attemptId ?? null, ids });
+                return ids.length ? `断开连接并结束 ${ids.length} 个运行中的终端。` : undefined;
               }}
             />
           )}

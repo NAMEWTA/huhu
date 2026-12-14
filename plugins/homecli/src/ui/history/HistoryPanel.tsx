@@ -1,7 +1,7 @@
 import { ActionListItem, Badge, Button, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
 import { useEngine, useEngineEvents } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
 import { agentById, type AgentId } from "../../shared/catalog.js";
 import { leaves, type SplitDirection, type WorkspaceTarget, type WorkspaceView } from "../../shared/workspace-layout.js";
 import { AgentIcon } from "../AgentIcon.js";
@@ -25,7 +25,8 @@ export function historyLaunchPlan(view: WorkspaceView, leaf: string | undefined,
   }
   return plan;
 }
-export type Preferences = { memory?: Map<string, Options>; directoryKey?: string; onNew?(button: HTMLButtonElement): void };
+export type HistoryMemory = { options: Options; scroll: number; detail?: string | undefined; pane?: string | undefined };
+export type Preferences = { memory?: Map<string, HistoryMemory>; paneKey?: string; directoryKey?: string; onNew?(button: HTMLButtonElement): void };
 type Props = Context & Preferences & {
   machine?: string;
   writable: boolean;
@@ -49,33 +50,64 @@ function heading(row: Row, group: Options["group"], sort: Options["sort"]) {
 export function HistoryPanel(props: Props) {
   const engine = useEngine();
   const { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees, directoryKey, memory } = props;
-  // Only filters survive navigation. A new authorization context always starts without rows or actions.
+  // The bookmark is not an authorization grant. Rebuild rows and actions for every new scope.
   const scope = JSON.stringify([engine.vaultId, engine.connectionGeneration, { space, spaces, checkoutRoot, coreId, desktop, remote, worktrees }]);
-  return <Browser key={scope} {...props} initial={directoryKey && memory?.get(directoryKey) || defaults} />;
+  const saved = directoryKey ? memory?.get(directoryKey) : undefined;
+  return <Browser key={scope} {...props} initial={saved ?? { options: defaults, scroll: 0 }} />;
 }
 
-function Browser(props: Props & { initial: Options }) {
+function groupedRows(catalog: Catalog | undefined, filters: Options, category: AgentId | "") {
+  const sorted = ordered(catalog?.rows ?? [], filters, category);
+  const groups = new Map<string, Row[]>();
+  for (const row of sorted) {
+    const label = heading(row, filters.group, filters.sort);
+    const groupKey = row.pinned ? "pinned" : filters.group === "project" ? row.owner.space.id : label ?? "";
+    const bucket = groups.get(groupKey) ?? [];
+    bucket.push(row);
+    groups.set(groupKey, bucket);
+  }
+  return [...groups.values()].flat();
+}
+
+function detailIdentity(row: Row) {
+  const revision = "historyRevision" in row.source ? row.source.historyRevision : row.source.sourceRevision;
+  return JSON.stringify([row.owner.space.id, row.owner.space.revision, row.owner.root, row.key, row.nativeSessionId, row.cwd, revision]);
+}
+
+function Browser(props: Props & { initial: HistoryMemory }) {
   const { machine = "本机", writable, canLaunch, onLocate, initial, memory, directoryKey, remote } = props;
   const engine = useEngine();
-  const [options, setOptions] = useState(initial);
+  const [options, setOptions] = useState(initial.options);
   const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState<Catalog>();
   const [outgoing, setOutgoing] = useState<{ catalog: Catalog; options: Options }>();
-  const [chosen, setChosen] = useState<string>();
+  const [chosen, setChosen] = useState(initial.pane === props.paneKey ? initial.detail : undefined);
   const [returning, setReturning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const [destination, setDestination] = useState<Destination>("tab");
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const dragging = useRef<Row | null>(null);
   const operation = useRef<AbortController | null>(null);
   const { range, provider, hideEmpty, sort, dialogue, query } = options;
   const search = dialogue ? query.trim() : "";
-  const entry = catalog?.rows.find((row) => row.key === chosen);
+  const currentRows = groupedRows(catalog, options, provider);
+  const entry = chosen ? currentRows.find((row) => detailIdentity(row) === chosen) : undefined;
   const context = useRef<Context>(props);
-  const lastScroll = useRef(0);
+  const lastScroll = useRef(initial.scroll);
+  const restoreList = useRef(true);
+  useLayoutEffect(() => {
+    if (!catalog) return;
+    if (chosen && !entry) setChosen(undefined);
+    if (directoryKey) memory?.set(directoryKey, { options, scroll: lastScroll.current, detail: entry && chosen, pane: props.paneKey });
+    if (!entry && restoreList.current) {
+      const viewport = panel.current?.querySelector<HTMLElement>(".hu-swipe-viewport");
+      if (viewport) viewport.scrollTop = lastScroll.current;
+    }
+    restoreList.current = false;
+  }, [catalog, entry, chosen, directoryKey, memory, options, props.paneKey]);
   useLayoutEffect(() => () => operation.current?.abort(), []);
 
   useEffect(() => {
@@ -105,10 +137,11 @@ function Browser(props: Props & { initial: Options }) {
   });
 
   function update(next: Options) {
-    if (directoryKey) memory?.set(directoryKey, next);
+    if (directoryKey) memory?.set(directoryKey, { options: next, scroll: lastScroll.current });
     setOptions(next);
   }
   function reset() {
+    lastScroll.current = 0;
     setChosen(undefined);
     setConfirmation(undefined);
     setError(undefined);
@@ -196,12 +229,17 @@ function Browser(props: Props & { initial: Options }) {
   });
 
   function close() {
+    const button = trigger.current;
+    // Newer records can push the original button beyond the saved page.
+    const index = entry ? currentRows.indexOf(entry) : -1;
+    if (index >= options.limit) update({ ...options, limit: Math.ceil((index + 1) / 12) * 12 });
+    restoreList.current = true;
     setChosen(undefined);
     setReturning(true);
     requestAnimationFrame(() => {
-      const viewport = panel.current?.querySelector<HTMLElement>(".hu-swipe-viewport");
-      if (viewport) viewport.scrollTop = lastScroll.current;
-      trigger.current?.focus({ preventScroll: true });
+      if (!button?.isConnected) return;
+      button.focus({ preventScroll: true });
+      button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     });
   }
   function renderPanel(category: AgentId | "") {
@@ -210,16 +248,7 @@ function Browser(props: Props & { initial: Options }) {
     const data = catalog ?? outgoing?.catalog;
     const pending = !catalog;
     const filters = !active && leaving ? leaving.options : options;
-    const sorted = ordered((!active && leaving ? leaving.catalog : data)?.rows ?? [], filters, category);
-    const groups = new Map<string, Row[]>();
-    for (const row of sorted) {
-      const label = heading(row, filters.group, filters.sort);
-      const groupKey = row.pinned ? "pinned" : filters.group === "project" ? row.owner.space.id : label ?? "";
-      const bucket = groups.get(groupKey) ?? [];
-      bucket.push(row);
-      groups.set(groupKey, bucket);
-    }
-    const rows = [...groups.values()].flat();
+    const rows = active && catalog ? currentRows : groupedRows(!active && leaving ? leaving.catalog : data, filters, category);
     const visible = rows.slice(0, filters.limit);
     let group: string | undefined;
     return <>
@@ -237,20 +266,20 @@ function Browser(props: Props & { initial: Options }) {
       </div>}
       <ul className="homecli-history-rows" data-returning={returning || undefined} aria-busy={pending} inert={pending || !active}>
         {(entry && active ? [entry] : visible).map((row) => {
-          const selected = row.key === chosen;
+          const selected = active && row === entry;
           const title = heading(row, filters.group, filters.sort);
           const showHeading = title && group !== title;
           group = title;
 
           return <ActionListItem key={row.key} data-testid="history-item">
-            <Button variant="ghost" type="button" layout="history" aria-expanded={selected} aria-label={`查看记录 ${row.title}`} data-testid="history-view"
+            <Button ref={selected ? trigger : undefined} variant="ghost" type="button" layout="history" aria-expanded={selected} aria-label={`查看记录 ${row.title}`} data-testid="history-view"
               draggable={canLaunch && !busy && !pending && !row.local?.active && !row.local?.possiblyActive && (!row.local || row.local.canResume)}
               onDragStart={(event) => { dragging.current = row; event.dataTransfer.setData("application/x-huhu-history", "resume"); }}
               onDragEnd={() => { dragging.current = null; }}
               onClick={(event) => {
                 if (pending || !active) return;
                 if (selected) close();
-                else { lastScroll.current = event.currentTarget.closest(".hu-swipe-viewport")?.scrollTop ?? 0; trigger.current = event.currentTarget; setReturning(false); setChosen(row.key); }
+                else { lastScroll.current = event.currentTarget.closest(".hu-swipe-viewport")?.scrollTop ?? 0; setReturning(false); setChosen(detailIdentity(row)); }
               }}>
               <AgentIcon id={row.provider} />
               <strong data-testid="history-title">{row.title || "未命名会话"}</strong>
@@ -275,7 +304,15 @@ function Browser(props: Props & { initial: Options }) {
     </>;
   }
 
-  return <section ref={panel} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
+  function rememberScroll(event: UIEvent<HTMLElement>) {
+    const target = event.target;
+    if (!catalog || entry || !(target instanceof HTMLElement) || !target.classList.contains("hu-swipe-viewport")) return;
+    lastScroll.current = target.scrollTop;
+    const saved = directoryKey && memory?.get(directoryKey);
+    if (saved) saved.scroll = target.scrollTop;
+  }
+
+  return <section ref={panel} onScrollCapture={rememberScroll} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
     <HistoryFilters options={options} change={change} refresh={refresh} renderPanel={renderPanel} />
     <DialogPresence>{(presentation) => {
       if (!confirmation) return null;

@@ -825,7 +825,20 @@ export function apply(
     bindCapability(sshCapabilityDescriptors.connectionStatuses, (context) => (isWorkbenchCaller(context.caller) ? [...manager.connectionStatuses(), ...publicProbes.workbenchConnections()] : publicProbes.currentStatuses(context))),
   );
   api.defineCapability(
-    bindCapability(sshCapabilityDescriptors.disconnect, (context, { hostId, attemptId, routeRevision }) => {
+    bindCapability(sshCapabilityDescriptors.disconnect, (context, { hostId, attemptId, routeRevision, expected }) => {
+      if (expected) {
+        if (!isWorkbenchCaller(context.caller) || attemptId) throw errors.invalidInput("仅工作台普通连接可按终端范围断开");
+        // No await between checking the approved scope and closing it, even with another client opening shells.
+        const status = manager.connectionStatuses().find((item) => item.hostId === hostId && !item.purpose && !("workspace" in item && item.workspace));
+        const template = new Set(runs.list().flatMap(({ panes }) => panes.map(({ sessionId }) => sessionId)));
+        const running = manager.listShells(hostId).filter((shell) => shell.state === "running" && !template.has(shell.id));
+        const generation = status?.connectionId ?? status?.attemptId ?? null;
+        const approved = new Set(expected.ids);
+        if (generation !== expected.connection || running.length !== approved.size || running.some(({ id }) => !approved.has(id))) {
+          throw errors.invalidInput("连接或运行中的终端已变化，请重新核对。");
+        }
+        for (const shell of running) manager.closeShell(shell.id);
+      }
       if (isWorkbenchCaller(context.caller)) {
         if (attemptId) publicProbes.closeWorkbench(attemptId, hostId);
         else manager.disconnect(hostId);

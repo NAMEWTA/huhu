@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { archiveTrail, childName, directoryEntries } from "../src/ui/archives/directory.js";
+import { archiveSaveMessage, archiveTrail, childName, directoryEntries } from "../src/ui/archives/directory.js";
 
 const record = "Archives/通讯录/张三/";
 const dir = record + "校样";
@@ -32,4 +32,13 @@ test("U04 目录区拒绝链接、受保护条目和跨层条目，保留本层�
   expect(() => childName("attachment", "样例.TXT", entries)).toThrow("同名");
   expect(() => childName("file", "笔记.md", entries)).toThrow("新建笔记");
   expect(() => childName("folder", "../其他", entries)).toThrow("路径分隔符");
+});
+
+test("U04 当前页看不到同名项时按真实回执区分新增、复用和另存", () => {
+  const requested = dir + "/" + childName("file", "example.txt", []);
+  expect(archiveSaveMessage(requested, { path: requested, deduped: false })).toBe("已保存到 " + requested);
+  const existing = dir + "/Example.txt";
+  expect(archiveSaveMessage(requested, { path: existing, deduped: true })).toBe("同名文件内容相同，已复用 " + existing);
+  const renamed = dir + "/example-2.txt";
+  expect(archiveSaveMessage(requested, { path: renamed, deduped: false })).toBe("文件名已调整，已另存为 " + renamed);
 });

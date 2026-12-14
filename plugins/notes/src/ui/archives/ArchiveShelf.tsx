@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { attachFile, bytesToBase64 } from "../attach.js";
 import type { DocumentSession } from "../documents/DocumentSession.js";
 import { LIST_PAGE_LIMIT } from "../explorer/filesDeps.js";
-import { archiveTrail, childName, directoryEntries, validChild, type ArchiveEntry } from "./directory.js";
+import { archiveSaveMessage, archiveTrail, childName, directoryEntries, validChild, type ArchiveEntry } from "./directory.js";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
 
@@ -76,29 +76,29 @@ export function ArchiveShelf({ record, directory, session }: {
       if (kind === "file" && !/\.(txt|csv|tsv|json|xml|ya?ml)$/i.test(leaf)) throw new Error("请使用 txt、csv、tsv、json、xml、yaml 或 yml 扩展名。");
       if (!(await session.flush({ untilClean: true }))) throw new Error(a.flushFailed);
       if (!current.current) return;
-      let saved: string;
+      const requested = dir + "/" + leaf;
+      let saved: { path: string; deduped?: boolean };
       if (kind === "note") {
-        saved = (await engine.call<{ path: string }>("notes.create", { name: leaf, folder: dir, ...(text && { body: text }) }, { write: true })).path;
+        saved = await engine.call<{ path: string }>("notes.create", { name: leaf, folder: dir, ...(text && { body: text }) }, { write: true });
       } else if (kind === "folder") {
-        saved = dir + "/" + leaf;
-        await engine.call("folders.create", { path: saved }, { write: true });
+        saved = { path: requested };
+        await engine.call("folders.create", saved, { write: true });
       } else if (file && !nested) {
         // Root attachments retain the archive service's formats and limit, including HTML previews.
         if (file.size > 50 * 1024 * 1024) throw new Error("附件不能超过 50 MB");
         const dataBase64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
         if (!current.current) return;
-        saved = (await engine.call<{ path: string }>("archives.addFile", { path: record.path, name: leaf, dataBase64 }, { write: true })).path;
+        saved = await engine.call<{ path: string }>("archives.addFile", { path: record.path, name: leaf, dataBase64 }, { write: true });
       } else {
-        const result = await attachFile(engine, { dir, file: file ?? new File([text], leaf, { type: "text/plain" }) });
-        saved = result.path;
+        saved = await attachFile(engine, { dir, file: file ?? new File([text], leaf, { type: "text/plain" }) });
       }
       await cache.invalidateQueries({ predicate: ({ queryKey: [id, capability] }) =>
         id === engine.vaultId && ["vault.list", "vault.indexSnapshot", "archives.read", "archives.list", "notes.folders", "notes.list"].includes(String(capability)) });
       if (!current.current) return;
       setDialog(null);
       setCursor(undefined);
-      setStatus("已保存到 " + saved);
-      if (kind === "note") directory.open(saved);
+      setStatus(archiveSaveMessage(requested, saved));
+      if (kind === "note") directory.open(saved.path);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
@@ -147,7 +147,7 @@ export function ArchiveShelf({ record, directory, session }: {
       {!dir && <p role="alert">目录超出当前档案或不可访问。<Button onClick={() => directory.navigate("")}>返回档案根目录</Button></p>}
       {nested && listing.error && <p role="alert">{listing.error.message} <Button onClick={() => void listing.refetch()}>重试</Button></p>}
       {error && !dialog && <p role="alert" className="hu-field-error">{error}</p>}
-      {status && <p role="status" className="small">{status}</p>}
+      {status && <p role="status" className="small" data-testid="archive-save-result">{status}</p>}
       {nested && listing.isLoading ? <p role="status">{a.loading}</p> : null}
       {dir && (!nested || (listing.data && !listing.error)) && !entries.length ? <p className="small muted">{a.noFiles}</p> : null}
       <div className="archive-files" data-testid="archive-files">

@@ -160,6 +160,7 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
   const list = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLElement>(null);
   const previousRow = useRef<HTMLButtonElement | null>(null);
+  const reopen = useRef(requested);
   const restore = useRef(false);
   const reveal = useRef(false);
   function select(commit: string) {
@@ -206,7 +207,11 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
   const expanded = current.expanded === true;
   const collapsed = current.expanded === false;
   useLayoutEffect(() => {
-    if (!result || (!restore.current && !reveal.current)) return;
+    if (!result) return;
+    // Wait for the saved row to mount. Reopening leaves focus on the graph's back button.
+    const resuming = data && reopen.current && reopen.current === selected;
+    if (data) reopen.current = undefined;
+    if (!resuming && !restore.current && !reveal.current) return;
     const button = list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button');
     if (restore.current) {
       const target = button ?? (previousRow.current?.isConnected ? previousRow.current : list.current);

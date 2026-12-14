@@ -963,6 +963,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                       ) : (
                         <ArchiveBrowser
                           key={`archive-browser:${archiveTab.type}`}
+                          navigation={{ shell, dispatch, vaultRef, holdOpenPaths, remapSelected }}
                           typePath={`Archives/${archiveTab.type}/`}
                           activePath={archiveTab.kind === "archive-record" ? `Archives/${archiveTab.type}/${archiveTab.name}/` : null}
                           onOpenArchive={openArchive}

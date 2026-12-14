@@ -143,7 +143,17 @@ test("saved auto-reconnect and recording preferences change subsequent transport
       .toBe(true);
     expect(server.conns).toHaveLength(2);
     expect(await client.call("ssh.shells.list", { hostId })).toContainEqual(expect.objectContaining({ id: shellId, state: "ended" }));
-    await client.call("ssh.disconnect", { hostId }, write);
+    const connection = (await live())!.connectionId!;
+    const disconnect = (generation: string, ids: string[]) => client.call("ssh.disconnect", { hostId, expected: { connection: generation, ids } }, write);
+    await expect(disconnect(original!.connectionId!, [])).rejects.toThrow(/重新核对/);
+    const open = async () => (await client.call<{ id: string }>("ssh.shells.open", { hostId }, write)).id;
+    const first = await open();
+    const second = await open();
+    await expect(disconnect(connection, [first])).rejects.toThrow(/重新核对/);
+    await expect(disconnect(connection, [first, shellId])).rejects.toThrow(/重新核对/);
+    const remaining = await client.call<{ id: string; state: string }[]>("ssh.shells.list", { hostId });
+    expect(remaining.filter(({ state }) => state === "running").map(({ id }) => id)).toEqual([first, second]);
+    await disconnect(connection, [second, first]);
     await expect.poll(async () => (await live())?.state).toBe("disconnected");
     expect(server.conns).toHaveLength(2);
 
