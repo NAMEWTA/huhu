@@ -3,3 +3,5 @@
 [原票](../tasks/05-tasks.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report02.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。dec2140225f694db4b942df912fc0a4daed8f47b 共 23 个文件，覆盖录入、计划、完成撤销和日历关系图。另须实测快速切换与撤销并发。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+在 dec214022 上逐文件跑回执的 10 份定向测试，原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/05-tasks/u05-win-*。首轮 207 过 1 败。task-rows 期待详情切换重算 8 行，实测 2。6b67391ec 已将分组从 8/12 改为 2/2，旧测试未更新。将按 65 项中应更新的具体任务核对。tasks-module 有 act 警告，保留原始输出。
