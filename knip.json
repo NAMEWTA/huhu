@@ -37,6 +37,9 @@
     "apps/cli": {
       "entry": ["src/bin.ts"]
     },
+    "plugins/automations": {
+      "ignoreBinaries": ["icacls.exe"]
+    },
     "plugins/homecli": {
       "entry": ["src/engine/codex-dispatch-helper.cjs"],
       "ignoreBinaries": ["taskkill.exe"]
