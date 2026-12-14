@@ -2,6 +2,7 @@ import type { KnowledgeRunContext, KnowledgeRunOutcome } from "./run-context.js"
 import { HuhuError, KnowledgeCandidateBatch, KnowledgeRef, errors, type KnowledgeCapabilityInput } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
+import type { ArchiveBatch, KnowledgeArchive } from "./archive.js";
 import { verifyCandidates } from "./admission.js";
 import { DEFAULT_MANAGED_ROOTS, type KnowledgeCatalog } from "./catalog.js";
 import { maintenanceSourceId, readMaintenanceEvidence, type MaintenanceEvidence } from "./maintenance-evidence.js";
@@ -64,6 +65,7 @@ export class KnowledgeMaintenance {
     private readonly catalog: KnowledgeCatalog,
     private readonly memory: () => KnowledgeMemory,
     private readonly model: ModelPort,
+    private readonly archive: KnowledgeArchive,
     private readonly now = Date.now,
   ) {
     this.work = new MaintenanceWork(catalog.writer, now);
@@ -85,10 +87,6 @@ export class KnowledgeMaintenance {
     return { view, rows };
   }
 
-  hasRows(input: Input) {
-    return this.list(input).rows.length > 0;
-  }
-
   private async ensureRoots(stage: Stage) {
     const roots = this.catalog.managedRoots();
     if (roots.skill || stage === "promote" || stage === "demote") return;
@@ -96,7 +94,7 @@ export class KnowledgeMaintenance {
     if (!preview.exists) await this.catalog.acceptRoot(preview, false);
   }
 
-  private next(stage: Stage, input: Input, requested: KnowledgeModelBudget) {
+  private next(stage: Stage, input: Input, requested: KnowledgeModelBudget, ctx: KnowledgeRunContext) {
     const { view, rows } = this.list(input);
     const modelStamp = this.model.stamp();
     const now = this.now();
@@ -119,15 +117,20 @@ export class KnowledgeMaintenance {
     let batch: MemoryRecord[] = [];
     let key = "";
     let delay = Infinity;
-    for (let from = 0; from < rows.length; from += size) {
-      const candidates = rows.slice(from, from + size);
+    const plan = stage === "consolidate" ? this.archive.select(view, input, !!ctx.manual, rows, ctx.signal) : undefined;
+    const candidatesByScope: { rows: MemoryRecord[]; archive?: ArchiveBatch }[] = plan
+      ? plan.eligible.map((archive) => ({ rows: archive.rows, archive }))
+      : Array.from({ length: Math.ceil(rows.length / size) }, (_, i) => ({ rows: rows.slice(i * size, (i + 1) * size) }));
+    let selected: ArchiveBatch | undefined;
+    for (const { rows: candidates, archive } of candidatesByScope) {
       // Include peers and current policy in the work key so a new contradiction can reopen a settled batch.
       const peers = rows.filter((row) => candidates.some((item) => item.id === row.id || sameFact(item, row) || memoryFingerprint(item) === memoryFingerprint(row)));
       const identity = peers.map((row) => inputRows.get(row.id));
       const candidateKey = maintenanceFingerprint([
         2,
         stage,
-        scopeIdentity(input.scope ?? {}),
+        scopeIdentity(archive?.scope ?? input.scope ?? {}),
+        archive?.inputs,
         input.sourceIds?.slice().sort(),
         modelStamp,
         view.publication?.policyEpoch ?? 0,
@@ -142,26 +145,27 @@ export class KnowledgeMaintenance {
         delay = Math.min(delay, pending.until - now);
         continue;
       }
+      selected = archive;
       batch = candidates;
       key = candidateKey;
       break;
     }
-    return { view, rows, batch, key, delay, modelStamp, configured };
-  }
-
-  nextWake(requested: KnowledgeModelBudget) {
-    const next = this.next("consolidate", { stage: "consolidate" }, requested);
-    return next.batch.length ? 0 : Number.isFinite(next.delay) ? Math.max(1_000, next.delay) : undefined;
+    return { view, rows: selected?.rows ?? rows, batch, key, delay, modelStamp, configured, archive: selected, reason: plan?.reason };
   }
 
   async run(stage: Stage, input: Input, ctx: KnowledgeRunContext, requested: KnowledgeModelBudget): Promise<KnowledgeRunOutcome | void> {
     if (!ctx.isCurrent()) return "skipped";
     const prior = this.work.result(this.catalog.writer.snapshot(), ctx.occurrenceId)?.state;
     if (prior === "committed" || prior === "no-op") return;
-    await this.ensureRoots(stage);
-    const { view, rows, batch, key, delay, modelStamp, configured } = this.next(stage, input, requested);
-    if (!batch.length) {
+    let next = this.next(stage, input, requested, ctx);
+    if (next.batch.length && !this.catalog.managedRoots(next.view).skill) {
+      await this.ensureRoots(stage);
+      next = this.next(stage, input, requested, ctx);
+    }
+    const { view, rows, batch, key, delay, modelStamp, configured, archive, reason } = next;
+    if (!key) {
       if (Number.isFinite(delay)) ctx.wake(delay);
+      if (reason) await this.work.idle(view, ctx.occurrenceId, Number.isFinite(delay) ? "waiting-retry" : reason, configured.daily, ctx.isCurrent);
       return;
     }
     const current = () => ctx.isCurrent() && !ctx.signal.aborted && (stage === "demote" || this.model.stamp() === modelStamp);
@@ -194,6 +198,7 @@ export class KnowledgeMaintenance {
         if (fragments.length) evidenceAvailable.add(row.id);
         if (fragments.length === row.sourceRefs.length) evidenceByRow.set(row.id, new Set(fragments.flatMap((fragment) => fragment.rootEvidenceIds)));
         for (const fragment of fragments) {
+          if (archive && !archive.material(row)) continue;
           if (!fragment.source.permissions.model || !fragment.source.permissions.extract || material.some(({ ref }) => fragment.ref === ref)) continue;
           material.push(fragment);
         }
@@ -307,10 +312,21 @@ export class KnowledgeMaintenance {
       }
       writes.push(...this.memory().maintenanceWrites(ready, [...edits.values()]));
       const state = writes.length ? "committed" : "no-op";
+      if (archive) writes.push(...archive.finish(this.now()));
       const removes = rows.filter((row) => row.status === "active" && edits.has(row.id) && edits.get(row.id)!.status !== "active").map(({ path }) => path);
-      const result = await this.work.settle(lease, state, usage, changes, writes, current, undefined, () => {
-        if (!verified.every((item) => item.current())) throw errors.versionConflict(String(ready.commitSeq));
-      }, removes);
+      const result = await this.work.settle(
+        lease,
+        state,
+        usage,
+        changes,
+        writes,
+        current,
+        undefined,
+        () => {
+          if (!verified.every((item) => item.current())) throw errors.versionConflict(String(ready.commitSeq));
+        },
+        removes,
+      );
       if (!result) return "skipped";
       if (rows.length > batch.length) ctx.wake(1_000);
     } catch (error) {

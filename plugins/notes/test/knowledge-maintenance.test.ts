@@ -13,6 +13,7 @@ import { memoryUse, memoryUseWrites } from "../src/engine/knowledge/memory-use.j
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "../src/engine/knowledge/normalize-source.js";
 import { repeatedWorkflow, writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
 import { KNOWLEDGE_DIR } from "../src/engine/knowledge/publication.js";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { knowledgeFixture } from "./fixtures/knowledge.js";
 
 const now = Date.parse("2026-12-01T12:00:00Z");
@@ -37,7 +38,7 @@ const row = (id: string, patch: Partial<MemoryRecord> = {}): MemoryRecord => ({
   ...patch,
 });
 
-test("maintenance resumes an expired durable lease, fences an old worker and commits a checkpoint once", async () => {
+test("maintenance resumes an expired durable lease, fences an old worker and commits a checkpoint once", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-work-"));
   let clock = now;
   const f = knowledgeFixture(dir.path);
@@ -63,7 +64,7 @@ test("maintenance resumes an expired durable lease, fences an old worker and com
   expect(await second.claim(view, key, "repeat", 20_000, 500, () => true)).toBeUndefined();
 });
 
-test("failures leave the input pending through retry and publish dead letter without a checkpoint", async () => {
+test("failures leave the input pending through retry and publish dead letter without a checkpoint", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-retry-"));
   const f = knowledgeFixture(dir.path);
   let clock = now;
@@ -80,7 +81,7 @@ test("failures leave the input pending through retry and publish dead letter wit
   expect(await work.claim(snapshot(), "job", "repeat", 10_000, 500, () => true)).toBeUndefined();
 });
 
-test("daily budget waits survive three rollovers without consuming a failed attempt", async () => {
+test("daily budget waits survive three rollovers without consuming a failed attempt", { timeout: durableWait(12_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-budget-"));
   const { catalog } = knowledgeFixture(dir.path);
   let clock = now;
@@ -124,7 +125,23 @@ test("consolidation keeps an existing fact active pending a replacement decision
   expect(result.changes).toContainEqual({ kind: "skipped", ref: memoryRef(lockedCopy), reason: "locked-or-edited" });
 });
 
-test("core promotion needs two distinct use sessions and refuses to replace an edited index", async () => {
+test("archive never folds unreviewed evidence into an approved fact or merges distinct scopes and dates", () => {
+  const active = row("a");
+  const candidate = row("b", { status: "candidate", confirmed: false, origin: "third-party" });
+  const later = row("c", { validFrom: "2030-01-01T00:00:00Z" });
+  const elsewhere = row("d", { scope: { ...active.scope, projectId: "independent" } });
+  const locked = row("e", { locked: true, status: "candidate", confirmed: false, statement: "Atlas uses GTK" });
+  const rows = [active, candidate, later, elsewhere, locked];
+  const result = consolidateRows(rows, rows, () => true);
+  expect(result.edits.size).toBe(0);
+  expect(result.changes).toContainEqual({ kind: "skipped", ref: memoryRef(candidate), reason: "separate-review" });
+  const exact = row("f");
+  const duplicates = consolidateRows([exact], [exact, active], () => true);
+  expect(duplicates.edits.get(exact.id)?.status).toBe("superseded");
+  expect(duplicates.edits.get(active.id)?.status).toBe("active");
+});
+
+test("core promotion needs two distinct use sessions and refuses to replace an edited index", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-core-"));
   const f = knowledgeFixture(dir.path);
   const a = row("core");
@@ -183,7 +200,7 @@ test("core promotion needs two distinct use sessions and refuses to replace an e
   expect(demoted.get(a.id)).toMatchObject({ core: false, status: "active", statement: a.statement });
 });
 
-test("a Wiki quote and the original document keep a single provenance root", async () => {
+test("a Wiki quote and the original document keep a single provenance root", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-roots-"));
   const f = knowledgeFixture(dir.path);
   const quote = "A durable project decision.";

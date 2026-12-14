@@ -31,6 +31,11 @@ const jobStates: Record<Jobs["jobs"][number]["state"], string> = {
   cancelled: "已取消整理",
 };
 const jobReasons: Record<string, string> = {
+  "waiting-time": "距离开始整理或上次完成还未满 24 小时",
+  "waiting-sessions": "同一范围内已完成提取的新会话还不足 5 个",
+  "waiting-retry": "等待上一批材料继续处理",
+  "no-material": "暂无需要整理的材料",
+  "separate-review": "确认状态不同，保留候选供单独审核",
   budget: "可用模型预算不足",
   "daily-budget": "今日整理预算已用完",
   schema: "模型返回格式无效",
@@ -116,16 +121,18 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           </Button>
           <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} variant="list" align="end" role="dialog" aria-label="整理记录">
             {active?.availability.detail && <p>{active.availability.detail}</p>}
-            {latest && <p>{jobStates[latest.state]}</p>}
+            {latest && <p>{reason && jobReasons[reason] ? jobReasons[reason] : jobStates[latest.state]}</p>}
             {usage && (
               <details>
                 <summary>技术详情</summary>
+                {latest?.occurrenceId && <p>发生记录 {latest.occurrenceId}</p>}
+                {latest?.maintenance?.retryAt && <p>下次重试 {new Date(latest.maintenance.retryAt).toLocaleString()}</p>}
                 <p>
                   本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
                 </p>
               </details>
             )}
-            {reason && <p>{jobReasons[reason] ?? reason}</p>}
+            {reason && !jobReasons[reason] && <p>{reason}</p>}
             {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
             {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
           </AnchoredPopover>

@@ -23,6 +23,7 @@ import { verifyCandidates, type ExtractionMaterial } from "./admission.js";
 import type { KnowledgeIngestion } from "./ingestion.js";
 import { retainedFragment, sourceRecordPath } from "./ingestion-store.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import { KnowledgeArchive } from "./archive.js";
 import { extractionWindow } from "./extraction.js";
 import { scopeIdentity } from "./maintenance-policy.js";
 import { memoryRef, safeKnowledgeText, scopeMatches, type KnowledgeMemory } from "./memory.js";
@@ -121,16 +122,25 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     const dirty = view.pendingWork();
     for (const name of stage.options) {
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
-      if ((name === "consolidate" && maintenance.hasRows({ stage: name })) || (name === "compile" && wiki.nextBatch()) || dirty.some(({ key }) => !seen.has(key)) || (name === "extract" && ingestion.hasPendingSweep(view))) wakeStage(name);
+      if (name === "consolidate") continue;
+      if ((name === "compile" && wiki.nextBatch()) || dirty.some(({ key }) => !seen.has(key)) || (name === "extract" && ingestion.hasPendingSweep(view))) wakeStage(name);
     }
   };
   const model = registerKnowledgeModel(api, host, lifetime, async () => {
     wakeDirty();
   });
 
-  const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model);
+  const archive = new KnowledgeArchive(catalog, ingestion, api.vault.vaultId);
+  const enabled = () => !lifetime.aborted && !api.vault.files.readOnly && stagePlan("consolidate")?.detail.intent === "enabled";
+  const armArchive = () => {
+    if (!enabled()) return;
+    // A concurrent publication can win. The next authorized check observes its current snapshot.
+    queue = queue.then(() => archive.arm(enabled)).catch(() => undefined);
+  };
+  const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model, archive);
   api.events.subscribe((event) => {
     if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") {
+      armArchive();
       for (const job of running.values()) {
         if (job.planId !== event.payload.id) continue;
         try {
@@ -140,6 +150,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
         }
       }
     }
+    if (event.type === "knowledge.policyChanged") armArchive();
     if (event.type === "vault.fileChanged" || event.type === "knowledge.policyChanged" || (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-use")) wakeDirty();
   });
   const wiki = new WikiCompiler(api, catalog, model);
@@ -186,9 +197,9 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
 
   const execute = async (name: Stage, ctx: KnowledgeRunContext): Promise<KnowledgeRunOutcome | void> => {
     if (!ctx.isCurrent() || knowledgeIsolated(catalog.writer.snapshot())) return "skipped";
-    const manual = ctx.manualInput !== undefined;
+    const manual = ctx.manual === true;
     if (name === "compile") {
-      if (!manual) return wiki.run(wiki.nextBatch() ?? { mode: "incremental" }, ctx);
+      if (ctx.manualInput === undefined) return wiki.run(wiki.nextBatch() ?? { mode: "incremental" }, ctx);
       const fromWiki = contracts["wiki.compile"].input.safeParse(ctx.manualInput);
       if (fromWiki.success) return wiki.run(fromWiki.data, ctx);
       const { scope, sourceIds, budget } = run.input.parse(ctx.manualInput);
@@ -196,7 +207,9 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     }
     const input = ctx.manualInput ? run.input.parse(ctx.manualInput) : ({ stage: name } satisfies JobRequest);
     const operation = maintenanceStage.safeParse(input.stage);
-    if (name === "consolidate" && operation.success && (operation.data !== "consolidate" || maintenance.hasRows(input))) {
+    if (name === "consolidate") {
+      if (!operation.success) return "skipped";
+      if (!manual) await archive.arm(ctx.isCurrent);
       return maintenance.run(operation.data, input, ctx, limits(input.budget));
     }
     let prepared: Map<string, string> | undefined;
@@ -350,7 +363,6 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
       const rejected = verified.rejected;
       const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
       for (const { candidate } of accepted) {
-        if (name !== "extract" && name !== "consolidate") break;
         const sourceRefs = candidate.evidence.map(({ ref }) => ref);
         const sources = sourceRefs.map((ref) => {
           const parts = decodeKnowledgeRef(ref);
@@ -443,8 +455,9 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
             return false;
           }
         };
-        const manualInput = params["manualInput"] ?? (wikiBuild && typeof params["collectionId"] === "string" ? { collectionId: params["collectionId"], mode: "incremental" } : undefined);
-        const runContext: KnowledgeRunContext = { ...occurrence.plan, occurrenceId: occurrence.occurrenceId, signal, isCurrent, wake: () => wakeStage(selected), ...(manualInput !== undefined && { manualInput }) };
+        const manual = occurrence.timing.trigger === "manual";
+        const manualInput = (manual ? params["manualInput"] : undefined) ?? (wikiBuild && typeof params["collectionId"] === "string" ? { collectionId: params["collectionId"], mode: "incremental" } : undefined);
+        const runContext: KnowledgeRunContext = { ...occurrence.plan, occurrenceId: occurrence.occurrenceId, manual, signal, isCurrent, wake: () => wakeStage(selected), ...(manualInput !== undefined && { manualInput }) };
         let outcome: KnowledgeRunOutcome | void;
         try {
           outcome = await execute(selected, runContext);
@@ -452,7 +465,8 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
           if (!signal.aborted) throw error;
           outcome = "skipped";
         }
-        const recorded = readKnowledgeRecord(catalog.writer.snapshot(), resultPath(occurrence.occurrenceId), resultRecord)?.data;
+        const completed = catalog.writer.snapshot();
+        const recorded = selected === "consolidate" ? maintenance.work.result(completed, occurrence.occurrenceId) : readKnowledgeRecord(completed, resultPath(occurrence.occurrenceId), resultRecord)?.data;
         return {
           operationRef: occurrence.operationRef,
           domainRef: { kind: wikiBuild ? "wiki-run" : "knowledge-run", id: occurrence.occurrenceId },
@@ -498,6 +512,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     }
     binding.assertActive();
     scheduler = service;
+    armArchive();
     wakeDirty();
     return async () => {
       if (scheduler === service) scheduler = undefined;
@@ -512,7 +527,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     const snapshot = catalog.writer.snapshot();
     const saved = readKnowledgeRecord(snapshot, resultPath(occurrence.occurrenceId), resultRecord)?.data;
     const processed = maintenance.work.result(snapshot, occurrence.occurrenceId);
-    const input = run.input.safeParse(row.params["manualInput"]);
+    const input = run.input.safeParse(occurrence.timing.trigger === "manual" ? row.params["manualInput"] : undefined);
     const state =
       occurrence.state === "waiting"
         ? "pending"

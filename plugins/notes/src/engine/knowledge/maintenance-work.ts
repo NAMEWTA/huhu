@@ -57,6 +57,12 @@ export class MaintenanceWork {
     return view.entries(usagePrefix + day + "/").reduce((total, path) => total + readKnowledgeRecord(view, path, charge)!.data.tokens, 0);
   }
 
+  async idle(view: KnowledgeSnapshot, occurrence: string, reason: string, dailyLimit: number, current: () => boolean) {
+    const updatedAt = date(this.now());
+    const usage = { maxTokens: 0, dailyLimit, dayTokens: this.dayUsage(view, updatedAt.slice(0, 10)), chargedTokens: 0, calls: 0 };
+    await this.writeResult(view, occurrence, { state: "no-op", updatedAt, maintenance: { attempt: 0, usage, changes: [], reason } }, [], current);
+  }
+
   async claim(view: KnowledgeSnapshot, key: string, occurrence: string, dailyLimit: number, requested: number, current: () => boolean) {
     const prior = readKnowledgeRecord(view, workPath(key), workShape);
     const now = this.now();

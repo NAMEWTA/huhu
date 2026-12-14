@@ -23,6 +23,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { durableWait } from "./fixtures/durable-wait.js";
+import { KnowledgeArchive } from "../src/engine/knowledge/archive.js";
 import { extractionWindow } from "../src/engine/knowledge/extraction.js";
 import { verifyCandidates } from "../src/engine/knowledge/admission.js";
 import { KnowledgeIngestion } from "../src/engine/knowledge/ingestion.js";
@@ -595,6 +596,90 @@ test(
     expect(next.find((source) => source.sourceId === sources[0]!.sourceId)?.checkpoint?.byteOffset).toBe(100);
   },
   durableWait(15_000),
+);
+
+test(
+  "archive counts complete authorized roots across machines, waits for a UTC day and consumes only committed inputs",
+  async () => {
+    const provider = createNativeHistoryConsumerFixture();
+    const f = fixture({
+      async read({ source }, authorize) {
+        expect(await authorize(source)).toBe(true);
+        return {
+          source,
+          state: "exact",
+          cursor: null,
+          omissions: [],
+          fragments: [
+            {
+              eventId: hash(source.sourceId),
+              nativeEventId: source.sourceId,
+              parentEventId: null,
+              byteOffset: 0,
+              role: "user",
+              quote: "Archive statement for " + source.nativeSessionId,
+              at: fixtureTime,
+            },
+          ],
+        };
+      },
+    });
+    let time = now().getTime();
+    const archive = new KnowledgeArchive(f.catalog, f.ingestion, "vault-test", () => time);
+    const ids = [];
+    for (let i = 0; i < 6; i++) {
+      const base = provider.sources[i === 1 ? 1 : 0]!;
+      const target = { ...base, nativeSessionId: i < 2 ? "same-name" : "archive-" + i, sourceId: hash("session-" + i), sourceRevision: hash("revision-" + i) };
+      const item = await f.ingestion.configure(
+        request(),
+        configureInput({
+          registration: { kind: "session", target },
+          expectedRevision: "r0",
+          permissions: grant,
+          admission: i === 5 ? "explicit_only" : "auto",
+          retain: true,
+        }),
+      );
+      ids.push(item.sourceId);
+      await f.ingestion.ingest(request(), { sourceId: item.sourceId, expectedRevision: f.catalog.source(item.sourceId)!.sourceRevision });
+    }
+    await archive.arm(() => true);
+    const view = () => f.catalog.writer.snapshot();
+    const select = (manual = false, sourceIds?: string[]) => archive.select(view(), { stage: "consolidate", sourceIds }, manual, [], request().signal);
+    const extract = async (sourceId: string) => {
+      const snapshot = view();
+      const source = f.catalog.source(sourceId)!;
+      const [material] = f.ingestion.extractMaterial(source, snapshot, request().signal);
+      const part = extractionWindow(snapshot, source, material!, "vault-test", 2000, 2000);
+      if (!part || part.blocked) throw new Error("missing evidence");
+      await f.catalog.writer.commit({ expectedCommitSeq: snapshot.commitSeq, intentKey: randomUUID(), fingerprint: hash(part.key), writes: [part.write([], "empty")] });
+    };
+    for (const id of [...ids.slice(0, 4), ids[5]!]) await extract(id);
+    const start = time;
+    time -= 1000;
+    expect(select()).toMatchObject({ eligible: [], reason: "waiting-time" });
+    time = start + 86_400_000;
+    expect(select()).toMatchObject({ eligible: [], reason: "waiting-sessions" });
+    await extract(ids[4]!);
+    time -= 1;
+    expect(select().eligible).toHaveLength(0);
+    await archive.arm(() => true);
+    time += 1;
+    const [ready] = select().eligible;
+    expect(ready?.sessions).toBe(5);
+    expect(ready?.inputs).toHaveLength(5);
+    const partial = select(true, [ids[0]!]).eligible[0]!;
+    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("partial"), writes: partial.finish(time) });
+    expect(select()).toMatchObject({ eligible: [], reason: "waiting-sessions" });
+    const remaining = select(true).eligible[0]!;
+    expect(remaining.sessions).toBe(5);
+    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("all"), writes: remaining.finish(time) });
+    const reopened = knowledgeFixture(f.root).catalog;
+    const restarted = new KnowledgeArchive(reopened, f.connect(reopened).ingestion, "vault-test", () => time);
+    expect(restarted.select(reopened.writer.snapshot(), { stage: "consolidate" }, true, [], request().signal).eligible).toHaveLength(0);
+    expect(select().reason).toBe("waiting-time");
+  },
+  durableWait(20_000),
 );
 
 test("native tool receipts preserve authorized quotes and report unsafe or omitted content", async () => {

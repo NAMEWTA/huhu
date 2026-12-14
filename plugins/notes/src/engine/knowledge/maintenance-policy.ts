@@ -29,7 +29,7 @@ export function overlaps(a: MemoryRecord, b: MemoryRecord) {
 }
 
 function equivalent(a: MemoryRecord, b: MemoryRecord) {
-  return a.type === b.type && a.validFrom === b.validFrom && a.validTo === b.validTo && memoryFingerprint(a) === memoryFingerprint(b);
+  return a.type === b.type && a.validFrom === b.validFrom && a.validTo === b.validTo && ((!a.fact && !b.fact) || sameFact(a, b)) && memoryFingerprint(a) === memoryFingerprint(b);
 }
 
 export function physicalVersion(view: KnowledgeSnapshot, files: VaultFiles, path: string) {
@@ -58,14 +58,18 @@ export function consolidateRows(batch: readonly MemoryRecord[], all: readonly Me
         changes.push({ kind: "skipped", ref: memoryRef(row), reason: "locked-or-edited" });
         continue;
       }
+      if (primary.status !== row.status || primary.confirmed !== row.confirmed || primary.disputed || row.disputed || primary.replaces !== row.replaces || primary.supersedes !== row.supersedes) {
+        changes.push({ kind: "skipped", ref: memoryRef(row), reason: "separate-review" });
+        continue;
+      }
       const refs = [...new Set([...primary.sourceRefs, ...row.sourceRefs])];
       edits.set(primary.id, { ...primary, sourceRefs: refs });
       edits.set(row.id, { ...row, status: "superseded", core: false });
       changes.push({ kind: "merged", ref: memoryRef(row), reason: "same-statement-and-scope" });
       continue;
     }
-    const peers = active.filter((other) => row.id !== other.id && sameFact(other, row) && overlaps(other, row) && !equivalent(other, row));
-    if (!peers.length || !writable(row)) continue;
+    const peers = active.filter((other) => row.id !== other.id && sameFact(other, row) && overlaps(other, row) && memoryFingerprint(other) !== memoryFingerprint(row));
+    if (!peers.length || row.locked || !writable(row)) continue;
     if (row.status === "candidate") {
       const target = peers.length === 1 ? memoryRef(get(peers[0]!)) : undefined;
       if (row.replaces !== target || row.disputed !== peers.length > 1) {
@@ -144,9 +148,17 @@ export function coreWrites(
       changes.push({ kind: pinned ? "promoted" : "demoted", ref: memoryRef(row), reason: pinned ? "verified-and-reused" : "inactive-expired-or-unused" });
     }
     const pages = [...core.values()].flatMap((row) => {
-      if (row.status !== "active" || row.disputed || (!row.confirmed && (evidence.get(row.id)?.size ?? 0) < 2) || !safeKnowledgeText(row.statement) ||
-          (row.validFrom && row.validFrom > nowIso) || (row.validTo && row.validTo <= nowIso) ||
-          physicalVersion(view, files, row.path) === undefined || (row.sourceRefs.length && !evidence.has(row.id))) return [];
+      if (
+        row.status !== "active" ||
+        row.disputed ||
+        (!row.confirmed && (evidence.get(row.id)?.size ?? 0) < 2) ||
+        !safeKnowledgeText(row.statement) ||
+        (row.validFrom && row.validFrom > nowIso) ||
+        (row.validTo && row.validTo <= nowIso) ||
+        physicalVersion(view, files, row.path) === undefined ||
+        (row.sourceRefs.length && !evidence.has(row.id))
+      )
+        return [];
       return [memoryNavigation({ ...row, core: true }, memoryUse(view, row, now).recentSessions)];
     });
     const navigation = navigationProjection(pages);
