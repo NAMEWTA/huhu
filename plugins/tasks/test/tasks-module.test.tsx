@@ -26,7 +26,6 @@ const fixture = vi.hoisted(() => ({
   readOnly: false,
   flush: vi.fn<() => Promise<void>>(),
   renderMarkdownInput: vi.fn<(id: string) => void>(),
-  preloadTaskEditor: vi.fn(),
   reconnectBody: undefined as (() => void) | undefined,
   tree: undefined as TaskFolderTree | undefined,
   deletions: [] as unknown[],
@@ -150,7 +149,6 @@ vi.mock("@huhu/editor/rich", () => ({
   },
 }));
 vi.mock("../src/ui/compact.js", async (importOriginal) => ({
-  preloadTaskEditor: fixture.preloadTaskEditor,
   TaskDescriptionView: (await importOriginal<typeof import("../src/ui/compact.js")>()).TaskDescriptionView,
   TaskMarkdownView: ({ value }: { value: string }) => <p>{value}</p>,
   TaskMarkdownInput: ({ id, value, onChange, onPort }: { id: string; value: string; onChange(value: string): void; onPort?(port: unknown): void }) => {
@@ -242,20 +240,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-});
-
-test("仅在当前资料库可写且已有任务时预载编辑器，不挂载正文或评论", () => {
-  fixture.tasks = [];
-  render();
-  expect(fixture.preloadTaskEditor).not.toHaveBeenCalled();
-  fixture.readOnly = true;
-  fixture.tasks = [makeTask("first")];
-  render();
-  expect(fixture.preloadTaskEditor).not.toHaveBeenCalled();
-  fixture.readOnly = false;
-  render();
-  expect(fixture.preloadTaskEditor).toHaveBeenCalledTimes(1);
-  expect(fixture.renderMarkdownInput).not.toHaveBeenCalled();
 });
 
 test("首次读取时区失败只显示读取状态与重试，不渲染工作台", () => {
