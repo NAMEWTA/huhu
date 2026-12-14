@@ -157,8 +157,9 @@ export async function openSearch(page: Page, tasks: Task[], save: RecordData) {
   const search = (ordinal: number, id: string, mark?: Mark) => clients.get(query(ordinal).subject)!.search(ordinal, id, mark);
   for (let ordinal = 0; ordinal < 6; ordinal++) {
     const probe: unknown[] = [];
+    const start = performance.now();
     try {
-      await search(ordinal, "probe-" + ordinal, (stage, data) => probe.push({ stage, data }));
+      await search(ordinal, "probe-" + ordinal, (stage, data) => probe.push({ stage, msSinceStart: performance.now() - start, data }));
     } finally {
       save("probe-" + ordinal, probe);
     }
