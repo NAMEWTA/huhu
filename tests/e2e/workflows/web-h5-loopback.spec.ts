@@ -183,7 +183,14 @@ for (const [name, width, height, touch] of [
           await expect(keyField).toBeVisible();
           await expect(keyField).toBeEditable();
         });
-        expect(await web.evaluate(() => ({ width: innerWidth, touch: navigator.maxTouchPoints > 0, native: "huhuHost" in window }))).toEqual({ width, touch, native: false });
+        // A Windows laptop can report a touch screen alongside a primary mouse.
+        const input = await web.evaluate(() => ({
+          width: innerWidth, maxTouchPoints: navigator.maxTouchPoints, native: "huhuHost" in window,
+          coarse: matchMedia("(pointer: coarse)").matches, hover: matchMedia("(hover: hover)").matches,
+        }));
+        evidence.input = input;
+        expect(input).toMatchObject({ width, coarse: touch, hover: !touch, native: false });
+        if (touch) expect(input.maxTouchPoints).toBeGreaterThan(0);
         const key = new URLSearchParams(new URL(access.link).hash.slice(1)).get("key");
         if (!key) throw new Error("缺少合成 Web Key");
         await activate(keyField);

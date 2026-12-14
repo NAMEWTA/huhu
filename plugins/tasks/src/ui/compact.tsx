@@ -4,8 +4,14 @@ import { Suspense, lazy } from "react";
 import type { ReferenceIndex } from "./references.js";
 
 // 紧凑 OK 编辑器（S2c）按需加载：任务模块的首屏不带编辑器闭包
-const View = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownView })));
-const Input = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownInput })));
+const loadEditor = () => import("@huhu/editor/rich");
+const View = lazy(() => loadEditor().then((m) => ({ default: m.CompactMarkdownView })));
+const Input = lazy(() => loadEditor().then((m) => ({ default: m.CompactMarkdownInput })));
+
+export function preloadTaskEditor() {
+  // Keep rendering the list if preloading fails. The editor still owns the actual import.
+  void loadEditor().catch(() => undefined);
+}
 
 interface TaskMarkdownViewProps {
   id: string;

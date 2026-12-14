@@ -31,6 +31,7 @@ import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
 import { longDate } from "./format.js";
 import { t } from "./i18n.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
+import { preloadTaskEditor } from "./compact.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { TaskEditor, type EditorDraft } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
@@ -136,6 +137,10 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const foldersById = useMemo(() => new Map(folders.map((folder) => [folder.id, folder])), [folders]);
   const tasks = data ?? EMPTY_TASKS;
   const writable = vault.data?.readOnly === false;
+  const prepareEditor = paneActive && writable && tasks.length > 0;
+  useEffect(() => {
+    if (prepareEditor) preloadTaskEditor();
+  }, [prepareEditor]);
 
   // 视图状态
   const [page, setPage] = useState<PageKey>("next");
