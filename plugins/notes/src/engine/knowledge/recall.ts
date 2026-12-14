@@ -911,8 +911,11 @@ export class KnowledgeRecall {
 
   context(ctx: CapabilityContext, input: ContextRequest): KnowledgeCapabilityOutput<"knowledge.context.get"> {
     const view = this.catalog.writer.snapshot();
-    const budget = this.budget(ctx, input);
     const { core, pages, hasDocuments, stamp } = this.navigation(ctx, view, input);
+    // An empty result must not certify a purpose the caller lacks for a
+    // named scope. A partial filter can also match a permitted fuller scope.
+    if (input.scope?.scopeId && !hasDocuments && !this.permitted(ctx, input.scope, input.purpose)) throw known();
+    const budget = this.budget(ctx, input);
     const items: KnowledgeCapabilityOutput<"knowledge.context.get">["items"] = [];
     let estimatedTokens = 0;
     for (const page of pages) {
