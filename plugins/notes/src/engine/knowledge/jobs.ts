@@ -137,7 +137,8 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     // A concurrent publication can win. The next authorized check observes its current snapshot.
     queue = queue.then(() => archive.arm(enabled)).catch(() => undefined);
   };
-  const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model, archive);
+  const wiki = new WikiCompiler(api, catalog, model);
+  const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model, archive, wiki.store);
   api.events.subscribe((event) => {
     if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") {
       armArchive();
@@ -153,7 +154,6 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     if (event.type === "knowledge.policyChanged") armArchive();
     if (event.type === "vault.fileChanged" || event.type === "knowledge.policyChanged" || (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-use")) wakeDirty();
   });
-  const wiki = new WikiCompiler(api, catalog, model);
 
   function publishRun(
     name: Stage,

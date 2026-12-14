@@ -6,10 +6,10 @@ import { z } from "zod";
 import { knownAt, utcInterval, validAt } from "./bitemporal.js";
 import type { ForgetPlan, KnowledgeForget } from "./forget.js";
 import { deniesAdmission, knowledgeIsolated, tombstones } from "./tombstones.js";
-import { knowledgeAccessResourceStep, permitsArchive } from "./access.js";
+import { knowledgeAccessResourceStep, localDocumentReader, permitsArchive } from "./access.js";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import type { LexicalFields } from "./lexical.js";
-import { memoryTitle, pruneCoreReferences } from "./core-navigation.js";
+import { memoryNavigation, memoryTitle, pruneCoreReferences } from "./core-navigation.js";
 import { collectionId, documentFields, type DocumentEdit } from "./documents.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -108,8 +108,14 @@ function readMemory(view: KnowledgeSnapshot, data: Metadata, historical = false,
     const { memory } = header.data;
     // An offset is reusable only when the verified page agrees with every
     // projected header field. References always come from the new read.
-    if (stamp && memory.type === row.type && (memory.validFrom ?? null) === row.validFrom && (memory.validTo ?? null) === row.validTo &&
-        memory.condition === row.condition && JSON.stringify(memory.sources) === JSON.stringify(row.sourceRefs)) {
+    if (
+      stamp &&
+      memory.type === row.type &&
+      (memory.validFrom ?? null) === row.validFrom &&
+      (memory.validTo ?? null) === row.validTo &&
+      memory.condition === row.condition &&
+      JSON.stringify(memory.sources) === JSON.stringify(row.sourceRefs)
+    ) {
       lexical?.memory(data.id, contentHash, stamp, text.length - parsed.doc.body.length);
     }
     return {
@@ -125,6 +131,20 @@ function readMemory(view: KnowledgeSnapshot, data: Metadata, historical = false,
     // A missing, replaced or unparseable page is never served from the revision archive.
     return;
   }
+}
+
+export function directoryMemories(catalog: KnowledgeCatalog, view: KnowledgeSnapshot, scope: KnowledgeScope, at: string, edits?: ReadonlyMap<string, MemoryRecord>) {
+  const permitted = localDocumentReader(catalog, view);
+  return view.entries(prefix).flatMap((path) => {
+    const data = readKnowledgeRecord(view, path, metadata)!.data;
+    if (data.status !== "active" || !scopeMatches(data.scope, scope) || !scopeMatches(scope, data.scope) || !catalog.documents.available(data.id) || !permitted(data.id)) return [];
+    const row = edits?.get(data.id) ?? readMemory(view, data);
+    if (!row || row.status !== "active" || row.disputed || (row.validFrom && row.validFrom > at) || (row.validTo && row.validTo <= at) || deniesAdmission(view, row.statement, row.sourceRefs)) return [];
+    const file = view.live(row.path);
+    if (!file || hashKnowledgeBytes(file.bytes) !== data.contentHash) return [];
+    const title = parseFrontmatter(file.bytes.toString("utf8")).data.title;
+    return [memoryNavigation(row, 0, typeof title === "string" ? title : undefined)];
+  });
 }
 
 export class KnowledgeMemory {

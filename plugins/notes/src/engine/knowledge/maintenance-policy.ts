@@ -135,7 +135,7 @@ export function coreWrites(
       core.set(row.id, row);
     }
     const affected = scopeRows.filter((row) => row.core !== core.has(row.id));
-    if (!affected.length) continue;
+    if (!affected.length && mode !== "consolidate") continue;
     const path = root + "/" + collectionId(vaultId, scopeRows[0]!.scope) + "/MEMORY.md";
     const expectedVersion = physicalVersion(view, files, path);
     if (expectedVersion === undefined) {
@@ -162,7 +162,7 @@ export function coreWrites(
       return [memoryNavigation({ ...row, core: true }, memoryUse(view, row, now).recentSessions)];
     });
     const navigation = navigationProjection(pages);
-    writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
+    if ((expectedVersion !== null || pages.length) && view.read(path)?.bytes.toString("utf8") !== navigation.core) writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
   }
   return { changes, writes };
 }

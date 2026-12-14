@@ -4,13 +4,13 @@ import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeCollectionVersion, KnowledgeHa
 import type { HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, versionOf, type OpStep } from "@huhu/vault";
 import { z } from "zod";
-import { knowledgeAccessResourceStep } from "../knowledge/access.js";
+import { knowledgeAccessResourceStep, localDocumentReader } from "../knowledge/access.js";
 import { navigationProjection } from "../knowledge/core-navigation.js";
 import { collectionId, documentResource, type DocumentEdit } from "../knowledge/documents.js";
 import { deniesAdmission } from "../knowledge/tombstones.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "../knowledge/catalog.js";
 import type { LexicalFields } from "../knowledge/lexical.js";
-import { scopeMatches } from "../knowledge/memory.js";
+import { directoryMemories, scopeMatches, type MemoryRecord } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
 import { PAGE_TYPES, WIKI_STAGE_VERSION, evidenceRef, wikiCategories, wikiExtraction, wikiFact, wikiQuestion, type WikiFact, type WikiQuestion } from "./pipeline.js";
@@ -147,7 +147,10 @@ export function readWikiRevision(view: KnowledgeSnapshot, id: string, revision: 
   if (incoming === undefined) return;
   const extract = ([start, end]: [number, number]) => incoming.slice(start, end).replace(/\\(.)/gu, "$1");
   return wikiPage.parse({
-    ...meta, retained, generated, title: lexical?.title(id, stored.renderedHash) ?? parseFrontmatter(retained).data.title,
+    ...meta,
+    retained,
+    generated,
+    title: lexical?.title(id, stored.renderedHash) ?? parseFrontmatter(retained).data.title,
     facts: facts.map(({ span, ...item }) => ({ ...item, statement: extract(span) })),
     questions: questions.map(({ span, ...item }) => ({ ...item, question: extract(span) })),
     ...(override && { override: { base: view.read(base + ".base.md")?.bytes.toString("utf8"), local: generated, generated: incoming } }),
@@ -167,9 +170,11 @@ export function pageId(collection: string, key: string) {
   return "wiki-" + hashKnowledgeBytes(JSON.stringify([collection, key])).slice(0, 40);
 }
 
-function navigation(pages: Pick<WikiPage, "id" | "category" | "path" | "title">[]) {
-  const { index, links } = navigationProjection(pages);
-  return { links, generated: index };
+function navigation(pages: Pick<WikiPage, "id" | "category" | "path" | "title">[], memories: ReturnType<typeof directoryMemories>) {
+  const { index, links } = navigationProjection([...pages, ...memories]);
+  // The build owns Wiki IDs only. The document policy checks every Markdown link.
+  const built = new Set(pages.map(({ id }) => id));
+  return { links: links.filter((id) => built.has(id)), generated: index };
 }
 
 export class WikiStore {
@@ -363,7 +368,8 @@ export class WikiStore {
           facts: entries,
           questions: related,
           links: [],
-          generated: `## Current picture\n\n${currentPicture(examples).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
+          generated:
+            `## Current picture\n\n${currentPicture(examples).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
         });
       }
     }
@@ -383,7 +389,7 @@ export class WikiStore {
         category: "index",
         facts: [],
         questions: [],
-        ...navigation(entries),
+        ...navigation(entries, directoryMemories(this.catalog, view, scope, new Date().toISOString())),
       },
     ];
     return [...guides.filter(({ key }) => !deleted(key)), ...result];
@@ -488,6 +494,60 @@ export class WikiStore {
     return wikiPageSteps(view, page);
   }
 
+  /** Prepare a directory revision without compiling topics or touching authored blocks. */
+  archiveDirectory(view: KnowledgeSnapshot, root: string, scope: KnowledgeScope, edits: ReadonlyMap<string, MemoryRecord>, at: string) {
+    const collectionId = this.collectionId(scope);
+    const id = pageId(collectionId, "index");
+    const build = this.build(view, collectionId);
+    const prior = this.page(view, id);
+    const resource = documentResource(view, id);
+    if (prior?.override || (resource && !prior) || (!prior && build)) return [];
+    const permitted = localDocumentReader(this.catalog, view);
+    const pages = (build?.pageIds ?? []).flatMap((pageId) => {
+      if (pageId === id) return [];
+      const page = this.page(view, pageId);
+      return page && page.category !== "schema" && page.category !== "usage" && permitted(page.id) ? [page] : [];
+    });
+    const memories = directoryMemories(this.catalog, view, scope, at, edits);
+    if (!prior && !memories.length) return [];
+    const links = navigation(pages, memories);
+    if (prior && prior.generated === links.generated) return [];
+    const folder = path.join(root, collectionId);
+    if (!prior && this.api.vault.files.exists(path.join(folder, "_index.md"))) return [];
+    const collection = build?.collection ?? prior?.collection ?? { collectionId, corpusEpoch: 0, membershipRulesRevision: 0 };
+    const deletionEpoch = view.publication?.deletionEpoch ?? 0;
+    const next = this.prepare(
+      { key: "index", category: "index", title: prior?.title ?? (scope.projectId ? scope.projectId + " Wiki" : "Wiki 首页"), facts: [], questions: [], ...links },
+      folder,
+      collection,
+      scope,
+      { generatedAt: at, inputManifestHash: prior?.inputManifestHash ?? hashKnowledgeBytes(links.generated), coverage: prior?.coverage ?? { state: "unknown", reason: "no_manifest", gaps: [] } },
+      prior,
+      { bindings: resource?.wiki?.sources ?? [], deletionEpoch },
+      "核对已发布页面与记忆",
+      view,
+    );
+    if (prior && next.version !== versionOf(Buffer.from(prior.retained))) throw errors.versionConflict(prior.revision);
+    const { page } = next;
+    return [
+      ...next.steps,
+      ...wikiPageSteps(view, page),
+      knowledgeAccessResourceStep(
+        {
+          id,
+          path: page.path,
+          scope,
+          revision: page.revision,
+          contentHash: page.renderedHash,
+          state: "admitted",
+          purposes: resource?.purposes ?? ["recall", "evidence", "export"],
+          wiki: resource?.wiki ?? { deletionEpoch, sources: [], editable: true },
+        },
+        view,
+      ),
+    ];
+  }
+
   private pruneIndex(view: KnowledgeSnapshot, build: WikiPublication, indexId: string, removed: string) {
     const index = this.page(view, indexId);
     if (!index || index.override) return;
@@ -502,7 +562,7 @@ export class WikiStore {
       remaining.push(page);
     }
     const next = this.prepare(
-      { ...index, ...navigation(remaining) },
+      { ...index, ...navigation(remaining, directoryMemories(this.catalog, view, build.scope, new Date().toISOString())) },
       path.dirname(index.path),
       build.collection,
       build.scope,
@@ -513,11 +573,7 @@ export class WikiStore {
       view,
     );
     if (next.version !== versionOf(Buffer.from(index.retained))) return;
-    return [
-      ...next.steps,
-      ...wikiPageSteps(view, next.page),
-      knowledgeAccessResourceStep({ ...resource, revision: next.page.revision, contentHash: next.page.renderedHash }, view),
-    ];
+    return [...next.steps, ...wikiPageSteps(view, next.page), knowledgeAccessResourceStep({ ...resource, revision: next.page.revision, contentHash: next.page.renderedHash }, view)];
   }
 
   private async publishEdit(edit: DocumentEdit) {
@@ -535,10 +591,12 @@ export class WikiStore {
       for (const { id, scope } of resource.wiki!.sources) {
         const source = this.sourceAvailable(view, id, scope);
         if (
-          !source || source.locator.kind !== "vault" ||
+          !source ||
+          source.locator.kind !== "vault" ||
           view.live(this.currentPaths().get(id) ?? source.locator.path)?.sha256 !== source.admittedHash ||
           old.facts.some((fact) => fact.evidence.some((edge) => edge.sourceId === id && edge.sourceRevision !== source.sourceRevision))
-        ) throw errors.versionConflict(old.revision);
+        )
+          throw errors.versionConflict(old.revision);
       }
     };
     if (text !== null) {
@@ -549,16 +607,26 @@ export class WikiStore {
       fence();
       if (blocks.generated !== old.generated || old.override) {
         // Leave the draft outside the publication. The compiler preserves the three versions for review.
-        if (expectedVersion !== undefined) await this.api.vault.files.write(path, Buffer.from(text), { expectedVersion, beforeCommit: () => {
-          edit.beforeCommit?.();
-          fence();
-        } });
+        if (expectedVersion !== undefined)
+          await this.api.vault.files.write(path, Buffer.from(text), {
+            expectedVersion,
+            beforeCommit: () => {
+              edit.beforeCommit?.();
+              fence();
+            },
+          });
         return;
       }
       const at = new Date().toISOString();
       const page = wikiPage.parse({
-        ...old, path, revision, title: parsed.data.title, retained: text, renderedHash: contentHash,
-        authoredScope: resource.wiki.sources, authoredEpoch: resource.wiki.deletionEpoch,
+        ...old,
+        path,
+        revision,
+        title: parsed.data.title,
+        retained: text,
+        renderedHash: contentHash,
+        authoredScope: resource.wiki.sources,
+        authoredEpoch: resource.wiki.deletionEpoch,
         history: [...old.history, { at, revision, reason: old.path === path ? "人工编辑" : "页面更名" }].slice(-30),
       });
       writes.push(...wikiPageSteps(view, page));
@@ -578,20 +646,38 @@ export class WikiStore {
           // Keep a concurrent index draft intact and out of circulation until the next compilation.
           else retired.add(indexId);
         }
-        writes.push(knowledgeRecordStep(rel, {
-          ...build,
-          inputFingerprint: fingerprint,
-          pageIds: build.pageIds.filter((id) => !retired.has(id)),
-          checks: build.checks.filter(({ pageId }) => !retired.has(pageId)),
-        }, publication.version));
+        writes.push(
+          knowledgeRecordStep(
+            rel,
+            {
+              ...build,
+              inputFingerprint: fingerprint,
+              pageIds: build.pageIds.filter((id) => !retired.has(id)),
+              checks: build.checks.filter(({ pageId }) => !retired.has(pageId)),
+            },
+            publication.version,
+          ),
+        );
       }
     }
-    writes.push(knowledgeAccessResourceStep({
-      ...resource, path, revision,
-      ...(contentHash === null ? { state: "withdrawn" as const, purposes: [] } : { contentHash }),
-    }, view));
+    writes.push(
+      knowledgeAccessResourceStep(
+        {
+          ...resource,
+          path,
+          revision,
+          ...(contentHash === null ? { state: "withdrawn" as const, purposes: [] } : { contentHash }),
+        },
+        view,
+      ),
+    );
     await this.catalog.writer.commit({
-      expectedCommitSeq: view.commitSeq, intentKey: "wiki-edit:" + fingerprint, fingerprint, writes, removes, fence,
+      expectedCommitSeq: view.commitSeq,
+      intentKey: "wiki-edit:" + fingerprint,
+      fingerprint,
+      writes,
+      removes,
+      fence,
       ...(edit.beforeCommit && { authorizeEdit: edit.beforeCommit }),
       observed: expectedVersion !== undefined ? [] : [{ path, contentHash }, ...(old.path === path ? [] : [{ path: old.path, contentHash: null }])],
     });

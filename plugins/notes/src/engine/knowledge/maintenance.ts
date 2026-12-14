@@ -2,6 +2,7 @@ import type { KnowledgeRunContext, KnowledgeRunOutcome } from "./run-context.js"
 import { HuhuError, KnowledgeCandidateBatch, KnowledgeRef, errors, type KnowledgeCapabilityInput } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
+import type { WikiStore } from "../wiki/store.js";
 import type { ArchiveBatch, KnowledgeArchive } from "./archive.js";
 import { verifyCandidates } from "./admission.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
@@ -67,6 +68,7 @@ export class KnowledgeMaintenance {
     private readonly memory: () => KnowledgeMemory,
     private readonly model: ModelPort,
     private readonly archive: KnowledgeArchive,
+    private readonly store: WikiStore,
     private readonly now = Date.now,
   ) {
     this.work = new MaintenanceWork(catalog.writer, now);
@@ -101,7 +103,7 @@ export class KnowledgeMaintenance {
     const now = this.now();
     const at = new Date(now).toISOString();
     const configured = this.model.maintenanceLimits();
-    const size = input.batchSize ?? configured.batch;
+    const size = Math.min(input.batchSize ?? configured.batch, configured.batch);
     const sources = new Map(this.catalog.sources(view).map((row) => [row.sourceId, [row.sourceGeneration, row.sourceRevision, row.admittedHash]]));
     const inputRows = new Map(
       rows.map((row) => {
@@ -199,12 +201,13 @@ export class KnowledgeMaintenance {
         if (fragments.length) evidenceAvailable.add(row.id);
         if (fragments.length === row.sourceRefs.length) evidenceByRow.set(row.id, new Set(fragments.flatMap((fragment) => fragment.rootEvidenceIds)));
         for (const fragment of fragments) {
-          if (archive && !archive.material(row)) continue;
+          if (archive && (!archive.material(row, fragment.ref) || (input.sourceIds && !input.sourceIds.includes(fragment.source.sourceId)))) continue;
           if (!fragment.source.permissions.model || !fragment.source.permissions.extract || available.some(({ ref }) => fragment.ref === ref)) continue;
           available.push(fragment);
         }
       }
-      const consolidated = stage === "consolidate" ? consolidateRows(batch, rows, allowsWrite) : { edits: new Map<string, MemoryRecord>(), changes: [] };
+      const verifiedWrite = (row: MemoryRecord) => evidenceByRow.has(row.id) && allowsWrite(row);
+      const consolidated = stage === "consolidate" ? consolidateRows(batch, rows, verifiedWrite) : { edits: new Map<string, MemoryRecord>(), changes: [] };
       const edits = consolidated.edits;
       changes.push(...consolidated.changes);
       if (stage === "consolidate" || stage === "reflect") {
@@ -217,7 +220,7 @@ export class KnowledgeMaintenance {
       const writes: ReturnType<KnowledgeMemory["maintenanceWrites"]> = [];
       const staged: string[] = [];
       const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
-      const size = input.batchSize ?? configured.batch;
+      const size = Math.min(input.batchSize ?? configured.batch, configured.batch);
       if (stage === "consolidate" || stage === "reflect")
         for (let offset = 0; offset < available.length; offset += size) {
           const material = available.slice(offset, offset + size);
@@ -326,15 +329,20 @@ export class KnowledgeMaintenance {
             usage.chargedTokens = 0;
           }
         }
-      if (drafts.length) writes.push(...this.memory().stageCandidates(ready, drafts));
-      if (stage !== "reflect" && roots.wiki) {
+      const published = new Map<string, Pick<MemoryRecord, "id" | "revision">>();
+      if (drafts.length) writes.push(...this.memory().stageCandidates(ready, drafts, (row) => published.set(row.id, row)));
+      if (archive && roots.wiki) writes.push(...this.store.archiveDirectory(ready, roots.wiki, archive.scope, edits, new Date(this.now()).toISOString()));
+      if (stage !== "reflect" && roots.wiki && !(archive && input.sourceIds?.length)) {
         const core = coreWrites(ready, this.api.vault.files, roots.wiki, this.api.vault.vaultId, batch, rows, evidenceByRow, edits, this.now(), stage);
         writes.push(...core.writes);
         changes.push(...core.changes);
       }
       writes.push(...this.memory().maintenanceWrites(ready, [...edits.values()]));
       const state = writes.length ? "committed" : "no-op";
-      if (archive) writes.push(...archive.finish(this.now()));
+      if (archive) {
+        for (const { id } of edits.values()) published.set(id, { id, revision: `r${ready.commitSeq + 1}` });
+        writes.push(...archive.finish(this.now(), published, writes.length > 0));
+      }
       const removes = rows.filter((row) => row.status === "active" && edits.has(row.id) && edits.get(row.id)!.status !== "active").map(({ path }) => path);
       const result = await this.work.settle(
         lease,

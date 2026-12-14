@@ -19,6 +19,7 @@ const prefix = KNOWLEDGE_DIR + "/jobs/archive/";
 const folder = (scope: KnowledgeScope) => prefix + maintenanceFingerprint(scopeIdentity(scope)) + "/";
 const progressPath = (scope: KnowledgeScope) => folder(scope) + "clock.json";
 const consumedPath = (scope: KnowledgeScope, key: string) => folder(scope) + "consumed/" + key + ".json";
+const reviewedPath = (scope: KnowledgeScope, row: Pick<MemoryRecord, "id" | "revision">) => folder(scope) + "reviewed/" + maintenanceFingerprint([row.id, row.revision]) + ".json";
 const iso = (now: number) => new Date(now).toISOString();
 const day = 86_400_000;
 
@@ -130,16 +131,23 @@ export class KnowledgeArchive {
       }
       const scopeRows = rows.filter((row) => sameScope(row.scope, scope));
       if (!pending.length && !scopeRows.length) continue;
-      const refs = new Set(pending.flatMap(({ receipt }) => receipt.candidates));
+      const fresh = new Set(scopeRows.filter((row) => !view.read(reviewedPath(scope, row))).map((row) => row.id));
+      const refs = new Set(pending.filter(({ receipt }) => receipt.candidates.length).map(({ receipt }) => receipt.ref));
       eligible.push({
         scope,
         sessions,
         rows: scopeRows,
-        material: (row: MemoryRecord) => !pending.length || (refs.size > 0 && pending.some(({ receipt }) => receipt.candidates.length && row.sourceRefs.includes(receipt.ref))),
+        material: (row: MemoryRecord, ref: ExtractionReceipt["ref"]) => (pending.length ? refs.has(ref) : fresh.has(row.id)),
         inputs: pending.map(({ key, receipt }) => [key, receipt.fingerprint]),
-        finish: (now: number) => {
+        finish: (now: number, published: ReadonlyMap<string, Pick<MemoryRecord, "id" | "revision">>, changed: boolean) => {
           const consumed = pending.map(({ key, receipt }) => knowledgeRecordStep(consumedPath(scope, key), { fingerprint: receipt.fingerprint }, null));
-          if (!input.sourceIds?.length) consumed.push(knowledgeRecordStep(path, { ...prior?.data, completed: iso(now) }, prior?.version ?? null));
+          const revisions = new Map<string, Pick<MemoryRecord, "id" | "revision">>(scopeRows.map((row) => [row.id, row]));
+          for (const [id, row] of published) revisions.set(id, row);
+          for (const row of revisions.values()) {
+            const file = reviewedPath(scope, row);
+            if (!view.read(file)) consumed.push(knowledgeRecordStep(file, { fingerprint: maintenanceFingerprint(row.revision) }, null));
+          }
+          if (!input.sourceIds?.length && (changed || consumed.length)) consumed.push(knowledgeRecordStep(path, { ...prior?.data, completed: iso(now) }, prior?.version ?? null));
           return consumed;
         },
       });

@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { expect, test } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
+import { collectionId } from "../src/engine/knowledge/documents.js";
 import { durableWait } from "./fixtures/durable-wait.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 
@@ -125,6 +126,14 @@ test(
             changes: [expect.objectContaining({ kind: "replacement" })],
           },
         });
+      const directory = path.join(vaultPath, "Wiki", collectionId(engine.vault.id, scope), "_index.md");
+      const navigation = readFileSync(directory, "utf8");
+      expect(navigation).toContain("/memories/" + initial.id + ".md|");
+      expect(navigation).not.toContain(second.id);
+      const repeatRun = await start({ stage: "consolidate", scope });
+      await expect.poll(() => call("knowledge.jobs.read", { jobId: repeatRun }), schedulerPoll).toMatchObject({ state: "no-op", maintenance: { usage: { calls: 0 } } });
+      expect(calls).toEqual(["extract", "extract", "reflect", "reflect"]);
+      expect(readFileSync(directory, "utf8")).toBe(navigation);
       const { hits } = await call("knowledge.search", { view: "memory", query: "Atlas", scope, reviewOnly: true });
       const candidate = hits.find(({ id }) => id === second.id)!;
       expect(candidate.trust).toMatchObject({ status: "candidate", independentRoots: 1 });

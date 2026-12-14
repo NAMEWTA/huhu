@@ -669,11 +669,11 @@ test(
     expect(ready?.sessions).toBe(5);
     expect(ready?.inputs).toHaveLength(5);
     const partial = select(true, [ids[0]!]).eligible[0]!;
-    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("partial"), writes: partial.finish(time) });
+    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("partial"), writes: partial.finish(time, new Map(), false) });
     expect(select()).toMatchObject({ eligible: [], reason: "waiting-sessions" });
     const remaining = select(true).eligible[0]!;
     expect(remaining.sessions).toBe(5);
-    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("all"), writes: remaining.finish(time) });
+    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("all"), writes: remaining.finish(time, new Map(), false) });
     const reopened = knowledgeFixture(f.root).catalog;
     const restarted = new KnowledgeArchive(reopened, f.connect(reopened).ingestion, "vault-test", () => time);
     expect(restarted.select(reopened.writer.snapshot(), { stage: "consolidate" }, true, [], request().signal).eligible).toHaveLength(0);

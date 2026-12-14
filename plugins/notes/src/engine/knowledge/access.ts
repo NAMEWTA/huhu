@@ -33,6 +33,17 @@ export function permitsArchive(ctx: CapabilityContext, catalog: KnowledgeCatalog
   return permits(resource, "recall", (scope) => owner || gate?.allowScope(scope, "recall") === true, owner, bytes);
 }
 
+/** Local Markdown may reference only currently readable documents, including their transitive sources. */
+export function localDocumentReader(catalog: KnowledgeCatalog, view: KnowledgeSnapshot) {
+  const resources = view.entries(RESOURCE_PREFIX).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
+  const byId = new Map(resources.map((row) => [row.id, row]));
+  const permits = documentPolicy(view, resources, new Map(catalog.sources(view).map((source) => [source.sourceId, source])));
+  return (id: string) => {
+    const resource = byId.get(id);
+    return !!resource && permits(resource, "recall", () => true, true);
+  };
+}
+
 export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter, notesEnabled: boolean): KnowledgeAccessState {
   const view = writer.snapshot();
   const pending: KnowledgePathRule[] = writer.pendingPaths().map((path) => ({ path, scope: {}, purposes: [], state: "pending" }));
@@ -62,9 +73,7 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
   const asRule = (r: AccessResource, relative = r.path): KnowledgePathRule => {
     const deleted = forgotten.some(({ entities, paths, deletionEpoch }) => (entities.includes(r.id) || paths.includes(relative)) && (!r.wiki || r.wiki.deletionEpoch < deletionEpoch));
     const live = !isolated && !deleted && relative === r.path;
-    const memory = r.id.startsWith("mem-")
-      ? readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/memory/" + r.id + ".json", memoryState)?.data
-      : undefined;
+    const memory = r.id.startsWith("mem-") ? readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/memory/" + r.id + ".json", memoryState)?.data : undefined;
     return {
       path: relative,
       id: r.id,
@@ -84,21 +93,23 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
         }
       },
       permits: (purpose, allowScope, owner) => permits(r, purpose, allowScope, owner),
-      ...(live && r.wiki?.editable && {
-        confirmsDraft: (version: string) => {
-          const file = view.live(relative);
-          if (file?.version !== version || file.sha256 === r.contentHash) return false;
-          const accepted = view.read(`${KNOWLEDGE_DIR}/wiki/revisions/${r.id}/${r.revision}.md`);
-          return !!accepted && hashKnowledgeBytes(accepted.bytes) === r.contentHash && permits(r, "recall", () => true, true, accepted.bytes);
-        },
-      }),
+      ...(live &&
+        r.wiki?.editable && {
+          confirmsDraft: (version: string) => {
+            const file = view.live(relative);
+            if (file?.version !== version || file.sha256 === r.contentHash) return false;
+            const accepted = view.read(`${KNOWLEDGE_DIR}/wiki/revisions/${r.id}/${r.revision}.md`);
+            return !!accepted && hashKnowledgeBytes(accepted.bytes) === r.contentHash && permits(r, "recall", () => true, true, accepted.bytes);
+          },
+        }),
       state: notesEnabled && live && (!r.id.startsWith("mem-") || memory) ? r.state : "withdrawn",
-      current: memory?.status === "candidate" || memory?.status === "superseded"
-        ? () => {
-            const revision = view.read(KNOWLEDGE_DIR + "/records/memory-versions/" + r.id + "/" + r.revision + ".md");
-            return !files.exists(relative) && !!revision && hashKnowledgeBytes(revision.bytes) === r.contentHash;
-          }
-        : verified(relative, r.contentHash),
+      current:
+        memory?.status === "candidate" || memory?.status === "superseded"
+          ? () => {
+              const revision = view.read(KNOWLEDGE_DIR + "/records/memory-versions/" + r.id + "/" + r.revision + ".md");
+              return !files.exists(relative) && !!revision && hashKnowledgeBytes(revision.bytes) === r.contentHash;
+            }
+          : verified(relative, r.contentHash),
       ...((r.wiki?.editable || (memory?.status === "active" && memory.confirmed && !memory.locked)) && { ownerEditable: true }),
     };
   };
