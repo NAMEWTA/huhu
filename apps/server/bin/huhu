@@ -5,7 +5,6 @@ export HUHU_SERVER_RUNTIME=1
 export HUHU_ENGINE_ENTRY="$prefix/lib/engine.mjs"
 export HUHU_WEB_ASSETS_DIR="$prefix/web"
 export HUHU_BUNDLED_SKILLS_DIR="$prefix/skills"
-export HUHU_KNOWLEDGE_VECTOR_RESOURCES="$prefix"
 export HUHU_CODEX_DISPATCH_HELPER="$prefix/lib/codex-dispatch-helper.cjs"
 export HUHU_EXAMPLES_DIR="$prefix/examples/plugins"
 export HUHU_NODE_BIN="$prefix/bin/node"

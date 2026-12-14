@@ -39,5 +39,5 @@ export { WebSessions, type WebSessionGeneration, type WebSessionPolicy, type Web
 export { TransferHandles, type AuthorizedDownload, type AuthorizedUpload, type StagedUpload } from "./server/transfer-handles.js";
 export { createTransferHttpHandler, type TransferHttpOptions } from "./server/transfer-http.js";
 export * from "./knowledge-access.js";
-export { modelEndpoint, postModelJson, type ModelOperation, type ModelTransportResult } from "./model-transport.js";
+export { modelEndpoint, postModelJson, type ModelTransportResult } from "./model-transport.js";
 export { AutomationCheckpoints, automationIntentId } from "./automation-checkpoints.js";

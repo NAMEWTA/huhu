@@ -29,8 +29,6 @@ import {
   KnowledgeDescribeInput,
   KnowledgeDescribeOutput,
   KnowledgeFreshness,
-  KnowledgeIndexRun,
-  KnowledgeIndexStatus,
   KnowledgeQueryLimit,
   KnowledgeReadInput,
   KnowledgeReadOutput,
@@ -352,11 +350,6 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     output: z.union([occurrenceReceipt, operationReceipt.omit({ state: true }).extend({ state: z.literal("blocked"), reason: jobBlocked })]),
   },
   "knowledge.jobs.cancel": { input: z.strictObject({ jobId: z.uuid() }), output: operationReceipt },
-  "knowledge.index.status": { input: z.strictObject({ scope }), output: KnowledgeIndexStatus },
-  "knowledge.index.rebuild": {
-    input: z.union([z.strictObject({ scope, targetSpace: z.string().min(1).optional(), budget }), z.strictObject({ cancelOperationId: z.string().min(1) })]),
-    output: KnowledgeIndexRun,
-  },
   ...knowledgeSkillContracts,
   "knowledge.policy.read": { input: z.strictObject({ subject: z.string().min(1).optional(), scope }), output: KnowledgePolicy },
   "knowledge.policy.update": {

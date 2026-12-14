@@ -10,10 +10,8 @@ const purpose = "model-key";
 const modelName = z.string().trim().min(1).max(200);
 const configuration = z.strictObject({
   enabled: z.boolean(),
-  endpoint: z.string().refine((value) => modelEndpoint(value, "chat/completions") === value),
+  endpoint: z.string().refine((value) => modelEndpoint(value) === value),
   model: modelName,
-  embeddingModel: modelName.optional(),
-  embeddingDimensions: z.int().min(1).max(8192).optional(),
   maintenanceDailyTokens: z.int().min(100).max(1_000_000).optional(),
   maintenanceBatchSize: z.int().min(1).max(24).optional(),
 });
@@ -83,11 +81,10 @@ export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | 
       const { expectedRevision, key, ...raw } = input;
       const existing = current();
       if ((existing?.revision ?? null) !== expectedRevision) throw errors.versionConflict(existing?.revision ?? "");
-      const endpoint = modelEndpoint(raw.endpoint, "chat/completions");
+      const endpoint = modelEndpoint(raw.endpoint);
       if (!endpoint) throw errors.invalidInput("请输入 HTTPS 或无密钥的真实回环 HTTP 地址");
-      if (Boolean(raw.embeddingModel) !== Boolean(raw.embeddingDimensions)) throw errors.invalidInput("嵌入模型和维度须同时设置");
       if (!endpoint.startsWith("https:") && key.action === "replace") throw errors.invalidInput("回环 HTTP 不发送 API 密钥");
-      if (key.action === "replace" && [endpoint, input.model, input.embeddingModel ?? ""].some((text) => text.includes(key.value))) {
+      if (key.action === "replace" && [endpoint, input.model].some((text) => text.includes(key.value))) {
         throw errors.invalidInput("公开设置不能包含密钥");
       }
       if (key.action === "keep" && existing?.configured.length && existing.definition.endpoint !== endpoint) {
@@ -124,11 +121,6 @@ export function registerKnowledgeModel(api: HuhuApi, host: KnowledgeModelHost | 
     maintenanceLimits: () => {
       const definition = current()?.definition;
       return { daily: definition?.maintenanceDailyTokens ?? 48_000, batch: definition?.maintenanceBatchSize ?? 6 };
-    },
-    embeddingConfig: () => {
-      const entry = current();
-      const definition = entry?.definition;
-      return entry && definition?.embeddingModel && definition.embeddingDimensions && configured() ? { model: definition.embeddingModel, dimensions: definition.embeddingDimensions, revision: entry.revision } : undefined;
     },
     async run<T>(limits: KnowledgeModelBudget, signal: AbortSignal, operation: (model: KnowledgeModel) => Promise<T>): Promise<T> {
       const entry = current();

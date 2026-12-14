@@ -31,11 +31,15 @@
 
 ## 知识读取
 
-1. 从当前能力目录确认权限，调用 `knowledge.describe` 核对范围、覆盖和可用视图，再用 `knowledge.context.get` 取有限核心上下文。
-2. 按问题调用 `knowledge.search`，用命中的准确引用和修订调用 `knowledge.read`。关键结论继续读取 `sourceRefs` 中的证据。
-3. 回答附引用、证据日期和已知冲突。过期、缺源或 partial 时说明缺口，并在原文获准时核读原文。只有用户明确要求保存或具备后台准入授权时才调用写入能力。
-4. 增强客户端在每次模型请求前，发送 `snapshotId`、`policyEpoch`、`deletionEpoch` 给 `knowledge.context.check`。校验失败、过期、断线、重连或切换主体时，清空旧快照、派生工具历史与摘要。重取并检查新快照后再组装模型请求。
-5. 只通过 CLI 或授权的 MCP 接入。受控任务使用该任务被委派的工具。在途请求和已到达外部的副本由客户端负责管理。
+先用能力目录确认工具已开放，再确认知识范围与用途授权。调用 `knowledge.describe` 核实 `contractVersion=2`、视图和覆盖。缺工具、版本不符或无权访问时报告缺口，停止读取。普通 CLI 与 MCP 逐次核验当前权限，关闭 MCP 后 CLI 仍可调用。
+
+- “找项目 A 的原笔记”属于明确的文件请求，可用已授权的 `vault.search` 或 `knowledge.search` 的 `view=raw`，按返回的引用读取。
+- “项目 A 采用什么方案”先用 `knowledge.context.get` 取短导航，再用 `knowledge.search` 的 `view=auto, limit=5` 联查 Wiki 和有效记忆。按命中 `ref` 用 `knowledge.read` 补读所需小节。每个问题自动补读 0–5 页，跳过已注入的相同修订，按剩余预算缩减，不能翻页凑数。显式浏览可继续翻页。
+- 回答注明修订引用、日期、冲突和过期或覆盖缺口。仅当用户明确要求核对原句，才对获准的证据引用另调 `knowledge.read`。只读流程不调用 `knowledge.cite`。登记使用须单独获写权且实际使用命中。
+
+增强客户端在每次模型请求前，发送 `snapshotId`、`policyEpoch`、`deletionEpoch` 给 `knowledge.context.check`。校验失败、过期、断线、重连或切换主体时，清空旧快照、派生工具历史与摘要。重取并检查新快照后再组装模型请求。
+
+只通过 CLI 或授权的 MCP 接入。受控任务使用该任务被委派的工具。在途请求和已到达外部的副本由客户端负责管理。
 
 ## HomeCLI 工作台
 

@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
+import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 test("M05 桌面按原句读取已脱敏证据并在撤回用途后拒绝旧引用", async () => {
+  test.setTimeout(120_000);
   const desktop = await openApp();
   const { page } = desktop;
   try {
@@ -14,7 +16,7 @@ test("M05 桌面按原句读取已脱敏证据并在撤回用途后拒绝旧引�
       {
         expectedRevision: "r0",
         registration: { kind: "external", producerId: "desktop-e2e", externalId: "meeting" },
-        permissions: { evidence: true, recall: true },
+        permissions: { evidence: true, recall: true, extract: true, model: true },
         retain: true,
       },
       "m05-register-fixture",
@@ -50,6 +52,36 @@ test("M05 桌面按原句读取已脱敏证据并在撤回用途后拒绝旧引�
     const evidence = await call<KnowledgeCapabilityOutput<"knowledge.read">>(page, "knowledge.read", { ref: quote.ref });
     expect(evidence).toMatchObject({ content: quote.text, rootEvidenceIds: [expect.any(String)] });
     expect(JSON.stringify([ingest, found, session, evidence])).not.toContain(secret);
+
+    const provider = await wikiModel(({ material }) => ({
+      candidates: [
+        { type: "fact", statement: "项目采用 Qt6。", subject: "项目", attribute: "框架", uncertainty: "low", evidence: [{ ref: material?.[0]?.ref, quote: "项目采用 Qt6。" }] },
+        { type: "fact", statement: "项目采用 Qt7。", subject: "项目", attribute: "框架", uncertainty: "low", evidence: [{ ref: material?.[0]?.ref, quote: "项目采用 Qt7。" }] },
+      ],
+    }));
+    try {
+      await call(page, "knowledge.model.configure", { enabled: true, endpoint: provider.endpoint, model: "ingest-fixture", expectedRevision: null });
+      const extract = async (intent: string, expected: string) => {
+        const job = await call<{ runId: string }>(page, "knowledge.jobs.run", { stage: "extract", sourceIds: [registered.sourceId] }, intent);
+        await expect.poll(async () => (await call<{ state: string }>(page, "knowledge.jobs.read", { jobId: job.runId })).state, { timeout: 30_000 }).toBe(expected);
+      };
+      const review = () => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "memory", query: "*", reviewOnly: true });
+      await extract("m05-review-once", "committed");
+      expect(provider.calls).toHaveLength(1);
+      expect(provider.calls[0]?.material).toEqual([{ ref: quote.ref, text: quote.text }]);
+      expect(JSON.stringify(provider.calls)).not.toContain(secret);
+      const pending = await review();
+      expect(pending.hits).toHaveLength(1);
+      const candidate = pending.hits[0]!;
+      expect(candidate.sourceRefs).toEqual([quote.ref]);
+      expect(await call(page, "knowledge.read", { ref: candidate.ref })).toMatchObject({ content: "项目采用 Qt6。" });
+      await call(page, "memory.review", { ref: candidate.ref, expectedRevision: candidate.revision, action: "reject", suppressRepeat: true }, "m05-review-reject");
+      await extract("m05-no-recreation", "no-op");
+      expect((await review()).hits).toEqual([]);
+      expect(provider.calls).toHaveLength(1);
+    } finally {
+      await provider.close();
+    }
 
     await configure(
       {

@@ -38,8 +38,6 @@ test("邮箱授权只由在线 Engine 请求，并只打开预期的提供商及
   openExternal.mockResolvedValue(undefined);
   const engine = new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js");
   engine.start();
-  expect(fork.mock.calls[0]?.[2].env.HUHU_KNOWLEDGE_VECTOR_RESOURCES).toBe(path.join("fixture-app", "resources"));
-  expect(fork.mock.calls[0]?.[2].env.HUHU_WEB_ASSETS_DIR).toBe(path.resolve("fixture-app", "../web/dist"));
   const authorize = (provider: string, callback: string) => {
     const u = new URL(provider);
     u.search = new URLSearchParams({ response_type: "code", redirect_uri: callback, code_challenge_method: "S256" }).toString();
@@ -92,17 +90,20 @@ test("Engine 只把通过路径和修订校验的文件交给系统回收站", a
   }
 });
 
-test("安装包从自身资源目录加载向量扩展和 Web 入口", () => {
+test.each([false, true])("Engine 启动时配置 Web 入口且不注入向量资源路径（isPackaged=%s）", (packaged) => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-packaged-resource-"));
   const previous = Object.getOwnPropertyDescriptor(process, "resourcesPath");
   Object.defineProperty(process, "resourcesPath", { value: fixture, configurable: true });
   try {
-    app.isPackaged = true;
+    app.isPackaged = packaged;
+    vi.stubEnv("HUHU_KNOWLEDGE_VECTOR_RESOURCES", undefined);
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", "fixture-herdr");
     fork.mockReturnValueOnce(new Child());
     new EngineSupervisor("fixture-vault", {}, () => undefined, "fixture-engine.js").start();
-    expect(fork.mock.calls[0]?.[2].env.HUHU_KNOWLEDGE_VECTOR_RESOURCES).toBe(fixture);
-    expect(fork.mock.calls[0]?.[2].env.HUHU_WEB_ASSETS_DIR).toBe(path.join(fixture, "web"));
+    const env = fork.mock.calls[0]?.[2].env;
+    expect(env).not.toHaveProperty("HUHU_KNOWLEDGE_VECTOR_RESOURCES");
+    expect(env.HUHU_WEB_ASSETS_DIR).toBe(packaged ? path.join(fixture, "web") : path.resolve("fixture-app", "../web/dist"));
+    if (packaged) expect(env.HUHU_BUNDLED_SKILLS_DIR).toBe(path.join(fixture, "skills"));
   } finally {
     if (previous) Object.defineProperty(process, "resourcesPath", previous);
     else Reflect.deleteProperty(process, "resourcesPath");

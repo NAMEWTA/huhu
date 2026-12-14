@@ -30,6 +30,9 @@ test("remembered passages survive reopening and relocation, and source lookup fo
   };
 
   try {
+    for (const params of [{ view: "auto" }, { view: "memory", reviewOnly: true }]) {
+      expect(await request("knowledge.search", { ...params, sourcePath: filename, query: "发布" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    }
     const sources = await call("knowledge.search", { view: "raw", query: filename });
     const original = sources.hits.find(({ path }) => path === filename)!;
     expect(original).toBeDefined();

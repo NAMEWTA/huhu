@@ -7,6 +7,13 @@ import { errors } from "@huhu/contracts";
 const require = createRequire(import.meta.url);
 let exclusiveRename: ((from: string, to: string) => number) | undefined;
 
+/** On Windows publish the stage as a single name without an intermediate hard link. */
+export function publishByMove(from: string, to: string, label: string): boolean {
+  if (process.platform !== "win32") return false;
+  renameNoReplace(from, to, label);
+  return true;
+}
+
 function platformRename() {
   const koffi = require("koffi") as typeof import("koffi");
   if (process.platform === "win32") {

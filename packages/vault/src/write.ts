@@ -2,15 +2,18 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { link, open, rm } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
 import writeFileAtomic from "write-file-atomic";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
 import { filesystemIdentity } from "./identity.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
-import { renameNoReplace } from "./rename.js";
+import { publishByMove, renameNoReplace } from "./rename.js";
 import { readAsset } from "./read-asset.js";
 import { ReceiptLog } from "./receipts.js";
 
+// Preserve the spelling of the published name when the caller used a case alias.
+const replacementPath = process.platform === "win32" ? realpathSync.native : realpathSync;
 const sha256Of = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 const versionFromDigest = (sha256: string): string => sha256.slice(0, 16);
 
@@ -197,7 +200,7 @@ export class VaultFiles {
     expectedVersion: string,
     hooks: { beforeCommit: WriteOptions["beforeCommit"]; publishReplacement: WriteOptions["publishReplacement"] },
   ): Promise<{ version: string }> {
-    const target = realpathSync(absolute);
+    const target = replacementPath(absolute);
     const previous = statSync(target);
     const stage = path.join(path.dirname(target), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
     const untrack = this.receipts.trackTemporaryFile(path.relative(realpathSync(this.root), stage).split(path.sep).join("/"));
@@ -217,29 +220,37 @@ export class VaultFiles {
       } finally {
         await file.close();
       }
-      hooks.beforeCommit?.();
-      this.checkVersion(rel, expectedVersion);
-      if (realpathSync(this.abs(rel)) !== target) throw errors.versionConflict(expectedVersion);
-      this.receipts.record(rel, version);
-      try {
-        if (hooks.publishReplacement) {
-          hooks.publishReplacement(stage, target, () => {
-            ownsStage = false;
-          });
-        } else renameSync(stage, target);
-        ownsStage = false;
-      } catch (error) {
-        this.receipts.forget(rel, version);
-        throw error;
+      for (let attempt = 0; ; attempt++) {
+        hooks.beforeCommit?.();
+        this.checkVersion(rel, expectedVersion);
+        if (replacementPath(this.abs(rel)) !== target) throw errors.versionConflict(expectedVersion);
+        this.receipts.record(rel, version);
+        try {
+          if (hooks.publishReplacement) {
+            hooks.publishReplacement(stage, target, () => {
+              ownsStage = false;
+            });
+          } else renameSync(stage, target);
+          ownsStage = false;
+          return { version };
+        } catch (error) {
+          this.receipts.forget(rel, version);
+          // A Windows reader can briefly prevent replacement. Never replay a
+          // journalled publisher, and recheck the write preconditions after waiting.
+          if (process.platform !== "win32" || hooks.publishReplacement || attempt >= 7 || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+          // At most 1.27 s of backoff. Neither staged nor original bytes may drift.
+          await delay(10 * 2 ** attempt);
+          const staged = lstatSync(stage);
+          if (!staged.isFile() || staged.nlink !== 1 || staged.size !== bytes.length || !readFileSync(stage).equals(bytes)) throw errors.versionConflict(expectedVersion);
+        }
       }
-      return { version };
     } finally {
       if (ownsStage) await rm(stage, { force: true }).catch(() => undefined);
       untrack();
     }
   }
 
-  /** 独占创建：先写暂存，再硬链接到目标；卷不支持硬链接时以不覆盖方式改名。 */
+  /** 独占创建：Windows 使用独占改名，其他平台优先硬链接。 */
   private async createExclusive(rel: string, p: string, bytes: Buffer, creationStage: WriteOptions["creationStage"]): Promise<void> {
     const stage = creationStage?.path ?? path.posix.join(path.posix.dirname(rel), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
     const absoluteStage = this.abs(stage);
@@ -266,12 +277,15 @@ export class VaultFiles {
       } finally {
         await file.close();
       }
-      try {
-        await link(absoluteStage, p);
-      } catch (error) {
-        if (!linkUnsupported(error)) throw error;
-        renameNoReplace(absoluteStage, p, rel);
-        ownsStage = false;
+      if (publishByMove(absoluteStage, p, rel)) ownsStage = false;
+      else {
+        try {
+          await link(absoluteStage, p);
+        } catch (error) {
+          if (!linkUnsupported(error)) throw error;
+          renameNoReplace(absoluteStage, p, rel);
+          ownsStage = false;
+        }
       }
       published = true;
     } catch (error) {
@@ -320,12 +334,15 @@ export class VaultFiles {
       } finally {
         closeSync(fd);
       }
-      try {
-        linkSync(absoluteStage, p);
-      } catch (error) {
-        if (!linkUnsupported(error)) throw error;
-        renameNoReplace(absoluteStage, p, rel);
-        ownsStage = false;
+      if (publishByMove(absoluteStage, p, rel)) ownsStage = false;
+      else {
+        try {
+          linkSync(absoluteStage, p);
+        } catch (error) {
+          if (!linkUnsupported(error)) throw error;
+          renameNoReplace(absoluteStage, p, rel);
+          ownsStage = false;
+        }
       }
       published = true;
     } catch (error) {

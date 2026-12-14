@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { encodeKnowledgeRef, type KnowledgeSource } from "@huhu/contracts";
 import { expect, test } from "vitest";
+import { collectionId } from "../src/engine/knowledge/documents.js";
 import { knowledgeRecordStep } from "../src/engine/knowledge/catalog.js";
 import { readMaintenanceEvidence, type MaintenanceEvidence } from "../src/engine/knowledge/maintenance-evidence.js";
 import { consolidateRows, coreWrites } from "../src/engine/knowledge/maintenance-policy.js";
@@ -12,6 +13,7 @@ import { memoryUse, memoryUseWrites } from "../src/engine/knowledge/memory-use.j
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "../src/engine/knowledge/normalize-source.js";
 import { repeatedWorkflow, writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
 import { KNOWLEDGE_DIR } from "../src/engine/knowledge/publication.js";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { knowledgeFixture } from "./fixtures/knowledge.js";
 
 const now = Date.parse("2026-12-01T12:00:00Z");
@@ -20,7 +22,7 @@ const day = 86_400_000;
 const row = (id: string, patch: Partial<MemoryRecord> = {}): MemoryRecord => ({
   id: "mem-" + id.padEnd(5, "0"),
   revision: "r1",
-  path: "Memories/" + id + ".md",
+  path: "Wiki/" + collectionId("vault-example01", { projectId: "p" }) + "/memories/" + id + ".md",
   statement: "项目使用 Qt6",
   scope: { projectId: "p" },
   sourceRefs: [],
@@ -36,7 +38,7 @@ const row = (id: string, patch: Partial<MemoryRecord> = {}): MemoryRecord => ({
   ...patch,
 });
 
-test("maintenance resumes an expired durable lease, fences an old worker and commits a checkpoint once", async () => {
+test("maintenance resumes an expired durable lease, fences an old worker and commits a checkpoint once", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-work-"));
   let clock = now;
   const f = knowledgeFixture(dir.path);
@@ -62,7 +64,7 @@ test("maintenance resumes an expired durable lease, fences an old worker and com
   expect(await second.claim(view, key, "repeat", 20_000, 500, () => true)).toBeUndefined();
 });
 
-test("failures leave the input pending through retry and publish dead letter without a checkpoint", async () => {
+test("failures leave the input pending through retry and publish dead letter without a checkpoint", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-retry-"));
   const f = knowledgeFixture(dir.path);
   let clock = now;
@@ -79,7 +81,36 @@ test("failures leave the input pending through retry and publish dead letter wit
   expect(await work.claim(snapshot(), "job", "repeat", 10_000, 500, () => true)).toBeUndefined();
 });
 
-test("daily budget waits survive three rollovers without consuming a failed attempt", async () => {
+test("only the final archive step advances consumption across budget exhaustion and restart", { timeout: durableWait(8_000) }, async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-archive-restart-"));
+  let clock = now;
+  const initial = knowledgeFixture(dir.path).catalog.writer;
+  const work = new MaintenanceWork(initial, () => clock);
+  const key = maintenanceFingerprint(["archive", "full-scope", "receipts"]);
+  const valid = () => true;
+  const lease = await work.claim(initial.snapshot(), key, "first", 500, 500, valid);
+  const checkpoint = knowledgeRecordStep(KNOWLEDGE_DIR + "/jobs/maintenance/staged/" + key + "/first.json", { candidates: [] }, null);
+  const consumed = knowledgeRecordStep(KNOWLEDGE_DIR + "/jobs/archive/example/clock.json", { completed: at }, null);
+  clock += 30_000;
+  await work.advance(lease!, checkpoint, { calls: 1, chargedTokens: 480 }, 500, valid);
+  expect(lease!.usage.maxTokens).toBe(20);
+  clock += 20_000;
+  const paused = await work.settle(lease!, "blocked", { calls: 0, chargedTokens: 0 }, [], [], valid, "daily-budget");
+  expect(paused?.maintenance).toMatchObject({ attempt: 0, usage: { calls: 1, chargedTokens: 480, dayTokens: 480 } });
+  const writer = knowledgeFixture(dir.path).catalog.writer;
+  const resume = new MaintenanceWork(writer, () => clock);
+  expect(writer.snapshot().read(consumed.path)).toBeNull();
+  expect(writer.snapshot().read(checkpoint.path)).not.toBeNull();
+  clock = Date.parse(paused!.maintenance.retryAt!);
+  const finish = await resume.claim(writer.snapshot(), key, "next", 500, 500, valid);
+  expect(finish!.usage.maxTokens).toBe(500);
+  await resume.settle(finish!, "committed", { calls: 1, chargedTokens: 50 }, [], [consumed], valid, undefined, undefined, [checkpoint.path]);
+  expect(writer.snapshot().read(checkpoint.path)).toBeNull();
+  expect(writer.snapshot().read(consumed.path)).not.toBeNull();
+  expect(await resume.claim(writer.snapshot(), key, "duplicate", 500, 500, valid)).toBeUndefined();
+});
+
+test("daily budget waits survive three rollovers without consuming a failed attempt", { timeout: durableWait(12_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-budget-"));
   const { catalog } = knowledgeFixture(dir.path);
   let clock = now;
@@ -123,7 +154,23 @@ test("consolidation keeps an existing fact active pending a replacement decision
   expect(result.changes).toContainEqual({ kind: "skipped", ref: memoryRef(lockedCopy), reason: "locked-or-edited" });
 });
 
-test("core promotion needs two distinct use sessions and refuses to replace an edited index", async () => {
+test("archive never folds unreviewed evidence into an approved fact or merges distinct scopes and dates", () => {
+  const active = row("a");
+  const candidate = row("b", { status: "candidate", confirmed: false, origin: "third-party" });
+  const later = row("c", { validFrom: "2030-01-01T00:00:00Z" });
+  const elsewhere = row("d", { scope: { ...active.scope, projectId: "independent" } });
+  const locked = row("e", { locked: true, status: "candidate", confirmed: false, statement: "Atlas uses GTK" });
+  const rows = [active, candidate, later, elsewhere, locked];
+  const result = consolidateRows(rows, rows, () => true);
+  expect(result.edits.size).toBe(0);
+  expect(result.changes).toContainEqual({ kind: "skipped", ref: memoryRef(candidate), reason: "separate-review" });
+  const exact = row("f");
+  const duplicates = consolidateRows([exact], [exact, active], () => true);
+  expect(duplicates.edits.get(exact.id)?.status).toBe("superseded");
+  expect(duplicates.edits.get(active.id)?.status).toBe("active");
+});
+
+test("core promotion needs two distinct use sessions and refuses to replace an edited index", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-core-"));
   const f = knowledgeFixture(dir.path);
   const a = row("core");
@@ -159,29 +206,30 @@ test("core promotion needs two distinct use sessions and refuses to replace an e
   await f.catalog.writer.commit({ expectedCommitSeq: view.commitSeq, intentKey: key + "managed", fingerprint: key, writes: seed });
   const prepared = f.catalog.writer.snapshot();
   const edits = new Map<string, MemoryRecord>();
-  const selected = coreWrites(prepared, f.files, "Memory/Core", [a, weak], [a, weak], evidence, edits, now, "promote");
+  const selected = coreWrites(prepared, f.files, "Wiki", "vault-example01", [a, weak], [a, weak], evidence, edits, now, "promote");
   expect(selected.changes).toMatchObject([{ kind: "promoted", ref: memoryRef(a) }]);
   expect(edits.has(weak.id)).toBe(false);
   const index = selected.writes[0]!.path;
+  expect(index).toBe(path.posix.dirname(path.posix.dirname(a.path)) + "/MEMORY.md");
   await f.catalog.writer.commit({ expectedCommitSeq: prepared.commitSeq, intentKey: key + "index", fingerprint: key, writes: selected.writes });
   const written = path.join(dir.path, index);
   const generated = readFileSync(written, "utf8");
   expect(generated).toContain(a.id);
   const promoted = { ...a, core: true };
   writeFileSync(written, "人工编辑保留");
-  const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
+  const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Wiki", "vault-example01", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
   expect(declined.writes).toEqual([]);
   expect(declined.changes).toMatchObject([{ kind: "skipped", reason: "core-file-changed" }]);
   expect(readFileSync(written, "utf8")).toBe("人工编辑保留");
 
   writeFileSync(written, generated);
   const demoted = new Map<string, MemoryRecord>();
-  const again = coreWrites(f.catalog.writer.snapshot(), f.files, "Memory/Core", [promoted], [promoted], evidence, demoted, now + 91 * day, "demote");
+  const again = coreWrites(f.catalog.writer.snapshot(), f.files, "Wiki", "vault-example01", [promoted], [promoted], evidence, demoted, now + 91 * day, "demote");
   expect(again.changes).toMatchObject([{ kind: "demoted", reason: "inactive-expired-or-unused" }]);
   expect(demoted.get(a.id)).toMatchObject({ core: false, status: "active", statement: a.statement });
 });
 
-test("a Wiki quote and the original document keep a single provenance root", async () => {
+test("a Wiki quote and the original document keep a single provenance root", { timeout: durableWait(5_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-roots-"));
   const f = knowledgeFixture(dir.path);
   const quote = "A durable project decision.";

@@ -2,7 +2,7 @@ import type { KnowledgeRunContext } from "../knowledge/run-context.js";
 import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync } from "node:fs";
 import path from "node:path/posix";
-import { HuhuError, KnowledgeClaim, KnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeScope, type KnowledgeSource } from "@huhu/contracts";
+import { HuhuError, KnowledgeRef, errors, type KnowledgeCapabilityInput, type KnowledgeScope, type KnowledgeSource } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { versionOf, type OpStep } from "@huhu/vault";
 import type { WikiActivity } from "../../shared/wiki.js";
@@ -167,7 +167,7 @@ export class WikiCompiler {
       let wikiRoot = this.catalog.managedRoots(view).wiki;
       if (!wikiRoot) {
         const preview = this.catalog.previewRoot("wiki");
-        await this.catalog.acceptRoot(preview, preview.exists && preview.entries.length === 0);
+        await this.catalog.acceptRoot(preview, false);
         wikiRoot = preview.root;
         view = this.catalog.writer.snapshot();
       }
@@ -444,7 +444,8 @@ export class WikiCompiler {
         ...(!complete && { reason: "source_unreachable" as const }),
       };
       const summary = update(complete ? "success" : "partial", complete ? undefined : "COVERAGE_INCOMPLETE");
-      const drafts = this.store.drafts(collectionId, rootPath, result.facts, result.questions, result.order, scope);
+      const drafts = this.store.drafts(view, collectionId, rootPath, result.facts, result.questions, result.order, scope, pagesBefore);
+      const generatedAt = now();
       const pages = drafts.map((draft) => {
         const prior = pagesBefore.get(pageId(collectionId, draft.key));
         const allBefore = prior?.category === "index" ? [...pagesBefore.values()] : prior ? [prior] : [];
@@ -461,10 +462,12 @@ export class WikiCompiler {
           {
             inputManifestHash: signature,
             coverage: summary.coverage,
-            generatedAt: checkedAt,
+            generatedAt,
           },
           prior,
           { bindings: [...bindings.values()], deletionEpoch: previous?.deletionEpoch ?? deletionEpoch },
+          undefined,
+          view,
         );
       });
       const allSourceIds = [...new Set(pages.flatMap(({ page }) => page.sourceIds))];
@@ -472,7 +475,6 @@ export class WikiCompiler {
       const writes: Write[] = [...cache];
       const nextVersions = new Map<string, string>();
       const audit: WikiPublication["checks"] = [];
-      const storedFacts = new Set<string>();
       const storedEvidence = new Set<string>();
       const storedRoots = new Set<string>();
       for (const prepared of pages) {
@@ -497,7 +499,7 @@ export class WikiCompiler {
             scope,
             revision: page.revision,
             contentHash: page.renderedHash,
-            purposes: ["recall", "evidence", "export"],
+            purposes: page.override ? [] : ["recall", "evidence", "export"],
             state: "admitted",
             wiki: { deletionEpoch: page.authoredEpoch ?? deletionEpoch, sources: [...dependencies.values()], editable: page.category !== "schema" && page.category !== "usage" },
           },
@@ -507,26 +509,6 @@ export class WikiCompiler {
         const unchanged = previousPage && JSON.stringify(previousPage.facts) === JSON.stringify(page.facts) && JSON.stringify(previousPage.questions) === JSON.stringify(page.questions);
         audit.push({ pageId: page.id, reason: unchanged ? "完整语料核对后结论与证据未变" : "依据冻结语料重新整理" });
         for (const fact of page.facts) {
-          if (!storedFacts.has(fact.id)) {
-            storedFacts.add(fact.id);
-            const revision = "r-" + hashKnowledgeBytes(JSON.stringify(fact)).slice(0, 24);
-            const claim = KnowledgeClaim.parse({
-              claimId: fact.id,
-              revision,
-              subjectId: page.id,
-              predicate: fact.predicate,
-              value: fact.statement,
-              ...(fact.qualifier && { qualifier: fact.qualifier }),
-              scope,
-              time: { validFrom: fact.validFrom, validTo: fact.validTo, recordedAt: checkedAt },
-              evidenceRefs: fact.evidence.map((edge) => ({ ref: evidenceRef(edge), relation: edge.relation })),
-              rootEvidenceIds: [...new Set(fact.evidence.map((edge) => edge.root))],
-              epistemic: fact.check === "disputed" ? "disputed" : "observed",
-              status: "active",
-            });
-            const rel = `${KNOWLEDGE_DIR}/records/claims/${fact.id}/${revision}.json`;
-            if (!view.read(rel)) writes.push(knowledgeRecordStep(rel, claim, null));
-          }
           for (const edge of fact.evidence) {
             const rel = `${KNOWLEDGE_DIR}/records/evidence/${edge.evidenceId}.json`;
             if (storedEvidence.has(rel)) continue;

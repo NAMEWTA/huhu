@@ -55,7 +55,7 @@ HUHU_PERF_STRICT=1 pnpm e2e tests/e2e/perf.spec.ts -g 'scale-vault' --workers=1 
 
 | 用户操作与完成信号 | 等价断言与可否决输入 | 既有测试或生产入口 |
 |---|---|---|
-| 从已授权 CLI/MCP/工作台发起 Vault 搜索，到最后一个正确结果可用 | 比对路径、实体 ID、种类、标题、分数、同分排序、条数和错误。两主体同时访问，同一主体发生撤权、改名、删除、重插、同大小修改。更改不可见语料后，可见结果与分数保持相同。分别覆盖 0/1/10/50/100% 可见、稀有词/宽词/无命中。高可见率纳入退化对照。Notes 另按冻结版召回、片段、授权和排名契约验证。合入 Wiki 时由[Wiki 01](../2026-12-12-markdown-wiki-memory/tasks/01-local-search.md)把本表旧混合测试引用切到新增的 `local-search.spec.ts`，另用 [Wiki 09](../2026-12-12-markdown-wiki-memory/tasks/09-lexical-reuse.md)复核词法缓存。 | [搜索实现][search] · [权限测试][acl] · [已有全文测试][search-test] · [当前 Notes 检索旅程][hybrid] |
+| 从已授权 CLI/MCP/工作台发起 Vault 搜索，到最后一个正确结果可用 | 比对路径、实体 ID、种类、标题、分数、同分排序、条数和错误。两主体同时访问，同一主体发生撤权、改名、删除、重插、同大小修改。更改不可见语料后，可见结果与分数保持相同。分别覆盖 0/1/10/50/100% 可见、稀有词/宽词/无命中。高可见率纳入退化对照。Notes 另按冻结版召回、片段、授权和排名契约验证。[Wiki 01](../2026-12-12-markdown-wiki-memory/tasks/01-local-search.md)覆盖离线检索，另用 [Wiki 09](../2026-12-12-markdown-wiki-memory/tasks/09-lexical-reuse.md)复核词法缓存。 | [搜索实现][search] · [权限测试][acl] · [已有全文测试][search-test] · [当前 Notes 检索旅程][local-search] |
 | 外部工具写入/替换附件，到消费者收到正确事件、索引状态正确 | 空回执、命中、过期、同路径不同内容、两次自写夹外部修改、删除重建、跨批改名、退出/重开。核对事件序列、最多应抑制的回声数及最终文件散列。外部修改不可被吞。分别记录散列调用、文件逻辑读取、物理 I/O、用户旅程时延。 | [监听与回声][watch] · [回执表][receipts] · [监听测试][watch-test] |
 | 选中任务到正确高亮入帧。点击任务到详情可交互、编辑可落盘 | 先逐项比较当前可见子图的键、邻居顺序、上下游集合，覆盖星/链/菱形/环/孤点和跨分类。再核对分类聚合、标签、评论、排序、只读/损坏文档、重复 ID、跨目录依赖及离开时未保存修改。外部编辑后重读、并发保存冲突、刷新后恢复要符合相同契约。 | [图算法][graph] · [图场景测试][graph-test] · [任务服务][tasks] · [任务端到端旅程][tasks-e2e] · [详情入口][task-open] · [UX12][ux12] |
 | Web/H5/桌面首访、已有会话直达和打开首个模块。多人接收同一事件 | 分开记录首次有效反馈、可交互、可保存、再进入另一模块。比对深链、键盘/触摸、输入法、焦点、可访问性、窄屏布局和减少动态效果设置。事件逐项核对身份、投影内容、顺序和次数。断线重连、回放游标失效、epoch 变更、权限撤销和慢消费者都要有预期结果。关闭连接后确认相应资源释放与有效回放保留。 | [Web 入口][web] · [按凭证分发][ws] · [公开工作台测试][public-test] · [Web Key 与工作台旅程][web-e2e] · [LAN 实测][lan] · [Host][host] |
@@ -82,7 +82,7 @@ HUHU_PERF_STRICT=1 pnpm e2e tests/e2e/perf.spec.ts -g 'scale-vault' --workers=1 
 [search]: ../../../../../packages/vault/src/index/search.ts#L114-L142
 [acl]: ../../../../../packages/kernel/test/knowledge-access.test.ts
 [search-test]: ../../../../../packages/vault/test/search.test.ts
-[hybrid]: ../../../../../tests/e2e/knowledge/hybrid-search.spec.ts
+[local-search]: ../../../../../tests/e2e/knowledge/local-search.spec.ts
 [watch]: ../../../../../packages/vault/src/watch/watcher.ts#L190-L245
 [receipts]: ../../../../../packages/vault/src/receipts.ts
 [watch-test]: ../../../../../packages/vault/test/watcher.test.ts

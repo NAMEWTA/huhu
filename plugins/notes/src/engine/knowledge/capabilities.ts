@@ -13,42 +13,28 @@ const definitions = {
     ...contracts["knowledge.describe"],
     name: "knowledge.describe",
     title: "了解知识库",
-    description: "返回当前授权范围、原文、Wiki 和记忆覆盖、索引状态及预算内的读取顺序。先看覆盖，再搜索并按准确引用读取，不写文件。",
-  }),
-  indexStatus: describe({ ...read, ...contracts["knowledge.index.status"], name: "knowledge.index.status", title: "查看知识索引", description: "查看当前许可范围的索引代次、待处理记录、嵌入空间和降级原因。" }),
-  indexRebuild: describe({
-    ...contracts["knowledge.index.rebuild"],
-    plugin: "notes",
-    name: "knowledge.index.rebuild",
-    title: "重建知识索引",
-    description: "保留上次可用代次，重建获准范围的向量索引。传入运行 ID 可取消，取消后保留上一代。",
-    scope: "write",
-    risk: "high",
-    desktopOnly: true,
-    exposable: false,
-    defaultExposed: false,
-    idempotency: "handler",
+    description: "契约 2。按当前授权发现文档集合及覆盖。vault 只查 raw，文档集合按完整范围列出 Wiki 和记忆。",
   }),
   search: describe({
     ...read,
     ...contracts["knowledge.search"],
     name: "knowledge.search",
     title: "检索知识",
-    description: "raw 找原文，memory 找长期记忆，wiki 查询已发布页面，auto 选择并按根证据去重。返回类型、引用、覆盖及分页预算。模型已获授权且索引就绪时可做嵌入召回。",
+    description: "auto 联查有效 Wiki 和记忆，缺口不自动改查原文。仅按明确请求用 raw。wiki 或 memory 可用 * 列举，待审仅限桌面 memory 加 reviewOnly=true。自动补充一次最多 5 页，按返回的引用读小节和证据。",
   }),
   read: describe({
     ...read,
     ...contracts["knowledge.read"],
     name: "knowledge.read",
     title: "按引用读取知识",
-    description: "传入搜索返回的 URI 读取绑定修订和片段；可指定 Markdown 小节。权限、覆盖、预算或修订不可用时检查状态并重新搜索，内容不写入。",
+    description: "按完整 ref 读指定修订、Markdown 小节或原句。旧修订须明确指定 revision 和 freshness=allow_stale。当前修订失效请重新搜索，无需登记引用。",
   }),
   context: describe({
     ...read,
     ...contracts["knowledge.context.get"],
     name: "knowledge.context.get",
     title: "获取有限上下文",
-    description: "只返回授权且已确认的核心记忆；同时限制字符、字节和估算 token。使用返回的快照 ID 校验修订，无持久内容变更。",
+    description: "只给出授权核心页的短导航与修订引用。按预算另读相关小节，复用前调用 knowledge.context.check。",
   }),
   check: describe({ ...read, ...contracts["knowledge.context.check"], name: "knowledge.context.check", title: "校验上下文快照", description: "判断主体、授权代次、索引或条目修订是否变化。失效时丢弃已有快照并获取新快照。" }),
   cite: describe({ ...write, ...contracts["knowledge.cite"], name: "knowledge.cite", title: "记录知识引用", description: "记录真实使用的查询或快照引用；需要稳定意图键，不生成正文、不增加独立根证据。" }),
@@ -79,8 +65,6 @@ function memoryId(ref: string) {
 
 export function registerKnowledgeRead(api: HuhuApi, recall: KnowledgeRecall, forgetter: KnowledgeForget) {
   api.defineCapability(bindCapability(definitions.describe, (ctx, input) => recall.describe(ctx, input)));
-  api.defineCapability(bindCapability(definitions.indexStatus, (ctx, input) => recall.indexStatus(ctx, input)));
-  api.defineCapability(bindCapability(definitions.indexRebuild, (ctx, input) => recall.rebuildIndex(ctx, input)));
   api.defineCapability(bindCapability(definitions.search, (ctx, input) => recall.search(ctx, input)));
   api.defineCapability(bindCapability(definitions.read, (ctx, input) => recall.read(ctx, input)));
   api.defineCapability(bindCapability(definitions.context, (ctx, input) => recall.context(ctx, input)));

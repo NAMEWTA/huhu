@@ -94,6 +94,7 @@ export interface MoveResult {
 
 /** 笔记与文件夹管理（modules/knowledge.md §3）。所有多文件改动走操作日志，可恢复。 */
 export class NotesService {
+  saveKnowledgePage?: (path: string, text: string, expectedVersion: string, beforeCommit?: () => void) => Promise<{ version: string } | undefined>;
   private readonly pendingCreations = new Set<string>();
   private duplicateQueue: Promise<unknown> = Promise.resolve();
 
@@ -619,7 +620,8 @@ export class NotesService {
     }
     if (file.bytes.includes(0)) throw errors.invalidInput("不能把二进制文件当作文本覆盖");
     if (textViewerLimit(norm) === HTML_LIMIT && Buffer.byteLength(text, "utf8") > HTML_LIMIT) throw errors.invalidInput("HTML 正文超过 8 MiB，请缩小内容后重试保存");
-    const r = await this.d.files.write(norm, Buffer.from(text), { expectedVersion, ...(beforeCommit && { beforeCommit }) });
+    const managed = locked.length ? await this.saveKnowledgePage?.(norm, text, expectedVersion, beforeCommit) : undefined;
+    const r = managed ?? (await this.d.files.write(norm, Buffer.from(text), { expectedVersion, ...(beforeCommit && { beforeCommit }) }));
     const index = this.d.index;
     const before = index.treeRevision;
     const previousEntry = index.entry(norm);

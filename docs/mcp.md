@@ -140,15 +140,20 @@ Huhu 使用锁定的 TypeScript SDK 1.32.2。下表的主验收握手为 `2025-1
 
 ## 知识读取与增强上下文
 
-先在能力网关开放需要的工具，再为该主体授予知识范围与用途。基础流程是 `knowledge.describe`、有限 `knowledge.context.get`、`knowledge.search`、`knowledge.read`，最后按准确引用核读关键证据。回答带上引用、证据日期、已知冲突。结果标记过期或 partial 时说明缺口，在授权内回查原文。普通 CLI 与 MCP 逐次核验当前权限，CLI 可在 MCP 关闭时调用。
+先用能力目录确认工具已开放，再确认知识范围与用途授权。调用 `knowledge.describe` 核实 `contractVersion=2`、视图和覆盖。缺工具、版本不符或无权访问时报告缺口，停止读取。普通 CLI 与 MCP 逐次核验当前权限，关闭 MCP 后 CLI 仍可调用。
 
-从已有依赖的仓库检出运行 [Node 示例](../apps/cli/examples/knowledge-context.mjs)。示例的 CLI 模式调用已安装的 `huhu`，也可用 `HUHU_CLI` 指定可执行文件。MCP 模式使用真实 SDK 的 Streamable HTTP 传输。调用需要开放 `knowledge.describe`、`knowledge.context.get`、`knowledge.context.check`，提供可选查询时还需要 `knowledge.search`、`knowledge.read` 与相应证据权限。
+- “找项目 A 的原笔记”属于明确的文件请求，可用已授权的 `vault.search` 或 `knowledge.search` 的 `view=raw`，按返回的引用读取。
+- “项目 A 采用什么方案”先用 `knowledge.context.get` 取短导航，再用 `knowledge.search` 的 `view=auto, limit=5` 联查 Wiki 和有效记忆。按命中 `ref` 用 `knowledge.read` 补读所需小节。每个问题自动补读 0–5 页，跳过已注入的相同修订，按剩余预算缩减，不能翻页凑数。显式浏览可继续翻页。
+- 回答注明修订引用、日期、冲突和过期或覆盖缺口。仅当用户明确要求核对原句，才对获准的证据引用另调 `knowledge.read`。只读流程不调用 `knowledge.cite`。登记使用须单独获写权且实际使用命中。
+
+从已有依赖的仓库检出运行 [Node 示例](../apps/cli/examples/knowledge-context.mjs)。示例的 CLI 模式调用已安装的 `huhu`，也可用 `HUHU_CLI` 指定可执行文件。MCP 模式使用真实 SDK 的 Streamable HTTP 传输。调用需要开放 `knowledge.describe`、`knowledge.context.get`、`knowledge.context.check`，提供可选查询时还需要 `knowledge.search`、`knowledge.read` 。请求原句还须证据权限。
 
 ```sh
 HUHU_VAULT_PATH="$vault" node apps/cli/examples/knowledge-context.mjs cli
-node apps/cli/examples/knowledge-context.mjs mcp "项目 A 当前采用什么方案？"
+node apps/cli/examples/knowledge-context.mjs mcp "项目 A 当前采用什么方案？" --section=决策
+node apps/cli/examples/knowledge-context.mjs cli "核对项目 A 方案的原句" --evidence
 ```
 
-MCP 模式从环境读取 `HUHU_MCP_URL` 与 `HUHU_MCP_TOKEN`。接入增强模式时，把模型请求放在示例的 `forModel` 回调中。回调前校验 `snapshotId`、`policyEpoch` 和 `deletionEpoch`。快照失效或过期会先清理派生的工具消息与摘要，再重取和校验；断线或切换主体时调用 `disconnect()`，重连后用新连接调用 `bind()`。自动重连也应重新绑定。已发送的模型请求可能继续运行。示例丢弃在本地失效后才完成的旧响应。外部模型日志、工具历史与导出的离线文件由持有者管理。
+MCP 模式从环境读取 `HUHU_MCP_URL` 与 `HUHU_MCP_TOKEN`。接入增强模式时，把模型请求放在示例的 `forModel` 回调中。回调前和交付结果前校验 `snapshotId`、`policyEpoch` 和 `deletionEpoch`。快照失效或过期会先清理派生的工具消息与摘要，再重取和校验；断线或切换主体时调用 `disconnect()`，重连后用新连接调用 `bind()`。自动重连也应重新绑定。已发送的模型请求可能继续运行。示例丢弃在本地失效后才完成的旧响应。外部模型日志、工具历史与导出的离线文件由持有者管理。
 
 普通 MCP 客户端通过工具目录使用能力。`huhu://knowledge/core` 与 `knowledge-bootstrap` 只在对应工具可见时提供有限上下文；受控 Task 只使用已委派的工具。Huhu 的接入使用 MCP 或 CLI。

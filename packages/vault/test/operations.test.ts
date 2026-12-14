@@ -14,7 +14,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
-  return { ...actual, rmSync: vi.fn(actual.rmSync) };
+  return { ...actual, rmSync: vi.fn(actual.rmSync), renameSync: vi.fn(actual.renameSync) };
 });
 
 import { createRequire } from "node:module";
@@ -60,6 +60,65 @@ function require_mkdir(p: string) {
 void vault;
 
 describe("VaultFiles", () => {
+  test.skipIf(process.platform !== "win32").each([false, true])("Windows 创建只发布一个名称，首次替换保留冲突保护（同步 %s）", async (sync) => {
+    const { root } = init();
+    const files = new VaultFiles(root);
+    const link = vi.mocked(fsPromises.link);
+    link.mockClear();
+    const target = path.join(root, "item.md");
+    const opts = sync ? { beforeCommit: () => undefined } : {};
+    const first = await files.write("item.md", Buffer.from("old"), { expectedVersion: null, ...opts });
+    expect(link).not.toHaveBeenCalled();
+    expect(fs.statSync(target).nlink).toBe(1);
+    expect(readdirSync(root).some((name) => name.startsWith(".huhu-create-"))).toBe(false);
+    await expect(files.write("item.md", Buffer.from("rival"), { expectedVersion: null, ...opts })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    expect(readFileSync(target, "utf8")).toBe("old");
+    await files.write("item.md", Buffer.from("changed"), { expectedVersion: first.version, ...opts });
+    expect(readFileSync(target, "utf8")).toBe("changed");
+  });
+
+  test.skipIf(process.platform !== "win32")("替换被暂时占用时重新核对原版本和授权，避免覆盖等待期间的外改", async () => {
+    const { root } = init();
+    const files = new VaultFiles(root);
+    const target = path.join(root, "a.md");
+    const expectedVersion = versionOf(Buffer.from("A-old"));
+    const next = Buffer.from("edited");
+    const beforeCommit = vi.fn();
+    const busy = () => {
+      throw Object.assign(new Error("busy"), { code: "EPERM" });
+    };
+    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
+      writeFileSync(target, "external");
+      busy();
+    });
+    await expect(files.write("a.md", next, { expectedVersion, beforeCommit })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(target, "utf8")).toBe("external");
+    expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
+    beforeCommit.mockClear();
+    for (let i = 0; i < 4; i++) vi.mocked(fs.renameSync).mockImplementationOnce(busy);
+    await files.write("a.md", next, { expectedVersion: versionOf(Buffer.from("external")), beforeCommit });
+    expect(beforeCommit).toHaveBeenCalledTimes(5);
+    expect(readFileSync(target)).toEqual(next);
+    vi.mocked(fs.renameSync).mockImplementationOnce(busy);
+    const revoked = vi
+      .fn()
+      .mockImplementationOnce(() => {})
+      .mockImplementation(() => {
+        throw new Error("revoked");
+      });
+    await expect(files.write("a.md", Buffer.from("revoked"), { expectedVersion: versionOf(next), beforeCommit: revoked })).rejects.toThrow("revoked");
+    expect(revoked).toHaveBeenCalledTimes(2);
+    expect(readFileSync(target)).toEqual(next);
+    vi.mocked(fs.renameSync).mockImplementationOnce((stage) => {
+      writeFileSync(stage, "modified");
+      busy();
+    });
+    await expect(files.write("a.md", Buffer.from("proposed"), { expectedVersion: versionOf(next) })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(target)).toEqual(next);
+    expect(files.receipts.consume("a.md", versionOf(next))).toBe(true);
+    expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
+  });
+
   test("并发独占创建恰有一个成功，落盘字节来自成功方", async () => {
     const { root } = init();
     const f = new VaultFiles(root);
@@ -80,6 +139,7 @@ describe("VaultFiles", () => {
     const { root } = init();
     const receipts = new ReceiptLog();
     const files = new VaultFiles(root, receipts);
+    const fallback = vi.spyOn(moves, "publishByMove").mockReturnValue(false);
     const busy = () => Object.assign(new Error("EBUSY"), { code: "EBUSY" });
     const stage = (target: unknown) => String(target).includes(".huhu-create-");
     const rmAsync = vi.mocked(fsPromises.rm);
@@ -114,6 +174,7 @@ describe("VaultFiles", () => {
         { timeout: 3000 },
       );
     } finally {
+      fallback.mockRestore();
       rmAsync.mockImplementation(realRm);
       rmSyncMock.mockImplementation(realRmSync);
     }
@@ -123,6 +184,7 @@ describe("VaultFiles", () => {
     const { root } = init();
     const receipts = new ReceiptLog();
     const files = new VaultFiles(root, receipts);
+    const fallback = vi.spyOn(moves, "publishByMove").mockReturnValue(false);
     const busy = () => Object.assign(new Error("EBUSY"), { code: "EBUSY" });
     const stage = (target: unknown) => String(target).includes(".huhu-create-");
     const rmAsync = vi.mocked(fsPromises.rm);
@@ -155,6 +217,7 @@ describe("VaultFiles", () => {
       expect(readdirSync(root).some((name) => name.startsWith(".huhu-create-"))).toBe(true);
       expect(JSON.stringify(manifest)).not.toContain(".huhu-create-");
     } finally {
+      fallback.mockRestore();
       rmAsync.mockImplementation(realRm);
     }
   });
@@ -163,6 +226,7 @@ describe("VaultFiles", () => {
     const { root, ops } = init();
     const files = new VaultFiles(root);
     const log = new OperationLog(files, ops);
+    const fallback = vi.spyOn(moves, "publishByMove").mockReturnValue(false);
     const link = vi.spyOn(fsPromises, "link").mockRejectedValue(Object.assign(new Error(code), { code }));
     try {
       const results = await Promise.allSettled(["first", "second"].map((value) => files.write("new.md", Buffer.from(value), { expectedVersion: null })));
@@ -179,6 +243,7 @@ describe("VaultFiles", () => {
       expect(read(root, "b.md")).toBe("B-old");
       expect(readdirSync(root).some((name) => name.startsWith(".huhu-create-"))).toBe(false);
     } finally {
+      fallback.mockRestore();
       link.mockRestore();
     }
   });

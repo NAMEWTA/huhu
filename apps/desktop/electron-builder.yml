@@ -29,9 +29,6 @@ extraResources:
   - from: ../cli/dist/cli.mjs
     to: cli/cli.mjs
     filter: ["**/*"]
-  - from: resources/knowledge-vector/${platform}-${arch}
-    to: knowledge-vector/${platform}-${arch}
-    filter: ["vec0.*"]
   - from: resources/demo-vault
     to: demo-vault
   - from: ../../examples/plugins

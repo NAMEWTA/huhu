@@ -24,9 +24,24 @@ import {
   type ExternalMcpTools,
   type LocalCredentialProtection,
 } from "../src/index.js";
+import { builtinMcpDirectory } from "../src/mcp.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "./fixtures/mcp-http.js";
 import { localUpstream } from "./fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "./fixtures/mcp-oauth.js";
+
+test("knowledge core, bootstrap and revision templates follow the granted tools independently", () => {
+  const visible = (...names: string[]) =>
+    builtinMcpDirectory(names.map((name) => ({ name })), false)
+      .map(({ identity }) => identity)
+      .filter((id) => id.startsWith("huhu://knowledge/") || id === "knowledge-bootstrap");
+  const core = ["huhu://knowledge/core", "knowledge-bootstrap"];
+  const templates = ["source", "memory", "wiki", "evidence"].map((kind) => `huhu://knowledge/${kind}/{id}{?revision}`);
+  expect(visible("vault.info", "knowledge.describe", "knowledge.search")).toEqual([]);
+  expect(visible("knowledge.context.get")).toEqual(core);
+  expect(visible("knowledge.read")).toEqual(templates);
+  expect(visible("knowledge.read", "knowledge.context.get")).toEqual([...core, ...templates]);
+});
+
 const mcpReply = z.object({
   result: z
     .looseObject({
@@ -687,6 +702,9 @@ test("four directories isolate equal upstream identifiers and authorize exact, t
   const rpc = await f.client();
   expect((await rpc("resources/list")).result).toMatchObject({ resources: [{ uri: "huhu://vault/summary" }] });
   expect((await rpc("prompts/list")).result).toMatchObject({ prompts: [{ name: "daily-review" }, { name: "knowledge-synthesis" }] });
+  const guidance = JSON.stringify((await rpc("prompts/get", { name: "knowledge-synthesis", arguments: { topic: "专题" } })).result);
+  expect(guidance).toContain("工具缺失");
+  expect(guidance).not.toContain("vault_search");
   const base = await f.call<Catalog>("mcp.catalog.list", {});
   expect(base.entries).toHaveLength(14);
   await f.call("mcp.policy.update", {

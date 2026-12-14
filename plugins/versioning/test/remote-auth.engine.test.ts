@@ -352,7 +352,7 @@ engineTest(
     expect(JSON.parse(readFileSync(configFile, "utf8"))).toEqual({
       remote: config.remote,
       branch: config.branch,
-      exclude: ["/Memories/", "/Evidence/", "/Memory/Core/", "/SkillDrafts/"],
+      exclude: ["/Wiki/*/memories/", "/Evidence/", "/Wiki/*/MEMORY.md", "/SkillDrafts/"],
       authReconfigurationRequired: true,
     });
 

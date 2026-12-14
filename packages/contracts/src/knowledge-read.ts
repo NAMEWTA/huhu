@@ -43,43 +43,12 @@ export const KnowledgeCoverage = z.discriminatedUnion("state", [
   }),
 ]);
 export const KnowledgeEvidenceStatus = z.enum(["verified", "partial", "missing", "unavailable", "none"]);
-export const KnowledgeVectorSpace = z.strictObject({
-  id: z.string().min(1),
-  model: z.string().min(1),
-  dimensions: z.int().positive(),
-  tokenizerVersion: z.string().min(1),
-});
-export const KnowledgeIndexReason = z.enum([
-  "model-unconfigured",
-  "model-unavailable",
-  "model-not-authorized",
-  "extension-unavailable",
-  "exact-budget",
-  "budget-exhausted",
-  "snapshot-changed",
-  "space-mismatch",
-  "index-failed",
-  "index-pending",
-  "index-busy",
-  "operation-not-found",
-]);
-export const KnowledgeIndexRun = z.strictObject({
-  operationId: z.string().min(1),
-  state: z.enum(["running", "committed", "cancelled", "failed"]),
-  reason: KnowledgeIndexReason.optional(),
-});
 export const KnowledgeIndexStatus = z.strictObject({
   commitSeq: KnowledgeSequence,
   indexedSeq: KnowledgeSequence,
   indexing: z.boolean(),
   partial: z.boolean(),
-  vector: z.enum(["off", "sqlite-vec", "exact-cosine", "unavailable"]),
   relaxed: z.boolean(),
-  generation: KnowledgeSequence.optional(),
-  backlog: KnowledgeSequence.optional(),
-  space: KnowledgeVectorSpace.optional(),
-  reason: KnowledgeIndexReason.optional(),
-  rebuild: KnowledgeIndexRun.optional(),
 });
 export const KnowledgeBudget = z.strictObject({
   maxTokens: z.int().positive().optional(),
@@ -107,6 +76,7 @@ export const KnowledgeReadItem = z.strictObject({
   id: KnowledgeId,
   corpus: KnowledgeCorpus,
   contentKind: KnowledgeRefKind,
+  historical: z.literal(true).optional(),
   revision: KnowledgeRevisionId,
   title: z.string(),
   path: KnowledgeVaultPath.optional(),
@@ -134,7 +104,7 @@ export type KnowledgeReadItem = z.infer<typeof KnowledgeReadItem>;
 
 export const KnowledgeDescribeInput = z.strictObject({ scope: KnowledgeScope.optional(), budget: KnowledgeBudget.optional() });
 export const KnowledgeDescribeOutput = z.strictObject({
-  contractVersion: z.literal(1),
+  contractVersion: z.literal(2),
   collections: z.array(
     KnowledgeCollectionVersion.extend({
       scope: KnowledgeScope,
@@ -145,7 +115,7 @@ export const KnowledgeDescribeOutput = z.strictObject({
   ),
   textFormats: z.array(z.enum(KNOWLEDGE_INITIAL_TEXT_FORMATS)),
   index: KnowledgeIndexStatus,
-  model: z.enum(["configured", "unconfigured", "unavailable"]),
+  budget: KnowledgeBudgetUsage,
   readOrder: z.array(z.enum(["describe", "context", "search", "read", "evidence"])),
   ...KnowledgeEpochs.shape,
 });
@@ -165,6 +135,7 @@ export const KnowledgeSearchInput = z
     collectionId: z.string().min(1).optional(),
     view: KnowledgeView.default("auto"),
     sourcePath: KnowledgeVaultPath.optional(),
+    reviewOnly: z.literal(true).optional(),
     scope: KnowledgeScope.optional(),
     validAt: KnowledgeInstant.optional(),
     knownAt: KnowledgeInstant.optional(),
@@ -173,6 +144,10 @@ export const KnowledgeSearchInput = z
     budget: KnowledgeBudget.optional(),
     cursor: z.string().min(1).optional(),
   })
+  .refine(({ query, view }) => query !== "*" || view === "wiki" || view === "memory", "列举只适用于 Wiki 或记忆")
+  .refine(({ collectionId, view }) => !collectionId || (collectionId === "vault") === (view === "raw"), "集合与视图不匹配")
+  .refine(({ reviewOnly, view, sourcePath, validAt, knownAt, freshness }) =>
+    !reviewOnly || (view === "memory" && !sourcePath && !validAt && !knownAt && freshness === "required"), "待审筛选仅适用于当前记忆队列")
   .refine(({ sourcePath, view }) => sourcePath === undefined || view === "memory", "sourcePath requires the memory view");
 export const KnowledgeSearchOutput = z.strictObject({
   queryId: KnowledgeId,
@@ -180,7 +155,7 @@ export const KnowledgeSearchOutput = z.strictObject({
     KnowledgeReadItem.extend({
       snippet: z.string().optional(),
       sourcePassages: z.array(z.discriminatedUnion("state", [z.strictObject({ state: z.literal("located"), passage: KnowledgePassage }), z.strictObject({ state: z.literal("unavailable") })])).optional(),
-      relevance: z.strictObject({ rank: z.int().positive(), lanes: z.array(z.enum(["exact", "fts", "vector"])) }),
+      relevance: z.strictObject({ rank: z.int().positive(), lanes: z.array(z.enum(["exact", "fts"])) }),
     }),
   ),
   budget: KnowledgeBudgetUsage,
@@ -192,7 +167,7 @@ export const KnowledgeSearchOutput = z.strictObject({
   route: z.strictObject({
     requested: KnowledgeView,
     used: z.array(KnowledgeCorpus),
-    reason: z.enum(["explicit_view", "exact_source", "wiki_match", "memory_match", "wiki_stale", "coverage_incomplete", "evidence_missing", "no_wiki"]),
+    reason: z.enum(["explicit_view", "wiki_match", "memory_match", "mixed_match", "no_match"]),
     wikiProcessedThrough: KnowledgeSequence.optional(),
   }),
   ...KnowledgeEpochs.shape,
@@ -244,7 +219,11 @@ export const KnowledgeContextGetOutput = z.strictObject({
   evidenceStatus: KnowledgeEvidenceStatus,
   indexLag: KnowledgeSequence,
 });
-export const KnowledgeContextCheckInput = KnowledgeEpochs.partial().extend({ snapshotId: KnowledgeId });
+export const KnowledgeContextCheckInput = KnowledgeEpochs.partial().extend({
+  snapshotId: KnowledgeId,
+  purpose: KnowledgePurpose.optional(),
+  scope: KnowledgeScope.optional(),
+});
 export const KnowledgeContextCheckOutput = z.discriminatedUnion("valid", [
   KnowledgeEpochs.extend({ valid: z.literal(true) }),
   KnowledgeEpochs.extend({

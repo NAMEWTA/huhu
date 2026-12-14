@@ -117,7 +117,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     expect(await client.listTools()).toMatchObject({
       tools: expect.arrayContaining([expect.objectContaining({ name: "knowledge_search", description: expect.stringContaining("auto") }), expect.objectContaining({ name: "knowledge_sessions_read" })]),
     });
-    expect(await mcp("knowledge.describe", { scope })).toMatchObject({ structuredContent: { data: { contractVersion: 1 } } });
+    expect(await mcp("knowledge.describe", { scope })).toMatchObject({ structuredContent: { data: { contractVersion: 2 } } });
 
     await call(page, "knowledge.sources.configure", { sourceId: box.sourceId, expectedRevision: box.configurationRevision, retain: true, permissions: {} }, "m11-revoke-box");
     const withdrawn = (await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { scope })).sources.find((source) => source.sourceId === box.sourceId)!;
@@ -132,6 +132,7 @@ test("M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确�
     await compileWiki(page, model, "铜湾.md", scope);
     const input = { view: "auto", query: "铜湾", scope };
     const search = await mcp("knowledge.search", input);
+    expect((search.structuredContent.data as Search).route).toMatchObject({ reason: "wiki_match", used: ["wiki"] });
     const wiki = (search.structuredContent.data as Search).hits.find(({ corpus }) => corpus === "wiki");
     expect(wiki?.ref).toBeDefined();
     expect((await cli("knowledge.search", input)).data.hits).toEqual(expect.arrayContaining([expect.objectContaining({ ref: wiki!.ref })]));

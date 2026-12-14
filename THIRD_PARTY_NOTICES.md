@@ -727,8 +727,6 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | R16-h | [`utilities.py` `wiki_lint`、`check_run`、`check_build`][r16-utils] | `plugins/notes/src/engine/wiki/lint.ts`、`plugins/notes/src/engine/wiki/validate-build.ts` | 将结构、链接、索引和运行记录核对移植为纯函数，加入修订、输入覆盖、人工块和授权检查。M9a/M9b 以失败、跳过和锚点不符夹具验收。 |
 | R16-i | [`utilities.py` `normalize_any`、`batch_documents`、`sweep_stubs`、`copy_store`][r16-utils] | `plugins/notes/src/engine/knowledge/normalize-source.ts`、`plugins/notes/src/engine/wiki/staging.ts` | 复用 Huhu 路径和解析入口，保留来源头、覆盖和锚点，以代次清单固定副本和预期 hash。M1/M9a/M9b 验证未知格式、局部覆盖和中断。 |
 
-R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlite` 在 utilityProcess 加载并执行许可子集内的余弦 KNN。发布纳入和其他平台归 M6/M11。[sqlite-vec@04d28bd2](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [运行入口](apps/desktop/test/probes/run-knowledge-vector-linux.sh)
-
 [r16-notebook]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/distill_documents_into_knowledge_wiki.ipynb
 [r16-utils]: https://github.com/anthropics/claude-quickstarts/blob/4a4224bdf0e9cfb3332167b69c90457403813625/managed-agents/knowledge-wiki/utilities.py
 
@@ -758,7 +756,7 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 
 | 固定来源 | Huhu 适配与验证 |
 | --- | --- |
-| [Huhu 邮件模型传输](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/mail/src/engine/ai-transport.ts) | 公共 [model-transport.ts](packages/kernel/src/model-transport.ts) 保留回环 HTTP、专用 HTTPS 凭据、拒绝重定向和流式响应上限。邮件与 Notes 使用同一入口。知识端的 [model.ts](plugins/notes/src/engine/knowledge/model.ts) 分别约束生成、嵌入、阶段预算、结束原因和结果 schema。 |
+| [Huhu 邮件模型传输](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/mail/src/engine/ai-transport.ts) | 公共 [model-transport.ts](packages/kernel/src/model-transport.ts) 保留回环 HTTP、专用 HTTPS 凭据、拒绝重定向和流式响应上限。邮件与 Notes 使用同一入口。知识端的 [model.ts](plugins/notes/src/engine/knowledge/model.ts) 约束生成请求的阶段预算、结束原因和结果 schema。 |
 | [Huhu 周期计划](https://github.com/NAMEWTA/huhu/blob/d7ff3ea4a46e63ce12952f77db2aedd50349e2fd/plugins/automations/src/engine/periodic-plans.ts) | 沿用来源端口、配置 CAS、发生日志和资源取消。知识阶段用同一计划添加手动发生。模型只暂存候选，M7b/M9a 接续整理接纳与 Wiki 正式发布。 |
 
 ### #18 持续整理（M7b）
@@ -769,12 +767,12 @@ R12 Linux 探针从固定源码编译扩展，使用 Electron 自带 `node:sqlit
 | [Letta reflection-v2.md](https://github.com/letta-ai/letta-code/blob/1483609d948e1de7de0f38e56113d6452e7d20ca/src/agent/subagents/builtin/reflection-v2.md) · [OpenClaw dreaming-consolidation.ts](https://github.com/openclaw/openclaw/blob/e26ccfebf07ccf00406cb675273f364febb7ef2a/extensions/memory-core/src/dreaming-consolidation.ts) | 反思先核对错误及纠正，再考虑新事实与程序经验。以结构化模型回答核对受权的逐字证据，将替换竞争留给审核。 |
 | [OpenHanako revision-store.ts](https://github.com/liliMozi/openhanako/blob/9a6cabf8c513db5edc6cf8179a538c9075885c6e/lib/memory/dream/revision-store.ts) | 沿用应用前检查基线哈希的做法。Notes 的核心索引和记忆改动共同发布，冲突时记录原因并保留人工文件。 |
 
-### #18 混合检索（M6）
+### 知识库本地检索
 
 | 固定来源 | Huhu 适配与验证 |
 | --- | --- |
-| [QMD store.ts](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L5440) · [RRF](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L6048) | 采用候选行 ID 进入 KNN 和按名次融合。Huhu 先核验当前治理、作用域与原文修订，再将许可行绑定到 FTS 和 KNN。 |
-| [sqlite-vec](https://github.com/asg017/sqlite-vec/tree/04d28bd21773981e2d266bbf6aa4efbd011eb4f6) · [发布构件](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.10-alpha.4) | 固定三平台构件和 SHA-256，打包复制到 ASAR 外。向量按模型配置代次隔离。扩展不可用时在许可子集内用有界精确余弦。 |
+| [Huhu 全文索引](https://github.com/NAMEWTA/huhu/blob/429675fd3cbb01436078e01055377609d304f8d3/packages/vault/src/index/search.ts) · [知识分词](https://github.com/NAMEWTA/huhu/blob/429675fd3cbb01436078e01055377609d304f8d3/packages/vault/src/index/knowledge-lexical.ts) | [知识检索](plugins/notes/src/engine/knowledge/search.ts) 对获准的文档使用本地 SQLite FTS5 和 BM25，保留中文单字匹配。 |
+| [QMD 倒数排名融合](https://github.com/tobi/qmd/blob/8be0c42395c02ff73bce6d6c2e67d7905b0a771c/src/store.ts#L6048-L6072) | [知识词法索引](packages/vault/src/index/knowledge-lexical.ts) 按 2∶1 加权合并精确路径和全文匹配的名次，再按根证据去重。 |
 | [WeKnora 的 OpenCC 字典副本](https://github.com/Tencent/WeKnora/tree/a33076802b6932168a515c6e3ee0332d7b55e7e4/internal/textconv/data) | 使用 `TSPhrases` 与 `TSCharacters` 的首选值，长词优先。字典沿用 [Apache-2.0 声明](https://github.com/Tencent/WeKnora/blob/a33076802b6932168a515c6e3ee0332d7b55e7e4/licenses/OpenCC-Apache-2.0.txt)。仅在词法比较中归一化，原文片段与引用保留原字形。 |
 
 ### #18 时序、遗忘与恢复（M8）

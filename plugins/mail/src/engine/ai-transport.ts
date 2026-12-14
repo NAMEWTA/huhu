@@ -5,7 +5,7 @@ export type AiMessage = { role: "system" | "user"; content: string };
 export type AiResult = { ok: true; text: string } | { ok: false; reason: "cancelled" | "timeout" | "auth" | "redirect" | "response" | "network" };
 
 export function aiEndpoint(input: string): string | undefined {
-  return modelEndpoint(input, "chat/completions");
+  return modelEndpoint(input);
 }
 
 const responseSchema = z.object({ choices: z.tuple([z.object({ message: z.object({ content: z.string().trim().min(1).max(32_000) }) })]).rest(z.unknown()) });

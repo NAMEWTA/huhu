@@ -42,8 +42,14 @@ export class ManagedHistory {
     }
   }
 
-  timeline(id: string) {
-    return [...this.versions(id)].sort(newestFirst).map(summary);
+  timeline(id: string, permits: (bytes: Buffer) => boolean) {
+    return [...this.versions(id)]
+      .filter((row) => {
+        const bytes = Buffer.from(row.body, "base64");
+        return hash(bytes) === row.bytesHash && permits(bytes);
+      })
+      .sort(newestFirst)
+      .map(summary);
   }
 
   async record(entityId: string, relative: string, bytes: Uint8Array, source: HistorySource, title: string | null, intent?: string) {

@@ -1,16 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { durableWait } from "./fixtures/durable-wait.js";
+import { existsSync, mkdirSync, mkdtempDisposableSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { OperationLog, VaultFiles, importPackage } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
-import { coreIndexText } from "../src/engine/knowledge/core-navigation.js";
+import { navigationProjection } from "../src/engine/knowledge/core-navigation.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
 import { writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
 import { KnowledgeWriter } from "../src/engine/knowledge/publication.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return { ...actual, openSync: vi.fn(actual.openSync) };
+});
 
 function success<T>(result: CapabilityResult<T>) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
@@ -62,9 +68,9 @@ test("late correction separates known and valid boundaries and forgetting blocks
     const updated = await k("memory.correct", { ref: first.ref, expectedRevision: first.revision, statement: replacement, reason: "late evidence", resolution: "correct", validFrom: "2021-01-01T00:00:00Z" });
     const last = await k("knowledge.read", { ref: updated.ref });
     const at = (validAt: string, knownAt: string) => k("knowledge.search", { view: "memory", query: "*", validAt, knownAt });
-    expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.title)).toEqual([secret]);
-    expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.title)).toEqual([secret]);
-    expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.title)).toEqual([replacement]);
+    expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
+    expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
+    expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([replacement]);
     expect(await k("memory.timeline", { ref: last.ref })).toEqual(
       expect.arrayContaining([expect.objectContaining({ recordedAt: first.time.recordedAt, supersededAt: last.time.recordedAt }), expect.objectContaining({ recordedAt: last.time.recordedAt, validFrom: "2021-01-01T00:00:00.000Z" })]),
     );
@@ -141,7 +147,7 @@ test("late correction separates known and valid boundaries and forgetting blocks
     await restored?.shutdown();
     await engine.shutdown();
   }
-}, 30_000);
+}, durableWait(30_000));
 
 test("system trash preserves an unrelated deletion receipt during forgetting and allows only the unrelated file to be restored", async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-trash-"));
@@ -176,6 +182,12 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
     const moved = path.join(trash, path.basename(rel));
     success(await call("notes.delete", { path: rel }));
     expect(existsSync(moved)).toBe(true);
+    expect(await call("knowledge.read", { ref: before.ref })).toMatchObject({ ok: false });
+    expect(await call("memory.timeline", { ref: before.ref })).toMatchObject({ ok: false });
+    const preview = await k("memory.forget", { mode: "preview", ref: before.ref });
+    expect(preview).toMatchObject({ mode: "preview", ref: before.ref });
+    expect(JSON.stringify(preview)).not.toContain(statement);
+    expect(await call("memory.forget", { mode: "apply", ref: before.ref, expectedRevision: "r999" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     const pending = call("notes.delete", { path: unrelated });
     await enteredTrash.promise;
     const forgotten = await k("memory.forget", { mode: "apply", ref: before.ref, expectedRevision: before.revision });
@@ -190,6 +202,12 @@ test("system trash preserves an unrelated deletion receipt during forgetting and
     expect(await call("notes.read", { path: rel })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     expect(await call("knowledge.read", { ref: before.ref })).toMatchObject({ ok: false });
     expect((await k("knowledge.search", { view: "auto", query: statement })).hits).toHaveLength(0);
+    const copy = "Restored copy.md";
+    writeFileSync(path.join(vault, copy), readFileSync(path.join(vault, rel)));
+    engine.index.refreshPaths([copy]);
+    expect(await call("notes.read", { path: copy })).toMatchObject({ ok: false });
+    expect((await k("knowledge.search", { view: "raw", query: statement })).hits).toHaveLength(0);
+    expect(await call("memory.forget", { mode: "preview", ref: before.ref })).toMatchObject({ ok: false });
     await expect.poll(() => call("notes.read", { path: unrelated })).toMatchObject({ ok: true, data: { text: original } });
   } finally {
     finishTrash.resolve();
@@ -206,6 +224,8 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
   const engine = await boot({ vaultPath: vault, create: true });
   const k = knowledge(engine);
   const call = invoke(engine);
+  const refresh = engine.index.refreshPaths.bind(engine.index);
+  const fault = vi.spyOn(engine.index, "refreshPaths");
   try {
     const source = (await k("knowledge.search", { view: "raw", query: "Source.md" })).hits[0]!;
     const one = await k("memory.remember", { type: "fact", scope: {}, core: true, statement: "The first step was checked", sourceRefs: [source.ref] });
@@ -214,7 +234,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     const files = new VaultFiles(vault);
     const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(vault, ".huhu", "operations")));
     const before = writer.snapshot();
-    const index = "Memory/Core/" + hashKnowledgeBytes("fixture").slice(0, 24) + "/index.md";
+    const index = path.posix.dirname(path.posix.dirname(item.path!)) + "/MEMORY.md";
     const draft = writeSkillDraft(before, "SkillDrafts", {}, "task-fixture", {
       title: "Unreviewed procedure",
       description: "Reusable verification",
@@ -223,7 +243,9 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
       roots: source.rootEvidenceIds,
     });
     const skillPath = draft[0]!.path;
-    const savedIndex = coreIndexText([one.ref!, two.ref!]) + "\nIndependent annotation.\n";
+    const other = await k("knowledge.read", { ref: two.ref });
+    const navigation = (rows: typeof item[]) => navigationProjection(rows.map(({ id, path, title }) => ({ id, path: path!, title, core: true, category: "memories" }))).core;
+    const savedIndex = navigation([item, other]) + "\nIndependent annotation.\n";
     await writer.commit({
       expectedCommitSeq: before.commitSeq,
       intentKey: "fixture-core-and-unreviewed-skill",
@@ -237,23 +259,53 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
         .entries(".huhu/knowledge/governance/resources/")
         .some((rel) => rel.includes("skill-")),
     ).toBe(false);
-    const checkpoint = success(await call<{ id: string }>("history.checkpoint", { path: index, title: "Earlier Core navigation" }));
+    expect(await call("history.checkpoint", { path: index, title: "Earlier Core navigation" })).toMatchObject({ ok: false });
     const zipPath = path.join(tmp.path, "old.zip");
     success(await call("vault.exportPackage", { dest: zipPath }));
+    engine.index.refreshPaths([index]);
+    const matches = (term: string) => engine.index.query(term).hits.map((hit) => hit.path);
+    expect(matches(item.id)).toContain(index);
+    const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
+    let injected = false;
+    fault.mockImplementation((paths) => {
+      if (!paths.includes(index) || injected) return refresh(paths);
+      vi.mocked(openSync).mockImplementation((file, ...args) => {
+        if (file === path.join(vault, index) && !injected) {
+          injected = true;
+          throw Object.assign(new Error("Core index read failed"), { code: "EIO" });
+        }
+        return disk.openSync(file, ...args);
+      });
+      try {
+        return refresh(paths);
+      } finally {
+        vi.mocked(openSync).mockReset();
+      }
+    });
     const gone = await k("memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
     if (gone.mode !== "apply") throw new Error("missing deletion receipt");
-    expect(readFileSync(path.join(vault, index), "utf8")).toBe(coreIndexText([two.ref!]) + "\nIndependent annotation.\n");
+    expect(readFileSync(path.join(vault, index), "utf8")).toBe(navigation([other]) + "\nIndependent annotation.\n");
     expect(existsSync(path.join(vault, skillPath))).toBe(false);
-    expect(await call("history.read", { path: index, entryId: checkpoint.id })).toMatchObject({ ok: false });
+    expect(await call("history.timeline", { path: index })).toMatchObject({ ok: false });
     await expect
       .poll(async () => (await k("memory.cleanup.read", { cleanupId: gone.cleanupId })).cleanup, { timeout: 10_000 })
       .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "skill", state: "cleared" }), expect.objectContaining({ kind: "snapshot", state: "cleared" })]));
+    const cleanupId = gone.cleanupId;
+    const indexState = async () => (await k("memory.cleanup.read", { cleanupId })).cleanup.find(({ kind }) => kind === "index")?.state;
+    expect(injected).toBe(true);
+    expect(await indexState()).toBe("failed");
+    expect(matches(item.id)).not.toContain(index);
+    await k("memory.cleanup.retry", { cleanupId });
+    await expect.poll(indexState, { timeout: 10_000 }).toBe("cleared");
+    expect(matches(item.id)).not.toContain(index);
+    expect(matches("annotation")).toContain(index);
     const targetDir = path.join(tmp.path, "restored");
     success(await call("vault.importPackage", { zipPath, targetDir }));
-    expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(two.ref!);
-    expect(readFileSync(path.join(targetDir, index), "utf8")).not.toContain(item.ref);
+    expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(other.id);
+    expect(readFileSync(path.join(targetDir, index), "utf8")).not.toContain(item.id);
     expect(existsSync(path.join(targetDir, skillPath))).toBe(false);
   } finally {
+    fault.mockRestore();
     await engine.shutdown();
   }
 }, 25_000);

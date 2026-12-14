@@ -1,5 +1,5 @@
-import { KNOWLEDGE_LIMITS, type KnowledgeRef } from "@huhu/contracts";
-import { coreIndexText } from "./core-navigation.js";
+import { collectionId } from "./documents.js";
+import { memoryNavigation, navigationProjection } from "./core-navigation.js";
 import type { VaultFiles } from "@huhu/vault";
 import { memoryFingerprint, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import type { MaintenanceChange } from "./maintenance-work.js";
@@ -29,7 +29,7 @@ export function overlaps(a: MemoryRecord, b: MemoryRecord) {
 }
 
 function equivalent(a: MemoryRecord, b: MemoryRecord) {
-  return a.type === b.type && a.validFrom === b.validFrom && a.validTo === b.validTo && memoryFingerprint(a) === memoryFingerprint(b);
+  return a.type === b.type && a.validFrom === b.validFrom && a.validTo === b.validTo && ((!a.fact && !b.fact) || sameFact(a, b)) && memoryFingerprint(a) === memoryFingerprint(b);
 }
 
 export function physicalVersion(view: KnowledgeSnapshot, files: VaultFiles, path: string) {
@@ -58,14 +58,18 @@ export function consolidateRows(batch: readonly MemoryRecord[], all: readonly Me
         changes.push({ kind: "skipped", ref: memoryRef(row), reason: "locked-or-edited" });
         continue;
       }
+      if (primary.status !== row.status || primary.confirmed !== row.confirmed || primary.disputed || row.disputed || primary.replaces !== row.replaces || primary.supersedes !== row.supersedes) {
+        changes.push({ kind: "skipped", ref: memoryRef(row), reason: "separate-review" });
+        continue;
+      }
       const refs = [...new Set([...primary.sourceRefs, ...row.sourceRefs])];
       edits.set(primary.id, { ...primary, sourceRefs: refs });
       edits.set(row.id, { ...row, status: "superseded", core: false });
       changes.push({ kind: "merged", ref: memoryRef(row), reason: "same-statement-and-scope" });
       continue;
     }
-    const peers = active.filter((other) => row.id !== other.id && sameFact(other, row) && overlaps(other, row) && !equivalent(other, row));
-    if (!peers.length || !writable(row)) continue;
+    const peers = active.filter((other) => row.id !== other.id && sameFact(other, row) && overlaps(other, row) && memoryFingerprint(other) !== memoryFingerprint(row));
+    if (!peers.length || row.locked || !writable(row)) continue;
     if (row.status === "candidate") {
       const target = peers.length === 1 ? memoryRef(get(peers[0]!)) : undefined;
       if (row.replaces !== target || row.disputed !== peers.length > 1) {
@@ -87,6 +91,7 @@ export function coreWrites(
   view: KnowledgeSnapshot,
   files: VaultFiles,
   root: string,
+  vaultId: string,
   batch: readonly MemoryRecord[],
   all: readonly MemoryRecord[],
   evidence: ReadonlyMap<string, ReadonlySet<string>>,
@@ -127,16 +132,11 @@ export function coreWrites(
         (!!row.validTo && row.validTo <= nowIso)
       )
         continue;
-      const total = [...core.values(), row].reduce((sum, item) => sum + Buffer.byteLength(item.statement), 0);
-      if (total > KNOWLEDGE_LIMITS.coreTokens || total > KNOWLEDGE_LIMITS.coreBytes) {
-        changes.push({ kind: "skipped", ref: memoryRef(row), reason: "core-budget" });
-        continue;
-      }
       core.set(row.id, row);
     }
     const affected = scopeRows.filter((row) => row.core !== core.has(row.id));
-    if (!affected.length) continue;
-    const path = root + "/" + hashKnowledgeBytes(group).slice(0, 24) + "/index.md";
+    if (!affected.length && mode !== "consolidate") continue;
+    const path = root + "/" + collectionId(vaultId, scopeRows[0]!.scope) + "/MEMORY.md";
     const expectedVersion = physicalVersion(view, files, path);
     if (expectedVersion === undefined) {
       for (const row of affected) changes.push({ kind: "skipped", ref: memoryRef(row), reason: "core-file-changed" });
@@ -147,9 +147,22 @@ export function coreWrites(
       edits.set(row.id, { ...(edits.get(row.id) ?? row), core: pinned });
       changes.push({ kind: pinned ? "promoted" : "demoted", ref: memoryRef(row), reason: pinned ? "verified-and-reused" : "inactive-expired-or-unused" });
     }
-    const refs: KnowledgeRef[] = [...core.values()].filter((row) => row.status === "active").map((row) => memoryRef(edits.has(row.id) ? { ...row, revision: `r${view.commitSeq + 1}` } : row));
-    // The core index is a navigation manifest. Current permissions still govern loading each ref.
-    writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(coreIndexText(refs)) });
+    const pages = [...core.values()].flatMap((row) => {
+      if (
+        row.status !== "active" ||
+        row.disputed ||
+        (!row.confirmed && (evidence.get(row.id)?.size ?? 0) < 2) ||
+        !safeKnowledgeText(row.statement) ||
+        (row.validFrom && row.validFrom > nowIso) ||
+        (row.validTo && row.validTo <= nowIso) ||
+        physicalVersion(view, files, row.path) === undefined ||
+        (row.sourceRefs.length && !evidence.has(row.id))
+      )
+        return [];
+      return [memoryNavigation({ ...row, core: true }, memoryUse(view, row, now).recentSessions)];
+    });
+    const navigation = navigationProjection(pages);
+    if ((expectedVersion !== null || pages.length) && view.read(path)?.bytes.toString("utf8") !== navigation.core) writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
   }
   return { changes, writes };
 }

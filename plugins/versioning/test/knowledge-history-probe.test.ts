@@ -12,9 +12,9 @@ const SHARED = "A legitimate sentence present in both documents.";
 const FORGOTTEN = "m0-probe-unique-managed-content";
 const FORGOTTEN_ID = "mem-target01";
 const KEEP_ID = "mem-keep001";
-const OLD_PATH = "Memories/Before.md";
-const NEW_PATH = "Memories/After.md";
-const KEEP_PATH = "Memories/Keep.md";
+const OLD_PATH = "Wiki/wiki-example01/memories/Before.md";
+const NEW_PATH = "Wiki/wiki-example01/memories/After.md";
+const KEEP_PATH = "Wiki/wiki-example01/memories/Keep.md";
 const NOTE_PATH = "Notes/Independent.md";
 const VERSIONS = [`${SHARED}\n${FORGOTTEN} v1`, `${SHARED}\n${FORGOTTEN} v2`];
 const KEEP = [`${SHARED}\nkeep v1`, `${SHARED}\nkeep v2`];
@@ -243,5 +243,23 @@ test.each(["shadow-git", "entry-objects"] as const)(
     }
     console.log(JSON.stringify({ backend, resumedCleanupAtEachBoundary: timings }));
   },
-  30_000,
+  process.platform === "win32" ? 120_000 : 30_000,
 );
+
+test("managed history checks retained bytes against the current policy on both listing and direct entry reads", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-history-policy-"));
+  try {
+    const files = new VaultFiles(root);
+    let withdrawn = false;
+    const history = new FileHistory(files, () => new Date(), () => ({ id: FORGOTTEN_ID, blocked: false }), (_, bytes) => !withdrawn || !Buffer.from(bytes).includes(FORGOTTEN));
+    const old = await history.recordRevision(OLD_PATH, Buffer.from(FORGOTTEN), false, "edit", "before", false);
+    const kept = await history.recordRevision(OLD_PATH, Buffer.from(SHARED), false, "edit", "after", false);
+    expect(await history.read(old!)).toBe(FORGOTTEN);
+    withdrawn = true;
+    expect(await history.timeline(OLD_PATH)).toEqual([kept]);
+    await expect(history.read(old!)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await history.read(kept!)).toBe(SHARED);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

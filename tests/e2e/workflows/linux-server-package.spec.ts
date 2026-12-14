@@ -30,7 +30,7 @@ import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession, recovery
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { stopCandidateCore, withFixtureCleanup } from "../helpers/candidate-desktop.js";
-import { candidateHostHc } from "../helpers/candidate-package.js";
+import { candidateHostHc, expectNoVectorResources } from "../helpers/candidate-package.js";
 import { call as webCall } from "../knowledge/session-slow-bridge.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -107,14 +107,16 @@ test("干净服务包首登与重启", async () => {
     mkdirSync(vault);
     expect(existsSync(archive), "需要本版本的独立服务发行物").toBe(true);
     expect(spawnSync("tar", ["-xzf", archive, "-C", scratch]).status).toBe(0);
+    expectNoVectorResources(scratch);
+    const dockerIgnore = readFileSync(path.join(prefix, "deploy/Dockerfile.dockerignore"), "utf8");
+    expect(dockerIgnore.trim().split(/\r?\n/u)[0]).toBe("**");
+    expect(dockerIgnore).not.toMatch(/knowledge-vector|sqlite-vec|vec0/iu);
+    const node = readFileSync(path.join(prefix, "bin/node"));
+    expect(node.subarray(1, 4).toString()).toBe("ELF");
+    expect(node.readUInt16LE(18)).toBe(62);
     expect(cli("--version").stdout.trim()).toBe(version);
     expect(cli("--skill").status).toBe(0);
     for (const file of ["lib/huhu-agent-pty", "lib/protected-launch-helper.cjs", "licenses/agent-pty"]) expect(existsSync(path.join(prefix, file))).toBe(false);
-    for (const file of ["bin/node", "knowledge-vector/linux-x64/vec0.so"]) {
-      const elf = readFileSync(path.join(prefix, file));
-      expect(elf.subarray(1, 4).toString()).toBe("ELF");
-      expect(elf.readUInt16LE(18)).toBe(62);
-    }
     expect(cli("serve", "--vault", vault, "--listen", "127.0.0.1:0").status).toBe(1);
     expect(cli("host", "init-credentials").status).toBe(0);
     expect(statSync(path.join(state, "credential-root.key")).mode & 0o777).toBe(0o600);
@@ -123,6 +125,9 @@ test("干净服务包首登与重启", async () => {
     host = await start(executable, env, vault, ["--listen", "127.0.0.1:0"]);
     expect(Object.keys(host.ready).sort()).toEqual(["addresses", "pid", "type", "vaultId"]);
     expect(host.ready.pid).toBe(host.pid);
+    expect(realpathSync(`/proc/${host.ready.pid}/exe`)).toBe(realpathSync(path.join(prefix, "bin/node")));
+    const environment = readFileSync(`/proc/${host.ready.pid}/environ`, "utf8").split("\0");
+    expect(environment.some((entry) => entry.startsWith("HUHU_KNOWLEDGE_VECTOR_RESOURCES="))).toBe(false);
     const status = PublicHostStatusSchema.parse(result("host", "status"));
     if (status.state !== "running") throw new Error("管理口未看到活动监听");
     const base = `http://127.0.0.1:${status.port}`;

@@ -78,7 +78,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
       ...(intentKey && { intentKey }),
     }) as Promise<CapabilityResult<T>>;
   const call = async <T>(capability: string, input?: object, intentKey?: string) => result(await invoke<T>(capability, input, intentKey));
-  const getPlan = () => call<PlanState>("knowledge.jobs.plan", { stage: "consolidate" });
+  const getPlan = () => call<PlanState>("knowledge.jobs.plan", { stage: "extract" });
   const mutate = async (operation: "createUser" | "update" | "pause" | "resume" | "delete" | "runNow", input: object) => {
     const intentId = randomUUID();
     return PlanMutationResultSchema.parse(await call(`automations.plans.${operation}`, { ...input, intentId }));
@@ -102,7 +102,11 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     const updated = await change("update", { ...ref(plan), patch: { "trigger.every": 1800 } });
     expect(updated).toMatchObject({ intent: "paused", scheduleSummary: "每 1800 秒" });
 
-    const input = { stage: "consolidate", sourceIds: [source.sourceId], scope };
+    const emptyArchive = await call<Run>("knowledge.jobs.run", { stage: "consolidate", sourceIds: [source.sourceId], scope });
+    if (emptyArchive.state === "blocked") throw new Error(emptyArchive.reason);
+    await expect.poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: emptyArchive.runId })).state, { timeout: 8_000 }).toBe("no-op");
+    expect(calls).toBe(0);
+    const input = { stage: "extract", sourceIds: [source.sourceId], scope };
     const key = "m07a-manual-occurrence";
     const [first, retry] = await Promise.all([call<Run>("knowledge.jobs.run", input, key), call<Run>("knowledge.jobs.run", input, key)]);
     expect(first).toEqual(retry);

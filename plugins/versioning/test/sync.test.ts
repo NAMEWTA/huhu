@@ -131,7 +131,7 @@ test("拉取不改变任务图的提交，允许保留本地未提交的任务�
 
 describe("纳入范围（ACC-VS-06）", () => {
   test("default sync exclusions keep private managed knowledge local and retain ordinary Wiki paths", () => {
-    for (const file of ["Memories/a.md", "Evidence/a.md", "Memory/Core/scope/index.md", "SkillDrafts/id/SKILL.md"]) {
+    for (const file of ["Wiki/wiki-example01/memories/a.md", "Evidence/a.md", "Wiki/wiki-example01/MEMORY.md", "SkillDrafts/id/SKILL.md"]) {
       expect(classify(file, DEFAULT_SYNC.exclude).include, file).toBe(false);
     }
     expect(classify("Wiki/page.md", DEFAULT_SYNC.exclude).include).toBe(true);

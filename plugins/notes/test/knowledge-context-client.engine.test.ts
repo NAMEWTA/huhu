@@ -19,7 +19,7 @@ type Examples = {
   mcpKnowledge(options: { url: string; token: string }): Promise<Source>;
   knowledgeSession(options: { clearDerived(): void; now(): number }): {
     bind(source: Source): void;
-    forModel<T>(start: (snapshot: Snapshot) => T): Promise<T>;
+    forModel<T>(start: (snapshot: Snapshot, supplement: { pages: { ref: string; content: string }[] }) => T, options?: { query: string }): Promise<T>;
     disconnect(): void;
   };
 };
@@ -28,7 +28,7 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-context-client-"));
   seedPluginPreferences(tmp.path, { mcp: true });
   const engine = await boot({ vaultPath: tmp.path, create: true });
-  const examplesPath = new URL("../../../apps/cli/examples/knowledge-context.mjs", import.meta.url).pathname;
+  const examplesPath = new URL("../../../apps/cli/examples/knowledge-context.mjs", import.meta.url).href;
   const { cliKnowledge, mcpKnowledge, knowledgeSession } = (await import(/* @vite-ignore */ examplesPath)) as Examples;
   const clients: Source[] = [];
   const desktop = async <T>(capability: string, input: object = {}) => {
@@ -51,11 +51,12 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     const resources = { "knowledge.scopes": [scope.scopeId, other.scopeId] };
     const preview = await desktop<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources });
     await desktop("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
-    for (const capability of ["knowledge.describe", "knowledge.context.get", "knowledge.context.check"]) await desktop("gateway.update", { capability, exposed: true });
+    for (const capability of ["knowledge.describe", "knowledge.context.get", "knowledge.context.check", "knowledge.search", "knowledge.read"]) await desktop("gateway.update", { capability, exposed: true });
     await desktop("gateway.mcp.update", { enabled: false });
-    await desktop("memory.remember", { statement: "Context owner one", type: "decision", scope, core: true });
-    await desktop("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
+    const firstMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "Context owner one", type: "decision", scope, core: true });
+    const secondMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
 
+    if (!firstMemory.ref || !secondMemory.ref) throw new Error("Missing committed memory reference");
     const cliPath = fileURLToPath(new URL("../../../apps/cli/src/bin.ts", import.meta.url));
     const require = createRequire(import.meta.url);
     const tsxPath = pathToFileURL(require.resolve("tsx")).href;
@@ -80,9 +81,22 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     };
     const cleared = () => expect(derived).toEqual({ toolResults: [], summary: "" });
 
+    function expectNavigation(snapshot: Snapshot, ref: string) {
+      expect(snapshot.items.map((item) => item.ref)).toEqual([ref]);
+      expect(JSON.stringify(snapshot.items)).not.toMatch(/Context owner (one|two)/);
+    }
+    const select = () => harness.forModel((_, supplement) => supplement.pages, { query: "Context" });
+    async function checkSelection(ref: string, statement: string) {
+      const pages = await select();
+      expect(pages.map((page) => page.ref)).toEqual([ref]);
+      expect(pages[0]!.content).toContain(statement);
+      expect(await select()).toEqual([]);
+    }
+
     harness.bind(cli);
     const before = await next();
-    expect(before.items.map(({ summary }) => summary)).toEqual(["Context owner one"]);
+    expectNavigation(before, firstMemory.ref);
+    await checkSelection(firstMemory.ref, "Context owner one");
     retain();
     expect((await next()).snapshotId).toBe(before.snapshotId);
     expect(derived.summary).toBe("old summary");
@@ -101,7 +115,8 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     const sdk = await connect(first.token);
     harness.bind(sdk);
     const one = await next();
-    expect(one.items.map(({ summary }) => summary)).toEqual(["Context owner one"]);
+    expectNavigation(one, firstMemory.ref);
+    await checkSelection(firstMemory.ref, "Context owner one");
 
     retain();
     expireOnce = Date.parse(one.expiresAt) + 1;
@@ -144,7 +159,8 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     finishOld("stale reply");
     await discard;
     cleared();
-    expect((await next()).items.map(({ summary }) => summary)).toEqual(["Context owner two"]);
+    expectNavigation(await next(), secondMemory.ref);
+    await checkSelection(secondMemory.ref, "Context owner two");
 
     retain();
     await desktop("gateway.mcp.update", { enabled: false });

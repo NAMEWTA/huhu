@@ -5,7 +5,7 @@ import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@huhu/vault";
 import { z } from "zod";
 import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
-import { wikiPage, PREFIX as WIKI } from "../wiki/store.js";
+import { archivedPages, wikiPage, wikiPageSteps, PREFIX as WIKI } from "../wiki/store.js";
 import { knowledgeAccessResourceStep } from "./access.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
@@ -43,7 +43,6 @@ const rawFragmentPrefix = KNOWLEDGE_DIR + "/ingestion/fragments/";
 const absent = () => errors.notFound("资料不存在或不可访问");
 
 export type HistoryCleanup = (selection: { ids: ReadonlySet<string>; paths: ReadonlySet<string>; sources: ReadonlySet<string>; sensitive(text: string): boolean }) => Promise<void>;
-type ProjectionCleanup = (entities: ReadonlySet<string>) => void;
 export type ForgetPlan = { intent: CleanupIntent; tombstone: MemoryTombstone; writes: Write[]; removes: string[] };
 
 function recordMatches(value: unknown, ids: ReadonlySet<string>, tombstone: MemoryTombstone): boolean {
@@ -60,7 +59,6 @@ function secretPath(rel: string): Step["kind"] | undefined {
   if (rel.startsWith(memoryPrefix) || rel.startsWith(KNOWLEDGE_DIR + "/records/memory-versions/")) return "memory";
   if (rel.startsWith(evidencePrefix) || rel.startsWith(rawFragmentPrefix)) return "evidence";
   if (rel.startsWith(sourceRevisions)) return "revision";
-  if (rel.startsWith(KNOWLEDGE_DIR + "/records/claims/")) return "claim";
   if (rel.startsWith(KNOWLEDGE_DIR + "/records/skills/")) return "skill";
   if (rel.startsWith(WIKI.extracts) || rel.startsWith(WIKI.pages) || rel.startsWith(WIKI.revisions)) return "wiki";
   if (rel.startsWith(KNOWLEDGE_DIR + "/jobs/") || rel.startsWith(KNOWLEDGE_DIR + "/records/use-receipts/")) return "snapshot";
@@ -74,7 +72,7 @@ export class KnowledgeForget {
   constructor(
     private readonly api: HuhuApi,
     private readonly catalog: KnowledgeCatalog,
-    private readonly purgeProjection: ProjectionCleanup,
+    private readonly invalidateRecall: () => void,
     private readonly history: HistoryCleanup,
     private readonly signal: AbortSignal,
   ) {}
@@ -146,7 +144,17 @@ export class KnowledgeForget {
     const affectedPaths = new Set([target.path]);
     const logical = new Map<string, Step["kind"]>();
     const affected = (value: unknown) => recordMatches(value, affectedIds, matches);
-    const pages = view.entries(WIKI.pages).map((rel) => readKnowledgeRecord(view, rel, wikiPage)!.data);
+    // A matching Markdown revision invalidates its whole identity, including the
+    // current pointer and other revisions that need not contain the same words.
+    const memoryVersions = KNOWLEDGE_DIR + "/records/memory-versions/";
+    for (const rel of view.entries(memoryVersions)) {
+      if (!rel.endsWith(".md")) continue;
+      const id = rel.slice(memoryVersions.length).split("/")[0]!;
+      if (affectedIds.has(id) || !KnowledgeId.safeParse(id).success) continue;
+      const text = view.read(rel)!.bytes.toString("utf8");
+      if (affected(parseFrontmatter(text).doc.body)) affectedIds.add(id);
+    }
+    const pages = archivedPages(view);
     for (const page of pages) {
       if (
         page.facts.some((fact) => affected(fact.statement) || fact.evidence.some((edge) => deniesFragment(matches, edge.sourceId, edge.fragmentId, edge.quoteHash))) ||
@@ -190,9 +198,9 @@ export class KnowledgeForget {
       const data: unknown = rel.endsWith(".json") ? JSON.parse(text) : text;
       if (!key && !affected(data)) continue;
       logical.set(rel, category);
-      if (category === "memory" || category === "skill" || category === "claim") {
-        const row = data as { id?: string; skillId?: string; claimId?: string; path?: string };
-        const id = row.id ?? row.skillId ?? row.claimId;
+      if (category === "memory" || category === "skill") {
+        const row = data as { id?: string; skillId?: string; path?: string };
+        const id = row.id ?? row.skillId;
         if (id && KnowledgeId.safeParse(id).success) affectedIds.add(id);
         if (row.path && publicPath(view, row.path)) affectedPaths.add(row.path);
       }
@@ -226,7 +234,7 @@ export class KnowledgeForget {
       const metadata = original && typeof original === "object" ? original : {};
       const title = containsFingerprint(page.title, content) ? "待重新编译" : page.title;
       const revision = "r-redacted-" + deletionEpoch;
-      const retained = patchFrontmatter(replaceBody(text, body), { title, wiki: { ...metadata, pageRevision: revision, sourceRefs: [], claimIds: [], rootEvidenceIds: [] } });
+      const retained = patchFrontmatter(replaceBody(text, body), { title, wiki: { ...metadata, sourceRefs: [], claimIds: [], rootEvidenceIds: [] } });
       const bytes = Buffer.from(retained);
       const renderedHash = hashKnowledgeBytes(bytes);
       sanitizedPages.set(page.id, { revision, contentHash: renderedHash });
@@ -234,10 +242,9 @@ export class KnowledgeForget {
       const location = WIKI.pages + page.id + ".json";
       const { override: _override, ...safe } = page;
       writes.push(
-        knowledgeRecordStep(
-          location,
+        ...wikiPageSteps(
+          view,
           wikiPage.parse({ ...safe, title, revision, generated, retained, renderedHash, facts: [], questions: [], sourceIds: [], sourceRefs: [], rootEvidenceIds: [], links: [], history: [] }),
-          view.read(location)?.version ?? null,
         ),
       );
       removes.delete(location);
@@ -264,15 +271,14 @@ export class KnowledgeForget {
       }
     }
     const roots = this.catalog.managedRoots(view);
-    const derivedRoots = [roots.memory ?? "Memories", roots.skill ?? "SkillDrafts"];
+    const wikiRoot = roots.wiki ?? DEFAULT_MANAGED_ROOTS.wiki;
     for (const rel of affectedPaths) {
-      if (derivedRoots.some((root) => rel.startsWith(root + "/")) && !writes.some(({ path }) => path === rel)) removes.add(rel);
+      if ((rel.startsWith((roots.skill ?? "SkillDrafts") + "/") || (rel.startsWith(wikiRoot + "/") && rel.includes("/memories/"))) && !writes.some(({ path }) => path === rel)) removes.add(rel);
     }
-    const coreRoot = roots.core ?? DEFAULT_MANAGED_ROOTS.core;
     const deniedCoreIds = new Set([...affectedIds, ...tombstones(view).flatMap(({ entities }) => entities)]);
     const sharedIndexes: string[] = [];
-    for (const rel of view.entries(coreRoot + "/")) {
-      if (!isCoreIndex(rel, coreRoot)) continue;
+    for (const rel of view.entries(wikiRoot + "/")) {
+      if (!isCoreIndex(rel, wikiRoot)) continue;
       const file = this.api.vault.files.read(rel);
       if (!file) continue;
       const text = file.bytes.toString("utf8");
@@ -387,9 +393,12 @@ export class KnowledgeForget {
     const entities = new Set(intent.entities);
     const paths = new Set(intent.paths);
     const sources = new Set(intent.sources);
+    const projections = new Set([...paths, ...intent.logical.filter((rel) => sources.has(rel))]);
     this.signal.throwIfAborted();
     try {
-      this.purgeProjection(entities);
+      this.invalidateRecall();
+      // Refresh changed or removed projections, including shared core indexes.
+      if (this.api.vault.index.refreshPaths([...projections]).size) failed.add("index");
     } catch {
       failed.add("index");
     }
@@ -405,7 +414,7 @@ export class KnowledgeForget {
     }
     this.signal.throwIfAborted();
     try {
-      await this.catalog.writer.purgeVersions(new Set(intent.logical), new Set([...paths, ...intent.logical.filter((rel) => sources.has(rel))]));
+      await this.catalog.writer.purgeVersions(new Set(intent.logical), projections);
     } catch {
       for (const { kind } of intent.cleanup) if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);
     }

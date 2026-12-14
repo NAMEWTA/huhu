@@ -24,7 +24,6 @@ const archiveDir = mkdtempSync(path.join(output, ".package-"));
 try {
   run("pnpm", ["--filter", "@huhu/web", "run", "build"]);
   run("pnpm", ["--filter", "@huhu/cli", "exec", "tsx", "scripts/bundle-skills.ts"]);
-  run(process.execPath, ["scripts/fetch-knowledge-vector.mjs", "linux-x64"]);
   // pnpm deploy produces a portable production dependency tree with no workspace links.
   run("pnpm", ["--filter", "@huhu/server", "deploy", "--prod", target]);
   await build({
@@ -47,7 +46,6 @@ try {
   copy(path.join(root, "examples/plugins"), "examples/plugins");
   copy(path.join(server, "deploy"), "deploy");
   copy(path.join(root, "docs/linux-server.md"), "README.md");
-  copy(path.join(root, "apps/desktop/resources/knowledge-vector/linux-x64/vec0.so"), "knowledge-vector/linux-x64/vec0.so");
   copy(path.join(root, "plugins/homecli/src/engine/codex-dispatch-helper.cjs"), "lib/codex-dispatch-helper.cjs");
   copy(path.join(root, "LICENSE"), "LICENSE");
   copy(path.join(root, "THIRD_PARTY_NOTICES.md"), "THIRD_PARTY_NOTICES.md");

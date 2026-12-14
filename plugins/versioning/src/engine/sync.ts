@@ -71,7 +71,7 @@ export const DEFAULT_SYNC: SyncConfig = {
   mode: "off",
   pullIntervalSec: 30,
   pushIntervalSec: 60,
-  exclude: ["/Memories/", "/Evidence/", "/Memory/Core/", "/SkillDrafts/"],
+  exclude: ["/Wiki/*/memories/", "/Evidence/", "/Wiki/*/MEMORY.md", "/SkillDrafts/"],
 };
 
 /** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */

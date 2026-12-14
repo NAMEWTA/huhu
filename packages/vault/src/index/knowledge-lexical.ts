@@ -38,6 +38,9 @@ export class KnowledgeLexicalIndex {
   add(doc: SearchDoc) {
     this.index.upsert(doc);
   }
+  removePath(path: string) {
+    this.index.removePath(path);
+  }
   close() {
     this.index.close();
   }
@@ -53,23 +56,21 @@ export class KnowledgeLexicalIndex {
   }
 }
 
-export type KnowledgeLane = "exact" | "fts" | "vector";
-export type KnowledgeMatch = { key: string; offset?: number };
-export type FusedKnowledgeMatch = KnowledgeMatch & { lanes: KnowledgeLane[] };
+type KnowledgeLane = "exact" | "fts";
+type FusedKnowledgeMatch = { key: string; lanes: KnowledgeLane[] };
 
 /** Each lane assigns one rank per revision, and each root occupies one result slot. */
-export function fuseKnowledgeRanks(lanes: Partial<Record<KnowledgeLane, readonly KnowledgeMatch[]>>, root: (key: string) => string): FusedKnowledgeMatch[] {
+export function fuseKnowledgeRanks(lanes: Record<KnowledgeLane, readonly string[]>, root: (key: string) => string): FusedKnowledgeMatch[] {
   const candidates = new Map<string, FusedKnowledgeMatch & { score: number }>();
-  const weights = { exact: 2, fts: 1, vector: 1 };
-  for (const lane of ["exact", "fts", "vector"] as const) {
+  const weights = { exact: 2, fts: 1 };
+  for (const lane of ["exact", "fts"] as const) {
     const used = new Set<string>();
-    for (const { key, offset } of lanes[lane] ?? []) {
+    for (const key of lanes[lane]) {
       if (used.has(key)) continue;
       used.add(key);
       const match = candidates.get(key) ?? { key, lanes: [], score: 0 };
       match.score += weights[lane] / (60 + used.size);
       match.lanes.push(lane);
-      if (offset !== undefined) match.offset = offset;
       candidates.set(key, match);
     }
   }

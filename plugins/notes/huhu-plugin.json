@@ -37,8 +37,6 @@
       "knowledge.restore.approve",
       "knowledge.describe",
       "knowledge.search",
-      "knowledge.index.status",
-      "knowledge.index.rebuild",
       "knowledge.read",
       "knowledge.context.get",
       "knowledge.context.check",

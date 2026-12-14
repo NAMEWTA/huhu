@@ -1,13 +1,14 @@
 import { errors } from "@huhu/contracts";
+import { knowledgeTerms } from "@huhu/vault";
 import { codeRanges, splitDocument } from "@huhu/vault/markdown";
 
-const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase();
+const normalize = (value: string) => knowledgeTerms(value.trim());
 const anchor = (value: string) =>
   normalize(value)
     .replace(/[^\p{L}\p{N}\s_-]/gu, "")
     .replace(/\s+/gu, "-");
 
-export function readMarkdownSection(text: string, requested: string) {
+export function markdownHeadings(text: string) {
   const { body } = splitDocument(text);
   const ranges = codeRanges(body);
   const headings: Array<{ start: number; depth: number; label: string }> = [];
@@ -35,6 +36,12 @@ export function readMarkdownSection(text: string, requested: string) {
       previous = value.trim() ? { start, text: value } : undefined;
     }
   }
+  return headings;
+}
+
+export function readMarkdownSection(text: string, requested: string) {
+  const { body } = splitDocument(text);
+  const headings = markdownHeadings(text);
   const select = normalize(requested.replace(/^#/, ""));
   const index = headings.findIndex(({ label }) => normalize(label) === select || anchor(label) === select);
   if (index === -1) throw errors.notFound("找不到指定小节");

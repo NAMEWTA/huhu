@@ -17,11 +17,12 @@ import {
   type HuhuEvent,
   type PluginRuntimeState,
 } from "@huhu/contracts";
+import { versionOf } from "@huhu/vault";
 import type { CapabilityContext, CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
 import { activeSshManagementGrant, toolResourceIds, toolSelection } from "./exposure.js";
 import type { GatewayAudit } from "./gateway-audit.js";
 import { canonicalJson, IdempotencyStore } from "./idempotency.js";
-import { bindKnowledgeResources, knowledgeSurface, type KnowledgeAccessGate, type KnowledgeActor, type KnowledgeBinding } from "./knowledge-access.js";
+import { bindKnowledgeResources, knowledgeSurface, noteSaveVersion, type KnowledgeAccessGate, type KnowledgeActor, type KnowledgeBinding } from "./knowledge-access.js";
 import type { OperationReceipts } from "./operation-receipts.js";
 import { permissionsAllow } from "./permissions.js";
 
@@ -198,8 +199,8 @@ export class Dispatcher {
     if (!guard.active) return result;
     if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
     try {
-      guard.assert(binding);
       if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data) };
+      guard.assert(binding);
       const authorizedRevision = capability === "knowledge.read" && result.error.details?.["reason"] === "REVISION_UNAVAILABLE";
       return result.error.code === "NOT_FOUND" && !authorizedRevision ? this.fail(errors.notFound("资料不存在或不可访问")) : result;
     } catch (error) {
@@ -682,15 +683,23 @@ export class Dispatcher {
         /^(?:memory\.(?:remember|propose|review|correct|forget)|memory\.core\.remove|memory\.skills\.(?:propose|update|review)|knowledge\.jobs\.(?:run|cancel)|knowledge\.sources\.(?:configure|ingest)|knowledge\.cite|knowledge\.restore\.approve)$/.test(
           def.name,
         );
-      if (
-        knowledge &&
-        knowledgeSurface(def.name) &&
-        !domainReceipt &&
-        def.name !== "wiki.restore" &&
-        !completedDesktopNoteDeletion(invocation, def.name, binding, data) &&
-        this.d.knowledgeAccess?.guard(invocation).stamp !== knowledge.stamp
-      ) {
-        return this.fail(errors.notFound("资料不存在或不可访问"));
+      if (knowledge && knowledgeSurface(def.name) && !domainReceipt && def.name !== "wiki.restore" && !completedDesktopNoteDeletion(invocation, def.name, binding, data)) {
+        // Publishing a managed page changes its own revision. Only acknowledge the
+        // exact bytes supplied by the owner. projectKnowledge rechecks the path.
+        const current = this.d.knowledgeAccess?.guard(invocation);
+        if (current?.stamp !== knowledge.stamp) {
+          const text = (input as { text?: unknown } | undefined)?.text;
+          if (
+            !binding?.noteEdit ||
+            caller !== "desktop" ||
+            subject !== "desktop" ||
+            current?.policyStamp !== knowledge.policyStamp ||
+            current?.deletionEpoch !== knowledge.deletionEpoch ||
+            typeof text !== "string" ||
+            noteSaveVersion(data) !== versionOf(Buffer.from(text))
+          )
+            return this.fail(errors.notFound("资料不存在或不可访问"));
+        }
       }
       return this.projectKnowledge(invocation, def.name, binding, this.projectOutput(def, { ok: true, data }, parentOperationId));
     } catch (e) {

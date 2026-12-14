@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { type Caller, type CapabilityResult, type KnowledgeScope, type McpSessionPrincipal } from "@huhu/contracts";
-import { readBoundedZip, Vault, VaultIndex } from "@huhu/vault";
+import { readBoundedZip, Vault, VaultIndex, versionOf } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
 import { z } from "zod";
 import {
@@ -51,6 +51,46 @@ test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserv
   } finally {
     await reopened.close();
   }
+});
+
+test("each document requires the same subject and purpose on all dependencies, including during delivery", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-page-access-"));
+  const page = { scopeId: "scope-page" };
+  const source = { scopeId: "scope-source" };
+  let current = true;
+  let deletionEpoch = 0;
+  const reader = { caller: "web:a", subject: "web:a" };
+  const gate = new KnowledgeAccessGate(
+    dir.path,
+    () => ({
+      active: true,
+      available: true,
+      deletionEpoch,
+      roots: ["Wiki"],
+      grants: [
+        { subject: "web:a", scope: page, purposes: ["recall", "export"] },
+        { subject: "web:a", scope: source, purposes: ["recall"] },
+        { subject: "web:b", scope: page, purposes: ["recall"] },
+      ],
+      paths: [
+        { path: "Wiki/public.md", id: "wiki-public1", revision: "r1", state: "admitted", scope: page, purposes: ["recall"] },
+        { path: "Wiki/bound.md", id: "wiki-bound01", revision: "r2", state: "admitted", scope: page, purposes: ["recall", "export"], permits: (_, allow) => current && allow(source) },
+      ],
+    }),
+    () => [page.scopeId!, source.scopeId!],
+  );
+  const a = gate.guard(reader);
+  const b = gate.guard({ caller: "web:b", subject: "web:b" });
+  expect(a.allowDocument("wiki-bound01", "r2")).toBe(true);
+  expect(a.allowDocument("wiki-bound01", "r1")).toBe(false);
+  expect(a.allowDocument("wiki-bound01", "r2", "export")).toBe(false);
+  expect(b.allowPath("Wiki/bound.md")).toBe(false);
+  expect(b.allowPath("Wiki/public.md")).toBe(true);
+  current = false;
+  expect(a.allowPath("Wiki/bound.md")).toBe(false);
+  expect(() => gate.project(reader, "knowledge.search", undefined, { hits: [{ path: "Wiki/bound.md" }], dropped: 4 })).toThrow();
+  deletionEpoch++;
+  expect(gate.guard(reader).stamp).not.toBe(a.stamp);
 });
 
 test("one live authority protects listing, search, bytes, deferred results, export, and event recovery", async () => {
@@ -153,6 +193,50 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     state = { ...state, paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule)) };
     expect(data(await call("desktop", "vault.readFile", { path: allowed }))).toMatchObject({ text: "both materials for project" });
     expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
+    const edit = { path: allowed, text: "owner edit" };
+    const version = versionOf(Buffer.from(edit.text));
+    let result = { version };
+    let revoke = false;
+    let saveDraft = false;
+    registry.register(
+      defineCapability({
+        name: "notes.save",
+        plugin: "fixture",
+        scope: "write",
+        exposable: false,
+        defaultExposed: false,
+        input: z.object({ path: z.string(), text: z.string() }),
+        output: z.object({ version: z.string() }),
+        handler: () => {
+          if (saveDraft) {
+            state = {
+              ...state,
+              paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, permits: () => false, confirmsDraft: (value: string) => value === version } : rule)),
+            };
+          } else {
+            state = { ...state, revision: (state.revision ?? 0) + 1, ...(revoke && { policyEpoch: 1 }) };
+          }
+          return result;
+        },
+      }),
+    );
+    expect(data(await call("desktop", "notes.save", edit))).toEqual({ version });
+    result = { version: "different" };
+    expect(await call("desktop", "notes.save", edit)).toEqual(missing);
+    result = { version };
+    const beforeDraft = state;
+    saveDraft = true;
+    expect(data(await call("desktop", "notes.save", edit))).toEqual({ version });
+    expect(await call("desktop", "vault.readFile", { path: allowed })).toEqual(missing);
+    expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
+    state = beforeDraft;
+    result = { version: "different" };
+    expect(await call("desktop", "notes.save", edit)).toEqual(missing);
+    state = beforeDraft;
+    result = { version };
+    saveDraft = false;
+    revoke = true;
+    expect(await call("desktop", "notes.save", edit)).toEqual(missing);
     state = previous;
     const intent = "durable-draft";
     const first = await call("http", "notes.draft.save", { path: allowed }, session, intent);

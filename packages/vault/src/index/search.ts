@@ -63,8 +63,13 @@ export class SearchIndex {
 
   private static open(): DatabaseSync {
     const db = new DatabaseSync(":memory:");
-    db.exec(`CREATE VIRTUAL TABLE docs USING fts5(path UNINDEXED, kind UNINDEXED, title UNINDEXED, entity_id UNINDEXED, ftitle, fbody, ftags, fpath, tokenize = 'unicode61 remove_diacritics 0')`);
-    return db;
+    try {
+      db.exec(`CREATE VIRTUAL TABLE docs USING fts5(path UNINDEXED, kind UNINDEXED, title UNINDEXED, entity_id UNINDEXED, ftitle, fbody, ftags, fpath, tokenize = 'unicode61 remove_diacritics 0')`);
+      return db;
+    } catch (error) {
+      db.close();
+      throw error;
+    }
   }
 
   /** 词表：去重后以空格连接；FTS5 的 unicode61 分词器会按空白与标点再切一次，词内不含这些字符，所以与 `tokenize` 的结果一致。 */

@@ -220,6 +220,7 @@ export class KnowledgeIngestion {
     if (ctx.caller !== "desktop" && (source.locator.kind !== "external" || source.locator.producerId !== producer)) throw denied();
     let events: Event[];
     let more = false;
+    let incompletePage = config.data.incompletePage ?? false;
     let next: string | undefined;
     let status: IngestResult["status"] = "exact";
     const reasons = new Set<string>();
@@ -240,7 +241,10 @@ export class KnowledgeIngestion {
           reasons: [page?.state === "changed" ? "source-changed" : "missing-source"],
           more: false,
         };
-      if (page.state === "partial") status = "partial";
+      if (page.state === "partial") {
+        status = "partial";
+        incompletePage = true;
+      }
       page.omissions.forEach((reason) => reasons.add(reason));
       next = page.cursor ?? config.data.tailCursor;
       more = page.cursor !== null;
@@ -317,7 +321,7 @@ export class KnowledgeIngestion {
       };
     }
     if (rejected || reasons.size) status = "partial";
-    const updated: IngestionConfig = { ...config.data, complete: !more, ...(latest && { checkpoint: latest }), ...(next && { tailCursor: next }) };
+    const updated: IngestionConfig = { ...config.data, ...(incompletePage && { incompletePage }), complete: !more && !incompletePage, ...(latest && { checkpoint: latest }), ...(next && { tailCursor: next }) };
     const observed = events
       .map(({ at }) => at)
       .sort()
@@ -330,7 +334,7 @@ export class KnowledgeIngestion {
     writes.push(knowledgeRecordStep(configPath(source.sourceId), updated, config.version));
     writes.push(knowledgeRecordStep(sourceRecordPath(source.sourceId), sourceNext, view.read(sourceRecordPath(source.sourceId))!.version));
     const work =
-      config.data.admission === "auto" && source.permissions.model && source.permissions.extract && accepted
+      config.data.admission === "auto" && source.permissions.model && source.permissions.extract && (accepted || (updated.complete && !config.data.complete && latest))
         ? [{ kind: "extract" as const, status: "pending" as const, key: digest([source.sourceId, config.data.revision, latest]), path: source.locator.kind === "vault" ? source.locator.path : sourceRecordPath(source.sourceId) }]
         : [];
     const receipt = await this.catalog.writer.commit({
@@ -367,6 +371,7 @@ export class KnowledgeIngestion {
       source.admittedHash === source.contentHash &&
       source.permissions.extract === true &&
       source.permissions.model === true &&
+      (source.locator.kind === "vault" || (!!config?.retain && !!source.permissions.evidence)) &&
       (manual || inherited || (config?.admission === "auto" && (source.locator.kind !== "session" || (!!config.complete && this.now().getTime() - Date.parse(source.observedAt) >= 30 * 60_000))))
     );
   }
@@ -392,10 +397,14 @@ export class KnowledgeIngestion {
     const remaining = after ? eligible.filter(({ sourceId }) => sourceId.localeCompare(after) > 0) : eligible;
     const pending = remaining.length ? remaining : eligible;
     const batch = pending.slice(0, 8);
+    let morePages = false;
+    const ready = new Map<string, string>();
     for (const source of batch) {
       signal.throwIfAborted();
       try {
-        await this.ingest({ caller: "desktop", signal, requestId: `${occurrenceId}:${source.sourceId}` }, { sourceId: source.sourceId, expectedRevision: source.sourceRevision });
+        const page = await this.ingest({ caller: "desktop", signal, requestId: `${occurrenceId}:${source.sourceId}` }, { sourceId: source.sourceId, expectedRevision: source.sourceRevision });
+        if (page.more) morePages = true;
+        else if (page.state === "committed") ready.set(source.sourceId, source.sourceRevision);
       } catch (error) {
         signal.throwIfAborted();
         if (!isHuhuError(error) || !["NOT_FOUND", "PERMISSION_DENIED", "VERSION_CONFLICT"].includes(error.code)) throw error;
@@ -416,28 +425,22 @@ export class KnowledgeIngestion {
         fence: () => signal.throwIfAborted(),
       });
     }
-    return more;
+    return { more: more || morePages, ready };
   }
 
-  async extractMaterial(source: KnowledgeSource, view: KnowledgeSnapshot, signal: AbortSignal): Promise<ExtractionMaterial[]> {
+  *extractMaterial(source: KnowledgeSource, view: KnowledgeSnapshot, signal: AbortSignal): Generator<ExtractionMaterial> {
     const config = configAt(view, source.sourceId)?.data;
-    if (!config || source.locator.kind === "vault") return [];
-    if (config.retain)
-      return fragmentPaths(view, source)
-        .slice(-40)
-        .flatMap((path) => {
-          const fragment = fragmentAt(view, path);
-          if (!fragment || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash || suppressedFragment(view, fragment)) return [];
-          return [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }];
-        });
-    if (!config.target) return [];
-    const page = await this.nativePage({ caller: "desktop", signal, requestId: "knowledge-extraction" }, source, config, "model", config.tailCursor);
-    if (!page || page.state === "missing" || page.state === "changed") return [];
-    const owner = nativeIdentity(config.target).slice(0, -1).map(String);
-    return page.fragments.flatMap((raw) => {
-      const fragment = fragmentFrom(source, nativeEvent(raw, source.sourceRevision), owner, true).fragment;
-      return fragment && !suppressedFragment(view, fragment) ? [{ ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds }] : [];
-    });
+    if (!config?.retain || source.locator.kind === "vault" || !source.permissions.evidence) return;
+    for (const path of fragmentPaths(view, source)) {
+      signal.throwIfAborted();
+      const fragment = fragmentAt(view, path);
+      if (!fragment || fragment.sourceId !== source.sourceId || fragment.sourceRevision !== source.sourceRevision || fragment.sourceGeneration !== source.sourceGeneration || hashKnowledgeBytes(fragment.text) !== fragment.quoteHash) {
+        throw errors.versionConflict(source.sourceRevision);
+      }
+      if (suppressedFragment(view, fragment)) continue;
+      if (source.locator.kind === "session" && fragment.role !== "user") continue;
+      yield { ref: fragmentRef(fragment), text: fragment.text, rootEvidenceIds: fragment.rootEvidenceIds };
+    }
   }
 
   list(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.sources.list">) {

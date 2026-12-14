@@ -567,8 +567,10 @@ describe("CLI", () => {
     expect((byPath.contents[0] as { text: string }).text).toContain("正文内容");
     expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(expect.arrayContaining(["daily-review", "knowledge-synthesis"]));
     const prompt = await client.getPrompt({ name: "knowledge-synthesis", arguments: { topic: "发布" } });
-    expect(JSON.stringify(prompt.messages)).toContain("发布");
+    const guidance = JSON.stringify(prompt.messages);
+    for (const term of ["发布", "tools/list", "contractVersion=2", "knowledge_context_check", "view=auto", "limit=5", "knowledge_read", "只读流程不调用 knowledge_cite"]) expect(guidance).toContain(term);
+    expect(guidance).not.toContain("vault_search");
     await expect(client.getPrompt({ name: "knowledge-synthesis", arguments: {} })).rejects.toThrow();
     await client.close();
-  });
+  }, process.platform === "win32" ? 20_000 : 5_000);
 });

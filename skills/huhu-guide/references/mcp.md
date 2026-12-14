@@ -16,7 +16,9 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 - Templates：`huhu://notes/{id}`，按笔记 ID 或相对路径读取正文。
 - Prompts：`daily-review`、`knowledge-synthesis`，用 prompts/get。
 
-知识读取与快照校验见 [CLI 手册的知识读取流程](cli.md#知识读取)。MCP 对应工具名用下划线，例如 `knowledge_context_check`。
+知识工具遵循 [CLI 手册的知识读取流程](cli.md#知识读取)。先查 `tools/list` 和 `knowledge_describe` 的 `contractVersion=2`。缺工具时说明限制。开放 `knowledge_context_get` 后可用短导航资源 `huhu://knowledge/core` 和提示词 `knowledge-bootstrap`。开放 `knowledge_read` 后可用 source、wiki、memory、evidence 四类知识模板。按返回的完整修订引用追证。
+
+“查发布决定”可用 `knowledge-synthesis`，按 `knowledge_search` 的 `view=auto, limit=5` 和 `knowledge_read` 自动补读至多五页，复用前调用 `knowledge_context_check`。过期和缺页要说明，不自动调用文件工具或 `knowledge_cite`。“找发布原笔记”才按明确授权调用 `vault_search` 或 raw。
 
 ## 权限
 
