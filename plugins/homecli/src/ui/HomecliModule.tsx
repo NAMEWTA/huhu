@@ -22,8 +22,8 @@ import {
 } from "@huhu/workbench";
 import { emptyAgentSettings, type AgentSettingsFile } from "../shared/index.js";
 import { type CSSProperties, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Options as HistoryOptions, Source as HistorySource } from "./history/catalog.js";
-import { HistoryPanel, type HistoryAction, type HistorySelection, type LaunchPlan } from "./history/HistoryPanel.js";
+import type { Options as HistoryOptions, Row as HistoryRow, Source as HistorySource } from "./history/catalog.js";
+import { historyLaunchPlan, HistoryPanel, type HistoryAction, type HistorySelection } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog, machineStateLabel } from "./HcMachinesDialog.js";
@@ -82,7 +82,7 @@ const spaceViews = [
 ] as const;
 type AuxiliaryView = (typeof spaceViews)[number]["id"];
 type CountedTool = "files" | "changes" | "review";
-type HistoryLocation = { spaceId: string; sessionId: string; terminalId: string; generation: string; tab: string; leaf: string };
+type HistoryLocation = { spaceId: string; sessionId: string; terminalId: string; generation: string; tab: string | null; leaf: string | null };
 type LaunchParameters = LaunchOptions & { history?: HistorySelection & { action: HistoryAction } };
 
 type LaunchRecovery = {
@@ -368,7 +368,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     if (!workspace.isError && !sessions.isError && (placement || session)) {
       setBrowserRestore(undefined);
       if (placement) {
-        setSettledTabs((previous) => new Set([...previous].filter((id) => id !== placement.tab)));
+        revealTab(placement.tab);
         tabFocus(placement.tab, placement.leaf, session ? session.id : null, null, false);
       } else if (session) setActive(session.id);
     } else {
@@ -523,7 +523,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   const focusPlacedPane = useCallback(() => {
     if (!focusTarget || !workspaceActive) return;
-    const pane = document.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(focusTarget)}"]`);
+    const pane = [...(body.current?.querySelectorAll<HTMLElement>("[data-pane-id]") ?? [])].find((element) => element.dataset.paneId === focusTarget);
     if (!pane || pane.hidden || pane.closest("[inert], [hidden]")) return;
     if (pane.ownerDocument.querySelector("dialog[data-testid='launch-menu'][open]")) return;
     (pane.querySelector<HTMLElement>(".xterm-helper-textarea") ?? pane).focus({ preventScroll: true });
@@ -583,32 +583,44 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   useEffect(() => {
     if (!requestedSession || spaces.isFetching || !spaces.data) return;
-    if (!spaces.data.some(({ id }) => id === requestedSession.spaceId)) {
+    if (!spaces.data.some((item) => item.id === requestedSession.spaceId && !item.hidden && spaceCanLaunch(item))) {
       setError("原会话的工作区已不可用");
       setRequestedSession(null);
       return;
     }
-    if (space?.id !== requestedSession.spaceId || sessions.isFetching || workspace.isFetching || !sessions.isSuccess || !workspace.isSuccess) return;
+    if (space?.id !== requestedSession.spaceId || sessions.isFetching || workspace.isFetching) return;
+    if (sessions.isError || workspace.isError) {
+      setError("无法核对原会话，请刷新工作区。");
+      setRequestedSession(null);
+      return;
+    }
+    if (!sessions.isSuccess || !workspace.isSuccess || !view) return;
     const session = sessions.data?.find(({ id, spaceId }) => id === requestedSession.sessionId && spaceId === requestedSession.spaceId);
     const exact = requestedSession.exact;
     if (exact) {
-      const placement = view && locatePane(view.layout, exact.sessionId);
-      if (session?.state === "running" && session.terminalId === exact.terminalId && session.generation === exact.generation && placement) {
-        setActive(exact.sessionId);
-        setSelections((previous) => ({ ...previous, [exact.spaceId]: { ...placement, zoom: null } }));
+      const placement = locatePane(view.layout, exact.sessionId);
+      if (session?.state !== "running" || session.terminalId !== exact.terminalId || session.generation !== exact.generation) {
+        setError("原会话已变化，请从历史重新查询");
+      } else if (placement) {
+        revealTab(placement.tab);
+        tabFocus(placement.tab, placement.leaf, session.id);
         setFocusTarget(placement.leaf);
+        setLivePaneFocus({ leaf: placement.leaf, request: createRequestId() });
+      } else if (exact.tab === null && exact.leaf === null) {
+        setActive(session.id);
+        setLivePaneFocus({ leaf: `preview:${session.id}`, request: createRequestId() });
       } else setError("原会话的分栏已变化，请从历史重新查询");
     } else if (!session) setError("未找到原会话。可以重连后从任务重试定位。");
     else {
-      setActive(session.id);
-      const placement = view && sessionPlacement(view.layout, session.id);
+      const placement = sessionPlacement(view.layout, session.id);
       if (placement) {
-        setSelections((previous) => ({ ...previous, [space.id]: { ...placement, zoom: null } }));
+        revealTab(placement.tab);
+        tabFocus(placement.tab, placement.leaf, session.id);
         setFocusTarget(placement.leaf);
-      }
+      } else setActive(session.id);
     }
     setRequestedSession(null);
-  }, [requestedSession, spaces.data, spaces.isFetching, space?.id, sessions.data, sessions.isSuccess, sessions.isFetching, view, workspace.isSuccess, workspace.isFetching]);
+  }, [requestedSession, spaces.data, spaces.isFetching, space?.id, sessions.data, sessions.isSuccess, sessions.isFetching, sessions.isError, view, workspace.isSuccess, workspace.isFetching, workspace.isError]);
 
   function beginWrite() {
     let settle!: (confirmed: boolean) => void;
@@ -711,41 +723,35 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     }
   }
 
-  function planHistory(selection: HistorySelection, action: HistoryAction, owner: HistorySource, leaf?: string): LaunchPlan | null {
-    if (!space || !view || !editable || space.machineId !== owner.space.machineId) return null;
+  function planHistory({ source: selection, owner }: HistoryRow, action: HistoryAction, leaf = currentLeaf?.id) {
+    if (!("historyId" in selection) || !space || !view || !editable || space.machineId !== owner.space.machineId) return null;
     const options = { history: { ...selection, action } };
     const navigationId = navigation.current;
     const sameSpace = space.id === owner.space.id;
-    const pane = leaf ? openLeaves.find((item) => item.id === leaf) : currentLeaf;
     const sameRoot = sameSpace && owner.root === (checkoutRoot ?? space.root);
-    const paneId = sameRoot && pane && tab ? { kind: "leaf" as const, tab: tab.id, leaf: pane.id } : undefined;
     const start = async (target: WorkspaceTarget) => {
       const saved = sameSpace ? view : await engine.call<WorkspaceView>("homecli.layout.local.get", { spaceId: owner.space.id });
       if (currentToolKey.current !== toolKey || navigation.current !== navigationId || saved.spaceId !== owner.space.id || !saved.writable) throw new Error("工作区已变化，请重新选择。");
       await launch({ space: owner.space, view: saved, checkoutRoot: owner.checkoutRoot, target, navigation: navigationId, id: createRequestId() }, selection.provider, options);
     };
-    return {
-      tab: () => start({ kind: "tab" }),
-      ...(paneId && !pane?.sessionId && { pane: () => start(paneId) }),
-      ...(paneId && pane?.sessionId && { split: (direction) => start({ ...paneId, direction }) }),
-      paneLabel: "在当前空分栏打开",
-    };
+    return historyLaunchPlan(view, sameRoot ? leaf : undefined, start);
   }
 
-  async function locateHistory(selection: HistorySelection, owner: HistorySource) {
+  async function locateHistory(selection: HistorySelection, owner: HistorySource, signal: AbortSignal) {
     if (!space || space.machineId !== owner.space.machineId) return;
     const startedAt = navigation.current;
-    const result = await engine.call<HistoryLocation>("homecli.history.locate", { spaceId: owner.space.id, checkoutRoot: owner.checkoutRoot, ...selection });
+    const result = await engine.call<HistoryLocation>("homecli.history.locate", { spaceId: owner.space.id, checkoutRoot: owner.checkoutRoot, ...selection }, { signal });
+    signal.throwIfAborted();
     if (result.spaceId !== owner.space.id) throw new Error("原会话所在空间已变化。");
     if (navigation.current !== startedAt || currentToolKey.current !== toolKey) return;
-    setCheckoutSelection(undefined);
-    ++navigation.current;
+    selectSpace(result.spaceId, false);
+    if (!desktop) {
+      setBrowserTarget(result.tab && result.leaf
+        ? workspacePaneLocation(result.spaceId, { tab: result.tab, leaf: result.leaf, sessionId: result.sessionId })
+        : [result.spaceId, "session", result.sessionId].join("/"));
+    }
     setRequestedSession({ spaceId: result.spaceId, sessionId: result.sessionId, exact: result });
-    setSpaceId(result.spaceId);
     setAux(null);
-    setMenu(null);
-    setMoveSource(null);
-    setError(null);
     void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && ["homecli.sessions.list", "homecli.layout.local.get"].includes(String(q.queryKey[1])) });
   }
   // Ctrl+T（macOS ⌘T）：新建普通终端。只在本模块激活时生效；终端获得焦点时不拦截（Claude Code 的 TUI 自己用 Ctrl+T）
@@ -1220,11 +1226,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setNotice("标签已收起，原终端继续运行。");
   }
 
-  function selectTab(id: string) {
+  function revealTab(id: string) {
     settledSignals.current.delete(id);
+    setSettledTabs((prior) => (prior.has(id) ? new Set([...prior].filter((entry) => entry !== id)) : prior));
+  }
+
+  function selectTab(id: string) {
     const destination = tabOrder.find((entry) => entry.id === id);
     if (!destination) return false;
-    setSettledTabs((prior) => (prior.has(id) ? new Set([...prior].filter((entry) => entry !== id)) : prior));
+    revealTab(id);
     setShowReview(false);
     setRequestedSession(null);
     dismissMenu(false);
@@ -1262,6 +1272,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   function selectTarget(space: Space) {
     setSessionPage(undefined);
+    setRequestedSession(null);
     setTargetLaunch(undefined);
     ++navigation.current;
     setRemoteId(space.id);
@@ -1333,7 +1344,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (location) {
         if (remote) setRemoteFocus({ id: agent.sessionId, request, retainNavigationFocus: true });
         else {
-          setSettledTabs((prior) => new Set([...prior].filter((id) => id !== location.tab)));
+          revealTab(location.tab);
           tabFocus(location.tab, location.leaf, agent.sessionId, location.leaf === currentLeaf?.id ? zoom : null);
         }
         return;
@@ -1374,7 +1385,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       clearLiveTerminal();
       if (remote) setRemoteFocus({ id: sessionId, request: liveTerminal.request, retainNavigationFocus: Boolean(liveTerminal.retainNavigationFocus) });
       else {
-        setSettledTabs((prior) => new Set([...prior].filter((id) => id !== location.tab)));
+        revealTab(location.tab);
         tabFocus(location.tab, location.leaf, sessionId, focusByTab.current.get(tabKey(location.tab))?.zoom === location.leaf ? location.leaf : null, false);
         if (!liveTerminal.retainNavigationFocus) setLivePaneFocus({ leaf: location.leaf, request: liveTerminal.request });
       }
@@ -1606,7 +1617,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const active = candidates.find((agent) => agent.sessionId === last) ?? candidates[0];
     const placement = active?.sessionId && item.id === toolSpace?.id && !liveTerminal && !remote && view && locatePane(view.layout, active.sessionId);
     if (placement && active) {
-      setSettledTabs((previous) => new Set([...previous].filter((id) => id !== placement.tab)));
+      revealTab(placement.tab);
       const saved = focusByTab.current.get(tabKey(placement.tab));
       tabFocus(placement.tab, placement.leaf, active.sessionId, saved?.zoom === placement.leaf ? placement.leaf : null);
       setFocusTarget(placement.leaf);
@@ -2031,8 +2042,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           remember={(patch) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))}
           writable={desktop && (remote ? remoteOnline && targetView.data?.writable === true : view?.writable === true)}
         />
-      ) : !spaceCanLaunch(toolSpace) || (remote ? remoteSpaces.isError || targetView.isError : spaces.isError || workspace.isError) || (canCheckWorktrees && checkoutListing.isError) ? (
+      ) : !spaceCanLaunch(toolSpace) || (remote ? remoteSpaces.isError || targetView.isError : spaces.isError || workspace.isError) || branches.isError || (canCheckWorktrees && checkoutListing.isError) ? (
         <p role="alert">无法核对目录授权，暂不显示历史。</p>
+      ) : desktop && (!remote || remoteOnline) && (branches.isLoading || (canCheckWorktrees && !projectTrees)) ? (
+        <p role="status">正在核对工作树…</p>
       ) : remote ? (
         <TargetHistory
           key={JSON.stringify([toolKey, directoryKey])}
@@ -2041,6 +2054,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           machine={machine?.name ?? remote.machineId}
           connected={remoteOnline}
           view={targetReady === remote.id ? targetView.data : undefined}
+          activeLeaf={paneContext?.leaf}
           onTerminal={(saved, id, owner) => {
             qc.setQueryData(queryKey(engine.vaultId, "homecli.layout.get", { spaceId: owner.id, spaceRevision: owner.revision }), saved);
             if (currentToolKey.current !== toolKey) return;
@@ -2404,6 +2418,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                         label="关闭预览"
                         onClick={() => {
                           setActive(currentLeaf?.sessionId ?? null);
+                          setFocusTarget(currentLeaf?.id ?? null);
                           if (!desktop && space) setBrowserTarget(tab && currentLeaf ? workspacePaneLocation(space.id, { tab: tab.id, leaf: currentLeaf.id, sessionId: currentLeaf.sessionId }) : space.id);
                         }}
                       />
@@ -2432,6 +2447,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                           baseUrl={engine.endpoint.baseUrl}
                           token={terminalToken(engine.endpoint)}
                           sessionId={preview.id}
+                          {...(livePaneFocus?.leaf === `preview:${preview.id}` && { focusRequest: livePaneFocus.request })}
                           visible={workspaceActive}
                           scrollbackSearch
                           onOpenLink={terminalLink}

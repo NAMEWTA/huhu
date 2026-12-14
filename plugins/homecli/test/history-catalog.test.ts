@@ -31,6 +31,43 @@ test.each([
   if (range !== "directory") expect(page.rows[2]?.owner.checkoutRoot).toBe(tree.root);
 });
 
+test.each(["summary", "listing", "empty", "success"])("整机历史只把次级项目的嵌套检出归给已核实的工作树（%s）", async (state) => {
+  const child = { ...space, id: "nested", name: "次级项目", root: space.root + "/nested" };
+  const linked = { ...tree, root: child.root + "/linked" };
+  const nested = linked.root + "/src";
+  const call = vi.fn().mockImplementation(async (name: string, input: { spaceId: string }) => {
+    if (name.endsWith(".gitSummary")) {
+      if (input.spaceId === sibling.id) return null;
+      if (state === "summary") throw new Error("无法读取");
+      return { branch: "main" };
+    }
+    if (name.endsWith(".worktree.list")) {
+      if (state === "listing") throw new Error("撤权");
+      return { worktrees: state === "empty" ? [] : [linked] };
+    }
+    // A parent scan can also see the nested project and its linked checkout.
+    return { entries: [space.root, child.root, nested, sibling.root].map(local), nextOffset: null, limitedProviders: [], skipped: 0 };
+  });
+  const result = await collect({ call, vaultId: "fixture" }, { space, desktop: true, spaces: [space, child, sibling] }, { ...defaults, range: "machine" }, signal());
+  if (state === "success") {
+    expect(result.errors).toEqual([]);
+    expect(result.rows.map(({ cwd }) => cwd)).toEqual([space.root, child.root, nested, sibling.root]);
+    expect(result.rows[2]?.owner).toMatchObject({ space: child, checkoutRoot: linked.root });
+  } else {
+    expect(result.errors).toEqual(["「次级项目」的工作树无法核对，已跳过该项目。"]);
+    expect(result.rows.map(({ cwd }) => cwd)).toEqual([space.root, sibling.root]);
+    expect(call.mock.calls.some(([name, input]) => name === "homecli.history.local.list" && input.spaceId === child.id)).toBe(false);
+  }
+});
+
+test("对话搜索按列表修订读取，来源变化后丢弃该条结果", async () => {
+  const entry = local(space.root);
+  const call = vi.fn().mockResolvedValueOnce({ entries: [entry], nextOffset: null, limitedProviders: [], skipped: 0 }).mockRejectedValueOnce(new Error("版本冲突"));
+  const result = await collect({ call, vaultId: "fixture" }, context, { ...defaults, dialogue: true, query: "追加消息" }, signal());
+  expect(call.mock.calls[1]).toMatchObject(["homecli.history.local.read", { historyId: entry.historyId, historyRevision: entry.revision, spaceId: space.id }, { signal: expect.any(AbortSignal) }]);
+  expect(result).toMatchObject({ rows: [], skipped: 1 });
+});
+
 test("Windows 路径按完整片段核对，拒绝同路径重复绑定", () => {
   const win = { ...space, root: "C:\\Work\\Project" };
   const roots = rootsFor({ space: win }, new Map());

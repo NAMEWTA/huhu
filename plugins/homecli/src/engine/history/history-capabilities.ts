@@ -3,7 +3,7 @@ import type { HerdrCore } from "@huhu/herdr-client";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { WorkbenchHistoryRow, WorkbenchHistorySource, WorkbenchHistoryTarget, WorkbenchHistoryWindow, WorkbenchHistoryWindowInput } from "../../shared/native-history.js";
-import { WorkspaceViewSchema } from "../../shared/workspace-layout.js";
+import { WorkspaceTargetSchema, WorkspaceViewSchema } from "../../shared/workspace-layout.js";
 import { machineTerminalId, machineTerminalView } from "../../shared/machines.js";
 import { launchHash } from "../launch-binding.js";
 import type { PinStore } from "../pins.js";
@@ -40,7 +40,7 @@ export const nativeHistoryDescriptors = {
     name: "homecli.history.launch",
     title: "从目标机原生历史启动",
     description: "在原目标和资料目录恢复或分支受支持的会话。",
-    input: z.strictObject({ source: WorkbenchHistorySource, action, id: machineTerminalId, baseVersion: z.int().nonnegative() }),
+    input: z.strictObject({ source: WorkbenchHistorySource, action, id: machineTerminalId, baseVersion: z.int().nonnegative(), target: WorkspaceTargetSchema }),
     output: z.object({ terminal: machineTerminalView, workspace: WorkspaceViewSchema }),
   }),
 };
@@ -110,7 +110,7 @@ export function registerNativeHistory(api: HuhuApi, service: NativeHistory, core
         throw errors.invalidInput(`目标机的 ${source.provider} 未报告此历史操作支持`);
       }
       const basis = { spaceId: source.spaceId, spaceRevision: source.spaceRevision, checkoutRoot: source.checkoutRoot, baseVersion: input.baseVersion };
-      return workspaces.launchHistory(basis, input.id, found.row.cwd, program, signal);
+      return workspaces.launchHistory(basis, input.id, found.row.cwd, program, input.target, signal);
     }),
   );
 }

@@ -3,7 +3,7 @@ import { useEngine, useEngineEvents } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { agentById, type AgentId } from "../../shared/catalog.js";
-import type { SplitDirection } from "../../shared/workspace-layout.js";
+import { leaves, type SplitDirection, type WorkspaceTarget, type WorkspaceView } from "../../shared/workspace-layout.js";
 import { AgentIcon } from "../AgentIcon.js";
 import { dropDirection } from "../WorkspaceCanvas.js";
 import { HistoryFilters } from "./HistoryFilters.js";
@@ -11,15 +11,27 @@ import { HistoryDetail } from "./HistoryDetail.js";
 import { verifyLocal, collect, defaults, localInput, ordered, readTranscript, type Catalog, type Context, type HistoryAction, type HistorySelection, type Options, type Row, type Source } from "./catalog.js";
 
 export type { HistoryAction, HistorySelection } from "./catalog.js";
-export type LaunchPlan = { tab: () => Promise<void>; pane?: () => Promise<void>; paneLabel: string; split?(direction: SplitDirection): Promise<void> };
+type LaunchPlan = { tab: () => Promise<void>; pane?: () => Promise<void>; split?(direction: SplitDirection): Promise<void> };
+export function historyLaunchPlan(view: WorkspaceView, leaf: string | undefined, start: (target: WorkspaceTarget) => Promise<void>): LaunchPlan {
+  const plan: LaunchPlan = { tab: () => start({ kind: "tab" }) };
+  if (!leaf) return plan;
+  for (const tab of view.layout.tabs) {
+    const pane = leaves(tab.pane).find((item) => item.id === leaf);
+    if (!pane) continue;
+    const target = { kind: "leaf" as const, tab: tab.id, leaf };
+    if (pane.sessionId) plan.split = (direction) => start({ ...target, direction });
+    else plan.pane = () => start(target);
+    break;
+  }
+  return plan;
+}
 export type Preferences = { memory?: Map<string, Options>; directoryKey?: string; onNew?(button: HTMLButtonElement): void };
 type Props = Context & Preferences & {
   machine?: string;
   writable: boolean;
   canLaunch: boolean;
-  planLaunch?(selection: HistorySelection, action: HistoryAction, owner: Source, leaf?: string): LaunchPlan | null;
-  targetLaunch?(row: Row, action: HistoryAction): Promise<void>;
-  onLocate?(selection: HistorySelection, owner: Source): Promise<void>;
+  planLaunch(row: Row, action: HistoryAction, leaf?: string): LaunchPlan | null;
+  onLocate?(selection: HistorySelection, owner: Source, signal: AbortSignal): Promise<void>;
 };
 type Confirmation = { row: Row; action: HistoryAction; plan: LaunchPlan; checked: boolean };
 type Destination = "tab" | "pane" | SplitDirection;
@@ -154,10 +166,11 @@ function Browser(props: Props & { initial: Options }) {
   function selectLaunch(row: Row, action: HistoryAction, leaf?: string, direction?: SplitDirection) {
     if (!canLaunch || busy || row.local?.active || row.local?.possiblyActive) return;
     if (row.local && !(action === "resume" ? row.local.canResume : row.local.canFork)) return;
-    const plan: LaunchPlan | undefined | null = "historyId" in row.source ? props.planLaunch?.(row.source, action, row.owner, leaf)
-      : props.targetLaunch && { tab: () => props.targetLaunch!(row, action), paneLabel: "" };
+    const plan = props.planLaunch(row, action, leaf);
     if (!plan) { setError("无法核对打开位置，请刷新工作区。"); return; }
-    setDestination(direction && plan.split ? direction : "tab");
+    if (direction && !plan.split) { setError("无法在此处分栏，请拖到标签栏或窗格中心打开新标签页。"); return; }
+    setError(undefined);
+    setDestination(direction ?? "tab");
     setConfirmation({ row, action, plan, checked: !remote });
   }
   useEffect(() => {
@@ -165,7 +178,7 @@ function Browser(props: Props & { initial: Options }) {
     if (!workspace || !canLaunch) return;
     const drop = (event: DragEvent) => {
       const row = dragging.current;
-      if (!row || !catalog?.rows.includes(row) || !(event.target instanceof Element)) return;
+      if (!row || !catalog?.rows.includes(row) || !(event.target instanceof Element) || event.target.closest("[hidden], [inert]")) return;
       const pane = event.target.closest<HTMLElement>("[data-pane-id]:not([hidden])");
       if (!pane && !event.target.closest('[data-testid="homecli-workspace-tabstrip"]')) return;
       event.preventDefault();
@@ -231,7 +244,7 @@ function Browser(props: Props & { initial: Options }) {
 
           return <ActionListItem key={row.key} data-testid="history-item">
             <Button variant="ghost" type="button" layout="history" aria-expanded={selected} aria-label={`查看记录 ${row.title}`} data-testid="history-view"
-              draggable={canLaunch && !row.local?.active && (!row.local || row.local.canResume)}
+              draggable={canLaunch && !busy && !pending && !row.local?.active && !row.local?.possiblyActive && (!row.local || row.local.canResume)}
               onDragStart={(event) => { dragging.current = row; event.dataTransfer.setData("application/x-huhu-history", "resume"); }}
               onDragEnd={() => { dragging.current = null; }}
               onClick={(event) => {
@@ -257,7 +270,7 @@ function Browser(props: Props & { initial: Options }) {
       {active && entry && <HistoryDetail key={entry.key} row={entry} machine={machine} busy={busy} canLaunch={canLaunch} canPin={writable} close={close}
         pin={() => pin(entry)} locate={() => {
           const { source, owner } = entry;
-          if ("historyId" in source && onLocate) void perform(() => onLocate(source, owner));
+          if ("historyId" in source && onLocate) void perform((signal) => onLocate(source, owner, signal));
         }} launch={(action) => selectLaunch(entry, action)} />}
     </>;
   }
@@ -285,7 +298,7 @@ function Browser(props: Props & { initial: Options }) {
         {remote && <Button aria-pressed={checked} onClick={() => setConfirmation({ ...confirmation, checked: !checked })}>{checked ? "已核对，原会话未运行" : "确认已核对目标机，原会话未运行"}</Button>}
         <label>打开位置<Select value={destination} onChange={(event) => setDestination(event.currentTarget.value as Destination)}>
           <option value="tab">打开新标签页</option>
-          {plan.pane && <option value="pane">{plan.paneLabel}</option>}
+          {plan.pane && <option value="pane">在当前空分栏打开</option>}
           {plan.split && <><option value="left">向左分栏</option><option value="right">向右分栏</option><option value="up">向上分栏</option><option value="down">向下分栏</option></>}
         </Select></label>
       </Dialog>;

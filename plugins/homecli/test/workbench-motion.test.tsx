@@ -883,6 +883,45 @@ test.each([false, true])("后台刷新布局时打开启动表单，关闭后等
   expect(document.activeElement).toBe(focusElsewhere ? anotherTrigger : trigger);
 });
 
+test.each(["placed", "parked", "replaced"])("从历史定位原进程，已移出布局时预览，拒绝代次变化（%s）", async (state) => {
+  fake.desktop = true;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  const first = { kind: "leaf", id: "first", sessionId: "other" };
+  const original = { kind: "leaf", id: "original", sessionId: "source" };
+  const tabs = [{ id: "one", pane: first }];
+  if (state !== "parked") tabs.push({ id: "two", pane: original });
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs } });
+  fake.data.set("homecli.sessions.list", [first, original].map(({ sessionId }) => ({
+    id: sessionId, spaceId: space.id, cwd: space.root, name: sessionId, provider: "claude", state: "running", generation: "g1", terminalId: sessionId === "source" ? "t2" : "t1",
+  })));
+  const entry = { historyId: "record", revision: "r1", title: "原会话", provider: "claude", nativeSessionId: "native", cwd: space.root, updatedAt: "2026-12-01", active: true };
+  const location = { spaceId: space.id, sessionId: "source", terminalId: "t2", generation: state === "replaced" ? "g2" : "g1", tab: state === "parked" ? null : "two", leaf: state === "parked" ? null : original.id };
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.history.local.list") return { entries: [entry], nextOffset: null, skipped: 0, limitedProviders: [] };
+    if (name === "homecli.history.local.read") return { messages: [], truncated: false };
+    if (name === "homecli.history.locate") return location;
+    return {};
+  });
+  rememberSpaceSelection("fixture", space.id);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  await click(toolTab("历史"));
+  await click(button("查看记录 原会话"));
+  await click(button("前往会话"));
+  expect(capability("homecli.history.locate")[0]?.[1]).toMatchObject({ spaceId: space.id, historyId: "record", historyRevision: "r1" });
+  expect(capability("homecli.history.workspaceLaunch")).toHaveLength(0);
+  expect(outer.querySelector('[data-testid="homecli-history"]')).toBeNull();
+  if (state === "parked") {
+    expect(outer.querySelector('[data-testid="workspace-session-preview"]')?.textContent).toContain("source");
+    await click(button("关闭预览"));
+  }
+  if (state === "replaced") expect(outer.textContent).toContain("原会话已变化");
+  const active = outer.querySelector('[data-testid="workspace-pane"][data-active="true"]');
+  expect(active?.getAttribute("data-session-id")).toBe(state === "placed" ? "source" : "other");
+  if (state !== "replaced") expect(document.activeElement).toBe(active);
+});
+
 test("在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口", async () => {
   fake.desktop = true;
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });

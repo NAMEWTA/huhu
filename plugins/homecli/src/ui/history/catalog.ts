@@ -54,7 +54,7 @@ export type Row = Base & {
 export type Transcript = { messages: { role: "user" | "assistant" | "tool"; text: string; at: string | null }[]; truncated: boolean; unavailable?: "missing" | "changed" };
 export type Catalog = { rows: Row[]; skipped: number; limited: boolean; errors: string[] };
 
-export function rootsFor(context: Context, listings: Map<string, Worktree[]>) {
+export function rootsFor(context: Context, listings: ReadonlyMap<string, Worktree[] | null>) {
   const { space } = context;
   const roots: Source[] = [];
   const sameMachine = [space, ...(context.spaces ?? []).filter((item) => item.id !== space.id && item.machineId === space.machineId)];
@@ -62,7 +62,8 @@ export function rootsFor(context: Context, listings: Map<string, Worktree[]>) {
     if (!item.root) continue;
     const trees = listings.get(item.id) ?? [];
     const main = trees.find(({ root }) => root === item.root);
-    const blocked = item.hidden || !spaceCanLaunch(item);
+    // Keep unverifiable roots in the ownership tree so their parent cannot claim their records.
+    const blocked = item.hidden || !spaceCanLaunch(item) || listings.get(item.id) === null;
     roots.push({ space: item, root: item.root, branch: main?.branch, blocked: blocked || main?.availability === "missing" });
     for (const tree of trees) {
       if (tree.root !== item.root) roots.push({ space: item, root: tree.root, checkoutRoot: tree.root, branch: tree.branch, blocked: blocked || tree.availability === "missing" });
@@ -87,8 +88,7 @@ function remoteRow(entry: WorkbenchHistoryRow & { pinned: boolean }, owner: Sour
   return { title, cwd, updatedAt, partial, pinned, source, provider: source.provider, nativeSessionId: source.nativeSessionId, owner, key };
 }
 
-// Desktop reads check directory ownership, but only launch enforces the exact local revision.
-// Re-resolve the native identity before opening a detail or acting on an old row.
+// Check live state as well as the host's revision-bound read.
 export async function verifyLocal(engine: Client, row: Row, signal: AbortSignal, action?: HistoryAction) {
   const source = row.source;
   if (!("historyId" in source)) return;
@@ -164,7 +164,7 @@ export async function collect(engine: Client, context: Context, options: Options
   const { space, remote, checkoutRoot } = context;
   const result: Catalog = { rows: [], limited: false, skipped: 0, errors: [] };
   if (!spaceCanLaunch(space) || space.hidden) return { ...result, errors: ["当前目录未授权。"] };
-  const listings = new Map([[space.id, context.worktrees ?? []]]);
+  const listings = new Map<string, Worktree[] | null>([[space.id, context.worktrees ?? []]]);
   if (range === "machine" && context.desktop) {
     for (const item of context.spaces ?? []) {
       if (item.id === space.id || item.machineId !== space.machineId || item.hidden || !spaceCanLaunch(item)) continue;
@@ -173,11 +173,13 @@ export async function collect(engine: Client, context: Context, options: Options
         const input = { spaceId: item.id, spaceRevision: item.revision };
         if (await engine.call(remote ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary", input, { signal })) {
           const listing = await engine.call<WorktreeListing>(remote ? "homecli.workspaces.worktrees" : "homecli.workspaces.local.worktree.list", input, { signal });
+          if (!listing.worktrees.length) throw new Error("工作树列表为空。");
           listings.set(item.id, listing.worktrees);
         }
       } catch {
         signal.throwIfAborted();
-        result.errors.push(`${item.name} 的工作树无法核对。`);
+        listings.set(item.id, null);
+        result.errors.push(`「${item.name}」的工作树无法核对，已跳过该项目。`);
       }
     }
   }

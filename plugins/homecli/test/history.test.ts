@@ -256,10 +256,15 @@ describe("历史扫描", async () => {
     const options = { roots: [root], home, env: { PI_CODING_AGENT_SESSION_DIR: history } };
     const initial = (await scanHistory(options)).entries[0]!;
     expect(isPiHistoryFile(initial.file, initial.nativeSessionId, initial.historyId, initial.revision)).toBe(true);
-    appendFileSync(file, jl({ type: "message", id: "a", parentId: null, message: { role: "user", content: "后来追加" } }));
+    const duringRead = readSelectedHistory("pi", initial.file, initial.nativeSessionId, initial.historyId, (fd) => {
+      appendFileSync(file, jl({ type: "message", id: "a", parentId: null, message: { role: "user", content: "后来追加" } }));
+      return readTranscript("pi", fd);
+    }, initial.revision, initial.cwd);
+    expect(duringRead).toBeUndefined();
     expect((await scanHistory(options)).entries[0]?.historyId).toBe(initial.historyId);
     expect(isPiHistoryFile(initial.file, initial.nativeSessionId, initial.historyId, initial.revision)).toBe(false);
     expect(isPiHistoryFile(initial.file, initial.nativeSessionId, initial.historyId)).toBe(true);
+    expect((await scanHistory(options)).entries[0]?.revision).not.toBe(initial.revision);
     rmSync(file);
     renameSync(replacement, file);
     expect((await scanHistory(options)).entries[0]?.historyId).not.toBe(initial.historyId);

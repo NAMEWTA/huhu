@@ -295,6 +295,7 @@ export function TargetWorkspaceCanvas({
     if (location) {
       resolvedRequest.current = requestedSession.request;
       select(location.tab);
+      setZoom((items) => items[location.tab] && items[location.tab] !== location.leaf ? { ...items, [location.tab]: null } : items);
       setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
       setFocusTarget(location.leaf);
     } else {

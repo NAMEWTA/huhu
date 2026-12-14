@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium, expect, test, type Browser, type Locator } from "@playwright/test";
@@ -12,17 +12,19 @@ import { desktopCall } from "../ssh/workbench.js";
 test.setTimeout(120_000);
 
 test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不创建会话", async () => {
-  test.skip(process.platform === "win32", "Pi 夹具使用 POSIX 脚本");
-  const scratch = mkdtempSync(path.join(tmpdir(), "huhu-u09-"));
-  const command = path.join(scratch, "pi");
+  const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-u09-")));
+  const command = path.join(scratch, process.platform === "win32" ? "pi.cmd" : "pi");
   const linked = path.join(scratch, "linked");
   const history = path.join(scratch, "sessions");
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     mkdirSync(history);
-    writeFileSync(command, '#!/bin/sh\ncase "$1" in --version) echo "pi 1.0.0";; --help) echo "  --session PATH";; *) exit 1;; esac\n', { mode: 0o755 });
+    const probe = process.platform === "win32"
+      ? '@echo off\r\nif "%~1"=="--version" (echo pi 1.0.0&exit /b 0)\r\nif "%~1"=="--help" (echo   --session PATH&exit /b 0)\r\nexit /b 1\r\n'
+      : '#!/bin/sh\ncase "$1" in --version) echo "pi 1.0.0";; --help) echo "  --session PATH";; *) exit 1;; esac\n';
+    writeFileSync(command, probe, { mode: 0o755 });
     fixture = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-      const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+      const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
       git("init", "-b", "main", "--template=");
       git("commit", "--allow-empty", "-m", "不能显示为对话");
       git("worktree", "add", "-b", "review", linked);
@@ -68,9 +70,92 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     await expect(page.getByTestId("history-launch")).toContainText("u09-history-53");
     await page.keyboard.press("Escape");
     await panel.getByRole("button", { name: "返回历史" }).click();
+    const linkedEntry = panel.getByRole("button", { name: "查看记录 原生指令 53" });
+    await expect(linkedEntry).toBeFocused();
     await panel.getByRole("button", { name: "刷新历史" }).click();
     await expect(rows).toHaveCount(1);
+    // Change the real file after the detail's list check, before its host read.
+    let appended = false;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      const input = request.method() === "POST" ? request.postDataJSON() : null;
+      if (!appended && input?.capability === "homecli.history.local.read" && input.input?.nativeSessionId === "u09-history-53") {
+        appended = true;
+        const message = { type: "message", id: "p2", parentId: "p1", message: { role: "user", content: "追加的新修订" } };
+        appendFileSync(path.join(history, "u09-history-53.jsonl"), JSON.stringify(message) + "\n");
+      }
+      await route.continue();
+    });
+    await linkedEntry.click();
+    const detail = panel.getByTestId("history-transcript");
+    await expect(detail.getByRole("alert")).toBeVisible();
+    expect(appended).toBe(true);
+    await expect(detail.getByTestId("transcript-message")).toHaveCount(0);
+    await expect(detail.getByTestId("history-resume")).toBeDisabled();
     expect(await sessions()).toEqual(initial);
+  } finally {
+    await fixture?.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test("U09 整机范围隔离工作树查询失败的次级项目，刷新后按实际检出读取", async () => {
+  const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-u09-secondary-")));
+  const project = path.join(scratch, "secondary");
+  const linked = path.join(project, "linked");
+  const history = path.join(scratch, "sessions");
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    mkdirSync(project);
+    mkdirSync(history);
+    const git = (...args: string[]) => execFileSync("git", ["-C", project, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+    git("init", "-b", "main", "--template=");
+    git("commit", "--allow-empty", "-m", "base");
+    git("worktree", "add", "-b", "review", linked);
+    const cwd = path.join(linked, "src");
+    mkdirSync(cwd);
+    const records = [
+      { type: "session", version: 3, id: "u09-nested", cwd },
+      { type: "message", id: "p1", parentId: null, message: { role: "user", content: [{ type: "text", text: "次级检出原句" }] } },
+    ];
+    writeFileSync(path.join(history, "nested.jsonl"), records.map((row) => JSON.stringify(row)).join("\n") + "\n");
+    fixture = await openApp({}, withPluginChoices({ homecli: true }));
+    const { page } = fixture;
+    await engineReady(page);
+    const [main] = await desktopCall<{ id: string }[]>(page, "homecli.workspaces.local.list");
+    const secondary = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { root: project, name: "次级项目" });
+    await desktopCall(page, "homecli.runtime.settings.update", {
+      expectedRevision: 0, defaultAgent: null, agents: {
+        pi: { enabled: false, env: { PI_CODING_AGENT_DIR: scratch, PI_CODING_AGENT_SESSION_DIR: history } },
+        claude: { enabled: false }, codex: { enabled: false }, agy: { enabled: false },
+      },
+    });
+    const query = { spaceId: secondary.id, provider: "pi" };
+    expect(await desktopCall(page, "homecli.history.local.list", query)).toMatchObject({ entries: [{ cwd }] });
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
+    await page.locator('[data-space-id="' + main!.id + '"]').click();
+    await page.getByRole("tab", { name: "历史", exact: true }).click();
+    let deny = true;
+    const reads: { checkoutRoot?: string }[] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      const call = request.method() === "POST" ? request.postDataJSON() : null;
+      if (call?.input?.spaceId === secondary.id) {
+        if (deny && call.capability === "homecli.workspaces.local.worktree.list") return route.abort("failed");
+        if (call.capability === "homecli.history.local.read") reads.push({ checkoutRoot: call.input.checkoutRoot });
+      }
+      await route.continue();
+    });
+    const panel = page.getByTestId("homecli-history");
+    await panel.getByRole("tab", { name: "整台机器" }).click();
+    await expect(panel.getByRole("alert")).toContainText(/次级项目.*工作树无法核对/);
+    await expect(panel.getByTestId("history-item")).toHaveCount(0);
+    deny = false;
+    await panel.getByRole("button", { name: "刷新历史" }).click();
+    await expect(panel.getByTestId("history-item")).toHaveCount(1);
+    await panel.getByRole("button", { name: "查看记录 次级检出原句" }).click();
+    await expect(panel.getByTestId("transcript-message")).toContainText("次级检出原句");
+    expect(reads).toEqual([{ checkoutRoot: linked }]);
   } finally {
     await fixture?.close();
     rmSync(scratch, { recursive: true, force: true });

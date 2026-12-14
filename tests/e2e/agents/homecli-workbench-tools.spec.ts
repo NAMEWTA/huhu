@@ -239,16 +239,18 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
 });
 
 test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", async () => {
-  test.skip(process.platform === "win32", "测试使用 POSIX 的 Pi CLI 替身");
   const config = mkdtempSync(path.join(tmpdir(), "huhu-hc05-history-"));
-  const command = path.join(config, "pi-fixture");
+  const command = path.join(config, process.platform === "win32" ? "pi-fixture.cmd" : "pi-fixture");
   const historyId = "hc05-linked-history";
   const historyTitle = "右侧工作树原始会话";
   let review = "";
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
   try {
-    writeFileSync(command, "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n", { mode: 0o755 });
+    const script = process.platform === "win32"
+      ? '@echo off\r\nif "%~1"=="--version" (echo pi 1.0.0&exit /b 0)\r\nif "%~1"=="--help" (echo   --session PATH&exit /b 0)\r\necho hc05 Pi ready\r\nset /p "line="\r\n'
+      : "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n";
+    writeFileSync(command, script, { mode: 0o755 });
     fixture = await openApp(
       {},
       withPluginChoices({ homecli: true }, (root) => {
@@ -317,7 +319,11 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     const restored = (await sessions()).find(({ nativeSessionId }) => nativeSessionId === historyId)!;
     expect(restored.id).not.toBe(shell.sessionId);
     await expect(pane(restored.id).locator(".xterm-rows")).toContainText("hc05 Pi ready");
-    await page.getByTestId("homecli-workspace-tabstrip").getByRole("tab").first().click();
+    const tabs = page.getByTestId("homecli-workspace-tabstrip").getByRole("tab");
+    await expect(tabs).toHaveCount(2);
+    await tabs.last().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "收起标签", exact: true }).click();
+    await expect(tabs).toHaveCount(1);
     await expect(pane(shell.sessionId)).toHaveAttribute("data-active", "true");
     await historyEntry.click();
     const [located] = await Promise.all([
@@ -334,6 +340,9 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
     await expect(history).toBeHidden();
     await expect(pane(restored.id)).toHaveAttribute("data-pane-id", placement.data.leaf);
     await expect(pane(restored.id)).toHaveAttribute("data-active", "true");
+    await expect(pane(restored.id).locator(".xterm-helper-textarea")).toBeFocused();
+    await expect(tabs).toHaveCount(2);
+    expect((await sessions()).filter(({ nativeSessionId }) => nativeSessionId === historyId).map(({ id }) => id)).toEqual([restored.id]);
   } finally {
     await fixture?.close();
     if (review) rmSync(review, { recursive: true, force: true });

@@ -1,7 +1,7 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult } from "@huhu/contracts";
@@ -799,6 +799,30 @@ test.each(entries)("%s Agent 可用性只读取脱敏缓存，只有工作台刷
     expect(readFileSync(probe, "utf8").trim().split(/\r?\n/)).toEqual(["--version", "--help"]);
     expect(ensure).not.toHaveBeenCalled();
   });
+});
+
+test("桌面读取历史时拒绝列表核对后原地追加的同一 Pi 会话", { timeout: 60_000 }, async () => {
+  const fixture = scratch();
+  const root = path.join(fixture, "vault");
+  const history = path.join(fixture, ".pi", "agent", "sessions", "--project--");
+  mkdirSync(history, { recursive: true });
+  const source = path.join(history, "original.jsonl");
+  const nativeSessionId = "fixture-native-id";
+  writeFileSync(source, JSON.stringify({ type: "session", version: 3, id: nativeSessionId, cwd: root }) + "\n");
+  coreFixture();
+  const manage = desktop(await start(root, true));
+  unwrap(await manage("homecli.runtime.settings.update", {
+    expectedRevision: 0, defaultAgent: null,
+    agents: { pi: { enabled: false }, claude: { enabled: false }, codex: { enabled: false }, agy: { enabled: false } },
+  }));
+  const space = await rootSpace(manage, root);
+  const query = { spaceId: space.id, provider: "pi" };
+  const { entries } = unwrap(await manage<{ entries: { historyId: string; revision: string }[] }>("homecli.history.local.list", query));
+  const reference = { ...query, nativeSessionId, historyId: entries[0]!.historyId, historyRevision: entries[0]!.revision };
+  expect(await manage("homecli.history.local.read", reference)).toMatchObject({ ok: true });
+  appendFileSync(source, JSON.stringify({ type: "message", id: "new", parentId: null, message: { role: "user", content: "新修订" } }) + "\n");
+  expect(await manage("homecli.history.local.read", reference)).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+  expect(await manage("homecli.history.local.pin", { ...reference, pinned: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
 });
 
 test.each(entries)("%s Pi 历史绑定指定 Space 和来源版本，重开按原启动回读", { timeout: 60_000 }, async (entry) => {
