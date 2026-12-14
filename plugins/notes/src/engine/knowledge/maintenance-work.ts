@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors } from "@huhu/contracts";
+import { AutomationExecutionReceiptSchema, HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors } from "@huhu/contracts";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -13,6 +13,7 @@ const projection = z.strictObject({
   state: z.enum(["committed", "no-op", "retry", "dead-letter", "blocked", "cancelled"]),
   updatedAt: z.iso.datetime(),
   maintenance: jobResult,
+  batch: AutomationExecutionReceiptSchema.shape.batch,
 });
 const workShape = z.strictObject({
   key: z.string(),
@@ -75,7 +76,7 @@ export class MaintenanceWork {
       await this.writeResult(
         view,
         occurrence,
-        { state: "dead-letter", updatedAt: date(now), maintenance: { attempt: prior.data.attempt, usage, changes: [], reason: "lease-exhausted" } },
+        { state: "dead-letter", updatedAt: date(now), ...(pin && { batch: { id: key, completedAt: null, operations: 0, modelCalls: 0 } }), maintenance: { attempt: prior.data.attempt, usage, changes: [], reason: "lease-exhausted" } },
         [knowledgeRecordStep(workPath(key), { ...prior.data, state: "dead-letter", until: 0 }, prior.version)],
         current,
       );
@@ -93,7 +94,7 @@ export class MaintenanceWork {
         if (!current()) throw errors.permissionDenied("整理发生已取消");
       },
     });
-    return { work, costPath, usage, spent: { calls: 0, chargedTokens: 0, maxTokens: 0 }, view: this.writer.snapshot(), occurrence };
+    return { work, costPath, usage, archive: !!pin, spent: { calls: 0, chargedTokens: 0, maxTokens: 0 }, view: this.writer.snapshot(), occurrence };
   }
 
   /** Save only a verified sub-batch. No active document or consumption is advanced here. */
@@ -143,6 +144,7 @@ export class MaintenanceWork {
     reason?: string,
     validate?: (phase: "writing" | "finalizing") => void,
     removes: readonly string[] = [],
+    completedAt: string | null = null,
   ) {
     const success = state === "committed" || state === "no-op";
     const view = success ? lease.view : this.writer.snapshot();
@@ -155,6 +157,7 @@ export class MaintenanceWork {
     const result: MaintenanceResult = {
       state: failed ? "dead-letter" : state,
       updatedAt: date(this.now()),
+      ...(lease.archive && { batch: { id: lease.work.key, completedAt: success ? completedAt : null, operations: changes.length, modelCalls: lease.spent.calls + usage.calls } }),
       maintenance: {
         attempt,
         ...(retryAt && { retryAt: date(retryAt) }),

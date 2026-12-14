@@ -1,13 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import {
-  KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
-  NATIVE_HISTORY_SERVICE,
-  createNativeHistoryConsumerFixture,
-  type NativeHistoryReader,
-  type KnowledgeScope,
-} from "@huhu/contracts";
+import { KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, NATIVE_HISTORY_SERVICE, createNativeHistoryConsumerFixture, type NativeHistoryReader, type KnowledgeScope } from "@huhu/contracts";
 import { CapabilityRegistry, EventBus, createHuhuContext } from "@huhu/kernel";
 import { SystemDeletion, Vault } from "@huhu/vault";
 import { KnowledgeArchive } from "../../src/engine/knowledge/archive.js";
@@ -54,28 +48,50 @@ export async function archiveSources(root: string, { count, since, other, padded
         const label = source.machineId + "-" + source.nativeSessionId;
         const quote = label + " uses Qt6." + (padded ? " Additional project context.".repeat(52) : "");
         return {
-          source, state: "exact", omissions: [], cursor: null,
-          fragments: [{
-            eventId: hashKnowledgeBytes(label), nativeEventId: label, parentEventId: null, byteOffset: 10,
-            role: "user", quote, at: new Date(start - 3_600_000).toISOString(),
-          }],
+          source,
+          state: "exact",
+          omissions: [],
+          cursor: null,
+          fragments: [
+            {
+              eventId: hashKnowledgeBytes(label),
+              nativeEventId: label,
+              parentEventId: null,
+              byteOffset: 10,
+              role: "user",
+              quote,
+              at: new Date(start - 3_600_000).toISOString(),
+            },
+          ],
         };
       },
     };
     api.provide(NATIVE_HISTORY_SERVICE, reader);
-    const ingestion = new KnowledgeIngestion(api, f.catalog, () => new Date(start), () => {});
+    const ingestion = new KnowledgeIngestion(
+      api,
+      f.catalog,
+      () => new Date(start),
+      () => {},
+    );
     const { sources } = createNativeHistoryConsumerFixture();
     const request = () => ({ caller: "desktop" as const, requestId: randomUUID(), signal: new AbortController().signal });
     const ids: string[] = [];
     for (let i = 0; i < count + (other ? 1 : 0); i++) {
       const base = sources[i % 2]!;
       const target = {
-        ...base, vaultId, nativeSessionId: i < 2 ? "same-session" : "session-" + i,
-        sourceId: hashKnowledgeBytes("source-" + i), sourceRevision: hashKnowledgeBytes("revision-" + i),
+        ...base,
+        vaultId,
+        nativeSessionId: i < 2 ? "same-session" : "session-" + i,
+        sourceId: hashKnowledgeBytes("source-" + i),
+        sourceRevision: hashKnowledgeBytes("revision-" + i),
       };
       const input = contracts["knowledge.sources.configure"].input.parse({
-        registration: { kind: "session", target }, expectedRevision: "r0", scope: i < count ? archiveScope : otherScope,
-        permissions: { evidence: true, recall: true, extract: true, model: true, wiki: true }, retain: true, admission: "auto",
+        registration: { kind: "session", target },
+        expectedRevision: "r0",
+        scope: i < count ? archiveScope : otherScope,
+        permissions: { evidence: true, recall: true, extract: true, model: true, wiki: true },
+        retain: true,
+        admission: "auto",
       });
       const { sourceId } = await ingestion.configure(request(), input);
       const source = f.catalog.source(sourceId)!;
@@ -98,11 +114,22 @@ export function archiveView(root: string, scope: KnowledgeScope = archiveScope) 
   const prefix = KNOWLEDGE_DIR + "/jobs/archive/" + maintenanceFingerprint(scopeIdentity(scope)) + "/";
   const clock = view.read(prefix + "clock.json");
   return {
-    clock: clock ? JSON.parse(clock.bytes.toString("utf8")) as { since?: string; completed?: string } : null,
+    clock: clock ? (JSON.parse(clock.bytes.toString("utf8")) as { since?: string; completed?: string }) : null,
     consumed: view.entries(prefix + "consumed/").sort(),
     staged: view.entries(KNOWLEDGE_DIR + "/jobs/maintenance/staged/").sort(),
-    pages: Object.fromEntries(view.entries("").filter((file) => file.endsWith(".md")).map((file) => [file, hashKnowledgeBytes(view.read(file)!.bytes)])),
+    pages: Object.fromEntries(
+      view
+        .entries("")
+        .filter((file) => file.endsWith(".md"))
+        .map((file) => [file, hashKnowledgeBytes(view.read(file)!.bytes)]),
+    ),
   };
+}
+
+// Two quoted decisions and their full source references fit the 1,200-byte reply limit.
+// Empty extractions exercise the larger input window without returning decisions.
+export function extractionGroups(ids: string[]) {
+  return Array.from({ length: Math.ceil(ids.length / 2) }, (_, i) => ids.slice(i * 2, i * 2 + 2));
 }
 
 type Proof = { ref: string; text: string };
@@ -117,21 +144,30 @@ export async function archiveModel(facts = true, exhaustFirstBatch = false) {
       const extracting = work.stage === "extract";
       const material: Proof[] = extracting ? work.material : work.evidence;
       (extracting ? extractions : batches).push(material.map(({ ref }) => ref));
-      const candidates = extracting && facts ? material.map(({ ref, text }) => {
-        const statement = text.split(" Additional")[0]!;
-        return {
-          type: "decision", subject: statement.split(" ")[0], attribute: "framework", statement,
-          evidence: [{ ref, quote: statement }], uncertainty: "low",
-        };
-      }) : [];
+      const candidates =
+        extracting && facts
+          ? material.map(({ ref, text }) => {
+              const statement = text.split(" Additional")[0]!;
+              return {
+                type: "decision",
+                subject: statement.split(" ")[0],
+                attribute: "framework",
+                statement,
+                evidence: [{ ref, quote: statement }],
+                uncertainty: "low",
+              };
+            })
+          : [];
       // Charge at most the actual input cost and reserved output of this request.
       const full = exhaustFirstBatch && !extracting && batches.length === 1;
       const prompt = full ? modelInputCost(messages) : 32;
       const completion = full ? max_tokens : 8;
-      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates }) } }],
-        usage: { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion },
-      }));
+      res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates }) } }],
+          usage: { prompt_tokens: prompt, completion_tokens: completion, total_tokens: prompt + completion },
+        }),
+      );
     } catch {
       res.writeHead(400).end();
     }
@@ -141,7 +177,9 @@ export async function archiveModel(facts = true, exhaustFirstBatch = false) {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("archive endpoint unavailable");
   return {
-    extractions, batches, endpoint: "http://127.0.0.1:" + address.port,
+    extractions,
+    batches,
+    endpoint: "http://127.0.0.1:" + address.port,
     async close() {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

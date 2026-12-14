@@ -690,13 +690,13 @@ test(
     firstRevision = await refresh(ids[0]!, firstRevision, first, "same roots, new revision");
     expect(select().eligible[0]?.sessions).toBe(5);
     const partial = select(true, [ids[0]!]).eligible[0]!;
-    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("partial"), writes: partial.finish(time, new Map(), false) });
+    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("partial"), writes: partial.finish(time, new Map(), false).writes });
     expect(select()).toMatchObject({ eligible: [], reason: "waiting-sessions" });
     await refresh(ids[0]!, firstRevision, first, "consumed");
     expect(select(true, [ids[0]!]).eligible).toHaveLength(0);
     const remaining = select(true).eligible[0]!;
     expect(remaining.sessions).toBe(5);
-    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("all"), writes: remaining.finish(time, new Map(), false) });
+    await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("all"), writes: remaining.finish(time, new Map(), false).writes });
     const reopened = knowledgeFixture(f.root).catalog;
     const restarted = new KnowledgeArchive(reopened, f.connect(reopened).ingestion, "vault-test", () => time);
     expect(restarted.select(reopened.writer.snapshot(), { stage: "consolidate" }, true, [], request().signal).eligible).toHaveLength(0);

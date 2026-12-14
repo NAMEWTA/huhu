@@ -344,9 +344,12 @@ export class KnowledgeMaintenance {
       }
       writes.push(...this.memory().maintenanceWrites(ready, [...edits.values()]));
       const state = writes.length ? "committed" : "no-op";
+      let completedAt: string | null = null;
       if (archive) {
         for (const { id } of edits.values()) published.set(id, { id, revision: `r${ready.commitSeq + 1}` });
-        writes.push(...archive.finish(this.now(), published, writes.length > 0));
+        const publication = archive.finish(this.now(), published, writes.length > 0);
+        writes.push(...publication.writes);
+        completedAt = publication.completedAt;
       }
       const removes = rows.filter((row) => row.status === "active" && edits.has(row.id) && edits.get(row.id)!.status !== "active").map(({ path }) => path);
       const result = await this.work.settle(
@@ -361,6 +364,7 @@ export class KnowledgeMaintenance {
           if (!verified.every((item) => item.current())) throw errors.versionConflict(String(ready.commitSeq));
         },
         [...removes, ...staged, ...(archive ? [archive.pin.path] : [])],
+        completedAt,
       );
       if (!result) return "skipped";
       if (rows.length > batch.length) ctx.wake(1_000);

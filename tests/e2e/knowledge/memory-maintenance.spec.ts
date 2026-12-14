@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { OccurrenceDetailSchema, PlanDetailSchema, PlanMutationResultSchema, type PlanRef } from "../../../packages/contracts/src/index.js";
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
-import { archiveModel, archiveScope, archiveSources, archiveView, day } from "../../../plugins/notes/test/fixtures/archive-schedule.js";
+import { extractionGroups, archiveModel, archiveScope, archiveSources, archiveView, day } from "../../../plugins/notes/test/fixtures/archive-schedule.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
@@ -37,8 +37,7 @@ async function memoryTab(page: Page) {
   return notes;
 }
 
-const receiptFor = (page: Page, plan: PlanRef, job: Job) =>
-  page.getByTestId("rule-detail").locator(`[data-testid="knowledge-receipt"][data-job-plan="${plan.planId}"][data-job-id="${job.jobId}"]`);
+const receiptFor = (page: Page, plan: PlanRef, job: Job) => page.getByTestId("rule-detail").locator(`[data-testid="knowledge-receipt"][data-job-plan="${plan.planId}"][data-job-id="${job.jobId}"]`);
 
 test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项，W08 暂停时从两个入口立即整理", async () => {
   test.setTimeout(90_000);
@@ -145,16 +144,23 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项�
 async function prepareSessions(page: Page, ids: string[], endpoint: string, budget: boolean) {
   await engineReady(page);
   await call(page, "knowledge.model.configure", {
-    enabled: true, expectedRevision: null, endpoint, model: "archive-fixture",
-    maintenanceDailyTokens: budget ? 10_000 : 48_000, maintenanceBatchSize: 6,
+    enabled: true,
+    expectedRevision: null,
+    endpoint,
+    model: "archive-fixture",
+    maintenanceDailyTokens: budget ? 10_000 : 48_000,
+    maintenanceBatchSize: 6,
   });
-  for (const sourceIds of budget ? [ids.slice(0, 4), ids.slice(4)] : [ids]) {
+  for (const sourceIds of extractionGroups(ids)) {
     const run = await call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>(page, "knowledge.jobs.run", { stage: "extract", sourceIds }, crypto.randomUUID());
     if (run.state === "blocked") throw new Error(run.reason);
     await expect.poll(() => call(page, "knowledge.jobs.read", { jobId: run.runId }), { timeout: 30_000 }).toMatchObject({ state: "committed" });
   }
   const { hits } = await call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", {
-    view: "memory", query: "*", scope: archiveScope, reviewOnly: true,
+    view: "memory",
+    query: "*",
+    scope: archiveScope,
+    reviewOnly: true,
   });
   const candidate = hits.find((hit) => hit.trust.status === "candidate")!;
   await call(page, "memory.review", { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept" }, crypto.randomUUID());
@@ -177,10 +183,14 @@ test("W08 自动归档达到双门槛后只发布一次，下一时槽等待且�
     const plan = await prepareSessions(page, ids, model.endpoint, false);
     expect(archiveView(vault)).toMatchObject({ clock: { since: new Date(since).toISOString() }, consumed: [] });
     const change = async (action: "update" | "resume" | "pause", expectedRevision: string) => {
-      const result = PlanMutationResultSchema.parse(await call(page, "automations.plans." + action, {
-        planId: plan.planId, expectedRevision, intentId: crypto.randomUUID(),
-        ...(action === "update" && { patch: { "trigger.every": 5 } }),
-      }));
+      const result = PlanMutationResultSchema.parse(
+        await call(page, "automations.plans." + action, {
+          planId: plan.planId,
+          expectedRevision,
+          intentId: crypto.randomUUID(),
+          ...(action === "update" && { patch: { "trigger.every": 5 } }),
+        }),
+      );
       if (result.outcome !== "completed") throw new Error(JSON.stringify(result));
       return result.plan;
     };
@@ -233,9 +243,12 @@ test("W08 第二批预算不足时保留页面，中心回执显示可重试时�
     const initial = archiveView(vault);
     const notes = await memoryTab(page);
     await notes.getByRole("button", { name: "立即整理", exact: true }).click();
-    await expect.poll(async () => (await jobs(page))[0], { timeout: 30_000 }).toMatchObject({
-      state: "blocked", maintenance: { reason: "daily-budget", retryAt: expect.any(String), usage: { calls: 1 } },
-    });
+    await expect
+      .poll(async () => (await jobs(page))[0], { timeout: 30_000 })
+      .toMatchObject({
+        state: "blocked",
+        maintenance: { reason: "daily-budget", retryAt: expect.any(String), usage: { calls: 1 } },
+      });
     const blocked = (await jobs(page))[0]!;
     await verifyJob(page, plan, blocked, "manual", "failed");
     expect(blocked).toMatchObject({ batchId: expect.any(String), completedAt: null, lastSuccessfulAt: null });

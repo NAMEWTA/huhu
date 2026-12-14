@@ -179,8 +179,9 @@ export class KnowledgeArchive {
             const file = reviewedPath(scope, row);
             if (!view.read(file)) consumed.push(knowledgeRecordStep(file, { fingerprint: maintenanceFingerprint(row.revision) }, null));
           }
-          if (!input.sourceIds?.length && (changed || consumed.length)) consumed.push(knowledgeRecordStep(path, { ...prior?.data, completed: iso(now) }, prior?.version ?? null));
-          return consumed;
+          const completedAt = !input.sourceIds?.length && (changed || consumed.length) ? iso(now) : null;
+          if (completedAt) consumed.push(knowledgeRecordStep(path, { ...prior?.data, completed: completedAt }, prior?.version ?? null));
+          return { writes: consumed, completedAt };
         },
       });
     }

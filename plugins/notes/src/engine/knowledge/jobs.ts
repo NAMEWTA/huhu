@@ -13,7 +13,6 @@ import {
   type ScopedAutomationHandlers,
   KNOWLEDGE_CAPABILITY_CONTRACTS as contracts,
   KnowledgeCandidateBatch,
-  KnowledgeHash,
   encodeKnowledgeRef,
   decodeKnowledgeRef,
   errors,
@@ -37,7 +36,6 @@ import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
 import { KnowledgeMaintenance, maintenanceStage } from "./maintenance.js";
-import { maintenanceFingerprint, type MaintenanceResult, type MaintenanceWork } from "./maintenance-work.js";
 import { deniesAdmission, knowledgeIsolated, vaultSourceFragment } from "./tombstones.js";
 import type { KnowledgeRunContext, KnowledgeRunOutcome } from "./run-context.js";
 import { WikiCompiler } from "../wiki/compiler.js";
@@ -92,38 +90,8 @@ const resultRecord = resultSummary.extend({
   rejected: z.array(z.string()).optional(),
 });
 
-// A receipt can survive a lost automation acknowledgement. Match the work and scope clock
-// by the publication that wrote this occurrence's result, never by wall time or latest job.
-function batchProof(view: KnowledgeSnapshot, occurrenceId: string, result: MaintenanceResult, work: MaintenanceWork): AutomationExecutionReceipt["batch"] {
-  const prefix = KNOWLEDGE_DIR + "/jobs/maintenance/";
-  const path = prefix + "results/" + maintenanceFingerprint(occurrenceId) + ".json";
-  const entry = view.manifest.files.find((file) => file.logicalPath === path);
-  const suffix = path.slice(KNOWLEDGE_DIR.length);
-  if (!entry?.path.endsWith(suffix)) return;
-  const generation = entry.path.slice(0, -suffix.length);
-  if (!generation.startsWith(KNOWLEDGE_DIR + "/generations/knowledge-")) return;
-  const siblings = view.manifest.files.filter((file) => file.logicalPath.startsWith(KNOWLEDGE_DIR + "/jobs/") && file.path === generation + file.logicalPath.slice(KNOWLEDGE_DIR.length));
-  const workPrefix = prefix + "work/";
-  const keys = siblings.filter((file) => file.logicalPath.startsWith(workPrefix) && file.logicalPath.endsWith(".json"));
-  if (keys.length !== 1) return;
-  const key = keys[0]!.logicalPath.slice(workPrefix.length, -5);
-  if (!KnowledgeHash.safeParse(key).success) return;
-  const lease = work.state(view, key);
-  if (lease?.key !== key) return;
-  const clocks = siblings.filter((file) => file.logicalPath.startsWith(KNOWLEDGE_DIR + "/jobs/archive/") && file.logicalPath.endsWith("/clock.json"));
-  const success = result.state === "committed" || result.state === "no-op";
-  const completedAt =
-    success && lease.state === "done" && clocks.length === 1
-      ? readKnowledgeRecord(view, clocks[0]!.logicalPath, z.object({ completed: z.iso.datetime() }))?.data.completed
-      : null;
-  return { id: key, completedAt: completedAt ?? null, operations: result.maintenance.changes.length, modelCalls: result.maintenance.usage.calls };
-}
-
 function effectBatch({ occurrence, effects }: OwnedAutomationOccurrence) {
-  return effects.find((effect) =>
-    effect.occurrenceId === occurrence.occurrenceId && effect.operationRef === occurrence.operationRef &&
-    effect.domainRef?.kind === "knowledge-run" && effect.domainRef.id === occurrence.occurrenceId
-  )?.batch;
+  return effects.find((effect) => effect.occurrenceId === occurrence.occurrenceId && effect.operationRef === occurrence.operationRef && effect.domainRef?.kind === "knowledge-run" && effect.domainRef.id === occurrence.occurrenceId)?.batch;
 }
 
 function limits(budget: JobRequest["budget"]): KnowledgeModelBudget {
@@ -448,7 +416,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     const processed = selected === "consolidate" ? maintenance.work.result(snapshot, occurrenceId) : undefined;
     const result = selected === "consolidate" ? processed : readKnowledgeRecord(snapshot, resultPath(occurrenceId), resultRecord)?.data;
     if (!result) return;
-    const batch = processed && batchProof(snapshot, occurrenceId, processed, maintenance.work);
+    const batch = processed?.batch;
     const failed = result.state === "blocked" || result.state === "retry" || result.state === "dead-letter";
     return {
       operationRef,
@@ -600,7 +568,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     const saved = name === "extract" || name === "index" ? readKnowledgeRecord(snapshot, resultPath(occurrence.occurrenceId), resultRecord)?.data : undefined;
     const processed = name === "consolidate" ? maintenance.work.result(snapshot, occurrence.occurrenceId) : undefined;
     const acknowledged = effectBatch(row);
-    const batch = processed && (acknowledged ?? (occurrence.state === "unknown" ? batchProof(snapshot, occurrence.occurrenceId, processed, maintenance.work) : undefined));
+    const batch = processed && (acknowledged ?? (occurrence.state === "unknown" ? processed.batch : undefined));
     if (name === "consolidate" && !successes.has(planId)) successes.set(planId, lastSuccess(planId, snapshot));
     const unconfirmed = name === "consolidate" && !processed && (occurrence.state === "unknown" || occurrence.state === "completed" || !!acknowledged);
     const input = run.input.safeParse(occurrence.timing.trigger === "manual" ? row.params["manualInput"] : undefined);
@@ -609,7 +577,7 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     else if (occurrence.state === "waiting") state = "pending";
     else if (occurrence.state === "running") state = "running";
     else state = processed?.state ?? saved?.state ?? ({ completed: "committed", "no-change": "no-op", skipped: "no-op", missed: "no-op", cancelled: "cancelled", failed: "dead-letter", unknown: "retry" } as const)[occurrence.state];
-    const reason: Job["reason"] = unconfirmed ? "SOURCE_PENDING_RECONCILIATION" : saved?.reason ?? (!processed && occurrence.state === "failed" && name !== "index" ? "MODEL_UNAVAILABLE" : undefined);
+    const reason: Job["reason"] = unconfirmed ? "SOURCE_PENDING_RECONCILIATION" : (saved?.reason ?? (!processed && occurrence.state === "failed" && name !== "index" ? "MODEL_UNAVAILABLE" : undefined));
     const sourceId = input.success && input.data.sourceIds?.length === 1 ? input.data.sourceIds[0] : undefined;
     return {
       jobId: occurrence.occurrenceId,
@@ -647,18 +615,17 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
   );
   api.defineCapability(
     bindCapability(list, (_ctx, input) => {
-      const rows = history(input.planId ? { planId: input.planId } : undefined)
-        .filter((row) => {
-          const name = row.actionId === wikiAction ? "compile" : row.target.id;
-          const requested = run.input.safeParse(row.params["manualInput"]);
-          const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
-          const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
-          return (
-            (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
-            (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
-            (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
-          );
-        });
+      const rows = history(input.planId ? { planId: input.planId } : undefined).filter((row) => {
+        const name = row.actionId === wikiAction ? "compile" : row.target.id;
+        const requested = run.input.safeParse(row.params["manualInput"]);
+        const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
+        const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
+        return (
+          (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
+          (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
+          (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
+        );
+      });
       const previous = input.cursor ? rows.findIndex(({ occurrence }) => occurrence.occurrenceId === input.cursor) : -1;
       if (input.cursor && previous < 0) throw errors.invalidInput("任务分页游标已失效");
       const snapshot = catalog.writer.snapshot();
