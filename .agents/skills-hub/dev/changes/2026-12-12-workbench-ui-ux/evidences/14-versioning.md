@@ -7,3 +7,7 @@
 在 dec214022 上运行 pnpm exec vitest run plugins/versioning/test/workbench-motion.test.tsx，22/22。原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/14-versioning/u14-win-versioning/。未执行 E2E。
 
 2026-12-14。[复核修复交回](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report12.md)，380e45f84，待定向和真实入口复测。
+
+### Windows 第二次整合
+
+43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。graph 全文件 6/6，验证提交图选中状态。与 HomeCLI、Git 及同步视图的同一对象往返另验。

@@ -58,4 +58,4 @@ pnpm typecheck
 
 ## Lead 验收
 
-Lead 已核实任务和源码交回，验证及余项跟踪见 [同名报告](../../../../dev/changes/2026-12-12-workbench-ui-ux/evidences/08-automation.md)。
+Lead 已核实任务和源码交回，验证及余项跟踪见 [同名报告](../../../../dev/changes/2026-12-12-markdown-wiki-memory/evidences/08-automation.md)。

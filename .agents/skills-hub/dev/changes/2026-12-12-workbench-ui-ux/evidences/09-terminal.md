@@ -21,3 +21,7 @@
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report12.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。380e45f84 修正跨项目检出选择、历史恢复、SSH 每终端视图、断开前核对会话范围和提交图谱重开定位。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 第二次整合
+
+43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。检出切换和历史恢复 terminal 选 9 过 9，其余 46 项未选。history 全文件 14/14，homecli 类型通过。待处理与已读完成的区分、移动导航和会话预览还要核实。

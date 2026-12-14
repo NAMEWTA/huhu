@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DOMAIN_AUTOMATION_ACTIONS, PlanListPageSchema } from "../../../packages/contracts/src/index.js";
+import { fillDate, fillTime } from "../helpers/date-fields.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { capture } from "../helpers/p7-capture.js";
@@ -9,7 +11,7 @@ test.setTimeout(120000);
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
 async function enter(id: string, run: (page: Page) => Promise<void>) {
-  const app = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true, mail: true }));
+  const app = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true, mail: true, safe: true, automations: true }));
   try {
     const { page } = app;
     await engineReady(page);
@@ -192,5 +194,123 @@ test("P7 本机网关目录、端口与取消导入", async () => {
       if (section !== "mcp") await capture(page, "gateway-" + section);
     }
     await expect(configure).toBeVisible();
+  });
+});
+
+test("P7 自动化预览、保存与暂停取消", async () => {
+  await enter("automations", async (page) => {
+    const directory = page.getByTestId("plan-directory");
+    const create = directory.getByRole("button", { name: "新建计划", exact: true });
+    await expect(create).toBeEnabled();
+    await capture(page, "automations");
+    await panel(page, "automations-filter", "筛选计划");
+    await create.click();
+    const dialog = page.getByRole("dialog", { name: "新建计划", exact: true });
+    const actionId = DOMAIN_AUTOMATION_ACTIONS.reminder;
+    const list = async () => PlanListPageSchema.parse(await call(page, "automations.plans.list", { actionId, managementKind: "user", limit: 10 })).plans;
+    await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(actionId);
+    await dialog.getByRole("textbox", { name: "提醒文本", exact: true }).fill("校对北入口无障碍路线");
+    await dialog.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
+    await dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "日历" });
+    await dialog.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每天" });
+    await fillTime(dialog.getByRole("group", { name: "本地时间", exact: true }), "09:30");
+    await fillDate(dialog.getByRole("group", { name: "起始日期", exact: true }), "2099-04-13");
+    await dialog.getByRole("button", { name: "预览计划" }).click();
+    await expect(dialog.locator("ol time")).toHaveCount(3);
+    expect(await list()).toHaveLength(0);
+    await capture(page, "automations-create");
+    await dialog.getByRole("button", { name: "保存计划" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(directory.getByTestId("rule-detail")).toContainText("通用提醒");
+    const saved = await list();
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({ intent: "enabled", state: "scheduled" });
+    await capture(page, "automations-detail");
+    await directory.getByRole("button", { name: /更多操作 通用提醒/ }).click();
+    await expect(page.getByRole("menuitem", { name: "打开计划" })).toBeVisible();
+    await capture(page, "automations-actions");
+    await page.keyboard.press("Escape");
+    await panel(page, "automations-pause", "暂停自动运行");
+    const nav = page.getByRole("navigation", { name: "自动化导航" });
+    for (const [name, key] of [["触发记录", "history"], ["运行结果", "results"], ["计划", "plans"]] as const) {
+      const button = nav.getByRole("button", { name, exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-current", "page");
+      if (key !== "plans") await capture(page, "automations-" + key);
+    }
+    expect(await list()).toEqual(saved);
+  });
+});
+
+test("P7 保险箱个人条目、多账号、末账号取消和锁定", async () => {
+  await enter("safe", async (page) => {
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const create = page.getByTestId("safe-new");
+    const editor = page.getByTestId("safe-item-dialog");
+    const accounts = page.getByTestId("safe-account-row");
+    const names = editor.getByLabel("账号（必填）");
+    await expect(page.getByTestId("safe-setup")).toBeVisible();
+    await capture(page, "safe");
+    const passphrase = "p7-disposable-local-fixture";
+    await page.getByLabel("主密码", { exact: true }).fill(passphrase);
+    await page.getByLabel("确认主密码").fill(passphrase);
+    await page.getByLabel("我已了解").check();
+    await button("创建保险箱").click();
+    await expect(create).toBeEnabled({ timeout: 15000 });
+    await capture(page, "safe-list");
+    await create.click();
+    await editor.getByLabel("名称（必填）").fill("地图印刷");
+    await names.fill("陈舟 · 排版");
+    await editor.getByRole("button", { name: "再添加一个账号" }).click();
+    await expect(names.last()).toBeFocused();
+    await capture(page, "safe-new");
+    await names.last().fill("林可 · 校对");
+    await editor.getByLabel("邮箱").last().fill("proof@example.test");
+    await capture(page, "safe-batch");
+    await editor.getByTestId("safe-save").click();
+    await expect(editor).toBeHidden();
+    await expect(accounts).toHaveCount(2);
+    await accounts.filter({ hasText: "林可 · 校对" }).click();
+    await expect(page.getByTestId("safe-account-detail")).toContainText("proof@example.test");
+    await capture(page, "safe-multi");
+    await panel(page, "safe-entry-edit", "编辑条目");
+    await panel(page, "safe-account-new", "新增账号");
+    await panel(page, "safe-account-edit", "编辑账号");
+    const search = page.getByPlaceholder("搜索名称、账号、标签或备注…");
+    await search.fill("林可");
+    await expect(page.getByTestId("safe-item")).toHaveCount(1);
+    await capture(page, "safe-search");
+    await search.fill("");
+    await button("标签管理").click();
+    const tags = page.getByTestId("safe-tag-dialog");
+    await expect(tags).toBeVisible();
+    await capture(page, "safe-tags");
+    await tags.getByRole("button", { name: "新建标签" }).click();
+    await expect(tags.getByLabel("标签名称")).toBeVisible();
+    await capture(page, "safe-tag-add");
+    await tags.getByRole("button", { name: "返回标签管理" }).click();
+    await tags.getByRole("button", { name: "完成" }).click();
+    await create.click();
+    await editor.getByLabel("名称（必填）").fill("工作室");
+    await names.fill("校对");
+    await editor.getByTestId("safe-save").click();
+    await expect(editor).toBeHidden();
+    await expect(accounts).toHaveCount(1);
+    await accounts.first().click();
+    await button("删除账号").click();
+    const last = page.getByRole("dialog", { name: "删除账号", exact: true });
+    await expect(last).toContainText("仅剩的账号");
+    await capture(page, "safe-last-account");
+    await page.keyboard.press("Escape");
+    await expect(last).toBeHidden();
+    await expect(page.getByTestId("safe-item")).toHaveCount(2);
+    await page.getByTestId("safe-nav-audit").click();
+    await expect(page.getByRole("heading", { name: "凭据访问记录" })).toBeVisible();
+    await capture(page, "safe-logs");
+    await page.getByTestId("safe-nav-all").click();
+    await button("手动锁定").click();
+    await expect(page.getByTestId("safe-locked")).toBeVisible();
+    await expect(page.getByText("地图印刷", { exact: true })).toHaveCount(0);
+    await capture(page, "safe-locked");
   });
 });

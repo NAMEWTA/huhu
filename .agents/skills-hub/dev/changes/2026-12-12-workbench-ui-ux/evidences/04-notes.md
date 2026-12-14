@@ -25,3 +25,7 @@ e4fd51990，原件 2026-12-13-program-system-alignment/integration/windows-1214/
 [原票](../tasks/04-notes.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report13.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。e0a08f97d 修正跨页同名回执和类型改名重映射，父组件接入待补。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 第二次整合
+
+43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。档案浏览 archive-browser 15 项、类型编辑 type-editor 4 项、目录 archive-directory 3 项、标签 tabs 11 项与外壳状态 shell 8 项通过，notes 类型通过。改名先结算当前文档会话，成功后按回执目录更新已打开的标签，跨页重名按实际回执区分。多标签连续输入、跨端权限与恢复须实测。

@@ -11,3 +11,7 @@
 win-workbench-motion-r2 17/17，win-host-sidebar-r2 6/6。合计三文件 35 项通过。动效中的主机目录排序、快捷命令排序与主机导入仍出现 React act 警告。实际隔离端、视觉、运行轨迹及独立审查尚未验证。
 
 2026-12-14。[复核修复交回](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report12.md)，380e45f84，待定向和真实入口复测。
+
+### Windows 第二次整合
+
+43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。ssh-motion 选 4 过 3，另 14 项未选。失败用例取了标题栏的“关闭”，实际取消了操作。改为点击底部动作区，ssh-r1 所选 4 项通过，包括在连接变化后拒绝并保留原标签、请求未包含新增会话。ssh-pref 选 1 过 1，另 1 项未选。ssh-domain 3/3，ssh 类型通过。真实往返另验。

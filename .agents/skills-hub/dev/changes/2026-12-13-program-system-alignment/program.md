@@ -1,5 +1,9 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第十三轮 · 2026-12-14**　P bdcea683f4a03cc3d4098579c845e4b0e6b1cf65、C 04a26e31ec3b481db6d6a648aeadff6c4d858329、M 43220654da9ba424a61c8a00a30487777772c2cd，树 be28a1cfa66581c7d0c4c708d43ce976ce8d4b5b。第二批工作台独立合并后核对树、双亲、git diff --check、快进和包含关系。U04、09、10、14 定向与 notes、ssh、homecli 包类型通过，关闭标签测试的错误点击已订正并保留首轮记录。W08 时间线复测中，U17 五组产品采集脚本尚待全部整合和实测。终端未读完成及 Windows 性能取样已派发。未冻结。
+
+**Windows 第十二轮 · 2026-12-14**　P a7d1ae65c77a23af8b700380354cf72e3742b0d1、C bca68c3e13a742d0dea4b20775ea6b038aa88ab0、M bdcea683f4a03cc3d4098579c845e4b0e6b1cf65，树 b30d4b0741451f829f709bf6858e285d816550e3。独立检出完成 [Wiki 三次整合](../2026-12-12-markdown-wiki-memory/evidences/04-recall.md)，核过双亲、树、git diff --check、主线快进与祖先关系。补读、CLI 与 MCP 定向通过，两处首轮异常已修复复测。[P02](../2026-12-08-whole-system-performance/evidences/02-scoped-search.md) 四轮正确性一致，低可见比例减工作量，全可见耗时未定。UI 第二批已无冲突合并待验，P7 的知识、收件和终端场景用例在办。W08 完整时间线、V01 和产品实测待跑。未冻结。
+
 **Windows 第十一轮 · 2026-12-14**　主线已整合 Wiki 第二批，P bdffb2fb4e8fd6966de5d393f6ccc3cc2ff7d69b、C fdcbfdca8df8f9020139eb959a0a52976779a01f、M d4f07317f1e868389a3da79e78b957e9f0fb00a8，树 cf1facfb29f2e693b74ad9082988571146adec08。独立检出合并，核对双亲、树、git diff --check、主线快进和祖先关系。整理记录沿用新版契约，徽标与审核队列共用待审筛选。[W08](../2026-12-12-markdown-wiki-memory/evidences/08-automation.md) 的组件和类型已验证，仍需复测提交凭证。U09、10、14、档案改名与 W04、05 用途链待整合；[U17](../2026-12-12-workbench-ui-ux/evidences/17-integration.md) 已固定 276 项设计参考，待产品比对。P02 对照和 V01 焦点试验进行中，未冻结。
 
 **Windows 第十轮 · 2026-12-14**　主线 27415998a 加在办改动。U04、06、08、15 修补定向分别通过 16、17、6、19 项，详见对应报告。U09、10、14 第二批 380e45f84 待验，档案子目录与改名在办。Wiki 分支 096baa086 将批次证据随结果写入，W08 正复测，另有[检索独立审查](../2026-12-12-markdown-wiki-memory/review.md)七项在办。P02 原生解析试验未见收益，继续规则匹配对照。U17 按原型指纹采集参考，不将参考当作产品签收。候选未冻结。

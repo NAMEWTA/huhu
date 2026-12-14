@@ -82,4 +82,4 @@ pnpm e2e tests/e2e/knowledge/local-search.spec.ts -g 'W09 连续查知识时单�
 
 ## Lead 验收
 
-Lead 已核实任务和源码交回，验证及余项跟踪见 [同名报告](../../../../dev/changes/2026-12-12-workbench-ui-ux/evidences/04-recall.md)。
+Lead 已核实任务和源码交回，验证及余项跟踪见 [同名报告](../../../../dev/changes/2026-12-12-markdown-wiki-memory/evidences/04-recall.md)。

@@ -32,3 +32,23 @@
 ### Windows 原生解析实验 · 撤回
 
 win-native / plain-YXHWU6，规则与数据同基线，252 次通过，去预热后半数可见宽词均值 1126.7 ms，多 100 条规则 1670.3 ms。比早先的 809 和 1417 ms 更慢。采样时系统负载未完全隔离，不能据此声称存在确定回退率。没有正向证据，撤回原生解析方案，原件保留 candidate.patch。下一组试验缩小重复筛选的集合并对逻辑名明确拒绝的行提前停止。win-guard 5/5，新增同级文件、大小写归一的冲突规则、不同用途和实时失效检查。
+
+### Windows · 限制到本次 guard 的描述符匹配
+
+A 为 d4f07317f1e868389a3da79e78b957e9f0fb00a8，B 为 7d00ddfc0251d26ddffbc050d385013e8ef04ad5。B1 在 A 上叠加对应 3 个内核文件，B2 为已提交版本。Windows x64、Node 24.21.0。A 在独立检出，B 在主检出，均用 D 盘同一临时根生成隔离资料库。原件位于 temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/02-scoped-search/。按 win-adjacent-a、win-adjacent-b、win-reverse-b、win-reverse-a 顺序执行，均为 HUHU_RESTRICTED_PERF=plain 下 pnpm exec vitest run packages/kernel/test/search-restricted-perf.test.ts --reporter=verbose。两对之间另跑 stages-yDnqJg，不混入计时。A 原件从独立检出逐文件比对 SHA256 后复制到主树临时目录。
+
+在原件根下，给 [compare-scoped.cjs](../source/compare-scoped.cjs) 顺序传入 plain-viCTUV、plain-cHNFg6、plain-bVtFmY、plain-TLwOh5 四个目录。回读 win-reverse-a/compare.tsv。四轮语料 SHA256 均为 3fe4c3c9cf3f52aabd0ea3ffea1d1f433146e36e9ec09abf620e110008570fb7，场景摘要相同。每轮 14 组 × 3 种词 × 含预热 6 次，全部 1008 次结果、独立预期和跨轮比对通过。下表列宽词去预热后每轮五次均值，单位 ms。
+
+| 可见比例或变体 | A1 | B1 | B2 | A2 |
+| --- | ---: | ---: | ---: | ---: |
+| 0% | 736.1 | 30.3 | 49.7 | 802.6 |
+| 1% | 682.7 | 35.1 | 66.0 | 1690.3 |
+| 10% | 685.8 | 91.9 | 95.3 | 1508.4 |
+| 50% | 594.1 | 302.9 | 401.5 | 1388.2 |
+| 100% | 706.5 | 877.7 | 667.0 | 1183.1 |
+| 50% 加百条规则 | 812.4 | 387.7 | 301.6 | 1312.3 |
+| 不启用守卫 | 13.0 | 6.4 | 5.3 | 8.7 |
+
+机制核对用 stages-Uw4CG7 与 stages-yDnqJg，后者独立校验 252 次通过。取 visible-50-common-1，允许和拒绝数都为 5010、5000，realpath 从 20020 降至 10020，lstat 从 10010 降至 5010。全可见仍为 20020、10010。more-rules-common-1 的规则数组筛选比较从 1041040 降至 624，计数不包含 Map 查找。仅同一守卫内按父目录复用规则描述符，精确规则按原序合并，仍逐项核验实际路径、硬链接、授权和动态回调。Windows 未建符号链接，保留硬链接用例。
+
+暂保留低可见比例的减工作量改动。全可见一轮回退，另一轮改善。无守卫对照及同版 A 也有较大波动，不能将均值比视为稳定加速或容量 G。只有两对独立运行，不估计 P95、置信下界或跨客户端收益。此处测分派器及本地索引，真实 CLI、MCP 及混合负载另验。

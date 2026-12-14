@@ -75,8 +75,8 @@ async function scene({ app, page }: Desktop, key: string, anchor: Locator, viewp
       sha256: createHash("sha256").update(png).digest("hex"), capturedAt: new Date().toISOString(),
     };
     await mkdir(output, { recursive: true });
-    await writeFile(path.join(output, key + ".png"), png);
-    await writeFile(path.join(output, key + ".json"), JSON.stringify(evidence, null, 2) + "\n");
+    await writeFile(path.join(output, key + ".png"), png, { flag: "wx" });
+    await writeFile(path.join(output, key + ".json"), JSON.stringify(evidence, null, 2) + "\n", { flag: "wx" });
   });
 }
 

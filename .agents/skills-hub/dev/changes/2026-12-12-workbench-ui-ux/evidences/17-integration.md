@@ -450,3 +450,21 @@
 [原票](../tasks/17-integration.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report14.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。4178e574e 和 685d2c100 已将档案改名接入真实导航。04a26e31e 提交 11 个桌面用例，按 72 个入口编写，尚未实测。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 知识、任务和收件箱对照用例 · 交回待验
+
+[原票](../tasks/17-integration.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report03.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。3e947b793 提交 45 个真实桌面入口的定向操作与读回。代码已交回，产品结论待实测。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 终端、远程连接与版本历史 · 交回待验
+
+[原票](../tasks/17-integration.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report15.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。c95ed2567 提交会话入口、提交图与远程连接往返用例，实机证据待补。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## Windows 取证入口与比对规则
+
+使用独立空输出目录 HUHU_P7_DIR 和 HUHU_P7_CAPTURE=1，对 tests/e2e/workflows 下 p7-shell、p7-knowledge、p7-domains、p7-sessions、p7-web 各 .spec.ts 文件逐一运行 pnpm e2e，指定 --workers=1 --retries=0。真实产品或隔离夹具的前提见对应脚本。挂载失败、取消、内容条件不同或不完整的操作留作缺口。HomeCLI 抽屉出现“全部会话”不能代表已核对 Agents 列表。
+
+用 [p7-compare.mjs](../source/p7-compare.mjs) 顺序传入参考目录、空缺的新报告目录、各次产品 PNG 和同名 JSON 所在目录。保留同键多次尝试。核对参考图摘要，检查视口、DPR、主题、明暗、密度、字号和像素宽高。配置一致时统计原尺寸 RGBA 差异和两端唯一同名控件的参考区域差异，列出实际坐标与宽高差。像素读数用于定位。业务数据、控件语义、命中区、动效、取消和读回仍须逐项核对。截图生成及像素相似均不能单独签收。

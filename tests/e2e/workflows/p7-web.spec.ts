@@ -1,3 +1,5 @@
+import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { capture as collect } from "../helpers/p7-capture.js";
 import { WEB_MODULE_ROUTES, type TaskDto } from "../../../packages/contracts/src/index.js";
@@ -15,7 +17,17 @@ let link: string;
 test.beforeAll(async () => {
   test.setTimeout(90000);
   const plugins = Object.fromEntries(["notes", "tasks", "inbox", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"].map((id) => [id, true]));
-  desktop = await openApp({}, withPluginChoices(plugins));
+  const codex = test.info().outputPath("isolated-history");
+  const records = path.join(codex, "sessions", "2026", "12", "14");
+  mkdirSync(records, { recursive: true });
+  desktop = await openApp({ CODEX_HOME: codex }, withPluginChoices(plugins, (vault) => {
+    const id = "019a7c31-2b9e-7c12-85fd-98abc0123500";
+    const rows = [
+      { type: "session_meta", payload: { id, cwd: realpathSync(vault) } },
+      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "北入口无障碍路线" }] } },
+    ];
+    writeFileSync(path.join(records, "rollout-" + id + ".jsonl"), rows.map((row) => JSON.stringify(row) + "\n").join(""));
+  }));
   await engineReady(desktop.page);
   link = (await createWebAccess(desktop.page, await startLocalHost(desktop.page), "逐页核对")).link;
 });
@@ -106,6 +118,52 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
       await capture(page, "phone-settings-nav");
       await drawer.getByTestId("settings-nav-shortcuts").tap();
       await expect(drawer).toBeHidden();
+    } else if (id === "safe") {
+      const master = "p7-isolated-browser-vault";
+      await surface.getByLabel("主密码", { exact: true }).fill(master);
+      await surface.getByLabel("确认主密码").fill(master);
+      await surface.getByLabel("我已了解").check();
+      await surface.getByRole("button", { name: "创建保险箱" }).tap();
+      await surface.getByTestId("safe-new").tap({ timeout: 15000 });
+      const editor = page.getByTestId("safe-item-dialog");
+      await editor.getByLabel("名称（必填）").fill("地图印刷");
+      await editor.getByLabel("账号（必填）").fill("陈舟 · 排版");
+      await editor.getByRole("button", { name: "再添加一个账号" }).tap();
+      await editor.getByLabel("账号（必填）").last().fill("林可 · 校对");
+      await editor.getByTestId("safe-save").tap();
+      await expect(editor).toBeHidden();
+      const back = (name: string) => surface.getByRole("button", { name, exact: true });
+      if (await back("返回账号").isVisible()) await back("返回账号").tap();
+      await back("返回条目").tap();
+      await surface.getByTestId("safe-item").filter({ hasText: "地图印刷" }).tap();
+      const accounts = surface.getByTestId("safe-account-row");
+      await expect(accounts).toHaveCount(2);
+      await capture(page, "phone-safe-accounts");
+      await accounts.filter({ hasText: "林可 · 校对" }).tap();
+      await expect(surface.getByTestId("safe-account-detail")).toContainText("林可 · 校对");
+      await capture(page, "phone-safe-detail");
+      await back("返回账号").tap();
+      await back("返回条目").tap();
+      await back("手动锁定").tap();
+      await expect(surface.getByTestId("safe-locked")).toBeVisible();
+    } else if (id === "homecli") {
+      await surface.getByRole("button", { name: "会话导航", exact: true }).tap();
+      const drawer = page.getByTestId("homecli-sidebar-drawer");
+      await expect(drawer.getByRole("button", { name: "全部会话", exact: true })).toBeVisible();
+      await capture(page, "phone-homecli-agents");
+      await drawer.getByRole("button", { name: "关闭会话导航" }).tap();
+      await expect(drawer).toBeHidden();
+      await surface.getByRole("tab", { name: "历史", exact: true }).tap();
+      const history = page.getByTestId("homecli-history");
+      const item = history.getByText("北入口无障碍路线", { exact: true });
+      await expect(item).toBeVisible();
+      await capture(page, "phone-homecli-history");
+      await item.tap();
+      const detail = page.getByTestId("history-transcript");
+      await expect(detail).toContainText("北入口无障碍路线");
+      await capture(page, "phone-homecli-detail");
+      await detail.getByRole("button", { name: "返回历史" }).tap();
+      await expect(item).toBeVisible();
     } else if (id === "tasks") {
       const title = "北入口无障碍路线";
       const quick = page.getByTestId("task-quick-title");

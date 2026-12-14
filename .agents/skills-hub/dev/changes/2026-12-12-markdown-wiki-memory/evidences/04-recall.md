@@ -25,3 +25,9 @@
 [原票](../tasks/04-recall.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report02.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。bca68c3e1 将补读限定到同一查询、用途、快照及当前授权代次，另核对证据独立读取权限。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 第三次整合 · Windows
+
+bdcea683f4a03cc3d4098579c845e4b0e6b1cf65。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-wiki3/。各目录记录 argv、head、tree、run.log 与 exit。知识契约 17/17，补读绑定 1/1，内核授权 5/5，CLI 6/6。knowledge-context-client 调用真实 CLI 与 MCP SDK，覆盖断线、失效、过期、重连与主体变更，1/1。自动 Wiki 读取 1/1，未选 11。kernel 和 notes 各包 tsc --noEmit 均通过。
+
+mcp-sources 首轮 25/26。missing-probe 在随机不存在的本地程序上记录到 SDK 先报告 ENOENT，后拒绝为 -32000。保留 stdio 握手期的错误类别，不写启动参数。mcp-r1 全文件 26/26。knowledge-recall 首轮选 3 过 2，自动补读夹具的网关策略写入未给幂等键，补上后 recall-r1 重跑该项通过，覆盖补读查询与原作用域、原授权用途、快照、策略和删除代次、来源证据授权及遗忘。上述结果不替代其余契约、页级实测和最终套件。
