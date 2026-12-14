@@ -77,3 +77,9 @@ merge-ui6 的 terminal 7/7，workbench 64/64。homecli、ui 两包 tsc --noEmit 
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dh/report04.md)
 
 2026-12-14。已核对派遣与回执。顾问回执只读，优先核对画布与活跃窗格交集。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 三栏真实可见区域 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report05.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。29680a4a76332a8725a05c3521e1fa94eb7cb19b 诊断补充祖先裁剪和画布交集核对。仅在失败后比对滚动前后画面，保留原判定。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。

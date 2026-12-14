@@ -1,0 +1,10 @@
+# 02 · 收件、任务和档案
+
+[原票](../tasks/02-workbench.md) · [组合用例](../../../../../../tests/e2e/workflows/alignment-workbench.spec.ts) · [U06](../../2026-12-12-workbench-ui-ux/evidences/06-inbox.md)
+
+2026-12-14，Windows。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/tasks/02-workbench/，各轮含 head、changes、argv、run.log、report.json、exit。独立 Chromium 触控仿真与 Electron，关闭 Playwright trace，单 worker、零重试。
+
+- win-inbox-1 两例停在触控切换已整理后打开来源。win-inbox-2 等分类切换完毕后两例均可打开，任务返回未达到命中标准，档案超时。win-inbox-3 任务返回尺寸小于 44，九点中右下角点到标题，档案启动超时。
+- win-inbox-4，a91ae144f3dd77c8b1aafb965d33ae99eb422caf，1/2。任务完整通过。模拟丢弃首次成功回执后仍只有一个目标，按原 ID 打开、输入法合成、390/819/820/821 像素往返保持焦点和草稿。验证前插、分类、依赖图、返回按钮九点、跨端保存与磁盘、断线回放和撤权后拒绝写入。档案中左侧笔记列表对话框拦下对“校样”文件夹的触摸。
+- win-inbox-5，2ec8ceabc7629a88d5ba0fcae889b50caba6276e，仅选档案 1/1。档案路径恢复修复和 27 项单测见 U06。重名不覆盖，重试不重复建档。字段、Markdown 正文往返、校样子目录和三种文件均经桌面落盘和 Web 读回，文件树可见，原收件保留来源，撤权后附件读取被拒绝。
+- 两例须在冻结候选集中复查。插件启停、动作打断、减少动效及 UX12 性能另验。
