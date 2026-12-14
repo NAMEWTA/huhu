@@ -277,7 +277,8 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       const spaceCatalog = desktop ? homecli.workspacePackageCatalog(vault.files) : new Map<string, Buffer>();
       return ledger.withLedgerSnapshot(vault.files, () =>
         safe.withSafePackageSnapshot(vault.files, (safeFiles) =>
-          mail.withMailSnapshot(vault.files, () => {
+          mail.withMailSnapshot(vault.files, async () => {
+            await knowledgeWriter.settled();
             signal.throwIfAborted();
             const mailSelection = mail.mailPackageSelection(vault.files);
             const definitions = [mail.mailAccountPackageFile(vault.files), ...ssh.sshPortablePackageFiles(vault.files)];

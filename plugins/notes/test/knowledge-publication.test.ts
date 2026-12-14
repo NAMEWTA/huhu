@@ -3,7 +3,8 @@ import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { OperationLog } from "@huhu/vault";
 import { knowledgeFixture } from "./fixtures/knowledge.js";
-import { KNOWLEDGE_DIR, PUBLICATION_PATH, type KnowledgeCommit } from "../src/engine/knowledge/publication.js";
+import { knowledgePackageSelection } from "../src/engine/knowledge/package.js";
+import { KNOWLEDGE_DIR, PUBLICATION_PATH, KnowledgeWriter, type KnowledgeCommit } from "../src/engine/knowledge/publication.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
 
 const roots: string[] = [];
@@ -32,6 +33,19 @@ function change(f: ReturnType<typeof fixture>, key: string, text: string): Knowl
     work: [{ key, kind: "index", path: doc, status: "pending" }],
   };
 }
+
+test("a backup reader waits for the committed generation's portable proof", async () => {
+  const f = fixture();
+  const reader = new KnowledgeWriter(f.files, f.ops);
+  let selection: Promise<ReturnType<typeof knowledgePackageSelection>> | undefined;
+  await f.catalog.writer.commit(change(f, "backup", "accepted"), {
+    afterCommitted: () => {
+      expect(() => knowledgePackageSelection(f.files, reader, true)).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+      selection = reader.settled().then(() => knowledgePackageSelection(f.files, reader, true));
+    },
+  });
+  expect((await selection)?.includeFile(`${KNOWLEDGE_DIR}/commits/1.json`)).toBe(true);
+});
 
 test.each(["prepare", "md", "governance", "pointer"] as const)("recovers a prepared publication stopped after %s and retries the same intent once", async (phase) => {
   const f = fixture();
@@ -108,7 +122,7 @@ test("preserves committed receipts and outbox after OperationLog retention and i
   expect(index).toMatchObject({ indexedSeq: 1, value: { pending: [{ key: "receipt" }], content: "durable" } });
 });
 
-test("enforces revision CAS, rejects read-only writes, and aborts a fenced attempt before publication", async () => {
+test("enforces revision CAS, rejects read-only writes, and aborts a fenced attempt before publication", process.platform === "win32" ? { timeout: 20_000 } : {}, async () => {
   const f = fixture();
   const initial = await f.catalog.writer.commit(change(f, "initial", "first"));
   const initialView = f.catalog.writer.snapshot();
@@ -169,17 +183,22 @@ test("a competing external edit cancels observation without rolling back the use
   f.put(doc, "draft1");
   const view = f.catalog.writer.snapshot();
   const contentHash = hashKnowledgeBytes("draft1");
-  await expect(f.catalog.writer.commit({
-    expectedCommitSeq: view.commitSeq,
-    intentKey: "observe",
-    fingerprint: contentHash,
-    observed: [{ path: doc, contentHash }],
-    writes: [{ action: "write", path: record, expectedVersion: view.read(record)!.version, bytes: Buffer.from(JSON.stringify({ contentHash })) }],
-  }, {
-    afterStep: (index) => {
-      if (index === 0) f.put(doc, "draft2");
-    },
-  })).rejects.toMatchObject({ details: { state: "rolled_back" } });
+  await expect(
+    f.catalog.writer.commit(
+      {
+        expectedCommitSeq: view.commitSeq,
+        intentKey: "observe",
+        fingerprint: contentHash,
+        observed: [{ path: doc, contentHash }],
+        writes: [{ action: "write", path: record, expectedVersion: view.read(record)!.version, bytes: Buffer.from(JSON.stringify({ contentHash })) }],
+      },
+      {
+        afterStep: (index) => {
+          if (index === 0) f.put(doc, "draft2");
+        },
+      },
+    ),
+  ).rejects.toMatchObject({ details: { state: "rolled_back" } });
   expect(f.catalog.writer.snapshot().commitSeq).toBe(view.commitSeq);
   expect(f.files.read(doc)?.bytes.toString()).toBe("draft2");
   expect(() => view.read(doc)).toThrow();

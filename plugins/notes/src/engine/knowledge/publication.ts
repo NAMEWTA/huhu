@@ -108,9 +108,26 @@ export class KnowledgeSnapshot {
   }
 }
 
-/** One locally serialized publication writer per Vault. OperationLog also reserves the on-disk publication path. */
+// The engine's backup reader and the Notes plugin open separate writers over
+// the same vault. A committed operation can still be writing its portable proof.
+const pendingPublications = new WeakMap<VaultFiles, Promise<void>>();
+
 export class KnowledgeWriter {
-  private pending: Promise<unknown> = Promise.resolve();
+  settled(): Promise<void> {
+    return pendingPublications.get(this.files) ?? Promise.resolve();
+  }
+
+  private enqueue<T>(run: () => T | Promise<T>): Promise<T> {
+    const work = this.settled().then(run);
+    pendingPublications.set(
+      this.files,
+      work.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return work;
+  }
 
   constructor(
     private readonly files: VaultFiles,
@@ -189,9 +206,7 @@ export class KnowledgeWriter {
   }
 
   commit(request: KnowledgeCommit, hooks?: WriterHooks): Promise<Receipt> {
-    const work = this.pending.then(() => this.commitQueued(request, hooks));
-    this.pending = work.catch(() => undefined);
-    return work;
+    return this.enqueue(() => this.commitQueued(request, hooks));
   }
 
   private async commitQueued(request: KnowledgeCommit, hooks?: WriterHooks): Promise<Receipt> {
@@ -334,7 +349,7 @@ export class KnowledgeWriter {
 
   /** Keep the current graph intact while removing old bytes for the affected logical paths. */
   purgeVersions(logicalPaths: ReadonlySet<string>, paths: ReadonlySet<string>): Promise<number> {
-    const work = this.pending.then(() => {
+    return this.enqueue(() => {
       this.files.assertWritable();
       const view = this.snapshot();
       const current = new Set(view.manifest.files.map(({ path }) => path));
@@ -366,8 +381,6 @@ export class KnowledgeWriter {
       for (const object of objects) rmSync(this.files.abs(object), { force: true });
       return retained + objects.length;
     });
-    this.pending = work.catch(() => undefined);
-    return work;
   }
 
   /** Rebuild an expendable projection against one generation, retrying if a commit overtakes it. */
