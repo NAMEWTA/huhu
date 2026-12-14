@@ -250,7 +250,10 @@ test("声明的能力按当前连接标明授权，未核实项不推断为已�
   expect(detail.textContent).toContain("日历");
   expect(detail.textContent).toContain("files.read");
   expect(selection().getAttribute("aria-checked")).toBe("false");
-  expect([...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent)).toEqual(["tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实"]);
+  await vi.waitFor(async () => {
+    await act(flush);
+    expect([...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent)).toEqual(["tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实"]);
+  });
   expect(writes()).toHaveLength(0);
 });
 

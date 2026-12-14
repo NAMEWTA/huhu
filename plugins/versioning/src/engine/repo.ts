@@ -47,7 +47,8 @@ export function assertToolPath(root: string, value: string): string {
 
 export const DEFAULT_GITIGNORE = [".huhu/runtime/", ".huhu/cache/", ".huhu/ui/", ".huhu/history/", ".huhu/diagnostics/", ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`), ""].join("\n");
 const localDatabaseExclusions = AUTOMATION_DATABASE_FILES.map((file) => `:(top,literal,icase,exclude)${file}`);
-const toolReadOptions = { env: { GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: undefined, GIT_CONFIG_PARAMETERS: undefined } };
+// Git for Windows accepts /dev/null but rejects the Windows device path returned by os.devNull.
+const toolReadOptions = { env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: undefined, GIT_CONFIG_PARAMETERS: undefined } };
 
 /** Vault 根目录下用户自己的 Git 仓库（与文件历史的 shadow 仓库无关）。 */
 export class VaultGit {

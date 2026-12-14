@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { endpointRootBinding, Vault } from "@huhu/vault";
 import { expect, onTestFinished, test } from "vitest";
+import { ipv6LoopbackText } from "./fixtures/http-response.js";
 import { closeHttp, listenHttp } from "../src/server/listen-http.js";
 import { PublicHostConfigService, type PublicHostOptions, type PublicHostStatus } from "../src/server/public-host-config.js";
 
@@ -113,17 +114,21 @@ test("真实端口冲突不改分配目标，关闭公开代次保留其他监�
   expect(await (await get(url(port))).text()).toBe("private listener");
 });
 
-test("只接受配置的 IP，IPv6 实际绑定不报告 IPv4 地址", async () => {
+test("只接受配置的 IP，不回退到其他地址", async () => {
   const { service } = await fixture();
   const unavailable = { ...configured, bind: "192.0.2.170" };
   expect(await service.start("optional", unavailable)).toMatchObject({ requested: unavailable, state: "error", reason: "address-unavailable" });
+});
+
+test("IPv6 实际绑定不报告 IPv4 地址", async ({ skip }) => {
+  const { service } = await fixture();
   const local6 = await service.configure({ ...configured, bind: "::1" });
   if (local6.state === "error") {
     expect(local6.reason).toBe("address-unavailable");
   } else {
     const active = running(local6);
     expect(active.addresses).toEqual([{ url: `http://[::1]:${active.port}`, interfaceName: null }]);
-    expect(await (await get(active.addresses[0]!.url)).text()).toBe("public workbench");
+    expect(await ipv6LoopbackText(active.port, skip)).toBe("public workbench");
   }
 });
 

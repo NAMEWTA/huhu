@@ -36,7 +36,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(call: (name: string, input: unknown) => Promise<unknown>) {
+async function mount(call: (name: string, input: unknown) => Promise<unknown>, builtinReady = true) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom has dialog markup but lacks the native modal methods. Browser focus is exercised by the E2E spec.
   const prototype = HTMLDialogElement.prototype;
@@ -72,7 +72,7 @@ async function mount(call: (name: string, input: unknown) => Promise<unknown>) {
         children: createElement(McpSourcesPanel, {
           kind: "tool",
           published: true,
-          builtin: { entries: [], catalogFailed: false, policy: undefined, restriction: undefined },
+          builtin: { entries: builtinReady ? [] : undefined, catalogFailed: false, policy: undefined, restriction: undefined },
         }),
       }),
     ),
@@ -99,23 +99,40 @@ async function clickButton(container: ParentNode, label: string) {
   });
 }
 
+const sourceSection = (panel: HTMLElement) => [...panel.querySelectorAll("h2")].find((heading) => heading.textContent === "外部 MCP 服务")!.closest("section")!;
+
+test("shows the table loading state while neither directory is available", async () => {
+  const catalog = Promise.withResolvers<McpCatalogView>();
+  const panel = await mount(async (name) => (name === "mcp.sources.list" ? list : catalog.promise), false);
+  const table = panel.querySelector('table[aria-label="MCP 能力目录"]')!;
+  expect(table.getAttribute("aria-busy")).toBe("true");
+  expect(table.closest(".hu-data-table-frame")?.querySelector('[role="status"]')?.textContent).toBe("正在读取记录…");
+  catalog.resolve(emptyCatalog);
+  await waitFor(() => {
+    expect(table.hasAttribute("aria-busy")).toBe(false);
+    expect(panel.textContent).toContain("目录尚未完整读取");
+  });
+});
+
 test("renders visible loading and empty states for sources", async () => {
   const response = Promise.withResolvers<McpSourcesView>();
   const catalog = Promise.withResolvers<McpCatalogView>();
   const panel = await mount(async (name) => (name === "mcp.sources.list" ? response.promise : catalog.promise));
-  expect(panel.querySelector('[role="status"]')?.textContent).toBe("正在读取外部来源…");
+  expect(sourceSection(panel).querySelector('[role="status"]')?.textContent).toBe("正在读取外部来源…");
   response.resolve({ ...list, sources: [] });
   await waitFor(() => expect(panel.textContent).toContain("还没有外部来源。添加服务或导入已有配置。"));
   const sourceList = panel.querySelector('[aria-label="外部 MCP 服务列表"]')!.closest("section")!;
   expect(sourceList.querySelector('[role="status"]')).toBeNull();
   const catalogTable = () => panel.querySelector('table[aria-label="MCP 能力目录"]')!;
-  expect(catalogTable().getAttribute("aria-busy")).toBe("true");
-  expect(catalogTable().closest(".hu-data-table-frame")?.querySelector('[role="status"]')?.textContent).toBe("正在读取记录…");
+  const summary = () => panel.querySelector('[data-testid="mcp-tools"] header [role="status"]')!.textContent;
+  expect(catalogTable().hasAttribute("aria-busy")).toBe(false);
+  expect(summary()).toContain("已读取部分");
   catalog.resolve(emptyCatalog);
   await waitFor(() => {
     expect(panel.textContent).toContain("来源尚无已发现的能力");
     expect(catalogTable().hasAttribute("aria-busy")).toBe(false);
-    expect(panel.querySelector('[role="status"]')).toBeNull();
+    expect(summary()).toContain("全目录");
+    expect(sourceSection(panel).querySelector('[role="status"]')).toBeNull();
   });
 });
 
@@ -124,7 +141,12 @@ test("renders source list read failure as an alert", async () => {
     if (name === "mcp.sources.list") throw new Error("来源暂时无法读取");
     return emptyCatalog;
   });
-  await waitFor(() => expect(panel.querySelector('[role="alert"]')?.textContent).toBe("来源暂时无法读取"));
+  await waitFor(() => {
+    const alert = sourceSection(panel).querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain("无法读取外部 MCP 服务。来源暂时无法读取");
+    expect(alert.querySelector("button")?.textContent).toBe("重试读取来源");
+    expect(panel.querySelector('[data-testid="mcp-tools"] [role="alert"]')?.textContent).toContain("无法读取外部 MCP 目录。");
+  });
 });
 
 test("shows scoped, redacted deletion effects and submits the previewed revisions", async () => {

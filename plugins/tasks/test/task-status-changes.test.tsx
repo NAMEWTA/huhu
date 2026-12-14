@@ -16,7 +16,7 @@ const fixture = vi.hoisted(() => {
   return { engine, cache, feedback, globalFeedback, registerFlusher, active: true };
 });
 vi.mock("@huhu/ui", async (load) => ({
-  dismissWorkbenchFeedback: (await load<typeof import("@huhu/ui")>()).dismissWorkbenchFeedback,
+  ...(await load<typeof import("@huhu/ui")>()),
   useCrossfadePaneActive: () => fixture.active,
   useWorkbenchFeedback: () => fixture.feedback,
   showWorkbenchFeedback: fixture.globalFeedback,

@@ -6,6 +6,7 @@ import { WebSocket } from "ws";
 import { z } from "zod";
 import { CapabilityRegistry, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, TokenTable, defineCapability, startEngineServer, type RunningServer, EventReplay } from "../src/index.js";
 import { WebListener, type WebListenerConfig } from "../src/server/web-listener.js";
+import { ipv6LoopbackText } from "./fixtures/http-response.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "./fixtures/mcp-http.js";
 import { closeHttp, listenHttp } from "../src/server/listen-http.js";
 import { EVENT_REPLAY_BYTES, EVENT_SOCKET_BYTES } from "../src/server/ws-events.js";
@@ -246,6 +247,18 @@ describe("独立 Web 监听器", () => {
     }
   });
 
+  test("LAN 监听器声明 IPv6 回环地址时可通过该地址访问", async ({ skip }) => {
+    const web = new WebListener((_req, res) => res.end("LAN share"));
+    try {
+      const lan = await web.start({ mode: "lan", port: 0 });
+      if (lan.state !== "running") throw new Error("LAN listener did not start");
+      if (!lan.addresses.some(({ url }) => url.includes("[::1]"))) skip("监听器未绑定 IPv6 回环地址");
+      expect(await ipv6LoopbackText(lan.port, skip)).toBe("LAN share");
+    } finally {
+      await web.stop();
+    }
+  });
+
   test("显式开启 LAN 后按实际协议列出地址和接口，网卡消失后移除地址", async () => {
     let entries: NetworkInterfaceInfo[] = [
       { address: "192.0.2.10", family: "IPv4", internal: false, netmask: "255.255.255.0", mac: "00:00:00:00:00:00", cidr: "192.0.2.10/24" },
@@ -268,7 +281,6 @@ describe("独立 Web 监听器", () => {
       expect(await (await fetch(`http://127.0.0.1:${port}`)).text()).toBe("LAN share");
       if (lan.addresses.some(({ url }) => url.includes("[::1]"))) {
         expect(lan.addresses).toContainEqual({ url: `http://[2001:db8::20]:${port}`, interfaceName: "Ethernet" });
-        expect(await (await fetch(`http://[::1]:${port}`)).text()).toBe("LAN share");
       } else {
         expect(lan.addresses.some(({ url }) => url.includes("2001:db8"))).toBe(false);
       }
