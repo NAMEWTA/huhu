@@ -501,7 +501,6 @@ export class WikiStore {
     const build = this.build(view, collectionId);
     const prior = this.page(view, id);
     const resource = documentResource(view, id);
-    if (prior?.override || (resource && !prior) || (!prior && build)) return [];
     const permitted = localDocumentReader(this.catalog, view);
     const pages = (build?.pageIds ?? []).flatMap((pageId) => {
       if (pageId === id) return [];
@@ -513,7 +512,7 @@ export class WikiStore {
     const links = navigation(pages, memories);
     if (prior && prior.generated === links.generated) return [];
     const folder = path.join(root, collectionId);
-    if (!prior && this.api.vault.files.exists(path.join(folder, "_index.md"))) return [];
+    if (prior?.override || (!prior && (resource || build || this.api.vault.files.exists(path.join(folder, "_index.md"))))) throw errors.versionConflict(prior?.revision ?? id);
     const collection = build?.collection ?? prior?.collection ?? { collectionId, corpusEpoch: 0, membershipRulesRevision: 0 };
     const deletionEpoch = view.publication?.deletionEpoch ?? 0;
     const next = this.prepare(

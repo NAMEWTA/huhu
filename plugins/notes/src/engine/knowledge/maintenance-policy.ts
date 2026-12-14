@@ -1,3 +1,4 @@
+import { errors } from "@huhu/contracts";
 import { collectionId } from "./documents.js";
 import { memoryNavigation, navigationProjection } from "./core-navigation.js";
 import type { VaultFiles } from "@huhu/vault";
@@ -138,7 +139,7 @@ export function coreWrites(
     if (!affected.length && mode !== "consolidate") continue;
     const path = root + "/" + collectionId(vaultId, scopeRows[0]!.scope) + "/MEMORY.md";
     const expectedVersion = physicalVersion(view, files, path);
-    if (expectedVersion === undefined) {
+    if (expectedVersion === undefined && mode !== "consolidate") {
       for (const row of affected) changes.push({ kind: "skipped", ref: memoryRef(row), reason: "core-file-changed" });
       continue;
     }
@@ -162,7 +163,12 @@ export function coreWrites(
       return [memoryNavigation({ ...row, core: true }, memoryUse(view, row, now).recentSessions)];
     });
     const navigation = navigationProjection(pages);
-    if ((expectedVersion !== null || pages.length) && view.read(path)?.bytes.toString("utf8") !== navigation.core) writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
+    const previous = view.read(path)?.bytes.toString("utf8");
+    if (expectedVersion === undefined) {
+      if ((previous !== undefined || pages.length) && previous !== navigation.core) throw errors.versionConflict(path);
+      continue;
+    }
+    if ((expectedVersion !== null || pages.length) && previous !== navigation.core) writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
   }
   return { changes, writes };
 }

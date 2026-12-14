@@ -602,14 +602,15 @@ test(
   "archive counts complete authorized roots across machines, waits for a UTC day and consumes only committed inputs",
   async () => {
     const provider = createNativeHistoryConsumerFixture();
+    let halfLine = true;
     const f = fixture({
       async read({ source }, authorize) {
         expect(await authorize(source)).toBe(true);
         return {
           source,
-          state: "exact",
+          state: halfLine ? "partial" : "exact",
           cursor: null,
-          omissions: [],
+          omissions: halfLine ? ["incomplete-line"] : [],
           fragments: [
             {
               eventId: hash(source.sourceId),
@@ -627,6 +628,14 @@ test(
     let time = now().getTime();
     const archive = new KnowledgeArchive(f.catalog, f.ingestion, "vault-test", () => time);
     const ids = [];
+    const refresh = async (sourceId: string, expectedRevision: string, previous: NativeHistorySource, revision: string) => {
+      const target = { ...previous, sourceRevision: hash(revision) };
+      const next = await f.ingestion.configure(request(), configureInput({ sourceId, expectedRevision, registration: { kind: "session", target }, permissions: grant, admission: "auto", retain: true }));
+      await f.ingestion.ingest(request(), { sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision });
+      return next.configurationRevision;
+    };
+    let first!: NativeHistorySource;
+    let firstRevision = "";
     for (let i = 0; i < 6; i++) {
       const base = provider.sources[i === 1 ? 1 : 0]!;
       const target = { ...base, nativeSessionId: i < 2 ? "same-name" : "archive-" + i, sourceId: hash("session-" + i), sourceRevision: hash("revision-" + i) };
@@ -642,6 +651,16 @@ test(
       );
       ids.push(item.sourceId);
       await f.ingestion.ingest(request(), { sourceId: item.sourceId, expectedRevision: f.catalog.source(item.sourceId)!.sourceRevision });
+      if (i === 0) {
+        first = target;
+        firstRevision = item.configurationRevision;
+        const reopened = knowledgeFixture(f.root).catalog;
+        const { ingestion } = f.connect(reopened);
+        expect(ingestion.mayExtract(reopened.source(item.sourceId)!, reopened.writer.snapshot(), false)).toBe(false);
+        halfLine = false;
+        await ingestion.ingest(request(), { sourceId: item.sourceId, expectedRevision: reopened.source(item.sourceId)!.sourceRevision });
+        expect(ingestion.mayExtract(reopened.source(item.sourceId)!, reopened.writer.snapshot(), false)).toBe(true);
+      }
     }
     await archive.arm(() => true);
     const view = () => f.catalog.writer.snapshot();
@@ -668,9 +687,13 @@ test(
     const [ready] = select().eligible;
     expect(ready?.sessions).toBe(5);
     expect(ready?.inputs).toHaveLength(5);
+    firstRevision = await refresh(ids[0]!, firstRevision, first, "same roots, new revision");
+    expect(select().eligible[0]?.sessions).toBe(5);
     const partial = select(true, [ids[0]!]).eligible[0]!;
     await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("partial"), writes: partial.finish(time, new Map(), false) });
     expect(select()).toMatchObject({ eligible: [], reason: "waiting-sessions" });
+    await refresh(ids[0]!, firstRevision, first, "consumed");
+    expect(select(true, [ids[0]!]).eligible).toHaveLength(0);
     const remaining = select(true).eligible[0]!;
     expect(remaining.sessions).toBe(5);
     await f.catalog.writer.commit({ expectedCommitSeq: view().commitSeq, intentKey: randomUUID(), fingerprint: hash("all"), writes: remaining.finish(time, new Map(), false) });
@@ -679,7 +702,7 @@ test(
     expect(restarted.select(reopened.writer.snapshot(), { stage: "consolidate" }, true, [], request().signal).eligible).toHaveLength(0);
     expect(select().reason).toBe("waiting-time");
   },
-  durableWait(20_000),
+  durableWait(30_000),
 );
 
 test("native tool receipts preserve authorized quotes and report unsafe or omitted content", async () => {
