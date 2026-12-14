@@ -507,6 +507,11 @@ test("触屏会话导航可进入 Agents，保留需要处理的子项及其父�
   expect(child.textContent).toContain("等待输入");
   expect(child.textContent).toContain("仅桌面可附着");
   expect(child.hasAttribute("disabled")).toBe(true);
+  expect(button("打开会话 核图 · 仅桌面可附着 · 等待输入").disabled).toBe(true);
+  await click(button("核图 的会话操作"));
+  const preview = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === "预览终端");
+  expect(preview?.disabled).toBe(true);
+  await click(button("核图 的会话操作"));
   await click(button("收起子 Agent"));
   expect(child.closest("[inert]")).not.toBeNull();
   await click(button("展开子 Agent"));
@@ -517,6 +522,83 @@ test("触屏会话导航可进入 Agents，保留需要处理的子项及其父�
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(original);
   expect(capability("homecli.sessions.attach")).toHaveLength(0);
   expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
+test("触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端", async () => {
+  stubNarrowNavigation();
+  const live: WorkbenchAgent = { id: "live", sessionId: "guide", spaceId: space.id, provider: "codex", title: "导览", address: "t1", parentId: null, activity: "running" };
+  const agents: WorkbenchAgent[] = [
+    live,
+    { ...live, id: "review", address: "t2", sessionId: "review", activity: "action", title: "校样" },
+    { ...live, id: "done", address: "t3", sessionId: "done", activity: "done", completedAt: 17, title: "排版" },
+    { ...live, id: "standby", address: "t4", sessionId: null, activity: "waiting", title: "待命项" },
+    { ...live, id: "ended", address: "t5", sessionId: "ended", activity: "ended" },
+    { ...live, id: "other", address: "t6", sessionId: "other", activity: "action", spaceId: "other", title: "其他目录" },
+  ];
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "map", sessionId: "guide" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "guide", spaceId: space.id, name: "导览", cwd: space.root, provider: "codex", terminalId: "t1", state: "running" }]);
+  fake.data.set("homecli.sessions.agents", agents);
+  fake.data.set("homecli.history.local.list", { total: 0, entries: [], nextOffset: null, skipped: 0, limitedProviders: [] });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const terminal = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(terminal).not.toBeNull();
+  const trigger = button("会话导航");
+  await click(trigger);
+  const drawer = dialog();
+  const links = [...drawer.querySelectorAll(".homecli-side-intro > button")];
+  expect(links.map((link) => link.getAttribute("aria-label"))).toEqual(["全部会话", "会话历史", "需要处理"]);
+  expect(links.map((link) => link.querySelector("small")?.textContent)).toEqual(["4", "0", "2"]);
+  expect([...drawer.querySelectorAll(".homecli-tools-section")].map((section) => section.getAttribute("aria-label"))).toEqual(["机器与 Space", "Agents"]);
+  expect(drawer.textContent).not.toContain("其他目录");
+  await click(button("需要处理"));
+  const listed = () => [...outer.querySelectorAll<HTMLElement>(".homecli-session-page [data-agent-id]")].map((item) => item.dataset.agentId).sort();
+  expect(listed()).toEqual(["done", "review"]);
+  await click(trigger);
+  expect(button("需要处理").getAttribute("aria-current")).toBe("page");
+  await click(button("全部会话"));
+  expect(listed()).toEqual(["done", "live", "review", "standby"]);
+  expect(outer.querySelector<HTMLButtonElement>('.homecli-session-page [data-agent-id="standby"]')?.disabled).toBe(true);
+  await click(trigger);
+  await click(button("会话历史"));
+  expect(outer.querySelector(".homecli-session-page")).toBeNull();
+  expect(toolTab("历史").getAttribute("aria-selected")).toBe("true");
+  expect(capability("homecli.history.local.list").at(-1)?.[1]).toMatchObject({ spaceId: space.id, allSpaces: false });
+  await click(trigger);
+  await click(button("Agents"));
+  await click(dialog().querySelector<HTMLButtonElement>('[data-agent-id="live"]')!);
+  expect(outer.querySelector('[data-testid="homecli-history"]')).toBeNull();
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+  expect(capability("homecli.sessions.attach")).toHaveLength(0);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
+test("触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史", async () => {
+  stubNarrowNavigation();
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected" });
+  fake.data.set("homecli.workspaces.local.list", [{ ...space, root: "", binding: { status: "needs-binding", reason: "missing" } }]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: false, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.sessions.agents", [{ id: "old", spaceId: space.id, sessionId: "old", address: "t1", title: "旧目录任务", provider: "pi", activity: "action" }]);
+  fake.data.set("homecli.history.local.list", { total: 7, entries: [], nextOffset: null, skipped: 0, limitedProviders: [] });
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await render();
+  await click(button("会话导航"));
+  await click(button("Agents"));
+  expect(dialog().textContent).toContain("请选择已绑定的工作区");
+  expect(dialog().textContent).not.toContain("旧目录任务");
+  expect(dialog().querySelector('[aria-label="需要处理"]')).toBeNull();
+  expect(button("会话历史").disabled).toBe(true);
+  expect(button("会话历史").querySelector("small")).toBeNull();
+  expect(dialog().querySelector('[data-testid="homecli-space-item"]')?.getAttribute("aria-description")).toBeNull();
+  fake.data.set("homecli.workspaces.local.list", [{ ...space, revision: 2 }]);
+  fake.data.set("homecli.sessions.agents", []);
+  fake.data.set("vault.info", { readOnly: true });
+  await render();
+  expect(button("会话历史").disabled).toBe(false);
+  expect(button("会话历史").querySelector("small")?.textContent).toBe("7");
+  expect(button("新建会话").disabled).toBe(true);
+  expect(button("新建 Space").disabled).toBe(true);
+  expect(dialog().textContent).toContain("暂无运行中的 Agent");
 });
 
 test("后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理", async () => {
@@ -1328,6 +1410,7 @@ test("归入 Space 对话框为目标选择器提供原型文案与关联标签"
 });
 
 test("全部会话组合条件、折叠摘要与两种清除操作保留所选分组", async () => {
+  fake.desktop = true;
   const open = vi.fn();
   const agents: WorkbenchAgent[] = [
     { id: "one", parentId: null, sessionId: "s1", provider: "codex", address: "t1", spaceId: space.id, title: "修订本机", activity: "action" },
@@ -1392,6 +1475,7 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
 });
 
 test("未归类标明外部发现和程序，行末箭头与原终端共用入口", async () => {
+  fake.desktop = true;
   const open = vi.fn();
   const machine = { id: "host-box", name: "box" };
   const directory = { id: "directory", name: "ops", root: "/srv/ops", machineId: machine.id };

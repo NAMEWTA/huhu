@@ -10,7 +10,7 @@ import { SessionMarker } from "./SessionMarker.js";
 import { AgentRow } from "./WorkbenchAgentTree.js";
 
 type Machine = { id: string; name: string };
-export type SessionPage = { kind: "all" } | { kind: "inbox"; machine: Machine };
+export type SessionPage = { kind: "all" | "pending" } | { kind: "inbox"; machine: Machine };
 
 export function SessionBrowser({
   page,
@@ -43,7 +43,9 @@ export function SessionBrowser({
   const attention = status === "action";
   const filtered = !!(machine || attention);
   const caption = [attention && "待处理", machines.find(({ id }) => id === machine)?.name].filter(Boolean).join(" · ") || "筛选";
-  const all = page?.kind === "all";
+  const pending = page?.kind === "pending";
+  const browsing = pending || page?.kind === "all";
+  const title = pending ? "需要处理" : "全部会话";
   const inboxMachine = page?.kind === "inbox" ? machines.find(({ id }) => id === page.machine.id) : undefined;
   const inboxState = inboxMachine?.state ?? "disconnected";
   const inboxGroups = page?.kind === "inbox" ? directories.filter(({ machineId }) => (machineId ?? "local") === page.machine.id).map((directory) => ({ directory, rows: agents.filter(({ spaceId }) => spaceId === directory.id) })) : [];
@@ -52,8 +54,8 @@ export function SessionBrowser({
     if (page && focusHeading) heading.current?.focus({ preventScroll: true });
   }, [focusHeading, page]);
   const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
-  const grouped = (machine: string) => sessionGroups(agents, ownerNames, { query, machine, attention, grouping: grouping === "space" ? "space" : "priority" }, (provider) => agentById(provider)?.displayName ?? provider);
-  const groups: ReturnType<typeof sessionGroups> = !all ? [] : grouping === "machine" ?
+  const grouped = (machine: string) => sessionGroups(agents, ownerNames, { query, machine, attention: pending || attention, grouping: grouping === "space" ? "space" : "priority" }, (provider) => agentById(provider)?.displayName ?? provider);
+  const groups: ReturnType<typeof sessionGroups> = !browsing ? [] : grouping === "machine" ?
     machines.filter(({ id }) => !machine || id === machine).flatMap(({ id, name }) => {
       const items = grouped(id);
       return items.length ? [{ key: id, title: name, count: items.reduce((sum, item) => sum + item.count, 0), branches: items.flatMap((item) => item.branches) }] : [];
@@ -65,14 +67,14 @@ export function SessionBrowser({
   };
   return (
     <>
-      {all && (
-        <section className="homecli-main homecli-session-page" aria-label="全部会话">
+      {browsing && (
+        <section className="homecli-main homecli-session-page" aria-label={title}>
           <header className="homecli-session-heading">
             <p className="homecli-session-crumb">
               <PanelsTopLeft aria-hidden size={14} /> Home CLI <span aria-hidden>/</span> 会话
             </p>
             <h2 ref={heading} tabIndex={-1}>
-              全部会话
+              {title}
             </h2>
           </header>
           <div className="homecli-session-scroll">
@@ -105,11 +107,11 @@ export function SessionBrowser({
                 </div>
               </div>
               <div className="homecli-session-conditions" id={`${id}-filters`} hidden={!expanded}>
-                <fieldset>
+                {!pending && <fieldset>
                   <legend>状态</legend>
                   <RadioChoice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
                   <RadioChoice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
-                </fieldset>
+                </fieldset>}
                 <fieldset>
                   <legend>机器</legend>
                   {[{ id: "", name: "全部" }, ...machines].map((item) => (
@@ -148,7 +150,7 @@ export function SessionBrowser({
             ) : (
               <EmptyState
                 icon={Terminal}
-                title={query.trim() || filtered ? "没有匹配的会话" : "暂无活跃会话"}
+                title={query.trim() || filtered ? "没有匹配的会话" : pending ? "暂无需要处理的会话" : "暂无活跃会话"}
                 action={
                   query.trim() || filtered ? (
                     <Button
