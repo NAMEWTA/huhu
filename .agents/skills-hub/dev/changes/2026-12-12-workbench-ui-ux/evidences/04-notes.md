@@ -13,3 +13,7 @@
 [原票](../tasks/04-notes.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report05.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。bec7c8302、345904223 和 ffbf4f0da 接入契约 2、只读历史、审核分页和撤权清理。徽标在有下一页时显示下界。引擎合并后要复跑 knowledge-detail-pane、crossfade-views 以及 W04 后端用例。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## Windows · 工作台与 Wiki 首批集成
+
+e4fd51990，原件 2026-12-13-program-system-alignment/integration/windows-1214/merge-ui/。冲突在 KnowledgeAgent、KnowledgeSearch、crossfade-views.test.tsx。保留集合和词法路由、提取后的结果组件、查询次数和索引状态断言。crossfade 10/10，detail 14/14。notes 首轮查出移动对话框 busy 未定义和夹具宿主类型，修正后 r1-notes 通过。workbench、mail 类型通过，tasks 首轮发现日历 tabIndex 类型缺失，修正后 r1-tasks 通过。首轮 build 因账本备份 JSX 括号失败，修正后 build-r1 通过。r1-ledger 发现双击声明遗漏，仅补类型后 r2-ledger 通过。各命令的 tree 记录实际暂存树，完整复验待最终候选。真实入口和独立复核发现待验。

@@ -15,3 +15,7 @@
 待核对真实分支继承的根会话归并、多机重名与归档消费，复跑整文件以及 `tests/e2e/knowledge/evidence-ingestion.spec.ts`。未签收。
 
 2026-12-14。f7aa7883b 的 [独立复核](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d9/report01.md) 提出半行完成与同一证据根更换修订的静态缺口，待用例核实及修复。
+
+## Windows · 同根修订与半行续读
+
+2026-12-14。原始目录 tasks/06-extraction/。knowledge-ingestion.test.ts 的 archive counts 用例，win-reopen-red 首次重开补齐后仍不可自动提取，win-reopen-tail 修正临时半行后暴露同根修订令第五个会话消失。win-reopen-r1 在 071ea6438 加本地改动上通过 1/1，另 11 项按名称过滤。仅同库、同范围、同会话、同来源片段和相同证据根及正文的有效材料可用当前修订重新核实。只消费指定来源后再变修订，旧材料没有重复计数。其他场景仍按前述清单待验。

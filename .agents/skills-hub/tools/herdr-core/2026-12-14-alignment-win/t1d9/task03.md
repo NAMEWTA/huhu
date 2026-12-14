@@ -1,0 +1,5 @@
+# t1d9 · task03
+共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，Windows 本机 Core t1d9 。先核对 HC_TERMINAL_ID、topic.md 和 manifest.tsv。
+代码目录 D:\Document\code\huhu\temp\skills-hub\worktree\alignment-ui ，alignment/ui 基准 b3fd5b9e9a2a9c34205699d5372f35deb769946a，本轮限独立只读审查，禁止修改任何工作树文件，仅允许按约定写回执。规格和旧报告用主树 D:\Document\code\huhu\.agents\skills-hub\dev\changes 下最新版本。遵守主树 AGENTS.md 和 huhu-development-gpt。禁止再派发、合并、推送、清理及改动其他人的文件。Git 用 git -c core.symlinks=false 忽略 Windows 占位链接的类型差异，勿改 .claude。前端先按主树 zh-modern-web-guidance search 与 retrieve。在命令中设置 TEMP 和 TMP 为 D:\huhu-win-1214-1bcfae9 ，NPM_CONFIG_CACHE 为 D:\Document\code\huhu\temp\npm-cache 。
+请先 Set-Location 到 alignment-ui 检出。使用 dev-review 对 U09–14 实现做两轴独立只读审查，基准沿用 task02，按影响排序附文件行号和可验证复现步骤。优先检查终端、SSH、Git 返回位置及状态存续和档案，UI 前端先按主树指引。
+Lead 独占验证额度，不跑任何验证、安装和构建。不提交代码。交回报告写到 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win\t1d9\report03.md ，按主树 tools-herdr-core 模板记录身份、结果、SHA、文件、剩余缺口、未运行项和待 Lead 验证命令，完整临时文件不覆盖发布，终端回告绝对路径。无须附件。不要编辑业务报告。
