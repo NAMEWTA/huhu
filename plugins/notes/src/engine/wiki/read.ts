@@ -32,6 +32,7 @@ const missing = { state: "missing", checkedAt: null, manifestRevision: null, pro
 const unknown = { state: "partial", reason: "no_manifest", gaps: [] } as const;
 type Freshness = KnowledgeReadItem["freshness"];
 type Selector = KnowledgeCapabilityInput<"wiki.status">;
+type Purpose = KnowledgeCapabilityInput<"knowledge.context.get">["purpose"];
 type Target = Omit<KnowledgeRefParts, "revision"> & { revision?: string | undefined };
 const historical = (state: Freshness): Freshness => ({ ...state, state: "stale", reason: "source_changed" });
 
@@ -54,21 +55,21 @@ export class WikiReader {
     return this.store.catalog.writer.snapshot();
   }
 
-  private visibleScope(ctx: CapabilityContext, scope: KnowledgeScope) {
-    return ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(scope, "recall") === true;
+  private visibleScope(ctx: CapabilityContext, scope: KnowledgeScope, purpose: Purpose = "recall") {
+    return ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(scope, purpose) === true;
   }
 
-  private visible(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication) {
-    if (!this.available(ctx, view, page, build)) return false;
+  private visible(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication, purpose: Purpose = "recall") {
+    if (!this.available(ctx, view, page, build, purpose)) return false;
     const gate = ctx.currentKnowledge?.();
-    return gate?.allowId(page.id, "recall") !== false && gate?.allowPath(page.path, "recall") !== false;
+    return gate?.allowId(page.id, purpose) !== false && gate?.allowPath(page.path, purpose) !== false;
   }
 
-  private available(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication) {
+  private available(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication, purpose: Purpose = "recall") {
     if (
       knowledgeIsolated(view) ||
       tombstones(view).some(({ entities, deletionEpoch }) => entities.includes(page.id) && build.deletionEpoch < deletionEpoch) ||
-      !this.visibleScope(ctx, page.scope) ||
+      !this.visibleScope(ctx, page.scope, purpose) ||
       build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0) ||
       (page.authoredEpoch !== undefined && page.authoredEpoch !== (view.publication?.deletionEpoch ?? 0)) ||
       !build.pageIds.includes(page.id) ||
@@ -76,10 +77,10 @@ export class WikiReader {
     )
       return false;
     const gate = ctx.currentKnowledge?.();
-    if (page.authoredScope?.some(({ id, scope }) => !this.store.sourceAvailable(view, id, scope) || (ctx.caller !== "desktop" && !gate?.allowId(id, "recall")))) return false;
+    if (page.authoredScope?.some(({ id, scope }) => !this.store.sourceAvailable(view, id, scope) || (ctx.caller !== "desktop" && !gate?.allowId(id, purpose)))) return false;
     return page.sourceIds.every((sourceId) => {
       const source = this.store.sourceAvailable(view, sourceId, page.scope);
-      return source && (ctx.caller === "desktop" || gate?.allowId(sourceId, "recall") === true);
+      return source && (ctx.caller === "desktop" || gate?.allowId(sourceId, purpose) === true);
     });
   }
 
@@ -93,10 +94,10 @@ export class WikiReader {
     return { id, build, page: page || undefined };
   }
 
-  private visiblePages(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication, lexical?: LexicalFields) {
+  private visiblePages(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication, lexical?: LexicalFields, purpose: Purpose = "recall") {
     return build.pageIds.flatMap((id) => {
       const page = this.store.page(view, id, lexical);
-      return page && this.visible(ctx, view, page, build) ? [page] : [];
+      return page && this.visible(ctx, view, page, build, purpose) ? [page] : [];
     });
   }
 
@@ -255,6 +256,7 @@ export class WikiReader {
     let historyGap = false;
     const collections = new Set<string>();
     const { collectionId } = input;
+    const purpose = input.supplement?.purpose ?? "recall";
     const query = knowledgeTerms(input.query);
     const words = tokenize(query);
     const matches = (text: string) => {
@@ -262,10 +264,10 @@ export class WikiReader {
       return normalized.includes(query) || (words.length > 0 && words.every((word) => normalized.includes(word)));
     };
     for (const build of this.store.builds(view)) {
-      if ((collectionId && collectionId !== build.collection.collectionId) || !scopeMatches(build.scope, input.scope) || !this.visibleScope(ctx, build.scope)) continue;
+      if ((collectionId && collectionId !== build.collection.collectionId) || !scopeMatches(build.scope, input.scope) || !this.visibleScope(ctx, build.scope, purpose)) continue;
       // Filter before ranking. A missing or restricted sibling cannot suppress
       // an independent page or expose collection-wide coverage details.
-      const pages = this.visiblePages(ctx, view, build, lexical);
+      const pages = this.visiblePages(ctx, view, build, lexical, purpose);
       if (!pages.length && ctx.caller !== "desktop") continue;
       const complete = pages.length === build.pageIds.length;
       collections.add(build.collection.collectionId);
@@ -324,10 +326,10 @@ export class WikiReader {
     return { documents, collections, freshness, coverage, partial: false };
   }
 
-  read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale", now: string, section?: string) {
+  read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale", now: string, section?: string, purpose: Purpose = "recall") {
     const current = this.store.page(view, target.id);
     const build = current && this.store.build(view, current.collection.collectionId);
-    if (!current || current.override || !build || !this.visible(ctx, view, current, build)) throw absent();
+    if (!current || current.override || !build || !this.visible(ctx, view, current, build, purpose)) throw absent();
     const aggregate = this.freshness(view, build);
     const state = this.pageFreshness(view, build, current, aggregate);
     if (state.state !== "current" && (requirement === "required" || !target.revision)) {

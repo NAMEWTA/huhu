@@ -90,8 +90,10 @@ async function confirmTools(bound, query) {
   return description;
 }
 
+const injectionKey = (ref, section) => JSON.stringify([ref, section ?? null]);
+
 // The server meters the session. The caller also caps the combined UTF-8 text sent for one question.
-async function selectPages(bound, snapshot, injected, { query, section, evidence, maxBytes = 4096 }, scope) {
+async function selectPages(bound, snapshot, injected, { query, section, evidence, maxBytes = 4096 }, { scope, purpose = "recall" }) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new Error("HUHU_INVALID_BUDGET");
   let remaining = Math.min(8000, maxBytes);
   const pages = [];
@@ -100,19 +102,24 @@ async function selectPages(bound, snapshot, injected, { query, section, evidence
     if (reply.policyEpoch !== snapshot.policyEpoch || reply.deletionEpoch !== snapshot.deletionEpoch) throw new Error("HUHU_SESSION_CHANGED");
     remaining = Math.min(remaining, reply.budget.sessionLimit - reply.budget.sessionChars);
   }
-  const search = await bound.call("knowledge.search", { query, ...(scope && { scope }), view: "auto", limit: 5, budget: { maxBytes: remaining } });
+  const { snapshotId, policyEpoch, deletionEpoch } = snapshot;
+  const binding = { snapshotId, policyEpoch, deletionEpoch, purpose };
+  const search = await bound.call("knowledge.search", { query, ...(scope && { scope }), supplement: binding, view: "auto", limit: 5, budget: { maxBytes: remaining } });
   account(search);
+  if (!search.queryId) throw new Error("HUHU_INVALID_KNOWLEDGE_HIT");
+  const selection = { ...binding, queryId: search.queryId };
   let omitted = search.dropped;
   for (const hit of search.hits.slice(0, 5)) {
     if (!["wiki", "memory"].includes(hit.contentKind) || !hit.ref || hit.historical) throw new Error("HUHU_INVALID_KNOWLEDGE_HIT");
-    if (selected.has(hit.ref) || (!evidence && injected.has(hit.ref))) continue;
+    const requested = hit.contentKind === "wiki" && section ? section : undefined;
+    if (selected.has(hit.ref) || (!evidence && (injected.has(injectionKey(hit.ref)) || injected.has(injectionKey(hit.ref, requested))))) continue;
     selected.add(hit.ref);
     if (remaining <= 0) {
       omitted++;
       continue;
     }
-    const input = { ref: hit.ref, budget: { maxBytes: remaining } };
-    if (section && hit.contentKind === "wiki") input.section = section;
+    const input = { ref: hit.ref, supplement: selection, budget: { maxBytes: remaining } };
+    if (requested) input.section = requested;
     let page;
     try {
       page = await bound.call("knowledge.read", input);
@@ -127,7 +134,7 @@ async function selectPages(bound, snapshot, injected, { query, section, evidence
     else {
       remaining -= bytes;
       const { ref, content, time, freshness, coverage, sourceRefs, truncated } = page;
-      pages.push({ ref, content, time, freshness, coverage, sourceRefs, truncated });
+      pages.push({ ref, ...(requested && { section: requested }), content, time, freshness, coverage, sourceRefs, truncated });
     }
     account(page);
   }
@@ -136,9 +143,9 @@ async function selectPages(bound, snapshot, injected, { query, section, evidence
   if (evidence) {
     const ref = pages.flatMap((page) => page.sourceRefs).find((candidate) => /^huhu:\/\/knowledge\/(source|evidence)\//.test(candidate));
     if (!ref || remaining <= 0) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
-    const proof = await bound.call("knowledge.read", { ref, budget: { maxBytes: remaining } });
+    const proof = await bound.call("knowledge.read", { ref, supplement: selection, budget: { maxBytes: remaining } });
     account(proof);
-    if (proof.ref !== ref || !proof.content || Buffer.byteLength(proof.content) > remaining) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
+    if (proof.ref !== ref || proof.historical || !proof.content || Buffer.byteLength(proof.content) > remaining) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
     const { content, time, freshness, truncated } = proof;
     supplement.evidence = { ref, content, time, freshness, truncated };
   }
@@ -198,12 +205,14 @@ export function knowledgeSession({ clearDerived, context = { maxTokens: 512, max
           if (!(await check(bound, value))) throw new Error("HUHU_SNAPSHOT_INVALID");
         }
         if (generation !== lease) throw new Error("HUHU_SESSION_CHANGED");
-        const supplement = options.query ? await selectPages(bound, value, injected, options, request.scope) : undefined;
+        const supplement = options.query ? await selectPages(bound, value, injected, options, request) : undefined;
         if (supplement && !(await check(bound, value))) throw new Error("HUHU_SNAPSHOT_INVALID");
         if (generation !== lease) throw new Error("HUHU_SESSION_CHANGED");
         snapshot = value;
         const marker = contextGeneration;
-        for (const page of supplement?.pages ?? []) injected.add(page.ref);
+        for (const page of supplement?.pages ?? []) {
+          if (page.truncated === false) injected.add(injectionKey(page.ref, page.section));
+        }
         return { marker, bound, value, result: startModel(value, supplement, description.contractVersion) };
       } catch (error) {
         if (generation === lease) clear();

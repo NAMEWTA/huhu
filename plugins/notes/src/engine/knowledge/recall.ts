@@ -44,7 +44,16 @@ type Purpose = KnowledgeCapabilityInput<"knowledge.context.get">["purpose"];
 type Budget = KnowledgeCapabilityInput<"knowledge.search">["budget"];
 type Target = KnowledgeCapabilityInput<"knowledge.read">["ref"];
 type ContextRequest = KnowledgeCapabilityInput<"knowledge.context.get">;
-type SnapshotEntry = { context?: { request: ContextRequest; stamp: string } | undefined; owner: string; version: string; expires: number; refs: KnowledgeRef[] };
+type Supplement = NonNullable<KnowledgeCapabilityInput<"knowledge.search">["supplement"]>;
+type SnapshotEntry = {
+  context?: { request: ContextRequest; stamp: string } | undefined;
+  selection?: { snapshotId: string; sources: Set<KnowledgeRef> } | undefined;
+  caller: string;
+  owner: string;
+  version: string;
+  expires: number;
+  refs: KnowledgeRef[];
+};
 type Charge = { chars: number; bytes: number; tokens: number };
 const SESSION = { chars: KNOWLEDGE_LIMITS.sessionChars, bytes: KNOWLEDGE_LIMITS.sessionChars * 3, tokens: KNOWLEDGE_LIMITS.sessionChars };
 const EMPTY = { chars: 0, bytes: 0, tokens: 0 };
@@ -146,11 +155,11 @@ export class KnowledgeRecall {
     this.recent.clear();
   }
 
-  private tableKey(ctx: CapabilityContext, view: KnowledgeSnapshot, request: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "collectionId" | "view">) {
+  private tableKey(ctx: CapabilityContext, view: KnowledgeSnapshot, request: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "collectionId" | "view">, purpose: Purpose = "recall") {
     // The guard stamp includes ordinary document revisions. Bind the policy
     // separately so a single publication can still reuse unchanged postings.
     return hashKnowledgeBytes(JSON.stringify([
-      "lexical-v1", this.api.vault.vaultId, ctx.caller, this.owner(ctx), "recall",
+      "lexical-v1", this.api.vault.vaultId, ctx.caller, this.owner(ctx), purpose,
       ctx.currentKnowledge?.().policyStamp, this.epochs(view), request.view,
       request.collectionId, Object.entries(request.scope ?? {}).sort(([a], [b]) => a.localeCompare(b)),
     ]));
@@ -248,8 +257,7 @@ export class KnowledgeRecall {
   }
 
   private autoProgress(ctx: CapabilityContext, view: KnowledgeSnapshot, scope?: KnowledgeScope, purpose: Purpose = "recall") {
-    if (purpose !== "recall") return 0;
-    return this.tables.progress(this.tableKey(ctx, view, { scope: scope ?? {}, view: "auto" }), this.now().getTime());
+    return this.tables.progress(this.tableKey(ctx, view, { scope: scope ?? {}, view: "auto" }, purpose), this.now().getTime());
   }
 
   private metadata(view: KnowledgeSnapshot, residentSeq?: number, scanPartial = false, failed = false) {
@@ -275,13 +283,13 @@ export class KnowledgeRecall {
     };
   }
 
-  private rememberUse(prefix: "query" | "snap", ctx: CapabilityContext, view: KnowledgeSnapshot, refs: KnowledgeRef[], context?: SnapshotEntry["context"]) {
+  private rememberUse(prefix: "query" | "snap", ctx: CapabilityContext, view: KnowledgeSnapshot, refs: KnowledgeRef[], context?: SnapshotEntry["context"], selection?: SnapshotEntry["selection"]) {
     const now = this.now().getTime();
     for (const [id, value] of this.recent) if (value.expires <= now) this.recent.delete(id);
     if (this.recent.size >= 1024) this.recent.delete(this.recent.keys().next().value!);
     const id = `${prefix}-${randomUUID().replaceAll("-", "")}`;
     const expires = now + KNOWLEDGE_LIMITS.sessionWindowMs;
-    this.recent.set(id, { owner: this.owner(ctx), version: this.version(view, ctx), expires, refs, context });
+    this.recent.set(id, { caller: ctx.caller, owner: this.owner(ctx), version: this.version(view, ctx), expires, refs, context, selection });
     return { id, expiresAt: new Date(expires).toISOString() };
   }
 
@@ -371,7 +379,7 @@ export class KnowledgeRecall {
     }
   }
 
-  private raw(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>) {
+  private raw(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>, purpose: Purpose = "recall") {
     if (ref.revision && tombstones(view).some((item) => deniesRef(item, encodeKnowledgeRef({ ...ref, revision: ref.revision! })))) throw known();
     if (ref.kind === "evidence" && ref.fragmentId) {
       const source = this.catalog.source(ref.id, view);
@@ -408,12 +416,12 @@ export class KnowledgeRecall {
         return { item, content: fragment.text };
       }
     }
-    return this.rawVault(ctx, view, ref);
+    return this.rawVault(ctx, view, ref, purpose);
   }
 
-  private rawVault(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>) {
+  private rawVault(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>, purpose: Purpose = "recall") {
     const sources = this.byPath(view);
-    const allow = this.rawFilter(ctx, view, sources, undefined, ref.kind === "evidence" ? "evidence" : "recall");
+    const allow = this.rawFilter(ctx, view, sources, undefined, ref.kind === "evidence" ? "evidence" : purpose);
     const rel = [...sources].find(([, source]) => source.sourceId === ref.id)?.[0] ?? this.api.vault.index.entries().find((entry) => entry.type === "file" && this.fileId(entry.path) === ref.id)?.path;
     if (!rel || !allow(rel)) throw known();
     const value = this.rawFile(view, rel, sources.get(rel));
@@ -427,12 +435,12 @@ export class KnowledgeRecall {
     return { freshness, coverage };
   }
 
-  private memoryItem(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, title = this.memory.fields(view, row).title): KnowledgeReadItem {
+  private memoryItem(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, title = this.memory.fields(view, row).title, purpose: Purpose = "recall"): KnowledgeReadItem {
     const sources = row.sourceRefs.flatMap((ref) => {
       try {
         const target = refParts(ref);
         const evidence = target.kind === "evidence" ? this.wiki.evidenceItem(ctx, view, target) : undefined;
-        return [evidence ?? this.raw(ctx, view, target).item];
+        return [evidence ?? this.raw(ctx, view, target, purpose).item];
       } catch (error) {
         if (error instanceof HuhuError) return [];
         throw error;
@@ -441,7 +449,7 @@ export class KnowledgeRecall {
     const roots = [...new Set(sources.flatMap((source) => source.rootEvidenceIds))];
     const proposed = row.replaces && decodeKnowledgeRef(row.replaces);
     const prior = proposed ? this.memory.get(view, proposed.id) : undefined;
-    const replacement = prior && proposed && prior.revision === proposed.revision && prior.status === "active" && this.visibleMemory(ctx, prior) ? { ref: memoryRef(prior), relation: "contradicts" as const } : undefined;
+    const replacement = prior && proposed && prior.revision === proposed.revision && prior.status === "active" && this.visibleMemory(ctx, prior, purpose) ? { ref: memoryRef(prior), relation: "contradicts" as const } : undefined;
     return {
       id: row.id,
       revision: row.revision,
@@ -474,7 +482,7 @@ export class KnowledgeRecall {
   }
 
   private eligibleMemory(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, purpose: Purpose = "recall") {
-    return this.visibleMemory(ctx, row, purpose) && this.memory.historicalAllowed(ctx, view, row, row) &&
+    return this.visibleMemory(ctx, row, purpose) && this.memory.historicalAllowed(ctx, view, row, row, purpose) &&
       safeKnowledgeText(row.statement) && (!row.condition || safeKnowledgeText(row.condition));
   }
 
@@ -487,6 +495,7 @@ export class KnowledgeRecall {
     lexical?: LexicalFields,
   ) {
     const { scope, validAt, knownAt, collectionId, view: requested, sourcePath } = input;
+    const purpose = input.supplement?.purpose ?? "recall";
     const documents: SearchDocument[] = [];
     const collections = new Set<string>();
     let historyGap = false;
@@ -510,13 +519,13 @@ export class KnowledgeRecall {
     const complete = () => performance.now() < deadline && bytes < 32 * 1024 * 1024;
     if (requested === "memory" || requested === "auto") {
       const include = (row: Pick<MemoryRecord, "scope" | "status" | "path">) =>
-        row.status === "active" && scopeMatches(row.scope, scope) && this.permitted(ctx, row.scope) &&
+        row.status === "active" && scopeMatches(row.scope, scope) && this.permitted(ctx, row.scope, purpose) &&
         (!collectionId || this.wiki.store.collectionId(row.scope) === collectionId) &&
-        (desktopOwner(ctx) || ctx.currentKnowledge?.().allowPath(row.path, "recall") === true);
+        (desktopOwner(ctx) || ctx.currentKnowledge?.().allowPath(row.path, purpose) === true);
       for (const current of this.memory.iterate(view, lexical, lexical ? include : undefined)) {
         if (++checked % 24 === 0) await yieldBatch();
         if (!complete()) return { documents, collections, historyGap, partial: true };
-        if (!scopeMatches(current.scope, scope) || !this.visibleMemory(ctx, current)) continue;
+        if (!scopeMatches(current.scope, scope) || !this.visibleMemory(ctx, current, purpose)) continue;
         const id = this.wiki.store.collectionId(current.scope);
         if (collectionId && id !== collectionId) continue;
         if (collectionId && current.status === "active" && this.eligibleMemory(ctx, view, current) &&
@@ -529,7 +538,7 @@ export class KnowledgeRecall {
           if (knownAt || validAt) historyGap = true;
           continue;
         }
-        if (!this.memory.historicalAllowed(ctx, view, current, row) || !this.visibleMemory(ctx, row) ||
+        if (!this.memory.historicalAllowed(ctx, view, current, row, purpose) || !this.visibleMemory(ctx, row, purpose) ||
             !safeKnowledgeText(row.statement) || (row.condition && !safeKnowledgeText(row.condition))) continue;
         if (!input.reviewOnly && (row.status === "candidate" || (!knownAt && !validAt && row.status !== "active"))) continue;
         if (requested === "auto" && (row.disputed || row.replaces)) continue;
@@ -555,7 +564,7 @@ export class KnowledgeRecall {
           sourcePassages = (row.passages ?? []).filter(({ ref }) => related.has(ref)).map((anchor) => (original.redacted ? { state: "unavailable" as const } : locatePassage(original.content, anchor, anchor.ref === original.item.ref)));
         }
         const fields = this.memory.fields(view, row, lexical);
-        const item = this.memoryItem(ctx, view, row, fields.title);
+        const item = this.memoryItem(ctx, view, row, fields.title, purpose);
         if (ctx.caller !== "desktop" && item.evidenceStatus === "partial") continue;
         if (validAt || knownAt || current.revision !== row.revision) item.historical = true;
         if (current.revision !== row.revision) item.freshness = { ...item.freshness, state: "stale" };
@@ -647,18 +656,23 @@ export class KnowledgeRecall {
 
   async search(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.search">): Promise<KnowledgeCapabilityOutput<"knowledge.search">> {
     let view = this.catalog.writer.snapshot();
-    const { view: requested, query, limit } = input;
+    const { view: requested, query, limit, supplement } = input;
+    const purpose = supplement?.purpose ?? "recall";
     const { cursor, budget: _requestedBudget, ...parameters } = input;
     const deadline = performance.now() + Math.min(3000, input.budget?.maxMs ?? 3000);
     if (input.reviewOnly && !desktopOwner(ctx)) throw known();
     const enumerate = query === "*";
     const rank = async () => {
+      if (supplement) {
+        const scope = this.requireSnapshot(ctx, view, supplement).scope;
+        if (!scopeMatches(scope ?? {}, input.scope) || !scopeMatches(input.scope ?? {}, scope)) throw known();
+      }
       const authority = this.version(view, ctx);
       const scoped = this.requestScope(ctx);
       const instant = this.now().toISOString();
       const reusable = !enumerate && requested !== "raw" && !input.reviewOnly && !input.sourcePath &&
         !input.validAt && !input.knownAt && input.freshness === "required" && !this.catalog.reconcileFailed;
-      const scan = reusable ? this.tables.scan(this.tableKey(scoped, view, input), view.commitSeq, ctx.signal) : undefined;
+      const scan = reusable ? this.tables.scan(this.tableKey(scoped, view, input, purpose), view.commitSeq, ctx.signal) : undefined;
       const selection = await this.searchDocuments(scoped, view, input, deadline, instant, scan?.fields);
       const wiki = requested === "auto" || requested === "wiki" ? this.wiki.search(scoped, view, input, deadline, instant, scan?.fields) : undefined;
       if (wiki) {
@@ -697,7 +711,7 @@ export class KnowledgeRecall {
         const timeout = () => ({ selection, wiki, ranked: { ...ranked, hits: [], relaxed: false, partial: true } });
         for (const { item } of selection.documents) {
           if (performance.now() >= deadline) return timeout();
-          if (!item.path || gate?.allowPath(item.path, "recall") === false) return;
+          if (!item.path || gate?.allowPath(item.path, purpose) === false) return;
           if (item.corpus === "raw") {
             const file = this.rawBytes(item.path);
             if (!file || vaultEvidenceRoot(file.sha256) !== item.rootEvidenceIds[0]) return;
@@ -705,7 +719,7 @@ export class KnowledgeRecall {
             const current = this.memory.get(view, item.id, scan?.fields);
             if (!current || (!item.historical && !input.reviewOnly && (current.revision !== item.revision || !isValid(current, this.now().toISOString())))) return;
             if (!item.historical && current.sourceRefs.length) {
-              const live = this.memoryItem(scoped, view, current, item.title);
+              const live = this.memoryItem(scoped, view, current, item.title, purpose);
               if (JSON.stringify(live.sourceRefs) !== JSON.stringify(item.sourceRefs)) return;
             }
           } else {
@@ -746,11 +760,12 @@ export class KnowledgeRecall {
       page = await rank();
       if (!page) throw known();
     }
+    if (supplement) this.requireSnapshot(ctx, this.catalog.writer.snapshot(), supplement);
     const { selection, ranked, wiki } = page;
     const cursorKey = [parameters, wiki?.freshness.state, selection.documents.map(({ item }) => [item.ref, item.claimIds, item.sourceRefs]), ranked.hits.map(({ item }) => item.ref)];
     const offset = this.offset(ctx, view, cursorKey, cursor);
     const progress = requested !== "raw"
-      ? this.tables.progress(this.tableKey(ctx, view, input), this.now().getTime())
+      ? this.tables.progress(this.tableKey(ctx, view, input, purpose), this.now().getTime())
       : undefined;
     const meta = this.metadata(view, progress, selection.partial || (ranked.partial && !ranked.failed), ranked.failed);
     meta.index.relaxed = ranked.relaxed;
@@ -786,6 +801,8 @@ export class KnowledgeRecall {
       ctx,
       view,
       hits.flatMap((hit) => hit.historical || hit.trust.status !== "active" ? [] : [hit.ref, ...hit.sourceRefs]),
+      undefined,
+      supplement && { snapshotId: supplement.snapshotId, sources: new Set() },
     );
     return {
       ...meta,
@@ -800,7 +817,7 @@ export class KnowledgeRecall {
         reason: requested !== "auto" ? "explicit_view" : used.length > 1 ? "mixed_match" : used.includes("wiki") ? "wiki_match" : used.includes("memory") ? "memory_match" : "no_match",
         ...(wiki?.freshness.processedThrough != null && { wikiProcessedThrough: wiki.freshness.processedThrough }),
       },
-      ...(more && { nextCursor: this.cursor(ctx, view, cursorKey, nextOffset) }),
+      ...(!supplement && more && { nextCursor: this.cursor(ctx, view, cursorKey, nextOffset) }),
       ...(wiki && meta.freshness.state === "current" && { freshness: wiki.freshness }),
       coverage,
     };
@@ -810,18 +827,23 @@ export class KnowledgeRecall {
     const view = this.catalog.writer.snapshot();
     const ref = refParts(input.ref);
     if (ref.fragmentId && ref.kind === "memory") throw known();
+    const { supplement } = input;
+    const purpose = supplement?.purpose ?? "recall";
+    const proof = ref.kind === "evidence" || ref.kind === "source";
+    const selection = supplement && this.requireSelection(ctx, view, supplement, input.ref, proof);
+    if (selection && proof) this.assertProofSource(ctx, view, ref, purpose, selection.scope);
     const authority = this.version(view, ctx);
     const value: { item: KnowledgeReadItem; content: string; project?: ReturnType<WikiReader["read"]>["project"] } =
       ref.kind === "memory"
         ? (() => {
             const current = this.memory.get(view, ref.id);
-            if (!current || !this.visibleMemory(ctx, current)) throw known();
+            if (!current || !this.visibleMemory(ctx, current, purpose)) throw known();
             const row = ref.revision && ref.revision !== current.revision ? this.memory.versions(view, ref.id).find(({ revision }) => ref.revision === revision) : current;
             if (!row) throw unavailable();
-            if (!this.memory.historicalAllowed(ctx, view, current, row) || !this.visibleMemory(ctx, row) || !safeKnowledgeText(row.statement)) throw known();
+            if (!this.memory.historicalAllowed(ctx, view, current, row, purpose) || !this.visibleMemory(ctx, row, purpose) || !safeKnowledgeText(row.statement)) throw known();
             const historical = row !== current || row.status === "superseded" || (row.status !== "candidate" && !isValid(row, this.now().toISOString()));
             if (historical && (!ref.revision || input.freshness !== "allow_stale")) throw errors.versionConflict(current.revision);
-            const item = this.memoryItem(ctx, view, row);
+            const item = this.memoryItem(ctx, view, row, undefined, purpose);
             if (historical) {
               item.historical = true;
               item.freshness = { ...item.freshness, state: "stale" };
@@ -830,12 +852,17 @@ export class KnowledgeRecall {
             return { item, content: row.statement };
           })()
         : ref.kind === "wiki"
-          ? this.wiki.read(ctx, view, ref, input.freshness, this.now().toISOString(), input.section)
+          ? this.wiki.read(ctx, view, ref, input.freshness, this.now().toISOString(), input.section, purpose)
           : ref.kind === "evidence"
             ? ((await this.wiki.evidence(ctx, view, ref)) ?? this.raw(ctx, view, ref))
-            : this.raw(ctx, view, ref);
+            : this.raw(ctx, view, ref, supplement ? "evidence" : "recall");
     ctx.assertCapabilityCurrent?.();
     if (authority !== this.version(this.catalog.writer.snapshot(), ctx)) throw known();
+    if (supplement) {
+      const { scope } = this.requireSelection(ctx, view, supplement, input.ref, proof);
+      if (value.item.ref !== input.ref || value.item.historical || !scopeMatches(value.item.applicability.scope, scope)) throw known();
+      if (proof) this.assertProofSource(ctx, view, ref, purpose, scope);
+    }
     const budget = this.budget(ctx, input.budget);
     const content = input.section && ref.kind !== "wiki" ? readMarkdownSection(value.content, input.section) : value.content;
     const key = [value.item.ref, input.section ?? null, input.freshness, hashKnowledgeBytes(content)];
@@ -858,13 +885,14 @@ export class KnowledgeRecall {
     if (!budget.accept(JSON.stringify([item, part]))) throw errors.invalidInput("本次可读预算不足");
     const truncated = !eligible || end < content.length;
     if (truncated) budget.truncated();
+    if (selection && !proof && part) for (const source of item.sourceRefs) selection.sources.add(source);
     return {
       ...item,
       ...(part !== undefined && { content: part }),
       truncated,
-      ...(eligible && truncated && part && { nextCursor: this.cursor(ctx, view, key, end) }),
+      ...(!supplement && eligible && truncated && part && { nextCursor: this.cursor(ctx, view, key, end) }),
       budget: budget.finish(),
-      indexLag: this.metadata(view, item.corpus === "raw" ? undefined : this.autoProgress(ctx, view, item.applicability.scope)).indexLag,
+      indexLag: this.metadata(view, item.corpus === "raw" ? undefined : this.autoProgress(ctx, view, item.applicability.scope, purpose)).indexLag,
       ...this.epochs(view),
     };
   }
@@ -879,7 +907,7 @@ export class KnowledgeRecall {
     for (const row of this.memory.iterate(view)) {
       if (row.status !== "active" || row.disputed || !scopeMatches(row.scope, request.scope) || !isValid(row, instant) ||
           !isKnown(row, instant) || !this.eligibleMemory(scoped, view, row, request.purpose)) continue;
-      const item = this.memoryItem(scoped, view, row);
+      const item = this.memoryItem(scoped, view, row, undefined, request.purpose);
       if (item.evidenceStatus === "partial") continue;
       visible.push(item.ref);
       if (!row.core || (!row.confirmed && item.rootEvidenceIds.length < 2)) continue;
@@ -956,27 +984,62 @@ export class KnowledgeRecall {
     };
   }
 
+  private currentUse(ctx: CapabilityContext, view: KnowledgeSnapshot, entry: SnapshotEntry) {
+    return entry.caller === ctx.caller && entry.owner === this.owner(ctx) &&
+      entry.expires > this.now().getTime() && entry.version === this.version(view, ctx);
+  }
+
+  private currentSnapshot(ctx: CapabilityContext, view: KnowledgeSnapshot, input: KnowledgeCapabilityInput<"knowledge.context.check">) {
+    const epochs = this.epochs(view);
+    const snapshot = this.recent.get(input.snapshotId);
+    if (snapshot?.context && this.currentUse(ctx, view, snapshot) &&
+      (!input.purpose || input.purpose === snapshot.context.request.purpose) &&
+      (!input.scope || (scopeMatches(input.scope, snapshot.context.request.scope) && scopeMatches(snapshot.context.request.scope ?? {}, input.scope))) &&
+      (input.policyEpoch === undefined || input.policyEpoch === epochs.policyEpoch) &&
+      (input.deletionEpoch === undefined || input.deletionEpoch === epochs.deletionEpoch) &&
+      snapshot.context.stamp === this.navigation(ctx, view, snapshot.context.request).stamp) return snapshot.context.request;
+  }
+
+  private requireSnapshot(ctx: CapabilityContext, view: KnowledgeSnapshot, input: Supplement) {
+    const request = this.currentSnapshot(ctx, view, input);
+    if (!request) throw known();
+    return request;
+  }
+
+  private requireSelection(ctx: CapabilityContext, view: KnowledgeSnapshot, input: Supplement & { queryId: string }, ref: Target, proof: boolean) {
+    const { scope } = this.requireSnapshot(ctx, view, input);
+    const query = this.recent.get(input.queryId);
+    if (typeof ref !== "string" || !query?.selection || query.selection.snapshotId !== input.snapshotId ||
+        !this.currentUse(ctx, view, query) || !(proof ? query.selection.sources.has(ref) : query.refs.includes(ref))) throw known();
+    return { scope, sources: query.selection.sources };
+  }
+
+  // A source URI is normally a raw read. In a supplement it is proof and
+  // needs both the snapshot purpose and independent permission to see evidence.
+  private assertProofSource(ctx: CapabilityContext, view: KnowledgeSnapshot, target: ReturnType<typeof refParts>, purpose: Purpose, scope?: KnowledgeScope) {
+    const source = target.kind === "evidence" && target.id.startsWith("evd-")
+      ? this.wiki.assertEvidence(ctx, view, target).source
+      : this.catalog.source(target.id, view);
+    if (!source || source.sourceRevision !== target.revision || source.admittedHash !== source.contentHash || !scopeMatches(source.scope, scope)) throw known();
+    const gate = ctx.currentKnowledge?.();
+    for (const use of [purpose, "evidence"] as const) {
+      if (!source.permissions[use] || !this.permitted(ctx, source.scope, use) ||
+          (source.locator.kind === "vault" && gate?.allowPath(source.locator.path, use) === false)) throw known();
+    }
+  }
+
   check(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.context.check">): KnowledgeCapabilityOutput<"knowledge.context.check"> {
     const view = this.catalog.writer.snapshot();
     const epochs = this.epochs(view);
+    const valid = !!this.currentSnapshot(ctx, view, input);
     const snapshot = this.recent.get(input.snapshotId);
-    const valid =
-      !!snapshot?.context &&
-      snapshot.owner === this.owner(ctx) &&
-      (!input.purpose || input.purpose === snapshot.context.request.purpose) &&
-      (!input.scope || (scopeMatches(input.scope, snapshot.context.request.scope) && scopeMatches(snapshot.context.request.scope ?? {}, input.scope))) &&
-      snapshot.expires > this.now().getTime() &&
-      snapshot.version === this.version(view, ctx) &&
-      (input.policyEpoch === undefined || input.policyEpoch === epochs.policyEpoch) &&
-      (input.deletionEpoch === undefined || input.deletionEpoch === epochs.deletionEpoch) &&
-      snapshot.context.stamp === this.navigation(ctx, view, snapshot.context.request).stamp;
-    if (!valid && snapshot?.context && snapshot.owner === this.owner(ctx)) this.recent.delete(input.snapshotId);
+    if (!valid && snapshot?.context && snapshot.caller === ctx.caller && snapshot.owner === this.owner(ctx)) this.recent.delete(input.snapshotId);
     return valid ? { ...epochs, valid: true } : { ...epochs, valid: false, reason: "SNAPSHOT_INVALIDATED", rebuildRequired: true, invalidatedRefs: [] };
   }
 
   private assertCitable(ctx: CapabilityContext, view: KnowledgeSnapshot, proof: SnapshotEntry, refs: KnowledgeRef[]) {
     ctx.assertCapabilityCurrent?.();
-    if (proof.owner !== this.owner(ctx) || proof.expires <= this.now().getTime() || proof.version !== this.version(view, ctx)) throw known();
+    if (!this.currentUse(ctx, view, proof)) throw known();
     const scoped = this.requestScope(ctx);
     if (proof.context && this.navigation(scoped, view, proof.context.request).stamp !== proof.context.stamp) throw known();
     for (const ref of refs) {

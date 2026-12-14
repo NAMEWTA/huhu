@@ -105,6 +105,80 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
   }
 }, 20_000);
 
+test("automatic reads bind the actor, exact filter, purpose, live query, policy and deletion epochs", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-supplement-"));
+  writeFileSync(path.join(directory.path, "source.md"), "Saffron original");
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  const call = <C extends KnowledgeCapabilityName>(capability: C, input: object, caller: "web:fixture" | "web:other" | "desktop" = "web:fixture") =>
+    engine.dispatcher.call(caller, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
+  const scope = { scopeId: "scope-saffron", projectId: "A" };
+  const other = { scopeId: "scope-other", projectId: "B" };
+  const denied = { ok: false, error: { code: "NOT_FOUND" } };
+  try {
+    const grants = [
+      { subject: "web:fixture", scope, purposes: ["export"] },
+      { subject: "web:other", scope, purposes: ["export"] },
+      { subject: "web:fixture", scope: other, purposes: ["recall", "model"] },
+    ];
+    const policy = success(await call("knowledge.policy.update", { expectedRevision: "r0", grants }, "desktop"));
+    const resources = { "knowledge.scopes": [scope.scopeId, other.scopeId] };
+    const admin = async (capability: string, input: object) => success(await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID() }));
+    const { revision, catalogRevision } = await admin("gateway.policy.preview", { resources }) as { revision: number; catalogRevision: string };
+    await admin("gateway.policy.update", { expectedRevision: revision, catalogRevision, resources });
+    success(await call("knowledge.sources.configure", {
+      registration: { kind: "vault", path: "source.md" }, expectedRevision: "r0", scope, permissions: { recall: true, evidence: true, export: true },
+    }, "desktop"));
+    const source = success(await call("knowledge.search", { query: "Saffron", view: "raw" }, "desktop")).hits[0]!.ref;
+    const saved = success(await call("memory.remember", { statement: "Saffron export", type: "fact", scope, sourceRefs: [source], core: true }, "desktop"));
+    const hidden = success(await call("memory.remember", { statement: "Saffron recall", type: "fact", scope: other, core: true }, "desktop"));
+    const query = { query: "Saffron", limit: 5 };
+    expect(success(await call("knowledge.search", query)).hits).toMatchObject([{ ref: hidden.ref }]);
+    expect(await call("knowledge.search", { view: "memory", query: "*", reviewOnly: true })).toMatchObject(denied);
+    const snapshot = async (purpose: string, filter?: typeof scope) => {
+      const { snapshotId, policyEpoch, deletionEpoch } = success(await call("knowledge.context.get", { purpose, scope: filter }));
+      return { purpose, snapshotId, policyEpoch, deletionEpoch };
+    };
+    // The grant exists, but the memory itself has no model permission.
+    const model = await snapshot("model");
+    expect(success(await call("knowledge.search", { ...query, supplement: model })).hits).toEqual([]);
+    const desktop = success(await call("knowledge.context.get", { purpose: "model" }, "desktop"));
+    expect(desktop.items).toEqual([]);
+    const desktopBinding = { purpose: "model", snapshotId: desktop.snapshotId, policyEpoch: desktop.policyEpoch, deletionEpoch: desktop.deletionEpoch };
+    expect(success(await call("knowledge.search", { ...query, supplement: desktopBinding }, "desktop")).hits).toEqual([]);
+    const supplement = await snapshot("export", scope);
+    const search = { ...query, scope, supplement };
+    for (const patch of [{ scope: undefined }, { scope: { scopeId: scope.scopeId } }, { scope: other },
+      { supplement: { ...supplement, purpose: "recall" } }, { supplement: { ...supplement, policyEpoch: supplement.policyEpoch + 1 } }]) {
+      expect(await call("knowledge.search", { ...search, ...patch })).toMatchObject(denied);
+    }
+    expect(await call("knowledge.search", search, "web:other")).toMatchObject(denied);
+    const selected = success(await call("knowledge.search", search));
+    expect(selected.hits).toMatchObject([{ ref: saved.ref }]);
+    const read = { ref: saved.ref, supplement: { ...supplement, queryId: selected.queryId } };
+    expect(await call("knowledge.read", read, "web:other")).toMatchObject(denied);
+    expect(await call("knowledge.read", { ...read, ref: hidden.ref })).toMatchObject(denied);
+    for (const patch of [{ purpose: "recall" }, { deletionEpoch: supplement.deletionEpoch + 1 }, { snapshotId: (await snapshot("export", scope)).snapshotId }]) {
+      expect(await call("knowledge.read", { ...read, supplement: { ...read.supplement, ...patch } })).toMatchObject(denied);
+    }
+    expect(success(await call("knowledge.read", read)).content).toBe("Saffron export");
+    expect(await call("knowledge.read", { ...read, ref: source })).toMatchObject(denied);
+    grants[0]!.purposes.push("evidence");
+    success(await call("knowledge.policy.update", { expectedRevision: policy.revision, grants }, "desktop"));
+    expect(await call("knowledge.read", read)).toMatchObject(denied);
+    const fresh = await snapshot("export", scope);
+    const { queryId } = success(await call("knowledge.search", { ...search, supplement: fresh }));
+    const next = { ...fresh, queryId };
+    expect(await call("knowledge.read", { ref: source, supplement: next })).toMatchObject(denied);
+    const page = success(await call("knowledge.read", { ref: saved.ref, supplement: next }));
+    expect(success(await call("knowledge.read", { ref: source, supplement: next })).content).toContain("Saffron original");
+    success(await call("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: page.revision }, "desktop"));
+    expect(await call("knowledge.read", { ref: source, supplement: next })).toMatchObject(denied);
+    expect(await call("knowledge.search", { ...search, supplement: fresh })).toMatchObject(denied);
+  } finally {
+    await engine.shutdown();
+  }
+}, 30_000);
+
 test("review pagination skips an oversized candidate without losing later rows or charging its text", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-review-budget-"));
   const engine = await boot({ vaultPath: directory.path, create: true });
@@ -200,7 +274,9 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
       return response.json() as Promise<{ result?: { structuredContent?: { data: unknown }; messages?: { content: { text: string } }[]; contents?: { text: string }[] }; error?: unknown }>;
     };
     const [tool, resource, prompt] = await Promise.all([rpc("tools/call", { name: "knowledge_context_get", arguments: {} }), rpc("resources/read", { uri: "huhu://knowledge/core" }), rpc("prompts/get", { name: "knowledge-bootstrap" })]);
-    const values = [tool.result?.structuredContent?.data, JSON.parse(resource.result!.contents![0]!.text), JSON.parse(prompt.result!.messages![0]!.content.text.split("\n")[1]!)] as KnowledgeCapabilityOutput<"knowledge.context.get">[];
+    const guide = prompt.result!.messages![0]!.content.text;
+    for (const key of ["supplement", "purpose", "queryId", "policyEpoch", "deletionEpoch"]) expect(guide).toContain(key);
+    const values = [tool.result?.structuredContent?.data, JSON.parse(resource.result!.contents![0]!.text), JSON.parse(guide.split("\n当前短导航\n")[1]!)] as KnowledgeCapabilityOutput<"knowledge.context.get">[];
     for (const result of values) {
       expect(result.items).toMatchObject([{ ref: values[0]!.items[0]!.ref, summary: "核对事实和时效" }]);
       expect(JSON.stringify(result.items)).not.toContain(input.statement);

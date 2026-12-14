@@ -307,7 +307,7 @@ export class KnowledgeMemory {
       }));
   }
 
-  historicalAllowed(ctx: CapabilityContext, view: KnowledgeSnapshot, current: MemoryRecord, row: MemoryRecord): boolean {
+  historicalAllowed(ctx: CapabilityContext, view: KnowledgeSnapshot, current: MemoryRecord, row: MemoryRecord, purpose: KnowledgeCapabilityInput<"knowledge.context.get">["purpose"] = "recall"): boolean {
     if (current.revision !== row.revision) {
       const archive = view.read(revisionFile(row.id, row.revision));
       if (!archive || !permitsArchive(ctx, this.catalog, view, row.id, archive.bytes)) return false;
@@ -317,7 +317,7 @@ export class KnowledgeMemory {
       (row.status !== "candidate" || ctx.caller === "desktop") &&
       scopeMatches(current.scope, row.scope) &&
       scopeMatches(row.scope, current.scope) &&
-      (ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(row.scope) === true) &&
+      (ctx.caller === "desktop" || ctx.currentKnowledge?.().allowScope(row.scope, purpose) === true) &&
       !deniesAdmission(view, row.statement, row.sourceRefs)
     );
   }

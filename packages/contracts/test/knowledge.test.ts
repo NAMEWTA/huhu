@@ -48,6 +48,23 @@ describe("knowledge reference", () => {
 });
 
 describe("knowledge capabilities", () => {
+  it("requires a complete snapshot binding for automatic selection and a query for pinned reads", () => {
+    const supplement = { snapshotId: "snap-example01", purpose: "export", policyEpoch: 2, deletionEpoch: 1 };
+    const query = { query: "项目", limit: 5, supplement };
+    expect(KnowledgeSearchInput.parse(query)).toMatchObject(query);
+    for (const patch of [{ view: "raw" }, { view: "memory", reviewOnly: true }, { limit: 6 }, { cursor: "next" },
+      { freshness: "allow_stale" }, { supplement: { ...supplement, purpose: undefined } }, { supplement: { ...supplement, subject: "desktop" } },
+      { supplement: { ...supplement, deletionEpoch: undefined } }]) {
+      expect(KnowledgeSearchInput.safeParse({ ...query, ...patch }).success).toBe(false);
+    }
+    const ref = encodeKnowledgeRef({ kind: "memory", id: "mem-example01", revision: "r1" });
+    const read = { ref, supplement: { ...supplement, queryId: "query-example01" } };
+    expect(KnowledgeReadInput.parse(read)).toMatchObject(read);
+    for (const patch of [{ supplement }, { ref: decodeKnowledgeRef(ref) }, { freshness: "allow_stale" }, { cursor: "next" }]) {
+      expect(KnowledgeReadInput.safeParse({ ...read, ...patch }).success).toBe(false);
+    }
+  });
+
   it("converts every request and response schema for discovery with distinct MCP names", () => {
     const names = Object.keys(KNOWLEDGE_CAPABILITY_CONTRACTS);
     expect(names).toHaveLength(42);
