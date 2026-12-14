@@ -9,3 +9,9 @@
 [独立审查](../../../../tools/herdr-core/2026-12-13-alignment/t2s9/report05.md)要求核查读取时修订绑定、次级项目 worktree 查询失败时的归属以及远端拖放能力。均待复核。
 
 [六项修正](../../../../tools/herdr-core/2026-12-13-alignment/t2rq/report03.md)见 `ee0d219e1`。将归焦提前至原检查器恢复的布局阶段，模拟与产品同步到 820px 并提供真实溢出尺寸。`ui-workbench-motion-r1` 复测 50/50 通过。四处 E2E 已同步，尚未运行。仍有独立审查的三项风险。
+
+2026-12-14 Windows 接续。已复核[终端交回](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report01.md)的身份、提交 9cd086e3630fe741e2ecc4049a182b4504af9c35 和 17 个改动文件，git show --check 无异常。历史修订、检出归属、拖放与原会话定位需按回执补测。远端宿主不提供原生会话活动状态，须单列实测边界。未验收。
+
+## Windows 定向测试
+
+在 9cd086e36 上分文件运行，history 18、history-catalog 14、workbench-motion 53、workspace-canvas 13 通过。tool-exposure 选 3 项，首轮 1 过 2 败。测试临时目录原在主仓库下，两个普通目录解析到同一 Git 根。将 TEMP、TMP 改为独立的 D:\huhu-win-1214-1bcfae9，保持原产品代码和断言，桌面、CLI 和 HTTP MCP 三项全过。target-workspaces 两项首轮均因模拟远端 Git 输出含 Windows 盘符失败。302bf77c635ac050c75e6536e0d4b46298bf0a6f 修正夹具路径映射，定向再跑 2/2。合计 103 项通过。原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/09-terminal/u09-win-*，逐轮保存 argv、head、changes、run.log 与 exit。其余 33 个未选用例和真实入口尚未验证。
