@@ -71,7 +71,7 @@ test("the route resolver accepts a four-node chain and rejects missing hops and 
   expect(() => routeForHost(nodes, "3")).toThrow();
 });
 
-test.skipIf(process.platform === "win32")("four fake SSH services verify each hop, stop on B failure and reclaim the chain after C cancellation", { timeout: 15000 }, async () => {
+test("four fake SSH services verify each hop, stop on B failure and reclaim the chain after C cancellation", { timeout: 15000 }, async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-ssh-baseline-"));
   const topology = await startWorkbenchTopology({
     C: {

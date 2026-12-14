@@ -15,14 +15,14 @@ import type { FileSession } from "../src/shared/files.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
 import type { ForwardRule, ForwardRun } from "../src/shared/forwarding.js";
 import { browserDownloads } from "../src/ui/client-file-download.js";
-import { startWorkbenchTopology } from "./workbench-topology.js";
+import { fixtureSocketPath, startWorkbenchTopology } from "./workbench-topology.js";
 
-test.skipIf(process.platform === "win32")("invited Web creates a four-hop SSH route and uses its existing terminal, file and tunnel services", { timeout: 30_000 }, async () => {
+test("invited Web creates a four-hop SSH route and uses its existing terminal, file and tunnel services", { timeout: 30_000 }, async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-web-ssh-"));
   const vaultPath = path.join(root, "vault");
   const webAssetsDir = path.join(root, "web");
   const device = path.join(root, "device");
-  const destination = path.join(root, "destination");
+  const destination = fixtureSocketPath(root, "destination");
   await Promise.all([mkdir(vaultPath), mkdir(webAssetsDir), mkdir(device)]);
   await writeFile(path.join(webAssetsDir, "index.html"), "<!doctype html><title>Workbench fixture</title>");
   const echo = net.createServer((socket) => socket.pipe(socket));

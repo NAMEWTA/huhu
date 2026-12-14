@@ -377,7 +377,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
       vaultInstance: mcpVaultInstance,
       hostId: machineId(),
       ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
-      ...(!vault.readOnly && rootIdentity && { approvalPath: path.relative(vault.root, path.join(runtime, "mcp-source-approvals.json")) }),
+      ...(!vault.readOnly && rootIdentity && { approvalPath: path.relative(vault.root, path.join(runtime, "mcp-source-approvals.json")).split(path.sep).join("/") }),
       publishSignal: () => (mcpListener.enabled() && plugins.isEnabled("mcp") ? gatewayTokens.mcpSignal() : undefined),
       endpoint: () => mcpListener.status().url,
       isBuiltinName: (name) => registry.knownNames().some((capability) => mcpToolName(capability) === name),

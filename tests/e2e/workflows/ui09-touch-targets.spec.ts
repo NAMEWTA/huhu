@@ -19,9 +19,14 @@ async function touchCenter(cdp: CDPSession, target: Locator) {
 /** 先用键盘进入，再核对实际接收触摸的节点。边界取自按钮或分隔条自身，不计外层留白。 */
 async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, edge: "left" | "right", drag = 0) {
   await expect(target).toBeVisible();
-  await target.press("Shift+Tab");
-  await expect(target).not.toBeFocused();
+  // 日期网格只有选中日接受 Tab。先走真实入口，再单独量相邻日期的焦点环和触摸命中。
+  const roving = (await target.getAttribute("data-date")) !== null;
+  const entry = roving ? target.page().getByTestId("task-calendar").locator('button[data-date][tabindex="0"]') : target;
+  await entry.press("Shift+Tab");
+  await expect(entry).not.toBeFocused();
   await target.page().keyboard.press("Tab");
+  await expect(entry).toBeFocused();
+  if (roving) await target.focus();
   await expect(target).toBeFocused();
   await target.scrollIntoViewIfNeeded();
   const initialWidth = await target.evaluate((node) => getComputedStyle(node).outlineWidth);
@@ -125,6 +130,10 @@ async function notes(page: Page, cdp: CDPSession, narrow: boolean) {
   await expect(tag).toHaveAttribute("aria-pressed", "true");
 
   await explorer.getByRole("tab", { name: "档案", exact: true }).press("Enter");
+  if (narrow) {
+    await expect(page.getByRole("dialog", { name: "笔记列表" })).toBeHidden();
+    await page.getByRole("button", { name: "笔记列表", exact: true }).click();
+  }
   const toggle = explorer.getByRole("button", { name: /^(展开|折叠) 通讯录$/ });
   const type = explorer.getByRole("button", { name: /^通讯录/ });
   const record = explorer.getByRole("button", { name: "张三", exact: true });
@@ -314,7 +323,9 @@ async function taskCalendar(page: Page, cdp: CDPSession, narrow: boolean) {
     await expect(neighbor).toHaveAttribute("aria-pressed", "false");
     await expect(active.getByTestId("calendar-day")).toContainText((await date.getAttribute("data-date"))!);
   }
-  await second.press("Shift+Tab");
+  await expect(second).toHaveAttribute("tabindex", "0");
+  await expect(first).toHaveAttribute("tabindex", "-1");
+  await second.press("ArrowLeft");
   await expect(first).toBeFocused();
   await page.keyboard.press("Space");
   await expect(first).toHaveAttribute("aria-pressed", "true");

@@ -5,7 +5,7 @@ import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSessionPanel, sshSidebar } from "./workbench.js";
 
 test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界", async () => {
-  test.skip(!browserBinary || process.platform === "win32", "需要 Chromium 和隔离的 Unix socket 夹具");
+  test.skip(!browserBinary, "需要 Playwright Chromium 或 Microsoft Edge");
   test.setTimeout(90_000);
   const topology = await startWorkbenchTopology();
   const { page: desktop, close } = await openApp({}, withPluginChoices({ ssh: true }));

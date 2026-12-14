@@ -1815,7 +1815,7 @@ test("P02 两本账切区跨月与导入来源", async () => {
     await engineReady(desktop);
     const setZone = (zone: string) => call(desktop, "settings.update", { patch: { dateTime: { zone } } });
     await setZone("UTC");
-    const ids: string[] = [];
+    const books = new Map<string, string>();
     for (const name of ["个人账本", "家庭日常"]) {
       const book = await call<{ id: string; revision: string }>(desktop, "ledger.books.create", { name, defaultCurrency: "CNY", firstAccount: { name: "银行" } });
       const { accounts } = await call<{ accounts: { id: string }[] }>(desktop, "ledger.accounts.list", { bookId: book.id });
@@ -1823,10 +1823,10 @@ test("P02 两本账切区跨月与导入来源", async () => {
         bookId: book.id,
         expectedRevision: book.revision,
         intentKey: randomUUID(),
-        title: "订阅续费",
+        title: `${name}订阅续费`,
         record: { type: "expense", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "7800", occurredAt: "2026-11-30T16:30:00Z", categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
       });
-      ids.push(book.id);
+      books.set(book.id, name);
     }
 
     const link = await inviteWorkbench(desktop);
@@ -1840,8 +1840,9 @@ test("P02 两本账切区跨月与导入来源", async () => {
 
     await setZone("Asia/Taipei");
     await expect(renewal).toContainText("2026-12-01");
-    for (const bookId of ids) {
+    for (const [bookId, name] of books) {
       await ledger.getByRole("combobox", { name: "当前账本" }).selectOption(bookId);
+      await expect(renewal).toContainText(`${name}订阅续费`);
       await expect(renewal).toContainText("2026-12-01");
       const december = await call<RecordsPage>(desktop, "ledger.records.list", { bookId, filters: { from: "2026-12-01", to: "2026-12-31" } });
       expect(december.rows).toMatchObject([{ businessDate: "2026-12-01", record: { occurredAt: "2026-11-30T16:30:00.000Z", amountMinor: "7800" } }]);
@@ -1850,6 +1851,7 @@ test("P02 两本账切区跨月与导入来源", async () => {
 
     await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
     const wizard = page.getByRole("dialog", { name: "导入账单", exact: true });
+    await expect(wizard).toContainText("目标账本「家庭日常」");
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), wizard.getByRole("button", { name: "选择文件", exact: true }).click()]);
     await chooser.setFiles(path.resolve(import.meta.dirname, "../../fixtures/ledger/generic.csv"));
     const sourceZone = wizard.getByLabel("导入数据来源时区");

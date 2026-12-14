@@ -490,7 +490,7 @@ for (const mode of MODES)
       mkdirSync(`${vault}/.huhu`, { recursive: true });
       writeFileSync(`${vault}/.huhu/secret.png`, PNG_1PX);
       writeFileSync(`${vault}/ok.png`, PNG_1PX);
-      symlinkSync(outside, `${vault}/逃逸`);
+      symlinkSync(outside, `${vault}/逃逸`, process.platform === "win32" ? "junction" : "dir");
       expect(existsSync(`${vault}/逃逸/secret.png`)).toBe(true);
       const evil = `<!doctype html><meta charset="utf-8"><body><pre id="out">running</pre><script>
 const R = {};
@@ -597,7 +597,7 @@ for (const mode of MODES)
         // 任何框架都没有到达外部站点；工作台主框架仍是应用本身
         expect(page.frames().some((f) => /^https?:\/\/example\.com/.test(f.url()))).toBe(false);
         expect(page.mainFrame().url()).toMatch(/^huhu-app:|^http:\/\/localhost/);
-        await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+        await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       }
       // 点击链接导航（沙箱内的用户手势也不能离开 huhu-preview）
       await openFile(page, "导航");

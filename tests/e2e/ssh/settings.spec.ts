@@ -670,7 +670,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
   }
 });
 
-test("SSH host grants are editable from desktop and invited browser workbenches", async () => {
+test("桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化", async () => {
   test.skip(!browserBinary, "需要 Playwright Chromium 或 Microsoft Edge");
   const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   let browser: Browser | undefined;
@@ -698,12 +698,9 @@ test("SSH host grants are editable from desktop and invited browser workbenches"
     await save(page);
     await expect(checkbox(web)).toBeChecked();
     expect(await desktopCall(page, "gateway.get")).toMatchObject({ toolAccess: { resources: { "ssh.hosts": [host.hostId] } } });
-    await checkbox(web).uncheck();
-    await save(web);
-    await expect(checkbox(page)).not.toBeChecked();
-    await checkbox(web).check();
-    await save(web);
-    await expect(checkbox(page)).toBeChecked();
+    await expect(checkbox(web)).toBeDisabled();
+    await expect(form(web).getByRole("button", { name: "保存主机授权" })).toBeDisabled();
+    await expect(web.getByText(/请在桌面工作台更改授权/).first()).toBeVisible();
     await checkbox(page).uncheck();
     await save(page);
     await expect(checkbox(web)).not.toBeChecked();

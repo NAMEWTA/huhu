@@ -310,6 +310,8 @@ export class KnowledgeAccessGate {
         PATH_KEYS.every((key) => {
           const value = data[key];
           if (typeof value !== "string" || !value) return true;
+          // Browser package receipts name a server archive or a newly restored Vault, never a document in this Vault.
+          if ((capability === "vault.browserPackage.save" && key === "path") || (capability === "vault.browserPackage.restore" && key === "targetDir")) return true;
           if (capability === "wiki.diff" && (key === "from" || key === "to")) {
             const ref = KnowledgeRef.safeParse(value).data;
             return !!ref && guard.allowId(decodeKnowledgeRef(ref).id, purpose);

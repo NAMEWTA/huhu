@@ -135,7 +135,7 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
     await expect(page.getByRole("heading", { name: "配置预览" })).toHaveCount(0);
     await expect(dial(remotePort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     await page.getByRole("button", { name: "返回跳板路由" }).click();
-    await page.getByRole("button", { name: "返回主机" }).click();
+    await module.getByRole("button", { name: "返回会话", exact: true }).click();
     await expect(module.getByRole("button", { name: "断开", exact: true })).toBeVisible();
   } finally {
     try {
@@ -349,9 +349,12 @@ test("A10 Workbench forwards bytes in all four modes and releases each loopback 
     await plan.getByLabel("重连间隔").fill("90");
     await plan.getByRole("button", { name: "保存调整", exact: true }).click();
     await expect(plan).toContainText("90 秒");
+    // Move away from the save notification so hovering it cannot pause its dismissal.
+    await plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true }).hover();
     await plan.getByRole("button", { name: "暂停", exact: true }).click();
     await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
     await expect(plan.getByRole("button", { name: "恢复", exact: true })).toBeVisible();
+    await plan.getByRole("heading", { name: "恢复 SSH 隧道", exact: true }).hover();
     await plan.getByRole("button", { name: "删除计划", exact: true }).click();
     await page.getByRole("dialog", { name: "删除计划", exact: true }).getByRole("button", { name: "确认删除计划", exact: true }).click();
     await expect(plan).toContainText("已移除");

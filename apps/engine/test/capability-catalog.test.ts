@@ -230,13 +230,18 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
       exposed: false,
       risk: "high",
     });
-    expect(
-      await call(engine, "mcp.sources.create", {
-        displayName: "示例",
-        namespace: "fixture",
-        configuration: { transport: "stdio", command: "fixture-never-starts", args: [], environment: {} },
-      }),
-    ).toMatchObject({ ok: true, data: { enabled: false } });
+    const created = await call(engine, "mcp.sources.create", {
+      displayName: "示例",
+      namespace: "fixture",
+      configuration: { transport: "stdio", command: "fixture-never-starts", args: [], environment: {} },
+    });
+    expect(created).toMatchObject({ ok: true, data: { enabled: false } });
+    const { sourceId, revision } = z.object({ sourceId: z.string(), revision: z.number() }).parse(created.ok && created.data);
+    const ref = { sourceId, expectedRevision: revision };
+    const preview = await call(engine, "mcp.executionApproval.preview", ref);
+    const { configurationFingerprint } = z.object({ configurationFingerprint: z.string(), approved: z.literal(false) }).parse(preview.ok && preview.data);
+    expect(await call(engine, "mcp.executionApproval.confirm", { ...ref, configurationFingerprint })).toMatchObject({ ok: true, data: { approved: true } });
+    expect(await call(engine, "mcp.executionApproval.revoke", { ...ref, configurationFingerprint })).toMatchObject({ ok: true, data: { approved: false } });
     expect(await call(engine, "gateway.mcp.update", { enabled: true })).toMatchObject({ ok: true, data: { enabled: true } });
     const endpoint = `http://127.0.0.1:${engine.port}/mcp`;
     const token = await issueMcpCredential(engine);

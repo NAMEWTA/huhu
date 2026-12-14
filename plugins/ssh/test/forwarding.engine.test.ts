@@ -15,7 +15,7 @@ import { FORWARD_BIND, type ForwardRule, type ForwardRun, type SaveForward } fro
 import type { ConnectionStatus, HostKeyPrompt } from "../src/shared/trust.js";
 import { startFakeSsh, type FakeSshOptions } from "./fake-server.js";
 import { localPosixRelayShell } from "./shell-relay-fixture.js";
-import { startWorkbenchTopology } from "./workbench-topology.js";
+import { fixtureSocketPath, startWorkbenchTopology } from "./workbench-topology.js";
 
 async function api(vaultPath: string, desktopUserData: string, create: boolean) {
   if (create) seedPluginPreferences(vaultPath, { ssh: true });
@@ -469,10 +469,10 @@ test("a jump failure releases the listener, explicit resume opens a fresh route 
   }
 });
 
-test.skipIf(process.platform === "win32")("four auto listeners use the isolated A B C D route, exchange TCP bytes and release assigned ports", { timeout: 25000 }, async () => {
+test("four auto listeners use the isolated A B C D route, exchange TCP bytes and release assigned ports", { timeout: 25000 }, async () => {
   const f = await networkFixture();
   const directory = await mkdtemp(path.join(tmpdir(), "huhu-forward-exit-"));
-  const exitSocket = path.join(directory, "echo");
+  const exitSocket = fixtureSocketPath(directory, "echo");
   const exit = net.createServer((socket) => socket.pipe(socket));
   const allowedHosts = new Set(["127.0.0.1", "fixture-exit.invalid", "0:0:0:0:0:0:0:1", "::1"]);
   const topology = await startWorkbenchTopology({

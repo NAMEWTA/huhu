@@ -466,7 +466,9 @@
   }
 
   .ssh-connection-workspace {
+    --ssh-dock-width: clamp(290px, var(--ssh-panel-width), 61cqi);
     container: ssh-session / inline-size;
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -550,7 +552,7 @@
   }
 
   .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
-    grid-template-columns: minmax(0, 1fr) clamp(290px, var(--ssh-panel-width), 61%);
+    grid-template-columns: minmax(0, 1fr) var(--ssh-dock-width);
     gap: 16px;
   }
 
@@ -656,6 +658,31 @@
   @media (any-pointer: coarse) {
     .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
       column-gap: max(16px, var(--pane-separator-size));
+    }
+
+    /* 触摸控件占用更多行。并排时让文件面板直接使用会话全高，左栏独立换行。 */
+    @container ssh-session (inline-size > 720px) {
+      .ssh-connection-workspace[data-panel="true"] > :is(.ssh-session-bar, .ssh-session-views, .hu-callout, .ssh-workspace-controls) {
+        margin-inline-end: calc(var(--ssh-dock-width) + var(--pane-separator-size));
+      }
+
+      .ssh-connection-workspace[data-panel="true"] > .ssh-session-bar {
+        display: flex;
+        flex-wrap: wrap;
+        max-block-size: 36%;
+        overflow-y: auto;
+      }
+
+      .ssh-connection-workspace[data-panel="true"] > .ssh-session-body {
+        position: static;
+      }
+
+      .ssh-connection-workspace[data-panel="true"] .ssh-session-panel:not([hidden], [data-in-drawer]) {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 0;
+        inline-size: var(--ssh-dock-width);
+      }
     }
 
     .ssh-connection-workspace[data-panel="true"] .ssh-terminal-grid {

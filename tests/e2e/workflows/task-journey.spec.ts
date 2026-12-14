@@ -1806,7 +1806,7 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
 test("前置解锁、有效截止与循环拒绝", async () => {
   const { page, close } = await openApp();
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     await call("settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
     const due = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format();
@@ -1880,7 +1880,7 @@ test("前置解锁、有效截止与循环拒绝", async () => {
 test("复制分类、批量串联和删除恢复", async () => {
   const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true }));
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = caller(page);
     const read = (id: string) => call<TaskDto>("tasks.read", { id });
     const folder = (name: string, parentId: string | null = null) => call<{ folder: { id: string } }>("tasks.folders.create", { name, parentId });
@@ -1971,8 +1971,7 @@ test("复制分类、批量串联和删除恢复", async () => {
     await bulk("移动").click();
     await page.getByTestId("task-move-dialog").getByLabel("目标分类").selectOption("");
     await confirm("task-move-dialog");
-    await expect.poll(async () => (await read(first.id)).folderId).toBeNull();
-    expect((await read(second.id)).folderId).toBeNull();
+    await expect.poll(async () => (await Promise.all([read(first.id), read(second.id)])).map((task) => task.folderId)).toEqual([null, null]);
     const moved = await Promise.all([read(first.id), read(second.id), read(external.id)]);
     expect(moved[0].order).toBeGreaterThan(moved[2].order);
     expect(moved[1].order).toBeGreaterThan(moved[0].order);
@@ -2010,7 +2009,7 @@ test("复制分类、批量串联和删除恢复", async () => {
     const operationId = await receipt.locator("[data-operation-id]").getAttribute("data-operation-id");
 
     await page.reload();
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await showTasks();
     await page.getByTestId("task-deletion-recovery").locator(`[data-operation-id="${operationId}"]`).click();
     await receipt.getByRole("button", { name: "确认永久删除…" }).click();

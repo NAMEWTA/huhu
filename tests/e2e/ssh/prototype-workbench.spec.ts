@@ -64,7 +64,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await module.getByRole("tab", { name: "保真验收", exact: true }).click();
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
     await module.getByRole("button", { name: "断开", exact: true }).click();
-    await module.getByRole("tab", { name: /^文件 · / }).click();
+    await module.getByRole("tab", { name: "文件 · 保真验收", exact: true }).click();
     await expect(module.getByTestId("ssh-independent-files")).toContainText("原连接已断开");
   } finally {
     await close();
@@ -123,18 +123,19 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     }
     await test.info().attach("p05-drawer-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
 
-    // 单行地址栏与单行工具栏：图标按钮有 aria-label 与 title，28–32px，单一 Tab 入口。
+    // 单行工具栏保留单一 Tab 入口，混合输入设备也须提供 44px 触摸目标。
+    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
     const toolbar = files.getByRole("toolbar", { name: "远端文件操作" });
     for (const name of ["上传", "新建文件夹", "搜索", "书签", "更多"]) {
       const control = toolbar.getByRole("button", { name, exact: true });
       await expect(control).toHaveAttribute("title", name);
       const box = (await control.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(28);
-      expect(box.height).toBeLessThanOrEqual(32);
-      expect(box.width).toBeGreaterThanOrEqual(24);
+      expect(box.height).toBeGreaterThanOrEqual(coarse ? 44 : 28);
+      expect(box.height).toBeLessThanOrEqual(coarse ? 44 : 32);
+      expect(box.width).toBeGreaterThanOrEqual(coarse ? 44 : 24);
     }
     await expect(toolbar.locator("button[tabindex='0']")).toHaveCount(1);
-    expect(await toolbar.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(40);
+    expect(await toolbar.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(coarse ? 46 : 40);
     await expect(files.getByRole("button", { name: "后退", exact: true })).toBeDisabled();
     await expect(files.getByRole("navigation", { name: "远端路径导航" })).toBeVisible();
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
@@ -248,18 +249,21 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
   }
 });
 
-test("SSH 主机目录在 819px 左侧打开并可按 Escape 关闭，820px 恢复桌面", async () => {
-  const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
+test("SSH 主机目录在 819 和 820px 可按 Escape 关闭，821px 恢复桌面", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(820, 660));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const module = page.getByTestId("ssh-module");
+    const cdp = await page.context().newCDPSession(page);
+    const resize = (width: number) => cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 660, deviceScaleFactor: 1, mobile: false });
+    await resize(821);
     const drawer = module.getByRole("button", { name: "主机目录", exact: true });
     await expect(drawer).toHaveCount(0);
     await expect(module.getByRole("complementary", { name: "远程连接" })).toBeVisible();
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 819, height: 660, deviceScaleFactor: 1, mobile: false });
+    await resize(820);
+    await expect(drawer).toHaveAttribute("aria-expanded", "false");
+    await resize(819);
     await expect(drawer).toHaveAttribute("aria-expanded", "false");
     const sidebar = await sshSidebar(page);
     await expect(sidebar).toBeVisible();
@@ -267,6 +271,11 @@ test("SSH 主机目录在 819px 左侧打开并可按 Escape 关闭，820px 恢�
     await page.keyboard.press("Escape");
     await expect(sidebar).toBeHidden();
     await expect(drawer).toBeFocused();
+    await resize(820);
+    await expect(drawer).toHaveAttribute("aria-expanded", "false");
+    await resize(821);
+    await expect(drawer).toHaveCount(0);
+    await expect(module.getByRole("complementary", { name: "远程连接" })).toBeVisible();
     await page.keyboard.press("Control+k");
     const commands = page.getByRole("dialog", { name: "SSH 命令" });
     await expect(commands.getByRole("button", { name: "打开传输中心", exact: true })).toBeVisible();

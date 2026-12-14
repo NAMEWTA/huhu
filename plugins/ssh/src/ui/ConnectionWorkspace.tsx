@@ -448,6 +448,7 @@ export function ConnectionWorkspace({
     <div
       className="ssh-connection-workspace"
       ref={workspace}
+      style={{ "--ssh-panel-width": `${preview ?? width}px` } as CSSProperties}
       data-panel={mode === "split"}
       data-view={mode}
       data-connection={connected ? generation : undefined}
@@ -558,7 +559,7 @@ export function ConnectionWorkspace({
         </div>
       )}
       {connected && mode === "overview" && overview}
-      <div className="ssh-session-body" hidden={connected && mode === "overview"} style={{ "--ssh-panel-width": `${preview ?? width}px` } as CSSProperties}>
+      <div className="ssh-session-body" hidden={connected && mode === "overview"}>
         <div className="ssh-terminal-grid" hidden={connected && !terminalVisible} data-direction={direction} data-count={panes.length} data-maximized={Boolean(max)}>
           {!panes.length && (
             <EmptyState

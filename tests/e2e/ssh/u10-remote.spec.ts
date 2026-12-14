@@ -217,7 +217,7 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       const confirmation = page.getByRole("dialog", { name: "关闭「A 会话」？" });
       await expect(confirmation).toContainText("结束 1 个运行中的终端");
       const added = await desktopCall<{ id: string }>(page, "ssh.shells.open", { hostId });
-      await confirmation.getByRole("button", { name: "关闭", exact: true }).click();
+      await confirmation.getByRole("button", { name: "关闭", exact: true }).filter({ hasText: "关闭" }).click();
       await expect(module.getByRole("alert").filter({ hasText: "请重新核对" })).toBeVisible();
       const live = await desktopCall<{ id: string; state: string }[]>(page, "ssh.shells.list", { hostId });
       expect(

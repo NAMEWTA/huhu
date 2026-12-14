@@ -150,6 +150,11 @@
     max-block-size: 3.5em;
     overflow: auto;
   }
+  @container hu-form (min-width: 560px) {
+    .hu-form-primary:has(.ledger-amount-input) {
+      row-gap: var(--space-2);
+    }
+  }
   .ledger-amount-input {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

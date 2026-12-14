@@ -12,12 +12,16 @@ export const workbenchNodes = [
 
 type NodeOptions = Pick<FakeSshOptions, "keyboardRounds" | "onAuth" | "onExec" | "onInteractiveExec" | "onInteractiveShell" | "onShellClose" | "waitWriteFile" | "directTcpSocket" | "remoteForwarding" | "waitRemoteBind">;
 
+export function fixtureSocketPath(root: string, name: string) {
+  return process.platform === "win32" ? path.win32.join("\\\\.\\pipe", `${path.basename(root)}-${name}`) : path.join(root, name);
+}
+
 /** Only A has a TCP listener. B/C/D are reached by the preceding server's exact destination mapping. */
 export async function startWorkbenchTopology(options: Partial<Record<(typeof workbenchNodes)[number]["name"], NodeOptions>> = {}) {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-ssh-"));
   const nodes: ((typeof workbenchNodes)[number] & { port: number; server: Awaited<ReturnType<typeof startFakeSsh>> })[] = [];
   const forwards: { from: string; host: string; port: number; allowed: boolean }[] = [];
-  const socketPath = (name: string) => path.join(root, name);
+  const socketPath = (name: string) => fixtureSocketPath(root, name);
   const close = async () => {
     for (const { server } of nodes) await server.close();
     await rm(root, { recursive: true, force: true });

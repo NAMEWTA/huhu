@@ -6,7 +6,6 @@ import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "./workbench.js";
 
 test("SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接", async () => {
-  test.skip(process.platform === "win32", "隔离夹具使用 Unix socket");
   const topology = await startWorkbenchTopology({ D: { onExec: (command) => (command === "echo fixture-d" ? { stdout: "fixture-d\n" } : undefined) } });
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
