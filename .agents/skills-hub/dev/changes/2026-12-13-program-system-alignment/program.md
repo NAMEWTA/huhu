@@ -1,5 +1,15 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第三十三轮 · 2026-12-15**　回收 t1f7、t1f8、t1f9，待逐支整合 C 5ffd09a96c4ee7dfbc6f38e09c6e9ae05cc00d28、ac3f411f1c19cd451b3860765c890ed301c46887、de847c2ad90df809974ddda13df82ce99b9b621a。t1f7 报告指出知识可见性守卫先于笔记入口执行，待核对链接拒绝码。主树产品 c92d7edb8c980467d97a629773cdf7a74c384b8c，后续 a329d6e75c38d131f05e733454a7249ee67e3a62 为上游夹具与重放清单。
+
+- win-f2-repair 的 git 先通过两端各 23 个操作及另两条对象校验。禁用插件超 5 秒，git-disabled 改框架上限 60 秒后 6.03 秒通过。Git for Windows 拒绝 os.devNull，沿用仓库 /dev/null。MCP 6、插件中心 8、任务状态 17 条通过，Web 两文件 33 过、3 跳。邮件原矩阵记录 IMAP 命令数 24→28，mail-matrix 原样 5/5，每端检查 48 个操作，IMAP 各 1 次 STORE，未复现首次差异，不以复跑归因。
+- 上游 Git 用例改 USERPROFILE。官方 pwsh 7.7.1 单独解包核对，Windows detached 输出为空，改为非分离后读回原值。vendor-r2 为 182 过、2 跳。顺带补齐 4dbb37511 文档路径更新漏掉的 UPSTREAM.md 重放项，vendor-check-r2 与 vendor-dir-r2 通过。
+
+**Windows 第三十二轮 · 2026-12-15**　产品 45ba23576558fa1359946f3199acea26cc269883，冻结 main 09b73372d61d17550f7e2d7858d428e861aad9e1，树 b7281a389e2f9b35f10ae12a9da59f6a5ce5079b。integration/windows-1214/freeze-09b73372d 保全 65 个本地、4 个远端分支和 4 个检出的清单及祖先关系。版本 0.0.5、结构、格式、lint、knip、类型、领域核验和构建通过，未推送。原件按序号分目录。
+
+- 08-unit 的 Node 检查 83 项通过，Vitest 三 worker 首轮 IPC 关闭，8 个已报告文件保留，余下按 429 个文件的发现清单去重续跑，最后 120 个文件使用单 worker。progress.json 收齐 429，无重无漏。分批统计 4457 项中 4112 过、203 败、142 跳，另有任务状态文件收集错误。保留 Windows 超时及清理失败，按文件复验。09-vendor 的独立配置未继承 worker 上限，最高同时有八个文件在执行，9145 过、3 败、4 跳，仅作诊断，显式限制 3 后重新验收。
+- t1f7、t1f8、t1f9 在上述冻结点分别接笔记与资料库、终端和工作树、自动化的 Windows 故障。我负责 Git for Windows 配置、MCP 与插件状态、反馈图标、IPv6 回环测试及上游测试。定向原件 win-f2-repair，独立回环探测能绑定 ::1，但连接返回 EACCES。计划合入后按影响补验，保留产品响应、发布与持久化阈值，暂不签收。
+
 **Windows 第三十一轮 · 2026-12-14**　3036e175513b3576f2db5bb41e5a2cd947e68df1 的分栏、原生控件、动效与抽屉共 40 条通过，领域源码见 win-f1-dev，25 个发生状态 175 条边、450 个任务图转换和 520 次知识前缀检查，故障检出和重验通过。复用已交回的 alignment-ui 检出，独立分支 alignment/author-recheck 依次合入上轮三项 C。首项 P 为 3036e175513b3576f2db5bb41e5a2cd947e68df1，后项 P 即前项 M。均核对暂存树、双亲、父分支快进与祖先。原件均在 integration/windows-1214。
 
 - win-merge-ui，M c7111ce8bcadb39bcc5983cdd42cd3447dc10e98，树 d4d05270f8738d32b684f58d483c440d8d548eac。首页 4 条通过。
