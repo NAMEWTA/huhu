@@ -62,6 +62,7 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.search", { query: "Qt6", collectionId: group.collectionId }))).toMatchObject({
       route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: saved.ref }], coverage: { reason: "no_manifest" },
     });
+    expect(await call("knowledge.search", { query: "Qt6", collectionId: group.collectionId, view: "wiki" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(auto.hits).toHaveLength(1);
     expect(auto.hits[0]?.contentKind).toBe("memory");
     expect(success(await call("knowledge.cite", { queryId: auto.queryId, refs: [source.ref] })).state).toBe("committed");

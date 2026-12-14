@@ -47,6 +47,7 @@ type Charge = { chars: number; bytes: number; tokens: number };
 const SESSION = { chars: KNOWLEDGE_LIMITS.sessionChars, bytes: KNOWLEDGE_LIMITS.sessionChars * 3, tokens: KNOWLEDGE_LIMITS.sessionChars };
 const EMPTY = { chars: 0, bytes: 0, tokens: 0 };
 const usage = z.strictObject({ start: z.int().nonnegative(), used: z.strictObject({ chars: z.int().nonnegative(), bytes: z.int().nonnegative(), tokens: z.int().nonnegative() }) });
+const desktopOwner = (ctx: CapabilityContext) => ctx.caller === "desktop" && (ctx.subject ?? ctx.caller) === "desktop";
 const known = () => errors.notFound("资料不存在或不可访问");
 const unavailable = () => new HuhuError("NOT_FOUND", "找不到指定的来源修订", { details: { reason: "REVISION_UNAVAILABLE" } });
 
@@ -433,7 +434,7 @@ export class KnowledgeRecall {
   }
 
   private visibleMemory(ctx: CapabilityContext, row: MemoryRecord, purpose: Purpose = "recall") {
-    return (row.status === "active" || row.status === "superseded" || (row.status === "candidate" && ctx.caller === "desktop")) && this.permitted(ctx, row.scope, purpose) && ctx.currentKnowledge?.().allowPath(row.path, purpose) !== false;
+    return (row.status === "active" || row.status === "superseded" || (row.status === "candidate" && desktopOwner(ctx))) && this.permitted(ctx, row.scope, purpose) && ctx.currentKnowledge?.().allowPath(row.path, purpose) !== false;
   }
 
   private eligibleMemory(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, purpose: Purpose = "recall") {
@@ -480,6 +481,7 @@ export class KnowledgeRecall {
         if (collectionId && current.status === "active" && this.eligibleMemory(ctx, view, current) &&
             (ctx.caller === "desktop" || this.memoryItem(ctx, view, current).evidenceStatus !== "partial")) collections.add(id);
         if (input.reviewOnly ? current.status !== "candidate" : current.status === "candidate") continue;
+        if (!input.reviewOnly && !knownAt && !validAt && current.status !== "active") continue;
         const row = input.reviewOnly ? current : this.memory.select(view, current, at, knownAt ?? now);
         if (!row) {
           if (knownAt || validAt) historyGap = true;
@@ -488,7 +490,7 @@ export class KnowledgeRecall {
         if (!this.memory.historicalAllowed(ctx, view, current, row) || !this.visibleMemory(ctx, row) ||
             !safeKnowledgeText(row.statement) || (row.condition && !safeKnowledgeText(row.condition))) continue;
         if (!input.reviewOnly && (row.status === "candidate" || (!knownAt && !validAt && row.status !== "active"))) continue;
-        if (requested === "auto" && row.disputed) continue;
+        if (requested === "auto" && (row.disputed || row.replaces)) continue;
         collections.add(id);
         let sourcePassages: KnowledgeCapabilityOutput<"knowledge.search">["hits"][number]["sourcePassages"];
         if (original && sourcePath) {
@@ -605,7 +607,7 @@ export class KnowledgeRecall {
     const { view: requested, query, limit } = input;
     const { cursor, budget: _requestedBudget, ...parameters } = input;
     const deadline = performance.now() + Math.min(3000, input.budget?.maxMs ?? 3000);
-    if (input.reviewOnly && ctx.caller !== "desktop") throw known();
+    if (input.reviewOnly && !desktopOwner(ctx)) throw known();
     const enumerate = query === "*";
     const rank = async () => {
       const authority = this.version(view, ctx);
@@ -620,8 +622,21 @@ export class KnowledgeRecall {
       ctx.signal.throwIfAborted();
       ctx.assertCapabilityCurrent?.();
       if (this.version(this.catalog.writer.snapshot(), ctx) !== authority) return;
-      if (input.collectionId && input.collectionId !== "vault" && !selection.partial &&
-          !wiki?.collections.has(input.collectionId) && !selection.collections.has(input.collectionId)) throw known();
+      const id = input.collectionId;
+      if (id && id !== "vault" && !selection.partial && !wiki?.collections.has(id) && !selection.collections.has(id)) {
+        // Only distinguish an unsupported view after proving that the collection is visible.
+        if (requested === "memory" && this.wiki.collections(scoped, view, input.scope).some((group) => group.collectionId === id)) {
+          throw errors.invalidInput("集合与视图不匹配");
+        }
+        if (requested === "wiki") {
+          for (const row of this.memory.iterate(view)) {
+            if (row.status === "active" && this.wiki.store.collectionId(row.scope) === id && scopeMatches(row.scope, input.scope) &&
+                isKnown(row, instant) && isValid(row, instant) && this.eligibleMemory(scoped, view, row) &&
+                (desktopOwner(ctx) || this.memoryItem(scoped, view, row).evidenceStatus !== "partial")) throw errors.invalidInput("集合与视图不匹配");
+          }
+        }
+        throw known();
+      }
       const ranked = rankKnowledge(selection.documents, query, enumerate, deadline, requested === "auto");
       // Every authorized document contributes to BM25, including off-page and deduplicated rows.
       const gate = ctx.currentKnowledge?.();
@@ -777,7 +792,7 @@ export class KnowledgeRecall {
       const item = this.memoryItem(scoped, view, row);
       if (item.evidenceStatus === "partial") continue;
       visible.push(item.ref);
-      if (!row.core || !row.confirmed) continue;
+      if (!row.core || (!row.confirmed && item.rootEvidenceIds.length < 2)) continue;
       core.set(row.id, item);
       const group = this.wiki.store.collectionId(row.scope);
       const pages = groups.get(group) ?? [];
@@ -788,10 +803,16 @@ export class KnowledgeRecall {
     for (const build of this.wiki.store.builds(view)) {
       if (!scopeMatches(build.scope, request.scope) || !this.permitted(scoped, build.scope, request.purpose)) continue;
       const gate = scoped.currentKnowledge?.();
+      let included = false;
       for (const id of build.pageIds) {
         const page = this.wiki.store.page(view, id);
         if (!page || page.override || gate?.allowPath(page.path, request.purpose) === false) continue;
+        included = true;
         visible.push(page.id + ":" + page.revision + ":" + page.facts.filter((fact) => isValid(fact, instant)).map(({ id }) => id).join(","));
+      }
+      if (included) {
+        const freshness = this.wiki.freshness(view, build);
+        visible.push([build.collection.collectionId, freshness.state, freshness.reason].join(":"));
       }
     }
     const pages = [...groups.values()].flatMap((group) => navigationProjection(group).included).sort(navigationPriority);

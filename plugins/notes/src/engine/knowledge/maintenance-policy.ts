@@ -144,7 +144,7 @@ export function coreWrites(
       changes.push({ kind: pinned ? "promoted" : "demoted", ref: memoryRef(row), reason: pinned ? "verified-and-reused" : "inactive-expired-or-unused" });
     }
     const pages = [...core.values()].flatMap((row) => {
-      if (row.status !== "active" || row.disputed || !row.confirmed || !safeKnowledgeText(row.statement) ||
+      if (row.status !== "active" || row.disputed || (!row.confirmed && (evidence.get(row.id)?.size ?? 0) < 2) || !safeKnowledgeText(row.statement) ||
           (row.validFrom && row.validFrom > nowIso) || (row.validTo && row.validTo <= nowIso) ||
           physicalVersion(view, files, row.path) === undefined || (row.sourceRefs.length && !evidence.has(row.id))) return [];
       return [memoryNavigation({ ...row, core: true }, memoryUse(view, row, now).recentSessions)];

@@ -271,6 +271,7 @@ test("auto ranks a stable memory collection with its first Wiki and preserves th
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-joint-recall-"));
   const f = await fixture(dir.path);
   try {
+    expect(await f.call<Search>("knowledge.search", { query: "铜湾" })).toMatchObject({ hits: [], coverage: { state: "partial", reason: "no_manifest" } });
     const describe = async () => (await f.call<KnowledgeCapabilityOutput<"knowledge.describe">>("knowledge.describe")).collections.find(({ views }) => views.includes("memory"))!;
     const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "铜湾交通采用轻轨。", type: "decision", scope: {} });
     const { collectionId } = await describe();
@@ -291,7 +292,10 @@ test("auto ranks a stable memory collection with its first Wiki and preserves th
       { ref: memory.ref, relevance: { rank: 2 } },
     ]);
     expect(await f.invoke("knowledge.search", { ...input, query: "交通", cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    const snapshot = await f.call<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get");
+    expect(await f.call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: true });
     f.write("新增.md", "新增的资料。\n");
+    expect(await f.call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false });
     expect(await f.call<Search>("knowledge.search", { ...input, freshness: "allow_stale" })).toMatchObject({
       route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: memory.ref }], freshness: { state: "stale" }, coverage: { state: "partial" },
     });
