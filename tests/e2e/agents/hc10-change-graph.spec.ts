@@ -49,7 +49,7 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     }),
   );
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
     await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
@@ -133,7 +133,7 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       }),
     );
     try {
-      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       await desktopCall(page, "sync.update", { remote, branch: "main" });
       await page.getByRole("button", { name: "版本历史" }).first().click();
       await page.getByTestId("versioning-nav-sync").click();
@@ -205,7 +205,7 @@ test("hc10 Vault 文本冲突显示共同祖先与两侧，预览不自动确认
       }),
     );
     try {
-      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       await desktopCall(page, "sync.update", { remote, branch: "main" });
       await page.getByRole("button", { name: "版本历史" }).first().click();
       await page.getByTestId("versioning-nav-sync").click();

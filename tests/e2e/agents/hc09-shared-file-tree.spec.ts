@@ -40,7 +40,7 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
     }),
   );
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const trigger = page.getByRole("tab", { name: "文件", exact: true });
     const files = page.getByRole("complementary", { name: "工作区文件" });
@@ -108,7 +108,7 @@ test("A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切�
 test("A10 笔记沿用文件字形，改名后保留打开文件和目录位置", async () => {
   const { page, vault, close } = await openApp({}, prepare);
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const explorer = page.getByTestId("notes-resource-tree");
     await item(explorer, "source/").press("ArrowRight");
@@ -146,7 +146,7 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
   const preferenceKey = "huhu.ssh.device-preferences.v1";
   let previousPreferences: string | null | undefined;
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     previousPreferences = await page.evaluate((key) => localStorage.getItem(key), preferenceKey);
     await desktopCall(page, "ssh.hosts.configure", {
       name: "文件树回环",

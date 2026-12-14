@@ -67,7 +67,8 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     await expect(terminal).toHaveAttribute("data-state", "open");
     const original = await terminal.elementHandle();
     const sessionId = await pane.getAttribute("data-session-id");
-    await typeCommand(page, "printf '\\033[31m%s%s\\033[0m\\n' UX11_DESKTOP_ OUTPUT");
+    if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+    await typeCommand(page, process.platform === "win32" ? "'{0}[31mUX11_DESKTOP_{1}{0}[0m' -f [char]27,'OUTPUT'" : "printf '\\033[31m%s%s\\033[0m\\n' UX11_DESKTOP_ OUTPUT");
     await expect(terminal.locator(".xterm-rows")).toContainText("UX11_DESKTOP_OUTPUT");
     const tools = page.getByRole("tablist", { name: "工作空间工具", exact: true });
     const files = tools.getByRole("tab", { name: "文件", exact: true });
@@ -91,7 +92,7 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
       await expect(terminal.locator(".xterm-rows")).toContainText("UX11_DESKTOP_OUTPUT");
       expect(await terminal.evaluate((node, before) => node === before, original!)).toBe(true);
     }
-    await typeCommand(page, "printf '%s%s\\n' UX11_AFTER_ THEME");
+    await typeCommand(page, process.platform === "win32" ? "'UX11_AFTER_' + 'THEME'" : "printf '%s%s\\n' UX11_AFTER_ THEME");
     await expect(terminal.locator(".xterm-rows")).toContainText("UX11_AFTER_THEME");
   } finally {
     await close();

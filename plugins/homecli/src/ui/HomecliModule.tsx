@@ -439,7 +439,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     measure();
     return () => observer.disconnect();
   }, []);
-  const directoryKey = JSON.stringify([engine.vaultId, engine.connectionGeneration, hosts.data?.core?.id, remote ? "target" : "local", toolSpace?.machineId, toolSpace?.id, toolSpace?.revision, checkoutRoot ?? toolSpace?.root]);
+  const directoryScope = [engine.vaultId, engine.connectionGeneration, remote ? "target" : "local", toolSpace?.machineId, toolSpace?.id, toolSpace?.revision, checkoutRoot ?? toolSpace?.root];
+  const directoryKey = JSON.stringify([...directoryScope, hosts.data?.core?.id]);
+  // 本机记录来自目录。Core 信息晚到时重新核对来源，仍从同一目录恢复浏览位置。
+  const localHistoryKey = JSON.stringify(directoryScope);
   const [graphScope, setGraphScope] = useState<{ key: string; review: boolean; trigger: HTMLButtonElement }>();
   const graphReturn = useRef<typeof graphScope>(undefined);
   const graphKey = JSON.stringify([directoryKey, toolKey]);
@@ -2213,7 +2216,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           desktop={desktop}
           memory={historyMemory.current}
           paneKey={toolKey}
-          directoryKey={directoryKey}
+          directoryKey={localHistoryKey}
           onNew={openHeadingLaunch}
           writable={Boolean(view?.writable)}
           canLaunch={editable}

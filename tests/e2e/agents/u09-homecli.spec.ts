@@ -8,6 +8,7 @@ import { chromium, expect, test, type Browser, type Locator } from "@playwright/
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { expectHomecliCoreConnected } from "../helpers/homecli-tools.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall } from "../ssh/workbench.js";
 
@@ -178,6 +179,7 @@ test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变�
     const pane = (id: string) => page.locator(`[data-testid="workspace-pane"][data-session-id="${id}"]`);
     const right = pane(review.sessionId);
     await expect(right.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+    if (process.platform === "win32") await expect(right.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await right.locator(".xterm-helper-textarea").focus();
     await page.keyboard.insertText("draft-u09-linked");
     await expect(right.locator(".xterm-rows")).toContainText("draft-u09-linked");
@@ -257,7 +259,10 @@ test("U09 整机范围隔离工作树查询失败的次级项目，刷新后按�
       await route.continue();
     });
     const panel = page.getByTestId("homecli-history");
-    await panel.getByRole("tab", { name: "整台机器" }).click();
+    await expect(panel.getByRole("status").filter({ hasText: "当前范围没有匹配的会话" })).toBeVisible();
+    const machine = panel.getByRole("tab", { name: "整台机器" });
+    await machine.click();
+    await expect(machine).toHaveAttribute("aria-selected", "true");
     await expect(panel.getByRole("alert")).toContainText(/次级项目.*工作树无法核对/);
     await expect(panel.getByTestId("history-item")).toHaveCount(0);
     deny = false;
@@ -283,7 +288,7 @@ test("U09 Web 390 同向嵌套逐层调节并保留终端输入", async () => {
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "zh-CN", hasTouch: true });
     await connectWebWorkbench(page, link);
-    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
+    await openModuleFromDrawer(page, "HomeCLI");
     await expectHomecliCoreConnected(page);
     const panes = page.getByTestId("workspace-pane");
     async function launch(button: Locator, count: number) {
@@ -295,8 +300,10 @@ test("U09 Web 390 同向嵌套逐层调节并保留终端输入", async () => {
     await launch(page.getByRole("button", { name: "新建会话", exact: true }), 1);
     const first = panes.first().getByTestId("terminal-view");
     const original = await first.elementHandle();
+    if (process.platform === "win32") await expect(first.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await first.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("echo U09-KEPT");
+    await expect(first.locator(".xterm-rows")).toContainText("echo U09-KEPT");
     await launch(panes.last().getByTestId("workspace-split-right"), 2);
     await launch(panes.last().getByTestId("workspace-split-right"), 3);
     const dividers = page.getByRole("separator", { name: "左右分栏宽度" });

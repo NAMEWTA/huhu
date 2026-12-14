@@ -1,7 +1,7 @@
 import { Button, controlMotion, CopyFeedbackButton, IconButton } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 import { ArrowLeft, Pin, PinOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { agentById } from "../../shared/catalog.js";
 import { verifyLocal, readTranscript, type HistoryAction, type Row, type Transcript } from "./catalog.js";
 
@@ -48,6 +48,9 @@ export function HistoryDetail({
   const messages = preview?.messages ?? [];
   const first = messages.findIndex(({ role }) => role === "user");
   const { local } = row;
+  const resumeReason = useId();
+  const separateForkReason = useId();
+  const forkReason = local?.forkBlocked === local?.resumeBlocked ? resumeReason : separateForkReason;
   const agent = agentById(row.provider);
   const resume = agent?.interactive.resume;
   const command = agent && resume && /^[a-z0-9][a-z0-9._-]{0,127}$/iu.test(row.nativeSessionId) ? [agent.launch.command, ...resume.argv.map((arg) => arg.replace("{id}", row.nativeSessionId))].join(" ") : undefined;
@@ -126,19 +129,19 @@ export function HistoryDetail({
           </Button>
         ) : (
           <>
-            <Button variant="primary" data-testid="history-resume" disabled={disabled || local?.canResume === false} onClick={() => launch("resume")}>
+            <Button variant="primary" data-testid="history-resume" aria-describedby={local?.resumeBlocked ? resumeReason : undefined} disabled={disabled || local?.canResume === false} onClick={() => launch("resume")}>
               在原目录恢复
             </Button>
             {row.provider !== "agy" && (
-              <Button data-testid="history-fork" disabled={disabled || local?.canFork === false} onClick={() => launch("fork")}>
+              <Button data-testid="history-fork" aria-describedby={local?.forkBlocked ? forkReason : undefined} disabled={disabled || local?.canFork === false} onClick={() => launch("fork")}>
                 分支为新会话
               </Button>
             )}
           </>
         )}
       </div>
-      {local?.resumeBlocked && <small>{local.resumeBlocked}</small>}
-      {local?.forkBlocked && row.provider !== "agy" && local.forkBlocked !== local.resumeBlocked && <small>{local.forkBlocked}</small>}
+      {local?.resumeBlocked && <small id={resumeReason}>{local.resumeBlocked}</small>}
+      {local?.forkBlocked && row.provider !== "agy" && local.forkBlocked !== local.resumeBlocked && <small id={forkReason}>{local.forkBlocked}</small>}
     </div>
   );
 }

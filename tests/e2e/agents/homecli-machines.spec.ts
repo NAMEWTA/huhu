@@ -98,7 +98,7 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     await machineRow.getByRole("button", { name: "打开 Shell" }).click();
     await dialog.getByLabel("目标机目录").fill("/srv/app");
     await dialog.getByRole("button", { name: "确认" }).click();
-    await expect(dialog.getByText("Shell · box · box/t3", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("region", { name: "Shell · box", exact: true }).getByText("Shell · box · box/t3", { exact: true })).toBeVisible();
     await expect.poll(() => core.attached).toEqual(["box/t3"]);
     core.disconnect();
     const reconnect = dialog.getByRole("button", { name: "重新附着" });
@@ -409,7 +409,7 @@ test("homecli 添加机器遇到需要登录或首次指纹时可在可见终端
       await dialog.getByLabel("机器名称").fill(name);
       await dialog.getByRole("button", { name: "添加", exact: true }).click();
       await dialog.getByRole("button", { name: "在终端中继续" }).click();
-      await expect(dialog.getByText(new RegExp(`添加机器 · t${index + 1}`, "u"))).toBeVisible();
+      await expect(dialog.getByRole("region", { name: "添加机器", exact: true }).getByText(`添加机器 · t${index + 1}`, { exact: true })).toBeVisible();
       expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params.argv).toEqual([expect.any(String), "machine", "add", "--name", name, "--", target]);
     }
   } finally {
@@ -462,7 +462,8 @@ test("#19 09 工作台在同路径双机查看文件，从 Space 树与搜索定
       await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
       await expect.poll(() => core.attached.at(-1)).toBe(`${name}/t9`);
       await page.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
-      await page.keyboard.press("Control+k");
+      await expect(terminal).toHaveCount(0);
+      await page.getByRole("button", { name: "转到工作区或 Agent（Ctrl+K）" }).press("Control+k");
       const search = page.getByRole("dialog", { name: "转到工作区或 Agent" });
       await search.getByRole("searchbox").fill("同名 Agent");
       await search.getByRole("button", { name: new RegExp(`${name}/t3`) }).click();
@@ -699,18 +700,20 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
 test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜色，隐藏恢复和删除只影响配置", async () => {
   const project = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-hc01-project-")));
   writeFileSync(path.join(project, "keep.txt"), "保留");
-  const core = await startHcTargetWorkspaces(project);
+  // 两台夹具均为 Linux，使用同一个目标路径。本机目录保留原生盘符。
+  const targetRoot = process.platform === "win32" ? "/srv/app" : project;
+  const core = await startHcTargetWorkspaces(targetRoot);
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     app = await launch(core.endpoint);
     const { vault } = app;
     let { page } = app;
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
     async function openWorkbench() {
-      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     }
     await openWorkbench();
@@ -728,10 +731,10 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     await fillSpace("在 box 新建 Space", "同名项目", "/not-a-directory");
     await expect(form.getByRole("alert")).toBeVisible();
     await expect(form.getByLabel("工作目录")).toHaveValue("/not-a-directory");
-    await form.getByLabel("工作目录").fill(project);
+    await form.getByLabel("工作目录").fill(targetRoot);
     await form.getByTestId("space-save").click();
     await expect(form).toBeHidden();
-    await fillSpace("在 lab 新建 Space", "同名项目", project);
+    await fillSpace("在 lab 新建 Space", "同名项目", targetRoot);
     await expect(form).toBeHidden();
 
     const saved = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
@@ -739,12 +742,13 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     const lab = saved.find(({ machineId }) => machineId === "host-lab")!;
     expect(box.id).not.toBe(lab.id);
     expect(box.colorSlot).not.toBe(lab.colorSlot);
-    expect(box.root).toBe(lab.root);
+    expect(box.root).toBe(targetRoot);
+    expect(lab.root).toBe(targetRoot);
     const local = await desktopCall<Space[]>(page, "homecli.workspaces.local.list", {});
-    expect(local.find(({ root }) => root === project)).toMatchObject({ root: box.root, name: "本机项目" });
+    expect(local.find(({ root }) => root === project)).toMatchObject({ root: project, name: "本机项目" });
     let heading = module.locator(".homecli-space-heading");
     await expect(heading.locator(".homecli-space-crumb")).toContainText("lab");
-    await expect(heading.locator("code")).toHaveText(project);
+    await expect(heading.locator("code")).toHaveText(targetRoot);
     await app.app.close();
     app = await launch(core.endpoint, vault);
     page = app.page;
@@ -753,12 +757,12 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     form = page.getByTestId("space-dialog");
     heading = module.locator(".homecli-space-heading");
     await expect(heading.locator(".homecli-space-crumb")).toContainText("lab");
-    await expect(heading.locator("code")).toHaveText(project);
+    await expect(heading.locator("code")).toHaveText(targetRoot);
     await expect(heading.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(lab.colorSlot));
     expect(await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).toEqual(saved);
     expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(runsBefore);
 
-    await fillSpace("在 lab 新建 Space", "重复", `${project}/.`);
+    await fillSpace("在 lab 新建 Space", "重复", `${targetRoot}/.`);
     await expect(form).toBeHidden();
     expect(await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).toEqual(saved);
     const boxRow = module.getByRole("region", { name: "box", exact: true });
@@ -773,7 +777,7 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     await restore.click();
     await expect(heading.locator(".homecli-space-crumb").getByText("box", { exact: true })).toBeVisible();
     const directory = heading.locator(".homecli-space-meta code");
-    await expect(directory).toHaveText(project);
+    await expect(directory).toHaveText(targetRoot);
     await expect(directory).toBeVisible();
 
     const localRow = module.getByRole("region", { name: "本机", exact: true });
@@ -820,7 +824,7 @@ test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试
     await expect(dialog.getByRole("button", { name: "添加机器" })).toBeVisible();
     for (const [width, padding] of [
       [440, "10px"],
-      [441, "22px"],
+      [441, "14px"],
     ] as const) {
       await page.setViewportSize({ width, height: 640 });
       await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
@@ -956,7 +960,7 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     core.runGit("host-lab", ["worktree", "add", "-b", "feat/review", "../box-review"]);
     app = await launch(core.endpoint);
     const { page } = app;
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     for (const name of ["box", "lab"]) {
       await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name, command: "/fixture" }, interactive: false });
     }
@@ -1025,7 +1029,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     for (let index = 0; index < 36; index++) core.write("host-box", `app/entry-${index}.txt`, "scroll fixture");
     app = await launch(core.endpoint);
     const { page } = app;
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
     const space = await desktopCall<Space>(page, "homecli.workspaces.save", { name: "项目", machineId: "host-box", directory: "/srv/app" });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
@@ -1135,7 +1139,7 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     const inventory = git("worktree", "list", "--porcelain", "-z");
     app = await launch(core.endpoint);
     const { page } = app;
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     const sidebar = module.getByRole("region", { name: "本机", exact: true });

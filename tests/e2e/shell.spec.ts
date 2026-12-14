@@ -26,6 +26,16 @@ const root = path.resolve(import.meta.dirname, "../../apps/desktop");
 
 const HERDR = process.env["HUHU_HOMECLI_HC_BIN"] ?? "";
 
+async function startShellProof(page: Page, marker: string) {
+  const windows = process.platform === "win32";
+  if (windows) await expect(page.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
+  const assignment = windows ? "$HUHU_REATTACH_PROOF = 6 * 7" : "export HUHU_REATTACH_PROOF=$((6*7))";
+  await page.locator(".xterm-helper-textarea").focus();
+  await page.keyboard.type(`${assignment}; echo "${marker}-$HUHU_REATTACH_PROOF"`);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".xterm-rows")).toContainText(`${marker}-42`, { timeout: 10_000 });
+}
+
 async function launch(vault: string, extraEnv: Record<string, string> = {}, appRoot = root): Promise<ElectronApplication> {
   clearProfileZoom();
   return electron.launch({ args: [appRoot, "--no-sandbox", USER_DATA_ARG], env: { ...testEnv(), HUHU_VAULT: vault, ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}), ...extraEnv } });
@@ -617,10 +627,7 @@ test("ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，�
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await expectHomecliCoreConnected(page);
-    await page.locator(".xterm-helper-textarea").focus();
-    await page.keyboard.type("export HUHU_REATTACH_PROOF=$((6*7)); echo BEFORE-QUIT-$HUHU_REATTACH_PROOF");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".xterm-rows")).toContainText("BEFORE-QUIT-42", { timeout: 10_000 });
+    await startShellProof(page, "BEFORE-QUIT");
     await app.close();
     app = await launch(vault);
     page = await app.firstWindow();
@@ -1370,10 +1377,7 @@ test("ACC-AG-04 homecli：在 Space 里启动 shell，经 xterm 输入并看到�
     await page.getByTestId("launch-shell").click();
     await expect(page.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     await expectHomecliCoreConnected(page);
-    await page.locator(".xterm-helper-textarea").focus();
-    await page.keyboard.type("export HUHU_REATTACH_PROOF=$((6*7)); echo E2E-TERM-$HUHU_REATTACH_PROOF");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".xterm-rows")).toContainText("E2E-TERM-42", { timeout: 10_000 });
+    await startShellProof(page, "E2E-TERM");
     // 切走再回到工作区后，从原 shell 读出第一次输入写入的值。
     await page.getByRole("button", { name: "工作台", exact: true }).first().click();
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
@@ -1491,12 +1495,16 @@ test("homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史�
     await expect(page.getByTestId("history-item")).toHaveCount(2, { timeout: 10_000 });
     await expect(page.getByTestId("history-title").filter({ hasText: "梳理发布清单" })).toBeVisible();
     await expect(page.getByTestId("history-title").filter({ hasText: "修复登录页" })).toBeVisible();
-    for (const row of await page.getByTestId("history-item").all()) {
-      await row.getByTestId("history-view").click();
+    for (const title of ["梳理发布清单", "修复登录页"]) {
+      const view = page.getByRole("button", { name: `查看记录 ${title}`, exact: true });
+      await view.click();
       const preview = page.getByTestId("history-transcript");
       const resume = preview.getByTestId("history-resume");
       await expect(resume).toBeDisabled();
       await expect(resume).toHaveAccessibleDescription(/没有有效的原生会话 UUID，仅可预览/);
+      await expect(preview.getByTestId("transcript-message")).toContainText(title);
+      await preview.getByRole("button", { name: "返回历史" }).click();
+      await expect(view).toBeFocused();
     }
     // 恢复入口只对白名单里的会话开放：未知 id 被后端拒绝
     const err = await page.evaluate(async () => {
@@ -1548,17 +1556,28 @@ test("homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预�
   async function checkHistory(page: Page) {
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await openAgentHistory(page);
-    await expect(page.getByRole("status").filter({ hasText: "共 52 条记录，显示第 1–50 条" })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId("history-item")).toHaveCount(50);
-    await page.getByRole("group", { name: "历史分页" }).getByRole("button", { name: "下一页" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "共 52 条记录，显示第 51–52 条" })).toBeVisible();
+    const history = page.getByTestId("homecli-history");
+    const more = history.getByRole("button", { name: "加载更多" });
+    const rows = history.getByTestId("history-title");
+    for (const count of [12, 24, 36, 48]) {
+      await expect(rows).toHaveCount(count, { timeout: 20_000 });
+      await expect(history.getByRole("status").filter({ hasText: `已显示 ${count} 条，可继续加载` })).toBeVisible();
+      await expect(rows.filter({ hasText: "原有记录" })).toHaveCount(0);
+      await more.click();
+    }
+    await expect(rows).toHaveCount(52);
+    await expect(more).toHaveCount(0);
+    await expect(history.getByRole("status").filter({ hasText: /^已显示 52 条$/ })).toBeVisible();
+    expect(new Set((await rows.allTextContents()).slice(0, 50))).toEqual(new Set(Array.from({ length: 50 }, (_, i) => `较新记录 ${i}`)));
     for (const title of ["Codex 原有记录", "Pi 原有记录"]) {
       const toggle = page.getByRole("button", { name: `查看记录 ${title}`, exact: true });
       await toggle.click();
       const dialog = page.getByTestId("history-transcript");
       await expect(dialog.getByTestId("transcript-message")).toContainText(title);
-      await toggle.click();
+      await dialog.getByRole("button", { name: "返回历史" }).click();
       await expect(dialog).toBeHidden();
+      await expect(toggle).toBeFocused();
+      await expect(rows).toHaveCount(52);
     }
   }
   try {
@@ -2512,8 +2531,14 @@ test("版本与同步：文件历史查看/恢复；Git 页初始化、暂存、
     await expect(page.getByTestId("git-staged")).toHaveCount(1);
     await page.getByLabel("提交说明").fill("第一次提交");
     await page.getByRole("button", { name: "提交", exact: true }).click();
+    const commit = page.getByRole("dialog", { name: "确认提交", exact: true });
+    await expect(commit).toContainText("第一次提交");
+    await expect(commit.getByRole("listitem")).toHaveText(["历史笔记.md"]);
+    await commit.getByRole("button", { name: "确认提交", exact: true }).click();
+    await expect(commit).toBeHidden();
+    await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "提交历史", exact: true }).click();
-    await expect(page.getByTestId("git-commit").filter({ hasText: "第一次提交" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("table", { name: "Git 提交历史" }).getByRole("button", { name: "第一次提交", exact: true })).toBeVisible({ timeout: 10_000 });
   } finally {
     await app.close();
     rmTree(vault);
@@ -2658,6 +2683,7 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
 
     const output = async (pane: ReturnType<Page["locator"]>, expression: string, expected: string) => {
       await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+      if (process.platform === "win32") await expect(pane.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
       await pane.locator(".xterm-helper-textarea").focus();
       await page.keyboard.type(expression);
       await page.keyboard.press("Enter");
@@ -2692,12 +2718,21 @@ test("homecli 递归分栏在两个 Space 隔离，终端身份、比例和收�
     await expect(panes).toHaveCount(6);
     expect(await panes.evaluateAll((elements) => elements.map((element) => element.getAttribute("data-pane-id")))).toEqual(idsBefore);
 
-    const closeReceipt = page.waitForResponse((response) => {
-      const request = response.request();
-      return response.url().endsWith("/api/v1/call") && request.method() === "POST" && request.postDataJSON()?.capability === "homecli.layout.local.close";
-    });
-    await first.getByTestId("workspace-pane-close").click();
-    expect(await (await closeReceipt).json()).toMatchObject({ ok: true });
+    await expect(first.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
+    await first.locator(".xterm-helper-textarea").focus();
+    await expect(first).toHaveAttribute("data-active", "true");
+    const closePane = first.getByTestId("workspace-pane-close");
+    await expect(closePane).toBeEnabled();
+    const [closeReceipt] = await Promise.all([
+      page.waitForResponse((response) => {
+        const request = response.request();
+        if (new URL(response.url()).pathname !== "/api/v1/call" || request.method() !== "POST") return false;
+        const body = request.postDataJSON();
+        return body?.capability === "homecli.layout.local.close" && body.input?.selection?.leaf === firstId;
+      }),
+      closePane.click(),
+    ]);
+    expect(await closeReceipt.json()).toMatchObject({ ok: true });
     await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
     await expect(panes).toHaveCount(5);
     await expect(page.getByTestId("workspace-tab")).toHaveCount(1);
@@ -3973,10 +4008,17 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(mcpToggle).toBeChecked();
     await expect.poll(() => call(page, "host.status", {})).toMatchObject({ mcpEnabled: true });
     // 测试台：真实调用（桌面身份）；参数不是合法 JSON 时不能调用
-    await page.getByLabel("测试台", { exact: true }).fill("vault.info");
-    await page.getByLabel("调用参数 JSON").fill("{坏的");
+    await expect(page.getByRole("dialog", { name: "启动 MCP 服务？" })).toHaveCount(0);
+    await capabilityInput.fill("vault.info");
+    await expect(capabilityInput).toHaveValue("vault.info");
+    const args = tester.getByRole("textbox", { name: "调用参数 JSON" });
+    await args.click();
+    await expect(args).toBeFocused();
+    await args.fill("{坏的");
+    await expect(args).toHaveValue("{坏的");
+    await expect(tester.getByText("不是合法的 JSON", { exact: true })).toBeVisible();
     await expect(page.getByTestId("bench-invoke")).toBeDisabled();
-    await page.getByLabel("调用参数 JSON").fill("{}");
+    await args.fill("{}");
     await page.getByTestId("bench-invoke").click();
     await expect(page.getByTestId("bench-result")).toHaveAttribute("data-ok", "true");
     await expect(page.getByTestId("bench-result")).toContainText("name");
