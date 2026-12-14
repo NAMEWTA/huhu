@@ -242,6 +242,13 @@
   }
   /* During an open detail's split → stack handoff, ResizeObserver receives the new
      width after layout. Give both layers their destination boxes on that first pass. */
+  /* When the viewport itself is narrow, the list will be covered even before
+     the pane's container query runs. Keep the focused row for focus handoff. */
+  @media (width < 820px) {
+    .inbox-reading-pane:not([data-moving], [data-dragging], [data-settling]) > .hu-master-detail-master:not(:focus-within) {
+      content-visibility: hidden;
+    }
+  }
   @container inbox-pane (inline-size < 820px) {
     .inbox-reading-pane[data-layout="split"] > :is(.hu-master-detail-master, .hu-master-detail-detail) {
       position: absolute;

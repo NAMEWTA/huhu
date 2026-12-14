@@ -141,7 +141,9 @@ export function DataTable<T>({
     estimateSize: () => rowHeight,
     paddingStart: HEADER_HEIGHT,
     scrollPaddingStart: HEADER_HEIGHT,
-    overscan: 12,
+    // Keep adjacent rows available to keyboard users. The focused row is
+    // retained separately, even when a dialog restores focus after scrolling.
+    overscan: 2,
     rangeExtractor: visibleIndexes,
   });
   useLayoutEffect(() => {
