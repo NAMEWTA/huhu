@@ -20,6 +20,7 @@ import { safeKnowledgeText, scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
 import { markdownHeadings, readMarkdownSection } from "../knowledge/read-section.js";
+import type { LexicalFields } from "../knowledge/lexical.js";
 import type { SearchDocument } from "../knowledge/search.js";
 import { generatedBlocks, type WikiPages } from "../../shared/wiki.js";
 import { deniesFragment, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
@@ -80,9 +81,9 @@ export class WikiReader {
     return { id, build, page: page || undefined };
   }
 
-  private visiblePages(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication) {
+  private visiblePages(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication, lexical?: LexicalFields) {
     return build.pageIds.flatMap((id) => {
-      const page = this.store.page(view, id);
+      const page = this.store.page(view, id, lexical);
       return page && this.visible(ctx, view, page, build) ? [page] : [];
     });
   }
@@ -215,7 +216,7 @@ export class WikiReader {
     return row;
   }
 
-  search(ctx: CapabilityContext, view: KnowledgeSnapshot, input: KnowledgeCapabilityInput<"knowledge.search">, deadline: number, now: string) {
+  search(ctx: CapabilityContext, view: KnowledgeSnapshot, input: KnowledgeCapabilityInput<"knowledge.search">, deadline: number, now: string, lexical?: LexicalFields) {
     const documents: SearchDocument[] = [];
     let freshness: Freshness = missing;
     let coverage = unknownCoverage();
@@ -232,7 +233,7 @@ export class WikiReader {
       if ((collectionId && collectionId !== build.collection.collectionId) || !scopeMatches(build.scope, input.scope) || !this.visibleScope(ctx, build.scope)) continue;
       // Filter before ranking. A missing or restricted sibling cannot suppress
       // an independent page or expose collection-wide coverage details.
-      const pages = this.visiblePages(ctx, view, build);
+      const pages = this.visiblePages(ctx, view, build, lexical);
       if (!pages.length && ctx.caller !== "desktop") continue;
       const complete = pages.length === build.pageIds.length;
       collections.add(build.collection.collectionId);
@@ -258,14 +259,17 @@ export class WikiReader {
           page = row;
         }
         const effective = input.validAt ?? input.knownAt ?? now;
+        if (!input.validAt && !input.knownAt) for (const fact of page.facts) lexical?.boundary(fact, now);
         const selected = page.facts.filter((fact) =>
           validAt(fact, effective) && (input.view !== "auto" || (fact.check !== "disputed" && !fact.evidence.some((edge) => edge.relation === "contradicts"))),
         );
-        const fields = documentFields(page.retained);
+        const fields = lexical ? lexical.read(page.id, page.renderedHash, page.retained) : documentFields(page.retained);
         const blocks = generatedBlocks(page.retained);
         const authored = blocks ? blocks.before + "\n" + blocks.after : "";
         const filtered = selected.length !== page.facts.length;
-        if (filtered && !selected.length && !matches(authored)) continue;
+        // Authored text remains in the visible corpus independently of the
+        // query. A title alone must not surface a fully excluded set of facts.
+        if (filtered && !selected.length && !authored.trim()) continue;
         const body = filtered ? [authored, ...selected.map(({ statement }) => statement)].join("\n") : fields.body;
         if (!safeKnowledgeText(page.retained) || !safeKnowledgeText(page.path)) continue;
         const matching = input.query === "*" ? selected : matches(authored) ? [] : selected.filter(({ statement }) => matches(statement));
@@ -274,6 +278,7 @@ export class WikiReader {
         documents.push({
           item: complete ? item : { ...item, coverage: { state: "partial", reason: "pending_sources", gaps: [] } },
           body,
+          excludeHit: filtered && !selected.length && !matches(authored),
           aliases: fields.aliases,
           links: filtered ? [] : fields.links,
           tags: [page.category, ...fields.aliases, ...fields.tags].join(" "),

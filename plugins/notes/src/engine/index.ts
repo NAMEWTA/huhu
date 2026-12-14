@@ -554,6 +554,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     forgetter,
     (rel) => svc.ensureId(rel),
   );
+  recall.watch(lifetime.signal);
   registerKnowledgeRead(api, recall, forgetter);
   registerKnowledgeSkills(api, new KnowledgeSkills(api, knowledge, recall.memory, (view, content, refs) => knowledgeIsolated(view) || deniesAdmission(view, content, refs), now));
 
@@ -568,6 +569,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       knowledge.reconcileFailed = true;
     });
   api.events.subscribe((event) => {
+    if (event.type === "knowledge.policyChanged") recall.invalidateForgotten();
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
     }

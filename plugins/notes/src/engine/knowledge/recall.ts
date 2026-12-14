@@ -31,6 +31,7 @@ import { configAt, fragmentRef, retainedFragment } from "./ingestion-store.js";
 import { vaultPurposeRules, withinVaultPurposePath } from "./vault-purpose.js";
 import { hashKnowledgeBytes, knowledgeSourceTags, vaultEvidenceRoot } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
+import { KnowledgeTables, type LexicalFields } from "./lexical.js";
 import { rankKnowledge, type SearchDocument } from "./search.js";
 import { type KnowledgeForget } from "./forget.js";
 import { deniesFragment, deniesRef, redactSource, tombstones, vaultSourceFragment } from "./tombstones.js";
@@ -66,6 +67,7 @@ function refParts(ref: Target): Omit<KnowledgeRefParts, "revision"> & { revision
 
 export class KnowledgeRecall {
   readonly memory: KnowledgeMemory;
+  private readonly tables = new KnowledgeTables();
   private readonly recent = new Map<string, SnapshotEntry>();
   private readonly cursorKey = randomUUID();
   private readonly volatile = new Map<string, { start: number; used: Charge }>();
@@ -124,8 +126,32 @@ export class KnowledgeRecall {
     return this.memory.remember(ctx, input, false, passage);
   }
 
+  watch(lifetime: AbortSignal) {
+    const unsubscribe = this.catalog.writer.subscribe(({ previous, current, commitSeq }) => {
+      const before = this.epochs(previous);
+      const after = this.epochs(current);
+      this.tables.published(commitSeq, before.policyEpoch !== after.policyEpoch || before.deletionEpoch !== after.deletionEpoch);
+    });
+    lifetime.addEventListener("abort", () => {
+      unsubscribe();
+      this.tables.close();
+      this.recent.clear();
+    }, { once: true });
+  }
+
   invalidateForgotten() {
+    this.tables.clear();
     this.recent.clear();
+  }
+
+  private tableKey(ctx: CapabilityContext, view: KnowledgeSnapshot, request: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "collectionId" | "view">) {
+    // The guard stamp includes ordinary document revisions. Bind the policy
+    // separately so a single publication can still reuse unchanged postings.
+    return hashKnowledgeBytes(JSON.stringify([
+      "lexical-v1", this.api.vault.vaultId, ctx.caller, this.owner(ctx), "recall",
+      ctx.currentKnowledge?.().policyStamp, this.epochs(view), request.view,
+      request.collectionId, Object.entries(request.scope ?? {}).sort(([a], [b]) => a.localeCompare(b)),
+    ]));
   }
 
   private owner(ctx: CapabilityContext) {
@@ -219,9 +245,9 @@ export class KnowledgeRecall {
     return offset;
   }
 
-  private metadata(view: KnowledgeSnapshot, scanPartial = false) {
+  private metadata(view: KnowledgeSnapshot, scanPartial = false, failed = false) {
     const indexing = this.api.vault.index.indexing;
-    const uncertain = this.catalog.reconcileFailed || scanPartial;
+    const uncertain = this.catalog.reconcileFailed || scanPartial || failed;
     const partial = indexing || this.api.vault.index.searchIncomplete || uncertain;
     const indexedSeq = partial ? 0 : view.commitSeq;
     return {
@@ -448,6 +474,7 @@ export class KnowledgeRecall {
     input: KnowledgeCapabilityInput<"knowledge.search">,
     deadline: number,
     now: string,
+    lexical?: LexicalFields,
   ) {
     const { scope, validAt, knownAt, collectionId, view: requested, sourcePath } = input;
     const documents: SearchDocument[] = [];
@@ -472,16 +499,21 @@ export class KnowledgeRecall {
     };
     const complete = () => performance.now() < deadline && bytes < 32 * 1024 * 1024;
     if (requested === "memory" || requested === "auto") {
-      for (const current of this.memory.iterate(view)) {
+      const include = (row: Pick<MemoryRecord, "scope" | "status" | "path">) =>
+        row.status === "active" && scopeMatches(row.scope, scope) && this.permitted(ctx, row.scope) &&
+        (!collectionId || this.wiki.store.collectionId(row.scope) === collectionId) &&
+        (desktopOwner(ctx) || ctx.currentKnowledge?.().allowPath(row.path, "recall") === true);
+      for (const current of this.memory.iterate(view, lexical, lexical ? include : undefined)) {
         if (++checked % 24 === 0) await yieldBatch();
         if (!complete()) return { documents, collections, historyGap, partial: true };
         if (!scopeMatches(current.scope, scope) || !this.visibleMemory(ctx, current)) continue;
         const id = this.wiki.store.collectionId(current.scope);
         if (collectionId && id !== collectionId) continue;
         if (collectionId && current.status === "active" && this.eligibleMemory(ctx, view, current) &&
-            (ctx.caller === "desktop" || this.memoryItem(ctx, view, current).evidenceStatus !== "partial")) collections.add(id);
+            (ctx.caller === "desktop" || this.memoryItem(ctx, view, current, this.memory.fields(view, current, lexical).title).evidenceStatus !== "partial")) collections.add(id);
         if (input.reviewOnly ? current.status !== "candidate" : current.status === "candidate") continue;
         if (!input.reviewOnly && !knownAt && !validAt && current.status !== "active") continue;
+        lexical?.boundary(current, now);
         const row = input.reviewOnly ? current : this.memory.select(view, current, at, knownAt ?? now);
         if (!row) {
           if (knownAt || validAt) historyGap = true;
@@ -512,7 +544,7 @@ export class KnowledgeRecall {
           if (!related.size) continue;
           sourcePassages = (row.passages ?? []).filter(({ ref }) => related.has(ref)).map((anchor) => (original.redacted ? { state: "unavailable" as const } : locatePassage(original.content, anchor, anchor.ref === original.item.ref)));
         }
-        const fields = this.memory.fields(view, row);
+        const fields = this.memory.fields(view, row, lexical);
         const item = this.memoryItem(ctx, view, row, fields.title);
         if (ctx.caller !== "desktop" && item.evidenceStatus === "partial") continue;
         if (validAt || knownAt || current.revision !== row.revision) item.historical = true;
@@ -590,6 +622,11 @@ export class KnowledgeRecall {
     for (const collection of [...groups.values()].sort((a, b) => a.collectionId.localeCompare(b.collectionId))) {
       if (budget.accept(JSON.stringify(collection))) collections.push(collection);
     }
+    if (groups.size && !index.partial) {
+      const seq = this.tables.progress(this.tableKey(visible, view, { scope, view: "auto" }), Date.parse(now));
+      index.indexedSeq = Math.min(seq, view.commitSeq);
+      index.partial = index.indexedSeq < view.commitSeq;
+    }
     return {
       contractVersion: 2,
       budget: budget.finish(),
@@ -613,8 +650,11 @@ export class KnowledgeRecall {
       const authority = this.version(view, ctx);
       const scoped = this.requestScope(ctx);
       const instant = this.now().toISOString();
-      const selection = await this.searchDocuments(scoped, view, input, deadline, instant);
-      const wiki = requested === "auto" || requested === "wiki" ? this.wiki.search(scoped, view, input, deadline, instant) : undefined;
+      const reusable = !enumerate && requested !== "raw" && !input.reviewOnly && !input.sourcePath &&
+        !input.validAt && !input.knownAt && input.freshness === "required" && !this.catalog.reconcileFailed;
+      const scan = reusable ? this.tables.scan(this.tableKey(scoped, view, input), view.commitSeq, ctx.signal) : undefined;
+      const selection = await this.searchDocuments(scoped, view, input, deadline, instant, scan?.fields);
+      const wiki = requested === "auto" || requested === "wiki" ? this.wiki.search(scoped, view, input, deadline, instant, scan?.fields) : undefined;
       if (wiki) {
         selection.partial ||= wiki.partial;
         selection.documents.push(...wiki.documents);
@@ -637,26 +677,55 @@ export class KnowledgeRecall {
         }
         throw known();
       }
-      const ranked = rankKnowledge(selection.documents, query, enumerate, deadline, requested === "auto");
-      // Every authorized document contributes to BM25, including off-page and deduplicated rows.
-      const gate = ctx.currentKnowledge?.();
-      for (const { item } of selection.documents) {
-        if (performance.now() >= deadline) return { selection, wiki, ranked: { hits: [], relaxed: false, partial: true } };
-        if (!item.path || gate?.allowPath(item.path, "recall") === false) return;
-        if (item.corpus === "raw") {
-          const file = this.rawBytes(item.path);
-          if (!file || vaultEvidenceRoot(file.sha256) !== item.rootEvidenceIds[0]) return;
-        } else if (item.corpus === "memory") {
-          const current = this.memory.get(view, item.id);
-          if (!current || (!item.historical && !input.reviewOnly && (current.revision !== item.revision || !isValid(current, this.now().toISOString())))) return;
-        } else {
-          const current = this.wiki.store.page(view, item.id);
-          if (!current || (!item.historical && item.revision !== current.revision)) return;
-        }
+      const transient = selection.partial || scan?.fields.unavailable || selection.documents.some(({ item }) => item.historical);
+      const ranked = rankKnowledge(selection.documents, query, enumerate, deadline, requested === "auto", transient ? undefined : scan);
+      if (scan?.fields.unavailable) {
+        ranked.partial = true;
+        ranked.failed = true;
       }
-      ctx.assertCapabilityCurrent?.();
-      if (this.version(this.catalog.writer.snapshot(), ctx) !== authority) return;
-      return { selection, wiki, ranked };
+      // Every authorized document contributes to BM25, including off-page and deduplicated rows.
+      let verified = false;
+      try {
+        const gate = ctx.currentKnowledge?.();
+        const checked = new Set<string>();
+        const timeout = () => ({ selection, wiki, ranked: { ...ranked, hits: [], relaxed: false, partial: true } });
+        for (const { item } of selection.documents) {
+          if (performance.now() >= deadline) return timeout();
+          if (!item.path || gate?.allowPath(item.path, "recall") === false) return;
+          if (item.corpus === "raw") {
+            const file = this.rawBytes(item.path);
+            if (!file || vaultEvidenceRoot(file.sha256) !== item.rootEvidenceIds[0]) return;
+          } else if (item.corpus === "memory") {
+            const current = this.memory.get(view, item.id, scan?.fields);
+            if (!current || (!item.historical && !input.reviewOnly && (current.revision !== item.revision || !isValid(current, this.now().toISOString())))) return;
+            if (!item.historical && current.sourceRefs.length) {
+              const live = this.memoryItem(scoped, view, current, item.title);
+              if (JSON.stringify(live.sourceRefs) !== JSON.stringify(item.sourceRefs)) return;
+            }
+          } else {
+            const current = this.wiki.store.page(view, item.id, scan?.fields);
+            if (!current || (!item.historical && item.revision !== current.revision)) return;
+            const collection = current.collection.collectionId;
+            if (!item.historical && !checked.has(collection)) {
+              const build = this.wiki.store.build(view, collection);
+              if (!build || this.wiki.freshness(view, build, deadline).state !== "current") {
+                if (performance.now() >= deadline) return timeout();
+                return;
+              }
+              checked.add(collection);
+            }
+          }
+        }
+        ctx.signal.throwIfAborted();
+        ctx.assertCapabilityCurrent?.();
+        if (this.version(this.catalog.writer.snapshot(), ctx) !== authority) return;
+        if (scan && this.now().getTime() >= scan.fields.expires) return;
+        if (performance.now() >= deadline) return timeout();
+        verified = !selection.partial && !ranked.partial;
+        return { selection, wiki, ranked };
+      } finally {
+        if (!verified && scan) this.tables.drop(scan.key);
+      }
     };
     let page = await rank();
     if (!page) {
@@ -666,9 +735,9 @@ export class KnowledgeRecall {
       if (!page) throw known();
     }
     const { selection, ranked, wiki } = page;
-    const cursorKey = [parameters, wiki?.freshness.state, selection.documents.map(({ item }) => [item.ref, item.claimIds]), ranked.hits.map(({ item }) => item.ref)];
+    const cursorKey = [parameters, wiki?.freshness.state, selection.documents.map(({ item }) => [item.ref, item.claimIds, item.sourceRefs]), ranked.hits.map(({ item }) => item.ref)];
     const offset = this.offset(ctx, view, cursorKey, cursor);
-    const meta = this.metadata(view, selection.partial || ranked.partial);
+    const meta = this.metadata(view, selection.partial || (ranked.partial && !ranked.failed), ranked.failed);
     meta.index.relaxed = ranked.relaxed;
     const missing = wiki && [...selection.collections].some((id) => !wiki.collections.has(id));
     let coverage: KnowledgeReadItem["coverage"] = wiki?.coverage ?? meta.coverage;

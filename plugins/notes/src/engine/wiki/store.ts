@@ -9,6 +9,7 @@ import { navigationProjection } from "../knowledge/core-navigation.js";
 import { collectionId, documentResource, type DocumentEdit } from "../knowledge/documents.js";
 import { deniesAdmission } from "../knowledge/tombstones.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "../knowledge/catalog.js";
+import type { LexicalFields } from "../knowledge/lexical.js";
 import { scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
@@ -131,7 +132,7 @@ export function wikiPageSteps(view: KnowledgeSnapshot, page: WikiPage): Write[] 
   ];
 }
 
-export function readWikiRevision(view: KnowledgeSnapshot, id: string, revision: string, live = false) {
+export function readWikiRevision(view: KnowledgeSnapshot, id: string, revision: string, live = false, lexical?: LexicalFields) {
   const base = PREFIX.revisions + id + "/" + revision;
   const stored = readKnowledgeRecord(view, base + ".json", storedPage)?.data;
   if (!stored || stored.id !== id || stored.revision !== revision) return;
@@ -146,7 +147,7 @@ export function readWikiRevision(view: KnowledgeSnapshot, id: string, revision: 
   if (incoming === undefined) return;
   const extract = ([start, end]: [number, number]) => incoming.slice(start, end).replace(/\\(.)/gu, "$1");
   return wikiPage.parse({
-    ...meta, retained, generated, title: parseFrontmatter(retained).data.title,
+    ...meta, retained, generated, title: lexical?.title(id, stored.renderedHash) ?? parseFrontmatter(retained).data.title,
     facts: facts.map(({ span, ...item }) => ({ ...item, statement: extract(span) })),
     questions: questions.map(({ span, ...item }) => ({ ...item, question: extract(span) })),
     ...(override && { override: { base: view.read(base + ".base.md")?.bytes.toString("utf8"), local: generated, generated: incoming } }),
@@ -193,13 +194,13 @@ export class WikiStore {
   builds(view: KnowledgeSnapshot) {
     return view.entries(PREFIX.builds).map((rel) => readKnowledgeRecord(view, rel, wikiPublication)!.data);
   }
-  page(view: KnowledgeSnapshot, id: string) {
+  page(view: KnowledgeSnapshot, id: string, lexical?: LexicalFields) {
     if (!this.catalog.documents.available(id)) return;
     const current = readKnowledgeRecord(view, PREFIX.pages + id + ".json", pointer)?.data;
     const resource = documentResource(view, id);
     if (!current || !resource?.wiki || resource.state !== "admitted" || resource.revision !== current.revision) return;
     try {
-      const page = readWikiRevision(view, id, current.revision, true);
+      const page = readWikiRevision(view, id, current.revision, true, lexical);
       if (page?.renderedHash === resource.contentHash && page.path === resource.path) return page;
     } catch {
       // A draft or missing file cannot be served from history.

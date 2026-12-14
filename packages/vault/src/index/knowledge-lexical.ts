@@ -38,6 +38,9 @@ export class KnowledgeLexicalIndex {
   add(doc: SearchDoc) {
     this.index.upsert(doc);
   }
+  removePath(path: string) {
+    this.index.removePath(path);
+  }
   close() {
     this.index.close();
   }

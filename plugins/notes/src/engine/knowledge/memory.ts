@@ -8,6 +8,7 @@ import type { ForgetPlan, KnowledgeForget } from "./forget.js";
 import { deniesAdmission, knowledgeIsolated, tombstones } from "./tombstones.js";
 import { knowledgeAccessResourceStep, permitsArchive } from "./access.js";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
+import type { LexicalFields } from "./lexical.js";
 import { memoryTitle, pruneCoreReferences } from "./core-navigation.js";
 import { collectionId, documentFields, type DocumentEdit } from "./documents.js";
 import { safeEvidenceText } from "./evidence-filter.js";
@@ -90,17 +91,27 @@ function versionSteps(row: MemoryRecord): Write[] {
   return [{ action: "write", path: revisionFile(row.id, row.revision), expectedVersion: null, bytes }, knowledgeRecordStep(revisionBase(row.id, row.revision) + ".json", governance(row, bytes), null)];
 }
 
-function readMemory(view: KnowledgeSnapshot, data: Metadata, historical = false): MemoryRecord | undefined {
+function readMemory(view: KnowledgeSnapshot, data: Metadata, historical = false, lexical?: LexicalFields): MemoryRecord | undefined {
   if (data.status === "deleted" || (!historical && data.status === "retracted")) return;
   const path = !historical && activePage(data) ? data.path : revisionFile(data.id, data.revision);
   try {
     const file = view.read(path);
     if (!file || hashKnowledgeBytes(file.bytes) !== data.contentHash) return;
-    const parsed = parseFrontmatter(file.bytes.toString("utf8"));
+    const text = file.bytes.toString("utf8");
+    const { contentHash, ...row } = data;
+    const stamp = lexical && hashKnowledgeBytes(JSON.stringify(row));
+    const offset = stamp && lexical?.memory(data.id, contentHash, stamp);
+    if (typeof offset === "number") return { ...row, statement: text.slice(offset).trim() };
+    const parsed = parseFrontmatter(text);
     const header = MemoryFrontmatterSchema.safeParse(parsed.data);
     if (parsed.errors.length || !header.success || header.data.huhu.id !== data.id) return;
     const { memory } = header.data;
-    const { contentHash: _hash, ...row } = data;
+    // An offset is reusable only when the verified page agrees with every
+    // projected header field. References always come from the new read.
+    if (stamp && memory.type === row.type && (memory.validFrom ?? null) === row.validFrom && (memory.validTo ?? null) === row.validTo &&
+        memory.condition === row.condition && JSON.stringify(memory.sources) === JSON.stringify(row.sourceRefs)) {
+      lexical?.memory(data.id, contentHash, stamp, text.length - parsed.doc.body.length);
+    }
     return {
       ...row,
       statement: parsed.doc.body.trim(),
@@ -216,23 +227,25 @@ export class KnowledgeMemory {
     return [...this.iterate(view)];
   }
 
-  *iterate(view: KnowledgeSnapshot): IterableIterator<MemoryRecord> {
+  *iterate(view: KnowledgeSnapshot, lexical?: LexicalFields, include?: (row: Pick<MemoryRecord, "scope" | "status" | "path">) => boolean): IterableIterator<MemoryRecord> {
     for (const path of view.entries(prefix)) {
       const data = readKnowledgeRecord(view, path, metadata)!.data;
-      const row = this.catalog.documents.available(data.id) && readMemory(view, data);
+      if (include && !include(data)) continue;
+      const row = this.catalog.documents.available(data.id) && readMemory(view, data, false, lexical);
       if (row) yield row;
+      else if (lexical && data.status === "active") lexical.unavailable = true;
     }
   }
 
-  get(view: KnowledgeSnapshot, id: string): MemoryRecord | undefined {
+  get(view: KnowledgeSnapshot, id: string, lexical?: LexicalFields): MemoryRecord | undefined {
     const data = readKnowledgeRecord(view, prefix + id + ".json", metadata)?.data;
-    if (data && this.catalog.documents.available(id)) return readMemory(view, data);
+    if (data && this.catalog.documents.available(id)) return readMemory(view, data, false, lexical);
   }
 
-  fields(view: KnowledgeSnapshot, row: MemoryRecord) {
+  fields(view: KnowledgeSnapshot, row: MemoryRecord, lexical?: LexicalFields) {
     const text = view.read(revisionFile(row.id, row.revision))?.bytes.toString("utf8");
     if (!text) throw errors.notFound("记忆修订已不可用");
-    return documentFields(text);
+    return lexical ? lexical.read(row.id, hashKnowledgeBytes(text), text) : documentFields(text);
   }
 
   versions(view: KnowledgeSnapshot, id: string): MemoryRecord[] {
