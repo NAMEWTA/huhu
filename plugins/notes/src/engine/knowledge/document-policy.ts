@@ -10,31 +10,51 @@ import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import { containsFingerprint, deniesRef, knowledgeIsolated, tombstones, type MemoryTombstone } from "./tombstones.js";
 
 type Purpose = keyof KnowledgeSource["permissions"];
+type CheckLink = (target: string) => boolean;
 const key = (value: string) => value.normalize("NFC").toLowerCase();
 export const knowledgeTextPath = /\.(?:md|markdown|mdx|txt)$/iu;
 const managedPartition = /(?:^|\/)wiki-[a-f0-9]{24}\/|(?:^|\/)skill-[a-f0-9]+\/skill\.md$/iu;
 
+// One bounded set across guards. Membership means only that these exact bytes
+// parsed as ordinary frontmatter without a documentPath. Never retain the YAML.
+const ordinaryDigests = new Set<string>();
+const maxOrdinaryDigests = 4096;
+
+function markedFrontmatter(normalized: string, digest: string, linked?: CheckLink) {
+  if (ordinaryDigests.has(digest)) return false;
+  const { data, doc, errors } = parseFrontmatter(normalized);
+  if (typeof data.documentPath === "string" && linked && !linked(data.documentPath)) return true;
+  const marker = data.huhu as { kind?: string; id?: string } | undefined;
+  if (["wiki", "memory", "skill-draft"].includes(marker?.kind ?? "") || /^(?:mem|wiki|skill)-/iu.test(marker?.id ?? "")) return true;
+  if (/^(?:\s*(?:kind|id|name):\s*["']?(?:memory\b|wiki\b|mem-|skill-)|(?:memory|wiki):\s*$)/imu.test(normalized)) return true;
+  if (doc.yaml !== null && !errors.length && !("documentPath" in data)) {
+    if (ordinaryDigests.size >= maxOrdinaryDigests) ordinaryDigests.delete(ordinaryDigests.values().next().value!);
+    ordinaryDigests.add(digest);
+  }
+  return false;
+}
+
 /** A marker can require governance, never confer authority. Also catches copied or damaged frontmatter. */
-export function unregisteredCopy(relative: string, text: string, deleted: readonly MemoryTombstone[], linked?: (target: string) => boolean) {
+function checkCopy(relative: string, text: string, deleted: readonly MemoryTombstone[], linked?: CheckLink, liveDigest?: string) {
   if (managedPartition.test(relative) || text.includes(GeneratedStart) || text.includes(GeneratedEnd)) return true;
   const normalized = text.normalize("NFKC");
   if (/huhu:\/\/knowledge\/(?:memory|wiki|evidence)\//iu.test(normalized)) return true;
-  if (/^\uFEFF?---\s*$/mu.test(normalized)) {
-    const data = parseFrontmatter(normalized).data;
-    if (typeof data.documentPath === "string" && linked && !linked(data.documentPath)) return true;
-    const marker = data.huhu as { kind?: string; id?: string } | undefined;
-    if (["wiki", "memory", "skill-draft"].includes(marker?.kind ?? "") || /^(?:mem|wiki|skill)-/iu.test(marker?.id ?? "")) return true;
-    if (/^(?:\s*(?:kind|id|name):\s*["']?(?:memory\b|wiki\b|mem-|skill-)|(?:memory|wiki):\s*$)/imu.test(normalized)) return true;
-  }
+  if (/^\uFEFF?---\s*$/mu.test(normalized) && markedFrontmatter(normalized, liveDigest ?? hashKnowledgeBytes(text), linked)) return true;
   return deleted.some((row) => containsFingerprint(text, row.content));
 }
 
-export function allowOrdinaryFile(view: KnowledgeSnapshot, relative: string, deleted: readonly MemoryTombstone[], outbound = false, linked?: (target: string) => boolean) {
+// Only view.live supplies a digest alongside freshly read bytes. History and
+// sync callers supply text alone and cannot select another document's digest.
+export function unregisteredCopy(relative: string, text: string, deleted: readonly MemoryTombstone[], linked?: CheckLink) {
+  return checkCopy(relative, text, deleted, linked);
+}
+
+export function allowOrdinaryFile(view: KnowledgeSnapshot, relative: string, deleted: readonly MemoryTombstone[], outbound = false, linked?: CheckLink) {
   if (!knowledgeTextPath.test(relative)) return true;
   const file = view.live(relative);
   if (!file) return true;
   const text = file.bytes.toString("utf8");
-  return !unregisteredCopy(relative, text, deleted, linked) && (!outbound || safeEvidenceText(relative + "\n" + text));
+  return !checkCopy(relative, text, deleted, linked, file.sha256) && (!outbound || safeEvidenceText(relative + "\n" + text));
 }
 
 export function policyLinkTargets(markdown: string) {
