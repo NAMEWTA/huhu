@@ -103,7 +103,7 @@ export function NotificationBell({ onOpenModule, onOpenNotification }: { onOpenM
         testId="notification-panel"
         footer={
           <div className="hu-stack">
-            <Button variant="ghost" disabled={!unread} onClick={() => markRead("all")}>
+            <Button variant="ghost" disabled={!unread || list.isError} onClick={() => markRead("all")}>
               {t.notifications.markAll}
             </Button>
             {onOpenModule && (
@@ -118,14 +118,14 @@ export function NotificationBell({ onOpenModule, onOpenNotification }: { onOpenM
                 打开健康中心通知
               </Button>
             )}
-            <Button variant="ghost" icon={ArrowRight} disabled={!hasRead} loading={clearing || leaving.length > 0} onClick={() => void clearRead()}>
+            <Button variant="ghost" icon={ArrowRight} disabled={!hasRead || list.isError} loading={clearing || leaving.length > 0} onClick={() => void clearRead()}>
               {t.notifications.clearRead}
             </Button>
           </div>
         }
       >
         {error && <p role="alert">{error}</p>}
-        <NotificationList rows={visible} leaving={(id) => removals.has(id)} onOpen={openNotice} onExited={(id) => setRemoved((current) => new Map(current).set(id, null))} />
+        <NotificationList pending={list.isPending} retry={list.isError ? () => void list.refetch() : undefined} rows={visible} leaving={(id) => removals.has(id)} onOpen={openNotice} onExited={(id) => setRemoved((current) => new Map(current).set(id, null))} />
       </SlideDrawer>
     </>
   );

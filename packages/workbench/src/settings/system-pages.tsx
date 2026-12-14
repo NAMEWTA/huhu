@@ -15,7 +15,7 @@ const icon = (I: typeof Palette) => <I size={16} aria-hidden />;
 export function systemSettingsPages(): SettingsPageContribution[] {
   return [
     { id: "appearance", plugin: "kernel", title: "外观", icon: icon(Palette), order: 10, component: AppearancePage },
-    { id: "vault", plugin: "kernel", title: "当前 Vault", icon: icon(Folder), order: 20, component: VaultPage },
+    { id: "vault", plugin: "kernel", title: "当前资料库", icon: icon(Folder), order: 20, component: VaultPage },
     { id: "editor", plugin: "kernel", title: "编辑器", icon: icon(NotebookPen), order: 30, component: EditorPage },
     { id: "date-time", plugin: "kernel", title: "日期与时间", icon: icon(CalendarDays), order: 40, component: DateTimePage },
     { id: "shortcuts", plugin: "kernel", title: "快捷键", icon: icon(Keyboard), order: 50, component: ShortcutsPage },

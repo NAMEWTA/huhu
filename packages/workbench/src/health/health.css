@@ -1,0 +1,211 @@
+@layer shell {
+  .health-workspace .hu-page-head {
+    flex-wrap: wrap;
+  }
+  .health-workspace .hu-page-actions {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+  .health-workspace .hu-view-content[data-overview] {
+    max-inline-size: calc(760px + 2 * var(--page-gutter));
+    margin-inline: auto;
+    inline-size: 100%;
+  }
+  .diagnostic-tree {
+    container: diagnostic / inline-size;
+    padding: 10px;
+    border: 1px solid var(--hairline);
+    border-radius: calc(var(--radius-card) + 10px);
+    background: var(--sidebar);
+    overflow-wrap: anywhere;
+  }
+  .diagnostic-tree header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 4px 6px 14px;
+    gap: 12px;
+  }
+  .diagnostic-symbol {
+    display: grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    border-radius: 11px;
+    color: var(--panel);
+    background: var(--text);
+  }
+  .diagnostic-tree [role="status"] {
+    flex: 1 1 160px;
+  }
+  .diagnostic-tree h2 {
+    font-size: var(--fs-section);
+  }
+  .diagnostic-tree p,
+  .diagnostic-tree footer {
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  .diagnostic-tree footer {
+    padding: 10px 7px 2px;
+  }
+  .diagnostic-tree ol {
+    margin: 0;
+    list-style: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    padding: 10px 14px 10px 36px;
+  }
+  .diagnostic-tree li {
+    --branch: var(--muted);
+    position: relative;
+    display: grid;
+    align-items: start;
+    grid-template-columns: 15px minmax(5em, 1fr) minmax(0, 3fr) var(--control-icon-h);
+    grid-template-rows: minmax(var(--control-icon-h), auto) auto auto;
+    column-gap: 10px;
+    padding-block: 6px;
+    min-block-size: calc(16px + var(--control-icon-h));
+    font-size: var(--fs-list);
+  }
+  .diagnostic-tree [data-result="running"] { --branch: var(--accent); }
+  .diagnostic-tree [data-result="ok"] { --branch: var(--success); }
+  .diagnostic-tree [data-result="warning"] { --branch: var(--warning); }
+  .diagnostic-tree [data-result="error"] { --branch: var(--danger); }
+  .diagnostic-tree li::before,
+  .diagnostic-tree li::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: -18px;
+    inset-block-start: 0;
+    block-size: 100%;
+    border-inline-start: 1px solid var(--line);
+  }
+  .diagnostic-tree li:last-child::before {
+    block-size: calc(6px + var(--control-icon-h) / 2);
+  }
+  .diagnostic-tree li::after {
+    inset-block-start: calc(var(--control-icon-h) / 2 - 6px);
+    block-size: 12px;
+    inline-size: 12px;
+    border: solid var(--branch);
+    border-width: 0 0 1px 1px;
+    border-radius: 0 0 0 6px;
+  }
+  .diagnostic-tree li > svg {
+    margin-block-start: calc((var(--control-icon-h) - 15px) / 2);
+    color: var(--branch);
+  }
+  .diagnostic-tree li > strong {
+    font-weight: 550;
+    line-height: var(--control-icon-h);
+  }
+  .diagnostic-detail {
+    color: var(--branch);
+    font-size: var(--fs-meta);
+    line-height: 1.5;
+    padding-block: max(0px, (var(--control-icon-h) - 1.5em) / 2);
+    text-align: end;
+    white-space: pre-wrap;
+  }
+  .diagnostic-tree li > button {
+    justify-self: center;
+    align-self: start;
+  }
+  .diagnostic-recovery {
+    grid-column: 2 / -1;
+    display: flex;
+    justify-content: end;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .diagnostic-recovery button {
+    white-space: normal;
+    block-size: auto;
+    min-block-size: var(--control-compact-h);
+  }
+  .diagnostic-wait {
+    grid-column: 2 / -1;
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  .diagnostic-wait > div {
+    min-block-size: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .diagnostic-wait span {
+    padding-block: 2px 6px;
+  }
+  .diagnostic-wait > div::after {
+    content: "";
+    inline-size: min(22%, 112px);
+    block-size: 5px;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--line), var(--hairline));
+  }
+  .diagnostic-tree [aria-busy="true"] .diagnostic-wait {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  @container diagnostic (max-width: 460px) {
+    .diagnostic-tree ol { padding: 6px 6px 6px 25px; }
+    .diagnostic-tree li { column-gap: 5px; }
+    .diagnostic-tree [data-status]:has(> button) .diagnostic-detail {
+      grid-area: 2 / 2 / 3 / -1;
+      padding-block: 0 4px;
+      text-align: start;
+    }
+    .diagnostic-tree li > button { grid-column: 4; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .diagnostic-tree:not([data-reduced]) .diagnostic-wait {
+      transition: grid-template-rows 220ms var(--ease-out), opacity 140ms;
+    }
+    .diagnostic-tree:not([data-reduced]) [data-result="running"] > svg {
+      animation: diagnostic-spin 900ms linear infinite;
+    }
+    .diagnostic-tree:not([data-reduced]) [data-result="ok"] > svg path {
+      stroke-dasharray: 24;
+      animation: diagnostic-mark 240ms var(--ease-out);
+    }
+  }
+  @keyframes diagnostic-spin { to { transform: rotate(1turn); } }
+  @keyframes diagnostic-mark { from { stroke-dashoffset: 24; } }
+  @media (forced-colors: active) {
+    .diagnostic-tree li::before, .diagnostic-tree li::after { border-color: CanvasText; }
+  }
+  .diagnostic-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .diagnostic-filter .hu-search-box {
+    flex: 1 1 14em;
+    min-inline-size: 0;
+  }
+  .diagnostic-filter select { max-inline-size: 100%; }
+  .diagnostic-inbox .shell-card-head,
+  .diagnostic-inbox .row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .diagnostic-inbox .diagnostic-filter { margin-block: 12px; }
+  .diagnostic-event p,
+  .shell-notice-copy :is(strong, small) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .shell-notice-row .shell-notice-copy strong { font-size: var(--fs-list); }
+  .shell-notice-copy small {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+}

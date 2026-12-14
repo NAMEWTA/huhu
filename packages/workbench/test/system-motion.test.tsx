@@ -12,6 +12,7 @@ import { SshHostGrants } from "../src/gateway/SshHostGrants.js";
 import { NotificationBell } from "../src/notifications/NotificationBell.js";
 import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
 import { HostAccessPage } from "../src/settings/HostAccessPage.js";
+import { StoragePage } from "../src/settings/StoragePage.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 import { createUiStore } from "../src/state/ui-store.js";
 
@@ -138,6 +139,22 @@ const unreadSecond = notification("未读乙", false);
 const noticeButtons = () => [...dialog().querySelectorAll<HTMLButtonElement>('[data-testid="notice-item"]')];
 const openNotifications = () => click(container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!);
 const clearRead = () => button("清除已读", dialog());
+
+test("J16 通知筛选后只批量处理当前结果，隐藏的已读项不可清除", async () => {
+  fixtures.data.set("notifications.list", [unreadFirst, unreadSecond, readFirst]);
+  await mount(<HealthModule section="notifications" ui={createUiStore()} onSection={noop} />);
+  const search = container.querySelector<HTMLInputElement>('[aria-label="搜索通知内容或来源…"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, unreadFirst.title);
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(container.querySelectorAll('[data-testid="notice-item"]')).toHaveLength(1);
+  expect(button("清除筛选内已读").disabled).toBe(true);
+  await act(async () => button("筛选结果标为已读").click());
+  expect(fixtures.call).toHaveBeenCalledWith("notifications.markRead", { ids: [unreadFirst.id] }, { write: true });
+  await click(button("清空搜索"));
+  expect(button("清除已读").disabled).toBe(false);
+});
 
 test("通知行打开后读回已读状态，继续复用原按钮", async () => {
   fixtures.data.set("notifications.list", [unreadFirst]);
@@ -290,6 +307,10 @@ test("Host 设置显示只读原因，可写时沿用本机 CLI 保存的 HTTP �
   await mount(<HostAccessPage />);
   expect(button("创建密钥").disabled).toBe(false);
   await click(button("允许浏览器访问"));
+  await click(button("取消更改"));
+  expect(container.querySelector("#host-port")).toBeNull();
+  expect(fixtures.call).not.toHaveBeenCalled();
+  await click(button("允许浏览器访问"));
   expect(container.querySelector<HTMLInputElement>("#host-port")?.value).toBe("0");
   expect(container.querySelector("details")?.open).toBe(false);
   expect(container.querySelector<HTMLInputElement>("#host-origin")?.value).toBe(config.publicOrigin);
@@ -320,7 +341,7 @@ test("设置仅保留已访问页的 DOM，减少动效时可即时返回未保�
   expect(input.closest("[data-pane]")?.hasAttribute("inert")).toBe(true);
   expect(container.querySelector("[data-transition]")).toBeNull();
   await render("one");
-  expect(container.querySelector("input")).toBe(input);
+  expect(container.querySelector('[aria-label="设置草稿"]')).toBe(input);
   expect(input.value).toBe("未保存");
   expect(fixtures.call).not.toHaveBeenCalled();
 });
@@ -491,6 +512,85 @@ test("设置普通动效使用两层 200ms 交叉渐变，减少动效立即回�
   } finally {
     Reflect.deleteProperty(Element.prototype, "animate");
   }
+});
+
+test("J16 取消中止请求，迟到的结果不覆盖重试，未连接、已锁定和演示项不画勾", async () => {
+  const checks = [
+    { id: "herdr", title: "Herdr Core", status: "ok", detail: "未运行，打开 Agent 终端时按需启动" },
+    { id: "safe", title: "保险箱", status: "ok", detail: "已锁定" },
+    { id: "watcher", title: "文件监听", status: "ok", detail: "仅演示" },
+    { id: "index", title: "索引", status: "ok", detail: "已索引 3 个文件" },
+  ];
+  const done = { overall: "ok", checks };
+  let finish!: (result: unknown) => void;
+  fixtures.call.mockResolvedValueOnce(done).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(done);
+  const navigate = vi.fn();
+  await mount(<HealthModule section="all" ui={createUiStore()} onSection={noop} onNavigate={navigate} />);
+  const run = container.querySelector<HTMLButtonElement>('[data-testid="health-run"]')!;
+  const save = button("导出诊断");
+  expect(save.disabled).toBe(true);
+  expect(container.querySelectorAll('[data-status="unchecked"]')).toHaveLength(6);
+  await act(async () => run.click());
+  expect(container.querySelectorAll('[data-result="info"]')).toHaveLength(3);
+  expect(container.querySelectorAll('[data-result="ok"]')).toHaveLength(1);
+  expect(save.disabled).toBe(false);
+  await click(button("索引 · 前往数据与存储"));
+  expect(navigate).toHaveBeenCalledWith("settings", "data");
+  await click(run);
+  expect(container.textContent).not.toContain("已索引 3 个文件");
+  expect(container.querySelectorAll('ol[aria-busy="true"] [data-result="running"]')).toHaveLength(6);
+  expect(save.disabled).toBe(true);
+  const options = (fixtures.call.mock.calls[1] as unknown[])[2] as { signal: AbortSignal };
+  await click(run);
+  expect(options.signal.aborted).toBe(true);
+  expect(container.querySelector('[data-testid="health-overall"]')?.textContent).toBe("已取消");
+  await act(async () => run.click());
+  expect(container.textContent).toContain("连接中断");
+  await act(async () => finish(done));
+  expect(container.textContent).toContain("连接中断");
+  expect(save.disabled).toBe(true);
+  await act(async () => run.click());
+  expect(container.textContent).toContain("已锁定");
+  expect(save.disabled).toBe(false);
+});
+
+test("J16 导出受限不打开保存窗口，取消选择后仍可重试", async () => {
+  const saveTextFile = vi.fn(async () => false);
+  vi.stubGlobal("huhuHost", { saveTextFile });
+  fixtures.call.mockResolvedValueOnce({ overall: "ok", checks: [] }).mockRejectedValueOnce(new Error("导出受限")).mockResolvedValueOnce({ checks: [] });
+  await mount(<HealthModule section="all" ui={createUiStore()} onSection={noop} />);
+  await act(async () => button("运行诊断").click());
+  const save = button("导出诊断");
+  await act(async () => save.click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("导出受限");
+  expect(saveTextFile).not.toHaveBeenCalled();
+  await act(async () => save.click());
+  expect(saveTextFile).toHaveBeenCalledOnce();
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(save.disabled).toBe(false);
+});
+
+test("J16 全文重建以实际完成回执为准，迟到的取消失败不能覆盖结果", async () => {
+  fixtures.data.set("vault.info", { name: "演示库", counts: { files: 3, notes: 2 }, readOnly: false, indexing: false });
+  fixtures.data.set("vault.managedFiles", { files: [] });
+  fixtures.data.set("vault.pendingOperations", []);
+  let complete!: (data: unknown) => void;
+  let cancel!: (data: unknown) => void;
+  fixtures.call.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }))
+    .mockImplementationOnce(() => new Promise((resolve) => { cancel = resolve; }));
+  await mount(<StoragePage />);
+  await click(button("索引与恢复"));
+  await click(button("从原始文件重建索引"));
+  await click(button("取消重建"));
+  expect(button("取消重建").disabled).toBe(true);
+  await act(async () => complete({ completed: true }));
+  await act(async () => cancel({ cancelled: false }));
+  expect(container.querySelector('[data-testid="storage-reindex-msg"]')?.textContent).toBe("索引已重建");
+  expect(fixtures.call.mock.calls.map(([cap]) => cap)).toEqual(["vault.reindex", "vault.reindexCancel"]);
+  fixtures.call.mockResolvedValueOnce({ completed: false });
+  await act(async () => button("从原始文件重建索引").click());
+  expect(container.querySelector('[data-testid="storage-reindex-msg"]')?.textContent).toContain("已取消重建");
 });
 
 test("健康中心恢复动作失败时保留检查结果，重试成功后才重新诊断", async () => {

@@ -60,6 +60,8 @@ export function StoragePage() {
   const c = t.settings.storage;
   const [tab, setTab] = useState<StorageTab>("files");
   const [busy, setBusy] = useState<"reindex" | "export" | "import" | "clear" | null>(null);
+  const reindexRun = useRef(0);
+  const [cancelling, setCancelling] = useState(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const exporting = useRef(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -82,6 +84,7 @@ export function StoragePage() {
     }
   }
   async function reindex() {
+    reindexRun.current++;
     setBusy("reindex");
     setMsg(null);
     try {
@@ -90,6 +93,8 @@ export function StoragePage() {
     } catch (e) {
       fail(e, "storage-reindex-msg");
     } finally {
+      reindexRun.current++;
+      setCancelling(false);
       setBusy(null);
       void refresh();
     }
@@ -108,22 +113,29 @@ export function StoragePage() {
     }
   }
   async function cancelReindex() {
+    if (cancelling) return;
+    const run = reindexRun.current;
+    setCancelling(true);
     try {
       const r = await engine.call<{ cancelled: boolean }>("vault.reindexCancel", {}, { write: true });
+      if (run !== reindexRun.current) return;
       if (!r.cancelled) setMsg({ kind: "ok", text: c.cannotCancel, testid: "storage-reindex-msg" });
+      else if (busy !== "reindex") void refresh();
     } catch (e) {
-      fail(e, "storage-reindex-msg");
+      if (run === reindexRun.current) fail(e, "storage-reindex-msg");
+    } finally {
+      if (run === reindexRun.current) setCancelling(false);
     }
   }
   async function doExport() {
     if (busy || exporting.current || !h?.pickSavePath) return;
     exporting.current = true;
     setBusy("export");
+    setMsg(null);
+    setExported(null);
     try {
       const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
       if (!dest) return;
-      setMsg(null);
-      setExported(null);
       setExported(await engine.call<Exported>("vault.exportPackage", { dest, includeAttachments: attachments, purpose }, { write: true }));
     } catch (e) {
       fail(e, "storage-export-msg");
@@ -206,7 +218,7 @@ export function StoragePage() {
             key: tab,
             node: (
               <>
-                {tab === "files" ? <FileBrowser files={files.data?.files ?? []} loading={!files.data} error={files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null} /> : null}
+                {tab === "files" ? <FileBrowser files={files.isError ? [] : (files.data?.files ?? [])} loading={files.isPending} error={files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null} /> : null}
                 {tab === "index" ? (
                   <div className="shell-storage-two-cards">
                     <SettingsGroup title={c.indexTitle}>
@@ -220,7 +232,7 @@ export function StoragePage() {
                           {c.reindex}
                         </Button>
                         {indexing ? (
-                          <Button onClick={() => void cancelReindex()} data-testid="storage-reindex-cancel">
+                          <Button loading={cancelling} onClick={() => void cancelReindex()} data-testid="storage-reindex-cancel">
                             {c.cancel}
                           </Button>
                         ) : null}
@@ -259,7 +271,11 @@ export function StoragePage() {
                     </Dialog>
 
                     <SettingsGroup title="未完成的操作" data-testid="storage-pending-ops">
-                      {(pending.data ?? []).length === 0 ? (
+                      {pending.isError ? (
+                        <div role="alert">无法读取未完成的操作。 <Button onClick={() => void pending.refetch()}>重试读取</Button></div>
+                      ) : pending.isPending ? (
+                        <p role="status">正在读取未完成的操作…</p>
+                      ) : (pending.data ?? []).length === 0 ? (
                         <p className="hu-hint-text">没有未完成的操作。</p>
                       ) : (
                         <ul>
@@ -337,8 +353,9 @@ export function StoragePage() {
                         <Button variant="primary" icon={Download} onClick={() => void doExport()} disabled={busy !== null || !h?.pickSavePath} loading={busy === "export"} data-testid="storage-export">
                           导出数据包
                         </Button>
+                        {!h?.pickSavePath && <p className="hu-hint-text">当前宿主不支持选择导出位置。</p>}
                         {exported ? (
-                          <div className="shell-date-format-samples" data-testid="storage-export-result">
+                          <div role="status" className="shell-date-format-samples" data-testid="storage-export-result">
                             <div>
                               <span>{c.resultPath}</span>
                               <code data-testid="export-path">{exported.path}</code>
@@ -478,7 +495,7 @@ function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading:
       <div className="shell-storage-file-panes">
         <div className="shell-storage-file-list" aria-label="Vault 受管文件">
           {loading ? <p className="hu-hint-text">{t.loading}</p> : null}
-          {!loading && visible.length === 0 ? (
+          {!error && !loading && visible.length === 0 ? (
             <EmptyState
               icon={Search}
               title="没有匹配的文件"
@@ -521,7 +538,7 @@ function FilePreview({ file }: { file: ManagedFile }) {
   return (
     <>
       <div className="shell-storage-preview-head">
-        <code title={file.path}>{file.path}</code>
+        <code title={file.path} tabIndex={0}>{file.path}</code>
         <div className="row">
           <CopyFeedbackButton label="复制文件内容" disabled={!content.data} value={text} writeText={h?.copyText} successMessage="已复制文件内容。" />
           {h?.openVaultFile ? <IconButton icon={FolderOpen} label="在文件管理器中显示" data-testid="storage-reveal" onClick={() => void h.openVaultFile?.(file.path, true)} /> : null}
