@@ -207,12 +207,13 @@ test("文档详情分区：减少动效直接换成目标分区", async () => {
   expect(animate).not.toHaveBeenCalled();
 });
 
-const result = (title: string) => ({
-  route: { reason: "explicit_view", used: ["memory"] },
+const result = (title: string, corpus = "memory", requested = "auto") => ({
+  route: { requested, reason: requested === "auto" ? "memory_match" : "explicit_view", used: [corpus] },
+  freshness: { state: "current" },
   hits: [
     {
       ref: "huhu://knowledge/memory/memory-aaaa1?revision=rev-aaaa1",
-      corpus: "memory",
+      corpus,
       title,
       snippet: "",
       freshness: { state: "current" },
@@ -248,6 +249,7 @@ test("知识检索视图 03：文档结果与会话结果互相淡入淡出，�
   await waitFor(expectLoadingMessage);
   await act(async () => documents.resolve(ok(result("深色主题"))));
   await waitFor(() => expect(container.textContent).toContain("深色主题"));
+  expect(searches()).toEqual([{ query: "主题", view: "auto", freshness: "required" }]);
   expect(results().textContent).toContain("词法");
   expect(results().textContent).not.toMatch(/向量|余弦|使用词法检索/);
   expect(loading()).toBeNull();
@@ -270,7 +272,7 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
   const wiki = Promise.withResolvers<Response>();
   handlers["knowledge.search"] = (input) => {
     if (input.view === "wiki") return wiki.promise;
-    return ok(result(input.view === "raw" ? "原文结果" : "记忆结果"));
+    return input.view === "raw" ? ok(result("原文结果", "raw", "raw")) : ok(result("记忆结果", "memory", "memory"));
   };
   await act(async () => root.render(wrap(<KnowledgeSearch open={() => undefined} />)));
   await type(container.querySelector<HTMLInputElement>('input[aria-label="知识查询"]')!, "主题");
@@ -296,7 +298,7 @@ test("原文、Wiki 与记忆按已执行的视图渐变 200ms，晚到结果不
   await submit();
   expect(active().dataset.pane).toBe("memory");
   expect(outgoing()?.dataset.pane).toBe("wiki");
-  await act(async () => wiki.resolve(ok(result("晚到的 Wiki"))));
+  await act(async () => wiki.resolve(ok(result("晚到的 Wiki", "wiki", "wiki"))));
   await waitFor(() => expect(active().textContent).toContain("记忆结果"));
   expect(results().textContent).not.toContain("晚到的 Wiki");
   await release();
@@ -336,6 +338,18 @@ test("知识检索：作用域在居中对话框里编辑，「应用」之前�
   expect(trigger.getAttribute("aria-pressed")).toBe("true");
   await click(trigger);
   expect(document.querySelector<HTMLInputElement>("dialog[open] input")!.value).toBe("huhu");
+});
+
+test("W04 撤权发生在联合请求等待期间时丢弃晚到结果", async () => {
+  const waiting = Promise.withResolvers<Response>();
+  handlers["knowledge.search"] = () => waiting.promise;
+  await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="项目.md" open={vi.fn()} />)));
+  await waitFor(() => expect(searches()).toHaveLength(1));
+  await act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ seq: 1, type: "knowledge.policyChanged", vaultId: "crossfade-" + serial, payload: {} }) })));
+  await act(async () => waiting.resolve(ok(result("不可继续显示的结论"))));
+  expect(container.textContent).not.toContain("不可继续显示的结论");
+  expect(searches()).toEqual([{ query: "项目.md", view: "auto", freshness: "required" }]);
+  expect(container.querySelector(".notes-kn-results [data-pane=idle]")).not.toBeNull();
 });
 
 test("HTML 查看器模式 03：预览与源码互相淡入淡出，模式按钮的焦点交给新视图里的同一按钮", async () => {

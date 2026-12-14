@@ -7,8 +7,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as lifecycle from "../src/ui/KnowledgeLifecycle.js";
 import { KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
-import { KnowledgeMemoryPanel } from "../src/ui/KnowledgeMemory.js";
+import { KnowledgeAgent } from "../src/ui/KnowledgeAgent.js";
+import { SourceMemories } from "../src/ui/SourceMemories.js";
+import { KnowledgeMemoryPanel, usePendingMemories } from "../src/ui/KnowledgeMemory.js";
 import { KnowledgeSkillsPanel } from "../src/ui/KnowledgeSkills.js";
 
 // The skill draft preview pulls in the whole rich editor; only the panes around it matter here.
@@ -27,6 +30,8 @@ const memory = (ref: KnowledgeRef, title: string) => ({
   revision: "rev-aaaa1",
   title,
   content: title,
+  contentKind: "memory",
+  snippet: title,
   corpus: "memory",
   memoryType: "preference",
   trust: { status: "active", epistemic: "verified" },
@@ -104,6 +109,7 @@ beforeEach(() => {
     "knowledge.context.get": () => ok({ items: [] }),
   };
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+    if (!init.body) return Promise.resolve(Response.json([]));
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
     return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
@@ -133,10 +139,10 @@ const setWidth = (width: number) => {
   paneWidth = width;
   return act(async () => observers.forEach((callback) => callback([{ contentRect: { width } }])));
 };
-const wrap = (node: ReactNode) => (
+const wrap = (node: ReactNode, desktop = false) => (
   <MotionProvider preference={preference}>
     <EngineProvider
-      endpoint={{ baseUrl: "http://knowledge-detail.test", vaultId: "knowledge-detail-" + ++serial, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}
+      endpoint={{ baseUrl: "http://knowledge-detail.test", vaultId: "knowledge-detail-" + ++serial, host: desktop ? { kind: "desktop", token: "fixture" } : { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}
     >
       {node}
     </EngineProvider>
@@ -154,9 +160,10 @@ function Skills() {
   const [selected, select] = useState<string>();
   return <KnowledgeSkillsPanel writable selected={selected} select={select} />;
 }
-function Memory() {
+function Memory({ review = false }: { review?: boolean } = {}) {
+  const count = usePendingMemories(review);
   const [selection, select] = useState<KnowledgeRef>();
-  return <KnowledgeMemoryPanel writable canReview={false} pendingCount={0} sourceAction={() => undefined} selection={selection} select={select} remember={() => undefined} open={() => undefined} />;
+  return <KnowledgeMemoryPanel writable canReview={review} pendingCount={count} sourceAction={() => undefined} selection={selection} select={select} remember={() => undefined} open={() => undefined} />;
 }
 async function mountSkills() {
   await act(async () => root.render(wrap(<Skills />)));
@@ -168,16 +175,18 @@ async function mountMemory() {
 }
 
 test("U04 受邀 Web 不出现候选与审核入口，也不读取审核来源", async () => {
-  await mountMemory();
+  await act(async () => root.render(wrap(<Memory review />)));
+  await waitFor(() => expect(rowOf("偏好深色主题")).toBeTruthy());
   expect(container.textContent).not.toContain("审核队列");
   expect(calls.some((call) => call.capability === "memory.review" || call.input.reviewOnly || call.capability === "knowledge.sources.list")).toBe(false);
 });
 
 test("U04 Wiki 存在缺口时仍能显示记忆修订，不请求原文或展示候选", async () => {
-  handlers["knowledge.search"] = ({ view }) => ok({
-    route: { reason: view === "wiki" ? "wiki_stale" : "explicit_view", used: [view] },
-    hits: view === "wiki" ? [] : [memory(REF, "已接纳的结论"), { ...memory(OTHER, "尚待审核"), trust: { status: "candidate" } }],
-    coverage: view === "wiki" ? { state: "partial", reason: "pending_sources" } : { state: "complete" },
+  handlers["knowledge.search"] = () => ok({
+    route: { requested: "auto", reason: "memory_match", used: ["memory"] },
+    hits: [memory(REF, "已接纳的结论"), { ...memory(OTHER, "尚待审核"), trust: { status: "candidate" } }],
+    freshness: { state: "stale" },
+    coverage: { state: "partial", reason: "pending_sources", gaps: [] },
     index: { partial: false },
     budget: { budgetExceeded: false },
   });
@@ -186,7 +195,8 @@ test("U04 Wiki 存在缺口时仍能显示记忆修订，不请求原文或展�
   expect(container.textContent).toContain("Wiki 待更新");
   expect(container.textContent).toContain("rev-aaaa1");
   expect(container.textContent).not.toContain("尚待审核");
-  expect(new Set(calls.filter(({ capability }) => capability === "knowledge.search").map(({ input }) => input.view))).toEqual(new Set(["wiki", "memory"]));
+  expect(searchInputs()).toEqual([{ query: "结论", view: "auto", freshness: "required" }]);
+  expect(container.textContent).toContain("仍有来源待处理");
   expect(calls.some(({ capability }) => capability === "knowledge.read")).toBe(false);
 });
 
@@ -304,4 +314,173 @@ test("记忆筛选：范围在居中对话框里编辑，取消与 Esc 不生效
   await click(named("应用")!);
   await waitFor(() => expect(searchInputs().at(-1)).toMatchObject({ scope: { projectId: "huhu" } }));
   expect(trigger.getAttribute("aria-pressed")).toBe("true");
+});
+
+const wikiRef = encodeKnowledgeRef({ kind: "wiki", id: "wiki-aaaa1", revision: "rev-bbbb1" });
+const sourceRef = encodeKnowledgeRef({ kind: "source", id: "note-aaaa1", revision: "rev-cccc1" });
+const pageInfo = {
+  index: { partial: false, relaxed: false },
+  coverage: { state: "complete" },
+  freshness: { state: "current" },
+  budget: { budgetExceeded: false },
+};
+const tab = (label: string) => [...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim().startsWith(label))!;
+const reads = () => calls.filter(({ capability }) => capability === "knowledge.read").map(({ input }) => input);
+const mixed = { requested: "auto", reason: "mixed_match", used: ["wiki", "memory"] };
+const wikiHit = { ...memory(wikiRef, "港口页面"), corpus: "wiki", contentKind: "wiki", revision: "rev-bbbb1", sourceRefs: [sourceRef] };
+
+test("W04 一次联合查询保留服务端跨类别顺序和证据，翻页沿用同一游标链", async () => {
+  handlers["knowledge.search"] = ({ cursor }) => ok({
+    ...pageInfo, route: mixed, dropped: 23,
+    hits: cursor ? [memory(OTHER, "下一页的记忆")] : [memory(REF, "优先决策"), wikiHit],
+    ...(!cursor && { nextCursor: "both-2" }),
+  });
+  handlers["knowledge.read"] = ({ ref }) => ok(ref === wikiRef ? wikiHit : { ...memory(sourceRef, "港口原句"), corpus: "raw", sourceRefs: [sourceRef] });
+  await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="港口" open={vi.fn()} />)));
+  const titles = () => [...container.querySelectorAll(".notes-knowledge-search-results h3")].map((title) => title.textContent?.trim());
+  await waitFor(() => expect(titles()).toEqual(["优先决策", "港口页面"]));
+  expect(searchInputs()).toHaveLength(1);
+  expect(container.textContent).toContain("命中 Wiki 与记忆");
+  expect(container.textContent).not.toContain("23 条");
+  expect(reads()).toEqual([]);
+  await click(named("港口页面")!);
+  await waitFor(() => expect(named("打开证据 1")).toBeTruthy());
+  await click(named("打开证据 1")!);
+  await waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("港口原句"));
+  expect(reads()).toMatchObject([{ ref: wikiRef, freshness: "required" }, { ref: sourceRef, freshness: "required" }]);
+  await click(named("返回上一条")!);
+  await waitFor(() => expect(named("打开证据 1")).toBeTruthy());
+  await click(named("关闭")!);
+  await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
+  await click(named("下一页")!);
+  await waitFor(() => expect(titles()).toEqual(["下一页的记忆"]));
+  expect(searchInputs()).toEqual([{ query: "港口", view: "auto", freshness: "required" }, { query: "港口", view: "auto", freshness: "required", cursor: "both-2" }]);
+  expect(container.textContent).toContain("命中 Wiki 与记忆");
+  await click(named("返回第一页")!);
+  await waitFor(() => expect(titles()).toEqual(["优先决策", "港口页面"]));
+  expect(calls.some(({ capability }) => capability === "knowledge.cite")).toBe(false);
+});
+
+test("W04 只有原件时给出缺口，选择原文且提交后才重新检索", async () => {
+  handlers["knowledge.search"] = ({ view }) => ok(view === "raw" ? {
+    ...pageInfo, hits: [{ ...memory(sourceRef, "原始资料"), corpus: "raw", contentKind: "source" }],
+    route: { requested: view, reason: "explicit_view", used: ["raw"] },
+  } : {
+    ...pageInfo, hits: [], coverage: { state: "partial", reason: "no_manifest", gaps: [] },
+    route: { requested: view, reason: "no_match", used: [] }, freshness: { state: "missing" },
+  });
+  await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="项目.md" open={vi.fn()} />)));
+  await waitFor(() => expect(container.textContent).toContain("尚未生成 Wiki"));
+  await click(tab("原文"));
+  expect(searchInputs().map(({ view }) => view)).toEqual(["auto"]);
+  await click(named("检索")!);
+  await waitFor(() => expect(container.textContent).toContain("原始资料"));
+  expect(searchInputs().map(({ view }) => view)).toEqual(["auto", "raw"]);
+  expect(reads()).toEqual([]);
+});
+
+test("W04 历史命中只按原引用读旧版，失效游标不会改查其他视图", async () => {
+  const validAt = "2025-01-01T00:00:00Z";
+  const knownAt = "2026-01-01T00:00:00Z";
+  vi.spyOn(lifecycle, "TimeQueryField").mockImplementation(({ label, set }) => (
+    <button type="button" onClick={() => set(label === "当时有效" ? validAt : knownAt)}>{label}</button>
+  ));
+  handlers["knowledge.search"] = ({ cursor }) => cursor
+    ? Response.json({ ok: false, error: { code: "INVALID_INPUT", message: "分页游标已失效" } })
+    : ok({ ...pageInfo, route: { requested: "auto", reason: "memory_match", used: ["memory"] }, hits: [{ ...memory(REF, "旧版结论"), historical: true }], nextCursor: "expired" });
+  handlers["knowledge.read"] = () => ok({ ...memory(REF, "旧版结论"), historical: true, path: "当前页.md" });
+  await act(async () => root.render(wrap(<KnowledgeSearch open={vi.fn()} />)));
+  const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "旧版");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(named("历史时点")!);
+  await click(named("当时有效")!);
+  await click(named("记录时间")!);
+  await click(named("应用")!);
+  await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
+  expect(searchInputs()).toEqual([]);
+  await click(named("检索")!);
+  await waitFor(() => expect(named("旧版结论")).toBeTruthy());
+  await click(named("旧版结论")!);
+  await waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("历史修订 · 只读"));
+  expect(reads()).toMatchObject([{ ref: REF, freshness: "allow_stale" }]);
+  expect(named("打开源文件")).toBeUndefined();
+  await click(named("关闭")!);
+  await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
+  await click(named("下一页")!);
+  await waitFor(() => expect(container.textContent).toContain("分页游标已失效"));
+  expect(container.textContent).not.toContain("旧版结论");
+  const timeQuery = { query: "旧版", view: "auto", validAt, knownAt, freshness: "required" };
+  expect(searchInputs()).toEqual([timeQuery, { ...timeQuery, cursor: "expired" }]);
+  await click(named("返回第一页")!);
+  await waitFor(() => expect(named("旧版结论")).toBeTruthy());
+});
+
+test("W04 桌面徽标和队列共用待审筛选，跨过第 20 项后仍能打开候选并返回", async () => {
+  const candidates = Array.from({ length: 21 }, (_, i) => {
+    const ref = encodeKnowledgeRef({ kind: "memory", id: "mem-review" + i, revision: "r1" });
+    return { ...memory(ref, "候选短标题"), snippet: "待核对第 " + (i + 1) + " 条", trust: { status: "candidate", epistemic: "inferred" } };
+  });
+  handlers["knowledge.sources.list"] = () => ok({ sources: [] });
+  handlers["knowledge.search"] = ({ reviewOnly, cursor }) => ok({
+    ...pageInfo, hits: !reviewOnly ? [memory(REF, "现行记忆")] : cursor ? candidates.slice(20) : candidates.slice(0, 20),
+    ...(reviewOnly && !cursor ? { nextCursor: "review-2" } : {}),
+  });
+  handlers["knowledge.read"] = () => ok(candidates[20]);
+  await act(async () => root.render(wrap(<Memory review />, true)));
+  await waitFor(() => expect(tab("审核队列")?.textContent).toContain("20+"));
+  expect(container.textContent).not.toContain("待核对第");
+  await click(tab("审核队列"));
+  await waitFor(() => expect(rowOf("待核对第 1 条")).toBeTruthy());
+  await click(named("下一页")!);
+  await waitFor(() => expect(rowOf("待核对第 21 条")).toBeTruthy());
+  await click(rowOf("待核对第 21 条"));
+  await waitFor(() => expect(detail().querySelector('[aria-label="候选详情"]')).toBeTruthy());
+  expect(reads()[0]?.ref).toBe(candidates[20]!.ref);
+  await click(named("返回第一页")!);
+  await waitFor(() => expect(rowOf("待核对第 1 条")).toBeTruthy());
+  expect(detail().querySelector('[aria-label="候选详情"]')).toBeNull();
+  const review = { view: "memory", query: "*", reviewOnly: true, limit: 20 };
+  expect(searchInputs().filter(({ reviewOnly }) => reviewOnly)).toEqual([review, { ...review, cursor: "review-2" }]);
+});
+
+test("W04 来源侧栏只反查原路径，显示片段并按选中的修订打开", async () => {
+  const open = vi.fn();
+  handlers["knowledge.search"] = ({ cursor }) => ok({
+    ...pageInfo, hits: cursor ? [{ ...memory(OTHER, "短标题"), snippet: "发布准备检查" }] : [memory(REF, "第一条")],
+    ...(!cursor && { nextCursor: "source-2" }),
+  });
+  await act(async () => root.render(wrap(<SourceMemories path="测试.md" open={open} />)));
+  await waitFor(() => expect(named("下一页")).toBeTruthy());
+  await click(named("下一页")!);
+  await waitFor(() => expect(named("发布准备检查")).toBeTruthy());
+  await click(named("发布准备检查")!);
+  expect(open).toHaveBeenCalledWith(OTHER);
+  expect(searchInputs()).toEqual([
+    { view: "memory", query: "*", sourcePath: "测试.md", limit: 20 },
+    { view: "memory", query: "*", sourcePath: "测试.md", limit: 20, cursor: "source-2" },
+  ]);
+  await click(named("返回第一页")!);
+  await waitFor(() => expect(named("第一条")).toBeTruthy());
+});
+
+test("W04 智能体试运行默认联合检索，用户选择条目后才读取，不登记引用", async () => {
+  handlers["gateway.get"] = () => ok({ mcp: { enabled: false }, toolAccess: { state: "ready" }, tokens: 0 });
+  handlers["capabilities.list"] = () => ok([]);
+  handlers["knowledge.search"] = () => ok({ ...pageInfo, route: mixed, hits: [wikiHit, memory(REF, "独立结论")] });
+  await act(async () => root.render(wrap(<KnowledgeAgent writable={false} />)));
+  const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "港口");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(named("试运行")!);
+  await waitFor(() => expect(named("独立结论")).toBeTruthy());
+  expect(searchInputs()).toEqual([{ query: "港口", view: "auto", limit: 5 }]);
+  expect(reads()).toEqual([]);
+  await click(named("独立结论")!);
+  await waitFor(() => expect(reads()).toMatchObject([{ ref: REF, freshness: "required" }]));
+  expect(calls.some(({ capability }) => capability === "knowledge.cite")).toBe(false);
 });
