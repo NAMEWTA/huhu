@@ -53,10 +53,20 @@
     min-height: 0;
     flex: 1;
   }
-  .version-git-body {
+  .version-git-body,
+  .version-git-changes:not([hidden]) {
+    display: flex;
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 0;
     flex-direction: column;
   }
-  .version-git-body > .hu-master-detail {
+  .version-commit-graph-surface {
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+  .version-git-changes > .hu-master-detail {
     height: auto;
   }
   .version-sidebar-title {
@@ -64,11 +74,17 @@
     align-items: center;
     gap: 7px;
     padding: 17px 15px 12px;
+    overflow-wrap: anywhere;
     font-size: 12px;
     font-weight: 600;
   }
+  .version-sidebar-title > span {
+    flex: 1;
+    min-inline-size: 0;
+  }
   .version-entry-list {
     padding: 0 7px;
+    min-block-size: 5rem;
     overflow: auto;
     flex: 1;
   }
@@ -100,9 +116,9 @@
   .version-diff-heading strong {
     font-size: 12px;
     font-weight: 550;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    max-block-size: 4.5em;
+    overflow: auto;
   }
   .version-diff {
     display: flex;
@@ -188,6 +204,7 @@
     gap: 4px;
   }
   .version-sidebar {
+    overflow-y: auto;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -211,9 +228,19 @@
     border-top: 1px solid var(--line);
     margin: 0;
   }
+  .version-confirm-target {
+    overflow-wrap: anywhere;
+    max-block-size: 45vh;
+    overflow: auto;
+  }
   .version-diff-labels {
-    display: flex;
-    justify-content: space-around;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+    max-block-size: 8em;
+    overflow: auto;
+    flex-shrink: 0;
     background: var(--bg);
     padding: 8px 15px;
     font-size: 11px;
@@ -332,7 +359,12 @@
   .version-v9 {
     font-variant-numeric: tabular-nums;
   }
-  .version-sync-main {
+  .version-sync-main:has(> .hu-sync-page) {
+    overflow: hidden;
+    padding: 0;
+  }
+  .version-sync-main,
+  .version-sync-content {
     padding: 22px;
     overflow: auto;
     flex: 1;
@@ -343,7 +375,8 @@
       gap: 10px;
       padding: 0 14px;
     }
-    .version-sync-main {
+    .version-sync-main,
+    .version-sync-content {
       padding: 16px;
     }
   }
@@ -359,7 +392,8 @@
       flex-wrap: wrap;
       height: auto;
     }
-    .version-sync-main {
+    .version-sync-main,
+    .version-sync-content {
       padding: 12px;
     }
   }

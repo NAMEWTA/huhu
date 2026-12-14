@@ -73,7 +73,7 @@ export const t = {
     behind: "远端领先",
     done: "同步完成",
     pulledPushed: (pulled: boolean, pushed: boolean) => `${pulled ? "已拉取" : "没有需要拉取的内容"}；${pushed ? "已推送" : "未推送"}`,
-    state: { idle: "正常", conflict: "有冲突", offline: "无法连接远端", "auth-failed": "认证失败", "not-configured": "尚未配置", unknown: "未知" } as Record<string, string>,
+    state: { idle: "正常", "read-only": "只读", conflict: "有冲突", offline: "无法连接远端", "auth-failed": "认证失败", "not-configured": "尚未配置", unknown: "未知" } as Record<string, string>,
     conflictBanner: (n: number) => `有 ${n} 个文件存在冲突，需要你决定保留哪一边`,
     resolveNow: "解决冲突",
     authFailed: "认证失败：请检查远端地址或凭据后重新配置",

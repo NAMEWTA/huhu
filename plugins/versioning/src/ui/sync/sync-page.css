@@ -1,8 +1,10 @@
 @layer modules {
-  .hu-sync-page {
+  .hu-sync-page,
+  .version-sync-content {
     block-size: 100%;
     min-inline-size: 0;
   }
+  .hu-sync-target,
   .hu-sync-source {
     display: flex;
     flex-wrap: wrap;
@@ -11,24 +13,16 @@
     padding-block: 7px;
     border-block-end: 1px solid var(--line);
   }
+  .hu-sync-target small {
+    color: var(--muted);
+  }
   .hu-sync-source :is(code, span) {
     overflow-wrap: anywhere;
   }
   .hu-sync-source > button {
     margin-inline-start: auto;
-    min-block-size: 25px;
-    padding: 2px 8px;
   }
   .hu-sync-comparison {
     max-inline-size: 860px;
-  }
-  .version-commit-graph-surface {
-    block-size: 100%;
-    min-inline-size: 0;
-  }
-
-  .version-sync-main:has(.version-commit-graph-surface) {
-    padding: 0;
-    overflow: hidden;
   }
 }

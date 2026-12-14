@@ -24,6 +24,8 @@ const CONTEXT = 3;
 
 export function ConflictView({ onBack }: { onBack: () => void }) {
   const call = useCall();
+  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const blocked = vault.isError || vault.data?.readOnly !== false;
   const fileProgressId = useId();
   const list = useCapability<Listing>("conflicts.list", {});
   const [sel, setSel] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState<{ sessionId: string; tone: "ok" | "error" | "stale"; text: string } | null>(null);
 
   async function resync() {
+    if (blocked || busy) return;
     setBusy(true);
     setMessage(null);
     await call("sync.run", { mode: "sync" });
@@ -63,6 +66,8 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
     return (
       <div role="alert" className="hu-overdue" data-testid="conflict-load-error">
         {list.error instanceof Error ? list.error.message : String(list.error)}
+        <Button onClick={() => void list.refetch()}>重试读取</Button>
+        <Button onClick={onBack}>{t.conflicts.back}</Button>
       </div>
     );
   if (!list.data) return <VersioningLoading label="正在读取同步冲突" />;
@@ -79,7 +84,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
           action={
             <div className="hu-row">
               {msg?.tone === "stale" ? (
-                <Button variant="primary" disabled={busy} onClick={() => void resync()} data-testid="conflict-resync">
+                <Button variant="primary" disabled={blocked || busy} onClick={() => void resync()} data-testid="conflict-resync">
                   {t.conflicts.resync}
                 </Button>
               ) : null}
@@ -99,7 +104,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   const deleting = files.filter((file) => file.kind === "whole" && whole[file.path] === "delete");
 
   async function apply() {
-    if (!conflictId || busy || msg?.tone === "stale") return;
+    if (blocked || !conflictId || busy || msg?.tone === "stale") return;
     setBusy(true);
     setMessage(null);
     const resolutions = files.map((f) => (f.kind === "blocks" ? { path: f.path, blocks: Array.from({ length: f.blocks }, (_, i) => (blocks[f.path] ?? [])[i] as Choice) } : { path: f.path, whole: whole[f.path] as WholePick }));
@@ -118,7 +123,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
   }
 
   async function cancel() {
-    if (!conflictId || busy) return;
+    if (blocked || !conflictId || busy) return;
     setBusy(true);
     const r = await call("conflicts.cancel", {});
     setBusy(false);
@@ -134,13 +139,14 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="version-conflict-view version-diff-surface" data-testid="conflict-view">
+      <Button variant="ghost" onClick={onBack}>{t.conflicts.back}</Button>
       <h1>{t.conflicts.title}</h1>
       {msg ? (
         <Banner
           tone={msg.tone === "ok" ? "blue" : msg.tone === "stale" ? "warning" : "danger"}
           action={
             msg.tone === "stale" ? (
-              <Button onClick={() => void resync()} data-testid="conflict-resync">
+              <Button disabled={blocked || busy} onClick={() => void resync()} data-testid="conflict-resync">
                 {t.conflicts.resync}
               </Button>
             ) : undefined
@@ -187,10 +193,10 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
         <span data-testid="conflict-progress" role="status">
           {t.conflicts.progress(done, total)}
         </span>
-        <Button variant="primary" disabled={!complete || busy || msg?.tone === "stale"} loading={busy} onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())} data-testid="conflict-apply">
+        <Button variant="primary" disabled={blocked || !complete || busy || msg?.tone === "stale"} loading={busy} onClick={() => (deleting.length ? setConfirmDelete(true) : void apply())} data-testid="conflict-apply">
           {busy ? t.conflicts.applying : t.conflicts.apply}
         </Button>
-        <Button disabled={busy} onClick={() => void cancel()} data-testid="conflict-cancel">
+        <Button disabled={blocked || busy} onClick={() => void cancel()} data-testid="conflict-cancel">
           {t.conflicts.cancel}
         </Button>
         <span>{t.conflicts.cancelNote}</span>
@@ -207,7 +213,7 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
             <Button ref={cancelDelete} disabled={busy} onClick={() => setConfirmDelete(false)}>
               取消
             </Button>
-            <Button variant="danger" loading={busy} disabled={msg?.tone === "stale"} onClick={() => void apply()}>
+            <Button variant="danger" loading={busy} disabled={blocked || msg?.tone === "stale"} onClick={() => void apply()}>
               删除并同步
             </Button>
           </>
