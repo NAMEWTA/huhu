@@ -138,7 +138,7 @@ export function waitForImapActivity(request: MailDiscoveryRequest, folder: strin
   );
 }
 
-export function markImapMessageRead(request: MailDiscoveryRequest, folder: string, validity: string, uid: number) {
+export function markImapMessageRead(request: MailDiscoveryRequest, folder: string, validity: string, uid: number, seen: boolean) {
   return withImapConnection(request, "cancelled", "message-read", async (client) => {
     const lock = await client.getMailboxLock(folder);
     try {
@@ -146,10 +146,12 @@ export function markImapMessageRead(request: MailDiscoveryRequest, folder: strin
       if (!currentMailbox()) return "needs-refresh";
       if (client.mailbox && client.mailbox.readOnly) return "local";
       request.signal.throwIfAborted();
-      if (!(await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true, silent: true }))) return "local";
+      const options = { uid: true, silent: true };
+      const updated = seen ? await client.messageFlagsAdd(String(uid), ["\\Seen"], options) : await client.messageFlagsRemove(String(uid), ["\\Seen"], options);
+      if (!updated) return "local";
       const verified = await client.fetchOne(String(uid), { uid: true, flags: true }, { uid: true });
       if (!currentMailbox() || !verified || verified.uid !== uid) return "needs-refresh";
-      return verified.flags?.has("\\Seen") ? "synced" : "local";
+      return verified.flags?.has("\\Seen") === seen ? "synced" : "local";
     } finally {
       lock.release();
     }

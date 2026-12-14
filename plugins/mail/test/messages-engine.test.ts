@@ -134,6 +134,7 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
       expect(imap.storeRequests).toHaveLength(0);
       expect(imap.fetchRequests.some((line) => /UID FETCH 42 .*BODY\.PEEK\[\]/i.test(line))).toBe(true);
     }
+    expect(await call(readOnly, "mail.messages.markUnread", key(first.message))).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
     expect(await mark(readOnly, first.message)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
     expect(imapA.storeRequests).toHaveLength(0);
     expect(await mark(engine, first.message)).toMatchObject({ ok: true, data: { state: "local" } });
@@ -172,6 +173,22 @@ engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换�
     await checkSource(engine, changed.message, synthA.source);
     await checkSource(engine, other.message, synthB.source);
     expect(imapB.fetchRequests).toHaveLength(receivedB);
+    expect(await call(engine, "mail.messages.markUnread", key(first.message))).toMatchObject({ ok: true, data: { state: "needs-refresh" } });
+    expect(await mark(engine, changed.message)).toMatchObject({ ok: true, data: { state: "synced" } });
+    const unread = () => call(engine!, "mail.messages.markUnread", key(changed.message));
+    synthA.ignoreRead = true;
+    expect(await unread()).toMatchObject({ ok: true, data: { state: "unread", remoteSynced: false } });
+    expect(synthA.seen).toBe(true);
+    expect((await refresh(engine, a)).message.readState).toBe("unread");
+    synthA.ignoreRead = false;
+    expect(await unread()).toMatchObject({ ok: true, data: { state: "unread", remoteSynced: true } });
+    expect(imapA.storeRequests.at(-1)).toContain("-FLAGS");
+    expect(await accountSummaries(engine)).toMatchObject({
+      ok: true,
+      data: { accounts: expect.arrayContaining([expect.objectContaining({ accountId: a.accountId, mailbox: { unread: 1, synced: true } })]) },
+    });
+    expect(synthA.seen).toBe(false);
+    expect((await refresh(engine, a)).message.readState).toBe("unread");
     expect(imapB.storeRequests).toHaveLength(0);
   } finally {
     try {

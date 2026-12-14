@@ -1,15 +1,9 @@
 import { Users } from "lucide-react";
 
-export function MailAvatar({ name, group, unread = 0 }: { name: string; group?: boolean; unread?: number }) {
+export function MailAvatar({ name, group }: { name: string; group?: boolean }) {
   return (
-    <span className="hu-mail-avatar">
-      <span aria-hidden="true">{group ? <Users size={17} /> : (Array.from(name)[0] ?? "?").toUpperCase()}</span>
-      {unread > 0 && (
-        <span className="hu-mail-unread">
-          <span aria-hidden="true">{unread > 99 ? "99+" : unread}</span>
-          <span className="hu-mail-visually-hidden">{unread} 封未读</span>
-        </span>
-      )}
+    <span className="hu-mail-avatar" aria-hidden="true">
+      {group ? <Users size={17} /> : (Array.from(name)[0] ?? "?").toUpperCase()}
     </span>
   );
 }

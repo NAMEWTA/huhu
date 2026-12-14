@@ -45,6 +45,7 @@ import {
   TaskAutomationViewsContext,
   queryKey,
   useCapability,
+  useEngineEvents,
   useHasCapability,
   useEngine,
   useQueryClient,
@@ -65,6 +66,11 @@ function useMailUnread() {
   const permitted = useHasCapability("mail.accounts.list");
   const enabled = permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
   const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>("mail.accounts.list", { includeMailboxSummary: true }, { enabled });
+  useEngineEvents((event) => {
+    if (!enabled || event.type !== "entity.changed" || !("kind" in event.payload)) return;
+    const { kind } = event.payload;
+    if (kind === "mail-message" || kind === "mail-mailbox" || kind === "mail-account" || kind === "mail-cache") void accounts.refetch({ cancelRefetch: false });
+  });
   const rows = accounts.data?.accounts;
   if (!enabled || accounts.isError || !rows?.every((row) => row.mailbox)) return null;
   return rows.reduce((total, row) => total + (row.mailbox?.unread ?? 0), 0);

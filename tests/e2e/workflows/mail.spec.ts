@@ -385,6 +385,55 @@ for (const action of ["切换账号", "关闭邮件标签"] as const) {
   });
 }
 
+test("写信拦截无效地址，取消后保留编辑且仅确认一次才投递至本机 Graph", async () => {
+  const workbench = await openGraphWorkbench();
+  const { page, accountId, sentMail } = workbench;
+  try {
+    const recipient = "delivery-check@example.test";
+    const subject = "仅投递至本机夹具";
+    await page.getByRole("button", { name: "写信", exact: true }).click();
+    const composer = page.getByRole("form", { name: "写信" });
+    await composer.getByLabel("发件人").selectOption(accountId);
+    const to = composer.getByLabel("收件人", { exact: true });
+    const body = composer.getByRole("textbox", { name: "正文" });
+    const send = composer.getByRole("button", { name: "发送邮件", exact: true });
+    await composer.getByLabel("主题", { exact: true }).fill(subject);
+    await body.fill("取消后应保留这段正文");
+    await to.fill("； ,");
+    await send.click();
+    await expect(to).toHaveAccessibleDescription(/请填写收件人/);
+    await to.fill("broken-address");
+    await send.click();
+    await expect(to).toBeFocused();
+    await expect(to).toHaveAccessibleDescription(/请检查收件人的邮箱地址/);
+    await to.fill(recipient);
+    await body.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+    const confirmation = page.getByRole("dialog", { name: "发送这封邮件？", exact: true });
+    await expect(confirmation.getByRole("button", { name: "取消发送" })).toBeFocused();
+    await expect(confirmation).toContainText(recipient);
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+    await expect(body).toContainText("取消后应保留这段正文");
+    await send.click();
+    await confirmation.getByRole("button", { name: "取消发送" }).click();
+    await expect(to).toHaveValue(recipient);
+    await expect(composer.getByLabel("主题", { exact: true })).toHaveValue(subject);
+    expect(sentMail).toHaveLength(0);
+    await send.click();
+    await confirmation.getByRole("button", { name: "确认发送" }).click();
+    await expect(composer).toBeHidden();
+    const result = page.getByRole("list", { name: "收件人投递结果" });
+    await expect(result.getByRole("listitem")).toHaveText([`${recipient} · 服务端已接受`]);
+    expect(sentMail).toHaveLength(1);
+    expect(sentMail[0]).toContain(recipient);
+    await page.getByRole("button", { name: "刷新投递状态" }).click();
+    await expect(page.getByRole("button", { name: "重试所选收件人" })).toHaveCount(0);
+    expect(sentMail).toHaveLength(1);
+  } finally {
+    await workbench.close();
+  }
+});
+
 test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试原收件人", async () => {
   const workbench = await openGraphWorkbench();
   const { page, accountId, call } = workbench;
@@ -461,6 +510,8 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
 
     await original.click();
     await expect(detail.getByRole("checkbox", { name: otherRecipient, exact: true })).toBeEnabled();
+    await expect(choice).toHaveCount(0);
+    expect(workbench.sentMail).toHaveLength(1);
     await showDetails();
     await call("mail.drafts.discard", { draftId, expectedRevision: revision });
     await detail.getByRole("button", { name: "刷新投递状态", exact: true }).click();
@@ -1377,6 +1428,8 @@ test("桌面邮件用原生选择结果导入受管附件，重开草稿后可�
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     await page.getByRole("button", { name: "写信", exact: true }).click();
     const composer = page.getByRole("form", { name: "写信" });
+    await composer.getByLabel("收件人", { exact: true }).fill("fixture@example.test");
+    await composer.getByRole("textbox", { name: "正文" }).fill("随附件保存");
     await composer.getByLabel("主题").fill("保留附件的草稿");
     const add = composer.getByRole("button", { name: "添加附件" });
     await add.click();
@@ -1391,6 +1444,8 @@ test("桌面邮件用原生选择结果导入受管附件，重开草稿后可�
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     await page.getByRole("button", { name: "草稿", exact: true }).click();
     await page.getByRole("button", { name: "继续编辑", exact: true }).click();
+    await expect(composer.getByLabel("收件人", { exact: true })).toHaveValue("fixture@example.test");
+    await expect(composer.getByRole("textbox", { name: "正文" })).toContainText("随附件保存");
     await expect(composer.getByLabel("主题")).toHaveValue("保留附件的草稿");
     await expect(composer.getByText(name, { exact: false })).toBeVisible();
     await composer.getByRole("button", { name: `移除附件 ${name}`, exact: true }).click();
@@ -1509,7 +1564,7 @@ test("邮件阅读按单封放行图片，原文和切换邮件保持默认屏�
     await page.getByRole("button", { name: "邮件", exact: true }).first().click();
     const timeline = page.getByRole("region", { name: "往来邮件", exact: true });
     await expect(timeline.locator("[data-mail-timeline-message]")).toHaveText(subjects);
-    await timeline.getByRole("button", { name: subjects[0]! }).click();
+    await timeline.getByRole("button", { name: subjects[0]!, exact: true }).click();
     await page.getByRole("region", { name: "邮件阅读", exact: true }).scrollIntoViewIfNeeded();
     const reader = page.getByRole("region", { name: "正文", exact: true });
     await expect(reader).toContainText("合成长正文");

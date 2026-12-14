@@ -7,11 +7,26 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 test("邮件自动识别服务商，自动验证本机邮箱并在手机返回选中的往来", async () => {
   test.setTimeout(120_000);
   const mailbox = await openImapFixture({
-    message: {
-      uid: 1,
-      uidValidity: 42,
-      subject: "早于今天的邮件",
-      source: "From: Teammate <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Archive fixture\r\nDate: Sun, 01 Nov 2026 10:00:00 GMT\r\n\r\nA prior message.\r\n",
+    windows: {
+      "Container/Projects": { uidValidity: 43, messages: [] },
+      INBOX: {
+        uidValidity: 42,
+        messages: [
+          {
+            uid: 1,
+            uidValidity: 42,
+            seen: true,
+            subject: "另一个联系人",
+            source: "From: Other <other@example.test>\r\nTo: fixture@example.test\r\nSubject: Other fixture\r\nDate: Sat, 31 Oct 2026 10:00:00 GMT\r\n\r\nAnother message.\r\n",
+          },
+          {
+            uid: 2,
+            uidValidity: 42,
+            subject: "早于今天的邮件",
+            source: "From: Teammate <sender@example.test>\r\nTo: fixture@example.test\r\nSubject: Archive fixture\r\nMessage-ID: <archive@example.test>\r\nDate: Sun, 01 Nov 2026 10:00:00 GMT\r\n\r\nA prior message.\r\n",
+          },
+        ],
+      },
     },
   });
   try {
@@ -38,14 +53,77 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
       await add.getByLabel("启用 SMTP 发送").uncheck();
       await add.getByRole("button", { name: "下一步", exact: true }).click();
       await expect(add.getByRole("button", { name: "保存邮箱" })).toBeVisible();
+      await add.getByRole("checkbox", { name: "Container/Projects" }).check();
       await add.getByRole("button", { name: "保存邮箱" }).click();
       await expect(add).toBeHidden();
 
       const row = page.getByRole("complementary", { name: "邮箱账号" }).getByTestId("mail-account-row").filter({ hasText: "fixture@example.test" });
       await row.getByRole("button", { name: "刷新 fixture@example.test" }).press("Enter");
-      const conversation = page.getByTestId("mail-conversation-row").first();
+      const conversation = page.getByTestId("mail-conversation-row").filter({ hasText: "sender@example.test" });
       await expect(conversation).toBeVisible();
       await expect(page.getByLabel("时间", { exact: true })).toHaveValue("all");
+
+      const rail = page.locator('[data-shell-rail-item][data-module-id="mail"]');
+      const dot = rail.locator(".shell-rail-dot");
+      await expect(rail).toHaveAttribute("aria-description", "1 封未读");
+      await expect(dot).toBeVisible();
+      await expect(conversation).toContainText("1 封未读");
+      const filter = page.getByRole("searchbox", { name: "按联系人筛选" });
+      await filter.fill("OTHER");
+      await expect(conversation).toHaveCount(0);
+      await expect(page.getByTestId("mail-conversation-row")).toContainText("other@example.test");
+      await filter.fill("");
+      await conversation.click();
+      const timeline = page.getByRole("region", { name: "往来邮件" });
+      const subject = timeline.getByRole("button", { name: "早于今天的邮件", exact: true });
+      await expect(timeline.getByText("未读", { exact: true })).toBeVisible();
+      await subject.press("Enter");
+      await expect(timeline.getByText("已读 · 服务器已确认")).toBeVisible();
+      await expect(dot).toHaveCount(0);
+      await expect(rail).not.toHaveAttribute("aria-description", /未读/);
+      await expect(conversation).not.toContainText("未读");
+      const more = timeline.getByRole("button", { name: "邮件操作 早于今天的邮件" });
+      await more.press("ArrowDown");
+      await expect(page.getByRole("menuitem", { name: "标为未读" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+      await more.click();
+      await page.getByRole("menuitem", { name: "标为未读" }).click();
+      await expect(timeline.getByRole("button", { name: "标为已读" })).toBeEnabled();
+      await expect(rail).toHaveAttribute("aria-description", "1 封未读");
+      await expect(dot).toBeVisible();
+      await expect(conversation).toContainText("1 封未读");
+      expect(mailbox.storeRequests.at(-1)).toContain("-FLAGS");
+      await rail.hover();
+      await expect(page.locator("[data-rail-tip]").filter({ hasText: "邮件 · 1 封未读" })).toBeVisible();
+
+      await more.click();
+      await page.getByRole("menuitem", { name: "回复", exact: true }).click();
+      const reply = page.getByRole("form", { name: "回复邮件" });
+      const body = reply.getByRole("textbox", { name: "正文" });
+      await expect(body).toContainText("A prior message.");
+      await body.fill("跨会话保留的回复");
+      await page.getByTestId("mail-conversation-row").filter({ hasText: "other@example.test" }).click();
+      await expect(timeline.getByRole("button", { name: "另一个联系人", exact: true })).toBeVisible();
+      await expect(body).toContainText("跨会话保留的回复");
+      await conversation.click();
+      await more.click();
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+      await expect(body).toContainText("跨会话保留的回复");
+      await expect(reply.getByRole("button", { name: "发送邮件" })).toBeDisabled();
+      await reply.getByRole("button", { name: "关闭写信" }).click();
+      await page.getByRole("button", { name: "保存草稿并关闭" }).click();
+      await expect(reply).toBeHidden();
+      const folders = page.getByRole("navigation", { name: "邮箱文件夹" });
+      await folders.getByRole("button", { name: /Projects/ }).click();
+      await expect(folders.getByRole("button", { name: /Projects/ })).toHaveAttribute("aria-current", "true");
+      await folders.getByRole("button", { name: "INBOX", exact: true }).click();
+      await page.getByRole("button", { name: "草稿", exact: true }).click();
+      await page.getByRole("button", { name: "继续编辑", exact: true }).click();
+      await expect(body).toContainText("跨会话保留的回复");
+      await expect(reply.getByLabel("收件人", { exact: true })).toHaveValue("sender@example.test");
+      await reply.getByRole("button", { name: "关闭写信" }).click();
 
       const { link } = await createWebAccess(page, await startLocalHost(page), "邮件手机验收");
       const url = new URL(link);
@@ -60,9 +138,20 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
         await expect(drawer).toBeVisible();
         await drawer.getByRole("button", { name: "fixture@example.test", exact: true }).tap();
         await expect(drawer).toBeHidden();
-        const contact = web.getByTestId("mail-conversation-row").first();
+        const contact = web.getByTestId("mail-conversation-row").filter({ hasText: "sender@example.test" });
         await contact.tap();
-        await web.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件" }).tap();
+        const mobileSubject = web.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件", exact: true });
+        await expect(web.getByRole("button", { name: "写信", exact: true })).toBeVisible();
+        const mobileSearch = web.getByRole("button", { name: "搜索邮件", exact: true });
+        await mobileSearch.tap();
+        await expect(web.getByRole("dialog", { name: "搜索已缓存邮件" })).toBeVisible();
+        await web.keyboard.press("Escape");
+        await expect(mobileSearch).toBeFocused();
+        await expect(mobileSubject).toBeVisible();
+        const hit = await mobileSubject.boundingBox();
+        expect(hit?.height).toBeGreaterThanOrEqual(44);
+        expect(hit?.width).toBeGreaterThanOrEqual(44);
+        await mobileSubject.tap();
         await expect(web.getByText("A prior message.", { exact: true })).toBeVisible();
         await web.getByTestId("mail-pane-back").tap();
         await expect(contact).toBeFocused();

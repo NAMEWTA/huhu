@@ -391,12 +391,12 @@ export function openMailAccounts(
       if (result.error) throw result.error;
       return result.data;
     },
-    async markRead(accountId: string, folder: string, validity: string, uid: number, signal: AbortSignal) {
+    async markRead(accountId: string, folder: string, validity: string, uid: number, signal: AbortSignal, seen = true) {
       return useTransport(accountId, signal, async ({ settings, folders, oauth: identity }, password, credential) => {
         if (!folders.some(({ path }) => path === folder)) return "needs-refresh" as const;
         if (identity?.route === "graph" || (settings.provider === "outlook" && credential && !mailPermission("outlook", credential.scopes).imap)) return "local" as const;
         try {
-          return await markImapMessageRead({ endpoint: settings.imap, email: settings.email, password, signal, ...(settings.auth === "oauth2" && { oauth: true }) }, folder, validity, uid);
+          return await markImapMessageRead({ endpoint: settings.imap, email: settings.email, password, signal, ...(settings.auth === "oauth2" && { oauth: true }) }, folder, validity, uid, seen);
         } catch (error) {
           if (signal.aborted) throw error;
           return "local" as const;

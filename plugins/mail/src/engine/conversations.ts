@@ -165,7 +165,16 @@ function locationsOf(groups: ConversationGroups): Map<string, LocationIndex> {
 }
 
 export const conversationsDescriptors = {
-  conversationsList: defineCapabilityDescriptor({ ...mailTool, name: "mail.conversations.list", title: "列出邮件对话", description: "按邮箱和时间范围读取公开对话。", risk: "high", input: pageInput, output: listOutput, scope: "read" }),
+  conversationsList: defineCapabilityDescriptor({
+    ...mailTool,
+    name: "mail.conversations.list",
+    title: "列出邮件对话",
+    description: "按邮箱、时间范围和联系人读取公开对话。",
+    risk: "high",
+    input: pageInput.extend({ contact: z.string().max(254).optional() }),
+    output: listOutput,
+    scope: "read",
+  }),
   conversationsMessages: defineCapabilityDescriptor({
     ...mailTool,
     name: "mail.conversations.messages",
@@ -297,7 +306,10 @@ export function registerConversations(
     bindCapability(conversationsDescriptors.conversationsList, async ({ caller, signal }, input) => {
       authorize(caller, "mail.conversations.list");
       const groups = await readGroups(input, signal);
-      const { rows, ...page } = paginate(conversationView(groups).contacts, input);
+      const { contacts } = conversationView(groups);
+      const contact = input.contact?.trim().toLowerCase();
+      const matches = contact ? contacts.filter(({ participants }) => participants.some((address) => address.toLowerCase().includes(contact))) : contacts;
+      const { rows, ...page } = paginate(matches, input);
       return { ...page, conversations: rows };
     }),
   );
