@@ -788,7 +788,7 @@ export class KnowledgeRecall {
   async read(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.read">): Promise<KnowledgeCapabilityOutput<"knowledge.read">> {
     const view = this.catalog.writer.snapshot();
     const ref = refParts(input.ref);
-    if (ref.fragmentId && (ref.kind === "memory" || ref.kind === "wiki")) throw known();
+    if (ref.fragmentId && ref.kind === "memory") throw known();
     const authority = this.version(view, ctx);
     const value: { item: KnowledgeReadItem; content: string; project?: ReturnType<WikiReader["read"]>["project"] } =
       ref.kind === "memory"
@@ -809,7 +809,7 @@ export class KnowledgeRecall {
             return { item, content: row.statement };
           })()
         : ref.kind === "wiki"
-          ? this.wiki.read(ctx, view, ref, input.freshness, input.section)
+          ? this.wiki.read(ctx, view, ref, input.freshness, this.now().toISOString(), input.section)
           : ref.kind === "evidence"
             ? ((await this.wiki.evidence(ctx, view, ref)) ?? this.raw(ctx, view, ref))
             : this.raw(ctx, view, ref);
@@ -962,7 +962,7 @@ export class KnowledgeRecall {
         if (!row || row.revision !== target.revision || row.status !== "active" || row.disputed || !isValid(row, this.now().toISOString()) ||
             !this.eligibleMemory(scoped, view, row) || this.memoryItem(scoped, view, row).evidenceStatus === "partial") throw known();
       } else if (target.kind === "wiki") {
-        this.wiki.read(scoped, view, target, "required");
+        this.wiki.read(scoped, view, target, "required", this.now().toISOString());
       } else if (target.kind === "evidence" && target.id.startsWith("evd-")) {
         const { record, source } = this.wiki.assertEvidence(scoped, view, target);
         if (source.sourceRevision !== record.sourceRevision) throw known();

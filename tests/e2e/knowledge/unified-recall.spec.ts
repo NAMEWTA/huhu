@@ -19,7 +19,7 @@ async function exerciseTools(readOnly: boolean) {
   const statement = readOnly ? "铜湾目前开放。" : "项目 A 采用 Qt6。";
   const desktop = await openApp(
     {},
-    withPluginChoices({ mcp: true }, (vault) => writeFileSync(path.join(vault, "技术决定.md"), statement + "\n")),
+    withPluginChoices({ mcp: true }, (vault) => writeFileSync(path.join(vault, "技术决定.md"), statement + "\n" + (readOnly ? "铜湾已经关闭。\n" : ""))),
   );
   const { page, vault } = desktop;
   let sdk: { close(): Promise<void> } | undefined;
@@ -102,7 +102,11 @@ async function exerciseTools(readOnly: boolean) {
       };
       expect((await read(saved.data.ref)).content).toBe("铜湾交通采用轻轨。");
       const pageRead = await read(sdkResult.hits[0]!.ref);
+      expect(pageRead.content).toContain(statement);
+      expect(pageRead.content).not.toContain("已经关闭");
       expect(pageRead.sourceRefs).toHaveLength(1);
+      const explicit = await mcp("knowledge.search", { ...query, view: "wiki" }) as typeof cliResult;
+      expect((await read(explicit.hits[0]!.ref)).content).toContain("已经关闭");
       expect(await read(pageRead.sourceRefs[0]!)).toMatchObject({ contentKind: "evidence", content: statement });
       const after = await call<typeof before>(page, "knowledge.context.get", { scope });
       expect(after.knowledgeRevision).toBe(before.knowledgeRevision);

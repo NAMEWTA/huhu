@@ -22,10 +22,10 @@ import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.
 import { markdownHeadings, readMarkdownSection } from "../knowledge/read-section.js";
 import type { LexicalFields } from "../knowledge/lexical.js";
 import type { SearchDocument } from "../knowledge/search.js";
-import { generatedBlocks, type WikiPages } from "../../shared/wiki.js";
+import { GeneratedEnd, GeneratedStart, generatedBlocks, type WikiPages } from "../../shared/wiki.js";
 import { deniesFragment, knowledgeIsolated, tombstones } from "../knowledge/tombstones.js";
 import { evidenceRef } from "./pipeline.js";
-import { currentPicture, evidenceAuthority, pageRef, PREFIX, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
+import { currentPicture, evidenceAuthority, pageRef, PREFIX, renderFacts, type WikiPage, type WikiPublication, type WikiStore } from "./store.js";
 
 const absent = () => errors.notFound("资料不存在或不可访问");
 const missing = { state: "missing", checkedAt: null, manifestRevision: null, processedThrough: null, reason: "never_built" } as const;
@@ -34,6 +34,18 @@ type Freshness = KnowledgeReadItem["freshness"];
 type Selector = KnowledgeCapabilityInput<"wiki.status">;
 type Target = Omit<KnowledgeRefParts, "revision"> & { revision?: string | undefined };
 const historical = (state: Freshness): Freshness => ({ ...state, state: "stale", reason: "source_changed" });
+
+function eligibleFacts(page: WikiPage, instant: string, automatic: boolean) {
+  return page.facts.filter((fact) =>
+    validAt(fact, instant) && (!automatic || (fact.check !== "disputed" && !fact.evidence.some((edge) => edge.relation === "contradicts"))),
+  );
+}
+
+// Pin the eligible subset as well as the revision. A time boundary can change
+// this set between search and read without changing any Markdown bytes.
+function automaticFragment(facts: WikiPage["facts"]) {
+  return "auto-" + hashKnowledgeBytes(JSON.stringify(facts.map(({ id }) => id)));
+}
 
 export class WikiReader {
   constructor(readonly store: WikiStore) {}
@@ -260,9 +272,7 @@ export class WikiReader {
         }
         const effective = input.validAt ?? input.knownAt ?? now;
         if (!input.validAt && !input.knownAt) for (const fact of page.facts) lexical?.boundary(fact, now);
-        const selected = page.facts.filter((fact) =>
-          validAt(fact, effective) && (input.view !== "auto" || (fact.check !== "disputed" && !fact.evidence.some((edge) => edge.relation === "contradicts"))),
-        );
+        const selected = eligibleFacts(page, effective, input.view === "auto");
         const fields = lexical ? lexical.read(page.id, page.renderedHash, page.retained) : documentFields(page.retained);
         const blocks = generatedBlocks(page.retained);
         const authored = blocks ? blocks.before + "\n" + blocks.after : "";
@@ -275,6 +285,9 @@ export class WikiReader {
         const matching = input.query === "*" ? selected : matches(authored) ? [] : selected.filter(({ statement }) => matches(statement));
         const item = this.item(page, page === current ? checked : historical(checked), matching);
         if (page !== current || input.knownAt || input.validAt || checked.state !== "current") item.historical = true;
+        if (input.view === "auto" && !item.historical && (filtered || selected.some((fact) => fact.validTo))) {
+          item.ref = encodeKnowledgeRef({ kind: "wiki", id: page.id, revision: page.revision, fragmentId: automaticFragment(selected) });
+        }
         documents.push({
           item: complete ? item : { ...item, coverage: { state: "partial", reason: "pending_sources", gaps: [] } },
           body,
@@ -289,7 +302,7 @@ export class WikiReader {
     return { documents, collections, freshness, coverage, partial: false };
   }
 
-  read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale", section?: string) {
+  read(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target, requirement: "required" | "allow_stale", now: string, section?: string) {
     const current = this.store.page(view, target.id);
     const build = current && this.store.build(view, current.collection.collectionId);
     if (!current || current.override || !build || !this.visible(ctx, view, current, build)) throw absent();
@@ -303,17 +316,28 @@ export class WikiReader {
     }
     const freshness = row === current ? state : historical(state);
     if (freshness.state !== "current" && requirement === "required") throw new HuhuError("VERSION_CONFLICT", "该修订已过期", { details: { reason: "WIKI_STALE" } });
-    const content = section ? readMarkdownSection(row.retained, section) : row.retained;
-    const { body } = parseFrontmatter(row.retained).doc;
-    const start = section ? markdownHeadings(row.retained).find(({ start }) => body.startsWith(content, start))!.start : body.length - row.retained.length;
+    let retained = row.retained;
+    let facts = row.facts;
+    let ref = pageRef(row);
+    if (target.fragmentId) {
+      const blocks = generatedBlocks(retained);
+      facts = eligibleFacts(row, now, true);
+      if (!blocks || target.revision !== current.revision || freshness.state !== "current" || target.fragmentId !== automaticFragment(facts)) throw absent();
+      ref = encodeKnowledgeRef({ kind: "wiki", id: row.id, revision: row.revision, fragmentId: target.fragmentId });
+      // The original YAML and summary also contain references to omitted facts.
+      retained = blocks.before + GeneratedStart + "\n" + renderFacts(facts) + "\n" + GeneratedEnd + blocks.after;
+    }
+    const content = section ? readMarkdownSection(retained, section) : retained;
+    const { body } = parseFrontmatter(retained).doc;
+    const start = section ? markdownHeadings(retained).find(({ start }) => body.startsWith(content, start))!.start : body.length - retained.length;
     // A quote can support several claims. Match the compiler's line order, including the repeated summary.
-    const occurrences = [...currentPicture(row.facts), ...row.facts];
-    const lines = evidenceLines(row.retained, row.sourceRefs).flatMap((line, index) => {
+    const occurrences = [...currentPicture(facts), ...facts];
+    const lines = evidenceLines(retained, row.sourceRefs).flatMap((line, index) => {
       const fact = occurrences[index];
       if (!fact || line.start < start || line.end > start + content.length || !fact.evidence.every((edge) => line.sourceRefs.includes(evidenceRef(edge)))) return [];
       return [{ start: line.start - start, end: line.end - start, fact }];
     });
-    const projectItem = (facts: WikiPage["facts"]) => ({ ...this.item(row, freshness, facts), ...(freshness.state !== "current" && { historical: true as const }) });
+    const projectItem = (included: WikiPage["facts"]) => ({ ...this.item(row, freshness, included), ref, ...(freshness.state !== "current" && { historical: true as const }) });
     const item = projectItem([]);
     return {
       item,

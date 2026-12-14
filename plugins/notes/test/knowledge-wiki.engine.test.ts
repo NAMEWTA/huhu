@@ -304,6 +304,40 @@ test("auto ranks a stable memory collection with its first Wiki and preserves th
   }
 }, durableWait(25_000));
 
+test("automatic Wiki reads bind current facts while explicit reads preserve disputes and expired evidence", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-subset-"));
+  const f = await fixture(dir.path, (request) => {
+    const reply = wikiReply(request);
+    if (!("facts" in reply) || !reply.facts) return reply;
+    return { ...reply, facts: reply.facts.map((fact) => fact.statement.includes("旧码头") ? { ...fact, validTo: "2020-01-01T00:00:00Z" } : fact) };
+  });
+  try {
+    f.write("港口.md", "铜湾提供夜间接驳。\n铜湾旧码头通行。\n铜湾已经关闭。\n");
+    await f.register("港口.md");
+    await f.configure();
+    await f.compile();
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "success" } });
+    const page = (await f.pages()).find(({ title }) => title === "铜湾")!;
+    const hit = (await f.call<Search>("knowledge.search", { query: "夜间接驳", view: "auto", limit: 5 })).hits[0]!;
+    expect(hit.claimIds).toHaveLength(1);
+    expect(hit.ref).not.toBe(page.ref);
+    for (const section of [undefined, "关键结论", "Current picture"]) {
+      const part = await f.call<Read>("knowledge.read", { ref: hit.ref, section });
+      expect(part).toMatchObject({ ref: hit.ref, sourceRefs: hit.sourceRefs, claimIds: hit.claimIds, truncated: false });
+      expect(part.content).toContain("夜间接驳");
+      expect(part.content).not.toMatch(/旧码头|已经关闭/);
+      for (const ref of page.sourceRefs) if (!hit.sourceRefs.includes(ref)) expect(part.content).not.toContain(ref);
+    }
+    const explicit = await f.call<Read>("knowledge.read", { ref: page.ref });
+    expect(explicit.content).toContain("旧码头");
+    expect(explicit.content).toContain("已经关闭");
+    expect(explicit.trust.epistemic).toBe("disputed");
+    expect(await f.invoke("knowledge.read", { ref: { ...decodeKnowledgeRef(hit.ref), fragmentId: "auto-xxxxx" } })).toMatchObject({ ok: false });
+  } finally {
+    await f.close();
+  }
+}, durableWait(25_000));
+
 test("Wiki knownAt selects the accepted revision before and at a manual edit", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-known-"));
   const f = await fixture(dir.path);

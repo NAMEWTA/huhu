@@ -98,6 +98,16 @@ function scopeKey(scope: KnowledgeScope) {
   return JSON.stringify(Object.entries(scope).sort(([left], [right]) => left.localeCompare(right)));
 }
 const markdownText = (value: string) => value.replace(/[\n\r]+/gu, " ").replace(/[\\<>&[\]()*_`]/gu, "\\$&");
+
+export function renderFacts(entries: WikiFact[]) {
+  const examples = entries.map((item) => {
+    const times = item.validFrom || item.validTo ? `（${item.validFrom ?? "起点未知"} 至 ${item.validTo ?? "有效"}）` : "";
+    const cited = item.evidence.map((edge) => `[原句](${evidenceRef(edge)})`).join(" ");
+    return `- ${item.check === "disputed" || item.evidence.some((edge) => edge.relation === "contradicts") ? "【争议】" : ""}${markdownText(item.statement)}${times} ${cited}`;
+  });
+  return `## Current picture\n\n${currentPicture(examples).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}`;
+}
+
 const span = z.tuple([z.int().nonnegative(), z.int().nonnegative()]);
 const storedPage = wikiPage.omit({ title: true, retained: true, generated: true, override: true, facts: true, questions: true }).extend({
   override: z.boolean(),
@@ -355,11 +365,6 @@ export class WikiStore {
       for (const [group, entries] of groups.get(key) ?? []) {
         if (deleted(group)) continue;
         const first = entries[0]!;
-        const examples = entries.map((item) => {
-          const times = item.validFrom || item.validTo ? `（${item.validFrom ?? "起点未知"} 至 ${item.validTo ?? "有效"}）` : "";
-          const cited = item.evidence.map((edge) => `[原句](${evidenceRef(edge)})`).join(" ");
-          return `- ${item.check === "disputed" || item.evidence.some((edge) => edge.relation === "contradicts") ? "【争议】" : ""}${markdownText(item.statement)}${times} ${cited}`;
-        });
         const related = byTopic.get(key) ?? [];
         result.push({
           key: group,
@@ -368,8 +373,7 @@ export class WikiStore {
           facts: entries,
           questions: related,
           links: [],
-          generated:
-            `## Current picture\n\n${currentPicture(examples).join("\n")}\n\n## 关键结论\n\n${examples.join("\n")}` + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
+          generated: renderFacts(entries) + (related.length ? "\n\n## 相关问题\n\n" + related.map((item) => "- " + markdownText(item.question)).join("\n") : ""),
         });
       }
     }
