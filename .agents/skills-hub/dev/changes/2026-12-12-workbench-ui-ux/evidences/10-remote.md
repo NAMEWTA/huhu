@@ -27,3 +27,9 @@ win-workbench-motion-r2 17/17，win-host-sidebar-r2 6/6。合计三文件 35 项
 win-p7-sessions 首轮两项在设置持久化密码时报告 SSH_AUTH_FAILED，本机受保护的凭据存储不可用。联合临时目录 integration/windows-1214/keyring-isolated 下的 check.cjs 只针对新随机命名空间和随机条目，Node 24 同安装的 @napi-rs/keyring 能加载，两个全新标识均在写入时报 Windows error code 8，均未写成。未读取用户已有条目，不据此解释系统错误的具体成因。持久化不计通过。
 
 win-p7-sessions-r3 关闭 trace，两项均通过。针对回环夹具仅保存主机定义，每台独立随机口令，在核对指纹后本次提交，无预置秘密。创建与编辑取消不写、不连接；双主机往返保留原 SFTP 路径、终端草稿和连接身份，断开仅清理指定会话。保留相同产品交互与连接计数。
+
+### Windows 断点、授权和隔离传输
+
+首轮 U16 在 820px 按旧预期查常驻栏。以 821 → 820 → 819 → 820 → 821 明确检查抽屉、Esc 归焦和常驻栏，独立 Web 清楚显示授权只读，桌面修改后勾选与清除同步，dev-f1f70fe92/03-lead 两项通过。测试路径位于整体编排原件目录 integration/windows-1214 下。
+
+四跳夹具在 Windows 尝试用文件路径监听时 EACCES。用同一临时目录标识映射本次运行的独占命名管道，仍保留各跳受限的目的映射。05-unit-0 为 6 过，两个目标端尚用文件路径，05-unit-1、2 各失败 1。复用夹具方法后 06-socket-1 为 1 过、06-socket-2 为 7 过 1 跳。02-mirror 的四跳交互通过，仅用本次临时副本与合成数据，不证明 Windows 受保护存储可用。
