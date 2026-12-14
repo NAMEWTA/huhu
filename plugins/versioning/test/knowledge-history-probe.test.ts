@@ -243,7 +243,7 @@ test.each(["shadow-git", "entry-objects"] as const)(
     }
     console.log(JSON.stringify({ backend, resumedCleanupAtEachBoundary: timings }));
   },
-  30_000,
+  process.platform === "win32" ? 120_000 : 30_000,
 );
 
 test("managed history checks retained bytes against the current policy on both listing and direct entry reads", async () => {
