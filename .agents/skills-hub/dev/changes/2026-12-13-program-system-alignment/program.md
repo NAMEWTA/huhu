@@ -1,5 +1,15 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第三十八轮 · 2026-12-15**　整合产品 2a2c62f3e52fe2b79ed6c0a8a159874280c5deda，树 c7429c08ec8a542550ffe88c594123e260568c70。三个临时终端均已验收交回并回收。复用 UI 检出建 alignment/e2e-recheck，每次无提交预合并后按树运行单文件定向测试，核查父子 SHA 和写树再将 main 快进。原件在 win-merge-unit-e5-{ui,legacy,wiki}，共 206 项通过。完整 E2E 首轮记录保留，复查时以完整名称和新旧位置比对。
+
+| 父 | 子 | 双亲提交 | 单测 |
+| --- | --- | --- | --- |
+| 75962a9bacd9ab9c1f5777b82dedc70aa5cf834d | 0d3e87a382f9acb3b24412f7161748ec16665471 | c3a09c6e012af9c356318e1b80c0b12049a75ed9 | 12 + 22 + 20 + 85 |
+| c3a09c6e012af9c356318e1b80c0b12049a75ed9 | 09250cc4d08d0554167d2020be1daaef861b0d15 | 29f335c7a1fc468af8da58cdeaee0b78b120d34a | 66 |
+| 29f335c7a1fc468af8da58cdeaee0b78b120d34a | 4e328f7c6573927fb9583fabed95972db7f122a2 | 2a2c62f3e52fe2b79ed6c0a8a159874280c5deda | 1 |
+
+下一步重新冻结、按影响检查和打包，核对全部工作树与远端。专项和实际产品复验尚未签收。
+
 **Windows 第三十七轮 · 2026-12-15**　951cfd988f8de3883be4736a3f5200da2e3eea92，t1ff、t1fg、t1fh 已交回并退出。Lead 复查 Windows 专用路径、外部数据包回执、触摸布局和真实入口。Electron 44.9.1 与 Web 共用已有具名容器，Modern Web Guidance search/retrieve 取 css-layout 和此前触摸规则，保留控件 44px、两栏实际几何和滚动断言。U16 在 820 仍开抽屉。跨端授权、移动读回及账本等待见同名报告。
 
 - dev-f1f70fe92/01-lead 至 06-socket 保留定位结果。03-lead 为 4/5，账本在 04-books 通过。临时副本 02-mirror 通过 2/3，07-business 缺测试资源未收集。08-business 在独立应用目录、假服务和本次临时资料库内用已有 TestProtection，94 项通过 73，失败 21。11-business 覆盖临时目录、CLI、自动化、邮件、主机、输入与专业分隔条问题，22/22，含重复同定位的对照和新增 SFTP。未计算成系统存储验证。仍须复测 P05 和浏览器服务端导出。10-p05 实测 1280×800 同时报告精细与粗指针，文件面板 146px、列表 56px，保留原 75% 门槛。
