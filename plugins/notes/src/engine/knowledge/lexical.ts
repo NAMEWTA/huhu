@@ -1,11 +1,12 @@
-import { KnowledgeLexicalIndex, knowledgeTerms } from "@huhu/vault";
+import { KnowledgeLexicalIndex, knowledgeTerms, type VaultFiles } from "@huhu/vault";
+import { policyLinkTargets } from "./document-policy.js";
 import { documentFields } from "./documents.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import type { SearchDocument } from "./search.js";
 
 // Keep only derived labels and offsets. The caller supplies newly read, hash-checked
 // bytes even on a hit. In particular this must never act as a revision archive.
-type Labels = Pick<ReturnType<typeof documentFields>, "title" | "aliases" | "tags" | "links"> & { offset: number };
+type Labels = Pick<ReturnType<typeof documentFields>, "title" | "aliases" | "tags" | "links"> & { offset: number; targets: string[] };
 type Parsed = { hash: string; labels?: Labels; header?: { stamp: string; offset: number } };
 
 export class LexicalFields {
@@ -44,7 +45,7 @@ export class LexicalFields {
     if (!entry.labels) {
       const { title, aliases, tags, links, body } = documentFields(text);
       // Detach substring storage from the Markdown buffer.
-      entry.labels = structuredClone({ title, aliases, tags, links, offset: text.length - body.length });
+      entry.labels = structuredClone({ title, aliases, tags, links, targets: policyLinkTargets(body), offset: text.length - body.length });
     }
     return { ...entry.labels, body: text.slice(entry.labels.offset) };
   }
@@ -73,6 +74,14 @@ export type LexicalScan = {
 const defaults = { bytes: 32 * 1024 * 1024, tables: 4, idleMs: 120_000 };
 const expired = () => ({ hits: [], exact: new Set<string>(), partial: true, relaxed: false, failed: false });
 
+// The host creates fresh guards outside the Notes plugin. They may reuse only
+// syntax from identical bytes, with the same lifetime and byte cap as the table.
+const resident = new WeakMap<VaultFiles, KnowledgeTables>();
+
+export function residentTargets(files: VaultFiles, id: string, hash: string) {
+  return resident.get(files)?.targets(id, hash);
+}
+
 export class KnowledgeTables {
   private readonly tables = new Map<string, Table>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -82,6 +91,20 @@ export class KnowledgeTables {
   private peakTables = 0;
 
   constructor(private readonly limits = defaults) {}
+
+  attach(files: VaultFiles, lifetime: AbortSignal) {
+    resident.set(files, this);
+    lifetime.addEventListener("abort", () => {
+      if (resident.get(files) === this) resident.delete(files);
+    }, { once: true });
+  }
+
+  targets(id: string, hash: string): readonly string[] | undefined {
+    for (const table of this.tables.values()) {
+      const entry = table.fields.get(id);
+      if (entry?.hash === hash && entry.labels) return entry.labels.targets;
+    }
+  }
 
   get stats() {
     let bytes = 0;

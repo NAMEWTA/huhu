@@ -128,6 +128,7 @@ export class KnowledgeRecall {
   }
 
   watch(lifetime: AbortSignal) {
+    this.tables.attach(this.api.vault.files, lifetime);
     const unsubscribe = this.catalog.writer.subscribe(({ previous, current, commitSeq }) => {
       const before = this.epochs(previous);
       const after = this.epochs(current);
