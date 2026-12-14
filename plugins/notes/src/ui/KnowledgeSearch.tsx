@@ -18,9 +18,9 @@ const routes: Record<Search["route"]["reason"], string> = {
   exact_source: "命中准确原文",
   wiki_match: "使用现行 Wiki",
   memory_match: "命中已接纳记忆",
-  wiki_stale: "Wiki 待更新，已回查原文",
-  coverage_incomplete: "Wiki 覆盖不全，已回查原文",
-  evidence_missing: "缺少可用证据，已回查原文",
+  wiki_stale: "Wiki 待更新",
+  coverage_incomplete: "Wiki 覆盖不全",
+  evidence_missing: "缺少可用证据",
   no_wiki: "暂无可用 Wiki",
 };
 const freshness = { current: "当前", stale: "过期", unknown: "未核实", pending: "待更新", missing: "缺少版本" };
@@ -84,43 +84,29 @@ export function KnowledgeReference({
 
 const lanes = { fts: "词法", vector: "向量", exact: "精确命中" };
 const views: { value: View; label: string }[] = [
-  { value: "auto", label: "auto" },
+  { value: "auto", label: "Wiki 与记忆" },
   { value: "raw", label: "原文" },
   { value: "wiki", label: "Wiki" },
   { value: "memory", label: "记忆" },
   { value: "sessions", label: "会话" },
 ];
 
-export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string | undefined; open(path: string, locate?: string): void }) {
-  const id = useId();
-  const [term, setTerm] = useState(initialQuery ?? "");
-  const [view, setView] = useState<View>("auto");
-  const [project, setProject] = useState("");
-  const [allowStale, setStale] = useState(false);
-  const [effective, setEffective] = useState<string | null>(null);
-  const [known, setKnown] = useState<string | null>(null);
-  const [active, setActive] = useState<{ view: View; query: string; scope?: { projectId: string }; validAt?: string; knownAt?: string; freshness: Query["freshness"]; cursor?: string } | undefined>(
-    initialQuery ? { query: initialQuery, view: "auto", freshness: "required" } : undefined,
-  );
-  const [selected, select] = useState<KnowledgeRef>();
-  useEngineEvents((event) => {
-    if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") {
-      select(undefined);
-      setActive(undefined);
-    }
-  });
-  const normal = useCapability<Search>("knowledge.search", active, { enabled: !!active && active.view !== "sessions" });
-  const history = useCapability<Session>("knowledge.sessions.search", active?.view === "sessions" ? { query: active.query, ...(active.scope && { scope: active.scope }), ...(active.cursor && { cursor: active.cursor }) } : {}, {
-    enabled: active?.view === "sessions",
-  });
-  const data = active && active.view !== "sessions" && !normal.error ? normal.data : undefined;
-  const sessions = active?.view === "sessions" && !history.error ? history.data : undefined;
-  const error = active?.view === "sessions" ? history.error : active ? normal.error : null;
-  const loading = active && (active.view === "sessions" ? history.isFetching : normal.isFetching);
-  const next = data?.nextCursor ?? sessions?.nextCursor;
-  const resultView = active?.view ?? "idle";
-  const documentResults = (
-    <>
+type SearchRequest = { view: View; query: string; scope?: { projectId: string }; validAt?: string; knownAt?: string; freshness: Query["freshness"]; cursor?: string };
+
+// Each corpus owns its ranking, coverage and cursor. A missing result never starts a raw search.
+function DocumentResults({ request, select }: {
+  request: SearchRequest & { view: "wiki" | "memory" | "raw" };
+  select(ref: KnowledgeRef | undefined): void;
+}) {
+  const [cursor, setCursor] = useState<string>();
+  const query = useCapability<Search>("knowledge.search", { ...request, ...(cursor && { cursor }) });
+  const data = query.error ? undefined : query.data;
+  const hits = data?.hits.filter((hit) => hit.corpus === request.view && hit.trust.status !== "candidate") ?? [];
+  return (
+    <section className="notes-kn-stack" aria-label={corpora[request.view] + "检索结果"}>
+      <h3>{corpora[request.view]}</h3>
+      {query.error && <Banner tone="danger">{query.error.message}</Banner>}
+      {query.isLoading && <p role="status">正在检索…</p>}
       {data && (
         <>
           <div className="notes-kn-card" role="status">
@@ -131,13 +117,12 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                   {corpora[used]}
                 </Badge>
               ))}
-              <span className="notes-kn-meta">{data.hits.length} 条命中</span>
+              <span className="notes-kn-meta">{hits.length} 条命中</span>
             </div>
             <p className="notes-kn-meta">
               {[
                 data.coverage.state === "complete" ? "覆盖完整" : gaps[data.coverage.reason],
                 data.index.partial ? "索引待追平" : undefined,
-                data.index.vector === "exact-cosine" ? "使用精确余弦计算" : data.index.vector !== "sqlite-vec" ? "使用词法检索" : undefined,
                 data.index.relaxed ? "已放宽匹配" : undefined,
                 data.budget.budgetExceeded ? "已达到默认读取上限" : undefined,
               ]
@@ -145,9 +130,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                 .join(" · ")}
             </p>
           </div>
-          {data.hits.length ? (
+          {hits.length ? (
             <ul className="notes-knowledge-search-results">
-              {data.hits.map((hit) => (
+              {hits.map((hit) => (
                 <li className="notes-kn-card" key={hit.ref}>
                   <div className="notes-knowledge-memory-actions">
                     <Badge tone="blue">{corpora[hit.corpus]}</Badge>
@@ -163,6 +148,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                       {hit.title}
                     </Button>
                   </h3>
+                  <code className="notes-kn-meta">{hit.revision}</code>
                   {hit.snippet && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>}
                   <div className="notes-knowledge-memory-actions">
                     <span className="notes-kn-meta">命中依据</span>
@@ -183,8 +169,43 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           )}
         </>
       )}
-    </>
+      {(cursor || data?.nextCursor) && (
+        <div className="notes-kn-toolbar">
+          {cursor && <Button onClick={() => { select(undefined); setCursor(undefined); }}>返回第一页</Button>}
+          {data?.nextCursor && <Button onClick={() => { select(undefined); setCursor(data.nextCursor); }}>下一页</Button>}
+        </div>
+      )}
+    </section>
   );
+}
+
+export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string | undefined; open(path: string, locate?: string): void }) {
+  const id = useId();
+  const [term, setTerm] = useState(initialQuery ?? "");
+  const [view, setView] = useState<View>("auto");
+  const [project, setProject] = useState("");
+  const [allowStale, setStale] = useState(false);
+  const [effective, setEffective] = useState<string | null>(null);
+  const [known, setKnown] = useState<string | null>(null);
+  const [active, setActive] = useState<SearchRequest | undefined>(
+    initialQuery ? { query: initialQuery, view: "auto", freshness: "required" } : undefined,
+  );
+  const [submission, setSubmission] = useState(0);
+  const [selected, select] = useState<KnowledgeRef>();
+  useEngineEvents((event) => {
+    if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") {
+      select(undefined);
+      setActive(undefined);
+    }
+  });
+  const history = useCapability<Session>("knowledge.sessions.search", active?.view === "sessions" ? { query: active.query, ...(active.scope && { scope: active.scope }), ...(active.cursor && { cursor: active.cursor }) } : {}, {
+    enabled: active?.view === "sessions",
+  });
+  const sessions = active?.view === "sessions" && !history.error ? history.data : undefined;
+  const error = active?.view === "sessions" ? history.error : null;
+  const loading = active?.view === "sessions" && history.isFetching;
+  const next = sessions?.nextCursor;
+  const resultView = active?.view ?? "idle";
   const sessionResults = (
     <>
       {sessions && (
@@ -223,6 +244,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
       <form
         className="notes-kn-stack"
         aria-label="知识检索"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (!term.trim()) return;
@@ -235,7 +259,8 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
             ...(view !== "sessions" && known && { knownAt: known }),
             freshness: allowStale ? ("allow_stale" as const) : ("required" as const),
           };
-          if (JSON.stringify(request) === JSON.stringify(active)) void (view === "sessions" ? history.refetch() : normal.refetch());
+          if (view === "sessions" && JSON.stringify(request) === JSON.stringify(active)) void history.refetch();
+          setSubmission((value) => value + 1);
           setActive(request);
         }}
       >
@@ -297,12 +322,21 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
             key: resultView,
             node: (
               <>
-                {loading && !data && !sessions && (
+                {loading && !sessions && (
                   <p className="notes-kn-meta" role="status">
                     正在检索授权范围内的候选…
                   </p>
                 )}
-                {resultView === "sessions" ? sessionResults : documentResults}
+                {active?.view === "sessions" ? sessionResults : active && (
+                  <div className="notes-kn-stack" key={submission}>
+                    {active.view === "auto" ? (
+                      <>
+                        <DocumentResults request={{ ...active, view: "wiki" }} select={select} />
+                        <DocumentResults request={{ ...active, view: "memory" }} select={select} />
+                      </>
+                    ) : <DocumentResults request={{ ...active, view: active.view }} select={select} />}
+                  </div>
+                )}
               </>
             ),
           },

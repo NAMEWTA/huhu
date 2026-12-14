@@ -243,6 +243,7 @@ const emptyScope = { projectId: "", userId: "", agentId: "", teamId: "" };
 export function KnowledgeMemoryPanel({
   writable,
   pendingCount,
+  canReview,
   sourceAction,
   selection,
   searchRequest,
@@ -253,6 +254,7 @@ export function KnowledgeMemoryPanel({
 }: {
   writable: boolean;
   pendingCount: number;
+  canReview: boolean;
   sourceAction(path: string, action: "purposes" | "delete"): void;
   selection: KnowledgeRef | undefined;
   searchRequest?: { query: string; sequence: number } | undefined;
@@ -300,7 +302,14 @@ export function KnowledgeMemoryPanel({
   const [cursor, setCursor] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
-  const reviewing = page === "review";
+  const reviewing = canReview && page === "review";
+  useEffect(() => {
+    if (page !== "review" || canReview) return;
+    setPage("list");
+    setCursor(undefined);
+    setBatch(undefined);
+    select(undefined);
+  }, [page, canReview, select]);
   const [reviewSources, setReviewSources] = useState<readonly Source[]>([]);
   useEffect(() => {
     if (!reviewing) return;
@@ -375,7 +384,7 @@ export function KnowledgeMemoryPanel({
     setReviewSelection(new Set());
   };
   const primaryPage = page === "list" || page === "review" || page === "search" ? page : null;
-  const detailOpen = !!selection && (reviewing || !showForgotten);
+  const detailOpen = !!selection && (reviewing || (page === "list" && !showForgotten));
   const closeDetail = () => select(undefined);
   const forgottenCount = cleanup.error ? 0 : (cleanup.data?.length ?? 0);
   return (
@@ -386,7 +395,7 @@ export function KnowledgeMemoryPanel({
           value={primaryPage ?? "more"}
           tabs={[
             { id: "list", label: "记忆", icon: Brain },
-            { id: "review", label: "审核队列", icon: Check, count: pendingCount, emphasis: true },
+            ...(canReview ? [{ id: "review" as const, label: "审核队列", icon: Check, count: pendingCount, emphasis: true }] : []),
             { id: "search", label: "检索", icon: Search },
           ]}
           onChange={(value) => {
@@ -588,7 +597,7 @@ export function KnowledgeMemoryPanel({
                                     <div className="notes-kn-empty">
                                       <EmptyState
                                         icon={Brain}
-                                        title={reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
+                                        title={results.data?.nextCursor ? "本页没有匹配项，请查看下一页" : reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
                                         action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
                                       />
                                     </div>

@@ -3,7 +3,7 @@ import { contributions as homecliUi } from "@huhu/plugin-homecli/ui";
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
 import { contributions as automationsUi } from "@huhu/plugin-automations/ui";
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
-import { contributions as notesUi } from "@huhu/plugin-notes/ui";
+import { createNotesContributions } from "@huhu/plugin-notes/ui";
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
 import { contributions as safeUi } from "@huhu/plugin-safe/ui";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
@@ -16,7 +16,7 @@ import { describe, expect, test } from "vitest";
 const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: Parameters<ContributionRegistry["register"]>[0] }[] = [
   { id: "homecli", manifest: homecliManifest, ui: homecliUi },
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
-  { id: "notes", manifest: notesManifest, ui: notesUi },
+  { id: "notes", manifest: notesManifest, ui: createNotesContributions(() => {}) },
   { id: "safe", manifest: safeManifest, ui: safeUi },
   { id: "tasks", manifest: tasksManifest, ui: createTasksContributions(() => {}) },
   { id: "versioning", manifest: versioningManifest, ui: versioningUi },

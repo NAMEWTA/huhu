@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
 import { KnowledgeMemoryPanel } from "../src/ui/KnowledgeMemory.js";
 import { KnowledgeSkillsPanel } from "../src/ui/KnowledgeSkills.js";
 
@@ -155,7 +156,7 @@ function Skills() {
 }
 function Memory() {
   const [selection, select] = useState<KnowledgeRef>();
-  return <KnowledgeMemoryPanel writable pendingCount={0} sourceAction={() => undefined} selection={selection} select={select} remember={() => undefined} open={() => undefined} />;
+  return <KnowledgeMemoryPanel writable canReview={false} pendingCount={0} sourceAction={() => undefined} selection={selection} select={select} remember={() => undefined} open={() => undefined} />;
 }
 async function mountSkills() {
   await act(async () => root.render(wrap(<Skills />)));
@@ -165,6 +166,29 @@ async function mountMemory() {
   await act(async () => root.render(wrap(<Memory />)));
   await waitFor(() => expect(rowOf("偏好深色主题")).toBeTruthy());
 }
+
+test("U04 受邀 Web 不出现候选与审核入口，也不读取审核来源", async () => {
+  await mountMemory();
+  expect(container.textContent).not.toContain("审核队列");
+  expect(calls.some((call) => call.capability === "memory.review" || call.input.reviewOnly || call.capability === "knowledge.sources.list")).toBe(false);
+});
+
+test("U04 Wiki 存在缺口时仍能显示记忆修订，不请求原文或展示候选", async () => {
+  handlers["knowledge.search"] = ({ view }) => ok({
+    route: { reason: view === "wiki" ? "wiki_stale" : "explicit_view", used: [view] },
+    hits: view === "wiki" ? [] : [memory(REF, "已接纳的结论"), { ...memory(OTHER, "尚待审核"), trust: { status: "candidate" } }],
+    coverage: view === "wiki" ? { state: "partial", reason: "pending_sources" } : { state: "complete" },
+    index: { partial: false },
+    budget: { budgetExceeded: false },
+  });
+  await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="结论" open={vi.fn()} />)));
+  await waitFor(() => expect(container.textContent).toContain("已接纳的结论"));
+  expect(container.textContent).toContain("Wiki 待更新");
+  expect(container.textContent).toContain("rev-aaaa1");
+  expect(container.textContent).not.toContain("尚待审核");
+  expect(new Set(calls.filter(({ capability }) => capability === "knowledge.search").map(({ input }) => input.view))).toEqual(new Set(["wiki", "memory"]));
+  expect(calls.some(({ capability }) => capability === "knowledge.read")).toBe(false);
+});
 
 test("技能：宽屏列表与审核详情并排，旧抽屉实现已删除", async () => {
   await mountSkills();

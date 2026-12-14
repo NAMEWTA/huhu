@@ -38,7 +38,7 @@ export function ArchiveBrowser({
       className="notes-archive-pane"
       masterClassName="notes-archive-master"
       breakpoint={ARCHIVE_BREAKPOINT}
-      masterWidth="min(46%, 40rem)"
+      masterWidth="clamp(238px, 26%, 300px)"
       open={record !== null}
       onBack={onBack}
       backLabel={folderName(typePath)}

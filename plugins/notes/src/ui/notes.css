@@ -248,6 +248,7 @@
   }
   .notes-document-status {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     min-height: 28px;
@@ -646,14 +647,102 @@
     font-weight: 500;
     color: var(--muted);
   }
+  .notes-path-filter,
+  .notes-explorer-footer,
+  .notes-archive-entry {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+  .notes-path-filter > :first-child,
+  .notes-archive-entry > :first-child,
+  .notes-search-tree-line > :first-child {
+    min-inline-size: 0;
+    flex: 1 1 0;
+  }
+  .notes-explorer-footer {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: var(--space-2);
+    border-block-start: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .notes-explorer-head > .row {
+    flex-wrap: wrap;
+  }
   .notes-explorer-filters {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(max(2em + 8px, var(--control-min)), 1fr));
+    grid-template-rows: auto;
+    gap: 2px;
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    font-size: var(--fs-meta);
+    border-radius: 999px;
+    background: var(--muted-bg);
+  }
+  .notes-explorer-filters > button {
+    padding-inline: 4px;
+    min-inline-size: var(--control-min);
+    font-size: inherit;
+    border-radius: inherit;
+    white-space: nowrap;
+  }
+  .notes-explorer-filters > button:focus-visible {
+    outline-offset: -2px;
+  }
+  .notes-explorer-filters > button[aria-selected="true"] {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .notes-explorer-filters::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    grid-area: 1 / 1 / 2 / 2;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--panel);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow-ink) 6.67%, transparent);
+    transform: translateX(calc(var(--filter-index, 0) * (100% + 2px)));
+  }
+  .notes-explorer-filters[data-section="favorites"] { --filter-index: 1; }
+  .notes-explorer-filters[data-section="daily"] { --filter-index: 2; }
+  .notes-explorer-filters[data-section="tags"] { --filter-index: 3; }
+  .notes-explorer-filters[data-section="archives"] { --filter-index: 4; }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(:root:not([data-motion="reduced"])) .notes-explorer-filters::before {
+      transition: transform var(--motion-move) var(--ease-out);
+    }
+  }
+  .notes-result-name {
+    display: grid;
+    min-inline-size: 0;
+    justify-items: start;
+  }
+  .notes-result-name > span {
+    max-inline-size: 100%;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .notes-result-name > small,
+  .notes-archive-crumb-bar > small {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .notes-row-tags {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 2px;
-    padding: 0;
-    width: 100%;
-    min-width: 0;
+    max-inline-size: 35%;
+    overflow-wrap: anywhere;
   }
   .hu-knowledge-root .hu-resource-list.notes-explorer-tree {
     padding: 8px 8px 16px;
@@ -759,9 +848,9 @@
     align-items: center;
     flex-shrink: 0;
     border-bottom: 1px solid var(--line);
-    min-height: 48px;
-    padding: 7px 20px;
-    gap: 12px;
+    min-height: 42px;
+    padding: 6px 12px;
+    gap: var(--space-2);
     background: var(--panel);
   }
   .notes-reading-pane {
@@ -826,8 +915,95 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 20px 24px;
+    padding: 20px 16px 36px;
+    min-inline-size: 0;
     overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .notes-archive-view > * {
+    flex-shrink: 0;
+  }
+  .notes-archive-view[data-detail-focus] {
+    inline-size: 100%;
+    max-inline-size: 900px;
+    margin-inline: auto;
+    padding-inline: clamp(16px, 3.5cqw, 44px);
+    gap: 18px;
+  }
+  .notes-archive-head > *,
+  .notes-archive-head .row {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+  }
+  .notes-archive-head .row > * {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .notes-archive-list .notes-archive-head .row {
+    inline-size: 100%;
+    gap: var(--space-1);
+  }
+  .notes-archive-list .notes-archive-head .row:last-child > :first-child {
+    flex-basis: 100%;
+  }
+  .notes-archive-list .notes-archive-head .row:last-child > button {
+    padding-inline: var(--space-2);
+  }
+  .notes-archive-view[data-detail-focus] > h3,
+  .notes-archive-shelf {
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 14px;
+  }
+  .notes-archive-shelf {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notes-archive-shelf h3 {
+    margin: 0;
+    font-size: var(--fs-body);
+  }
+  .notes-archive-shelf ol,
+  .notes-archive-shelf li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .notes-archive-shelf nav button,
+  .notes-archive-entry .hu-flex-fill,
+  .notes-archive-crumb-bar button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .notes-archive-shelf nav button[aria-current] {
+    font-weight: 600;
+  }
+  .notes-archive-entry {
+    padding-block: var(--space-1);
+    border-block-end: 1px solid var(--line);
+  }
+  .notes-archive-crumb-bar {
+    flex: none;
+    flex-wrap: wrap;
+    overflow-y: auto;
+    max-block-size: 25%;
+  }
+  .notes-archive-row time {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    font-size: var(--fs-meta);
+  }
+  .notes-archive-row-fields > span {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .notes-archive-head h2 {
     margin: 0;
@@ -849,7 +1025,7 @@
     gap: 12px;
   }
   .notes-archive-pane .notes-archive-master {
-    background: var(--bg);
+    background: var(--panel);
   }
   .notes-archive-list {
     display: flex;
@@ -868,7 +1044,7 @@
   }
   .notes-archive-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px var(--space-3);
     inline-size: 100%;
     padding: var(--space-3) var(--space-4);
@@ -911,7 +1087,7 @@
   }
   .notes-archive-fields {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
     gap: 10px;
   }
   .notes-archive-field-rows {
@@ -921,12 +1097,13 @@
   }
   .notes-archive-field-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 110px auto auto;
+    grid-template-columns: minmax(0, 1fr) minmax(84px, 28%) auto auto;
     gap: 6px;
     align-items: center;
   }
   .notes-archive-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
   .notes-document-toolbar .notes-filename,
@@ -1001,7 +1178,7 @@
       overflow-x: auto;
     }
   }
-  @container notes-doc (max-width: 640px) {
+  @container notes-doc (max-width: 700px) {
     .notes-toolbar-optional {
       display: none;
     }
@@ -1158,12 +1335,14 @@
   }
 
   .notes-kn-head {
-    min-block-size: 44px;
+    flex-wrap: wrap;
+    min-block-size: 42px;
+    padding: 5px 12px;
     background: var(--bg);
   }
 
   .notes-kn-head > .notes-kn-tabs-scroll {
-    flex: 1;
+    flex: 1 1 16rem;
   }
 
   .notes-kn-tabs-scroll {
@@ -1203,6 +1382,9 @@
     margin-inline-start: auto;
   }
 
+  .notes-kn-head-actions[hidden] {
+    display: none;
+  }
   .notes-kn-head-actions {
     justify-content: end;
     padding-block: var(--space-1);
@@ -1434,6 +1616,11 @@
 
   .notes-kn-wiki-layout > .notes-wiki-content {
     min-block-size: 0;
+    inline-size: 100%;
+    max-inline-size: 900px;
+    margin-inline: auto;
+    overflow-wrap: anywhere;
+    scroll-padding: 12px;
     overflow: auto;
   }
 
@@ -1732,6 +1919,8 @@
 
   .notes-kn-source-memories {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
     gap: var(--space-1);
     padding: 0;
     list-style: none;

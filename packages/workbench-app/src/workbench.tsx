@@ -8,7 +8,7 @@ import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
 import { contributions as inboxUi, requestOpenCapture } from "@huhu/plugin-inbox/ui";
 import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
-import { DocumentSessionConnection, contributions as notesUi } from "@huhu/plugin-notes/ui";
+import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
 import { contributions as safeUi } from "@huhu/plugin-safe/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
 import { contributions as sshUi, SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
@@ -228,7 +228,11 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   // A new endpoint has a fresh registry and query cache. The navigation store stays with the shell.
   const registry = useMemo(() => {
     const r = new ContributionRegistry();
-    r.register(notesUi);
+    r.register(
+      createNotesContributions((onOpen) => {
+        void ui.getState().openModule("notes", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("notes") });
+      }),
+    );
     r.register(
       createTasksContributions((onOpen) => {
         void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });

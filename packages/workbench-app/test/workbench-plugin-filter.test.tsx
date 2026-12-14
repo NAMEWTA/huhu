@@ -6,7 +6,7 @@ import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { WorkbenchApp } from "@huhu/workbench-app";
 
-vi.mock("@huhu/plugin-notes/ui", () => ({ DocumentSessionConnection: () => null, contributions: {} }));
+vi.mock("@huhu/plugin-notes/ui", () => ({ DocumentSessionConnection: () => null, createNotesContributions: () => ({}) }));
 
 test("桌面首屏、重连和换库等待插件列表，后台刷新保留已确认贡献", async () => {
   const sockets: Socket[] = [];

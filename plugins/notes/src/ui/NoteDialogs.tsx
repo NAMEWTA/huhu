@@ -48,6 +48,9 @@ export function NameDialog({
     >
       <form
         className="hu-form-body"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) void onSubmit(name.trim());
@@ -64,35 +67,51 @@ export function NameDialog({
 export function NewNoteDialog({
   open,
   folder,
+  quick,
   folders,
+  disabled,
   error,
   onClose,
   onCreate,
 }: {
   open: boolean;
   folder: string;
+  quick: boolean;
   folders: string[];
+  disabled: boolean;
   error: string | null;
   onClose(): void;
-  onCreate(v: { name: string; folder: string; template: string }): Promise<void>;
+  onCreate(v: { name: string; folder: string; template: string; body: string }): Promise<void>;
 }) {
   const id = useId();
   const [name, setName] = useState("");
   const [dir, setDir] = useState(folder);
   const [template, setTemplate] = useState("blank");
+  const [body, setBody] = useState("");
   const templates = useCapability<string[]>("notes.templates.list");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!name.trim() || busy || disabled) return;
+    setBusy(true);
+    try {
+      await onCreate({ name: name.trim(), folder: dir, template, body });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Dialog
       open={open}
-      title={n.newTitle}
+      title={quick ? n.newNote : n.newTitle}
       description={n.newDesc}
       error={error}
       onClose={onClose}
+      busy={busy}
       testId="new-note-dialog"
       actions={
         <>
-          <Button onClick={onClose}>{n.cancel}</Button>
-          <Button variant="primary" icon={FileText} disabled={!name.trim()} onClick={() => void onCreate({ name: name.trim(), folder: dir, template })} data-testid="new-note-submit">
+          <Button disabled={busy} onClick={onClose}>{n.cancel}</Button>
+          <Button variant="primary" icon={FileText} loading={busy} disabled={disabled || !name.trim()} onClick={() => void submit()} data-testid="new-note-submit">
             {n.create}
           </Button>
         </>
@@ -100,16 +119,19 @@ export function NewNoteDialog({
     >
       <form
         className="hu-form-body"
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+        }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void onCreate({ name: name.trim(), folder: dir, template });
+          void submit();
         }}
       >
         <Field label={n.fileName} htmlFor={id + "-name"} description={n.fileNameHint}>
-          <input id={id + "-name"} autoFocus placeholder={n.fileNameHint} value={name} onChange={(e) => setName(e.target.value)} />
+          <input id={id + "-name"} required readOnly={busy} autoFocus placeholder={n.fileNameHint} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label={n.folderLabel} htmlFor={id + "-folder"}>
-          <Select id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
+          <Select disabled={busy} id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
             {folders.map((f) => (
               <option key={f} value={f}>
                 {f || n.folderHint}
@@ -117,8 +139,11 @@ export function NewNoteDialog({
             ))}
           </Select>
         </Field>
+        <Field label="正文" htmlFor={id + "-body"}>
+          <textarea id={id + "-body"} readOnly={busy} rows={4} value={body} placeholder="可选，使用模板时追加在模板后" onChange={(event) => setBody(event.target.value)} />
+        </Field>
         <Field label={n.template} htmlFor={id + "-template"}>
-          <Select id={id + "-template"} value={template} onChange={(e) => setTemplate(e.target.value)}>
+          <Select disabled={busy} id={id + "-template"} value={template} onChange={(e) => setTemplate(e.target.value)}>
             {(Object.keys(n.templates) as (keyof typeof n.templates)[]).map((k) => (
               <option key={k} value={k}>
                 {n.templates[k]}
@@ -157,7 +182,7 @@ export function MoveDialog({ open, note, folders, error, onClose, onMove }: { op
       }
     >
       <Field label={n.folderLabel} htmlFor={id + "-folder"}>
-        <Select id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
+        <Select disabled={busy} id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
           {folders.map((f) => (
             <option key={f} value={f}>
               {f || "资料库根目录"}

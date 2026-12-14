@@ -1,5 +1,5 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, KnowledgeCapabilityOutput, KnowledgeRef, ToolAccessSnapshot } from "@huhu/contracts";
-import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field } from "@huhu/ui";
+import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, Select } from "@huhu/ui";
 import { createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
@@ -22,13 +22,14 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
   const [fetchContext, setFetchContext] = useState(false);
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const [corpus, setCorpus] = useState("memory");
   const [reference, setReference] = useState<KnowledgeRef>();
   const [evidence, setEvidence] = useState<KnowledgeRef>();
   const [changing, setChanging] = useState<string>();
   const [error, setError] = useState("");
   const describe = useCapability<KnowledgeCapabilityOutput<"knowledge.describe">>("knowledge.describe", {}, { enabled: diagnose });
   const context = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>("knowledge.context.get", { maxTokens: 512, maxBytes: 4096 }, { enabled: fetchContext });
-  const hits = useCapability<Search>("knowledge.search", { query: submitted, view: "auto", limit: 3, budget: { maxBytes: 4096 } }, { enabled: !!submitted });
+  const hits = useCapability<Search>("knowledge.search", { query: submitted, view: corpus, limit: 3, budget: { maxBytes: 4096 } }, { enabled: !!submitted });
   const item = useCapability<Read>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 4096 } }, { enabled: !!reference });
   useEngineEvents((event) => {
     if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
@@ -160,7 +161,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             )}
           </li>
           <li>
-            <strong>检索原文、Wiki 和记忆</strong>
+            <strong>选择检索范围</strong>
             <form
               className="notes-kn-toolbar"
               aria-label="试运行知识检索"
@@ -173,6 +174,16 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                 setEvidence(undefined);
               }}
             >
+              <Select aria-label="试运行范围" value={corpus} onChange={(event) => {
+                setSubmitted("");
+                setReference(undefined);
+                setEvidence(undefined);
+                setCorpus(event.target.value);
+              }}>
+                <option value="memory">记忆</option>
+                <option value="wiki">Wiki</option>
+                <option value="raw">原文</option>
+              </Select>
               <Field label="试运行查询" htmlFor={id}>
                 <input className="hu-input" id={id} type="search" required value={query} onChange={(event) => setQuery(event.target.value)} />
               </Field>
@@ -181,13 +192,13 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
               </Button>
             </form>
             {hits.error && submitted && <p role="alert">{hits.error.message}</p>}
-            {submitted && !hits.error && hits.data && <p role="status">{hits.data.hits.length} 条命中</p>}
+            {submitted && !hits.error && hits.data && <p role="status">{hits.data.hits.filter((hit) => hit.trust.status !== "candidate").length} 条命中</p>}
           </li>
           <li>
             <strong>读取准确修订</strong>
             {submitted &&
               !hits.error &&
-              hits.data?.hits.map((hit) => (
+              hits.data?.hits.filter((hit) => hit.trust.status !== "candidate").map((hit) => (
                 <Button
                   key={hit.ref}
                   onClick={() => {

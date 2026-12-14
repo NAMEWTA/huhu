@@ -28,7 +28,7 @@ export function useSourceMemories(path: string, cursor?: string) {
 export function SourceMemories({ path, open }: { path: string; open(ref: KnowledgeRef): void }) {
   const [cursor, setCursor] = useState<string>();
   const result = useSourceMemories(path, cursor);
-  const rows = result.error ? [] : (result.data?.hits ?? []);
+  const rows = result.error ? [] : (result.data?.hits.filter((hit) => hit.trust.status !== "candidate") ?? []);
   return (
     <section className="notes-knowledge-notes-section" aria-label="关联记忆">
       <h4>关联记忆</h4>
@@ -51,6 +51,7 @@ export function SourceMemories({ path, open }: { path: string; open(ref: Knowled
                     <MemoryTypeBadge item={row} />
                   </span>
                 </Button>
+                <small className="notes-kn-meta">{row.freshness.state === "current" ? "当前" : row.freshness.state === "stale" ? "过期" : "待核对"} · {row.revision}</small>
                 {row.sourcePassages?.some(({ state }) => state === "unavailable") && <span>原文选区已无法定位</span>}
               </li>
             ))}
