@@ -6,6 +6,19 @@ import { expect, test, vi } from "vitest";
 import { journalEntry } from "../src/engine/plan-journal.js";
 import { baseTime, minute, first, second, everyMinute, extension, builtinAction, cleanups, directory, request, completedReceipt, open, admitted } from "./plan-runtime-fixture.js";
 
+// Windows chmod cannot remove directory write access. Limit the simulated denial to the metadata probe.
+const permissions = vi.hoisted(() => ({ readOnlyDirectory: "" }));
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    accessSync(file: import("node:fs").PathLike, mode?: number) {
+      if (permissions.readOnlyDirectory && file === permissions.readOnlyDirectory && mode === fs.constants.W_OK) throw Object.assign(new Error("read-only"), { code: "EACCES" });
+      return fs.accessSync(file, mode);
+    },
+  };
+});
+
 test("preview and persisted claims share millisecond boundaries, UTC cadence, DST fold and time-zone recalculation", async () => {
   const env = await open();
   const trigger = { kind: "once", at: "2026-12-06T01:01:00.0001Z" } as const;
@@ -218,7 +231,11 @@ test("read-only history uses the original database and never starts a scheduler 
     chmodSync(folder, 0o755);
     chmodSync(file, 0o644);
   });
-  const viewer = await open(root, { readOnly: true, at: baseTime + 3 * minute, autostart: true });
+  if (process.platform === "win32") permissions.readOnlyDirectory = metadata;
+  const viewer = await open(root, { readOnly: true, at: baseTime + 3 * minute, autostart: true }).finally(() => {
+    permissions.readOnlyDirectory = "";
+  });
+  expect(viewer.vault.stateDir).not.toBe(metadata);
   await viewer.tick(2);
   expect(await viewer.history(plan.planId)).toEqual([waiting]);
   expect(await viewer.run(request(plan))).toMatchObject({ error: { kind: "read-only" } });
