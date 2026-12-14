@@ -3,6 +3,7 @@ import { FileText } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
+import { ArchiveNavigationContext, type ArchiveNavigation } from "./typeChange.js";
 import { ArchiveTypeView } from "./ArchivesViews.js";
 
 /** Below this width of the notes document area (48rem) a record is pushed over its list instead of sitting beside it. */
@@ -17,6 +18,7 @@ export const ARCHIVE_BREAKPOINT = 768;
  */
 export function ArchiveBrowser({
   typePath,
+  navigation,
   activePath,
   record,
   onOpenArchive,
@@ -25,6 +27,7 @@ export function ArchiveBrowser({
   onBack,
 }: {
   typePath: string;
+  navigation?: ArchiveNavigation;
   activePath: string | null;
   record: ReactNode | null;
   onOpenArchive(path: string): void;
@@ -33,7 +36,7 @@ export function ArchiveBrowser({
   onBack(): void;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  return (
+  const pane = (
     <MasterDetailPane
       className="notes-archive-pane"
       masterClassName="notes-archive-master"
@@ -52,4 +55,5 @@ export function ArchiveBrowser({
       detail={record ?? <EmptyState icon={FileText} title={a.pickArchive} />}
     />
   );
+  return <ArchiveNavigationContext.Provider value={navigation}>{pane}</ArchiveNavigationContext.Provider>;
 }

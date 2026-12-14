@@ -8,6 +8,10 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ArchiveBrowser } from "../src/ui/archives/ArchiveBrowser.js";
 import { ArchiveView } from "../src/ui/archives/ArchivesViews.js";
+import { remapArchiveType, type ArchiveNavigation } from "../src/ui/archives/typeChange.js";
+import { documentSessions } from "../src/ui/documents/useDocumentSession.js";
+import { activeTab, tabFilePath } from "../src/ui/tabs/docTabs.js";
+import { archiveRecordTab, archiveTypeTab, createShellState, fileTab, shellReducer } from "../src/ui/tabs/shellState.js";
 import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -111,11 +115,12 @@ async function waitFor(assert: () => void) {
   });
 }
 
-function Harness({ initial = null }: { initial?: string | null }) {
+function Harness({ initial = null, navigation }: { initial?: string | null; navigation?: ArchiveNavigation | undefined }) {
   const [open, setOpen] = useState<string | null>(initial);
   return (
     <ArchiveBrowser
       typePath={TYPE}
+      {...(navigation && { navigation })}
       activePath={open}
       onOpenArchive={(path) => {
         opened(path);
@@ -136,13 +141,13 @@ function Harness({ initial = null }: { initial?: string | null }) {
 }
 
 const vault = () => "archive-browser-" + ++serial;
-async function mount(initial: string | null = null) {
-  const id = vault();
+async function mount(initial: string | null = null, navigation?: ArchiveNavigation) {
+  const id = navigation?.shell.tabs.vaultId ?? vault();
   await act(async () =>
     root.render(
       <MotionProvider preference={preference}>
         <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
-          <Harness initial={initial} />
+          <Harness initial={initial} navigation={navigation} />
         </EngineProvider>
       </MotionProvider>,
     ),
@@ -246,6 +251,73 @@ async function askDelete(name: string) {
   await click(buttonNamed("删除 " + name));
 }
 const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]");
+
+function openArchiveTabs(id: string) {
+  let shell = createShellState(id);
+  const typeTab = archiveTypeTab(id, TYPE)!;
+  for (const tab of [
+    typeTab, archiveRecordTab(id, TYPE + "张三/")!, archiveRecordTab(id, TYPE + "李四/")!,
+    fileTab(id, TYPE + "张三/index.md", "source"), fileTab(id, TYPE + "张三/校样/跟进.md"), fileTab(id, "Archives/通讯录副本/张三/index.md"),
+  ]) shell = shellReducer(shell, { type: "open", tab });
+  shell = shellReducer(shell, { type: "open", tab: typeTab });
+  shell = shellReducer(shell, { type: "sidebar", action: { type: "expand", path: "Archives/通讯录", context: "archives", open: true } });
+  const navigation: ArchiveNavigation = {
+    get shell() { return shell; },
+    vaultRef: { current: id },
+    dispatch(action) { shell = shellReducer(shell, action); },
+    holdOpenPaths: async (_from, move) => move(),
+    remapSelected(from, to) { shell = shellReducer(shell, { type: "remap", from, to }); },
+  };
+  return navigation;
+}
+
+test("U04 类型改名按回执重映射全部标签，未保存或写入失败时保留表单和原位置", async () => {
+  preference = "reduced";
+  const id = vault();
+  const navigation = openArchiveTabs(id);
+  const before = navigation.shell;
+  const hold = vi.spyOn(navigation, "holdOpenPaths");
+  const flushPaths = vi.spyOn(documentSessions, "flushPaths").mockResolvedValueOnce(false).mockResolvedValue(true);
+  handlers["archives.types.save"] = () => fail("模板写入失败");
+  await mount(null, navigation);
+  await click(container.querySelector('[data-testid="archive-edit-fields"]')!);
+  const name = dialog()!.querySelector<HTMLInputElement>('input[aria-label="类型名称"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "联系人");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const submit = () => click(dialog()!.querySelector('[data-testid="archive-category-save"]')!);
+  await submit();
+  await waitFor(() => expect(dialog()?.textContent).toContain("未能保存"));
+  expect(flushPaths).toHaveBeenCalledWith(id, ["Archives/通讯录"]);
+  expect(calls.some(({ capability }) => capability === "archives.types.save")).toBe(false);
+  await submit();
+  await waitFor(() => expect(dialog()?.textContent).toContain("模板写入失败"));
+  expect(name.value).toBe("联系人");
+  expect(navigation.shell).toBe(before);
+  handlers["archives.types.save"] = () => ok({ ...type, name: "联系人-1234", path: "Archives/联系人-1234/" });
+  await submit();
+  await waitFor(() => expect(activeTab(navigation.shell.tabs)).toEqual(archiveTypeTab(id, "Archives/联系人-1234")));
+  expect(hold).toHaveBeenCalledTimes(3);
+  expect(opened).not.toHaveBeenCalled();
+  expect(navigation.shell.tabs.tabs.map(tabFilePath)).toEqual([
+    null, "Archives/联系人-1234/张三/index.md", "Archives/联系人-1234/李四/index.md", "Archives/联系人-1234/张三/index.md",
+    "Archives/联系人-1234/张三/校样/跟进.md", "Archives/通讯录副本/张三/index.md",
+  ]);
+  expect(navigation.shell.tabs.tabs[3]).toMatchObject({ view: "source" });
+  expect(navigation.shell.sidebar.views.archives.expanded).toEqual(["Archives/联系人-1234"]);
+});
+
+test("U04 类型改名保留当前记录，切库后丢弃迟到回执", () => {
+  const id = vault();
+  const navigation = openArchiveTabs(id);
+  navigation.dispatch({ type: "open", tab: archiveRecordTab(id, TYPE + "李四/")! });
+  remapArchiveType(navigation, "Archives/通讯录", "Archives/同事");
+  expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, "Archives/同事/李四"));
+  const before = navigation.shell;
+  remapArchiveType({ ...navigation, vaultRef: { current: vault() } }, "Archives/同事", "Archives/朋友");
+  expect(navigation.shell).toBe(before);
+});
 
 test("行上的删除先进入确认：焦点在取消，取消后行与对象都保留", async () => {
   await mount();

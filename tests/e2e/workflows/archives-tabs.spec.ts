@@ -67,6 +67,103 @@ test("E01 分区顺序为 文件/星标/日记/标签/档案；点“档案”�
   }
 });
 
+test("U04 类型字段冲突不改任一份文档，修正后改名保留多条记录、子目录和 Markdown 标签", async () => {
+  test.setTimeout(90_000);
+  const { app, page, vault, close } = await openApp();
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 920));
+    const call = await seed(page);
+    const original = "Archives/通讯录/";
+    const dir = original + "张三/校样";
+    expect((await call("folders.create", { path: dir })).ok).toBe(true);
+    expect((await call("notes.create", { folder: dir, name: "跟进", body: "校样备注" })).ok).toBe(true);
+    const file = (rel: string) => path.join(vault, rel);
+    const read = (rel: string) => readFileSync(file(rel), "utf8");
+    const conflict = original + "李四/index.md";
+    writeFileSync(file(conflict), "---\n电话: '456'\n手机: '789'\n---\n李四正文\n");
+    const snapshot = () => ["index.md", "张三/index.md", "李四/index.md"].map((name) => read(original + name));
+    const before = snapshot();
+    await page.getByTestId("notes-open-archives").click();
+    await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
+    const row = (name: string) => page.getByTestId("archive-row").filter({ hasText: name });
+    const search = page.getByTestId("archive-category-view").getByLabel("搜索档案");
+    for (const [query, match] of [["张三", "张三"], ["456", "李四"], ["李四正文", "李四"]] as const) {
+      await search.fill(query);
+      await expect(page.getByTestId("archive-row")).toHaveCount(1);
+      await expect(row(match)).toBeVisible();
+    }
+    await search.clear();
+    await expect(page.getByTestId("archive-row")).toHaveCount(2);
+    const child = (name: string) => page.getByTestId("archive-file").filter({ hasText: name });
+    const tab = (kind: string, title: string) => page.locator(`[data-tab-kind="${kind}"] [data-testid="document-tab"][title="${title}"]`);
+    await row("李四").click();
+    await expect(page.getByTestId("archive-body")).toContainText("李四正文");
+    await row("张三").click();
+    await page.getByTestId("archive-open-markdown").click();
+    await page.getByTestId("archive-open-record-view").click();
+    await child("校样").click();
+    await child("跟进.md").click();
+    await expect(page.getByTestId("markdown-editor")).toContainText("校样备注");
+    await tab("archive-type", original).click();
+    await page.getByTestId("archive-edit-fields").click();
+    const form = page.getByTestId("archive-category-dialog");
+    const field = form.getByLabel("字段名", { exact: true });
+    const typeName = form.getByLabel("类型名称");
+    await typeName.fill("联系人");
+    await field.fill("手机");
+    await form.getByTestId("archive-category-save").click();
+    await expect(form).toContainText("李四/index.md");
+    await expect(field).toHaveValue("手机");
+    await expect(typeName).toHaveValue("联系人");
+    expect(snapshot()).toEqual(before);
+    expect(existsSync(file("Archives/联系人"))).toBe(false);
+    await expect(tab("archive-type", original)).toHaveAttribute("aria-selected", "true");
+    await field.fill("工作电话");
+    await form.getByTestId("archive-category-save").click();
+    const checkTabs = async (type: string) => {
+      await expect(page.locator('[data-tab-kind="archive-type"]')).toHaveCount(1);
+      await expect(tab("archive-type", type)).toHaveCount(1);
+      await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(2);
+      await expect(tab("archive-record", type + "张三/index.md")).toHaveCount(1);
+      await expect(tab("archive-record", type + "李四/index.md")).toHaveCount(1);
+      await expect(tab("file", type + "张三/index.md")).toHaveCount(1);
+      await expect(tab("file", type + "张三/校样/跟进.md")).toHaveCount(1);
+      await expect(tab("file", type + "index.md")).toHaveCount(0);
+    };
+    const renamed = "Archives/联系人/";
+    await checkTabs(renamed);
+    await expect(tab("archive-type", renamed)).toHaveAttribute("aria-selected", "true");
+    await tab("archive-record", renamed + "张三/index.md").click();
+    await expect(child("跟进.md")).toBeVisible();
+    await expect(page.getByTestId("archive-fields").getByLabel("工作电话")).toHaveValue("123");
+    await page.getByTestId("archive-record-fields").click();
+    await typeName.fill("同事");
+    await form.getByTestId("archive-category-save").click();
+    const next = "Archives/同事/";
+    await checkTabs(next);
+    await expect(tab("archive-record", next + "张三/index.md")).toHaveAttribute("aria-selected", "true");
+    await expect(child("跟进.md")).toHaveAttribute("title", next + "张三/校样/跟进.md");
+    await tab("archive-record", next + "李四/index.md").click();
+    await expect(page.getByTestId("archive-body")).toContainText("李四正文");
+    await expect(page.getByTestId("archive-fields").getByLabel("工作电话")).toHaveValue("456");
+    expect(read(next + "李四/index.md")).toContain("789");
+    await tab("archive-type", next).click();
+    await page.getByTestId("archive-category-view").getByRole("button", { name: "更多", exact: true }).click();
+    await page.getByRole("menuitem", { name: "改名", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("类型名称").fill("通讯簿");
+    await page.getByRole("dialog").getByRole("button", { name: "保存", exact: true }).click();
+    const finalType = "Archives/通讯簿/";
+    await checkTabs(finalType);
+    await tab("file", finalType + "张三/校样/跟进.md").click();
+    await expect(page.getByTestId("markdown-editor")).toContainText("校样备注");
+    await page.getByTestId("archive-breadcrumb").click();
+    await expect(child("跟进.md")).toHaveAttribute("title", finalType + "张三/校样/跟进.md");
+    expect(existsSync(file(original))).toBe(false);
+  } finally {
+    await close();
+  }
+});
+
 test("E02 活动档案标签 → 档案树；文件标签 → 文件树；展开状态各自记忆；手动切换 50 次无抖动", async () => {
   const { page, close } = await openApp();
   try {

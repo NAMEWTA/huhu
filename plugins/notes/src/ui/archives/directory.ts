@@ -40,3 +40,10 @@ export function childName(kind: "note" | "folder" | "file" | "attachment", input
   if (entries.some((entry) => entry.name.normalize().toLowerCase() === name.normalize().toLowerCase())) throw new Error("当前目录已有同名文件或文件夹。");
   return name;
 }
+
+/** A paged listing can only catch visible conflicts. The write receipt determines what actually happened. */
+export function archiveSaveMessage(requested: string, saved: { path: string; deduped?: boolean }) {
+  if (saved.deduped) return "同名文件内容相同，已复用 " + saved.path;
+  if (saved.path !== requested) return "文件名已调整，已另存为 " + saved.path;
+  return "已保存到 " + saved.path;
+}

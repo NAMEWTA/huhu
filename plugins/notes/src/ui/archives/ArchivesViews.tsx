@@ -14,6 +14,7 @@ import { ArchiveShelf, type ArchiveDirectory } from "./ArchiveShelf.js";
 import { archiveIcon } from "./icons.js";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
+import { useTypeChange } from "./typeChange.js";
 import { TypeEditorDialog } from "./TypeEditorDialog.js";
 
 /** 档案写操作的公共外壳：调用能力、刷新所有查询、把错误交给调用方显示。 */
@@ -131,6 +132,7 @@ export function ArchiveTypeView({
   onArchiveRemoved?(path: string): void;
 }) {
   const call = useArchiveCall();
+  const changeType = useTypeChange();
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   const [query, setQuery] = useState("");
   const rows = useCapability<ArchiveDto[]>("archives.list", { type: path, ...(query.trim() ? { query: query.trim() } : {}) });
@@ -325,10 +327,7 @@ export function ArchiveTypeView({
             close();
             resetDialog();
           }}
-          onSave={(v) => run(async () => {
-              const updated = await call<ArchiveTypeDto>("archives.types.save", { path, name: v.name, icon: v.icon, fields: v.fields, renames: v.renames });
-              if (updated.path !== path) onOpenArchive(updated.path);
-            })}
+          onSave={(v) => run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v }), onOpenArchive))}
         />
       ) : null}
       {shownDialog === "rename" ? (
@@ -345,10 +344,7 @@ export function ArchiveTypeView({
                 variant="primary"
                 disabled={!name.trim()}
                 onClick={() =>
-                  void run(async () => {
-                    const t = await call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs });
-                    if (t.path !== path) onOpenArchive(t.path);
-                  })
+                  void run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs }), onOpenArchive))
                 }
               >
                 {a.save}
@@ -412,6 +408,7 @@ export function ArchiveView({
 }) {
   const engine = useEngine();
   const rawCall = useArchiveCall();
+  const changeType = useTypeChange();
   const call = async <T,>(capability: string, input: unknown): Promise<T> => {
     if (!(await session.flush({ untilClean: true }))) throw new Error(a.flushFailed);
     return rawCall<T>(capability, input);
@@ -699,11 +696,11 @@ export function ArchiveView({
             close();
             resetDialog();
           }}
-          onSave={(v) => run(async () => {
-            const updated = await call<ArchiveTypeDto>("archives.types.save", { path: d.type, name: v.name, icon: v.icon, fields: v.fields, renames: v.renames });
-            session.notifyExternalChange();
-            if (updated.path !== d.type) onOpenFolder(updated.path + d.name + "/");
-          })}
+          onSave={(v) => run(() => changeType(d.type, async () => {
+            const updated = await rawCall<ArchiveTypeDto>("archives.types.save", { path: d.type, ...v });
+            if (updated.path === d.type) session.notifyExternalChange();
+            return updated;
+          }, (next) => onOpenFolder(next + d.name + "/")))}
         />
       )}
     </section>
