@@ -44,3 +44,9 @@ win-39247e2 已完整测到明暗各四组，每个任务动作 20 次。失败�
 ### Windows 60 Hz · 任务详情
 
 win-focus-b846a12 的 light-task-detail-filmstrip 中，标题反馈 39 ms，超时仍缺两个大模块下载完成事件。4d272f79478d16db0296b1aab830f57bfabcf4d0 的 win-preload-4d272f794 构建成功，首次标题反馈 47 ms，2,228,258 B 资源在输入后 3821 ms 才完成，随后 154 ms 主线程任务，4 s 时编辑器组合选择器未成立。P06 试验无获益，撤销预载。下一步单独测量 Playwright 留存 trace 对同源下载的影响，保留 Chromium 原始 trace 和逐帧证据，时间、样本、可信输入和可写终态不变。
+
+### Windows 主进程与 Engine 分离诊断
+
+更正上一轮的跟踪假设。该 spec 已设 trace off，win-cdp-4b4d3be4c 属于同配置复现，富文本完成约 3956 ms，仍超时。win-host-5fb5fc24d 的临时诊断见 source.ts 和 metrics/host.cpuprofile，Electron 主进程 6673 ms 中约 6549 ms 空闲。win-engine-5fb5fc24d 在一次性开发构建启动文件临时加入本地 CPU 采样，见 probe.js、cpu-01 至 18、engine-before.js。结束后恢复且核对构建文件 SHA256 一致。cpu-05 的 29132 ms 中约 9274 ms 在 vault.indexSnapshot handler 的 allowPath，19073 ms 在两层结果投影的 allowPath。06–08 也有相同调用链。含路径解析、实时读取和普通文档 YAML 判断。保留各层授权与实时核查。
+
+该次浅色任务详情 6 组样本的慢帧 0–0.21%，非 GC 长任务均 0。此为插桩定位，不能判通过。metrics.runtime.journeyFailure 记录流水入口和收起导航同时可见造成双匹配，关闭另报 30 s 超时。采样结束后测试 Chromium 已退出，隔离 Electron 窗口仍在，关闭该实例后完成收集，见 stop.txt。

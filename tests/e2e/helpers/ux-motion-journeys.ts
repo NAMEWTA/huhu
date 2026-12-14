@@ -45,7 +45,8 @@ async function enterLedgerRecords(page: Page) {
   await enterMotionModule(page, "账本");
   const records = page.getByTestId("ledger-nav-records");
   const drawer = page.getByTestId("section-nav-button");
-  await expect(records.or(drawer).filter({ visible: true })).toBeVisible();
+  // A wide layout shows both the section list and its collapse button.
+  await expect.poll(async () => (await records.isVisible()) || (await drawer.isVisible())).toBe(true);
   if (!(await records.isVisible())) await drawer.click();
   await records.click();
   const ledger = page.getByTestId("ledger-module");

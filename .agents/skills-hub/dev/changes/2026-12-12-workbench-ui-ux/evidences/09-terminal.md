@@ -57,3 +57,9 @@
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report01.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。b615433a4c63f6b484c30a3f0b4686351382f1bd 只变动 P7 双仓与分栏的诊断。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 本机终端缩列与机器管理 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report02.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。5fb5fc24d 的 win-p7-sessions-r5 为 0/2。缩列 139→92→57 后屏幕由 72 字变成 57 字，控制连接仍为 1195 字节、同一终端同一代次。第二条在机器管理退出后未归焦。cc611e606 改用 xterm 的光标行重排选项，限 Windows 本机 Shell，另区分机器管理准备与业务写入。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。

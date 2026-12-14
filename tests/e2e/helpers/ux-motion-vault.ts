@@ -100,7 +100,10 @@ export async function openUxMotionApp() {
         }
       } catch (error) {
         // Only the Electron launched for this disposable fixture belongs to this test.
-        child.kill("SIGKILL");
+        // Windows launchers can exit before their Electron child. Address the
+        // isolated fixture itself and keep the original shutdown failure.
+        await desktop.app.evaluate(({ app }) => app.exit(1)).catch(() => undefined);
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
         throw error;
       } finally {
         await desktop.close();
