@@ -986,6 +986,8 @@ function summaries(engine: RunningEngine, ...tasks: TaskDto[]) {
 }
 
 test("排队、发送未知与迟到回执沿用原运行，完成和重开只改待办状态", async () => {
+  // Reopen while still queued. A recovery sweep observing the closed state would cancel the pending run.
+  fixture.checkMs = 60_000;
   const root = tempVault({ homecli: true });
   let engine = await start(root, true);
   const task = await createDispatchable(engine);
@@ -997,7 +999,9 @@ test("排队、发送未知与迟到回执沿用原运行，完成和重开只�
   const { data: doneQueued } = await setStatus(task, "completed");
   const { data: openQueued } = await setStatus(doneQueued, "open");
   expect(openQueued).toMatchObject({ status: "open", completedAt: null, inputRevision: task.inputRevision });
+  expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "queued", occupied: true }] });
   await stop(engine);
+  delete fixture.checkMs;
   const fake = executor();
   let release!: () => void;
   const sending = new Promise<"unknown">((resolve) => {

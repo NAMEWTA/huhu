@@ -7,6 +7,8 @@ import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutp
 import { expect, test } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
+import { createSkillContent, skillDiagnostics } from "../src/engine/knowledge/skill-content.js";
+import { durableWait } from "./fixtures/durable-wait.js";
 
 const procedures = [
   "## 适用场景\n校验本地验收工作。",
@@ -16,6 +18,15 @@ const procedures = [
   "## 验证与成功判据\n核对检查结果完整并归档。",
   "## 失败案例\n输出缺字段时检查数据来源。",
 ].join("\n\n");
+
+test("skill validation distinguishes the document signature from embedded format characters", () => {
+  const id = "skill-workflow";
+  const draft = createSkillContent(id, "Workflow", "\uFEFF---\nlicense: MIT\n---\n" + procedures)!;
+  expect(draft.startsWith("\uFEFF")).toBe(true);
+  expect(skillDiagnostics(draft, id)).toMatchObject({ diagnostics: [], license: "MIT" });
+  expect(skillDiagnostics(draft + "\uFEFF", id).diagnostics).toContain("sensitive-data");
+  expect(skillDiagnostics(draft.replace("Workflow", "Work\uFEFFflow"), id).diagnostics).toContain("sensitive-data");
+});
 
 function success<T>(result: CapabilityResult<T>) {
   if (!result.ok) throw new Error(JSON.stringify(result.error));
@@ -32,7 +43,7 @@ function desktop(engine: RunningEngine) {
     }) as Promise<CapabilityResult<C extends KnowledgeCapabilityName ? KnowledgeCapabilityOutput<C> : unknown>>;
 }
 
-test("skill approval pins exact bytes while source withdrawal and forgetting hide and clean derivatives", async () => {
+test("skill approval pins exact bytes while source withdrawal and forgetting hide and clean derivatives", { timeout: durableWait(35_000) }, async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-skills-"));
   const privateText = "Synthetic private original aurora-marker-3f2.";
   writeFileSync(path.join(tmp.path, "Record.md"), privateText);
@@ -138,4 +149,4 @@ test("skill approval pins exact bytes while source withdrawal and forgetting hid
   } finally {
     await engine.shutdown();
   }
-}, 35_000);
+});

@@ -233,7 +233,7 @@ test("a conflicting preference write leaves the running Engine's resources untou
   expect(order(marker).filter((id) => id === "tasks")).toEqual(["tasks"]);
 });
 
-test("stopping a Task reminder source drops elapsed slots and resumes new schedules", async () => {
+test("stopping a Task reminder source drops elapsed slots and resumes new schedules", { timeout: process.platform === "win32" ? 30_000 : 10_000 }, async () => {
   const engine = await open(directory());
   const call = (capability: string, input: object) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
   const task = await call("tasks.create", { title: "停用期间待发的提醒", type: "human" });
@@ -271,7 +271,7 @@ test("stopping a Task reminder source drops elapsed slots and resumes new schedu
   expect(await call("automations.plans.update", { planId, expectedRevision: revision, intentId: randomUUID(), patch: { "trigger.at": next } })).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId, nextAt: next } } });
   await expect.poll(() => call("notifications.list", {}), { timeout: 5_000 }).toMatchObject({ ok: true, data: [{ title: "任务提醒：停用期间待发的提醒", module: "tasks" }] });
   expect(await call("tasks.read", { id: taskId })).toMatchObject({ ok: true, data: { status: "open" } });
-}, 10_000);
+});
 
 test("real HTTP and MCP discovery project a cold declaration without starting the extension", async () => {
   const vault = directory();

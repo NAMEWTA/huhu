@@ -52,7 +52,8 @@ export function skillDiagnostics(content: string, id: string) {
     if (current && line.trim() && !marker) headings.set(current, (headings.get(current) ?? "") + line.trim());
   }
   if (sections.some(([label, english]) => !headings.get(label) && !headings.get(english))) result.push("section");
-  if (!safeKnowledgeText(content)) result.push("sensitive-data");
+  // The document signature stays in the approved bytes. Scan the full YAML and body after it.
+  if (!safeKnowledgeText(content.slice(fm.doc.bom.length))) result.push("sensitive-data");
   return { diagnostics: result, ...(typeof license === "string" && { license }) };
 }
 

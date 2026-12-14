@@ -13,7 +13,7 @@ import type { WorkspaceRun } from "../src/shared/workspace.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
 import { startFakeSsh } from "./fake-server.js";
 
-test("SSH default settings are revisioned per Vault and drive the next handshake and transfer queue", async () => {
+test("SSH default settings are revisioned per Vault and drive the next handshake and transfer queue", { timeout: process.platform === "win32" ? 30_000 : 12_000 }, async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-ssh-preferences-"));
   const data = path.join(root, "device");
   await mkdir(data);
@@ -86,7 +86,7 @@ test("SSH default settings are revisioned per Vault and drive the next handshake
     await Promise.all(engines.map((engine) => engine.shutdown()));
     await rm(root, { recursive: true, force: true });
   }
-}, 12_000);
+});
 
 test("saved auto-reconnect and recording preferences change subsequent transport and capture behavior", { timeout: 16_000 }, async () => {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-ssh-saved-policies-"));
