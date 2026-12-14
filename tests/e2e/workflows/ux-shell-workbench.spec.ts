@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { engineReady } from "../knowledge/session-slow-bridge.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function checkViewport(page: Page) {
   const width = page.viewportSize()!.width;
@@ -140,6 +140,17 @@ test("UX04 公开 Web 300／320／390 安全布局、导览命中和 819／820�
       const field = page.getByLabel("网页访问密钥", { exact: true });
       await expect(field).toBeFocused();
       await checkViewport(page);
+      await page.setViewportSize({ width: 320, height: 210 });
+      const login = page.locator(".shell-web-access");
+      await expect.poll(() => login.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+      await page.route("**/api/v1/session", (route) => route.fulfill({ status: 401 }), { times: 1 });
+      await field.fill("invalid-fixture");
+      await field.press("Enter");
+      await expect(login.getByRole("alert")).toContainText("无效或已撤销");
+      await expect(field).toHaveValue("");
+      await expect(field).toBeFocused();
+      await expect(field).toBeInViewport({ ratio: 1 });
+      await checkViewport(page);
       await field.fill(key);
       await page.getByRole("button", { name: "显示密钥", exact: true }).tap();
       await expect(field).toHaveAttribute("type", "text");
@@ -165,12 +176,76 @@ test("UX04 公开 Web 300／320／390 安全布局、导览命中和 819／820�
         await checkViewport(page);
         await page.getByRole("button", { name: "关闭通知", exact: true }).tap();
       }
-      await page.setViewportSize({ width: 819, height: 720 });
-      await expect(rail).toHaveCount(0);
-      await page.setViewportSize({ width: 820, height: 720 });
-      await expect(rail).toHaveCount(0);
-      await page.setViewportSize({ width: 821, height: 720 });
-      await expect(rail).toHaveCSS("width", "53px");
+      for (const width of [819, 820, 821, 820, 819]) {
+        await page.setViewportSize({ width, height: 720 });
+        await checkViewport(page);
+        if (width === 821) {
+          await expect(rail).toHaveCSS("width", "53px");
+          await rail.locator('[aria-current="page"]').focus();
+        } else {
+          await expect(rail).toHaveCount(0);
+          await expect(nav).toBeEnabled();
+        }
+      }
+      await expect(nav).toBeFocused();
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await desktop.close();
+  }
+});
+
+test("U16 触屏底行加号保持命中，短窗菜单末项可滚动选择并归焦", async () => {
+  test.setTimeout(90_000);
+  const desktop = await openApp({}, withPluginChoices({ tasks: true, inbox: true, ledger: true }));
+  try {
+    await engineReady(desktop.page);
+    await call(desktop.page, "ledger.books.create", { name: "短窗", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "短窗快捷操作");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 680 } });
+      await page.goto(access.link);
+      await engineReady(page);
+      const bar = page.locator(".hu-breadcrumb-bar");
+      const trigger = bar.getByTestId("home-quick");
+      const menu = bar.getByRole("menu", { name: "快捷操作" });
+      for (const width of [320, 390, 768, 820]) {
+        await page.setViewportSize({ width, height: 680 });
+        await checkViewport(page);
+        for (const id of ["capture-trigger", "theme-toggle", "bell", "home-quick"]) {
+          const control = bar.getByTestId(id);
+          await expect(control).toBeInViewport({ ratio: 1 });
+          await expect.poll(() => control.evaluate((button) => {
+            const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
+            return width >= 44 && height >= 44 && [left + 2, (left + right) / 2, right - 2].every((x) =>
+              [top + 2, (top + bottom) / 2, bottom - 2].every((y) => button.contains(document.elementFromPoint(x, y))));
+          })).toBe(true);
+        }
+        await trigger.tap();
+        await expect(menu.getByRole("menuitem", { name: "快速捕获" })).toBeFocused();
+        await expect(menu.getByRole("menuitem", { name: "记一笔" })).toBeVisible();
+        expect(await menu.getByRole("menuitem").evaluateAll((items) => items.every((item) => item.getBoundingClientRect().height >= 44))).toBe(true);
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+        await expect(menu).toHaveCount(0);
+        await expect(trigger).toHaveCSS("height", "44px");
+      }
+      await page.setViewportSize({ width: 320, height: 210 });
+      await trigger.tap();
+      await expect.poll(() => menu.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+      await page.keyboard.press("End");
+      const last = menu.getByRole("menuitem").last();
+      await expect(last).toHaveText("记一笔");
+      await expect(last).toBeFocused();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => menu.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+      await last.tap();
+      await page.setViewportSize({ width: 390, height: 720 });
+      await expect(page.getByTestId("ledger-record-form").getByLabel("事项")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
     } finally {
       await browser.close();
     }

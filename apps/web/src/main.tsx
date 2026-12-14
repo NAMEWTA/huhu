@@ -5,9 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PreviousDrafts, WebLogin, WebLogout, type LogoutDraftPolicy } from "./session-screen.js";
 import { browserEndpoint, loginWithWebKey, logoutBrowserSession, takeWebKey, WebLoginError, type BrowserEndpoint } from "./web-host.js";
+import { trackWebViewport } from "./viewport.js";
 import "./session-screen.css";
 
 function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | null> }) {
+  useEffect(() => trackWebViewport(document.getElementById("root")!), []);
   const [loading, setLoading] = useState(true);
   const [endpoint, setEndpoint] = useState<BrowserEndpoint | null>(null);
   const [busy, setBusy] = useState(false);

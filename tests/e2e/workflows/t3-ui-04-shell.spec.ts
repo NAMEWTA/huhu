@@ -1,5 +1,6 @@
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { chromium, expect, test, type Page } from "@playwright/test";
+import { contrast } from "../../../packages/ui/src/themes/color.js";
 import { openApp, root } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -97,8 +98,11 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
     await expect(sidebar.getByTestId("settings-nav-shortcuts")).toHaveAttribute("aria-current", "page");
     await section.click();
     await expect(sidebar).toHaveCount(0);
-    await page.setViewportSize({ width: 819, height: 700 });
+    await page.setViewportSize({ width: 820, height: 700 });
+    await expect(rail).toHaveCount(0);
     await section.click();
+    await expect(settings.getByTestId("settings-nav-shortcuts")).toBeFocused();
+    await page.setViewportSize({ width: 819, height: 700 });
     await expect(settings.getByTestId("settings-nav-shortcuts")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(section).toBeFocused();
@@ -107,6 +111,64 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
     await page.setViewportSize({ width: 821, height: 700 });
     await expect(settings).toHaveCount(0);
     await expect(sidebar).toHaveCount(0);
+  });
+});
+
+test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可辨的图标", async () => {
+  test.setTimeout(120_000);
+  await withSharedWorkbench(async (page) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const rail = page.locator('[data-region="rail"]');
+    const nav = page.getByTestId("workbench-nav-button");
+    const drawer = page.getByTestId("workbench-drawer");
+    const current = drawer.getByTestId("drawer-module-settings");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await rail.getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByTestId("settings-nav-appearance").click();
+    const appearance = page.getByTestId("settings-appearance");
+    for (const theme of ["claude", "apple", "notion", "vercel"]) {
+      await appearance.getByTestId("theme-" + theme).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      for (const [label, mode] of [["浅色", "light"], ["深色", "dark"]] as const) {
+        await appearance.getByRole("tab", { name: label, exact: true }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+        await page.setViewportSize({ width: 820, height: 440 });
+        await nav.press("Enter");
+        await expect(current).toBeFocused();
+        await expect(current).toBeInViewport();
+        await expect(current).toHaveAttribute("aria-current", "page");
+        const colors = await current.evaluate((button) => ({
+          rail: getComputedStyle(button.closest("dialog")!).backgroundColor,
+          active: getComputedStyle(button).backgroundColor,
+          name: getComputedStyle(button.querySelector(".shell-nav-label")!).color,
+          icon: getComputedStyle(button.querySelector(".shell-nav-icon")!).color,
+          dot: getComputedStyle(button, "::after").backgroundColor,
+        }));
+        expect(contrast(colors.name, colors.active)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(colors.icon, colors.active)).toBeGreaterThanOrEqual(3);
+        expect(colors.dot).toBe(colors.icon);
+        const other = drawer.getByTestId("drawer-module-home");
+        const text = await other.evaluate((button) => getComputedStyle(button.querySelector(".shell-nav-label")!).color);
+        expect(contrast(text, colors.rail)).toBeGreaterThanOrEqual(4.5);
+        await page.setViewportSize({ width: 821, height: 720 });
+        await expect(drawer).toHaveCount(0);
+        await expect(nav).toBeFocused();
+        await expect(rail).toHaveCSS("background-color", colors.rail);
+        await expect(rail.locator(".hu-rail-bottom .shell-rail-mark")).toHaveCSS("background-color", colors.active);
+        await expect(rail.locator('[aria-current="page"]')).toHaveAttribute("data-module-id", "settings");
+        await expect(rail.locator('[aria-current="page"] .shell-nav-icon')).toHaveCSS("color", colors.icon);
+        await rail.locator('[aria-current="page"]').focus();
+        await page.setViewportSize({ width: 820, height: 440 });
+        await expect(nav).toBeFocused();
+        await nav.press("Enter");
+        await expect(current).toBeFocused();
+        await expect(current).toHaveCSS("background-color", colors.active);
+        await page.keyboard.press("Escape");
+        await expect(nav).toBeFocused();
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(page.getByTestId("settings-nav-appearance")).toHaveAttribute("aria-current", "page");
+      }
+    }
   });
 });
 

@@ -692,6 +692,43 @@ test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧",
   expect(ui.getState().paletteOpen).toBe(false);
 });
 
+test("工作台抽屉退出时跨过断点，已选动作只执行一次，取消或只打开时不导航", async () => {
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  const resize = (matches: boolean) => act(() => {
+    media.matches = matches;
+    media.dispatchEvent(new Event("change"));
+  });
+  const tour = vi.fn();
+  await mount({ onOpenTour: tour });
+  const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
+  await click(trigger);
+  await click(drawer()!.querySelector('[data-testid="drawer-tour"]')!);
+  expect(drawer()!.hasAttribute("data-closing")).toBe(true);
+  expect(tour).not.toHaveBeenCalled();
+  await resize(false);
+  await settle();
+  expect(tour).toHaveBeenCalledTimes(1);
+  expect(drawer()).toBeNull();
+  await click(trigger);
+  await resize(true);
+  expect(document.activeElement).toBe(trigger);
+  expect(ui.getState().activeModule).toBe("home");
+  await click(trigger);
+  await act(() => void drawer()!.dispatchEvent(new Event("cancel", { cancelable: true })));
+  await resize(false);
+  await settle();
+  expect(tour).toHaveBeenCalledTimes(1);
+  expect(ui.getState().activeModule).toBe("home");
+  await click(trigger);
+  await click(drawer()!.querySelector('[data-testid="drawer-module-inbox"]')!);
+  await resize(true);
+  await settle();
+  expect(drawer()).toBeNull();
+  expect(ui.getState().activeModule).toBe("inbox");
+  expect(document.activeElement).toBe(trigger);
+});
+
 test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复桌面侧栏", async () => {
   const media = Object.assign(new EventTarget(), { matches: true });
   vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));

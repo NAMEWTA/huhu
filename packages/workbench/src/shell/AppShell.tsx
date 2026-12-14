@@ -213,7 +213,12 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const currentNavItemRef = useRef<HTMLButtonElement>(null);
   const sectionNavButtonRef = useRef<HTMLButtonElement>(null);
   const currentSectionRef = useRef<HTMLButtonElement>(null);
-  const afterNavClosed = useRef<(() => void) | null>(null);
+  const afterNavClosed = useRef<((isNarrow: boolean) => void) | null>(null);
+  const finishWorkbenchNavigation = useCallback(() => {
+    const next = afterNavClosed.current;
+    afterNavClosed.current = null;
+    next?.(narrow);
+  }, [narrow]);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
   useLayoutEffect(
@@ -327,11 +332,24 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const sectionNavLabel = `${active?.title ?? "模块"}导航`;
   useLayoutEffect(() => {
     if (!nav || (nav.narrow === narrow && (nav.kind === "workbench" || (shellNav && nav.moduleId === active?.id)))) return;
-    afterNavClosed.current = null;
     setNav(null);
     const trigger = nav.kind === "section" ? sectionNavButtonRef.current : navButtonRef.current;
-    trigger?.focus({ preventScroll: true });
-  }, [active?.id, narrow, nav, shellNav]);
+    (trigger ?? navButtonRef.current)?.focus({ preventScroll: true });
+    // Resizing unmounts the keyed drawer before its exit animation can call onClosed.
+    if (nav.kind === "workbench" && !nav.open) finishWorkbenchNavigation();
+  }, [active?.id, narrow, nav, shellNav, finishWorkbenchNavigation]);
+  useLayoutEffect(() => {
+    if ((!navOpen && !sectionNavOpen) || typeof ResizeObserver === "undefined") return;
+    const item = navOpen ? currentNavItemRef.current : currentSectionRef.current;
+    const body = item?.closest(".hu-slide-drawer-body");
+    if (!body) return;
+    const observer = new ResizeObserver(() => {
+      const focused = body.ownerDocument.activeElement;
+      if (focused && body.contains(focused)) focused.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [navOpen, sectionNavOpen]);
   const sidebarId = useId();
   const [sidebarPreview, setSidebarPreview] = useState<number | null>(null);
   const sidebarWidth = sidebarPreview ?? s.sidebarWidth;
@@ -484,9 +502,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 onClose={closeNavigation}
                 onClosed={() => {
                   setNav((current) => (current?.kind === "workbench" && !current.open ? null : current));
-                  const next = afterNavClosed.current;
-                  afterNavClosed.current = null;
-                  next?.();
+                  finishWorkbenchNavigation();
                 }}
               >
                 <nav className="shell-drawer-nav" aria-label="工作台导航">
@@ -499,11 +515,11 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       currentRef={currentNavItemRef}
                       onSelect={() => {
                         // Leave guards may open a dialog. Release the navigation modal first.
-                        afterNavClosed.current = () =>
+                        afterNavClosed.current = (isNarrow) =>
                           void ui.getState().openModule(module.id, {
                             isCurrent: () => registry.getSnapshot().modules.some(({ id }) => id === module.id),
                             onOpen: () => {
-                              if (!narrow) focusOpenedModule(ui, module.id);
+                              if (!isNarrow) focusOpenedModule(ui, module.id);
                             },
                           });
                         closeNavigation();
@@ -528,7 +544,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       data-press
                       data-testid="drawer-tour"
                       onClick={() => {
-                        afterNavClosed.current = onOpenTour;
+                        afterNavClosed.current = () => onOpenTour();
                         closeNavigation();
                       }}
                     >

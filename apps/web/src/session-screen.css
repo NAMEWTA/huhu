@@ -1,7 +1,11 @@
 @layer shell {
   .shell-web-access {
     display: grid;
-    min-block-size: 100dvh;
+    grid-template-columns: minmax(0, 1fr);
+    block-size: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: 12px;
     align-content: start;
     justify-items: center;
     padding-block: max(clamp(24px, 10dvh, 82px), env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-bottom, 0px));
@@ -11,6 +15,8 @@
   .shell-web-access-card {
     box-sizing: border-box;
     inline-size: min(100%, 420px);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     padding: clamp(14px, 4vw, 26px);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
@@ -30,7 +36,17 @@
   .shell-web-access-card form,
   .shell-web-draft-policy {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
+  }
+  @media (max-height: 410px) {
+    .shell-web-access {
+      padding-block: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-bottom, 0px));
+    }
+    .shell-web-access-mark {
+      inline-size: 32px;
+      block-size: 32px;
+    }
   }
   .shell-web-access-card form {
     margin-block: 1rem;

@@ -145,23 +145,27 @@ test("手机主从在 320、390、819、820 与 821 像素的导航断点", asyn
   await withHost(page, async (desktop, link) => {
     const task = await call<TaskDto>(desktop, "tasks.create", { type: "human", title: "手机详情 T2" });
     await page.goto(new URL("/tasks/" + task.id, link.origin).href);
-    for (const width of [320, 390, 819, 820, 821]) {
+    for (const width of [320, 390, 768, 819, 820, 821, 820, 819, 1280, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       const trigger = page.getByRole("button", { name: "工作台导航", exact: true });
       const rail = page.getByRole("navigation", { name: "功能图标栏" });
-      if (width === 821) {
+      await expect(page.getByTestId("task-detail")).toHaveAttribute("data-detail-task-id", task.id);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (width > 820) {
         await expect(rail).toBeVisible();
         await expect(rail.getByRole("button", { name: "任务", exact: true })).toHaveAttribute("aria-current", "page");
         continue;
       }
-      await expect(rail).toBeHidden();
-      await expect(page.getByTestId("task-detail")).toHaveAttribute("data-detail-task-id", task.id);
+      await expect(rail).toHaveCount(0);
       await trigger.click();
+      await expect(page.getByTestId("drawer-module-tasks")).toBeFocused();
+      await expect(page.getByTestId("drawer-module-tasks")).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("navigation", { name: "工作台导航" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
-      // 主从内容按自己的可用宽度响应，820 只断言工作台抽屉和详情选择。
-      if (width === 820) continue;
+      // 外壳按视口切换，列表与详情按自己的可用宽度切换。
+      if (width > 390) continue;
+      await expect(page.getByTestId("task-pane")).toHaveAttribute("data-layout", "stack");
       await page.getByRole("button", { name: "返回接下来", exact: true }).click();
       await expect(page).toHaveURL(new URL("/tasks", link.origin).href);
       await page.goBack();
@@ -169,6 +173,66 @@ test("手机主从在 320、390、819、820 与 821 像素的导航断点", asyn
       await page.goForward();
       await expect(page.getByTestId("detail-title")).toBeHidden();
       await page.goBack();
+    }
+  });
+});
+
+test("U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从同库读回", async ({ page }) => {
+  test.setTimeout(120_000);
+  await withHost(page, async (desktop, link) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("workbench-nav-button").click();
+    await page.getByTestId("drawer-module-tasks").click();
+    const quick = page.getByTestId("task-quick-title");
+    const original = "出发前核对清单";
+    await quick.fill(original);
+    await quick.press("Enter");
+    await expect(quick).toHaveValue("");
+    const matches = async () => (await call<TaskDto[]>(desktop, "tasks.list", { category: "all" })).filter((item) => item.title === original);
+    await expect.poll(matches).toHaveLength(1);
+    const task = (await matches())[0]!;
+    const read = () => call<TaskDto>(desktop, "tasks.read", { id: task.id });
+    const row = page.locator('[data-testid="task-row"][data-task-id="' + task.id + '"]');
+    await row.getByTestId("task-open").click();
+    await expect(page).toHaveURL(new URL("/tasks/" + task.id, link.origin).href);
+    const editor = page.getByTestId("task-detail-editor");
+    const title = editor.getByRole("textbox", { name: "任务名称" });
+    const draft = "网页中继续编辑";
+    await title.fill(draft);
+    await title.press("End");
+    for (const [width, height] of [[320, 568], [768, 390], [819, 540], [820, 540], [821, 540], [820, 540], [819, 540], [1280, 800], [1440, 900], [390, 320]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('[data-region="rail"]')).toHaveCount(width > 820 ? 1 : 0);
+      await expect(title).toHaveValue(draft);
+      await expect(title).toBeFocused();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await expect(title).toBeInViewport({ ratio: 1 });
+    expect(await read()).toMatchObject({ title: task.title, version: task.version });
+    await page.keyboard.insertText("并保存");
+    const saved = draft + "并保存";
+    await expect(title).toHaveValue(saved);
+    await editor.getByTestId("detail-save").click();
+    await expect.poll(read).toMatchObject({ id: task.id, title: saved });
+    await expect(page.getByTestId("detail-title")).toHaveText(saved);
+    await page.getByRole("button", { name: "返回接下来", exact: true }).click();
+    await expect(row).toContainText(saved);
+    await desktop.locator('[data-shell-rail-item][data-module-id="tasks"]').click();
+    await expect(desktop.locator('[data-testid="task-row"][data-task-id="' + task.id + '"]')).toContainText(saved);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 680 });
+      await page.getByTestId("workbench-nav-button").click();
+      await page.getByTestId("drawer-module-settings").click();
+      const sections = page.getByTestId("section-nav-button");
+      await sections.click();
+      await page.getByTestId("section-nav-drawer").getByTestId("settings-nav-shortcuts").click();
+      await expect(sections).toBeFocused();
+      await page.getByTestId("workbench-nav-button").click();
+      await page.getByTestId("drawer-module-tasks").click();
+      await row.getByTestId("task-open").click();
+      await expect(title).toHaveValue(saved);
+      await page.getByRole("button", { name: "返回接下来", exact: true }).click();
+      await expect(row).toBeVisible();
     }
   });
 });
