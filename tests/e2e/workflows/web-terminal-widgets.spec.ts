@@ -418,7 +418,10 @@ test("W05-W06 浏览器卡片退化：缺少读取能力时仅停用该卡片", 
   await expect(tasks.getByText(title, { exact: true })).toBeVisible();
   await tasks.getByRole("button", { name: `完成任务 ${title}`, exact: true }).click();
   await expect(tasks.getByText(title, { exact: true })).toHaveCount(0);
-  expect(await call<TaskDto>(desktop.page, "tasks.read", { id })).toMatchObject({ id, status: "completed" });
+  await expect(web.locator("[data-sonner-toast]").filter({ hasText: "5 秒内可撤销" })).toBeVisible();
+  expect(calls).not.toContain("tasks.setStatus");
+  await expect.poll(() => call<TaskDto>(desktop.page, "tasks.read", { id }), { timeout: 15_000 }).toMatchObject({ id, status: "completed" });
+  expect(calls.filter((name) => name === "tasks.setStatus")).toHaveLength(1);
   expect(calls).toEqual(expect.arrayContaining(["tasks.list", "tasks.setStatus"]));
   expect(calls).not.toContain(read);
 });

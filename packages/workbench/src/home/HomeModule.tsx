@@ -1,8 +1,8 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
-import { Button, IconButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
+import { Button, IconButton, MOTION_TOKENS, PageHead, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X } from "lucide-react";
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useStore } from "zustand";
 import { HomeQuickActions } from "./HomeQuickActions.js";
 import type { StoreApi } from "zustand/vanilla";
@@ -21,6 +21,12 @@ import { useDashboard } from "./useDashboard.js";
 export { WidgetReadStatus } from "./WidgetReadStatus.js";
 
 type Instance = DashboardBoard["instances"][number];
+// Each task card has its own filter. Only the unfiltered count feeds the overview.
+export const HomeTaskCardContext = createContext<{
+  title: Instance["title"];
+  reportCount: (count: number) => () => void;
+} | null>(null);
+
 type Navigate = (id: string) => void;
 type HomeProps = { ui: StoreApi<UiState>; registry: ContributionRegistry };
 
@@ -31,20 +37,37 @@ export function HomeModule(props: HomeProps) {
 
 function HomeVisit(props: HomeProps) {
   const active = useCrossfadePaneActive();
+  const restoreQuick = useRef(false);
   const [visit, setVisit] = useState({ active, generation: 0, editingSession: false });
   const markEditingSession = useCallback(() => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })), []);
   if (active !== visit.active) {
     // Keep the approved outgoing view for the fade. Visits that used the editor reopen with fresh controls.
     setVisit(active && visit.editingSession ? { active, generation: visit.generation + 1, editingSession: false } : { ...visit, active });
   }
-  return <HomeDashboard key={visit.generation} {...props} onEditingSession={markEditingSession} />;
+  return <HomeDashboard key={visit.generation} {...props} restoreQuick={restoreQuick} onEditingSession={markEditingSession} />;
 }
 
-const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
+const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession, restoreQuick }: HomeProps & { restoreQuick: RefObject<boolean>; onEditingSession(): void }) {
   const { homeWidgets: contributed, modules, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
   const focusMode = useStore(ui, (state) => state.focusMode);
   const editing = Boolean(dashboard.draft);
+  const customize = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(editing);
+  useLayoutEffect(() => {
+    if (wasEditing.current && !editing && !document.querySelector("dialog[open]")) customize.current?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing]);
+  const [taskCounts, setTaskCounts] = useState(new Map<symbol, number>());
+  const reportCount = useCallback((count: number) => {
+    const card = Symbol();
+    setTaskCounts((current) => new Map(current).set(card, count));
+    return () => setTaskCounts((current) => {
+      const next = new Map(current);
+      next.delete(card);
+      return next;
+    });
+  }, []);
   const available = useDiscoveredCapabilities();
   const { vaultId } = useEngine();
   const welcomeKey = `huhu.home.welcome:${vaultId}`;
@@ -100,7 +123,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     if (!allowed(instance.widgetType)) return null;
     switch (instance.widgetType) {
       case "widget:kernel:metrics":
-        return <MetricsCard title={instance.title} onNavigate={navigate} />;
+        return <MetricsCard tasksOpen={taskCounts.values().next().value} title={instance.title} onNavigate={navigate} />;
       case "widget:kernel:focus":
         return <FocusCard onNavigate={navigate} />;
       case "widget:kernel:habits":
@@ -117,12 +140,18 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     const Widget = widget.component;
     return (
       <section className="hu-panel-frame shell-home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
-        {instance.widgetType !== "widget:tasks:tasks" || instance.title ? (
-          <div className="shell-card-head">
-            <h2>{instance.title || widget.title}</h2>
-          </div>
-        ) : null}
-        <Widget onNavigate={navigate} config={instance.config} />
+        {instance.widgetType === "widget:tasks:tasks" ? (
+          <HomeTaskCardContext.Provider value={{ title: instance.title, reportCount }}>
+            <Widget onNavigate={navigate} config={instance.config} />
+          </HomeTaskCardContext.Provider>
+        ) : (
+          <>
+            <div className="shell-card-head">
+              <h2>{instance.title || widget.title}</h2>
+            </div>
+            <Widget onNavigate={navigate} config={instance.config} />
+          </>
+        )}
       </section>
     );
   }
@@ -134,7 +163,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
           title={editing ? tHome.customize.title : tHome.headline.overview}
           actions={!editing && (
             <>
-              <Button icon={LayoutGrid} aria-pressed={Boolean(dashboard.draft)} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
+              <Button ref={customize} icon={LayoutGrid} aria-pressed={Boolean(dashboard.draft)} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
                 {tHome.customize.open}
               </Button>
               <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
@@ -191,7 +220,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
             }}
           />
         </div>
-        <HomeQuickActions hidden={editing || focusMode} />
+        <HomeQuickActions ui={ui} restore={restoreQuick} hidden={editing || focusMode} />
       </div>
     </div>
   );
@@ -205,7 +234,24 @@ interface Summary {
   enabled: { tasks: boolean; inbox: boolean; notes: boolean; automations: boolean };
 }
 
-function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNavigate: Navigate }) {
+function MetricValue({ value, unit }: { value: number; unit: string }) {
+  const node = useRef<HTMLElement>(null);
+  const previous = useRef(value);
+  const { reduced } = useMotionPolicy();
+  useLayoutEffect(() => {
+    const changed = previous.current !== value;
+    previous.current = value;
+    if (!changed || reduced || !node.current?.animate) return;
+    const animation = node.current.animate([{ transform: "translateY(6px)", opacity: 0.5 }, { transform: "none", opacity: 1 }], {
+      duration: MOTION_TOKENS.enter,
+      easing: MOTION_TOKENS.easeOut,
+    });
+    return () => animation.cancel();
+  }, [value, reduced]);
+  return <strong ref={node}>{value}<small>{unit}</small></strong>;
+}
+
+function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | undefined; title: Instance["title"]; onNavigate: Navigate }) {
   const summary = useCapability<Summary>("home.summary");
   const data = summary.data;
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
@@ -216,10 +262,7 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
         {icon}
         <span className="hu-dashboard-metric-value">
           <span>{label}</span>
-          <strong key={value}>
-            {value}
-            <small>{unit}</small>
-          </strong>
+          <MetricValue value={value} unit={unit} />
         </span>
         <ChevronRight size={14} aria-hidden />
       </ContentButton>
@@ -227,7 +270,7 @@ function MetricsCard({ title, onNavigate }: { title: Instance["title"]; onNaviga
   );
   return (
     <div className="hu-dashboard-metrics" aria-label={title || kernelHomeWidgets.metrics.title}>
-      {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, tHome.metrics.tasks, data.tasksOpen, "tasks") : null}
+      {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks") : null}
       {data.enabled.notes ? metric("card-notes", <FileText size={19} aria-hidden />, tHome.metrics.notes, data.notes, "notes") : null}
       {data.enabled.inbox ? metric("card-inbox", <Inbox size={19} aria-hidden />, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
       {data.enabled.automations ? metric("card-plans", <RefreshCw size={19} aria-hidden />, tHome.metrics.plans, data.plansEnabled, "automations") : null}

@@ -72,11 +72,24 @@ test("ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const open = page.getByTestId("card-open");
     await expect(open).toContainText("1");
-    await page.getByTestId("card-tasks").getByRole("button", { name: "完成任务 首页勾选" }).click();
+    const card = page.getByTestId("card-tasks");
+    const complete = card.getByRole("button", { name: "完成任务 首页勾选" });
+    const undo = page.locator("[data-sonner-toast]").filter({ hasText: "5 秒内可撤销" }).getByRole("button", { name: "撤销" });
+    await complete.click();
     await expect(open).toContainText("0");
-    await expect(page.getByTestId("card-tasks").getByText("首页勾选")).toHaveCount(0);
-    const list = await call("tasks.list", { category: "completed" });
-    expect((list.data as { title: string }[]).map((x) => x.title)).toContain("首页勾选");
+    await expect(card.getByText("首页勾选")).toHaveCount(0);
+    await expect(card.getByRole("heading", { level: 2 })).toContainText("0");
+    await undo.click();
+    await expect(open).toContainText("1");
+    await expect(card.getByRole("heading", { level: 2 })).toContainText("1");
+    await expect(complete).toBeEnabled();
+    expect((await call("tasks.read", { id: t.data.id })).data).toMatchObject({ status: "open", version: t.data.version });
+    await complete.click();
+    await expect(undo).toBeVisible();
+    await expect.poll(async () => (await call("tasks.list", { category: "completed" })).data, { timeout: 15_000 })
+      .toEqual([expect.objectContaining({ id: t.data.id, title: "首页勾选", status: "completed" })]);
+    await expect(open).toContainText("0");
+    await expect(complete).toHaveCount(0);
   } finally {
     await close();
   }
@@ -143,13 +156,17 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     });
     const complete = today.getByRole("button", { name: "完成任务 东侧日期任务" });
     await complete.click();
-    await expect(today.getByRole("alert")).toContainText("任务已被修改");
+    await expect(all.getByText("东侧日期任务", { exact: true })).toHaveCount(0);
+    await expect(today.getByRole("alert")).toContainText("任务已被修改", { timeout: 15_000 });
     await expect(all.getByRole("alert")).toHaveCount(0);
+    await expect(all.getByText("东侧日期任务", { exact: true })).toBeVisible();
+    await expect(complete).toBeEnabled();
     await page.unroute("**/api/v1/call");
     await complete.click();
     await expect(today.getByText("今天没有待办任务")).toBeVisible();
     await expect(all.getByText("西侧日期任务", { exact: true })).toBeVisible();
-    expect((await call("tasks.list", { category: "completed" })).data).toEqual([expect.objectContaining({ id: eastTask.id, status: "completed" })]);
+    await expect.poll(async () => (await call("tasks.list", { category: "completed" })).data, { timeout: 15_000 })
+      .toEqual([expect.objectContaining({ id: eastTask.id, status: "completed" })]);
     const savedPath = path.join(vault, ".huhu/home/widgets.json");
     expect(readFileSync(savedPath, "utf8")).toBe(legacyBytes);
 
