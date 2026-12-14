@@ -27,7 +27,7 @@ export function ArchiveBrowser({
   onBack,
 }: {
   typePath: string;
-  navigation?: ArchiveNavigation;
+  navigation: ArchiveNavigation;
   activePath: string | null;
   record: ReactNode | null;
   onOpenArchive(path: string): void;

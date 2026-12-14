@@ -8,9 +8,9 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ArchiveBrowser } from "../src/ui/archives/ArchiveBrowser.js";
 import { ArchiveView } from "../src/ui/archives/ArchivesViews.js";
-import { remapArchiveType, type ArchiveNavigation } from "../src/ui/archives/typeChange.js";
+import { ArchiveNavigationContext, remapArchiveType, type ArchiveNavigation } from "../src/ui/archives/typeChange.js";
 import { documentSessions } from "../src/ui/documents/useDocumentSession.js";
-import { activeTab, tabFilePath } from "../src/ui/tabs/docTabs.js";
+import { activeTab, tabFilePath, tabKey } from "../src/ui/tabs/docTabs.js";
 import { archiveRecordTab, archiveTypeTab, createShellState, fileTab, shellReducer } from "../src/ui/tabs/shellState.js";
 import { DocumentSession } from "../src/ui/documents/DocumentSession.js";
 
@@ -115,12 +115,12 @@ async function waitFor(assert: () => void) {
   });
 }
 
-function Harness({ initial = null, navigation }: { initial?: string | null; navigation?: ArchiveNavigation | undefined }) {
+function Harness({ initial = null, navigation }: { initial?: string | null; navigation: ArchiveNavigation }) {
   const [open, setOpen] = useState<string | null>(initial);
   return (
     <ArchiveBrowser
       typePath={TYPE}
-      {...(navigation && { navigation })}
+      navigation={navigation}
       activePath={open}
       onOpenArchive={(path) => {
         opened(path);
@@ -141,8 +141,8 @@ function Harness({ initial = null, navigation }: { initial?: string | null; navi
 }
 
 const vault = () => "archive-browser-" + ++serial;
-async function mount(initial: string | null = null, navigation?: ArchiveNavigation) {
-  const id = navigation?.shell.tabs.vaultId ?? vault();
+async function mount(initial: string | null = null, navigation = openArchiveTabs(vault())) {
+  const id = navigation.shell.tabs.vaultId;
   await act(async () =>
     root.render(
       <MotionProvider preference={preference}>
@@ -308,6 +308,18 @@ test("U04 类型改名按回执重映射全部标签，未保存或写入失败�
   expect(navigation.shell.sidebar.views.archives.expanded).toEqual(["Archives/联系人-1234"]);
 });
 
+test("U04 从记录详情改名时不会重开已经关闭的类型标签", () => {
+  const id = vault();
+  const navigation = openArchiveTabs(id);
+  navigation.dispatch({ type: "open", tab: archiveRecordTab(id, TYPE + "张三/")! });
+  navigation.dispatch({ type: "close", key: tabKey(archiveTypeTab(id, TYPE)!) });
+  const count = navigation.shell.tabs.tabs.length;
+  remapArchiveType(navigation, "Archives/通讯录", "Archives/同事");
+  expect(navigation.shell.tabs.tabs).toHaveLength(count);
+  expect(navigation.shell.tabs.tabs.every((tab) => tabFilePath(tab) !== null)).toBe(true);
+  expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, "Archives/同事/张三"));
+});
+
 test("U04 类型改名保留当前记录，切库后丢弃迟到回执", () => {
   const id = vault();
   const navigation = openArchiveTabs(id);
@@ -372,7 +384,9 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
     await act(async () => {
       root.render(
         <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
-          <ArchiveView path={original.path} directory={{ path: "", navigate: noop, open: noop, rename: noop, remove: noop }} session={session} snapshot={session.getSnapshot()} autosave onOpenType={noop} onOpenFile={noop} onOpenFolder={noop} onGone={removed} />
+          <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
+            <ArchiveView path={original.path} directory={{ path: "", navigate: noop, open: noop, rename: noop, remove: noop }} session={session} snapshot={session.getSnapshot()} autosave onOpenType={noop} onOpenFile={noop} onOpenFolder={noop} onGone={removed} />
+          </ArchiveNavigationContext.Provider>
         </EngineProvider>,
       );
     });

@@ -40,20 +40,17 @@ export function remapArchiveType(navigation: ArchiveNavigation, from: string, to
 export function useTypeChange() {
   const { vaultId } = useEngine();
   const navigation = useContext(ArchiveNavigationContext);
-  return async (path: string, save: () => Promise<ArchiveTypeDto>, open: (next: string) => void) => {
+  if (!navigation) throw new Error("档案类型和记录视图必须在 ArchiveBrowser 内渲染");
+  return async (path: string, save: () => Promise<ArchiveTypeDto>) => {
     const from = path.replace(/\/+$/, "");
-    const change = async () => {
+    await navigation.holdOpenPaths(from, async () => {
       if (!(await documentSessions.flushPaths(vaultId, [from]))) {
         throw new Error("此类型下有文档未能保存，请先处理未保存的修改。");
       }
-      if (navigation && navigation.vaultRef.current !== vaultId) return;
+      if (navigation.vaultRef.current !== vaultId) return;
       const result = await save();
       const to = result.path.replace(/\/+$/, "");
-      if (from === to) return;
-      if (navigation) remapArchiveType(navigation, from, to);
-      else open(result.path);
-    };
-    if (navigation) await navigation.holdOpenPaths(from, change);
-    else await change();
+      remapArchiveType(navigation, from, to);
+    });
   };
 }

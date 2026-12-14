@@ -327,7 +327,7 @@ export function ArchiveTypeView({
             close();
             resetDialog();
           }}
-          onSave={(v) => run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v }), onOpenArchive))}
+          onSave={(v) => run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v })))}
         />
       ) : null}
       {shownDialog === "rename" ? (
@@ -344,7 +344,7 @@ export function ArchiveTypeView({
                 variant="primary"
                 disabled={!name.trim()}
                 onClick={() =>
-                  void run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs }), onOpenArchive))
+                  void run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs })))
                 }
               >
                 {a.save}
@@ -700,7 +700,7 @@ export function ArchiveView({
             const updated = await rawCall<ArchiveTypeDto>("archives.types.save", { path: d.type, ...v });
             if (updated.path === d.type) session.notifyExternalChange();
             return updated;
-          }, (next) => onOpenFolder(next + d.name + "/")))}
+          }))}
         />
       )}
     </section>
