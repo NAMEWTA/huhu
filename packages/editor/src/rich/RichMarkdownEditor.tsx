@@ -114,6 +114,8 @@ export interface RichMarkdownEditorProps {
   contentWidth?: number | null;
   /** `@` 引用候选（提供则启用 `@` 补全，插入 wikiLink 节点） */
   referenceSearch?: (query: string) => readonly ReferenceCandidate[];
+  /** 稳定的搜索函数背后的候选列表变化时，原地刷新展开的补全。 */
+  referencePages?: readonly { path: string }[];
   onPort?(port: RichEditorPort | null): void;
   onError?(error: Error): void;
   className?: string;
@@ -351,25 +353,28 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
 
   // `@` 引用补全：编辑器出现（含 park 后重新出现）时注册，消失时注销
   const searchRef = useRef(referenceSearch);
-  searchRef.current = referenceSearch;
+  const atReference = useRef<ReturnType<typeof registerAtReference> | null>(null);
+  useLayoutEffect(() => {
+    searchRef.current = referenceSearch;
+    atReference.current?.refresh();
+  }, [referenceSearch, props.referencePages]);
   const wantsReference = referenceSearch !== undefined;
   useEffect(() => {
     if (!wantsReference) return;
-    let off: (() => void) | null = null;
     let bound: Editor | null = null;
     const sync = () => {
       const ed = getEditorForDoc(docName);
       if (ed === bound) return;
-      off?.();
-      off = null;
+      atReference.current?.destroy();
       bound = ed && !ed.isDestroyed ? ed : null;
-      if (bound) off = registerAtReference(bound, (q) => searchRef.current?.(q) ?? []);
+      atReference.current = bound ? registerAtReference(bound, (q) => searchRef.current?.(q) ?? []) : null;
     };
     sync();
     const unsub = subscribeEditorRegistry(sync);
     return () => {
       unsub();
-      off?.();
+      atReference.current?.destroy();
+      atReference.current = null;
     };
   }, [docName, wantsReference, provider]);
 

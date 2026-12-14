@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { CompactMarkdownInput } from "../src/rich/compact";
+import type { ReferenceCandidate } from "../src/rich/at-reference";
 import { OkRoot, releaseDocumentProviders } from "../src/rich/OkRoot";
 import { RichMarkdownEditor } from "../src/rich/RichMarkdownEditor";
 import { getEditorForDoc } from "../src/vendor/open-knowledge/app/src/editor/active-editor";
@@ -18,6 +19,67 @@ vi.mock("@/lib/activate-locale", () => ({ dynamicActivate: async () => undefined
 vi.mock("@lingui/core/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 vi.mock("@lingui/react/macro", () => import("../src/vendor/open-knowledge/app/tests/lingui-macro-shim"));
 vi.mock("pdfjs-dist", () => ({ GlobalWorkerOptions: { workerSrc: "test-worker" } }));
+
+test.each(["body", "comment"])("%s 的 @ 菜单原地接收首次索引，撤权后拒绝旧行与回车", async (field) => {
+  const id = `reference-${field}`;
+  const docName = `compact-input/${id}`;
+  let pages: ReferenceCandidate[] = [];
+  const search = (query: string) => pages.filter(({ path }) => path.startsWith(query));
+  const onPort = vi.fn();
+  const onChange = vi.fn();
+  const input = () => <CompactMarkdownInput id={id} value="" onChange={onChange} onPort={onPort} pages={pages} referenceSearch={search} />;
+  const view = render(input());
+  await waitFor(() => expect(getEditorForDoc(docName)).toBeTruthy());
+  const editor = getEditorForDoc(docName)!;
+  await act(async () => {
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.insertText("草稿 @p", 1));
+  });
+  const menu = await screen.findByTestId("editor-ref-menu");
+  expect(menu.childElementCount).toBe(0);
+  const draft = editor.state.doc;
+  const selection = editor.state.selection;
+  onPort.mockClear();
+  onChange.mockClear();
+
+  // The search callback stays stable and no editor transaction delivers the index.
+  pages = [
+    { path: "private.md", kind: "file" },
+    { path: "other.md", kind: "file" },
+  ];
+  view.rerender(input());
+  const old = within(menu).getByRole("option");
+  expect(old.textContent).toContain("private.md");
+  pages = [];
+  view.rerender(input());
+  expect(menu.childElementCount).toBe(0);
+  expect(menu.hidden).toBe(true);
+  fireEvent.mouseDown(old);
+  expect(getEditorForDoc(docName)).toBe(editor);
+  expect(document.activeElement).toBe(editor.view.dom);
+  expect(editor.state.doc.eq(draft)).toBe(true);
+  expect(editor.state.selection.eq(selection)).toBe(true);
+  expect(onPort).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+
+  if (field === "comment") {
+    // The editor may handle Enter normally, but it must not insert the old link.
+    fireEvent.keyDown(editor.view.dom, { key: "Enter", keyCode: 13 });
+    expect(editor.state.doc.textContent).toContain("草稿 @p");
+    expect(editor.state.doc.toString()).not.toContain("wikiLink");
+    return;
+  }
+  pages = [{ path: "public.md", kind: "file" }];
+  view.rerender(input());
+  expect(within(menu).getByRole("option").textContent).toContain("public.md");
+  fireEvent.mouseDown(old);
+  expect(editor.state.doc.eq(draft)).toBe(true);
+  // Revoke between paint and selection, before the next React commit.
+  pages = [];
+  fireEvent.keyDown(editor.view.dom, { key: "Enter", keyCode: 13 });
+  expect(editor.state.doc.eq(draft)).toBe(true);
+  expect(menu.childElementCount).toBe(0);
+});
 
 test("紧凑输入各自可编辑，代理插入范围高亮只在活动笔记中注册", async () => {
   const poolKey = "agent-highlight-test";

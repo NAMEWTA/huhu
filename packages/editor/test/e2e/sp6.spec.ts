@@ -22,6 +22,41 @@ const ytext = (page: Page, name: string) => page.evaluate((n) => (window as neve
 
 test.describe.configure({ mode: "serial" });
 
+test("紧凑编辑器的 @ 菜单随索引就绪和撤权更新，旧行不能写入草稿", async () => {
+  const { app, page } = await boot();
+  try {
+    const publish = (paths: string[]) => page.evaluate((next) => window.__harness.setReferencePaths(next), paths);
+    await publish([]);
+    const input = page.locator(".ProseMirror[contenteditable=true]").first();
+    await input.click();
+    await page.keyboard.type("draft @p");
+    const menu = page.getByTestId("editor-ref-menu");
+    await expect(menu).toBeAttached();
+    await expect(menu).toBeHidden();
+    const original = await input.elementHandle();
+    await publish(["private.md"]);
+    const option = menu.getByRole("option");
+    await expect(option).toContainText("private.md");
+    const old = await option.elementHandle();
+    await publish([]);
+    await expect(menu).toBeHidden();
+    await expect(menu.locator('[role="option"]')).toHaveCount(0);
+    await old.evaluate((row) => row.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+    expect(await original.evaluate((node) => node === document.activeElement)).toBe(true);
+    await expect(input).toHaveText("draft @p");
+    await page.keyboard.press("Enter");
+    await expect(input).toContainText("draft @p");
+    await expect(input).not.toContainText("private.md");
+    await page.keyboard.type(" @p");
+    await publish(["public.md"]);
+    await expect(option).toContainText("public.md");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => page.evaluate(() => window.__harness.writes.at(-1)?.text)).toContain("[[public.md]]");
+  } finally {
+    await app.close();
+  }
+});
+
 test("SP-6：打开 / 无编辑不改源文本 / 输入 / 来回切 / 源码模式 / 撤销", async () => {
   const { app, page } = await boot();
   const errors: string[] = [];
