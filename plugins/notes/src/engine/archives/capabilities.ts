@@ -1,4 +1,4 @@
-import { ArchiveDetailDtoSchema, ArchiveDtoSchema, ArchiveFieldDefSchema, ArchiveTypeDtoSchema, errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
+import { ArchiveDetailDtoSchema, ArchiveDtoSchema, ArchiveFieldDefSchema, ArchiveTypeDtoSchema, errors, INBOX_ARCHIVE_COMMIT, type InboxArchiveLookup, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { type bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
 import { z } from "zod";
@@ -157,8 +157,22 @@ export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, 
   api.defineCapability(
     bind(archiveCapabilityDescriptors.create, async (c, i) => {
       if (i.inboxConversionId && (c.caller !== "plugin:inbox" || c.delegatedBy)) throw errors.permissionDenied("收件转换标识");
-      const result = await svc.create(i, i.inboxConversionId);
-      return c.caller === "plugin:inbox" || c.parentOperationId ? ArchiveRef.parse(result) : result;
+      if (!i.inboxConversionId) {
+        const result = await svc.create(i);
+        return c.caller === "plugin:inbox" || c.parentOperationId ? ArchiveRef.parse(result) : result;
+      }
+      const commit = api.service<InboxArchiveLookup>(INBOX_ARCHIVE_COMMIT)?.(i.inboxConversionId);
+      if (!commit) throw errors.permissionDenied("收件转换已结束");
+      const result = await svc.create(i, {
+        ...commit,
+        id: i.inboxConversionId,
+        assertCurrent(template) {
+          c.signal.throwIfAborted();
+          c.assertCapabilityCurrent?.();
+          commit.assertCurrent(template);
+        },
+      });
+      return ArchiveRef.parse(result);
     }),
   );
   api.defineCapability(

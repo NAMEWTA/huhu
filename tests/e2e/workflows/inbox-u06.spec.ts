@@ -1,4 +1,5 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -11,6 +12,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 type RecordInfo = {
   id: string;
+  path: string;
   version: string;
   title: string;
   body: string;
@@ -91,6 +93,67 @@ test("U06 非默认档案模板、取消、重名、来源回跳和重载后还�
     await expect.poll(() => byId(page, idea.id)).toMatchObject({ status: "processed", result: { id: target } });
     await queue(page, "已整理").click();
     await expect(row(page, idea.id)).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("U06 预检后抢名或改模板均不写来源，重新确认后仅建预期目录", async () => {
+  const { page, close, vault } = await openApp({}, withPluginChoices({ notes: true, inbox: true }));
+  try {
+    await engineReady(page);
+    const type = "Archives/采访/";
+    const fields = [{ name: "电话", type: "text" }];
+    await call(page, "archives.types.save", { name: "采访", fields });
+    const source = await capture(page, "受访人");
+    const original = await byId(page, source.id);
+    const bytes = readFileSync(path.join(vault, source.path));
+    await enter(page);
+    await row(page, source.id).click();
+    await detail(page, source.id).getByRole("button", { name: "转为档案", exact: true }).click();
+    const form = dialog(page);
+    await form.getByLabel("档案类型", { exact: true }).selectOption(type);
+    const name = form.getByLabel("档案名称", { exact: true });
+    const phone = form.getByLabel("电话", { exact: true });
+    const save = form.getByRole("button", { name: "创建档案并完成处理" });
+    await name.fill("抢占");
+    await phone.fill("01234");
+
+    // Insert a real competing write after UI checks and immediately before each conversion request.
+    const writes = [
+      { capability: "archives.create", input: { type, name: "抢占", body: "其他写者" } },
+      { capability: "archives.types.save", input: { path: type, name: "采访", fields: [...fields, { name: "地区", type: "text" }] } },
+    ];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (request?.capability !== "inbox.convert" || request.input?.id !== source.id) return route.continue();
+      const write = writes.shift();
+      if (write) {
+        const response = await route.fetch({ postData: { ...write, requestId: randomUUID(), idempotencyKey: randomUUID() } });
+        expect(await response.json()).toMatchObject({ ok: true });
+      }
+      await route.continue();
+    });
+    for (const code of ["NAME_CONFLICT", "INVALID_INPUT"]) {
+      const reply = page.waitForResponse((response) => response.url().endsWith("/api/v1/call") && response.request().postDataJSON()?.capability === "inbox.convert");
+      await save.click();
+      expect(await (await reply).json()).toMatchObject({ ok: false, error: { code } });
+      await expect(save).toBeEnabled();
+      await expect(phone).toHaveValue("01234");
+      expect(await byId(page, source.id)).toEqual(original);
+      expect(readFileSync(path.join(vault, source.path))).toEqual(bytes);
+      expect(await call(page, "archives.list", { type })).toEqual([expect.objectContaining({ name: "抢占" })]);
+      if (code === "NAME_CONFLICT") await name.fill("正式");
+    }
+    await form.getByLabel("地区", { exact: true }).fill("北区");
+    await save.click();
+    await expect(form).toBeHidden();
+    const target = type + "正式/";
+    expect(await byId(page, source.id)).toMatchObject({ status: "processed", result: { kind: "archive", id: target } });
+    expect(await call(page, "archives.read", { path: target })).toMatchObject({ fields: { 电话: "01234", 地区: "北区" } });
+    expect(await call(page, "archives.read", { path: type + "抢占/" })).toMatchObject({ body: expect.stringContaining("其他写者") });
+    const dirs = readdirSync(path.join(vault, type), { withFileTypes: true }).filter((item) => item.isDirectory()).map((item) => item.name);
+    expect(dirs.sort()).toEqual(["抢占", "正式"].sort());
   } finally {
     await close();
   }

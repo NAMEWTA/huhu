@@ -149,7 +149,7 @@ vi.mock("@huhu/workbench", () => {
     useCapability: (capability: string) => {
       useSyncExternalStore(subscribe, () => store.version);
       const fixed: Record<string, unknown> = { "vault.info": { readOnly: store.readOnly }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] } };
-      return { data: capability === "inbox.list" ? store.rows : (store.links[capability] ?? fixed[capability]), isPending: false, error: null };
+      return { data: capability === "inbox.list" ? store.rows : (store.links[capability] ?? fixed[capability]), isPending: false, error: null, refetch: vi.fn() };
     },
   };
 });
@@ -658,7 +658,7 @@ test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不�
   const path = "Archives/通讯录/";
   store.links["archives.types.list"] = [
     { path: "Archives/项目/", name: "项目", fields: [] },
-    { path, name: "通讯录", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
+    { path, name: "通讯录", templateVersion: "v1", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
   ];
   store.links["vault.list"] = { entries: [{ name: "第三条" }] };
   await mount();
@@ -694,7 +694,16 @@ test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不�
   expect(tabCount("pending")).toBe("3");
   await clickAsync(save);
   expect(store.conversions).toHaveLength(2);
-  expect(store.conversions[1]).toMatchObject({ id: "c3", target: "archive", fields: { type: path, name: "张三", fields: { 电话: "0123", 人数: 12 } } });
+  expect(store.conversions[1]).toMatchObject({
+    id: "c3",
+    target: "archive",
+    fields: {
+      type: path,
+      name: "张三",
+      fields: { 电话: "0123", 人数: 12 },
+      expected: { path: path + "张三/", templateVersion: "v1", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
+    },
+  });
   expect(tabCount("pending")).toBe("2");
 });
 

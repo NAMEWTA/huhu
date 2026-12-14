@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import hostPath from "node:path";
 import path from "node:path/posix";
-import { errors, KINDS, managedKnowledgePropertyKeys, newId, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
+import { errors, KINDS, managedKnowledgePropertyKeys, newId, type InboxArchiveCommit, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
@@ -328,7 +328,12 @@ export class NotesService {
   }
 
   /** 来源转换的正文、稳定 ID 和目标凭据共同提交。 */
-  async createConversionDocument(rel: string, bytes: Uint8Array, conversionId: string, archivePath?: string): Promise<string> {
+  async createConversionDocument(
+    rel: string,
+    bytes: Uint8Array,
+    conversionId: string,
+    archive?: { commit: InboxArchiveCommit; hooks: NonNullable<Parameters<OperationLog["run"]>[3]> },
+  ): Promise<string> {
     if (this.creationPathTaken(rel)) throw errors.nameConflict("这个文件夹中已有同名文件");
     const key = rel.toLowerCase();
     this.pendingCreations.add(key);
@@ -337,12 +342,14 @@ export class NotesService {
       const identities = before ? (JSON.parse(before.bytes.toString("utf8")) as Record<string, string>) : {};
       const id = newId("note");
       identities[rel] = id;
-      await this.d.ops.run(`inbox-convert-${conversionId}`, "inbox-document", [
+      const steps: OpStep[] = [
         { action: "write", path: rel, bytes, expectedVersion: null },
         { action: "write", path: IDENTITIES, bytes: Buffer.from(JSON.stringify(identities, null, 2)), expectedVersion: before?.version ?? null },
-        { action: "write", path: inboxDocumentReceiptPath(conversionId), bytes: Buffer.from(JSON.stringify({ id: archivePath ?? id, path: rel })), expectedVersion: null },
-      ]);
-      this.d.index.refreshPaths([rel]);
+        { action: "write", path: inboxDocumentReceiptPath(conversionId), bytes: Buffer.from(JSON.stringify({ id: archive?.commit.path ?? id, path: rel })), expectedVersion: null },
+      ];
+      if (archive) steps.push(archive.commit.source);
+      await this.d.ops.run(`inbox-convert-${conversionId}`, "inbox-document", steps, archive?.hooks);
+      this.d.index.refreshPaths(archive ? [rel, archive.commit.source.path] : [rel]);
       return id;
     } finally {
       this.pendingCreations.delete(key);

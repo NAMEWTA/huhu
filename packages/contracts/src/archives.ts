@@ -10,6 +10,21 @@ export const RESERVED_FIELD_NAMES = ["title", "tags", "aliases", "__proto__", "c
 export const ArchiveFieldDefSchema = z.object({ name: z.string(), type: z.enum(ARCHIVE_FIELD_TYPES) });
 export type ArchiveFieldDef = z.infer<typeof ArchiveFieldDefSchema>;
 
+export const ArchiveDestinationSchema = z.object({ path: z.string(), fields: z.array(ArchiveFieldDefSchema), templateVersion: z.string().nullable() });
+
+export function sameArchiveFields(a: readonly ArchiveFieldDef[], b: readonly ArchiveFieldDef[]): boolean {
+  return a.length === b.length && a.every((field, i) => field.name === b[i]?.name && field.type === b[i]?.type);
+}
+
+/** In-process only. The caller cannot supply a capture write or an authorization callback over RPC. */
+export const INBOX_ARCHIVE_COMMIT = "inbox.archiveCommit";
+export interface InboxArchiveCommit {
+  path: string;
+  source: { action: "write"; path: string; entityId: string; bytes: Uint8Array; expectedVersion: string };
+  assertCurrent(template: Pick<ArchiveTypeDto, "fields" | "templateVersion">): void;
+}
+export type InboxArchiveLookup = (conversionId: string) => InboxArchiveCommit | undefined;
+
 /** 规范化字段名：去首尾空白并做 NFC。 */
 export const normalizeFieldName = (name: string): string => name.trim().normalize("NFC");
 
@@ -39,6 +54,8 @@ export const ArchiveTypeDtoSchema = z.object({
   path: z.string(),
   name: z.string(),
   icon: z.string(),
+  /** 类型 index.md 的内容版本，无模板文件时为 null。 */
+  templateVersion: z.string().nullable(),
   fields: z.array(ArchiveFieldDefSchema),
   /** 类型下的档案数。 */
   count: z.number().int(),

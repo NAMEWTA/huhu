@@ -1700,12 +1700,14 @@ function ConvertDialog({
     if (!template) throw new Error("请重新选择档案类型。");
     const fields = archiveValues(template, values);
     try {
-      await checkDestination(engine, template, title);
+      const expected = await checkDestination(engine, template, title);
+      const saved = await onSubmit({ name: title, type: template.path, body: content, fields, expected });
+      if (!saved) refreshTypes();
+      return saved;
     } catch (error) {
       refreshTypes();
       throw error;
     }
-    return onSubmit({ name: title, type: template.path, body: content, fields });
   }
 
   return (

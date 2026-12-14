@@ -1,7 +1,28 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ErrorCodeSchema, errors, HuhuError, isHuhuError, isWorkbenchCaller, newId, type CaptureFrontmatter, type EventPayload, type EventType } from "@huhu/contracts";
+import {
+  ArchiveDestinationSchema,
+  ErrorCodeSchema,
+  errors,
+  HuhuError,
+  isHuhuError,
+  isWorkbenchCaller,
+  newId,
+  sameArchiveFields,
+  type ArchiveTypeDto,
+  type CaptureFrontmatter,
+  type EventPayload,
+  type EventType,
+  type InboxArchiveCommit,
+} from "@huhu/contracts";
 import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
-import type { DeletionOptions, Entity, SemanticRepository, SystemDeletion } from "@huhu/vault";
+import { sanitizeTitle, type DeletionOptions, type Entity, type SemanticRepository, type SystemDeletion } from "@huhu/vault";
+
+interface ConvertOptions {
+  expectedVersion?: string | undefined;
+  resume?: boolean | undefined;
+  signal?: AbortSignal | undefined;
+  assertCurrent?(): void;
+}
 
 export type CaptureSource = CaptureFrontmatter["source"];
 export type ConvertTarget = "task" | "note" | "archive";
@@ -62,6 +83,7 @@ function toDto(e: Entity): CaptureDto {
 }
 
 export class InboxService {
+  private readonly archiveCommits = new Map<string, InboxArchiveCommit>();
   private readonly changes = new Map<string, Promise<unknown>>();
 
   constructor(private readonly d: InboxDeps) {}
@@ -110,7 +132,11 @@ export class InboxService {
     return toDto(e);
   }
 
-  async convert(id: string, target: ConvertTarget, fields: Record<string, unknown>, options: { expectedVersion?: string | undefined; resume?: boolean | undefined; signal?: AbortSignal | undefined } = {}): Promise<CaptureDto> {
+  async convert(id: string, target: ConvertTarget, fields: Record<string, unknown>, options: ConvertOptions = {}): Promise<CaptureDto> {
+    if (target === "archive") {
+      options.signal?.throwIfAborted();
+      options.assertCurrent?.();
+    }
     const entity = this.d.repo.read("capture", id);
     const current = toDto(entity);
     let binding = (entity.data as unknown as CaptureFrontmatter).conversion;
@@ -127,10 +153,12 @@ export class InboxService {
         throw this.unknownConversion(id, binding.target, "捕获或转换参数已经变化，请核实原转换");
       }
       if (current.status === "processed" && current.result) return current;
+      if (target === "archive") throw this.unknownConversion(id, target, "请核实原档案转换的操作日志");
     } else {
       if (options.resume || current.status === "processed") throw errors.invalidInput("没有可继续的转换");
       if (target === "note" && typeof input["body"] !== "string") throw errors.invalidInput("笔记正文必须是 Markdown 文本");
       binding = { id: target === "task" ? newId("task") : randomUUID(), target, sourceVersion: current.version, sourceHash: sourceHash(current), inputHash };
+      if (target === "archive") return this.convertArchive(entity, binding, input, options);
       prepared = await this.d.repo.patch("capture", id, { conversion: binding }, current.version, undefined, () => options.signal?.throwIfAborted());
       this.d.publish("entity.changed", { kind: "capture", id, op: "updated" });
       try {
@@ -154,6 +182,77 @@ export class InboxService {
       return toDto(saved);
     } catch {
       throw this.unknownConversion(id, binding.target, "转换目标已写入，收件项回填待核实");
+    }
+  }
+
+  archiveCommit(id: string): InboxArchiveCommit | undefined {
+    return this.archiveCommits.get(id);
+  }
+
+  /** Keep the source untouched until archives.create can commit it with the exact destination and receipt. */
+  private async convertArchive(entity: Entity, binding: NonNullable<CaptureFrontmatter["conversion"]>, input: Record<string, unknown>, options: ConvertOptions) {
+    const { type, name, expected, body, fields } = input;
+    if (typeof type !== "string" || typeof name !== "string" || !name || sanitizeTitle(name, "") !== name) throw errors.invalidInput("请核对档案类型和名称");
+    const assertCurrent = () => {
+      options.signal?.throwIfAborted();
+      options.assertCurrent?.();
+      if (!this.d.isTargetEnabled("archive")) throw errors.permissionDenied("档案模块已停用");
+    };
+    const raw = type.replace(/\/+$/, "");
+    const typePath = (raw.includes("/") ? raw : "Archives/" + raw) + "/";
+    if (!/^Archives\/[^/\\]+\/$/.test(typePath)) throw errors.invalidInput("请核对档案类型");
+    const path = typePath + name + "/";
+    const snapshot = ArchiveDestinationSchema.optional().safeParse(expected);
+    if (!snapshot.success || (snapshot.data && snapshot.data.path !== path)) throw errors.invalidInput("档案目录或类型字段已变化，请重新确认。");
+    // Direct callers may request the current template. Freeze it on entry to the authorized archives.create call.
+    let template: Pick<ArchiveTypeDto, "fields" | "templateVersion"> | undefined = snapshot.data;
+    try {
+      const { step, entity: updated } = this.d.repo.preparePatch(entity, {
+        conversion: binding,
+        status: "processed",
+        processedAt: iso(this.d.now()),
+        result: { kind: "archive", id: path },
+      });
+      this.archiveCommits.set(binding.id, {
+        path,
+        source: step,
+        assertCurrent: (live) => {
+          assertCurrent();
+          template ??= live;
+          if (live.templateVersion !== template.templateVersion || !sameArchiveFields(live.fields, template.fields)) throw errors.invalidInput("档案类型或字段已变化，请重新确认。");
+          if (!this.archiveCommits.has(binding.id)) throw errors.permissionDenied("收件转换已结束");
+        },
+      });
+      let failure: unknown;
+      try {
+        const destination = { type: typePath, name, ...(body !== undefined && { body }), ...(fields !== undefined && { fields }) };
+        await this.d.createTarget("archive", destination, binding.id, entity.id, options.signal);
+      } catch (error) {
+        failure = error;
+      } finally {
+        this.archiveCommits.delete(binding.id);
+      }
+      // A dropped response is recoverable only when both sides of this exact operation are present.
+      const opId = "inbox-convert-" + binding.id;
+      const operation = this.d.repo.operations.load(opId);
+      if (operation?.state === "needs_attention" || operation?.state === "prepared") {
+        throw new HuhuError("WRITE_PARTIAL", "档案转换待核实，请查看恢复详情", {
+          details: { opId, state: operation.state },
+          recovery: [{ action: "open-health", label: "查看恢复详情" }],
+        });
+      }
+      if (failure && operation?.state !== "committed") throw failure;
+      const receipt = this.d.readTarget("archive", binding.id);
+      if (operation?.state !== "committed" || receipt !== path || this.d.repo.read("capture", entity.id).version !== updated.version) {
+        throw this.unknownConversion(entity.id, "archive", "请核实档案和收件项的转换记录");
+      }
+      this.d.publish("entity.changed", { kind: "capture", id: entity.id, op: "updated" });
+      return toDto(updated);
+    } catch (error) {
+      if (isHuhuError(error)) throw error;
+      const code = ErrorCodeSchema.safeParse(error instanceof Error && "code" in error ? error.code : undefined);
+      if (error instanceof Error && code.success) throw new HuhuError(code.data, error.message);
+      throw error;
     }
   }
 

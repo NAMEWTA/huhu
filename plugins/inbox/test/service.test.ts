@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { errors } from "@huhu/contracts";
 import { OperationLog, SemanticRepository, SystemDeletion, VaultFiles } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { InboxService, sourceFor, type ConvertTarget } from "../src/engine/service.js";
@@ -9,7 +10,7 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
-function setup(opts: { disabled?: ConvertTarget[]; failBeforeCreate?: boolean; loseCreateReply?: boolean } = {}) {
+function setup(opts: { disabled?: ConvertTarget[]; failBeforeCreate?: boolean; loseCreateReply?: boolean; beforeArchiveCommit?(): void } = {}) {
   const d = mkdtempSync(path.join(tmpdir(), "huhu-i-"));
   dirs.push(d);
   const root = path.join(d, "v");
@@ -19,8 +20,8 @@ function setup(opts: { disabled?: ConvertTarget[]; failBeforeCreate?: boolean; l
   const created = new Map<string, { id: string }>();
   const transportCache = new Set<string>();
   let createCalls = 0;
-  const service = () =>
-    new InboxService({
+  const service = () => {
+    const svc: InboxService = new InboxService({
       repo,
       deletion: new SystemDeletion(files, async ({ path: relative }) => {
         renameSync(files.abs(relative), path.join(d, "os-trash.md"));
@@ -33,12 +34,23 @@ function setup(opts: { disabled?: ConvertTarget[]; failBeforeCreate?: boolean; l
         createCalls++;
         if (opts.failBeforeCreate) throw new Error("目标调用在写入前中断");
         if (transportCache.has(key)) return;
-        created.set(key, { id: `${kind}-new${createCalls}` });
+        if (kind === "archive") {
+          const commit = svc.archiveCommit(key)!;
+          const template = { fields: [], templateVersion: "v1" };
+          commit.assertCurrent(template);
+          opts.beforeArchiveCommit?.();
+          await repo.operations.run("inbox-convert-" + key, "inbox-document", [commit.source], { beforeCommit: () => commit.assertCurrent(template) });
+          created.set(key, { id: commit.path });
+        } else {
+          created.set(key, { id: `${kind}-new${createCalls}` });
+        }
         transportCache.add(key);
         if (opts.loseCreateReply) throw new Error("目标已落盘但没有回执");
       },
       readTarget: (_kind, key) => created.get(key)?.id ?? null,
     });
+    return svc;
+  };
   return { svc: service(), service, repo, root, created, transportCache, calls: () => createCalls };
 }
 
@@ -113,6 +125,58 @@ describe("转换", () => {
     await svc.dismiss(capture.id);
     expect(await service().restore(capture.id)).toMatchObject({ status: "processed", result: converted.result });
   });
+  test("U06 档案目录或字段预期不符时不绑定来源、不写入目标", async () => {
+    const { svc, created } = setup();
+    const capture = await svc.capture({ body: "原始正文" });
+    const input = { type: "测试类型", name: "目的" };
+    for (const expected of [
+      { path: "Archives/测试类型/别处/", templateVersion: "v1", fields: [] },
+      { path: "Archives/测试类型/目的/", templateVersion: "v0", fields: [] },
+      { path: "Archives/测试类型/目的/", templateVersion: "v1", fields: [{ name: "电话", type: "text" }] },
+    ]) {
+      await expect(svc.convert(capture.id, "archive", { ...input, expected })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    }
+    await expect(svc.convert(capture.id, "archive", { ...input, name: "目的/别处" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(svc.read(capture.id)).toEqual(capture);
+    expect(created.size).toBe(0);
+  });
+
+  test("U06 档案提交时取消、撤权或重名不改来源，恢复后同一版本仅提交一次", async () => {
+    const controller = new AbortController();
+    let mode = "cancel";
+    let allowed = true;
+    const { svc, root, created } = setup({
+      beforeArchiveCommit() {
+        if (mode === "cancel") controller.abort();
+        if (mode === "deny") allowed = false;
+        if (mode === "taken") throw Object.assign(new Error("重名"), { code: "NAME_CONFLICT" });
+      },
+    });
+    const capture = await svc.capture({ body: "原始正文" });
+    const original = readFileSync(path.join(root, capture.path));
+    const convert = () => svc.change(capture.id, () => svc.convert(capture.id, "archive", { type: "测试类型", name: "目的" }, {
+      expectedVersion: capture.version,
+      ...(mode === "cancel" && { signal: controller.signal }),
+      assertCurrent() {
+        if (!allowed) throw errors.permissionDenied("inbox.convert");
+      },
+    }));
+    await expect(convert()).rejects.toMatchObject({ name: "AbortError" });
+    mode = "deny";
+    await expect(convert()).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    allowed = true;
+    mode = "taken";
+    await expect(convert()).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    expect(readFileSync(path.join(root, capture.path))).toEqual(original);
+    expect(created.size).toBe(0);
+    mode = "retry";
+    const [first, replay] = await Promise.all([convert(), convert()]);
+    expect(first.result).toEqual({ kind: "archive", id: "Archives/测试类型/目的/" });
+    expect(replay).toEqual(first);
+    expect(created.size).toBe(1);
+    expect(svc.archiveCommit([...created.keys()][0]!)).toBeUndefined();
+  });
+
   test("目标写入前中断或缺少目标凭据保持待核实，改参数和重启都不会新建", async () => {
     const { svc, service, created, calls } = setup({ failBeforeCreate: true });
     const capture = await svc.capture({ body: "原始正文" });

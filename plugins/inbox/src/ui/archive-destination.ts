@@ -1,7 +1,7 @@
-import { fieldValueProblem, VAULT_LIST_MAX_LIMIT, type ArchiveTypeDto, type VaultListOutput } from "@huhu/contracts";
+import { fieldValueProblem, sameArchiveFields, VAULT_LIST_MAX_LIMIT, type ArchiveTypeDto, type VaultListOutput } from "@huhu/contracts";
 import type { EngineClient } from "@huhu/workbench";
 
-export type ArchiveTemplate = Pick<ArchiveTypeDto, "name" | "path" | "fields" | "encodingIssue">;
+export type ArchiveTemplate = Pick<ArchiveTypeDto, "name" | "path" | "fields" | "templateVersion" | "encodingIssue">;
 
 export function archiveValues(template: ArchiveTemplate, values: ReadonlyMap<string, string>) {
   const fields: Record<string, string | number> = {};
@@ -20,8 +20,7 @@ export function archiveValues(template: ArchiveTemplate, values: ReadonlyMap<str
   return fields;
 }
 
-/** archives.create otherwise sanitizes names and suffixes collisions. Check all siblings,
- * including non-record files, before a conversion can bind the source. */
+/** Early feedback only. The engine checks this destination again at publication. */
 export async function checkDestination(engine: Pick<EngineClient, "call">, template: ArchiveTemplate, name: string) {
   if (!name || /[\\/:*?"<>|]|^\.|\.$|\s{2}/.test(name) || [...name].length > 80 || [...name].some((c) => c.charCodeAt(0) < 32)) {
     throw new Error("档案名称限 80 个字符，不能含路径符号、连续空白或首尾点号。");
@@ -36,8 +35,8 @@ export async function checkDestination(engine: Pick<EngineClient, "call">, templ
   } while (cursor);
   const types = await engine.call<ArchiveTemplate[]>("archives.types.list", {});
   const live = types.find(({ path }) => path === template.path);
-  if (!live || live.encodingIssue || live.fields.length !== template.fields.length ||
-      live.fields.some((def, index) => def.type !== template.fields[index]?.type || def.name !== template.fields[index]?.name)) {
+  if (!live || live.encodingIssue || live.templateVersion !== template.templateVersion || !sameArchiveFields(live.fields, template.fields)) {
     throw new Error("档案类型或字段已变化，请重新读取类型并确认字段。");
   }
+  return { path: template.path + name + "/", fields: template.fields, templateVersion: template.templateVersion };
 }
