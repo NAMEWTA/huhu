@@ -37,4 +37,3 @@ export async function removeReadOverride(files: Files, accountId: string, id: st
   const body = readOverrideFile.parse({ format: 1, messages: [...previous.ids], messageLocations: previous.messageLocations });
   await files.write(readOverridePath(accountId), Buffer.from(JSON.stringify(body) + "\n"), { expectedVersion: previous.version });
 }
-
