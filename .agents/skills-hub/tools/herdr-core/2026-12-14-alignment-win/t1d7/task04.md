@@ -1,0 +1,5 @@
+# t1d7 · task04
+共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，Windows 本机 Core t1d7 。先核对 HC_TERMINAL_ID、topic.md 和 manifest.tsv。
+代码目录 D:\Document\code\huhu\temp\skills-hub\worktree\alignment-ui ，alignment/ui 基准 501122e803a7a35a2d3dda2b357d06160ae5ddff，只改分工内的产品代码、对应单测及 Playwright 用例。规格和旧报告用主树 D:\Document\code\huhu\.agents\skills-hub\dev\changes 下最新版本。遵守主树 AGENTS.md 和 huhu-development-gpt。禁止再派发、合并、推送、清理及改动其他人的文件。Git 用 git -c core.symlinks=false 忽略 Windows 占位链接的类型差异，勿改 .claude。前端先按主树 zh-modern-web-guidance search 与 retrieve。在命令中设置 TEMP 和 TMP 为 D:\huhu-win-1214-1bcfae9 ，NPM_CONFIG_CACHE 为 D:\Document\code\huhu\temp\npm-cache 。
+实施 2026-12-12-workbench-ui-ux/tasks/06-inbox.md 的 U06 收件工作台，按 P7、J07 和 D20，覆盖转任务、转档案、归档、删除、选中范围及持久化刷新、失败态。负责 plugins/inbox 下 UI 与测试，以及收件对应 Playwright spec。复用现有壳、公共控件与接口，若缺共享能力请在回执中列具体缺口。只 git -c core.symlinks=false commit --only -- 具体文件。切勿测试或启动开发服务器。
+Lead 独占验证额度，不跑任何验证、安装和构建。只提交自己明确列名的改动。交回报告写到 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win\t1d7\report04.md ，按主树 tools-herdr-core 模板记录身份、结果、SHA、文件、剩余缺口、未运行项和待 Lead 验证命令，完整临时文件不覆盖发布，终端回告绝对路径。无须附件。不要编辑业务报告。

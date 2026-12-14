@@ -23,3 +23,16 @@ W03 提交 `cd83dd2759913247ff5a4d18e9f8cba2505a0b82`。`pnpm exec vitest run pa
 - win-kernel 4/4，通过错误回执、授权换代等检查。win-vault-replace 选中的 Windows 占用与外改用例 1/1。win-r2 外删和人工修订通过。分页仍有一次登记时结果未知，带诊断单跑 win-r2-more 通过，用时 45.57 秒。保留首轮失败，不认定偶发问题已关闭。Windows 机械盘功能夹具按原时限的四倍等待持久提交和发布，不修改任何产品超时、内容判据或性能预算。
 
 win-durable-file 整文件 419.60 s，4/9。外删、knownAt、分页和恢复通过。原子构建在第 165 行未取得 REVISION_UNAVAILABLE，失败隔离、混合增量和 Git 同步分别在 374、552、743 行再次编译返回 NOT_FOUND，精确遗忘 518 行导出包遇到 VERSION_CONFLICT。此次保留内部夹具日志以核实临时占用，没有出现登记失败。
+
+- win-scheduler 复测五项，通过首次原子发布、Git 同步。两项再次编译已越过计划占用点，分别在保存未发布的生成段草稿和识别含积压的 skipped 调度终态时失败。备份栈落在 knowledgePackageSelection，能够读取已提交的新指针，提交凭据尚未写完。
+- win-proof 新增跨实例等待提交凭据的测试通过。整文件 8/9，并发 CAS 用例超过 5 秒。win-proof-r1 仅用命令行 --testTimeout=20000 复跑 9/9，CAS 耗时 4869 ms。win-proof-engine 精确遗忘后的备份与恢复、混合集合均通过，18 个来源中 17 个完成首次提取，增量只提取新来源并复核 1 个主题。首轮和增量分别 25470、9516 ms，属于功能夹具记录。
+- win-draft-gate 和 win-draft 均在未接纳的生成区编辑后返回 NOT_FOUND。保存时已核实版本，输出重新投影时未带版本。win-draft-gate-r1 回执及读取边界断言通过，另一例在替换网关 tool-access.json 时出现 EPERM，整文件 3/4。Windows 文件占用仍待复核。
+
+## Windows 整文件复验 · 2026-12-14
+
+alignment/wiki 831d9cc7ade57068aca11c6eeade052628500b16。原始路径同上，按子目录的 head、changes、argv、exit 和 run.log 核对。仅为 Windows 定向结果。
+
+- win-draft-r1 的并发失败隔离与草稿 1/1。win-replace-r2 选定一次替换遇占用和外改 1/1，win-draft-gate-r2 内核知识访问 4/4。Windows 替换 EPERM 只短时有限重试，每次重新核对目标和授权。草稿回执限精确版本与所有者，不开放普通读取。
+- win-published 发布与提交凭据 9/9。Windows 并发 CAS 功能测试单独限时 20 秒，保留相同断言，未设置命令行超时。备份等待同库写者完成提交凭据后再核对。
+- win-joined 的 knowledge-wiki.engine.test.ts 共 9/9，473.61 秒。外部删除、历史时点、逐行追证、并发、遗忘、恢复、导出与 Git 同步均通过。混合夹具 18 份来源，首次提取 17 次、26011 ms，增量提取 1 次、1 个主题、9646 ms。模型调用分别为 19、3 次。这是功能观测，未用于性能签收。
+- 该提交仍是 W04 联查前的语义。首例中的过期降级将随契约 2 整体替换，需改验缺口和显式追证。完整 S8、组合 01、独立审查及最终候选复验未运行。
