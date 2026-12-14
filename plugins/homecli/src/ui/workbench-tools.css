@@ -76,6 +76,33 @@
     overscroll-behavior: contain;
   }
 
+  .homecli-agents {
+    border-block-end: 1px solid var(--line);
+  }
+  .homecli-agents > .homecli-tools-section-head {
+    justify-content: space-between;
+    padding: 0;
+  }
+  .homecli-agents .homecli-tools-tree-row > button:first-child {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .homecli-agents .homecli-tree-details {
+    min-inline-size: 0;
+    flex: 1;
+    text-align: start;
+  }
+  .homecli-drawer-spaces .homecli-agents button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  .homecli-agent-preview {
+    display: flex;
+    flex-direction: column;
+    block-size: min(55dvh, 32rem);
+    min-inline-size: 0;
+  }
+
   .homecli-tools-section {
     padding: 8px;
     min-inline-size: 0;
@@ -933,6 +960,13 @@
   .homecli-session-marker[data-state="running"] {
     color: var(--success-text);
     background: currentColor;
+  }
+
+  .homecli-session-marker[data-state="done"] {
+    color: var(--warning-text);
+    background: currentColor;
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
   }
 
   .homecli-session-marker[data-state="waiting"] {

@@ -28,7 +28,7 @@ export function SessionBrowser({
   spaces: Space[];
   directories: DerivedSpace[];
   agents: WorkbenchAgent[];
-  onOpen(agent: WorkbenchAgent): void;
+  onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void;
   footer: ReactNode;
 }) {
   const id = useId();

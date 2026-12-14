@@ -694,7 +694,7 @@ export function TargetWorkspaceCanvas({
               if (session.state === "exited") return <SessionMarker activity="ended" text />;
               if (session.state !== "running") return <SessionMarker activity="unknown" text />;
               const attention = terminals[session.id]?.attention;
-              const activity = activities?.get(session.id) ?? (attention?.startsWith("blocked:") ? "action" : attention?.startsWith("done:") ? "waiting" : "running");
+              const activity = activities?.get(session.id) ?? (attention?.startsWith("blocked:") ? "action" : attention?.startsWith("done:") ? "done" : "running");
               return <SessionMarker activity={activity} text />;
             }}
           />

@@ -274,11 +274,11 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   const tabLabel = terminalTab.querySelector(".hu-tabstrip-label")!;
   const tabStatus = terminalTab.querySelector('[data-testid="session-waiting"]')!;
   expect(tabLabel.textContent).toBe("右终端 · 2 栏");
-  expect(tabStatus.textContent).toBe("需要处理");
+  expect(tabStatus.textContent).toBe("等待输入");
   expect(tabLabel.nextElementSibling).toBe(tabStatus);
   expect(terminalTab.getAttribute("title")).toBe("右终端 · 2 栏 · t2 · 需要你操作");
   expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("codex");
-  expect(pane("right").textContent).toContain("需要处理");
+  expect(pane("right").textContent).toContain("等待输入");
   await vi.waitFor(() => expect(row("right.md")).toBeTruthy());
   expect(activeToolCount()).toBe("1");
   expect(capability("homecli.workspaces.local.files.list").at(-1)?.[1]).toMatchObject({ checkoutRoot: review });
@@ -477,6 +477,112 @@ test("手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实�
   expect(outer.querySelector('[data-testid="homecli-sidebar-drawer"]')).toBeNull();
   expect(outer.querySelector('aside[aria-label="Home CLI 导航"]')).not.toBeNull();
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
+});
+
+test("触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着", async () => {
+  stubNarrowNavigation();
+  const parent: WorkbenchAgent = { id: "root", sessionId: "guide", spaceId: space.id, title: "导览", provider: "codex", address: "t1", parentId: null, activity: "running" };
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "map", sessionId: "guide" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "guide", spaceId: space.id, name: "导览", cwd: space.root, provider: "codex", terminalId: "t1", state: "running" }]);
+  fake.data.set("homecli.sessions.agents", [
+    parent,
+    { ...parent, parentId: "root", id: "child", sessionId: null, address: "t2", title: "核图", activity: "action" },
+    { ...parent, id: "other", sessionId: null, address: "t3", title: "待命项", activity: "waiting" },
+    { ...parent, id: "shell", provider: "shell", sessionId: "shell", address: "t4" },
+  ]);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const original = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(original).not.toBeNull();
+  const trigger = button("会话导航");
+  await click(trigger);
+  await click(button("Agents"));
+  const group = dialog().querySelector('[data-testid="homecli-agents"]')!;
+  expect(group.querySelectorAll('[data-testid="homecli-agent"]')).toHaveLength(3);
+  await click(button("仅看需要处理的 Agent"));
+  expect(group.querySelectorAll('[data-testid="homecli-agent"]')).toHaveLength(2);
+  const child = group.querySelector('[data-agent-id="child"]')!;
+  expect(child.textContent).toContain("等待输入");
+  expect(child.textContent).toContain("仅桌面可附着");
+  expect(child.hasAttribute("disabled")).toBe(true);
+  await click(button("收起子 Agent"));
+  expect(child.closest("[inert]")).not.toBeNull();
+  await click(button("展开子 Agent"));
+  expect(child.closest("[inert]")).toBeNull();
+  await click(group.querySelector<HTMLButtonElement>('[data-agent-id="root"]')!);
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(original);
+  expect(capability("homecli.sessions.attach")).toHaveLength(0);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
+test("后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理", async () => {
+  stubNarrowNavigation();
+  const agent: WorkbenchAgent = { id: "guide-process", sessionId: "guide", spaceId: space.id, title: "导览", provider: "pi", address: "t1", parentId: null, activity: "done", completedAt: 12 };
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "map", sessionId: "guide" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "guide", spaceId: space.id, name: "导览", cwd: space.root, provider: "pi", terminalId: "t1", state: "running" }]);
+  const render = (active: boolean, row: WorkbenchAgent) => {
+    fake.data.set("homecli.sessions.agents", [row]);
+    return mount(<HomecliModule section="" active={active} onSection={() => {}} />);
+  };
+  await render(true, agent);
+  const header = () => outer.querySelector(".homecli-workspace-pane-header .homecli-session-status")?.textContent;
+  expect(header()).toBe("未读完成");
+  await click(button("会话导航"));
+  const terminal = fake.terminalView.mock.lastCall![0];
+  await act(() => terminal.onConnectionStateChange?.("open"));
+  expect(header()).toBe("未读完成");
+  await dismiss("escape");
+  expect(header()).toBe("空闲");
+  await render(false, { ...agent, completedAt: 13 });
+  expect(header()).toBe("未读完成");
+  await render(true, { ...agent, completedAt: 13 });
+  expect(header()).toBe("空闲");
+  await render(true, { ...agent, activity: "action" });
+  expect(header()).toBe("等待输入");
+  await render(false, { ...agent, completedAt: 13 });
+  expect(header()).toBe("未读完成");
+});
+
+test("子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载", async () => {
+  fake.desktop = true;
+  const parent: WorkbenchAgent = { id: "root", sessionId: "guide", spaceId: space.id, title: "导览", provider: "codex", address: "t1", parentId: null, activity: "action" };
+  const child: WorkbenchAgent = { ...parent, parentId: parent.id, id: "child", sessionId: null, title: "子任务", address: "t2", activity: "done", completedAt: 1 };
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "map", sessionId: "guide" } }] } });
+  fake.data.set("homecli.sessions.list", [{ id: "guide", spaceId: space.id, name: "导览", cwd: space.root, provider: "codex", terminalId: "t1", state: "running" }]);
+  fake.call.mockImplementation(async (name) => name === "homecli.sessions.attach" ? { sessionId: "attached" } : {});
+  const render = (completedAt: number) => {
+    fake.data.set("homecli.sessions.live", { coreId: "fixture", spaces: [], agents: [parent, { ...child, completedAt }] });
+    return mount(<HomecliModule section="" onSection={() => {}} />);
+  };
+  await render(1);
+  const original = outer.querySelector('[data-testid="homecli-pty"]');
+  expect(original).not.toBeNull();
+  await click(button("Agents"));
+  const trigger = outer.querySelector<HTMLButtonElement>('[data-testid="homecli-agent"][data-agent-id="child"]')!;
+  trigger.focus();
+  await click(trigger);
+  expect(dialog().textContent).toContain("未读完成");
+  expect(capability("homecli.sessions.attach")).toEqual([["homecli.sessions.attach", { agentId: child.id }, expect.anything()]]);
+  const terminal = fake.terminalView.mock.calls.map(([props]) => props).find(({ sessionId }) => sessionId === "attached")!;
+  await act(() => terminal.onConnectionStateChange?.("open"));
+  expect(dialog().textContent).toContain("空闲");
+  await click(button("关闭预览"));
+  expect(document.activeElement).toBe(trigger);
+  expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(original);
+  await render(1);
+  expect(trigger.textContent).toContain("空闲");
+  expect(outer.querySelector('[data-agent-id="root"]')?.textContent).toContain("等待输入");
+  await render(2);
+  expect(trigger.textContent).toContain("未读完成");
+  await click(trigger);
+  await dismiss("escape");
+  expect(trigger.textContent).toContain("未读完成");
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+  expect(capability("homecli.layout.local.place")).toHaveLength(0);
 });
 
 test("浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端", async () => {
@@ -1190,7 +1296,7 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
   expect(frame.querySelector(".homecli-relay-notice")).toBeNull();
   expect(connection().textContent).toBe("已连接");
   expect(getComputedStyle(dot()).backgroundColor).toBe("rgb(0, 136, 0)");
-  expect(paneStatus().textContent).toBe("待命");
+  expect(paneStatus().textContent).toBe("未读完成");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(renderer);
 
   fake.data.set("homecli.sessions.live", {
@@ -1270,7 +1376,7 @@ test("全部会话组合条件、折叠摘要与两种清除操作保留所选�
   await pick("space");
   expect(listed()).toEqual(["two"]);
   await click(outer.querySelector<HTMLElement>('[data-agent-id="two"]')!);
-  expect(open).toHaveBeenCalledWith(agents[1]);
+  expect(open).toHaveBeenCalledWith(agents[1], outer.querySelector('[data-agent-id="two"]'));
   await click(toggle);
   await click(button("清除筛选"));
   expect(search.value).toBe("修订");
@@ -1311,7 +1417,7 @@ test("未归类标明外部发现和程序，行末箭头与原终端共用入�
   expect(row.querySelector('[data-provider-icon="pi"]')).not.toBeNull();
   expect(row.querySelector(".homecli-session-enter")?.getAttribute("aria-hidden")).toBe("true");
   await click(row);
-  expect(open).toHaveBeenCalledExactlyOnceWith(agent);
+  expect(open).toHaveBeenCalledExactlyOnceWith(agent, row);
   await render("disconnected");
   const connection = outer.querySelector('.homecli-inbox-heading-row [role="status"]')!;
   expect(connection.textContent).toBe("未连接");

@@ -5,7 +5,7 @@ import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server,
 import { useId, useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { activityLabels, agentActivity, agentBranches, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { activityLabels, agentActivity, agentBranches, needsAction, type AgentBranch, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { machineStateLabel } from "./HcMachinesDialog.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
@@ -311,7 +311,7 @@ export function WorkbenchSpaces({
     const group = bySpace.get(agent.spaceId) ?? [];
     group.push(agent);
     bySpace.set(agent.spaceId, group);
-    if (agentActivity(agent) === "action") needs.add(agent.spaceId);
+    if (needsAction(agent)) needs.add(agent.spaceId);
   }
   const unbound = target.filter((space) => !hosts.some(({ id }) => id === space.machineId));
   const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: target.filter(({ machineId }) => machineId === machine.id), machine }))];

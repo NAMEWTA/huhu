@@ -805,7 +805,7 @@ test("P7 U09 组合03 相同目录和原生 ID 的双机历史不串读，取消
   }
 });
 
-test("P7 U09 双机 Agent 树、子项附着返回、待处理和未归类会话沿用原终端", async () => {
+test("P7 U09 双机 Agents、子任务预览返回、等待输入与未读完成、未归类归入沿用原终端", async () => {
   const core = await startHcTargetWorkspaces();
   try {
     await desktop({ homecli: true }, async ({ page }) => {
@@ -816,25 +816,51 @@ test("P7 U09 双机 Agent 树、子项附着返回、待处理和未归类会话
       core.terminals.set("box/t4", { ...live, pid: 7304, address: "box/t4", title: "核对地图编号", parent: "box/t3", status: { state: "working", app: "pi" } });
       core.terminals.set("lab/t3", { ...live, pid: 7305, address: "lab/t3", title: "审阅地图校样", status: { state: "blocked", app: "codex" } });
       core.terminals.set("box/t5", { ...live, pid: 7306, cwd: "/srv/temp", address: "box/t5", title: "未归类资料" });
+      const completed = { ...live, pid: 7307, address: "lab/t6", title: "汇总照片清单", status: { state: "done", app: "pi" }, status_ms: live.created_ms + 1 };
+      core.terminals.set(completed.address, completed);
+      core.terminals.set("lab/t7", { ...live, pid: 7308, address: "lab/t7", title: "草图待命", status: { state: "idle", app: "pi" } });
       await rail(page, "HomeCLI").click();
       const sidebar = page.getByRole("region", { name: "机器与 Space", exact: true });
       const machine = sidebar.getByRole("region", { name: "box", exact: true });
-      await spaceRow(page, lab.id).click();
-      await spaceRow(page, box.id).click();
-      const child = machine.getByRole("button", { name: /打开会话 核对地图编号/ });
+      const origin = sidebar.locator('[data-testid="homecli-space-item"][aria-pressed="true"]');
+      const originalSpace = await identity(origin, "data-space-id");
+      const tree = page.getByTestId("homecli-agents");
+      await button(tree, "Agents").click();
+      const row = (title: string) => tree.getByTestId("homecli-agent").filter({ hasText: title });
+      const child = row("核对地图编号");
       await expect(child).toHaveAttribute("title", /box\/t4/);
-      await button(machine, "收起 整理步道导览 的子 Agent").click();
-      await button(machine, "展开 整理步道导览 的子 Agent").click();
+      const childId = await identity(child, "data-agent-id");
+      await button(tree, "收起子 Agent").click();
+      await expect(tree.locator("[inert]").getByTestId("homecli-agent")).toHaveAttribute("data-agent-id", childId);
+      await button(tree, "展开子 Agent").click();
+      await expect(row("草图待命")).toContainText("待命");
+      await expect(row("汇总照片清单")).toContainText("未读完成");
+      await expect(row("审阅地图校样")).toContainText("等待输入");
       await scene(page, "homecli-agents", child);
       await child.click();
-      const current = page.getByTestId("homecli-live-terminal");
-      await expect(current).toContainText("box/t4");
-      await expect(current.locator(".xterm-helper-textarea")).toBeFocused();
-      await expect.poll(() => core.attached.at(-1)).toBe("box/t4");
-      await scene(page, "homecli-peek", current);
-      await button(page, "关闭视图（仅断开附着）").click();
+      const peek = dialog(page, "预览终端");
+      const preview = peek.getByTestId("homecli-live-terminal");
+      await expect(peek.locator("[data-agent-id]")).toHaveAttribute("data-agent-id", childId);
+      await expect(preview).toContainText("box/t4");
+      await expect(preview.locator(".xterm-helper-textarea")).toBeFocused();
+      await scene(page, "homecli-peek", preview);
+      await button(peek, "关闭预览").click();
       await expect(child).toBeFocused();
+      await expect(origin).toHaveAttribute("data-space-id", originalSpace);
       expect(core.terminals.get("box/t4")?.state).toBe("live");
+
+      await button(tree, "仅看需要处理的 Agent").click();
+      await expect(tree.getByTestId("homecli-agent")).toHaveCount(2);
+      const blocked = row("审阅地图校样");
+      await blocked.click();
+      await expect(preview).toContainText("lab/t3");
+      await expect(preview.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+      await expect(preview).toContainText("等待输入");
+      await scene(page, "homecli-waiting", preview);
+      await button(peek, "关闭预览").press("Escape");
+      await expect(blocked).toBeFocused();
+      await expect(blocked).toContainText("等待输入");
+      await button(tree, "显示全部 Agent").click();
 
       await button(page, "全部会话").click();
       const all = page.getByRole("region", { name: "全部会话", exact: true });
@@ -845,15 +871,51 @@ test("P7 U09 双机 Agent 树、子项附着返回、待处理和未归类会话
       const agentId = await identity(waiting, "data-agent-id");
       await all.getByRole("button", { name: /^筛选会话/ }).click();
       await all.getByRole("group", { name: "状态" }).getByRole("radio", { name: "待处理" }).press("Space");
-      await expect(all.getByTestId("space-session")).toHaveCount(1);
+      await expect(all.getByTestId("space-session")).toHaveCount(2);
       await all.getByRole("button", { name: /^筛选会话/ }).click();
       await expect(waiting).toHaveAttribute("data-agent-id", agentId);
+      const done = all.getByTestId("space-session").filter({ hasText: "汇总照片清单" });
+      const doneId = await identity(done, "data-agent-id");
+      await expect(done).toContainText("未读完成");
+      await expect(waiting).toContainText("等待输入");
       await scene(page, "homecli-pending", waiting);
-      await waiting.click();
-      await expect(current).toContainText("lab/t3");
-      await expect(current).toContainText("需要处理");
-      await expect.poll(() => core.attached.at(-1)).toBe("lab/t3");
-      await scene(page, "homecli-waiting", current);
+      await done.click();
+      await expect(preview).toContainText("lab/t6");
+      await expect(preview.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+      await expect(preview).toContainText("空闲");
+      await button(peek, "关闭预览").click();
+      await expect(peek).toBeHidden();
+      await expect(done).toHaveCount(0);
+      await expect(all.getByRole("button", { name: /^筛选会话/ })).toBeFocused();
+      await expect(waiting).toHaveAttribute("data-agent-id", agentId);
+      await expect(row("汇总照片清单")).toContainText("空闲");
+      completed.status_ms++;
+      await expect(done).toHaveAttribute("data-agent-id", doneId, { timeout: 12_000 });
+      await expect(done).toContainText("未读完成");
+      for (const address of ["box/t4", "lab/t3", "lab/t6"]) expect(core.attached.filter((id) => id === address)).toHaveLength(1);
+      await test.step("390px 会话导航 → Agents → 子任务预览 → 返回", async () => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const navigation = button(page.getByTestId("homecli-module"), "会话导航");
+        await navigation.click();
+        const drawer = page.getByTestId("homecli-sidebar-drawer");
+        const toggle = button(drawer, "Agents");
+        await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await toggle.click();
+        await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        const mobileChild = drawer.getByTestId("homecli-agent").filter({ hasText: "核对地图编号" });
+        await expect(mobileChild).toHaveAttribute("data-agent-id", childId);
+        await mobileChild.click();
+        await expect(drawer).toBeHidden();
+        await expect(preview).toContainText("box/t4");
+        await expect(preview.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
+        await button(peek, "关闭预览").click();
+        await expect(navigation).toBeFocused();
+        await expect(all).toBeVisible();
+        await expect(done).toHaveAttribute("data-agent-id", doneId);
+        expect(core.attached.filter((id) => id === "box/t4")).toHaveLength(2);
+        await page.setViewportSize({ width: 1440, height: 900 });
+      });
+      const current = page.getByTestId("homecli-live-terminal");
       await machine.getByRole("button", { name: /未归类/ }).click();
       const unassigned = page.getByRole("region", { name: "box / 未归类" });
       await unassigned.getByRole("button", { name: /未归类资料/ }).click();
@@ -867,7 +929,7 @@ test("P7 U09 双机 Agent 树、子项附着返回、待处理和未归类会话
       await expect(current).toContainText("box/t5");
       const launches = core.calls.filter(({ method }) => method === "terminal.run").length;
       expect(launches).toBe(0);
-      await record("agent-identities", { agentId, box: box.id, lab: lab.id, attached: core.attached, launches });
+      await record("agent-identities", { originalSpace, childId, agentId, doneId, box: box.id, lab: lab.id, attached: core.attached, launches });
     }, undefined, core.endpoint);
   } finally {
     await core.close();

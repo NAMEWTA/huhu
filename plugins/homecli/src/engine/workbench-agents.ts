@@ -65,7 +65,7 @@ export const workbenchAgentDescriptors = {
   }),
 };
 
-type Facts = Terminal & { title?: string; status?: { state?: string; app?: string | null }; foreground?: { cwd?: string } | null };
+type Facts = Terminal & { title?: string; status?: { state?: string; app?: string | null }; status_ms?: number; foreground?: { cwd?: string } | null };
 type Row = { agent: WorkbenchAgent; terminal: Facts };
 type AgentRoot = {
   sessionId: string | null;
@@ -100,8 +100,10 @@ const cleanTitle = (value: string) =>
 function status(terminal: Facts | undefined, state: string, waiting = false): WorkbenchAgent["activity"] {
   if (terminal?.state === "finished" || state === "exited" || state === "failed") return "ended";
   if (!terminal || terminal.state !== "live") return "unknown";
-  if (waiting || terminal.status?.state === "blocked") return "action";
-  if (terminal.status?.state === "idle" || terminal.status?.state === "done") return "waiting";
+  if (terminal.status?.state === "blocked") return "action";
+  if (terminal.status?.state === "done") return "done";
+  if (waiting) return "action";
+  if (terminal.status?.state === "idle") return "waiting";
   return "running";
 }
 
@@ -132,6 +134,7 @@ function project(identity: [string, string], roots: AgentRoot[], terminals: Map<
       provider: root.provider,
       title: cleanTitle(terminal?.title || root.title) || root.title,
       activity,
+      ...(activity === "done" && { completedAt: terminal.status_ms ?? binding.createdMs }),
       ...(root.controlled && { controlled: root.controlled }),
       ...root.location,
       ...(terminal.cwd && { cwd: terminal.cwd }),
@@ -207,7 +210,7 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
       const { terminals, roots } = await sessions.workspaceTerminalFacts(input.spaceId);
       const views = [...roots.values()].map(({ record, terminal }) => ({
         sessionId: record.id,
-        provider: record.provider,
+        provider: record.provider === "shell" && terminal ? (providerOf(terminal) ?? "shell") : record.provider,
         title: record.name,
         state: record.state,
         waiting: record.waiting?.active ?? false,

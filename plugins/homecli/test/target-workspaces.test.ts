@@ -718,6 +718,20 @@ test("会话行只投影与原进程代次匹配的受控归属", async () => {
     const scoped = WorkbenchAgentSchema.array().parse(await capabilities.get("homecli.sessions.agents")!.handler(caller, scope(local)));
     expect(scoped.map(({ controlled }) => controlled)).toEqual([true, true]);
 
+    const child = fake.terminals.get("box/t9")!;
+    const childId = before.find(({ address }) => address === child.address)!.id;
+    child.status = { state: "done", app: "pi" };
+    child.status_ms = child.created_ms + 1;
+    expect((await read()).find(({ id }) => id === childId)).toMatchObject({ activity: "done", completedAt: child.status_ms });
+    child.status_ms++;
+    expect((await read()).find(({ id }) => id === childId)?.completedAt).toBe(child.status_ms);
+    child.status = { state: "idle", app: "pi" };
+    const standby = (await read()).find(({ id }) => id === childId);
+    expect(standby?.activity).toBe("waiting");
+    expect(standby).not.toHaveProperty("completedAt");
+    child.status = { state: "blocked", app: "pi" };
+    expect((await read()).find(({ id }) => id === childId)?.activity).toBe("action");
+
     fake.terminals.get(remote.address)!.created_ms++;
     fake.terminals.set("t8", { ...localRows[0]!.terminal, pid: rootFacts.pid + 1 });
     const after = await read();
