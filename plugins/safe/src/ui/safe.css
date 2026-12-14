@@ -1,96 +1,236 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
+  .safe-content > .hu-page-head {
+    padding: 12px 18px;
+    flex-wrap: wrap;
+  }
   .safe-auth {
     display: flex;
     align-items: center;
     flex-direction: column;
-    max-width: 420px;
-    margin: 35px auto 70px;
-    padding: 30px 30px;
+    max-inline-size: 366px;
+    margin: clamp(8px, 7dvh, 64px) auto var(--space-4);
     text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .safe-lock-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 50px;
+    block-size: 50px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 14px;
+    margin-block-end: var(--space-4);
   }
   .safe-auth h2 {
+    font-size: var(--fs-page);
     margin-block-end: var(--space-2);
   }
   .safe-auth > p {
-    font-size: 12px;
+    font-size: var(--fs-body);
     color: var(--muted);
   }
   .safe-auth-form {
-    width: 100%;
+    inline-size: 100%;
+    display: grid;
+    gap: var(--space-3);
+    text-align: start;
+    margin-block: var(--space-4);
+  }
+  .safe-example,
+  .safe-edit-context {
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+  .safe-workspace,
+  .safe-layout {
     display: flex;
     flex-direction: column;
-    gap: 13px;
-    text-align: left;
-    margin: 28px 0 22px;
-  }
-  .safe-auth > span {
-    font-size: 12px;
-    color: var(--faint);
-  }
-  .safe-auth > span code {
-    font-size: 12px;
+    min-block-size: 0;
+    min-inline-size: 0;
+    flex: 1 1 0%;
   }
   .safe-layout {
-    container-type: inline-size;
+    container: safe / inline-size;
   }
-  /* 分栏与推入由 MasterDetailPane 按自身宽度决定；推入需要确定的高度，列表与详情各自滚动。 */
   .safe-grid {
-    block-size: clamp(26rem, calc(100dvh - 15rem), 52rem);
+    min-block-size: 0;
+    flex: 1 1 0%;
     min-inline-size: 0;
-    inline-size: 100%;
+    border-block-start: 1px solid var(--line);
   }
   .safe-grid .hu-panel-frame {
     min-inline-size: 0;
     min-block-size: 0;
     margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
     flex: 1 1 0%;
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .safe-grid .hu-master-detail {
-    gap: 12px;
+    gap: 0;
   }
-  .safe-grid .hu-master-detail-master {
-    background: transparent;
-  }
-  .safe-grid .hu-master-detail-detail {
-    background: transparent;
-  }
-  /* 单栏时账号详情推在账号列表上，条目层的返回键留在下面一层，不重复出现。 */
   .safe-grid[data-view="detail"] > .hu-master-detail > .hu-master-detail-detail > .hu-master-detail-back {
     display: none;
   }
-  .safe-summary h2,
-  .hu-safe-detail h2,
-  .safe-account-head h3 {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-  .safe-detail-body {
-    padding: 0 22px 22px;
-  }
-  .hu-safe-detail .shell-card-head,
-  .safe-summary .shell-card-head,
-  .safe-account-head {
+  .safe-grid .shell-card-head,
+  .safe-account-head,
+  .safe-panel-actions,
+  .safe-identity {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
-  .safe-panel-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+  .safe-grid .shell-card-head,
+  .safe-account-head {
+    justify-content: space-between;
+  }
+  .safe-grid .shell-card-head {
+    padding: 15px 14px 12px;
+  }
+  .safe-grid h2,
+  .safe-account-head h3 {
+    font-size: var(--fs-section);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  .safe-grid h2 {
+    flex: 1 1 5rem;
+  }
+  .safe-entries {
+    padding-inline: 7px;
+  }
+  .safe-entries .shell-card-head {
+    padding-inline: 7px;
+  }
+  .safe-entries .hu-system-pane-search {
+    padding: 0 7px 12px;
+  }
+  .safe-entries [data-button-layout="preview"] {
+    padding: 10px;
+    gap: 6px;
+    border-radius: 9px;
+  }
+  .safe-entry-label > :is(strong, small),
+  .safe-account-label > :is(strong, small) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .safe-entry-label .safe-match {
+    color: var(--accent);
+  }
+  .safe-detail-body {
+    padding: 0 14px 14px;
+    gap: 12px;
+  }
+  .safe-summary .safe-detail-body {
+    padding-inline: 7px;
+  }
+  .safe-summary .safe-detail-body > :not(.safe-account-list) {
+    margin-inline: 7px;
+  }
+  .safe-account-list [data-button-layout="choice"] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 9px;
+    gap: 9px;
+    border-radius: 9px;
+    background: transparent;
+    border-color: transparent;
+  }
+  .safe-grid :is([aria-current="true"], [aria-pressed="true"])[data-button-layout] {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .safe-grid :is([aria-current="true"], [aria-pressed="true"]) strong {
+    color: var(--accent);
+  }
+  .safe-account-label {
+    min-inline-size: 0;
+  }
+  .safe-avatar {
+    display: grid;
+    place-items: center;
+    inline-size: 29px;
+    block-size: 29px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--muted-bg);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    font-weight: 600;
+  }
+  .safe-identity .safe-avatar,
+  .safe-avatar-moving,
+  [aria-pressed="true"] .safe-avatar {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .safe-identity .safe-avatar,
+  .safe-avatar-moving {
+    inline-size: 36px;
+    block-size: 36px;
+  }
+  .safe-avatar-moving {
+    position: fixed;
+    z-index: var(--z-palette);
+    pointer-events: none;
+    user-select: none;
+    transform-origin: top left;
+  }
+  .safe-grid .hu-safe-detail {
+    padding: 0 clamp(12px, 2cqw, 28px) 18px;
+    background: var(--bg);
+  }
+  .hu-safe-detail .shell-card-head {
+    padding-inline: 0;
+  }
+  .safe-record {
+    max-inline-size: 660px;
+    margin-inline: auto;
+    padding-inline: clamp(12px, 2.5cqw, 24px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    overflow-wrap: anywhere;
+  }
+  .safe-identity {
+    flex-wrap: nowrap;
+    padding-block: 18px;
+    gap: 12px;
+  }
+  .safe-record > .hu-field {
+    border-block-start: 1px solid var(--line);
+    padding-block: 12px;
+    gap: 3px;
   }
   .safe-account-list {
     display: grid;
-    gap: 6px;
+    gap: 3px;
     list-style: none;
     margin: 0;
     padding: 0;
   }
+  dialog.hu-modal:has(.safe-editor-fields) {
+    inline-size: 540px;
+  }
+  dialog.hu-modal:has(.safe-editor-create) {
+    inline-size: 590px;
+  }
+  dialog.hu-modal:has(.safe-tag-manager) {
+    inline-size: 410px;
+  }
   .safe-account-card {
+    border-radius: 10px;
     min-inline-size: 0;
     margin: 0;
     padding: 12px;
@@ -106,9 +246,6 @@
     padding: 0;
     border: 0;
   }
-  .safe-editor-create .safe-editor-fields {
-    gap: 8px;
-  }
   .safe-editor-create :is(.safe-account-card, .safe-tag-editor) {
     gap: 8px;
     padding: 8px 10px;
@@ -121,17 +258,25 @@
   }
   .safe-readable-field {
     display: flex;
-    align-items: center;
+    align-items: start;
+    justify-content: space-between;
+    white-space: pre-wrap;
     gap: 8px;
     overflow-wrap: anywhere;
+  }
+  .safe-readable-field > span {
+    min-inline-size: 0;
+  }
+  .safe-readable-field > button {
+    flex: none;
   }
   .safe-time {
     font-variant-numeric: tabular-nums;
   }
   .safe-form-pair {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+    gap: 10px;
   }
   .safe-form-pair > * {
     min-inline-size: 0;
@@ -146,7 +291,8 @@
     min-inline-size: 0;
   }
   .safe-workspace-actions {
-    margin-block-end: 12px;
+    padding: 6px 18px;
+    justify-content: space-between;
   }
   .safe-tag-editor {
     display: grid;
@@ -162,7 +308,19 @@
     min-inline-size: 0;
   }
   .safe-tag-filters {
-    padding: 0 12px 12px;
+    padding: 0 7px 12px;
+    gap: 6px;
+    max-block-size: 9rem;
+    overflow: auto;
+  }
+  .safe-tag-filters > button {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+  @container safe (inline-size < 768px) {
+    .safe-tag-filters {
+      max-block-size: calc(2 * max(44px, 2.75rem) + 18px);
+    }
   }
   .safe-tag-badge {
     display: inline-block;
@@ -171,7 +329,7 @@
     background: var(--safe-tag-bg);
     color: var(--safe-tag-text);
     overflow-wrap: anywhere;
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
   .safe-tag-badge[data-color="blue"] {
     --safe-tag-bg: var(--tag-5-bg);
@@ -199,49 +357,19 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    border: 1px solid var(--line);
-    background: var(--sidebar);
-    border-radius: 7px;
-    padding: 5px 9px;
+    min-inline-size: 0;
     gap: 4px;
-    min-width: 0;
   }
   .hu-secret-value code {
-    flex: 1;
-    min-width: 0;
-    word-break: break-all;
-    font-size: 12px;
-  }
-  @media (max-width: 760px) {
-    .safe-auth {
-      margin-top: 10px;
-      padding: 20px 10px;
-    }
-  }
-  /* 由原型样式按“类名实际被哪个包使用”拆分而来；只使用 token（颜色见 themes.generated.css）。 */
-  .safe-lock-icon {
-    display: grid;
-    place-items: center;
-    width: 78px;
-    height: 78px;
-    background: var(--muted-bg);
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    margin-bottom: 27px;
-    color: var(--muted);
-  }
-  .safe-summary h2,
-  .hu-safe-detail h2 {
-    font-size: 18px;
-    margin-top: 12px;
-  }
-  .safe-read-value {
-    background: var(--sidebar);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    padding: 9px 12px;
-    font-size: 12px;
+    flex: 1 1 7rem;
+    min-inline-size: 0;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+    font-size: var(--fs-body);
+  }
+  @media (forced-colors: active) {
+    .safe-grid :is([aria-current="true"], [aria-pressed="true"]) {
+      border-color: Highlight;
+    }
   }
 }

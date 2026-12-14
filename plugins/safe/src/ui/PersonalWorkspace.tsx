@@ -1,9 +1,9 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { DialogPresence, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
-import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient } from "@huhu/workbench";
-import { ChevronRight, Eye, EyeOff, KeyRound, Plus } from "lucide-react";
-import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { DialogPresence, MOTION_TOKENS, useMotionPolicy, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient, type ModuleProps } from "@huhu/workbench";
+import { ChevronRight, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
@@ -16,7 +16,59 @@ type RemoveTarget = Extract<EditTarget, { kind: "entry" | "account" }>;
 type TagFilter = string[] | null;
 type Pane = "entries" | "accounts" | "detail";
 /** 已收起、但转场层仍可能保留的详情不得再显示明文：由工作区在每次渲染里决定，沿上下文穿过转场保留的旧节点。 */
-const SecretGate = createContext(false);
+const SecretGate = createContext<"hidden" | "masked" | "available">("hidden");
+
+function CurrentDetail({ children }: { children: ReactNode }) {
+  return useContext(SecretGate) === "hidden" ? null : children;
+}
+
+// Only the source rectangle and the destination initial participate in M04.
+function useAccountInitial(selection: Selection | null, visible: boolean, mask: number) {
+  const { reduced } = useMotionPolicy();
+  const origin = useRef<DOMRect | null>(null);
+  const destination = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const from = origin.current;
+    origin.current = null;
+    const target = destination.current;
+    if (!from?.width || !target || !visible || reduced || document.hidden || typeof target.animate !== "function") return;
+    const to = target.getBoundingClientRect();
+    if (!to.width) return;
+    // The pushed pane is translated during entrance. Aim at its resting position.
+    const pane = target.closest(".hu-master-detail-detail");
+    const container = pane?.parentElement;
+    const offset = pane && container?.dataset["layout"] === "stack" ? pane.getBoundingClientRect().left - container.getBoundingClientRect().left : 0;
+    const badge = document.createElement("span");
+    badge.className = "safe-avatar safe-avatar-moving";
+    badge.setAttribute("aria-hidden", "true");
+    badge.inert = true;
+    badge.textContent = [...(target.textContent ?? "")][0] ?? "";
+    badge.style.left = to.left - offset + "px";
+    badge.style.top = to.top + "px";
+    document.body.append(badge);
+    const move = badge.animate(
+      [{ transform: `translate(${from.left - to.left + offset}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: "translate(0, 0) scale(1)" }],
+      { duration: 380, easing: MOTION_TOKENS.easeOut },
+    );
+    function clear() {
+      badge.remove();
+      window.removeEventListener("resize", stop);
+      document.removeEventListener("scroll", stop, true);
+    }
+    function stop() {
+      move.cancel();
+      clear();
+    }
+    window.addEventListener("resize", stop);
+    document.addEventListener("scroll", stop, true);
+    void move.finished.then(clear, clear);
+    return stop;
+  }, [selection, visible, reduced, mask]);
+  function capture(button: HTMLButtonElement) {
+    origin.current = reduced ? null : button.querySelector(".safe-avatar")?.getBoundingClientRect() ?? null;
+  }
+  return { destination, capture };
+}
 /** 已从目录移除的行，仅为收缩动画保留原位置。 */
 type Leaving = { kind: "entry"; row: PersonalEntry; index: number } | { kind: "account"; entryId: string; row: PersonalEntry["accounts"][number]; index: number };
 const OUTER_BREAKPOINT = 768;
@@ -57,7 +109,7 @@ async function readCatalog(engine: EngineClient, session: SafeSession, signal: A
   throw new Error("Safe changed while reading");
 }
 
-export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: SafeSession & { onSessionEnded(): void }) {
+export function PersonalWorkspace({ instanceId, generation, onSessionEnded, registerLeaveGuard }: SafeSession & { onSessionEnded(): void; registerLeaveGuard?: ModuleProps["registerLeaveGuard"] }) {
   const engine = useEngine();
   const session = { instanceId, generation };
   const lifetime = useRef<AbortController | null>(null);
@@ -66,6 +118,29 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   const [loadError, setLoadError] = useState(false);
   const [saved, setSaved] = useState(false);
   const [query, setQuery] = useState("");
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden);
+  const [mask, setMask] = useState(0);
+  useLayoutEffect(() => {
+    const hide = () => {
+      setPageVisible(false);
+      setMask((value) => value + 1);
+    };
+    const sync = () => document.hidden ? hide() : setPageVisible(true);
+    const onDialogFocus = (event: FocusEvent) => {
+      const dialog = event.target instanceof Element && event.target.closest("dialog[open]");
+      if (dialog && !(event.relatedTarget instanceof Node && dialog.contains(event.relatedTarget))) setMask((value) => value + 1);
+    };
+    document.addEventListener("focusin", onDialogFocus);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      document.removeEventListener("focusin", onDialogFocus);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, []);
   const [tagFilter, setTagFilter] = useState<TagFilter>([]);
   const [managingTags, setManagingTags] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -94,6 +169,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     pendingDialogFocus.current = false;
     focusWithin.current = null;
     setCatalog(null);
+    setQuery("");
+    setTagFilter([]);
+    setSaved(false);
+    returnTo.current = null;
     setSelection(null);
     setPane("entries");
     setEditor(null);
@@ -133,7 +212,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     if (epoch !== catalogEpoch.current) return current;
     setCatalog(current);
     const available = new Set(current.tags.map((tag) => tag.tagId));
-    setTagFilter((filter) => filter?.filter((id) => available.has(id)) ?? null);
+    setTagFilter((filter) => filter && !filter.every((id) => available.has(id)) ? filter.filter((id) => available.has(id)) : filter);
     setLoadError(false);
     return current;
   }
@@ -169,9 +248,6 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     };
   }, [engine, instanceId, generation]);
 
-  const entry = catalog?.entries.find((item) => item.entryId === selection?.entryId && matchesTags(item, tagFilter));
-  const account = entry?.accounts.find((item) => item.accountId === selection?.accountId) ?? entry?.accounts[0];
-  const view = entry ? pane : "entries";
   const tags = catalog?.tags ?? [];
   const tagsById = new Map(tags.map((tag) => [tag.tagId, tag]));
   const tagCounts = new Map<string, number>();
@@ -182,9 +258,9 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   function restoreSelectionFocus() {
     if (!pendingDialogFocus.current && focusWithin.current && entry) {
       const { target, from } = focusWithin.current;
-      focusWithin.current = null;
       const element = target === "entry-heading" ? entryHeading.current : target === "account-heading" ? accountHeading.current : selectedAccount.current;
       if (element) {
+        focusWithin.current = null;
         const doc = element.ownerDocument;
         // A save may wait for a catalog read before its target exists. Keep focus the user moved meanwhile.
         if (doc.activeElement === from || doc.activeElement === doc.body) element.focus();
@@ -197,8 +273,6 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     }
   }
 
-  useLayoutEffect(restoreSelectionFocus, [selection, entry, view]);
-
   function afterDialogClose() {
     if (!pendingDialogFocus.current) return;
     pendingDialogFocus.current = false;
@@ -207,20 +281,43 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   }
 
   const term = query.trim().toLowerCase();
-  const matches = (value: string) => value.toLowerCase().includes(term);
+  function match(item: PersonalEntry, needle: string) {
+    const matches = (value: string) => value.toLowerCase().includes(needle);
+    const hitIndex = needle ? item.accounts.findIndex((candidate) => [candidate.account, candidate.phone, candidate.email, candidate.note].some(matches)) : -1;
+    const hit = item.accounts[hitIndex];
+    const tagMatches = item.tagIds.some((id) => matches(tagsById.get(id)?.name ?? ""));
+    return matches(item.name) || matches(item.url) || tagMatches || hit ? { item, hit, hitIndex } : null;
+  }
   const entryRows = catalog?.entries ?? [];
   const shownEntries = leaving?.kind === "entry" ? entryRows.toSpliced(leaving.index, 0, leaving.row) : entryRows;
   const list = shownEntries.flatMap((item) => {
     if (!matchesTags(item, tagFilter)) return [];
-    const hitIndex = term ? item.accounts.findIndex((candidate) => [candidate.account, candidate.phone, candidate.email, candidate.note].some(matches)) : -1;
-    const hit = item.accounts[hitIndex];
-    const tagMatches = item.tagIds.some((id) => matches(tagsById.get(id)?.name ?? ""));
-    return matches(item.name) || matches(item.url) || tagMatches || hit ? [{ item, hit, hitIndex }] : [];
+    const result = match(item, term);
+    return result ? [result] : [];
   });
+  const selected = list.find(({ item }) => item.entryId === selection?.entryId && item !== leaving?.row);
+  const entry = selected?.item;
+  const account = selection?.accountId ? entry?.accounts.find((item) => item.accountId === selection.accountId) : entry?.accounts[0];
+  const view = entry ? pane : "entries";
+  useLayoutEffect(restoreSelectionFocus, [selection, entry, view]);
   const accountRows = entry?.accounts ?? [];
   const shownAccounts = leaving?.kind === "account" && leaving.entryId === entry?.entryId ? accountRows.toSpliced(leaving.index, 0, leaving.row) : accountRows;
 
+  function searchEntries(value: string) {
+    setMask((version) => version + 1);
+    setQuery(value);
+    if (!entry) return;
+    const result = match(entry, value.trim().toLowerCase());
+    if (!result) {
+      setSelection(null);
+      setPane("entries");
+    } else if (result.hit) {
+      setSelection({ entryId: entry.entryId, accountId: result.hit.accountId });
+    }
+  }
+
   function filterTags(filter: TagFilter) {
+    setMask((version) => version + 1);
     if (entry && !matchesTags(entry, filter)) {
       setSelection(null);
       setPane("entries");
@@ -236,6 +333,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   }
 
   function select(next: Selection, nextPane: "accounts" | "detail") {
+    setMask((version) => version + 1);
     focusWithin.current = { target: nextPane === "accounts" ? "entry-heading" : "account-heading", from: document.activeElement };
     setSelection(next);
     setPane(nextPane);
@@ -275,7 +373,16 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
     const accountId = receipt.accountId ?? (sameEntry ? account?.accountId : undefined);
     const nextPane = receipt.accountId || (sameEntry && pane === "detail") ? "detail" : "accounts";
     select({ entryId: receipt.entryId, ...(accountId ? { accountId } : {}) }, nextPane);
-    load(signal);
+    const epoch = catalogEpoch.current;
+    void reload(signal).then((current) => {
+      if (signal.aborted || epoch !== catalogEpoch.current) return;
+      const item = current.entries.find((candidate) => candidate.entryId === receipt.entryId);
+      if (!item) return;
+      if (!matchesTags(item, tagFilter)) setTagFilter((filter) => filter === tagFilter ? [] : filter);
+      if (!match(item, term)) setQuery((value) => value === query ? "" : value);
+    }).catch((error: unknown) => {
+      if (!signal.aborted && !handleError(error)) setLoadError(true);
+    });
   }
 
   function confirmRemove(target: RemoveTarget) {
@@ -315,8 +422,12 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
             },
         );
         pendingDialogFocus.current = true;
-        select({ entryId: target.entryId }, "accounts");
-        setLeaving({ kind: "account", entryId: target.entryId, row: removed, index: target.accounts.findIndex(({ accountId }) => accountId === removed.accountId) });
+        if (!match({ ...target, accounts: target.accounts.filter((item) => item.accountId !== removed.accountId) }, term)) setQuery("");
+        const index = target.accounts.findIndex(({ accountId }) => accountId === removed.accountId);
+        const neighbor = target.accounts[index + 1] ?? target.accounts[index - 1];
+        const keep = account && account.accountId !== removed.accountId ? account : neighbor;
+        select({ entryId: target.entryId, ...(keep && { accountId: keep.accountId }) }, "accounts");
+        setLeaving({ kind: "account", entryId: target.entryId, row: removed, index });
       }
       setRemoval(null);
     } catch (error) {
@@ -339,10 +450,12 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
 
   function backToEntries() {
     if (entry) returnTo.current = entry.entryId;
+    setMask((version) => version + 1);
     setPane("entries");
   }
 
   function backToAccounts() {
+    setMask((version) => version + 1);
     focusWithin.current = { target: "account-row", from: document.activeElement };
     setPane("accounts");
   }
@@ -351,7 +464,9 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
   // 分栏时三列都在屏幕上；单栏时只有当前层可见。已收起的层不再显示明文，转场留下的旧节点同样如此。
   const outerVisible = outerLayout === "split" || view !== "entries";
   const innerVisible = innerLayout === "split" || view === "detail";
-  const secretsVisible = outerVisible && innerVisible && editor === null && !managingTags && removal === null;
+  const detailVisible = outerVisible && innerVisible && !!account;
+  const secretsVisible = pageVisible && detailVisible && editor === null && !managingTags && removal === null;
+  const initial = useAccountInitial(selection, secretsVisible && view === "detail", mask);
   const entriesVisible = outerLayout === "split" || view === "entries";
   const catalogError = loadError ? (
     <div className="hu-stack safe-detail-body">
@@ -381,7 +496,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
         </Button>
         <div role="status">{saved ? "已保存到保险箱" : null}</div>
       </div>
-      <SecretGate.Provider value={secretsVisible}>
+      <SecretGate.Provider value={!detailVisible ? "hidden" : secretsVisible ? "available" : "masked"}>
         <div className={`safe-grid ${controlMotion.fadeIn}`} data-view={view} data-testid="safe-unlocked">
           <MasterDetailPane
             testId="safe-pane"
@@ -393,15 +508,15 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
             onLayoutChange={setOuterLayout}
             resolveReturnFocus={() => search.current?.querySelector("input")}
             master={
-              <section className="hu-panel-frame" aria-label="个人条目">
+              <section className="hu-panel-frame safe-entries" aria-label="个人条目">
                 <div className="shell-card-head">
                   <h2>
-                    个人条目 <Badge>{catalog?.entries.length ?? 0}</Badge>
+                    个人条目 {catalog && <Badge>{list.length}</Badge>}
                   </h2>
                   <IconButton icon={Plus} label="新建条目" disabled={!catalog} data-testid="safe-new" onClick={() => catalog && openEditor({ kind: "create", revision: catalog.revision })} />
                 </div>
                 <div ref={search} className="hu-system-pane-search" data-control-toolbar="">
-                  <SearchBox value={query} onChange={setQuery} placeholder="搜索名称、账号、标签或备注…" />
+                  <SearchBox label="搜索个人条目" value={query} onChange={searchEntries} placeholder="搜索名称、账号、标签或备注…" />
                 </div>
                 {catalog ? (
                   <div className="safe-tag-strip safe-tag-filters" role="group" aria-label="筛选标签">
@@ -474,14 +589,14 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                       }}
                     >
                       <KeyRound size={18} aria-hidden />
-                      <span className="hu-flex-fill">
+                      <span className="hu-flex-fill safe-entry-label">
                         <strong>{item.name}</strong>
                         <small>
                           {item.url || "未填网址"} · {item.accounts.length} 个账号
                         </small>
                         {item.tagIds.length ? <span className="safe-tag-strip safe-row-tags">{renderTags(item)}</span> : null}
                         {hit ? (
-                          <small>
+                          <small className="safe-match">
                             命中账号 · {hitIndex + 1}. {hit.account}
                           </small>
                         ) : null}
@@ -511,15 +626,15 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                             {entry.name}
                           </h2>
                           <div className="safe-panel-actions">
-                            <Button onClick={() => openEditor({ kind: "entry", entry })}>编辑条目</Button>
-                            <Button variant="ghost" onClick={() => confirmRemove({ kind: "entry", entry })}>
-                              删除条目
-                            </Button>
+                            <IconButton icon={Pencil} label="编辑条目" onClick={() => openEditor({ kind: "entry", entry })} />
+                            <IconButton icon={Trash2} label="删除条目" onClick={() => confirmRemove({ kind: "entry", entry })} />
                           </div>
                         </div>
                         {!entriesVisible && view === "accounts" && catalogError}
                         <div className="hu-stack safe-detail-body">
-                          <CopyableValue value={entry.url} label="网址" empty="未填网址" />
+                          <Field label="网址">
+                            <CopyableValue value={entry.url} label="网址" empty="未填网址" />
+                          </Field>
                           {entry.tagIds.length ? <div className="safe-tag-strip">{renderTags(entry)}</div> : null}
                           <div className="safe-account-head">
                             <h3>
@@ -547,12 +662,17 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                                     aria-pressed={item.accountId === account?.accountId}
                                     data-testid="safe-account-row"
                                     data-account-id={item.accountId}
-                                    onClick={() => select({ entryId: entry.entryId, accountId: item.accountId }, "detail")}
+                                    onClick={(event) => {
+                                      initial.capture(event.currentTarget);
+                                      select({ entryId: entry.entryId, accountId: item.accountId }, "detail");
+                                    }}
                                   >
-                                    <strong>
-                                      {index + 1}. {item.account}
-                                    </strong>
-                                    <small>{item.hasPassword ? "密码 · ••••••••" : "未设置密码"}</small>
+                                    <span className="safe-avatar" aria-hidden="true">{[...item.account][0]}</span>
+                                    <span className="safe-account-label">
+                                      <strong>{index + 1}. {item.account}</strong>
+                                      <small>{item.hasPassword ? "已设置密码" : "未设置密码"}</small>
+                                    </span>
+                                    {selected?.hit === item ? <Badge>匹配</Badge> : <ChevronRight size={14} aria-hidden />}
                                   </Button>
                                 </SwipeActionRow>
                               </li>
@@ -568,26 +688,28 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                 detail={
                   <section className="hu-panel-frame hu-safe-detail" aria-label="账号详情" data-testid="safe-account-detail">
                     {entry && account ? (
-                      <>
+                      <CurrentDetail>
                         <div className="shell-card-head">
                           <h2 ref={accountHeading} tabIndex={-1} data-detail-focus="">
                             {account.account}
                           </h2>
                           <div className="safe-panel-actions">
-                            <Button onClick={() => openEditor({ kind: "account", entry, account })}>编辑账号</Button>
-                            <Button variant="ghost" onClick={() => confirmRemove({ kind: "account", entry, account })}>
-                              删除账号
-                            </Button>
+                            <IconButton icon={Pencil} label="编辑账号" onClick={() => openEditor({ kind: "account", entry, account })} />
+                            <IconButton icon={Trash2} label="删除账号" onClick={() => confirmRemove({ kind: "account", entry, account })} />
                           </div>
                         </div>
                         {!entriesVisible && view === "detail" && catalogError}
-                        <div className="hu-stack safe-detail-body">
+                        <div className="safe-record" key={`${entry.entryId}:${account.accountId}`}>
+                          <div className="safe-identity">
+                            <span className="safe-avatar" aria-hidden="true" ref={initial.destination}>{[...account.account][0]}</span>
+                            <span>{entry.name} · 第 {accountRows.indexOf(account) + 1} 个账号</span>
+                          </div>
                           <Field label="账号">
                             <CopyableValue value={account.account} label="账号" />
                           </Field>
                           <Field label="密码">
                             <PasswordValue
-                              key={`${entry.entryId}:${account.accountId}`}
+                              mask={mask}
                               hasPassword={account.hasPassword}
                               getSessionSignal={() => lifetime.current?.signal}
                               onSessionEnded={endSession}
@@ -601,10 +723,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                             <CopyableValue value={account.email} label="邮箱" />
                           </Field>
                           <Field label="备注">
-                            <div className="safe-read-value">{account.note || "未填写"}</div>
+                            <CopyableValue value={account.note} label="备注" empty="未填写" />
                           </Field>
                         </div>
-                      </>
+                      </CurrentDetail>
                     ) : (
                       <EmptyState icon={KeyRound} title="选择一个账号查看详情" />
                     )}
@@ -621,6 +743,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
             {(presentation) =>
               managingTags && catalog ? (
                 <TagManager
+                  registerLeaveGuard={registerLeaveGuard}
                   presentation={presentation}
                   tags={tags}
                   counts={tagCounts}
@@ -641,6 +764,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
                   key={JSON.stringify([editor.kind, "entry" in editor && editor.entry.entryId, editor.kind === "account" && editor.account.accountId])}
                   presentation={presentation}
                   target={editor}
+                  registerLeaveGuard={registerLeaveGuard}
                   tags={tags}
                   session={session}
                   getSessionSignal={() => lifetime.current?.signal}
@@ -706,21 +830,22 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded }: Sa
 
 function CopyableValue({ value, label, empty = "未设置" }: { value: string; label: string; empty?: string }) {
   return (
-    <div className="safe-read-value safe-readable-field">
+    <div className="safe-readable-field">
       <span>{value || empty}</span>
       {value ? <CopyFeedbackButton label={`复制${label}`} onCopy={async () => (await copyDeferredText(async () => value, host()?.copyText)) === "copied"} /> : null}
     </div>
   );
 }
 
-function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded }: { hasPassword: boolean; request(signal: AbortSignal): Promise<{ password: string }>; getSessionSignal(): AbortSignal | undefined; onSessionEnded(): void }) {
-  const [password, setPassword] = useState<string | null>(null);
+function PasswordValue({ mask, hasPassword, request, getSessionSignal, onSessionEnded }: { mask: number; hasPassword: boolean; request(signal: AbortSignal): Promise<{ password: string }>; getSessionSignal(): AbortSignal | undefined; onSessionEnded(): void }) {
+  const [revealed, setRevealed] = useState<{ value: string; mask: number } | null>(null);
+  const password = revealed?.mask === mask ? revealed.value : null;
   const [pending, setPending] = useState<"reveal" | "copy" | null>(null);
   const [feedback, setFeedback] = useState("");
   const [clearAt, setClearAt] = useState(0);
   const [clipboardSeconds, setClipboardSeconds] = useState(0);
   const active = useRef<AbortController | null>(null);
-  const visible = useContext(SecretGate);
+  const visible = useContext(SecretGate) === "available";
   useEffect(() => {
     if (!visible || !clearAt) return;
     function tick() {
@@ -741,20 +866,25 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
     [],
   );
   // 这一层不再可见（返回上一层、打开对话框、锁库）：同一次渲染里丢掉明文，转场保留的旧节点也读到这个上下文。
-  if (!visible && password !== null) setPassword(null);
+  const previousMask = useRef(mask);
   useLayoutEffect(() => {
-    if (!visible && active.current) {
+    const changed = previousMask.current !== mask;
+    previousMask.current = mask;
+    if (visible && !changed) return;
+    setRevealed(null);
+    setFeedback("");
+    if (active.current) {
       const controller = active.current;
       active.current = null;
       controller.abort();
       setPending(null);
     }
-  }, [visible]);
+  }, [visible, mask]);
 
   async function act(action: "reveal" | "copy") {
     if (!visible || active.current) return false;
     if (action === "reveal" && password !== null) {
-      setPassword(null);
+      setRevealed(null);
       return;
     }
     const sessionSignal = getSessionSignal();
@@ -774,7 +904,7 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
       if (action === "reveal") {
         const value = await readPassword();
         signal.throwIfAborted();
-        setPassword(value);
+        setRevealed({ value, mask });
         return;
       }
       const result = await copyDeferredText(readPassword, desktop?.copyText ? (value) => desktop.copyText(value, { clearAfterMs: 30_000 }) : undefined);
@@ -799,18 +929,19 @@ function PasswordValue({ hasPassword, request, getSessionSignal, onSessionEnded 
     }
   }
 
+  if (!hasPassword) return <span data-testid="secret-value">未设置</span>;
   return (
     <>
       <div className="hu-secret-value" data-control-toolbar="">
-        <code data-testid="secret-value">{hasPassword ? (password === null ? "••••••••" : password || "未设置") : "未设置"}</code>
-        <Button controlSize="compact" icon={password === null ? Eye : EyeOff} disabled={!hasPassword || pending === "copy"} loading={pending === "reveal"} onClick={() => void act("reveal")}>
+        <code data-testid="secret-value">{visible && password !== null ? password || "未设置" : "••••••••"}</code>
+        <Button controlSize="compact" icon={password === null ? Eye : EyeOff} disabled={!visible || pending === "copy"} loading={pending === "reveal"} onClick={() => void act("reveal")}>
           {pending === "reveal" ? "正在读取" : password === null ? "显示密码" : "隐藏密码"}
         </Button>
         {visible && (
           <CopyFeedbackButton
             label="复制密码"
             text="复制密码"
-            disabled={!hasPassword || pending === "reveal"}
+            disabled={pending === "reveal"}
             onCopy={() => act("copy")}
             successMessage="已复制密码。"
             errorMessage={(cause) => {

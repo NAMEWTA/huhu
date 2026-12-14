@@ -125,6 +125,11 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
     await expect(manager.getByRole("alert")).toContainText("已有同名标签");
     await expect(manager.getByLabel("标签名称")).toHaveValue(extra);
     await manager.getByRole("button", { name: "返回标签管理" }).click();
+    const discard = page.getByRole("dialog", { name: "放弃未保存的更改？" });
+    await discard.getByRole("button", { name: "继续编辑" }).click();
+    await expect(manager.getByLabel("标签名称")).toHaveValue(extra);
+    await manager.getByRole("button", { name: "返回标签管理" }).click();
+    await discard.getByRole("button", { name: "放弃更改" }).click();
     await expect(tagRow(shared)).toContainText("2 个条目");
     await expect(tagRow(extra)).toContainText("1 个条目");
     await manager.getByRole("button", { name: `编辑 ${shared}` }).click();
@@ -352,6 +357,8 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
     }
     await search.fill(secretWord);
     await expect(rows).toHaveCount(0);
+    await expect(page.getByTestId("secret-value")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "编辑账号", exact: true })).toHaveCount(0);
     await search.fill("");
     await unlabeled.press("Enter");
     await expect(unlabeled).toHaveAttribute("aria-pressed", "true");
@@ -516,6 +523,172 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
     expect(await call("safe.status")).toMatchObject({ locked: true });
   } finally {
     release.resolve();
+    await close();
+  }
+});
+
+test("J14 初设、错误解锁与访问记录只使用隔离的演示库", async () => {
+  test.setTimeout(75_000);
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
+    const setupView = page.getByTestId("safe-setup");
+    const password = setupView.getByLabel("主密码", { exact: true });
+    const confirm = setupView.getByLabel("确认主密码");
+    const submit = setupView.getByRole("button", { name: "创建保险箱" });
+    await expect(setupView.getByRole("note")).toContainText("无法恢复");
+    await password.fill("short");
+    await password.press("Tab");
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await password.fill(master);
+    await confirm.fill(master + "-mismatch");
+    await confirm.press("Tab");
+    await expect(confirm).toHaveAccessibleDescription("两次输入的主密码不一致");
+    await expect(submit).toBeDisabled();
+    await confirm.fill(master);
+    await expect(submit).toBeDisabled();
+    await setupView.getByLabel("我已了解").check();
+    await confirm.press("Enter");
+    await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    const unlockInput = page.getByTestId("safe-locked").getByLabel("主密码", { exact: true });
+    await unlockInput.fill(master + "-wrong");
+    await unlockInput.press("Enter");
+    await expect(unlockInput).toHaveAccessibleDescription("主密码不正确", { timeout: 15_000 });
+    await expect(unlockInput).toBeFocused();
+    await expect(unlockInput).toHaveValue("");
+    await unlockInput.fill(master);
+    await unlockInput.press("Enter");
+    await expect(page.getByTestId("safe-new")).toBeEnabled({ timeout: 15_000 });
+    await page.getByRole("tab", { name: "访问记录", exact: true }).click();
+    const audit = page.getByTestId("safe-audit");
+    await expect(audit).toContainText("解锁失败");
+    await expect(audit).toContainText("解锁成功");
+    await expect(audit.locator("time").first()).toBeVisible();
+    expect((await audit.textContent())?.includes(master)).toBe(false);
+    await expect(page.getByTestId("safe-unlocked")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("J14 追加移除、网址校验、第二账号三种密码处理与相邻账号选择", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setup(page);
+    await page.getByTestId("safe-new").click();
+    const editor = page.getByTestId("safe-item-dialog");
+    const save = editor.getByTestId("safe-save");
+    const usernames = editor.getByLabel("账号（必填）");
+    const append = editor.getByRole("button", { name: "再添加一个账号" });
+    const url = editor.getByLabel("网址");
+    const accounts = page.getByTestId("safe-account-row");
+    const detail = page.getByTestId("safe-account-detail");
+    const secret = detail.getByTestId("secret-value");
+    const edit = detail.getByRole("button", { name: "编辑账号", exact: true });
+    const hide = detail.getByRole("button", { name: "隐藏密码", exact: true });
+    const checkValue = async (expected: string) => {
+      await detail.getByRole("button", { name: "显示密码", exact: true }).click();
+      await expect.poll(async () => (await secret.textContent()) === expected).toBe(true);
+      await hide.click();
+    };
+    const saved = async () => {
+      await save.click();
+      await expect(editor).toBeHidden();
+    };
+    const names = ["陈舟 · 排版", "林可 · 校对", "张三 · 交付"];
+    const fixture = (position: number) => "fixture-only-safe-" + position;
+    await editor.getByLabel("名称（必填）").fill("地图印刷");
+    await url.fill("ftp://invalid.example.test");
+    await usernames.fill(names[0]!);
+    await editor.getByLabel("密码", { exact: true }).fill(fixture(0));
+    await save.click();
+    await expect(url).toBeFocused();
+    await expect(url).toHaveAttribute("aria-invalid", "true");
+    await url.fill("print.example.test");
+    await append.click();
+    await expect(usernames.last()).toBeFocused();
+    await editor.getByRole("button", { name: "移除此账号 · 第 2 个" }).click();
+    await expect(usernames).toHaveCount(1);
+    await expect(usernames).toBeFocused();
+    await expect(editor.getByRole("button", { name: /移除此账号/ })).toHaveCount(0);
+    await append.click();
+    await usernames.last().fill(names[1]!);
+    await editor.getByLabel("密码", { exact: true }).last().fill(fixture(1));
+    await editor.getByLabel("备注").last().fill("旧码头校样");
+    await editor.getByLabel("邮箱").last().fill("invalid");
+    await save.click();
+    await expect(editor.getByLabel("邮箱").last()).toBeFocused();
+    await editor.getByLabel("邮箱").last().fill("proof@example.test");
+    await saved();
+    await expect(accounts).toHaveCount(2);
+    await page.getByRole("button", { name: "新增账号", exact: true }).click();
+    await usernames.fill(names[2]!);
+    await editor.getByLabel("密码", { exact: true }).fill(fixture(2));
+    await saved();
+    await expect(accounts.nth(2)).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "编辑条目", exact: true }).click();
+    await expect(usernames).toHaveCount(0);
+    await url.fill("print.example.test/proof");
+    await saved();
+    await expect(page.getByTestId("safe-accounts")).toContainText("https://print.example.test/proof");
+    await checkValue(fixture(2));
+
+    await accounts.nth(1).click();
+    await expect(detail.getByRole("button", { name: "复制备注" })).toBeVisible();
+    await edit.click();
+    const replacement = editor.getByLabel("新密码", { exact: true });
+    const clear = editor.getByRole("switch", { name: "清空密码" });
+    await expect(replacement).toHaveValue("");
+    await editor.getByLabel("备注").fill("旧码头校样 · 已核对");
+    await saved();
+    await expect(detail).toContainText("已核对");
+    await checkValue(fixture(1));
+    await edit.click();
+    await replacement.fill(fixture(3));
+    await clear.check();
+    await expect(replacement).toBeDisabled();
+    await clear.uncheck();
+    await expect(replacement).toHaveValue("");
+    await replacement.fill(fixture(3));
+    await saved();
+    await checkValue(fixture(3));
+    await edit.click();
+    await clear.check();
+    await editor.getByRole("button", { name: "取消编辑" }).click();
+    await editor.getByRole("button", { name: "放弃更改" }).click();
+    await expect(editor).toBeHidden();
+    await checkValue(fixture(3));
+    await edit.click();
+    await clear.check();
+    await saved();
+    await expect(secret).toHaveText("未设置");
+    await expect(detail.getByRole("button", { name: /显示密码|复制密码/ })).toHaveCount(0);
+    for (const index of [0, 2]) {
+      await accounts.nth(index).click();
+      await expect(detail.getByRole("heading", { name: names[index]!, exact: true })).toBeFocused();
+      await checkValue(fixture(index));
+    }
+
+    await accounts.nth(1).click();
+    await detail.getByRole("button", { name: "删除账号", exact: true }).click();
+    const remove = page.getByTestId("safe-remove-confirmation");
+    await expect(remove).toContainText(names[1]!);
+    await remove.getByRole("button", { name: "确认删除账号" }).click();
+    await expect(accounts).toHaveCount(2);
+    await expect(accounts.last()).toHaveAttribute("aria-pressed", "true");
+    await expect(detail.getByRole("heading", { name: names[2]!, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    await expect(detail).toHaveCount(0);
+    await unlock(page);
+    await page.getByTestId("safe-item").filter({ hasText: "地图印刷" }).click();
+    await expect(accounts).toHaveCount(2);
+    await accounts.last().click();
+    await checkValue(fixture(2));
+  } finally {
     await close();
   }
 });

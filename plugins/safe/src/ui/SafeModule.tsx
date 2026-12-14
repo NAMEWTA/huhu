@@ -1,10 +1,10 @@
 import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { controlMotion, Badge, Button, DataTable, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
+import { controlMotion, Badge, Button, DataTable, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { PersonalWorkspace } from "./PersonalWorkspace.js";
 import { t } from "./i18n.js";
 
@@ -64,7 +64,7 @@ export function SafeModule(props: ModuleProps) {
   return <SafeWorkspace key={`${engine.vaultId}:${engine.endpoint.baseUrl}`} {...props} />;
 }
 
-function SafeWorkspace({ section, onNavigate }: ModuleProps) {
+function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
   const active = useCrossfadePaneActive();
   const qc = useQueryClient();
@@ -145,7 +145,14 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
       return null;
     }
   }
-  if (!status.data) return <div className="hu-module-layout" data-testid="safe-module" />;
+  if (!active) return null;
+  if (!status.data) return (
+    <div className="hu-module-layout" data-testid="safe-module">
+      {status.error ? (
+        <p role="alert">无法读取保险箱状态。<Button onClick={() => void status.refetch()}>重新读取</Button></p>
+      ) : <p role="status">正在读取保险箱状态…</p>}
+    </div>
+  );
   const st = status.data;
   const session = { instanceId: st.instanceId, generation: st.generation };
   const usable = unlockedNow && !st.corrupt && !locking && !leaving && !leaveLock;
@@ -159,7 +166,7 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
   }
   return (
     <div className="hu-module-layout" data-testid="safe-module">
-      <div className="hu-view-content">
+      <div className="hu-view-content safe-content">
         <PageHead
           title="保险箱"
           description="管理网站和应用的个人账号。"
@@ -178,7 +185,7 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
             </>
           }
         />
-        <div className="shell-system-scroll hu-scroll">
+        <div className={usable && section !== "audit" ? "safe-workspace" : "shell-system-scroll hu-scroll"}>
           {st.corrupt ? (
             <div role="alert" className="hu-callout danger">
               <p>保险箱数据损坏，暂时无法打开。</p>
@@ -215,6 +222,7 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
               ) : null}
               <PersonalWorkspace
                 key={`${st.instanceId}:${st.generation}`}
+                registerLeaveGuard={registerLeaveGuard}
                 instanceId={st.instanceId}
                 generation={st.generation}
                 onSessionEnded={() => {
@@ -230,35 +238,66 @@ function SafeWorkspace({ section, onNavigate }: ModuleProps) {
   );
 }
 
-function Setup({ onSetup, error }: { onSetup(p: string): void; error: string | null }) {
+function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error: string | null }) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [ok, setOk] = useState(false);
-  const valid = [...pw].length >= 10 && pw === pw2 && ok;
+  const id = useId();
+  const [seen, setSeen] = useState({ first: false, second: false });
+  const [saving, setSaving] = useState(false);
+  const [example, setExample] = useState(false);
+  const short = [...pw].length < 10;
+  const invalid = short && seen.first;
+  const mismatch = seen.second && pw !== pw2;
+  const valid = !short && pw === pw2 && ok;
   return (
     <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-setup">
       <div className="safe-lock-icon">
-        <Lock size={31} aria-hidden />
+        <Lock size={23} aria-hidden />
       </div>
       <h2>{t.setupTitle}</h2>
-      <p role="note">{t.warning}</p>
+      <p role="note" id={id + "-warning"}>{t.warning}。</p>
       <form
         className="safe-auth-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) onSetup(pw);
+          if (!valid || saving) return;
+          setSaving(true);
+          void onSetup(pw).finally(() => setSaving(false));
         }}
       >
-        <Field label={t.password} error={pw && [...pw].length < 10 ? t.short : undefined}>
-          <input type="password" aria-label={t.password} autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <Field label={t.password} htmlFor={id} error={invalid ? t.short : undefined}>
+          <input
+            id={id}
+            autoFocus
+            type="password"
+            autoComplete="new-password"
+            placeholder="至少 10 个字符"
+            disabled={saving}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? id + "-error" : undefined}
+            value={pw}
+            onBlur={() => setSeen((current) => ({ ...current, first: true }))}
+            onChange={(event) => setPw(event.target.value)}
+          />
         </Field>
-        <Field label={t.confirm} error={pw2 && pw !== pw2 && [...pw].length >= 10 ? t.mismatch : undefined}>
-          <input type="password" aria-label={t.confirm} autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+        <Field label={t.confirm} htmlFor={id + "-confirm"} error={mismatch ? t.mismatch : undefined}>
+          <input
+            id={id + "-confirm"}
+            type="password"
+            autoComplete="new-password"
+            disabled={saving}
+            aria-invalid={mismatch}
+            aria-describedby={mismatch ? id + "-confirm-error" : undefined}
+            value={pw2}
+            onBlur={() => setSeen((current) => ({ ...current, second: true }))}
+            onChange={(event) => setPw2(event.target.value)}
+          />
         </Field>
         <label className="row">
-          <input type="checkbox" aria-label={t.understood} checked={ok} onChange={(e) => setOk(e.target.checked)} /> {t.understood}
+          <input type="checkbox" aria-label={t.understood} aria-describedby={id + "-warning"} disabled={saving} checked={ok} onChange={(e) => setOk(e.target.checked)} /> {t.understood}
         </label>
-        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!valid}>
+        <Button type="submit" variant="primary" icon={UnlockIcon} disabled={!valid} loading={saving}>
           {t.create}
         </Button>
         {error ? (
@@ -267,12 +306,41 @@ function Setup({ onSetup, error }: { onSetup(p: string): void; error: string | n
           </p>
         ) : null}
       </form>
+      <Button variant="ghost" disabled={saving} onClick={() => setExample(true)}>打开多账号示例</Button>
+      <Dialog open={example} title="多账号示例" onClose={() => setExample(false)} actions={<Button onClick={() => setExample(false)}>返回初设</Button>}>
+        {example && <AccountExample />}
+      </Dialog>
+    </div>
+  );
+}
+
+// No session, credential fields, storage or clipboard in the pre-setup example.
+function AccountExample() {
+  const examples = [
+    { name: "陈舟 · 排版", email: "layout@example.test", note: "排版与打样" },
+    { name: "林可 · 校对", email: "proof@example.test", note: "复核旧码头地图" },
+    { name: "张三 · 交付", email: "delivery@example.test", note: "通过邮箱链接接收文件" },
+  ];
+  const [index, setIndex] = useState(0);
+  const current = examples[index]!;
+  return (
+    <div className="hu-stack safe-example">
+      <h3>地图印刷 · 3 个账号</h3>
+      <p>虚构示例，仅供查看。切换账号不会创建保险箱或保存资料。</p>
+      <div className="safe-panel-actions" role="group" aria-label="示例账号">
+        {examples.map((item, i) => <Button key={item.name} aria-pressed={index === i} onClick={() => setIndex(i)}>{item.name}</Button>)}
+      </div>
+      <div role="status">
+        <p>{current.email}</p>
+        <p>{current.note}</p>
+      </div>
     </div>
   );
 }
 
 function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: { onUnlock(p: string): Promise<unknown>; error: string | null; cooldown: number; statusTime: number; refreshStatus(): Promise<unknown> }) {
   const [pw, setPw] = useState("");
+  const passwordId = useId();
   const [unlocking, setUnlocking] = useState(false);
   const [seconds, setSeconds] = useState(cooldown);
   const pending = useRef(false);
@@ -301,7 +369,7 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
   return (
     <div className={`safe-auth ${controlMotion.fadeIn}`} data-testid="safe-locked">
       <div className="safe-lock-icon">
-        <Lock size={31} aria-hidden />
+        <Lock size={23} aria-hidden />
       </div>
       <h2>{t.lockedTitle}</h2>
       <form
@@ -318,11 +386,11 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
           setPw("");
         }}
       >
-        <Field label={t.password} error={error}>
-          <input ref={input} autoFocus type="password" aria-label={t.password} autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <Field label={t.password} htmlFor={passwordId} error={error}>
+          <input ref={input} id={passwordId} aria-invalid={!!error} aria-describedby={error ? passwordId + "-error" : undefined} autoFocus type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Field>
         {seconds > 0 ? (
-          <p className="hu-field-error safe-time" data-testid="safe-unlock-cooldown">
+          <p role="timer" className="hu-field-error safe-time" data-testid="safe-unlock-cooldown">
             {t.cooldown}（{seconds} 秒）
           </p>
         ) : null}
@@ -342,14 +410,18 @@ function Audit() {
       <div className="shell-card-head">
         <h2>凭据访问记录</h2>
       </div>
-      {(rows.data ?? []).length ? (
+      {rows.error ? (
+        <p role="alert">无法读取访问记录。<Button onClick={() => void rows.refetch()}>重试</Button></p>
+      ) : rows.isPending ? (
+        <p role="status">正在读取访问记录…</p>
+      ) : (rows.data ?? []).length ? (
         <DataTable
           label="凭据访问记录"
           rows={(rows.data ?? []).map((a, i) => ({ ...a, key: `${a.at}-${i}` }))}
           rowKey={(a) => a.key}
           rowTestId="safe-audit-row"
           columns={[
-            { id: "at", header: "时间", width: 170, format: "mono", cell: (a) => fmt(a.at) },
+            { id: "at", header: "时间", width: 170, format: "mono", cell: (a) => <time className="safe-time" dateTime={a.at}>{fmt(a.at)}</time> },
             { id: "action", header: "动作", width: 140, cell: (a) => ACTION_TEXT[a.action] ?? a.action },
             { id: "subject", header: "主体", width: 160, cell: (a) => a.subject },
             { id: "result", header: "结果", width: 100, cell: (a) => <Badge tone={a.result === "ok" ? "success" : "danger"}>{a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}</Badge> },

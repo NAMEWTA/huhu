@@ -910,7 +910,8 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await expect(secret).toHaveText(secondPassword);
     await accounts.nth(2).press("Enter");
     await expect(secret).toHaveText("未设置");
-    await expect(page.getByRole("button", { name: "显示密码" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "显示密码" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "复制密码" })).toHaveCount(0);
     await expect(page.getByText(secondPassword, { exact: true })).toHaveCount(0);
 
     await page.getByRole("button", { name: "编辑条目" }).press("Enter");
@@ -954,7 +955,8 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await save.press("Enter");
     await expect(dialog).toHaveCount(0);
     await expect(secret).toHaveText("未设置");
-    await expect(page.getByRole("button", { name: "显示密码" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "显示密码" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "复制密码" })).toHaveCount(0);
 
     await accounts.nth(0).press("Enter");
     await expect(accounts.nth(0)).toHaveAttribute("aria-pressed", "true");
