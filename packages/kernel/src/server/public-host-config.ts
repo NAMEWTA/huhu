@@ -225,7 +225,7 @@ export class PublicHostConfigService {
   }
 
   private runtimeDirectory(): string {
-    const directory = this.vault.files.abs(path.relative(this.vault.root, this.vault.runtimeDir));
+    const directory = this.vault.files.abs(path.relative(this.vault.root, this.vault.runtimeDir).split(path.sep).join("/"));
     const entry = lstatSync(directory, { throwIfNoEntry: false });
     const uid = process.getuid?.();
     if (entry && (!entry.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o022) !== 0)))) throw new SettingsProblem("settings-unavailable");
