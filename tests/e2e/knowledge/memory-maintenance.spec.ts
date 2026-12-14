@@ -1,29 +1,48 @@
-import { once } from "node:events";
-import { writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { cpSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { OccurrenceDetailSchema, PlanDetailSchema, PlanMutationResultSchema, type PlanRef } from "../../../packages/contracts/src/index.js";
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
+import { archiveModel, archiveScope, archiveSources, archiveView, day } from "../../../plugins/notes/test/fixtures/archive-schedule.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
-test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项", async () => {
-  const statement = "星港客户端采用 Qt6。";
-  const model = createServer(async (request, response) => {
-    for await (const _chunk of request) {
-      // Read the real request before returning the fixed response.
-    }
-    response.writeHead(200, { "content-type": "application/json" }).end(
-      JSON.stringify({
-        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [] }) } }],
-        usage: { prompt_tokens: 32, completion_tokens: 8, total_tokens: 40 },
-      }),
-    );
+type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
+const jobs = async (page: Page) => (await call<KnowledgeCapabilityOutput<"knowledge.jobs.list">>(page, "knowledge.jobs.list", { stage: "consolidate" })).jobs;
+
+async function planFor(page: Page) {
+  const { plan } = await call<{ plan: PlanRef }>(page, "knowledge.jobs.plan", { stage: "consolidate" });
+  const detail = PlanDetailSchema.parse(await call(page, "automations.plans.read", { planId: plan.planId }));
+  expect(detail.revision).toBe(plan.revision);
+  return detail;
+}
+
+async function verifyJob(page: Page, plan: PlanRef, job: Job, trigger: "manual" | "scheduled", state: "completed" | "failed" | "no-change") {
+  const occurrenceId = job.jobId;
+  expect(job.occurrenceId).toBe(occurrenceId);
+  expect(await call(page, "knowledge.jobs.read", { jobId: occurrenceId })).toEqual(job);
+  const detail = OccurrenceDetailSchema.parse(await call(page, "automations.plans.readOccurrence", { occurrenceId }));
+  expect(detail).toMatchObject({
+    occurrence: { occurrenceId, timing: { trigger }, plan: { planId: plan.planId, revision: plan.revision }, state },
+    effects: [{ state: state === "failed" ? "failed" : "completed", domainRef: { kind: "knowledge-run", id: occurrenceId } }],
   });
-  model.listen(0, "127.0.0.1");
-  await once(model, "listening");
-  const address = model.address();
-  if (!address || typeof address === "string") throw new Error("整理模型夹具启动失败");
+}
+
+async function memoryTab(page: Page) {
+  await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+  const notes = page.getByTestId("notes-module");
+  await notes.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: /^记忆/ }).click();
+  return notes;
+}
+
+const receiptFor = (page: Page, plan: PlanRef, job: Job) =>
+  page.getByTestId("rule-detail").locator(`[data-testid="knowledge-receipt"][data-job-plan="${plan.planId}"][data-job-id="${job.jobId}"]`);
+
+test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项，W08 暂停时从两个入口立即整理", async () => {
+  test.setTimeout(90_000);
+  const statement = "星港客户端采用 Qt6。";
+  const model = await archiveModel();
   let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     desktop = await openApp({}, (vault) => writeFileSync(path.join(vault, "决定.md"), statement));
@@ -53,17 +72,17 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项"
       } satisfies KnowledgeCapabilityInput<"memory.remember">,
       "m7b-locked",
     );
-    await call(page, "knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: "http://127.0.0.1:" + address.port, model: "maintenance-fixture", maintenanceDailyTokens: 4000, maintenanceBatchSize: 6 });
+    await call(page, "knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: model.endpoint, model: "maintenance-fixture", maintenanceDailyTokens: 4000, maintenanceBatchSize: 6 });
 
-    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
-    const notes = page.getByTestId("notes-module");
-    await notes.getByText("记忆", { exact: true }).first().click();
+    const plan = await planFor(page);
+    expect(plan.intent).toBe("paused");
+    const notes = await memoryTab(page);
     await notes.getByRole("button", { name: "立即整理", exact: true }).click();
     const historyTrigger = notes.getByRole("button", { name: "整理记录", exact: true });
     await expect(historyTrigger).toBeVisible();
     await historyTrigger.click();
     const history = page.getByRole("dialog", { name: "整理记录", exact: true });
-    await expect(history.getByText("整理完成，记忆无需改动", { exact: true })).toBeVisible();
+    await expect(history.getByText("整理已完成", { exact: true })).toBeVisible({ timeout: 25_000 });
     const usage = history.getByText("本次 40 / 4000 tokens · 1 次调用 · 今日 40 / 4000 tokens");
     await expect(usage).toBeHidden();
     await history
@@ -74,9 +93,164 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项"
     await expect(history.getByText("人工锁定或编辑的记忆已保留")).toBeVisible();
     expect(await call(page, "knowledge.read", { ref: saved.ref })).toMatchObject({ content: statement, ref: saved.ref });
     expect(await call(page, "knowledge.context.get", {})).toMatchObject({ items: [{ ref: saved.ref }] });
+    await page.keyboard.press("Escape");
+    await expect(history).toBeHidden();
+    const first = (await jobs(page))[0]!;
+    expect(first).toMatchObject({ state: "committed", maintenance: { usage: { calls: 1, chargedTokens: 40 } } });
+    await verifyJob(page, plan, first, "manual", "completed");
+    const published = archiveView(desktop.vault, {});
+    expect(published.clock?.completed).toBe(first.updatedAt);
+    expect(Object.keys(published.pages)).toEqual(expect.arrayContaining([expect.stringMatching(/\/_index\.md$/), expect.stringMatching(/\/MEMORY\.md$/)]));
+    await notes.getByRole("button", { name: "整理：计划已暂停", exact: true }).click();
+    const inspector = page.getByTestId("rule-detail");
+    await expect(inspector.getByText(/整理计划已暂停。自动检查需同时满足 24 小时和 5 条独立会话/)).toBeVisible();
+    const firstReceipt = receiptFor(page, plan, first);
+    await expect(firstReceipt.getByRole("status")).toHaveText("整理已提交");
+    await expect(firstReceipt.locator("time")).toHaveAttribute("datetime", first.updatedAt);
+    await expect(firstReceipt).toContainText("操作记录 " + first.maintenance!.changes.length + " 条");
+    await expect(firstReceipt).toContainText("模型调用 1 次");
+    await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "立即运行", exact: true });
+    await expect(confirm).toContainText(plan.planId);
+    await expect(confirm).toContainText("本次手动整理不改变启用设置或下次检查时间。");
+    await confirm.getByRole("button", { name: "确认立即运行" }).click();
+    const repeat = async () => (await jobs(page)).find((job) => job.jobId !== first.jobId);
+    await expect.poll(repeat, { timeout: 20_000 }).toMatchObject({ state: "no-op", maintenance: { usage: { calls: 0, chargedTokens: 0 } } });
+    const second = (await repeat())!;
+    await verifyJob(page, plan, second, "manual", "no-change");
+    const receipt = receiptFor(page, plan, second);
+    await expect(receipt.getByRole("status")).toHaveText(/^无变化/);
+    await expect(receipt).toContainText("模型调用 0 次");
+    await receipt.getByRole("button", { name: "重读整理回执" }).click();
+    await expect(receipt.getByRole("status")).toHaveText(/^无变化/);
+    expect(await planFor(page)).toMatchObject({ intent: "paused", revision: plan.revision, nextAt: plan.nextAt });
+    expect(await jobs(page)).toHaveLength(2);
+    expect(model.batches).toHaveLength(1);
+    expect(model.extractions).toEqual([]);
+    expect(archiveView(desktop.vault, {})).toEqual(published);
+    expect(await call(page, "knowledge.read", { ref: saved.ref })).toMatchObject({ content: statement, ref: saved.ref });
   } finally {
-    await desktop?.close();
-    model.closeAllConnections();
-    await new Promise<void>((resolve) => model.close(() => resolve()));
+    try {
+      await desktop?.close();
+    } finally {
+      await model.close();
+    }
+  }
+});
+
+async function prepareSessions(page: Page, ids: string[], endpoint: string, budget: boolean) {
+  await engineReady(page);
+  await call(page, "knowledge.model.configure", {
+    enabled: true, expectedRevision: null, endpoint, model: "archive-fixture",
+    maintenanceDailyTokens: budget ? 10_000 : 48_000, maintenanceBatchSize: 6,
+  });
+  for (const sourceIds of budget ? [ids.slice(0, 4), ids.slice(4)] : [ids]) {
+    const run = await call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>(page, "knowledge.jobs.run", { stage: "extract", sourceIds }, crypto.randomUUID());
+    if (run.state === "blocked") throw new Error(run.reason);
+    await expect.poll(() => call(page, "knowledge.jobs.read", { jobId: run.runId }), { timeout: 30_000 }).toMatchObject({ state: "committed" });
+  }
+  const { hits } = await call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", {
+    view: "memory", query: "*", scope: archiveScope, reviewOnly: true,
+  });
+  const candidate = hits.find((hit) => hit.trust.status === "candidate")!;
+  await call(page, "memory.review", { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept" }, crypto.randomUUID());
+  const plan = await planFor(page);
+  expect(plan.intent).toBe("paused");
+  expect(await jobs(page)).toEqual([]);
+  return plan;
+}
+
+test("W08 自动归档达到双门槛后只发布一次，下一时槽等待且中心显示同一发生", async () => {
+  test.setTimeout(120_000);
+  using seed = mkdtempDisposableSync(path.join(tmpdir(), "huhu-archive-auto-"));
+  const since = Date.now() - day;
+  const ids = await archiveSources(seed.path, { count: 5, since });
+  const model = await archiveModel();
+  let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    desktop = await openApp({}, (root) => cpSync(seed.path, root, { recursive: true }));
+    const { page, vault } = desktop;
+    const plan = await prepareSessions(page, ids, model.endpoint, false);
+    expect(archiveView(vault)).toMatchObject({ clock: { since: new Date(since).toISOString() }, consumed: [] });
+    const change = async (action: "update" | "resume" | "pause", expectedRevision: string) => {
+      const result = PlanMutationResultSchema.parse(await call(page, "automations.plans." + action, {
+        planId: plan.planId, expectedRevision, intentId: crypto.randomUUID(),
+        ...(action === "update" && { patch: { "trigger.every": 5 } }),
+      }));
+      if (result.outcome !== "completed") throw new Error(JSON.stringify(result));
+      return result.plan;
+    };
+    const interval = await change("update", plan.revision);
+    const enabled = await change("resume", interval.revision);
+    const committed = async () => (await jobs(page)).filter((job) => job.state === "committed");
+    await expect.poll(committed, { timeout: 35_000 }).toHaveLength(1);
+    const completed = (await committed())[0]!;
+    await verifyJob(page, enabled, completed, "scheduled", "completed");
+    const published = archiveView(vault);
+    expect(published.clock?.completed).toBe(completed.updatedAt);
+    expect(published.consumed).toHaveLength(5);
+    expect(Object.keys(published.pages).some((file) => file.endsWith("/_index.md"))).toBe(true);
+    await expect.poll(async () => (await jobs(page))[0]?.maintenance?.reason, { timeout: 25_000 }).toBe("waiting-time");
+    await change("pause", enabled.revision);
+    const waiting = (await jobs(page))[0]!;
+    expect(waiting).toMatchObject({ state: "no-op", maintenance: { reason: "waiting-time", usage: { calls: 0 } } });
+    await verifyJob(page, enabled, waiting, "scheduled", "no-change");
+    const notes = await memoryTab(page);
+    await notes.getByRole("button", { name: "整理：计划已暂停" }).click();
+    const receipt = receiptFor(page, plan, waiting);
+    await expect(receipt.getByRole("status")).toHaveText("等待整理 · 未满 24 小时");
+    await expect(receipt).toContainText("模型调用 0 次");
+    await expect(receipt.locator("time")).toHaveCount(0);
+    expect(await committed()).toHaveLength(1);
+    expect(model.batches).toHaveLength(1);
+    expect(model.batches.flat().sort()).toEqual(model.extractions.flat().sort());
+    expect(archiveView(vault)).toEqual(published);
+  } finally {
+    try {
+      await desktop?.close();
+    } finally {
+      await model.close();
+    }
+  }
+});
+
+test("W08 第二批预算不足时保留页面，中心回执显示可重试时间", async () => {
+  test.setTimeout(120_000);
+  using seed = mkdtempDisposableSync(path.join(tmpdir(), "huhu-archive-retry-"));
+  const ids = await archiveSources(seed.path, { count: 7, padded: true });
+  const model = await archiveModel(true, true);
+  let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    desktop = await openApp({}, (root) => cpSync(seed.path, root, { recursive: true }));
+    const { page, vault } = desktop;
+    const plan = await prepareSessions(page, ids, model.endpoint, true);
+    const initial = archiveView(vault);
+    const notes = await memoryTab(page);
+    await notes.getByRole("button", { name: "立即整理", exact: true }).click();
+    await expect.poll(async () => (await jobs(page))[0], { timeout: 30_000 }).toMatchObject({
+      state: "blocked", maintenance: { reason: "daily-budget", retryAt: expect.any(String), usage: { calls: 1 } },
+    });
+    const blocked = (await jobs(page))[0]!;
+    await verifyJob(page, plan, blocked, "manual", "failed");
+    await notes.getByRole("button", { name: "整理记录", exact: true }).click();
+    const history = page.getByRole("dialog", { name: "整理记录" });
+    await expect(history).toContainText("今日整理预算已用完");
+    await page.keyboard.press("Escape");
+    await expect(history).toBeHidden();
+    await notes.getByRole("button", { name: "整理：计划已暂停" }).click();
+    const receipt = receiptFor(page, plan, blocked);
+    await expect(receipt.getByRole("status")).toHaveText("整理受阻 · 今日整理预算已用完");
+    await expect(receipt.getByText(/可重试时间/).locator("time")).toHaveAttribute("datetime", blocked.maintenance!.retryAt!);
+    await expect(receipt.getByText(/本次成功时间/)).toHaveCount(0);
+    const pending = archiveView(vault);
+    expect(pending.staged).toHaveLength(1);
+    expect(pending).toEqual({ ...initial, staged: pending.staged });
+    expect(model.batches.map((batch) => batch.length)).toEqual([6]);
+  } finally {
+    try {
+      await desktop?.close();
+    } finally {
+      await model.close();
+    }
   }
 });
