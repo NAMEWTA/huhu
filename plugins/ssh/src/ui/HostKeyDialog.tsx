@@ -9,6 +9,8 @@ export const hostEndpoint = ({ host, port }: { host: string; port: number }) => 
 export function HostKeyDialog({
   presentation,
   prompt,
+  targetUser,
+  resolveReturnFocus,
   changed,
   onClose,
   onReview,
@@ -17,6 +19,8 @@ export function HostKeyDialog({
 }: {
   presentation?: DialogPresentation;
   prompt: HostKeyPrompt;
+  targetUser?: string | undefined;
+  resolveReturnFocus?(): HTMLElement | null;
   changed: boolean;
   onClose(): void;
   onReview(): void;
@@ -56,6 +60,8 @@ export function HostKeyDialog({
       description={changed ? "已阻断本次连接。请通过独立渠道核对该跳的主机身份。" : "请通过独立渠道核对服务器指纹，再决定是否信任。"}
       testId="hostkey-dialog"
       initialFocusRef={cancelRef}
+      resolveReturnFocus={resolveReturnFocus}
+      busy={busy}
       onClose={() => {
         if (!answering.current) (onCancel ?? onClose)();
       }}
@@ -98,7 +104,7 @@ export function HostKeyDialog({
         <dl className="ssh-key-details">
           <dt>连接目标</dt>
           <dd>
-            {prompt.target.name} · {hostEndpoint(prompt.target)}
+            {prompt.target.name} · {targetUser && `${targetUser}@`}{hostEndpoint(prompt.target)}
           </dd>
           <dt>第 {prompt.hop + 1} 跳</dt>
           <dd>

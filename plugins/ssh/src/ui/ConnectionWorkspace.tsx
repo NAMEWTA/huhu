@@ -1,7 +1,7 @@
 import { DisclosureSummary, Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
 import { ArrowLeftRight, Maximize, Minimize, PanelRight, Plus, Terminal, Unplug, X } from "lucide-react";
 import { terminalToken, host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { FileSession } from "../shared/files.js";
 import type { ForwardRun } from "../shared/forwarding.js";
 import type { TransferLocation } from "../shared/transfers.js";
@@ -18,6 +18,12 @@ import { MovableSshTerminal } from "./SshTerminalWindow.js";
 import { RecordTerminal } from "./TerminalRecordings.js";
 import type { Host } from "./host-record.js";
 import { t } from "./i18n.js";
+
+export type WorkView = "terminal" | "files" | "split";
+export type SessionView = WorkView | "monitor" | "overview";
+export const sessionLabels = { terminal: "终端", files: "文件 · SFTP", split: "并排", monitor: "监控", overview: "主机概况" } as const;
+const sessionViews = (Object.keys(sessionLabels) as SessionView[]).map((value) => ({ value, label: sessionLabels[value] }));
+export type ResumeSession = { connection: string; view: WorkView; shellId?: string };
 
 export interface Shell {
   id: string;
@@ -148,21 +154,25 @@ export function ConnectionWorkspace({
   onTransfers,
   onTransferOrigin,
   onExec,
-  onOverview,
+  overview,
+  resume,
+  onPosition,
   onEdit,
 }: {
   host: Host;
   status: ConnectionStatus | undefined;
   active: boolean;
   tunnels: ReactNode;
-  onDisconnect(): void | Promise<void>;
+  onDisconnect(ids: readonly string[]): void | Promise<void>;
   onReconnect(): void;
   workspaceShells: ReadonlySet<string> | undefined;
   onFiles(session: FileSession): void | Promise<void>;
   onTransfers(): void;
   onTransferOrigin(location: TransferLocation): void;
   onExec(): void;
-  onOverview(): void;
+  overview: ReactNode;
+  resume?: ResumeSession | undefined;
+  onPosition?(view: SessionView, selected: string | undefined): void;
   onEdit(): void;
 }) {
   const engine = useEngine();
@@ -175,7 +185,8 @@ export function ConnectionWorkspace({
   const [focused, focus] = useState<string>();
   const [maximized, maximize] = useState<string>();
   const [direction, setDirection] = useState<"right" | "down">("right");
-  const [panel, showPanel] = useState<boolean>();
+  const [view, setView] = useState<SessionView>();
+  const [drawer, showDrawer] = useState(false);
   const [panelTab, setPanelTab] = useState<PanelTab>("files");
   const [width, setWidth] = useState(380);
   const [preview, setPreview] = useState<number>();
@@ -184,7 +195,7 @@ export function ConnectionWorkspace({
   // 先等初始终端就绪再绑定文件会话：附属文件面板按活动终端绑定，少一次无终端会话的先开后关。
   const [shellReady, setShellReady] = useState(false);
   const [error, setError] = useState("");
-  const [ending, setEnding] = useState<{ shellId?: string; connection?: string; count: number }>();
+  const [ending, setEnding] = useState<{ shellId?: string; connection?: string; ids: string[] }>();
   const [endingBusy, setEndingBusy] = useState(false);
   const endRequest = useRef(false);
   const keepTerminal = useRef<HTMLButtonElement>(null);
@@ -197,23 +208,71 @@ export function ConnectionWorkspace({
   const panelId = useId();
   const [narrow, setNarrow] = useState(false);
   const connected = status?.state === "connected";
-  const panelOpen = panel ?? !narrow;
-  const running = shells.data?.filter(({ id, source, state }) => source !== "external" && state === "running" && (workspaceShells ? !workspaceShells.has(id) : order.includes(id))) ?? [];
+  const mode = (connected || view === "terminal" || view === "split" ? view : undefined) ?? (narrow ? "terminal" : "split");
+  const inline = mode === "files" || mode === "split" || mode === "monitor";
+  const inDrawer = narrow && !inline;
+  const panelOpen = inline || (inDrawer && drawer);
+  const terminalVisible = mode === "terminal" || mode === "split";
+  const running = connected
+    ? runningConnectionShells(shells.data ?? [], workspaceShells).filter(({ id }) => workspaceShells || order.includes(id))
+    : [];
   const panes = [...running].sort((a, b) => (order.indexOf(a.id) + 1 || Number.MAX_SAFE_INTEGER) - (order.indexOf(b.id) + 1 || Number.MAX_SAFE_INTEGER));
   const selected = panes.find(({ id }) => id === focused)?.id ?? panes.at(-1)?.id;
   const max = panes.some(({ id }) => id === maximized) ? maximized : undefined;
   const route = ["服务端", ...(status?.route?.map(({ name }) => name) ?? [host.name])];
   const tunnelCount = forwards.data?.filter((run) => run.connection?.id === status?.connectionId && run.state === "running").length ?? 0;
 
+  const generation = status?.connectionId ?? status?.attemptId;
+  const currentPosition = useRef(onPosition);
+  useLayoutEffect(() => {
+    currentPosition.current = onPosition;
+  });
+  useLayoutEffect(() => {
+    if (connected) currentPosition.current?.(mode, selected);
+  }, [connected, generation, mode, selected]);
+
+  function changeView(next: SessionView) {
+    showDrawer(false);
+    if (next === "monitor") setPanelTab("monitor");
+    else if (next === "files" || next === "split") setPanelTab("files");
+    setView(next);
+  }
+
+  useLayoutEffect(() => {
+    if (!resume || resume.connection !== generation) return;
+    if (resume.shellId) {
+      focus(resume.shellId);
+      maximize(undefined);
+    }
+    changeView(resume.view);
+  }, [resume, generation]);
+
+  // 保持附属文件会话及其目录、编辑草稿的 React 所有者不变。抽屉只接收面板的 DOM 容器。
+  const dock = useRef<HTMLDivElement>(null);
+  const drawerSlot = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const home = dock.current;
+    const slot = drawerSlot.current;
+    const node = surface.current;
+    if (!inDrawer || !home || !slot || !node) return;
+    slot.appendChild(node);
+    return () => {
+      home.appendChild(node);
+    };
+  }, [inDrawer]);
+
   useEffect(() => {
     const root = workspace.current?.closest(".ssh-workbench");
     if (!root) return;
-    const measure = () => setNarrow(root.clientWidth <= 900);
+    const measure = () => {
+      if (root.clientWidth || active) setNarrow(root.clientWidth <= 900);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, []);
+  }, [active]);
 
   async function openShell(nextDirection = direction) {
     if (!connected || opening.current || panes.length >= MAX_WORKSPACE_PANES) return;
@@ -231,6 +290,7 @@ export function ConnectionWorkspace({
       focus(shell.id);
       maximize(undefined);
       setDirection(nextDirection);
+      if (panes.length && !terminalVisible) changeView("terminal");
       qc.setQueryData<Shell[]>(queryKey(engine.vaultId, "ssh.shells.list", { hostId: host.id }), (current) => [...(current ?? []).filter(({ id }) => id !== shell.id), shell]);
       await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
     } catch (cause) {
@@ -243,10 +303,11 @@ export function ConnectionWorkspace({
 
   useEffect(() => {
     if (!active || !connected || !shells.data || !workspaceShells) return;
-    const generation = status.connectionId ?? status.attemptId;
     if (initialConnection.current === generation) return;
     initialConnection.current = generation;
     setShellReady(false);
+    setFiles(undefined);
+    setSftpReady(false);
     if (running.length === 0) void openShell().finally(() => setShellReady(true));
     else setShellReady(true);
   });
@@ -274,14 +335,14 @@ export function ConnectionWorkspace({
         }
         if (!approved && affected.length) {
           const connection = status?.connectionId ?? status?.attemptId;
-          setEnding({ ...(shellId && { shellId }), ...(connection && { connection }), count: affected.length });
+          setEnding({ ...(shellId && { shellId }), ...(connection && { connection }), ids: affected.map(({ id }) => id) });
           return;
         }
       }
       if (shellId) {
         await engine.call("ssh.shells.close", { id: shellId }, { write: true });
         await qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.shells.list"] });
-      } else await onDisconnect();
+      } else await onDisconnect(ending?.ids ?? []);
       setEnding(undefined);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -300,16 +361,25 @@ export function ConnectionWorkspace({
   }
 
   const panelContent = (
-    <aside id={panelId} className="ssh-session-panel" data-in-drawer={narrow || undefined} aria-label="SSH 面板" hidden={!narrow && !panelOpen}>
-      {!narrow && <FileColumnResize label="面板" panelSide="right" width={preview ?? width} preview={setPreview} save={setWidth} />}
+    <aside id={panelId} className="ssh-session-panel" data-in-drawer={inDrawer || undefined} aria-label="SSH 面板" hidden={!inDrawer && !panelOpen}>
+      {mode === "split" && <FileColumnResize label="面板" panelSide="right" panelMin={290} width={preview ?? width} preview={setPreview} save={setWidth} />}
       <div className="ssh-panel-heading">
-        <Segmented<PanelTab> label={narrow ? "面板页签" : "右侧面板"} value={panelTab} onChange={setPanelTab} options={panelTabs} />
-        {!narrow && (
+        <Segmented<PanelTab>
+          label={inDrawer ? "面板页签" : "右侧面板"}
+          value={panelTab}
+          onChange={(tab) => {
+            setPanelTab(tab);
+            if (mode === "monitor" && tab !== "monitor") setView("files");
+            if (mode === "files" && tab === "monitor") setView("monitor");
+          }}
+          options={panelTabs}
+        />
+        {!inDrawer && (
           <IconButton
             icon={X}
             label="收起面板"
             onClick={() => {
-              showPanel(false);
+              changeView("terminal");
               panelButton.current?.focus();
             }}
           />
@@ -322,7 +392,7 @@ export function ConnectionWorkspace({
           {
             key: "files",
             node: (
-              <div className="ssh-panel-scroll" data-panel="files">
+              <div className="ssh-panel-scroll" data-panel="files" data-file-session-id={connected ? files?.fileSessionId : undefined}>
                 {connected && shellReady ? (
                   <AttachedFiles key={status.connectionId ?? status.attemptId} hostId={host.id} shellId={selected ?? null} onOpen={onFiles} onSession={setFiles} onSftpReady={setSftpReady} followDirectory compact />
                 ) : (
@@ -380,7 +450,9 @@ export function ConnectionWorkspace({
     <div
       className="ssh-connection-workspace"
       ref={workspace}
-      data-panel={panelOpen && !narrow}
+      data-panel={mode === "split"}
+      data-view={mode}
+      data-connection={connected ? generation : undefined}
       onKeyDownCapture={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
         if (innerLayerOpen(event.currentTarget.ownerDocument)) return;
@@ -429,7 +501,17 @@ export function ConnectionWorkspace({
               </Button>
             )}
           </ActionMenu>
-          <Button ref={panelButton} icon={PanelRight} aria-expanded={panelOpen} aria-pressed={panelOpen} aria-controls={panelId} onClick={() => showPanel(!panelOpen)}>
+          <Button
+            ref={panelButton}
+            icon={PanelRight}
+            aria-expanded={panelOpen}
+            aria-pressed={panelOpen}
+            aria-controls={panelId}
+            onClick={() => {
+              if (inDrawer && mode === "terminal") showDrawer(!drawer);
+              else changeView(inline ? "terminal" : narrow ? "files" : "split");
+            }}
+          >
             面板
           </Button>
           <Button
@@ -451,7 +533,8 @@ export function ConnectionWorkspace({
             label="会话操作"
             actions={[
               { label: "执行远程命令…", disabled: !connected, run: onExec },
-              { label: "主机概览", run: onOverview },
+              { label: "主机概况", disabled: !connected, run: () => changeView("overview") },
+              ...(desktop ? [{ label: "传输中心", run: onTransfers }] : []),
               { label: "编辑主机…", run: onEdit },
             ]}
           />
@@ -460,6 +543,11 @@ export function ConnectionWorkspace({
           终端 {panes.length} · 文件 {connected && files ? 1 : 0} · 隧道 {tunnelCount}
         </span>
       </header>
+      {connected && (
+        <div className="ssh-session-views">
+          <Segmented<SessionView> label="会话视图" value={mode} onChange={changeView} options={sessionViews} />
+        </div>
+      )}
       {error && (
         <p className="hu-callout danger" role="alert">
           {error}
@@ -471,8 +559,9 @@ export function ConnectionWorkspace({
           <Button onClick={() => openingShell.abort()}>取消打开终端</Button>
         </div>
       )}
-      <div className="ssh-session-body" style={{ "--ssh-panel-width": `${preview ?? width}px` } as CSSProperties}>
-        <div className="ssh-terminal-grid" data-direction={direction} data-count={panes.length} data-maximized={Boolean(max)}>
+      {connected && mode === "overview" && overview}
+      <div className="ssh-session-body" hidden={connected && mode === "overview"} style={{ "--ssh-panel-width": `${preview ?? width}px` } as CSSProperties}>
+        <div className="ssh-terminal-grid" hidden={connected && !terminalVisible} data-direction={direction} data-count={panes.length} data-maximized={Boolean(max)}>
           {!panes.length && (
             <EmptyState
               icon={Terminal}
@@ -487,10 +576,10 @@ export function ConnectionWorkspace({
             />
           )}
           {panes.map(({ id, name }) => (
-            <section key={id} className="ssh-terminal-pane" aria-label={name} hidden={Boolean(max && max !== id)} data-focused={selected === id} onFocusCapture={() => focus(id)} onPointerDownCapture={() => focus(id)}>
+            <section key={id} className="ssh-terminal-pane" data-session-id={id} aria-label={name} hidden={Boolean(max && max !== id)} data-focused={selected === id} onFocusCapture={() => focus(id)} onPointerDownCapture={() => focus(id)}>
               <MovableSshTerminal
                 name={name}
-                visible={active && (!max || max === id)}
+                visible={active && terminalVisible && (!max || max === id)}
                 baseUrl={endpoint.baseUrl}
                 token={terminalToken(endpoint)}
                 sessionId={id}
@@ -520,18 +609,19 @@ export function ConnectionWorkspace({
             </section>
           ))}
         </div>
-        {narrow ? (
-          <SlideDrawer open={active && panelOpen} title="SSH 面板" side="right" variant="panel" panelWidth={preview ?? width} returnFocusRef={panelButton} onClose={() => showPanel(false)} keepMounted>
-            {panelContent}
+        <div className="ssh-panel-dock" ref={dock}>
+          <div className="ssh-panel-surface" ref={surface}>{panelContent}</div>
+        </div>
+        {inDrawer && (
+          <SlideDrawer open={active && drawer && mode === "terminal"} title="SSH 面板" side="right" variant="panel" panelWidth={preview ?? width} returnFocusRef={panelButton} onClose={() => showDrawer(false)} keepMounted>
+            <div className="ssh-panel-slot" ref={drawerSlot} />
           </SlideDrawer>
-        ) : (
-          panelContent
         )}
       </div>
       <Dialog
         open={active && !!ending}
         title={ending?.shellId ? "关闭正在运行的终端？" : "断开 SSH 连接？"}
-        {...(ending ? { description: `此操作会结束 ${ending.count} 个正在运行的终端。` } : {})}
+        {...(ending ? { description: `此操作会结束 ${ending.ids.length} 个正在运行的终端。` } : {})}
         testId="ssh-end-session"
         initialFocusRef={keepTerminal}
         returnFocusRef={endTrigger}
@@ -550,7 +640,9 @@ export function ConnectionWorkspace({
           </>
         }
       >
-        {null}
+        <p className="ssh-session-target">
+          {host.name} · {host.user}@{hostEndpoint(host)} · {ending?.shellId ? panes.find(({ id }) => id === ending.shellId)?.name : "此主机的所有普通终端"}
+        </p>
       </Dialog>
     </div>
   );

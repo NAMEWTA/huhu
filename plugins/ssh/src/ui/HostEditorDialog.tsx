@@ -3,6 +3,8 @@ import { CapabilityError, host as desktopHost, useCapability, useEngine, useQuer
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import type { z } from "zod";
+import type { ConnectionStatus } from "../shared/trust.js";
+import type { FileSession } from "../shared/files.js";
 import { purposes, type AuthKind, type Purpose } from "../shared/host-auth.js";
 import type { DirectoryView } from "../engine/directory-schema.js";
 import { directoryGroupPath } from "../shared/host-directory.js";
@@ -65,9 +67,18 @@ export function HostEditorDialog({
   onTemporary(input: ConfigureHost, password: string | undefined): Promise<void>;
 } & { presentation?: DialogPresentation }) {
   const [editing, setEditing] = useState(original);
+  const connections = useCapability<ConnectionStatus[]>("ssh.connections.status", {}, { enabled: !!editing });
+  const fileSessions = useCapability<FileSession[]>("ssh.fileSessions.list", {}, { enabled: !!editing });
+  const inUse = editing && (
+    connections.data?.some((item) =>
+      item.state !== "failed" && item.state !== "disconnected" && item.state !== "key-changed" &&
+      (item.hostId === editing.id || item.route?.some((hop) => hop.id === editing.id))) ||
+    fileSessions.data?.some((item) => item.hostId === editing.id && item.state === "ready")
+  );
   const [groupId, setGroupId] = useState(createDraft?.groupId ?? directory?.hosts.find(({ hostId }) => hostId === editing?.id)?.groupId ?? "");
   const [versionConflict, setVersionConflict] = useState(false);
   const [visiblePassword, setVisiblePassword] = useState(false);
+  const nameControl = useRef<HTMLInputElement>(null);
   const routeControl = useRef<HTMLInputElement>(null);
   const directRadio = useId();
   const passwordRadio = useId();
@@ -96,6 +107,9 @@ export function HostEditorDialog({
   const [useJump, setUseJump] = useState(createDraft?.useJump ?? Boolean(jump && !routeDisabled));
   const [identity, setIdentity] = useState(createDraft?.identity ?? { name: editing?.name ?? "", host: editing?.host ?? "", port: editing?.port ?? 22, user: editing?.user ?? "" });
   const fields = useRef({ ...createDraft?.fields });
+  const targetChanged = (target: Pick<Host, "host" | "user" | "port">) =>
+    !!editing && (target.host.trim() !== editing.host || target.user.trim() !== editing.user || target.port !== editing.port);
+  const blockedTarget = !!inUse && targetChanged(identity);
   const originalProxy = editing?.outboundProxy?.mode === "profile" ? editing.outboundProxy.profileId : (editing?.outboundProxy?.mode ?? "inherit");
   const draftRun = useRef<AbortController | null>(null);
   const [testing, setTesting] = useState(false);
@@ -276,6 +290,14 @@ export function HostEditorDialog({
 
   async function commit(input: ConfigureHost, connect: boolean, accepted?: { previewRevision?: string }) {
     if (working.current) return;
+    if (inUse && targetChanged(input)) {
+      setError("当前会话仍在使用此目标，请先断开连接再更改地址、端口或用户名。");
+      return;
+    }
+    if (!input.host || !input.user) {
+      setError("请输入地址和用户名。");
+      return;
+    }
     working.current = true;
     clearTest();
     setBusy(true);
@@ -372,8 +394,13 @@ export function HostEditorDialog({
           读取最新版本并保留草稿
         </Button>
       )}
+      {inUse && (
+        <p className="hu-callout" role={blockedTarget ? "alert" : "status"}>
+          当前会话仍在使用此目标，请先断开连接再更改地址、端口或用户名。
+        </p>
+      )}
       <fieldset disabled={busy || choosingFile} className="ssh-host-fields">
-        <EditorField label={t.hostName}>{(id) => <input id={id} name="name" value={identity.name} placeholder="留空则使用地址" onChange={(event) => setIdentity({ ...identity, name: event.currentTarget.value })} />}</EditorField>
+        <EditorField label={t.hostName}>{(id) => <input ref={nameControl} id={id} name="name" value={identity.name} placeholder="留空则使用地址" onChange={(event) => setIdentity({ ...identity, name: event.currentTarget.value })} />}</EditorField>
         <div className="ssh-host-endpoint-fields">
           <EditorField label={t.address}>{(id) => <input id={id} name="host" required value={identity.host} onChange={(event) => setIdentity({ ...identity, host: event.currentTarget.value })} />}</EditorField>
           <EditorField label={t.port}>
@@ -714,7 +741,7 @@ export function HostEditorDialog({
         {...(presentation ?? { open: true })}
         title={editing ? "编辑主机" : "新建主机"}
         dismissOnBackdrop={!editing}
-        {...(routeMode !== "address" && { initialFocusRef: routeControl })}
+        initialFocusRef={routeMode === "address" ? nameControl : routeControl}
         testId="ssh-host-dialog"
         onClose={close}
         onChange={(event) => {
@@ -749,10 +776,10 @@ export function HostEditorDialog({
             <Button type="button" disabled={busy || choosingFile} onClick={close}>
               {t.cancel}
             </Button>
-            <Button form={formId} type="submit" data-testid="ssh-host-save" loading={busy} disabled={choosingFile || Boolean(routeError) || versionConflict}>
+            <Button form={formId} type="submit" data-testid="ssh-host-save" loading={busy} disabled={blockedTarget || choosingFile || Boolean(routeError) || versionConflict}>
               保存
             </Button>
-            <Button form={formId} type="submit" data-connect="true" variant="primary" loading={busy} disabled={choosingFile || Boolean(routeError) || versionConflict || (authKind === "password" && passwordMode === "temporary")}>
+            <Button form={formId} type="submit" data-connect="true" variant="primary" loading={busy} disabled={blockedTarget || choosingFile || Boolean(routeError) || versionConflict || (authKind === "password" && passwordMode === "temporary")}>
               保存并连接
             </Button>
           </>

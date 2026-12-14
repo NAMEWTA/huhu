@@ -155,6 +155,58 @@ test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", a
   expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
 });
 
+test("U10 已连接按终端恢复工作视图，隔离模板、外部终端及变更的目标", async () => {
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", [{ panes: [{ sessionId: "owned" }] }]);
+  fixtures.data.set("ssh.shells.list", ["first", "second", "owned", "external"].map((id) => ({
+    id, name: id, state: "running", hostId: "a", ...(id === "external" && { source: "external" }),
+  })));
+  const status = { state: "connected", hostId: "a", connectionId: "current", route: [hosts[0]] };
+  fixtures.data.set("ssh.connections.status", [status]);
+  await render(<SshModule />);
+  const links = () => [...container.querySelectorAll<HTMLButtonElement>("nav[aria-label='已连接'] button")];
+  expect(links().map((link) => link.dataset["sessionId"])).toEqual(["first", "second"]);
+  await click(links()[0]!);
+  const session = container.querySelector(".ssh-connection-workspace")!;
+  const terminal = session.querySelector("[data-testid='ssh-pty']");
+  expect(terminal).not.toBeNull();
+  await click(button("文件 · SFTP", session));
+  await click(button("主机概况", session));
+  await render(<SshModule active={false} />);
+  await render(<SshModule />);
+  await click(links()[1]!);
+  expect(session.getAttribute("data-view")).toBe("files");
+  expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("second");
+  expect(session.querySelector("[data-testid='ssh-pty']")).toBe(terminal);
+  expect(fixtures.call.mock.calls.filter(([name]) => name === "ssh.connect" || name === "ssh.shells.open")).toEqual([]);
+  fixtures.data.set("ssh.hosts.list", [{ ...hosts[0], user: "changed" }]);
+  await render(<SshModule />);
+  expect(links()).toHaveLength(0);
+  expect(container.textContent).toContain("已连接的目标与当前配置不同");
+  expect(terminal?.isConnected).toBe(false);
+});
+
+test("U10 跳板首次核对显示当前跳，忽略其他尝试或已改地址的提示", async () => {
+  const target = hosts[0]!;
+  const server = hosts[1]!;
+  fixtures.data.set("ssh.hosts.list", [target, server]);
+  const prompt = { target, server, attemptId: "a1", promptId: "p1", hop: 0, keyType: "ed25519", fingerprint: "SHA256:fixture", recorded: [] };
+  const status = { state: "waiting", hostId: target.id, attemptId: "a1", prompt, route: [{ ...server, stage: "trust", timeline: [] }] };
+  fixtures.data.set("ssh.connections.status", [status]);
+  await render(<SshModule />);
+  const dialog = () => container.querySelector("[data-testid='hostkey-dialog']");
+  expect(dialog()?.textContent).toContain("b.test:22");
+  expect(dialog()?.textContent).toContain("SHA256:fixture");
+  fixtures.data.set("ssh.connections.status", [{ ...status, attemptId: "a2" }]);
+  await render(<SshModule />);
+  expect(dialog()).toBeNull();
+  fixtures.data.set("ssh.connections.status", [status]);
+  fixtures.data.set("ssh.hosts.list", [{ ...target, host: "changed.test" }, server]);
+  await render(<SshModule />);
+  expect(dialog()).toBeNull();
+  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.hostKey.decide")).toBe(false);
+});
+
 test("SSH 分栏关闭和主动断开核对运行中的终端，取消时保留原连接", async () => {
   const shell = { id: "shell", name: "终端", state: "running", hostId: "a" };
   fixtures.data.set("ssh.hosts.list", hosts);

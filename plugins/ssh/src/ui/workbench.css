@@ -54,6 +54,25 @@
     font-size: var(--fs-body);
   }
 
+  .ssh-connected {
+    display: grid;
+    gap: var(--space-1);
+    max-block-size: 32%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--space-2) var(--space-2);
+  }
+
+  .ssh-connected > button {
+    min-inline-size: 0;
+  }
+
+  .ssh-connected > button[aria-current="true"] {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 var(--accent);
+  }
+
   .ssh-host-search {
     display: grid;
     inline-size: auto;
@@ -232,6 +251,11 @@
     inset-inline-end: 16px;
   }
 
+  .ssh-host-overview {
+    container: ssh-overview / inline-size;
+    min-inline-size: 0;
+  }
+
   .ssh-host-overview > .hu-page-head {
     border-block-end: 0;
     padding: var(--space-5) var(--page-gutter) var(--space-3);
@@ -307,10 +331,33 @@
 
   .ssh-host-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
-    gap: 16px;
+    gap: 12px;
     padding: var(--space-3) var(--page-gutter) var(--space-6);
+  }
+
+  @container ssh-overview (inline-size <= 600px) {
+    .ssh-host-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .ssh-host-card,
+  .ssh-progress-card,
+  .ssh-session-target,
+  .ssh-session-identity,
+  .ssh-session-route {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ssh-host-details dd,
+  .ssh-route-chain code,
+  .ssh-session-target,
+  .ssh-session-identity code {
+    user-select: text;
+    white-space: normal;
   }
 
   .ssh-host-wide {
@@ -429,6 +476,7 @@
   }
 
   .ssh-connection-workspace {
+    container: ssh-session / inline-size;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -484,6 +532,29 @@
     color: var(--accent-text);
   }
 
+  .ssh-session-views {
+    display: flex;
+    padding: var(--space-2) var(--space-3);
+    overflow-x: auto;
+    flex: none;
+  }
+
+  .ssh-session-views > .hu-segmented {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .ssh-panel-dock,
+  .ssh-panel-surface,
+  .ssh-panel-slot {
+    display: contents;
+  }
+
+  .ssh-session-body[hidden],
+  .ssh-terminal-grid[hidden] {
+    display: none;
+  }
+
   .ssh-session-body {
     flex: 1;
     min-block-size: 0;
@@ -494,7 +565,8 @@
   }
 
   .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
-    grid-template-columns: minmax(0, 1fr) min(var(--ssh-panel-width), 61%);
+    grid-template-columns: minmax(0, 1fr) clamp(290px, var(--ssh-panel-width), 61%);
+    gap: 16px;
   }
 
   .ssh-terminal-grid {
@@ -598,7 +670,7 @@
   }
   @media (any-pointer: coarse) {
     .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
-      column-gap: var(--pane-separator-size);
+      column-gap: max(16px, var(--pane-separator-size));
     }
 
     .ssh-connection-workspace[data-panel="true"] .ssh-terminal-grid {
@@ -613,6 +685,23 @@
       inline-size: var(--pane-separator-size);
     }
   }
+  @container ssh-session (inline-size <= 720px) {
+    .ssh-connection-workspace[data-panel="true"] .ssh-session-body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(2, minmax(17rem, 1fr));
+      overflow: auto;
+    }
+
+    .ssh-session-panel > .ssh-workspace-file-resizer {
+      display: none;
+    }
+
+    .ssh-session-panel:not([hidden]) {
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--line);
+    }
+  }
+
   .ssh-panel-heading,
   .ssh-panel-footer {
     display: flex;
@@ -660,10 +749,12 @@
     overflow: hidden;
   }
 
-  @container ssh-module (inline-size < 820px) {
+  @container ssh-session (inline-size < 820px) {
     .ssh-session-bar {
       display: flex;
       flex-wrap: wrap;
+      max-block-size: 36%;
+      overflow-y: auto;
     }
   }
 
@@ -837,6 +928,13 @@
     display: grid;
     gap: 1px;
     min-inline-size: 0;
+  }
+
+  .ssh-transfer-route {
+    overflow-wrap: anywhere;
+    user-select: text;
+    color: var(--muted);
+    font-size: var(--fs-meta);
   }
 
   .ssh-transfer-name {
