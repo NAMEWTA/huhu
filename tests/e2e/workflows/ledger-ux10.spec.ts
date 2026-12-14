@@ -93,7 +93,7 @@ test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => 
       const income = web.getByRole("button", { name: "查看收入明细", exact: true });
       await income.press("Enter");
       const drill = web.getByRole("dialog", { name: "收入明细", exact: true });
-      await expect(drill.getByRole("row").filter({ hasText: "项目入账" })).toContainText("TWD 25.00");
+      await expect(drill.getByRole("row").filter({ hasText: "项目入账" })).toContainText("TWD +25.00");
       await drill.getByRole("button", { name: "关闭", exact: true }).press("Enter");
       await expect(drill).toBeHidden();
       await expect(income).toBeFocused();

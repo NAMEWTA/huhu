@@ -1,4 +1,4 @@
-import { ledgerBusinessDate, ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
+import { type LedgerRecord, ledgerBusinessDate, ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
 import { type DialogPresentation, Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -9,7 +9,45 @@ import { bookVersion, downloadFile, fieldValue, fileBase64, LedgerField, useLedg
 export const recordKinds = { expense: "支出", income: "收入", transfer: "转账" };
 type RecordKind = keyof typeof recordKinds;
 
-export function RecordEditor({ book, view, row, onClose }: { book: Book; view: AccountsView; row?: RecordView; onClose(): void }) {
+type AmountName = "amount" | "toAmount";
+
+function AmountField({ name, currency, value, invalid, clear }: {
+  name: AmountName;
+  currency: string | undefined;
+  value: string;
+  invalid: boolean;
+  clear(): void;
+}) {
+  const id = useId();
+  const incoming = name === "toAmount";
+  return (
+    <div className="hu-field">
+      <label className="hu-field-label" htmlFor={id}>{incoming ? "转入实际金额" : "金额"}</label>
+      <div className="ledger-amount-input">
+        <input
+          id={id}
+          name={name}
+          required={!incoming}
+          inputMode="decimal"
+          defaultValue={value}
+          placeholder={currency ? ledgerMinorToDecimal("0", currency) : "先选转入账户"}
+          aria-describedby={currency ? id + "-currency" : undefined}
+          aria-invalid={invalid}
+          onChange={clear}
+        />
+        {currency && <span id={id + "-currency"}>{currency}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function RecordEditor({ book, view, row, onClose, onSaved }: {
+  book: Book;
+  view: AccountsView;
+  row?: RecordView;
+  onClose(): void;
+  onSaved(id: string, businessDate: string): void;
+}) {
   const [open, setOpen] = useState(true);
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
@@ -20,11 +58,29 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
   const [category, setCategory] = useState(previous?.categoryId ?? "");
   const lastIntent = useRef<{ body: string; key: string }>(null);
   const source = previous?.type === "transfer" ? previous.fromAccountId : previous?.accountId;
+  const oldTo = previous?.type === "transfer" ? previous.toAccountId : undefined;
+  const [sourceId, setSourceId] = useState(source ?? view.accounts.find(({ status }) => status === "active")?.id ?? "");
+  const [targetId, setTargetId] = useState(oldTo ?? "");
+  const [invalid, setInvalid] = useState<AmountName>();
+  const sourceCurrency = view.accounts.find(({ id }) => id === sourceId)?.currency;
+  const targetCurrency = view.accounts.find(({ id }) => id === targetId)?.currency;
+  const submitting = useRef(false);
+  function clearAmountError() {
+    if (invalid) {
+      setInvalid(undefined);
+      action.clearError();
+    }
+  }
   const currentAmount = previous ? (previous.type === "transfer" ? ledgerMinorToDecimal(previous.fromAmountMinor, previous.fromCurrency) : ledgerMinorToDecimal(previous.amountMinor, previous.currency)) : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    if (submitting.current) return;
+    submitting.current = true;
+    const element = event.currentTarget;
+    const form = new FormData(element);
+    let checking: AmountName | undefined;
+    setInvalid(undefined);
     try {
       const metadata = {
         payee: fieldValue(form, "payee") || null,
@@ -45,15 +101,19 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
         if (!settings.zone) return;
         const local = ledgerSourceTime(day + "T12:00", settings.zone, settings.zone);
         if (local.state !== "ready") throw new Error("该业务日需要明确有效的日期");
+        checking = "amount";
         const from = ledgerDecimalToMinor(fieldValue(form, "amount"), account.currency);
         if (BigInt(from) <= 0n) throw new Error("请输入该账户币种可精确表示的正数");
+        checking = undefined;
         const fields = { ...metadata, occurredAt: previous && ledgerBusinessDate(previous.occurredAt, settings.zone) === day ? previous.occurredAt : local.occurredAt };
         if (type === "transfer") {
           const to = view.accounts.find((entry) => entry.id === fieldValue(form, "to"));
           if (!to || to.id === account.id) throw new Error("请选择不同的转出和转入账户");
+          checking = "toAmount";
           const raw = fieldValue(form, "toAmount");
           const amount = raw ? ledgerDecimalToMinor(raw, to.currency) : to.currency === account.currency ? from : "0";
           if (BigInt(amount) <= 0n || (to.currency === account.currency && amount !== from)) throw new Error("同币种转账金额须相同，跨币种须填写实际转入金额");
+          checking = undefined;
           record = { ...fields, type, fromAccountId: account.id, fromCurrency: account.currency, fromAmountMinor: from, toAccountId: to.id, toCurrency: to.currency, toAmountMinor: amount };
         } else record = { ...fields, type, accountId: account.id, currency: account.currency, amountMinor: from };
       }
@@ -62,22 +122,31 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
       if (lastIntent.current?.body !== body) lastIntent.current = { body, key: createRequestId() };
       const intent = lastIntent.current.key;
       const result = previous
-        ? await action.run("ledger.records.update", { ...payload, recordId: previous.id, recordRevision: previous.revision }, true, intent)
-        : await action.run("ledger.records.create", { ...payload, intentKey: intent }, true, intent);
-      if (result) setOpen(false);
+        ? await action.run<LedgerRecord>("ledger.records.update", { ...payload, recordId: previous.id, recordRevision: previous.revision }, true, intent)
+        : await action.run<LedgerRecord>("ledger.records.create", { ...payload, intentKey: intent }, true, intent);
+      if (result) {
+        setOpen(false);
+        onSaved(result.id, date);
+      }
     } catch (error) {
+      if (checking) {
+        setInvalid(checking);
+        element.querySelector<HTMLInputElement>(`input[name="${checking}"]`)?.focus();
+      }
       action.setError(error instanceof Error ? error.message : "请输入有效的金额和日期");
+    } finally {
+      submitting.current = false;
     }
   }
 
   const offered = (stored?: string) => view.accounts.filter(({ id, status }) => status === "active" || id === stored);
-  const oldTo = previous?.type === "transfer" ? previous.toAccountId : undefined;
   return (
     <FormDialog
       open={open}
       onClosed={onClose}
       busy={action.working}
       title={row ? "编辑流水" : "记一笔"}
+      titleActions={<span className="ledger-form-book">{book.name} · {book.defaultCurrency}</span>}
       compact
       testId="ledger-record-form"
       error={action.error}
@@ -103,7 +172,10 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
           ) : (
             <>
               <LedgerField label="交易类型">
-                <Select name="type" value={type} onChange={(event) => setType(event.currentTarget.value as RecordKind)}>
+                <Select name="type" value={type} onChange={(event) => {
+                  clearAmountError();
+                  setType(event.currentTarget.value as RecordKind);
+                }}>
                   {Object.entries(recordKinds).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
@@ -111,13 +183,15 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
                   ))}
                 </Select>
               </LedgerField>
-              <LedgerField label="金额">
-                <input name="amount" inputMode="decimal" required defaultValue={currentAmount} />
-              </LedgerField>
+              <AmountField name="amount" currency={sourceCurrency} value={currentAmount} invalid={invalid === "amount"} clear={clearAmountError} />
               {type === "transfer" && (
-                <LedgerField label="转入实际金额">
-                  <input name="toAmount" inputMode="decimal" defaultValue={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""} />
-                </LedgerField>
+                <AmountField
+                  name="toAmount"
+                  currency={targetCurrency}
+                  value={previous?.type === "transfer" ? ledgerMinorToDecimal(previous.toAmountMinor, previous.toCurrency) : ""}
+                  invalid={invalid === "toAmount"}
+                  clear={clearAmountError}
+                />
               )}
             </>
           )}
@@ -145,7 +219,10 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
           {!row?.offset && (
             <>
               <LedgerField label={type === "transfer" ? "转出账户" : "资金账户"}>
-                <Select name="account" required defaultValue={source}>
+                <Select name="account" required value={sourceId} onChange={(event) => {
+                  clearAmountError();
+                  setSourceId(event.currentTarget.value);
+                }}>
                   {offered(source).map(({ id, name, currency }) => (
                     <option key={id} value={id}>
                       {name} · {currency}
@@ -155,7 +232,10 @@ export function RecordEditor({ book, view, row, onClose }: { book: Book; view: A
               </LedgerField>
               {type === "transfer" && (
                 <LedgerField label="转入账户">
-                  <Select name="to" required defaultValue={oldTo ?? ""}>
+                  <Select name="to" required value={targetId} onChange={(event) => {
+                    clearAmountError();
+                    setTargetId(event.currentTarget.value);
+                  }}>
                     <option value="" disabled>
                       选择转入账户
                     </option>

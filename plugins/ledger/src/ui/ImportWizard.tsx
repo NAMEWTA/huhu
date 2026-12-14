@@ -438,6 +438,7 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
       compact
       wide={!choosingSource && !result}
       title="导入账单"
+      description={"目标账本「" + view.book.name + "」 · " + view.book.defaultCurrency}
       initialFocusRef={chooseFileButton}
       busy={busy}
       error={action.error}

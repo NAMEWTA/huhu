@@ -1,14 +1,14 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { DialogPresence, Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
-import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useContext, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { Book } from "../shared/books.js";
 import type { RecordFilters, RecordsPage } from "../shared/entries.js";
 import { calendarMonth, HolidayData, ReportQuery, type ReportView } from "../shared/reports.js";
 import { PeriodReview } from "./FinancialNotes.js";
-import { LedgerLayout } from "./LedgerLayout.js";
-import { LedgerMoneySummary, ledgerDatePresets } from "./presentation.js";
+import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
+import { LedgerMoneySummary, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { LedgerChart, ReportTable } from "./LedgerChart.js";
 import { BalanceCharts, CategoryTrend, DistributionChart, HealthChart, MonthlyTrend, categoryFilter } from "./ReportCharts.js";
 import { cartesianOption } from "./report-chart-options.js";
@@ -88,7 +88,7 @@ function RecordDrill({ book, controller }: { book: Book; controller: Ref<(drill:
                 <tr key={record.id} data-row-key={record.id}>
                   <td>{businessDate}</td>
                   <th scope="row">{title}</th>
-                  <td>{record.type === "transfer" ? `${displayMoney(record.fromAmountMinor, record.fromCurrency)} → ${displayMoney(record.toAmountMinor, record.toCurrency)}` : displayMoney(record.amountMinor, record.currency)}</td>
+                  <td className="ledger-amount"><RecordAmount record={record} /></td>
                 </tr>
               ))}
             </tbody>
@@ -120,13 +120,15 @@ export function useRecordDrill(book: Book) {
 export function LedgerReports({ book, readOnly, openResource }: { book: Book; readOnly: boolean; openResource(path: string): void }) {
   const { today, zone, settings, scope, setScope } = useScope(book);
   const [selectedDates, setDates] = useState<{ from: string; to: string } | null>();
-  const dates = selectedDates ?? { from: today.slice(0, 7) + "-01", to: today };
+  const navigation = useContext(LedgerNavigationContext);
+  const dates = selectedDates ?? (today ? ledgerMonthRange(today, selectedDates === null ? undefined : navigation?.month) : { from: "", to: "" });
   const { showDrill, drillDialog } = useRecordDrill(book);
   const [review, setReview] = useState(false);
   const input = { bookId: book.id, ...dates, ...scope, chartDetail: true };
   const valid = Boolean(zone) && ReportQuery.safeParse(input).success;
   const result = useCapability<ReportView>("ledger.reports.query", input, { enabled: valid });
   const row = result.data?.series[0];
+  const summary = useRetainedValue(row);
   const currencies = result.data?.currencies ?? [scope.currency];
   const filters: RecordFilters = { ...dates, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
   const open = (title: string, extra: RecordFilters = {}) => showDrill({ title, filters: { ...filters, ...extra } });
@@ -157,9 +159,23 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       {!valid ? <Banner tone="danger">请选择顺序正确且不超过 366 天的期间。</Banner> : null}
       {valid && result.isPending ? <Banner tone="blue">正在计算报表…</Banner> : null}
       {result.error ? <Banner tone="danger">{result.error.message}</Banner> : null}
+      {summary && (
+        <div hidden={!row || !valid || result.isError}>
+          <LedgerMoneySummary
+            label="期间"
+            currency={summary.currency}
+            incomeMinor={summary.incomeMinor}
+            expenseMinor={summary.expenseMinor}
+            netMinor={(BigInt(summary.incomeMinor) - BigInt(summary.expenseMinor)).toString()}
+            onOpen={(key) => {
+              if (key === "net") open("期间收支明细", { types: ["income", "expense"] });
+              else if (key !== "assets") open(key === "income" ? "收入明细" : "支出明细", { types: [key] });
+            }}
+          />
+        </div>
+      )}
       {row ? (
         <>
-          <LedgerMoneySummary label="期间" {...row} netMinor={(BigInt(row.incomeMinor) - BigInt(row.expenseMinor)).toString()} />
           {row.count ? (
             <>
               <div className="hu-toolbar">
@@ -308,9 +324,10 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
 
 export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boolean }) {
   const { today, zone, settings, scope, setScope } = useScope(book);
-  const [selectedMonth, setMonth] = useState<string>();
+  const navigation = useContext(LedgerNavigationContext);
+  const [selectedMonth, setMonth] = useState<string>(navigation?.month ?? "");
   const [pickedDate, setSelectedDate] = useState<string>();
-  const month = selectedMonth ?? (today ? today.slice(0, 7) : "1970-01");
+  const month = selectedMonth || (today ? today.slice(0, 7) : "1970-01");
   const selectedDate = pickedDate ?? today;
   const { showDrill, drillDialog } = useRecordDrill(book);
   const [feedback, setFeedback] = useState("");
@@ -334,7 +351,9 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
   function step(delta: number) {
     const next = new Date(first);
     next.setUTCMonth(next.getUTCMonth() + delta);
-    setMonth(next.toISOString().slice(0, 7));
+    const selected = next.toISOString().slice(0, 7);
+    setMonth(selected);
+    navigation?.selectMonth(selected);
     setFeedback("");
   }
   async function importHolidays(file: File) {
@@ -358,6 +377,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
             data-control-hit-box=""
             onClick={() => {
               setMonth(today.slice(0, 7));
+              navigation?.selectMonth(undefined);
               setSelectedDate(today);
               setFeedback("");
             }}
@@ -447,7 +467,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
                   <div key={record.id}>
                     <dt>{title}</dt>
                     <dd className="ledger-amount">
-                      {record.type === "transfer" ? `${displayMoney(record.fromAmountMinor, record.fromCurrency)} → ${displayMoney(record.toAmountMinor, record.toCurrency)}` : displayMoney(record.amountMinor, record.currency)}
+                      <RecordAmount record={record} />
                     </dd>
                   </div>
                 ))}

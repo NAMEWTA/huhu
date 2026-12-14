@@ -2,11 +2,11 @@ import { LedgerAccount, ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu
 import { DialogPresence, Banner, Button, CalendarDateField, DataTable, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Plus } from "lucide-react";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useContext, useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView, BasePreview, DictionaryItem } from "../shared/entries.js";
 import { displayGroupedMoney } from "../shared/money.js";
-import { LedgerLayout } from "./LedgerLayout.js";
+import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { bookVersion, currencies, displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
 
 type AccountRow = AccountsView["accounts"][number];
@@ -27,6 +27,7 @@ const dictionaryKinds: Record<DictionaryItem["kind"], string> = {
 type Editor = { kind: "account"; book: Book; row?: AccountRow } | { kind: "balance"; book: Book; row: AccountRow } | { kind: "dictionary"; book: Book; row?: DictionaryItem };
 
 export function AccountsSection({ book, readOnly }: { book: Book; readOnly: boolean }) {
+  const navigation = useContext(LedgerNavigationContext);
   const query = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
   const action = useLedgerAction();
   const [editor, setEditor] = useState<Editor>();
@@ -108,7 +109,15 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
         rowKey={(row) => row.id}
         empty={<p>还没有资金账户。</p>}
         columns={[
-          { id: "name", header: "账户", cell: (row) => row.name },
+          {
+            id: "name",
+            header: "账户",
+            cell: (row) => (
+              <Button variant="ghost" controlSize="compact" title="查看账户流水" onClick={() => navigation?.showRecords({ accountIds: [row.id] })}>
+                {row.name}
+              </Button>
+            ),
+          },
           { id: "type", header: "类型", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.accountTypeId)?.name ?? accountTypes[row.type] },
           { id: "bank", header: "银行", cell: (row) => view.dictionary.find(({ id }) => id === row.labels.bankId)?.name ?? "—" },
           { id: "balance", header: "余额", compact: true, format: "amount", cell: (row) => displayGroupedMoney(row.balanceMinor, row.currency) },

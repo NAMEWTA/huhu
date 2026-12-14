@@ -34,7 +34,9 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
             ) : null
           }
         >
-          <p>{book ? "选择 CSV 或微信账单，核对后导入当前账本。" : "创建账本后即可导入账单。"}</p>
+          <p>{book ? "核对账单后导入「" + book.name + "」 · " + book.defaultCurrency : "创建账本后即可导入账单。"}</p>
+          {book && !readyToImport && <p className="muted">{readOnly ? "当前资料库只读。" : "请先恢复已归档的账本。"}</p>}
+          {accounts.error && <p role="alert">{accounts.error.message}</p>
         </Card>
         <Card
           title="备份与恢复"
@@ -49,7 +51,8 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
             </div>
           }
         >
-          <p>选择要备份的模块，或从快照预览并恢复到新账本。</p>
+          {book && <p>当前快照来自「{book.name}」 · {book.defaultCurrency}</p>}
+          <p className="muted">检查备份只生成预览。确认后会创建新账本并切换到该账本。</p>
         </Card>
       </div>
       <DialogPresence>{(presentation) => dialog === "import" && accounts.data && <ImportWizard presentation={presentation} view={accounts.data} onClose={close} />}</DialogPresence>
@@ -58,6 +61,7 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
         {(presentation) =>
           dialog === "restore" && (
             <RestoreDialog
+              current={book}
               presentation={presentation}
               close={close}
               restored={(book) => {
@@ -113,6 +117,8 @@ function ExportDialog({ presentation, book, close }: { book: Book; close(): void
     <Dialog
       {...(presentation ?? { open: true })}
       title="导出账本包"
+      description={"导出「" + book.name + "」 · " + book.defaultCurrency}
+      busy={action.working}
       error={action.error}
       onClose={() => {
         if (!action.working) close();
@@ -134,7 +140,7 @@ function ExportDialog({ presentation, book, close }: { book: Book; close(): void
   );
 }
 
-function RestoreDialog({ presentation, close, restored }: { close(): void; restored(book: Book): void } & { presentation?: DialogPresentation }) {
+function RestoreDialog({ presentation, current, close, restored }: { current: Book | undefined; close(): void; restored(book: Book): void } & { presentation?: DialogPresentation }) {
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
   const [file, setFile] = useState<File>();
@@ -148,6 +154,7 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
   const formId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const inspectPending = useRef(false);
+  const confirming = useRef(false);
   const zoneValue = zone ?? settings.zone ?? "";
   const issues = preview?.issues.filter(({ module }) => modules.includes(module)) ?? [];
   const canConfirm = name.trim() && modules.length > 0 && missingBackupModules(modules).length === 0 && issues.every(({ id }) => Boolean(decisions[id]));
@@ -195,10 +202,15 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
       await inspect();
       return;
     }
-    if (!canConfirm) return;
-    const input = { previewId: preview.previewId, name, modules, decisions: Object.fromEntries(issues.map(({ id }) => [id, decisions[id]])) };
-    const book = await action.run<Book>("ledger.backups.confirm", input);
-    if (book) restored(book);
+    if (!canConfirm || confirming.current) return;
+    confirming.current = true;
+    try {
+      const input = { previewId: preview.previewId, name: name.trim(), modules, decisions: Object.fromEntries(issues.map(({ id }) => [id, decisions[id]])) };
+      const book = await action.run<Book>("ledger.backups.confirm", input);
+      if (book) restored(book);
+    } finally {
+      confirming.current = false;
+    }
   }
 
   async function cancel() {
@@ -219,6 +231,8 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
       {...(presentation ?? { open: true })}
       wide
       title="恢复账本包"
+      description={current ? "当前账本「" + current.name + "」将保留。恢复只会创建新账本。" : "确认恢复后创建新账本。"}
+      busy={busy}
       initialFocusRef={heading}
       error={action.error}
       onClose={() => void cancel()}
@@ -282,6 +296,7 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
                 更换文件
               </Button>
             </div>
+            {preview.sourceBooks.length === 1 && <p>原账本「{preview.sourceBooks[0]?.name}」</p>}
             {preview.sourceBooks.length > 1 && (
               <LedgerField label="原账本">
                 <Select value={preview.sourceBookId} disabled={busy} onChange={(event) => void inspect(event.currentTarget.value)}>
@@ -296,6 +311,7 @@ function RestoreDialog({ presentation, close, restored }: { close(): void; resto
             <LedgerField label="恢复到新账本">
               <input value={name} onChange={(event) => setName(event.currentTarget.value)} required maxLength={100} disabled={busy} />
             </LedgerField>
+            <p role="status" className="ledger-restore-target">{name.trim() ? "确认后切换到新账本「" + name.trim() + "」" : "请填写新账本名称"}</p>
             <ModuleFields available={preview.modules} selected={modules} onChange={setModules} disabled={busy} />
             <Dependencies modules={modules} />
             <p>
