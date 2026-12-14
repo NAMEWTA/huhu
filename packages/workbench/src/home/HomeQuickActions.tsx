@@ -1,10 +1,9 @@
-import { Button, useCrossfadePaneActive, useNarrowNavigation } from "@huhu/ui";
-import { BookOpen, FilePlus, ListPlus, Plus, SquarePen } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { FloatingActionMenu, useCrossfadePaneActive, useNarrowNavigation } from "@huhu/ui";
+import { BookOpen, FilePlus, ListPlus, SquarePen } from "lucide-react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { UiState } from "../state/ui-store.js";
 import { useQuickActions, type QuickAction } from "../shell/QuickCapture.js";
-import { useQuickMotion } from "./quick-motion.js";
 
 const icons = { "inbox.capture": SquarePen, "tasks.new": ListPlus, "notes.new": FilePlus, "ledger.record": BookOpen };
 
@@ -66,10 +65,6 @@ function Dock({ narrow, actions, restore, invoke }: { narrow: boolean; restore: 
   const anchor = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const selection = useRef(0);
   const focused = useRef<HTMLElement | null>(null);
 
   // The shell slot and the home pane share a React root. Move the same subtree, including
@@ -99,37 +94,6 @@ function Dock({ narrow, actions, restore, invoke }: { narrow: boolean; restore: 
     }
   }, [narrow, restore]);
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    const panel = menu.current!;
-    panel.querySelectorAll("button")[selection.current]?.focus();
-    const dismiss = (event: Event) => {
-      if (root.current?.contains(event.target as Node)) return;
-      if (event.type === "pointerdown" && panel.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
-      focused.current = null;
-      setOpen(false);
-    };
-    const blur = () => {
-      setOpen(false);
-      trigger.current?.focus({ preventScroll: true });
-    };
-    document.addEventListener("pointerdown", dismiss, true);
-    document.addEventListener("focusin", dismiss, true);
-    window.addEventListener("blur", blur);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss, true);
-      document.removeEventListener("focusin", dismiss, true);
-      window.removeEventListener("blur", blur);
-    };
-  }, [open]);
-
-  useQuickMotion(trigger, menu, open);
-
-  function close() {
-    setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
-  }
-
   return (
     <div ref={anchor}>
       <div
@@ -141,73 +105,8 @@ function Dock({ narrow, actions, restore, invoke }: { narrow: boolean; restore: 
         onBlurCapture={(event) => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) focused.current = null;
         }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-          const key = event.key;
-          if (open && (key === "Escape" || key === "Tab")) {
-            if (key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-            }
-            close();
-            return;
-          }
-          if (!["ArrowUp", "ArrowDown", "Home", "End"].includes(key)) return;
-          event.preventDefault();
-          event.stopPropagation();
-          const items = Array.from(menu.current!.querySelectorAll("button"));
-          const current = items.indexOf(document.activeElement as HTMLButtonElement);
-          const last = key === "ArrowUp" || key === "End";
-          if (!open || current === -1 || key === "Home" || key === "End") selection.current = last ? items.length - 1 : 0;
-          else selection.current = (current + (last ? -1 : 1) + items.length) % items.length;
-          if (!open) setOpen(true);
-          else items[selection.current]?.focus();
-        }}
       >
-        <Button
-          ref={trigger}
-          variant="primary"
-          data-testid="home-quick"
-          aria-label="快捷操作"
-          aria-haspopup="menu"
-          aria-controls={id}
-          aria-expanded={open}
-          onClick={() => {
-            selection.current = 0;
-            if (open) close();
-            else setOpen(true);
-          }}
-        >
-          <Plus size={21} aria-hidden />
-        </Button>
-        <div id={id} role="menu" ref={menu} aria-label="快捷操作" inert={!open} aria-hidden={!open}>
-          {actions.map((action) => {
-            const Icon = icons[action.id];
-            return (
-              <Button
-                key={action.id}
-                role="menuitem"
-                tabIndex={-1}
-                variant="ghost"
-                data-quick-action={action.id}
-                onPointerMove={(event) => {
-                  if (open && event.pointerType === "mouse" && !event.buttons) event.currentTarget.focus({ preventScroll: true });
-                }}
-                onClick={() => {
-                  if (!open || !trigger.current) return;
-                  close();
-                  invoke(action, trigger.current);
-                }}
-              >
-                <span aria-hidden className="shell-home-quick-shape" />
-                <span className="shell-home-quick-label">
-                  <Icon size={16} aria-hidden />
-                  {action.label}
-                </span>
-              </Button>
-            );
-          })}
-        </div>
+        <FloatingActionMenu label="快捷操作" triggerRef={trigger} data-testid="home-quick" items={actions.map((action) => ({ id: action.id, label: action.label, icon: icons[action.id], run: (button) => invoke(action, button) }))} />
       </div>
     </div>
   );

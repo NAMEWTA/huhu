@@ -1,8 +1,7 @@
 import { homeWidgetType, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, Select, controlMotion, useMotionPolicy } from "@huhu/ui";
+import { Button, Dialog, Select, controlMotion, useEdgeLight, useMotionPolicy } from "@huhu/ui";
 import { RotateCw } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { useCardLight } from "./useCardLight.js";
 
 type Instance = DashboardBoard["instances"][number];
 
@@ -44,7 +43,7 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
   };
   const action = !available ? "当前不可用" : !canAdd ? "已添加" : existing.length ? "再添加一个" : "添加";
   return (
-    <article className="hu-dashboard-catalog-card" aria-labelledby={titleId} data-flipped={flipped || undefined} data-reduced={reduced || undefined}>
+    <article className="hu-dashboard-catalog-card" data-edge-light="" aria-labelledby={titleId} data-flipped={flipped || undefined} data-reduced={reduced || undefined}>
       <label className="hu-dashboard-flip" htmlFor={triggerId} onClick={preserveSelection}>
         <span className={`hu-dashboard-flip-inner ${controlMotion.transform}`}>
           {/* The label forwards pointer activation to the same button used by the keyboard. */}
@@ -100,7 +99,7 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
 
 export function DashboardCatalog({ open, definitions, instances, allowed, unavailableReason, sourceName, onAdd, onRestore, onClose }: DashboardCatalogProps) {
   const grid = useRef<HTMLDivElement>(null);
-  useCardLight(grid, ".hu-dashboard-catalog-card", open);
+  useEdgeLight(grid, open);
   const [search, setSearch] = useState("");
   const [source, setSource] = useState("all");
   useLayoutEffect(() => {

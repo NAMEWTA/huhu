@@ -1,9 +1,11 @@
-import { useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { useLayoutEffect, type RefObject } from "react";
+import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
+import { useMotionPolicy } from "./motion.js";
 
 const radius = 96;
 
-export function useCardLight(container: RefObject<HTMLElement | null>, selector: string, enabled: boolean) {
+/** Mark positioned cards with data-edge-light so they share one pointer and one frame. */
+export function useEdgeLight(container: RefObject<HTMLElement | null>, enabled: boolean) {
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
   useLayoutEffect(() => {
@@ -28,7 +30,7 @@ export function useCardLight(container: RefObject<HTMLElement | null>, selector:
       frame = requestAnimationFrame(() => {
         frame = 0;
         // Read all bounds before writing. The same viewport point lights both sides of a gap.
-        const bounds = Array.from(grid!.querySelectorAll<HTMLElement>(selector), (tile) => ({ tile, rect: tile.getBoundingClientRect() }));
+        const bounds = Array.from(grid!.querySelectorAll<HTMLElement>("[data-edge-light]"), (tile) => ({ tile, rect: tile.getBoundingClientRect() }));
         const next = new Set<HTMLElement>();
         for (const { tile, rect } of bounds) {
           if (!rect.width || !rect.height || x < rect.left - radius || x > rect.right + radius || y < rect.top - radius || y > rect.bottom + radius) continue;
@@ -55,5 +57,5 @@ export function useCardLight(container: RefObject<HTMLElement | null>, selector:
       controller.abort();
       clear();
     };
-  }, [active, enabled, reduced, container, selector]);
+  }, [active, enabled, reduced, container]);
 }

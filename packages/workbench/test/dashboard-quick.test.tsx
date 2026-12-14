@@ -109,6 +109,45 @@ test("仅列出已注册命令，按实际授权删项，失去最后一个动�
   expect(trigger()).toBeNull();
 });
 
+test("菜单关闭后隐藏并阻止调用，方向键循环，外部焦点保留在目标上", async () => {
+  await render();
+  const button = trigger();
+  const panel = host.querySelector('[role="menu"]')!;
+  expect(button.getAttribute("aria-controls")).toBe(panel.id);
+  expect(button.getAttribute("aria-haspopup")).toBe("menu");
+  const expectClosed = () => {
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.hasAttribute("inert")).toBe(true);
+    expect(panel.getAttribute("aria-hidden")).toBe("true");
+  };
+  expectClosed();
+  button.focus();
+  await key("ArrowDown");
+  expect(panel.hasAttribute("inert")).toBe(false);
+  expect(panel.getAttribute("aria-hidden")).toBe("false");
+  expect(document.activeElement).toBe(items()[0]);
+  await key("ArrowUp");
+  expect(document.activeElement).toBe(items().at(-1));
+  await key("ArrowDown");
+  expect(document.activeElement).toBe(items()[0]);
+  await key("Escape");
+  expectClosed();
+  expect(document.activeElement).toBe(button);
+  await act(() => items()[1]!.click());
+  expect(create).not.toHaveBeenCalled();
+
+  await act(() => button.click());
+  const outside = document.createElement("button");
+  document.body.append(outside);
+  try {
+    await act(() => outside.focus());
+    expectClosed();
+    expect(document.activeElement).toBe(outside);
+  } finally {
+    outside.remove();
+  }
+});
+
 test("移动同一组控件保留选项，失焦和离场清空菜单，重新挂载只调用一次", async () => {
   await render();
   const original = trigger();
