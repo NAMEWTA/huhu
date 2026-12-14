@@ -102,8 +102,10 @@ export function bindKnowledgeResources(capability: string, input: unknown, write
   const governedSync = /^(?:sync|conflicts)\./.test(capability);
   const whole = capability.startsWith("git.") || governedSync || /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(capability);
   const ref = KnowledgeRef.safeParse(data.ref).data;
-  const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read" && (ref ? decodeKnowledgeRef(ref).kind === "evidence" : object(data.ref)?.kind === "evidence"));
-  const contextPurpose = capability === "knowledge.context.get" && KnowledgePurpose.safeParse(data.purpose).data;
+  const supplement = capability === "knowledge.search" || capability === "knowledge.read" ? object(data.supplement) : undefined;
+  const kind = ref ? decodeKnowledgeRef(ref).kind : object(data.ref)?.kind;
+  const evidenceRead = capability === "knowledge.sessions.read" || (capability === "knowledge.read" && (kind === "evidence" || (supplement && kind === "source")));
+  const contextPurpose = KnowledgePurpose.safeParse(capability === "knowledge.context.get" ? data.purpose : supplement?.purpose).data;
   const purpose = capability === "vault.exportPackage" ? "export" : history || evidenceRead ? "evidence" : contextPurpose || "recall";
   return {
     paths,

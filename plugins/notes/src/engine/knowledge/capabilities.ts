@@ -20,14 +20,14 @@ const definitions = {
     ...contracts["knowledge.search"],
     name: "knowledge.search",
     title: "检索知识",
-    description: "auto 联查有效 Wiki 和记忆，缺口不自动改查原文。仅按明确请求用 raw。wiki 或 memory 可用 * 列举，待审仅限桌面 memory 加 reviewOnly=true。自动补充一次最多 5 页，按返回的引用读小节和证据。",
+    description: "auto 联查有效 Wiki 和记忆，缺口不自动改查原文。仅按明确请求用 raw。wiki 或 memory 可用 * 列举，待审仅限桌面 memory 加 reviewOnly=true。自动补读沿用 scope，limit=5，supplement 传 snapshotId、原 purpose、policyEpoch、deletionEpoch。",
   }),
   read: describe({
     ...read,
     ...contracts["knowledge.read"],
     name: "knowledge.read",
     title: "按引用读取知识",
-    description: "按完整 ref 读指定修订、Markdown 小节或原句。旧修订须明确指定 revision 和 freshness=allow_stale。当前修订失效请重新搜索，无需登记引用。",
+    description: "按完整 ref 读指定修订、Markdown 小节或原句。补读与取证沿用检索的 supplement 并在其中加 queryId。旧修订须明确指定 revision 和 freshness=allow_stale。当前修订失效请重新搜索，无需登记引用。",
   }),
   context: describe({
     ...read,

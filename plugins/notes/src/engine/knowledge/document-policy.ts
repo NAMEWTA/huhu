@@ -61,6 +61,9 @@ export function documentPolicy(
 
   return (resource: KnowledgeAccessResource, purpose: Purpose, allowScope: (scope: KnowledgeScope) => boolean, owner: boolean, archive?: Uint8Array) => {
     const visited = new Set<string>();
+    // Local review and history may inspect unpublished material. Other
+    // purposes still require an explicit grant on the document itself.
+    const localReview = owner && (purpose === "recall" || purpose === "evidence");
     const original = (source: KnowledgeSource) => {
       if (source.admittedHash !== source.contentHash || !source.permissions[purpose] || !allowScope(source.scope)) return false;
       if (source.locator.kind !== "vault") return true;
@@ -79,14 +82,14 @@ export function documentPolicy(
       if (edge && (edge.evidenceId !== id || edge.sourceRevision !== revision || edge.fragmentId !== fragmentId)) return false;
       const source = sources.get(edge?.sourceId ?? id);
       // Only the owner may retain a local note reference that was never registered for distribution.
-      if (!source) return owner && purpose !== "export" && kind === "source" && id.startsWith("note-") && /^r-[a-f0-9]{64}$/u.test(revision);
+      if (!source) return localReview && kind === "source" && id.startsWith("note-") && /^r-[a-f0-9]{64}$/u.test(revision);
       if (source.sourceRevision !== revision || !original(source)) return false;
       if (kind === "evidence" && !source.permissions.evidence) return false;
       if (source.locator.kind !== "vault") return !!fragmentId && !!retainedFragment(view, source, fragmentId);
       return !edge || !!(source.permissions.wiki && source.permissions.model);
     };
     const page = (row: KnowledgeAccessResource): boolean => {
-      if (row.state !== "admitted" || !allowScope(row.scope) || ((!owner || purpose === "export") && !row.purposes.includes(purpose))) return false;
+      if (row.state !== "admitted" || !allowScope(row.scope) || (!localReview && !row.purposes.includes(purpose))) return false;
       if (deleted.some((item) => (item.entities.includes(row.id) || item.paths.includes(row.path)) && (!row.wiki || row.wiki.deletionEpoch < item.deletionEpoch))) return false;
       if (visited.has(row.id)) return true;
       visited.add(row.id);

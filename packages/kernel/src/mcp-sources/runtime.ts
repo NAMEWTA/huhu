@@ -156,6 +156,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
     }
     const ready = (async () => {
       const handshake = AbortSignal.any([lifetime, AbortSignal.timeout(initializeMs)]);
+      let missingProgram = false;
       try {
         const retiring = this.retiring.get(source.sourceId);
         if (retiring) await untilAborted(retiring, handshake);
@@ -166,12 +167,19 @@ export class McpSourceRuntime implements ExternalMcpTools {
           () => this.options.endpoint?.(),
           () => material,
         );
+        // On Windows the SDK can emit ENOENT on the transport, then reject
+        // initialize with only "connection closed". Retain just the error category.
+        if (source.configuration.transport === "stdio") {
+          transport.onerror = (error) => {
+            if ("code" in error && error.code === "ENOENT") missingProgram = true;
+          };
+        }
         await untilAborted(client.connect(transport, { signal: handshake, timeout: initializeMs }), handshake);
         lifetime.throwIfAborted();
         return client;
       } catch (error) {
         await close();
-        if (source.configuration.transport === "stdio" && error instanceof Error && "code" in error && error.code === "ENOENT") {
+        if (source.configuration.transport === "stdio" && (missingProgram || (error instanceof Error && "code" in error && error.code === "ENOENT"))) {
           throw errors.invalidInput("找不到 MCP stdio 程序或工作目录");
         }
         throw error;
