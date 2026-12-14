@@ -238,13 +238,17 @@ test("T3 DataTable 199／200／201 阈值、滚底与焦点", async () => {
     await page.keyboard.press("End");
     const tail = records.filter({ hasText: title });
     await expect(tail).toBeFocused();
+    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
     for (const [density, height] of [
       ["default", 36],
       ["compact", 32],
       ["touch", 44],
     ] as const) {
       await page.locator("html").evaluate((element, next) => element.setAttribute("data-density", next), density);
-      await expect(tail).toHaveCSS("height", `${height}px`);
+      const expected = coarse ? 44 : height;
+      await expect(tail).toHaveCSS("height", `${expected}px`);
+      await expect(table).toHaveCSS("--table-row-height", `${expected}px`);
+      if (expected === 44) await expect(tail.getByRole("button", { name: `查看 ${title}`, exact: true })).toHaveCSS("height", "44px");
     }
     const head = table.getByRole("columnheader").first();
     const before = (await head.boundingBox())!.width;

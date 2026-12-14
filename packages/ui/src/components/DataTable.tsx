@@ -156,7 +156,12 @@ export function DataTable<T>({
     readDensity();
     const observer = new MutationObserver(readDensity);
     observer.observe(element.ownerDocument.documentElement, { attributes: true, attributeFilter: ["data-density"] });
-    return () => observer.disconnect();
+    const touch = element.ownerDocument.defaultView?.matchMedia?.("(any-pointer: coarse)");
+    touch?.addEventListener("change", readDensity);
+    return () => {
+      touch?.removeEventListener("change", readDensity);
+      observer.disconnect();
+    };
   }, [density, virtual]);
   useLayoutEffect(() => {
     if (virtual) virt.measure();
