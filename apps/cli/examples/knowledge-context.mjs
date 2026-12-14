@@ -12,15 +12,20 @@ function result(envelope) {
 }
 
 export function cliKnowledge({ vault, executable = "huhu", prefix = [] }) {
+  async function invoke(args) {
+    const { stdout } = await run(executable, [...prefix, ...args, "--vault", vault, "--json"], { timeout: 15_000, maxBuffer: 512_000 }).catch((failure) => {
+      if (typeof failure.stdout === "string" && failure.stdout.trim()) return { stdout: failure.stdout };
+      throw new Error("HUHU_CLI_UNAVAILABLE");
+    });
+    return result(JSON.parse(stdout));
+  }
   return {
     onDisconnect: () => () => {},
-    async call(name, input) {
-      const args = [...prefix, "call", name, "--vault", vault, "--input-json", JSON.stringify(input), "--json"];
-      const { stdout } = await run(executable, args, { timeout: 15_000, maxBuffer: 512_000 }).catch((failure) => {
-        if (typeof failure.stdout === "string" && failure.stdout.trim()) return { stdout: failure.stdout };
-        throw new Error("HUHU_CLI_UNAVAILABLE");
-      });
-      return result(JSON.parse(stdout));
+    async tools() {
+      return new Set((await invoke(["capabilities", "list"])).map(({ name }) => name));
+    },
+    call(name, input) {
+      return invoke(["call", name, "--input-json", JSON.stringify(input)]);
     },
   };
 }
@@ -46,6 +51,11 @@ export async function mcpKnowledge({ url, token }) {
     throw error;
   }
   return {
+    async tools() {
+      if (!connected) throw new Error("HUHU_DISCONNECTED");
+      const { tools } = await client.listTools();
+      return new Set(tools.map(({ name }) => name.replaceAll("_", ".")));
+    },
     onDisconnect(callback) {
       if (connected) listeners.add(callback);
       else callback();
@@ -69,17 +79,86 @@ export async function mcpKnowledge({ url, token }) {
   };
 }
 
+async function confirmTools(bound, query) {
+  const names = await bound.tools();
+  const required = ["knowledge.describe", "knowledge.context.get", "knowledge.context.check"];
+  if (query) required.push("knowledge.search", "knowledge.read");
+  const missing = required.filter((name) => !names.has(name));
+  if (missing.length) throw new Error("HUHU_MISSING_TOOLS " + missing.join(", "));
+  const description = await bound.call("knowledge.describe", {});
+  if (description.contractVersion !== 2) throw new Error("HUHU_UNSUPPORTED_KNOWLEDGE_CONTRACT");
+  return description;
+}
+
+// The server meters the session. The caller also caps the combined UTF-8 text sent for one question.
+async function selectPages(bound, snapshot, injected, { query, section, evidence, maxBytes = 4096 }, scope) {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new Error("HUHU_INVALID_BUDGET");
+  let remaining = Math.min(8000, maxBytes);
+  const pages = [];
+  const selected = new Set();
+  function account(reply) {
+    if (reply.policyEpoch !== snapshot.policyEpoch || reply.deletionEpoch !== snapshot.deletionEpoch) throw new Error("HUHU_SESSION_CHANGED");
+    remaining = Math.min(remaining, reply.budget.sessionLimit - reply.budget.sessionChars);
+  }
+  const search = await bound.call("knowledge.search", { query, ...(scope && { scope }), view: "auto", limit: 5, budget: { maxBytes: remaining } });
+  account(search);
+  let omitted = search.dropped;
+  for (const hit of search.hits.slice(0, 5)) {
+    if (!["wiki", "memory"].includes(hit.contentKind) || !hit.ref || hit.historical) throw new Error("HUHU_INVALID_KNOWLEDGE_HIT");
+    if (selected.has(hit.ref) || (!evidence && injected.has(hit.ref))) continue;
+    selected.add(hit.ref);
+    if (remaining <= 0) {
+      omitted++;
+      continue;
+    }
+    const input = { ref: hit.ref, budget: { maxBytes: remaining } };
+    if (section && hit.contentKind === "wiki") input.section = section;
+    let page;
+    try {
+      page = await bound.call("knowledge.read", input);
+    } catch (error) {
+      if (error.message !== "NOT_FOUND") throw error;
+      omitted++;
+      continue;
+    }
+    if (page.ref !== hit.ref || page.contentKind !== hit.contentKind || page.historical) throw new Error("HUHU_REFERENCE_CHANGED");
+    const bytes = Buffer.byteLength(page.content ?? "");
+    if (!bytes || bytes > remaining) omitted++;
+    else {
+      remaining -= bytes;
+      const { ref, content, time, freshness, coverage, sourceRefs, truncated } = page;
+      pages.push({ ref, content, time, freshness, coverage, sourceRefs, truncated });
+    }
+    account(page);
+  }
+  const { route, coverage, freshness } = search;
+  const supplement = { route, coverage, freshness, pages, omitted };
+  if (evidence) {
+    const ref = pages.flatMap((page) => page.sourceRefs).find((candidate) => /^huhu:\/\/knowledge\/(source|evidence)\//.test(candidate));
+    if (!ref || remaining <= 0) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
+    const proof = await bound.call("knowledge.read", { ref, budget: { maxBytes: remaining } });
+    account(proof);
+    if (proof.ref !== ref || !proof.content || Buffer.byteLength(proof.content) > remaining) throw new Error("HUHU_EVIDENCE_UNAVAILABLE");
+    const { content, time, freshness, truncated } = proof;
+    supplement.evidence = { ref, content, time, freshness, truncated };
+  }
+  return supplement;
+}
+
 /** Start every model request inside forModel. Bind again on reconnect or subject/vault change. */
 export function knowledgeSession({ clearDerived, context = { maxTokens: 512, maxBytes: 4096 }, now = Date.now }) {
+  const request = structuredClone(context);
   let source;
   let snapshot;
   let unlisten;
   let generation = 0;
   let contextGeneration = 0;
+  const injected = new Set();
   let preparation = Promise.resolve();
 
   function clear() {
     contextGeneration += 1;
+    injected.clear();
     snapshot = undefined;
     clearDerived();
   }
@@ -96,11 +175,11 @@ export function knowledgeSession({ clearDerived, context = { maxTokens: 512, max
   async function check(bound, value) {
     if (!value || !(Date.parse(value.expiresAt) > now())) return false;
     const { snapshotId, policyEpoch, deletionEpoch } = value;
-    const checked = await bound.call("knowledge.context.check", { snapshotId, policyEpoch, deletionEpoch });
+    const checked = await bound.call("knowledge.context.check", { snapshotId, policyEpoch, deletionEpoch, scope: request.scope, purpose: request.purpose });
     return checked.valid === true && checked.policyEpoch === policyEpoch && checked.deletionEpoch === deletionEpoch && Date.parse(value.expiresAt) > now();
   }
 
-  function forModel(startModel) {
+  function forModel(startModel, options = {}) {
     const started = preparation.then(async () => {
       const bound = source;
       const lease = generation;
@@ -110,29 +189,42 @@ export function knowledgeSession({ clearDerived, context = { maxTokens: 512, max
       }
       let value = snapshot;
       try {
+        const description = await confirmTools(bound, options.query);
+        if (generation !== lease) throw new Error("HUHU_SESSION_CHANGED");
         if (!(await check(bound, value))) {
           if (generation !== lease) throw new Error("HUHU_SESSION_CHANGED");
           clear();
-          value = await bound.call("knowledge.context.get", context);
+          value = await bound.call("knowledge.context.get", request);
           if (!(await check(bound, value))) throw new Error("HUHU_SNAPSHOT_INVALID");
         }
         if (generation !== lease) throw new Error("HUHU_SESSION_CHANGED");
+        const supplement = options.query ? await selectPages(bound, value, injected, options, request.scope) : undefined;
+        if (supplement && !(await check(bound, value))) throw new Error("HUHU_SNAPSHOT_INVALID");
+        if (generation !== lease) throw new Error("HUHU_SESSION_CHANGED");
+        snapshot = value;
+        const marker = contextGeneration;
+        for (const page of supplement?.pages ?? []) injected.add(page.ref);
+        return { marker, bound, value, result: startModel(value, supplement, description.contractVersion) };
       } catch (error) {
         if (generation === lease) clear();
         throw error;
       }
-      snapshot = value;
-      // A request already handed to a model cannot be recalled by a later invalidation.
-      return { result: startModel(value), marker: contextGeneration };
     });
     preparation = started.then(
       () => {},
       () => {},
     );
-    return started.then(async ({ result, marker }) => {
-      const output = await result;
-      if (marker !== contextGeneration) throw new Error("HUHU_SESSION_CHANGED");
-      return output;
+    return started.then(async ({ result, marker, bound, value }) => {
+      try {
+        const output = await result;
+        if (marker !== contextGeneration) throw new Error("HUHU_SESSION_CHANGED");
+        const valid = await check(bound, value);
+        if (!valid || marker !== contextGeneration) throw new Error("HUHU_SESSION_CHANGED");
+        return output;
+      } catch (error) {
+        if (marker === contextGeneration) clear();
+        throw error;
+      }
     });
   }
 
@@ -140,42 +232,20 @@ export function knowledgeSession({ clearDerived, context = { maxTokens: 512, max
 }
 
 async function main() {
-  const [mode, query] = process.argv.slice(2);
+  const [mode, query, ...flags] = process.argv.slice(2);
+  const section = flags.find((arg) => arg.startsWith("--section="))?.slice("--section=".length);
+  const evidence = flags.includes("--evidence");
   const { HUHU_VAULT_PATH, HUHU_MCP_URL, HUHU_MCP_TOKEN, HUHU_CLI } = process.env;
   let source;
   if (mode === "cli" && HUHU_VAULT_PATH) source = cliKnowledge({ vault: HUHU_VAULT_PATH, ...(HUHU_CLI && { executable: HUHU_CLI }) });
   else if (mode === "mcp" && HUHU_MCP_URL && HUHU_MCP_TOKEN) source = await mcpKnowledge({ url: HUHU_MCP_URL, token: HUHU_MCP_TOKEN });
   else throw new Error("Use cli with HUHU_VAULT_PATH, or mcp with HUHU_MCP_URL and HUHU_MCP_TOKEN");
 
-  const derived = { toolResults: undefined, summary: "" };
-  const session = knowledgeSession({
-    clearDerived() {
-      derived.toolResults = undefined;
-      derived.summary = "";
-    },
-  });
+  const session = knowledgeSession({ clearDerived() {} });
   session.bind(source);
   try {
-    const description = await source.call("knowledge.describe", {});
-    if (query) {
-      const snapshotId = await session.forModel((snapshot) => snapshot.snapshotId);
-      const retrieval = await source.call("knowledge.search", { query, view: "auto", limit: 4, budget: { maxBytes: 4096 } });
-      const hit = retrieval.hits[0];
-      const detail = hit && (await source.call("knowledge.read", { ref: hit.ref, budget: { maxBytes: 4096 } }));
-      const evidenceRef = detail?.sourceRefs[0];
-      const evidence = evidenceRef && (await source.call("knowledge.read", { ref: evidenceRef, budget: { maxBytes: 4096 } }));
-      derived.toolResults = { snapshotId, retrieval, detail, evidence };
-    }
-    await session.forModel((snapshot) => {
-      const { retrieval, detail, evidence } = derived.toolResults?.snapshotId === snapshot.snapshotId ? derived.toolResults : {};
-      const output = {
-        contractVersion: description.contractVersion,
-        snapshot,
-        ...(evidence && { evidence: { ref: evidence.ref, time: evidence.time, freshness: evidence.freshness }, detailRef: detail.ref }),
-        ...(retrieval && { freshness: retrieval.freshness, coverage: retrieval.coverage }),
-      };
-      process.stdout.write(JSON.stringify(output, null, 2) + "\n");
-    });
+    const output = await session.forModel((snapshot, supplement, contractVersion) => ({ contractVersion, snapshot, supplement }), { query, section, evidence });
+    process.stdout.write(JSON.stringify(output, null, 2) + "\n");
   } finally {
     session.disconnect();
     await source.close?.();
