@@ -1,3 +1,4 @@
 terminal_address	task	status
-t1d7	task10.md	active
-t1d8	task09.md	active
+t1d7	task10.md	done
+t1d8	task10.md	active
+t1d9	task02.md	active

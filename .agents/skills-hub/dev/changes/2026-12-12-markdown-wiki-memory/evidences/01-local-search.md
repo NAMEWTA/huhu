@@ -9,3 +9,7 @@
 [独立审查](../../../../tools/herdr-core/2026-12-13-alignment/t2s9/report02.md)发现现有通过样例不能排除刷新失败时保留旧词条、页外修订变化参与排名、清空后错误报告就绪以及集合字节预算偏差。正在补充反例，不据首轮结果签收。
 
 [修复交回](../../../../tools/herdr-core/2026-12-13-alignment/t2rm/report03.md)见 `97771b081`。含 W05 在途差异的 `wiki-*-r1` 逐文件执行 vault-index 29/29、knowledge-local-search 5/5。knowledge-forget 2/3，系统回收站删除后遗忘在第 186 行返回 NOT_FOUND，已转 W05，待复验。
+
+## Windows 主线集成
+
+2026-12-14。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-wiki/。local-search 5/6，重建、取消和遗忘清理超过 25 秒。仅将这个用例的整体上限切到已有 durableWait，四个 8 秒阶段上限和业务断言未改。local-index-r1 1/1，33.375 秒。guard 4/4、search 4/4、vault 49/49、notes 定向类型检查通过。双亲 779234150，见联合 program.md。

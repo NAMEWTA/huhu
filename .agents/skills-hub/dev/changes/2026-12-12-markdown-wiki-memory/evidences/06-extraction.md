@@ -13,3 +13,5 @@
 | win-notes-ts | 未通过。缺少 vendor 声明、工作台尚未合入，另有投影与用例类型问题。后两处已修，须在生成声明和整合后再验。 |
 
 待核对真实分支继承的根会话归并、多机重名与归档消费，复跑整文件以及 `tests/e2e/knowledge/evidence-ingestion.spec.ts`。未签收。
+
+2026-12-14。f7aa7883b 的 [独立复核](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d9/report01.md) 提出半行完成与同一证据根更换修订的静态缺口，待用例核实及修复。
