@@ -62,7 +62,10 @@ export function HcMachinesDialog({
   const [draft, setDraft] = useState(emptyMachineDraft);
   const [command, setCommand] = useState("");
   const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [acting, setActing] = useState(false);
+  const busy = opening || acting;
+  const preparation = useRef<AbortController | null>(null);
   const pending = useRef(false);
   const [interactive, setInteractive] = useState<{ target: MachineAddInput; id: string }>();
   const cancelRemove = useRef<HTMLButtonElement>(null);
@@ -88,13 +91,39 @@ export function HcMachinesDialog({
     setAdding(false);
     setSelection(undefined);
     setOpen(true);
-    if (!requestedMachine.id && desktop) {
-      void action(async () => {
-        setOptions(await engine.call<Options>("homecli.machines.options", {}));
-        await engine.call("homecli.machines.open", {}, { write: true });
-      });
-    }
+    if (!requestedMachine.id && desktop) void prepareMachines();
   }, [desktop, requestedMachine]);
+
+  useEffect(() => () => preparation.current?.abort(), []);
+
+  // Opening the manager must not trap Escape while the host is still starting.
+  async function prepareMachines() {
+    if (pending.current) return;
+    preparation.current?.abort();
+    const controller = new AbortController();
+    preparation.current = controller;
+    const { signal } = controller;
+    setOpening(true);
+    setError(undefined);
+    try {
+      const next = await engine.call<Options>("homecli.machines.options", {}, { signal });
+      if (signal.aborted) return;
+      setOptions(next);
+      await engine.call("homecli.machines.open", {}, { write: true, signal });
+      if (signal.aborted) return;
+      const current = await engine.call<MachineList>("homecli.machines.list", {}, { signal });
+      if (signal.aborted) return;
+      setSnapshot(current);
+      onChanged?.();
+    } catch (failure) {
+      if (!signal.aborted) setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      if (!signal.aborted) {
+        preparation.current = null;
+        setOpening(false);
+      }
+    }
+  }
 
   const requestedRowAvailable = requestedMachine?.id === "local" || !!snapshot?.machines.some(({ id }) => id === requestedMachine?.id);
   useEffect(() => {
@@ -116,7 +145,7 @@ export function HcMachinesDialog({
         const current = await engine.call<MachineList>("homecli.machines.list", {});
         if (active) setSnapshot(current);
       } catch (failure) {
-        if (active && !pending.current) setError(failure instanceof Error ? failure.message : String(failure));
+        if (active && !preparation.current && !pending.current) setError(failure instanceof Error ? failure.message : String(failure));
       } finally {
         refreshing = false;
       }
@@ -132,9 +161,9 @@ export function HcMachinesDialog({
   }, [engine, inline, open]);
 
   async function action(work: () => Promise<void>) {
-    if (pending.current) return;
+    if (preparation.current || pending.current) return;
     pending.current = true;
-    setBusy(true);
+    setActing(true);
     setError(undefined);
     try {
       await work();
@@ -144,7 +173,7 @@ export function HcMachinesDialog({
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       pending.current = false;
-      setBusy(false);
+      setActing(false);
     }
   }
 
@@ -172,6 +201,9 @@ export function HcMachinesDialog({
 
   function closeMachines() {
     if (pending.current) return;
+    preparation.current?.abort();
+    preparation.current = null;
+    setOpening(false);
     setOpen(false);
     setAdding(false);
     setCommand("");
@@ -366,11 +398,7 @@ export function HcMachinesDialog({
         setAdding(inline);
         setSelection(undefined);
         setOpen(true);
-        if (desktop)
-          void action(async () => {
-            setOptions(await engine.call<Options>("homecli.machines.options", {}));
-            await engine.call("homecli.machines.open", {}, { write: true });
-          });
+        if (desktop) void prepareMachines();
       }}
       aria-label={inline ? "添加机器" : "机器管理"}
     >
@@ -398,7 +426,7 @@ export function HcMachinesDialog({
         compact
         narrowGutters="compact"
         dismissOnBackdrop={desktop && !workspaceMachine && !selection}
-        busy={busy}
+        busy={acting}
         error={error}
         onClose={closeMachines}
         {...(returnFocusRef && { returnFocusRef })}

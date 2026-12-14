@@ -76,6 +76,8 @@ interface LaunchIntent {
   preferredTemplate?: string;
 }
 type ViewSelection = { tab: string; leaf: string; zoom: string | null };
+// ConPTY can leave the current prompt untouched after a resize. Let xterm wrap it before trimming cells.
+const windowsShellDisplay = { reflowCursorLine: true };
 const spaceViews = [
   { id: "files", label: "文件", icon: FolderOpen },
   { id: "changes", label: "变更", icon: GitBranch },
@@ -254,7 +256,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.") });
   const desktop = Boolean(host());
-  const hosts = useCapability<{ engineHost: string; core?: { id: string; version: string } | null; machines: MachineStatus[]; local?: { keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
+  const hosts = useCapability<{ engineHost: string; core?: { id: string; version: string } | null; machines: MachineStatus[]; local?: { os: string; keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
+  const shellDisplay = hosts.data?.local?.os === "win32" ? windowsShellDisplay : undefined;
   const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: desktop && workspaceActive });
   const remote = remoteSpaces.data?.find(({ id, hidden }) => id === remoteId && !hidden);
   const machine = hosts.data?.machines.find(({ id }) => id === remote?.machineId);
@@ -2568,6 +2571,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                           baseUrl={engine.endpoint.baseUrl}
                           token={terminalToken(engine.endpoint)}
                           sessionId={preview.id}
+                          {...(preview.provider === "shell" && shellDisplay && { displayOptions: shellDisplay })}
                           {...(livePaneFocus?.leaf === `preview:${preview.id}` && { focusRequest: livePaneFocus.request })}
                           visible={workspaceActive}
                           scrollbackSearch
@@ -2585,6 +2589,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     <WorkspaceCanvas
                       key={space?.id}
                       pane={tab.pane}
+                      shellDisplay={shellDisplay}
                       visible={workspaceActive}
                       active={currentLeaf?.id ?? null}
                       terminalFocus={livePaneFocus}

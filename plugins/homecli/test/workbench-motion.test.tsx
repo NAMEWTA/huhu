@@ -1529,6 +1529,62 @@ test("缺少机器绑定的远端 Space 不会出现本机更新入口", async (
   await vi.waitFor(() => expect(manage).toHaveBeenCalledExactlyOnceWith("local", expect.any(HTMLElement)));
 });
 
+test.each(["homecli.machines.options", "homecli.machines.open"])("机器管理等待 %s 时 Escape 归焦入口，旧请求不影响重开", async (slow) => {
+  fake.desktop = true;
+  const machines = { engineHost: "fixture", core: null, machines: [], recent: [] };
+  fake.data.set("homecli.machines.list", machines);
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, version: 0, layout: { tabs: [] }, writable: true });
+  let release!: (value: unknown) => void;
+  const delayed = new Promise((resolve) => { release = resolve; });
+  fake.call.mockImplementation(async (name) => {
+    if (name === slow && capability(slow).length === 1) return delayed;
+    if (name === "homecli.machines.options") return { aliases: [], sshAvailable: true, platform: "win32" };
+    if (name === "homecli.machines.list") return machines;
+    return {};
+  });
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const manage = button("机器管理");
+  manage.focus();
+  await click(manage);
+  expect(capability(slow)).toHaveLength(1);
+  expect(button("添加机器").disabled).toBe(true);
+  dialog().querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!.focus();
+  await dismiss("escape");
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(manage);
+  await click(manage);
+  const reopened = dialog();
+  expect(button("添加机器").disabled).toBe(false);
+  await act(async () => release({ aliases: [], sshAvailable: false, platform: "linux" }));
+  expect(dialog()).toBe(reopened);
+  expect(dialog().textContent).not.toContain("缺少 OpenSSH");
+  expect(capability("homecli.machines.open")).toHaveLength(slow === "homecli.machines.open" ? 2 : 1);
+});
+
+test("机器管理写入期间仍阻止 Escape 关闭", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.machines.add") {
+      await pending;
+      return { kind: "added" };
+    }
+    return { engineHost: "fixture", core: null, machines: [], recent: [], aliases: [] };
+  });
+  await mount(<HcMachinesDialog desktop />);
+  await click(button("机器管理"));
+  await click(button("添加机器"));
+  await fill(dialog().querySelector<HTMLInputElement>('input[name="target"]')!, "fixture");
+  await click(button("添加"));
+  expect(capability("homecli.machines.add")).toHaveLength(1);
+  await dismiss("escape");
+  expect(dialog().getAttribute("aria-busy")).toBe("true");
+  await act(async () => finish());
+  await dismiss("escape");
+  expect(dialog()).toBeNull();
+});
+
 test("机器管理在收起的本机行提供检测图标", async () => {
   fake.desktop = true;
   fake.call.mockImplementation(async (name) => {
@@ -1706,6 +1762,29 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
   const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
   expect(notices).toHaveLength(1);
   expect(notices[0]).toBe(footerStatus);
+});
+
+test("仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端", async () => {
+  const first = { id: "one", spaceId: space.id, name: "本机终端", provider: "shell", terminalId: "t1", state: "running" };
+  const second = { ...first, id: "two", name: "助手", provider: "codex", terminalId: "t2" };
+  const leaf = (sessionId: string) => ({ kind: "leaf", id: "pane-" + sessionId, sessionId });
+  const pane = { kind: "split", id: "divider", axis: "columns", ratio: 0.5, first: leaf(first.id), second: leaf(second.id) };
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "tab", pane }] } });
+  fake.data.set("homecli.sessions.list", [first, second]);
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  const display = (id: string) => fake.terminalView.mock.calls.findLast(([props]) => props.sessionId === id)![0].displayOptions;
+  await render();
+  const original = outer.querySelector('[data-pane-id="pane-one"] [data-testid="homecli-pty"]');
+  expect(original).not.toBeNull();
+  expect(display(first.id)?.reflowCursorLine).toBeUndefined();
+  for (const os of ["win32", "linux", "darwin"]) {
+    fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [], local: { os } });
+    await render();
+    expect(outer.querySelector('[data-pane-id="pane-one"] [data-testid="homecli-pty"]')).toBe(original);
+    expect(display(first.id)?.reflowCursorLine).toBe(os === "win32" ? true : undefined);
+    expect(display(second.id)?.reflowCursorLine).toBeUndefined();
+  }
 });
 
 test("本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开", async () => {

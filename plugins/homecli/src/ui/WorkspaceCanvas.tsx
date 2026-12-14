@@ -1,5 +1,5 @@
 import { terminalToken, type EngineEndpoint } from "@huhu/workbench";
-import { Button, EmptyState, IconButton, ResizeHandle, type TerminalControl } from "@huhu/ui";
+import { Button, EmptyState, IconButton, ResizeHandle, type TerminalControl, type TerminalViewProps } from "@huhu/ui";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize2, Minimize2, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
@@ -131,6 +131,7 @@ function neighbor(cells: Cell[], active: string, direction: SplitDirection) {
 
 interface CanvasProps {
   pane: Pane;
+  shellDisplay?: TerminalViewProps["displayOptions"];
   visible?: boolean;
   remote?: boolean;
   active: string | null;
@@ -170,6 +171,7 @@ interface CanvasProps {
 
 export function WorkspaceCanvas({
   pane,
+  shellDisplay,
   visible = true,
   remote = false,
   active,
@@ -621,6 +623,7 @@ export function WorkspaceCanvas({
                     baseUrl={endpoint.baseUrl}
                     token={terminalToken(endpoint)}
                     sessionId={session.id}
+                    {...(!remote && session.provider === "shell" && shellDisplay && { displayOptions: shellDisplay })}
                     {...(terminalFocus?.leaf === leaf.id && { focusRequest: terminalFocus.request })}
                     visible={visible && !hidden}
                     mobileControls={active === leaf.id}

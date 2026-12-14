@@ -6,6 +6,30 @@ import { matchTerminalHighlights, validTerminalPattern } from "../src/components
 
 const write = (terminal: Terminal, text: string) => new Promise<void>((resolve) => terminal.write(text, resolve));
 
+test.each(["", " echo p7-draft"])("Windows Shell 分栏缩放保留未重绘的提示符及草稿 %j，前后输出顺序不变", async (draft) => {
+  const terminal = new Terminal({ cols: 139, rows: 15, reflowCursorLine: true });
+  const line = "PS " + "x".repeat(54) + ">" + draft;
+  const buffer = terminal.buffer.active;
+  try {
+    await write(terminal, "before\r\n" + line);
+    // No new host data between the file pane, expanded graph, split and restore.
+    for (const [cols, rows] of [[92, 15], [57, 15], [57, 7], [139, 15], [57, 7], [92, 15]] as const) {
+      terminal.resize(cols, rows);
+      const wrapped = cols < line.length;
+      expect(buffer.cursorY).toBe(wrapped ? 2 : 1);
+      expect(buffer.getLine(2)?.isWrapped).toBe(wrapped);
+      expect(searchTerminal(buffer, cols, line, "next")).toEqual({
+        start: { x: 0, y: 1 },
+        end: { x: wrapped ? line.length - cols : line.length, y: buffer.cursorY },
+      });
+    }
+    await write(terminal, "\r\nafter");
+    expect(Array.from({ length: 4 }, (_, i) => buffer.getLine(i)?.translateToString(true))).toEqual(["before", line, "after", ""]);
+  } finally {
+    terminal.dispose();
+  }
+});
+
 test("keyword decoration maps only requested rows and preserves the width of CJK cells", async () => {
   const terminal = new Terminal({ cols: 30, rows: 3 });
   try {
