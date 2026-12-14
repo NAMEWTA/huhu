@@ -22,6 +22,8 @@ import { SystemDeletion } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
+import { durableWait } from "./fixtures/durable-wait.js";
+import { extractionWindow } from "../src/engine/knowledge/extraction.js";
 import { verifyCandidates } from "../src/engine/knowledge/admission.js";
 import { KnowledgeIngestion } from "../src/engine/knowledge/ingestion.js";
 import { retainedFragment } from "../src/engine/knowledge/ingestion-store.js";
@@ -177,6 +179,106 @@ test.each(["codex", "claude", "pi"] as const)("%s consumer reads before and afte
   });
 });
 
+test(
+  "retained extraction starts on page one, excludes echoes and resumes a precise UTF-8 interval after reopening",
+  async () => {
+    let count = 44;
+    const target = createNativeHistoryConsumerFixture().sources[0]!;
+    const read = vi.fn<NativeHistoryReader["read"]>(async ({ source, cursor, limit = 40 }, authorize) => {
+      expect(await authorize(source)).toBe(true);
+      const start = Number(cursor ?? 0);
+      const end = Math.min(start + limit, count);
+      const fragments = Array.from({ length: end - start }, (_, i): NativeHistoryWindow["fragments"][number] => {
+        const offset = start + i;
+        return {
+          eventId: hash(String(offset)),
+          nativeEventId: "n" + offset,
+          parentEventId: null,
+          at: fixtureTime,
+          byteOffset: offset * 120,
+          role: offset === 1 ? "assistant" : offset === 2 ? "tool" : "user",
+          quote: offset ? "event-" + offset : "首条唯一事实",
+        };
+      });
+      return { source, state: "exact", fragments, cursor: end < count ? String(end) : null, omissions: [] };
+    });
+    const f = fixture({ read });
+    const configured = await f.ingestion.configure(
+      request(),
+      configureInput({
+        registration: { kind: "session", target },
+        expectedRevision: "r0",
+        permissions: grant,
+        retain: true,
+        admission: "auto",
+      }),
+    );
+    const sourceId = configured.sourceId;
+    const source = () => f.catalog.source(sourceId)!;
+    const ingest = () => f.ingestion.ingest(request(), { sourceId, expectedRevision: source().sourceRevision });
+    await expect(ingest()).resolves.toMatchObject({ more: true });
+    expect(f.ingestion.mayExtract(source(), f.catalog.writer.snapshot(), false)).toBe(false);
+    await expect(ingest()).resolves.toMatchObject({ more: false });
+    const view = f.catalog.writer.snapshot();
+    const current = source();
+    expect(f.ingestion.mayExtract(current, view, false)).toBe(true);
+    expect(f.ingestion.mayExtract({ ...current, observedAt: now().toISOString() }, view, false)).toBe(false);
+    expect(f.ingestion.mayExtract({ ...current, permissions: { ...grant, evidence: false } }, view, false)).toBe(false);
+    const all = [...f.ingestion.extractMaterial(current, view, request().signal)];
+    expect(all).toHaveLength(42);
+    expect(all[0]!.text).toBe("首条唯一事实");
+    expect(all.at(-1)!.text).toBe("event-43");
+    const window = (catalog: typeof f.catalog, bytes: number) => extractionWindow(catalog.writer.snapshot(), current, all[0]!, "vault-fixture", bytes, bytes);
+    expect(window(f.catalog, 2)).toEqual({ blocked: true });
+    const first = window(f.catalog, 7);
+    if (!first || first.blocked) throw new Error("missing first interval");
+    expect(first.text).toBe("首条");
+    expect(first.complete).toBe(false);
+    expect(window(f.catalog, 7)).toMatchObject({ text: "首条" });
+    await f.catalog.writer.commit({
+      expectedCommitSeq: view.commitSeq,
+      intentKey: randomUUID(),
+      fingerprint: hash("first"),
+      writes: [first.write([], hash("empty"))],
+    });
+    const reopened = knowledgeFixture(f.root).catalog;
+    const rest = window(reopened, 64);
+    if (!rest || rest.blocked) throw new Error("missing remaining interval");
+    expect(rest.text).toBe("唯一事实");
+    expect(rest.complete).toBe(true);
+    const step = rest.write([], hash("no fact"));
+    expect(JSON.parse(step.bytes.toString())).toMatchObject({ candidates: [], complete: true, ref: all[0]!.ref, session: expect.any(String) });
+    expect(step.bytes.toString()).not.toContain("唯一事实");
+    await reopened.writer.commit({
+      expectedCommitSeq: reopened.writer.snapshot().commitSeq,
+      intentKey: randomUUID(),
+      fingerprint: hash("rest"),
+      writes: [step],
+    });
+    expect(window(reopened, 64)).toBeUndefined();
+    count++;
+    const next = f.connect(reopened);
+    await expect(next.ingestion.ingest(request(), { sourceId, expectedRevision: current.sourceRevision })).resolves.toMatchObject({ accepted: 1 });
+    const updated = [...next.ingestion.extractMaterial(current, reopened.writer.snapshot(), request().signal)];
+    expect(updated.at(-1)!.text).toBe("event-44");
+    expect(window(reopened, 64)).toBeUndefined();
+    const changed = await next.ingestion.configure(
+      request(),
+      configureInput({
+        sourceId,
+        expectedRevision: configured.configurationRevision,
+        permissions: grant,
+        retain: false,
+        admission: "auto",
+      }),
+    );
+    const closed = reopened.source(changed.sourceId)!;
+    expect(next.ingestion.mayExtract(closed, reopened.writer.snapshot(), false)).toBe(false);
+    expect([...next.ingestion.extractMaterial(closed, reopened.writer.snapshot(), request().signal)]).toEqual([]);
+  },
+  durableWait(30_000),
+);
+
 test("external ingestion redacts, quarantines, dedupes roots and only queues authorized auto extraction", async () => {
   const f = fixture();
   const register = (externalId: string, admission: "explicit_only" | "auto") =>
@@ -212,7 +314,7 @@ test("external ingestion redacts, quarantines, dedupes roots and only queues aut
   const view = f.catalog.writer.snapshot();
   const sourceA = f.catalog.source(original.sourceId)!;
   const sourceB = f.catalog.source(fork.sourceId)!;
-  const materials = [...(await f.ingestion.extractMaterial(sourceA, view, request().signal)), ...(await f.ingestion.extractMaterial(sourceB, view, request().signal))];
+  const materials = [...f.ingestion.extractMaterial(sourceA, view, request().signal), ...f.ingestion.extractMaterial(sourceB, view, request().signal)];
   expect(JSON.stringify(materials)).not.toContain(secret);
   expect(materials).toHaveLength(2);
   await expect(f.sessions.read(request(), sessionRead({ sourceId: original.sourceId }))).resolves.toMatchObject({ messages: [{ text: "Project uses Qt6. [已遮盖]" }] });
@@ -224,87 +326,99 @@ test("external ingestion redacts, quarantines, dedupes roots and only queues aut
   expect(f.ingestion.mayExtract(f.catalog.source(fork.sourceId)!, f.catalog.writer.snapshot(), false)).toBe(false);
 });
 
-test("the engine stages supported quotes for review and refuses a model response after withdrawal", async () => {
-  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-m05-extraction-"));
-  const vaultPath = path.join(dir.path, "vault");
-  const desktopUserData = path.join(dir.path, "desktop");
-  mkdirSync(vaultPath);
-  mkdirSync(desktopUserData);
-  const requests: { response: ServerResponse; ref: string; text: string }[] = [];
-  const model = createServer(async (req, response) => {
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) chunks.push(Buffer.from(chunk));
-    const { messages } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    const { material } = JSON.parse(messages[1].content);
-    requests.push({ response, ...material[0] });
-  });
-  model.listen(0, "127.0.0.1");
-  await once(model, "listening");
-  const address = model.address();
-  if (!address || typeof address === "string") throw new Error("fake model did not bind");
-  const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
-  const call = async <C extends KnowledgeCapabilityName | "knowledge.model.configure">(capability: C, input: object) => {
-    type Output = C extends KnowledgeCapabilityName ? KnowledgeCapabilityOutput<C> : unknown;
-    const answer = (await engine.dispatcher.call("desktop", {
-      capability,
-      input,
-      requestId: randomUUID(),
-      idempotencyKey: randomUUID(),
-      ...(/^(?:knowledge\.sources\.(?:configure|ingest)|knowledge\.jobs\.run)$/.test(capability) && { intentKey: randomUUID() }),
-    })) as CapabilityResult<Output>;
-    if (!answer.ok) throw new Error(capability + ": " + JSON.stringify(answer.error));
-    return answer.data;
-  };
-  const register = async (name: string, text: string) => {
-    const configured = await call("knowledge.sources.configure", {
-      registration: { kind: "external", producerId: "fixture", externalId: name },
-      expectedRevision: "r0",
-      permissions: grant,
-      retain: true,
+test(
+  "the engine stages supported quotes for review and refuses a model response after withdrawal",
+  async () => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-m05-extraction-"));
+    const vaultPath = path.join(dir.path, "vault");
+    const desktopUserData = path.join(dir.path, "desktop");
+    mkdirSync(vaultPath);
+    mkdirSync(desktopUserData);
+    const requests: { response: ServerResponse; ref: string; text: string }[] = [];
+    const model = createServer(async (req, response) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const { messages } = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const { material } = JSON.parse(messages[1].content);
+      requests.push({ response, ...material[0] });
     });
-    const { sources } = await call("knowledge.sources.list", {});
-    const { sourceRevision } = sources.find(({ sourceId }) => sourceId === configured.sourceId)!;
-    await call("knowledge.sources.ingest", { sourceId: configured.sourceId, expectedRevision: sourceRevision, events: [{ eventId: name, sourceRevision, at: fixtureTime, role: "user", text, anchor: { kind: "message", messageId: name } }] });
-    return configured;
-  };
-  const respond = ({ response, ref, text }: (typeof requests)[number]) => {
-    response.writeHead(200, { "content-type": "application/json" }).end(
-      JSON.stringify({
-        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [{ type: "fact", statement: text, subject: "project", attribute: "framework", evidence: [{ ref, quote: text }], uncertainty: "low" }] }) } }],
-        usage: { prompt_tokens: 30, completion_tokens: 18, total_tokens: 48 },
-      }),
-    );
-  };
-  const start = async (sourceId: string) => {
-    const job = await call("knowledge.jobs.run", { stage: "extract", sourceIds: [sourceId] });
-    if (job.state === "blocked") throw new Error(job.reason);
-    return job.runId;
-  };
-  try {
-    const first = await register("first", "Project adopted Qt6");
-    await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: "http://127.0.0.1:" + address.port, model: "fixture-model" });
-    expect(requests).toHaveLength(0);
-    const firstJob = await start(first.sourceId);
-    await expect.poll(() => requests.length).toBe(1);
-    respond(requests[0]!);
-    await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: firstJob })).state).toBe("committed");
-    const listed = await call("knowledge.search", { view: "memory", reviewOnly: true, query: "Qt6" });
-    expect(listed.hits).toMatchObject([{ trust: { status: "candidate", origin: "third-party", independentRoots: 1 }, sourceRefs: [requests[0]!.ref] }]);
-    expect(await call("knowledge.read", { ref: requests[0]!.ref })).toMatchObject({ content: "Project adopted Qt6" });
+    model.listen(0, "127.0.0.1");
+    await once(model, "listening");
+    const address = model.address();
+    if (!address || typeof address === "string") throw new Error("fake model did not bind");
+    const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData), create: true });
+    const call = async <C extends KnowledgeCapabilityName | "knowledge.model.configure">(capability: C, input: object) => {
+      type Output = C extends KnowledgeCapabilityName ? KnowledgeCapabilityOutput<C> : unknown;
+      const answer = (await engine.dispatcher.call("desktop", {
+        capability,
+        input,
+        requestId: randomUUID(),
+        idempotencyKey: randomUUID(),
+        ...(/^(?:knowledge\.sources\.(?:configure|ingest)|knowledge\.jobs\.run)$/.test(capability) && { intentKey: randomUUID() }),
+      })) as CapabilityResult<Output>;
+      if (!answer.ok) throw new Error(capability + ": " + JSON.stringify(answer.error));
+      return answer.data;
+    };
+    const register = async (name: string, text: string) => {
+      const configured = await call("knowledge.sources.configure", {
+        registration: { kind: "external", producerId: "fixture", externalId: name },
+        expectedRevision: "r0",
+        permissions: grant,
+        retain: true,
+      });
+      const { sources } = await call("knowledge.sources.list", {});
+      const { sourceRevision } = sources.find(({ sourceId }) => sourceId === configured.sourceId)!;
+      await call("knowledge.sources.ingest", {
+        sourceId: configured.sourceId,
+        expectedRevision: sourceRevision,
+        events: [{ eventId: name, sourceRevision, at: fixtureTime, role: "user", text, anchor: { kind: "message", messageId: name } }],
+      });
+      return configured;
+    };
+    const respond = ({ response, ref, text }: (typeof requests)[number]) => {
+      response.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ candidates: [{ type: "fact", statement: text, subject: "project", attribute: "framework", evidence: [{ ref, quote: text }], uncertainty: "low" }] }) } }],
+          usage: { prompt_tokens: 30, completion_tokens: 18, total_tokens: 48 },
+        }),
+      );
+    };
+    const start = async (sourceId: string) => {
+      const job = await call("knowledge.jobs.run", { stage: "extract", sourceIds: [sourceId] });
+      if (job.state === "blocked") throw new Error(job.reason);
+      return job.runId;
+    };
+    try {
+      const first = await register("first", "Project adopted Qt6");
+      await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: "http://127.0.0.1:" + address.port, model: "fixture-model" });
+      expect(requests).toHaveLength(0);
+      const firstJob = await start(first.sourceId);
+      await expect.poll(() => requests.length).toBe(1);
+      respond(requests[0]!);
+      await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: firstJob })).state).toBe("committed");
+      const listed = await call("knowledge.search", { view: "memory", reviewOnly: true, query: "Qt6" });
+      expect(listed.hits).toMatchObject([{ trust: { status: "candidate", origin: "third-party", independentRoots: 1 }, sourceRefs: [requests[0]!.ref] }]);
+      expect(await call("knowledge.read", { ref: requests[0]!.ref })).toMatchObject({ content: "Project adopted Qt6" });
 
-    const second = await register("second", "Project adopted GTK4");
-    const secondJob = await start(second.sourceId);
-    await expect.poll(() => requests.length).toBe(2);
-    await call("knowledge.sources.configure", { sourceId: second.sourceId, expectedRevision: second.configurationRevision, permissions: {}, retain: true });
-    respond(requests[1]!);
-    await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: secondJob })).state).toBe("dead-letter");
-    expect((await call("knowledge.search", { view: "memory", reviewOnly: true, query: "GTK4" })).hits).toEqual([]);
-  } finally {
-    await engine.shutdown();
-    model.closeAllConnections();
-    await new Promise<void>((resolve) => model.close(() => resolve()));
-  }
-}, 20_000);
+      const repeat = await start(first.sourceId);
+      await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: repeat })).state).toBe("no-op");
+      expect(requests).toHaveLength(1);
+
+      const second = await register("second", "Project adopted GTK4");
+      const secondJob = await start(second.sourceId);
+      await expect.poll(() => requests.length).toBe(2);
+      await call("knowledge.sources.configure", { sourceId: second.sourceId, expectedRevision: second.configurationRevision, permissions: {}, retain: true });
+      respond(requests[1]!);
+      await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: secondJob })).state).toBe("dead-letter");
+      expect((await call("knowledge.search", { view: "memory", reviewOnly: true, query: "GTK4" })).hits).toEqual([]);
+    } finally {
+      await engine.shutdown();
+      model.closeAllConnections();
+      await new Promise<void>((resolve) => model.close(() => resolve()));
+    }
+  },
+  durableWait(20_000),
+);
 
 test("task ingestion binds a terminal receipt to its original dispatch and frozen input revision", async () => {
   const taskRun = {
@@ -442,19 +556,19 @@ test("automatic ingestion resumes after eight eligible sources across restart an
     await f.ingestion.ingest(request(), { sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision });
   }
   visited.length = 0;
-  expect(await f.ingestion.prepareSources(undefined, request().signal, "sweep-1")).toBe(true);
+  expect(await f.ingestion.prepareSources(undefined, request().signal, "sweep-1")).toMatchObject({ more: true });
   expect(visited).toEqual(sources.slice(0, 8).map(({ nativeId }) => nativeId));
   const reopenedCatalog = knowledgeFixture(f.root).catalog;
   const reopen = f.connect(reopenedCatalog);
   expect(reopen.ingestion.hasPendingSweep(reopenedCatalog.writer.snapshot())).toBe(true);
-  expect(await reopen.ingestion.prepareSources(undefined, request().signal, "sweep-2")).toBe(false);
+  expect(await reopen.ingestion.prepareSources(undefined, request().signal, "sweep-2")).toMatchObject({ more: false });
   expect(reopen.ingestion.hasPendingSweep(reopenedCatalog.writer.snapshot())).toBe(false);
   expect(visited).toEqual(sources.map(({ nativeId }) => nativeId));
   const list = reopen.ingestion.list(request(), contracts["knowledge.sources.list"].input.parse({}));
   for (const { sourceId } of sources) expect(list.find((source) => source.sourceId === sourceId)?.checkpoint?.byteOffset).toBe(0);
 
   entries = 2;
-  expect(await reopen.ingestion.prepareSources(undefined, request().signal, "sweep-3")).toBe(true);
+  expect(await reopen.ingestion.prepareSources(undefined, request().signal, "sweep-3")).toMatchObject({ more: true });
   const next = reopen.ingestion.list(request(), contracts["knowledge.sources.list"].input.parse({}));
   expect(next.find((source) => source.sourceId === sources[0]!.sourceId)?.checkpoint?.byteOffset).toBe(100);
 });

@@ -17,6 +17,7 @@ export const IngestionConfig = z.strictObject({
   checkpoint: checkpoint.optional(),
   tailCursor: z.string().optional(),
   complete: z.boolean().optional(),
+  incompletePage: z.boolean().optional(),
 });
 export type IngestionConfig = z.infer<typeof IngestionConfig>;
 export const IngestedFragment = KnowledgeEvidence.extend({

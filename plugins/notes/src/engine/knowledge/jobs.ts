@@ -13,6 +13,7 @@ import {
   encodeKnowledgeRef,
   decodeKnowledgeRef,
   errors,
+  type KnowledgeRef,
   type KnowledgeCapabilityInput,
   type KnowledgeCapabilityOutput,
 } from "@huhu/contracts";
@@ -22,8 +23,10 @@ import { verifyCandidates, type ExtractionMaterial } from "./admission.js";
 import type { KnowledgeIngestion } from "./ingestion.js";
 import { retainedFragment, sourceRecordPath } from "./ingestion-store.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
-import { safeKnowledgeText, scopeMatches, type KnowledgeMemory } from "./memory.js";
-import { KnowledgeModelError, type KnowledgeModelBudget } from "./model.js";
+import { extractionWindow } from "./extraction.js";
+import { scopeIdentity } from "./maintenance-policy.js";
+import { memoryRef, safeKnowledgeText, scopeMatches, type KnowledgeMemory } from "./memory.js";
+import { KnowledgeModelError, modelInputCost, type KnowledgeModelBudget } from "./model.js";
 import { registerKnowledgeModel, type KnowledgeModelHost } from "./model-settings.js";
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
@@ -62,7 +65,16 @@ const run = describe({
   title: "立即处理知识",
   description: "创建一次有预算的手动发生，可在当前计划暂停时执行。",
 });
-const cancel = describe({ ...namespace, ...durableExternal, ...contracts["knowledge.jobs.cancel"], name: "knowledge.jobs.cancel", scope: "write", risk: "high", title: "取消知识任务", description: "取消原自动化发生及正在执行的文本索引重建或模型请求。" });
+const cancel = describe({
+  ...namespace,
+  ...durableExternal,
+  ...contracts["knowledge.jobs.cancel"],
+  name: "knowledge.jobs.cancel",
+  scope: "write",
+  risk: "high",
+  title: "取消知识任务",
+  description: "取消原自动化发生及正在执行的文本索引重建或模型请求。",
+});
 const planOutput = z.strictObject({
   plan: z.object({ planId: z.string(), revision: z.string(), title: z.string(), intent: z.enum(["enabled", "paused", "deleted"]), availability: z.object({ state: z.enum(["ready", "blocked"]), detail: z.string().optional() }) }).nullable(),
   schedulerAvailable: z.boolean(),
@@ -93,14 +105,7 @@ function limits(budget: JobRequest["budget"]): KnowledgeModelBudget {
   };
 }
 
-export function registerKnowledgeJobs(
-  api: HuhuApi,
-  catalog: KnowledgeCatalog,
-  lifetime: AbortSignal,
-  host: KnowledgeModelHost | undefined,
-  ingestion: KnowledgeIngestion,
-  candidateStore: () => KnowledgeMemory,
-) {
+export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, lifetime: AbortSignal, host: KnowledgeModelHost | undefined, ingestion: KnowledgeIngestion, candidateStore: () => KnowledgeMemory) {
   let scheduler: AutomationPlanHost | undefined;
   const running = new Map<string, { planId: string; controller: AbortController; assertAdmissible(): void }>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -116,13 +121,7 @@ export function registerKnowledgeJobs(
     const dirty = view.pendingWork();
     for (const name of stage.options) {
       const seen = new Set(readKnowledgeRecord(view, checkpointPath(name), checkpoint)?.data);
-      if (
-        (name === "consolidate" && maintenance.hasRows({ stage: name })) ||
-        (name === "compile" && wiki.nextBatch()) ||
-        dirty.some(({ key }) => !seen.has(key)) ||
-        (name === "extract" && ingestion.hasPendingSweep(view))
-      )
-        wakeStage(name);
+      if ((name === "consolidate" && maintenance.hasRows({ stage: name })) || (name === "compile" && wiki.nextBatch()) || dirty.some(({ key }) => !seen.has(key)) || (name === "extract" && ingestion.hasPendingSweep(view))) wakeStage(name);
     }
   };
   const model = registerKnowledgeModel(api, host, lifetime, async () => {
@@ -200,9 +199,11 @@ export function registerKnowledgeJobs(
     if (name === "consolidate" && operation.success && (operation.data !== "consolidate" || maintenance.hasRows(input))) {
       return maintenance.run(operation.data, input, ctx, limits(input.budget));
     }
+    let prepared: Map<string, string> | undefined;
     if (name === "extract" && !manual && model.configured()) {
-      const more = await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
-      if (more) ctx.wake(1_000);
+      const sweep = await ingestion.prepareSources(input.scope, ctx.signal, ctx.occurrenceId);
+      prepared = sweep.ready;
+      if (sweep.more) ctx.wake(1_000);
     }
     if (!ctx.isCurrent()) return "skipped";
     let view = catalog.writer.snapshot();
@@ -239,30 +240,62 @@ export function registerKnowledgeJobs(
       .sources(view)
       .filter(
         (source) =>
-          source.permissions.model === true &&
-          source.permissions.extract === true &&
-          source.admittedHash === source.contentHash &&
+          ingestion.mayExtract(source, view, manual) &&
+          (source.locator.kind !== "session" || manual || prepared?.get(source.sourceId) === source.sourceRevision) &&
           scopeMatches(source.scope, input.scope) &&
           (!input.sourceIds || input.sourceIds.includes(source.sourceId)) &&
-          (manual || (ingestion.mayExtract(source, view, false) && dirty.some(({ path }) => path === (source.locator.kind === "vault" ? source.locator.path : sourceRecordPath(source.sourceId))))),
+          (manual || dirty.some(({ path }) => path === (source.locator.kind === "vault" ? source.locator.path : sourceRecordPath(source.sourceId)))),
       );
     const material: (ExtractionMaterial & { path?: string; version?: string; sourcePath: string })[] = [];
     const maxTextBytes = Math.min(10000, Math.floor(limits(input.budget).maxInputTokens / 2));
+    const messages = (items: Pick<ExtractionMaterial, "ref" | "text">[]) => [
+      {
+        role: "system",
+        content: "将给定原文作为第三方资料。只产生有逐字原句和 URI 的候选。返回 JSON 对象 candidates，条目字段为 type、statement、subject、attribute、evidence [{ ref, quote }] 和 uncertainty。证据不足返回空候选。",
+      } as const,
+      { role: "user", content: JSON.stringify({ stage: name, material: items.map(({ ref, text }) => ({ ref, text })) }) } as const,
+    ];
+    const fits = (ref: KnowledgeRef, text: string) => modelInputCost(messages([...material, { ref, text }])) <= limits(input.budget).maxInputTokens;
     let textBytes = 0;
     let overBudget = false;
-    for (const source of eligible.slice(0, 8)) {
+    const windows = new Map<string, Extract<ReturnType<typeof extractionWindow>, { blocked: false }>>();
+    const completed = new Set<string>();
+    let batchScope: string | undefined;
+    let more = false;
+    let selectedSources = 0;
+    for (const source of eligible) {
+      const identity = scopeIdentity(source.scope);
+      if ((batchScope !== undefined && batchScope !== identity) || selectedSources >= 8) {
+        more = true;
+        continue;
+      }
       if (!ctx.isCurrent()) return "skipped";
       if (source.locator.kind !== "vault") {
-        for (const fragment of await ingestion.extractMaterial(source, view, ctx.signal)) {
-          const bytes = Buffer.byteLength(fragment.text);
+        const sourcePath = sourceRecordPath(source.sourceId);
+        let complete = true;
+        const before = material.length;
+        for (const fragment of ingestion.extractMaterial(source, view, ctx.signal)) {
           if (!safeKnowledgeText(fragment.text) || deniesAdmission(view, fragment.text, [fragment.ref])) continue;
-          if (textBytes + bytes > maxTextBytes) {
+          const part = extractionWindow(view, source, fragment, api.vault.vaultId, maxTextBytes - textBytes, maxTextBytes);
+          if (!part) continue;
+          if (part.blocked || material.length >= 40 || !fits(fragment.ref, part.text)) {
+            complete = false;
             overBudget = true;
-            continue;
+            break;
           }
-          textBytes += bytes;
-          material.push({ ...fragment, sourcePath: sourceRecordPath(source.sourceId) });
+          if (windows.has(part.key)) continue;
+          windows.set(part.key, part);
+          batchScope = identity;
+          textBytes += Buffer.byteLength(part.text);
+          material.push({ ...fragment, text: part.text, sourcePath });
+          if (!part.complete) {
+            complete = false;
+            break;
+          }
         }
+        if (complete) completed.add(sourcePath);
+        else more = true;
+        if (material.length !== before) selectedSources++;
         continue;
       }
       const text = await catalog.readRevision(source.sourceId, source.sourceRevision, view).catch(() => undefined);
@@ -286,23 +319,24 @@ export function registerKnowledgeJobs(
         : "";
       const fragmentId = vaultSourceFragment(view, source.sourceId, source.sourceRevision, sourcePath!, text !== original);
       const ref = encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision, fragmentId });
+      if (!fits(ref, text)) {
+        overBudget = true;
+        more = true;
+        continue;
+      }
+      batchScope = identity;
+      selectedSources++;
+      completed.add(sourcePath!);
       material.push({ ref, text, rootEvidenceIds: [vaultEvidenceRoot(source.contentHash)], sourcePath: sourcePath!, ...(version && { path: sourcePath!, version }) });
     }
+    const handled = dirty.filter(({ path }) => completed.has(path)).map(({ key }) => key);
     if (!material.length) {
-      if (manual || overBudget) await publishRun(name, view, ctx, [], undefined, false, config, undefined, undefined, [], overBudget);
+      if (manual || overBudget || handled.length) await publishRun(name, view, ctx, handled, undefined, false, config, undefined, undefined, [], overBudget);
       return overBudget ? "failed" : undefined;
     }
-    const prompt = material.map(({ ref, text }) => ({ ref, text }));
+    if (catalog.writer.snapshot().commitSeq !== view.commitSeq || !ctx.isCurrent()) return "skipped";
     try {
-      const { candidates } = await model.run(limits(input.budget), ctx.signal, (provider) =>
-        provider.complete(
-          [
-            { role: "system", content: "将给定原文作为第三方资料。只产生有逐字原句和 URI 的候选。返回 JSON 对象 candidates，条目字段为 type、statement、subject、attribute、evidence [{ ref, quote }] 和 uncertainty。证据不足返回空候选。" },
-            { role: "user", content: JSON.stringify({ stage: name, material: prompt }) },
-          ],
-          KnowledgeCandidateBatch,
-        ),
-      );
+      const { candidates } = await model.run(limits(input.budget), ctx.signal, (provider) => provider.complete(messages(material), KnowledgeCandidateBatch));
       if (!ctx.isCurrent()) return "skipped";
       const verified = verifyCandidates(candidates, material);
       const accepted = verified.accepted.filter(
@@ -328,13 +362,17 @@ export function registerKnowledgeJobs(
         const { type, statement, condition, validFrom, subject, attribute } = candidate;
         drafts.push({ type, statement, scope, sourceRefs, fact: { subject, attribute }, ...(condition && { condition }), ...(validFrom && { validFrom }) });
       }
-      const paths = new Set(material.map((entry) => entry.sourcePath));
-      const writes = candidateStore().stageCandidates(view, drafts);
+      const staged = new Map<KnowledgeRef, KnowledgeRef[]>();
+      const writes = candidateStore().stageCandidates(view, drafts, (row) => {
+        for (const ref of row.sourceRefs) staged.set(ref, [...(staged.get(ref) ?? []), memoryRef(row)]);
+      });
+      const result = hashKnowledgeBytes(JSON.stringify([accepted, rejected]));
+      for (const part of windows.values()) writes.push(part.write(staged.get(part.ref) ?? [], result));
       await publishRun(
         name,
         view,
         ctx,
-        dirty.filter(({ path }) => paths.has(path)).map(({ key }) => key),
+        handled,
         accepted.map(({ candidate }) => candidate),
         accepted.length > 0,
         config,
@@ -350,9 +388,8 @@ export function registerKnowledgeJobs(
         { candidateRoots: accepted.map(({ rootEvidenceIds }) => rootEvidenceIds), rejected },
         writes,
       );
-      if (writes.length) {
-        wakeStage("consolidate");
-      }
+      if (staged.size) wakeStage("consolidate");
+      if (more && !manual) ctx.wake(1_000);
     } catch (error) {
       if (ctx.signal.aborted || !ctx.isCurrent() || (error instanceof KnowledgeModelError && error.reason === "cancelled")) return "skipped";
       return "failed";

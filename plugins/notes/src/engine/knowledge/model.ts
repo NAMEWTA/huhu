@@ -16,6 +16,9 @@ const completion = z.object({
 });
 type Usage = z.infer<typeof usageSchema>;
 type ModelMessage = { role: "system" | "user"; content: string };
+export function modelInputCost(messages: readonly ModelMessage[]) {
+  return messages.reduce((sum, message) => sum + Buffer.byteLength(message.content) + 12, 8);
+}
 export type KnowledgeModelDefinition = { endpoint: string; model: string };
 export type KnowledgeModelBudget = { maxInputTokens: number; maxOutputTokens: number; maxTotalTokens: number; maxCalls: number; maxRetries: number; maxMs: number; timeoutMs: number; maxResponseBytes: number };
 export type ModelFailure = Exclude<ModelTransportResult, { ok: true }>["reason"] | "budget" | "configuration" | "schema" | "finish";
@@ -93,7 +96,7 @@ export class KnowledgeModel {
   }
 
   async complete<T>(messages: ModelMessage[], schema: z.ZodType<T>, output = this.budget.maxOutputTokens): Promise<T> {
-    const input = messages.reduce((sum, message) => sum + Buffer.byteLength(message.content) + 12, 8);
+    const input = modelInputCost(messages);
     const request = await this.request({ model: this.config.model, messages, stream: false, max_tokens: output, response_format: { type: "json_object" } }, input, output);
     const parsed = completion.safeParse(request.value);
     if (!parsed.success) throw new KnowledgeModelError("schema");

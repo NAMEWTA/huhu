@@ -87,10 +87,7 @@ function governance(row: MemoryRecord, bytes: Buffer): Metadata {
 
 function versionSteps(row: MemoryRecord): Write[] {
   const bytes = Buffer.from(render(row));
-  return [
-    { action: "write", path: revisionFile(row.id, row.revision), expectedVersion: null, bytes },
-    knowledgeRecordStep(revisionBase(row.id, row.revision) + ".json", governance(row, bytes), null),
-  ];
+  return [{ action: "write", path: revisionFile(row.id, row.revision), expectedVersion: null, bytes }, knowledgeRecordStep(revisionBase(row.id, row.revision) + ".json", governance(row, bytes), null)];
 }
 
 function readMemory(view: KnowledgeSnapshot, data: Metadata, historical = false): MemoryRecord | undefined {
@@ -129,7 +126,11 @@ export class KnowledgeMemory {
     private readonly validateSources: (ctx: CapabilityContext, sources: KnowledgeRef[], view?: KnowledgeSnapshot) => void,
     private readonly forgetter: KnowledgeForget,
   ) {
-    catalog.documents.register("memory", (edit) => this.publishEdit(edit), (ctx, refs, view) => this.validateSources(ctx, refs, view));
+    catalog.documents.register(
+      "memory",
+      (edit) => this.publishEdit(edit),
+      (ctx, refs, view) => this.validateSources(ctx, refs, view),
+    );
   }
 
   private pathFor(view: KnowledgeSnapshot, row: Pick<MemoryRecord, "id" | "scope">) {
@@ -352,7 +353,7 @@ export class KnowledgeMemory {
     return rows.filter((row) => !deniesAdmission(view, row.statement, row.sourceRefs)).flatMap((row) => this.memoryWrites(view, { ...row, revision: `r${view.commitSeq + 1}`, recordedAt: this.now().toISOString(), supersededAt: null }));
   }
 
-  stageCandidates(view: KnowledgeSnapshot, drafts: readonly (Change & Pick<MemoryRecord, "fact" | "replaces">)[]) {
+  stageCandidates(view: KnowledgeSnapshot, drafts: readonly (Change & Pick<MemoryRecord, "fact" | "replaces">)[], onStage?: (row: MemoryRecord) => void) {
     const root = this.catalog.managedRoots(view).wiki;
     const existing = this.rows(view);
     const changes = new Map<string, MemoryRecord>();
@@ -383,7 +384,10 @@ export class KnowledgeMemory {
       };
       changes.set(identity, row);
     }
-    return [...changes.values()].flatMap((row) => this.memoryWrites(view, row));
+    return [...changes.values()].flatMap((row) => {
+      onStage?.(row);
+      return this.memoryWrites(view, row);
+    });
   }
 
   remember(ctx: CapabilityContext, input: Change, proposal: boolean, passage?: RememberedPassage) {
