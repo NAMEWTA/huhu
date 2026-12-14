@@ -544,6 +544,24 @@ test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，�
   expect(get("task-workspace").dataset["tier"]).toBe("narrow");
 });
 
+test("宽屏关闭时在移除详情前归还原行焦点", async () => {
+  fixture.tasks = [makeTask("a", { title: "甲" }), makeTask("b", { title: "乙" })];
+  render();
+  const row = all("task-open")[1]!;
+  row.focus();
+  act(() => row.click());
+  await settle();
+  const close = get("detail-close");
+  close.focus();
+  const beforeDetach: boolean[] = [];
+  row.addEventListener("focus", () => beforeDetach.push(close.isConnected), { once: true });
+  act(() => close.click());
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(beforeDetach).toEqual([true]);
+  expect(document.activeElement).toBe(row);
+});
+
 test("窄容器进入详情后返回，焦点回到列表里的任务标题", async () => {
   fixture.width = 600;
   fixture.tasks = [makeTask("a", { title: "甲" }), makeTask("b", { title: "乙" })];
@@ -1213,11 +1231,12 @@ test("U05 日历方向键跨月保留日期焦点、每天的输入草稿和同�
   const date = (day: string) => element<HTMLButtonElement>(`[data-date="${day}"]`);
   await click(date("2026-12-31"));
   typeInput(get<HTMLInputElement>("task-quick-title"), "年底草稿");
-  const move = (key: string) => act(() => {
-    const selected = element<HTMLButtonElement>('.tasks-calendar-grid [aria-pressed="true"]');
-    selected.focus();
-    selected.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-  });
+  const move = (key: string) =>
+    act(() => {
+      const selected = element<HTMLButtonElement>('.tasks-calendar-grid [aria-pressed="true"]');
+      selected.focus();
+      selected.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
   move("ArrowRight");
   expect(document.activeElement).toBe(date(day));
   expect(get<HTMLInputElement>("task-quick-title").value).toBe("");

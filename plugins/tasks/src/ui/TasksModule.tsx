@@ -447,13 +447,17 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   };
   function closeDetail() {
     depart(() => {
+      // Move focus before removing the focused pane. The list is already interactive
+      // in split mode and the browser need not lay out a half-removed separator.
+      const origin = tier === "wide" ? resolveFocus(detailNeighbors.current) : null;
+      origin?.focus({ preventScroll: true });
       setSelectedId(null);
       setTaskRequest(null);
       if (tier === "wide") {
         requestAnimationFrame(() => {
           if (workspace.current?.dataset["detail"] === "open") return;
-          const target = resolveFocus(detailNeighbors.current);
-          target?.focus({ preventScroll: true });
+          const target = origin?.isConnected && origin === document.activeElement ? origin : resolveFocus(detailNeighbors.current);
+          if (target && target !== document.activeElement) target.focus({ preventScroll: true });
           if (target?.matches('[data-testid="task-open"]')) target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         });
       }

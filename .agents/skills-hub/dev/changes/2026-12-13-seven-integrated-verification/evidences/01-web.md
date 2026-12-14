@@ -32,3 +32,7 @@
 win-0fcd5f4 首次 UX12 Web 1280 在启动 Host 前因 settings-unavailable 失败，未取得帧率。win-host-red 在空 Vault 初次读配置时复现。Windows 的 path.relative 返回反斜杠，Vault 路径守卫只接收正斜杠。39247e266 在运行目录调用方转换分隔符，保留目录、根绑定与权限校验。win-host-r1 在 packages/kernel/test/public-host-config.test.ts 通过 12 项，Unix 目录权限一项跳过。重建通过，win-39247e2 重新按原命令启动 60 Hz 前台 Chromium 采样。
 
 win-39247e2 已完整测到明暗各四组，每个任务动作 20 次。失败原件 metrics/、run.log、results/、summarize.cjs 和 summary.csv 均保留。浅色任务关闭 0–2 各 3/40、2/40、5/40，暗色各 1/40、2/40、0/41。严格 <5% 未过的是浅色三组和暗色第 2 组。含跨边界统计相同，各组非 GC 长任务均为 0，收件宽度打断两次选择没有报错。浅色关闭平均每次 2 个 Layout，合计用时 12.81、12.36、15.06 ms，首次打开平均 4.92 ms。首个关闭样本在 click 内 6.925 ms 的 Layout 后，又在 click 外执行 4.551 ms Layout。同一帧涉及详情移除与列表恢复宽度，尚待对照实验。Electron 与 Playwright Web 具体版本见原件，主检出尚无 U05 与外壳的新改动。
+
+### Windows 关闭焦点试验
+
+核对 win-39247e2 里浅色关闭的第一个 trace，详情有焦点的控件随分隔条卸载，列表扩展前后均发生布局。试验在宽屏卸载前先把焦点交还列表，下一帧只在原目标失效等情况下重新定位。保留最近邻和移动可见区域的逻辑。工作台 05-tasks/win-focus 在 bdffb2fb4e8fd6966de5d393f6ccc3cc2ff7d69b 加试验改动下命中宽屏关闭和窄容器返回两项，均通过，81 项未选。实际帧率等待复测。
