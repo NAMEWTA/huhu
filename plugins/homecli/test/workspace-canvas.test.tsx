@@ -27,6 +27,7 @@ const split = (axis: "rows" | "columns"): Pane => ({
   first: sibling,
   second: original,
 });
+const threePanes = (): Pane => ({ kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: { kind: "leaf", id: "left", sessionId: null }, second: split("rows") });
 const props = {
   zoom: null,
   retained: null,
@@ -90,6 +91,10 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => canvasHeight);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     if (this === canvas()) return new DOMRect(0, 180, 620, canvasHeight);
+    if (this.classList.contains("homecli-workspace-pane-body")) {
+      const pane = this.closest("[data-pane-id]")!.getBoundingClientRect();
+      return new DOMRect(pane.left, pane.top + 74, pane.width, pane.height - 75);
+    }
     return new DOMRect(0, 180 + Number.parseFloat(this.style.top) - canvas().scrollTop, 620, Number.parseFloat(this.style.height));
   });
 });
@@ -190,8 +195,7 @@ test("focusing the lower terminal reveals its bottom inside the canvas", async (
 
 test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕，失败对照仍保留上栏", async () => {
   canvasHeight = 362;
-  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: { kind: "leaf", id: "left", sessionId: null }, second: split("rows") };
-  await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active={sibling.id} />));
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={sibling.id} />));
   vi.spyOn(canvas().querySelector<HTMLElement>(".homecli-workspace-track")!, "offsetWidth", "get").mockReturnValue(44);
   await act(() => notifyResize());
   const upper = outer.querySelector<HTMLElement>('[data-pane-id="sibling"]')!;
@@ -230,6 +234,78 @@ test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕�
   expect(terminalIntersection(geometry(upper)).visible).toBe(false);
   expect(input()).toBe(terminal);
   expect(props.onFocus).not.toHaveBeenCalled();
+});
+
+test("新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷新不抢回滚动", async () => {
+  canvasHeight = 362;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
+  outer.className = "homecli-main";
+  outer.scrollTop = 23;
+  Object.defineProperty(outer, "scrollHeight", { value: 600 });
+  const show = (state: string) => {
+    const sessions = props.sessions.map((item) => item.id === original.sessionId ? { ...item, state } : item);
+    return act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={original.id} sessions={sessions} />));
+  };
+  await show("starting");
+  await act(() => leaf().focus({ preventScroll: true }));
+  expect(canvas().scrollTop).toBe(0);
+  const viewport = canvas().getBoundingClientRect();
+  // R7 的正文屏幕在分栏顶部下方 82px，首行高 17px，整屏高 221px。
+  expect(leaf().getBoundingClientRect().top + 82).toBeGreaterThan(viewport.bottom);
+  await show("running");
+  const upper = outer.querySelector<HTMLElement>('[data-pane-id="sibling"]')!;
+  const terminal = input();
+  expect(leaf().getBoundingClientRect().top + 82 + 17).toBeLessThanOrEqual(viewport.bottom);
+  expect(upper.getBoundingClientRect().top + 82 + 221).toBeGreaterThan(viewport.top);
+  expect(document.activeElement).toBe(leaf());
+  expect(outer.scrollTop).toBe(23);
+  canvas().scrollTop = 12;
+  await show("running");
+  await act(() => notifyResize());
+  expect(canvas().scrollTop).toBe(12);
+  await act(() => terminal.focus());
+  expect(leaf().getBoundingClientRect().bottom).toBe(viewport.bottom);
+  expect(document.activeElement).toBe(terminal);
+  canvas().scrollTop = 20;
+  await show("running");
+  expect(canvas().scrollTop).toBe(20);
+  expect(input()).toBe(terminal);
+});
+
+test("切回、重新定位和还原时仅滚入当前活动栏，隐藏或已有正文焦点时不抢位置", async () => {
+  canvasHeight = 362;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
+  const show = (active: string, visible = true, zoom: string | null = null) =>
+    act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={active} visible={visible} zoom={zoom} />));
+  await show(original.id, false);
+  const terminal = input();
+  expect(canvas().scrollTop).toBe(0);
+  canvasHeight = 0;
+  await act(() => notifyResize());
+  await show(original.id);
+  expect(canvas().scrollTop).toBe(0);
+  canvasHeight = 362;
+  await act(() => notifyResize());
+  const placed = canvas().scrollTop;
+  expect(placed).toBeGreaterThan(0);
+  await show(sibling.id);
+  expect(canvas().scrollTop).toBe(0);
+  await show(original.id);
+  expect(canvas().scrollTop).toBe(placed);
+  await show(original.id, true, original.id);
+  canvas().scrollTop = 0;
+  await show(original.id);
+  expect(canvas().scrollTop).toBe(placed);
+  await show(sibling.id);
+  const upper = outer.querySelector<HTMLTextAreaElement>('[data-pane-id="sibling"] textarea')!;
+  await act(() => upper.focus());
+  await show(original.id);
+  expect(canvas().scrollTop).toBe(0);
+  expect(document.activeElement).toBe(upper);
+  await act(() => leaf().focus({ preventScroll: true }));
+  expect(canvas().scrollTop).toBe(placed);
+  expect(document.activeElement).toBe(leaf());
+  expect(input()).toBe(terminal);
 });
 
 test("聚焦下栏时工作区滚过 Space 标题，让终端末行进入可视区", async () => {
