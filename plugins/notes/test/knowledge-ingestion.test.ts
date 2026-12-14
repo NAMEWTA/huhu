@@ -432,42 +432,46 @@ test(
   durableWait(20_000),
 );
 
-test("task ingestion binds a terminal receipt to its original dispatch and frozen input revision", async () => {
-  const taskRun = {
-    id: "run-1",
-    state: "succeeded",
-    startedAt: fixtureTime,
-    finishedAt: fixtureTime,
-    model: null,
-    questions: 0,
-    executionInput: { dispatchId: "dispatch-1", attempt: 1, inputRevision: 3, inputHash: "1".repeat(16) },
-    result: { kind: "result", delivery: "delivered", receiptId: "result-1" },
-  };
-  const call = vi.fn(async () => [taskRun]);
-  const f = fixture(undefined, call);
-  const register = (attemptId: string) =>
-    f.ingestion.configure(
-      request(),
-      configureInput({
-        registration: { kind: "run", taskId: "task-1", runId: taskRun.id, attemptId },
-        expectedRevision: "r0",
-        permissions: grant,
-        retain: true,
-      }),
-    );
-  const capture = (sourceId: string) => f.ingestion.ingest(request(), { sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision });
-  const wrong = await register("other-dispatch");
-  await expect(capture(wrong.sourceId)).rejects.toMatchObject({ code: "NOT_FOUND" });
-  const exact = await register(taskRun.executionInput.dispatchId);
-  await expect(capture(exact.sourceId)).resolves.toMatchObject({ accepted: 1, rejected: 0 });
-  expect(call).toHaveBeenLastCalledWith("plugin:notes", "tasks.runs", { id: "task-1" }, undefined, expect.any(AbortSignal));
-  const page = await f.sessions.read(request(), sessionRead({ sourceId: exact.sourceId, sessionId: taskRun.id }));
-  expect(page.messages).toHaveLength(1);
-  expect(JSON.parse(page.messages[0]!.text)).toMatchObject({
-    executionInput: { inputRevision: 3, dispatchId: "dispatch-1" },
-    result: { receiptId: "result-1" },
-  });
-});
+test(
+  "task ingestion binds a terminal receipt to its original dispatch and frozen input revision",
+  async () => {
+    const taskRun = {
+      id: "run-1",
+      state: "succeeded",
+      startedAt: fixtureTime,
+      finishedAt: fixtureTime,
+      model: null,
+      questions: 0,
+      executionInput: { dispatchId: "dispatch-1", attempt: 1, inputRevision: 3, inputHash: "1".repeat(16) },
+      result: { kind: "result", delivery: "delivered", receiptId: "result-1" },
+    };
+    const call = vi.fn(async () => [taskRun]);
+    const f = fixture(undefined, call);
+    const register = (attemptId: string) =>
+      f.ingestion.configure(
+        request(),
+        configureInput({
+          registration: { kind: "run", taskId: "task-1", runId: taskRun.id, attemptId },
+          expectedRevision: "r0",
+          permissions: grant,
+          retain: true,
+        }),
+      );
+    const capture = (sourceId: string) => f.ingestion.ingest(request(), { sourceId, expectedRevision: f.catalog.source(sourceId)!.sourceRevision });
+    const wrong = await register("other-dispatch");
+    await expect(capture(wrong.sourceId)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const exact = await register(taskRun.executionInput.dispatchId);
+    await expect(capture(exact.sourceId)).resolves.toMatchObject({ accepted: 1, rejected: 0 });
+    expect(call).toHaveBeenLastCalledWith("plugin:notes", "tasks.runs", { id: "task-1" }, undefined, expect.any(AbortSignal));
+    const page = await f.sessions.read(request(), sessionRead({ sourceId: exact.sourceId, sessionId: taskRun.id }));
+    expect(page.messages).toHaveLength(1);
+    expect(JSON.parse(page.messages[0]!.text)).toMatchObject({
+      executionInput: { inputRevision: 3, dispatchId: "dispatch-1" },
+      result: { receiptId: "result-1" },
+    });
+  },
+  durableWait(5_000),
+);
 
 test(
   "selected text is captured with a stable source while a binary attachment reports parser coverage",

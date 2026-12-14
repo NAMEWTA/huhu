@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
 
-export type WikiModelRequest = { stage: string; text?: string; fragment?: string; sourceId?: string; keys?: string[]; facts?: Array<{ id: string }>; pending?: Array<{ id: string }> };
+export type WikiModelRequest = { stage: string; material?: Array<{ ref: string; text: string }>; text?: string; fragment?: string; sourceId?: string; keys?: string[]; facts?: Array<{ id: string }>; pending?: Array<{ id: string }> };
 
 export async function wikiModel(reply?: (request: WikiModelRequest) => Promise<unknown> | unknown) {
   const calls: WikiModelRequest[] = [];
