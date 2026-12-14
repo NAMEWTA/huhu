@@ -672,11 +672,16 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
   expect(animations.map((animate) => animate.mock.calls.length)).toEqual([0, 0, 1, 0]);
   expect(animations[2]).toHaveBeenCalledWith([expect.objectContaining({ transform: "translateY(6px)" }), expect.objectContaining({ transform: "translateY(0)" })], expect.anything());
   expect(digits[2]?.textContent).toBe("-0.01");
-  await click(host.querySelector('[data-summary="net"] button'));
+  const action = host.querySelector<HTMLButtonElement>('[data-summary="net"] button')!;
+  expect(action.type).toBe("button");
+  expect(action.getAttribute("aria-label")).toBe("2026-11 结余 CNY -0.01，查看流水");
+  await click(action);
   expect(open).toHaveBeenCalledWith("net");
   await render("0", "本月", true);
   expect(cancel).toHaveBeenCalledOnce();
   expect(digits[2]?.textContent).toBe("0.00");
+  await render("0", "本月");
+  expect(action.getAttribute("aria-label")).toBe("本月结余 CNY 0.00，查看流水");
   expect(animations[2]).toHaveBeenCalledOnce();
 });
 

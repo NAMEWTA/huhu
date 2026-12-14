@@ -194,7 +194,7 @@ export function HostSidebar({
         <nav aria-label="已连接" className="ssh-connected">
           <h3 className="ssh-group-head">已连接 · {connected.length}</h3>
           {connected.map(({ id, name, detail, selected, activate }) => (
-            <Button key={id} variant="ghost" layout="item" aria-current={selected} data-autofocus={selected || undefined} data-session-id={id} title={`${name} · ${detail}`} onClick={activate}>
+            <Button key={id} variant="ghost" layout="item" rowAppearance="rail" aria-current={selected} data-autofocus={selected || undefined} data-session-id={id} title={`${name} · ${detail}`} onClick={activate}>
               <span className="ssh-host-select">
                 <ConnectionDot tone="on" />
                 <strong>{name}</strong>

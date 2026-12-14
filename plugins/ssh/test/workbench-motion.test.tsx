@@ -186,10 +186,12 @@ test("U10 已连接按终端恢复工作视图，隔离模板、外部终端及�
   await click(links()[0]!);
   expect(session.getAttribute("data-view")).toBe("files");
   expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("first");
+  expect(links().filter((link) => link.getAttribute("aria-current") === "true")).toEqual([links()[0]]);
   expect(links()[1]!.textContent).toContain("返回终端");
   await click(links()[1]!);
   expect(session.getAttribute("data-view")).toBe("terminal");
   expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("second");
+  expect(links().filter((link) => link.getAttribute("aria-current") === "true")).toEqual([links()[1]]);
   expect(session.querySelector("[data-testid='ssh-pty']")).toBe(terminal);
   expect(fixtures.call.mock.calls.filter(([name]) => name === "ssh.connect" || name === "ssh.shells.open")).toEqual([]);
   fixtures.data.set("ssh.hosts.list", [{ ...hosts[0], user: "changed" }]);

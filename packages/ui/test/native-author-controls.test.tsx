@@ -5,7 +5,7 @@ import { ExternalLink } from "lucide-react";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button as RootButton, Dialog, EntryInput, IconButton, MotionProvider, ResizeHandle, Select } from "@huhu/ui";
-import { Button, NewTabIconLink, useControlErrorMotion } from "@huhu/ui/controls";
+import { Button, CardActionButton, InitialAvatar, NewTabIconLink, useControlErrorMotion, useInitialTransition } from "@huhu/ui/controls";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -66,6 +66,68 @@ test("公开按钮保留浏览器拖动生命周期和 DataTransfer", async () =
   expect(end).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ dataTransfer }));
 });
 
+test("整卡操作有名称，可聚焦，禁用时不会触发或提交表单", async () => {
+  const open = vi.fn();
+  const show = (disabled: boolean) => act(() => root.render(<CardActionButton label="查看本月详情" aria-disabled={disabled} onClick={open} />));
+  await show(true);
+  const button = host.querySelector("button")!;
+  expect(button.type).toBe("button");
+  expect(button.getAttribute("aria-label")).toBe("查看本月详情");
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  button.click();
+  expect(open).not.toHaveBeenCalled();
+  await show(false);
+  button.click();
+  expect(open).toHaveBeenCalledOnce();
+});
+
+test("首字转场只移动一个字符，按实际尺寸定位，滚动立即撤下临时层", async () => {
+  function Preview({ revision }: { revision: number }) {
+    const initial = useInitialTransition({ value: "row", active: true, revision });
+    return (
+      <>
+        <Button layout="choice" rowAppearance="inset" onClick={(event) => initial.capture(event.currentTarget)}>
+          <InitialAvatar name="🌱示例" />
+          示例
+        </Button>
+        <InitialAvatar name="🌱示例" detail ref={initial.destination} />
+      </>
+    );
+  }
+  const render = (revision: number) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="full">
+          <Preview revision={revision} />
+        </MotionProvider>,
+      ),
+    );
+  await render(0);
+  const source = host.querySelector("button span")!;
+  const detail = host.querySelector("[data-detail]")!;
+  Object.assign(source, { getBoundingClientRect: () => ({ left: 15, top: 60, width: 29 }) });
+  Object.assign(detail, { getBoundingClientRect: () => ({ left: 215, top: 40, width: 36 }) });
+  const cancel = vi.fn();
+  const animate = vi.fn(() => ({ finished: new Promise<void>(() => {}), cancel }));
+  const previous = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+  Object.defineProperty(Element.prototype, "animate", { value: animate, configurable: true });
+  try {
+    host.querySelector("button")!.click();
+    await render(1);
+    expect(animate).toHaveBeenCalledWith([expect.objectContaining({ transform: `translate(-200px, 20px) scale(${29 / 36})` }), expect.anything()], expect.objectContaining({ duration: 380 }));
+    const moving = document.querySelector(".hu-control-initial[data-moving]")!;
+    expect(moving.textContent).toBe("🌱");
+    expect(moving.childElementCount).toBe(0);
+    source.dispatchEvent(new Event("scroll"));
+    expect(moving.isConnected).toBe(false);
+    expect(cancel).toHaveBeenCalledOnce();
+  } finally {
+    if (previous) Object.defineProperty(Element.prototype, "animate", previous);
+    else Reflect.deleteProperty(Element.prototype, "animate");
+  }
+});
+
 test("新的错误播放一次，减少动效即时取消并且恢复后不重播旧错误", async () => {
   const input = document.createElement("input");
   const cancel = vi.fn();
@@ -112,16 +174,18 @@ test("Dialog 的窄屏内距只在显式选用后绑定到原生对话框", asyn
   );
   const dialog = host.querySelector("dialog")!;
   expect(dialog.hasAttribute("data-dialog-narrow-gutters")).toBe(false);
+  expect(dialog.hasAttribute("data-form-width")).toBe(false);
 
   await act(() =>
     root.render(
-      <Dialog open title="紧凑" compact narrowGutters="compact" onClose={() => undefined}>
+      <Dialog open title="紧凑" compact formWidth="narrow" narrowGutters="compact" onClose={() => undefined}>
         正文
       </Dialog>,
     ),
   );
   expect(host.querySelector("dialog")).toBe(dialog);
   expect(dialog.getAttribute("data-dialog-narrow-gutters")).toBe("compact");
+  expect(dialog.getAttribute("data-form-width")).toBe("narrow");
 });
 
 test("根入口和控件入口共享实现，运行时也不接受外部样式和类名", async () => {

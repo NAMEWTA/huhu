@@ -162,6 +162,7 @@ export function TagManager({
       {...(presentation ?? { open: true })}
       title={view.kind === "list" ? "标签管理" : view.kind === "delete" ? "删除标签" : view.kind === "update" ? "编辑标签" : "新建标签"}
       testId="safe-tag-dialog"
+      formWidth="narrow"
       onClose={close}
       error={error}
       actions={
@@ -193,7 +194,7 @@ export function TagManager({
       }
     >
       {confirmation}
-      <div className="hu-stack safe-tag-manager" ref={root}>
+      <div className="hu-stack" ref={root}>
         {view.kind === "list" ? (
           <>
             <h3 tabIndex={-1}>标签列表</h3>

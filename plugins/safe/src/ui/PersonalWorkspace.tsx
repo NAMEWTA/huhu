@@ -2,8 +2,6 @@ import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
 import {
   DialogPresence,
-  MOTION_TOKENS,
-  useMotionPolicy,
   controlMotion,
   copyDeferredText,
   Badge,
@@ -18,6 +16,7 @@ import {
   SwipeActionRow,
   type MasterDetailLayout,
 } from "@huhu/ui";
+import { InitialAvatar, useInitialTransition } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient, type ModuleProps } from "@huhu/workbench";
 import { ChevronRight, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -39,53 +38,6 @@ function CurrentDetail({ children }: { children: ReactNode }) {
   return useContext(SecretGate) === "hidden" ? null : children;
 }
 
-// Only the source rectangle and the destination initial participate in M04.
-function useAccountInitial(selection: Selection | null, visible: boolean, mask: number) {
-  const { reduced } = useMotionPolicy();
-  const origin = useRef<DOMRect | null>(null);
-  const destination = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const from = origin.current;
-    origin.current = null;
-    const target = destination.current;
-    if (!from?.width || !target || !visible || reduced || document.hidden || typeof target.animate !== "function") return;
-    const to = target.getBoundingClientRect();
-    if (!to.width) return;
-    // The pushed pane is translated during entrance. Aim at its resting position.
-    const pane = target.closest(".hu-master-detail-detail");
-    const container = pane?.parentElement;
-    const offset = pane && container?.dataset["layout"] === "stack" ? pane.getBoundingClientRect().left - container.getBoundingClientRect().left : 0;
-    const badge = document.createElement("span");
-    badge.className = "safe-avatar safe-avatar-moving";
-    badge.setAttribute("aria-hidden", "true");
-    badge.inert = true;
-    badge.textContent = [...(target.textContent ?? "")][0] ?? "";
-    badge.style.left = to.left - offset + "px";
-    badge.style.top = to.top + "px";
-    document.body.append(badge);
-    const move = badge.animate([{ transform: `translate(${from.left - to.left + offset}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: "translate(0, 0) scale(1)" }], {
-      duration: 380,
-      easing: MOTION_TOKENS.easeOut,
-    });
-    function clear() {
-      badge.remove();
-      window.removeEventListener("resize", stop);
-      document.removeEventListener("scroll", stop, true);
-    }
-    function stop() {
-      move.cancel();
-      clear();
-    }
-    window.addEventListener("resize", stop);
-    document.addEventListener("scroll", stop, true);
-    void move.finished.then(clear, clear);
-    return stop;
-  }, [selection, visible, reduced, mask]);
-  function capture(button: HTMLButtonElement) {
-    origin.current = reduced ? null : (button.querySelector(".safe-avatar")?.getBoundingClientRect() ?? null);
-  }
-  return { destination, capture };
-}
 /** 已从目录移除的行，仅为收缩动画保留原位置。 */
 type Leaving = { kind: "entry"; row: PersonalEntry; index: number } | { kind: "account"; entryId: string; row: PersonalEntry["accounts"][number]; index: number };
 const OUTER_BREAKPOINT = 768;
@@ -485,7 +437,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
   const innerVisible = innerLayout === "split" || view === "detail";
   const detailVisible = outerVisible && innerVisible && !!account;
   const secretsVisible = pageVisible && detailVisible && editor === null && !managingTags && removal === null;
-  const initial = useAccountInitial(selection, secretsVisible && view === "detail", mask);
+  const initial = useInitialTransition({ active: secretsVisible && view === "detail", value: account?.accountId, revision: mask });
   const entriesVisible = outerLayout === "split" || view === "entries";
   const catalogError = loadError ? (
     <div className="hu-stack safe-detail-body">
@@ -598,6 +550,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                       }}
                       type="button"
                       layout="preview"
+                      rowAppearance="inset"
                       aria-current={item.entryId === entry?.entryId || undefined}
                       data-testid="safe-item"
                       onClick={() => {
@@ -675,6 +628,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                                   <Button
                                     type="button"
                                     layout="choice"
+                                    variant="ghost"
+                                    rowAppearance="inset"
                                     {...(item.accountId === account?.accountId ? { ref: selectedAccount } : {})}
                                     aria-pressed={item.accountId === account?.accountId}
                                     data-testid="safe-account-row"
@@ -684,9 +639,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                                       select({ entryId: entry.entryId, accountId: item.accountId }, "detail");
                                     }}
                                   >
-                                    <span className="safe-avatar" aria-hidden="true">
-                                      {[...item.account][0]}
-                                    </span>
+                                    <InitialAvatar name={item.account} />
                                     <span className="safe-account-label">
                                       <strong>
                                         {index + 1}. {item.account}
@@ -722,17 +675,15 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                         {!entriesVisible && view === "detail" && catalogError}
                         <div className="safe-record" key={`${entry.entryId}:${account.accountId}`}>
                           <div className="safe-identity">
-                            <span className="safe-avatar" aria-hidden="true" ref={initial.destination}>
-                              {[...account.account][0]}
-                            </span>
+                            <InitialAvatar name={account.account} detail ref={initial.destination} />
                             <span>
                               {entry.name} · 第 {accountRows.indexOf(account) + 1} 个账号
                             </span>
                           </div>
-                          <Field label="账号">
+                          <Field divided label="账号">
                             <CopyableValue value={account.account} label="账号" />
                           </Field>
-                          <Field label="密码">
+                          <Field divided label="密码">
                             <PasswordValue
                               mask={mask}
                               hasPassword={account.hasPassword}
@@ -741,13 +692,13 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                               request={(signal) => engine.call("safe.accounts.reveal", { session, entryId: entry.entryId, accountId: account.accountId }, { signal })}
                             />
                           </Field>
-                          <Field label="手机号">
+                          <Field divided label="手机号">
                             <CopyableValue value={account.phone} label="手机号" />
                           </Field>
-                          <Field label="邮箱">
+                          <Field divided label="邮箱">
                             <CopyableValue value={account.email} label="邮箱" />
                           </Field>
-                          <Field label="备注">
+                          <Field divided label="备注">
                             <CopyableValue value={account.note} label="备注" empty="未填写" />
                           </Field>
                         </div>

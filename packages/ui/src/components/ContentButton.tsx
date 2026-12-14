@@ -68,6 +68,15 @@ export function ContentButton({ variant = "text", tone, children, ...props }: Co
   });
 }
 
+/** Cover a positioned card with a named action without nesting the card's heading inside a button. */
+export function CardActionButton({ label, ...props }: ActionProps & { label: string }) {
+  return renderAction({
+    action: { ...props, "aria-label": label },
+    decoration: "hu-control-card-action",
+    children: null,
+  });
+}
+
 interface CompletionButtonProps extends Omit<ActionProps, "disabled"> {
   label: string;
   state: "available" | "waiting" | "complete";

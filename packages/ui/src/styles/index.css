@@ -37,3 +37,4 @@
 @import "./components/step-flow.css" layer(components);
 @import "./components/collapsible-header.css" layer(components);
 @import "./vendor-overrides.css";
+@import "./components/detail-controls.css" layer(components);

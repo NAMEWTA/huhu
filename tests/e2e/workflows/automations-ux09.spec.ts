@@ -288,6 +288,13 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
     }
     await row(page, second.planId).getByTestId("rule-row").click();
     await expect(directory.getByTestId("rule-detail")).toContainText("已安排");
+    const identifiers = directory.getByTestId("rule-detail").getByText("计划编号与修订", { exact: true });
+    const planId = directory.getByText("计划 ID " + second.planId, { exact: true });
+    await identifiers.press("Enter");
+    await expect(planId).toBeVisible();
+    await identifiers.press("Space");
+    await expect(planId).toBeHidden();
+    await expect(identifiers).toBeFocused();
     await directory.getByRole("button", { name: "查看触发记录" }).click();
     await expect(page.getByTestId("automation-occurrence-history").filter({ hasText: second.planId })).toContainText("本页暂无触发记录");
     await page.getByRole("button", { name: "返回计划目录" }).click();

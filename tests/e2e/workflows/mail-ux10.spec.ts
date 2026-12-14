@@ -138,6 +138,16 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
         await expect(drawer).toBeVisible();
         await drawer.getByRole("button", { name: "fixture@example.test", exact: true }).tap();
         await expect(drawer).toBeHidden();
+        const list = web.getByRole("complementary", { name: "联系人对话" });
+        const search = list.getByRole("button", { name: "搜索邮件", exact: true });
+        await expect(search).toBeVisible();
+        const bounds = await search.boundingBox();
+        expect(bounds?.width).toBeGreaterThanOrEqual(44);
+        expect(bounds?.height).toBeGreaterThanOrEqual(44);
+        await search.tap();
+        await expect(web.getByRole("dialog", { name: "搜索已缓存邮件" })).toBeVisible();
+        await web.keyboard.press("Escape");
+        await expect(search).toBeFocused();
         const contact = web.getByTestId("mail-conversation-row").filter({ hasText: "sender@example.test" });
         await contact.tap();
         const mobileSubject = web.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件", exact: true });

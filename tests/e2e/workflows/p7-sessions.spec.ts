@@ -263,7 +263,12 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
       const next = await connect(second, other, secondId);
       expect(next.connection).not.toBe(first.connection);
       expect(next.shell).not.toBe(first.shell);
-      await connected.locator('[data-session-id="' + first.shell + '"]').click();
+      const firstLink = connected.locator('[data-session-id="' + first.shell + '"]');
+      const currentLink = connected.locator('[aria-current="true"]');
+      await expect(currentLink).toHaveAttribute("data-session-id", next.shell);
+      await firstLink.press("Enter");
+      await expect(currentLink).toHaveAttribute("data-session-id", first.shell);
+      await expect(firstLink).toHaveCSS("box-shadow", /inset/);
       await assertFirst();
       await expect(pane).toHaveAttribute("data-focused", "true");
       await button(session, "断开").click();

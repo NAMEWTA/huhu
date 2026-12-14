@@ -23,6 +23,8 @@ export interface DialogProps {
   resolveReturnFocus?: (() => HTMLElement | null) | undefined;
   testId?: string;
   layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation";
+  /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
+  formWidth?: "narrow" | "standard" | "wide";
   wide?: boolean;
   /** Compact prototype spacing with a scrollable body and persistent actions. */
   compact?: boolean;
@@ -67,6 +69,7 @@ export function Dialog({
   resolveReturnFocus,
   testId,
   layout,
+  formWidth,
   wide = false,
   compact = false,
   narrowGutters,
@@ -235,6 +238,7 @@ export function Dialog({
       ref={ref}
       className={`hu-modal${wide ? " hu-modal-wide" : ""}${compact ? " hu-modal-compact" : ""}`}
       data-dialog-layout={layout}
+      data-form-width={formWidth}
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       aria-busy={busy || undefined}

@@ -112,11 +112,6 @@
   .safe-entries .hu-system-pane-search {
     padding: 0 7px 12px;
   }
-  .safe-entries [data-button-layout="preview"] {
-    padding: 10px;
-    gap: 6px;
-    border-radius: 9px;
-  }
   .safe-entry-label > :is(strong, small),
   .safe-account-label > :is(strong, small) {
     display: block;
@@ -137,55 +132,8 @@
   .safe-summary .safe-detail-body > :not(.safe-account-list) {
     margin-inline: 7px;
   }
-  .safe-account-list [data-button-layout="choice"] {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    padding: 9px;
-    gap: 9px;
-    border-radius: 9px;
-    background: transparent;
-    border-color: transparent;
-  }
-  .safe-grid :is([aria-current="true"], [aria-pressed="true"])[data-button-layout] {
-    background: var(--accent-soft);
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .safe-grid :is([aria-current="true"], [aria-pressed="true"]) strong {
-    color: var(--accent);
-  }
   .safe-account-label {
     min-inline-size: 0;
-  }
-  .safe-avatar {
-    display: grid;
-    place-items: center;
-    inline-size: 29px;
-    block-size: 29px;
-    border-radius: 50%;
-    flex: none;
-    background: var(--muted-bg);
-    color: var(--muted);
-    font-size: var(--fs-meta);
-    font-weight: 600;
-  }
-  .safe-identity .safe-avatar,
-  .safe-avatar-moving,
-  [aria-pressed="true"] .safe-avatar {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .safe-identity .safe-avatar,
-  .safe-avatar-moving {
-    inline-size: 36px;
-    block-size: 36px;
-  }
-  .safe-avatar-moving {
-    position: fixed;
-    z-index: var(--z-palette);
-    pointer-events: none;
-    user-select: none;
-    transform-origin: top left;
   }
   .safe-grid .hu-safe-detail {
     padding: 0 clamp(12px, 2cqw, 28px) 18px;
@@ -208,26 +156,12 @@
     padding-block: 18px;
     gap: 12px;
   }
-  .safe-record > .hu-field {
-    border-block-start: 1px solid var(--line);
-    padding-block: 12px;
-    gap: 3px;
-  }
   .safe-account-list {
     display: grid;
     gap: 3px;
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-  dialog.hu-modal:has(.safe-editor-fields) {
-    inline-size: 540px;
-  }
-  dialog.hu-modal:has(.safe-editor-create) {
-    inline-size: 590px;
-  }
-  dialog.hu-modal:has(.safe-tag-manager) {
-    inline-size: 410px;
   }
   .safe-account-card {
     border-radius: 10px;

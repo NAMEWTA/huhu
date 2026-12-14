@@ -264,6 +264,7 @@ export function EntryEditor({
       {...(presentation ?? { open: true })}
       compact
       layout={editsEntry ? "form" : "small-form"}
+      formWidth={base.kind === "create" ? "wide" : "standard"}
       title={confirm === "discard" ? "放弃本次编辑？" : confirm === "reload" ? "重读当前版本？" : title}
       onClose={requestClose}
       testId="safe-item-dialog"
