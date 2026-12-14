@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第七轮 · 2026-12-14**　主检出 4ac1b4302，Wiki f7aa7883b 目录和复跑检查见 [W07](../2026-12-12-markdown-wiki-memory/evidences/07-consolidation.md)，准备在独立集成检出核对主线与 Wiki。UI 12054126f 及之前 [U08](../2026-12-12-workbench-ui-ux/evidences/08-mail.md)、[U11](../2026-12-12-workbench-ui-ux/evidences/11-automations.md)、[U12](../2026-12-12-workbench-ui-ux/evidences/12-capabilities.md)、[U13](../2026-12-12-workbench-ui-ux/evidences/13-safe.md) 定向分别通过 45、47、18、22 项。U15、U16 派发，P05 正核对图算法。未冻结，待成员余项、真实入口、独立审查、整合及验收。
+
 **Windows 第六轮 · 2026-12-14**　主检出 39247e266，未冻结。[V01](../2026-12-13-seven-integrated-verification/evidences/01-web.md) 两主题重现任务详情关闭掉帧，等外壳整合后复测。[U06](../2026-12-12-workbench-ui-ux/evidences/06-inbox.md) 定位 Windows 替换和大小写问题，修补同步 UI be9de2e60、Wiki f5d5b6ce4。U07 定向 27 项通过，U08、U11 首验发现邮件清单和只读夹具差异。U12、U13 在办，接续 U15、U16。[W09](../2026-12-12-markdown-wiki-memory/evidences/09-lexical-reuse.md) 定向 33 项通过，W07、W08 已交付分批工作与归档时钟，待补导航和调度验收。组合票、整体性能、全量验收及发布尚未完成。
 
 **Windows 第五轮 · 2026-12-14**　主检出 3e0f2ce24，未冻结。Wiki 7bc562802 的 [W06](../2026-12-12-markdown-wiki-memory/evidences/06-extraction.md) 已有分段提取回执，继续 W07 与 W08。W04 排序同分对照待核。UI 48686e836 的 [U06](../2026-12-12-workbench-ui-ux/evidences/06-inbox.md) 收件服务和档案定向通过，Windows 域入口的替换仍间歇失败，转顾问。U07 与 W09 在实施。Electron 44.9.1 的 Chromium 152.0.7977.167 已核对。V01 的 Windows 基线、性能对照、集成及审查均未结束。
