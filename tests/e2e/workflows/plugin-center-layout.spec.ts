@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { openApp } from "../helpers/launch.js";
-import { engineReady } from "../knowledge/session-slow-bridge.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function expectCompleteActions(header: Locator, names: string[], singleRow: boolean) {
   const buttons = header.getByRole("button");
@@ -88,6 +88,48 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
     await expectCompleteActions(header, ["返回插件中心", "刷新"], false);
     await header.getByRole("button", { name: "返回插件中心" }).click();
     await expect(header.getByRole("heading", { name: "插件中心" })).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且重新启用后顺序不变", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true, ledger: true }));
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1360, height: 840 });
+    const rail = page.locator("[data-shell-rail-item]");
+    const railOrder = () => rail.evaluateAll((items) => items.map((item) => item.getAttribute("data-module-id")));
+    const tasks = page.locator('[data-shell-rail-item][data-module-id="tasks"]');
+    await expect(tasks).toBeVisible();
+    const initial = await railOrder();
+    const trigger = page.getByTestId("home-quick");
+    const menu = page.getByRole("menu", { name: "快捷操作" });
+    const order = ["快速捕获", "新建任务", "记一笔"];
+    await trigger.click();
+    await expect(menu.getByRole("menuitem")).toHaveText(order);
+    const previous = await menu.getByRole("menuitem", { name: "新建任务" }).elementHandle();
+    await call(page, "plugins.setEnabled", { id: "tasks", enabled: false });
+    await expect(tasks).toHaveCount(0);
+    await expect(page.locator('.home-quick [data-quick-action^="tasks."]')).toHaveCount(0);
+    expect(await previous.evaluate((node) => node.isConnected)).toBe(false);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "插件中心", exact: true }).first().click();
+    const center = page.getByTestId("plugin-center");
+    const search = center.getByRole("textbox", { name: "搜索插件" });
+    await search.fill("no-match-huhu");
+    await center.getByRole("button", { name: "清除插件筛选" }).click();
+    await expect(search).toHaveValue("");
+    await center.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
+    const toggle = center.getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked();
+    await expect.poll(railOrder).toEqual(initial);
+    await page.locator('[data-shell-rail-item][data-module-id="home"]').click();
+    await trigger.click();
+    await expect(menu.getByRole("menuitem")).toHaveText(order);
   } finally {
     await close();
   }

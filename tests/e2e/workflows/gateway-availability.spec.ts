@@ -1,0 +1,133 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+async function openGateway(page: Page) {
+  await engineReady(page);
+  await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
+  await expect(page.getByTestId("mcp-tools")).toBeVisible();
+}
+
+test("新库未启用外部来源时仍可检查内置能力，按键往返所属插件", async () => {
+  const { page, close } = await openApp();
+  try {
+    await openGateway(page);
+    const tools = page.getByTestId("mcp-tools");
+    await expect(page.getByRole("button", { name: "复制客户端配置" })).toBeDisabled();
+    await expect(page.getByText(/MCP 插件已停用/)).toBeVisible();
+    await expect(page.getByRole("switch", { name: "启用 MCP 服务" })).toBeDisabled();
+    await expect(tools).toContainText("无法读取外部 MCP 目录");
+    await expect(tools.getByRole("button", { name: "重试", exact: true })).toBeEnabled();
+    const filter = tools.getByRole("textbox", { name: "筛选能力" });
+    await filter.fill("tasks.list");
+    const item = tools.getByRole("button", { name: "查看能力 tasks.list", exact: true });
+    await item.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "能力详情" });
+    await expect(dialog).toContainText("未选择开放");
+    await dialog.getByRole("button", { name: "查看所属插件" }).press("Enter");
+    const detail = page.getByTestId("plugin-detail");
+    await expect(detail.getByRole("heading", { name: "任务", exact: true })).toBeVisible();
+    await expect(page.getByTestId("plugin-capabilities")).toContainText("tasks.list");
+    await page.getByRole("button", { name: "返回能力目录" }).press("Enter");
+    await expect(filter).toHaveValue("tasks.list");
+    await expect(item).toBeFocused();
+  } finally {
+    await close();
+  }
+});
+
+test("端口错误与取消启动保持宿主原状，来源读取失败可重试并保留目录与导入校验", async () => {
+  test.setTimeout(90_000);
+  const { page, close } = await openApp({}, withPluginChoices({ mcp: true }));
+  try {
+    let fail = true;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (fail && request.method() === "POST" && request.postDataJSON().capability === "mcp.sources.list") {
+        await route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "来源暂不可读", retryable: false } } });
+      } else await route.continue();
+    });
+    await openGateway(page);
+    const status = async () => (await call<{ mcp: { enabled: boolean } }>(page, "gateway.get", {})).mcp;
+    const before = await status();
+    expect(before.enabled).toBe(false);
+    const tools = page.getByTestId("mcp-tools");
+    await expect(tools).toContainText("无法读取外部 MCP 目录");
+    await tools.getByRole("textbox", { name: "筛选能力" }).fill("tasks.list");
+    await expect(tools.getByRole("button", { name: "查看能力 tasks.list", exact: true })).toBeVisible();
+    fail = false;
+    await tools.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(tools).toContainText("全目录");
+    await page.getByTestId("gateway-mcp-config").click();
+    const dialog = page.getByTestId("gateway-mcp-dialog");
+    const port = dialog.getByLabel("本机端口");
+    await port.fill("6000");
+    await dialog.getByRole("button", { name: "保存端口" }).click();
+    await expect(port).toHaveAttribute("aria-invalid", "true");
+    await expect(port).toBeFocused();
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await status()).toEqual(before);
+    const toggle = page.getByRole("switch", { name: "启用 MCP 服务" });
+    await toggle.press("Space");
+    const confirmation = page.getByRole("dialog", { name: "启动 MCP 服务？" });
+    await expect(confirmation.getByRole("button", { name: "取消" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).toBeHidden();
+    await expect(toggle).not.toBeChecked();
+    expect(await status()).toEqual(before);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const name of ["Resources", "Templates", "Prompts", "Tools"]) {
+      await page.getByRole("tab", { name, exact: true }).click();
+      await expect(page.getByTestId("mcp-" + name.toLowerCase())).toBeVisible();
+    }
+    await page.getByRole("button", { name: "管理外部来源" }).press("Enter");
+    await expect(page.getByRole("heading", { name: "外部 MCP 服务", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "导入 JSON" }).click();
+    const importer = page.getByRole("dialog", { name: "导入 MCP 配置" });
+    await importer.getByRole("textbox").fill("{");
+    await importer.getByRole("button", { name: "预览导入" }).click();
+    await expect(importer).toContainText("MCP 导入 JSON 无效");
+    await expect(importer.getByRole("button", { name: "提交所选变更" })).toBeDisabled();
+    await importer.getByRole("button", { name: "取消" }).click();
+    await expect(page.getByText(/还没有外部来源/)).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("切换后的知识工具按开放名单登记，网关与插件授权均无向量工具", async () => {
+  const { page, close } = await openApp();
+  try {
+    await openGateway(page);
+    type Entry = { plugin: string; name: string; exposable: boolean; selected: boolean | null; exposed: boolean };
+    const entries = await call<Entry[]>(page, "capabilities.list", { includeInactive: true });
+    const knowledge = entries.filter((entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name));
+    const allowed = [
+      "knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.context.check",
+      "knowledge.sources.list", "knowledge.sessions.search", "knowledge.sessions.read", "knowledge.cite", "knowledge.sources.ingest",
+      "memory.timeline", "memory.skills.list", "memory.skills.read", "memory.skills.export", "memory.remember", "memory.propose", "memory.skills.propose",
+      "wiki.status", "wiki.pages", "wiki.lint", "wiki.history", "wiki.diff",
+    ];
+    expect(knowledge.filter((entry) => entry.exposable).map((entry) => entry.name).sort()).toEqual(allowed.sort());
+    expect(knowledge.filter((entry) => !entry.exposable)).toHaveLength(24);
+    expect(knowledge.filter((entry) => entry.selected || entry.exposed)).toEqual([]);
+    const removed = ["knowledge.index.status", "knowledge.index.rebuild"];
+    const tools = page.getByTestId("mcp-tools");
+    const filter = tools.getByRole("textbox", { name: "筛选能力" });
+    await filter.fill("knowledge.search");
+    await expect(tools.getByRole("switch", { name: "暴露 knowledge.search" })).not.toBeChecked();
+    for (const name of removed) {
+      expect(entries.some((entry) => entry.name === name)).toBe(false);
+      await filter.fill(name);
+      await expect(tools.getByText("没有匹配的能力")).toBeVisible();
+    }
+    await page.getByRole("button", { name: "插件中心", exact: true }).first().click();
+    await page.locator('[data-testid="plugin-row"][data-plugin="notes"]').click();
+    const detail = page.getByTestId("plugin-capabilities");
+    await expect(detail).toContainText("knowledge.search");
+    for (const name of removed) await expect(detail).not.toContainText(name);
+  } finally {
+    await close();
+  }
+});

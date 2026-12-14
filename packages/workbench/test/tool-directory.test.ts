@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView } from "@huhu/contracts";
 import { expect, it, vi } from "vitest";
-import { canChangeTool, matchTools, previewToolChanges, saveToolPlan, toolDirectory } from "../src/gateway/tool-directory.js";
+import { canChangeTool, matchTools, mcpAvailability, previewToolChanges, saveToolPlan, toolDirectory, toolStatus } from "../src/gateway/tool-directory.js";
 
 function capability(name: string, plugin: string, patch: Partial<CapabilityCatalogEntry> = {}): CapabilityCatalogEntry {
   return { name, title: name, plugin, scope: "read", description: "Cached excerpt", input: {}, output: {}, exposable: true, availability: "active", selected: false, exposed: false, ...patch };
@@ -27,6 +27,35 @@ const catalog: McpCatalogView = {
     { kind: "prompt", sourceId: "fixture", upstreamIdentity: "echo", publicKey: "other__echo", description: "", selected: false },
   ],
 };
+
+it("requires matching service and host status and a visible endpoint", () => {
+  const mcp = { enabled: true, url: null, activePort: 42001, configuredPort: null, restartRequired: false };
+  const host = { listener: { state: "stopped", reason: "disabled", requested: null }, engineMode: "resident", mcpEnabled: true, localMcpUrl: null } as const;
+  expect(mcpAvailability(mcp, undefined)).toBe("unknown");
+  expect(mcpAvailability(mcp, host)).toBe("unknown");
+  expect(mcpAvailability(mcp, { ...host, localMcpUrl: "http://127.0.0.1:42001/mcp" })).toBe("ready");
+  expect(mcpAvailability({ ...mcp, enabled: false }, host)).toBe("unknown");
+  expect(mcpAvailability({ ...mcp, enabled: false }, { ...host, mcpEnabled: false })).toBe("closed");
+});
+
+it("keeps the saved choice separate from runtime, publication, SSH grants and source availability", () => {
+  const selected = { selected: true, exposed: true };
+  const { rows } = toolDirectory(
+    [
+      capability("tasks.list", "tasks", selected),
+      capability("tasks.create", "tasks", { selected: true, availability: "plugin-disabled" }),
+      capability("tasks.update", "tasks", { selected: true }),
+      capability("ssh.list", "ssh", selected),
+    ],
+    catalog,
+    [{ ...externalSource("notes", "Docs"), state: "offline" }],
+  );
+  expect(toolStatus(rows[0]!, "closed")).toBe("服务已关闭");
+  expect(toolStatus(rows[0]!, "unknown")).toBe("服务状态未知");
+  expect(rows.map((row) => toolStatus(row, "ready", 0))).toEqual(["可调用", "模块已停用", "尚未生效", "无授权主机", "来源离线", "来源状态未知"]);
+  expect(toolStatus(rows[3]!, "ready", 1)).toBe("可调用");
+  expect(matchTools(rows, "", [], ["open"]).map((row) => row.name)).toContain("notes_fixture__echo");
+});
 
 it("uses namespaced source filters and combines text, sources and selected states", () => {
   expect(toolDirectory([], undefined, []).rows).toEqual([]);

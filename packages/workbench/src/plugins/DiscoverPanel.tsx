@@ -159,6 +159,7 @@ export function DiscoverPanel({ writeBlocked, onInstalled, onOpenInstalled }: { 
           </>
         ) : null}
       </div>
+      <p className="hu-hint-text">{h ? "此处列出随应用提供的示例扩展，也可选择本机文件夹或 zip 包。" : "此处列出随应用提供的示例扩展。选择本机安装包需使用桌面工作台。"}</p>
       {examples.isPending && <Banner>正在读取示例扩展…</Banner>}
       {examples.isError && (
         <Banner tone="danger" action={<Button onClick={() => void examples.refetch()}>重试</Button>}>

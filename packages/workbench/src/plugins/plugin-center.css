@@ -39,13 +39,17 @@
     gap: var(--space-3);
   }
 
+  .shell-plugin-center-summary {
+    gap: var(--space-2);
+  }
+
   .shell-plugin-center-summary h2 {
     font-size: var(--fs-section);
   }
 
   .shell-plugin-center-summary .shell-plugin-hero-icon {
-    inline-size: calc(var(--control-h) + var(--space-2));
-    block-size: calc(var(--control-h) + var(--space-2));
+    inline-size: 38px;
+    block-size: 38px;
   }
 
   .shell-plugin-center-selection,
@@ -100,7 +104,37 @@
     color: var(--warning-text);
   }
 
+  .shell-plugin-capabilities,
+  .shell-plugin-requirements {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .shell-plugin-capability {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding-block: var(--space-2);
+    border-block-end: 1px solid var(--line);
+    font-size: var(--fs-list);
+  }
+
+  .shell-plugin-capability > span {
+    color: var(--muted);
+  }
+
+  .shell-plugin-center-card code {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
   .shell-plugin-center-properties {
+    table-layout: fixed;
     inline-size: 100%;
     border-collapse: collapse;
   }

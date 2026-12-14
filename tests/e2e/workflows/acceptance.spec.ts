@@ -1364,6 +1364,7 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("status").filter({ hasText: `下次启动后将使用端口 ${nextPort}` })).toBeVisible();
     await page.getByRole("switch", { name: "启用 MCP 服务" }).click();
+    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
     await page.getByRole("button", { name: "复制客户端配置" }).click();
     await expect(page.getByRole("status").filter({ hasText: "客户端配置已复制" })).toBeVisible();
     const configuration = JSON.parse(await app.evaluate(({ clipboard }) => clipboard.readText()));
@@ -1391,8 +1392,14 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
         revokedStatus: revoked.status,
       }),
     });
+    await page.getByRole("switch", { name: "启用 MCP 服务" }).click();
+    const stop = page.getByRole("dialog", { name: "停止 MCP 服务？" });
+    await expect(stop.getByRole("button", { name: "取消" })).toBeFocused();
+    await stop.getByRole("button", { name: "停止服务", exact: true }).click();
+    await expect(page.getByRole("button", { name: "复制客户端配置" })).toBeDisabled();
     await page.getByRole("button", { name: "管理所属插件" }).click();
     await expect(page.getByTestId("plugin-center")).toBeVisible();
+    await expect(page.getByTestId("plugin-detail")).toContainText("mcp ·");
   } finally {
     await close();
   }
