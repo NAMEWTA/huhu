@@ -153,6 +153,7 @@ export class KnowledgeTables {
   private schedule() {
     if (this.timer || !this.tables.size) return;
     const first = this.tables.values().next().value!;
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 按闲置索引的到期时间回收内存，关闭时撤销。
     this.timer = setTimeout(
       () => {
         this.timer = undefined;

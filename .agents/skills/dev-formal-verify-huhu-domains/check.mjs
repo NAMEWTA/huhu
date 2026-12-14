@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { checkPlanJournal } from "./plan-journal-invariants.mjs";
 import { checkTaskInvariants, checkTaskMutants, taskProofModules } from "./task-invariants.mjs";
 
@@ -12,7 +13,7 @@ const require = createRequire(path.join(root, "package.json"));
 const { register } = createRequire(require.resolve("vitest/package.json"))("tsx/esm/api");
 // Tasks and Automations must share the same instanceof HuhuError boundary.
 const loader = register({ namespace: "huhu-domain-proof" });
-const load = (file) => loader.import(file, import.meta.url);
+const load = (file) => loader.import(pathToFileURL(file).href, import.meta.url);
 const gateFile = path.join(root, "plugins/automations/src/engine/schedule-gate.ts");
 const journalFile = path.join(root, "plugins/automations/src/engine/plan-journal.ts");
 const publicationFile = path.join(root, "plugins/notes/src/engine/knowledge/publication.ts");
@@ -112,14 +113,16 @@ function checkSnapshots(Snapshot, files) {
 }
 
 // The mutation runs only in a private directory. Imports resolve to the same workspace packages.
-async function mutant(scratch, plugin, source, before, after, siblings = []) {
+async function mutant(scratch, plugin, source, before, after) {
   const dir = mkdtempSync(path.join(scratch, "mutant-"));
   const original = readFileSync(source, "utf8");
   assert.equal(original.split(before).length, 2, `mutant mapping drifted: ${source}`);
   symlinkSync(path.join(root, "plugins", plugin, "node_modules"), path.join(dir, "node_modules"), "junction");
   writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
-  for (const name of siblings) symlinkSync(path.join(path.dirname(source), name), path.join(dir, name));
-  const copy = path.join(dir, path.basename(source));
+  // Preserve relative imports, including parent modules, without requiring file symlink privileges.
+  const src = path.join(root, "plugins", plugin, "src");
+  cpSync(src, path.join(dir, "src"), { recursive: true });
+  const copy = path.join(dir, "src", path.relative(src, source));
   writeFileSync(copy, original.replace(before, after));
   return load(copy);
 }
@@ -134,7 +137,7 @@ async function checkJournalMutants(api, scratch) {
   ];
   const rejected = [];
   for (const { name, source, before, after, witness } of variants) {
-    const replacement = await mutant(scratch, "automations", source, before, after, source === journalFile ? ["clock.ts"] : ["plan-changes.ts"]);
+    const replacement = await mutant(scratch, "automations", source, before, after);
     assert.throws(() => checkPlanJournal({ ...api, ...replacement }, scratch), (error) => {
       if (error.code !== "ERR_ASSERTION" || !witness.test(error.message)) return false;
       rejected.push({ name, trace: error.message.split("\n")[0] });
@@ -163,7 +166,7 @@ try {
     assert.throws(() => checkOwners(changed), (error) => error.code === "NAME_CONFLICT");
     const gate = await mutant(scratch, "automations", gateFile, "slot > this.state.changedAt", "slot >= this.state.changedAt");
     await assert.rejects(checkGate(gate.ScheduleGate, scratch), /admission mask=/);
-    const notes = await mutant(scratch, "notes", publicationFile, "file.logicalPath.startsWith(prefix)", "file.logicalPath.includes(prefix)", ["normalize-source.ts"]);
+    const notes = await mutant(scratch, "notes", publicationFile, "file.logicalPath.startsWith(prefix)", "file.logicalPath.includes(prefix)");
     assert.throws(() => checkSnapshots(notes.KnowledgeSnapshot, files), /entries order=/);
     const taskMutants = await checkTaskMutants(load, root, scratch);
     assert.deepEqual(await baseline(), result);

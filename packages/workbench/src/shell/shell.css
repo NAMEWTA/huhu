@@ -335,6 +335,7 @@
     min-inline-size: 0;
   }
   .hu-app > .workbench {
+    --page-gutter: var(--space-6);
     grid-area: 2 / 2;
     min-inline-size: 0;
   }
@@ -357,9 +358,6 @@
   .shell-workbench-loading .hu-skeleton {
     inline-size: 72px;
     block-size: 12px;
-  }
-  .hu-app > .workbench {
-    --page-gutter: var(--space-6);
   }
   @container app-shell (inline-size <= 820px) {
     .hu-app > .workbench {

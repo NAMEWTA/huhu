@@ -1,17 +1,17 @@
 @layer shell {
-  .health-workspace .hu-page-head {
+  .shell-health-workspace .hu-page-head {
     flex-wrap: wrap;
   }
-  .health-workspace .hu-page-actions {
+  .shell-health-workspace .hu-page-actions {
     flex-wrap: wrap;
     max-inline-size: 100%;
   }
-  .health-workspace .hu-view-content[data-overview] {
+  .shell-health-workspace .hu-view-content[data-overview] {
     max-inline-size: calc(760px + 2 * var(--page-gutter));
     margin-inline: auto;
     inline-size: 100%;
   }
-  .diagnostic-tree {
+  .shell-diagnostic-tree {
     container: diagnostic / inline-size;
     padding: 10px;
     border: 1px solid var(--hairline);
@@ -19,14 +19,14 @@
     background: var(--sidebar);
     overflow-wrap: anywhere;
   }
-  .diagnostic-tree header {
+  .shell-diagnostic-tree header {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     padding: 4px 6px 14px;
     gap: 12px;
   }
-  .diagnostic-symbol {
+  .shell-diagnostic-symbol {
     display: grid;
     place-items: center;
     inline-size: 36px;
@@ -35,21 +35,21 @@
     color: var(--panel);
     background: var(--text);
   }
-  .diagnostic-tree [role="status"] {
+  .shell-diagnostic-tree [role="status"] {
     flex: 1 1 160px;
   }
-  .diagnostic-tree h2 {
+  .shell-diagnostic-tree h2 {
     font-size: var(--fs-section);
   }
-  .diagnostic-tree p,
-  .diagnostic-tree footer {
+  .shell-diagnostic-tree p,
+  .shell-diagnostic-tree footer {
     font-size: var(--fs-meta);
     color: var(--muted);
   }
-  .diagnostic-tree footer {
+  .shell-diagnostic-tree footer {
     padding: 10px 7px 2px;
   }
-  .diagnostic-tree ol {
+  .shell-diagnostic-tree ol {
     margin: 0;
     list-style: none;
     background: var(--panel);
@@ -57,7 +57,7 @@
     border-radius: var(--radius-card);
     padding: 10px 14px 10px 36px;
   }
-  .diagnostic-tree li {
+  .shell-diagnostic-tree li {
     --branch: var(--muted);
     position: relative;
     display: grid;
@@ -69,20 +69,20 @@
     min-block-size: calc(16px + var(--control-icon-h));
     font-size: var(--fs-list);
   }
-  .diagnostic-tree [data-result="running"] {
+  .shell-diagnostic-tree [data-result="running"] {
     --branch: var(--accent);
   }
-  .diagnostic-tree [data-result="ok"] {
+  .shell-diagnostic-tree [data-result="ok"] {
     --branch: var(--success);
   }
-  .diagnostic-tree [data-result="warning"] {
+  .shell-diagnostic-tree [data-result="warning"] {
     --branch: var(--warning);
   }
-  .diagnostic-tree [data-result="error"] {
+  .shell-diagnostic-tree [data-result="error"] {
     --branch: var(--danger);
   }
-  .diagnostic-tree li::before,
-  .diagnostic-tree li::after {
+  .shell-diagnostic-tree li::before,
+  .shell-diagnostic-tree li::after {
     content: "";
     position: absolute;
     inset-inline-start: -18px;
@@ -90,10 +90,10 @@
     block-size: 100%;
     border-inline-start: 1px solid var(--line);
   }
-  .diagnostic-tree li:last-child::before {
+  .shell-diagnostic-tree li:last-child::before {
     block-size: calc(6px + var(--control-icon-h) / 2);
   }
-  .diagnostic-tree li::after {
+  .shell-diagnostic-tree li::after {
     inset-block-start: calc(var(--control-icon-h) / 2 - 6px);
     block-size: 12px;
     inline-size: 12px;
@@ -101,15 +101,15 @@
     border-width: 0 0 1px 1px;
     border-radius: 0 0 0 6px;
   }
-  .diagnostic-tree li > svg {
+  .shell-diagnostic-tree li > svg {
     margin-block-start: calc((var(--control-icon-h) - 15px) / 2);
     color: var(--branch);
   }
-  .diagnostic-tree li > strong {
+  .shell-diagnostic-tree li > strong {
     font-weight: 550;
     line-height: var(--control-icon-h);
   }
-  .diagnostic-detail {
+  .shell-diagnostic-detail {
     color: var(--branch);
     font-size: var(--fs-meta);
     line-height: 1.5;
@@ -117,23 +117,23 @@
     text-align: end;
     white-space: pre-wrap;
   }
-  .diagnostic-tree li > button {
+  .shell-diagnostic-tree li > button {
     justify-self: center;
     align-self: start;
   }
-  .diagnostic-recovery {
+  .shell-diagnostic-recovery {
     grid-column: 2 / -1;
     display: flex;
     justify-content: end;
     flex-wrap: wrap;
     gap: 6px;
   }
-  .diagnostic-recovery button {
+  .shell-diagnostic-recovery button {
     white-space: normal;
     block-size: auto;
     min-block-size: var(--control-compact-h);
   }
-  .diagnostic-wait {
+  .shell-diagnostic-wait {
     grid-column: 2 / -1;
     display: grid;
     grid-template-rows: 0fr;
@@ -141,82 +141,82 @@
     font-size: var(--fs-meta);
     color: var(--muted);
   }
-  .diagnostic-wait > div {
+  .shell-diagnostic-wait > div {
     min-block-size: 0;
     overflow: hidden;
     display: flex;
     align-items: center;
     gap: 10px;
   }
-  .diagnostic-wait span {
+  .shell-diagnostic-wait span {
     padding-block: 2px 6px;
   }
-  .diagnostic-wait > div::after {
+  .shell-diagnostic-wait > div::after {
     content: "";
     inline-size: min(22%, 112px);
     block-size: 5px;
     border-radius: 8px;
     background: linear-gradient(90deg, var(--line), var(--hairline));
   }
-  .diagnostic-tree [aria-busy="true"] .diagnostic-wait {
+  .shell-diagnostic-tree [aria-busy="true"] .shell-diagnostic-wait {
     grid-template-rows: 1fr;
     opacity: 1;
   }
   @container diagnostic (max-width: 460px) {
-    .diagnostic-tree ol {
+    .shell-diagnostic-tree ol {
       padding: 6px 6px 6px 25px;
     }
-    .diagnostic-tree li {
+    .shell-diagnostic-tree li {
       column-gap: 5px;
     }
-    .diagnostic-tree [data-status]:has(> button) .diagnostic-detail {
+    .shell-diagnostic-tree [data-status]:has(> button) .shell-diagnostic-detail {
       grid-area: 2 / 2 / 3 / -1;
       padding-block: 0 4px;
       text-align: start;
     }
-    .diagnostic-tree li > button {
+    .shell-diagnostic-tree li > button {
       grid-column: 4;
     }
   }
   @media (prefers-reduced-motion: no-preference) {
-    .diagnostic-tree:not([data-reduced]) .diagnostic-wait {
+    .shell-diagnostic-tree:not([data-reduced]) .shell-diagnostic-wait {
       transition:
         grid-template-rows var(--motion-move) var(--ease-out),
         opacity var(--motion-move);
     }
-    .diagnostic-tree:not([data-reduced]) [data-complete] li > :is(.diagnostic-detail, svg) {
+    .shell-diagnostic-tree:not([data-reduced]) [data-complete] li > :is(.shell-diagnostic-detail, svg) {
       animation: diagnostic-reveal var(--motion-move) var(--ease-out) backwards;
       animation-delay: inherit;
     }
     @supports (animation-delay: calc(sibling-index() * 0.1s)) {
-      .diagnostic-tree [data-complete] li {
+      .shell-diagnostic-tree [data-complete] li {
         animation-delay: calc((sibling-index() - 1) * var(--motion-stagger-delay));
       }
     }
     @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
-      .diagnostic-tree li:nth-child(2) {
+      .shell-diagnostic-tree li:nth-child(2) {
         animation-delay: var(--motion-stagger-delay);
       }
-      .diagnostic-tree li:nth-child(3) {
+      .shell-diagnostic-tree li:nth-child(3) {
         animation-delay: calc(2 * var(--motion-stagger-delay));
       }
-      .diagnostic-tree li:nth-child(4) {
+      .shell-diagnostic-tree li:nth-child(4) {
         animation-delay: calc(3 * var(--motion-stagger-delay));
       }
-      .diagnostic-tree li:nth-child(5) {
+      .shell-diagnostic-tree li:nth-child(5) {
         animation-delay: calc(4 * var(--motion-stagger-delay));
       }
-      .diagnostic-tree li:nth-child(6) {
+      .shell-diagnostic-tree li:nth-child(6) {
         animation-delay: calc(5 * var(--motion-stagger-delay));
       }
-      .diagnostic-tree li:nth-child(n + 7) {
+      .shell-diagnostic-tree li:nth-child(n + 7) {
         animation-delay: calc(6 * var(--motion-stagger-delay));
       }
     }
-    .diagnostic-tree:not([data-reduced]) [data-result="running"] > svg {
+    .shell-diagnostic-tree:not([data-reduced]) [data-result="running"] > svg {
       animation: diagnostic-spin 900ms linear infinite;
     }
-    .diagnostic-tree:not([data-reduced]) [data-result="ok"] > svg path {
+    .shell-diagnostic-tree:not([data-reduced]) [data-result="ok"] > svg path {
       stroke-dasharray: 24;
       animation: diagnostic-mark var(--motion-move) var(--ease-out) backwards;
       animation-delay: inherit;
@@ -238,33 +238,33 @@
     }
   }
   @media (forced-colors: active) {
-    .diagnostic-tree li::before,
-    .diagnostic-tree li::after {
+    .shell-diagnostic-tree li::before,
+    .shell-diagnostic-tree li::after {
       border-color: CanvasText;
     }
   }
-  .diagnostic-filter {
+  .shell-diagnostic-filter {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
   }
-  .diagnostic-filter .hu-search-box {
+  .shell-diagnostic-filter .hu-search-box {
     flex: 1 1 14em;
     min-inline-size: 0;
   }
-  .diagnostic-filter select {
+  .shell-diagnostic-filter select {
     max-inline-size: 100%;
   }
-  .diagnostic-inbox .shell-card-head,
-  .diagnostic-inbox .row {
+  .shell-diagnostic-inbox .shell-card-head,
+  .shell-diagnostic-inbox .row {
     flex-wrap: wrap;
     gap: 8px;
   }
-  .diagnostic-inbox .diagnostic-filter {
+  .shell-diagnostic-inbox .shell-diagnostic-filter {
     margin-block: 12px;
   }
-  .diagnostic-event p,
+  .shell-diagnostic-event p,
   .shell-notice-copy :is(strong, small) {
     white-space: pre-wrap;
     overflow-wrap: anywhere;

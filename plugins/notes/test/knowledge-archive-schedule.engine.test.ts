@@ -30,9 +30,9 @@ async function scenario(root: string, options: Options) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(start);
   // Drive the real scheduler one heartbeat at a time. Network, abort and shutdown timers stay real.
-  let scheduler: PlanScheduler | undefined;
+  const scheduler: { current?: PlanScheduler } = {};
   vi.spyOn(PlanScheduler.prototype, "start").mockImplementation(function (this: PlanScheduler) {
-    scheduler = this;
+    scheduler.current = this;
   });
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "desktop");
@@ -42,9 +42,9 @@ async function scenario(root: string, options: Options) {
   const model = await archiveModel(!options.empty, !!options.budget);
   let engine: RunningEngine | undefined;
   const open = async () => {
-    scheduler = undefined;
+    delete scheduler.current;
     engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: new TestProtection(desktopUserData) });
-    await expect.poll(() => !!scheduler, poll).toBe(true);
+    await expect.poll(() => !!scheduler.current, poll).toBe(true);
   };
   const close = async () => {
     try {
@@ -91,7 +91,7 @@ async function scenario(root: string, options: Options) {
   };
   const tick = async (elapsed: number) => {
     vi.setSystemTime(start + elapsed);
-    await scheduler!.tick();
+    await scheduler.current!.tick();
   };
   const jobs = async (planId?: string) => (await call<KnowledgeCapabilityOutput<"knowledge.jobs.list">>("knowledge.jobs.list", { stage: "consolidate", ...(planId && { planId }) })).jobs;
   const detail = async (occurrenceId: string) => OccurrenceDetailSchema.parse(await call("automations.plans.readOccurrence", { occurrenceId }));
@@ -99,7 +99,7 @@ async function scenario(root: string, options: Options) {
   const run = async (input: object, key: string = randomUUID()) => {
     const result = await call<KnowledgeCapabilityOutput<"knowledge.jobs.run">>("knowledge.jobs.run", input, key);
     if (result.state === "blocked") throw new Error(result.reason);
-    await scheduler!.tick();
+    await scheduler.current!.tick();
     expect(result.occurrenceId).toBe(result.runId);
     return result.occurrenceId;
   };
@@ -177,7 +177,7 @@ async function scenario(root: string, options: Options) {
       scheduled,
       call,
       zone(name: string) {
-        vi.spyOn(scheduler!.plans, "timeZone").mockReturnValue(name);
+        vi.spyOn(scheduler.current!.plans, "timeZone").mockReturnValue(name);
       },
       async restart() {
         await engine!.shutdown();

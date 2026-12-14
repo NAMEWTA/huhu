@@ -156,6 +156,7 @@ export function allThemesCss(themes: Record<string, ThemeDefinition>, defaultId:
   return [
     "/* 由 `pnpm gen:themes` 生成，不要手改；改 packages/ui/src/themes/ 下的主题定义后重新生成。 */",
     "@layer theme {",
+    `:root {\n${decls({ "glint-center": "#ffffff", "terminal-surface": "#1d2023", "terminal-ink": "#e0e5e5", "terminal-highlight": "#adb7bf55" })}\n}`,
     ...Object.values(themes).map((t) => themeToCss(t, themes)),
     "/* 兜底：JS 设置 data-theme 之前页面也有完整的 token（默认主题，跟随系统明暗） */",
     fallback("light", ""),

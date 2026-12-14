@@ -50,16 +50,17 @@ let endpoint: EngineEndpoint;
 let root: ReturnType<typeof createRoot>;
 let element: HTMLElement;
 let qc: ReturnType<typeof useQueryClient>;
-let socket: Socket;
+
 class Socket {
+  static current: Socket;
   onmessage?: (message: { data: string }) => void;
   constructor() {
-    socket = this;
+    Socket.current = this;
   }
   close() {}
 }
 function emit(type: string) {
-  socket.onmessage!({ data: JSON.stringify({ type, vaultId: "vault", seq: 1, payload: {} }) });
+  Socket.current.onmessage!({ data: JSON.stringify({ type, vaultId: "vault", seq: 1, payload: {} }) });
 }
 function Client() {
   qc = useQueryClient();

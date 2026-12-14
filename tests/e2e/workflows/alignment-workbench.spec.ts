@@ -12,7 +12,7 @@ import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const test = base.extend<{ desktop: Awaited<ReturnType<typeof openApp>> }>({
-  desktop: async ({}, use) => {
+  desktop: async ({ browserName: _browserName }, use) => {
     const desktop = await openApp({}, withPluginChoices({ inbox: true, tasks: true, notes: true }));
     try {
       await engineReady(desktop.page);

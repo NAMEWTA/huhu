@@ -6,7 +6,7 @@
 
 原件位于 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/17-integration/p7-2026-12-14T09-29-56-809Z/。以场景键命名 PNG，reference.ndjson 记录 SHA256、界面参数和控件矩形。276 张图共 268 种哈希，工作台与习惯卡片、默认主题和 Web 等入口可能共用同一初始画面。保留每个入口，不合并验收。
 
-以下为实际产品复核路径。结果依次为 win-pairs-3 中最后一次同配置采集的目录后缀（省略 win-p7- 和 /product）、原尺寸像素差异占比、唯一同名控件数。坐标、命中区与摘要查 pairs.ndjson。不同业务内容或未走完的操作保留差异，图像配对不代表通过。触屏仿真不计实体设备。
+以下为实际产品复核路径。结果依次为 win-pairs-4 中最后一次同配置采集的目录后缀（省略 win-p7- 和 /product）、原尺寸像素差异占比、唯一同名控件数。坐标、命中区与摘要查 pairs.ndjson。不同业务内容或未走完的操作保留差异，图像配对不代表通过。触屏仿真不计实体设备。
 
 ## U02 · 启动
 
@@ -179,20 +179,20 @@
 
 | P7 入口 | 操作路径 | 参考视口 | 主题 · 密度 · 字号 | 产品结果 |
 | --- | --- | --- | --- | --- |
-| [工作空间](../prototype/index.html#homecli) | 打开 HomeCLI | 1440 × 900 | claude light · default · 14px | sessions-r2 · 65.75% · 23 |
-| [新建会话](../prototype/index.html#homecli-new) | 新建会话 → 程序、目标、打开位置 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 75.26% · 26 |
-| [机器管理](../prototype/index.html#homecli-machines) | 机器与连接状态 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 90.53% · 26 |
-| [工作区操作](../prototype/index.html#homecli-space-menu) | 沿海步道 → Space 操作 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 75.55% · 26 |
-| [新建工作区](../prototype/index.html#homecli-space-new) | 本机 → 新建 Space | 1440 × 900 | claude light · default · 14px | sessions-r2 · 83.24% · 26 |
-| [新建 Git 工作树](../prototype/index.html#homecli-worktree-new) | 沿海步道 → 新建工作树 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 89.91% · 27 |
+| [工作空间](../prototype/index.html#homecli) | 打开 HomeCLI | 1440 × 900 | claude light · default · 14px | sessions-r10 · 65.76% · 23 |
+| [新建会话](../prototype/index.html#homecli-new) | 新建会话 → 程序、目标、打开位置 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 75.27% · 26 |
+| [机器管理](../prototype/index.html#homecli-machines) | 机器与连接状态 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 90.53% · 26 |
+| [工作区操作](../prototype/index.html#homecli-space-menu) | 沿海步道 → Space 操作 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 75.55% · 26 |
+| [新建工作区](../prototype/index.html#homecli-space-new) | 本机 → 新建 Space | 1440 × 900 | claude light · default · 14px | sessions-r10 · 83.24% · 26 |
+| [新建 Git 工作树](../prototype/index.html#homecli-worktree-new) | 沿海步道 → 新建工作树 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 89.90% · 27 |
 | [分支工作树](../prototype/index.html#homecli-worktree) | 沿海步道 → feature/map → 历史 | 1440 × 900 | claude light · default · 14px | sessions-r4 · 67.01% · 26 |
 | [同路径的另一台机器](../prototype/index.html#homecli-remote) | 工作室 Linux → 预览站 → 历史 | 1440 × 900 | claude light · default · 14px | sessions · 68.94% · 27 |
-| [终端与标签](../prototype/index.html#homecli-terminal) | 沿海步道 → 终端 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 57.93% · 25 |
-| [左右分屏](../prototype/index.html#homecli-split) | 终端 → 向右分屏 → Shell | 1440 × 900 | claude light · default · 14px | sessions-r2 · 70.19% · 25 |
-| [嵌套三窗格](../prototype/index.html#homecli-panes) | 左右分屏 → 右侧向下分屏 | 1440 × 900 | claude light · default · 14px | sessions · 72.29% · 25 |
-| [放大窗格](../prototype/index.html#homecli-zoom) | 分屏 → 放大窗格 | 1440 × 900 | claude light · default · 14px | sessions · 57.45% · 25 |
-| [收起或结束会话](../prototype/index.html#homecli-close) | 分屏 → 关闭标签 | 1440 × 900 | claude light · default · 14px | sessions · 86.96% · 25 |
-| [工作区命令](../prototype/index.html#homecli-commands) | 终端底部 → 命令 | 1440 × 900 | claude light · default · 14px | sessions · 78.19% · 27 |
+| [终端与标签](../prototype/index.html#homecli-terminal) | 沿海步道 → 终端 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 57.93% · 25 |
+| [左右分屏](../prototype/index.html#homecli-split) | 终端 → 向右分屏 → Shell | 1440 × 900 | claude light · default · 14px | sessions-r10 · 70.19% · 25 |
+| [嵌套三窗格](../prototype/index.html#homecli-panes) | 左右分屏 → 右侧向下分屏 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 72.30% · 25 |
+| [放大窗格](../prototype/index.html#homecli-zoom) | 分屏 → 放大窗格 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 57.46% · 25 |
+| [收起或结束会话](../prototype/index.html#homecli-close) | 分屏 → 关闭标签 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 86.96% · 25 |
+| [工作区命令](../prototype/index.html#homecli-commands) | 终端底部 → 命令 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 78.19% · 27 |
 | [跨工作区 Agent 树](../prototype/index.html#homecli-agents) | 工作区侧栏 → Agents | 1440 × 900 | claude light · default · 14px | sessions · 79.09% · 26 |
 | [预览子任务](../prototype/index.html#homecli-peek) | 整理步道导览 → 核对地图编号 | 1440 × 900 | claude light · default · 14px | sessions · 87.40% · 26 |
 | [等待输入的 Agent](../prototype/index.html#homecli-waiting) | Agents → 审阅地图校样 | 1440 × 900 | claude light · default · 14px | sessions · 97.55% · 26 |
@@ -210,10 +210,10 @@
 | [定位活动会话](../prototype/index.html#homecli-live) | 历史 → 整理步道导览 → 定位终端 | 1440 × 900 | claude light · default · 14px | sessions · 58.98% · 21 |
 | [部分对话可读](../prototype/index.html#homecli-partial) | 历史 → 旧码头补拍计划 | 1440 × 900 | claude light · default · 14px | sessions-r4 · 69.36% · 25 |
 | [来源缺失与受限恢复](../prototype/index.html#homecli-missing) | 历史 → 归档的访谈摘录 | 1440 × 900 | claude light · default · 14px | sessions-r4 · 70.30% · 25 |
-| [文件](../prototype/index.html#homecli-files) | 打开工作目录工具 → 文件 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 51.94% · 23 |
-| [变更](../prototype/index.html#homecli-changes) | 变更 → 工作区 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 55.13% · 23 |
-| [Git 提交图谱](../prototype/index.html#homecli-commits) | 变更 → Git 提交 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 59.02% · 24 |
-| [变更审阅](../prototype/index.html#homecli-review) | 审阅 → 查看差异或添加意见 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 54.85% · 24 |
+| [文件](../prototype/index.html#homecli-files) | 打开工作目录工具 → 文件 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 51.95% · 23 |
+| [变更](../prototype/index.html#homecli-changes) | 变更 → 工作区 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 55.14% · 23 |
+| [Git 提交图谱](../prototype/index.html#homecli-commits) | 变更 → Git 提交 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 59.07% · 24 |
+| [变更审阅](../prototype/index.html#homecli-review) | 审阅 → 查看差异或添加意见 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 54.89% · 24 |
 
 ## U10 · 远程连接
 
@@ -317,8 +317,8 @@
 | --- | --- | --- | --- | --- |
 | [文件历史](../prototype/index.html#versioning) | 打开版本历史 | 1440 × 900 | claude light · default · 14px | sessions · 30.17% · 24 |
 | [保存版本与比较](../prototype/index.html#versioning-diff) | 输入“校对前” → 保存当前版本 | 1440 × 900 | claude light · default · 14px | sessions · 56.62% · 27 |
-| [Git 变更与提交图谱](../prototype/index.html#versioning-git) | Git | 1440 × 900 | claude light · default · 14px | sessions-r2 · 46.63% · 22 |
-| [同步](../prototype/index.html#versioning-sync) | 同步 | 1440 × 900 | claude light · default · 14px | sessions-r2 · 73.42% · 20 |
+| [Git 变更与提交图谱](../prototype/index.html#versioning-git) | Git | 1440 × 900 | claude light · default · 14px | sessions-r10 · 46.63% · 22 |
+| [同步](../prototype/index.html#versioning-sync) | 同步 | 1440 × 900 | claude light · default · 14px | sessions-r10 · 73.42% · 20 |
 
 ## U15 · 健康中心
 

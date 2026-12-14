@@ -261,7 +261,7 @@ export function WorkspaceRunView({
     </div>
   );
   return (
-    <section ref={root} className="ssh-workspace-run" data-testid="ssh-workspace-run" data-run-id={run.id} data-generation={run.generation} data-layout-revision={run.layoutRevision ?? run.id} aria-label="工作区分栏" inert={!shown}>
+    <section ref={root} className="ssh-workspace-run-layout" data-testid="ssh-workspace-run" data-run-id={run.id} data-generation={run.generation} data-layout-revision={run.layoutRevision ?? run.id} aria-label="工作区分栏" inert={!shown}>
       {detached && <p role="status">工作区已移至新窗口。关闭该窗口可移回。</p>}
       <div hidden={detached} inert={moving}>
         <div className="ssh-run-bar">

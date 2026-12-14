@@ -131,10 +131,10 @@ function Dock({ narrow, actions, restore, invoke }: { narrow: boolean; restore: 
   }
 
   return (
-    <div ref={anchor} className="home-quick-anchor">
+    <div ref={anchor}>
       <div
         ref={root}
-        className="home-quick"
+        className="shell-home-quick"
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLElement) focused.current = event.target;
         }}
@@ -199,8 +199,8 @@ function Dock({ narrow, actions, restore, invoke }: { narrow: boolean; restore: 
                   invoke(action, trigger.current);
                 }}
               >
-                <span aria-hidden className="home-quick-shape" />
-                <span className="home-quick-label">
+                <span aria-hidden className="shell-home-quick-shape" />
+                <span className="shell-home-quick-label">
                   <Icon size={16} aria-hidden />
                   {action.label}
                 </span>

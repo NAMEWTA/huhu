@@ -144,7 +144,7 @@ test("移动同一组控件保留选项，失焦和离场清空菜单，重新�
   expect(create).toHaveBeenCalledTimes(1);
   expect(trigger()).toBe(document.activeElement);
   await act(() => root.render(null));
-  expect(host.querySelector(".home-quick")).toBeNull();
+  expect(host.querySelector(".shell-home-quick")).toBeNull();
 });
 
 test("任务命令只跟随自己打开的表单，切到其他模块后关闭旧表单不抢回首页", async () => {

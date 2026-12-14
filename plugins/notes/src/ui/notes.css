@@ -747,8 +747,9 @@
     overflow-wrap: anywhere;
   }
   .notes-row-tags {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
+    gap: var(--space-1);
     max-inline-size: 35%;
     overflow-wrap: anywhere;
   }
@@ -998,12 +999,6 @@
     padding-block: var(--space-1);
     border-block-end: 1px solid var(--line);
   }
-  .notes-archive-crumb-bar {
-    flex: none;
-    flex-wrap: wrap;
-    overflow-y: auto;
-    max-block-size: 25%;
-  }
   .notes-archive-row time {
     grid-row: 3;
     grid-column: 1 / -1;
@@ -1087,6 +1082,10 @@
   }
   .notes-archive-crumb-bar {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    overflow-y: auto;
+    max-block-size: 25%;
     align-items: center;
     gap: 6px;
     padding: 6px 16px;
@@ -1312,14 +1311,6 @@
   [data-editor-mode] [data-testid="editor-scroll-container"]:where(.ok-root *) {
     /* stylelint-disable-next-line declaration-no-important -- 覆盖编辑器内联的 overflow: auto */
     overflow-x: hidden !important;
-  }
-}
-
-@layer modules {
-  .notes-row-tags {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
   }
 }
 

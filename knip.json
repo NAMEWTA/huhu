@@ -13,6 +13,9 @@
         "tests/e2e/workflows/*.spec.ts",
         "tests/parity-ok/playwright.config.ts",
         "tests/perf/*.bench.ts",
+        "tests/perf/process-tree-windows.ts",
+        "tests/perf/process-tree.ts",
+        "tests/perf/scale-baseline-run.mjs",
         "tests/perf/vitest.config.ts",
         "tests/visual/*.spec.ts",
         "playwright.visual.config.ts"

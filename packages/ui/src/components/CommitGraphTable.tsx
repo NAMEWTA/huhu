@@ -55,7 +55,7 @@ export function CommitGraphTable({ rows, refsByCommit, matches, selected, select
         <tr>
           <th scope="col">分支 / 标签</th>
           <th scope="col">
-            <span className="hu-graph-lane-heading">
+            <span>
               图谱
               <span
                 className="hu-graph-resize"

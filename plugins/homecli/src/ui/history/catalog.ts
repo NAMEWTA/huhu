@@ -93,7 +93,7 @@ export async function verifyLocal(engine: Client, row: Row, signal: AbortSignal,
   const source = row.source;
   if (!("historyId" in source)) return;
   let offset = 0;
-  do {
+  for (;;) {
     const page = await engine.call<Browse>(
       "homecli.history.local.list",
       {
@@ -118,7 +118,7 @@ export async function verifyLocal(engine: Client, row: Row, signal: AbortSignal,
     }
     if (page.nextOffset === null || page.nextOffset <= offset) break;
     offset = page.nextOffset;
-  } while (true);
+  }
   throw new Error("来源文件缺失或已撤权，请刷新历史。");
 }
 
@@ -232,7 +232,7 @@ export async function collect(engine: Client, context: Context, options: Options
           continue;
         }
         let offset = 0;
-        do {
+        for (;;) {
           const page = await engine.call<Browse>("homecli.history.local.list", { ...scope, allSpaces: false, query: "", filter: "all", provider: provider || undefined, offset, limit: 50 }, { signal });
           signal.throwIfAborted();
           if (!offset) result.skipped += page.skipped;
@@ -245,7 +245,7 @@ export async function collect(engine: Client, context: Context, options: Options
           if (page.nextOffset === null) break;
           if (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= offset) throw new Error("历史分页未前进，请刷新。");
           offset = page.nextOffset;
-        } while (true);
+        }
       } catch (failure) {
         signal.throwIfAborted();
         // A denial on any page invalidates the entire affected source.

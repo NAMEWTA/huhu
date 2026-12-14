@@ -16,7 +16,7 @@ const output = process.env["HUHU_P7_DIR"];
 const zone = "Asia/Taipei";
 type Desktop = Awaited<ReturnType<typeof openApp>>;
 const test = base.extend<{ desktop: Desktop }>({
-  desktop: async ({}, use) => {
+  desktop: async ({ browserName: _browserName }, use) => {
     if (!output) throw new Error("P7 需要全新的 HUHU_P7_DIR");
     const desktop = await openApp({}, withPluginChoices({ notes: true, tasks: true, inbox: true }, seedFiles));
     const { page, app } = desktop;

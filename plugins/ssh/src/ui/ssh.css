@@ -438,7 +438,7 @@
     min-inline-size: 0;
   }
 
-  .ssh-workspace-run {
+  .ssh-workspace-run-layout {
     container-type: inline-size;
     container-name: ssh-workspace;
   }

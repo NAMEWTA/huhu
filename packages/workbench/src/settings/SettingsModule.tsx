@@ -163,7 +163,7 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
         <PageHead
           title={page?.title ?? "设置"}
           actions={
-            <div className="settings-lookup">
+            <div className="shell-settings-lookup">
               <Combobox
                 label="查找设置"
                 placeholder="查找设置…"

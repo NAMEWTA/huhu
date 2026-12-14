@@ -112,7 +112,7 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     const previous = await menu.getByRole("menuitem", { name: "新建任务" }).elementHandle();
     await call(page, "plugins.setEnabled", { id: "tasks", enabled: false });
     await expect(tasks).toHaveCount(0);
-    await expect(page.locator('.home-quick [data-quick-action^="tasks."]')).toHaveCount(0);
+    await expect(page.locator('.shell-home-quick [data-quick-action^="tasks."]')).toHaveCount(0);
     expect(await previous.evaluate((node) => node.isConnected)).toBe(false);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "插件中心", exact: true }).first().click();

@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第二十八轮 · 2026-12-14**　[组合 03](evidences/03-sessions.md) 双仓和三栏实机通过。首次冻结 fdcf525f5652b46e52543274329728018a954c50，树 cfd2d4061f45bd723af1dd1134ca26ef645618bf，本地 64、远端 4、检出 4 均为祖先。集成原件 integration/windows-1214/freeze-fdcf525f5。版本、证据、格式通过，lint 8 处、knip 3 个脚本入口与 jsdom 声明、内核测试的地址类型、领域脚本 Windows 盘符导入失败。修订后重新冻结，按 validation.md 续验。
+
 **Windows 第二十七轮 · 2026-12-14**　首屏解码 P 058345eff8235e0d3fe05ca6407224a4b4999c69、C e503883031ad4414aa60e85cda380a5f7c2ea045、M 765d1a4418f2577aa196c5aec1bb0feaf4f453e6，树 692a8b31f00bdd1a3b5424f66b0982754d407beb。核对父树、子树、合并树、双亲及快进。21 条单测、两处类型、边界通过，实机重连待复验。本批所有 HC 临时会话已结束，136 个额外检出临时样本已同路径保全和校验。1ef7293d5 的 Web 1280、H5 390、收件打断及 22 组布局比较均过判据，见 [V01](../2026-12-13-seven-integrated-verification/evidences/01-web.md) 与 [V02](../2026-12-13-seven-integrated-verification/evidences/02-traces.md)。待检出包含核对、集中套件与整合签收。
 
 **Windows 第二十六轮 · 2026-12-14**　编辑器 P 51184af704a3f0cb57d539a2713396ce61d222ec，C 5d97039e4285784cddc31c0a27a8e4cd112f06f9，M 0dd3e8b39027b55696aa80fdaec2831dd89090b4，树 5ad98851393a26b0cd81c3d042c1e1dff17d3b8d。U09 P fcc486a8f394b7220339fb38369cd97d3e9feafe，C 82d80e66f5865859e2b0ba5c2be873871dd29660，M 69d882d422fc43e79ba4e881b48928987780e48a，树 aef8584a00d5b5d2db1bb3dfcf321a915aac532a。验双亲、树、快进与包含。菜单真实编辑器通过，切回逐栏检查待实测。0adf9d232 的触控表格 199/200/201 通过。Windows 临时成员均已回收。余项为 V01 宽度打断、切回终端、性能缺口及集中验收。

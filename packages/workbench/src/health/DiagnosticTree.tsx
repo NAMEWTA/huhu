@@ -80,9 +80,9 @@ export function DiagnosticTree({
   const summary = diagnosis.state === "failed" ? `${diagnosis.message} 请重试运行诊断。` : running ? "正在读取诊断结果…" : result ? "检查已完成。" : state === "cancelled" ? "检查已取消，之前的结果不再有效。" : "运行后在这里查看各项状态。";
   const rows: (Pick<Check, "id" | "title"> | Check)[] = result?.checks ?? initial;
   return (
-    <section className="diagnostic-tree" data-phase={state} data-reduced={reduced || undefined} aria-label="运行诊断">
+    <section className="shell-diagnostic-tree" data-phase={state} data-reduced={reduced || undefined} aria-label="运行诊断">
       <header>
-        <span className="diagnostic-symbol">
+        <span className="shell-diagnostic-symbol">
           <HeartPulse size={20} aria-hidden />
         </span>
         <div role="status" aria-atomic="true">
@@ -103,10 +103,10 @@ export function DiagnosticTree({
             <li key={row.id} data-testid="health-check" data-check={row.id} data-status={check?.status ?? kind} data-result={kind}>
               <Icon size={15} aria-hidden />
               <strong>{title}</strong>
-              <span className="diagnostic-detail">{detail}</span>
+              <span className="shell-diagnostic-detail">{detail}</span>
               {action && !action.capability && <IconButton icon={ArrowUpRight} label={`${title} · 前往${homeLabel(action.label)}`} controlSize="compact" disabled={!!busy} onClick={() => onAction(action)} />}
               {action?.capability && (
-                <div className="diagnostic-recovery">
+                <div className="shell-diagnostic-recovery">
                   <Button variant="ghost" controlSize="compact" loading={busy === action.capability} disabled={!!busy} onClick={() => onAction(action)}>
                     {confirming === action.capability ? "确认重启（会中断运行中的终端）" : failed === action.capability ? "重试恢复" : homeLabel(action.label)}
                   </Button>
@@ -117,7 +117,7 @@ export function DiagnosticTree({
                   )}
                 </div>
               )}
-              <div className="diagnostic-wait" aria-hidden="true">
+              <div className="shell-diagnostic-wait" aria-hidden="true">
                 <div>
                   <span>等待读取诊断结果</span>
                 </div>

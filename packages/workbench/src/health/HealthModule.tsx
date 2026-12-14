@@ -221,7 +221,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
   }
 
   return (
-    <div className="hu-module-layout health-workspace" data-testid="health-module">
+    <div className="hu-module-layout shell-health-workspace" data-testid="health-module">
       <div className="hu-view-content" data-overview={overview || undefined}>
         <PageHead
           title={TITLE[section] ?? TITLE["all"]!}
@@ -247,7 +247,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                 key: section,
                 node:
                   section === "notifications" ? (
-                    <section className="hu-panel-frame diagnostic-inbox">
+                    <section className="hu-panel-frame shell-diagnostic-inbox">
                       <div className="shell-card-head">
                         <h2>通知 {notices.data && !notices.isError && <Badge>{unread.length} 未读</Badge>}</h2>
                         <div className="row">
@@ -259,7 +259,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                           </Button>
                         </div>
                       </div>
-                      <div className="diagnostic-filter">
+                      <div className="shell-diagnostic-filter">
                         <SearchBox inputRef={noticeSearch} value={noticeQuery} onChange={setNoticeQuery} placeholder="搜索通知内容或来源…" />
                         <Select aria-label="通知状态" value={readFilter} onChange={(e) => setReadFilter(e.target.value)}>
                           <option value="">全部通知</option>
@@ -294,7 +294,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                     </section>
                   ) : section === "logs" ? (
                     <>
-                      <div className="diagnostic-filter">
+                      <div className="shell-diagnostic-filter">
                         <SearchBox inputRef={eventSearch} value={query} onChange={setQuery} placeholder="搜索事件内容或来源…" />
                         <Select aria-label="事件来源" value={source} onChange={(e) => setSource(e.target.value)}>
                           <option value="">全部来源</option>
@@ -373,7 +373,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                       </section>
                       <Dialog open={eventOpen} title="事件详情" onClose={() => setEventOpen(false)} onClosed={() => setEventDetail(null)} actions={<Button onClick={() => setEventOpen(false)}>完成</Button>}>
                         {eventDetail ? (
-                          <div className="hu-stack diagnostic-event">
+                          <div className="hu-stack shell-diagnostic-event">
                             <p>{eventDetail.message}</p>
                             <p>
                               {workbenchSourceName(eventDetail.module)} · <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> · {EVENT_STATE[eventDetail.tone]}

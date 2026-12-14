@@ -158,7 +158,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   }
 
   return (
-    <div className="hu-module-layout home-layout" data-testid="home-module">
+    <div className="hu-module-layout shell-home-layout" data-testid="home-module">
       <div className="hu-view-content hu-home-content">
         <PageHead
           title={editing ? tHome.customize.title : tHome.headline.overview}

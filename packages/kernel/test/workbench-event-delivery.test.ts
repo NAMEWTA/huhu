@@ -54,13 +54,14 @@ async function fixture() {
   await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing TCP address");
+  const { port } = address;
 
   async function open(name: string, cursor?: Head | "terminal") {
     const route = cursor === "terminal" ? "terminal/p06" : cursor ? `events?lastSeq=${cursor.seq}&epoch=${cursor.epoch}` : "events";
     const started = performance.now();
     const before = projections.length;
     const sends = send.mock.calls.length;
-    const socket = new WebSocket(`ws://127.0.0.1:${address.port}/ws/${route}`, { headers: { "x-fixture": name } });
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws/${route}`, { headers: { "x-fixture": name } });
     clients.push(socket);
     const frames: unknown[] = [];
     socket.on("message", (bytes) => frames.push(JSON.parse(bytes.toString())));

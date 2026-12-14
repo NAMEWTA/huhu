@@ -91,7 +91,7 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
         await Promise.resolve();
       };
       await toggle();
-      const layers = Array.from(panel.querySelectorAll(".home-quick-shape, .home-quick-label"));
+      const layers = Array.from(panel.querySelectorAll(".shell-home-quick-shape, .shell-home-quick-label"));
       const animations = layers.map((layer) => layer.getAnimations()[0]!);
       const offsets = animations
         .filter((_, i) => i % 2 === 0)
@@ -113,7 +113,7 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
     const ledger = page.getByRole("menuitem", { name: "记一笔" });
     await expect(ledger).toBeFocused();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(() => ledger.locator(".home-quick-shape").evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expect.poll(() => ledger.locator(".shell-home-quick-shape").evaluate((node) => node.getAnimations().length)).toBe(0);
     await ledger.press("Enter");
     await expect(page.getByTestId("ledger-record-form").getByLabel("事项")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -142,7 +142,7 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
       await trigger.click();
       await expect(page.getByRole("menuitem", { name: label })).toBeVisible();
       await call(page, "plugins.setEnabled", { id, enabled: false });
-      await expect(page.locator(`.home-quick [data-quick-action^="${id}."]`)).toHaveCount(0);
+      await expect(page.locator(`.shell-home-quick [data-quick-action^="${id}."]`)).toHaveCount(0);
     }
     await expect(trigger).toHaveCount(0);
     await call(page, "plugins.setEnabled", { id: "tasks", enabled: true });

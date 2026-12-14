@@ -23,7 +23,7 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
     const end = { borderRadius: "999px", transform: "none", backgroundColor: "var(--drop-color)", opacity: 1 };
     const label = { transform: "none", opacity: 1 };
     return [
-      item.querySelector(".home-quick-shape")!.animate(
+      item.querySelector(".shell-home-quick-shape")!.animate(
         [
           { ...start, offset: 0 },
           { ...start, offset: offset(0) },
@@ -35,7 +35,7 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
         ],
         duration,
       ),
-      item.querySelector(".home-quick-label")!.animate(
+      item.querySelector(".shell-home-quick-label")!.animate(
         [
           { opacity: 0, offset: 0 },
           { transform: "translateY(3px)", opacity: 0, offset: offset(0.65), easing: token("--ease-out") },

@@ -10,11 +10,11 @@
   [data-settings-page] .hu-page-actions {
     max-inline-size: 100%;
   }
-  .settings-lookup {
+  .shell-settings-lookup {
     inline-size: 14em;
     max-inline-size: 100%;
   }
-  .settings-lookup input {
+  .shell-settings-lookup input {
     inline-size: 100%;
     min-inline-size: 0;
   }
@@ -43,7 +43,7 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .shell-settings-content .settings-root-path {
+  .shell-settings-content .shell-settings-root-path {
     resize: vertical;
     overflow-wrap: anywhere;
     font: var(--fs-mono) / 1.5 var(--font-mono);
