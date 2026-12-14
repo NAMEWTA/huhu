@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -16,8 +17,6 @@ type Search = KnowledgeCapabilityOutput<"knowledge.search">;
 type Read = KnowledgeCapabilityOutput<"knowledge.read">;
 type Configure = KnowledgeCapabilityOutput<"knowledge.sources.configure">;
 const permissions = { wiki: true, model: true, recall: true, evidence: true, export: true };
-// These fixtures issue dozens of durable multi-file commits on Windows.
-const durableWait = (ms: number) => process.platform === "win32" ? ms * 4 : ms;
 const publicationWait = durableWait(12_000);
 
 async function fixture(root: string, reply?: (request: WikiModelRequest) => Promise<unknown> | unknown) {

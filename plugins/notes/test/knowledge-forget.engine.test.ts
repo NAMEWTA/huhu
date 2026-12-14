@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { existsSync, mkdirSync, mkdtempDisposableSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -146,7 +147,7 @@ test("late correction separates known and valid boundaries and forgetting blocks
     await restored?.shutdown();
     await engine.shutdown();
   }
-}, 30_000);
+}, durableWait(30_000));
 
 test("system trash preserves an unrelated deletion receipt during forgetting and allows only the unrelated file to be restored", async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-trash-"));

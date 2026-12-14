@@ -1,5 +1,6 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
+import { durableWait } from "./fixtures/durable-wait.js";
 import { rmSync } from "node:fs";
 import { KnowledgeAccessGate } from "@huhu/kernel";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
@@ -63,7 +64,7 @@ test("Engine protects a published source across Notes stop and damaged policy st
     await engine?.shutdown();
     rmSync(f.root, { recursive: true, force: true });
   }
-});
+}, durableWait(5_000));
 
 test("home delegates Notes reads with the current MCP credential grant", async () => {
   const f = knowledgeFixture();
@@ -128,7 +129,7 @@ test("home delegates Notes reads with the current MCP credential grant", async (
     await engine?.shutdown();
     rmSync(f.root, { recursive: true, force: true });
   }
-});
+}, durableWait(5_000));
 
 test("unregistered Markdown copies cannot inherit authority by moving, while ordinary notes stay readable", () => {
   const f = knowledgeFixture();
@@ -233,4 +234,4 @@ test("a dependent memory loses its file, history, comments and export on revocat
     await engine.shutdown();
     rmSync(f.root, { recursive: true, force: true });
   }
-}, 20_000);
+}, durableWait(20_000));
