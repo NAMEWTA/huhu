@@ -5,6 +5,7 @@ import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
+import { waitForWikiBuild } from "./wiki-build.js";
 
 test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async () => {
   test.setTimeout(90_000);
@@ -16,7 +17,6 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     writeFileSync(path.join(vault, "星桥.md"), "星桥目前开放。\n");
   });
   const { page, vault } = desktop;
-  const status = () => call<KnowledgeCapabilityOutput<"wiki.status">>(page, "wiki.status", {});
   try {
     await engineReady(page);
     const sources = [];
@@ -42,7 +42,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     const wiki = page.getByRole("tabpanel", { name: "Wiki", exact: true });
     await wiki.getByRole("button", { name: "立即更新" }).click();
     await expect(wiki.getByRole("heading", { name: "构建状态" })).toBeVisible();
-    await expect.poll(status).toMatchObject({ lastSuccessful: { manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } } });
+    await waitForWikiBuild(page, 3);
     const directory = wiki.getByRole("navigation", { name: "Wiki 目录" });
     await expect(wiki.getByRole("list", { name: "构建阶段" })).toContainText("Validate / Publish");
     const usage = wiki.getByText(/模型用量 .* tokens/);
@@ -63,8 +63,14 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
       .click();
     const sidebar = page.getByRole("dialog", { name: "引用来源" });
     await expect(sidebar.getByText("铜湾目前开放。", { exact: true })).toBeVisible();
-    await expect(sidebar.getByText(/引用修订 r-/)).toBeVisible();
+    const original = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", { path: "铜湾.md" });
+    expect(original.sources).toMatchObject([{ sourceId: sources[0]!.sourceId, sourceRevision: expect.stringMatching(/^r-/) }]);
+    await expect(sidebar.getByText(`引用修订 ${original.sources[0]!.sourceRevision}`, { exact: true })).toBeVisible();
     await expect(sidebar.getByTestId("readonly-property-panel")).toBeVisible();
+    const fullText = sidebar.locator("pre");
+    await expect(fullText).toHaveCount(0);
+    await sidebar.getByRole("button", { name: "读取原文修订" }).click();
+    await expect(fullText).toHaveText(body);
     await sidebar.getByRole("button", { name: "关闭来源", exact: true }).click();
     await expect(sidebar).toBeHidden();
     const rel = await article.locator("header .notes-wiki-path code").innerText();
@@ -72,7 +78,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
     await expect(editor).toBeVisible();
     await editor.click();
-    await page.keyboard.press("Control+End");
+    await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.press("Enter");
     await page.keyboard.insertText("尚未保存的人工草稿");
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
@@ -97,7 +103,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
       "m09a-source-regrant",
     );
     const receipt = await call<KnowledgeCapabilityOutput<"wiki.compile">>(page, "wiki.compile", {}, "m09a-after-source-change");
-    await expect.poll(status).toMatchObject({ lastSuccessful: { occurrenceId: receipt.occurrenceId } });
+    await waitForWikiBuild(page, 3, receipt);
     expect(readFileSync(path.join(vault, rel), "utf8")).toContain("铜湾已经关闭。");
     await expect(editor.getByText("尚未保存的人工草稿")).toBeVisible();
     expect(readFileSync(path.join(vault, rel), "utf8")).not.toContain("尚未保存的人工草稿");

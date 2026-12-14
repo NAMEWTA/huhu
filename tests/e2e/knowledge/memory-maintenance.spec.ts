@@ -205,9 +205,19 @@ test("W08 自动归档达到双门槛后只发布一次，下一时槽等待且�
     expect(published.clock?.completed).toBe(completed.completedAt);
     expect(published.consumed).toHaveLength(5);
     expect(Object.keys(published.pages).some((file) => file.endsWith("/_index.md"))).toBe(true);
-    await expect.poll(async () => (await jobs(page))[0]?.maintenance?.reason, { timeout: 25_000 }).toBe("waiting-time");
+    // 整理原因先写入，调度器随后才确认该次发生。暂停后按原编号回读，避免读到下一时槽。
+    let nextSlot: Job | undefined;
+    await expect
+      .poll(
+        async () => {
+          nextSlot = (await jobs(page))[0];
+          return nextSlot;
+        },
+        { timeout: 25_000 },
+      )
+      .toMatchObject({ state: "no-op", maintenance: { reason: "waiting-time", usage: { calls: 0 } } });
     await change("pause", enabled.revision);
-    const waiting = (await jobs(page))[0]!;
+    const waiting = await call<Job>(page, "knowledge.jobs.read", { jobId: nextSlot!.jobId, planId: enabled.planId });
     expect(waiting).toMatchObject({ state: "no-op", maintenance: { reason: "waiting-time", usage: { calls: 0 } } });
     await verifyJob(page, enabled, waiting, "scheduled", "no-change");
     const notes = await memoryTab(page);

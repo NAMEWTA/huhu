@@ -17,9 +17,11 @@ const starters = [
 
 async function editPreview(page: Page, block: Locator) {
   const edit = block.getByTestId("ok-codeblock-edit-btn");
+  await block.hover();
+  await edit.hover();
   await edit.focus();
   await expect(edit).toBeFocused();
-  await edit.press("Enter");
+  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   const source = dialog.getByTestId("ok-code-preview-edit-modal-source").locator(".cm-content");
   await expect(source).toBeFocused();

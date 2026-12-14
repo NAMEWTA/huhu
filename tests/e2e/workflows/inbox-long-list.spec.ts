@@ -61,7 +61,14 @@ test("UX08 千条收集的三密度滚轮、顺序键盘、批选与尾行返焦
         await expect(pane.getByText("已选 2 条")).toBeVisible();
         await preview(1000).click();
         await expect(pane.locator(`[data-layer="active"] article[data-detail-capture-id="${id}"]`)).toBeVisible();
+        // 820 时外壳已收起导航，收件面板仍有完整的双栏宽度。
         await native.evaluate((win) => win.setContentSize(820, 800));
+        await expect(page.getByRole("navigation", { name: "功能图标栏" })).toHaveCount(0);
+        await expect(pane).toHaveAttribute("data-layout", "split");
+        await native.evaluate((win) => {
+          win.setMinimumSize(760, 600);
+          win.setContentSize(760, 800);
+        });
         await expect(pane).toHaveAttribute("data-layout", "stack");
         await pane.getByTestId("inbox-pane-back").click();
         await expect.poll(() => original.evaluate((button) => document.activeElement === button)).toBe(true);

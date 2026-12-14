@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const navigate = (page: Page, name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
@@ -228,8 +229,12 @@ test("MO02：窄屏转为笔记后详情可干净退出，焦点落到同组相�
   try {
     await engineReady(page);
     for (const title of ["流程甲", "流程乙", "流程丙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(760, 860));
-    await navigate(page, "收件箱");
+    await app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.setMinimumSize(760, 600);
+      win.setContentSize(760, 860);
+    });
+    await openModuleFromDrawer(page, "收件箱");
     const pane = page.getByTestId("inbox-pane");
     await expect(pane).toHaveAttribute("data-layout", "stack");
     const row = (title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
