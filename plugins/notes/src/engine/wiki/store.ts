@@ -5,6 +5,7 @@ import type { HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, versionOf, type OpStep } from "@huhu/vault";
 import { z } from "zod";
 import { knowledgeAccessResourceStep } from "../knowledge/access.js";
+import { navigationProjection } from "../knowledge/core-navigation.js";
 import { collectionId, documentResource, type DocumentEdit } from "../knowledge/documents.js";
 import { deniesAdmission } from "../knowledge/tombstones.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "../knowledge/catalog.js";
@@ -166,16 +167,8 @@ export function pageId(collection: string, key: string) {
 }
 
 function navigation(pages: Pick<WikiPage, "id" | "category" | "path" | "title">[]) {
-  const nav = Object.keys(PAGE_TYPES)
-    .map((kind) => {
-      const lines = pages.filter((page) => page.category === kind).map((page) => `- [[${page.path}|${markdownText(page.title).replaceAll("|", "｜")}]]`);
-      return lines.length ? `## ${kind}\n\n${lines.join("\n")}` : "";
-    })
-    .filter(Boolean);
-  return {
-    links: pages.map((page) => page.id),
-    generated: `## 从哪里开始\n\n先阅读主题目录，再打开结论所引的准确来源修订。\n\n${nav.join("\n\n")}`,
-  };
+  const { index, links } = navigationProjection(pages);
+  return { links, generated: index };
 }
 
 export class WikiStore {

@@ -1,6 +1,5 @@
-import { KNOWLEDGE_LIMITS, type KnowledgeRef } from "@huhu/contracts";
 import { collectionId } from "./documents.js";
-import { coreIndexText } from "./core-navigation.js";
+import { memoryNavigation, navigationProjection } from "./core-navigation.js";
 import type { VaultFiles } from "@huhu/vault";
 import { memoryFingerprint, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import type { MaintenanceChange } from "./maintenance-work.js";
@@ -129,11 +128,6 @@ export function coreWrites(
         (!!row.validTo && row.validTo <= nowIso)
       )
         continue;
-      const total = [...core.values(), row].reduce((sum, item) => sum + Buffer.byteLength(item.statement), 0);
-      if (total > KNOWLEDGE_LIMITS.coreTokens || total > KNOWLEDGE_LIMITS.coreBytes) {
-        changes.push({ kind: "skipped", ref: memoryRef(row), reason: "core-budget" });
-        continue;
-      }
       core.set(row.id, row);
     }
     const affected = scopeRows.filter((row) => row.core !== core.has(row.id));
@@ -149,9 +143,14 @@ export function coreWrites(
       edits.set(row.id, { ...(edits.get(row.id) ?? row), core: pinned });
       changes.push({ kind: pinned ? "promoted" : "demoted", ref: memoryRef(row), reason: pinned ? "verified-and-reused" : "inactive-expired-or-unused" });
     }
-    const refs: KnowledgeRef[] = [...core.values()].filter((row) => row.status === "active").map((row) => memoryRef(edits.has(row.id) ? { ...row, revision: `r${view.commitSeq + 1}` } : row));
-    // The core index is a navigation manifest. Current permissions still govern loading each ref.
-    writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(coreIndexText(refs)) });
+    const pages = [...core.values()].flatMap((row) => {
+      if (row.status !== "active" || row.disputed || !row.confirmed || !safeKnowledgeText(row.statement) ||
+          (row.validFrom && row.validFrom > nowIso) || (row.validTo && row.validTo <= nowIso) ||
+          physicalVersion(view, files, row.path) === undefined || (row.sourceRefs.length && !evidence.has(row.id))) return [];
+      return [memoryNavigation({ ...row, core: true }, memoryUse(view, row, now).recentSessions)];
+    });
+    const navigation = navigationProjection(pages);
+    writes.push({ action: "write", path, expectedVersion, bytes: Buffer.from(navigation.core) });
   }
   return { changes, writes };
 }

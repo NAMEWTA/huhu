@@ -8,8 +8,8 @@ import type { ForgetPlan, KnowledgeForget } from "./forget.js";
 import { deniesAdmission, knowledgeIsolated, tombstones } from "./tombstones.js";
 import { knowledgeAccessResourceStep } from "./access.js";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
-import { pruneCoreReferences } from "./core-navigation.js";
-import { collectionId, type DocumentEdit } from "./documents.js";
+import { memoryTitle, pruneCoreReferences } from "./core-navigation.js";
+import { collectionId, documentFields, type DocumentEdit } from "./documents.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
@@ -69,9 +69,9 @@ const revisionFile = (id: string, revision: string) => revisionBase(id, revision
 const activePage = (row: Pick<MemoryRecord, "status">) => row.status === "active";
 
 function render(row: MemoryRecord, before?: string) {
-  const title = (value: string) => value.split(/\r?\n/u)[0]!.slice(0, 120);
   const prior = before && parseFrontmatter(before);
-  const label = prior && prior.data.title !== title(prior.doc.body.trim()) ? prior.data.title : title(row.statement);
+  const authored = prior && prior.data.title !== memoryTitle({ ...row, statement: prior.doc.body.trim() }) ? prior.data.title : undefined;
+  const label = memoryTitle(row, typeof authored === "string" ? authored : undefined);
   const header = patchFrontmatter(before ?? "", {
     huhu: { kind: "memory", id: row.id, schema: 1 },
     title: label,
@@ -226,6 +226,12 @@ export class KnowledgeMemory {
   get(view: KnowledgeSnapshot, id: string): MemoryRecord | undefined {
     const data = readKnowledgeRecord(view, prefix + id + ".json", metadata)?.data;
     if (data && this.catalog.documents.available(id)) return readMemory(view, data);
+  }
+
+  fields(view: KnowledgeSnapshot, row: MemoryRecord) {
+    const text = view.read(revisionFile(row.id, row.revision))?.bytes.toString("utf8");
+    if (!text) throw errors.notFound("记忆修订已不可用");
+    return documentFields(text);
   }
 
   versions(view: KnowledgeSnapshot, id: string): MemoryRecord[] {

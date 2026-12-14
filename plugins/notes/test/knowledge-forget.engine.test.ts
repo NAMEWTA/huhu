@@ -5,7 +5,7 @@ import path from "node:path";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { OperationLog, VaultFiles, importPackage } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
-import { coreIndexText } from "../src/engine/knowledge/core-navigation.js";
+import { navigationProjection } from "../src/engine/knowledge/core-navigation.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
 import { writeSkillDraft } from "../src/engine/knowledge/skill-drafts.js";
 import { KnowledgeWriter } from "../src/engine/knowledge/publication.js";
@@ -67,9 +67,9 @@ test("late correction separates known and valid boundaries and forgetting blocks
     const updated = await k("memory.correct", { ref: first.ref, expectedRevision: first.revision, statement: replacement, reason: "late evidence", resolution: "correct", validFrom: "2021-01-01T00:00:00Z" });
     const last = await k("knowledge.read", { ref: updated.ref });
     const at = (validAt: string, knownAt: string) => k("knowledge.search", { view: "memory", query: "*", validAt, knownAt });
-    expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.title)).toEqual([secret]);
-    expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.title)).toEqual([secret]);
-    expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.title)).toEqual([replacement]);
+    expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
+    expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
+    expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([replacement]);
     expect(await k("memory.timeline", { ref: last.ref })).toEqual(
       expect.arrayContaining([expect.objectContaining({ recordedAt: first.time.recordedAt, supersededAt: last.time.recordedAt }), expect.objectContaining({ recordedAt: last.time.recordedAt, validFrom: "2021-01-01T00:00:00.000Z" })]),
     );
@@ -242,7 +242,9 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
       roots: source.rootEvidenceIds,
     });
     const skillPath = draft[0]!.path;
-    const savedIndex = coreIndexText([one.ref!, two.ref!]) + "\nIndependent annotation.\n";
+    const other = await k("knowledge.read", { ref: two.ref });
+    const navigation = (rows: typeof item[]) => navigationProjection(rows.map(({ id, path, title }) => ({ id, path: path!, title, core: true, category: "memories" }))).core;
+    const savedIndex = navigation([item, other]) + "\nIndependent annotation.\n";
     await writer.commit({
       expectedCommitSeq: before.commitSeq,
       intentKey: "fixture-core-and-unreviewed-skill",
@@ -281,7 +283,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     });
     const gone = await k("memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
     if (gone.mode !== "apply") throw new Error("missing deletion receipt");
-    expect(readFileSync(path.join(vault, index), "utf8")).toBe(coreIndexText([two.ref!]) + "\nIndependent annotation.\n");
+    expect(readFileSync(path.join(vault, index), "utf8")).toBe(navigation([other]) + "\nIndependent annotation.\n");
     expect(existsSync(path.join(vault, skillPath))).toBe(false);
     expect(await call("history.timeline", { path: index })).toMatchObject({ ok: false });
     await expect
@@ -298,8 +300,8 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     expect(matches("annotation")).toContain(index);
     const targetDir = path.join(tmp.path, "restored");
     success(await call("vault.importPackage", { zipPath, targetDir }));
-    expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(two.ref!);
-    expect(readFileSync(path.join(targetDir, index), "utf8")).not.toContain(item.ref);
+    expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(other.id);
+    expect(readFileSync(path.join(targetDir, index), "utf8")).not.toContain(item.id);
     expect(existsSync(path.join(targetDir, skillPath))).toBe(false);
   } finally {
     fault.mockRestore();
