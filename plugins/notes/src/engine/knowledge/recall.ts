@@ -247,11 +247,19 @@ export class KnowledgeRecall {
     return offset;
   }
 
-  private metadata(view: KnowledgeSnapshot, scanPartial = false, failed = false) {
+  private autoProgress(ctx: CapabilityContext, view: KnowledgeSnapshot, scope?: KnowledgeScope, purpose: Purpose = "recall") {
+    if (purpose !== "recall") return 0;
+    return this.tables.progress(this.tableKey(ctx, view, { scope: scope ?? {}, view: "auto" }), this.now().getTime());
+  }
+
+  private metadata(view: KnowledgeSnapshot, residentSeq?: number, scanPartial = false, failed = false) {
     const indexing = this.api.vault.index.indexing;
     const uncertain = this.catalog.reconcileFailed || scanPartial || failed;
-    const partial = indexing || this.api.vault.index.searchIncomplete || uncertain;
-    const indexedSeq = partial ? 0 : view.commitSeq;
+    const incomplete = indexing || this.api.vault.index.searchIncomplete || uncertain;
+    // A completed scan can still be transient, e.g. when it exceeds the table
+    // budget. Only Vault-only operations use the ordinary index as progress.
+    const indexedSeq = incomplete ? 0 : Math.min(view.commitSeq, residentSeq ?? view.commitSeq);
+    const partial = incomplete || indexedSeq < view.commitSeq;
     return {
       index: { commitSeq: view.commitSeq, indexedSeq, indexing, partial, relaxed: false },
       indexLag: view.commitSeq - indexedSeq,
@@ -584,7 +592,7 @@ export class KnowledgeRecall {
 
   describe(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"knowledge.describe">): KnowledgeCapabilityOutput<"knowledge.describe"> {
     const view = this.catalog.writer.snapshot();
-    const { index, coverage, policyEpoch, deletionEpoch } = this.metadata(view);
+    const { coverage, policyEpoch, deletionEpoch } = this.metadata(view);
     const scope = input.scope ?? {};
     const budget = this.budget(ctx, input.budget);
     const vault: KnowledgeCapabilityOutput<"knowledge.describe">["collections"][number] = {
@@ -624,11 +632,7 @@ export class KnowledgeRecall {
     for (const collection of [...groups.values()].sort((a, b) => a.collectionId.localeCompare(b.collectionId))) {
       if (budget.accept(JSON.stringify(collection))) collections.push(collection);
     }
-    if (groups.size && !index.partial) {
-      const seq = this.tables.progress(this.tableKey(visible, view, { scope, view: "auto" }), Date.parse(now));
-      index.indexedSeq = Math.min(seq, view.commitSeq);
-      index.partial = index.indexedSeq < view.commitSeq;
-    }
+    const { index } = this.metadata(view, groups.size ? this.autoProgress(visible, view, scope) : undefined);
     return {
       contractVersion: 2,
       budget: budget.finish(),
@@ -745,13 +749,16 @@ export class KnowledgeRecall {
     const { selection, ranked, wiki } = page;
     const cursorKey = [parameters, wiki?.freshness.state, selection.documents.map(({ item }) => [item.ref, item.claimIds, item.sourceRefs]), ranked.hits.map(({ item }) => item.ref)];
     const offset = this.offset(ctx, view, cursorKey, cursor);
-    const meta = this.metadata(view, selection.partial || (ranked.partial && !ranked.failed), ranked.failed);
+    const progress = requested !== "raw"
+      ? this.tables.progress(this.tableKey(ctx, view, input), this.now().getTime())
+      : undefined;
+    const meta = this.metadata(view, progress, selection.partial || (ranked.partial && !ranked.failed), ranked.failed);
     meta.index.relaxed = ranked.relaxed;
     const missing = wiki && [...selection.collections].some((id) => !wiki.collections.has(id));
     let coverage: KnowledgeReadItem["coverage"] = wiki?.coverage ?? meta.coverage;
     if (missing && coverage.state === "complete") coverage = { state: "partial", reason: "no_manifest", gaps: [] };
     if (selection.historyGap) coverage = { state: "partial", reason: "source_unreachable", gaps: [{ reason: "指定时点没有可用的记忆修订" }] };
-    if (meta.index.partial) coverage = meta.coverage;
+    if (meta.index.partial && (coverage.state === "complete" || selection.partial || ranked.partial || this.catalog.reconcileFailed)) coverage = meta.coverage;
     const budget = this.budget(ctx, input.budget);
     const found = ranked.hits;
     const hits: KnowledgeCapabilityOutput<"knowledge.search">["hits"] = [];
@@ -794,7 +801,7 @@ export class KnowledgeRecall {
         ...(wiki?.freshness.processedThrough != null && { wikiProcessedThrough: wiki.freshness.processedThrough }),
       },
       ...(more && { nextCursor: this.cursor(ctx, view, cursorKey, nextOffset) }),
-      ...(wiki && !meta.index.partial && { freshness: wiki.freshness }),
+      ...(wiki && meta.freshness.state === "current" && { freshness: wiki.freshness }),
       coverage,
     };
   }
@@ -857,7 +864,7 @@ export class KnowledgeRecall {
       truncated,
       ...(eligible && truncated && part && { nextCursor: this.cursor(ctx, view, key, end) }),
       budget: budget.finish(),
-      indexLag: this.metadata(view).indexLag,
+      indexLag: this.metadata(view, item.corpus === "raw" ? undefined : this.autoProgress(ctx, view, item.applicability.scope)).indexLag,
       ...this.epochs(view),
     };
   }
@@ -899,13 +906,13 @@ export class KnowledgeRecall {
       }
     }
     const pages = [...groups.values()].flatMap((group) => navigationProjection(group).included).sort(navigationPriority);
-    return { core, pages, stamp: hashKnowledgeBytes(JSON.stringify([request, visible.sort()])) };
+    return { core, pages, hasDocuments: visible.length > 0, stamp: hashKnowledgeBytes(JSON.stringify([request, visible.sort()])) };
   }
 
   context(ctx: CapabilityContext, input: ContextRequest): KnowledgeCapabilityOutput<"knowledge.context.get"> {
     const view = this.catalog.writer.snapshot();
     const budget = this.budget(ctx, input);
-    const { core, pages, stamp } = this.navigation(ctx, view, input);
+    const { core, pages, hasDocuments, stamp } = this.navigation(ctx, view, input);
     const items: KnowledgeCapabilityOutput<"knowledge.context.get">["items"] = [];
     let estimatedTokens = 0;
     for (const page of pages) {
@@ -925,7 +932,8 @@ export class KnowledgeRecall {
       { request: input, stamp },
     );
     if (core.size > pages.length) budget.truncated();
-    const { indexLag, freshness, coverage } = this.metadata(view);
+    const progress = hasDocuments ? this.autoProgress(ctx, view, input.scope, input.purpose) : undefined;
+    const { indexLag, freshness, coverage } = this.metadata(view, progress);
     return {
       snapshotId: use.id,
       expiresAt: use.expiresAt,

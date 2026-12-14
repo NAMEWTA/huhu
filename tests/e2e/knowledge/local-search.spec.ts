@@ -127,6 +127,17 @@ test("W09 连续查知识时单页更新生效且撤权阻断旧结果", async (
     await call(page, "memory.remember", { type: "fact", scope, statement: "独立货运资料" });
     let ref = first.ref!;
     let coast = "北岸";
+    const checkProgress = async (warm: boolean) => {
+      const { index } = await call<KnowledgeCapabilityOutput<"knowledge.describe">>(page, "knowledge.describe", { scope });
+      const lag = index.commitSeq - index.indexedSeq;
+      expect(index.partial).toBe(!warm);
+      expect(lag === 0).toBe(warm);
+      expect(await call(page, "knowledge.context.get", { scope })).toMatchObject({ indexLag: lag });
+      expect(await call(page, "knowledge.read", { ref })).toMatchObject({ indexLag: lag });
+    };
+    await checkProgress(false);
+    expect(await call<Search>(page, "knowledge.search", { query: "渡轮", scope })).toMatchObject({ indexLag: 0, hits: [{ ref }] });
+    await checkProgress(true);
     const samples = new Map<string, number[]>();
     for (let round = 0; round < 6; round++) {
       // Evict all three current auto tables through four ordinary scope projections.
@@ -137,6 +148,7 @@ test("W09 连续查知识时单页更新生效且撤权阻断旧结果", async (
         expect(evict.hits).toEqual([]);
       }
       const order = Object.entries(engines);
+      if (round === 0) await checkProgress(false);
       if (round % 2) order.reverse();
       let revision = "";
       for (const phase of ["cold", "warm", "edit"]) {

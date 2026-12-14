@@ -96,6 +96,46 @@ test("W09 hot search still reads and hashes current bytes, skips Markdown parsin
   }
 }, timeout);
 
+test("W09 describe, context and direct reads report the same scoped auto table lag even after a transient scan", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-progress-"));
+  const f = await open(dir.path);
+  try {
+    const saved = await f.save("铜湾北岸接驳");
+    const progress = async (ref: string, expectedSeq: number) => {
+      const { index } = await f.call("knowledge.describe", { scope });
+      const lag = index.commitSeq - expectedSeq;
+      expect(index).toMatchObject({ indexedSeq: expectedSeq, partial: lag > 0 });
+      const context = await f.call("knowledge.context.get", { scope });
+      const read = await f.call("knowledge.read", { ref });
+      expect(context.indexLag).toBe(lag);
+      expect(read.indexLag).toBe(lag);
+      return read;
+    };
+    const cold = await progress(saved.ref!, 0);
+    const hot = await f.search("北岸");
+    expect(hot.indexLag).toBe(0);
+    await progress(saved.ref!, hot.index.commitSeq);
+    const edit = await f.call("memory.correct", {
+      ref: saved.ref, expectedRevision: cold.revision, statement: "铜湾南岸接驳", reason: "改站", resolution: "correct",
+    });
+    await progress(edit.ref!, hot.index.commitSeq);
+    const size = vi.spyOn(KnowledgeLexicalIndex.prototype, "storageBytes", "get").mockReturnValue(33 * 1024 * 1024);
+    const transient = await f.search("南岸");
+    expect(transient).toMatchObject({ hits: [{ ref: edit.ref }], index: { indexedSeq: 0, partial: true }, indexLag: transient.index.commitSeq });
+    await progress(edit.ref!, 0);
+    size.mockRestore();
+    const fresh = await f.search("接驳");
+    await progress(edit.ref!, fresh.index.commitSeq);
+    for (const filter of [{}, { scopeId: scope.scopeId }, { projectId: scope.projectId }, scope]) {
+      await f.search("miss", { view: "memory", scope: filter });
+    }
+    await progress(edit.ref!, 0);
+  } finally {
+    vi.restoreAllMocks();
+    await f.engine.shutdown();
+  }
+}, timeout);
+
 test("W09 cached links still check the live target behind an alias before scoring", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-hot-link-"));
   const f = await open(dir.path);
