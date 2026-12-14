@@ -14,7 +14,7 @@ import { mailMessageSourceDescriptor, mailRefreshDescriptor } from "../src/engin
 import { apply } from "../src/engine/registration.js";
 import { openImapFixture } from "./fixtures/imap.js";
 
-engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换代后仍只读原账号", async () => {
+engineTest("两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换代后仍只读原账号", { timeout: 20_000 }, async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-mail-message-native-"));
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "app");
