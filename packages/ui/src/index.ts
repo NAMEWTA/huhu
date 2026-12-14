@@ -47,3 +47,6 @@ export * from "./components/shared-element.js";
 export { AdjustableSeparator, ResizeHandle } from "./components/AdjustableSeparator.js";
 export { controlMotion } from "./components/control-motion.js";
 export * from "./components/VirtualRowGroups.js";
+export { FloatingActionMenu } from "./components/FloatingActionMenu.js";
+export { MetricButton } from "./components/MetricButton.js";
+export { useEdgeLight } from "./components/useEdgeLight.js";

@@ -1,0 +1,89 @@
+.hu-metric-cell {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* Keep the ring inside the scrollable strip at both outer edges. */
+.hu-metric-cell > .hu-control-content:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.hu-metric-cell > button > svg {
+  color: var(--muted);
+  flex: none;
+}
+
+.hu-metric-value {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.hu-metric-value > span {
+  display: block;
+}
+
+.hu-metric-value > strong {
+  display: inline-block;
+  color: var(--text);
+  font-size: calc(var(--font-size) * 22 / 14);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hu-metric-value small {
+  margin-inline-start: var(--space-1);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  font-weight: 400;
+}
+
+.hu-metric-cell + .hu-metric-cell::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 20px);
+  height: 40px;
+  border-left: 1px solid var(--line);
+}
+.hu-metric-cell > button > svg:first-child {
+  display: block;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: 9px;
+}
+@container (max-width: 620px) {
+  .hu-metric-cell > button > svg:first-child {
+    width: 22px;
+    height: 22px;
+    padding: 3px;
+  }
+  .hu-metric-cell > button > svg:last-child {
+    display: none;
+  }
+  .hu-metric-cell > .hu-control-content[data-content-variant="property"] {
+    min-block-size: max(30px, var(--control-min));
+    padding-block: 0;
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .hu-metric-value {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .hu-metric-value > strong {
+    font-size: var(--fs-list);
+  }
+  .hu-metric-cell:nth-child(odd)::before {
+    display: none;
+  }
+}

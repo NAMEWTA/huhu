@@ -1,8 +1,7 @@
-import { ContentButton } from "@huhu/ui/controls";
 import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
-import { Button, IconButton, MOTION_TOKENS, PageHead, Select, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
-import { Activity, CheckCircle2, ChevronRight, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X } from "lucide-react";
-import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { Button, IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
+import { Activity, CheckCircle2, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useStore } from "zustand";
 import { HomeQuickActions } from "./HomeQuickActions.js";
 import type { StoreApi } from "zustand/vanilla";
@@ -140,7 +139,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     if (!widget) return null;
     const Widget = widget.component;
     return (
-      <section className="hu-panel-frame shell-home-widget" data-testid={`card-${widget.plugin}-${widget.id}`}>
+      <section className="hu-panel-frame shell-home-widget" data-card-layout="records" data-testid={`card-${widget.plugin}-${widget.id}`}>
         {instance.widgetType === "widget:tasks:tasks" ? (
           <HomeTaskCardContext.Provider value={{ title: instance.title, reportCount }}>
             <Widget onNavigate={navigate} config={instance.config} />
@@ -237,57 +236,20 @@ interface Summary {
   enabled: { tasks: boolean; inbox: boolean; notes: boolean; automations: boolean };
 }
 
-function MetricValue({ value, unit }: { value: number; unit: string }) {
-  const node = useRef<HTMLElement>(null);
-  const previous = useRef(value);
-  const { reduced } = useMotionPolicy();
-  useLayoutEffect(() => {
-    const changed = previous.current !== value;
-    previous.current = value;
-    if (!changed || reduced || !node.current?.animate) return;
-    const animation = node.current.animate(
-      [
-        { transform: "translateY(6px)", opacity: 0.5 },
-        { transform: "none", opacity: 1 },
-      ],
-      {
-        duration: MOTION_TOKENS.enter,
-        easing: MOTION_TOKENS.easeOut,
-      },
-    );
-    return () => animation.cancel();
-  }, [value, reduced]);
-  return (
-    <strong ref={node}>
-      {value}
-      <small>{unit}</small>
-    </strong>
-  );
-}
-
 function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | undefined; title: Instance["title"]; onNavigate: Navigate }) {
   const summary = useCapability<Summary>("home.summary");
   const data = summary.data;
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
   if (!Object.values(data.enabled).some(Boolean)) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
-  const metric = (testId: string, icon: ReactNode, [label, unit]: readonly [string, string], value: number, target: string) => (
-    <div className="hu-dashboard-cell">
-      <ContentButton variant="property" data-testid={testId} onClick={() => onNavigate(target)}>
-        {icon}
-        <span className="hu-dashboard-metric-value">
-          <span>{label}</span>
-          <MetricValue value={value} unit={unit} />
-        </span>
-        <ChevronRight size={14} aria-hidden />
-      </ContentButton>
-    </div>
+  const metric = (testId: string, icon: LucideIcon, [label, unit]: readonly [string, string], value: number, target: string) => (
+    <MetricButton icon={icon} label={label} unit={unit} value={value} data-testid={testId} onClick={() => onNavigate(target)} />
   );
   return (
-    <div className="hu-dashboard-metrics" aria-label={title || kernelHomeWidgets.metrics.title}>
-      {data.enabled.tasks ? metric("card-open", <ListTodo size={19} aria-hidden />, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks") : null}
-      {data.enabled.notes ? metric("card-notes", <FileText size={19} aria-hidden />, tHome.metrics.notes, data.notes, "notes") : null}
-      {data.enabled.inbox ? metric("card-inbox", <Inbox size={19} aria-hidden />, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
-      {data.enabled.automations ? metric("card-plans", <RefreshCw size={19} aria-hidden />, tHome.metrics.plans, data.plansEnabled, "automations") : null}
+    <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
+      {data.enabled.tasks ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks") : null}
+      {data.enabled.notes ? metric("card-notes", FileText, tHome.metrics.notes, data.notes, "notes") : null}
+      {data.enabled.inbox ? metric("card-inbox", Inbox, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
+      {data.enabled.automations ? metric("card-plans", RefreshCw, tHome.metrics.plans, data.plansEnabled, "automations") : null}
     </div>
   );
 }

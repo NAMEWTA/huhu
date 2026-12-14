@@ -1,5 +1,5 @@
 import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, IconButton, controlMotion, useRetainedValue } from "@huhu/ui";
+import { Button, Dialog, IconButton, controlMotion, useEdgeLight, useRetainedValue } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
@@ -7,7 +7,6 @@ import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
 import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, type Placement } from "./dashboard-layout.js";
 import type { useDashboard } from "./useDashboard.js";
-import { useCardLight } from "./useCardLight.js";
 import "./dashboard.css";
 
 type Instance = DashboardBoard["instances"][number];
@@ -125,7 +124,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
   const restoring = recovery?.intent.action === "restore";
   const byId = new Map(board?.instances.map((item) => [item.instanceId, item]));
   const layout = orderPlacements(board?.layout ?? []);
-  useCardLight(containerRef, ".hu-dashboard-grid > .hu-dashboard-tile", Boolean(board) && !editing && !backupOpen);
+  useEdgeLight(containerRef, Boolean(board) && !editing && !backupOpen);
   const items = layout.filter((p) => editing || byId.get(p.instanceId)?.hidden === false);
   const settingsOpen = editing && Boolean(cardSettings && byId.has(cardSettings));
   const settingsCard = useRetainedValue(settingsOpen && cardSettings ? byId.get(cardSettings) : null);
@@ -344,7 +343,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
               </div>
             ) : null;
             return (
-              <div key={p.instanceId} className={`hu-dashboard-tile ${controlMotion.transform}`} data-instance-id={p.instanceId} {...sort?.itemProps}>
+              <div key={p.instanceId} className={`hu-dashboard-tile ${controlMotion.transform}`} data-edge-light="" data-instance-id={p.instanceId} {...sort?.itemProps}>
                 {controls}
                 {!instance.hidden ? (
                   <div className="hu-dashboard-widget" inert={editing}>

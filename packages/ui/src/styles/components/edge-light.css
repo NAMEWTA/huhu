@@ -1,0 +1,24 @@
+@supports (mask-composite: exclude) {
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (forced-colors: none) {
+    :root:not([data-motion="reduced"]) [data-edge-light]::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.5px;
+      z-index: 2;
+      pointer-events: none;
+      mask:
+        linear-gradient(var(--glint-center) 0 0) content-box,
+        linear-gradient(var(--glint-center) 0 0);
+      mask-composite: exclude;
+      background:
+        radial-gradient(ellipse 46px 45px at var(--light-x) var(--light-y), var(--glint-center), transparent 52%), radial-gradient(circle 96px at var(--light-x) var(--light-y), var(--glint-warm), var(--glint-cool) 48%, transparent);
+      opacity: 0;
+      transition: opacity var(--motion-exit) var(--ease-exit);
+    }
+    :root:not([data-motion="reduced"]) [data-edge-light][data-lit]::after {
+      opacity: var(--glint-strength);
+    }
+  }
+}

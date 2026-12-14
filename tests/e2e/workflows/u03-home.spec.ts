@@ -91,7 +91,7 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
         await Promise.resolve();
       };
       await toggle();
-      const layers = Array.from(panel.querySelectorAll(".shell-home-quick-shape, .shell-home-quick-label"));
+      const layers = Array.from(panel.querySelectorAll(".hu-floating-action-shape, .hu-floating-action-label"));
       const animations = layers.map((layer) => layer.getAnimations()[0]!);
       const offsets = animations
         .filter((_, i) => i % 2 === 0)
@@ -105,15 +105,15 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
       const reversing = animations.every((animation) => animation.playbackRate < 0 && animation.currentTime === 180);
       await toggle();
       const resumed = animations.every((animation, i) => layers[i]!.getAnimations().includes(animation) && animation.playbackRate === 1 && animation.currentTime === 180);
-      return { offsets, inert, reversing, resumed };
+      return { layers: layers.length, offsets, inert, reversing, resumed };
     });
-    expect(transitions).toEqual({ offsets: [0, 55, 110], inert: true, reversing: true, resumed: true });
+    expect(transitions).toEqual({ layers: 6, offsets: [0, 55, 110], inert: true, reversing: true, resumed: true });
     await expect(page.getByRole("menu", { name: "快捷操作" }).getByRole("menuitem")).toHaveText(["快速捕获", "新建任务", "记一笔"]);
     await page.keyboard.press("End");
     const ledger = page.getByRole("menuitem", { name: "记一笔" });
     await expect(ledger).toBeFocused();
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect.poll(() => ledger.locator(".shell-home-quick-shape").evaluate((node) => node.getAnimations().length)).toBe(0);
+    await expect.poll(() => ledger.locator(".hu-floating-action-shape").evaluate((node) => node.getAnimations().length)).toBe(0);
     await ledger.press("Enter");
     await expect(page.getByTestId("ledger-record-form").getByLabel("事项")).toBeFocused();
     await page.keyboard.press("Escape");
@@ -229,6 +229,16 @@ async function pointBetweenCards(page: Page, selector: string) {
   await page.mouse.move(point.x, point.y);
   const lit = page.locator(selector + "[data-lit]");
   await expect.poll(() => lit.count()).toBeGreaterThanOrEqual(2);
+  await expect
+    .poll(() =>
+      lit.evaluateAll((cards) =>
+        cards.filter((card) => {
+          const edge = getComputedStyle(card, "::after");
+          return Number(edge.opacity) > 0 && edge.backgroundImage.includes("radial-gradient") && edge.pointerEvents === "none";
+        }).length,
+      ),
+    )
+    .toBeGreaterThanOrEqual(2);
   return lit;
 }
 

@@ -1,0 +1,135 @@
+/* Leave room for the active menu and its undo message without shrinking touch targets. */
+body:has(.hu-floating-actions) [data-sonner-toaster] {
+  translate: 0 -24px;
+}
+body:has(.hu-floating-actions > [aria-expanded="true"]) [data-sonner-toaster] {
+  translate: 0 calc(-40px - 4 * (max(36px, var(--control-min)) + 8px));
+}
+@media (max-height: 410px) {
+  body:has(.hu-floating-actions > [aria-expanded="true"]) [data-sonner-toaster] {
+    translate: 0 -24px;
+    margin-right: 144px;
+    max-width: calc(100vw - 168px);
+  }
+}
+.hu-floating-actions {
+  position: relative;
+  display: flex;
+}
+.hu-floating-actions > button.hu-btn.hu-btn-primary[aria-haspopup="menu"] {
+  width: var(--action-size);
+  height: var(--action-size);
+  min-height: var(--action-size);
+  padding: 0;
+  border-radius: 50%;
+  isolation: isolate;
+  z-index: 1;
+  background: transparent;
+  box-shadow: none;
+}
+.hu-floating-actions > button.hu-btn-primary::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-strong);
+  box-shadow: var(--shadow-popover);
+}
+.hu-floating-actions > button.hu-btn-primary:hover::before {
+  background: var(--accent-hover);
+}
+.hu-floating-actions > button.hu-btn-primary:active::before {
+  background: var(--accent-pressed);
+}
+.hu-floating-actions > button.hu-btn-primary[aria-expanded="true"]::before {
+  transform: scale(0.9);
+}
+.hu-floating-actions > button.hu-btn-primary[aria-expanded="true"] svg {
+  transform: rotate(45deg);
+}
+.hu-floating-actions [role="menu"] {
+  display: flex;
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: 0;
+  width: max-content;
+  max-width: calc(100vw - 30px);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.hu-floating-actions [role="menu"] > .hu-btn[role="menuitem"] {
+  position: relative;
+  isolation: isolate;
+  pointer-events: auto;
+  flex: none;
+  min-height: max(36px, var(--control-min));
+  height: auto;
+  padding: 6px 14px;
+  color: var(--text);
+  border-radius: 999px;
+  background: transparent;
+}
+.hu-floating-actions [role="menu"][inert] > .hu-btn[role="menuitem"] {
+  pointer-events: none;
+}
+.hu-floating-action-shape {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1;
+  --drop-color: color-mix(in oklab, var(--accent-strong) 5%, var(--elevated));
+  background: var(--drop-color);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    var(--shadow-popover);
+}
+.hu-floating-action-label {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.hu-floating-actions .hu-btn[role="menuitem"]:is(:hover, :focus-visible, :active) {
+  color: var(--accent-fg);
+  outline-offset: 2px;
+}
+.hu-floating-actions [role="menuitem"]:is(:hover, :focus-visible) .hu-floating-action-shape {
+  --drop-color: var(--accent-strong);
+}
+.hu-floating-actions [role="menuitem"]:active .hu-floating-action-shape {
+  --drop-color: var(--accent-pressed);
+}
+.hu-floating-actions > [inert]:not([data-returning]) {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  .hu-floating-actions > button.hu-btn-primary,
+  .hu-floating-actions [role="menuitem"] {
+    border-color: ButtonText;
+  }
+}
+@media (max-height: 410px) {
+  .hu-floating-actions [role="menu"] {
+    max-height: calc(100dvh - 100px);
+    padding: 5px;
+    right: -5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+  }
+  .hu-floating-actions [role="menu"][inert] {
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .hu-floating-actions > button.hu-btn-primary svg,
+  :root:not([data-motion="reduced"]) .hu-floating-actions > button.hu-btn-primary::before,
+  :root:not([data-motion="reduced"]) .hu-floating-action-label {
+    transition: transform var(--motion-enter) var(--ease-out);
+  }
+  :root:not([data-motion="reduced"]) .hu-floating-actions [role="menuitem"]:active .hu-floating-action-label {
+    transform: scale(0.96);
+  }
+}
