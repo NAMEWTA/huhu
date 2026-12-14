@@ -151,22 +151,44 @@ export class KnowledgeAccessGate {
       .digest("hex");
     const roots = state.roots.map(KEY);
     const sourceDirectories = state.sourceDirectories?.map((directory) => (directory === null ? null : KEY(directory))) ?? [];
-    const rules = state.paths.map((rule) => ({ rule, key: KEY(rule.path) }));
+    const rules = state.paths.map((rule, order) => ({ rule, key: KEY(rule.path), order }));
+    const exact = new Map<string, typeof rules>();
+    const registered = new Set<string>();
+    for (const entry of rules) {
+      registered.add(entry.rule.path);
+      const bucket = exact.get(entry.key);
+      if (bucket) bucket.push(entry);
+      else exact.set(entry.key, [entry]);
+    }
+    // Cache only the matching descriptors for siblings in this guard. File identities,
+    // grants and dynamic callbacks are still checked for every access.
+    const folders = new Map<string, typeof rules>();
+    const matching = (candidate: string, subtree: boolean) => {
+      if (subtree) return rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || AT_OR_UNDER(key, candidate));
+      const slash = candidate.lastIndexOf("/");
+      const parent = slash < 0 ? "" : candidate.slice(0, slash);
+      let ancestors = folders.get(parent);
+      if (!ancestors) {
+        ancestors = rules.filter(({ key }) => slash >= 0 && AT_OR_UNDER(parent, key));
+        folders.set(parent, ancestors);
+      }
+      const direct = exact.get(candidate);
+      if (!direct) return ancestors;
+      return ancestors.length ? [...ancestors, ...direct].sort((a, b) => a.order - b.order) : direct;
+    };
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose) => {
       if (!state.available || rule.state !== "admitted" || (!(owner && rule.ownerEditable && !rule.id?.startsWith("mem-")) && rule.current?.() === false)) return false;
       if (!owner && (rule.externalRestricted?.() === true || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose))) return false;
       return rule.permits?.(purpose, (scope) => allowScope(scope, purpose), owner) ?? true;
     };
-    const aliases = (relative: string) => {
-      const normalized = normalizeRelPath(relative);
-      const initial = KEY(normalized);
+    const aliases = (relative: string, normalized = normalizeRelPath(relative), initial = KEY(normalized)) => {
       const absolute = path.join(this.root, normalized);
       if (!active) return [initial];
       try {
         const actual = realpathSync(absolute);
         const rel = path.relative(realpathSync(this.root), actual).split(path.sep).join("/");
-        if (rel === ".." || rel.startsWith("../") || path.posix.isAbsolute(rel)) return [];
+        if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
         const info = lstatSync(actual);
         if (info.isFile() && info.nlink > 1) return [];
         return [initial, KEY(rel)];
@@ -178,12 +200,18 @@ export class KnowledgeAccessGate {
     const allowPath = (relative: string, purpose: Purpose = "recall", subtree = false): boolean => {
       if (!active) return true;
       try {
-        const candidates = aliases(relative);
+        const normalized = normalizeRelPath(relative);
+        const initial = KEY(normalized);
+        const logical = matching(initial, subtree);
+        // Both the logical and physical names must be permitted. A logical denial
+        // is final even for a link. An allowed logical name never skips the disk check.
+        if (!owner && logical.some(({ rule }) => rule.state !== "admitted" || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose))) return false;
+        const candidates = aliases(relative, normalized, initial);
         if (!candidates.length) return false;
         const allowed = [...new Set(candidates)].every((candidate) => {
           if (AT_OR_UNDER(candidate, ".huhu/knowledge")) return false;
           if (!state.available) return false;
-          const matches = rules.filter(({ key }) => AT_OR_UNDER(candidate, key) || (subtree && AT_OR_UNDER(key, candidate)));
+          const matches = candidate === initial ? logical : matching(candidate, subtree);
           const managed = roots.some((root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)));
           const governed =
             !owner && !candidate.split("/").some((segment) => segment.startsWith(".")) && sourceDirectories.some((directory) => directory === null || AT_OR_UNDER(candidate, directory) || (subtree && AT_OR_UNDER(directory, candidate)));
@@ -193,8 +221,7 @@ export class KnowledgeAccessGate {
           return matches.every(({ rule }) => visibleRule(rule, purpose));
         });
         if (!allowed) return false;
-        if (!state.allowUnregistered || rules.some(({ rule }) => rule.path === relative)) return true;
-        const normalized = normalizeRelPath(relative);
+        if (!state.allowUnregistered || registered.has(relative)) return true;
         if (checking.size > 32 || checking.has(normalized)) return false;
         checking.add(normalized);
         try {

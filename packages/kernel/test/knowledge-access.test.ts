@@ -53,6 +53,40 @@ test.each(["ssh-first", "knowledge-first"] as const)("resource patch CAS preserv
   }
 });
 
+test("sibling lookups retain all ancestor and exact rules and recheck live state", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-siblings-"));
+  mkdirSync(path.join(dir.path, "Scope", "Notes"), { recursive: true });
+  writeFileSync(path.join(dir.path, "Scope", "Notes", "a.md"), "one");
+  writeFileSync(path.join(dir.path, "Scope", "Notes", "b.md"), "two");
+  const scope = { scopeId: "scope-notes" };
+  const reader = { caller: "cli", subject: "cli" };
+  let current = true;
+  const gate = new KnowledgeAccessGate(
+    dir.path,
+    () => ({
+      active: true,
+      available: true,
+      roots: ["Scope"],
+      grants: [{ subject: reader.subject, scope, purposes: ["recall", "export"] }],
+      paths: [
+        { path: "scope/notes/b.md", state: "admitted", scope, purposes: ["recall"], current: () => current },
+        { path: "Scope", state: "admitted", scope, purposes: ["recall", "export"] },
+        { path: "Scope/Notes", state: "admitted", scope, purposes: ["recall", "export"] },
+        { path: "Scope/Notes/a.md", state: "withdrawn", scope, purposes: [] },
+        { path: "Scope/Notes/A.md", state: "admitted", scope, purposes: ["recall"] },
+      ],
+    }),
+    () => [scope.scopeId],
+  );
+  const guard = gate.guard(reader);
+  expect(guard.allowPath("Scope/Notes/a.md")).toBe(false);
+  expect(guard.allowPath("Scope/Notes/b.md")).toBe(true);
+  expect(guard.allowPath("Scope/Notes/b.md", "export")).toBe(false);
+  expect(guard.allowPath("Scope/Notes", "recall", true)).toBe(false);
+  current = false;
+  expect(guard.allowPath("Scope/Notes/b.md")).toBe(false);
+});
+
 test("each document requires the same subject and purpose on all dependencies, including during delivery", () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-page-access-"));
   const page = { scopeId: "scope-page" };

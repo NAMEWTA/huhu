@@ -245,7 +245,12 @@ test.skipIf(!mode)(
                   assert.equal(stats.append.calls, entry !== "desktop" && external <= 500 ? 1 : 0);
                   assert.equal(stats.rewrite.calls, entry !== "desktop" && external > 500 ? 1 : 0);
                   assert.equal(stats.auditBytes, entry === "desktop" ? 0 : external <= 500 ? fileBytes - before : fileBytes);
-                  if (restricted) assert(stats.realpath.calls && stats.comparisons && stats.scanBytes);
+                  if (restricted) {
+                    assert(stats.comparisons && stats.scanBytes);
+                    // Every visible row still resolves both root and file. Logical denials may stop earlier.
+                    assert(stats.realpath.calls >= visible.length * 2);
+                    if (scenario.percent === 0) assert.equal(stats.realpath.calls, 0);
+                  }
                   if (scenario.verified) assert(stats.current.calls);
                   if (scenario.links) assert(stats.early.calls && (process.platform === "win32" || stats.different.calls));
                 }
