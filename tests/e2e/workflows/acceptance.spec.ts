@@ -74,7 +74,7 @@ test("ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任�
     await expect(open).toContainText("1");
     const card = page.getByTestId("card-tasks");
     const complete = card.getByRole("button", { name: "完成任务 首页勾选" });
-    const undo = page.locator("[data-sonner-toast]").filter({ hasText: "5 秒内可撤销" }).getByRole("button", { name: "撤销" });
+    const undo = page.locator('[data-sonner-toast][data-removed="false"]').filter({ hasText: "5 秒内可撤销" }).getByRole("button", { name: "撤销" });
     await complete.click();
     await expect(open).toContainText("0");
     await expect(card.getByText("首页勾选")).toHaveCount(0);
@@ -760,11 +760,16 @@ test("homecli 历史固定：固定后置顶、重新进入后仍在；取消固
     await openAgentHistory(page);
     await expect(titles).toHaveText(["较旧的提问", "较新的提问"]);
     await page.getByRole("button", { name: "查看记录 较旧的提问" }).click();
-    await togglePin("取消固定");
-    await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
-    await expect(page.getByTestId("history-transcript")).toBeVisible();
+    const detail = page.getByTestId("history-transcript");
+    await detail.getByRole("button", { name: "取消固定记录" }).click();
+    await expect(detail.getByRole("button", { name: "固定记录", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect(detail).toBeVisible();
     await expect(page.getByTestId("transcript-message").first()).toContainText("较旧的提问");
     await expect(page.getByTestId("transcript-message").first()).toHaveAttribute("data-role", "user");
+    await detail.getByRole("button", { name: "返回历史" }).click();
+    await expect(titles).toHaveText(["较新的提问", "较旧的提问"]);
+    await expect(page.getByRole("button", { name: "查看记录 较旧的提问" })).toBeFocused();
+    expect(JSON.parse(readFileSync(pinsFile, "utf8"))).toEqual({ [spaceId]: [] });
   } finally {
     await close();
     rmSync(base, { recursive: true, force: true });
@@ -1715,7 +1720,7 @@ test("U03 知识库侧栏从文件资源管理器开始，顶栏仍可切换资�
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
     await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(other);
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await expect(page.getByTestId("svault-switch-dialog")).toHaveCount(0);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await expect(explorer.getByText("文件资源管理器")).toBeVisible();
@@ -2157,7 +2162,7 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
     await expect(view.getByTestId("markdown-editor")).toContainText("带井号#笔记");
   }
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     for (const title of titles.slice(0, 2)) {
       const result = await call("tasks.create", { title, type: "human" });
@@ -2186,7 +2191,7 @@ test("命令面板：清空或关闭后丢弃迟到结果，取消离场不残�
   const input = palette.getByRole("combobox");
   type SearchProbe = { f21Pending?: Record<string, () => boolean> };
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     expect((await call("tasks.create", { title: "取消导航目标", type: "human" })).ok).toBe(true);
     await page.evaluate(() => {

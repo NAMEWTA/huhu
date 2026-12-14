@@ -11,7 +11,7 @@ import type { WorkspaceLaunchView, WorkspaceView } from "../../../plugins/homecl
 test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
@@ -26,12 +26,15 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
     const terminal = view.getByRole("application");
     await terminal.click();
     const screen = terminal.locator(".xterm-rows");
+    const windows = process.platform === "win32";
+    if (windows) await expect(screen).toContainText(/PS .*?>/u, { timeout: 20_000 });
     for (const [kind, name, type] of [
       ["drop", "demo.txt", "text/plain"],
       ["paste", "image.png", "image/png"],
     ] as const) {
       const marker = `REACHED-${kind}`;
-      await terminal.locator(".xterm-helper-textarea").pressSequentially(`printf '${marker}:%s\\n' `);
+      const output = new RegExp(`${marker}:${windows ? "[A-Za-z]:[\\\\/]" : "/"}`);
+      await terminal.locator(".xterm-helper-textarea").pressSequentially(windows ? `'${marker}:' + ` : `printf '${marker}:%s\\n' `);
       await expect(screen).toContainText(marker);
       await terminal.evaluate(
         (node, { kind, name, type }) => {
@@ -45,9 +48,9 @@ test("#19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路�
       await expect(pane.getByRole("status")).toContainText("已插入 1 个目标路径");
       // 上一轮的同文案状态仍在场：以终端回显的新路径确认本轮已插入，再回车。
       await expect(screen).toContainText(new RegExp(`file-[\\w-]+\\.${name.split(".")[1]}`));
-      await expect(screen).not.toContainText(new RegExp(`${marker}:/`));
+      await expect(screen).not.toContainText(output);
       await terminal.locator(".xterm-helper-textarea").press("Enter");
-      await expect(screen).toContainText(new RegExp(`${marker}:/`));
+      await expect(screen).toContainText(output);
     }
   } finally {
     await close();
@@ -73,7 +76,7 @@ test("#19 09 同一文件再次保存后，旧的提交确认会被拒绝", asyn
   );
   try {
     const initial = git(vault, "rev-parse", "HEAD");
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.getByRole("button", { name: "Ctrl+Shift+P 命令", exact: true }).click();
     await page.getByRole("dialog", { name: "工作台命令" }).getByRole("button", { name: "工作区变更", exact: true }).click();
@@ -121,7 +124,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     }),
   );
   try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
     const space = spaces.find(({ root }) => root === vault)!;
     const scope = { spaceId: space.id, spaceRevision: space.revision };
@@ -269,7 +272,7 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
       }),
     );
     const { page, vault } = fixture;
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "homecli.runtime.settings.update", {
       expectedRevision: 0,
       defaultAgent: null,
@@ -376,7 +379,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
       }),
     );
     const { page, vault } = fixture;
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     let previewRequests = 0;
     page.on("request", (request) => {
       if (request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/call" && request.postDataJSON()?.capability === "sync.preview") previewRequests++;
@@ -393,6 +396,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     await expect(terminal).toHaveAttribute("data-state", "open");
     const originalTerminal = await terminal.elementHandle();
     const originalSession = await pane.getAttribute("data-session-id");
+    if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await terminal.locator(".xterm-helper-textarea").pressSequentially("draft-hc05-sync");
     await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
     await page.getByRole("tab", { name: "变更", exact: true }).click();

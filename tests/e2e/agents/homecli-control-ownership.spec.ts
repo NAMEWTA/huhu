@@ -37,7 +37,7 @@ async function withWorkbench(run: (owner: Page, core: Awaited<ReturnType<typeof 
   }
 }
 
-async function themeColor(page: Page, role: "--muted-bg" | "--accent-soft") {
+async function themeColor(page: Page, role: "--muted-bg" | "--hover" | "--selection") {
   return page.evaluate((role) => {
     const probe = document.createElement("span");
     probe.style.backgroundColor = `var(${role})`;
@@ -90,8 +90,11 @@ async function checkHistory(page: Page, text: string) {
   const hover = await themeColor(page, "--muted-bg");
   await expect(view).toHaveAttribute("aria-expanded", "false");
   await expect(pin).toBeEnabled();
+  await expect(pin).toHaveAttribute("aria-pressed", "false");
+  await search.focus();
   await search.hover();
-  await expect(pin).toHaveCSS("opacity", "0");
+  const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+  await expect(pin).toHaveCSS("opacity", coarse ? "1" : "0");
   await view.hover();
   await expect(row).toHaveCSS("background-color", hover);
   await expect(pin).toHaveCSS("opacity", "1");
@@ -113,7 +116,7 @@ async function checkHistory(page: Page, text: string) {
   await search.click();
   await expect(search).toBeFocused();
   await expect(view).toHaveAttribute("aria-expanded", "true");
-  await expect(view).toHaveCSS("background-color", await themeColor(page, "--accent-soft"));
+  await expect(view).toHaveCSS("background-color", await themeColor(page, "--selection"));
   await expect(row).toHaveCSS("background-color", hover);
   await pin.click();
   await expect(pin).toHaveAttribute("aria-pressed", "false");
@@ -147,7 +150,7 @@ test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机
     await expect(summary).toContainText("本机终端服务");
     await expect(details).toBeHidden();
     await summary.hover();
-    await expect(summary).toHaveCSS("background-color", await themeColor(page, "--muted-bg"));
+    await expect(summary).toHaveCSS("background-color", await themeColor(page, "--hover"));
     await dialog.getByRole("button", { name: "添加机器" }).hover();
     await summary.press("Tab");
     await expect(local.getByRole("button", { name: "检测与更新" })).toBeFocused();
@@ -156,7 +159,7 @@ test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机
     await expect(arrow).toHaveCSS("rotate", "0deg");
     await summary.press("Enter");
     await expect(details).toBeVisible();
-    await expect(summary).toHaveCSS("background-color", await themeColor(page, "--accent-soft"));
+    await expect(summary).toHaveCSS("background-color", await themeColor(page, "--selection"));
     await expect(arrow).toHaveCSS("rotate", "90deg");
     await summary.press("Space");
     await expect(details).toBeHidden();

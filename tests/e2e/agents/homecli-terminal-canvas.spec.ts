@@ -203,7 +203,9 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     const [original] = await sessions();
     const terminal = page.getByTestId("terminal-view");
     const rows = terminal.locator(".xterm-rows");
-    await shellLine(page, terminal, `printf 'BEFORE-%d\\n' "$$"`);
+    const windows = process.platform === "win32";
+    if (windows) await expect(rows).toContainText(/PS .*?>/u, { timeout: 20_000 });
+    await shellLine(page, terminal, windows ? '"BEFORE-$PID"' : `printf 'BEFORE-%d\\n' "$$"`);
     await expect(rows).toContainText(/BEFORE-\d+/);
     const pid = (await rows.textContent())!.match(/BEFORE-(\d+)/)![1];
     await page.getByTestId("workspace-pane-close").click();
@@ -218,7 +220,7 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
       .and(page.locator(`[data-session-id="${original!.id}"]`))
       .click();
     await expect(terminal).toHaveAttribute("data-state", "open");
-    await shellLine(page, terminal, `printf 'FRONT-%d\\n' "$$"; sleep 60`);
+    await shellLine(page, terminal, windows ? '"FRONT-$PID"; Start-Sleep 60' : `printf 'FRONT-%d\\n' "$$"; sleep 60`);
     await expect(rows).toContainText(`FRONT-${pid}`);
     const menu = page.getByRole("button", { name: "分栏更多操作", exact: true });
     await menu.click();
@@ -226,7 +228,7 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     const notice = page.getByRole("status").filter({ hasText: "已向原进程发送中断。" });
     await expect(notice).toHaveCount(1);
     await expect(notice).toBeVisible();
-    await shellLine(page, terminal, `printf 'AFTER-%d\\n' "$$"`);
+    await shellLine(page, terminal, windows ? '"AFTER-$PID"' : `printf 'AFTER-%d\\n' "$$"`);
     await expect(rows).toContainText(`AFTER-${pid}`);
     expect(await sessions()).toMatchObject([{ id: original!.id, terminalId: original!.terminalId, state: "running" }]);
 

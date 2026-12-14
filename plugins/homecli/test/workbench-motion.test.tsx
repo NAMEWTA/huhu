@@ -1146,6 +1146,13 @@ test("在同一检出切换分栏后，重选原生历史能看到运行中会�
   await click(button("查看记录 Claude 原始历史"));
   expect(button("在原目录恢复")).toBeDefined();
 
+  // Core 探测完成时本机目录没有改变。详情必须从新查询中重新确认。
+  const reads = capability("homecli.history.local.read").length;
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", core: { id: "late", version: "0.1.23" }, machines: [] });
+  await render();
+  expect(capability("homecli.history.local.read")).toHaveLength(reads + 1);
+  expect(button("在原目录恢复")).toBeDefined();
+
   readHistory(true);
   await act(() => outer.querySelector<HTMLElement>('[data-pane-id="restored"]')!.focus());
   expect(outer.querySelector('[data-testid="history-transcript"]')).toBeNull();
@@ -2065,6 +2072,21 @@ test("本机历史的固定按钮与查看按钮独立，固定保留预览且�
   expect(outer.querySelector('[data-testid="history-transcript"]')).not.toBeNull();
   await click(view);
   expect(outer.querySelector('[data-testid="history-transcript"]')).toBeNull();
+});
+
+test.each(["只能预览", "无法创建分支"])("历史恢复与分支分别关联禁用原因，分支提示为 %s", async (forkBlocked) => {
+  const entry = {
+    historyId: "item", revision: "r1", nativeSessionId: "native", provider: "claude", title: "原始提问", cwd: space.root, updatedAt: "2026-01-01",
+    pinned: false, canResume: false, canFork: false, resumeBlocked: "只能预览", forkBlocked,
+  };
+  fake.data.set("homecli.history.local.list", { entries: [entry], nextOffset: null, skipped: 0, limitedProviders: [] });
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} />);
+  await click(button("查看记录 原始提问"));
+  for (const [label, reason] of [["在原目录恢复", entry.resumeBlocked], ["分支为新会话", forkBlocked]] as const) {
+    const action = button(label);
+    expect(action.disabled).toBe(true);
+    expect(document.getElementById(action.getAttribute("aria-describedby")!)?.textContent).toBe(reason);
+  }
 });
 
 test("目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录", async () => {

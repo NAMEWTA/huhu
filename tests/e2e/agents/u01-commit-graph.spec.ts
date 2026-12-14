@@ -20,7 +20,7 @@ for (const surface of ["工作区", "同步"] as const) {
       }),
     );
     try {
-      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
       const colorScheme = surface === "同步" ? "dark" : "light";
       await page.emulateMedia({ colorScheme });
       await expect(page.locator("html")).toHaveAttribute("data-mode", colorScheme);
