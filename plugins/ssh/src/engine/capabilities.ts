@@ -849,7 +849,12 @@ export const sshCapabilityDescriptors = {
     scope: "execute",
     risk: "high",
     idempotency: "handler",
-    input: z.object({ hostId: z.string(), attemptId: PublicProbeId.shape.attemptId.optional(), routeRevision: ResourceHost.shape.routeRevision.optional() }),
+    input: z.object({
+      hostId: z.string(),
+      attemptId: PublicProbeId.shape.attemptId.optional(),
+      routeRevision: ResourceHost.shape.routeRevision.optional(),
+      expected: z.strictObject({ connection: z.string().nullable(), ids: z.array(z.string()) }).optional(),
+    }),
     output: Ok,
   }),
   hostKeyDecide: defineCapabilityDescriptor({

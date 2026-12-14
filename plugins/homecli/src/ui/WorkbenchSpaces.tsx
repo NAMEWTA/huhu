@@ -118,7 +118,7 @@ function ProjectCheckout({
           disabled={missing || !online}
           data-testid="homecli-checkout"
           data-checkout-root={item.root}
-          onClick={() => actions.checkout(space, item)}
+          onClick={() => actions.checkout(space, item, agents)}
         >
           <GitBranch size={14} aria-hidden />
           <span>{label}</span>

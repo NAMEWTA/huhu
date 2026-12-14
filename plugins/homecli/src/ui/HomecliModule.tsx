@@ -22,8 +22,8 @@ import {
 } from "@huhu/workbench";
 import { emptyAgentSettings, type AgentSettingsFile } from "../shared/index.js";
 import { type CSSProperties, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Options as HistoryOptions, Row as HistoryRow, Source as HistorySource } from "./history/catalog.js";
-import { historyLaunchPlan, HistoryPanel, type HistoryAction, type HistorySelection } from "./history/HistoryPanel.js";
+import type { Row as HistoryRow, Source as HistorySource } from "./history/catalog.js";
+import { historyLaunchPlan, HistoryPanel, type HistoryAction, type HistoryMemory, type HistorySelection } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
 import { HcMachinesDialog, machineStateLabel } from "./HcMachinesDialog.js";
@@ -409,7 +409,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       Boolean(remote && !paneContext && targetView.data?.layout.tabs.some(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId))));
   const checkoutUnavailable = checkout.unavailable || checkoutPending || Boolean(checkoutRoot && checkoutListing.isError) || Boolean(paneContext?.sessionId && !observedDirectory && !explicitCheckout);
   const toolKey = toolSpace ? paneToolKey(engine.vaultId, toolSpace, paneContext, checkoutRoot) : "";
-  const historyMemory = useRef(new Map<string, HistoryOptions>());
+  const historyMemory = useRef(new Map<string, HistoryMemory>());
   const sidebarId = useId();
   const inspectorId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -1591,13 +1591,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         showWorktrees(item.id);
         setAux("files");
       }),
-    checkout: (item, worktree) =>
+    checkout: (item, worktree, members) =>
       fromNavigation(() => {
-        const started = navigation.current;
+        const started = ++navigation.current;
         const target = isTargetSpace(item);
         void engine.call<WorktreeLocation>(target ? "homecli.workspaces.worktree.open" : "homecli.workspaces.local.worktree.open", { spaceId: item.id, spaceRevision: item.revision, root: worktree.root }, { write: !target }).then(
           (location) => {
-            if (navigation.current === started) openCheckout(location, item);
+            if (navigation.current === started && location.worktree.root === worktree.root) openCheckout(location, item, members);
           },
           (failure: Error) => {
             if (navigation.current === started) setError(failure.message);
@@ -1606,12 +1606,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       }),
     session: (item, agent) => fromNavigation(() => chooseAgent(agent, item, false, navigationDrawer === "open")),
   };
-  function openCheckout(location: WorktreeLocation, item: Space | null = toolSpace) {
+  function openCheckout(location: WorktreeLocation, item: Space | null = toolSpace, members?: readonly WorkbenchAgent[]) {
     if (!item || item.id !== location.spaceId || item.revision !== location.spaceRevision) return;
     const last = directoryFocus.current.get(focusKey(item, location.worktree.root));
-    const candidates = agentRows.filter((agent) => {
+    // The sidebar has already resolved nested roots against the destination project's listing.
+    const candidates = (members ?? agentRows).filter((agent) => {
       if (agent.spaceId !== item.id || agent.activity === "ended" || agent.offline) return false;
-      const trees = checkoutListing.data?.worktrees ?? [location.worktree];
+      if (agent.machineId != null && agent.machineId !== item.machineId) return false;
+      if (members) return true;
+      const trees = projectTrees ?? [location.worktree];
       return worktreeForDirectory(trees, agent.checkoutRoot ?? agent.cwd)?.root === location.worktree.root;
     });
     const active = candidates.find((agent) => agent.sessionId === last) ?? candidates[0];
@@ -2050,7 +2053,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         <TargetHistory
           key={JSON.stringify([toolKey, directoryKey])}
           space={remote} spaces={remoteSpaces.data} checkoutRoot={checkoutRoot} worktrees={projectTrees}
-          coreId={hosts.data?.core?.id} desktop={desktop} directoryKey={directoryKey} memory={historyMemory.current} onNew={openHeadingLaunch}
+          coreId={hosts.data?.core?.id} desktop={desktop} directoryKey={directoryKey} memory={historyMemory.current} paneKey={toolKey} onNew={openHeadingLaunch}
           machine={machine?.name ?? remote.machineId}
           connected={remoteOnline}
           view={targetReady === remote.id ? targetView.data : undefined}
@@ -2066,7 +2069,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         />
       ) : (
         <HistoryPanel key={JSON.stringify([toolKey, directoryKey, view?.version])} space={toolSpace} spaces={availableSpaces} checkoutRoot={checkoutRoot} worktrees={projectTrees} desktop={desktop}
-          memory={historyMemory.current} directoryKey={directoryKey} onNew={openHeadingLaunch}
+          memory={historyMemory.current} paneKey={toolKey} directoryKey={directoryKey} onNew={openHeadingLaunch}
           writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
       )
     ) : null;

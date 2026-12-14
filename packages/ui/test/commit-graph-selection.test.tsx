@@ -160,3 +160,25 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
   expect(row(parent)).not.toBeNull();
   expect(document.activeElement).toBe(row(parent));
 });
+
+test("重开图谱在异步载入后只滚动一次，焦点留在返回入口", async () => {
+  const scroll = vi.fn();
+  const load: LoadGitHistory = async (request) => request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file("正文");
+  const selection = { scope: JSON.stringify(["machine-1", "/same", "工作区", null, null]), ref: "*", limit: 100, query: "", commit: base.id, expanded: false };
+  const render = (query: string) => act(async () => root.render(
+    <CommitGraph root="/same" source="工作区" scopeKey="machine-1" returnLabel="返回工作区" load={load} selection={{ ...selection, query }} onClose={vi.fn()} />,
+  ));
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+  try {
+    await render("");
+    expect(scroll.mock.contexts.filter((target) => target === row(base.id))).toHaveLength(1);
+    expect(document.activeElement?.textContent).toContain("返回工作区");
+    scroll.mockClear();
+    await render("根");
+    expect(scroll).not.toHaveBeenCalled();
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
+});

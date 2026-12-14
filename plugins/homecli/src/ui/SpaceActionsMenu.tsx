@@ -25,7 +25,7 @@ export type SpaceActions = {
   remove(space: Space, invoker: HTMLElement | null): void;
   manage(machine: string, invoker: HTMLElement | null): void;
   worktree(space: Space): void;
-  checkout(space: Space, worktree: Worktree): void;
+  checkout(space: Space, worktree: Worktree, members: readonly WorkbenchAgent[]): void;
   session(space: Space, agent: WorkbenchAgent): void;
 };
 

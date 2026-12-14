@@ -175,7 +175,13 @@ test("U10 已连接按终端恢复工作视图，隔离模板、外部终端及�
   await render(<SshModule active={false} />);
   await render(<SshModule />);
   await click(links()[1]!);
+  await click(button("终端", session));
+  await click(links()[0]!);
   expect(session.getAttribute("data-view")).toBe("files");
+  expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("first");
+  expect(links()[1]!.textContent).toContain("返回终端");
+  await click(links()[1]!);
+  expect(session.getAttribute("data-view")).toBe("terminal");
   expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("second");
   expect(session.querySelector("[data-testid='ssh-pty']")).toBe(terminal);
   expect(fixtures.call.mock.calls.filter(([name]) => name === "ssh.connect" || name === "ssh.shells.open")).toEqual([]);
@@ -228,10 +234,33 @@ test("SSH 分栏关闭和主动断开核对运行中的终端，取消时保留�
   fixtures.call.mockResolvedValueOnce([shell]);
   await act(async () => button("断开").click());
   expect(confirmation().textContent).toContain("断开 SSH 连接？");
-  fixtures.call.mockResolvedValueOnce([shell]).mockResolvedValueOnce([]);
   await act(async () => button("断开并结束终端", confirmation()).click());
-  expect(fixtures.call.mock.calls.some(([name, input]) => name === "ssh.shells.close" && (input as { id: string }).id === "shell")).toBe(true);
-  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.disconnect")).toBe(true);
+  expect(fixtures.call).toHaveBeenCalledWith("ssh.disconnect", { hostId: "a", expected: { connection: "connection", ids: ["shell"] } }, { write: true });
+  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close")).toBe(false);
+});
+
+test("U10 关闭标签只提交确认前的普通终端和连接代次，拒绝后保留标签", async () => {
+  const shell = { id: "first", name: "Shell 1", state: "running", hostId: "a" };
+  const shells = [shell, { ...shell, id: "template" }, { ...shell, id: "external", source: "external" }];
+  const runs = [{ panes: [{ sessionId: "template" }] }];
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", runs);
+  fixtures.data.set("ssh.shells.list", shells);
+  fixtures.data.set("ssh.connections.status", [{ state: "connected", hostId: "a", connectionId: "original" }]);
+  await render(<SshModule />);
+  await click(container.querySelector<HTMLButtonElement>("nav[aria-label='已连接'] button")!);
+  fixtures.call.mockResolvedValueOnce(shells).mockResolvedValueOnce(runs);
+  await act(async () => button("关闭 A").click());
+  const confirm = container.querySelector("dialog[open]")!;
+  expect(confirm.textContent).toContain("结束 1 个运行中的终端");
+  fixtures.data.set("ssh.shells.list", [...shells, { ...shell, id: "second" }]);
+  await render(<SshModule />);
+  fixtures.call.mockRejectedValueOnce(new Error("连接或运行中的终端已变化，请重新核对。"));
+  await act(async () => button("关闭", confirm).click());
+  await vi.waitFor(() => expect(container.textContent).toContain("请重新核对"));
+  expect(fixtures.call).toHaveBeenCalledWith("ssh.disconnect", { hostId: "a", expected: { connection: "original", ids: ["first"] } }, { write: true });
+  expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close")).toBe(false);
+  expect(container.querySelector('[data-close-tab="a"]')).not.toBeNull();
 });
 
 test("远端目录树保留唯一根节点，更多菜单同步切换目录与文件表的隐藏项", async () => {

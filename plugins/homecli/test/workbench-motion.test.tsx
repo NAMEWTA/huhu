@@ -23,7 +23,7 @@ import { ScopedTerminal } from "../src/ui/ScopedTerminal.js";
 import { emptyAgentSettings } from "../src/shared/settings.js";
 import { rememberSpaceFocus, rememberSpaceSelection, readSpaceSelection } from "../src/ui/space-navigation.js";
 import { TargetHistory } from "../src/ui/TargetHistory.js";
-import { HistoryPanel } from "../src/ui/history/HistoryPanel.js";
+import { HistoryPanel, type HistoryMemory } from "../src/ui/history/HistoryPanel.js";
 import { locatePane, paneCheckout, paneToolKey, resolveSavedFocus } from "../src/ui/pane-tools.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -53,8 +53,8 @@ vi.mock("@huhu/workbench", async (original) => {
     useEngine: () => engine,
     useEngineEvents: () => undefined,
     useQueryClient: () => fake.qc,
-    useCapability: (name: string) => {
-      const data = fake.data.get(name);
+    useCapability: (name: string, input?: { spaceId?: string }) => {
+      const data = fake.data.get(`${name}:${input?.spaceId}`) ?? fake.data.get(name);
       return { data, isFetching: fake.fetching.has(name), isSuccess: data !== undefined, refetch: fake.refetch };
     },
   };
@@ -1634,6 +1634,40 @@ test("当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选
   expect(outer.textContent).toContain("另一个项目");
 });
 
+test("从另一个项目直接选中工作树，定位目标项目的活动分栏", async () => {
+  const other = { ...space, id: "other", name: "另一个项目", root: "/other", revision: 2 };
+  const main = { root: other.root, branch: "main", head: null, primary: true, availability: "available" };
+  const review = { ...main, root: "/linked", branch: "review", primary: false };
+  const first = { kind: "leaf", id: "left", sessionId: "main" };
+  const second = { kind: "leaf", id: "right", sessionId: "review" };
+  const pane = { kind: "split", id: "split", axis: "columns", ratio: 0.5, first, second };
+  const sessions = [main, review].map(({ branch, root }) => ({
+    id: branch, spaceId: other.id, name: branch, cwd: root + "/src", provider: "shell", terminalId: "t-" + branch, state: "running",
+  }));
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
+  fake.data.set("homecli.workspaces.list", []);
+  fake.data.set("homecli.workspaces.local.list", [space, other]);
+  fake.data.set("homecli.workspaces.local.gitSummary", { branch: "main" });
+  fake.data.set("homecli.workspaces.local.worktree.list", { repository: space.root, worktrees: [{ ...main, root: space.root }] });
+  fake.data.set("homecli.workspaces.local.worktree.list:other", { repository: other.root, worktrees: [main, review] });
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.layout.local.get:other", { spaceId: other.id, writable: true, version: 1, layout: { tabs: [{ id: "tab", pane }] } });
+  fake.data.set("homecli.sessions.list", sessions);
+  fake.data.set("homecli.sessions.live", { coreId: "fixture-core", spaces: [], agents: sessions.map(({ id, spaceId, cwd, provider, terminalId }) => ({
+    id: "agent-" + id, sessionId: id, spaceId, cwd, provider, title: id, address: terminalId, parentId: null, activity: "running",
+  })) });
+  fake.call.mockResolvedValue({ spaceId: other.id, spaceRevision: other.revision, worktree: review });
+  rememberSpaceSelection("fixture", space.id);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  await click(button("展开 另一个项目 项目"));
+  await click(outer.querySelector<HTMLElement>('[data-checkout-root="/linked"]')!);
+  expect(outer.querySelector(".homecli-space-heading code")?.textContent).toBe(review.root);
+  expect(outer.querySelector('[data-pane-id="right"]')?.getAttribute("data-active")).toBe("true");
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
 test.each([false, true])("Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=%s）", async (remote) => {
   const owner = remote ? { ...space, machineId: "host-box" } : space;
   const prefix = remote ? "homecli.workspaces" : "homecli.workspaces.local";
@@ -1723,6 +1757,46 @@ test("本机历史的固定按钮与查看按钮独立，固定保留预览且�
   expect(outer.querySelector('[data-testid="history-transcript"]')).not.toBeNull();
   await click(view);
   expect(outer.querySelector('[data-testid="history-transcript"]')).toBeNull();
+});
+
+test("目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录", async () => {
+  const memory = new Map<string, HistoryMemory>();
+  const other = { ...space, id: "other", root: "/other" };
+  const rows = Array.from({ length: 24 }, (_, n) => ({
+    title: "会话" + n, historyId: "id-" + n, nativeSessionId: "native-" + n, revision: "r1", provider: "pi", cwd: space.root, updatedAt: "2026-01-01", pinned: false,
+  }));
+  const show = async (owner: typeof space, entries = rows) => {
+    fake.data.set("homecli.history.local.list", { entries, nextOffset: null, skipped: 0, limitedProviders: [] });
+    await mount(<HistoryPanel space={owner} writable canLaunch directoryKey={owner.id} memory={memory} planLaunch={() => null} />);
+  };
+  const list = () => outer.querySelector<HTMLElement>(".hu-swipe-viewport")!;
+  const detail = () => outer.querySelector('[data-testid="history-transcript"]');
+  await show(space);
+  await click(button("加载更多"));
+  list().scrollTop = 420;
+  await click(button("查看记录 会话17"));
+  expect(detail()).not.toBeNull();
+  await show(other, []);
+  expect(detail()).toBeNull();
+  const reads = capability("homecli.history.local.read").length;
+  await show(space);
+  expect(detail()).not.toBeNull();
+  expect(capability("homecli.history.local.read")).toHaveLength(reads + 1);
+  await click(button("返回历史"));
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("查看记录 会话17")));
+  expect(list().scrollTop).toBe(420);
+  expect(outer.querySelectorAll('[data-testid="history-item"]')).toHaveLength(24);
+  await click(button("查看记录 会话17"));
+  await show(other, []);
+  await show(space, rows.map((row) => ({ ...row, revision: "r2" })));
+  expect(detail()).toBeNull();
+  expect(capability("homecli.history.local.read")).toHaveLength(reads + 2);
+  await click(button("查看记录 会话17"));
+  await show(other, []);
+  await show(space, []);
+  expect(detail()).toBeNull();
+  expect(button("查看记录 会话17")).toBeUndefined();
+  expect(capability("homecli.history.workspaceLaunch")).toHaveLength(0);
 });
 
 test("分类滑动只预览本次有权读取的数据，提交后按提供方重新核对", async () => {
