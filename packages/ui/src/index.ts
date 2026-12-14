@@ -47,3 +47,7 @@ export * from "./components/shared-element.js";
 export { AdjustableSeparator, ResizeHandle } from "./components/AdjustableSeparator.js";
 export { controlMotion } from "./components/control-motion.js";
 export * from "./components/VirtualRowGroups.js";
+export * from "./components/StatusTree.js";
+export * from "./components/CompactTabs.js";
+export * from "./components/CompletionFeedback.js";
+export * from "./components/QuickEntryForm.js";

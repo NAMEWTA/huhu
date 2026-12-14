@@ -1,13 +1,12 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
-import { dismissWorkbenchFeedback, showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
+import { CompletionFeedbackIcon, dismissWorkbenchFeedback, showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
-import { CheckCircle2 } from "lucide-react";
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "./i18n.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
 const UNDO_MS = 5000;
-const completionIcon = createElement(CheckCircle2, { size: 17, className: "tasks-completion-icon", "aria-hidden": true });
+const completionIcon = createElement(CompletionFeedbackIcon);
 
 interface Change {
   task: TaskDto;

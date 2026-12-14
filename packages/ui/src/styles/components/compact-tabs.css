@@ -1,0 +1,37 @@
+.hu-segmented.hu-compact-tabs {
+  display: grid;
+  grid-template-columns: repeat(var(--tab-count), minmax(max(2em + 8px, var(--control-min)), 1fr));
+  grid-template-rows: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+  font-size: var(--fs-meta);
+  border-radius: 999px;
+  background: var(--muted-bg);
+}
+.hu-compact-tabs > .hu-btn {
+  padding-inline: 4px;
+}
+.hu-compact-tabs > .hu-btn[aria-selected="true"] {
+  font-weight: 600;
+}
+.hu-compact-tabs::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  grid-area: 1 / 1 / 2 / 2;
+  border-radius: inherit;
+  background: var(--panel);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow-ink) 6.67%, transparent);
+  transform: translateX(calc(var(--tab-index) * (100% + 2px)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-compact-tabs::before {
+    transition: transform var(--motion-move) var(--ease-out);
+  }
+}
+@media (forced-colors: active) {
+  .hu-compact-tabs > .hu-btn[aria-selected="true"] {
+    border-color: Highlight;
+  }
+}

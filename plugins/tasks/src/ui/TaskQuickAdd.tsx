@@ -1,6 +1,6 @@
-import { EntryForm, EntryInput, RoundSubmitButton } from "@huhu/ui/controls";
+import { EntryInput, RoundSubmitButton } from "@huhu/ui/controls";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
-import { AnchoredPopover, Button, IconButton, Select } from "@huhu/ui";
+import { AnchoredPopover, Button, IconButton, QuickEntryForm, Select } from "@huhu/ui";
 import { createRequestId, useEngine } from "@huhu/workbench";
 import { ArrowUp, Folder, Plus } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
@@ -132,7 +132,7 @@ export function TaskQuickAdd({
 
   return (
     <div className="tasks-entry">
-      <EntryForm
+      <QuickEntryForm
         data-testid="task-quick-add"
         onSubmit={(event) => {
           event.preventDefault();
@@ -182,7 +182,7 @@ export function TaskQuickAdd({
           </Button>
         </span>
         <RoundSubmitButton diameter={32} icon={ArrowUp} label={t.quick.send} aria-busy={sending} disabled={readOnly || sending || titleProblem(draft) !== null} data-testid="task-quick-send" />
-      </EntryForm>
+      </QuickEntryForm>
       {due ? (
         <span id={dueId} hidden>
           截止日期：{due}

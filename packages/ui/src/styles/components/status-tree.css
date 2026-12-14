@@ -1,0 +1,152 @@
+.hu-status-tree {
+  container: status-tree / inline-size;
+  overflow-wrap: anywhere;
+}
+.hu-status-tree ol {
+  margin: 0;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 10px 14px 10px 36px;
+}
+.hu-status-branch {
+  --branch: var(--muted);
+  position: relative;
+  display: grid;
+  align-items: start;
+  grid-template-columns: 15px minmax(5em, 1fr) minmax(0, 3fr) var(--control-icon-h);
+  grid-template-rows: minmax(var(--control-icon-h), auto) auto auto;
+  column-gap: 10px;
+  padding-block: 6px;
+  min-block-size: calc(16px + var(--control-icon-h));
+  font-size: var(--fs-list);
+}
+.hu-status-branch[data-result="running"] {
+  --branch: var(--accent);
+}
+.hu-status-branch[data-result="ok"] {
+  --branch: var(--success);
+}
+.hu-status-branch[data-result="warning"] {
+  --branch: var(--warning);
+}
+.hu-status-branch[data-result="error"] {
+  --branch: var(--danger);
+}
+.hu-status-branch::before,
+.hu-status-branch::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: -18px;
+  inset-block-start: 0;
+  block-size: 100%;
+  border-inline-start: 1px solid var(--line);
+}
+.hu-status-branch:last-child::before {
+  block-size: calc(6px + var(--control-icon-h) / 2);
+}
+.hu-status-branch::after {
+  inset-block-start: calc(var(--control-icon-h) / 2 - 6px);
+  block-size: 12px;
+  inline-size: 12px;
+  border: solid var(--branch);
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 6px;
+}
+.hu-status-branch > svg {
+  margin-block-start: calc((var(--control-icon-h) - 15px) / 2);
+  color: var(--branch);
+}
+.hu-status-branch > strong {
+  font-weight: 550;
+  line-height: var(--control-icon-h);
+}
+.hu-status-detail {
+  color: var(--branch);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  padding-block: max(0px, (var(--control-icon-h) - 1.5em) / 2);
+  text-align: end;
+  white-space: pre-wrap;
+}
+.hu-status-branch > button {
+  justify-self: center;
+  align-self: start;
+}
+.hu-status-recovery {
+  grid-column: 2 / -1;
+  display: flex;
+  justify-content: end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hu-status-recovery button {
+  white-space: normal;
+  block-size: auto;
+  min-block-size: var(--control-compact-h);
+}
+.hu-status-wait {
+  grid-column: 2 / -1;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.hu-status-wait > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hu-status-wait span {
+  padding-block: 2px 6px;
+}
+.hu-status-wait > div::after {
+  content: "";
+  inline-size: min(22%, 112px);
+  block-size: 5px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--line), var(--hairline));
+}
+@container status-tree (max-width: 460px) {
+  .hu-status-tree ol {
+    padding: 6px 6px 6px 25px;
+  }
+  .hu-status-branch {
+    column-gap: 5px;
+  }
+  .hu-status-branch:has(> button) .hu-status-detail {
+    grid-area: 2 / 2 / 3 / -1;
+    padding-block: 0 4px;
+    text-align: start;
+  }
+  .hu-status-branch > button {
+    grid-column: 4;
+  }
+}
+.hu-status-tree .hu-status-wait {
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) .hu-status-wait {
+    transition:
+      grid-template-rows var(--motion-move) var(--ease-out),
+      opacity var(--motion-move);
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) [data-complete] .hu-status-branch > :is(.hu-status-detail, svg) {
+    animation: hu-motion-fade-in var(--motion-move) var(--ease-out) backwards;
+    animation-delay: calc(var(--branch-index) * var(--motion-stagger-delay));
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) .hu-status-branch[data-result="running"] > svg {
+    animation: hu-spin 900ms linear infinite;
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-status-tree:not([data-reduced]) .hu-status-branch[data-result="ok"] > svg path {
+    stroke-dasharray: 26;
+    animation: hu-motion-check-stroke var(--motion-move) var(--ease-out) backwards;
+    animation-delay: inherit;
+  }
+}
+@media (forced-colors: active) {
+  .hu-status-branch::before,
+  .hu-status-branch::after {
+    border-color: CanvasText;
+  }
+}

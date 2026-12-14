@@ -150,7 +150,7 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
             <li key={path}>
               {index > 0 && <ChevronRight size={13} aria-hidden />}
               <Button variant="ghost" controlSize="compact" title={path} aria-current={dir === path ? "page" : undefined} onClick={() => enter(path)}>
-                {folderName(path)}
+                {dir === path ? <strong>{folderName(path)}</strong> : folderName(path)}
               </Button>
             </li>
           ))}

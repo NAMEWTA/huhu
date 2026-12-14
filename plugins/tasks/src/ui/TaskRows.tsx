@@ -1,6 +1,6 @@
-import { CompletionButton, ContentButton } from "@huhu/ui/controls";
+import { ContentButton } from "@huhu/ui/controls";
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
-import { SelectionCheckbox, IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
+import { ChangingCount, RowCompletionButton, RowLinkButton, SelectionCheckbox, IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -79,15 +79,11 @@ export function TaskCompletion({
   onStatus: (task: TaskDto, next: TaskStatus) => void;
 }) {
   const completed = status === "completed";
-  // 已完成页、虚拟行重挂和打开详情不重播历史记录的勾选。
-  const [initiallyDone, setInitiallyDone] = useState(completed);
-  if (initiallyDone && !completed) setInitiallyDone(false);
   const disabled = pending || readOnly || task.readOnly;
   const waiting = !completed && task.readiness !== "ready";
   return (
-    <CompletionButton
+    <RowCompletionButton
       data-status={status}
-      data-resting={initiallyDone || undefined}
       aria-busy={pending || undefined}
       data-testid="task-status"
       state={completed ? "complete" : waiting ? "waiting" : "available"}
@@ -387,8 +383,7 @@ const TaskRowFace = memo(function TaskRowFace({
         {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>
       {!onPick && previewing && !pending && !readOnly ? (
-        <ContentButton
-          variant="link"
+        <RowLinkButton
           data-testid="task-undo"
           aria-label={`撤销勾选 ${task.title}`}
           onClick={(event) => {
@@ -397,7 +392,7 @@ const TaskRowFace = memo(function TaskRowFace({
           }}
         >
           {t.undo}
-        </ContentButton>
+        </RowLinkButton>
       ) : null}
       {!onPick && chainId ? (
         <IconButton
@@ -431,17 +426,10 @@ const TaskRowFace = memo(function TaskRowFace({
   );
 });
 
-/** 数值改变才替换数字，筛选或展开不会重播其他计数。 */
 export function TaskCount({ count, grouped = false }: { count: number; grouped?: boolean }) {
-  const previous = useRef(count);
-  const label = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    if (previous.current !== count) label.current?.setAttribute("data-changed", "");
-    previous.current = count;
-  }, [count]);
   return (
-    <span key={count} ref={label} className="tasks-count">
-      {grouped ? t.itemCount(count) : count}
+    <span className="tasks-count">
+      <ChangingCount value={count}>{grouped ? t.itemCount(count) : count}</ChangingCount>
     </span>
   );
 }
