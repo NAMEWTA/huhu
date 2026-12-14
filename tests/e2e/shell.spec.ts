@@ -3969,6 +3969,7 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });
     await expect(mcpToggle).not.toBeChecked();
     await mcpToggle.click();
+    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
     await expect(mcpToggle).toBeChecked();
     await expect.poll(() => call(page, "host.status", {})).toMatchObject({ mcpEnabled: true });
     // 测试台：真实调用（桌面身份）；参数不是合法 JSON 时不能调用
@@ -4268,6 +4269,7 @@ test("P42 旧 Vault 重开与恢复默认", async () => {
     await expect.poll(() => JSON.parse(readFileSync(preferences, "utf8")).overrides?.notes?.enabled).toBe(false);
     expect(JSON.parse(readFileSync(preferences, "utf8"))).not.toHaveProperty("builtin");
     await notes.getByTestId("plugin-restore").click();
+    await page.getByTestId("plugin-restore-confirm").click();
     await expect.poll(() => pluginList(page).then((list) => list.find(({ id }) => id === "notes"))).toMatchObject({ selectionSource: "default", desiredEnabled: true });
     expect(JSON.parse(readFileSync(preferences, "utf8")).overrides).toEqual({});
     verifyBytes();
