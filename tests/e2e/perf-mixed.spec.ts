@@ -25,6 +25,7 @@ import {
 } from "../perf/mixed-protocol.js";
 import { openApp, root as desktopRoot, withPluginChoices } from "./helpers/launch.js";
 import { attach, audit, desktopEvents, due, edit, reconcileReminders, registerReminders } from "./helpers/mixed-actions.js";
+import { diagnoseReminder, observeMixedCalls } from "./helpers/mixed-diagnostics.js";
 import { checkSeed, McpRejection, openSearch, seedMixedVault, type Task } from "./helpers/mixed-vault.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "./helpers/public-workbench.js";
 import { engineReady } from "./knowledge/session-slow-bridge.js";
@@ -76,6 +77,7 @@ async function run(calibration: boolean) {
   });
   let desktop: Awaited<ReturnType<typeof openApp>> | undefined;
   let browser: Browser | undefined;
+  let saveCalls: (() => void) | undefined;
   try {
     let tasks: Task[] = [];
     desktop = await openApp(
@@ -108,6 +110,11 @@ async function run(calibration: boolean) {
     const events = await desktopEvents(page, (data) => log("events", { at: elapsed(), data }));
     verifyRenderer(page.url());
     const before = await audit(page, vault, "before", save);
+    if (calibration) {
+      const desktopCalls = observeMixedCalls(page, elapsed);
+      const webCalls = observeMixedCalls(web, elapsed);
+      saveCalls = () => save("calls", { clock: "driver ms relative to clock.origin", desktop: desktopCalls(), web: webCalls() });
+    }
     step("armed");
     const epoch = Date.now() + p.leadMs;
     origin = performance.now() + p.leadMs;
@@ -190,7 +197,7 @@ async function run(calibration: boolean) {
       checkedSearches = verifyAuditWindow(before, after, searches);
     });
     const coverage = auditCoverage(searches, checkedSearches);
-    await verify("receipts", () => reconcileReminders(page, vault, reminders, save));
+    await verify("receipts", () => reconcileReminders(page, vault, reminders, save, step));
     await verify("visibility", () => mcp.inventory("after", p.groups));
     await verify("events", async () => events.verify(reminders.flatMap(({ group, planId }) => [tasks[group]!.id, attachmentPath(group), planId])));
     await verify("builds", async () => {
@@ -205,16 +212,24 @@ async function run(calibration: boolean) {
     save("summary", { ...summary, builds, audit: coverage, observationsValid, G: observationsValid ? summary.G : null, timingEligible: observationsValid && summary.timingEligible });
     if (!calibration && !summary.timingEligible) failures.push(new Error("未达到按时比例、排空期限或积压要求"));
     save("verdict", { calibration, audit: coverage, failures: failures.map(String), resources: "external", sustained: null });
+    if (calibration && failures.length) {
+      step("post-verdict-diagnostics", { elapsed: elapsed() });
+      await diagnoseReminder(page, reminders[0]!, (data) => log("reminder-diagnostic", data));
+    }
     if (failures.length) throw new AggregateError(failures, "混合负载未通过，见 " + dir);
   } catch (error) {
     step("failed", { error: String(error) });
     throw error;
   } finally {
     try {
-      await browser?.close();
+      saveCalls?.();
     } finally {
-      await desktop?.close();
-      step("closed");
+      try {
+        await browser?.close();
+      } finally {
+        await desktop?.close();
+        step("closed");
+      }
     }
   }
 }

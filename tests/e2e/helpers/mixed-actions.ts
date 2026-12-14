@@ -9,6 +9,7 @@ import { TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanRef, type VaultReadR
 import { machineId, parseTaskBody, splitDocument } from "../../../packages/vault/src/index.js";
 import { attachmentBytes, attachmentPath, auditLimit, sha256, taskBody, verifyAuditSnapshot, verifyReceipt, type Action, type AuditRow, type Reminder, type Notice } from "../../perf/mixed-protocol.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+import { occurrenceStatus } from "./mixed-diagnostics.js";
 import type { RecordData, Task } from "./mixed-vault.js";
 
 type Frame = { seq: number; type: string; payload: Notice & { kind?: string; path?: string; op?: string; change?: string } };
@@ -180,11 +181,14 @@ export async function due(page: Page, vault: string, reminder: Reminder, events:
   }
 }
 
-export async function reconcileReminders(page: Page, vault: string, reminders: Reminder[], save: RecordData) {
+export async function reconcileReminders(page: Page, vault: string, reminders: Reminder[], save: RecordData, mark: Mark) {
   const rows: Occurrence[] = [];
   let cursor: string | null = null;
   do {
+    const start = performance.now();
     const result: { occurrences: Occurrence[]; nextCursor: string | null } = await call(page, "automations.plans.history", { actionId, limit: 100, ...(cursor && { cursor }) });
+    // Preserve even an empty page before the count assertion or a missing notification file can abort reconciliation.
+    mark("receipt-history", { ms: performance.now() - start, rows: result.occurrences.map(occurrenceStatus), more: result.nextCursor !== null });
     rows.push(...result.occurrences);
     cursor = result.nextCursor;
     assert(rows.length <= reminders.length, "额外的计划发生");
