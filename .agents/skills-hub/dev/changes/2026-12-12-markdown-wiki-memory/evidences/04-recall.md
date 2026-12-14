@@ -11,3 +11,5 @@
 ### 离线排序和工作台
 
 7bc562802 上 win-navigation 9/9，win-search 1/2。205 项排序中同时加了别名、标签与链接的第 201 页在共同词搜索中排到末位，旧断言预期按 ID 原序。须分开核对 BM25 长度归一、同分稳定性与第 201 页定向命中。工作台接入见 [UI 回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report05.md)。定向检查 win-notes-ts 收到旧路由、投影函数、测试引用与未生成的 vendor 类型错误，投影与测试引用已在 55a991c33 修复，待整合复验。
+
+719e6cc62 后已将同分稳定性与各字段命中分开核对，见 [W09](09-lexical-reuse.md)。win-vendor 生成三个 vendor 包的声明成功。07-consolidation/win-notes-ts 只余 KnowledgeSearch.tsx 的旧 exact_source 路由类型错误，UI 分支已接入新路由，待合并验证。

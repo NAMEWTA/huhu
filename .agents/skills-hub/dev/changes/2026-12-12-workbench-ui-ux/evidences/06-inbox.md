@@ -17,3 +17,15 @@
 win-service 14/15，撤销再转的替换遇到 EPERM，栈指向 UI 未合入 Windows 修复前的 VaultFiles.replaceChecked。已确认两文件在 UI 上与 c33ce1f4e 父提交完全相同后，48686e836 同步该提交的实现和测试并逐字复核，win-service-r1 默认时限 15/15。win-domain 首轮 CLI 并发两条均未成功，MCP 在 gateway.update 返回 INTERNAL，首轮两条失败均保留。
 
 win-domain-r1 CLI 通过，MCP 两次并发调用均报 INTERNAL。临时诊断 win-domain-diagnostic、-2、-3、-4 分别 2/2、0/2、2/2、1/2。-2 证实 CLI 的 Inbox 源和 MCP 的 tool-access.json 均在 VaultFiles.replaceChecked 的 renameSync 报 EPERM。-4 同栈。诊断输出已撤。保留原读者的第二次实验补丁在 win-reader-guards/implementation.patch。win-open-reader 1/1，win-reader-guards 2/2，但 win-domain-reader-1 到 -4 各为 1/2、1/2、2/2、2/2。暂停此处改动，等待顾问给出下一步区分依据。前两轮的笔记失败只有外部结果，尚不能确认同栈。
+
+## 文件替换顾问 · 交回待验
+
+[原票](../tasks/06-inbox.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report07.md)
+
+2026-12-14。已核对只读顾问回执，顾问未改代码。优先查新建文件第一次替换，待补原生错误阶段和对照实验。 U06 尚未签收。
+
+## Windows 文件发布复核
+
+按顾问建议分开测试。win-mcp-native 和 -2 在源、目标可打开后仍记录原生改名错误 5。win-create-ab 首次替换两组各 14 次未失败。win-create-sync 异步延迟替换中，硬链接创建组 36 次有 1 次 EPERM。win-link-rename 三组各 48 次均未失败。win-mcp-paired 引擎对照中硬链接组成功 4/5，独占改名组 5/5。未能把偶发失败归因于某个外部进程。保留对照原件和诊断补丁，移除实验实现及日志探针。
+
+be9de2e60 在 Windows 新建时优先复用 renameNoReplace，保留替换时的版本核对及退避。win-move-domain-1 至 -3 各 2/2，win-move-service 15/15。win-move 48/49 暴露大小写改名后以旧拼法写入会还原文件名，realpath.txt 对照普通解析及 Windows 原生返回值。用磁盘实际拼法复核和替换后 win-move-case 49/49、win-case-domain 2/2、win-case-service 15/15。Wiki f5d5b6ce4 同步对应三文件。待整合版复查和 E2E。

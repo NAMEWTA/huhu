@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第六轮 · 2026-12-14**　主检出 39247e266，未冻结。[V01](../2026-12-13-seven-integrated-verification/evidences/01-web.md) 两主题重现任务详情关闭掉帧，等外壳整合后复测。[U06](../2026-12-12-workbench-ui-ux/evidences/06-inbox.md) 定位 Windows 替换和大小写问题，修补同步 UI be9de2e60、Wiki f5d5b6ce4。U07 定向 27 项通过，U08、U11 首验发现邮件清单和只读夹具差异。U12、U13 在办，接续 U15、U16。[W09](../2026-12-12-markdown-wiki-memory/evidences/09-lexical-reuse.md) 定向 33 项通过，W07、W08 已交付分批工作与归档时钟，待补导航和调度验收。组合票、整体性能、全量验收及发布尚未完成。
+
 **Windows 第五轮 · 2026-12-14**　主检出 3e0f2ce24，未冻结。Wiki 7bc562802 的 [W06](../2026-12-12-markdown-wiki-memory/evidences/06-extraction.md) 已有分段提取回执，继续 W07 与 W08。W04 排序同分对照待核。UI 48686e836 的 [U06](../2026-12-12-workbench-ui-ux/evidences/06-inbox.md) 收件服务和档案定向通过，Windows 域入口的替换仍间歇失败，转顾问。U07 与 W09 在实施。Electron 44.9.1 的 Chromium 152.0.7977.167 已核对。V01 的 Windows 基线、性能对照、集成及审查均未结束。
 
 **Windows 第三轮 · 2026-12-14**　主线 5aea7ffc9，尚未冻结。[W03](../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md) 在 831d9cc7a 完成发布与引擎两个文件各 9/9。[U05](../2026-12-12-workbench-ui-ux/evidences/05-tasks.md) 重跑 15/15。[U04](../2026-12-12-workbench-ui-ux/evidences/04-notes.md)、[U10](../2026-12-12-workbench-ui-ux/evidences/10-remote.md) 已交回，正在验证。U06 与 W04 后端已派发，Lead 同步命令行及 MCP 接入，待按契约 2 联调 U04 并复核 W05。性能对照、完整入口、独立审查与组合票仍未闭合。

@@ -24,3 +24,11 @@
 恢复 `429675fd3` 制品并核对散列后，在 `selection-a/` 串行运行 `pnpm e2e tests/e2e/workflows/inbox-selection-resize.spec.ts -g 'V01 Web 1280' --workers=1 --retries=0`，1/1 通过。原件 `results/*/inbox-selection.jsonl` 共 45 条。两主题各预热 1 次、正式 20 次，核对双向切换、活动层与选中 ID、键盘焦点、路由、缩至 390 和恢复，以及桌面读回和持久版本。未复现旧标题失败。该轮包含探针，不能用于慢帧预算。
 
 `464da142e` 在小于 820px 的阅读布局中跳过被完全遮住且无焦点的虚拟行，保留拖动、回弹及进退场。`master-1` 单测 22/22，`inbox-1` 17/17，`build-464da142e` 成功，`selection-464da` 双主题诊断 1/1 通过，含缩窄后 Escape 返回原按钮并再次点开。此轮未集成 U02 外壳。
+
+### Windows 12 月 14 日
+
+主检出 0fcd5f466 的基线构建通过，Electron 44.9.1，Chromium 152.0.7977.167。安装、构建和日志在 `temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/` 的 electron-install、playwright-install、baseline-build 和 baseline-build-host。以下原件在本票 tasks/01-web 的临时目录。
+
+win-0fcd5f4 首次 UX12 Web 1280 在启动 Host 前因 settings-unavailable 失败，未取得帧率。win-host-red 在空 Vault 初次读配置时复现。Windows 的 path.relative 返回反斜杠，Vault 路径守卫只接收正斜杠。39247e266 在运行目录调用方转换分隔符，保留目录、根绑定与权限校验。win-host-r1 在 packages/kernel/test/public-host-config.test.ts 通过 12 项，Unix 目录权限一项跳过。重建通过，win-39247e2 重新按原命令启动 60 Hz 前台 Chromium 采样。
+
+win-39247e2 已完整测到明暗各四组，每个任务动作 20 次。失败原件 metrics/、run.log、results/、summarize.cjs 和 summary.csv 均保留。浅色任务关闭 0–2 各 3/40、2/40、5/40，暗色各 1/40、2/40、0/41。严格 <5% 未过的是浅色三组和暗色第 2 组。含跨边界统计相同，各组非 GC 长任务均为 0，收件宽度打断两次选择没有报错。浅色关闭平均每次 2 个 Layout，合计用时 12.81、12.36、15.06 ms，首次打开平均 4.92 ms。首个关闭样本在 click 内 6.925 ms 的 Layout 后，又在 click 外执行 4.551 ms Layout。同一帧涉及详情移除与列表恢复宽度，尚待对照实验。Electron 与 Playwright Web 具体版本见原件，主检出尚无 U05 与外壳的新改动。
