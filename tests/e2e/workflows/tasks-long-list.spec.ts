@@ -68,9 +68,16 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
     const titles = list.getByTestId("task-open");
     const detail = pane.getByTestId("task-detail");
 
+    const calls: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+      const { capability } = request.postDataJSON() as { capability: string };
+      if (capability.startsWith("tasks.")) calls.push(capability);
+    });
     for (const density of ["compact", "default", "touch"] as const) {
       await test.step(density, async () => {
         await call(page, "settings.update", { patch: { appearance: { theme: "apple", mode: "light", motion: "reduced", fontSize: 14, density } } });
+        calls.length = 0;
         await page.reload();
         await engineReady(page);
         await page.bringToFront();
@@ -127,12 +134,18 @@ test("UX06 千条任务在三种密度下可滚动、顺序键盘导航和批选
         const rowSelector = `[data-testid="task-row"][data-task-id=${JSON.stringify(id)}]`;
         const row = list.locator(rowSelector);
         const beforeDetail = await rowGeometry(row);
+        const initialLists = calls.filter((name) => name === "tasks.list").length;
+        expect(initialLists).toBeGreaterThan(0);
+        const beforeOpen = calls.length;
         expect(beforeDetail.height).toBeGreaterThan(0);
 
         await tail.focus();
         await page.keyboard.press("Enter");
         await expect(detail).toHaveAttribute("data-detail-task-id", id);
         await expect(tail).toHaveAttribute("aria-current", "true");
+        const opened = calls.slice(beforeOpen);
+        await test.info().attach("listed-task-" + density, { body: JSON.stringify({ id, initialLists, opened }), contentType: "application/json" });
+        expect(opened).not.toContain("tasks.read");
         await expect.poll(() => rowGeometry(row)).toEqual(beforeDetail);
         await detail.getByTestId("detail-close").click();
         await expect(detail).toBeHidden();
