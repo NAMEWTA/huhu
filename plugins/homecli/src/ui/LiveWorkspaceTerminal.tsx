@@ -1,4 +1,4 @@
-import { host, terminalToken } from "@huhu/workbench";
+import { createRequestId, host, terminalToken, useEngine } from "@huhu/workbench";
 import { Badge, Button, IconButton, MobileTerminalControls, TerminalView, type TerminalConnectionState, type TerminalControl, type TerminalInput } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
 import { ArrowLeft, Folder, X } from "lucide-react";
@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { agentActivity, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { SessionMarker } from "./SessionMarker.js";
 import { AgentIcon } from "./AgentIcon.js";
+import { ActiveResult, useViewedResult } from "./AgentResults.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 
@@ -22,6 +23,42 @@ export type LiveTerminalSelection = {
   retainNavigationFocus?: boolean;
   error?: string | undefined;
 };
+
+/** Only the desktop may resolve an external process. The preview never selects a Space or edits its layout. */
+export function AgentPreviewTerminal({ agent, coreId, acknowledge, onClose }: {
+  agent: WorkbenchAgent;
+  coreId: string;
+  acknowledge(id: string, completedAt: number): void;
+  onClose(): void;
+}) {
+  const engine = useEngine();
+  const [request, retry] = useState(() => createRequestId());
+  const [result, setResult] = useState<{ sessionId?: string; error?: string }>({});
+  useEffect(() => {
+    const controller = new AbortController();
+    void engine.call<{ sessionId: string }>("homecli.sessions.attach", { agentId: agent.id }, { signal: controller.signal }).then(
+      (value) => { if (!controller.signal.aborted) setResult(value); },
+      (error: unknown) => { if (!controller.signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) }); },
+    );
+    return () => controller.abort();
+  }, [engine, agent.id, request]);
+  return (
+    <ActiveResult.Provider value={result.sessionId ? { agent, sessionId: result.sessionId, acknowledge } : null}>
+      <div className="homecli-agent-preview" data-agent-id={agent.id}>
+        <LiveWorkspaceTerminal
+          key={request}
+          selection={{ agent, owner: { id: agent.spaceId ?? agent.id, name: agent.title, root: agent.cwd ?? null }, request, coreId, connection: request, ...result }}
+          visible
+          endpoint={engine.endpoint}
+          ended={false}
+          showSpaceHeading={false}
+          onClose={onClose}
+          onReconnect={() => { setResult({}); retry(createRequestId()); }}
+        />
+      </div>
+    </ActiveResult.Provider>
+  );
+}
 
 export function LiveWorkspaceTerminal({
   selection,
@@ -74,6 +111,7 @@ export function LiveWorkspaceTerminal({
   const terminalLabel = `${agent.address ?? agent.title} 终端`;
   const finished = ended || state === "ended";
   const disconnected = !finished && !invalid && (offline || state === "lost" || !!error);
+  useViewedResult(sessionId, visible && state === "open" && !finished && !disconnected && !invalid);
   const label = invalid ? "原进程已失效" : finished ? "进程已退出" : disconnected ? "待核对" : state !== "open" ? "正在附着" : control?.canInput ? "已附着 · 可交互输入" : "已附着";
   return (
     <>

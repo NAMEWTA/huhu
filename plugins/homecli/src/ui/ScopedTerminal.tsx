@@ -1,6 +1,7 @@
 import { Button, ContextMenu, MobileTerminalControls, readClipboardText, TerminalView, useTextCopy, type TerminalControl, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
+import { useViewedResult } from "./AgentResults.js";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 export type TerminalWorkspace = { id: string; revision: number };
@@ -16,9 +17,16 @@ function encoded(bytes: Uint8Array) {
   return btoa(chunks.join(""));
 }
 
-export function ScopedTerminal({ workspace, mobileControls = true, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined; mobileControls?: boolean }) {
+export function ScopedTerminal({ workspace, mobileControls = true, onConnectionStateChange, ...props }: TerminalViewProps & { workspace?: TerminalWorkspace | undefined; mobileControls?: boolean }) {
   const writeClipboard = host()?.copyText;
-  return workspace ? <ControlledScopedTerminal key={props.sessionId} workspace={workspace} mobileControls={mobileControls} {...props} writeClipboard={writeClipboard} /> : <TerminalView {...props} writeClipboard={writeClipboard} />;
+  const [connected, setConnected] = useState<string>();
+  useViewedResult(props.sessionId, connected === props.sessionId && props.visible !== false && !props.paused);
+  const connectionChanged: TerminalViewProps["onConnectionStateChange"] = (state) => {
+    setConnected(state === "open" ? props.sessionId : undefined);
+    onConnectionStateChange?.(state);
+  };
+  const view = { ...props, writeClipboard, onConnectionStateChange: connectionChanged };
+  return workspace ? <ControlledScopedTerminal key={props.sessionId} workspace={workspace} mobileControls={mobileControls} {...view} /> : <TerminalView {...view} />;
 }
 
 function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl, onTerminalInput, ...props }: TerminalViewProps & { workspace: TerminalWorkspace; mobileControls: boolean }) {

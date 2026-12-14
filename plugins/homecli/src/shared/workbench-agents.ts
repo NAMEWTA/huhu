@@ -8,7 +8,7 @@ export const DerivedSpaceSchema = z.strictObject({
 });
 export type DerivedSpace = z.infer<typeof DerivedSpaceSchema>;
 
-export const AgentActivity = z.enum(["running", "waiting", "action", "ended", "unknown"]);
+export const AgentActivity = z.enum(["running", "waiting", "action", "done", "idle", "ended", "unknown"]);
 export const WorkbenchAgentSchema = z.object({
   id: z.string(),
   sessionId: z.string().nullable(),
@@ -17,6 +17,7 @@ export const WorkbenchAgentSchema = z.object({
   provider: z.string(),
   title: z.string(),
   activity: AgentActivity,
+  completedAt: z.number().optional(),
   machine: z.string().nullable().optional(),
   machineId: z.string().nullable().optional(),
   spaceId: z.string().nullable().optional(),
@@ -39,13 +40,24 @@ export const LiveTerminalsSchema = z.strictObject({
 export type LiveTerminals = z.infer<typeof LiveTerminalsSchema>;
 
 export type Activity = WorkbenchAgent["activity"];
-export const activityLabels: Record<Activity, string> = { action: "需要处理", running: "运行中", waiting: "待命", unknown: "待核对", ended: "已结束" };
+export const activityLabels: Record<Activity, string> = { action: "等待输入", done: "未读完成", idle: "空闲", running: "运行中", waiting: "待命", unknown: "待核对", ended: "已结束" };
 export function agentActivity(agent: Pick<WorkbenchAgent, "activity" | "offline">): Activity {
   return agent.offline && agent.activity !== "ended" ? "unknown" : agent.activity;
 }
 
-const rank: Record<Activity, number> = { action: 4, running: 3, waiting: 2, unknown: 1, ended: 0 };
-const levels = ["ended", "unknown", "waiting", "running", "action"] as const;
+export function needsAction(agent: WorkbenchAgent) {
+  const activity = agentActivity(agent);
+  return activity === "action" || activity === "done";
+}
+
+export function displayAgent(agent: WorkbenchAgent, seen: ReadonlyMap<string, number>): WorkbenchAgent {
+  return agent.activity === "done" && agent.completedAt !== undefined && seen.get(agent.id) === agent.completedAt
+    ? { ...agent, activity: "idle" }
+    : agent;
+}
+
+const rank: Record<Activity, number> = { action: 5, done: 5, running: 4, waiting: 3, idle: 2, unknown: 1, ended: 0 };
+const levels = ["ended", "unknown", "idle", "waiting", "running", "action"] as const;
 export type AgentBranch = { agent: WorkbenchAgent; children: AgentBranch[]; priority: number; count: number };
 
 export function agentBranches(agents: WorkbenchAgent[], byPriority: boolean): AgentBranch[] {
@@ -84,7 +96,7 @@ export function sessionGroups(
   const selected = [...new Map(agents.map((agent) => [agent.id, agent])).values()].filter((agent) => {
     if (agent.activity === "ended" || !agent.address) return false;
     if (filters.machine && (agent.machineId ?? "local") !== filters.machine) return false;
-    if (filters.attention && agentActivity(agent) !== "action") return false;
+    if (filters.attention && !needsAction(agent)) return false;
     const space = (agent.spaceId && spaceNames.get(agent.spaceId)) || "未归类";
     return !query || [agent.title, providerName(agent.provider), agent.address, agent.machine ?? "本机", space, agent.cwd, agent.currentCwd, agent.checkoutRoot, agent.branch].join(" ").toLocaleLowerCase().includes(query);
   });
@@ -93,7 +105,7 @@ export function sessionGroups(
   if (filters.grouping === "priority") {
     for (const branch of agentBranches(selected, true)) {
       const activity = levels[branch.priority]!;
-      const group = groups.get(activity) ?? { key: activity, title: activityLabels[activity], activity, branches: [], count: 0 };
+      const group = groups.get(activity) ?? { key: activity, title: activity === "action" ? "需要处理" : activityLabels[activity], activity, branches: [], count: 0 };
       group.branches.push(branch);
       group.count += branch.count;
       groups.set(activity, group);

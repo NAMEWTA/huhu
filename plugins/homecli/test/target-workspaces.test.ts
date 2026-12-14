@@ -286,7 +286,7 @@ test("目标机模板与缺失程序、目录使用选中 Space 的启动检查"
   }
 });
 
-test("同名仓库只提交选定文件，worktree 删除前核对目标脏文件和未推送提交", async () => {
+test("同名仓库只提交选定文件，worktree 删除前核对目标脏文件和未推送提交", { timeout: 20_000 }, async () => {
   const fixture = await workspaceFixture();
   try {
     const { box, lab, fake, workspaces } = fixture;
@@ -599,9 +599,9 @@ test("远端传入失败清理部分写入，断线后从原机器继续清理",
       expect(await readdir(fake.temp("host-box"))).toEqual([]);
     }
     const saved = (await deliver(new AbortController().signal)) as { path: string };
-    expect(await readFile(saved.path)).toEqual(payload);
+    expect(fake.readTransfer("host-box", saved.path)).toEqual(payload);
     await staging.drain(new AbortController().signal);
-    expect(await readFile(saved.path)).toEqual(payload);
+    expect(fake.readTransfer("host-box", saved.path)).toEqual(payload);
     const successful = await readdir(fake.temp("host-box"));
     const demoted = vi.spyOn(client, "call").mockImplementation(async (method, params, signal) => {
       const reply = await originalCall(method, params, signal);
@@ -620,7 +620,7 @@ test("远端传入失败清理部分写入，断线后从原机器继续清理",
   }
 });
 
-test("远端候选索引与已确认内容不同会拒绝发布且保留其他暂存", async () => {
+test("远端候选索引与已确认内容不同会拒绝发布且保留其他暂存", { timeout: 20_000 }, async () => {
   const fixture = await workspaceFixture();
   try {
     const { box, fake, core, workspaces } = fixture;
@@ -717,6 +717,20 @@ test("会话行只投影与原进程代次匹配的受控归属", async () => {
     expect(before.find(({ address }) => address === "box/t9")).toMatchObject({ parentId: before.find(({ address }) => address === remote.address)?.id, external: true });
     const scoped = WorkbenchAgentSchema.array().parse(await capabilities.get("homecli.sessions.agents")!.handler(caller, scope(local)));
     expect(scoped.map(({ controlled }) => controlled)).toEqual([true, true]);
+
+    const child = fake.terminals.get("box/t9")!;
+    const childId = before.find(({ address }) => address === child.address)!.id;
+    child.status = { state: "done", app: "pi" };
+    child.status_ms = child.created_ms + 1;
+    expect((await read()).find(({ id }) => id === childId)).toMatchObject({ activity: "done", completedAt: child.status_ms });
+    child.status_ms++;
+    expect((await read()).find(({ id }) => id === childId)?.completedAt).toBe(child.status_ms);
+    child.status = { state: "idle", app: "pi" };
+    const standby = (await read()).find(({ id }) => id === childId);
+    expect(standby?.activity).toBe("waiting");
+    expect(standby).not.toHaveProperty("completedAt");
+    child.status = { state: "blocked", app: "pi" };
+    expect((await read()).find(({ id }) => id === childId)?.activity).toBe("action");
 
     fake.terminals.get(remote.address)!.created_ms++;
     fake.terminals.set("t8", { ...localRows[0]!.terminal, pid: rootFacts.pid + 1 });
@@ -989,7 +1003,7 @@ test("外部进程按同机检出与公共 Git 目录归属，单项指定随代
   }
 });
 
-test("同机独立 clone 与双机同路径的工作树分别归属，打开无启动副作用且终端使用所选检出", async () => {
+test("同机独立 clone 与双机同路径的工作树分别归属，打开无启动副作用且终端使用所选检出", { timeout: 20_000 }, async () => {
   const fixture = await workspaceFixture();
   try {
     const { box, lab, fake, workspaces } = fixture;

@@ -1,11 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fixtureHcTemplates, startHcMachineCore } from "./hc-machine-core.js";
 
 const shared = "/srv/app";
+const shell = process.platform === "win32" ? "sh.exe" : "/bin/sh";
+const transferRoot = "/srv/temp";
 const hostIds = ["host-box", "host-lab"] as const;
 
 function execResult(code: number | null, stdout: string, stderr = "") {
@@ -81,21 +83,20 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
           const result = root === path.join(machine, "app") ? projectRoot : back(root.split(path.sep).join("/"));
           return lstatSync(root).isDirectory() ? execResult(0, `${result}\n`) : execResult(1, "", "not a directory");
         }
-        if (argv[0] === "/bin/sh" && script.includes("huhu-terminal.XXXXXXXXXX")) {
-          return execResult(0, mkdtempSync(path.join(temp(id), "huhu-terminal-")));
-        }
-        if (argv[0] === "/bin/sh" && (script.includes("TMPDIR") || argv.slice(4).some((arg) => arg.startsWith(temp(id) + path.sep)))) {
-          const result = spawnSync(argv[0], argv.slice(1), {
+        if (argv[0] === "/bin/sh" && script.includes("TMPDIR")) return execResult(0, transferRoot + "\n");
+        if (argv[0] === "/bin/sh" && argv[4]?.startsWith(transferRoot + "/")) {
+          // The target reports POSIX paths. Execute the original script in the fixture's sandbox.
+          const args = argv.slice(1).map((arg) => (arg.startsWith(transferRoot + "/") ? translate(arg).split(path.sep).join("/") : arg));
+          const result = spawnSync(shell, args, {
             cwd,
             encoding: "utf8",
-            env: { ...process.env, TMPDIR: temp(id) },
             ...(typeof params.input === "string" && { input: Buffer.from(params.input, "base64") }),
           });
           return execResult(result.status, result.stdout, result.stderr);
         }
         if (script.includes("command -v")) return execResult(0, id === "host-box" ? "/opt/box/codex\n\n\n" : "\n/opt/lab/claude\n\n");
         if (argv[0] === "/bin/sh" && script.startsWith("total=0\nfor file do")) {
-          const result = spawnSync(argv[0], argv.slice(1), { cwd, encoding: "utf8" });
+          const result = spawnSync(shell, argv.slice(1), { cwd, encoding: "utf8" });
           return execResult(result.status, result.stdout, result.stderr);
         }
         if (script.includes("wc -c")) return execResult(0, `${lstatSync(path.join(cwd, argv[4]!)).size}\n`);
@@ -117,6 +118,10 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
       makeDirectory: (id: string, relative: string) => mkdirSync(path.join(hostname(id), relative), { recursive: true }),
       runGit,
       temp,
+      readTransfer(id: string, file: string) {
+        if (!file.startsWith(transferRoot + "/")) throw new Error("unexpected transfer path");
+        return readFileSync(path.join(temp(id), file.slice(transferRoot.length)));
+      },
       close: async () => {
         try {
           await fake.close();

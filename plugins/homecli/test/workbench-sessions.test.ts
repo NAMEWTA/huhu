@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { deepestCheckout } from "../src/engine/external-session-ownership.js";
-import { agentBranches, sessionGroups, type AgentBranch, type WorkbenchAgent } from "../src/shared/workbench-agents.js";
+import { agentActivity, agentBranches, displayAgent, sessionGroups, type AgentBranch, type WorkbenchAgent } from "../src/shared/workbench-agents.js";
 
 test("按目标系统匹配完整路径，等深冲突与前缀邻居进入未归类", () => {
   const root = { spaceId: "project", root: "/work/app", repository: "/work/app/.git" };
@@ -31,6 +31,25 @@ const names = new Map([
   ["box-project", "同名项目"],
   ["lab-project", "同名项目"],
 ]);
+
+test("等待输入与未读完成共享优先级，已读只对应同机同进程的这一轮完成", () => {
+  const done = row("one", { activity: "done", completedAt: 41 });
+  const blocked = row("two", { activity: "action" });
+  const standby = row("three", { activity: "waiting" });
+  const offline = row("four", { activity: "done", completedAt: 41, offline: true });
+  const seen = new Map([[done.id, 41]]);
+  const options = { attention: true, grouping: "priority" as const, machine: "", query: "" };
+  const pending = sessionGroups([done, blocked, standby, offline], names, options);
+  expect(pending.map(({ title, count }) => [title, count])).toEqual([["需要处理", 2]]);
+  expect(ids(pending[0]!.branches).sort()).toEqual(["one", "two"]);
+  expect(agentActivity(offline)).toBe("unknown");
+  const read = [done, blocked, standby, offline].map((agent) => displayAgent(agent, seen));
+  expect(sessionGroups(read, names, { ...options, attention: false }).map(({ title }) => title)).toEqual(["需要处理", "待命", "空闲", "待核对"]);
+  expect(ids(sessionGroups(read, names, options)[0]!.branches)).toEqual(["two"]);
+  expect(displayAgent({ ...done, completedAt: 42 }, seen).activity).toBe("done");
+  expect(displayAgent({ ...done, id: "other-generation" }, seen).activity).toBe("done");
+  expect(displayAgent({ ...done, activity: "action" }, seen).activity).toBe("action");
+});
 
 test("父子按最高可见优先级计数一次，离线待核对，机器和 Space 区分同名项", () => {
   const parent = row("t1", { activity: "action" });

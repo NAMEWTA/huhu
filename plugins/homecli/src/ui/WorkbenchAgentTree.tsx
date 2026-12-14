@@ -1,10 +1,10 @@
 import { Button, IconButton } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
+import { host, useCapability } from "@huhu/workbench";
+import { ChevronDown, ChevronRight, CornerDownRight, ListFilter } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { agentById } from "../shared/catalog.js";
-import { agentActivity, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { activityLabels, agentActivity, agentBranches, needsAction, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 
 import { SessionMarker } from "./SessionMarker.js";
@@ -41,6 +41,43 @@ export function sessionOriginLabel(agent: WorkbenchAgent) {
   return null;
 }
 
+function pendingBranch(node: AgentBranch): AgentBranch[] {
+  const children = node.children.flatMap(pendingBranch);
+  if (!children.length && !needsAction(node.agent)) return [];
+  return [{ ...node, children, count: 1 + children.reduce((sum, child) => sum + child.count, 0) }];
+}
+
+export function AgentNavigation({ agents, spaces, selected, onOpen }: {
+  agents: WorkbenchAgent[];
+  spaces: (Space | DerivedSpace)[];
+  selected: string | null;
+  onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [pending, setPending] = useState(false);
+  const id = useId();
+  const roots = agentBranches(agents.filter((agent) => agent.provider !== "shell" && agent.activity !== "ended" && agent.address), false);
+  const branches = pending ? roots.flatMap(pendingBranch) : roots;
+  const count = branches.reduce((sum, node) => sum + node.count, 0);
+  return (
+    <section className="homecli-tools-section homecli-agents" aria-label="Agents" data-testid="homecli-agents">
+      <div className="homecli-tools-section-head">
+        <Button variant="ghost" icon={expanded ? ChevronDown : ChevronRight} aria-label="Agents" aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          Agents · {count}
+        </Button>
+        <IconButton icon={ListFilter} label={pending ? "显示全部 Agent" : "仅看需要处理的 Agent"} aria-pressed={pending} onClick={() => { setPending(!pending); setExpanded(true); }} />
+      </div>
+      <div id={id} hidden={!expanded}>
+        {expanded && (branches.length ? (
+          <ul className="homecli-tools-tree">
+            {branches.map((node) => <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} navigation />)}
+          </ul>
+        ) : <small role="status" className="homecli-tools-muted">{pending ? "没有待处理任务" : "暂无运行中的 Agent"}</small>)}
+      </div>
+    </section>
+  );
+}
+
 export function AgentRow({
   node,
   selected,
@@ -50,22 +87,34 @@ export function AgentRow({
   showScope = true,
   showProgram = false,
   nested = false,
+  navigation = false,
 }: {
   node: AgentBranch;
   selected: string | null;
   spaces: (Space | DerivedSpace)[];
-  onOpen(agent: WorkbenchAgent): void;
+  onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void;
   address?: boolean;
   showScope?: boolean;
   showProgram?: boolean;
   nested?: boolean;
+  navigation?: boolean;
 }) {
   const [expanded, setExpanded] = useState(true);
   const id = useId();
   const { agent, children } = node;
   const origin = sessionOriginLabel(agent);
+  const desktopOnly = navigation && !agent.sessionId && !host();
   const space = spaces.find(({ id }) => id === agent.spaceId);
   const program = showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
+  const details = [
+    navigation && activityLabels[agentActivity(agent)],
+    desktopOnly && "仅桌面可附着",
+    showScope && (agent.machine ?? "本机"),
+    showScope && (space?.name ?? "未归类"),
+    program,
+    agent.branch,
+    address && agent.address,
+  ].filter(Boolean).join(" · ");
   return (
     <li>
       <div className="homecli-tools-tree-row" data-activity={agentActivity(agent)}>
@@ -73,21 +122,22 @@ export function AgentRow({
           variant="ghost"
           layout="item"
           type="button"
-          data-testid="space-session"
+          data-testid={navigation ? "homecli-agent" : "space-session"}
+          disabled={desktopOnly}
           data-session-id={agent.sessionId ?? undefined}
           data-agent-id={agent.id}
           aria-current={selected && (selected === agent.id || selected === agent.sessionId) ? "true" : undefined}
-          onClick={() => onOpen(agent)}
+          onClick={(event) => onOpen(agent, event.currentTarget)}
           title={[agent.title, agent.address].filter(Boolean).join(" · ")}
         >
           {nested && <CornerDownRight className="homecli-session-branch" size={14} aria-hidden />}
           <AgentIcon id={agent.provider} name={agent.title} />
           <span className="homecli-tree-details">
             <strong>{agent.title}</strong>
-            {(showScope || address) && <small>{[...(showScope ? [agent.machine ?? "本机", space?.name ?? "未归类"] : []), program, agent.branch, address && agent.address].filter(Boolean).join(" · ")}</small>}
+            {details && <small>{details}</small>}
           </span>
           {origin && <small>{origin}</small>}
-          <SessionMarker activity={agentActivity(agent)} text={address} />
+          <SessionMarker activity={agentActivity(agent)} text={address} decorative={navigation} />
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </Button>
         {children.length > 0 ? (
@@ -98,7 +148,7 @@ export function AgentRow({
         <div id={id} className="homecli-branch" inert={!expanded}>
           <ul className="homecli-tools-tree homecli-tools-tree-children">
             {children.map((child) => (
-              <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} nested />
+              <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} navigation={navigation} nested />
             ))}
           </ul>
         </div>

@@ -33,7 +33,8 @@ import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFile
 import { WorkspaceDirectory } from "./WorkspaceDirectory.js";
 import { CheckoutLaunch, WorkspaceWorktrees, useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 import type { RegisteredSpace, WorktreeLocation } from "../engine/project-worktrees.js";
-import { useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
+import { AgentNavigation, useAgentTree, useLiveAgents, usePolling, type AgentSelection } from "./WorkbenchAgentTree.js";
+import { ActiveResult, useAgentResults } from "./AgentResults.js";
 import { onWorkbenchCommand } from "./workbench-command.js";
 import { WorkbenchAuxiliary, WorkbenchPalette, WorkbenchToolGroup, readPreset, storePreset, type WorkbenchCommand } from "./WorkbenchPalette.js";
 import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
@@ -43,13 +44,13 @@ import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspa
 import { TargetHistory } from "./TargetHistory.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import type { MachineStatus } from "../shared/machines.js";
-import { activityLabels, agentActivity, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
+import { activityLabels, agentActivity, needsAction, type DerivedSpace, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import { describeCloseResults, WorkspaceCloseDialog, type CloseSelection, type ClosePreview } from "./WorkspaceCloseDialog.js";
 import type { WorkspaceCloseResult } from "../engine/workspace-layout.js";
 import { leaves, SpaceLayoutSchema, movePane, replacePane, sessionPlacement, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceLaunchView, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
-import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
+import { AgentPreviewTerminal, LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { WorkbenchSpaces } from "./WorkbenchSpaces.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
@@ -214,6 +215,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const lastLiveBySpace = useRef(new Map<string, string>());
   const attachRequest = useRef<AbortController | undefined>(undefined);
   const liveCloseFocus = useRef<HTMLElement | null>(null);
+  const [peek, setPeek] = useState<{ id: string; coreId: string }>();
+  const peekTrigger = useRef<HTMLElement | null>(null);
+  const sessionFilter = useRef<HTMLButtonElement | null>(null);
   const savingSpace = useRef(false);
   const [isSavingSpace, setSavingSpace] = useState(false);
   const [remoteFocus, setRemoteFocus] = useState<{ id: string; request: string; retainNavigationFocus?: boolean }>();
@@ -281,10 +285,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const liveAgents = useLiveAgents(desktop && workspaceActive);
   const derivedSpaces = liveAgents.data?.spaces ?? [];
   const lastAgentRows = (desktop ? liveAgents.data?.agents : scopedAgents.data) ?? [];
-  const agentRows = desktop && liveAgents.isError ? lastAgentRows.map((agent) => ({ ...agent, offline: true })) : lastAgentRows;
+  const { agents: agentRows, acknowledge } = useAgentResults(
+    desktop && liveAgents.isError ? lastAgentRows.map((agent) => ({ ...agent, offline: true })) : !desktop && scopedAgents.isError ? [] : lastAgentRows,
+  );
   const allSpaces = [...availableSpaces, ...(remoteSpaces.data ?? [])];
   const hiddenSpaceIds = new Set(allSpaces.filter(({ hidden }) => hidden).map(({ id }) => id));
   const visibleAgents = agentRows.filter(({ spaceId }) => !spaceId || !hiddenSpaceIds.has(spaceId));
+  const peekAgent = peek && peek.coreId === liveAgents.data?.coreId ? visibleAgents.find((agent) => agent.id === peek.id && !agent.offline && agent.activity !== "ended") : undefined;
   const directoryMachines = new Map(derivedSpaces.map(({ id, machineId }) => [id, machineId ?? "local"]));
   const looseCounts = new Map<string, number>();
   for (const agent of visibleAgents) {
@@ -1086,6 +1093,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   useEffect(() => {
     if (!workspaceActive) {
       ++navigation.current;
+      setPeek(undefined);
       cancelClose();
       setHideAll(undefined);
       setMoveSource(null);
@@ -1328,6 +1336,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       });
   }
 
+  function visitAgent(agent: WorkbenchAgent, trigger: HTMLElement | null, fromTree = false, owner?: Space) {
+    const origin = spaceActionReturnTarget(trigger);
+    fromNavigation(() => {
+      const coreId = liveAgents.data?.coreId;
+      const detached = !agent.sessionId && liveTerminal?.agent.id !== agent.id;
+      if (desktop && coreId && !agent.offline && detached && (fromTree || agent.parentId || (agent.activity === "done" && sessionPage?.kind !== "inbox"))) {
+        peekTrigger.current = origin;
+        // Reading the last pending result can remove its own row from the active filter.
+        sessionFilter.current = trigger?.closest(".homecli-session-page")?.querySelector<HTMLButtonElement>(".homecli-session-controls > button") ?? null;
+        setPeek({ id: agent.id, coreId });
+        return;
+      }
+      chooseAgent(agent, owner, false, navigationDrawer === "open");
+    });
+  }
+
   function chooseAgent(agent: WorkbenchAgent, owner: Space | DerivedSpace | null = [...allSpaces, ...derivedSpaces].find(({ id }) => id === agent.spaceId) ?? toolSpace, fromSpace = false, retainNavigationFocus = false) {
     if (!owner) return;
     setSessionPage(undefined);
@@ -1338,14 +1362,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const request = createRequestId();
     lastLiveBySpace.current.set(owner.id, agent.id);
     liveCloseFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (retainNavigationFocus && !liveTerminal && owner.id === toolSpace?.id && agent.sessionId) {
+    if ((retainNavigationFocus || !fromSpace) && !liveTerminal && owner.id === toolSpace?.id && agent.sessionId) {
       const layout = remote ? targetView.data?.layout : view?.layout;
       const location = layout && locatePane(layout, agent.sessionId);
       if (location) {
-        if (remote) setRemoteFocus({ id: agent.sessionId, request, retainNavigationFocus: true });
+        if (remote) setRemoteFocus({ id: agent.sessionId, request, retainNavigationFocus });
         else {
           revealTab(location.tab);
           tabFocus(location.tab, location.leaf, agent.sessionId, location.leaf === currentLeaf?.id ? zoom : null);
+          if (!retainNavigationFocus) setLivePaneFocus({ leaf: location.leaf, request });
         }
         return;
       }
@@ -1396,10 +1421,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       clearLiveTerminal();
       return;
     }
+    if (!remote && sessionId && query.data && !query.isError && !liveTerminal.fromSpace && sessions.isFetching && !sessions.data) return;
+    if (!remote && sessionId && query.data && !query.isError && !liveTerminal.fromSpace && list.some((item) => item.id === sessionId && item.state === "running")) {
+      clearLiveTerminal();
+      setActive(sessionId);
+      if (!liveTerminal.retainNavigationFocus) setLivePaneFocus({ leaf: `preview:${sessionId}`, request: liveTerminal.request });
+      return;
+    }
     const selection = { ...liveTerminal, resolvingLayout: false };
     setLiveTerminal(selection);
     attach(selection);
-  }, [liveTerminal, toolSpace?.id, remote, targetView.data, targetView.isError, workspace.data, workspace.isError]);
+  }, [liveTerminal, toolSpace?.id, remote, targetView.data, targetView.isError, workspace.data, workspace.isError, sessions.data, sessions.isFetching]);
 
   async function reconnectMachine(target: MachineStatus) {
     const state = await engine.call<MachineStatus>("homecli.machines.connect", { id: target.id, name: target.name }, { write: true });
@@ -1466,7 +1498,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       const prefix = machine ? `${machine.name}/` : "";
       const exact = address.includes("/") ? address : prefix + address;
       const agent = agentRows.find((entry) => entry.address === exact && (entry.machineId ?? null) === (machine?.id ?? null) && !entry.offline && entry.activity !== "ended");
-      if (agent) chooseAgent(agent);
+      if (agent) visitAgent(agent, document.activeElement instanceof HTMLElement ? document.activeElement : null, true);
       else setError("所选机器上找不到该终端地址。");
       return;
     }
@@ -1516,7 +1548,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
 
   const assignableSpaces = assigning ? (assigning.agent.machineId ? (remoteSpaces.data ?? []).filter(({ machineId }) => machineId === assigning.agent.machineId) : availableSpaces).filter((item) => !item.hidden && spaceCanLaunch(item)) : [];
   const selectedAgents = agentRows.filter((agent) => (desktop ? agent.spaceId === (liveTerminal?.owner.id ?? toolSpace?.id) : true));
-  const needsAttention = selectedAgents.filter((agent) => agentActivity(agent) === "action").length;
+  const needsAttention = selectedAgents.filter(needsAction).length;
   const localWritable = vault.data?.readOnly !== true && (view?.writable ?? desktop);
 
   const quickActions: WorkbenchCommand[] = [
@@ -1604,7 +1636,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           },
         );
       }),
-    session: (item, agent) => fromNavigation(() => chooseAgent(agent, item, false, navigationDrawer === "open")),
+    session: (item, agent) => visitAgent(agent, document.activeElement instanceof HTMLElement ? document.activeElement : null, false, item),
   };
   function openCheckout(location: WorktreeLocation, item: Space | null = toolSpace, members?: readonly WorkbenchAgent[]) {
     if (!item || item.id !== location.spaceId || item.revision !== location.spaceRevision) return;
@@ -1929,6 +1961,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         </Button>
       </div>
       <div className="homecli-tools-sidebar-scroll">
+        {(narrow || !sidebarHidden) && (
+          <AgentNavigation
+            agents={visibleAgents}
+            spaces={[...allSpaces, ...derivedSpaces]}
+            selected={peek?.id ?? liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null}
+            onOpen={(agent, trigger) => visitAgent(agent, trigger, true)}
+          />
+        )}
         <WorkbenchSpaces
           local={availableSpaces}
           target={remoteSpaces.data ?? []}
@@ -2073,8 +2113,25 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
       )
     ) : null;
+  const viewedAgent = liveTerminal ? attachedAgent : paneAgent;
+  const viewedSession = liveTerminal ? liveTerminal.sessionId : paneContext?.sessionId;
+  const reading = workspaceActive && !sessionPage && !navigationDrawer && !peek && !graphShown && !(overlay && toolsOpen) && !palette && !menu && !liveOffline && !liveInvalid && !liveEnded;
   return (
     <div className="homecli-workbench-root">
+      <DialogPresence>
+        {(presentation) => peek && workspaceActive && (
+          <Dialog {...presentation} title="预览终端" testId="homecli-agent-preview" wide
+            description={peekAgent ? [peekAgent.machine ?? "本机", [...allSpaces, ...derivedSpaces].find(({ id }) => id === peekAgent.spaceId)?.name, peekAgent.address].filter(Boolean).join(" · ") : "原会话不可用"}
+            returnFocusRef={peekTrigger}
+            resolveReturnFocus={() => sessionFilter.current ?? navigationButton.current ?? desktopNavigation.current?.querySelector<HTMLElement>('button[aria-label="Agents"]') ?? null}
+            onClose={() => setPeek(undefined)}
+            actions={<Button onClick={() => setPeek(undefined)}>关闭预览</Button>}>
+            {peekAgent
+              ? <AgentPreviewTerminal key={peek.id} agent={peekAgent} coreId={peek.coreId} acknowledge={acknowledge} onClose={() => setPeek(undefined)} />
+              : <p role="alert">原终端已离线、结束或失效，请重新核对会话。</p>}
+          </Dialog>
+        )}
+      </DialogPresence>
       <HcMachinesDialog
         desktop={desktop}
         showTrigger={false}
@@ -2098,7 +2155,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               const previous = [...(mobileNavigation.current?.querySelectorAll<HTMLButtonElement>("[data-space-id]") ?? [])].find((button) => button.dataset.spaceId === browserReturnSpace.current);
               return (
                 previous ??
-                mobileNavigation.current?.querySelector<HTMLElement>("[aria-current='true'], [aria-current='page']") ??
+                [...(mobileNavigation.current?.querySelectorAll<HTMLElement>("[aria-current='true'], [aria-current='page']") ?? [])].find((item) => !item.closest("[hidden], [inert]")) ??
                 mobileNavigation.current?.querySelector<HTMLElement>("[data-testid='homecli-space-item'][aria-pressed='true']") ??
                 null
               );
@@ -2156,7 +2213,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           </div>
         )}
         {tabTools.dialog}
-        <SessionBrowser page={sessionPage} focusHeading={!narrow} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={chooseAgent} footer={footer} />
+        <SessionBrowser page={sessionPage} focusHeading={!narrow} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={visitAgent} footer={footer} />
+        <ActiveResult.Provider value={reading && viewedAgent && viewedSession ? { agent: viewedAgent, sessionId: viewedSession, acknowledge } : null}>
         <section className="homecli-main" aria-label={liveTerminal?.owner.name ?? toolSpace?.name} hidden={!!sessionPage}>
           {currentSavedSpace && (
             <div className="homecli-space-frame">
@@ -2693,6 +2751,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
             ) : null}
           </div>
         </section>
+        </ActiveResult.Provider>
         <DialogPresence>
           {(presentation) =>
             assigning && (
