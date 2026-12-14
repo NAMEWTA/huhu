@@ -601,7 +601,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const taskInput = { id: first.id, expectedVersion: first.version, target: "task", fields: { title: "Converted Task", body: taskBody } };
     const [a, b] = await Promise.all([f.invoke("inbox.convert", taskInput, randomUUID()), f.invoke("inbox.convert", taskInput, randomUUID())]);
     const replies = [a, b];
-    expect(replies.filter((reply) => reply?.ok)).toHaveLength(2);
+    expect(replies.map((reply) => (reply?.ok ? "ok" : reply?.error.code))).toEqual(["ok", "ok"]);
     const converted = replies.find((reply) => reply?.ok);
     if (!converted?.ok) throw new Error("Fixture could not convert to a task");
     const target = z.object({ result: z.object({ id: z.string(), kind: z.literal("task") }) }).parse(converted.data).result;
