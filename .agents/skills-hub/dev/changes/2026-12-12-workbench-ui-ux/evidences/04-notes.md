@@ -17,3 +17,5 @@
 ## Windows · 工作台与 Wiki 首批集成
 
 e4fd51990，原件 2026-12-13-program-system-alignment/integration/windows-1214/merge-ui/。冲突在 KnowledgeAgent、KnowledgeSearch、crossfade-views.test.tsx。保留集合和词法路由、提取后的结果组件、查询次数和索引状态断言。crossfade 10/10，detail 14/14。notes 首轮查出移动对话框 busy 未定义和夹具宿主类型，修正后 r1-notes 通过。workbench、mail 类型通过，tasks 首轮发现日历 tabIndex 类型缺失，修正后 r1-tasks 通过。首轮 build 因账本备份 JSX 括号失败，修正后 build-r1 通过。r1-ledger 发现双击声明遗漏，仅补类型后 r2-ledger 通过。各命令的 tree 记录实际暂存树，完整复验待最终候选。真实入口和独立复核发现待验。
+
+2026-12-14。主线 27415998a 加本轮修改，原件 tasks/04-notes/win-page 16/16，含末页改类型回第一页、来源超过五百条读到最后一台机器。来源读取失败可重试。 真实交互与整仓验收待执行。

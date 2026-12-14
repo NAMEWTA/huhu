@@ -29,3 +29,5 @@ win-domain-r1 CLI 通过，MCP 两次并发调用均报 INTERNAL。临时诊断 
 按顾问建议分开测试。win-mcp-native 和 -2 在源、目标可打开后仍记录原生改名错误 5。win-create-ab 首次替换两组各 14 次未失败。win-create-sync 异步延迟替换中，硬链接创建组 36 次有 1 次 EPERM。win-link-rename 三组各 48 次均未失败。win-mcp-paired 引擎对照中硬链接组成功 4/5，独占改名组 5/5。未能把偶发失败归因于某个外部进程。保留对照原件和诊断补丁，移除实验实现及日志探针。
 
 be9de2e60 在 Windows 新建时优先复用 renameNoReplace，保留替换时的版本核对及退避。win-move-domain-1 至 -3 各 2/2，win-move-service 15/15。win-move 48/49 暴露大小写改名后以旧拼法写入会还原文件名，realpath.txt 对照普通解析及 Windows 原生返回值。用磁盘实际拼法复核和替换后 win-move-case 49/49、win-case-domain 2/2、win-case-service 15/15。Wiki f5d5b6ce4 同步对应三文件。待整合版复查和 E2E。
+
+2026-12-14。主线 27415998a 加本轮修改，原件 tasks/06-inbox/win-partial 17/17，prepared 和 needs_attention 重开仍按原操作核对，完成回滚后才允许重新创建。 真实交互与整仓验收待执行。

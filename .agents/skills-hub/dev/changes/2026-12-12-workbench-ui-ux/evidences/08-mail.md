@@ -7,3 +7,5 @@
 ## Windows 单文件初验
 
 原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/08-mail/。win-conversations-engine 1/1、win-outbox-engine 20/20、win-motion-adoption 5/5、win-composer-attachments 1/1、win-pane-save 8/8。win-messages-engine 4/5，两个邮箱共用 UID 后重开用例 5,031 ms 超过默认 5 秒，保留所有断言，给该用例 20 秒后 win-messages-engine-r1 5/5。win-tool-exposure 2/5，静态与运行时目录比清单多 mail.messages.markUnread。ee401f0ff 同步清单和工作台专用断言，win-tool-exposure-r1 5/5。CLI、HTTP MCP 各实测可授 48 项、始终关闭 10 项、重放 18 项。七个文件共 45 项，待整合与 E2E。
+
+2026-12-14。主线 27415998a 加本轮修改，原件 tasks/08-mail/win-contact 6/6，联系人筛选、页窗和选中项在重挂后保持一致。 真实交互与整仓验收待执行。

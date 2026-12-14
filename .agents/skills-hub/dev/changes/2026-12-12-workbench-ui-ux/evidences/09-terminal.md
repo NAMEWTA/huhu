@@ -15,3 +15,9 @@
 ## Windows 定向测试
 
 在 9cd086e36 上分文件运行，history 18、history-catalog 14、workbench-motion 53、workspace-canvas 13 通过。tool-exposure 选 3 项，首轮 1 过 2 败。测试临时目录原在主仓库下，两个普通目录解析到同一 Git 根。将 TEMP、TMP 改为独立的 D:\huhu-win-1214-1bcfae9，保持原产品代码和断言，桌面、CLI 和 HTTP MCP 三项全过。target-workspaces 两项首轮均因模拟远端 Git 输出含 Windows 盘符失败。302bf77c635ac050c75e6536e0d4b46298bf0a6f 修正夹具路径映射，定向再跑 2/2。合计 103 项通过。原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/09-terminal/u09-win-*，逐轮保存 argv、head、changes、run.log 与 exit。其余 33 个未选用例和真实入口尚未验证。
+
+## 终端与提交图谱复核 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report12.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。380e45f84 修正跨项目检出选择、历史恢复、SSH 每终端视图、断开前核对会话范围和提交图谱重开定位。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
