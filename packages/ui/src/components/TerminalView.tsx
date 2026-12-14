@@ -15,8 +15,8 @@ export type TerminalInput = ((text: string, enter: boolean) => "sent" | "unavail
 export type TerminalConnectionState = "connecting" | "open" | "ended" | "lost";
 export type TerminalControl = { id: string; canInput: boolean };
 export type PrepareTerminalHandoff = (id: string, members?: number) => Promise<boolean>;
-type DisplayOptions = Pick<ITerminalOptions, "cursorBlink" | "cursorStyle" | "lineHeight" | "scrollback" | "wordSeparator" | "scrollOnUserInput" | "rightClickSelectsWord" | "fontFamily" | "fontSize" | "fontWeight" | "letterSpacing">;
-const defaultDisplayOptions = { cursorBlink: true, cursorStyle: "block", lineHeight: 1, scrollback: 5000, scrollOnUserInput: true } satisfies DisplayOptions;
+type DisplayOptions = Pick<ITerminalOptions, "cursorBlink" | "cursorStyle" | "lineHeight" | "scrollback" | "wordSeparator" | "scrollOnUserInput" | "rightClickSelectsWord" | "fontFamily" | "fontSize" | "fontWeight" | "letterSpacing" | "reflowCursorLine">;
+const defaultDisplayOptions = { cursorBlink: true, cursorStyle: "block", lineHeight: 1, scrollback: 5000, scrollOnUserInput: true, reflowCursorLine: false } satisfies DisplayOptions;
 
 export interface TerminalViewProps {
   /** 工作台所在的 Engine 基址；桌面附带回环令牌，浏览器自动携带同源 cookie。 */

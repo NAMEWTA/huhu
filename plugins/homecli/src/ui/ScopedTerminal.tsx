@@ -32,7 +32,7 @@ export function ScopedTerminal({ workspace, mobileControls = true, onConnectionS
 function ControlledScopedTerminal({ workspace, mobileControls, onTerminalControl, onTerminalInput, ...props }: TerminalViewProps & { workspace: TerminalWorkspace; mobileControls: boolean }) {
   const engine = useEngine();
   const preferences = useTerminalPreferences();
-  const display = useMemo(() => terminalDisplay(preferences), [preferences]);
+  const display = useMemo(() => ({ ...terminalDisplay(preferences), ...props.displayOptions }), [preferences, props.displayOptions]);
   const input = useRef<TerminalInput | undefined>(undefined);
   const [mobileInput, setMobileInput] = useState<TerminalInput>();
   const originalInput = useRef(onTerminalInput);
