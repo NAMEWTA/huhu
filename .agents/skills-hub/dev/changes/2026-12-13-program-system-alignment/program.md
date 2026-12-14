@@ -1,5 +1,11 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第三十四轮 · 2026-12-15**　产品版 c92d7edb8c980467d97a629773cdf7a74c384b8c。父分支 main 自 f6386bca6280a925ce92b61b24b890554b277136 起，用交回的 alignment-ui 检出和 alignment/validation-recheck 逐项合入上轮三项 C，按以下顺序，每项 P 为上项 M。核对暂存树、双亲和父分支快进，原件在 integration/windows-1214。仅测试和资料有后续差异，待整合验收。
+
+- win-merge-unit-ui，M fa950e517578137490bbc632364d419add75e328，树 c4b4574ccedd4fb309dba118bb2444775c3df37f，终端 79 过、10 跳。CLI 与 HTTP MCP 重开核对同一工作树。
+- win-merge-unit-legacy，M 733dfbbe021c5257699bce2922195be93643d694，树 63c7bb5f4e15c625703cabe36502faf456044791，数据库 13 过。Windows 模拟目录 W_OK 拒绝，文件只读、崩溃日志与临时库读权限实测。
+- win-merge-unit-wiki，M fe77a59bb2dbc3deee94137417aefac5ddd7df13，树 eb4b51d21f7b84ae08bb215618bf0402baa47ebf。索引与笔记 76 过、2 跳。入口首轮 11 过、2 项旧拒绝码不符，目录策略 2 项在后台发布前即结束轮询。内核对不可验证链接和未登记副本统一 NOT_FOUND，保留拒绝，不向外透露目标，服务层仍核 PERMISSION_DENIED。沿用 durableWait 给 Windows 的异步投影留出提交时间。r2 两端拒绝及两条目录策略共 4 过。合并验证使用 60 秒默认用例、30 秒默认清理上限，单独声明的产品门槛另计。
+
 **Windows 第三十三轮 · 2026-12-15**　回收 t1f7、t1f8、t1f9，待逐支整合 C 5ffd09a96c4ee7dfbc6f38e09c6e9ae05cc00d28、ac3f411f1c19cd451b3860765c890ed301c46887、de847c2ad90df809974ddda13df82ce99b9b621a。t1f7 报告指出知识可见性守卫先于笔记入口执行，待核对链接拒绝码。主树产品 c92d7edb8c980467d97a629773cdf7a74c384b8c，后续 a329d6e75c38d131f05e733454a7249ee67e3a62 为上游夹具与重放清单。
 
 - win-f2-repair 的 git 先通过两端各 23 个操作及另两条对象校验。禁用插件超 5 秒，git-disabled 改框架上限 60 秒后 6.03 秒通过。Git for Windows 拒绝 os.devNull，沿用仓库 /dev/null。MCP 6、插件中心 8、任务状态 17 条通过，Web 两文件 33 过、3 跳。邮件原矩阵记录 IMAP 命令数 24→28，mail-matrix 原样 5/5，每端检查 48 个操作，IMAP 各 1 次 STORE，未复现首次差异，不以复跑归因。
