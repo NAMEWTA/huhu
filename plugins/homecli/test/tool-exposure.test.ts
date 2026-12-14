@@ -944,6 +944,10 @@ test.each(entries)("%s worktree 创建与打开只作用于授权仓库和真实
   const outside = path.join(fixture, "outside");
   for (const directory of [repository, destination, linked, outside]) mkdirSync(directory, { recursive: true });
   const git = (...args: string[]) => execFileSync("git", ["-C", repository, ...args], { encoding: "utf8" }).trim();
+  const destinationWorktrees = () =>
+    git("worktree", "list", "--porcelain", "-z")
+      .split("\0")
+      .filter((field) => field.startsWith("worktree ") && path.normalize(field.slice("worktree ".length)) === path.normalize(destination));
   git("init", "--quiet");
   writeFileSync(path.join(repository, "fixture.txt"), "base");
   git("add", "fixture.txt");
@@ -966,11 +970,7 @@ test.each(entries)("%s worktree 创建与打开只作用于授权仓库和真实
     keyFor("homecli.workspaces.local.worktree.create"),
   );
   expect(created).toMatchObject({ ...selection, worktree: { root: destination, branch: create.branch } });
-  expect(
-    git("worktree", "list", "--porcelain")
-      .split("\n")
-      .filter((line) => line === `worktree ${destination}`),
-  ).toHaveLength(1);
+  expect(destinationWorktrees()).toHaveLength(1);
   expect(readdirSync(outside)).toEqual([]);
   const open = { ...selection, root: linked };
   const bound = await withTool(
@@ -988,9 +988,5 @@ test.each(entries)("%s worktree 创建与打开只作用于授权仓库和真实
   expect(unwrap(await manage<Space[]>("homecli.workspaces.local.list")).map(({ id }) => id)).toContain(space.id);
   expect(unwrap(await manage<Space[]>("homecli.workspaces.local.list")).every(({ root }) => root !== linked && root !== destination)).toBe(true);
   await reopen();
-  expect(
-    git("worktree", "list", "--porcelain")
-      .split("\n")
-      .filter((line) => line === `worktree ${destination}`),
-  ).toHaveLength(1);
+  expect(destinationWorktrees()).toHaveLength(1);
 });
