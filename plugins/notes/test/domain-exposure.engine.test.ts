@@ -720,6 +720,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
   test("guarded object paths and stale external versions remain untouched", { timeout: 45_000 }, async () => {
     const f = await fixture(entry);
     f.put("Automations/Original.txt", Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+    f.put("Copy.txt", "---\nhuhu:\n  kind: memory\n  id: mem-shadow1\n---\nrestricted");
     f.put("public.md", "# Fixture");
     f.put("Archive guess.md", "# Fixture");
     symlinkSync(path.join(f.root, "Automations"), path.join(f.root, "alias"), process.platform === "win32" ? "junction" : "dir");
@@ -728,6 +729,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     symlinkSync(path.join(f.root, "Automations"), path.join(f.root, "Normal Folder", "managed"), process.platform === "win32" ? "junction" : "dir");
     const cases = [
       { id: "notes.convertEncoding", input: { path: "alias/Original.txt", encoding: "windows-1252", expectedVersion: f.version("Automations/Original.txt") }, code: "PERMISSION_DENIED" },
+      { id: "notes.convertEncoding", input: { path: "Copy.txt", encoding: "windows-1252", expectedVersion: f.version("Copy.txt") }, code: "NOT_FOUND" },
       { id: "notes.templates.import", input: { path: "public.md", expectedVersion: f.version("public.md") }, code: "PERMISSION_DENIED" },
       { id: "notes.attach", input: { notePath: "public.md", dir: "alias", name: "x.png", dataBase64: "YQ==", expectedVersion: f.version("public.md") }, code: "INVALID_INPUT" },
       { id: "folders.create", input: { path: "alias/New Folder" }, code: "PERMISSION_DENIED" },

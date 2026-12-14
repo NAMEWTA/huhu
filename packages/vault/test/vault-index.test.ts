@@ -83,16 +83,22 @@ describe("VaultIndex.refreshPaths", () => {
     if (fault === "stat") vi.mocked(lstatSync).mockImplementationOnce(fail);
     if (fault === "directory") vi.mocked(readdirSync).mockImplementationOnce(fail);
     if (fault === "short") vi.mocked(readSync).mockReturnValueOnce(0);
+    let readDuringReplace: string | undefined;
     if (fault === "replace") {
       const { readSync: diskRead } = await vi.importActual<typeof import("node:fs")>("node:fs");
       vi.mocked(readSync).mockImplementationOnce((...args) => {
         writeFileSync(file + ".next", "changed");
+        // Windows 不允许直接覆盖打开的文件。保留旧句柄，让路径指向新文件。
+        if (process.platform === "win32") renameSync(file, file + ".previous");
         renameSync(file + ".next", file);
-        return diskRead(...args);
+        const count = diskRead(...args);
+        readDuringReplace = Buffer.from(args[1].buffer, args[1].byteOffset, count).toString("utf8");
+        return count;
       });
     }
 
     expect(ix.refreshPaths([rel])).toEqual(new Set([rel]));
+    if (fault === "replace") expect(readDuringReplace).toBe("newword");
     expect(ix.searchIncomplete).toBe(true);
     expect(ix.query("oldword").hits).toEqual([]);
     expect(ix.query("newword").hits).toEqual([]);

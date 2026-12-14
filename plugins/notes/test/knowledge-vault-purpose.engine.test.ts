@@ -26,7 +26,7 @@ test("directory purposes share CAS, inherit for newly observed files and revoke 
   fixture.put(exception, "unique directory exception");
   fixture.put("Project/denied.md", "unique directory denied");
   fixture.put("Project-old/peer.md", "prefix sibling");
-  symlinkSync(fixture.files.abs("Project-old"), fixture.files.abs("Project/alias"), "dir");
+  symlinkSync(fixture.files.abs("Project-old"), fixture.files.abs("Project/alias"), process.platform === "win32" ? "junction" : "dir");
   let engine: Awaited<ReturnType<typeof boot>> | undefined;
   try {
     seedPluginPreferences(fixture.root, { mcp: true });
