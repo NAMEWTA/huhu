@@ -13,6 +13,7 @@ const exclude = Object.keys(JSON.parse(readFileSync(new URL("./test/vendor-not-a
 
 export default defineConfig({
   test: {
+    maxWorkers: 3,
     projects: [
       {
         // 与应用构建相同的 Lingui 宏管线（评论 store / ThreadCard 等）。

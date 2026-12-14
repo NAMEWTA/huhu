@@ -197,14 +197,15 @@ describe('inspectGitRepository', () => {
     const root = await makeTemporaryDirectory();
     mkdirSync(join(root, '.git'));
 
-    const previousHome = process.env.HOME;
-    process.env.HOME = root;
+    const homeKey = process.platform === 'win32' ? 'USERPROFILE' : 'HOME';
+    const previousHome = process.env[homeKey];
+    process.env[homeKey] = root;
     try {
       expect(inspectGitRepository(root).kind).toBe('repository');
       expect(discoverGitRepository(root)).toEqual({ kind: 'absent' });
     } finally {
-      if (previousHome === undefined) delete process.env.HOME;
-      else process.env.HOME = previousHome;
+      if (previousHome === undefined) delete process.env[homeKey];
+      else process.env[homeKey] = previousHome;
     }
   });
 

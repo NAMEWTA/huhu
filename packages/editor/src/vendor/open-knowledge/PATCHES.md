@@ -674,3 +674,11 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## UX12 紧凑编辑器的代理插入高亮
 
 - `app/src/editor/TiptapEditor.tsx`：只为活动文档注册代理插入范围高亮插件及其监听器。紧凑表单无活动文档，挂载和卸载时省去一次 ProseMirror 插件视图重配。活动笔记沿用原插入高亮和滚动行为。
+
+## Windows 主目录边界测试
+
+- `core/src/git-repository.test.ts` 在 Windows 上用 USERPROFILE 让 Node 的 homedir() 指向测试临时目录，其他平台仍用 HOME。保留显式识别、自动发现边界断言并恢复原环境。
+
+## Windows PowerShell 解析器回读
+
+- `core/src/handoff/terminal-launch.test.ts` 在 Windows 用非分离的 PowerShell 子进程读取解析器输出，保留 Bash 的分离启动和真实解析断言。

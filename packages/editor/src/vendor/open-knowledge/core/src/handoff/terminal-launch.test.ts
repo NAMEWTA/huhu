@@ -709,6 +709,8 @@ function parseWithRealPowerShell(lines: readonly string[]): PowerShellParse[] | 
       ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', scriptPath],
       {
         ...REAL_BASH_PROBE_SPAWN_OPTIONS,
+        // Detaching pwsh on Windows loses the redirected parser output.
+        ...(process.platform === 'win32' ? { detached: false } : {}),
         windowsHide: true,
         env: {
           ...process.env,

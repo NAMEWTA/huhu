@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "d9e0a117b1080e19bbd19c9961d831ad9cc5a0493253df1861defce95b4d6d51",
+      "sha256": "746a885160b8999e1b12481ba60b8048ef5738f00f541a85b65d394254912491",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -20,7 +20,7 @@
       "target": "UPSTREAM.md",
       "upstream": null,
       "blob": null,
-      "sha256": "f80fa04b71381e6348ae115d5a9e0315053dbc35a5312beb03bfda4decae7d28",
+      "sha256": "d9408ee6385547abd1e75503ed74d395de60d8a9490f61a2bfb0698449969ff8",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -8770,8 +8770,9 @@
       "target": "core/src/git-repository.test.ts",
       "upstream": "packages/core/src/git-repository.test.ts",
       "blob": "65c2f7c929b82b30247bcce626b587b983539d6a",
-      "sha256": "dbf32f3077543c93658b66c5cc67e08b23a5f722277a3a0b2ce92ff8d8723731",
-      "method": "copy"
+      "sha256": "c2f2f4f0a7c485fba9b872170900648939abf157d7b6b675ca3ba3f07c57df15",
+      "method": "patch",
+      "description": "PATCHES.md:680 - `core/src/git-repository.test.ts` 在 Windows 上用 USERPROFILE 让 Node 的 homedir() 指向测试临时目录，其他平台仍用 HOME。保留显式识别、自动发现边界断言并恢复原环境。"
     },
     {
       "target": "core/src/git-repository.ts",
@@ -8882,8 +8883,9 @@
       "target": "core/src/handoff/terminal-launch.test.ts",
       "upstream": "packages/core/src/handoff/terminal-launch.test.ts",
       "blob": "09839a331e10ad23453ff4f349f59d51d0c558bd",
-      "sha256": "ba4a19d5b3c34ff31a4377453e879fdd4843b03af15d31093e58a47452a0650c",
-      "method": "copy"
+      "sha256": "980e3d635963f2b3b44a75446f32ab73be648fa1a36e44ab280e6aa02dd64d79",
+      "method": "patch",
+      "description": "PATCHES.md:684 - `core/src/handoff/terminal-launch.test.ts` 在 Windows 用非分离的 PowerShell 子进程读取解析器输出，保留 Bash 的分离启动和真实解析断言。"
     },
     {
       "target": "core/src/handoff/terminal-launch.ts",
