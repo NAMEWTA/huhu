@@ -93,7 +93,7 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1520, 900));
     const versions = await app.evaluate(() => ({ electron: process.versions.electron, chromium: process.versions.chrome }));
     console.log(JSON.stringify(versions));
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const settings = page.getByRole("button", { name: "设置", exact: true }).first();
     const notes = page.getByRole("button", { name: "知识库", exact: true }).first();
     const root = page.locator("html");

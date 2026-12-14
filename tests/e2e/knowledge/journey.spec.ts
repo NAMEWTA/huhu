@@ -363,12 +363,13 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     await page.getByTestId("archive-browser-back").click();
     await expect(browser).toHaveAttribute("data-detail", "closed");
     await expect(page.getByTestId("archive-row").filter({ hasText: "张三" })).toBeFocused();
-    await page.getByLabel("搜索档案").fill("李");
+    const search = browser.getByRole("textbox", { name: "搜索档案", exact: true });
+    await search.fill("李");
     await expect(page.getByTestId("archive-row")).toHaveCount(1);
     await page.getByTestId("archive-row").filter({ hasText: "李四" }).click();
     await expect(browser).toHaveAttribute("data-detail", "open");
     await page.getByTestId("archive-browser-back").click();
-    await expect(page.getByLabel("搜索档案")).toHaveValue("李");
+    await expect(search).toHaveValue("李");
     await expect(page.getByTestId("archive-row").filter({ hasText: "李四" })).toBeFocused();
     // Esc 同样返回
     await page.keyboard.press("Enter");
@@ -376,7 +377,7 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
     await page.keyboard.press("Escape");
     await expect(browser).toHaveAttribute("data-detail", "closed");
     await page.setViewportSize({ width: 1600, height: 900 });
-    await page.getByLabel("搜索档案").fill("");
+    await search.clear();
 
     // 字段排序：按钮、手柄方向键、鼠标拖动得到同一顺序；取消后顺序恢复
     const fieldNames = (dialog: ReturnType<Page["getByTestId"]>) => dialog.getByTestId("archive-field-row").locator('input[aria-label="字段名"]');

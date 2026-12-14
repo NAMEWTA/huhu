@@ -13,7 +13,7 @@ test("B01：标签页就地右键、键盘菜单、复制和定位", async () =>
     writeFileSync(path.join(vault, "编辑中.md"), "# 原文\n");
     mkdirSync(path.join(vault, "目录"));
     writeFileSync(path.join(vault, "目录/右边.md"), "# 右边\n");
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪");
+    await engineReady(page);
     const rail = page.locator('[data-region="rail"]');
     await rail.getByRole("button", { name: "知识库", exact: true }).click();
     await treeSettled(page);
@@ -189,7 +189,7 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await settings.press("Shift+F10");
     await page.getByRole("menuitem", { name: "全部关闭" }).click();
     await expect(tabs).toHaveCount(0);
-    await expect(page.getByText("没有打开的功能", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "没有打开的功能", exact: true })).toBeVisible();
   } finally {
     await first.close();
   }

@@ -667,6 +667,8 @@ test("B02 同一混合笔记的编辑、阅读与保存重开保留结构与内�
       await expect(editor.locator("pre code").filter({ hasText: "const answer" })).toContainText("const answer = 42;");
       await expect(editor.getByRole("link", { name: /example\.com\/path/ })).toHaveAttribute("href", "https://example.com/path");
       await expect(editor.locator("[data-wiki-link]")).toContainText("目标页");
+      // 懒加载图片尚无固有尺寸，先把包含它的段落滚入编辑器视口。
+      await editor.locator("p:has(img[alt='示例图像'])").scrollIntoViewIfNeeded();
       const image = editor.locator("img[alt='示例图像']");
       await expect(image).toBeVisible();
       await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(1);

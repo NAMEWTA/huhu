@@ -3,6 +3,7 @@ import { chromium, expect, test, type Browser, type ElectronApplication, type Lo
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
@@ -11,7 +12,16 @@ const captureBody = (page: Page) => activeCapture(page).locator(":scope > .inbox
 const captureRow = (page: Page, title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
 const openInbox = (page: Page) => page.getByRole("button", { name: "收件箱", exact: true }).first().click();
 const inboxTitle = (page: Page) => activeCapture(page).locator(":scope > h2.inbox-knowledge-inbox-detail-title");
-const resizeWindow = (app: ElectronApplication, width: number, height = 860) => app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size[0]!, size[1]!), [width, height]);
+const resizeWindow = (app: ElectronApplication, width: number, height = 860) =>
+  app.evaluate(
+    ({ BrowserWindow }, size) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      // 桌面窗口下限为 820，收件面板在内容宽度低于 820 时才推入详情。
+      if (size.width < 820) win.setMinimumSize(size.width, 600);
+      win.setContentSize(size.width, size.height);
+    },
+    { width, height },
+  );
 const editCapture = (page: Page) => page.getByRole("button", { name: "编辑收集条目" }).click();
 
 test("桌面与 Web 将捕获的 Markdown 直接写入笔记并保留关联", async () => {
@@ -497,7 +507,9 @@ for (const [layout, width] of [
       await engineReady(page);
       await call(page, "inbox.capture", { title: "已有一条", body: "正文" });
       await resizeWindow(app, width);
-      await openInbox(page);
+      if (layout === "窄屏") await openModuleFromDrawer(page, "收件箱");
+      else await openInbox(page);
+      await expect(inboxPane(page)).toHaveAttribute("data-layout", layout === "窄屏" ? "stack" : "split");
       const opener = page.getByRole("button", { name: "展开完整编辑" });
       const title = quickDialog(page).getByRole("textbox", { name: "标题" });
       const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });

@@ -20,7 +20,8 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
   const { page, vault, close } = await openApp();
   try {
     const file = path.join(vault, "属性.md");
-    writeFileSync(file, "---\ntitle: 标题甲\ncount: 0\nflag: false\nzip: 007\ntags:\n  - a\n  - b\n---\n\n# 正文\n\n段落一\n");
+    const extra = Array.from({ length: 16 }, (_, i) => `field${i}: 值${i}`).join("\n");
+    writeFileSync(file, `---\ntitle: 标题甲\ncount: 0\nflag: false\nzip: 007\ntags:\n  - a\n  - b\n${extra}\n---\n\n# 正文\n\n段落一\n`);
     await gotoNotes(page);
     await treeItem(page, "属性.md").click();
     await expect(prose(page)).toContainText("段落一", { timeout: 30_000 });
@@ -30,6 +31,11 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
     await expect(panel).toContainText("title");
     await expect(panel).toContainText("count");
     await expect(panel).toContainText("tags");
+    const last = panel.getByLabel("field15 的值", { exact: true });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(prose(page).getByText("段落一", { exact: true })).toBeInViewport();
     expect(await panel.evaluate((element) => element.compareDocumentPosition(document.querySelector('[data-testid="markdown-editor"] .ProseMirror')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
     const inspector = page.getByRole("button", { name: "文档详情", exact: true });
     if ((await inspector.getAttribute("aria-expanded")) === "false") await inspector.click();
@@ -60,7 +66,8 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
 
     // C03：只改正文，frontmatter 的全部字节仍一致。
     const afterBody = afterProperty.replace("段落一", "段落一追加正文");
-    await prose(page).click();
+    await prose(page).getByText("段落一", { exact: true }).click();
+    await expect(prose(page)).toBeFocused();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.type("追加正文");
     await expect.poll(read, { timeout: 10_000 }).toBe(afterBody);
