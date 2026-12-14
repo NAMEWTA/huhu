@@ -1,7 +1,7 @@
 import { ContentButton, EntryForm, EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { SystemDeleteDialog } from "@huhu/workbench";
-import type { TaskAttention } from "@huhu/contracts";
+import type { TaskAttention, TaskFolderTree } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { codeRanges, inCodeRange } from "@huhu/vault/markdown";
@@ -36,9 +36,10 @@ import {
   useWorkbenchFeedback,
   type MasterDetailLayout,
 } from "@huhu/ui";
-import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
-import { Archive, ArrowRight, ArrowUpRight, Check, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, MoreHorizontal, Paperclip, Pencil, RotateCcw, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useQuickActions, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
+import { Archive, ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, MoreHorizontal, Paperclip, Pencil, Plus, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { Suspense, lazy, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { archiveValues, checkDestination, type ArchiveTemplate } from "./archive-destination.js";
 import { sourceGroup, sourceLabel, t } from "./i18n.js";
 import { onOpenCaptureRequest, requestOpenCapture } from "./open-capture.js";
 
@@ -68,13 +69,10 @@ interface CaptureChange {
 }
 
 function matchesFilter(item: Capture, source: string, term: string) {
-  return (!source || sourceGroup(item.source) === source) && (!term || `${item.title}${item.body}`.toLowerCase().includes(term));
+  return (!source || sourceGroup(item.source) === source) && (!term || `${item.title}\n${item.body}`.toLowerCase().includes(term));
 }
 
-interface ArchiveType {
-  path: string;
-  name: string;
-}
+const CREATION = { task: "tasks.create", note: "notes.create", archive: "archives.create" } as const;
 type Target = "task" | "note" | "archive";
 type Status = Capture["status"];
 const STATUSES: readonly Status[] = ["pending", "processed", "dismissed"];
@@ -160,11 +158,12 @@ interface CaptureListRowProps {
   total: number;
   onSelect(id: string): void;
   onCheck(id: string, checked: boolean): void;
+  onMenu(id: string, anchor: HTMLElement): void;
   onDelete(item: Capture, invoker: HTMLElement): void;
   onCollapsed(id: string): void;
 }
 
-const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, position, total, onSelect, onCheck, onDelete, onCollapsed }: CaptureListRowProps) {
+const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, readOnly, collapsing, position, total, onSelect, onCheck, onMenu, onDelete, onCollapsed }: CaptureListRowProps) {
   return (
     <SwipeActionRow
       variant="marked"
@@ -175,15 +174,33 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
       aria-setsize={total}
       selected={selected}
       label={item.title}
-      disabled={readOnly}
-      disabledReason="当前 Vault 为只读"
+      disabled={readOnly || !!item.pendingConversion}
+      disabledReason={item.pendingConversion ? "请先核实原转换" : "当前无法删除"}
       collapsing={collapsing}
       onCollapsed={() => onCollapsed(item.id)}
       onDelete={(invoker) => onDelete(item, invoker)}
     >
-      <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}>
-        <SelectionCheckbox variant="native" label={`选择收集记录 ${item.title}`} checked={checked} onChange={(value) => onCheck(item.id, value)} />
-        <ContentButton variant="preview" data-testid="capture-item" aria-current={selected || undefined} onClick={() => onSelect(item.id)}>
+      <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}
+        onContextMenu={(event) => {
+          const trigger = event.currentTarget.querySelector<HTMLElement>('[data-testid="capture-item"]');
+          if (!trigger) return;
+          event.preventDefault();
+          onMenu(item.id, trigger);
+        }}
+      >
+        <SelectionCheckbox variant="native" label={`选择收集记录 ${item.title}`} disabled={!!item.pendingConversion} checked={checked} onChange={(value) => onCheck(item.id, value)} />
+        <ContentButton
+          variant="preview"
+          data-testid="capture-item"
+          aria-current={selected || undefined}
+          onClick={() => onSelect(item.id)}
+          onKeyDown={(event) => {
+            if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+              event.preventDefault();
+              onMenu(item.id, event.currentTarget);
+            }
+          }}
+        >
           <div className="inbox-knowledge-inbox-item-meta">
             <span>{sourceLabel(item.source)}</span>
             <time dateTime={item.createdAt}>{shortDate(item.createdAt)}</time>
@@ -196,12 +213,13 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
             </span>
           ) : null}
         </ContentButton>
+        <IconButton icon={ChevronDown} controlSize="compact" aria-haspopup="menu" label={`整理记录 ${item.title}`} onClick={(event) => onMenu(item.id, event.currentTarget)} />
       </div>
     </SwipeActionRow>
   );
 });
 
-interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSelect" | "onCheck" | "onDelete" | "onCollapsed"> {
+interface CaptureRowsProps extends Pick<CaptureListRowProps, "readOnly" | "onSelect" | "onCheck" | "onMenu" | "onDelete" | "onCollapsed"> {
   rows: readonly Capture[];
   selected: string | null;
   checked: ReadonlySet<string>;
@@ -264,12 +282,31 @@ const CaptureRows = memo(function CaptureRows({ rows, selected, checked, goneIds
 });
 
 /** 列表栏管理快速捕获与筛选，读图区显示所选记录及其操作。 */
-export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps, "onNavigate" | "registerLeaveGuard">) {
+type InboxProps = Pick<ModuleProps, "onNavigate" | "registerLeaveGuard">;
+
+export function InboxModule(props: InboxProps) {
+  const engine = useEngine();
+  return <InboxWorkspace key={engine.vaultId} {...props} />;
+}
+
+function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
   const InboxScheduleDialog = useTaskAutomationViews()?.InboxScheduleDialog;
   const capabilities = useDiscoveredCapabilities();
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
-  const readOnly = vault.data?.readOnly !== false;
-  const canSchedule = vault.data?.readOnly === false && capabilities.data?.some(({ name }) => name === "automations.plans.createUser");
+  const quickCapture = useQuickActions().find((action) => action.id === "inbox.capture");
+  const every = useCapability<Capture[]>("inbox.list", {});
+  const readOnly = !!vault.error || vault.data?.readOnly !== false || !!capabilities.error || every.isError;
+  const grants = useMemo(() => new Set(capabilities.data?.map(({ name }) => name)), [capabilities.data]);
+  const can = (name: string) => !readOnly && grants.has(name);
+  const access = useRef(can);
+  useLayoutEffect(() => {
+    access.current = can;
+  });
+  const canSchedule = can("automations.plans.createUser");
+  const canConvert = (target: Target) => can("inbox.convert") && grants.has(CREATION[target]);
+  const [rowMenu, setRowMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null);
+  const openMenu = useCallback((id: string, anchor: HTMLElement) => setRowMenu({ id, anchor }), []);
+  const menu = useRetainedValue(rowMenu);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
   const [schedule, setSchedule] = useState<"open" | "closing" | null>(null);
@@ -319,7 +356,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   }, [engine]);
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ kind: "edit"; item: Capture | null } | { kind: "filter" } | { kind: "convert"; item: Capture; target: Target } | { kind: "delete"; item: Capture } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "edit"; item: Capture | null } | { kind: "filter" } | { kind: "convert"; item: Capture; target: Target } | { kind: "delete"; group: readonly Capture[] } | null>(null);
   // 新建弹窗被关闭（按钮、Esc、遮罩）时草稿留在这里，下次打开恢复；保存成功才清空
   const [captureDraft, setCaptureDraft] = useState<CaptureDraft>(EMPTY_DRAFT);
   // 弹窗收起时保留最后一次内容，让它播完退出动画再卸载
@@ -341,7 +378,6 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const [removedIds, setRemovedIds] = useState<ReadonlySet<string>>(new Set());
   const [receipts, setReceipts] = useState<ReadonlyMap<string, CaptureReceipt>>(new Map());
   const [pendingGroup, setPendingGroup] = useState<ReadonlyMap<string, Capture> | null>(null);
-  const every = useCapability<Capture[]>("inbox.list", {});
   useEffect(() => {
     if (!every.data || !receipts.size) return;
     const versions = new Map(every.data.map(({ id, version }) => [id, version]));
@@ -368,7 +404,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       }),
     [engine],
   );
-  const types = useCapability<ArchiveType[]>("archives.types.list", {});
+  const types = useCapability<ArchiveTemplate[]>("archives.types.list", {}, { enabled: grants.has("archives.types.list") });
   const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "inbox.list"] });
   const { all, byId, sources } = useMemo(() => {
     const all = (every.data ?? []).flatMap((item) => {
@@ -380,10 +416,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     return { all, byId: new Map(all.map((item) => [item.id, item])), sources: [...new Set(all.map(({ source }) => sourceGroup(source)))] };
   }, [every.data, pendingGroup, receipts, removedIds]);
   // 选中项按全量列表查找：处理后它会离开当前状态分组，但详情仍需显示（并提供撤销）
-  const cur = selected === null ? null : (byId.get(selected) ?? null);
+  const cur = selected === null || every.isError ? null : (byId.get(selected) ?? null);
   const goneIds = useMemo(() => new Set(gone.map(({ item }) => item.id)), [gone]);
   const lists = useMemo(() => {
-    const term = query.toLowerCase();
+    const term = query.trim().toLowerCase();
     const grouped: Record<Status, Capture[]> = { pending: [], processed: [], dismissed: [] };
     for (const item of all.toReversed()) {
       if (matchesFilter(item, source, term)) grouped[item.status].push(item);
@@ -391,6 +427,12 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     return grouped;
   }, [all, source, query]);
   const items = lists[status];
+  // Reconcile selection against the entire filtered queue, including virtual rows outside the DOM.
+  const selectedGroup = useMemo(() => items.filter((item) => checked.has(item.id) && !item.pendingConversion), [items, checked]);
+  useLayoutEffect(() => {
+    if (!every.data || every.isError || selectedGroup.length === checked.size) return;
+    setChecked(new Set(selectedGroup.map(({ id }) => id)));
+  }, [selectedGroup, checked.size, every.data, every.isError]);
   // Row callbacks read the committed selection and order without changing identity on every click.
   const origin = focusOrigin.current;
   const returnId = [origin?.id ?? selected, origin?.next, origin?.previous].find((id) => id && items.some((item) => item.id === id)) ?? items[Math.min(lastIndex.current, items.length - 1)]?.id ?? null;
@@ -400,9 +442,14 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   }, [selected, items, returnId]);
   // 宽屏进入收件箱默认选中第一条，右侧直接显示详情；窄屏停在列表，不自动推入详情
   const firstId = items[0]?.id ?? null;
-  useEffect(() => {
-    if (layout === "split" && selected === null && firstId !== null) setSelected((current) => current ?? firstId);
-  }, [layout, selected, firstId]);
+  useLayoutEffect(() => {
+    if (every.isError || !every.data) return;
+    if (layout === "split" && !selected && firstId) setSelected((current) => current ?? firstId);
+    if (selected && !cur && !revealId && !every.isFetching) {
+      setSelected(returnId);
+      setReading(false);
+    }
+  }, [layout, selected, cur, firstId, every.data, every.isError, every.isFetching, returnId, revealId]);
 
   // 记录里的图片：打开 Notes 的图片详情时带上来源（共享过渡 + 返回收集记录并交还焦点）；其余路径照旧直接请求 Notes 打开
   const openFromRecord = (target: string) => {
@@ -487,7 +534,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     setQuery(nextQuery);
     setSource(nextSource);
     setChecked(new Set());
-    if (cur && (cur.status !== status || !matchesFilter(cur, nextSource, nextQuery.toLowerCase()))) {
+    if (cur && (cur.status !== status || !matchesFilter(cur, nextSource, nextQuery.trim().toLowerCase()))) {
       focusOrigin.current = null;
       clearSelection();
     }
@@ -495,6 +542,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   const select = useCallback(
     (id: string) => {
       const { selected, items } = listState.current;
+      setRevealId(null);
+      setListError(null);
+      setReturned(null);
+      setError(null);
       if (id !== selected) {
         readingScroll.current = null;
         if (mainRef.current) mainRef.current.scrollTop = 0;
@@ -528,7 +579,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     if (!revealId || selected !== revealId) return;
     const item = byId.get(revealId);
     if (!item) return;
-    if (item.status !== status || !matchesFilter(item, source, query.toLowerCase())) {
+    if (item.status !== status || !matchesFilter(item, source, query.trim().toLowerCase())) {
       setStatus(item.status);
       setSource("");
       setQuery("");
@@ -536,9 +587,9 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       return;
     }
     rememberOrigin(item.id, items);
-    if (layout === "split") resolveReturnFocus()?.scrollIntoView?.({ block: "nearest" });
+    if (layout === "split" || !reading) resolveReturnFocus()?.scrollIntoView?.({ block: "nearest" });
     setRevealId(null);
-  }, [revealId, selected, byId, status, source, query, items, layout, rememberOrigin, resolveReturnFocus]);
+  }, [revealId, selected, byId, status, source, query, items, layout, reading, rememberOrigin, resolveReturnFocus]);
   useLayoutEffect(() => {
     if (!reading && externalFocus.current === "returning") {
       externalFocus.current = null;
@@ -570,7 +621,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     (item: Capture, invoker: HTMLElement) => {
       deleteReturnFocus.current = invoker;
       rememberOrigin(item.id, listState.current.items);
-      openDialog({ kind: "delete", item });
+      openDialog({ kind: "delete", group: [item] });
     },
     [openDialog, rememberOrigin],
   );
@@ -610,19 +661,23 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
     // Only mounted controls have a visual exit. Checked records outside the window
     // still receive the same receipts and immediately leave the logical count.
     const mounted = new Set(Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="tabpanel"]:not([inert]) [data-record-id]') ?? [], (row) => row.dataset.recordId));
+    const changedIds = new Set(changes.map(({ before }) => before.id));
+    const positions = new Map(items.map((item, index) => [item.id, index]));
     setGone((current) => {
-      const next = current.filter(({ item }) => !changes.some(({ before }) => before.id === item.id));
+      const next = current.filter(({ item }) => !changedIds.has(item.id));
       for (const { before, after } of changes) {
-        const index = lists[before.status].findIndex(({ id }) => id === before.id);
-        if (after.status !== before.status && index >= 0 && status === before.status && mounted.has(before.id)) next.push({ item: before, index });
+        const index = positions.get(before.id);
+        if (after.status !== before.status && index !== undefined && status === before.status && mounted.has(before.id)) next.push({ item: before, index });
       }
       return next.toSorted((a, b) => a.index - b.index);
     });
   }
 
   async function changeCapture(capability: string, before: Capture, fields: object = {}): Promise<CaptureChange> {
-    const receipt = await engine.call<Pick<Capture, "id" | "status" | "result" | "pendingConversion" | "version">>(capability, { id: before.id, expectedVersion: before.version, ...fields }, { write: true });
-    return { before, after: { ...before, ...receipt } };
+    if (owner.current !== engine || !access.current(capability)) throw new Error("当前没有此操作的写入权限。");
+    const receipt = await engine.call<Partial<Capture>>(capability, { id: before.id, expectedVersion: before.version, ...fields }, { write: true });
+    if (receipt.id !== before.id || !receipt.version || !receipt.status) throw new Error("写入回执不完整，请刷新后核对记录。");
+    return { before, after: { ...before, ...(capability === "inbox.update" ? fields : {}), ...receipt } };
   }
 
   function reportListError(message: string | null) {
@@ -632,7 +687,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
 
   async function changeGroup(capability: "inbox.dismiss" | "inbox.restore", group: readonly Capture[]) {
     const changes: CaptureChange[] = [];
-    let failures = 0;
+    const failures: string[] = [];
     // Engine events may refresh the query while the group is in flight. Keep the original rows
     // until the group has receipts, so successful rows collapse and counts change together.
     setPendingGroup(new Map(group.map((item) => [item.id, item])));
@@ -640,13 +695,18 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       const batchSize = 8;
       for (let index = 0; index < group.length && owner.current === engine; index += batchSize) {
         const results = await Promise.allSettled(group.slice(index, index + batchSize).map((item) => changeCapture(capability, item)));
-        for (const result of results) {
+        results.forEach((result, offset) => {
           if (result.status === "fulfilled") changes.push(result.value);
-          else failures++;
-        }
+          else {
+            const item = group[index + offset]!;
+            failures.push(`「${item.title}」${result.reason instanceof Error ? result.reason.message : "写入失败"}`);
+          }
+        });
       }
       applyReceipts(changes);
-      if (failures && owner.current === engine) reportListError(`${failures} 条记录未能${capability === "inbox.dismiss" ? "归档" : "恢复"}，请重新查看后重试。`);
+      if (failures.length && owner.current === engine) {
+        reportListError(`${failures.length} 条记录未能${capability === "inbox.dismiss" ? "归档" : "恢复"}。${failures.slice(0, 3).join("、")}。请核对后重试。`);
+      }
       return changes;
     } finally {
       if (owner.current === engine) setPendingGroup(null);
@@ -681,13 +741,44 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
   }
 
   const liveConvert = dialog?.kind === "convert" ? byId.get(dialog.item.id) : undefined;
-  const checking = dialog?.kind === "convert" && (liveConvert?.pendingConversion === dialog.target || liveConvert?.result?.kind === dialog.target);
-  const noTypes = !!types.data && types.data.length === 0;
+  const readyForConversion = (target: Target) => canConvert(target) && (target !== "archive" || (grants.has("archives.types.list") && grants.has("vault.list")));
+  const checking = dialog?.kind === "convert" && (dialog.item.pendingConversion === dialog.target || liveConvert?.pendingConversion === dialog.target || liveConvert?.result?.kind === dialog.target);
+  const noTypes = !types.error && !!types.data && types.data.length === 0;
+  const canArchive = readyForConversion("archive") && !types.error && !!types.data?.length;
+  const missingTargets = (["task", "note", "archive"] as const).filter((target) => !readyForConversion(target));
+  const menuItem = menu && !every.isError ? items.find((item) => item.id === menu.id) : undefined;
+  const menuTarget = menuItem?.pendingConversion;
+  const openConversion = (item: Capture, target: Target) => {
+    select(item.id);
+    openDialog({ kind: "convert", item, target });
+  };
+
+  function restore(group: readonly Capture[]) {
+    if (!group.length) return;
+    void write(reportListError, async () => {
+      const changes = await changeGroup("inbox.restore", group);
+      if (owner.current !== engine || !changes.length) return;
+      const processed = changes.filter(({ after }) => after.status === "processed").length;
+      feedback(`已还原 ${changes.length} 条记录 · 待处理 ${changes.length - processed} · 已整理 ${processed}`);
+    });
+  }
+
+  function revealCreated(id: string) {
+    externalFocus.current = null;
+    setStatus("pending");
+    changeFilter("", "");
+    focusOrigin.current = null;
+    readingScroll.current = null;
+    setSelected(id);
+    setReading(false);
+    setRevealId(id);
+  }
+
   const rowsOf = (s: Status) => {
     if (!gone.length) return lists[s];
     const rows = lists[s].slice();
     for (const { item, index } of gone) {
-      if (item.status === s && matchesFilter(item, source, query.toLowerCase()) && !rows.some(({ id }) => id === item.id)) {
+      if (item.status === s && matchesFilter(item, source, query.trim().toLowerCase()) && !rows.some(({ id }) => id === item.id)) {
         rows.splice(Math.min(index, rows.length), 0, item);
       }
     }
@@ -719,31 +810,40 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       );
     return (
       <div className="inbox-knowledge-inbox-panel">
-        <div className={controlMotion.reveal} data-visible={checked.size > 0 && s === status ? "" : undefined} inert={!checked.size || s !== status}>
+        <div className={controlMotion.reveal} data-visible={selectedGroup.length && s === status ? "" : undefined} inert={!selectedGroup.length || s !== status}>
           <div>
             <div className="inbox-knowledge-inbox-bulk" role="group" aria-label="所选记录">
-              <span role="status">已选 {checked.size} 条</span>
-              {s !== "dismissed" ? (
-                <Button
-                  controlSize="compact"
-                  icon={Archive}
-                  disabled={readOnly || !list.some((item) => checked.has(item.id) && !item.pendingConversion)}
-                  loading={busy}
-                  onClick={() => archive(list.filter((item) => checked.has(item.id) && !item.pendingConversion))}
-                >
-                  归档
-                </Button>
-              ) : null}
+              <span role="status">已选 {selectedGroup.length} 条</span>
               <Button
                 controlSize="compact"
                 variant="ghost"
-                onClick={() => {
-                  setChecked(new Set());
-                  resolveReturnFocus()?.focus({ preventScroll: true });
+                disabled={busy}
+                title="选择当前筛选范围内全部可处理记录"
+                onClick={() => setChecked(new Set(list.filter((item) => !item.pendingConversion).map(({ id }) => id)))}
+              >
+                全选
+              </Button>
+              {s === "dismissed" ? (
+                <Button controlSize="compact" icon={RotateCcw} disabled={!can("inbox.restore")} loading={busy} onClick={() => restore(selectedGroup)}>还原</Button>
+              ) : (
+                <Button controlSize="compact" icon={Archive} disabled={!can("inbox.dismiss")} loading={busy} onClick={() => archive(selectedGroup)}>归档</Button>
+              )}
+              <Button
+                controlSize="compact"
+                variant="danger"
+                disabled={!can("inbox.delete") || busy || !selectedGroup.length}
+                onClick={(event) => {
+                  deleteReturnFocus.current = event.currentTarget;
+                  if (selectedGroup[0]) rememberOrigin(selectedGroup[0].id, items);
+                  openDialog({ kind: "delete", group: selectedGroup });
                 }}
               >
-                取消选择
+                删除
               </Button>
+              <IconButton icon={X} label="取消选择" controlSize="compact" disabled={busy} onClick={() => {
+                setChecked(new Set());
+                resolveReturnFocus()?.focus({ preventScroll: true });
+              }} />
             </div>
           </div>
         </div>
@@ -754,7 +854,8 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
             selected={selected}
             checked={checked}
             goneIds={goneIds}
-            readOnly={readOnly}
+            readOnly={!can("inbox.delete") || busy}
+            onMenu={openMenu}
             onSelect={select}
             onCheck={checkRow}
             onDelete={deleteRow}
@@ -777,7 +878,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                   >
                     {query ? "清空搜索" : "清除筛选"}
                   </Button>
-                ) : s === "pending" && !readOnly ? (
+                ) : s === "pending" && can("inbox.capture") ? (
                   <Button variant="ghost" controlSize="compact" onClick={() => quickInput.current?.focus()}>
                     捕获新想法
                   </Button>
@@ -800,6 +901,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
         backLabel={t.title}
         onBack={() => {
           if (externalFocus.current === "reading") externalFocus.current = "returning";
+          if (selected && !items.some((item) => item.id === selected)) {
+            setSelected(returnId);
+            readingScroll.current = null;
+          }
           setReading(false);
         }}
         onLayoutChange={setLayout}
@@ -810,6 +915,9 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
             <header className="inbox-list-head">
               <div className="inbox-list-head-row">
                 <h1>{t.title}</h1>
+                {quickCapture && (
+                  <IconButton icon={Plus} label="快速捕获" data-testid="inbox-quick-capture" aria-haspopup="dialog" onClick={(event) => quickCapture.open(event.currentTarget)} />
+                )}
                 {InboxScheduleDialog && canSchedule ? (
                   <>
                     <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label="收件箱更多操作" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} />
@@ -821,25 +929,25 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 onSubmit={(event) => {
                   event.preventDefault();
                   const body = draft.trim();
-                  if (!body || quickComposing.current) return;
+                  if (!can("inbox.capture") || !body || quickComposing.current) return;
                   const submitted = draft;
                   quickInput.current?.focus();
                   void write(reportListError, async () => {
-                    await engine.call("inbox.capture", { body }, { write: true });
+                    const created = await engine.call<Capture>("inbox.capture", { body }, { write: true });
                     if (owner.current === engine) {
+                      revealCreated(created.id);
                       setDraft((current) => (current === submitted ? "" : current));
                       feedback("已收进收件箱");
                     }
                   });
                 }}
               >
-                <Sparkles size={15} aria-hidden />
                 <EntryInput
                   ref={quickInput}
                   aria-label="快速捕获想法"
                   placeholder={t.placeholder}
                   value={draft}
-                  disabled={readOnly}
+                  disabled={!can("inbox.capture")}
                   onChange={(event) => setDraft(event.target.value)}
                   onCompositionStart={() => {
                     quickComposing.current = true;
@@ -848,16 +956,16 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                     quickComposing.current = false;
                   }}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" && (quickComposing.current || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault();
+                    if (event.key === "Enter" && (event.repeat || quickComposing.current || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault();
                   }}
                 />
-                <Button type="submit" data-control-hit-box="" variant="primary" aria-label="收集" title="收集" icon={ArrowRight} loading={busy} disabled={readOnly || !draft.trim()} />
+                <Button type="submit" data-control-hit-box="" variant="primary" aria-label="收集" title="收集" icon={ArrowRight} loading={busy} disabled={!can("inbox.capture") || !draft.trim()} />
               </EntryForm>
               <Button
-                variant="ghost"
+                variant="primary"
                 controlSize="compact"
                 aria-haspopup="dialog"
-                disabled={readOnly || busy}
+                disabled={!can("inbox.capture") || busy}
                 title={readOnly ? "当前 Vault 为只读" : undefined}
                 onClick={() => {
                   if (draft.trim()) setCaptureDraft((current) => (current.body ? current : { ...current, body: draft }));
@@ -867,6 +975,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 展开完整编辑
               </Button>
               {status === "pending" ? <InboxAttention onNavigate={onNavigate} /> : null}
+              {vault.error || capabilities.error ? <Banner tone="danger">无法核实资料库写入权限，请重新连接。</Banner> : null}
               {listError ? <Banner tone="danger">{listError}</Banner> : null}
             </header>
             <SwipeCategoryBar<Status>
@@ -880,7 +989,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                 clearSelection();
                 setChecked(new Set());
               }}
-              categories={STATUSES.map((s) => ({ value: s, label: t.statuses[s], count: lists[s].length }))}
+              categories={STATUSES.map((s) => ({ value: s, label: t.statuses[s], ...(!every.isError && !every.isPending && { count: lists[s].length }) }))}
               toolbar={
                 <div className="inbox-knowledge-inbox-filters" data-control-toolbar="">
                   <SearchBox inputRef={searchRef} value={query} onChange={(value) => changeFilter(value, source)} placeholder="搜索收集内容…" />
@@ -941,36 +1050,26 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                       <h2 tabIndex={-1} data-detail-focus className="inbox-knowledge-inbox-detail-title">
                         {cur.title}
                       </h2>
+                      <div className="inbox-knowledge-inbox-note">
+                        <CaptureReader item={cur} onOpen={openFromRecord} />
+                      </div>
                       <div className="inbox-reader-actions">
                         {cur.status === "dismissed" ? (
-                          <Button
-                            icon={RotateCcw}
-                            disabled={readOnly}
-                            loading={busy}
-                            onClick={() =>
-                              void write(setError, async () => {
-                                applyReceipts([await changeCapture("inbox.restore", cur)]);
-                                if (owner.current === engine) feedback("记录已放回收件箱");
-                              })
-                            }
-                          >
+                          <Button icon={RotateCcw} disabled={!can("inbox.restore")} loading={busy} onClick={() => restore([cur])}>
                             {t.restore}
                           </Button>
                         ) : (
-                          <Button icon={Archive} disabled={readOnly || Boolean(cur.pendingConversion)} loading={busy} onClick={() => archive([cur])}>
+                          <Button icon={Archive} disabled={!can("inbox.dismiss") || Boolean(cur.pendingConversion)} loading={busy} onClick={() => archive([cur])}>
                             {t.dismiss}
                           </Button>
                         )}
                         <IconButton
                           icon={Trash2}
                           label="删除收集记录"
-                          disabled={readOnly || busy}
-                          onClick={(event) => {
-                            deleteReturnFocus.current = event.currentTarget;
-                            openDialog({ kind: "delete", item: cur });
-                          }}
+                          disabled={!can("inbox.delete") || !!cur.pendingConversion || busy}
+                          onClick={(event) => deleteRow(cur, event.currentTarget)}
                         />
-                        <IconButton icon={Pencil} label="编辑收集条目" disabled={readOnly || busy} onClick={() => openDialog({ kind: "edit", item: cur })} />
+                        <IconButton icon={Pencil} label="编辑收集条目" disabled={!can("inbox.update") || !!cur.pendingConversion || busy} onClick={() => openDialog({ kind: "edit", item: cur })} />
                       </div>
                       {error && !dialog ? <Banner tone="danger">{error}</Banner> : null}
                       {cur.status === "pending" && cur.pendingConversion ? (
@@ -978,7 +1077,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                           <p role="status">转为{TARGET_TEXT[cur.pendingConversion]}的结果待核实。</p>
                           <Button
                             variant="primary"
-                            disabled={readOnly || busy}
+                            disabled={!can("inbox.convert") || busy}
                             onClick={() => {
                               const target = cur.pendingConversion;
                               if (target) openDialog({ kind: "convert", item: cur, target });
@@ -990,17 +1089,23 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                       ) : null}
                       {cur.status === "pending" && !cur.pendingConversion ? (
                         <div className="inbox-conversion-status">
-                          <Button variant="ghost" icon={CircleCheck} disabled={readOnly || busy} onClick={() => openDialog({ kind: "convert", item: cur, target: "task" })}>
+                          <Button variant="primary" icon={CircleCheck} disabled={!canConvert("task") || busy} onClick={() => openConversion(cur, "task")}>
                             {t.toTask}
                           </Button>
-                          <Button variant="ghost" icon={FileText} disabled={readOnly || busy} onClick={() => openDialog({ kind: "convert", item: cur, target: "note" })}>
+                          <Button variant="ghost" icon={FileText} disabled={!canConvert("note") || busy} onClick={() => openConversion(cur, "note")}>
                             {t.toNote}
                           </Button>
-                          <Button variant="ghost" icon={Archive} disabled={readOnly || busy || !types.data?.length} title={noTypes ? t.noArchiveType : undefined} onClick={() => openDialog({ kind: "convert", item: cur, target: "archive" })}>
+                          <Button variant="ghost" icon={Archive} disabled={!canArchive || busy} title={noTypes ? t.noArchiveType : undefined} onClick={() => openConversion(cur, "archive")}>
                             {t.toArchive}
                           </Button>
                         </div>
                       ) : null}
+                      {cur.status === "pending" && !cur.pendingConversion && !capabilities.isPending && missingTargets.length > 0 && (
+                        <p className="small muted">{readOnly ? "当前资料库不可写。" : `暂不能转为${missingTargets.map((target) => TARGET_TEXT[target]).join("、")}，请检查插件状态和写入权限。`}</p>
+                      )}
+                      {cur.status === "pending" && !cur.pendingConversion && types.error && (
+                        <Banner tone="danger" action={<Button onClick={() => void types.refetch()}>重试</Button>}>无法读取档案类型。{types.error.message}</Banner>
+                      )}
                       {cur.status === "pending" && !cur.pendingConversion && noTypes && onNavigate ? (
                         <Button
                           variant="ghost"
@@ -1013,7 +1118,7 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                           打开档案类型
                         </Button>
                       ) : null}
-                      {cur.status === "processed" && cur.result ? (
+                      {cur.result ? (
                         <div className="inbox-converted-result">
                           <span className={`inbox-knowledge-result-check ${controlMotion.popIn}`} key={cur.version}>
                             <Check size={22} aria-hidden />
@@ -1021,11 +1126,11 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                           <div>
                             <h3>{t.processed}</h3>
                             <ConvertedTarget result={cur.result} onNavigate={onNavigate} />
-                            <Button
+                            {cur.status === "processed" && <Button
                               variant="ghost"
                               controlSize="compact"
                               icon={Undo2}
-                              disabled={readOnly}
+                              disabled={!can("inbox.undo")}
                               loading={busy}
                               onClick={() =>
                                 void write(setError, async () => {
@@ -1035,13 +1140,10 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
                               }
                             >
                               {t.undo}
-                            </Button>
+                            </Button>}
                           </div>
                         </div>
                       ) : null}
-                      <div className="inbox-knowledge-inbox-note">
-                        <CaptureReader item={cur} onOpen={openFromRecord} />
-                      </div>
                     </article>
                   ) : (
                     <EmptyState icon={Inbox} title="选择一条收集内容" />
@@ -1052,6 +1154,31 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           </section>
         }
       />
+      {menu && menuItem && (
+        <ActionMenu
+          label={`整理记录 ${menuItem.title}`}
+          anchor={menu.anchor}
+          open={!!rowMenu}
+          onOpenChange={(open) => { if (!open) setRowMenu(null); }}
+          items={[
+            { id: "edit", icon: Pencil, label: "编辑收集条目", disabled: busy || !!menuTarget || !can("inbox.update"), run: () => openDialog({ kind: "edit", item: menuItem }) },
+            ...(menuTarget
+              ? [{ id: "check", label: "核实原转换", disabled: busy || !can("inbox.convert"), run: () => openConversion(menuItem, menuTarget) }]
+              : menuItem.status === "pending"
+                ? (["task", "note", "archive"] as const).map((target) => ({
+                    id: target,
+                    label: "转为" + TARGET_TEXT[target],
+                    disabled: busy || (target === "archive" ? !canArchive : !canConvert(target)),
+                    run: () => openConversion(menuItem, target),
+                  }))
+                : []),
+            menuItem.status === "dismissed"
+              ? { id: "restore", icon: RotateCcw, label: "还原", disabled: busy || !can("inbox.restore"), run: () => restore([menuItem]) }
+              : { id: "archive-record", icon: Archive, label: t.dismiss, disabled: busy || !!menuTarget || !can("inbox.dismiss"), run: () => archive([menuItem]) },
+            { id: "delete", icon: Trash2, label: "删除记录", tone: "danger", disabled: busy || !!menuTarget || !can("inbox.delete"), run: () => deleteRow(menuItem, menu.anchor) },
+          ]}
+        />
+      )}
       {schedule && InboxScheduleDialog ? (
         <InboxScheduleDialog
           open={schedule === "open"}
@@ -1072,17 +1199,20 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           key={`edit-${dialogKey}`}
           open={dialog?.kind === "edit"}
           error={error}
+          writable={can(shown.item ? "inbox.update" : "inbox.capture")}
           item={shown.item}
           draft={captureDraft}
           onDraft={setCaptureDraft}
-          onClose={() => setDialog(null)}
+          onClose={() => { setError(null); setDialog(null); }}
           onSave={({ title, body }) =>
             write(setError, async () => {
               if (shown.item) {
                 const current = await changeCapture("inbox.update", shown.item, { title, body });
                 applyReceipts([current]);
               } else {
-                await engine.call("inbox.capture", { ...(title.trim() && { title }), body }, { write: true });
+                if (!access.current("inbox.capture")) throw new Error("当前没有收集权限。");
+                const created = await engine.call<Capture>("inbox.capture", { ...(title.trim() && { title }), body }, { write: true });
+                if (owner.current === engine) revealCreated(created.id);
               }
               if (owner.current !== engine) return;
               if (!shown.item) {
@@ -1098,11 +1228,12 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
         <FilterDialog
           key={`filter-${dialogKey}`}
           open={dialog?.kind === "filter"}
+          query={query}
           source={source}
           sources={sources}
           onClose={() => setDialog(null)}
-          onApply={(next) => {
-            changeFilter(query, next);
+          onApply={(term, next) => {
+            changeFilter(term, next);
             setDialog(null);
           }}
         />
@@ -1115,19 +1246,44 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
           item={shown.item}
           target={shown.target}
           types={types.data ?? []}
-          onClose={() => setDialog(null)}
+          canSubmit={!!liveConvert && !every.isError && (checking ? can("inbox.convert") : liveConvert.status === "pending" && !liveConvert.pendingConversion && (shown.target === "archive" ? canArchive : canConvert(shown.target)))}
+          refreshTypes={() => void types.refetch()}
+          onClose={() => { setError(null); setDialog(null); }}
           checking={checking}
           resolveReturnFocus={() => (byId.get(shown.item.id)?.status === "pending" ? null : (activeDetail()?.querySelector<HTMLElement>("[data-detail-focus]") ?? resolveReturnFocus()))}
           onSubmit={(fields, resume) =>
             write(setError, async () => {
-              applyReceipts([
-                await changeCapture("inbox.convert", (checking && liveConvert) || shown.item, {
+              const current = liveConvert ?? shown.item;
+              const lostArchiveAccess = shown.target === "archive" && (!access.current("archives.types.list") || !access.current("vault.list"));
+              if (!resume && (lostArchiveAccess || !access.current(CREATION[shown.target]) || current.status !== "pending" || current.pendingConversion)) {
+                throw new Error("请检查来源状态和目标写入权限。");
+              }
+              if (!resume && (current.title !== shown.item.title || current.body !== shown.item.body || current.source !== shown.item.source)) {
+                throw new Error("来源已变化，请重新打开并核对内容。");
+              }
+              let change: CaptureChange;
+              try {
+                change = await changeCapture("inbox.convert", current, {
                   target: shown.target,
                   fields,
                   ...(resume && { resume: true }),
-                }),
-              ]);
-              if (owner.current === engine) setDialog(null);
+                });
+              } catch (failure) {
+                const details = failure instanceof Error && "details" in failure ? failure.details : null;
+                if (owner.current === engine && details && typeof details === "object" && "outcome" in details && details.outcome === "unknown") {
+                  // The service has bound a target. Even before the list refresh, only resume that intent.
+                  setDialog({ ...shown, item: { ...shown.item, pendingConversion: shown.target } });
+                }
+                throw failure;
+              }
+              if (change.after.status !== "processed" || change.after.result?.kind !== shown.target) {
+                throw new Error("尚未收到正确的关联目标，请刷新后核实原转换。");
+              }
+              applyReceipts([change]);
+              if (owner.current === engine) {
+                setDialog(null);
+                feedback("已转为" + TARGET_TEXT[shown.target] + "，可在已整理中查看");
+              }
             })
           }
         />
@@ -1135,14 +1291,27 @@ export function InboxModule({ onNavigate, registerLeaveGuard }: Pick<ModuleProps
       {dialog?.kind === "delete" ? (
         <SystemDeleteDialog
           capability="inbox.delete"
-          entries={[{ path: dialog.item.path, title: dialog.item.title, input: { id: dialog.item.id, expectedVersion: dialog.item.version } }]}
-          description="此前转换生成的笔记、任务或档案会保留。"
+          entries={dialog.group.map(({ path, title, id, version }) => ({ path, title, input: { id, expectedVersion: version } }))}
+          description={`本次选择了 ${dialog.group.length} 条收件记录。此前转换生成的笔记、任务或档案会保留。`}
           returnFocusRef={deleteReturnFocus}
-          onClose={() => setDialog(null)}
-          onRemoved={() => {
-            const removed = dialog.item;
+          beforeDelete={async () => {
+            if (!access.current("inbox.delete")) throw new Error("删除权限已变化，请重新确认。");
+            return true;
+          }}
+          onClose={() => {
+            setDialog(null);
+            if (document.activeElement === document.body || deleteReturnFocus.current?.closest("[inert]")) resolveReturnFocus()?.focus();
+          }}
+          onSettled={() => void refresh()}
+          onRemoved={({ path }) => {
+            const removed = dialog.group.find((item) => item.path === path);
+            if (!removed || owner.current !== engine) return;
+            const index = items.findIndex((item) => item.id === removed.id);
             setRemovedIds((ids) => new Set(ids).add(removed.id));
-            setGone((rows) => (rows.some(({ item }) => item.id === removed.id) ? rows : [...rows, { item: removed, index: Math.max(0, lastIndex.current) }]));
+            if (index >= 0 && rootRef.current) {
+              const mounted = Array.from(rootRef.current.querySelectorAll<HTMLElement>("[data-record-id]")).some((row) => row.dataset.recordId === removed.id);
+              if (mounted) setGone((rows) => rows.some(({ item }) => item.id === removed.id) ? rows : [...rows, { item: removed, index }].sort((a, b) => a.index - b.index));
+            }
             if (removed.id === selected) clearSelection();
           }}
           testId="inbox-delete-dialog"
@@ -1158,13 +1327,15 @@ function ConvertedTarget({ result, onNavigate }: { result: NonNullable<Capture["
   const notes = useCapability<{ id: string | null; title: string; path: string }[]>("notes.list", { filter: "all" }, { enabled: kind === "note" });
   const archive = useCapability<{ name: string; path: string }>("archives.read", { path: id }, { enabled: kind === "archive" });
   const note = kind === "note" ? notes.data?.find((entry) => entry.id === id) : undefined;
-  const destination = kind === "task" ? task.data?.title : kind === "archive" ? archive.data?.name : note?.title;
+  const lookup = kind === "task" ? task : kind === "archive" ? archive : notes;
+  const destination = lookup.error ? undefined : kind === "task" ? task.data?.title : kind === "archive" ? archive.data?.name : note?.title;
   const pending = kind === "task" ? task.isPending : kind === "archive" ? archive.isPending : notes.isPending;
   const path = kind === "archive" ? archive.data?.path : note?.path;
   const label = TARGET_TEXT[kind as Target] ?? "关联内容";
   return (
     <>
       <p>{destination ? `已转为${label} · ${destination}` : pending ? `正在读取原${label}…` : `原${label}暂不可用`}</p>
+      {lookup.error && <Button controlSize="compact" onClick={() => void lookup.refetch()}>重新读取{label}</Button>}
       {destination && onNavigate ? (
         <Button
           variant="ghost"
@@ -1326,6 +1497,7 @@ interface CaptureDraft {
 const EMPTY_DRAFT: CaptureDraft = { title: "", body: "" };
 
 function EditDialog({
+  writable,
   open,
   error,
   item,
@@ -1337,6 +1509,7 @@ function EditDialog({
   open: boolean;
   error: string | null;
   item: Capture | null;
+  writable: boolean;
   draft: CaptureDraft;
   onDraft(draft: CaptureDraft): void;
   onClose(): void;
@@ -1362,7 +1535,7 @@ function EditDialog({
       {...(item && { description: "先把想法放进来，稍后再决定它应该去哪里。" })}
       dismissOnBackdrop={!item}
       initialFocusRef={titleRef}
-      error={validation ?? failure ?? error}
+      error={!writable ? "当前没有写入权限，内容尚未保存。" : validation ?? failure ?? error}
       testId={item ? "edit-capture-dialog" : "quick-capture-dialog"}
       title={item ? "编辑收集条目" : "完整编辑收集记录"}
       onClose={dismiss}
@@ -1374,8 +1547,9 @@ function EditDialog({
           <Button
             variant="primary"
             loading={saving}
+            disabled={!writable}
             onClick={() => {
-              if (!open) return;
+              if (!open || !writable) return;
               const title = name.trim();
               if (item && !title) {
                 setValidation("请输入标题");
@@ -1427,7 +1601,8 @@ function EditDialog({
 }
 
 /** 筛选只在点「应用」后生效；取消、Esc、点遮罩都丢弃未应用的改动（组件随每次打开重新挂载）。 */
-function FilterDialog({ open, source, sources, onApply, onClose }: { open: boolean; source: string; sources: string[]; onApply(source: string): void; onClose(): void }) {
+function FilterDialog({ open, query, source, sources, onApply, onClose }: { open: boolean; query: string; source: string; sources: string[]; onApply(query: string, source: string): void; onClose(): void }) {
+  const [term, setTerm] = useState(query);
   const [value, setValue] = useState(source);
   const selectRef = useRef<HTMLSelectElement>(null);
   const selectId = useId();
@@ -1440,22 +1615,28 @@ function FilterDialog({ open, source, sources, onApply, onClose }: { open: boole
       testId="inbox-filter-dialog"
       title="筛选收集记录"
       onClose={onClose}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (!open) return;
-        onApply(value);
+        onApply(term, value);
       }}
       main={
-        <Field label="来源" htmlFor={selectId}>
-          <Select ref={selectRef} id={selectId} name="source" value={value} onChange={(e) => setValue(e.target.value)}>
-            <option value="">全部来源</option>
-            {sources.map((s) => (
-              <option key={s} value={s}>
-                {sourceLabel(s)}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="hu-form-body">
+          <SearchBox label="搜索收件记录" value={term} onChange={setTerm} placeholder="搜索标题和内容" />
+          <Field label="来源" htmlFor={selectId}>
+            <Select ref={selectRef} id={selectId} name="source" value={value} onChange={(e) => setValue(e.target.value)}>
+              <option value="">全部来源</option>
+              {sources.map((s) => (
+                <option key={s} value={s}>
+                  {sourceLabel(s)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
       }
       actions={(formId) => (
         <>
@@ -1470,6 +1651,8 @@ function FilterDialog({ open, source, sources, onApply, onClose }: { open: boole
 }
 
 function ConvertDialog({
+  canSubmit,
+  refreshTypes,
   open,
   error,
   item,
@@ -1483,26 +1666,46 @@ function ConvertDialog({
   error: string | null;
   item: Capture;
   target: Target;
-  types: ArchiveType[];
+  types: ArchiveTemplate[];
+  canSubmit: boolean;
+  refreshTypes(): void;
   open: boolean;
   checking: boolean;
   resolveReturnFocus(): HTMLElement | null;
   onClose(): void;
   onSubmit(fields: Record<string, unknown>, resume?: boolean): Promise<boolean | undefined>;
 }) {
+  const engine = useEngine();
+  const { port, saving, failure, submit } = useDialogSubmit();
   const label = TARGET_TEXT[target];
-  const wasChecking = useRetainedValue(open ? { value: checking } : null)?.value ?? checking;
+  const wasChecking = useRetainedValue(open ? { value: checking && (!saving || !!item.pendingConversion) } : null)?.value ?? checking;
+  const [showFields] = useState(!item.pendingConversion);
   const [name, setName] = useState(item.title);
   const [due, setDue] = useState("");
-  const [archiveType, setArchiveType] = useState("");
-  const type = archiveType || types[0]?.path || "";
-  const { port, saving, failure, submit } = useDialogSubmit();
+  const [folder, setFolder] = useState("");
+  const folders = useCapability<TaskFolderTree>("tasks.folders.list", {}, { enabled: target === "task" && !checking });
+  const directories = useCapability<string[]>("notes.folders", {}, { enabled: target === "note" && !checking });
+  const [archiveType, setArchiveType] = useState(types[0]?.path ?? "");
+  const template = types.find((entry) => entry.path === archiveType);
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, ReadonlyMap<string, string>>>(new Map());
+  const values = drafts.get(archiveType) ?? new Map<string, string>();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const missingFolder = !!folder && (target === "task" ? !folders.data?.folders.some(({ id }) => id === folder) : !directories.data?.includes(folder));
+  const blocked = !canSubmit || (!checking && (!name.trim() || missingFolder || (target === "archive" && (!template || !!template.encodingIssue))));
 
-  function convert(content: string) {
+  async function convert(content: string) {
     const title = name.trim();
-    if (target === "task") return onSubmit({ title, body: content, ...(due ? { due } : {}) });
-    if (target === "archive") return onSubmit({ name: title, type, body: content });
-    return onSubmit({ name: title, body: content });
+    if (target === "task") return onSubmit({ title, body: content, ...(due && { due }), ...(folder && { folderId: folder }) });
+    if (target === "note") return onSubmit({ name: title, body: content, ...(folder && { folder }) });
+    if (!template) throw new Error("请重新选择档案类型。");
+    const fields = archiveValues(template, values);
+    try {
+      await checkDestination(engine, template, title);
+    } catch (error) {
+      refreshTypes();
+      throw error;
+    }
+    return onSubmit({ name: title, type: template.path, body: content, fields });
   }
 
   return (
@@ -1510,9 +1713,10 @@ function ConvertDialog({
       open={open}
       busy={saving}
       resolveReturnFocus={resolveReturnFocus}
-      error={failure ?? error}
+      error={failure ?? error ?? (open && !canSubmit ? "无法确认来源或目标写入权限，请检查插件和资料库状态。" : null)}
       title={`转为${label}`}
-      description={wasChecking ? "核对已受理的原目标，确认后完成这条收集记录。" : "原始收集记录会保留在已处理列表，并记录生成内容的关联。"}
+      description={wasChecking ? "核对已受理的原目标，确认后完成这条收集记录。" : "原收件记录将保留在「已整理」，可从记录打开目标。"}
+      {...(!wasChecking && { initialFocusRef: titleRef })}
       onClose={() => {
         if (!saving) onClose();
       }}
@@ -1525,9 +1729,9 @@ function ConvertDialog({
           <Button
             variant="primary"
             loading={saving}
-            disabled={!checking && (!name.trim() || (target === "archive" && !type))}
+            disabled={blocked}
             onClick={() => {
-              if (open) void (checking ? submit("", () => onSubmit({}, true)) : submit(item.body, convert));
+              if (open && !blocked) void (checking ? submit("", () => onSubmit({}, true)) : submit(item.body, convert));
             }}
           >
             {wasChecking ? "核实原转换" : `创建${label}并完成处理`}
@@ -1535,27 +1739,66 @@ function ConvertDialog({
         </>
       }
     >
-      {!wasChecking ? (
-        <div className="hu-form-body">
+      <p className="inbox-convert-source" data-testid="inbox-convert-source">
+        <span>来源 · {sourceLabel(item.source)}</span>
+        <strong>{item.title}</strong>
+      </p>
+      {showFields && (
+        <div className="hu-form-body" hidden={wasChecking}>
           <Field label={`${label}名称`}>
-            <input autoFocus aria-label={`${label}名称`} value={name} onChange={(e) => setName(e.target.value)} />
+            <input ref={titleRef} required readOnly={saving} aria-label={`${label}名称`} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          {target === "task" ? (
-            <Field label="截止日期">
-              <CalendarDateField label="截止日期" value={due || null} onChange={(next) => setDue(next ?? "")} />
-            </Field>
-          ) : null}
-          {target === "archive" ? (
-            <Field label="档案类型">
-              <Select aria-label="档案类型" value={type} onChange={(e) => setArchiveType(e.target.value)}>
-                {types.map((x) => (
-                  <option key={x.path} value={x.path}>
-                    {x.name}
-                  </option>
-                ))}
+          {target === "task" && (
+            <>
+              <Field label="任务文件夹">
+                <Select aria-label="任务文件夹" value={folder} disabled={saving} onChange={(e) => setFolder(e.target.value)}>
+                  <option value="">未分类</option>
+                  {folders.data?.folders.map((entry) => <option key={entry.id} value={entry.id}>{entry.path.join(" / ")}</option>)}
+                </Select>
+              </Field>
+              <Field label="截止日期">
+                <CalendarDateField label="截止日期" value={due || null} onChange={(next) => setDue(next ?? "")} />
+              </Field>
+            </>
+          )}
+          {target === "note" && (
+            <Field label="保存到">
+              <Select aria-label="保存到" value={folder} disabled={saving} onChange={(e) => setFolder(e.target.value)}>
+                <option value="">资料库根目录</option>
+                {directories.data?.filter(Boolean).map((path) => <option key={path} value={path}>{path}</option>)}
               </Select>
             </Field>
-          ) : null}
+          )}
+          {missingFolder && <p role="alert">原文件夹已不可用，请重新选择。</p>}
+          {target === "task" && folders.error && <p role="alert">无法读取任务文件夹。{folders.error.message}</p>}
+          {target === "note" && directories.error && <p role="alert">无法读取笔记文件夹。{directories.error.message}</p>}
+          {target === "archive" && (
+            <>
+              <Field label="档案类型">
+                <Select aria-label="档案类型" value={archiveType} disabled={saving} onChange={(e) => setArchiveType(e.target.value)}>
+                  {!template && <option value="">重新选择档案类型</option>}
+                  {types.map((x) => <option key={x.path} value={x.path}>{x.name}</option>)}
+                </Select>
+              </Field>
+              {template?.encodingIssue && <p role="alert">{template.encodingIssue.message}</p>}
+              {template?.fields.map((def) => (
+                <Field key={template.path + def.name} label={def.name}>
+                  <input
+                    aria-label={def.name}
+                    data-testid="inbox-archive-field"
+                    readOnly={saving}
+                    inputMode={def.type === "number" ? "decimal" : def.type === "url" ? "url" : "text"}
+                    placeholder={def.type === "date" ? "YYYY-MM-DD" : def.type === "url" ? "https://" : ""}
+                    value={values.get(def.name) ?? ""}
+                    onChange={(event) => {
+                      const next = new Map(values).set(def.name, event.target.value);
+                      setDrafts((previous) => new Map(previous).set(template.path, next));
+                    }}
+                  />
+                </Field>
+              ))}
+            </>
+          )}
           <Field label="内容">
             <CaptureBodyInput
               value={item.body}
@@ -1565,7 +1808,7 @@ function ConvertDialog({
             />
           </Field>
         </div>
-      ) : null}
+      )}
     </Dialog>
   );
 }
