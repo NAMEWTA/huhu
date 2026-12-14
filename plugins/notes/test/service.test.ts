@@ -37,6 +37,16 @@ async function setup(files: Record<string, string> = {}, draftMoveSteps?: Constr
 }
 const rd = (root: string, p: string) => readFileSync(path.join(root, p), "utf8");
 
+function tryFileSymlink(target: string, link: string): boolean {
+  try {
+    symlinkSync(target, link, "file");
+    return true;
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOSYS"].includes((error as NodeJS.ErrnoException).code ?? "")) return false;
+    throw error;
+  }
+}
+
 test("系统回收站拒收时保留文件，确认后删除", async () => {
   const { svc, root } = await setup({ "note.md": "原件" });
   const refused = new SystemDeletion(new VaultFiles(root), async () => false);
@@ -574,11 +584,18 @@ test("HTML 保存按 UTF-8 字节上限拒绝超限正文并保留原文件", as
 test("编码探测和转换根据实际大小与真实目标拒绝读取", async () => {
   const { root, svc } = await setup({ "large.txt": "a", ".huhu/private.txt": "secret" });
   writeFileSync(path.join(root, "large.txt"), Buffer.alloc(1024 * 1024 + 1, 0xfe));
-  symlinkSync(".huhu/private.txt", path.join(root, "link.txt"));
   expect(() => svc.inspectEncoding("large.txt")).toThrow(/1 MiB/);
-  expect(() => svc.inspectEncoding("link.txt")).toThrow();
   await expect(svc.convertEncoding("large.txt", "windows-1252", "stale")).rejects.toThrow(/1 MiB/);
-  await expect(svc.convertEncoding("link.txt", "windows-1252", "stale")).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+
+  let link = "link.txt";
+  if (!tryFileSymlink(".huhu/private.txt", path.join(root, link))) {
+    symlinkSync(path.join(root, ".huhu"), path.join(root, "alias"), "junction");
+    link = "alias/private.txt";
+  }
+  expect(rd(root, link)).toBe("secret");
+  expect(() => svc.inspectEncoding(link)).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
+  await expect(svc.convertEncoding(link, "windows-1252", "stale")).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  expect(rd(root, ".huhu/private.txt")).toBe("secret");
 });
 
 test("编码转换在提交前遇到外部更新时保留外部文件和已预览字节", async () => {
@@ -619,10 +636,27 @@ test.each([false, true])("可预览和确认 UTF-16LE（带 BOM：%s）", async 
   expect(readFileSync(file)).toEqual(Buffer.from(text));
 });
 
-test("移动前拒绝会改变指向的相对链接，内部链接随整目录保留", async () => {
+test("移动前拒绝会失效的绝对目录链接，指向未移动目录的链接随目录保留", async () => {
+  const { root, svc, ops } = await setup({ "源/子目录/plain.md": "inside", "同级/plain.md": "peer", "目标/keep.md": "keep" });
+  const type = process.platform === "win32" ? "junction" : "dir";
+  const alias = path.join(root, "源", "alias");
+  symlinkSync(path.join(root, "源", "子目录"), alias, type);
+  symlinkSync(path.join(root, "同级"), path.join(root, "源", "peer"), type);
+  await expect(svc.move("源", "目标")).rejects.toThrow(/源\/alias/);
+  expect(rd(root, "源/alias/plain.md")).toBe("inside");
+  expect(existsSync(path.join(root, "目标", "源"))).toBe(false);
+  expect(ops.list()).toEqual([]);
+  rmSync(alias);
+  await svc.move("源", "目标");
+  expect(rd(root, "目标/源/子目录/plain.md")).toBe("inside");
+  expect(rd(root, "目标/源/peer/plain.md")).toBe("peer");
+  expect(existsSync(path.join(root, "源"))).toBe(false);
+});
+
+test("移动前拒绝会改变指向的相对链接，内部链接随整目录保留", async ({ skip }) => {
   const { root, svc, ops } = await setup({ "源/plain.md": "inside", "outside.md": "outside", "目标/keep.md": "keep" });
   const outside = path.join(root, "源", "outside.md");
-  symlinkSync("../outside.md", outside);
+  if (!tryFileSymlink("../outside.md", outside)) return skip("当前 Windows 环境不允许创建相对文件符号链接");
   symlinkSync("plain.md", path.join(root, "源", "inside.md"));
   await expect(svc.move("源", "目标")).rejects.toThrow(/源\/outside\.md/);
   expect(readFileSync(outside, "utf8")).toBe("outside");
