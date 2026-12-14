@@ -337,30 +337,39 @@ export function KnowledgeMemoryPanel({
     select(undefined);
   }, [page, canReview, select]);
   const [reviewSources, setReviewSources] = useState<readonly Source[]>([]);
+  const [sourceError, setSourceError] = useState(false);
+  const [sourceRequest, retrySources] = useState(0);
   useEffect(() => {
+    setSourceError(false);
     if (!reviewing) {
       setReviewSources([]);
       return;
     }
     let cancelled = false;
+    const collected: Source[] = [];
     void (async () => {
-      const collected: Source[] = [];
+      const cursors = new Set<string>();
       let next: string | undefined;
-      for (let step = 0; step < 25; step++) {
+      while (!cancelled) {
         const chunk = await engine.call<SourceList>("knowledge.sources.list", { limit: 20, ...(next && { cursor: next }) });
         if (cancelled) return;
         collected.push(...chunk.sources);
         if (!chunk.nextCursor) break;
+        if (cursors.has(chunk.nextCursor)) throw new Error("来源分页没有进展");
+        cursors.add(chunk.nextCursor);
         next = chunk.nextCursor;
       }
       if (!cancelled) setReviewSources(collected);
     })().catch(() => {
-      if (!cancelled) setReviewSources([]);
+      if (!cancelled) {
+        setReviewSources(collected);
+        setSourceError(true);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [engine, reviewing]);
+  }, [engine, reviewing, sourceRequest]);
   const sourceMap = new Map(reviewSources.map((row) => [row.sourceId, row]));
   const sessionSources = [...sourceMap.values()].flatMap((row) => (row.locator.kind === "session" ? [row.locator.session] : []));
   const machines = [...new Set(sessionSources.map(({ machine }) => machine))];
@@ -420,11 +429,7 @@ export function KnowledgeMemoryPanel({
         <KnowledgeTabs
           label="记忆功能"
           value={primaryPage ?? "more"}
-          tabs={[
-            { id: "list", label: "记忆", icon: Brain },
-            ...(canReview ? [{ id: "review" as const, label: "审核队列", icon: Check, count: pendingCount, emphasis: true }] : []),
-            { id: "search", label: "检索", icon: Search },
-          ]}
+          tabs={[{ id: "list", label: "记忆", icon: Brain }, ...(canReview ? [{ id: "review" as const, label: "审核队列", icon: Check, count: pendingCount, emphasis: true }] : []), { id: "search", label: "检索", icon: Search }]}
           onChange={(value) => {
             if (value !== "more") changePage(value);
           }}
@@ -480,7 +485,14 @@ export function KnowledgeMemoryPanel({
                                     }}
                                   />
                                   <div className="notes-kn-filters">
-                                    <Select aria-label="类型" value={kind} onChange={(event) => setKind(event.target.value)}>
+                                    <Select
+                                      aria-label="类型"
+                                      value={kind}
+                                      onChange={(event) => {
+                                        setKind(event.target.value);
+                                        changeCursor();
+                                      }}
+                                    >
                                       <option value="">类型</option>
                                       {Object.entries(types).map(([value, label]) => (
                                         <option key={value} value={value}>
@@ -495,6 +507,7 @@ export function KnowledgeMemoryPanel({
                                           value={machine}
                                           onChange={(event) => {
                                             setMachine(event.target.value);
+                                            changeCursor();
                                             setProvider("");
                                           }}
                                         >
@@ -505,7 +518,14 @@ export function KnowledgeMemoryPanel({
                                             </option>
                                           ))}
                                         </Select>
-                                        <Select aria-label="模型服务商" value={provider} onChange={(event) => setProvider(event.target.value)}>
+                                        <Select
+                                          aria-label="模型服务商"
+                                          value={provider}
+                                          onChange={(event) => {
+                                            setProvider(event.target.value);
+                                            changeCursor();
+                                          }}
+                                        >
                                           <option value="">模型服务商</option>
                                           {providers.map((name) => (
                                             <option key={name} value={name}>
@@ -517,7 +537,14 @@ export function KnowledgeMemoryPanel({
                                     )}
                                     {!reviewing && (
                                       <>
-                                        <Select aria-label="状态" value={state} onChange={(event) => setState(event.target.value)}>
+                                        <Select
+                                          aria-label="状态"
+                                          value={state}
+                                          onChange={(event) => {
+                                            setState(event.target.value);
+                                            changeCursor();
+                                          }}
+                                        >
                                           <option value="">状态</option>
                                           {(["active", "disputed", "superseded"] as const).map((value) => (
                                             <option key={value} value={value}>
@@ -543,7 +570,14 @@ export function KnowledgeMemoryPanel({
                                             ))
                                           }
                                         </KnowledgeFilter>
-                                        <Select aria-label="层级" value={layer} onChange={(event) => setLayer(event.target.value)}>
+                                        <Select
+                                          aria-label="层级"
+                                          value={layer}
+                                          onChange={(event) => {
+                                            setLayer(event.target.value);
+                                            changeCursor();
+                                          }}
+                                        >
                                           <option value="">层级</option>
                                           <option value="core">核心记忆</option>
                                           <option value="retrievable">可检索</option>
@@ -594,6 +628,11 @@ export function KnowledgeMemoryPanel({
                               <ForgottenMemory selected={cleanupId} select={setCleanupId} />
                             ) : (
                               <>
+                                {reviewing && sourceError && (
+                                  <Banner tone="warning" action={<Button onClick={() => retrySources((n) => n + 1)}>重试</Button>}>
+                                    来源未全部读出，按机器和服务商筛选时可能遗漏候选。
+                                  </Banner>
+                                )}
                                 {results.error && <Banner tone="danger">{message(results.error)}</Banner>}
                                 {canLoad ? (
                                   <DataTable
@@ -624,7 +663,7 @@ export function KnowledgeMemoryPanel({
                                     <div className="notes-kn-empty">
                                       <EmptyState
                                         icon={Brain}
-                                        title={results.data?.nextCursor ? "本页没有匹配项，请查看下一页" : reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
+                                        title={results.data?.nextCursor ? "本页没有匹配项，请查看下一页" : cursor ? "本页没有匹配项" : reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
                                         action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
                                       />
                                     </div>

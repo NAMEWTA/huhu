@@ -69,10 +69,18 @@
     min-block-size: calc(16px + var(--control-icon-h));
     font-size: var(--fs-list);
   }
-  .diagnostic-tree [data-result="running"] { --branch: var(--accent); }
-  .diagnostic-tree [data-result="ok"] { --branch: var(--success); }
-  .diagnostic-tree [data-result="warning"] { --branch: var(--warning); }
-  .diagnostic-tree [data-result="error"] { --branch: var(--danger); }
+  .diagnostic-tree [data-result="running"] {
+    --branch: var(--accent);
+  }
+  .diagnostic-tree [data-result="ok"] {
+    --branch: var(--success);
+  }
+  .diagnostic-tree [data-result="warning"] {
+    --branch: var(--warning);
+  }
+  .diagnostic-tree [data-result="error"] {
+    --branch: var(--danger);
+  }
   .diagnostic-tree li::before,
   .diagnostic-tree li::after {
     content: "";
@@ -155,31 +163,85 @@
     opacity: 1;
   }
   @container diagnostic (max-width: 460px) {
-    .diagnostic-tree ol { padding: 6px 6px 6px 25px; }
-    .diagnostic-tree li { column-gap: 5px; }
+    .diagnostic-tree ol {
+      padding: 6px 6px 6px 25px;
+    }
+    .diagnostic-tree li {
+      column-gap: 5px;
+    }
     .diagnostic-tree [data-status]:has(> button) .diagnostic-detail {
       grid-area: 2 / 2 / 3 / -1;
       padding-block: 0 4px;
       text-align: start;
     }
-    .diagnostic-tree li > button { grid-column: 4; }
+    .diagnostic-tree li > button {
+      grid-column: 4;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .diagnostic-tree:not([data-reduced]) .diagnostic-wait {
-      transition: grid-template-rows 220ms var(--ease-out), opacity 140ms;
+      transition:
+        grid-template-rows var(--motion-move) var(--ease-out),
+        opacity var(--motion-move);
+    }
+    .diagnostic-tree:not([data-reduced]) [data-complete] li > :is(.diagnostic-detail, svg) {
+      animation: diagnostic-reveal var(--motion-move) var(--ease-out) backwards;
+      animation-delay: inherit;
+    }
+    @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+      .diagnostic-tree [data-complete] li {
+        animation-delay: calc((sibling-index() - 1) * var(--motion-stagger-delay));
+      }
+    }
+    @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+      .diagnostic-tree li:nth-child(2) {
+        animation-delay: var(--motion-stagger-delay);
+      }
+      .diagnostic-tree li:nth-child(3) {
+        animation-delay: calc(2 * var(--motion-stagger-delay));
+      }
+      .diagnostic-tree li:nth-child(4) {
+        animation-delay: calc(3 * var(--motion-stagger-delay));
+      }
+      .diagnostic-tree li:nth-child(5) {
+        animation-delay: calc(4 * var(--motion-stagger-delay));
+      }
+      .diagnostic-tree li:nth-child(6) {
+        animation-delay: calc(5 * var(--motion-stagger-delay));
+      }
+      .diagnostic-tree li:nth-child(n + 7) {
+        animation-delay: calc(6 * var(--motion-stagger-delay));
+      }
     }
     .diagnostic-tree:not([data-reduced]) [data-result="running"] > svg {
       animation: diagnostic-spin 900ms linear infinite;
     }
     .diagnostic-tree:not([data-reduced]) [data-result="ok"] > svg path {
       stroke-dasharray: 24;
-      animation: diagnostic-mark 240ms var(--ease-out);
+      animation: diagnostic-mark var(--motion-move) var(--ease-out) backwards;
+      animation-delay: inherit;
     }
   }
-  @keyframes diagnostic-spin { to { transform: rotate(1turn); } }
-  @keyframes diagnostic-mark { from { stroke-dashoffset: 24; } }
+  @keyframes diagnostic-reveal {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes diagnostic-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes diagnostic-mark {
+    from {
+      stroke-dashoffset: 24;
+    }
+  }
   @media (forced-colors: active) {
-    .diagnostic-tree li::before, .diagnostic-tree li::after { border-color: CanvasText; }
+    .diagnostic-tree li::before,
+    .diagnostic-tree li::after {
+      border-color: CanvasText;
+    }
   }
   .diagnostic-filter {
     display: flex;
@@ -191,19 +253,25 @@
     flex: 1 1 14em;
     min-inline-size: 0;
   }
-  .diagnostic-filter select { max-inline-size: 100%; }
+  .diagnostic-filter select {
+    max-inline-size: 100%;
+  }
   .diagnostic-inbox .shell-card-head,
   .diagnostic-inbox .row {
     flex-wrap: wrap;
     gap: 8px;
   }
-  .diagnostic-inbox .diagnostic-filter { margin-block: 12px; }
+  .diagnostic-inbox .diagnostic-filter {
+    margin-block: 12px;
+  }
   .diagnostic-event p,
   .shell-notice-copy :is(strong, small) {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  .shell-notice-row .shell-notice-copy strong { font-size: var(--fs-list); }
+  .shell-notice-row .shell-notice-copy strong {
+    font-size: var(--fs-list);
+  }
   .shell-notice-copy small {
     color: var(--muted);
     font-size: var(--fs-meta);

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
@@ -125,6 +125,30 @@ describe("转换", () => {
     await svc.dismiss(capture.id);
     expect(await service().restore(capture.id)).toMatchObject({ status: "processed", result: converted.result });
   });
+  test.each(["prepared", "needs_attention"])("U06 档案日志 %s 在重开和重新提交后仍绑定原操作", async (state) => {
+    const { svc, repo, root, service, calls } = setup();
+    const capture = await svc.capture({ title: "项目", body: "材料", source: "quick" });
+    const fields = { type: "测试类型", name: "目的" };
+    let opId = "";
+    const journal = () => path.join(root, "../ops", opId + ".json");
+    vi.spyOn(repo.operations, "run").mockImplementationOnce(async (id, kind, steps) => {
+      opId = id;
+      mkdirSync(path.dirname(journal()), { recursive: true });
+      writeFileSync(journal(), JSON.stringify({ opId, kind, state, steps: steps.map(({ path }) => ({ path })) }));
+      throw new Error("准备后中断");
+    });
+    await expect(svc.convert(capture.id, "archive", fields)).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { outcome: "unknown", state } });
+    expect(svc.list()[0]?.pendingConversion).toBe("archive");
+    const reopened = service();
+    expect(reopened.read(capture.id).pendingConversion).toBe("archive");
+    await expect(reopened.convert(capture.id, "archive", fields)).rejects.toMatchObject({ details: { opId, state } });
+    await expect(reopened.convert(capture.id, "archive", {}, { resume: true })).rejects.toMatchObject({ details: { opId, state } });
+    expect(calls()).toBe(1);
+    writeFileSync(journal(), JSON.stringify({ opId, state: "rolled_back", steps: [] }));
+    expect(reopened.read(capture.id).pendingConversion).toBeNull();
+    await expect(reopened.convert(capture.id, "archive", fields)).resolves.toMatchObject({ status: "processed" });
+    expect(calls()).toBe(2);
+  });
   test("U06 档案目录或字段预期不符时不绑定来源、不写入目标", async () => {
     const { svc, created } = setup();
     const capture = await svc.capture({ body: "原始正文" });
@@ -154,13 +178,21 @@ describe("转换", () => {
     });
     const capture = await svc.capture({ body: "原始正文" });
     const original = readFileSync(path.join(root, capture.path));
-    const convert = () => svc.change(capture.id, () => svc.convert(capture.id, "archive", { type: "测试类型", name: "目的" }, {
-      expectedVersion: capture.version,
-      ...(mode === "cancel" && { signal: controller.signal }),
-      assertCurrent() {
-        if (!allowed) throw errors.permissionDenied("inbox.convert");
-      },
-    }));
+    const convert = () =>
+      svc.change(capture.id, () =>
+        svc.convert(
+          capture.id,
+          "archive",
+          { type: "测试类型", name: "目的" },
+          {
+            expectedVersion: capture.version,
+            ...(mode === "cancel" && { signal: controller.signal }),
+            assertCurrent() {
+              if (!allowed) throw errors.permissionDenied("inbox.convert");
+            },
+          },
+        ),
+      );
     await expect(convert()).rejects.toMatchObject({ name: "AbortError" });
     mode = "deny";
     await expect(convert()).rejects.toMatchObject({ code: "PERMISSION_DENIED" });

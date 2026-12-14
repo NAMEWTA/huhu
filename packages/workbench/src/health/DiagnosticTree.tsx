@@ -23,10 +23,7 @@ export interface Run {
   checks: Check[];
 }
 
-export type Diagnosis =
-  | { state: "idle" | "running" | "cancelled" }
-  | { state: "failed"; message: string }
-  | { state: "done"; result: Run };
+export type Diagnosis = { state: "idle" | "running" | "cancelled" } | { state: "failed"; message: string } | { state: "done"; result: Run };
 
 const storage = { label: "数据与存储", target: "settings", section: "data" };
 const destinations: Record<string, CheckAction> = {
@@ -60,7 +57,12 @@ function presentation(check: Check) {
 }
 
 export function DiagnosticTree({
-  diagnosis, confirming, failed, busy, onAction, onCancel,
+  diagnosis,
+  confirming,
+  failed,
+  busy,
+  onAction,
+  onCancel,
 }: {
   diagnosis: Diagnosis;
   confirming: string | null;
@@ -74,24 +76,22 @@ export function DiagnosticTree({
   const running = state === "running";
   const result = diagnosis.state === "done" ? diagnosis.result : null;
   const overall = result?.overall;
-  const heading = overall ? (overall === "ok" ? "资料库状态良好" : tHome.health.overall[overall])
-    : running ? "正在检查资料库…" : state === "cancelled" ? "已取消" : state === "failed" ? "诊断没有运行成功" : "尚未检查";
-  const summary = diagnosis.state === "failed" ? `${diagnosis.message} 请重试运行诊断。`
-    : running ? "正在读取诊断结果…" : result ? "检查已完成。" : state === "cancelled" ? "检查已取消，之前的结果不再有效。" : "运行后在这里查看各项状态。";
+  const heading = overall ? (overall === "ok" ? "资料库状态良好" : tHome.health.overall[overall]) : running ? "正在检查资料库…" : state === "cancelled" ? "已取消" : state === "failed" ? "诊断没有运行成功" : "尚未检查";
+  const summary = diagnosis.state === "failed" ? `${diagnosis.message} 请重试运行诊断。` : running ? "正在读取诊断结果…" : result ? "检查已完成。" : state === "cancelled" ? "检查已取消，之前的结果不再有效。" : "运行后在这里查看各项状态。";
   const rows: (Pick<Check, "id" | "title"> | Check)[] = result?.checks ?? initial;
   return (
     <section className="diagnostic-tree" data-phase={state} data-reduced={reduced || undefined} aria-label="运行诊断">
       <header>
-        <span className="diagnostic-symbol"><HeartPulse size={20} aria-hidden /></span>
+        <span className="diagnostic-symbol">
+          <HeartPulse size={20} aria-hidden />
+        </span>
         <div role="status" aria-atomic="true">
           <h2 data-testid="health-overall">{heading}</h2>
           <p>{summary}</p>
         </div>
-        <Badge tone={overall ? tones[overall] : state === "failed" ? "danger" : "neutral"}>
-          {overall ? labels[overall] : running ? "检查中" : state === "failed" ? "检查失败" : state === "cancelled" ? "已取消" : "未检查"}
-        </Badge>
+        <Badge tone={overall ? tones[overall] : state === "failed" ? "danger" : "neutral"}>{overall ? labels[overall] : running ? "检查中" : state === "failed" ? "检查失败" : state === "cancelled" ? "已取消" : "未检查"}</Badge>
       </header>
-      <ol aria-busy={running}>
+      <ol aria-busy={running} data-complete={!!result || undefined}>
         {rows.map((row) => {
           const check = "status" in row ? row : null;
           const kind = check ? presentation(check) : running ? "running" : "unchecked";
@@ -104,19 +104,23 @@ export function DiagnosticTree({
               <Icon size={15} aria-hidden />
               <strong>{title}</strong>
               <span className="diagnostic-detail">{detail}</span>
-              {action && !action.capability && (
-                <IconButton icon={ArrowUpRight} label={`${title} · 前往${homeLabel(action.label)}`} controlSize="compact" disabled={!!busy} onClick={() => onAction(action)} />
-              )}
+              {action && !action.capability && <IconButton icon={ArrowUpRight} label={`${title} · 前往${homeLabel(action.label)}`} controlSize="compact" disabled={!!busy} onClick={() => onAction(action)} />}
               {action?.capability && (
                 <div className="diagnostic-recovery">
                   <Button variant="ghost" controlSize="compact" loading={busy === action.capability} disabled={!!busy} onClick={() => onAction(action)}>
                     {confirming === action.capability ? "确认重启（会中断运行中的终端）" : failed === action.capability ? "重试恢复" : homeLabel(action.label)}
                   </Button>
-                  {confirming === action.capability && <Button controlSize="compact" onClick={onCancel}>取消</Button>}
+                  {confirming === action.capability && (
+                    <Button controlSize="compact" onClick={onCancel}>
+                      取消
+                    </Button>
+                  )}
                 </div>
               )}
               <div className="diagnostic-wait" aria-hidden="true">
-                <div><span>等待读取诊断结果</span></div>
+                <div>
+                  <span>等待读取诊断结果</span>
+                </div>
               </div>
             </li>
           );

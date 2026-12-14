@@ -84,7 +84,7 @@ const resizeTo = (next: number) =>
   });
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))));
 const click = (element: Element | null | undefined) => act(async () => void (element as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
-const mountMailbox = async () => {
+const mountMailbox = async (remembered?: { id: string; offset: number; contactFilter: string }, onConversation = vi.fn()) => {
   await act(() =>
     root.render(
       <MotionProvider preference="reduced">
@@ -103,7 +103,8 @@ const mountMailbox = async () => {
             listActions={null}
             onReading={() => undefined}
             onReadingTarget={() => undefined}
-            onConversation={() => undefined}
+            remembered={remembered}
+            onConversation={onConversation}
             onCompose={() => undefined}
             onCheckDelivery={() => undefined}
             contactWidth={300}
@@ -120,6 +121,16 @@ const mountMailbox = async () => {
 const rowOf = (who: string) => Array.from(host.querySelectorAll<HTMLElement>('[data-testid="mail-conversation-row"]')).find((row) => row.textContent?.includes(who))!;
 const pane = () => host.querySelector<HTMLElement>('[data-testid="mail-pane"]')!;
 const master = () => host.querySelector<HTMLElement>(".hu-master-detail-master")!;
+
+test("切回账号时恢复筛选后的联系人和页窗", async () => {
+  const remember = vi.fn();
+  const selection = { id: "c2", offset: 20, contactFilter: "李四" };
+  await mountMailbox(selection, remember);
+  expect(host.querySelector<HTMLInputElement>('input[placeholder="按联系人筛选"]')?.value).toBe("李四");
+  expect(rowOf("李四").getAttribute("aria-current")).toBe("true");
+  await click(rowOf("李四"));
+  expect(remember).toHaveBeenCalledWith(selection);
+});
 
 test("宽度足够时联系人栏与阅读栏并排，没有返回键，分隔条仍可拖动", async () => {
   width = 900;

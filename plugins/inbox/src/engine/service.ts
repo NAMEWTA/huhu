@@ -86,7 +86,36 @@ export class InboxService {
   private readonly archiveCommits = new Map<string, InboxArchiveCommit>();
   private readonly changes = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly d: InboxDeps) {}
+  private readonly unresolved = new Map<string, string>();
+
+  constructor(private readonly d: InboxDeps) {
+    // A prepared archive may have no binding on the capture yet. The journal survives restarts.
+    for (const operation of d.repo.operations.list("inbox-convert-")) {
+      if (operation.state !== "prepared" && operation.state !== "needs_attention") continue;
+      for (const step of operation.steps) this.unresolved.set(step.path, operation.opId);
+    }
+  }
+
+  private pendingArchive(path: string) {
+    const id = this.unresolved.get(path);
+    if (!id) return;
+    const operation = this.d.repo.operations.load(id);
+    if (operation?.state === "prepared" || operation?.state === "needs_attention") return operation;
+    this.unresolved.delete(path);
+  }
+
+  private archiveFailure(opId: string, state: string) {
+    return new HuhuError("WRITE_PARTIAL", "档案转换待核实，请查看恢复详情", {
+      details: { outcome: "unknown", target: "archive", opId, state },
+      recovery: [{ action: "open-health", label: "查看恢复详情" }],
+    });
+  }
+
+  private projection(entity: Entity) {
+    const current = toDto(entity);
+    if (this.pendingArchive(entity.path)) current.pendingConversion = "archive";
+    return current;
+  }
 
   /** Serialize changes to the source, including the target creation inside a conversion. */
   async change<T>(id: string, apply: () => Promise<T> | T): Promise<T> {
@@ -104,7 +133,7 @@ export class InboxService {
     const needle = q.query?.trim().toLowerCase();
     return this.d.repo
       .list("capture")
-      .map(toDto)
+      .map((entity) => this.projection(entity))
       .filter((c) => !q.status || c.status === q.status)
       .filter((c) => !q.source || c.source === q.source || (q.source === "plugin" && c.source.startsWith("plugin:")))
       .filter((c) => !needle || `${c.title}\n${c.body}`.toLowerCase().includes(needle))
@@ -112,7 +141,7 @@ export class InboxService {
   }
 
   read(id: string): CaptureDto {
-    return toDto(this.d.repo.read("capture", id));
+    return this.projection(this.d.repo.read("capture", id));
   }
 
   async capture(input: { title?: string; body: string; source?: string }, context?: CapabilityContext): Promise<CaptureDto> {
@@ -139,6 +168,8 @@ export class InboxService {
     }
     const entity = this.d.repo.read("capture", id);
     const current = toDto(entity);
+    const unresolved = this.pendingArchive(entity.path);
+    if (unresolved) throw this.archiveFailure(unresolved.opId, unresolved.state);
     let binding = (entity.data as unknown as CaptureFrontmatter).conversion;
     if (options.expectedVersion !== undefined && options.expectedVersion !== current.version && options.expectedVersion !== binding?.sourceVersion) {
       throw errors.versionConflict(current.version);
@@ -236,10 +267,8 @@ export class InboxService {
       const opId = "inbox-convert-" + binding.id;
       const operation = this.d.repo.operations.load(opId);
       if (operation?.state === "needs_attention" || operation?.state === "prepared") {
-        throw new HuhuError("WRITE_PARTIAL", "档案转换待核实，请查看恢复详情", {
-          details: { opId, state: operation.state },
-          recovery: [{ action: "open-health", label: "查看恢复详情" }],
-        });
+        this.unresolved.set(entity.path, opId);
+        throw this.archiveFailure(opId, operation.state);
       }
       if (failure && operation?.state !== "committed") throw failure;
       const receipt = this.d.readTarget("archive", binding.id);

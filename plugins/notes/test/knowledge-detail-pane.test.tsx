@@ -142,14 +142,12 @@ const setWidth = (width: number) => {
 const wrap = (node: ReactNode, desktop = false) => {
   const common = { baseUrl: "http://knowledge-detail.test", vaultId: "knowledge-detail-" + ++serial };
   return (
-  <MotionProvider preference={preference}>
-    <EngineProvider
-      endpoint={desktop ? { ...common, host: { kind: "desktop", token: "fixture" } } : { ...common, host: { kind: "browser", sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}
-    >
-      {node}
-    </EngineProvider>
-  </MotionProvider>
-);
+    <MotionProvider preference={preference}>
+      <EngineProvider endpoint={desktop ? { ...common, host: { kind: "desktop", token: "fixture" } } : { ...common, host: { kind: "browser", sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+        {node}
+      </EngineProvider>
+    </MotionProvider>
+  );
 };
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
 const pane = () => container.querySelector<HTMLElement>(".hu-master-detail")!;
@@ -185,14 +183,15 @@ test("U04 受邀 Web 不出现候选与审核入口，也不读取审核来源",
 });
 
 test("U04 Wiki 存在缺口时仍能显示记忆修订，不请求原文或展示候选", async () => {
-  handlers["knowledge.search"] = () => ok({
-    route: { requested: "auto", reason: "memory_match", used: ["memory"] },
-    hits: [memory(REF, "已接纳的结论"), { ...memory(OTHER, "尚待审核"), trust: { status: "candidate" } }],
-    freshness: { state: "stale" },
-    coverage: { state: "partial", reason: "pending_sources", gaps: [] },
-    index: { partial: false },
-    budget: { budgetExceeded: false },
-  });
+  handlers["knowledge.search"] = () =>
+    ok({
+      route: { requested: "auto", reason: "memory_match", used: ["memory"] },
+      hits: [memory(REF, "已接纳的结论"), { ...memory(OTHER, "尚待审核"), trust: { status: "candidate" } }],
+      freshness: { state: "stale" },
+      coverage: { state: "partial", reason: "pending_sources", gaps: [] },
+      index: { partial: false },
+      budget: { budgetExceeded: false },
+    });
   await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="结论" open={vi.fn()} />)));
   await waitFor(() => expect(container.textContent).toContain("已接纳的结论"));
   expect(container.textContent).toContain("Wiki 待更新");
@@ -333,11 +332,14 @@ const mixed = { requested: "auto", reason: "mixed_match", used: ["wiki", "memory
 const wikiHit = { ...memory(wikiRef, "港口页面"), corpus: "wiki", contentKind: "wiki", revision: "rev-bbbb1", sourceRefs: [sourceRef] };
 
 test("W04 一次联合查询保留服务端跨类别顺序和证据，翻页沿用同一游标链", async () => {
-  handlers["knowledge.search"] = ({ cursor }) => ok({
-    ...pageInfo, route: mixed, dropped: 23,
-    hits: cursor ? [memory(OTHER, "下一页的记忆")] : [memory(REF, "优先决策"), wikiHit],
-    ...(!cursor && { nextCursor: "both-2" }),
-  });
+  handlers["knowledge.search"] = ({ cursor }) =>
+    ok({
+      ...pageInfo,
+      route: mixed,
+      dropped: 23,
+      hits: cursor ? [memory(OTHER, "下一页的记忆")] : [memory(REF, "优先决策"), wikiHit],
+      ...(!cursor && { nextCursor: "both-2" }),
+    });
   handlers["knowledge.read"] = ({ ref }) => ok(ref === wikiRef ? wikiHit : { ...memory(sourceRef, "港口原句"), corpus: "raw", sourceRefs: [sourceRef] });
   await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="港口" open={vi.fn()} />)));
   const titles = () => [...container.querySelectorAll(".notes-knowledge-search-results h3")].map((title) => title.textContent?.trim());
@@ -350,14 +352,20 @@ test("W04 一次联合查询保留服务端跨类别顺序和证据，翻页沿�
   await waitFor(() => expect(named("打开证据 1")).toBeTruthy());
   await click(named("打开证据 1")!);
   await waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("港口原句"));
-  expect(reads()).toMatchObject([{ ref: wikiRef, freshness: "required" }, { ref: sourceRef, freshness: "required" }]);
+  expect(reads()).toMatchObject([
+    { ref: wikiRef, freshness: "required" },
+    { ref: sourceRef, freshness: "required" },
+  ]);
   await click(named("返回上一条")!);
   await waitFor(() => expect(named("打开证据 1")).toBeTruthy());
   await click(named("关闭")!);
   await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
   await click(named("下一页")!);
   await waitFor(() => expect(titles()).toEqual(["下一页的记忆"]));
-  expect(searchInputs()).toEqual([{ query: "港口", view: "auto", freshness: "required" }, { query: "港口", view: "auto", freshness: "required", cursor: "both-2" }]);
+  expect(searchInputs()).toEqual([
+    { query: "港口", view: "auto", freshness: "required" },
+    { query: "港口", view: "auto", freshness: "required", cursor: "both-2" },
+  ]);
   expect(container.textContent).toContain("命中 Wiki 与记忆");
   await click(named("返回第一页")!);
   await waitFor(() => expect(titles()).toEqual(["优先决策", "港口页面"]));
@@ -365,13 +373,22 @@ test("W04 一次联合查询保留服务端跨类别顺序和证据，翻页沿�
 });
 
 test("W04 只有原件时给出缺口，选择原文且提交后才重新检索", async () => {
-  handlers["knowledge.search"] = ({ view }) => ok(view === "raw" ? {
-    ...pageInfo, hits: [{ ...memory(sourceRef, "原始资料"), corpus: "raw", contentKind: "source" }],
-    route: { requested: view, reason: "explicit_view", used: ["raw"] },
-  } : {
-    ...pageInfo, hits: [], coverage: { state: "partial", reason: "no_manifest", gaps: [] },
-    route: { requested: view, reason: "no_match", used: [] }, freshness: { state: "missing" },
-  });
+  handlers["knowledge.search"] = ({ view }) =>
+    ok(
+      view === "raw"
+        ? {
+            ...pageInfo,
+            hits: [{ ...memory(sourceRef, "原始资料"), corpus: "raw", contentKind: "source" }],
+            route: { requested: view, reason: "explicit_view", used: ["raw"] },
+          }
+        : {
+            ...pageInfo,
+            hits: [],
+            coverage: { state: "partial", reason: "no_manifest", gaps: [] },
+            route: { requested: view, reason: "no_match", used: [] },
+            freshness: { state: "missing" },
+          },
+    );
   await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="项目.md" open={vi.fn()} />)));
   await waitFor(() => expect(container.textContent).toContain("尚未生成 Wiki"));
   await click(tab("原文"));
@@ -386,11 +403,14 @@ test("W04 历史命中只按原引用读旧版，失效游标不会改查其他�
   const validAt = "2025-01-01T00:00:00Z";
   const knownAt = "2026-01-01T00:00:00Z";
   vi.spyOn(lifecycle, "TimeQueryField").mockImplementation(({ label, set }) => (
-    <button type="button" onClick={() => set(label === "当时有效" ? validAt : knownAt)}>{label}</button>
+    <button type="button" onClick={() => set(label === "当时有效" ? validAt : knownAt)}>
+      {label}
+    </button>
   ));
-  handlers["knowledge.search"] = ({ cursor }) => cursor
-    ? Response.json({ ok: false, error: { code: "INVALID_INPUT", message: "分页游标已失效" } })
-    : ok({ ...pageInfo, route: { requested: "auto", reason: "memory_match", used: ["memory"] }, hits: [{ ...memory(REF, "旧版结论"), historical: true }], nextCursor: "expired" });
+  handlers["knowledge.search"] = ({ cursor }) =>
+    cursor
+      ? Response.json({ ok: false, error: { code: "INVALID_INPUT", message: "分页游标已失效" } })
+      : ok({ ...pageInfo, route: { requested: "auto", reason: "memory_match", used: ["memory"] }, hits: [{ ...memory(REF, "旧版结论"), historical: true }], nextCursor: "expired" });
   handlers["knowledge.read"] = () => ok({ ...memory(REF, "旧版结论"), historical: true, path: "当前页.md" });
   await act(async () => root.render(wrap(<KnowledgeSearch open={vi.fn()} />)));
   const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
@@ -421,16 +441,54 @@ test("W04 历史命中只按原引用读旧版，失效游标不会改查其他�
   await waitFor(() => expect(named("旧版结论")).toBeTruthy());
 });
 
+test("U04 记忆末页改类型时回到第一页", async () => {
+  handlers["knowledge.search"] = ({ cursor }) =>
+    ok({
+      ...pageInfo,
+      hits: cursor ? [{ ...memory(OTHER, "另一页"), memoryType: "fact" }] : [memory(REF, "偏好深色主题")],
+      ...(!cursor && { nextCursor: "page-2" }),
+    });
+  await mountMemory();
+  await click(named("下一页")!);
+  await waitFor(() => expect(rowOf("另一页")).toBeTruthy());
+  const type = container.querySelector<HTMLSelectElement>('select[aria-label="类型"]')!;
+  await act(async () => {
+    type.value = "preference";
+    type.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await waitFor(() => expect(rowOf("偏好深色主题")).toBeTruthy());
+  expect(named("返回第一页")).toBeUndefined();
+});
+
+test("U04 审核来源超过五百条时仍能看到末页机器", async () => {
+  handlers["knowledge.sources.list"] = ({ cursor }) => {
+    const page = Number(cursor ?? 0);
+    return ok({
+      sources: Array.from({ length: page === 25 ? 1 : 20 }, (_, i) => ({
+        sourceId: "source-" + (20 * page + i),
+        locator: { kind: "session", session: { machine: page === 25 ? "最后一台" : "第一台", provider: "local" } },
+      })),
+      ...(page < 25 && { nextCursor: String(page + 1) }),
+    });
+  };
+  await act(async () => root.render(wrap(<Memory review />, true)));
+  await waitFor(() => expect(tab("审核队列")).toBeTruthy());
+  await click(tab("审核队列"));
+  await waitFor(() => expect(container.querySelector('select[aria-label="来源机器"]')?.textContent).toContain("最后一台"));
+});
+
 test("W04 桌面徽标和队列共用待审筛选，跨过第 20 项后仍能打开候选并返回", async () => {
   const candidates = Array.from({ length: 21 }, (_, i) => {
     const ref = encodeKnowledgeRef({ kind: "memory", id: "mem-review" + i, revision: "r1" });
     return { ...memory(ref, "候选短标题"), snippet: "待核对第 " + (i + 1) + " 条", trust: { status: "candidate", epistemic: "inferred" } };
   });
   handlers["knowledge.sources.list"] = () => ok({ sources: [] });
-  handlers["knowledge.search"] = ({ reviewOnly, cursor }) => ok({
-    ...pageInfo, hits: !reviewOnly ? [memory(REF, "现行记忆")] : cursor ? candidates.slice(20) : candidates.slice(0, 20),
-    ...(reviewOnly && !cursor ? { nextCursor: "review-2" } : {}),
-  });
+  handlers["knowledge.search"] = ({ reviewOnly, cursor }) =>
+    ok({
+      ...pageInfo,
+      hits: !reviewOnly ? [memory(REF, "现行记忆")] : cursor ? candidates.slice(20) : candidates.slice(0, 20),
+      ...(reviewOnly && !cursor ? { nextCursor: "review-2" } : {}),
+    });
   handlers["knowledge.read"] = () => ok(candidates[20]);
   await act(async () => root.render(wrap(<Memory review />, true)));
   await waitFor(() => expect(tab("审核队列")?.textContent).toContain("20+"));
@@ -451,10 +509,12 @@ test("W04 桌面徽标和队列共用待审筛选，跨过第 20 项后仍能打
 
 test("W04 来源侧栏只反查原路径，显示片段并按选中的修订打开", async () => {
   const open = vi.fn();
-  handlers["knowledge.search"] = ({ cursor }) => ok({
-    ...pageInfo, hits: cursor ? [{ ...memory(OTHER, "短标题"), snippet: "发布准备检查" }] : [memory(REF, "第一条")],
-    ...(!cursor && { nextCursor: "source-2" }),
-  });
+  handlers["knowledge.search"] = ({ cursor }) =>
+    ok({
+      ...pageInfo,
+      hits: cursor ? [{ ...memory(OTHER, "短标题"), snippet: "发布准备检查" }] : [memory(REF, "第一条")],
+      ...(!cursor && { nextCursor: "source-2" }),
+    });
   await act(async () => root.render(wrap(<SourceMemories path="测试.md" open={open} />)));
   await waitFor(() => expect(named("下一页")).toBeTruthy());
   await click(named("下一页")!);

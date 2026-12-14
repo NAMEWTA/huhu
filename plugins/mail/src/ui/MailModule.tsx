@@ -109,7 +109,7 @@ function accountStatus(row: MailAccountRowData, busy: boolean, failure: string |
 }
 
 type AccountDialog = { kind: "add" } | { kind: "repair" | "rename"; account: MailAccount } | { kind: "remove"; target: RemovalTarget };
-type ConversationSelection = { id: string; offset: number };
+type ConversationSelection = { id: string; offset: number; contactFilter: string };
 type MailTimeWindow = ReturnType<typeof mailDayWindow>;
 const conversationPageSize = 20;
 
@@ -500,7 +500,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     const owner = rows.find(({ accountId }) => accountId === target.accountId);
     if (!result || !owner || signal.aborted) return null;
     return () => {
-      rememberedConversations.current.set(JSON.stringify([target.accountId, undefined]), { id: result.conversationId, offset: result.contactOffset });
+      rememberedConversations.current.set(JSON.stringify([target.accountId, undefined]), { id: result.conversationId, offset: result.contactOffset, contactFilter: "" });
       expandProvider(owner.definition.settings.provider);
       setAccountId(owner.accountId);
       const message = result.message;
@@ -1126,7 +1126,7 @@ export function Mailbox({
   const [error, setError] = useState("");
   const [opened, setOpened] = useState<ConversationMessage | null>(location?.message ?? null);
   const [ordinary, setOrdinary] = useState<ReceivedSummary | null>(null);
-  const [contactFilter, setContactFilter] = useState("");
+  const [contactFilter, setContactFilter] = useState(location ? "" : (remembered?.contactFilter ?? ""));
   const contact = contactFilter.trim();
   const [offset, setOffset] = useState(location?.contactOffset ?? remembered?.offset ?? 0);
   const [conversationId, setConversationId] = useState(location?.conversationId ?? remembered?.id ?? "");
@@ -1242,7 +1242,7 @@ export function Mailbox({
     setShowConversation(false);
     setConversationId("");
     setOffset(nextOffset);
-    onConversation({ id: "", offset: nextOffset });
+    onConversation({ id: "", offset: nextOffset, contactFilter });
     contactsHeading.current?.focus();
   }
 
@@ -1283,7 +1283,7 @@ export function Mailbox({
           onRevoked={revokeOpened}
           onOpen={(message) => {
             setConversationId(conversation.conversationId);
-            onConversation({ id: conversation.conversationId, offset });
+            onConversation({ id: conversation.conversationId, offset, contactFilter });
             setOpened(message);
           }}
         />
@@ -1367,6 +1367,7 @@ export function Mailbox({
                     onChange={(value) => {
                       setContactFilter(value);
                       setOffset(0);
+                      onConversation({ id: conversationId, offset: 0, contactFilter: value });
                     }}
                   />
                   {error && <Banner tone="danger">{error}</Banner>}
@@ -1390,7 +1391,7 @@ export function Mailbox({
                             setOpened(null);
                             setOrdinary(null);
                             setConversationId(row.conversationId);
-                            onConversation({ id: row.conversationId, offset });
+                            onConversation({ id: row.conversationId, offset, contactFilter });
                             setShowConversation(true);
                           }}
                         >
@@ -1405,7 +1406,9 @@ export function Mailbox({
                                 {row.latest.subject || "无主题"}
                               </span>
                               <span className="hu-mail-contact-summary hu-mail-help">
-                                <span>{row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}</span>
+                                <span>
+                                  {row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}
+                                </span>
                                 {row.unread > 0 && <span className="hu-mail-unread">{row.unread} 封未读</span>}
                               </span>
                             </span>
@@ -1635,7 +1638,9 @@ function ConversationTimeline({
                 <div className="hu-mail-bubble">
                   <div className="hu-mail-message-meta">
                     {avatar}
-                    <span className="hu-mail-sender" title={address}>{address}</span>
+                    <span className="hu-mail-sender" title={address}>
+                      {address}
+                    </span>
                     <MailTime date={message.date} zone={zone} />
                     <IconButton
                       icon={MoreHorizontal}
@@ -1729,17 +1734,16 @@ function ConversationTimeline({
             {
               id: "copy",
               label: "复制地址",
-              run: () => void clipboard.copy(conversation.participants.join(", ")).then((result) => {
-                if (result === "copied") feedback("已复制地址。");
-              }),
+              run: () =>
+                void clipboard.copy(conversation.participants.join(", ")).then((result) => {
+                  if (result === "copied") feedback("已复制地址。");
+                }),
             },
           ]}
         />
       )}
       <footer className="hu-mail-timeline-actions">
-        {!readOnly && page.data && (reader || !offset) && (reader ?? conversation.latest).source !== "sent" && (
-          <Button onClick={(event) => act(reader ?? conversation.latest, "reply", event.currentTarget)}>回复</Button>
-        )}
+        {!readOnly && page.data && (reader || !offset) && (reader ?? conversation.latest).source !== "sent" && <Button onClick={(event) => act(reader ?? conversation.latest, "reply", event.currentTarget)}>回复</Button>}
         {page.data && (offset > 0 || !atEnd || (current && current !== latest)) && (
           <Button
             type="button"

@@ -194,6 +194,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
     insert({ instanceId, widgetType, config: definition.defaultConfig, hidden: false }, definition.defaultSize);
   }
   function openCatalog() {
+    if (locked || !definitionsReady || !view?.writable) return;
     if (!editing) state.start();
     setAddOpen(true);
   }
@@ -266,7 +267,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
       {editing ? (
         <>
           <div className="row hu-dashboard-toolbar">
-            <Button icon={Plus} onClick={openCatalog} disabled={locked}>
+            <Button icon={Plus} onClick={openCatalog} disabled={locked || !definitionsReady}>
               添加卡片
             </Button>
             {view?.source === "stored" ? (
@@ -359,8 +360,12 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
       )}
       {view && items.length === 0 ? (
         <div className="row">
-          <p className="hu-hint-text">首页尚未显示任何卡片。</p>
-          {view.writable && !editing ? <Button onClick={openCatalog}>添加首个小组件</Button> : null}
+          <p className="hu-hint-text">首页尚未显示任何卡片。{view.writable && !definitionsReady && "小组件目录尚未就绪，暂时无法编辑。"}</p>
+          {view.writable && !editing ? (
+            <Button onClick={openCatalog} disabled={locked || !definitionsReady}>
+              添加首个小组件
+            </Button>
+          ) : null}
         </div>
       ) : null}
       <Dialog open={settingsOpen} title={settingsCard ? `设置 ${label(settingsCard)}` : "卡片设置"} onClose={() => setCardSettings(undefined)}>
