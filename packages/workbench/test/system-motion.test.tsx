@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { MotionProvider, SlideDrawer } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider, SlideDrawer } from "@huhu/ui";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SshModule } from "../../../plugins/ssh/src/ui/SshModule.js";
@@ -11,6 +11,7 @@ import { HealthModule } from "../src/health/HealthModule.js";
 import { SshHostGrants } from "../src/gateway/SshHostGrants.js";
 import { NotificationBell } from "../src/notifications/NotificationBell.js";
 import { PluginCenterModule } from "../src/plugins/PluginCenterModule.js";
+import { catalogReturn } from "../src/plugins/capability-link.js";
 import { HostAccessPage } from "../src/settings/HostAccessPage.js";
 import { StoragePage } from "../src/settings/StoragePage.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
@@ -425,6 +426,25 @@ test("卸载扩展写入期间冻结操作，失败后显示错误并允许重�
   await act(async () => confirm().click());
   expect(fixtures.call).toHaveBeenLastCalledWith("plugins.uninstall", { id: "one", eraseData: true }, { write: true });
   expect(dialog()).toBeNull();
+});
+
+test("从插件返回仍挂载的能力目录时恢复筛选与焦点，后续渲染不抢焦点", async () => {
+  fixtures.data.set("gateway.get", { mcp: { enabled: false } });
+  fixtures.data.set("vault.info", { readOnly: false });
+  fixtures.data.set("capabilities.list", [{ name: "tasks.list", plugin: "tasks", availability: "active", exposable: true }]);
+  const ui = createUiStore();
+  const panes = [{ key: "gateway", node: <GatewayModule section="mcp" onSection={noop} ui={ui} /> }, { key: "plugins", node: <button>返回能力目录</button> }];
+  const show = (activeKey: string) => mount(<CrossfadeSwitch activeKey={activeKey} panes={panes} />);
+  await show("gateway");
+  await show("plugins");
+  vi.spyOn(catalogReturn, "get").mockReturnValueOnce("tasks.list");
+  await show("gateway");
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="筛选能力"]')!;
+  expect(input.value).toBe("tasks.list");
+  expect(document.activeElement).toBe(button("查看能力 tasks.list"));
+  input.focus();
+  await show("gateway");
+  expect(document.activeElement).toBe(input);
 });
 
 test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择，应用才刷新结果", async () => {

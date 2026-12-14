@@ -25,9 +25,9 @@ test("新库未启用外部来源时仍可检查内置能力，按键往返所�
     const dialog = page.getByRole("dialog", { name: "能力详情" });
     await expect(dialog).toContainText("未选择开放");
     await dialog.getByRole("button", { name: "查看所属插件" }).press("Enter");
-    const detail = page.getByTestId("plugin-detail");
+    const detail = page.locator('[data-pane="plugin:tasks"][data-layer="active"]').getByTestId("plugin-detail");
     await expect(detail.getByRole("heading", { name: "任务", exact: true })).toBeVisible();
-    await expect(page.getByTestId("plugin-capabilities")).toContainText("tasks.list");
+    await expect(detail.getByTestId("plugin-capabilities")).toContainText("tasks.list");
     await page.getByRole("button", { name: "返回能力目录" }).press("Enter");
     await expect(filter).toHaveValue("tasks.list");
     await expect(item).toBeFocused();
@@ -147,7 +147,7 @@ test("切换后的知识工具按开放名单登记，网关与插件授权均�
     }
     await page.getByRole("button", { name: "插件中心", exact: true }).first().click();
     await page.locator('[data-testid="plugin-row"][data-plugin="notes"]').click();
-    const detail = page.getByTestId("plugin-capabilities");
+    const detail = page.locator('[data-pane="plugin:notes"][data-layer="active"]').getByTestId("plugin-capabilities");
     await expect(detail).toContainText("knowledge.search");
     for (const name of removed) await expect(detail).not.toContainText(name);
   } finally {

@@ -11,6 +11,11 @@ import { desktopCall, fileMore, sshTool } from "../ssh/workbench.js";
 
 test.setTimeout(120_000);
 
+async function initialTrackSize(track: Locator, axis: "width" | "height", desktop: number) {
+  const coarse = await track.page().evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+  await expect(track).toHaveCSS(axis, coarse ? "44px" : `${desktop}px`);
+}
+
 async function enableTouch(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
@@ -215,7 +220,7 @@ test("UI09 Electron 提交图谱最窄列仍可调宽并选择提交", async () 
     await page.getByRole("complementary", { name: "工作区变更" }).getByRole("button", { name: "打开图谱" }).click();
     const graph = page.getByTestId("commit-graph");
     const track = graph.getByRole("separator", { name: "调整图谱列宽" });
-    await expect(track).toHaveCSS("width", "8px");
+    await initialTrackSize(track, "width", 8);
     const cdp = await enableTouch(page);
     for (let i = 0; i < 8; i++) await track.press("ArrowLeft");
     await expect(track).toHaveAttribute("aria-valuenow", "44");
@@ -280,7 +285,7 @@ test("UI09 Electron SSH 连接面板和双栏文件表可独立调宽与排序",
     const files = panel.getByTestId("files-panel");
     await expect(files.getByRole("button", { name: "ui09.txt", exact: true })).toBeVisible();
     const track = panel.getByRole("separator", { name: "调整面板宽度" });
-    await expect(track).toHaveCSS("width", "8px");
+    await initialTrackSize(track, "width", 8);
     const cdp = await enableTouch(page);
     await adjust(cdp, track, module.locator(".ssh-terminal-grid").or(panel), -1);
     await expect(track).toHaveAttribute("aria-valuenow", "404");
@@ -340,10 +345,10 @@ test("UI09 Electron SSH 自定义网格与附属文件分栏保存比例并保�
     const files = run.locator(".ssh-workspace-attached-files");
     const table = files.getByRole("table", { name: "远端目录项目" });
     const name = table.getByRole("separator", { name: "调整“名称”列宽" });
-    await expect(column).toHaveCSS("width", "12px");
-    await expect(row).toHaveCSS("height", "12px");
-    await expect(panel).toHaveCSS("width", "24px");
-    await expect(name).toHaveCSS("width", "16px");
+    await initialTrackSize(column, "width", 12);
+    await initialTrackSize(row, "height", 12);
+    await initialTrackSize(panel, "width", 24);
+    await initialTrackSize(name, "width", 16);
     const cdp = await enableTouch(page);
     const slots = run.locator("[data-workspace-spot]");
     await adjust(cdp, column, slots.or(row));

@@ -350,7 +350,9 @@ test("P7 U03 布局备份、目录筛选、草稿离开与隐藏恢复不改原�
     const flip = button(panel, "查看 专注 的参数");
     await flip.click();
     await expect(flip).toHaveAttribute("aria-pressed", "true");
-    await scene(desktop, "home-params", panel.getByText("专注 · 参数", { exact: true }));
+    const parameters = panel.getByText("专注 · 参数", { exact: true });
+    await parameters.scrollIntoViewIfNeeded();
+    await scene(desktop, "home-params", parameters);
     await flip.click();
     await search.fill("任务");
     await expect(search).toBeFocused();

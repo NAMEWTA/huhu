@@ -3,7 +3,7 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { engineReady } from "../knowledge/session-slow-bridge.js";
+import { engineReady, waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, stopVaultCore, withPluginChoices } from "../helpers/launch.js";
 
 async function openAppearance(page: Page) {
@@ -39,9 +39,7 @@ test("T3 外观三档密度重开、换 Vault 与失败回退", async () => {
     }, target);
     await page.getByTestId("vault-name").click();
     await page.getByTestId("vault-open-other").click();
-    await expect.poll(() => page.evaluate(async () => (await window.huhuHost.vault.state()).path)).toBe(target);
-    await engineReady(page);
-    await expect(page.getByTestId("vault-name")).toContainText(path.basename(target));
+    await waitForVaultSwitch(page, target);
     await openAppearance(page);
   }
 
@@ -210,7 +208,9 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
                 selected.evaluate((card) => {
                   const theme = getComputedStyle(document.documentElement);
                   const color = (name: string) => {
-                    const hex = theme.getPropertyValue(name).trim();
+                    // Web 构建可将 #ffffff 等令牌压缩为 #fff，按实际色值比较。
+                    const token = theme.getPropertyValue(name).trim();
+                    const hex = token.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3");
                     return `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
                   };
                   const rail = card.querySelector(".shell-theme-sample-rail")!;

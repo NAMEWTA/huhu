@@ -12,6 +12,7 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
+    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
     const rail = page.getByRole("navigation", { name: "功能图标栏" });
     await rail.getByRole("button", { name: "远程连接", exact: true }).click();
     await sshSetting(page, "分组管理");
@@ -32,15 +33,15 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
           toolbar.style.inlineSize = `${size}px`;
         }
       }, width);
-      for (const field of [search, select]) await expect(field).toHaveCSS("height", "32px");
-      await expect(create).toHaveCSS("height", "30px");
+      for (const field of [search, select]) await expect(field).toHaveCSS("height", coarse ? "44px" : "32px");
+      await expect(create).toHaveCSS("height", coarse ? "44px" : "30px");
       await expect(search.locator(":scope > svg")).toHaveCSS("width", "16px");
     }
     const root = page.locator("html");
     const priorDensity = await root.getAttribute("data-density");
     await root.evaluate((element) => element.setAttribute("data-density", "compact"));
-    for (const field of [search, select]) await expect(field).toHaveCSS("height", "30px");
-    await expect(create).toHaveCSS("height", "28px");
+    for (const field of [search, select]) await expect(field).toHaveCSS("height", coarse ? "44px" : "30px");
+    await expect(create).toHaveCSS("height", coarse ? "44px" : "28px");
     await root.evaluate((element) => element.setAttribute("data-density", "touch"));
     for (const control of [search, input, select, create]) await expect(control).toHaveCSS("height", "44px");
     await expect(search.locator(":scope > svg")).toHaveCSS("width", "16px");
@@ -68,7 +69,7 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     await create.hover();
     await page.mouse.down();
     await expect(create).toHaveCSS("scale", "none");
-    await expect(create).toHaveCSS("height", "30px");
+    await expect(create).toHaveCSS("height", coarse ? "44px" : "30px");
     await expect(create).toHaveCSS("transform", "none");
     await page.mouse.move(1, 1);
     await page.mouse.up();
@@ -247,15 +248,16 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
     await engineReady(page);
+    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
     const home = page.getByTestId("home-module");
     const edit = home.getByTestId("home-customize");
     const create = home.locator(".hu-page-actions").getByRole("button", { name: "新建", exact: true });
     await expect(create).toBeEnabled();
     await expect(edit).toBeEnabled();
-    await expect(edit).toHaveCSS("height", "30px");
+    await expect(edit).toHaveCSS("height", coarse ? "44px" : "30px");
     await expect(edit.locator("svg")).toHaveCSS("width", "15px");
     const closeWelcome = home.getByRole("button", { name: "关闭欢迎卡片" });
-    await expect(closeWelcome).toHaveCSS("height", "28px");
+    await expect(closeWelcome).toHaveCSS("height", coarse ? "44px" : "28px");
     await expect(closeWelcome.locator("svg")).toHaveCSS("width", "16px");
     await expect(create).toHaveCSS("background-color", "rgb(169, 88, 62)");
     await create.hover();
@@ -272,7 +274,7 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     await page.mouse.up();
     await edit.click();
     const micro = home.locator("[data-dashboard-drag]").first();
-    await expect(micro).toHaveCSS("height", "24px");
+    await expect(micro).toHaveCSS("height", coarse ? "44px" : "24px");
     await expect(micro.locator("svg")).toHaveCSS("width", "13px");
     await page.locator("html").evaluate((element) => element.setAttribute("data-density", "touch"));
     for (const button of [create, closeWelcome, micro]) {

@@ -1,5 +1,5 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, ToolAccessSnapshot } from "@huhu/contracts";
-import { ActionMenu, Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, SearchBox } from "@huhu/ui";
+import { ActionMenu, Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, SearchBox, useCrossfadePaneActive } from "@huhu/ui";
 import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
@@ -106,15 +106,21 @@ export function ToolPolicyCatalog({
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const [restored] = useState(() => catalogReturn.get(engine));
-  const [query, setQuery] = useState(restored ?? "");
+  const active = useCrossfadePaneActive();
+  const [query, setQuery] = useState(() => catalogReturn.get(engine) ?? "");
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(restored);
+  const [restoreFocus, setRestoreFocus] = useState<string>();
   useLayoutEffect(() => {
-    if (restored && catalogReturn.get(engine) === restored) catalogReturn.delete(engine);
-  }, [engine, restored]);
+    // 快速返回时目录可能仍在离场层中。等它恢复交互后再消费返回目标。
+    if (!active) return;
+    const capability = catalogReturn.get(engine);
+    if (!capability) return;
+    catalogReturn.delete(engine);
+    setQuery(capability);
+    setRestoreFocus(capability);
+  }, [active, engine]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [draft, setDraft] = useState<Selection | null>(null);
@@ -475,9 +481,9 @@ export function ToolPolicyCatalog({
                     setDetailKey(row.key);
                   }}
                   ref={(button) => {
-                    if (button && row.kind === "builtin" && row.name === restoreFocus.current) {
-                      restoreFocus.current = undefined;
+                    if (button && active && row.kind === "builtin" && row.name === restoreFocus) {
                       button.focus();
+                      setRestoreFocus(undefined);
                     }
                   }}
                 >

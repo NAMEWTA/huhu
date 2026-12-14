@@ -553,6 +553,33 @@ test("三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，�
   expect(get("task-workspace").dataset["tier"]).toBe("narrow");
 });
 
+test("详情高度变化时露出当前编辑字段，不抢回已经移出详情的焦点", () => {
+  let resize: (() => void) | undefined;
+  class PaneObserver extends FakeResizeObserver {
+    private readonly callback: ResizeObserverCallback;
+    constructor(callback: ResizeObserverCallback) {
+      super();
+      this.callback = callback;
+    }
+    override observe(element?: Element) {
+      if (element?.matches(".tasks-detail-pane")) resize = () => this.callback([], this);
+    }
+  }
+  vi.stubGlobal("ResizeObserver", PaneObserver);
+  fixture.tasks = [makeTask("a", { title: "甲" })];
+  render();
+  act(() => get("task-open").click());
+  const field = get("task-detail-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
+  field.scrollIntoView = vi.fn();
+  act(() => field.focus());
+  resize!();
+  expect(field.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  act(() => get("task-open").focus());
+  resize!();
+  expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(get("task-open"));
+});
+
 test("宽屏关闭时在移除详情前归还原行焦点", async () => {
   fixture.tasks = [makeTask("a", { title: "甲" }), makeTask("b", { title: "乙" })];
   render();

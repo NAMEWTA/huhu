@@ -73,9 +73,11 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
     await title.fill(taskName);
     await expect(submit).toHaveAccessibleName("添加任务");
     await expect(submit).toHaveCSS("border-radius", "50%");
-    const inputValue = await record("TasksInput", title, page.getByTestId("task-new"), "Shift+Tab");
+    const inputValue = await record("TasksInput", title, page.getByTestId("task-new"));
     const target = page.getByTestId("task-quick-target");
-    await target.focus();
+    await target.press("Shift+Tab");
+    await expect(title).toBeFocused();
+    await page.keyboard.press("Tab");
     await page.keyboard.down("Space");
     try {
       await expect(target).toBeFocused();

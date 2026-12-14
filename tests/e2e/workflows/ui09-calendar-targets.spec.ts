@@ -44,20 +44,26 @@ async function targets(label: string, controls: Locator) {
 }
 
 async function edgeTap(cdp: CDPSession, target: Locator, side: "left" | "right") {
-  await target.scrollIntoViewIfNeeded();
+  // 全月巡检会横向滚到末列，重新定位后等合成层同步，再在目标边缘落指。
+  await target.evaluate(async (node) => {
+    node.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
   const box = (await target.boundingBox())!;
   const point = { x: box.x + (side === "left" ? 2 : box.width - 2), y: box.y + box.height / 2 };
-  const down = await target.evaluateHandle((node) => {
+  const trace = await target.evaluateHandle((node) => {
     const events: string[] = [];
-    node.addEventListener("pointerdown", (event: Event) => events.push(event instanceof PointerEvent && event.isTrusted ? event.pointerType : "untrusted"), { capture: true, once: true });
+    for (const type of ["pointerdown", "pointerup", "click"]) {
+      node.addEventListener(type, (event: Event) => events.push(event instanceof PointerEvent && event.isTrusted ? `${type}:${event.pointerType}` : "untrusted"), { capture: true, once: true });
+    }
     return events;
   });
   try {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    expect(await down.jsonValue()).toEqual(["touch"]);
+    await expect.poll(() => trace.jsonValue()).toEqual(["pointerdown:touch", "pointerup:touch", "click:touch"]);
   } finally {
-    await down.dispose();
+    await trace.dispose();
   }
 }
 
@@ -278,7 +284,7 @@ for (const [host, width] of [
         title: "日历车票",
         record: { type: "expense", accountId: accounts[0]!.id, currency: "CNY", amountMinor: "123", occurredAt: new Date().toISOString(), categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [] },
       });
-      const narrow = host === "H5";
+      const narrow = width <= 820;
       const viewport = { width, height: 844 };
       let page = owner;
       if (host === "Electron") {
@@ -287,7 +293,7 @@ for (const [host, width] of [
       } else {
         const { link } = await createWebAccess(owner, await startLocalHost(owner), "UI09 日历");
         browser = await chromium.launch();
-        page = await browser.newPage({ viewport, hasTouch: true, isMobile: narrow, locale: "zh-CN" });
+        page = await browser.newPage({ viewport, hasTouch: true, isMobile: host === "H5", locale: "zh-CN" });
         await connectWebWorkbench(page, link);
       }
       const cdp = await page.context().newCDPSession(page);

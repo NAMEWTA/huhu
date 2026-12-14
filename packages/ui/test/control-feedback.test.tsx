@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, createRef, type ReactNode } from "react";
@@ -33,6 +34,13 @@ afterEach(async () => {
   host.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+test("完成圆点和圆形提交图标的网格轨道在整个命中区内居中", () => {
+  const css = readFileSync(new FileURL("../src/styles/components/content-controls.css", import.meta.url), "utf8");
+  const rule = css.match(/:is\(\.hu-control-completion, \.hu-control-round-submit\)\s*\{([^}]*)\}/)?.[1];
+  expect(rule).toContain("place-content: center");
+  expect(rule).toContain("place-items: center");
 });
 
 test("列表选项可用指针选中，输入保持焦点和活动后代", async () => {

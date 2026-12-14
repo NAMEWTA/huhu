@@ -73,7 +73,7 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
     await page.getByTestId("settings-nav-appearance").click();
     await page.getByTestId("theme-vercel").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "vercel");
-    await page.getByRole("tab", { name: "跟随系统", exact: true }).click();
+    await page.getByRole("tablist", { name: "明暗模式", exact: true }).getByRole("tab", { name: "跟随系统", exact: true }).click();
     await home.click();
     await expect(home).toHaveAttribute("aria-current", "page");
     await home.focus();

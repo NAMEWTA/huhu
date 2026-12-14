@@ -89,7 +89,7 @@ test("HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条
 
       await page.context().grantPermissions(["clipboard-read"], { origin: link.origin });
       await controls.getByRole("button", { name: "粘贴", exact: true }).click();
-      await page.getByLabel("终端输入文本").fill("printf '\\n%s\\n' '中文主题取回'");
+      await page.getByLabel("终端输入文本").fill(process.platform === "win32" ? 'Write-Output ("中文主题" + "取回")' : "printf '\\n%s\\n' '中文主题取回'");
       await page.getByRole("button", { name: "插入终端" }).click();
       const insertTrigger = controls.getByRole("button", { name: "粘贴", exact: true });
       await expect(insertTrigger).toBeFocused();

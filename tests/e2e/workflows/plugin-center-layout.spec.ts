@@ -95,7 +95,7 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
 
 test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且重新启用后顺序不变", async () => {
   test.setTimeout(90_000);
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true, ledger: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true, notes: true, ledger: true }));
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1360, height: 840 });
@@ -106,7 +106,7 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     const initial = await railOrder();
     const trigger = page.getByTestId("home-quick");
     const menu = page.getByRole("menu", { name: "快捷操作" });
-    const order = ["快速捕获", "新建任务", "记一笔"];
+    const order = ["快速捕获", "新建任务", "新建笔记", "记一笔"];
     await trigger.click();
     await expect(menu.getByRole("menuitem")).toHaveText(order);
     const previous = await menu.getByRole("menuitem", { name: "新建任务" }).elementHandle();
@@ -122,7 +122,7 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     await center.getByRole("button", { name: "清除插件筛选" }).click();
     await expect(search).toHaveValue("");
     await center.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
-    const toggle = center.getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
+    const toggle = center.locator('[data-pane="plugin:tasks"][data-layer="active"]').getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
     await expect(toggle).not.toBeChecked();
     await toggle.press("Space");
     await expect(toggle).toBeChecked();

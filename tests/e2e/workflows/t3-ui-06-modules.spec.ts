@@ -34,6 +34,8 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
 
       await openModule(page, "任务");
       await page.setViewportSize(narrow);
+      await expect(page.getByTestId("task-workspace")).toHaveAttribute("data-tier", "narrow");
+      await expect(page.getByTestId("task-pane")).toHaveAttribute("data-layout", "stack");
       const row = page
         .getByTestId("task-row")
         .and(page.locator(`[data-task-id="${task.id}"]`))

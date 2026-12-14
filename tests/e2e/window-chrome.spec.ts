@@ -195,8 +195,8 @@ test("four themes and system mode keep the native caption transparent and send r
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         const colors = await currentColors();
         await expect.poll(nativeColors).toEqual(colors);
-        const sidebarToken = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sidebar").trim());
-        const sidebar = await titlebar(page).evaluate((element) => {
+        const chromeToken = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--chrome").trim());
+        const background = await titlebar(page).evaluate((element) => {
           const style = getComputedStyle(element).backgroundColor;
           const nums = style.match(/\d+/g)!.map(Number);
           return (
@@ -208,7 +208,7 @@ test("four themes and system mode keep the native caption transparent and send r
           );
         });
         // 底色由页面顶栏绘制，原生叠层保持透明。
-        expect(sidebar).toBe(sidebarToken);
+        expect(background).toBe(chromeToken);
       }
     }
     await page.getByRole("tablist", { name: "明暗模式", exact: true }).getByRole("tab", { name: "跟随系统", exact: true }).click();
@@ -275,7 +275,8 @@ test("native caption tracks focus, maximizing, minimizing and system fullscreen"
     await expect
       .poll(async () => {
         const { content, viewport } = await overlayGeometry(page);
-        return Math.abs(content.width - viewport);
+        const railEnd = await page.locator('[data-region="rail"]').evaluate((rail) => rail.getBoundingClientRect().right);
+        return Math.max(Math.abs(content.x - railEnd), Math.abs(content.x + content.width - viewport));
       })
       .toBeLessThan(1);
     await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id)?.setFullScreen(false), id);
