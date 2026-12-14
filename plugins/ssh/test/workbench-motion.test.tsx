@@ -124,7 +124,7 @@ const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-
 
 test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal("matchMedia", (query: string) => (query === "(width < 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
+  vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
   fixtures.data.set("ssh.hosts.list", hosts);
   fixtures.data.set("ssh.workspace.runs.list", []);
   fixtures.data.set("ssh.shells.list", [{ id: "shell", name: "终端", state: "running", hostId: "a" }]);
