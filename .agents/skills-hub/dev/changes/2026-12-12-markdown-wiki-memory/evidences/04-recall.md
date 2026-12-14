@@ -13,3 +13,15 @@
 7bc562802 上 win-navigation 9/9，win-search 1/2。205 项排序中同时加了别名、标签与链接的第 201 页在共同词搜索中排到末位，旧断言预期按 ID 原序。须分开核对 BM25 长度归一、同分稳定性与第 201 页定向命中。工作台接入见 [UI 回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report05.md)。定向检查 win-notes-ts 收到旧路由、投影函数、测试引用与未生成的 vendor 类型错误，投影与测试引用已在 55a991c33 修复，待整合复验。
 
 719e6cc62 后已将同分稳定性与各字段命中分开核对，见 [W09](09-lexical-reuse.md)。win-vendor 生成三个 vendor 包的声明成功。07-consolidation/win-notes-ts 只余 KnowledgeSearch.tsx 的旧 exact_source 路由类型错误，UI 分支已接入新路由，待合并验证。
+
+## W04 自动补读和审核分页复核 · 交回待验
+
+[原票](../tasks/04-recall.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report01.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。fdcbfdca8 及前六个分项提交，W05、09 参照同一回执，主线待查看全部超限时的徽标。用途、分节补读和截断继续接入。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 用途与分节补读 · 交回待验
+
+[原票](../tasks/04-recall.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report02.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。bca68c3e1 将补读限定到同一查询、用途、快照及当前授权代次，另核对证据独立读取权限。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。

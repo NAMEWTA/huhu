@@ -19,3 +19,7 @@ Windows，2026-12-14。0dbb5fae0 用调度器发生的手动标志区分立即�
 2026-12-14。已核对派遣、提交范围和 git show --check。d56aab4c4 按发生核实发布凭据，计划与上次完整归档时间接入契约，UI 待主线处理。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
 
 2026-12-14。原件 tasks/08-automation/。win-clock 首轮 1/10。空提取通过，其他九项遇到提取死信。1200 字节输出上限下，按原夹具完整字段、哈希长度和英文标签估算，5 条候选约 2284 字节，2 条约 934 字节。win-clock-r1 将返回候选的提取拆为两条一批，保留原业务限制，暂停双入口和晚到第八条两项通过，另八项按名称过滤。096baa086 另将同批编号和实际完成时刻随发生写入，移除事后查代次的实现，需复测。
+
+## 第二次整合 · Windows
+
+主线 d4f07317f1e868389a3da79e78b957e9f0fb00a8。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-wiki2/，argv、head、tree、run.log 和 exit 按子项存放。初始树 830c98a29604373572d54e57fde35ed33f3c9a20 中 detail 17/17、automotion 17/17、contract 16/16 通过，automations 类型通过，notes 类型发现整理记录仍读已移除字段。改为按受阻原因给出操作提示，补测凭据缺失时禁止运行及查看记录。提交树 cf1facfb29f2e693b74ad9082988571146adec08 的 detail2 18/18 和 notes2 类型通过，后一处修正没改自动化和契约。引擎复验和产品入口另记。

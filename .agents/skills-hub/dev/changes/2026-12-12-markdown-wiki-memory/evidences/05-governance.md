@@ -11,3 +11,5 @@ W03 首次联合执行 knowledge-wiki.engine.test.ts 仅 1/9。五个 notes.save
 原件在 temp/skills-hub/dev/2026-12-12-markdown-wiki-memory/tasks/05-governance/，含 head、changes、argv、exit、run.log。首轮 win-auth 1/4，通过未登记文件不继承权限，另三例超过 5、5、20 秒。win-forget 2/3，回收站及共享目录的隔离通过，旧身份跨备份拒绝超过 30 秒。win-history 2/3，shadow-git 后端逐点重启超过 30 秒。保留首轮超时。
 
 复验 a8ec368573b2bb72e44b587b247255fc424c38a8，在 af971b78c 和 a8ec36857 给相应多文件功能夹具 Windows 四倍时限，未改变业务等待、性能预算、重启阶段或权限断言。win-auth-r1 4/4，撤权后文件、历史、评论、导出及授权范围外引用均受限，独立页仍可读。win-forget-r1 3/3，旧身份跨备份用时 30756 ms。win-history-r1 3/3，两个存储后端在五个边界重启，shadow-git 用时 65148 ms。组合 01、两凭据和跨端撤权仍待整合候选验证。
+
+2026-12-14。[第二批复核交回](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report01.md)，见 W04 同名报告，遗忘草稿、授权链和进度一致性待验证。
