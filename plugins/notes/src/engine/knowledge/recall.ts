@@ -754,6 +754,12 @@ export class KnowledgeRecall {
       const item = this.catalog.reconcileFailed || selection.partial || ranked.partial ? { ...original, freshness: meta.freshness, coverage: meta.coverage } : original;
       const hit = { ...item, snippet, relevance: { rank: nextOffset + 1, lanes } };
       if (hits.length >= limit || !budget.accept(JSON.stringify(hit))) {
+        // A review item that cannot fit even on an empty page must not hide
+        // subsequent candidates. A partially filled page can retry it next time.
+        if (input.reviewOnly && !hits.length) {
+          nextOffset++;
+          continue;
+        }
         more = hits.length > 0;
         break;
       }
