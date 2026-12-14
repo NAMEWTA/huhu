@@ -56,6 +56,7 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     const firstMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "Context owner one", type: "decision", scope, core: true });
     const secondMemory = await desktop<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "Context owner two", type: "decision", scope: other, core: true });
 
+    if (!firstMemory.ref || !secondMemory.ref) throw new Error("Missing committed memory reference");
     const cliPath = fileURLToPath(new URL("../../../apps/cli/src/bin.ts", import.meta.url));
     const require = createRequire(import.meta.url);
     const tsxPath = pathToFileURL(require.resolve("tsx")).href;

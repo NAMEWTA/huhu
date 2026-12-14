@@ -721,7 +721,7 @@ export class KnowledgeRecall {
     const ref = refParts(input.ref);
     if (ref.fragmentId && (ref.kind === "memory" || ref.kind === "wiki")) throw known();
     const authority = this.version(view, ctx);
-    const value =
+    const value: { item: KnowledgeReadItem; content: string; project?: ReturnType<WikiReader["read"]>["project"] } =
       ref.kind === "memory"
         ? (() => {
             const current = this.memory.get(view, ref.id);
@@ -750,7 +750,7 @@ export class KnowledgeRecall {
     const content = input.section && ref.kind !== "wiki" ? readMarkdownSection(value.content, input.section) : value.content;
     const key = [value.item.ref, input.section ?? null, input.freshness, hashKnowledgeBytes(content)];
     const offset = this.offset(ctx, view, key, input.cursor);
-    const project = "project" in value ? value.project : undefined;
+    const { project } = value;
     const eligible = safeKnowledgeText(content);
     let end = offset;
     let upper = Math.min(content.length, offset + KNOWLEDGE_LIMITS.responseChars);
