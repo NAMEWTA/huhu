@@ -233,7 +233,8 @@ test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点�
 test("接下来打开、切换与关闭详情时，只重算选中项所在批次，跨批后续同步选中", async () => {
   const tasks = Array.from({ length: 65 }, (_, index) => makeTask(`next-${index}`));
   const sections = [{ group: "none" as const, tasks }];
-  const pending = vi.fn(() => false);
+  const pending = vi.fn((_task: (typeof tasks)[number]) => false);
+  const checkedRows = () => pending.mock.calls.map(([task]) => task.id);
   const data = context({ pending, hasFollowing: ({ id }) => id === "next-24" });
   const fresh = new Set<string>();
   const folds = { isCollapsed: () => false, toggle: vi.fn() };
@@ -250,19 +251,19 @@ test("接下来打开、切换与关闭详情时，只重算选中项所在批�
 
   pending.mockClear();
   await render("next-0");
-  expect(pending).toHaveBeenCalledTimes(8);
+  expect(checkedRows()).toEqual(["next-0", "next-1"]);
   expect(title("next-0").getAttribute("aria-current")).toBe("true");
 
   pending.mockClear();
   await render("next-64");
-  expect(pending).toHaveBeenCalledTimes(8 + 9);
+  expect(checkedRows()).toEqual(["next-0", "next-1", "next-64"]);
   expect(title("next-0").hasAttribute("aria-current")).toBe(false);
   expect(title("next-64").getAttribute("aria-current")).toBe("true");
   expect(chainLine.classList.contains("selected")).toBe(true);
 
   pending.mockClear();
   await render(null);
-  expect(pending).toHaveBeenCalledTimes(9);
+  expect(checkedRows()).toEqual(["next-64"]);
   expect(title("next-64").hasAttribute("aria-current")).toBe(false);
   expect(chainLine.classList.contains("selected")).toBe(false);
   expect(title("next-24")).toBe(middle);
