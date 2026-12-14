@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { controlMotion, Button, DisclosureSummary, EmptyState, Hint, IconButton } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { host, useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
@@ -23,6 +23,7 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
     <ul className="homecli-project-sessions">
       {rows.map(({ agent, children }) => {
         const origin = sessionOriginLabel(agent);
+        const desktopOnly = !agent.sessionId && !host();
         const activity = agentActivity(agent);
         const started = sessionStarts.get(JSON.stringify([agent.spaceId, agent.sessionId]));
         return (
@@ -35,7 +36,8 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                   controlSize="compact"
                   type="button"
                   aria-current={selected === agent.id || (selected !== null && selected === agent.sessionId) ? "true" : undefined}
-                  aria-label={[`打开会话 ${agent.title}`, origin, activityLabels[activity]].filter(Boolean).join(" · ")}
+                  disabled={desktopOnly}
+                  aria-label={[`打开会话 ${agent.title}`, desktopOnly ? "仅桌面可附着" : origin, activityLabels[activity]].filter(Boolean).join(" · ")}
                   title={[agent.title, agent.address].filter(Boolean).join(" · ")}
                   data-testid="space-session"
                   data-session-id={agent.sessionId ?? undefined}
@@ -47,7 +49,7 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                   </span>
                   <span className="homecli-session-title">{agent.title}</span>
                   <span className="homecli-session-end">
-                    {origin && <small>{origin}</small>}
+                    {desktopOnly ? <small>仅桌面可附着</small> : origin && <small>{origin}</small>}
                     {started && (
                       <time dateTime={started} title={new Date(started).toLocaleString("zh-CN")}>
                         {new Date(started).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
@@ -140,6 +142,7 @@ function SpaceRow({
   machine,
   localHcVersion,
   needsAttention,
+  countKnown,
   writable,
   desktop,
   active,
@@ -156,6 +159,7 @@ function SpaceRow({
   machine?: MachineStatus | undefined;
   localHcVersion?: string | null | undefined;
   needsAttention: boolean;
+  countKnown: boolean;
   writable: boolean;
   desktop: boolean;
   active: boolean;
@@ -208,7 +212,7 @@ function SpaceRow({
               data-testid="homecli-space-item"
               data-space-id={space.id}
               aria-pressed={selected}
-              aria-description={`${agents.length} 个会话`}
+              aria-description={countKnown ? `${agents.length} 个会话` : undefined}
               title={space.root || "目录待绑定"}
               onClick={() => {
                 setOpen(true);
@@ -219,9 +223,7 @@ function SpaceRow({
               <SpaceMark slot={space.colorSlot} open={open} />
               <span>{space.name}</span>
               {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
-              <small className="homecli-space-count" aria-hidden>
-                {agents.length}
-              </small>
+              {countKnown && <small className="homecli-space-count" aria-hidden>{agents.length}</small>}
             </Button>
           )}
         />
@@ -268,6 +270,7 @@ export function WorkbenchSpaces({
   selectedSession,
   active,
   agents,
+  scopedSpaceId,
   sessionStarts,
   localConnected,
   localHcVersion,
@@ -290,6 +293,7 @@ export function WorkbenchSpaces({
   selectedSession: string | null;
   active: boolean;
   agents: WorkbenchAgent[];
+  scopedSpaceId?: string | undefined;
   sessionStarts: ReadonlyMap<string, string>;
   localConnected: boolean;
   localHcVersion?: string | null | undefined;
@@ -333,8 +337,9 @@ export function WorkbenchSpaces({
   return (
     <section className="homecli-tools-section" aria-label="机器与 Space">
       <header className="homecli-tools-section-head">
-        <strong>机器与 Space</strong>
+        <strong>{navigation ? "工作区" : "机器与 Space"}</strong>
         {readOnly && <small>Vault 只读</small>}
+        {navigation && <IconButton icon={Plus} label="新建 Space" disabled={!writable} onClick={() => onNew()} />}
       </header>
       <div className="homecli-section-scroll">
         {groups.map(({ id, name, spaces, machine }) => {
@@ -388,6 +393,7 @@ export function WorkbenchSpaces({
                         machine={machine}
                         localHcVersion={localHcVersion}
                         needsAttention={needs.has(row.id)}
+                        countKnown={desktop || scopedSpaceId === row.id}
                         writable={writable}
                         desktop={desktop}
                         active={active}

@@ -92,9 +92,49 @@
     flex: 1;
     text-align: start;
   }
-  .homecli-drawer-spaces .homecli-agents button {
+  .homecli-drawer-spaces :is(button, summary) {
     min-block-size: 44px;
     min-inline-size: 44px;
+  }
+  .homecli-drawer-spaces .homecli-tools-sidebar-scroll {
+    padding-inline: var(--space-1);
+  }
+  .homecli-drawer-spaces .homecli-side-intro {
+    gap: 2px;
+    padding-block-end: var(--space-3);
+  }
+  .homecli-drawer-spaces .homecli-brand {
+    padding-block: 0;
+    padding-inline-end: 0;
+  }
+  .homecli-drawer-spaces .homecli-side-intro > [data-attention] {
+    color: var(--warning-text);
+  }
+  .homecli-drawer-spaces .homecli-section-scroll,
+  .homecli-drawer-spaces .homecli-agents > div:not(.homecli-tools-section-head) {
+    max-block-size: 44dvh;
+    overflow: auto;
+  }
+  .homecli-drawer-spaces .homecli-project-sessions:not(.homecli-branch *) {
+    max-block-size: none;
+    overflow: visible;
+  }
+  .homecli-drawer-spaces .homecli-agents {
+    border-block-start: 1px solid var(--line);
+    border-block-end: 0;
+  }
+  .homecli-drawer-spaces .homecli-tools-tree-children {
+    margin-inline-start: var(--space-1);
+  }
+  .homecli-drawer-spaces .homecli-tree-details > small,
+  .homecli-mobile-layout .homecli-session-page .homecli-tree-details > small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .homecli-mobile-layout .homecli-session-page .homecli-tools-tree-row > button:first-child {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: 44px;
   }
   .homecli-agent-preview {
     display: flex;

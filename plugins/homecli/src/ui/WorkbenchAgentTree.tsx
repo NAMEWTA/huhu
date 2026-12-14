@@ -1,12 +1,12 @@
-import { Button, IconButton } from "@huhu/ui";
+import { Button, IconButton, useTextCopy } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, CornerDownRight, ListFilter } from "lucide-react";
+import { ChevronDown, ChevronRight, Copy, CornerDownRight, ListFilter, PanelsTopLeft } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { agentById } from "../shared/catalog.js";
 import { activityLabels, agentActivity, agentBranches, needsAction, type AgentBranch, type DerivedSpace, type LiveTerminals, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
-
+import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { SessionMarker } from "./SessionMarker.js";
 export interface AgentSelection {
   space: Space | null;
@@ -47,10 +47,12 @@ function pendingBranch(node: AgentBranch): AgentBranch[] {
   return [{ ...node, children, count: 1 + children.reduce((sum, child) => sum + child.count, 0) }];
 }
 
-export function AgentNavigation({ agents, spaces, selected, onOpen }: {
+export function AgentNavigation({ agents, spaces, selected, onOpen, touch, unavailable }: {
   agents: WorkbenchAgent[];
   spaces: (Space | DerivedSpace)[];
   selected: string | null;
+  touch: boolean;
+  unavailable?: string | undefined;
   onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -62,19 +64,51 @@ export function AgentNavigation({ agents, spaces, selected, onOpen }: {
   return (
     <section className="homecli-tools-section homecli-agents" aria-label="Agents" data-testid="homecli-agents">
       <div className="homecli-tools-section-head">
-        <Button variant="ghost" icon={expanded ? ChevronDown : ChevronRight} aria-label="Agents" aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          Agents · {count}
+        <Button variant="ghost" icon={expanded ? ChevronDown : ChevronRight} aria-label="Agents" aria-description={unavailable ?? `${count} 个 Agent`} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          Agents{!unavailable && ` · ${count}`}
         </Button>
         <IconButton icon={ListFilter} label={pending ? "显示全部 Agent" : "仅看需要处理的 Agent"} aria-pressed={pending} onClick={() => { setPending(!pending); setExpanded(true); }} />
       </div>
       <div id={id} hidden={!expanded}>
         {expanded && (branches.length ? (
           <ul className="homecli-tools-tree">
-            {branches.map((node) => <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} navigation />)}
+            {branches.map((node) => <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} navigation={touch ? "touch" : "sidebar"} />)}
           </ul>
-        ) : <small role="status" className="homecli-tools-muted">{pending ? "没有待处理任务" : "暂无运行中的 Agent"}</small>)}
+        ) : <small role="status" className="homecli-tools-muted">{unavailable ?? (pending ? "没有待处理任务" : "暂无运行中的 Agent")}</small>)}
       </div>
     </section>
+  );
+}
+
+function AgentActions({ agent, onOpen }: { agent: WorkbenchAgent; onOpen(agent: WorkbenchAgent, trigger: HTMLButtonElement): void }) {
+  const clipboard = useTextCopy(host()?.copyText);
+  const [copied, setCopied] = useState(false);
+  const address = agent.address;
+  if (!address) return null;
+  return (
+    <>
+      <WorkbenchMenu label={`${agent.title} 的会话操作`}>
+        {(close) => (
+          <>
+            <Button variant="ghost" role="menuitem" tabIndex={-1} icon={PanelsTopLeft} disabled={!agent.sessionId && !host()}
+              onClick={(event) => {
+                const trigger = event.currentTarget;
+                close(() => onOpen(agent, trigger));
+              }}>
+              {agent.sessionId ? "定位终端" : "预览终端"}
+            </Button>
+            <Button variant="ghost" role="menuitem" tabIndex={-1} icon={Copy} onClick={() => {
+              void clipboard.copy(address).then((result) => setCopied(result === "copied"));
+              close();
+            }}>
+              复制终端地址 · {address}
+            </Button>
+          </>
+        )}
+      </WorkbenchMenu>
+      {copied && <span role="status" className="homecli-session-sr-only">已复制终端地址</span>}
+      {clipboard.dialog}
+    </>
   );
 }
 
@@ -87,7 +121,7 @@ export function AgentRow({
   showScope = true,
   showProgram = false,
   nested = false,
-  navigation = false,
+  navigation,
 }: {
   node: AgentBranch;
   selected: string | null;
@@ -97,13 +131,13 @@ export function AgentRow({
   showScope?: boolean;
   showProgram?: boolean;
   nested?: boolean;
-  navigation?: boolean;
+  navigation?: "touch" | "sidebar" | undefined;
 }) {
   const [expanded, setExpanded] = useState(true);
   const id = useId();
   const { agent, children } = node;
   const origin = sessionOriginLabel(agent);
-  const desktopOnly = navigation && !agent.sessionId && !host();
+  const desktopOnly = !agent.sessionId && !host();
   const space = spaces.find(({ id }) => id === agent.spaceId);
   const program = showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
   const details = [
@@ -137,12 +171,13 @@ export function AgentRow({
             {details && <small>{details}</small>}
           </span>
           {origin && <small>{origin}</small>}
-          <SessionMarker activity={agentActivity(agent)} text={address} decorative={navigation} />
+          <SessionMarker activity={agentActivity(agent)} text={address} decorative={!!navigation} />
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </Button>
         {children.length > 0 ? (
           <IconButton controlSize="micro" icon={expanded ? ChevronDown : ChevronRight} label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
         ) : null}
+        {navigation === "touch" && <AgentActions agent={agent} onOpen={onOpen} />}
       </div>
       {children.length > 0 ? (
         <div id={id} className="homecli-branch" inert={!expanded}>
