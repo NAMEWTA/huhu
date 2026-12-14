@@ -47,6 +47,11 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
     setHistoryPlan(page === "activations" && scoped ? planId : null);
     setView(page === "activations" || page === "runs" ? page : "plans");
   });
+  const openPlan = (id: string) => {
+    setPlan(id);
+    setRequestedPlan({ id });
+    setView("plans");
+  };
   const clearPlanRequest = useCallback(() => setRequestedPlan(null), []);
 
   useEffect(() => {
@@ -152,13 +157,14 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
               },
               {
                 key: "activations",
-                node: <OccurrenceHistory key={historyPlan ?? "all-plans"} active={view === "activations"} planId={historyPlan} showAll={() => setHistoryPlan(null)} back={() => setView("plans")} onNavigate={onNavigate} />,
+                node: <OccurrenceHistory key={historyPlan ?? "all-plans"} active={view === "activations"} planId={historyPlan} showAll={() => setHistoryPlan(null)} openPlan={openPlan} back={() => historyPlan ? openPlan(historyPlan) : setView("plans")} onNavigate={onNavigate} />,
               },
               {
                 key: "runs",
                 node: (
                   <AutomationRuns
                     active={view === "runs"}
+                    openPlan={openPlan}
                     onNavigate={onNavigate}
                     create={() => {
                       setRequestedPlan({ id: null });
@@ -179,8 +185,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
               onNavigate={onNavigate}
               onOpenPlan={() => {
                 closeOccurrence();
-                setRequestedPlan({ id: shownOccurrence.planId });
-                setView("plans");
+                openPlan(shownOccurrence.planId);
               }}
             />
           </Dialog>
@@ -192,7 +197,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
 
 type RunResultView = "execution" | "occurrences";
 
-function AutomationRuns({ active, onNavigate, create }: { active: boolean; onNavigate: ModuleProps["onNavigate"]; create(): void }) {
+function AutomationRuns({ active, onNavigate, create, openPlan }: { active: boolean; openPlan(id: string): void; onNavigate: ModuleProps["onNavigate"]; create(): void }) {
   const [tab, setTab] = useState<RunResultView>("execution");
   return (
     <section className="automations-run-results">
@@ -216,11 +221,11 @@ function AutomationRuns({ active, onNavigate, create }: { active: boolean; onNav
             key: "execution",
             node: (
               <section className="automations-run-list" aria-label="任务与终端执行">
-                <RunsPanel active={active && tab === "execution"} onNavigate={onNavigate} onCreatePlan={create} />
+                <RunsPanel active={active && tab === "execution"} onNavigate={onNavigate} onCreatePlan={create} openPlan={openPlan} />
               </section>
             ),
           },
-          { key: "occurrences", node: <OccurrenceHistory active={active && tab === "occurrences"} runs planId={null} back={() => setTab("execution")} onNavigate={onNavigate} /> },
+          { key: "occurrences", node: <OccurrenceHistory active={active && tab === "occurrences"} runs planId={null} openPlan={openPlan} back={() => setTab("execution")} onNavigate={onNavigate} /> },
         ]}
       />
     </section>

@@ -49,6 +49,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     endpoint: { baseUrl: "http://automations.test", vaultId: "vault-auto", host: { kind: "desktop", token: "fixture" } },
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
+      if (capability === "automations.plans.read") {
+        const selected = plans.find(({ planId }) => planId === (input as { planId: string }).planId);
+        return Promise.resolve(selected?.planId === "plan-2" ? { ...selected, revision: "changed" } : selected);
+      }
       if (capability === "automations.plans.pause") return Promise.resolve({ outcome: "completed", plan: { ...plans[0], revision: "pause-r2", intent: "paused" } });
       if (capability === "automations.plans.resume") return Promise.resolve({ outcome: "completed", plan: { ...plans[0], revision: "restore-r3" } });
       if (capability === "automations.plans.delete") return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: plans[0] })));
@@ -362,6 +366,7 @@ test("创建弹窗的动作、目标、排期与领域选择器由可见标签�
   expect(names).toEqual(["动作", "工作区", "任务派遣窗口", "Agent", "保存后", "触发方式"]);
   const dialog = document.querySelector("dialog[open]")!;
   await click([...dialog.querySelectorAll("button")].find((button) => button.textContent === "预览计划"));
+  expect(dialog.textContent).toContain("暂无可选目标");
   const first = dialog.querySelector<HTMLInputElement>('[data-plan-field="target"] select')!;
   expect(first.getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(first);
@@ -484,6 +489,15 @@ test("工作台保留有范围的触发记录，并在同一运行结果里切�
   await click(rowOf("晨间提醒"));
   await click(visible("查看触发记录"));
   expect(visible("查看全部触发记录")).toBeDefined();
+  await click(visible("返回计划目录"));
+  const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
+  list.scrollTop = 109;
+  await click(visible("查看触发记录"));
+  await click(visible("返回计划目录"));
+  expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
+  expect(list.scrollTop).toBe(109);
+  expect(host.querySelector('[data-testid="rule-detail"]')?.textContent).toContain("晨间提醒");
+  await click(visible("查看触发记录"));
   await click(visible("运行结果"));
   expect(visible("任务与终端执行")?.getAttribute("aria-selected")).toBe("true");
   await click(visible("计划运行回执"));
@@ -494,3 +508,94 @@ test("工作台保留有范围的触发记录，并在同一运行结果里切�
   expect(visible("查看全部触发记录")).toBeUndefined();
   expect(host.querySelector('[data-layer="active"] [data-occurrence-id="original-occurrence"]')).not.toBeNull();
 });
+
+test("本页排序保留输入顺序和行标识，未排期和从未触发的计划排在末尾", async () => {
+  const { sortPlanPage } = await import("../src/ui/PlanDirectory.js");
+  const rows = [
+    plan("none", "提醒 10"),
+    { ...plan("late", "提醒 2"), nextAt: "2026-12-15T00:00:00Z", lastOccurrence: { at: "2026-12-14T08:00:00Z" } },
+    { ...plan("early", "提醒 1"), nextAt: "2026-12-14T00:00:00Z", lastOccurrence: { at: "2026-12-14T07:00:00Z" } },
+  ] as unknown as Parameters<typeof sortPlanPage>[0];
+  const ids = (order: string) => sortPlanPage(rows, order).map((item) => item.planId);
+  expect(ids("next")).toEqual(["early", "late", "none"]);
+  expect(ids("recent")).toEqual(["late", "early", "none"]);
+  expect(ids("title")).toEqual(["early", "late", "none"]);
+  expect(ids("default")).toEqual(["none", "late", "early"]);
+});
+
+test("批量取消不发请求，确认时跳过修订已变化的计划并分别显示结果", async () => {
+  await mountDirectory();
+  const action = (text: string) => [...document.querySelectorAll("button")].find((item) => item.textContent?.trim() === text);
+  await click(action("批量操作"));
+  await click(host.querySelector('[aria-label="选择全部行"]'));
+  await click(action("批量暂停"));
+  expect(document.querySelector("dialog[open]")?.textContent).toContain("本页选中 2 条计划");
+  await click(action("取消"));
+  await settle();
+  expect(harness.calls).toHaveLength(0);
+  await click(action("批量暂停"));
+  await click(action("确认批量暂停"));
+  await settle();
+  expect(harness.calls).toMatchObject([
+    { capability: "automations.plans.read", input: { planId: "plan-1" } },
+    { capability: "automations.plans.pause", input: { planId: "plan-1", expectedRevision: "r1" } },
+    { capability: "automations.plans.read", input: { planId: "plan-2" } },
+  ]);
+  const items = document.querySelectorAll("dialog[open] li");
+  expect(items[0]?.textContent).toContain("已暂停");
+  expect(items[1]?.textContent).toContain("计划已变化或不可访问，未执行");
+});
+
+test("原计划或发生不符时不开放结果与重试入口", async () => {
+  const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
+  for (const [id, planId] of [["original-occurrence", "plan-2"], ["different", "plan-1"]] as const) {
+    await act(() => root.render(<OccurrenceDetail id={id} expectedPlanId={planId} onNavigate={undefined} />));
+    expect(host.textContent).toContain("原触发记录已移除或不可访问");
+    expect(host.querySelector("[data-effect-id]")).toBeNull();
+  }
+});
+
+test("整理回执分开表示等待、空材料、失败和提交，只报告本次已提交时间", async () => {
+  const { consolidationResult } = await import("../src/ui/KnowledgeReceipt.js");
+  const id = "50f88246-bac4-4c4c-aa7c-b21dff50299a";
+  const job: import("@huhu/contracts").KnowledgeCapabilityOutput<"knowledge.jobs.read"> = {
+    jobId: id,
+    occurrenceId: id,
+    updatedAt: "2026-12-14T10:00:00Z",
+    stage: "consolidate",
+    state: "no-op",
+    maintenance: { attempt: 0, changes: [], usage: { calls: 0, chargedTokens: 0, dayTokens: 0, maxTokens: 100, dailyLimit: 100 } },
+  };
+  for (const [reason, label] of [
+    ["waiting-time", "等待整理 · 未满 24 小时"],
+    ["waiting-sessions", "等待整理 · 未满 5 条独立会话"],
+    ["waiting-retry", "等待整理 · 等待重试"],
+    ["no-material", "无变化 · 暂无材料"],
+  ] as const) {
+    expect(consolidationResult({ ...job, maintenance: { ...job.maintenance!, reason } }, id, "no-change")).toMatchObject({ label, committedAt: null, work: { calls: 0, total: 0 } });
+  }
+  expect(consolidationResult({ ...job, occurrenceId: "other" }, id, "completed")).toBeNull();
+  expect(consolidationResult({ ...job, jobId: "other" }, id, "completed")).toBeNull();
+  expect(consolidationResult({ ...job, stage: "reflect" }, id, "completed")).toBeNull();
+  expect(consolidationResult({ ...job, state: "retry" }, id, "failed")?.label).toContain("可重试");
+  expect(consolidationResult({ ...job, state: "dead-letter" }, id, "failed")?.label).toContain("已停止重试");
+  const committed: typeof job = {
+    ...job,
+    state: "committed",
+    maintenance: {
+      ...job.maintenance!,
+      attempt: 1,
+      usage: { ...job.maintenance!.usage, calls: 3 },
+      changes: [{ kind: "merged", reason: "private" }, { kind: "skipped", reason: "private" }, { kind: "merged", reason: "private" }],
+    },
+  };
+  for (const state of ["failed", "running", "unknown", "cancelled", "no-change", "waiting"] as const) {
+    expect(consolidationResult(committed, id, state)?.committedAt).toBeNull();
+  }
+  const projected = consolidationResult(committed, id, "completed");
+  expect(JSON.stringify(projected)).not.toContain("private");
+  expect(projected).toMatchObject({
+    label: "整理已提交", committedAt: job.updatedAt, counts: "合并 2、跳过 1", work: { calls: 3, total: 3 },
+  });
+});
+

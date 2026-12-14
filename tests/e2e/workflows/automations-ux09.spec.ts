@@ -1,6 +1,10 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
-import { randomUUID } from "node:crypto";
-import { DOMAIN_AUTOMATION_ACTIONS, PlanMutationResultSchema, type Occurrence, type OwnedAutomationPlan, type PlanDraft } from "../../../packages/contracts/src/index.js";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { DOMAIN_AUTOMATION_ACTIONS, KnowledgePublication, KnowledgePublicationManifest, PlanMutationResultSchema, type KnowledgeCapabilityOutput, type Occurrence, type OwnedAutomationPlan, type PlanDraft } from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
@@ -104,6 +108,13 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect(detail).toHaveAttribute("data-occurrence-id", first!.occurrenceId);
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await expect(detail).toHaveAttribute("data-plan-id", plan!.planId);
+    await detail.getByRole("button", { name: "查看运行结果" }).click();
+    await expect(detail.locator("summary")).toBeFocused();
+    await detail.getByRole("button", { name: "打开原计划" }).click();
+    await expect(row(page, plan!.planId)).toHaveAttribute("data-selected", "true");
+    await expect(inspector).toContainText(first!.occurrenceId);
     expect((await call<{ title: string }[]>(page, "notifications.list", {})).filter(({ title }) => title === text)).toHaveLength(1);
   } finally {
     // A failed assertion can leave the isolated fixture's real form dirty.
@@ -185,3 +196,201 @@ test("UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和�
     await close();
   }
 });
+
+test("U11 全局取消和批量取消均不写入，筛选排序后按所选计划暂停与恢复", async () => {
+  test.setTimeout(90_000);
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const win = await app.browserWindow(page);
+    await win.evaluate((native) => native.setContentSize(1440, 900));
+    const first = await reminder(page, "批量核对一");
+    const second = await reminder(page, "批量核对二");
+    const selected = [first, second];
+    const gate = () => call<{ paused: boolean; revision: string }>(page, "automations.plans.automationState", {});
+    const original = await gate();
+    await enterMotionModule(page, "自动化");
+    const directory = plans(page);
+    const label = original.paused ? "恢复自动运行" : "暂停自动运行";
+    await directory.getByRole("button", { name: label, exact: true }).click();
+    const gateDialog = page.getByRole("dialog", { name: label, exact: true });
+    const cancel = gateDialog.getByRole("button", { name: "取消", exact: true });
+    await expect(cancel).toBeFocused();
+    await cancel.press("Enter");
+    await expect(gateDialog).toBeHidden();
+    expect(await gate()).toEqual(original);
+
+    const userPlans = async () => (await call<{ plans: Plan[] }>(page, "automations.plans.list", { managementKind: "user", limit: 20 })).plans.map(({ planId }) => planId);
+    const beforeCreate = await userPlans();
+    await directory.getByRole("button", { name: "新建计划", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
+    await expect(editor.getByLabel("动作", { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    expect(await userPlans()).toEqual(beforeCreate);
+
+    await directory.getByRole("button", { name: "筛选计划" }).click();
+    const filter = page.getByRole("dialog", { name: "筛选计划" });
+    await filter.getByLabel("管理方式").selectOption("user");
+    await filter.getByRole("button", { name: "应用筛选" }).click();
+    await expect(filter).toBeHidden();
+    const sort = directory.getByLabel("本页计划排序");
+    await sort.selectOption("next");
+    const scroll = directory.getByRole("region", { name: "滚动查看计划列表" });
+    await scroll.focus();
+    await scroll.press("F2");
+    const handle = directory.getByTestId("col-resizer").first();
+    await expect(handle).toBeFocused();
+    const titleColumn = directory.locator('th[data-column="title"]');
+    const width = await titleColumn.evaluate((node) => node.getBoundingClientRect().width);
+    await handle.press("ArrowRight");
+    await expect.poll(() => titleColumn.evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(width);
+    await handle.press("Escape");
+    await directory.getByRole("button", { name: "批量操作" }).click();
+    await row(page, first.planId).getByRole("checkbox").check();
+    await sort.selectOption("title");
+    await expect(row(page, first.planId).getByRole("checkbox")).toBeChecked();
+    await expect(row(page, second.planId).getByRole("checkbox")).not.toBeChecked();
+    await row(page, second.planId).getByRole("checkbox").check();
+    const pause = directory.getByRole("button", { name: "批量暂停", exact: true });
+    await pause.click();
+    const prompt = page.getByRole("dialog", { name: "批量暂停" });
+    for (const item of selected) await expect(prompt).toContainText(item.planId);
+    await prompt.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(prompt).toBeHidden();
+    for (const item of selected) expect(await persisted(page, item.planId)).toMatchObject({ intent: "enabled", revision: item.revision });
+    for (const [action, intent, state] of [["批量暂停", "paused", "已暂停"], ["批量恢复", "enabled", "已安排"]] as const) {
+      if (intent === "enabled") {
+        for (const item of selected) await row(page, item.planId).getByRole("checkbox").check();
+      }
+      await directory.getByRole("button", { name: action, exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: action });
+      await dialog.getByRole("button", { name: "确认" + action }).click();
+      await expect(dialog.getByText(intent === "paused" ? "已暂停" : "已启用", { exact: true })).toHaveCount(2);
+      await dialog.getByRole("button", { name: "完成", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      for (const item of selected) {
+        await expect(row(page, item.planId)).toContainText(state);
+        expect((await persisted(page, item.planId)).intent).toBe(intent);
+      }
+    }
+    await row(page, second.planId).getByTestId("rule-row").click();
+    await expect(directory.getByTestId("rule-detail")).toContainText("已安排");
+    await directory.getByRole("button", { name: "查看触发记录" }).click();
+    await expect(page.getByTestId("automation-occurrence-history").filter({ hasText: second.planId })).toContainText("本页暂无触发记录");
+    await page.getByRole("button", { name: "返回计划目录" }).click();
+    await expect(row(page, second.planId)).toHaveAttribute("data-selected", "true");
+    await expect(sort).toHaveValue("title");
+  } finally {
+    await close();
+  }
+});
+
+async function publishedMaintenance(vault: string, occurrenceId: string) {
+  const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+  const publication = KnowledgePublication.parse(JSON.parse(await readFile(join(vault, ".huhu/knowledge/publication.json"), "utf8")));
+  const manifest = await readFile(join(vault, publication.manifest.path), "utf8");
+  expect(hash(manifest)).toBe(publication.manifest.contentHash);
+  const { files } = KnowledgePublicationManifest.parse(JSON.parse(manifest));
+  const entry = files.find(({ logicalPath }) => logicalPath === ".huhu/knowledge/jobs/maintenance/results/" + hash(JSON.stringify(occurrenceId)) + ".json");
+  if (!entry) throw new Error("本次整理未出现在已发布的清单中");
+  const text = await readFile(join(vault, entry.path), "utf8");
+  expect(hash(text)).toBe(entry.contentHash);
+  return JSON.parse(text) as unknown;
+}
+
+test("U11 知识库与自动化各手动整理一次，按发生核对空材料回执、发布文件与原排期", async () => {
+  test.setTimeout(90_000);
+  const { page, vault, close } = await openApp();
+  let requests = 0;
+  const provider = createServer((_request, response) => {
+    requests++;
+    response.writeHead(500).end();
+  });
+  try {
+    provider.listen(0, "127.0.0.1");
+    await once(provider, "listening");
+    const address = provider.address();
+    if (!address || typeof address === "string") throw new Error("未取得测试模型地址");
+    await engineReady(page);
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await page.getByTestId("notes-module").getByText("记忆", { exact: true }).first().click();
+    await page.getByRole("button", { name: "模型设置" }).click();
+    const settings = page.getByRole("dialog", { name: "知识模型设置" });
+    await settings.getByLabel("服务端点").fill("http://127.0.0.1:" + address.port);
+    await settings.getByLabel("生成模型").fill("fake-knowledge");
+    await settings.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(settings).toBeHidden();
+    const link = page.getByRole("button", { name: "整理：计划已暂停" });
+    await expect(link).toBeVisible();
+    const { plan } = await call<{ plan: Pick<Plan, "planId" | "revision"> }>(page, "knowledge.jobs.plan", { stage: "consolidate" });
+    const { planId, revision } = plan;
+    const before = await persisted(page, planId);
+    const schedule = { planId, revision, intent: "paused", nextAt: before.nextAt, scheduleSummary: before.scheduleSummary };
+    expect(before).toMatchObject(schedule);
+    const history = async () => (await call<{ occurrences: Occurrence[] }>(page, "automations.plans.history", { planId, limit: 20 })).occurrences;
+    expect(await history()).toHaveLength(0);
+    const finished = async (count: number, previous?: string) => {
+      await expect.poll(async () => (await history()).filter((row) => row.state === "no-change").length).toBe(count);
+      const rows = await history();
+      expect(rows).toHaveLength(count);
+      const current = rows.find((item) => item.occurrenceId !== previous)!;
+      expect(current).toMatchObject({ plan: { planId, revision }, timing: { trigger: "manual" }, phase: "acknowledged" });
+      const jobId = current.occurrenceId;
+      const job = await call<KnowledgeCapabilityOutput<"knowledge.jobs.read">>(page, "knowledge.jobs.read", { jobId });
+      expect(job).toMatchObject({ jobId, occurrenceId: jobId, stage: "consolidate", state: "no-op", maintenance: { changes: [], usage: { calls: 0 }, reason: "no-material" } });
+      expect(await publishedMaintenance(vault, jobId)).toEqual({ state: job.state, maintenance: job.maintenance, updatedAt: job.updatedAt });
+      expect(await persisted(page, planId)).toMatchObject({ ...schedule, lastOccurrence: { occurrenceId: jobId } });
+      return jobId;
+    };
+    await page.getByRole("button", { name: "立即整理", exact: true }).click();
+    const first = await finished(1);
+    await page.getByRole("button", { name: "整理记录", exact: true }).click();
+    const wiki = page.getByRole("dialog", { name: "整理记录" });
+    await wiki.getByText("技术详情").click();
+    await expect(wiki).toContainText(first);
+    await expect(wiki).toContainText("0 次调用");
+    await page.keyboard.press("Escape");
+    await link.click();
+    const inspector = plans(page).getByTestId("rule-detail");
+    const latest = inspector.getByTestId("knowledge-receipt");
+    await expect(latest).toHaveAttribute("data-job-plan", planId);
+    await expect(latest).toHaveAttribute("data-job-id", first);
+    await expect(latest).toContainText("无变化 · 暂无材料");
+    const run = inspector.getByRole("button", { name: "立即运行", exact: true });
+    const confirm = page.getByRole("dialog", { name: "立即运行" });
+    await run.click();
+    await confirm.getByRole("button", { name: "取消" }).click();
+    await expect(confirm).toBeHidden();
+    expect(await history()).toHaveLength(1);
+    await run.click();
+    await confirm.getByRole("button", { name: "确认立即运行" }).click();
+    const second = await finished(2, first);
+    expect(second).not.toBe(first);
+    await expect(latest).toHaveAttribute("data-job-id", second);
+    await inspector.getByRole("button", { name: "查看触发记录" }).click();
+    for (const id of [first, second]) {
+      const record = page.locator('tr[data-occurrence-id="' + id + '"]');
+      await record.hover();
+      await record.getByRole("button", { name: /^查看触发记录/ }).click();
+      const detail = page.getByTestId("occurrence-detail");
+      await expect(detail).toHaveAttribute("data-plan-id", planId);
+      const receipt = detail.getByTestId("knowledge-receipt");
+      await expect(receipt).toHaveAttribute("data-job-id", id);
+      await expect(receipt).toContainText("模型调用 0 次");
+      await expect(receipt).toContainText("操作记录 0 条");
+      await expect(receipt).toContainText("暂无材料");
+      await expect(receipt.locator("time")).toHaveCount(0);
+      if (id === first) await page.keyboard.press("Escape");
+      else await detail.getByRole("button", { name: "打开原计划" }).click();
+      await expect(detail).toBeHidden();
+    }
+    await expect(latest).toHaveAttribute("data-job-id", second);
+    expect(requests).toBe(0);
+  } finally {
+    provider.closeAllConnections();
+    provider.close();
+    await close();
+  }
+});
+
