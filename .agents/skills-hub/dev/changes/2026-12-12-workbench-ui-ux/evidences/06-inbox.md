@@ -9,3 +9,11 @@
 [原票](../tasks/06-inbox.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report05.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。14506644ed0bab9fe9279888c981c3d085fd7ada 共 12 个文件，加入目录和模板版本校验、来源与创建共同提交。建目录后进程硬退出、外部写入和目录替换等边界按回执单列。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 定向验证
+
+原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/06-inbox/。win-inbox-actions 26/26、win-inbox-navigation 18/18、win-inbox-image-origin 5/5、win-open-capture 2/2。win-archives 指定 8 项全部通过，覆盖目录、同名文件、模板与来源被改，写入后撤权回滚。win-engine 所选 inbox/archives 1/1。首轮非 UI 单测显式设置默认 --testTimeout=30000，逐项时限仍适用。
+
+win-service 14/15，撤销再转的替换遇到 EPERM，栈指向 UI 未合入 Windows 修复前的 VaultFiles.replaceChecked。已确认两文件在 UI 上与 c33ce1f4e 父提交完全相同后，48686e836 同步该提交的实现和测试并逐字复核，win-service-r1 默认时限 15/15。win-domain 首轮 CLI 并发两条均未成功，MCP 在 gateway.update 返回 INTERNAL，首轮两条失败均保留。
+
+win-domain-r1 CLI 通过，MCP 两次并发调用均报 INTERNAL。临时诊断 win-domain-diagnostic、-2、-3、-4 分别 2/2、0/2、2/2、1/2。-2 证实 CLI 的 Inbox 源和 MCP 的 tool-access.json 均在 VaultFiles.replaceChecked 的 renameSync 报 EPERM。-4 同栈。诊断输出已撤。保留原读者的第二次实验补丁在 win-reader-guards/implementation.patch。win-open-reader 1/1，win-reader-guards 2/2，但 win-domain-reader-1 到 -4 各为 1/2、1/2、2/2、2/2。暂停此处改动，等待顾问给出下一步区分依据。前两轮的笔记失败只有外部结果，尚不能确认同栈。

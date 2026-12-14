@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第五轮 · 2026-12-14**　主检出 3e0f2ce24，未冻结。Wiki 7bc562802 的 [W06](../2026-12-12-markdown-wiki-memory/evidences/06-extraction.md) 已有分段提取回执，继续 W07 与 W08。W04 排序同分对照待核。UI 48686e836 的 [U06](../2026-12-12-workbench-ui-ux/evidences/06-inbox.md) 收件服务和档案定向通过，Windows 域入口的替换仍间歇失败，转顾问。U07 与 W09 在实施。Electron 44.9.1 的 Chromium 152.0.7977.167 已核对。V01 的 Windows 基线、性能对照、集成及审查均未结束。
+
 **Windows 第三轮 · 2026-12-14**　主线 5aea7ffc9，尚未冻结。[W03](../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md) 在 831d9cc7a 完成发布与引擎两个文件各 9/9。[U05](../2026-12-12-workbench-ui-ux/evidences/05-tasks.md) 重跑 15/15。[U04](../2026-12-12-workbench-ui-ux/evidences/04-notes.md)、[U10](../2026-12-12-workbench-ui-ux/evidences/10-remote.md) 已交回，正在验证。U06 与 W04 后端已派发，Lead 同步命令行及 MCP 接入，待按契约 2 联调 U04 并复核 W05。性能对照、完整入口、独立审查与组合票仍未闭合。
 
 **Windows 第四轮 · 2026-12-14**　主检出安装锁定依赖完成。[P03](../2026-12-08-whole-system-performance/evidences/03-vault-watch-receipts.md) 在 Windows 分状态重测 8 MiB，80 轮样本中仅有效回执分类观察到耗时缩短。其他指标不计正收益。[W04](../2026-12-12-markdown-wiki-memory/evidences/04-recall.md) 已交回契约 2、CLI/MCP、导航和联查，[W05](../2026-12-12-markdown-wiki-memory/evidences/05-governance.md) 三文件 10/10。U04 笔记定向 182/182，U10 远程 35/35。U06 已交回目录冲突和来源写入，U07 与 W04 工作台派发。W06 正在核对长会话跨批进度。待整合前端、引擎、入口及版本，原失败和受限项不结转为通过，仍未冻结候选。
