@@ -110,8 +110,16 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
     const surface = page.getByTestId(id === "plugins" ? "plugin-center" : id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
     await expect(surface).toBeVisible();
     expect(new URL(page.url()).pathname.split("/")[1]).toBe(segment);
+    const notes = page.getByRole("dialog", { name: "笔记列表" });
+    if (id === "notes") {
+      await expect(notes.getByTestId("notes-resource-body")).toBeVisible();
+      await expect(notes.getByText("加载文件树…", { exact: true })).toBeHidden();
+    }
     await capture(page, "phone-" + id);
-    if (id === "settings") {
+    if (id === "notes") {
+      await notes.getByRole("button", { name: "关闭", exact: true }).tap();
+      await expect(notes).toBeHidden();
+    } else if (id === "settings") {
       await page.getByTestId("section-nav-button").tap();
       const drawer = page.getByTestId("section-nav-drawer");
       await expect(drawer.getByTestId("settings-nav-shortcuts")).toBeVisible();
@@ -150,6 +158,10 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
       await surface.getByRole("button", { name: "会话导航", exact: true }).tap();
       const drawer = page.getByTestId("homecli-sidebar-drawer");
       await expect(drawer.getByRole("button", { name: "全部会话", exact: true })).toBeVisible();
+      const agents = drawer.getByRole("button", { name: "Agents", exact: true });
+      await agents.tap();
+      await expect(agents).toHaveAttribute("aria-expanded", "true");
+      await expect(drawer.getByText("暂无运行中的 Agent", { exact: true })).toBeVisible();
       await capture(page, "phone-homecli-agents");
       await drawer.getByRole("button", { name: "关闭会话导航" }).tap();
       await expect(drawer).toBeHidden();
