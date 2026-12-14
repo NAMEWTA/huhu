@@ -3,8 +3,11 @@ import {
   AUTOMATIONS_HOST_SERVICE,
   DOMAIN_AUTOMATION_ACTIONS,
   type ActionDefinition,
+  type AutomationExecutionReceipt,
   type AutomationPlanHost,
   type AutomationPlanSummarySchema,
+  type Occurrence,
+  type OwnedOccurrenceFilter,
   type BuiltinPlanDefinition,
   type OwnedAutomationOccurrence,
   type ScopedAutomationHandlers,
@@ -37,7 +40,7 @@ import { deniesAdmission, knowledgeIsolated, vaultSourceFragment } from "./tombs
 import type { KnowledgeRunContext, KnowledgeRunOutcome } from "./run-context.js";
 import { WikiCompiler } from "../wiki/compiler.js";
 
-const stage = z.enum(["extract", "consolidate", "compile", "index"]);
+const stage = contracts["knowledge.jobs.plan"].input.shape.stage;
 type Stage = z.infer<typeof stage>;
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
 type JobRequest = KnowledgeCapabilityInput<"knowledge.jobs.run">;
@@ -76,11 +79,7 @@ const cancel = describe({
   title: "取消知识任务",
   description: "取消原自动化发生及正在执行的文本索引重建或模型请求。",
 });
-const planOutput = z.strictObject({
-  plan: z.object({ planId: z.string(), revision: z.string(), title: z.string(), intent: z.enum(["enabled", "paused", "deleted"]), availability: z.object({ state: z.enum(["ready", "blocked"]), detail: z.string().optional() }) }).nullable(),
-  schedulerAvailable: z.boolean(),
-});
-const plan = describe({ ...namespace, name: "knowledge.jobs.plan", scope: "read", risk: "normal", title: "查看知识计划", description: "显示自动化中心中同一计划的标识、修订与可用性。", input: z.strictObject({ stage }), output: planOutput });
+const plan = describe({ ...namespace, ...contracts["knowledge.jobs.plan"], name: "knowledge.jobs.plan", scope: "read", risk: "normal", title: "查看知识计划", description: "显示内置计划、下次检查及最近完整归档时间。" });
 export const knowledgeJobDescriptors = [list, read, run, cancel, plan];
 
 const checkpoint = z.array(z.string());
@@ -90,6 +89,10 @@ const resultRecord = resultSummary.extend({
   candidateRoots: z.array(z.array(z.string())).optional(),
   rejected: z.array(z.string()).optional(),
 });
+
+function effectBatch({ occurrence, effects }: OwnedAutomationOccurrence) {
+  return effects.find((effect) => effect.occurrenceId === occurrence.occurrenceId && effect.operationRef === occurrence.operationRef && effect.domainRef?.kind === "knowledge-run" && effect.domainRef.id === occurrence.occurrenceId)?.batch;
+}
 
 function limits(budget: JobRequest["budget"]): KnowledgeModelBudget {
   const total = Math.min(24000, budget?.maxTokens ?? 16000);
@@ -407,6 +410,25 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
       return "failed";
     }
   };
+  function publishedReceipt(snapshot: KnowledgeSnapshot, occurrence: Occurrence, selected: Stage): AutomationExecutionReceipt | undefined {
+    const { operationRef, occurrenceId } = occurrence;
+    if (selected === "compile") return;
+    const processed = selected === "consolidate" ? maintenance.work.result(snapshot, occurrenceId) : undefined;
+    const result = selected === "consolidate" ? processed : readKnowledgeRecord(snapshot, resultPath(occurrenceId), resultRecord)?.data;
+    if (!result) return;
+    const batch = processed?.batch;
+    const failed = result.state === "blocked" || result.state === "retry" || result.state === "dead-letter";
+    return {
+      operationRef,
+      domainRef: { kind: "knowledge-run", id: occurrenceId },
+      state: failed ? "failed" : "completed",
+      ...(result.state === "no-op" && { outcome: "no-change" as const }),
+      ...(result.state === "cancelled" && { outcome: "cancelled" as const, reason: "knowledge-cancelled" }),
+      ...(batch && { batch }),
+      safeSummary: stages[selected].summary,
+    };
+  }
+
   const checkpoints = new AutomationCheckpoints(api.vault, "notes");
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, async (service, binding) => {
     const pendingReceipts = new Set<ReturnType<ScopedAutomationHandlers["execute"]>>();
@@ -465,14 +487,14 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
           if (!signal.aborted) throw error;
           outcome = "skipped";
         }
-        const completed = catalog.writer.snapshot();
-        const recorded = selected === "consolidate" ? maintenance.work.result(completed, occurrence.occurrenceId) : readKnowledgeRecord(completed, resultPath(occurrence.occurrenceId), resultRecord)?.data;
+        const receipt = publishedReceipt(catalog.writer.snapshot(), occurrence, selected);
+        if (receipt) return receipt;
         return {
           operationRef: occurrence.operationRef,
           domainRef: { kind: wikiBuild ? "wiki-run" : "knowledge-run", id: occurrence.occurrenceId },
           state: outcome === "failed" ? "failed" : "completed",
           ...(outcome === "skipped" && { outcome: signal.aborted ? ("cancelled" as const) : ("skipped" as const), reason: signal.aborted ? "knowledge-cancelled" : "knowledge-unavailable" }),
-          ...((recorded?.state === "no-op" || (!recorded && !wikiBuild && !outcome)) && { outcome: "no-change" as const }),
+          ...(!wikiBuild && !outcome && { outcome: "no-change" as const }),
           safeSummary: stages[selected].summary,
         };
       };
@@ -499,8 +521,17 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
             running.delete(id);
           });
         },
-        async inspect(ref) {
-          return checkpoints.inspect(ref);
+        async inspect(ref, { signal }) {
+          const inspected = checkpoints.inspect(ref);
+          if (wikiBuild || inspected.kind === "accepted") return inspected;
+          signal.throwIfAborted();
+          const rows = service.occurrences([actionId], { operationRef: ref });
+          const row = rows[0];
+          if (rows.length !== 1 || !row || row.actionId !== knowledgeAction || row.target.kind !== "knowledge-stage") return inspected;
+          const { occurrence } = row;
+          if (occurrence.operationRef !== ref || occurrence.phase !== "dispatched" || !["unknown", "running"].includes(occurrence.state)) return inspected;
+          const effect = publishedReceipt(catalog.writer.snapshot(), occurrence, stage.parse(row.target.id));
+          return effect ? { kind: "accepted", effect } : inspected;
         },
       });
       service.registerBuiltin(definition);
@@ -521,33 +552,53 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
     };
   });
 
-  function project(row: OwnedAutomationOccurrence): Job {
+  const history = (filter?: OwnedOccurrenceFilter) => scheduler?.occurrences([knowledgeAction, wikiAction], filter) ?? [];
+  const lastSuccess = (planId: string, snapshot: KnowledgeSnapshot) => {
+    const latest = scheduler?.occurrences([knowledgeAction], { planId, latestCompletedBatch: true })[0];
+    if (!latest || latest.occurrence.plan.planId !== planId || latest.target.id !== "consolidate") return null;
+    const result = maintenance.work.result(snapshot, latest.occurrence.occurrenceId);
+    if (!result || (result.state !== "committed" && result.state !== "no-op")) return null;
+    return effectBatch(latest)?.completedAt ?? null;
+  };
+
+  function project(row: OwnedAutomationOccurrence, snapshot: KnowledgeSnapshot, successes: Map<string, string | null>): Job {
     const name = row.actionId === wikiAction ? "compile" : stage.parse(row.target.id);
     const { occurrence } = row;
-    const snapshot = catalog.writer.snapshot();
-    const saved = readKnowledgeRecord(snapshot, resultPath(occurrence.occurrenceId), resultRecord)?.data;
-    const processed = maintenance.work.result(snapshot, occurrence.occurrenceId);
+    const { planId, revision } = occurrence.plan;
+    const saved = name === "extract" || name === "index" ? readKnowledgeRecord(snapshot, resultPath(occurrence.occurrenceId), resultRecord)?.data : undefined;
+    const processed = name === "consolidate" ? maintenance.work.result(snapshot, occurrence.occurrenceId) : undefined;
+    const acknowledged = effectBatch(row);
+    const batch = processed && (acknowledged ?? (occurrence.state === "unknown" ? processed.batch : undefined));
+    if (name === "consolidate" && !successes.has(planId)) successes.set(planId, lastSuccess(planId, snapshot));
+    const unconfirmed = name === "consolidate" && !processed && (occurrence.state === "unknown" || occurrence.state === "completed" || !!acknowledged);
     const input = run.input.safeParse(occurrence.timing.trigger === "manual" ? row.params["manualInput"] : undefined);
-    const state =
-      occurrence.state === "waiting"
-        ? "pending"
-        : occurrence.state === "running"
-          ? "running"
-          : (processed?.state ?? saved?.state ?? ({ completed: "committed", "no-change": "no-op", skipped: "no-op", missed: "no-op", cancelled: "cancelled", failed: "dead-letter", unknown: "retry" } as const)[occurrence.state]);
+    let state: Job["state"];
+    if (unconfirmed) state = "retry";
+    else if (occurrence.state === "waiting") state = "pending";
+    else if (occurrence.state === "running") state = "running";
+    else state = processed?.state ?? saved?.state ?? ({ completed: "committed", "no-change": "no-op", skipped: "no-op", missed: "no-op", cancelled: "cancelled", failed: "dead-letter", unknown: "retry" } as const)[occurrence.state];
+    const reason: Job["reason"] = unconfirmed ? "SOURCE_PENDING_RECONCILIATION" : (saved?.reason ?? (!processed && occurrence.state === "failed" && name !== "index" ? "MODEL_UNAVAILABLE" : undefined));
     const sourceId = input.success && input.data.sourceIds?.length === 1 ? input.data.sourceIds[0] : undefined;
     return {
       jobId: occurrence.occurrenceId,
       occurrenceId: occurrence.occurrenceId,
+      planId,
+      planRevision: revision,
+      trigger: occurrence.timing.trigger,
+      scheduledFor: occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : null,
+      actualAt: occurrence.actualAt,
+      batchId: batch?.id ?? null,
+      completedAt: batch?.completedAt ?? null,
+      lastSuccessfulAt: (occurrence.phase === "dispatched" && batch?.completedAt ? batch.completedAt : successes.get(planId)) ?? null,
       stage: name === "consolidate" && input.success ? input.data.stage : name,
       state,
       ...(processed && { maintenance: processed.maintenance }),
-      ...(saved?.reason ? { reason: saved.reason } : !processed && occurrence.state === "failed" && name !== "index" ? { reason: "MODEL_UNAVAILABLE" as const } : {}),
+      ...(reason && { reason }),
       ...(sourceId && { sourceId }),
-      updatedAt: processed?.updatedAt ?? saved?.updatedAt ?? occurrence.actualAt ?? "1970-01-01T00:00:00Z",
+      updatedAt: processed?.updatedAt ?? saved?.updatedAt ?? occurrence.actualAt ?? (occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : "1970-01-01T00:00:00Z"),
     };
   }
 
-  const history = () => scheduler?.occurrences([knowledgeAction, wikiAction]) ?? [];
   const runStage = (ctx: CapabilityContext, name: Stage, input: JobRequest | KnowledgeCapabilityInput<"wiki.compile">) => {
     const known = stagePlan(name)?.detail;
     if (!known || !scheduler) return null;
@@ -559,35 +610,35 @@ export function registerKnowledgeJobs(api: HuhuApi, catalog: KnowledgeCatalog, l
   api.defineCapability(
     bindCapability(plan, (_ctx, { stage }) => {
       const known = stagePlan(stage);
-      return { schedulerAvailable: !!scheduler, plan: known ? planProjection(known.detail) : null };
+      return { schedulerAvailable: !!scheduler, plan: known ? planProjection(known.detail, stage === "consolidate" ? lastSuccess(known.detail.planId, catalog.writer.snapshot()) : null) : null };
     }),
   );
   api.defineCapability(
     bindCapability(list, (_ctx, input) => {
-      const rows = history()
-        .filter((row) => {
-          const name = row.actionId === wikiAction ? "compile" : row.target.id;
-          const requested = run.input.safeParse(row.params["manualInput"]);
-          const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
-          const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
-          return (
-            (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
-            (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
-            (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
-          );
-        })
-        .map(project);
-      const previous = input.cursor ? rows.findIndex(({ jobId }) => jobId === input.cursor) : -1;
+      const rows = history(input.planId ? { planId: input.planId } : undefined).filter((row) => {
+        const name = row.actionId === wikiAction ? "compile" : row.target.id;
+        const requested = run.input.safeParse(row.params["manualInput"]);
+        const wikiRequest = name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
+        const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
+        return (
+          (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
+          (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
+          (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
+        );
+      });
+      const previous = input.cursor ? rows.findIndex(({ occurrence }) => occurrence.occurrenceId === input.cursor) : -1;
       if (input.cursor && previous < 0) throw errors.invalidInput("任务分页游标已失效");
-      const jobs = rows.slice(previous + 1, previous + 1 + input.limit);
+      const snapshot = catalog.writer.snapshot();
+      const successes = new Map<string, string | null>();
+      const jobs = rows.slice(previous + 1, previous + 1 + input.limit).map((row) => project(row, snapshot, successes));
       return { jobs, ...(previous + 1 + jobs.length < rows.length && { nextCursor: jobs.at(-1)!.jobId }) };
     }),
   );
   api.defineCapability(
     bindCapability(read, (_ctx, input) => {
-      const row = history().find(({ occurrence }) => occurrence.occurrenceId === input.jobId);
-      if (!row) throw errors.notFound("知识任务");
-      return project(row);
+      const [row] = history({ occurrenceId: input.jobId });
+      if (!row || row.occurrence.occurrenceId !== input.jobId || (input.planId && row.occurrence.plan.planId !== input.planId)) throw errors.notFound("知识任务");
+      return project(row, catalog.writer.snapshot(), new Map());
     }),
   );
   api.defineCapability(
@@ -618,7 +669,7 @@ function receiptId(ctx: CapabilityContext) {
   return { operationId: ctx.parentOperationId ?? ctx.requestId };
 }
 
-function planProjection(plan: z.infer<typeof AutomationPlanSummarySchema>) {
-  const { planId, revision, title, intent, availability } = plan;
-  return { planId, revision, title, intent, availability };
+function planProjection(plan: z.infer<typeof AutomationPlanSummarySchema>, lastSuccessfulAt: string | null) {
+  const { planId, revision, title, intent, availability, nextAt } = plan;
+  return { planId, revision, title, intent, availability, nextAt, lastSuccessfulAt };
 }

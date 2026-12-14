@@ -110,6 +110,24 @@ test("only the final archive step advances consumption across budget exhaustion 
   expect(await resume.claim(writer.snapshot(), key, "duplicate", 500, 500, valid)).toBeUndefined();
 });
 
+test("cancelled work has no retry timer and can be explicitly reclaimed without exhausting attempts", { timeout: durableWait(10_000) }, async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-cancel-"));
+  const { catalog } = knowledgeFixture(dir.path);
+  const work = new MaintenanceWork(catalog.writer, () => now);
+  const view = () => catalog.writer.snapshot();
+  for (let i = 0; i < 3; i++) {
+    const lease = await work.claim(view(), "batch", "cancel-" + i, 500, 100, () => true);
+    expect(lease?.work.attempt).toBe(1);
+    const result = await work.settle(lease!, "cancelled", { calls: 0, chargedTokens: 0 }, [], [], () => false);
+    expect(result?.maintenance.attempt).toBe(0);
+    expect(result?.maintenance.retryAt).toBeUndefined();
+    expect(work.state(view(), "batch")).toMatchObject({ state: "cancelled", until: 0 });
+  }
+  const last = await work.claim(view(), "batch", "manual", 500, 100, () => true);
+  expect(last?.work.attempt).toBe(1);
+  expect((await work.settle(last!, "committed", { calls: 1, chargedTokens: 20 }, [], [], () => true))?.state).toBe("committed");
+});
+
 test("daily budget waits survive three rollovers without consuming a failed attempt", { timeout: durableWait(12_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-budget-"));
   const { catalog } = knowledgeFixture(dir.path);
@@ -220,6 +238,7 @@ test("core promotion needs two distinct use sessions and refuses to replace an e
   const declined = coreWrites(f.catalog.writer.snapshot(), f.files, "Wiki", "vault-example01", [promoted], [promoted], evidence, new Map(), now + 91 * day, "demote");
   expect(declined.writes).toEqual([]);
   expect(declined.changes).toMatchObject([{ kind: "skipped", reason: "core-file-changed" }]);
+  expect(() => coreWrites(f.catalog.writer.snapshot(), f.files, "Wiki", "vault-example01", [promoted], [promoted], evidence, new Map(), now + 91 * day, "consolidate")).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
   expect(readFileSync(written, "utf8")).toBe("人工编辑保留");
 
   writeFileSync(written, generated);

@@ -221,6 +221,7 @@ export class KnowledgeIngestion {
     let events: Event[];
     let more = false;
     let incompletePage = config.data.incompletePage ?? false;
+    let pendingTail = false;
     let next: string | undefined;
     let status: IngestResult["status"] = "exact";
     const reasons = new Set<string>();
@@ -243,7 +244,10 @@ export class KnowledgeIngestion {
         };
       if (page.state === "partial") {
         status = "partial";
-        incompletePage = true;
+        // The reader retries an unfinished tail from the last complete cursor.
+        // A skipped or unreadable earlier line still blocks the generation.
+        pendingTail = page.cursor === null && page.omissions.length === 1 && page.omissions[0] === "incomplete-line";
+        if (!pendingTail) incompletePage = true;
       }
       page.omissions.forEach((reason) => reasons.add(reason));
       next = page.cursor ?? config.data.tailCursor;
@@ -321,7 +325,7 @@ export class KnowledgeIngestion {
       };
     }
     if (rejected || reasons.size) status = "partial";
-    const updated: IngestionConfig = { ...config.data, ...(incompletePage && { incompletePage }), complete: !more && !incompletePage, ...(latest && { checkpoint: latest }), ...(next && { tailCursor: next }) };
+    const updated: IngestionConfig = { ...config.data, ...(incompletePage && { incompletePage }), complete: !more && !incompletePage && !pendingTail, ...(latest && { checkpoint: latest }), ...(next && { tailCursor: next }) };
     const observed = events
       .map(({ at }) => at)
       .sort()

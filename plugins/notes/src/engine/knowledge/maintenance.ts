@@ -127,13 +127,14 @@ export class KnowledgeMaintenance {
     let selected: ArchiveBatch | undefined;
     for (const { rows: candidates, archive } of candidatesByScope) {
       // Include peers and current policy in the work key so a new contradiction can reopen a settled batch.
-      const peers = rows.filter((row) => candidates.some((item) => item.id === row.id || sameFact(item, row) || memoryFingerprint(item) === memoryFingerprint(row)));
+      const peers = archive ? candidates : rows.filter((row) => candidates.some((item) => item.id === row.id || sameFact(item, row) || memoryFingerprint(item) === memoryFingerprint(row)));
       const identity = peers.map((row) => inputRows.get(row.id));
       const candidateKey = maintenanceFingerprint([
         2,
         stage,
         scopeIdentity(archive?.scope ?? input.scope ?? {}),
         archive?.inputs,
+        size,
         input.sourceIds?.slice().sort(),
         modelStamp,
         view.publication?.policyEpoch ?? 0,
@@ -172,7 +173,7 @@ export class KnowledgeMaintenance {
       return;
     }
     const current = () => ctx.isCurrent() && !ctx.signal.aborted && (stage === "demote" || this.model.stamp() === modelStamp);
-    const lease = await this.work.claim(view, key, ctx.occurrenceId, Math.min(input.maxDailyTokens ?? configured.daily, configured.daily), stage === "demote" || stage === "promote" ? 0 : requested.maxTotalTokens, current);
+    const lease = await this.work.claim(view, key, ctx.occurrenceId, Math.min(input.maxDailyTokens ?? configured.daily, configured.daily), stage === "demote" || stage === "promote" ? 0 : requested.maxTotalTokens, current, archive?.pin);
     if (!lease) {
       if (this.work.result(this.catalog.writer.snapshot(), ctx.occurrenceId)?.state === "dead-letter") return "failed";
       return;
@@ -190,7 +191,9 @@ export class KnowledgeMaintenance {
       const verified: MaintenanceEvidence[] = [];
       for (const row of batch) {
         const fragments = [];
-        for (const ref of row.sourceRefs.slice(0, 16)) {
+        for (const original of row.sourceRefs) {
+          ctx.signal.throwIfAborted();
+          const ref = archive?.resolve(original) ?? original;
           const fragment = await readMaintenanceEvidence(this.catalog, this.api.vault.files, ready, row, ref).catch((error: unknown) => {
             if (error instanceof HuhuError && (error.code === "NOT_FOUND" || error.code === "VERSION_CONFLICT")) return;
             throw error;
@@ -231,7 +234,9 @@ export class KnowledgeMaintenance {
           const inputLimit = (total: number) => Math.min(requested.maxInputTokens, total - outputLimit(total));
           const maxOutputTokens = outputLimit(cap);
           const maxInputTokens = inputLimit(cap);
-          const inputRows = batch.filter((row) => material.some(({ ref }) => row.sourceRefs.includes(ref)) && safeKnowledgeText(row.statement)).map((row) => ({ ref: memoryRef(row), statement: row.statement, status: row.status }));
+          const inputRows = batch
+            .filter((row) => material.some(({ ref }) => row.sourceRefs.some((original) => (archive?.resolve(original) ?? original) === ref)) && safeKnowledgeText(row.statement))
+            .map((row) => ({ ref: memoryRef(row), statement: row.statement, status: row.status }));
           const encode = (evidence: readonly MaintenanceEvidence[]) =>
             JSON.stringify({
               memories: inputRows,
@@ -253,7 +258,7 @@ export class KnowledgeMaintenance {
           }));
           const body = encode(supplied);
           if (Buffer.byteLength(body) + Buffer.byteLength(instruction) + 32 > maxInputTokens) throw new KnowledgeModelError("budget");
-          if (!current() || !supplied.every((entry) => entry.current()) || ready.commitSeq !== this.catalog.writer.snapshot().commitSeq) throw errors.versionConflict(String(ready.commitSeq));
+          if (!current() || this.now() >= lease.work.until || !supplied.every((entry) => entry.current()) || ready.commitSeq !== this.catalog.writer.snapshot().commitSeq) throw errors.versionConflict(String(ready.commitSeq));
           const reply =
             resumed?.data ??
             (await this.model.run({ ...requested, maxTotalTokens: cap, maxInputTokens, maxOutputTokens }, ctx.signal, async (model) => {
@@ -339,9 +344,12 @@ export class KnowledgeMaintenance {
       }
       writes.push(...this.memory().maintenanceWrites(ready, [...edits.values()]));
       const state = writes.length ? "committed" : "no-op";
+      let completedAt: string | null = null;
       if (archive) {
         for (const { id } of edits.values()) published.set(id, { id, revision: `r${ready.commitSeq + 1}` });
-        writes.push(...archive.finish(this.now(), published, writes.length > 0));
+        const publication = archive.finish(this.now(), published, writes.length > 0);
+        writes.push(...publication.writes);
+        completedAt = publication.completedAt;
       }
       const removes = rows.filter((row) => row.status === "active" && edits.has(row.id) && edits.get(row.id)!.status !== "active").map(({ path }) => path);
       const result = await this.work.settle(
@@ -355,7 +363,8 @@ export class KnowledgeMaintenance {
         () => {
           if (!verified.every((item) => item.current())) throw errors.versionConflict(String(ready.commitSeq));
         },
-        [...removes, ...staged],
+        [...removes, ...staged, ...(archive ? [archive.pin.path] : [])],
+        completedAt,
       );
       if (!result) return "skipped";
       if (rows.length > batch.length) ctx.wake(1_000);

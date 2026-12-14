@@ -192,7 +192,8 @@ export function usePendingMemories(enabled: boolean) {
   const result = useCapability<Result>("knowledge.search", reviewQuery, { enabled: allowed });
   if (!allowed || result.error || !result.data || result.isFetching) return 0;
   const count = result.data.hits.filter(({ trust }) => trust.status === "candidate").length;
-  return count && (result.data.nextCursor || result.data.index.partial || result.data.budget.budgetExceeded) ? count + "+" : count;
+  if (result.data.nextCursor || result.data.budget.budgetExceeded) return count ? count + "+" : "未计完";
+  return count && result.data.index.partial ? count + "+" : count;
 }
 
 const columns: DataTableColumn<Hit>[] = [
@@ -663,7 +664,17 @@ export function KnowledgeMemoryPanel({
                                     <div className="notes-kn-empty">
                                       <EmptyState
                                         icon={Brain}
-                                        title={results.data?.nextCursor ? "本页没有匹配项，请查看下一页" : cursor ? "本页没有匹配项" : reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
+                                        title={
+                                          results.data?.nextCursor
+                                            ? "本页没有匹配项，请查看下一页"
+                                            : cursor
+                                              ? "本页没有匹配项"
+                                              : reviewing && results.data?.budget.budgetExceeded
+                                                ? "待审核记忆超出本次读取上限"
+                                                : reviewing
+                                                  ? "没有待审核记忆"
+                                                  : "没有匹配的记忆"
+                                        }
                                         action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
                                       />
                                     </div>

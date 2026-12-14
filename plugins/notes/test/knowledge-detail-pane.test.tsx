@@ -8,6 +8,7 @@ import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as lifecycle from "../src/ui/KnowledgeLifecycle.js";
+import { KnowledgeJobs } from "../src/ui/KnowledgeJobs.js";
 import { KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
 import { KnowledgeAgent } from "../src/ui/KnowledgeAgent.js";
 import { SourceMemories } from "../src/ui/SourceMemories.js";
@@ -174,6 +175,16 @@ async function mountMemory() {
   await act(async () => root.render(wrap(<Memory />)));
   await waitFor(() => expect(rowOf("偏好深色主题")).toBeTruthy());
 }
+
+test("整理计划缺少凭据时禁止立即整理，记录给出模型设置提示", async () => {
+  handlers["knowledge.jobs.plan"] = () => ok({ plan: { planId: "plan-1", availability: { state: "blocked", reason: "credentials-unavailable" } } });
+  handlers["knowledge.jobs.list"] = () => ok({ jobs: [] });
+  await act(async () => root.render(wrap(<KnowledgeJobs writable />, true)));
+  await waitFor(() => expect(named("整理记录")).toBeTruthy());
+  expect(named("立即整理")?.disabled).toBe(true);
+  await click(named("整理记录")!);
+  await waitFor(() => expect(document.body.textContent).toContain("请检查知识模型设置和凭据"));
+});
 
 test("U04 受邀 Web 不出现候选与审核入口，也不读取审核来源", async () => {
   await act(async () => root.render(wrap(<Memory review />)));
@@ -458,6 +469,16 @@ test("U04 记忆末页改类型时回到第一页", async () => {
   });
   await waitFor(() => expect(rowOf("偏好深色主题")).toBeTruthy());
   expect(named("返回第一页")).toBeUndefined();
+});
+
+test("U04 全部候选超限时不显示空队列", async () => {
+  handlers["knowledge.sources.list"] = () => ok({ sources: [] });
+  handlers["knowledge.search"] = ({ reviewOnly }) => ok({ ...pageInfo, hits: [], budget: { budgetExceeded: !!reviewOnly } });
+  await act(async () => root.render(wrap(<Memory review />, true)));
+  await waitFor(() => expect(tab("审核队列")?.textContent).toContain("未计完"));
+  await click(tab("审核队列"));
+  await waitFor(() => expect(container.textContent).toContain("待审核记忆超出本次读取上限"));
+  expect(container.textContent).not.toContain("没有待审核记忆");
 });
 
 test("U04 审核来源超过五百条时仍能看到末页机器", async () => {

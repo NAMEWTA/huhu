@@ -19,7 +19,7 @@ async function exerciseTools(readOnly: boolean) {
   const statement = readOnly ? "铜湾目前开放。" : "项目 A 采用 Qt6。";
   const desktop = await openApp(
     {},
-    withPluginChoices({ mcp: true }, (vault) => writeFileSync(path.join(vault, "技术决定.md"), statement + "\n")),
+    withPluginChoices({ mcp: true }, (vault) => writeFileSync(path.join(vault, "技术决定.md"), statement + "\n" + (readOnly ? "铜湾已经关闭。\n" : ""))),
   );
   const { page, vault } = desktop;
   let sdk: { close(): Promise<void> } | undefined;
@@ -46,7 +46,10 @@ async function exerciseTools(readOnly: boolean) {
     const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
     const cliCall = async (capability: string, input: object, intent?: string) => {
       const args = [cli, "call", capability, "--vault", vault, "--input-json", JSON.stringify(input), "--json", ...(intent ? ["--intent-key", intent] : [])];
-      const { stdout } = await promisify(execFile)(process.execPath, args);
+      const { stdout } = await promisify(execFile)(process.execPath, args).catch((error: { stdout?: string }) => {
+        if (!error.stdout) throw error;
+        return { stdout: error.stdout };
+      });
       return JSON.parse(stdout);
     };
     const sourceRecord = await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(page, "knowledge.sources.configure", {
@@ -85,6 +88,9 @@ async function exerciseTools(readOnly: boolean) {
       const names = (await client.listTools()).tools.map(({ name }: { name: string }) => name);
       expect(names).not.toContain("knowledge_cite");
       expect(names).not.toContain("memory_remember");
+      const restricted = { scope, purpose: "model" };
+      expect(await cliCall("knowledge.context.get", restricted)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(await client.callTool({ name: "knowledge_context_get", arguments: restricted })).toMatchObject({ isError: true });
       const mcp = async (name: string, args: object) => (await client.callTool({ name: name.replaceAll(".", "_"), arguments: args })).structuredContent.data;
       const before = await call<KnowledgeCapabilityOutput<"knowledge.context.get">>(page, "knowledge.context.get", { scope });
       const query = { scope, view: "auto", query: "铜湾", limit: 5 };
@@ -102,7 +108,11 @@ async function exerciseTools(readOnly: boolean) {
       };
       expect((await read(saved.data.ref)).content).toBe("铜湾交通采用轻轨。");
       const pageRead = await read(sdkResult.hits[0]!.ref);
+      expect(pageRead.content).toContain(statement);
+      expect(pageRead.content).not.toContain("已经关闭");
       expect(pageRead.sourceRefs).toHaveLength(1);
+      const explicit = await mcp("knowledge.search", { ...query, view: "wiki" }) as typeof cliResult;
+      expect((await read(explicit.hits[0]!.ref)).content).toContain("已经关闭");
       expect(await read(pageRead.sourceRefs[0]!)).toMatchObject({ contentKind: "evidence", content: statement });
       const after = await call<typeof before>(page, "knowledge.context.get", { scope });
       expect(after.knowledgeRevision).toBe(before.knowledgeRevision);

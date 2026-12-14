@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempDisposableSync, readFileSync, statSync, utimesSync, w
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { KnowledgeLexicalIndex } from "@huhu/vault";
+import * as vault from "@huhu/vault";
 import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { KnowledgeRecall } from "../src/engine/knowledge/recall.js";
@@ -11,6 +11,7 @@ import { KnowledgeSnapshot } from "../src/engine/knowledge/publication.js";
 import * as documents from "../src/engine/knowledge/documents.js";
 import * as hashes from "../src/engine/knowledge/normalize-source.js";
 
+const { KnowledgeLexicalIndex } = vault;
 const scope = { scopeId: "scope-harbour", projectId: "码头" };
 const web = "web:fixture";
 const timeout = process.platform === "win32" ? 90_000 : 45_000;
@@ -40,14 +41,22 @@ test("W09 hot search still reads and hashes current bytes, skips Markdown parsin
   const read = vi.spyOn(KnowledgeSnapshot.prototype, "read");
   const hash = vi.spyOn(hashes, "hashKnowledgeBytes");
   const parse = vi.spyOn(documents, "documentFields");
+  const frontmatter = vi.spyOn(vault, "parseFrontmatter");
+  const links = vi.spyOn(vault, "parseWikiLinks");
+  const strip = vi.spyOn(vault, "stripCode");
   const measure = async (query: string, expected: number) => {
-    for (const spy of [add, remove, read, hash, parse]) spy.mockClear();
+    for (const spy of [add, remove, read, hash, parse, frontmatter, links, strip]) spy.mockClear();
     const start = performance.now();
     const result = await f.search(query);
     const elapsed = performance.now() - start;
     const readBytes = read.mock.results.reduce((sum, r) => sum + (r.type === "return" ? r.value?.bytes.length ?? 0 : 0), 0);
     const hashedBytes = hash.mock.calls.reduce((sum, [bytes]) => sum + Buffer.byteLength(bytes), 0);
-    console.info("W09 engine", { elapsed, readBytes, hashedBytes, parsed: parse.mock.calls.length, indexed: add.mock.calls.length, removed: remove.mock.calls.length });
+    const headers = new Set(frontmatter.mock.calls.map(([text]) => text).filter((text) => text.includes("铜湾")));
+    const bodies = new Set(links.mock.calls.map(([text]) => text).filter((text) => text.includes("铜湾")));
+    console.info("W09 engine", { elapsed, readBytes, hashedBytes, parsed: parse.mock.calls.length, frontmatter: frontmatter.mock.calls.length, links: links.mock.calls.length, strip: strip.mock.calls.length, indexed: add.mock.calls.length, removed: remove.mock.calls.length });
+    expect(headers.size).toBe(expected);
+    expect(bodies.size).toBe(expected);
+    if (!expected) expect(strip.mock.calls.some(([text]) => text.includes("铜湾"))).toBe(false);
     expect(readBytes).toBeGreaterThan(0);
     expect(hashedBytes).toBeGreaterThan(0);
     expect(add).toHaveBeenCalledTimes(expected);
@@ -87,6 +96,63 @@ test("W09 hot search still reads and hashes current bytes, skips Markdown parsin
   }
 }, timeout);
 
+test("W09 describe, context and direct reads report the same scoped auto table lag even after a transient scan", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-progress-"));
+  const f = await open(dir.path);
+  try {
+    const saved = await f.save("铜湾北岸接驳");
+    const progress = async (ref: string, expectedSeq: number) => {
+      const { index } = await f.call("knowledge.describe", { scope });
+      const lag = index.commitSeq - expectedSeq;
+      expect(index).toMatchObject({ indexedSeq: expectedSeq, partial: lag > 0 });
+      const context = await f.call("knowledge.context.get", { scope });
+      const read = await f.call("knowledge.read", { ref });
+      expect(context.indexLag).toBe(lag);
+      expect(read.indexLag).toBe(lag);
+      return read;
+    };
+    const cold = await progress(saved.ref!, 0);
+    const hot = await f.search("北岸");
+    expect(hot.indexLag).toBe(0);
+    await progress(saved.ref!, hot.index.commitSeq);
+    const edit = await f.call("memory.correct", {
+      ref: saved.ref, expectedRevision: cold.revision, statement: "铜湾南岸接驳", reason: "改站", resolution: "correct",
+    });
+    await progress(edit.ref!, hot.index.commitSeq);
+    const size = vi.spyOn(KnowledgeLexicalIndex.prototype, "storageBytes", "get").mockReturnValue(33 * 1024 * 1024);
+    const transient = await f.search("南岸");
+    expect(transient).toMatchObject({ hits: [{ ref: edit.ref }], index: { indexedSeq: 0, partial: true }, indexLag: transient.index.commitSeq });
+    await progress(edit.ref!, 0);
+    size.mockRestore();
+    const fresh = await f.search("接驳");
+    await progress(edit.ref!, fresh.index.commitSeq);
+    for (const filter of [{}, { scopeId: scope.scopeId }, { projectId: scope.projectId }, scope]) {
+      await f.search("miss", { view: "memory", scope: filter });
+    }
+    await progress(edit.ref!, 0);
+  } finally {
+    vi.restoreAllMocks();
+    await f.engine.shutdown();
+  }
+}, timeout);
+
+test("W09 cached links still check the live target behind an alias before scoring", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-hot-link-"));
+  const f = await open(dir.path);
+  try {
+    const saved = await f.save("独立的北岸时刻");
+    const target = await f.call("knowledge.read", { ref: saved.ref });
+    const referring = await f.save(`渡轮资料 [[${path.basename(target.path!)}|时刻表]]`);
+    expect((await f.search("渡轮")).hits).toMatchObject([{ ref: referring.ref }]);
+    const file = path.join(dir.path, target.path!);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("北岸", "南岸"));
+    expect((await f.search("渡轮")).hits).toEqual([]);
+    expect(await f.request("knowledge.read", { ref: referring.ref })).toMatchObject({ ok: false });
+  } finally {
+    await f.engine.shutdown();
+  }
+}, timeout);
+
 test("W09 byte replacement during a hot score, before file notification, invalidates the whole page", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-swap-"));
   const f = await open(dir.path);
@@ -101,7 +167,7 @@ test("W09 byte replacement during a hot score, before file notification, invalid
     const bytes = readFileSync(file, "utf8").replaceAll("铜湾", "新湾");
     expect(Buffer.byteLength(bytes)).toBe(old.size);
     const original = KnowledgeLexicalIndex.prototype.search;
-    const swap = vi.spyOn(KnowledgeLexicalIndex.prototype, "search").mockImplementationOnce(function (this: KnowledgeLexicalIndex, query, limit) {
+    const swap = vi.spyOn(KnowledgeLexicalIndex.prototype, "search").mockImplementationOnce(function (this: vault.KnowledgeLexicalIndex, query, limit) {
       const ranked = original.call(this, query, limit);
       writeFileSync(file, bytes);
       utimesSync(file, old.atime, old.mtime);

@@ -37,8 +37,22 @@ export function allowOrdinaryFile(view: KnowledgeSnapshot, relative: string, del
   return !unregisteredCopy(relative, text, deleted, linked) && (!outbound || safeEvidenceText(relative + "\n" + text));
 }
 
+export function policyLinkTargets(markdown: string) {
+  const body = stripCode(markdown);
+  const links = parseWikiLinks(body).map((link) => link.target);
+  for (const match of body.matchAll(/\[[^\]\n]*\]\(\s*<?([^\s)>]+)/gu)) {
+    if (!/^(?:https?:|mailto:|huhu:|#)/iu.test(match[1]!)) links.push(match[1]!.split("#")[0]!);
+  }
+  return links;
+}
+
 /** One publication, but fresh byte checks for each decision. No authorization is cached across requests. */
-export function documentPolicy(view: KnowledgeSnapshot, resources: readonly KnowledgeAccessResource[], sources: ReadonlyMap<string, KnowledgeSource>) {
+export function documentPolicy(
+  view: KnowledgeSnapshot,
+  resources: readonly KnowledgeAccessResource[],
+  sources: ReadonlyMap<string, KnowledgeSource>,
+  parsedTargets?: (id: string, hash: string) => readonly string[] | undefined,
+) {
   const deleted = tombstones(view);
   const isolated = knowledgeIsolated(view);
   const byId = new Map(resources.map((resource) => [resource.id, resource]));
@@ -100,11 +114,7 @@ export function documentPolicy(view: KnowledgeSnapshot, resources: readonly Know
         const parsed = KnowledgeRef.safeParse(match[0]);
         if (!parsed.success || !reference(parsed.data)) return false;
       }
-      const body = stripCode(parseFrontmatter(text).doc.body);
-      const links = parseWikiLinks(body).map((link) => link.target);
-      for (const match of body.matchAll(/\[[^\]\n]*\]\(\s*<?([^\s)>]+)/gu)) {
-        if (!/^(?:https?:|mailto:|huhu:|#)/iu.test(match[1]!)) links.push(match[1]!.split("#")[0]!);
-      }
+      const links = parsedTargets?.(row.id, hash) ?? policyLinkTargets(parseFrontmatter(text).doc.body);
       for (const target of links) {
         const rel = decodeURIComponent(target);
         const paths = [rel, path.join(path.dirname(row.path), rel)];

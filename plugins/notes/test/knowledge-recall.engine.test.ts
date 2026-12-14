@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempDisposableSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type CapabilityResult, type KnowledgeCapabilityName, type KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { decodeKnowledgeRef, type CapabilityResult, type KnowledgeCapabilityName, type KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { KnowledgeCatalog } from "../src/engine/knowledge/catalog.js";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
@@ -100,6 +100,33 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.context.check", { snapshotId: beforeRebuild.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     expect(success(await call("memory.forget", { mode: "apply", ref: corrected.ref, expectedRevision: current.revision }))).toMatchObject({ mode: "apply", deletionEpoch: 1 });
     expect(await call("knowledge.read", { ref: corrected.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  } finally {
+    await engine.shutdown();
+  }
+}, 20_000);
+
+test("review pagination skips an oversized candidate without losing later rows or charging its text", async () => {
+  using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-review-budget-"));
+  const engine = await boot({ vaultPath: directory.path, create: true });
+  const call = async <C extends KnowledgeCapabilityName>(capability: C, input: object) =>
+    success(await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as CapabilityResult<KnowledgeCapabilityOutput<C>>);
+  try {
+    const proposal = { type: "fact", scope: {} };
+    const large = await call("memory.propose", { ...proposal, statement: "超长条件", condition: "Only on weekdays. ".repeat(500) });
+    // The exact ID sorts ahead of two lexical matches regardless of UUID order.
+    const query = decodeKnowledgeRef(large.ref!).id;
+    const a = await call("memory.propose", { ...proposal, statement: "甲 " + query });
+    const b = await call("memory.propose", { ...proposal, statement: "乙 " + query });
+    const input = { view: "memory", reviewOnly: true, query, limit: 1 };
+    const first = await call("knowledge.search", input);
+    expect(first).toMatchObject({ budget: { budgetExceeded: true }, dropped: 2, hits: [{ relevance: { rank: 2 } }], nextCursor: expect.any(String) });
+    expect(first.budget.returnedChars).toBe(first.budget.sessionChars);
+    const second = await call("knowledge.search", { ...input, cursor: first.nextCursor });
+    expect(second.nextCursor).toBeUndefined();
+    expect([...first.hits, ...second.hits].map(({ ref }) => ref).sort()).toEqual([a.ref, b.ref].sort());
+    const all = await call("knowledge.search", { ...input, query: "*", limit: 20 });
+    const rest = all.nextCursor ? (await call("knowledge.search", { ...input, query: "*", limit: 20, cursor: all.nextCursor })).hits : [];
+    expect([...all.hits, ...rest].map(({ ref }) => ref).sort()).toEqual([a.ref, b.ref].sort());
   } finally {
     await engine.shutdown();
   }

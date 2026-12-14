@@ -1,11 +1,36 @@
 import { expect, test } from "@playwright/test";
-import { existsSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "./session-slow-bridge.js";
+
+test("遗忘清理完成时磁盘上的普通记忆草稿已经移除", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    await engineReady(page);
+    const marker = "手动保存草稿 578ac2";
+    const saved = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: marker, type: "fact", scope: {} });
+    const item = await call<KnowledgeCapabilityOutput<"knowledge.read">>(page, "knowledge.read", { ref: saved.ref });
+    const note = await call<{ version: string }>(page, "notes.read", { path: item.path });
+    await call(page, "notes.draft.save", { path: item.path, text: marker + " 编辑中", baseVersion: note.version });
+    const folder = path.join(vault, ".huhu", "drafts");
+    const draft = readdirSync(folder).find((name) => readFileSync(path.join(folder, name), "utf8").includes(marker));
+    expect(draft).toBeDefined();
+    const preview = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", { mode: "preview", ref: item.ref });
+    expect(preview.cleanup).toContainEqual(expect.objectContaining({ kind: "snapshot", state: "pending" }));
+    expect(existsSync(path.join(folder, draft!))).toBe(true);
+    const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
+    if (receipt.mode !== "apply") throw new Error("缺少清理回执");
+    await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"memory.cleanup.read">>(page, "memory.cleanup.read", { cleanupId: receipt.cleanupId })).cleanup, { timeout: 15_000 })
+      .toContainEqual(expect.objectContaining({ kind: "snapshot", state: "cleared" }));
+    expect(existsSync(path.join(folder, draft!))).toBe(false);
+  } finally {
+    await close();
+  }
+});
 
 test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔记仍可还原", async () => {
   test.skip(process.platform !== "linux", "此用例核对 Linux 的 XDG Trash 目录");

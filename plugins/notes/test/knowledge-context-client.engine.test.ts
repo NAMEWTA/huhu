@@ -17,7 +17,7 @@ type Source = {
 type Examples = {
   cliKnowledge(options: { vault: string; executable: string; prefix: string[] }): Source;
   mcpKnowledge(options: { url: string; token: string }): Promise<Source>;
-  knowledgeSession(options: { clearDerived(): void; now(): number }): {
+  knowledgeSession(options: { clearDerived(): void; now(): number; context?: { scope: { scopeId: string; projectId: string }; purpose: "model" } }): {
     bind(source: Source): void;
     forModel<T>(start: (snapshot: Snapshot, supplement: { pages: { ref: string; content: string }[] }) => T, options?: { query: string }): Promise<T>;
     disconnect(): void;
@@ -113,6 +113,12 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
       return source;
     }
     const sdk = await connect(first.token);
+    const restricted = knowledgeSession({ clearDerived: () => {}, now: Date.now, context: { scope, purpose: "model" } });
+    restricted.bind(sdk);
+    let started = false;
+    await expect(restricted.forModel(() => { started = true; }, { query: "Context" })).rejects.toThrow("NOT_FOUND");
+    expect(started).toBe(false);
+    restricted.disconnect();
     harness.bind(sdk);
     const one = await next();
     expectNavigation(one, firstMemory.ref);

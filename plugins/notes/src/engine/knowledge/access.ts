@@ -6,6 +6,7 @@ import { z } from "zod";
 import { DEFAULT_MANAGED_ROOTS, type KnowledgeCatalog, knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { allowOrdinaryFile, documentPolicy, unregisteredCopy } from "./document-policy.js";
+import { residentTargets } from "./lexical.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { containsFingerprint, knowledgeIsolated, RESTORE_ISOLATION, tombstones } from "./tombstones.js";
 import { KNOWLEDGE_DIR, KnowledgeWriter, type KnowledgeSnapshot } from "./publication.js";
@@ -61,7 +62,7 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
   const sources = sourceRecords.map(purposes.resolve);
   const sourceById = new Map(sources.map((source) => [source.sourceId, source]));
   const identities = z.record(z.string(), z.string()).parse(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}"));
-  const permits = documentPolicy(view, authorities, sourceById);
+  const permits = documentPolicy(view, authorities, sourceById, (id, hash) => residentTargets(files, id, hash));
   const pathsById = new Map(Object.entries(identities).map(([rel, id]) => [id, rel]));
   const verified = (relative: string, contentHash: string) => () => {
     const stat = lstatSync(files.abs(relative), { throwIfNoEntry: false });

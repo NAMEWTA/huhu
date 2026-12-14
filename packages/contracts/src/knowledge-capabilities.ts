@@ -4,6 +4,7 @@ import {
   KnowledgeAdmission,
   KnowledgeAnchor,
   KnowledgeEpochs,
+  KnowledgeHash,
   KnowledgeId,
   KnowledgeInstant,
   KnowledgeMemoryType,
@@ -36,6 +37,8 @@ import {
   KnowledgeSearchOutput,
 } from "./knowledge-read.js";
 import { knowledgeSkillContracts } from "./knowledge-skills.js";
+import { automationId } from "./automation-plan-identity.js";
+import { AutomationPlanSummarySchema } from "./automation-plan-model.js";
 import { NativeHistorySource } from "./native-history.js";
 
 const cursor = z.string().min(1).optional();
@@ -161,7 +164,15 @@ const job = z.strictObject({
   stage: jobStage,
   state: z.enum(["pending", "running", "committed", "no-op", "retry", "dead-letter", "blocked", "cancelled"]),
   sourceId: sourceId.optional(),
-  occurrenceId: z.string().min(1).optional(),
+  occurrenceId: z.uuid(),
+  planId: automationId,
+  planRevision: automationId,
+  trigger: z.enum(["scheduled", "manual"]),
+  scheduledFor: KnowledgeInstant.nullable(),
+  actualAt: KnowledgeInstant.nullable(),
+  batchId: KnowledgeHash.nullable(),
+  completedAt: KnowledgeInstant.nullable(),
+  lastSuccessfulAt: KnowledgeInstant.nullable(),
   reason: z.union([KnowledgeReason, jobBlocked]).optional(),
   updatedAt: KnowledgeInstant,
   maintenance: z
@@ -340,11 +351,20 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     output: z.array(z.strictObject({ ref: KnowledgeRef, revision: KnowledgeRevisionId, at: KnowledgeInstant, reason: z.string(), current: z.boolean() })),
   },
   "wiki.restore": { input: target, output: operationReceipt },
+  "knowledge.jobs.plan": {
+    input: z.strictObject({ stage: z.enum(["extract", "consolidate", "compile", "index"]) }),
+    output: z.strictObject({
+      schedulerAvailable: z.boolean(),
+      plan: AutomationPlanSummarySchema.pick({ planId: true, revision: true, title: true, intent: true, availability: true, nextAt: true })
+        .extend({ lastSuccessfulAt: KnowledgeInstant.nullable() })
+        .nullable(),
+    }),
+  },
   "knowledge.jobs.list": {
-    input: z.strictObject({ scope, sourceId: sourceId.optional(), stage: jobStage.optional(), cursor, limit: KnowledgeQueryLimit }),
+    input: z.strictObject({ scope, sourceId: sourceId.optional(), stage: jobStage.optional(), planId: automationId.optional(), cursor, limit: KnowledgeQueryLimit }),
     output: z.strictObject({ jobs: z.array(job), nextCursor: cursor }),
   },
-  "knowledge.jobs.read": { input: z.strictObject({ jobId: z.uuid() }), output: job },
+  "knowledge.jobs.read": { input: z.strictObject({ jobId: z.uuid(), planId: automationId.optional() }), output: job },
   "knowledge.jobs.run": {
     input: z.strictObject({ stage: jobStage, sourceIds: z.array(sourceId).optional(), scope, budget, maxDailyTokens: z.int().min(100).max(1_000_000).optional(), batchSize: z.int().min(1).max(24).optional() }),
     output: z.union([occurrenceReceipt, operationReceipt.omit({ state: true }).extend({ state: z.literal("blocked"), reason: jobBlocked })]),

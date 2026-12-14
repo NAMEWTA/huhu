@@ -144,14 +144,15 @@ test("publishes three text sources atomically, opens exact evidence, and reports
     expect(f.provider.calls).toHaveLength(callCount);
 
     f.write("new.md", "星桥目前开放。\n");
-    expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "wiki" })).toMatchObject({ hits: [], freshness: { state: "stale" } });
+    expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "wiki" })).toMatchObject({ hits: [{ ref: page.ref }], freshness: { state: "stale" } });
     expect(await f.call<Search>("knowledge.search", { query: "铜湾" })).toMatchObject({
-      route: { reason: "no_match", used: [] }, freshness: { state: "stale" }, coverage: { state: "partial", reason: "pending_sources" }, hits: [],
+      route: { reason: "wiki_match", used: ["wiki"] }, freshness: { state: "stale" }, coverage: { state: "partial", reason: "pending_sources" },
+      hits: [{ ref: page.ref, freshness: { state: "current" }, coverage: { state: "partial" } }],
     });
     expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "raw" })).toMatchObject({
       route: { reason: "explicit_view", used: ["raw"] }, hits: [{ corpus: "raw" }, { corpus: "raw" }],
     });
-    expect(await f.call<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ historical: true, freshness: { state: "stale" } });
+    expect(await f.call<Read>("knowledge.read", { ref: page.ref })).toMatchObject({ freshness: { state: "current" }, coverage: { state: "partial" } });
     await f.register("new.md");
     const renewed = await f.compile();
     await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
@@ -200,6 +201,36 @@ test("publishes three text sources atomically, opens exact evidence, and reports
     await f.close();
   }
 }, durableWait(50_000));
+
+test("a same-size source change leaves an unrelated Wiki page searchable and readable with a coverage gap", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-independent-"));
+  const f = await fixture(dir.path);
+  try {
+    f.write("A.md", "铜湾目前开放。\n");
+    f.write("B.md", "南港目前开放。\n");
+    await f.register("A.md");
+    await f.register("B.md");
+    await f.configure();
+    await f.compile();
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "success" } });
+    const search = (query: string) => f.call<Search>("knowledge.search", { query, view: "auto" });
+    const a = (await search("铜湾")).hits[0]!;
+    const b = (await search("南港")).hits[0]!;
+    f.write("B.md", "南港已经关闭。\n");
+    const after = await search("铜湾");
+    expect(after).toMatchObject({
+      coverage: { state: "partial", reason: "pending_sources" },
+      hits: [{ ref: a.ref, freshness: { state: "current" } }],
+    });
+    expect(after.hits[0]!.historical).toBeUndefined();
+    expect((await search("南港")).hits).toEqual([]);
+    expect(await f.call<Read>("knowledge.read", { ref: a.ref })).toMatchObject({ content: expect.stringContaining("铜湾目前开放。"), freshness: { state: "current" } });
+    expect(await f.invoke("knowledge.read", { ref: b.ref })).toMatchObject({ ok: false });
+    expect((await f.pages()).find(({ ref }) => ref === a.ref)?.freshness.state).toBe("current");
+  } finally {
+    await f.close();
+  }
+}, durableWait(25_000));
 
 test("external Wiki deletion retires A and its link while authorized readers can follow B through recompilation", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-delete-"));
@@ -296,9 +327,43 @@ test("auto ranks a stable memory collection with its first Wiki and preserves th
     f.write("新增.md", "新增的资料。\n");
     expect(await f.call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false });
     expect(await f.call<Search>("knowledge.search", { ...input, freshness: "allow_stale" })).toMatchObject({
-      route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: memory.ref }], freshness: { state: "stale" }, coverage: { state: "partial" },
+      route: { reason: "mixed_match", used: ["wiki", "memory"] }, hits: [{ corpus: "wiki" }], freshness: { state: "stale" }, coverage: { state: "partial" },
     });
     expect(await f.invoke("knowledge.search", { ...input, cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  } finally {
+    await f.close();
+  }
+}, durableWait(25_000));
+
+test("automatic Wiki reads bind current facts while explicit reads preserve disputes and expired evidence", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-subset-"));
+  const f = await fixture(dir.path, (request) => {
+    const reply = wikiReply(request);
+    if (!("facts" in reply) || !reply.facts) return reply;
+    return { ...reply, facts: reply.facts.map((fact) => fact.statement.includes("旧码头") ? { ...fact, validTo: "2020-01-01T00:00:00Z" } : fact) };
+  });
+  try {
+    f.write("港口.md", "铜湾提供夜间接驳。\n铜湾旧码头通行。\n铜湾已经关闭。\n");
+    await f.register("港口.md");
+    await f.configure();
+    await f.compile();
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "success" } });
+    const page = (await f.pages()).find(({ title }) => title === "铜湾")!;
+    const hit = (await f.call<Search>("knowledge.search", { query: "夜间接驳", view: "auto", limit: 5 })).hits[0]!;
+    expect(hit.claimIds).toHaveLength(1);
+    expect(hit.ref).not.toBe(page.ref);
+    for (const section of [undefined, "关键结论", "Current picture"]) {
+      const part = await f.call<Read>("knowledge.read", { ref: hit.ref, section });
+      expect(part).toMatchObject({ ref: hit.ref, sourceRefs: hit.sourceRefs, claimIds: hit.claimIds, truncated: false });
+      expect(part.content).toContain("夜间接驳");
+      expect(part.content).not.toMatch(/旧码头|已经关闭/);
+      for (const ref of page.sourceRefs) if (!hit.sourceRefs.includes(ref)) expect(part.content).not.toContain(ref);
+    }
+    const explicit = await f.call<Read>("knowledge.read", { ref: page.ref });
+    expect(explicit.content).toContain("旧码头");
+    expect(explicit.content).toContain("已经关闭");
+    expect(explicit.trust.epistemic).toBe("disputed");
+    expect(await f.invoke("knowledge.read", { ref: { ...decodeKnowledgeRef(hit.ref), fragmentId: "auto-xxxxx" } })).toMatchObject({ ok: false });
   } finally {
     await f.close();
   }

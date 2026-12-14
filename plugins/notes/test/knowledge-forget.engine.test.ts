@@ -149,6 +149,53 @@ test("late correction separates known and valid boundaries and forgetting blocks
   }
 }, durableWait(30_000));
 
+test("forget retries an unpublished draft after restart without deleting a replacement or a sibling", async () => {
+  using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-draft-"));
+  const vault = tmp.path;
+  const engine = await boot({ vaultPath: vault, create: true });
+  const k = knowledge(engine);
+  const folder = path.join(vault, ".huhu", "drafts");
+  let cleanupId: string;
+  let draft: string;
+  const guard = VaultFiles.prototype.guardSynchronousCommit;
+  const reservation = vi.spyOn(VaultFiles.prototype, "guardSynchronousCommit");
+  try {
+    const saved = await k("memory.remember", { statement: "Private draft canary", type: "fact", scope: {} });
+    const item = await k("knowledge.read", { ref: saved.ref });
+    const note = success(await invoke(engine)<{ version: string }>("notes.read", { path: item.path }));
+    success(await invoke(engine)("notes.draft.save", { path: item.path, text: "Private draft canary edited", baseVersion: note.version }));
+    draft = path.join(folder, readdirSync(folder)[0]!);
+    const original = readFileSync(draft);
+    const sibling = JSON.stringify({ path: "Independent.md", text: "Keep me" });
+    writeFileSync(path.join(folder, "sibling.json"), sibling);
+    reservation.mockImplementation(function (this: VaultFiles, paths) {
+      if (paths.some((rel) => this.abs(rel) === draft)) writeFileSync(draft, sibling);
+      guard.call(this, paths);
+    });
+    const receipt = await k("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: item.revision });
+    if (receipt.mode !== "apply") throw new Error("no deletion receipt");
+    cleanupId = receipt.cleanupId;
+    await expect.poll(async () => (await k("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 })
+      .toContainEqual(expect.objectContaining({ kind: "snapshot", state: "failed" }));
+    expect(readFileSync(draft, "utf8")).toBe(sibling);
+    writeFileSync(draft, original);
+  } finally {
+    reservation.mockRestore();
+    await engine.shutdown();
+  }
+  const reopened = await boot({ vaultPath: vault, create: false });
+  try {
+    const retry = knowledge(reopened);
+    await retry("memory.cleanup.retry", { cleanupId });
+    await expect.poll(async () => (await retry("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 })
+      .toContainEqual(expect.objectContaining({ kind: "snapshot", state: "cleared" }));
+    expect(existsSync(draft)).toBe(false);
+    expect(readdirSync(folder)).toEqual(["sibling.json"]);
+  } finally {
+    await reopened.shutdown();
+  }
+}, durableWait(30_000));
+
 test("system trash preserves an unrelated deletion receipt during forgetting and allows only the unrelated file to be restored", async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-trash-"));
   const vault = path.join(tmp.path, "vault");

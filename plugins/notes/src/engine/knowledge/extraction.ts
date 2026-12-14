@@ -22,7 +22,7 @@ export const ExtractionReceipt = z.strictObject({
 });
 export type ExtractionReceipt = z.infer<typeof ExtractionReceipt>;
 
-function sessionIdentity(source: KnowledgeSource, vault: string) {
+export function sessionIdentity(source: KnowledgeSource, vault: string) {
   if (source.locator.kind !== "session") return null;
   const { coreId, machine, provider, profileId, sessionId } = source.locator.session;
   if (!sessionId || !machine || !provider || !profileId || !coreId) return null;

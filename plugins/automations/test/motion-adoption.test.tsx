@@ -548,7 +548,10 @@ test("批量取消不发请求，确认时跳过修订已变化的计划并分�
 
 test("原计划或发生不符时不开放结果与重试入口", async () => {
   const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
-  for (const [id, planId] of [["original-occurrence", "plan-2"], ["different", "plan-1"]] as const) {
+  for (const [id, planId] of [
+    ["original-occurrence", "plan-2"],
+    ["different", "plan-1"],
+  ] as const) {
     await act(() => root.render(<OccurrenceDetail id={id} expectedPlanId={planId} onNavigate={undefined} />));
     expect(host.textContent).toContain("原触发记录已移除或不可访问");
     expect(host.querySelector("[data-effect-id]")).toBeNull();
@@ -561,6 +564,14 @@ test("整理回执分开表示等待、空材料、失败和提交，只报告�
   const job: import("@huhu/contracts").KnowledgeCapabilityOutput<"knowledge.jobs.read"> = {
     jobId: id,
     occurrenceId: id,
+    planId: "plan-archive",
+    planRevision: "r1",
+    trigger: "manual",
+    scheduledFor: null,
+    actualAt: "2026-12-14T09:58:00Z",
+    completedAt: null,
+    batchId: null,
+    lastSuccessfulAt: null,
     updatedAt: "2026-12-14T10:00:00Z",
     stage: "consolidate",
     state: "no-op",
@@ -572,29 +583,41 @@ test("整理回执分开表示等待、空材料、失败和提交，只报告�
     ["waiting-retry", "等待整理 · 等待重试"],
     ["no-material", "无变化 · 暂无材料"],
   ] as const) {
-    expect(consolidationResult({ ...job, maintenance: { ...job.maintenance!, reason } }, id, "no-change")).toMatchObject({ label, committedAt: null, work: { calls: 0, total: 0 } });
+    expect(consolidationResult({ ...job, maintenance: { ...job.maintenance!, reason } }, job.planId, id, "no-change")).toMatchObject({ label, committedAt: null, work: { calls: 0, total: 0 } });
   }
-  expect(consolidationResult({ ...job, occurrenceId: "other" }, id, "completed")).toBeNull();
-  expect(consolidationResult({ ...job, jobId: "other" }, id, "completed")).toBeNull();
-  expect(consolidationResult({ ...job, stage: "reflect" }, id, "completed")).toBeNull();
-  expect(consolidationResult({ ...job, state: "retry" }, id, "failed")?.label).toContain("可重试");
-  expect(consolidationResult({ ...job, state: "dead-letter" }, id, "failed")?.label).toContain("已停止重试");
+  expect(consolidationResult({ ...job, occurrenceId: "other" }, job.planId, id, "completed")).toBeNull();
+  expect(consolidationResult({ ...job, jobId: "other" }, job.planId, id, "completed")).toBeNull();
+  expect(consolidationResult({ ...job, stage: "reflect" }, job.planId, id, "completed")).toBeNull();
+  expect(consolidationResult({ ...job, state: "retry" }, job.planId, id, "failed")?.label).toContain("可重试");
+  expect(consolidationResult({ ...job, state: "dead-letter" }, job.planId, id, "failed")?.label).toContain("已停止重试");
+  expect(consolidationResult(job, "other", id, "completed")).toBeNull();
+  const completedAt = "2026-12-14T09:59:00Z";
+  expect(consolidationResult({ ...job, completedAt }, job.planId, id, "no-change")?.committedAt).toBe(completedAt);
+  expect(consolidationResult({ ...job, state: "committed" }, job.planId, id, "completed")?.committedAt).toBeNull();
   const committed: typeof job = {
     ...job,
+    completedAt,
     state: "committed",
     maintenance: {
       ...job.maintenance!,
       attempt: 1,
       usage: { ...job.maintenance!.usage, calls: 3 },
-      changes: [{ kind: "merged", reason: "private" }, { kind: "skipped", reason: "private" }, { kind: "merged", reason: "private" }],
+      changes: [
+        { kind: "merged", reason: "private" },
+        { kind: "skipped", reason: "private" },
+        { kind: "merged", reason: "private" },
+      ],
     },
   };
   for (const state of ["failed", "running", "unknown", "cancelled", "no-change", "waiting"] as const) {
-    expect(consolidationResult(committed, id, state)?.committedAt).toBeNull();
+    expect(consolidationResult(committed, job.planId, id, state)?.committedAt).toBeNull();
   }
-  const projected = consolidationResult(committed, id, "completed");
+  const projected = consolidationResult(committed, job.planId, id, "completed");
   expect(JSON.stringify(projected)).not.toContain("private");
   expect(projected).toMatchObject({
-    label: "整理已提交", committedAt: job.updatedAt, counts: "合并 2、跳过 1", work: { calls: 3, total: 3 },
+    label: "整理已提交",
+    committedAt: completedAt,
+    counts: "合并 2、跳过 1",
+    work: { calls: 3, total: 3 },
   });
 });

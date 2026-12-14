@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors } from "@huhu/contracts";
+import { AutomationExecutionReceiptSchema, HuhuError, KNOWLEDGE_CAPABILITY_CONTRACTS as contracts, errors } from "@huhu/contracts";
 import { z } from "zod";
 import { knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -13,6 +13,7 @@ const projection = z.strictObject({
   state: z.enum(["committed", "no-op", "retry", "dead-letter", "blocked", "cancelled"]),
   updatedAt: z.iso.datetime(),
   maintenance: jobResult,
+  batch: AutomationExecutionReceiptSchema.shape.batch,
 });
 const workShape = z.strictObject({
   key: z.string(),
@@ -20,7 +21,7 @@ const workShape = z.strictObject({
   attempt: z.int().nonnegative(),
   policyEpoch: z.int().nonnegative(),
   deletionEpoch: z.int().nonnegative(),
-  state: z.enum(["leased", "done", "retry", "waiting-budget", "dead-letter"]),
+  state: z.enum(["leased", "done", "retry", "waiting-budget", "cancelled", "dead-letter"]),
   until: z.int().nonnegative(),
 });
 const charge = z.strictObject({ tokens: z.int().nonnegative() });
@@ -63,7 +64,7 @@ export class MaintenanceWork {
     await this.writeResult(view, occurrence, { state: "no-op", updatedAt, maintenance: { attempt: 0, usage, changes: [], reason } }, [], current);
   }
 
-  async claim(view: KnowledgeSnapshot, key: string, occurrence: string, dailyLimit: number, requested: number, current: () => boolean) {
+  async claim(view: KnowledgeSnapshot, key: string, occurrence: string, dailyLimit: number, requested: number, current: () => boolean, pin?: Write) {
     const prior = readKnowledgeRecord(view, workPath(key), workShape);
     const now = this.now();
     const day = date(now).slice(0, 10);
@@ -75,7 +76,7 @@ export class MaintenanceWork {
       await this.writeResult(
         view,
         occurrence,
-        { state: "dead-letter", updatedAt: date(now), maintenance: { attempt: prior.data.attempt, usage, changes: [], reason: "lease-exhausted" } },
+        { state: "dead-letter", updatedAt: date(now), ...(pin && { batch: { id: key, completedAt: null, operations: 0, modelCalls: 0 } }), maintenance: { attempt: prior.data.attempt, usage, changes: [], reason: "lease-exhausted" } },
         [knowledgeRecordStep(workPath(key), { ...prior.data, state: "dead-letter", until: 0 }, prior.version)],
         current,
       );
@@ -88,12 +89,12 @@ export class MaintenanceWork {
       expectedEpochs: epoch(view),
       intentKey: "maintenance-lease:" + work.token,
       fingerprint: maintenanceFingerprint(work),
-      writes: [knowledgeRecordStep(workPath(key), work, prior?.version ?? null), knowledgeRecordStep(costPath, { tokens: maxTokens }, null)],
+      writes: [...(pin ? [pin] : []), knowledgeRecordStep(workPath(key), work, prior?.version ?? null), knowledgeRecordStep(costPath, { tokens: maxTokens }, null)],
       fence: () => {
         if (!current()) throw errors.permissionDenied("整理发生已取消");
       },
     });
-    return { work, costPath, usage, spent: { calls: 0, chargedTokens: 0, maxTokens: 0 }, view: this.writer.snapshot(), occurrence };
+    return { work, costPath, usage, archive: !!pin, spent: { calls: 0, chargedTokens: 0, maxTokens: 0 }, view: this.writer.snapshot(), occurrence };
   }
 
   /** Save only a verified sub-batch. No active document or consumption is advanced here. */
@@ -143,18 +144,20 @@ export class MaintenanceWork {
     reason?: string,
     validate?: (phase: "writing" | "finalizing") => void,
     removes: readonly string[] = [],
+    completedAt: string | null = null,
   ) {
     const success = state === "committed" || state === "no-op";
     const view = success ? lease.view : this.writer.snapshot();
     const stored = readKnowledgeRecord(view, workPath(lease.work.key), workShape);
     if (!stored || stored.data.token !== lease.work.token || stored.data.state !== "leased" || this.now() >= stored.data.until) return;
     const waiting = state === "blocked" && reason === "daily-budget" && usage.calls === 0 && usage.chargedTokens === 0;
-    const attempt = stored.data.attempt - Number(waiting);
+    const attempt = stored.data.attempt - Number(waiting || state === "cancelled");
     const failed = state === "dead-letter" || (state === "retry" && attempt >= 3);
-    const retryAt = waiting ? (Math.floor(this.now() / 86_400_000) + 1) * 86_400_000 : !success && !failed ? this.now() + 15_000 * 2 ** (attempt - 1) : 0;
+    const retryAt = waiting ? (Math.floor(this.now() / 86_400_000) + 1) * 86_400_000 : !success && !failed && state !== "cancelled" ? this.now() + 15_000 * 2 ** (attempt - 1) : 0;
     const result: MaintenanceResult = {
       state: failed ? "dead-letter" : state,
       updatedAt: date(this.now()),
+      ...(lease.archive && { batch: { id: lease.work.key, completedAt: success ? completedAt : null, operations: changes.length, modelCalls: lease.spent.calls + usage.calls } }),
       maintenance: {
         attempt,
         ...(retryAt && { retryAt: date(retryAt) }),
@@ -174,7 +177,11 @@ export class MaintenanceWork {
       lease.occurrence,
       result,
       [
-        knowledgeRecordStep(workPath(lease.work.key), { ...stored.data, attempt, state: success ? "done" : failed ? "dead-letter" : waiting ? "waiting-budget" : "retry", until: retryAt }, stored.version),
+        knowledgeRecordStep(
+          workPath(lease.work.key),
+          { ...stored.data, attempt, state: success ? "done" : failed ? "dead-letter" : waiting ? "waiting-budget" : state === "cancelled" ? "cancelled" : "retry", until: retryAt },
+          stored.version,
+        ),
         knowledgeRecordStep(lease.costPath, { tokens: usage.chargedTokens }, view.read(lease.costPath)!.version),
         ...writes,
       ],

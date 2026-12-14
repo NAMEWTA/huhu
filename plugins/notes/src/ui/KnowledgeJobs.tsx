@@ -6,7 +6,7 @@ import { useId, useRef, useState } from "react";
 
 type Jobs = KnowledgeCapabilityOutput<"knowledge.jobs.list">;
 type JobRun = KnowledgeCapabilityOutput<"knowledge.jobs.run">;
-type Plan = { plan: { planId: string; title: string; intent: "enabled" | "paused"; availability: { state: "ready" | "blocked"; detail?: string } } | null; schedulerAvailable: boolean };
+type Plan = KnowledgeCapabilityOutput<"knowledge.jobs.plan">;
 type Model = {
   available: boolean;
   configured: boolean;
@@ -18,6 +18,17 @@ const errors: Record<string, string> = {
   "model-unconfigured": "尚未配置知识模型",
   "plan-unavailable": "知识整理计划已移除",
   "stage-unavailable": "该知识阶段尚未提供",
+};
+
+const planBlocks: Record<Extract<NonNullable<Plan["plan"]>["availability"], { state: "blocked" }>["reason"], string> = {
+  "plugin-disabled": "来源插件未启用",
+  "read-only": "当前知识库只读",
+  "foreign-owner": "由另一设备执行整理",
+  "credentials-unavailable": "请检查知识模型设置和凭据",
+  "connection-unavailable": "整理所需的连接不可用",
+  "domain-conflict": "来源状态冲突",
+  "target-unavailable": "整理目标不可用",
+  "needs-adjustment": "请在自动化中心调整整理计划",
 };
 
 const jobStates: Record<Jobs["jobs"][number]["state"], string> = {
@@ -51,10 +62,11 @@ const jobReasons: Record<string, string> = {
 export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(): void; writable: boolean }) {
   const engine = useEngine();
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "consolidate" });
-  const jobs = useCapability<Jobs>("knowledge.jobs.list", { stage: "consolidate", limit: 1 });
+  const active = plan.data?.plan;
+  const jobs = useCapability<Jobs>("knowledge.jobs.list", { stage: "consolidate", planId: active?.planId, limit: 1 }, { enabled: !!active });
   const extraction = useCapability<Jobs>("knowledge.jobs.list", { stage: "extract", limit: 1 });
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: [engine.vaultId, "knowledge.jobs.list"] });
+  const refresh = () => Promise.all(["knowledge.jobs.list", "knowledge.jobs.plan"].map((key) => qc.invalidateQueries({ queryKey: [engine.vaultId, key] })));
   useEngineEvents((event) => {
     if (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "periodic-occurrence") void refresh();
   });
@@ -64,8 +76,8 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef<string | null>(null);
-  const active = plan.data?.plan;
-  const latest = jobs.data?.jobs[0];
+  const latest = jobs.data?.jobs.find((job) => job.planId === active?.planId);
+  const lastSuccess = latest?.lastSuccessfulAt ?? active?.lastSuccessfulAt;
   const usage = latest?.maintenance?.usage;
   const reason = latest?.maintenance?.reason;
   const noteworthy = latest?.maintenance?.changes.find(({ reason }) => jobReasons[reason]);
@@ -114,19 +126,39 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           </Button>
         </>
       )}
-      {(status || latest || active?.availability.detail || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
+      {(status || latest || active || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
         <>
           <Button ref={setHistoryAnchor} icon={History} aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>
             整理记录
           </Button>
           <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} variant="list" align="end" role="dialog" aria-label="整理记录">
-            {active?.availability.detail && <p>{active.availability.detail}</p>}
+            {active?.availability.state === "blocked" && <p>{planBlocks[active.availability.reason]}</p>}
             {latest && <p>{reason && jobReasons[reason] ? jobReasons[reason] : jobStates[latest.state]}</p>}
+            {latest && (
+              <p>
+                {latest.trigger === "manual" ? "手动运行" : "定时检查"} · <time dateTime={latest.actualAt ?? latest.updatedAt}>{new Date(latest.actualAt ?? latest.updatedAt).toLocaleString()}</time>
+              </p>
+            )}
+            {active?.intent === "enabled" && active.nextAt && (
+              <p>
+                下次检查 <time dateTime={active.nextAt}>{new Date(active.nextAt).toLocaleString()}</time>
+              </p>
+            )}
+            {lastSuccess && (
+              <p>
+                上次完整整理 <time dateTime={lastSuccess}>{new Date(lastSuccess).toLocaleString()}</time>
+              </p>
+            )}
+            {latest?.maintenance?.retryAt && (
+              <p>
+                下次重试 <time dateTime={latest.maintenance.retryAt}>{new Date(latest.maintenance.retryAt).toLocaleString()}</time>
+              </p>
+            )}
             {usage && (
               <details>
                 <summary>技术详情</summary>
                 {latest?.occurrenceId && <p>发生记录 {latest.occurrenceId}</p>}
-                {latest?.maintenance?.retryAt && <p>下次重试 {new Date(latest.maintenance.retryAt).toLocaleString()}</p>}
+                {latest?.batchId && <p>批次 {latest.batchId}</p>}
                 <p>
                   本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
                 </p>
