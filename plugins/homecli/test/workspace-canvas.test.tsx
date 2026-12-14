@@ -193,6 +193,45 @@ test("focusing the lower terminal reveals its bottom inside the canvas", async (
   expect(outer.scrollTop).toBe(23);
 });
 
+test("三栏键盘切入高于画布的左栏时保留输入行，切回下栏仍露出末行", async () => {
+  canvasHeight = 362;
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1113);
+  const left = { kind: "leaf", id: "left", sessionId: "left-session" } as const;
+  const pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: left, second: split("rows") } as const;
+  const sessions = [...props.sessions, { ...props.sessions[0]!, id: left.sessionId, terminalId: "t3" }];
+  const show = (active: string) => act(() => root.render(<WorkspaceCanvas {...props} sessions={sessions} pane={pane} active={active} />));
+  await show(original.id);
+  const tall = outer.querySelector<HTMLElement>('[data-pane-id="left"]')!;
+  const terminal = tall.querySelector("textarea")!;
+  const rows = document.createElement("div");
+  rows.className = "xterm-rows";
+  const row = rows.appendChild(document.createElement("div"));
+  row.appendChild(document.createElement("span")).className = "xterm-cursor";
+  terminal.after(rows);
+  vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, tall.getBoundingClientRect().top + 99, 499, 17));
+  const move = async (key: string, active: string) => {
+    await act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true }));
+    });
+    await show(active);
+  };
+  await act(() => input().focus());
+  expect(canvas().scrollTop).toBe(314);
+  await move("ArrowUp", sibling.id);
+  expect(document.activeElement).toBe(outer.querySelector('[data-pane-id="sibling"] textarea'));
+  expect(canvas().scrollTop).toBe(0);
+  await move("ArrowLeft", left.id);
+  expect(document.activeElement).toBe(terminal);
+  expect(canvas().scrollTop).toBe(0);
+  await move("ArrowDown", original.id);
+  expect(document.activeElement).toBe(input());
+  expect(canvas().scrollTop).toBe(314);
+  await move("ArrowLeft", left.id);
+  expect(document.activeElement).toBe(terminal);
+  expect(row.getBoundingClientRect().top).toBe(canvas().getBoundingClientRect().top);
+});
+
 test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕，失败对照仍保留上栏", async () => {
   canvasHeight = 362;
   await act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={sibling.id} />));

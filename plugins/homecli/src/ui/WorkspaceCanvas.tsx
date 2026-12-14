@@ -94,6 +94,10 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus
   const left = viewport.left + canvas.clientLeft;
   const right = left + canvas.clientWidth;
   const bounds = pane.getBoundingClientRect();
+  // 高于画布的分栏无法整栏露出。键盘切入时优先保留实际输入行，避免对齐底边把光标卷出视口。
+  const cursorRow = mode === "focus" && bounds.height > canvas.clientHeight && pane.querySelector(".xterm-helper-textarea:focus") ? pane.querySelector(".xterm-rows .xterm-cursor")?.parentElement : null;
+  const target = cursorRow?.clientHeight ? cursorRow : pane;
+  const vertical = target === pane ? bounds : target.getBoundingClientRect();
   if (mode === "placement") {
     // xterm 可能还没挂载。先露出正文前半段，给上栏保留空间，正文获焦后再滚到末行。
     const body = pane.querySelector(".homecli-workspace-pane-body")?.getBoundingClientRect();
@@ -101,8 +105,8 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus
     const end = body.top + Math.min(body.height, canvas.clientHeight) / 2;
     if (end > bottom) canvas.scrollTop += Math.ceil(end - bottom);
     else if (body.top < top) canvas.scrollTop -= Math.ceil(top - (bounds.height <= canvas.clientHeight ? bounds.top : body.top));
-  } else if (bounds.bottom > bottom) canvas.scrollTop += Math.ceil(bounds.bottom - bottom);
-  else if (bounds.top < top && bounds.height <= canvas.clientHeight) canvas.scrollTop -= Math.ceil(top - bounds.top);
+  } else if (vertical.bottom > bottom) canvas.scrollTop += Math.ceil(vertical.bottom - bottom);
+  else if (vertical.top < top && vertical.height <= canvas.clientHeight) canvas.scrollTop -= Math.ceil(top - vertical.top);
   if (mode === "placement" && bounds.width > canvas.clientWidth) canvas.scrollLeft += Math.round(bounds.left - left);
   else if (bounds.right > right) canvas.scrollLeft += Math.ceil(bounds.right - right);
   else if (bounds.left < left && bounds.width <= canvas.clientWidth) canvas.scrollLeft -= Math.ceil(left - bounds.left);
@@ -110,7 +114,7 @@ function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus
 
   const main = canvas.closest<HTMLElement>(".homecli-main");
   if (main && main.scrollHeight > main.clientHeight) {
-    const paneBounds = pane.getBoundingClientRect();
+    const paneBounds = target.getBoundingClientRect();
     const mainTop = main.getBoundingClientRect().top + main.clientTop;
     const mainBottom = mainTop + main.clientHeight;
     if (paneBounds.bottom > mainBottom) main.scrollTop += Math.ceil(paneBounds.bottom - mainBottom);
