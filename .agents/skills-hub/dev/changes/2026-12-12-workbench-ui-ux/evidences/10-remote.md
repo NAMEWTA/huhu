@@ -7,3 +7,5 @@
 ## Windows 首轮
 
 501122e80 将 Playwright 的 Home 下限同步到 290px。win-connection-drawer 12/12，win-workbench-motion 和 win-host-sidebar 因 SshModule.tsx 回调少右括号，收集失败。2e39e99fe 修复。-r1 分别为 12/12、16/17、4/6。三例均因窄屏媒体查询夹具仍使用小于 820px 而未进入实际组件的 max-width 分支。228e1dd50 同步两文件的媒体模拟，保留焦点、节点及工作区断言。原件在 temp/skills-hub/dev/2026-12-12-workbench-ui-ux/tasks/10-remote/。
+
+win-workbench-motion-r2 17/17，win-host-sidebar-r2 6/6。合计三文件 35 项通过。动效中的主机目录排序、快捷命令排序与主机导入仍出现 React act 警告。实际隔离端、视觉、运行轨迹及独立审查尚未验证。
