@@ -8,6 +8,7 @@ import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
+import { diagnosticScrollTop, terminalIntersection } from "../../../plugins/homecli/test/fixtures/terminal-visibility.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { capture } from "../helpers/p7-capture.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -419,14 +420,36 @@ function shellDrafts(page: Page) {
   const paneFor = (session: string) => panes(page).and(page.locator('[data-session-id="' + session + '"]'));
 
   const sample = () => panes(page).evaluateAll(async (nodes, targets) => {
+    const rectOf = ({ left, top, right, bottom }: DOMRectReadOnly) => ({ left, top, right, bottom });
+    const bounds = (element?: Element | null) => element ? rectOf(element.getBoundingClientRect()) : null;
+    const scrollport = (element?: Element | null) => {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      const { clientWidth, clientHeight, scrollLeft, scrollTop, scrollWidth, scrollHeight } = element;
+      const left = rect.left + element.clientLeft;
+      const top = rect.top + element.clientTop;
+      return { left, top, right: left + clientWidth, bottom: top + clientHeight, clientWidth, clientHeight, scrollLeft, scrollTop, scrollWidth, scrollHeight };
+    };
+    const observations = new Map<Element, IntersectionObserverEntry>();
+    const collect = (entries: IntersectionObserverEntry[]) => {
+      for (const entry of entries) observations.set(entry.target, entry);
+    };
+    const observer = new IntersectionObserver(collect);
     const views = targets.map((target) => {
       const pane = nodes.find((node) => node.getAttribute("data-session-id") === target.session);
       const view = pane?.querySelector('[data-testid="terminal-view"]');
       const host = view?.querySelector(".hu-terminal");
-      return { target, pane, view, host, width: host?.clientWidth, height: host?.clientHeight };
+      const screen = host?.querySelector(".xterm-screen");
+      if (screen) observer.observe(screen);
+      return { target, pane, view, host, screen, width: host?.clientWidth, height: host?.clientHeight };
     });
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    return views.map(({ target, pane, view, host, width, height }) => {
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      collect(observer.takeRecords());
+    } finally {
+      observer.disconnect();
+    }
+    return views.map(({ target, pane, view, host, screen, width, height }) => {
       const rows = Array.from(host?.querySelectorAll(".xterm-rows > div") ?? []);
       const lines = rows.map((row) => row.textContent ?? "");
       const painted = rows.findIndex((row) => row.querySelector(".xterm-cursor"));
@@ -442,7 +465,20 @@ function shellDrafts(page: Page) {
       const visible = !!rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight
         && rect.right > 0 && rect.left < innerWidth && !!host?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
       const text = lines.join("");
+      const observed = screen && observations.get(screen);
+      const focus = document.activeElement;
+      const geometry = {
+        window: { left: 0, top: 0, right: innerWidth, bottom: innerHeight },
+        main: scrollport(pane?.closest(".homecli-main")),
+        canvas: scrollport(pane?.closest('[data-testid="homecli-workspace-canvas"]')),
+        terminalViewport: scrollport(host?.querySelector(".xterm-viewport")),
+        pane: bounds(pane), host: bounds(host), screen: bounds(screen),
+        firstRow: bounds(rows[0]), cursorRow: bounds(rows[cursor]),
+        observed: observed ? { isIntersecting: observed.isIntersecting, intersection: rectOf(observed.intersectionRect) } : null,
+        focus: focus === pane ? "pane" : focus === input ? "input" : pane?.contains(focus) ? "inside" : "outside",
+      };
       return {
+        geometry,
         leaf: pane?.getAttribute("data-pane-id"), sameNode: host?.querySelector(".xterm") === target.node,
         state: view?.getAttribute("data-state"), active: pane?.getAttribute("data-active") === "true",
         focused: input === document.activeElement, visible, width, height,
@@ -452,17 +488,62 @@ function shellDrafts(page: Page) {
         hits: targets.map(({ marker }) => text.split(marker).length - 1),
       };
     });
-  }, opened.map(({ session, node, marker }) => ({ session, node, marker, cols: connections.get(session)?.cols })));
+  }, opened.map(({ session, node, marker }) => ({ session, node, marker, cols: connections.get(session)?.cols })))
+    .then((readings) => readings.map((reading) => ({ ...reading, intersection: terminalIntersection(reading.geometry) })));
+
+  type Readings = Awaited<ReturnType<typeof sample>>;
+
+  // Only after the original first-screen assertion has failed. No focus, input,
+  // resize or retry of the assertion. The caller always rethrows that failure.
+  const compareClipping = async (before: Readings) => {
+    const upper = before[1];
+    const lower = before[2];
+    const target = opened[2];
+    if (!upper || !lower || !target || lower.chars || !lower.active || !lower.stable || !lower.sameNode || lower.leaf !== target.leaf) return;
+    if (lower.state !== "open" || !upper.sameNode || !upper.stable || !upper.draft) return;
+    const connection = connections.get(target.session);
+    if (!connection?.bytes || connection.mode !== "control" || !lower.geometry.canvas) return;
+    const top = diagnosticScrollTop(upper.geometry, lower.geometry);
+    if (top === null) return;
+    const prior = { ...connection };
+    const original = lower.geometry.canvas.scrollTop;
+    const move = (from: number, to: number) => target.node.evaluate((terminal, offsets) => {
+      const canvas = terminal.closest<HTMLElement>('[data-testid="homecli-workspace-canvas"]');
+      if (!terminal.isConnected || !canvas || canvas.scrollTop !== offsets.from || !terminal.closest('[data-active="true"][data-pane-id]:not([hidden])')) return null;
+      canvas.scrollTop = offsets.to;
+      return canvas.scrollTop;
+    }, { from, to });
+    console.info("[p7-clip-before]", JSON.stringify({ prior, before, top }));
+    const moved = await move(original, top);
+    if (moved === null || moved === original) return;
+    try {
+      // Let the xterm intersection callback and the deferred paint each run.
+      const entering = await sample();
+      const after = await sample();
+      const actual = (await sessions(page)).find((item) => item.id === target.session);
+      const latest = connections.get(target.session);
+      console.info("[p7-clip-after]", JSON.stringify({
+        moved, entering, after, latest, sameConnection: latest === connection,
+        sameTerminal: actual?.terminalId === target.terminalId, sameGeneration: actual?.generation === target.generation,
+        sameBytes: latest?.bytes === prior.bytes, sameRequestedGrid: latest?.rows === prior.rows && latest?.cols === prior.cols,
+        sameFocus: after[2]?.geometry.focus === lower.geometry.focus,
+      }));
+    } finally {
+      await move(moved, original);
+    }
+  };
 
   const check = async (stage: string, options: { prompt?: string; typing?: string; zoom?: string; restored?: boolean; hidden?: boolean } = {}) => {
     await test.step(stage, async () => {
       const current = await sessions(page);
-      let readings: Awaited<ReturnType<typeof sample>> = [];
+      let readings: Readings = [];
+      let first: Readings | undefined;
       let firstMissing: number[] | undefined;
       const timeout = options.prompt ? 20_000 : options.restored ? 15_000 : 5_000;
       try {
         await expect.poll(async () => {
           readings = await sample();
+          first ??= readings;
           const missing = readings.flatMap((reading, i) => {
             const { session } = opened[i]!;
             if (session === options.prompt || session === options.typing || options.restored) return [];
@@ -482,6 +563,7 @@ function shellDrafts(page: Page) {
             if (pending && process.platform === "win32" && !reading.prompt) return "未见提示符";
             if (!pending && !reading.draft) return "光标行缺少完整草稿";
             if (reading.hits.some((count, i) => count !== (i === index && !pending ? 1 : 0))) return "草稿重复或串栏";
+            if ((options.prompt || options.restored || session === options.typing || session === options.zoom) && !reading.intersection.visible) return "终端屏幕未进入可视区";
             return "就绪";
           });
         }, { timeout, message: stage }).toEqual(opened.map(() => "就绪"));
@@ -490,12 +572,17 @@ function shellDrafts(page: Page) {
           expect(actual?.terminalId).toBe(terminalId);
           expect(actual?.generation === generation).toBe(true);
         }
+      } catch (failure) {
+        if (options.prompt && opened.length === 3 && opened[2]?.session === options.prompt) {
+          await compareClipping(readings).catch(() => console.info("[p7-clip] 未完成失败后对照"));
+        }
+        throw failure;
       } finally {
         const states = opened.map(({ session, terminalId, generation, leaf }, i) => {
           const actual = current.find((item) => item.id === session);
           return {
             session, terminalId, leaf, sameTerminal: actual?.terminalId === terminalId, sameGeneration: actual?.generation === generation,
-            connection: connections.get(session), screen: readings[i],
+            connection: connections.get(session), first: first?.[i], screen: readings[i],
           };
         });
         console.info("[p7-drafts]", JSON.stringify({ stage, firstMissing, panes: states }));

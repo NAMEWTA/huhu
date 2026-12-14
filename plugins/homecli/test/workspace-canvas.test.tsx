@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Pane, PaneLeaf } from "../src/shared/workspace-layout.js";
 import { dropDirection, hasPane, WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 import { WorkspaceDirectory } from "../src/ui/WorkspaceDirectory.js";
+import { diagnosticScrollTop, terminalIntersection, type TerminalGeometry } from "./fixtures/terminal-visibility.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -185,6 +186,50 @@ test("focusing the lower terminal reveals its bottom inside the canvas", async (
   expect(canvas().scrollTop).toBe(0);
   expect(document.activeElement).toBe(upperInput);
   expect(outer.scrollTop).toBe(23);
+});
+
+test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕，失败对照仍保留上栏", async () => {
+  canvasHeight = 362;
+  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.5, first: { kind: "leaf", id: "left", sessionId: null }, second: split("rows") };
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active={sibling.id} />));
+  vi.spyOn(canvas().querySelector<HTMLElement>(".homecli-workspace-track")!, "offsetWidth", "get").mockReturnValue(44);
+  await act(() => notifyResize());
+  const upper = outer.querySelector<HTMLElement>('[data-pane-id="sibling"]')!;
+  const terminal = input();
+  expect(leaf().getBoundingClientRect().top - upper.getBoundingClientRect().top).toBe(360);
+
+  // R6 双栏首行相对画布偏移 82px。用模拟交集区分相同窗口内的两种滚动位置。
+  const geometry = (node: HTMLElement): TerminalGeometry => {
+    const box = (top: number, bottom: number) => ({ left: 350, top, right: 610, bottom });
+    const top = node.getBoundingClientRect().top - canvas().getBoundingClientRect().top + 441 + 82;
+    const intersection = box(Math.max(441, top), Math.min(803, top + 221));
+    const isIntersecting = intersection.bottom > intersection.top;
+    return {
+      window: { left: 0, top: 0, right: 1440, bottom: 900 },
+      main: null,
+      canvas: { ...box(441, 803), clientHeight: canvasHeight, scrollTop: canvas().scrollTop, scrollHeight: 676 },
+      screen: box(top, top + 221), firstRow: box(top, top + 17), cursorRow: null,
+      observed: { isIntersecting, intersection: isIntersecting ? intersection : box(0, 0) },
+    };
+  };
+  const lower = geometry(leaf());
+  expect(terminalIntersection(lower)).toMatchObject({ inWindow: { height: 17 }, inCanvas: { height: 0 }, visible: false });
+  expect(diagnosticScrollTop(geometry(upper), { ...lower, observed: null })).toBeNull();
+  const noTravel = { ...lower, canvas: { ...lower.canvas!, scrollHeight: canvasHeight } };
+  expect(diagnosticScrollTop(geometry(upper), noTravel)).toBeNull();
+  const offset = diagnosticScrollTop(geometry(upper), lower);
+  expect(offset).not.toBeNull();
+  expect(canvas().scrollTop).toBe(0);
+  canvas().scrollTop = offset!;
+  expect(terminalIntersection(geometry(upper)).visible).toBe(true);
+  expect(terminalIntersection(geometry(leaf()))).toMatchObject({ visible: true, firstRow: { height: 17 } });
+  expect(diagnosticScrollTop(geometry(upper), geometry(leaf()))).toBeNull();
+  const touching = { ...geometry(leaf()), observed: { isIntersecting: true, intersection: { left: 350, right: 610, top: 803, bottom: 803 } } };
+  expect(terminalIntersection(touching).visible).toBe(false);
+  canvas().scrollTop = 676 - canvasHeight;
+  expect(terminalIntersection(geometry(upper)).visible).toBe(false);
+  expect(input()).toBe(terminal);
+  expect(props.onFocus).not.toHaveBeenCalled();
 });
 
 test("聚焦下栏时工作区滚过 Space 标题，让终端末行进入可视区", async () => {
