@@ -290,15 +290,17 @@ function snapshot(root: string) {
 const treeFile = (scope: Locator, file: string) => scope.locator('[role="treeitem"][data-item-path="' + file + '"]');
 type Graph = ReturnType<typeof seedCommitGraph>;
 
-async function inspectGraph(page: Page, opener: Locator, exit: string, ids: Graph, excluded: Graph, key?: string) {
+async function inspectGraph(page: Page, opener: Locator, exit: string, ids: Graph, excluded: Graph, key?: string, checkDraft?: (stage: string) => Promise<void>) {
   await opener.click();
   const graph = page.getByRole("region", { name: "Git 提交图谱", exact: true });
   const row = (sha: string) => graph.locator('tr[data-commit="' + sha + '"]').getByRole("button");
   const detail = graph.getByRole("complementary", { name: "所选提交详情" });
   await graph.getByLabel("范围").selectOption("@head");
+  await checkDraft?.(exit + "前 · 图谱列表");
   await row(ids.head).press("Enter");
   await expect(row(excluded.head)).toHaveCount(0);
   await expect(button(detail, "跳转到父提交 " + ids.main)).toBeVisible();
+  await checkDraft?.(exit + "前 · 展开提交详情");
   await treeFile(detail, "cover.png").click();
   await expect(detail).toContainText("二进制文件");
   await button(detail, "跳转到父提交 " + ids.side).click();
@@ -317,6 +319,7 @@ async function inspectGraph(page: Page, opener: Locator, exit: string, ids: Grap
   await expect(detail).toContainText("空树 → " + ids.base.slice(0, 12));
   await button(graph, exit).click();
   await expect(opener).toBeFocused();
+  await checkDraft?.(exit);
 }
 
 test("P7 U14 文件版本只保存一次，比较后取消恢复并归焦原条目", async () => {
@@ -358,16 +361,172 @@ test("P7 U14 文件版本只保存一次，比较后取消恢复并归焦原条�
   }, (root) => writeFileSync(path.join(root, file), content));
 });
 
-type Session = { id: string; terminalId: string; nativeSessionId?: string; cwd: string };
+type Session = { id: string; terminalId: string; generation?: string; nativeSessionId?: string; cwd: string };
 const sessions = (page: Page) => desktopCall<Session[]>(page, "homecli.sessions.list");
 const panes = (page: Page) => page.getByTestId("workspace-pane");
 const spaceRow = (page: Page, id: string) => page.locator('[data-testid="homecli-space-item"][data-space-id="' + id + '"]');
-async function draftInShell(pane: Locator, marker: string) {
-  // A connected ConPTY can still be loading the shell. Wait for its prompt before typing.
-  const screen = pane.locator(".xterm-rows");
-  if (process.platform === "win32") await expect(screen).toContainText(/[>$#❯]/, { timeout: 20_000 });
-  await pane.locator(".xterm-helper-textarea").pressSequentially("echo " + marker);
-  await expect(screen).toContainText(marker);
+
+// Observe only the isolated desktop fixture. Never collect input, output text, URLs or control IDs.
+function terminalConnections(page: Page) {
+  type Connection = { attempt: number; cols: number; rows: number; mode: string; bytes: number };
+  const latest = new Map<string, Connection>();
+  page.on("websocket", (socket) => {
+    const url = new URL(socket.url());
+    if (!url.pathname.startsWith("/ws/terminal/")) return;
+    const id = decodeURIComponent(url.pathname.split("/").at(-1)!);
+    const connection = {
+      attempt: (latest.get(id)?.attempt ?? 0) + 1, mode: "connecting", bytes: 0,
+      cols: Number(url.searchParams.get("cols")), rows: Number(url.searchParams.get("rows")),
+    };
+    latest.set(id, connection);
+    const log = (event: string) => console.info("[p7-terminal]", JSON.stringify({ id, event, ...connection }));
+    log("attach");
+    socket.on("framesent", ({ payload }) => {
+      if (typeof payload !== "string") return;
+      const frame = JSON.parse(payload);
+      if (frame.type !== "resize") return;
+      connection.cols = frame.cols;
+      connection.rows = frame.rows;
+      log("resize");
+    });
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string") {
+        const first = !connection.bytes && payload.byteLength > 0;
+        connection.bytes += payload.byteLength;
+        if (first) log("first-data");
+        return;
+      }
+      const frame = JSON.parse(payload);
+      if (frame.type === "mode") {
+        connection.mode = frame.mode;
+        log("mode");
+      }
+    });
+    socket.on("close", () => {
+      connection.mode = "closed";
+      log("close");
+    });
+  });
+  return latest;
+}
+
+function shellDrafts(page: Page) {
+  const connections = terminalConnections(page);
+  const opened: {
+    session: string; leaf: string; terminalId: string; generation: string; marker: string;
+    node: Awaited<ReturnType<Locator["elementHandle"]>>;
+  }[] = [];
+  const paneFor = (session: string) => panes(page).and(page.locator('[data-session-id="' + session + '"]'));
+
+  const sample = () => panes(page).evaluateAll(async (nodes, targets) => {
+    const views = targets.map((target) => {
+      const pane = nodes.find((node) => node.getAttribute("data-session-id") === target.session);
+      const view = pane?.querySelector('[data-testid="terminal-view"]');
+      const host = view?.querySelector(".hu-terminal");
+      return { target, pane, view, host, width: host?.clientWidth, height: host?.clientHeight };
+    });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    return views.map(({ target, pane, view, host, width, height }) => {
+      const rows = Array.from(host?.querySelectorAll(".xterm-rows > div") ?? []);
+      const lines = rows.map((row) => row.textContent ?? "");
+      const painted = rows.findIndex((row) => row.querySelector(".xterm-cursor"));
+      // Before first focus xterm positions its IME textarea but may not paint the cursor yet.
+      const input = host?.querySelector<HTMLTextAreaElement>(".xterm-helper-textarea");
+      const ime = input?.style;
+      let cursor = painted;
+      if (cursor < 0 && ime?.top && parseFloat(ime.height) > 0) cursor = Math.round(parseFloat(ime.top) / parseFloat(ime.height));
+      // The fixture is ASCII. Join only full-width predecessors of the cursor row.
+      let line = lines[cursor] ?? "";
+      for (let i = cursor - 1; i >= 0 && lines[i]!.length === target.cols; i--) line = lines[i] + line;
+      const rect = host?.getBoundingClientRect();
+      const visible = !!rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight
+        && rect.right > 0 && rect.left < innerWidth && !!host?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      const text = lines.join("");
+      return {
+        leaf: pane?.getAttribute("data-pane-id"), sameNode: host?.querySelector(".xterm") === target.node,
+        state: view?.getAttribute("data-state"), active: pane?.getAttribute("data-active") === "true",
+        focused: input === document.activeElement, visible, width, height,
+        stable: !!host?.isConnected && width === host.clientWidth && height === host.clientHeight,
+        cols: target.cols, rows: rows.length, cursor, painted, chars: text.trimEnd().length,
+        prompt: /[>$#❯]/.test(line), draft: line.includes("echo " + target.marker),
+        hits: targets.map(({ marker }) => text.split(marker).length - 1),
+      };
+    });
+  }, opened.map(({ session, node, marker }) => ({ session, node, marker, cols: connections.get(session)?.cols })));
+
+  const check = async (stage: string, options: { prompt?: string; typing?: string; zoom?: string; restored?: boolean; hidden?: boolean } = {}) => {
+    await test.step(stage, async () => {
+      const current = await sessions(page);
+      let readings: Awaited<ReturnType<typeof sample>> = [];
+      let firstMissing: number[] | undefined;
+      const timeout = options.prompt ? 20_000 : options.restored ? 15_000 : 5_000;
+      try {
+        await expect.poll(async () => {
+          readings = await sample();
+          const missing = readings.flatMap((reading, i) => {
+            const { session } = opened[i]!;
+            if (session === options.prompt || session === options.typing || options.restored) return [];
+            return reading.stable && reading.visible && !reading.draft ? [i + 1] : [];
+          });
+          if (missing.length && !firstMissing) firstMissing = missing;
+          return readings.map((reading, index) => {
+            const { session, leaf } = opened[index]!;
+            const connection = connections.get(session);
+            if (reading.leaf !== leaf) return "窗格身份变化";
+            if (reading.state !== "open" || connection?.mode !== "control") return "未取得控制权";
+            if (options.hidden || (options.zoom && session !== options.zoom)) return reading.visible ? "应隐藏" : "就绪";
+            if (!reading.visible || !reading.stable) return "未稳定显示";
+            if (connection.cols !== reading.cols || connection.cols < 1 || connection.rows !== reading.rows) return "网格未同步";
+            if (!connection.bytes || !reading.chars) return "首屏或当前屏幕为空";
+            const pending = session === options.prompt;
+            if (pending && process.platform === "win32" && !reading.prompt) return "未见提示符";
+            if (!pending && !reading.draft) return "光标行缺少完整草稿";
+            if (reading.hits.some((count, i) => count !== (i === index && !pending ? 1 : 0))) return "草稿重复或串栏";
+            return "就绪";
+          });
+        }, { timeout, message: stage }).toEqual(opened.map(() => "就绪"));
+        for (const { session, terminalId, generation } of opened) {
+          const actual = current.find((item) => item.id === session);
+          expect(actual?.terminalId).toBe(terminalId);
+          expect(actual?.generation === generation).toBe(true);
+        }
+      } finally {
+        const states = opened.map(({ session, terminalId, generation, leaf }, i) => {
+          const actual = current.find((item) => item.id === session);
+          return {
+            session, terminalId, leaf, sameTerminal: actual?.terminalId === terminalId, sameGeneration: actual?.generation === generation,
+            connection: connections.get(session), screen: readings[i],
+          };
+        });
+        console.info("[p7-drafts]", JSON.stringify({ stage, firstMissing, panes: states }));
+      }
+    });
+  };
+
+  const draft = async (marker: string) => {
+    const added = (await sessions(page)).filter((item) => !opened.some(({ session }) => session === item.id));
+    expect(added.map(({ id }) => id)).toHaveLength(1);
+    const { id: session, terminalId, generation } = added[0]!;
+    expect(terminalId).toBeTruthy();
+    expect(generation).toBeTruthy();
+    const pane = paneFor(session);
+    const leaf = await identity(pane, "data-pane-id");
+    await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
+    const node = await pane.locator(".xterm").elementHandle();
+    opened.push({ session, leaf, terminalId, generation: generation!, marker, node });
+    await check(`第 ${opened.length} 栏首屏与既有草稿`, { prompt: session });
+    const screen = pane.locator(".xterm-rows");
+    if (process.platform === "win32") await expect(screen).toContainText(/[>$#❯]/, { timeout: 20_000 });
+    const input = pane.locator(".xterm-helper-textarea");
+    await input.focus();
+    await expect(input).toBeFocused();
+    await expect(pane).toHaveAttribute("data-active", "true");
+    await input.pressSequentially("echo " + marker);
+    await check(`第 ${opened.length} 栏输入后`, { typing: session });
+    await expect(screen).toContainText(marker);
+    return { session, leaf, terminalId, marker };
+  };
+  return { draft, check, paneFor };
 }
 
 const newShell = async (page: Page) => {
@@ -394,36 +553,41 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
       await cli.click();
       await spaceRow(page, id).click();
       await expect(page.locator(".homecli-space-heading code")).toHaveText(workspace);
+      const { draft, check, paneFor } = shellDrafts(page);
       await newShell(page);
-      const pane = panes(page);
-      const sessionId = await identity(pane, "data-session-id");
-      const paneId = await identity(pane, "data-pane-id");
+      await expect(panes(page)).toHaveCount(1);
+      const { session: sessionId, leaf: paneId } = await draft("p7-draft");
+      const pane = paneFor(sessionId);
       const screen = pane.locator(".xterm-rows");
-      await draftInShell(pane, "p7-draft");
       const count = observe(page);
       const before = snapshot(workspace);
       await tab(page, "文件").click();
       const files = page.getByRole("complementary", { name: "工作区文件" });
       await scene(page, "homecli-files", files.getByRole("treeitem", { name: /uncommitted\.md/ }));
+      await check("展开文件栏");
       await tab(page, "变更").click();
       const changes = page.getByRole("complementary", { name: "工作区变更" });
       const pending = treeFile(changes, "uncommitted.md");
       await pending.click();
       await expect(changes.getByRole("region", { name: "差异 uncommitted.md" })).toContainText("工作区待校对");
       await scene(page, "homecli-changes", changes);
-      await inspectGraph(page, button(changes, "打开图谱"), "返回工作区变更", work, local, "homecli-commits");
+      await check("切到变更");
+      await inspectGraph(page, button(changes, "打开图谱"), "返回工作区变更", work, local, "homecli-commits", check);
       await expect(pending).toHaveAttribute("aria-selected", "true");
       await tab(page, "审阅").click();
       const review = page.getByTestId("review-panel");
       await treeFile(review, "uncommitted.md").click();
       await expect(review.getByTestId("review-file-title")).toHaveText("uncommitted.md");
       await scene(page, "homecli-review", review);
-      await inspectGraph(page, button(page, "提交图谱"), "返回审阅", work, local);
+      await check("切到审阅");
+      await inspectGraph(page, button(page, "提交图谱"), "返回审阅", work, local, undefined, check);
       await expect(review.getByTestId("review-file-title")).toHaveText("uncommitted.md");
       expect(snapshot(workspace)).toEqual(before);
 
+      await check("离开 HomeCLI 前");
       await versions.click();
       await page.getByTestId("versioning-nav-git").click();
+      await check("版本历史中隐藏原终端", { hidden: true });
       const filter = page.getByLabel("搜索变更文件");
       await filter.fill("uncommitted");
       const initial = snapshot(vault);
@@ -456,6 +620,8 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
       await expect(incoming).toHaveAttribute("aria-selected", "true");
       await expect(tab(incomingDiff, "并排")).toHaveAttribute("aria-selected", "true");
       await cli.click();
+      await expect(panes(page)).toHaveCount(1);
+      await check("同步预览后返回 HomeCLI");
       await expect(pane).toHaveAttribute("data-session-id", sessionId);
       await expect(pane).toHaveAttribute("data-pane-id", paneId);
       await expect(screen).toContainText("p7-draft");
@@ -519,31 +685,39 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关�
       expect(git(project, "worktree", "list", "--porcelain").match(/^worktree /gm)).toHaveLength(1);
 
       const panesHere = panes(page);
+      const { draft, check, paneFor } = shellDrafts(page);
       const shell = page.getByTestId("launch-shell");
       const launch = async (trigger: Locator, size: number, key: string) => {
         await trigger.click();
         if (size === 1) await scene(page, "homecli-new", shell);
         await shell.click();
         await expect(panesHere).toHaveCount(size);
-        const pane = panesHere.last();
-        await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
-        const marker = "draft-p7-" + size;
-        await draftInShell(pane, marker);
-        await scene(page, key, pane);
-        return { session: await identity(pane, "data-session-id"), leaf: await identity(pane, "data-pane-id"), marker };
+        const target = await draft("draft-p7-" + size);
+        await scene(page, key, paneFor(target.session));
+        return target;
       };
-      const opened = [
-        await launch(button(module, "新建会话"), 1, "homecli-terminal"),
-        await launch(panesHere.last().getByTestId("workspace-split-right"), 2, "homecli-split"),
-        await launch(panesHere.last().getByTestId("workspace-split-down"), 3, "homecli-panes"),
-      ];
+      const first = await launch(button(module, "新建会话"), 1, "homecli-terminal");
+      const second = await launch(paneFor(first.session).getByTestId("workspace-split-right"), 2, "homecli-split");
+      const third = await launch(paneFor(second.session).getByTestId("workspace-split-down"), 3, "homecli-panes");
+      const opened = [first, second, third];
       const original = await sessions(page);
       expect(original.map((s) => s.id).sort()).toEqual(opened.map((p) => p.session).sort());
-      await button(panesHere.last(), "放大分栏").click();
-      await expect(panesHere.first()).toBeHidden();
-      await scene(page, "homecli-zoom", button(panesHere.last(), "还原分栏"));
-      await button(panesHere.last(), "还原分栏").click();
-      await expect(panesHere.first()).toBeVisible();
+      expect(new Set(opened.map((p) => p.terminalId)).size).toBe(3);
+      const zoomed = paneFor(third.session);
+      const ratios = () => module.getByTestId("workspace-divider").evaluateAll((nodes) =>
+        nodes.map((node) => [node.getAttribute("data-divider"), node.getAttribute("data-saved-ratio")]));
+      await check("三栏放大前");
+      const initialRatios = await ratios();
+      expect(initialRatios).toHaveLength(2);
+      await button(zoomed, "放大分栏").click();
+      await expect(paneFor(first.session)).toBeHidden();
+      await expect(paneFor(second.session)).toBeHidden();
+      await check("放大第三栏", { zoom: third.session });
+      await scene(page, "homecli-zoom", button(zoomed, "还原分栏"));
+      await button(zoomed, "还原分栏").click();
+      await expect(paneFor(first.session)).toBeVisible();
+      await check("还原三栏");
+      expect(await ratios()).toEqual(initialRatios);
       const commands = button(module, "Ctrl+Shift+P 命令");
       await commands.click();
       await scene(page, "homecli-commands", dialog(page, "工作台命令"));
@@ -558,13 +732,25 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关�
       await scene(page, "homecli-close", closing);
       await button(closing, "取消").click();
       await expect(closing).toBeHidden();
-      await spaceRow(page, list[0]!.id).click();
+      await check("取消全部关闭，离开 Space 前");
+      const otherSpace = spaceRow(page, list[0]!.id);
+      await otherSpace.click();
+      await expect(otherSpace).toHaveAttribute("aria-pressed", "true");
+      await expect(row).toHaveAttribute("aria-pressed", "false");
+      for (const { session } of opened) await expect(paneFor(session)).toHaveCount(0);
       await row.click();
-      for (const { session, leaf, marker } of opened) {
-        const restored = panesHere.and(page.locator('[data-session-id="' + session + '"]'));
+      await expect(row).toHaveAttribute("aria-pressed", "true");
+      await expect(module.locator(".homecli-space-heading code")).toHaveText(project);
+      await expect(panesHere).toHaveCount(3);
+      for (const { session, leaf } of opened) {
+        const restored = paneFor(session);
         await expect(restored).toHaveAttribute("data-pane-id", leaf);
         await expect(restored.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
-        await expect(restored.locator(".xterm-rows")).toContainText(marker, { timeout: 15_000 });
+      }
+      await check("切回原 Space 后重新附着", { restored: true });
+      expect(await ratios()).toEqual(initialRatios);
+      for (const { session, marker } of opened) {
+        await expect(paneFor(session).locator(".xterm-rows")).toContainText(marker, { timeout: 15_000 });
       }
       expect((await sessions(page)).map((s) => s.id).sort()).toEqual(original.map((s) => s.id).sort());
       const operations = count("homecli.sessions.launchInWorkspace", "homecli.workspaces.local.save");
