@@ -1,0 +1,5 @@
+# t1dp · task01
+共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，Windows 本机 Core t1dp 。先核对 HC_TERMINAL_ID、topic.md 和 manifest.tsv。
+代码目录 D:\Document\code\huhu\temp\skills-hub\worktree\alignment-wiki ，alignment/wiki 基准 f03707e9ce88bb11a8ef441281565c8faba48f90，只改分工内的产品代码、对应单测及 Playwright 用例。规格和旧报告用主树 D:\Document\code\huhu\.agents\skills-hub\dev\changes 下最新版本。遵守主树 AGENTS.md 和 huhu-development-gpt。禁止再派发、合并、推送、清理及改动其他人的文件。Git 用 git -c core.symlinks=false 忽略 Windows 占位链接的类型差异，勿改 .claude。前端先按主树 zh-modern-web-guidance search 与 retrieve。在命令中设置 TEMP 和 TMP 为 D:\huhu-win-1214-1bcfae9 ，NPM_CONFIG_CACHE 为 D:\Document\code\huhu\temp\npm-cache 。
+立即查阅 t1dn/report01.md 的引用菜单风险，在现有 f03707e9c 上用真实编辑器或其真实 at-reference 插件补充定向用例，覆盖候选异步首次就绪、已展开菜单撤权后立即清空并阻止点击或回车旧项。确有风险时修复并保持其它使用方功能、焦点、草稿与编辑器身份。核对同连接关闭锁，避免无依据扩大实现。仅允许 packages/editor 和 plugins/tasks 相应文件。测试全部留给 Lead 跑，完成即提交回执。
+Lead 独占验证额度，不跑任何验证、安装和构建。只提交自己明确列名的改动。交回报告写到 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win\t1dp\report01.md ，按主树 tools-herdr-core 模板记录身份、结果、SHA、文件、剩余缺口、未运行项和待 Lead 验证命令，完整临时文件不覆盖发布，终端回告绝对路径。无须附件。不要编辑业务报告。

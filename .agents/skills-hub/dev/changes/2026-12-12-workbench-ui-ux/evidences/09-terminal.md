@@ -87,3 +87,13 @@ merge-ui6 的 terminal 7/7，workbench 64/64。homecli、ui 两包 tsc --noEmit 
 ### Windows R7 裁切实测
 
 merge-ui8 在独立检出上 workspace-canvas 14/14，通过 P7 会话 9 条收集。主树 bd2919602，产品沿用 7350e4b34 构建，仅新增诊断。17-integration/win-p7-sessions-r7 的双仓通过，Space 失败。第三栏 screen 顶为 883，画布底为 803，交集高 0，IntersectionObserver 为假。失败后仅滚动画布 199 px，交集高变为 119，提示符出现，52 字符，427 字节。节点、连接、代次、网格和焦点均未改变。仍按原失败记录，派 t1dg/task06 修复。
+
+## 活动分栏局部定位 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report06.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。25ce02eeb4b99fc934a39ebc12d85e685690083d 使用现有画布局部定位，挂载前先露出正文，输入获焦时露出末行。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 首屏与跨 Space 复测
+
+合并树 23147cf7f7634c2182c5587e0e8a6a80d7e699a1 的画布单测 16/16，homecli tsc 通过。主树格式化后 ff0e2da7b，17-integration/win-p7-sessions-r8 双仓通过，Space 首次三栏提示符、三份草稿、放大再还原及取消关闭通过。切离并返回 Space 后失败。第一、三栏各有 68 字符和自己的唯一标记，光标行未命中完整输入；第二栏屏幕在局部画布交集高为 0，读取为空，未证明文字丢失。09-terminal/win-ui09-placed 的 Web 嵌套分屏触控、键盘与原终端输入 1/1。
