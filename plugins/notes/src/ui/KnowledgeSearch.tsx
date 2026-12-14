@@ -15,13 +15,10 @@ type View = Query["view"] | "sessions";
 const corpora = { raw: "原文", wiki: "Wiki", memory: "记忆" };
 const routes: Record<Search["route"]["reason"], string> = {
   explicit_view: "使用指定视图",
-  exact_source: "命中准确原文",
   wiki_match: "使用现行 Wiki",
   memory_match: "命中已接纳记忆",
-  wiki_stale: "Wiki 待更新，已回查原文",
-  coverage_incomplete: "Wiki 覆盖不全，已回查原文",
-  evidence_missing: "缺少可用证据，已回查原文",
-  no_wiki: "暂无可用 Wiki",
+  mixed_match: "命中 Wiki 与记忆",
+  no_match: "没有匹配项",
 };
 const freshness = { current: "当前", stale: "过期", unknown: "未核实", pending: "待更新", missing: "缺少版本" };
 const gaps = {
