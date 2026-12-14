@@ -1,0 +1,5 @@
+# U14 版本与同步 · 交回待验
+
+[原票](../tasks/14-versioning.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report02.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。9ba8deaa934435fd0d2a2022e75190d693694d5d 共 11 文件，复用 CommitGraph，核对了新组件的选择范围与共享组件匹配。待核实深链、切换选择、关闭归焦、冲突和实际暂存结果。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。

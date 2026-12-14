@@ -8,6 +8,8 @@
 
 **Windows 第一轮**　UI 检出到 302bf77c635ac050c75e6536e0d4b46298bf0a6f。[首页](../2026-12-12-workbench-ui-ux/evidences/03-home.md) 31 项、[终端](../2026-12-12-workbench-ui-ux/evidences/09-terminal.md) 103 项定向单测经修正后通过，真实交互与独立复核待做。U05、U14 已派发。[W03](../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md) 三例分别通过，六来源登记仍需连跑复核。接着处理 W05 并核对各票的未交项。成员票尚未签收。
 
+**Windows 第二轮**　UI 检出到 dec2140225f694db4b942df912fc0a4daed8f47b。[任务](../2026-12-12-workbench-ui-ux/evidences/05-tasks.md)、[版本](../2026-12-12-workbench-ui-ux/evidences/14-versioning.md)已交回，等待定向验证。U04 和 U10 分别接续。Wiki 整文件 4/9，另有编译占用、修订诊断、备份版本冲突待查。P03 分状态计划和驱动已落地。49 个旧头与[归档](../../archive/changes/implemented/feature_2026-11-19-huhu-issues-3-10/branch-cleanup-2026-11-23.md)分支名和完整 SHA 一致，直接集成线 4d86c84bc、4ae7e7e40、d056eb638 先后已进 main。准备在独立检出 alignment/legacy 逐支保全曾经改写的同源历史，要求每轮树与当前集成线完全一致。UI 与 Wiki 活跃代码另行正常集成。
+
 ## 上一主机进度
 
 **当前接续点 · 2026-12-13 已启动**　开工时主检出干净，本地和远端仅有 `main@429675fd3cbb01436078e01055377609d304f8d3`。已核对 [P7 确认稿](../2026-12-12-workbench-ui-ux/prototype-review.md#用户反馈与决定) 63 份资源，指纹 `e4c2e1970ba2`。本地主检出首项修复为 `c7c9813e7f0bef78c4ffaa98d560f607449a9ef9`，未推送。尚未冻结产品候选，成员与组合票均未签收。

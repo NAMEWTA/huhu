@@ -21,3 +21,5 @@ W03 提交 `cd83dd2759913247ff5a4d18e9f8cba2505a0b82`。`pnpm exec vitest run pa
 - `win-durable-diag` 记录到三个触发点。人工发布改变内容修订时授权策略未变。页面显示成功与调度器释放上轮计划有时间差。Windows 在替换 `.huhu/notes/identities.json` 时返回 EPERM，调用栈进入 VaultFiles.replaceChecked。分页用例并未到达内容断言。针对机械盘的 Windows 夹具单独调整持久写入等待时间，保留原样本、内容断言和性能判据，并要求前一轮调度和关联效果已完成。
 
 - win-kernel 4/4，通过错误回执、授权换代等检查。win-vault-replace 选中的 Windows 占用与外改用例 1/1。win-r2 外删和人工修订通过。分页仍有一次登记时结果未知，带诊断单跑 win-r2-more 通过，用时 45.57 秒。保留首轮失败，不认定偶发问题已关闭。Windows 机械盘功能夹具按原时限的四倍等待持久提交和发布，不修改任何产品超时、内容判据或性能预算。
+
+win-durable-file 整文件 419.60 s，4/9。外删、knownAt、分页和恢复通过。原子构建在第 165 行未取得 REVISION_UNAVAILABLE，失败隔离、混合增量和 Git 同步分别在 374、552、743 行再次编译返回 NOT_FOUND，精确遗忘 518 行导出包遇到 VERSION_CONFLICT。此次保留内部夹具日志以核实临时占用，没有出现登记失败。
