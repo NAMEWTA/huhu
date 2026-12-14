@@ -163,7 +163,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
           title={editing ? tHome.customize.title : tHome.headline.overview}
           actions={!editing && (
             <>
-              <Button ref={customize} icon={LayoutGrid} aria-pressed={Boolean(dashboard.draft)} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
+              <Button ref={customize} icon={LayoutGrid} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
                 {tHome.customize.open}
               </Button>
               <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
