@@ -386,6 +386,22 @@ describe("Dispatcher 管线", () => {
     expect(new GatewayAudit(file).list()).toEqual([rows[0]]);
   });
 
+  test.each(['{"at":"partial', "", "null\n"])("审计末行异常时下一条仍能从磁盘恢复，清空后不重现 %j", (tail) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "huhu-audit-tail-"));
+    dirs.push(dir);
+    const file = path.join(dir, "audit.ndjson");
+    const first = { at: new Date(0).toISOString(), entry: "cli", capability: "vault.info", code: "OK", ms: 1 };
+    const second = { ...first, entry: "http", code: "NOT_FOUND", ms: 2 };
+    writeFileSync(file, JSON.stringify(first) + (tail ? "\n" + tail : ""));
+    const log = new GatewayAudit(file);
+    expect(log.list()).toEqual([first]);
+    log.add(second);
+    expect(new GatewayAudit(file).list()).toEqual([first, second]);
+    log.clear();
+    log.add(second);
+    expect(new GatewayAudit(file).list()).toEqual([second]);
+  });
+
   test("审计写入失败保留调用结果并告警，重开只显示已落盘的记录", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "huhu-audit-failure-"));
     dirs.push(root);

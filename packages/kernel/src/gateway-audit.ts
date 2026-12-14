@@ -1,4 +1,5 @@
-import { appendFileSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
@@ -31,15 +32,19 @@ const MAX_RECORDS = 500;
 /** Metadata for external calls. Parameters and results are never stored. */
 export class GatewayAudit {
   private records: AuditRecord[] = [];
+  private needsNewline = false;
 
   constructor(private readonly file?: string) {
     if (file && existsSync(file)) {
-      this.records = readFileSync(file, "utf8")
+      const text = readFileSync(file, "utf8");
+      this.needsNewline = text.length > 0 && !text.endsWith("\n");
+      this.records = text
         .split("\n")
         .filter(Boolean)
         .flatMap((l) => {
           try {
-            return [JSON.parse(l) as AuditRecord];
+            const row = auditRecordSchema.safeParse(JSON.parse(l));
+            return row.success ? [row.data] : [];
           } catch {
             return [];
           }
@@ -54,8 +59,21 @@ export class GatewayAudit {
     if (overflow) this.records = this.records.slice(-MAX_RECORDS);
     if (this.file) {
       mkdirSync(path.dirname(this.file), { recursive: true });
-      if (overflow) writeFileSync(this.file, this.records.map((x) => JSON.stringify(x)).join("\n") + "\n");
-      else appendFileSync(this.file, JSON.stringify(r) + "\n");
+      if (overflow) {
+        // Keep the last complete window if writing its replacement is interrupted.
+        const stage = this.file + "." + randomUUID() + ".tmp";
+        try {
+          writeFileSync(stage, this.records.map((x) => JSON.stringify(x)).join("\n") + "\n", { flag: "wx", mode: 0o600 });
+          renameSync(stage, this.file);
+        } finally {
+          rmSync(stage, { force: true });
+        }
+      } else {
+        const separator = this.needsNewline ? "\n" : "";
+        this.needsNewline = true;
+        appendFileSync(this.file, separator + JSON.stringify(r) + "\n");
+      }
+      this.needsNewline = false;
     }
   }
 
@@ -66,5 +84,6 @@ export class GatewayAudit {
   clear(): void {
     this.records = [];
     if (this.file && existsSync(this.file)) writeFileSync(this.file, "");
+    this.needsNewline = false;
   }
 }

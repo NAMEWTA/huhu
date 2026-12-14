@@ -68,7 +68,7 @@ export function observeFiles() {
       return time(active.append, () => fs.appendFileSync(...args));
     },
     writeFileSync(...args: Parameters<typeof fs.writeFileSync>) {
-      if (!active || args[0] !== auditFile) return fs.writeFileSync(...args);
+      if (!active || !auditFile || typeof args[0] !== "string" || !args[0].startsWith(auditFile + ".") || !args[0].endsWith(".tmp")) return fs.writeFileSync(...args);
       active.auditBytes += Buffer.byteLength(args[1]);
       return time(active.rewrite, () => fs.writeFileSync(...args));
     },
