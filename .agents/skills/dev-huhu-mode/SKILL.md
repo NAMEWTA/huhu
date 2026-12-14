@@ -19,7 +19,7 @@ description: 按 Huhu 用户已确认的工程方式开展 Huhu 的开发、复�
 
 ## 验证范围与交付范围分开
 
-用户放宽的是**开发验证**范围，不是**交付**范围。「只需 Linux 验证」意味着 Windows/macOS 不跑完整验证，发布时仍要像以往版本一样通过 CI 产出 Windows x64、macOS Apple Silicon 和 Linux x64 三个平台的安装包（见[发布陷阱](../../dev/notes/errors/release-and-acceptance-pitfalls.md)）。同理，「真实账号与外部服务由用户自测」不免除代码、布局与交互的本机验证。拿不准某项放宽是否也覆盖交付时，按交付不放宽处理并在报告里写明。
+用户放宽的是**开发验证**范围，不是**交付**范围。「只需 Linux 验证」意味着 Windows/macOS 不跑完整验证，发布时仍要像以往版本一样通过 CI 产出 Windows x64、macOS Apple Silicon 和 Linux x64 三个平台的安装包（见[发布陷阱](../../skills-hub/dev/notes/errors/release-and-acceptance-pitfalls.md)）。同理，「真实账号与外部服务由用户自测」不免除代码、布局与交互的本机验证。拿不准某项放宽是否也覆盖交付时，按交付不放宽处理并在报告里写明。
 
 ## 长任务的进度
 
@@ -27,13 +27,13 @@ description: 按 Huhu 用户已确认的工程方式开展 Huhu 的开发、复�
 
 ## 前端复刻的验收
 
-前端改动先执行根 `AGENTS.md` 要求的 `zh-modern-web-guidance`。复刻参考项目或按用户确认原型落地界面时，不能只凭功能 E2E 或溢出矩阵绿灯宣布完成：必须在 Linux 上截取真实应用渲染截图，与参考项目或已确认 HTML 原型逐页并排视觉对照验收（可使用 `pi` `openai-magpie/gpt-6.2-sol --thinking low` 批量核对，注意先拼成压缩 JPEG 避开代理体积极限，见[编排陷阱](../../dev/notes/errors/agent-orchestration-pitfalls.md)）；样式、间距、组件或交互与确认原型明显不符时不宣布完成。
+前端改动先执行根 `AGENTS.md` 要求的 `zh-modern-web-guidance`。复刻参考项目或按用户确认原型落地界面时，不能只凭功能 E2E 或溢出矩阵绿灯宣布完成：必须在 Linux 上截取真实应用渲染截图，与参考项目或已确认 HTML 原型逐页并排视觉对照验收（可使用 `pi` `openai-magpie/gpt-6.2-sol --thinking low` 批量核对，注意先拼成压缩 JPEG 避开代理体积极限，见[编排陷阱](../../skills-hub/dev/notes/errors/agent-orchestration-pitfalls.md)）；样式、间距、组件或交互与确认原型明显不符时不宣布完成。
 
 ## 完成后的收尾
 
 用户确认 Goal 完成或要求收尾时，按以下顺序做完，不必逐项再问：
 
-1. 已完成的 Change 用 `dev-archive` 归档，把长期知识提升到 `.agents/dev/notes/`。
+1. 已完成的 Change 用 `dev-archive` 归档，把长期知识提升到 `.agents/skills-hub/dev/notes/`。
 2. 把所有内容提交并推送到 `origin/main`，用 `git ls-remote` 或 fetch 后对比确认。
 3. 合入有价值的分支，删除已合入或无用的本地与远端分支、worktree 和 stash，只保留 `main`。被 Issue 或外部链接引用的提交改用标签保留，不留分支。
 4. 不把过大的运行证据（截图、日志、安装包）提交进仓库；它们放在被忽略的 `temp/` 下。

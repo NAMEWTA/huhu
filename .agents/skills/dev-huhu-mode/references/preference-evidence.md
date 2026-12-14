@@ -1,6 +1,6 @@
 # 偏好证据
 
-允许读取的范围：2026-11-29 首版覆盖本机 Huhu 的 Claude Code 会话（24 个）与 Codex 会话（222 个），2026-11-10 至 11-29。2026-12-02 补充复盘 2026-11-30 至 12-02 的 16 个 Claude Code 会话、27 个 Huhu Codex 会话、13 个 Huhu Pi 会话及 2 个 Antigravity 主会话（`eb1258bb`、`cf2005e3`），详见 [2026-12-02 会话复盘](../../../dev/archive/changes/implemented/process_2026-12-02-session-reflection/evidence.md)。
+允许读取的范围：2026-11-29 首版覆盖本机 Huhu 的 Claude Code 会话（24 个）与 Codex 会话（222 个），2026-11-10 至 11-29。2026-12-02 补充复盘 2026-11-30 至 12-02 的 16 个 Claude Code 会话、27 个 Huhu Codex 会话、13 个 Huhu Pi 会话及 2 个 Antigravity 主会话（`eb1258bb`、`cf2005e3`），详见 [2026-12-02 会话复盘](../../../skills-hub/dev/archive/changes/implemented/process_2026-12-02-session-reflection/evidence.md)。
 
 | 规则候选 | 明确要求或重复观察 | 证据指针（时间 / 会话前 8 位） | 适用范围 | 冲突与处理 | 结果 |
 | --- | --- | --- | --- | --- | --- |

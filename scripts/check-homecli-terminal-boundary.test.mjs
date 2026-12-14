@@ -45,7 +45,7 @@ test("保留受控派遣、SSH、Vault 及历史资料的边界", (t) => {
       "packages/vault/src/native.ts": 'import koffi from "koffi"',
       "plugins/ssh/package.json": '{"dependencies":{"ssh2":"1"}}',
       "plugins/homecli/src/engine/codex-dispatch-helper.cjs": "process.exitCode = 0",
-      ".agents/dev/archive/history.md": "native/agent-pty",
+      ".agents/skills-hub/dev/archive/history.md": "native/agent-pty",
     }),
     [],
   );

@@ -89,7 +89,7 @@ test.skipIf(!mode)(
   "P02/P07 隔离万篇检索，分派与诊断独立运行",
   async () => {
     assert(mode === "plain" || mode === "stages" || mode === "prefix");
-    const base = path.join(root, "temp/dev/2026-12-08-whole-system-performance/tasks/02-scoped-search");
+    const base = path.join(root, "temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/02-scoped-search");
     fs.mkdirSync(base, { recursive: true });
     const directory = fs.mkdtempSync(path.join(base, mode + "-"));
     console.log("[P02/P07]", directory);

@@ -61,7 +61,7 @@ describe("vault.list 的目录列举（A01 / A05 / A09 / A10）", () => {
 
   test("A10：受保护目录默认不列；includeProtected 时列出并带标记；其内部子项同样标记", () => {
     const v = tmp();
-    for (const f of [".huhu/state.json", ".git/HEAD", "node_modules/x/index.js", ".agents/dev/n.md", "a.md"]) put(v, f);
+    for (const f of [".huhu/state.json", ".git/HEAD", "node_modules/x/index.js", ".agents/skills-hub/dev/n.md", "a.md"]) put(v, f);
     expect(listDir(v, "").entries.map((e) => e.name)).toEqual(["a.md"]);
     const r = listDir(v, "", { includeProtected: true });
     const prot = Object.fromEntries(r.entries.filter((e) => e.protected).map((e) => [e.name, e.protected]));

@@ -205,7 +205,7 @@ test(
     };
     const output = process.env["HUHU_PLAN_SCALE_OUTPUT"];
     if (output || full) {
-      const parent = path.resolve(import.meta.dirname, "../../../temp/dev/plan-scale");
+      const parent = path.resolve(import.meta.dirname, "../../../temp/skills-hub/dev/plan-scale");
       if (!output) mkdirSync(parent, { recursive: true });
       const dest = output ?? path.join(mkdtempSync(path.join(parent, "run-")), "report.json");
       writeFileSync(dest, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });

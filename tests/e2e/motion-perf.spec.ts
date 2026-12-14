@@ -13,7 +13,7 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 
 const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.max(0, Math.ceil(xs.length * 0.95) - 1)] ?? 0;
 
-const motionOutput = path.resolve(import.meta.dirname, "../../temp/dev/stage1-motion-perf");
+const motionOutput = path.resolve(import.meta.dirname, "../../temp/skills-hub/dev/stage1-motion-perf");
 const motionImage = "mo11-shared.png";
 const motionPng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const motionRepetitions = 20;

@@ -12,7 +12,7 @@ type Evidence = ReturnType<typeof uxMotionEvidence>;
 export type UxMotionEvidence = Evidence;
 export type MotionPointer = "mouse" | "touch";
 
-const output = path.resolve(process.env["HUHU_UX12_OUTPUT"] ?? "temp/dev/2026-12-06-whole-project-ux-and-apple-motion/ux12");
+const output = path.resolve(process.env["HUHU_UX12_OUTPUT"] ?? "temp/skills-hub/dev/2026-12-06-whole-project-ux-and-apple-motion/ux12");
 
 function availableMemoryKiB() {
   if (process.platform !== "linux") return null;

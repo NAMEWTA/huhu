@@ -2,7 +2,7 @@
 
 固定 OK 提交为 `44a2e0a6acce5952da0764746e3693fded5025b4`。从 Git 文件树枚举全部 596 个 `*.dom.test.*`，包含各包的测试路径。
 对集成基线 `03dc93b` 使用较宽的同名查找，纳入 TypeScript 实现及组件、编辑器、评论、hooks、lib。用它覆盖审查指出的 41 项，并为同样符合条件的文件补充判断。
-同名有实现且此前未迁入的文件共 89 项。下表用「是」标记。测试实际运行结果见 [runs.md](../../../.agents/dev/archive/changes/implemented/bug-fix_2026-11-18-issue2-closeout/verification/parity/runs.md)。
+同名有实现且此前未迁入的文件共 89 项。下表用「是」标记。测试实际运行结果见 [runs.md](../../../.agents/skills-hub/dev/archive/changes/implemented/bug-fix_2026-11-18-issue2-closeout/verification/parity/runs.md)。
 
 | 结论 | 文件数 |
 | --- | ---: |

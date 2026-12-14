@@ -30,7 +30,7 @@ HUHU 是一个本地优先的 Electron 工作台，用本机目录作为 Vault�
 - **Windows x64。** 若所选版本提供 `.exe`，用它安装应用。遇到 SmartScreen 提示时，核对摘要后选择「仍要运行」。
 - **macOS Apple Silicon。** 若所选版本提供 `.dmg`，打开磁盘映像并将 HUHU 拖到「应用程序」。遇到首次启动拦截，可右键选择「打开」，或执行 `xattr -dr com.apple.quarantine /Applications/HUHU.app`。
 
-各版本的安装包、CI 结果和实际验收平台见[发布记录](.agents/dev/deploy/github/releases/)。
+各版本的安装包、CI 结果和实际验收平台见[发布记录](.agents/skills-hub/dev/deploy/github/releases/)。
 
 ## 打开资料库并接入工具
 

@@ -14,7 +14,7 @@ const match = /^(AA|AB|BA)-(\d+)-([12])$/.exec(pair);
 assert(match && Number(match[2]) > 0, "HUHU_WATCH_PAIR must specify order, pair number and position, e.g. AB-01-1");
 const arm = match[1]![Number(match[3]) - 1]!;
 const root = path.resolve(import.meta.dirname, "../../..");
-const base = path.join(root, "temp/dev/2026-12-08-whole-system-performance/tasks/03-vault-watch-receipts");
+const base = path.join(root, "temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/03-vault-watch-receipts");
 fs.mkdirSync(base, { recursive: true });
 const directory = fs.mkdtempSync(path.join(base, pair + "-"));
 console.log("[P03]", directory);

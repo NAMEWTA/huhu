@@ -13,7 +13,7 @@ import { inventory, prefix, prefixFailures, schedule, sha256, summarize, treeBud
 const [mode, layer, profile = "fresh"] = process.argv.slice(2);
 assert(["aa", "diagnostic"].includes(mode) && ["copied", "settled"].includes(layer) && ["fresh", "reuse"].includes(profile), "Expected: aa|diagnostic copied|settled [fresh|reuse]");
 assert(process.platform !== "win32" && existsSync(process.env.HUHU_HOMECLI_HC_BIN ?? ""), "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN");
-const base = path.resolve("temp/dev/2026-12-08-whole-system-performance/tasks/01-baseline-and-invariants");
+const base = path.resolve("temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/01-baseline-and-invariants");
 const source = process.env.HUHU_SCALE_SEED;
 if (source) assert(/^run-[A-Za-z0-9]{6}$/.test(source), "HUHU_SCALE_SEED must name a previous run in the evidence directory");
 mkdirSync(base, { recursive: true });
