@@ -18,6 +18,7 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
     mkdirSync(directory, { recursive: true });
     for (const dataset of ["data", "messages"]) writeFileSync(path.join(directory, `${dataset}.json`), JSON.stringify({ language, dataset }));
   }
+  for (const file of ["rich-CU6Ce9FY.js", "index-BG3rBmJF.css"]) writeFileSync(path.join(root, "assets", file), "/* hashed build asset */");
   const web = new WebListener(webAssets(root));
 
   try {
@@ -36,6 +37,18 @@ test("构建资源使用正确 MIME，业务深链返回入口，缺失资源保
     expect(script.headers.get("content-type")).toMatch(/javascript/);
     expect(script.headers.get("x-content-type-options")).toBe("nosniff");
     expect(await script.text()).toBe("export const loaded = true;");
+    expect(script.headers.get("cache-control") ?? "").not.toContain("immutable");
+    for (const file of ["rich-CU6Ce9FY.js", "index-BG3rBmJF.css"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const hashed = await fetch(base + "/assets/" + file, { method });
+        expect(hashed.status).toBe(200);
+        expect(hashed.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+        expect(await hashed.text()).toBe(method === "GET" ? "/* hashed build asset */" : "");
+      }
+    }
+    const absent = await fetch(base + "/assets/missing-12345678.js");
+    expect(absent.status).toBe(404);
+    expect(absent.headers.get("cache-control") ?? "").not.toContain("immutable");
     const css = await fetch(`${base}/assets/main.css`, { method: "HEAD" });
     expect(css.status).toBe(200);
     expect(css.headers.get("content-type")).toMatch(/^text\/css\b/);

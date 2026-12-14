@@ -58,6 +58,11 @@ export function webAssetRoutes(root: string) {
     c.header("X-Frame-Options", "DENY");
     c.header("Referrer-Policy", "no-referrer");
     await next();
+    // Vite names these public chunks by content. Keep the SPA entry and
+    // unversioned resources on their own freshness policies.
+    if (c.res.status === 200 && /^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/.test(c.req.path)) {
+      c.header("Cache-Control", "private, max-age=31536000, immutable");
+    }
   });
 
   const asset = serveStatic({ root });
