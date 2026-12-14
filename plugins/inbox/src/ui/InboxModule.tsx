@@ -1,7 +1,7 @@
 import { ContentButton, EntryForm, EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { SystemDeleteDialog } from "@huhu/workbench";
-import type { TaskAttention, TaskFolderTree } from "@huhu/contracts";
+import type { ArchiveDetailDto, TaskAttention, TaskFolderTree } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { codeRanges, inCodeRange } from "@huhu/vault/markdown";
@@ -1325,12 +1325,15 @@ function ConvertedTarget({ result, onNavigate }: { result: NonNullable<Capture["
   const { kind, id } = result;
   const task = useCapability<{ title: string }>("tasks.read", { id }, { enabled: kind === "task" });
   const notes = useCapability<{ id: string | null; title: string; path: string }[]>("notes.list", { filter: "all" }, { enabled: kind === "note" });
-  const archive = useCapability<{ name: string; path: string }>("archives.read", { path: id }, { enabled: kind === "archive" });
+  const archive = useCapability<ArchiveDetailDto>("archives.read", { path: id }, { enabled: kind === "archive" });
   const note = kind === "note" ? notes.data?.find((entry) => entry.id === id) : undefined;
   const lookup = kind === "task" ? task : kind === "archive" ? archive : notes;
   const destination = lookup.error ? undefined : kind === "task" ? task.data?.title : kind === "archive" ? archive.data?.name : note?.title;
   const pending = kind === "task" ? task.isPending : kind === "archive" ? archive.isPending : notes.isPending;
-  const path = kind === "archive" ? archive.data?.path : note?.path;
+  // Browser history restores a file selection. A folder request alone can
+  // leave the narrow Notes drawer covering the record after navigation.
+  const record = archive.data;
+  const path = kind === "archive" ? (record?.version ? record.path + "index.md" : record?.path) : note?.path;
   const label = TARGET_TEXT[kind as Target] ?? "关联内容";
   return (
     <>

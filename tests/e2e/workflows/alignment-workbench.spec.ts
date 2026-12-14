@@ -370,6 +370,7 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   await expect(field(web)).toHaveValue(revision);
   await expect(web.getByTestId("archive-body")).toContainText(source.body);
   await expect(web.getByTestId("archive-body")).toContainText(extra);
+  await expect(web.getByRole("dialog", { name: "笔记列表" })).toBeHidden();
   const proof = archiveFile(web, "校样");
   await expect(proof).toBeVisible();
   await proof.tap({ timeout: 10_000 });

@@ -45,3 +45,7 @@ b846a126e 构建，win-p7-knowledge。U06 首轮 4/5。已整理、已归档、�
 ### Windows 联合任务和档案
 
 2cdef183f，联合临时目录 tasks/02-workbench/。win-inbox-1 两例在已整理切换后点卡片，未显示详情。win-inbox-2 以当前标签和滑动终态为前置条件，均可打开原对象。任务保存到桌面读回，返回入口尺寸与九点命中未满足。档案 Web 进入后超时。win-inbox-3 明确右下角命中标题栏且按钮小于 44，第二例未等到引擎就绪。使用现有触控变量调整返回入口和标题预留，待复验。
+
+### Windows 首次触控修正与档案定位
+
+a91ae144f 的 win-inbox-4 任务通过。档案的“校样”文件夹可见，10 秒内点击被“笔记列表”对话框的 notes-archives-tree 遮挡。跨模块传入档案目录时 Web 导航没有保留选中文件。对 archives.read 有版本的档案传入 index.md，确无正文文件的仍按目录定位。win-origin-red 所选 4 条中只失败可用的档案正文路径，win-origin-green 全文件 27/27。

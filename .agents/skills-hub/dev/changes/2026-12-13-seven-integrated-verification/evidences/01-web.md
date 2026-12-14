@@ -54,3 +54,9 @@ win-focus-b846a12 的 light-task-detail-filmstrip 中，标题反馈 39 ms，超
 ### Windows 首开复测
 
 5b41be61a 的 win-refs-5b41be61a 浅色六组慢帧 0、非 GC 长任务 0。进入账本后 30 s 内未出现 1000 笔，现场为正在读取资金账户。原始 light-task-detail.trace.json 中 112 次 POST 有 108 次 ResourceFinish 标记失败，另一次未结束。待核对请求名、取消和排队。
+
+## 引擎排队复核 · 交回待验
+
+[原票](../tasks/01-web.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report04.md)
+
+2026-12-14。已核对派遣与回执。顾问回执只读，优先验证在途索引读取是否随详情卸载重复发起。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。

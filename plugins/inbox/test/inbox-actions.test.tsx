@@ -542,7 +542,8 @@ test("batch archive ignores a repeated submit, invalidates once and undoes only 
 test.each([
   ["task", "任务", "tasks.read", { title: "真实任务名称" }, "真实任务名称", "tasks", null],
   ["note", "笔记", "notes.list", [{ id: "raw-id", path: "资料/真实笔记.md", title: "真实笔记名称" }], "真实笔记名称", "notes", "资料/真实笔记.md"],
-  ["archive", "档案", "archives.read", { name: "真实档案名称", path: "Archives/类型/真实档案名称/" }, "真实档案名称", "notes", "Archives/类型/真实档案名称/"],
+  ["archive", "档案", "archives.read", { name: "真实档案名称", path: "Archives/类型/真实档案名称/", version: "v1" }, "真实档案名称", "notes", "Archives/类型/真实档案名称/index.md"],
+  ["archive", "档案", "archives.read", { name: "仅有目录", path: "Archives/类型/仅有目录/", version: null }, "仅有目录", "notes", "Archives/类型/仅有目录/"],
 ] as const)("shows the actual %s title and opens its destination; undo clears the link directly", async (kind, label, capability, data, title, module, path) => {
   store.links[capability] = data;
   store.rows = [{ ...row("c1", "原始收件条目", "homecli", "processed"), result: { kind, id: "raw-id" } }];
