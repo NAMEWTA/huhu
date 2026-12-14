@@ -31,3 +31,7 @@
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report16.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。fe0f768fd 区分未读完成、待命与需要处理，补 Agents 展开和原会话返回。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 第三批合并验证
+
+主线 b846a126ee978a9c8099fb5674f5bfb3b973acf7。原件在联合临时目录 integration/windows-1214/merge-ui3/，每目录保留树号、命令、退出和日志。workbench-sessions 4/4，target-workspaces 18/21。两个真实 Git 多步骤流程在 Windows 分别耗时 5570 和 5047 ms，超过默认 5 s。另一项 POSIX 目标的绝对路径在 Windows 无法直接执行。调整三个多次调用 git 的用例至 20 s，模拟目标临时目录改用 /srv/temp，由现有映射落到独立临时目录，Windows 通过 sh.exe 执行原脚本。target-r2 含临近超时的索引检查 4/4，未改业务期限。workbench-motion 57/58，motion-r2 单例复现。合成 click 未移动焦点，弹窗关闭时回到原右栏。按操作先聚焦打开命令面板的按钮，保留切换左栏及草稿断言，motion-r3 58/58。homecli 与 r2-homecli 类型检查通过，p7-list 仅列出 9 项。完整回归、双机和同候选取证待验。

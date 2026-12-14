@@ -468,3 +468,7 @@
 使用独立空输出目录 HUHU_P7_DIR 和 HUHU_P7_CAPTURE=1，对 tests/e2e/workflows 下 p7-shell、p7-knowledge、p7-domains、p7-sessions、p7-web 各 .spec.ts 文件逐一运行 pnpm e2e，指定 --workers=1 --retries=0。真实产品或隔离夹具的前提见对应脚本。挂载失败、取消、内容条件不同或不完整的操作留作缺口。HomeCLI 抽屉出现“全部会话”不能代表已核对 Agents 列表。
 
 用 [p7-compare.mjs](../source/p7-compare.mjs) 顺序传入参考目录、空缺的新报告目录、各次产品 PNG 和同名 JSON 所在目录。保留同键多次尝试。核对参考图摘要，检查视口、DPR、主题、明暗、密度、字号和像素宽高。配置一致时统计原尺寸 RGBA 差异和两端唯一同名控件的参考区域差异，列出实际坐标与宽高差。像素读数用于定位。业务数据、控件语义、命中区、动效、取消和读回仍须逐项核对。截图生成及像素相似均不能单独签收。
+
+### Windows 浏览器和桌面分组首轮
+
+win-p7-web 16/17，win-p7-web-r2 17/17，详情见 [U16](16-web.md)。win-p7-domains 0/6，原生 Electron 未设置 Playwright 视口，实际 1440 × 900，已按内容区实测尺寸校验。win-p7-domains-r2 3/6，账本、邮件、自动化通过。插件切换残留退出层，网关夹具未启用 MCP，保险箱使用了错误的导航标识。win-p7-domains-r3 2/3，网关、保险箱通过。win-p7-domains-r4 已通过切换，停在搜索框的错误角色，改为按标签查找。原件各自保留，未取得完整结果的页面不据此计通过。

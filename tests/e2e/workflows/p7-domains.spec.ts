@@ -11,7 +11,7 @@ test.setTimeout(120000);
 test.use({ trace: "off", screenshot: "off", video: "off" });
 
 async function enter(id: string, run: (page: Page) => Promise<void>) {
-  const app = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true, mail: true, safe: true, automations: true }));
+  const app = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true, mail: true, safe: true, automations: true, mcp: id === "gateway" }));
   try {
     const { page } = app;
     await engineReady(page);
@@ -135,9 +135,11 @@ test("P7 插件中心目录、筛选和取消恢复默认", async () => {
     await expect(tasks).toBeVisible();
     await capture(page, "plugins");
     await tasks.click();
-    await expect(page.getByTestId("plugin-detail")).toContainText("任务");
+    const detail = page.getByTestId("plugin-detail");
+    await expect(detail).toHaveCount(1);
+    await expect(detail).toContainText("任务");
     await capture(page, "plugins-detail");
-    const search = page.getByRole("searchbox", { name: "搜索插件" });
+    const search = page.getByLabel("搜索插件", { exact: true });
     await search.fill("账本");
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText("账本");
@@ -147,6 +149,8 @@ test("P7 插件中心目录、筛选和取消恢复默认", async () => {
     await capture(page, "plugins-empty");
     await search.fill("");
     await tasks.click();
+    await expect(detail).toHaveCount(1);
+    await expect(detail).toContainText("任务");
     await page.getByTestId("plugin-restore").click();
     const confirm = page.getByRole("dialog", { name: "恢复插件默认？" });
     await expect(confirm).toBeVisible();
@@ -158,10 +162,10 @@ test("P7 插件中心目录、筛选和取消恢复默认", async () => {
     await expect(page.getByTestId("plugin-example").first()).toBeVisible();
     await capture(page, "plugins-discover");
     await page.getByRole("button", { name: "返回插件中心" }).click();
-    for (const section of ["runtime", "permissions", "installed"]) {
-      const tab = page.getByTestId("plugins-nav-" + section);
+    for (const [section, name] of Object.entries({ runtime: "运行时", permissions: "权限与依赖", installed: "已安装" })) {
+      const tab = page.getByRole("tab", { name, exact: true });
       await tab.click();
-      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(tab).toHaveAttribute("aria-selected", "true");
       if (section !== "installed") await capture(page, "plugins-" + section);
     }
   });
@@ -187,10 +191,10 @@ test("P7 本机网关目录、端口与取消导入", async () => {
     await expect(page.getByRole("heading", { name: "外部 MCP 服务", exact: true })).toBeVisible();
     await panel(page, "gateway-source", "添加服务", "添加 MCP 服务");
     await panel(page, "gateway-import", "导入 JSON", "导入 MCP 配置");
-    for (const section of ["cli", "server", "desktop", "mcp"]) {
-      const tab = page.getByTestId("gateway-nav-" + section);
+    for (const [section, name] of Object.entries({ cli: "CLI", server: "服务端", desktop: "桌面宿主", mcp: "MCP" })) {
+      const tab = page.getByRole("tab", { name, exact: true });
       await tab.click();
-      await expect(tab).toHaveAttribute("aria-current", "page");
+      await expect(tab).toHaveAttribute("aria-selected", "true");
       if (section !== "mcp") await capture(page, "gateway-" + section);
     }
     await expect(configure).toBeVisible();
@@ -304,10 +308,10 @@ test("P7 保险箱个人条目、多账号、末账号取消和锁定", async ()
     await page.keyboard.press("Escape");
     await expect(last).toBeHidden();
     await expect(page.getByTestId("safe-item")).toHaveCount(2);
-    await page.getByTestId("safe-nav-audit").click();
+    await page.getByRole("tab", { name: "访问记录", exact: true }).click();
     await expect(page.getByRole("heading", { name: "凭据访问记录" })).toBeVisible();
     await capture(page, "safe-logs");
-    await page.getByTestId("safe-nav-all").click();
+    await page.getByRole("tab", { name: "凭据", exact: true }).click();
     await button("手动锁定").click();
     await expect(page.getByTestId("safe-locked")).toBeVisible();
     await expect(page.getByText("地图印刷", { exact: true })).toHaveCount(0);

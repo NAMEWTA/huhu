@@ -67,9 +67,10 @@ async function sampleTaskDetails(page: Page, evidence: UxMotionEvidence) {
   const animations = '[data-testid="task-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail), [data-testid="task-detail"] [data-testid="detail-content"]';
   const search = page.getByTestId("task-search");
   await search.fill("任务 998");
-  await expect(pane.getByTitle("任务 998", { exact: true })).toBeInViewport();
+  await expect(activeList.locator('[data-page="search"]').getByTitle("任务 998", { exact: true })).toBeInViewport();
   await search.clear();
   await expect(page.getByTestId("task-nav-next")).toHaveAttribute("aria-current", "page");
+  await expect(activeList.getByTestId("task-page")).toHaveAttribute("data-page", "next");
   const titles: string[] = [];
   for (const index of [0, 1, 2]) {
     const button = rows.nth(index).getByTestId("task-open");
@@ -182,6 +183,10 @@ for (const { title, viewport, pointer } of [
             await sampleLedgerOverlays(page, evidence, pointer);
             if (!touch) await sampleWidthInterruption(page, evidence, viewport);
           }
+        } catch (error) {
+          // Retain the original journey failure even if a later close times out.
+          evidence.metrics.runtime["journeyFailure"] = error instanceof Error ? error.message : String(error);
+          throw error;
         } finally {
           await browser.close();
         }

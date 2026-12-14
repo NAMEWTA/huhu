@@ -81,17 +81,25 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
         currentFrame = requestAnimationFrame(frame);
       });
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      return { sample, cancel };
+      return { sample, cancel, diagnostic() {
+        return {
+          feedback: matches(feedback),
+          settled: !settled || matches(settled),
+          feedbackNodes: document.querySelectorAll(feedback.selector).length,
+          settledNodes: settled ? document.querySelectorAll(settled.selector).length : null,
+          running: animations ? [...document.querySelectorAll(animations)].flatMap((element) => element.getAnimations().map((a) => a.playState)) : [],
+        };
+      } };
     },
     { ...probe, mark },
   );
   try {
     await act();
-    const result = await handle.evaluate(async ({ sample, cancel }, label) => {
+    const result = await handle.evaluate(async ({ sample, cancel, diagnostic }, label) => {
       const timeout = setTimeout(cancel, 4_000);
       try {
         const result = await sample;
-        if (!result) throw new Error(`${label}: 未观察到可信输入后的反馈和动效终态`);
+        if (!result) throw new Error(`${label}: 未观察到可信输入后的反馈和动效终态 ${JSON.stringify(diagnostic())}`);
         return result;
       } finally {
         clearTimeout(timeout);

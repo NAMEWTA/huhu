@@ -27,6 +27,8 @@ export async function capture(page: Page, id: string, host = "Electron") {
   await mkdir(output, { recursive: true });
   await copyFile(meta.file, path.join(output, id + ".png"), constants.COPYFILE_EXCL);
   await writeFile(path.join(output, id + ".json"), JSON.stringify({ ...meta, ...layout, id, host }), { flag: "wx" });
-  expect([meta.width, meta.height]).toEqual([page.viewportSize()!.width, page.viewportSize()!.height]);
+  // Native Electron windows have no Playwright viewport override.
+  const viewport = page.viewportSize() ?? { width: 1440, height: 900 };
+  expect([meta.width, meta.height]).toEqual([viewport.width, viewport.height]);
   expect.soft(layout.scrollWidth, id).toBeLessThanOrEqual(meta.width);
 }

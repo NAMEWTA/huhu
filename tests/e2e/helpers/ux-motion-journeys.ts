@@ -44,7 +44,9 @@ export async function sampleH5Inbox(page: Page, evidence: UxMotionEvidence) {
 async function enterLedgerRecords(page: Page) {
   await enterMotionModule(page, "账本");
   const records = page.getByTestId("ledger-nav-records");
-  if (!(await records.isVisible())) await page.getByTestId("section-nav-button").click();
+  const drawer = page.getByTestId("section-nav-button");
+  await expect(records.or(drawer).filter({ visible: true })).toBeVisible();
+  if (!(await records.isVisible())) await drawer.click();
   await records.click();
   const ledger = page.getByTestId("ledger-module");
   await expect(ledger.getByText(`${uxMotionRecordCount} 笔`, { exact: true })).toBeVisible({ timeout: 30_000 });
