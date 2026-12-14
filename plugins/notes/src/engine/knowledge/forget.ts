@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { readdirSync } from "node:fs";
-import { KnowledgeAccessResource, KnowledgeEvidence, KnowledgeRevision, KnowledgeId, KnowledgeScope, KnowledgeVaultPath, decodeKnowledgeRef, errors, type KnowledgeRef } from "@huhu/contracts";
+import { readdirSync, unlinkSync } from "node:fs";
+import { KnowledgeAccessResource, KnowledgeEvidence, KnowledgeHash, KnowledgeRevision, KnowledgeId, KnowledgeScope, KnowledgeVaultPath, decodeKnowledgeRef, errors, type KnowledgeRef } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter, patchFrontmatter, replaceBody, type OpStep } from "@huhu/vault";
 import { z } from "zod";
 import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
+import { assertUnlinkedPath } from "../vault-path.js";
 import { archivedPages, wikiPage, wikiPageSteps, PREFIX as WIKI } from "../wiki/store.js";
 import { knowledgeAccessResourceStep } from "./access.js";
 import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
@@ -28,6 +29,7 @@ type Step = z.infer<typeof step>;
 const cleanupIntent = cleanupReport.extend({
   scope: KnowledgeScope,
   logical: z.array(KnowledgeVaultPath),
+  drafts: z.array(z.strictObject({ path: KnowledgeVaultPath.regex(/^\.huhu\/drafts\/[^/]+\.json$/u), hash: KnowledgeHash })),
   paths: z.array(KnowledgeVaultPath),
   entities: z.array(KnowledgeId),
   content: MemoryTombstone.shape.content,
@@ -289,11 +291,13 @@ export class KnowledgeForget {
       logical.set(rel, "snapshot");
     }
     const draftsDir = ".huhu/drafts";
+    assertUnlinkedPath(this.api.vault.files, draftsDir);
+    const pendingDrafts: CleanupIntent["drafts"] = [];
     const drafts = this.api.vault.files.exists(draftsDir) ? readdirSync(this.api.vault.files.abs(draftsDir), { withFileTypes: true }) : [];
     for (const draft of drafts) {
       if (!draft.isFile() || !draft.name.endsWith(".json")) continue;
       const rel = draftsDir + "/" + draft.name;
-      const file = this.api.vault.files.read(rel);
+      const file = view.live(rel);
       if (!file) continue;
       let content: unknown;
       try {
@@ -303,9 +307,13 @@ export class KnowledgeForget {
       }
       const parsed = z.looseObject({ path: KnowledgeVaultPath, text: z.string() }).safeParse(content);
       if (!parsed.success || !affectedPaths.has(parsed.data.path)) continue;
-      const block = generatedBlocks(parsed.data.text);
-      if (!block) removes.add(rel);
-      else {
+      const block = pages.some((page) => page.path === parsed.data.path) && generatedBlocks(parsed.data.text);
+      if (!block) {
+        // The editor saves ordinary drafts outside the publication manifest.
+        // Bind cleanup to the inspected bytes so a replacement is never deleted.
+        pendingDrafts.push({ path: rel, hash: file.sha256 });
+        if (view.has(rel)) removes.add(rel);
+      } else {
         const safe = replaceBody(parsed.data.text, block.before + GeneratedStart + "\n本页等待重新编译。\n" + GeneratedEnd + block.after);
         writes.push({ action: "write", path: rel, bytes: Buffer.from(JSON.stringify({ ...parsed.data, text: safe })), expectedVersion: file.version });
       }
@@ -322,6 +330,7 @@ export class KnowledgeForget {
       deletionEpoch,
       scope: target.scope,
       logical: [...new Set([...logical.keys(), ...removes, ...affectedPaths])],
+      drafts: pendingDrafts,
       paths: [...affectedPaths],
       sources: [...new Set([...sources, ...sharedIndexes])],
       entities: [...new Set([...affectedIds, ...sourceIds])],
@@ -414,9 +423,25 @@ export class KnowledgeForget {
     }
     this.signal.throwIfAborted();
     try {
-      await this.catalog.writer.purgeVersions(new Set(intent.logical), projections);
+      const retained = new Set([...projections, ...intent.logical.filter((rel) => rel.startsWith(".huhu/drafts/"))]);
+      await this.catalog.writer.purgeVersions(new Set(intent.logical), retained);
     } catch {
       for (const { kind } of intent.cleanup) if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);
+    }
+    for (const draft of intent.drafts) {
+      try {
+        const files = this.api.vault.files;
+        files.guardSynchronousCommit([draft.path]);
+        const current = view.live(draft.path);
+        if (!current) continue;
+        if (current.sha256 !== draft.hash) {
+          failed.add("snapshot");
+          continue;
+        }
+        unlinkSync(files.abs(draft.path));
+      } catch {
+        failed.add("snapshot");
+      }
     }
     for (let attempt = 0; attempt < 4; attempt++) {
       view = this.catalog.writer.snapshot();
