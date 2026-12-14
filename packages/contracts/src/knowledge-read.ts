@@ -76,6 +76,7 @@ export const KnowledgeReadItem = z.strictObject({
   id: KnowledgeId,
   corpus: KnowledgeCorpus,
   contentKind: KnowledgeRefKind,
+  historical: z.literal(true).optional(),
   revision: KnowledgeRevisionId,
   title: z.string(),
   path: KnowledgeVaultPath.optional(),
@@ -103,7 +104,7 @@ export type KnowledgeReadItem = z.infer<typeof KnowledgeReadItem>;
 
 export const KnowledgeDescribeInput = z.strictObject({ scope: KnowledgeScope.optional(), budget: KnowledgeBudget.optional() });
 export const KnowledgeDescribeOutput = z.strictObject({
-  contractVersion: z.literal(1),
+  contractVersion: z.literal(2),
   collections: z.array(
     KnowledgeCollectionVersion.extend({
       scope: KnowledgeScope,
@@ -134,6 +135,7 @@ export const KnowledgeSearchInput = z
     collectionId: z.string().min(1).optional(),
     view: KnowledgeView.default("auto"),
     sourcePath: KnowledgeVaultPath.optional(),
+    reviewOnly: z.literal(true).optional(),
     scope: KnowledgeScope.optional(),
     validAt: KnowledgeInstant.optional(),
     knownAt: KnowledgeInstant.optional(),
@@ -142,6 +144,10 @@ export const KnowledgeSearchInput = z
     budget: KnowledgeBudget.optional(),
     cursor: z.string().min(1).optional(),
   })
+  .refine(({ query, view }) => query !== "*" || view === "wiki" || view === "memory", "列举只适用于 Wiki 或记忆")
+  .refine(({ collectionId, view }) => !collectionId || (collectionId === "vault") === (view === "raw"), "集合与视图不匹配")
+  .refine(({ reviewOnly, view, sourcePath, validAt, knownAt, freshness }) =>
+    !reviewOnly || (view === "memory" && !sourcePath && !validAt && !knownAt && freshness === "required"), "待审筛选仅适用于当前记忆队列")
   .refine(({ sourcePath, view }) => sourcePath === undefined || view === "memory", "sourcePath requires the memory view");
 export const KnowledgeSearchOutput = z.strictObject({
   queryId: KnowledgeId,
@@ -161,7 +167,7 @@ export const KnowledgeSearchOutput = z.strictObject({
   route: z.strictObject({
     requested: KnowledgeView,
     used: z.array(KnowledgeCorpus),
-    reason: z.enum(["explicit_view", "exact_source", "wiki_match", "memory_match", "wiki_stale", "coverage_incomplete", "evidence_missing", "no_wiki"]),
+    reason: z.enum(["explicit_view", "wiki_match", "memory_match", "mixed_match", "no_match"]),
     wikiProcessedThrough: KnowledgeSequence.optional(),
   }),
   ...KnowledgeEpochs.shape,
@@ -213,7 +219,11 @@ export const KnowledgeContextGetOutput = z.strictObject({
   evidenceStatus: KnowledgeEvidenceStatus,
   indexLag: KnowledgeSequence,
 });
-export const KnowledgeContextCheckInput = KnowledgeEpochs.partial().extend({ snapshotId: KnowledgeId });
+export const KnowledgeContextCheckInput = KnowledgeEpochs.partial().extend({
+  snapshotId: KnowledgeId,
+  purpose: KnowledgePurpose.optional(),
+  scope: KnowledgeScope.optional(),
+});
 export const KnowledgeContextCheckOutput = z.discriminatedUnion("valid", [
   KnowledgeEpochs.extend({ valid: z.literal(true) }),
   KnowledgeEpochs.extend({
