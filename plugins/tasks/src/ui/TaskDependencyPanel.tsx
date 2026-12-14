@@ -11,6 +11,13 @@ type RelationDialog = ({ kind: "add"; direction: Direction; otherId: string } | 
 
 const directions = ["before", "after"] as const;
 
+export function dependencyChoices(tasks: readonly TaskDto[], excluded: ReadonlySet<string>) {
+  return tasks
+    .filter((row) => !row.readOnly && !row.recoveryProblem && !excluded.has(row.id))
+    .map((row) => ({ value: row.id, label: [...(row.folderPath.length ? row.folderPath : [t.folderRoot]), row.title].join(" / ") }))
+    .sort((a, b) => a.label.localeCompare(b.label, "zh"));
+}
+
 export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }: { task: TaskDto; tasks: readonly TaskDto[]; writable: boolean; onOpen(id: string): void; onChanged(): void }) {
   const [dialog, setDialog] = useState<RelationDialog | null>(null);
   const edits = useDependencyEdit(onChanged);
@@ -22,11 +29,6 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
   const hasRelations = task.prerequisiteIds.length + task.dependentIds.length > 0;
   const byId = useMemo(() => (hasRelations ? new Map(tasks.map((row) => [row.id, row])) : null), [hasRelations, tasks]);
   const canEdit = writable && !task.readOnly;
-
-  function optionsFor(direction: Direction) {
-    const excluded = new Set([task.id, ...relatedIds[direction]]);
-    return tasks.filter((row) => !row.readOnly && !row.recoveryProblem && !excluded.has(row.id));
-  }
 
   function openAdd(direction: Direction) {
     edits.clear();
@@ -56,9 +58,8 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
 
   const add = dialog?.kind === "add" ? dialog : null;
   const remove = dialog?.kind === "remove" ? dialog : null;
-  const options = add ? optionsFor(add.direction) : [];
-  const choices = options.map((row) => ({ value: row.id, label: [...(row.folderPath.length ? row.folderPath : [t.folderRoot]), row.title].join(" / ") })).sort((a, b) => a.label.localeCompare(b.label, "zh"));
-  const chosen = add && options.some((row) => row.id === add.otherId);
+  const choices = add ? dependencyChoices(tasks, new Set([task.id, ...relatedIds[add.direction]])) : [];
+  const chosen = add && choices.some((row) => row.value === add.otherId);
   const stale = Boolean(remove && remove.graphVersion !== task.graphVersion);
   const canWrite = canEdit && !edits.busy;
   const empty = !relatedIds.before.length && !relatedIds.after.length;
@@ -128,7 +129,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
           title={`添加${t.graph[add.direction]}`}
           description={add.direction === "before" ? `所选任务完成后，「${task.title}」才可做。` : `「${task.title}」完成后，所选任务才可做。`}
           testId="detail-dependency-add"
-          {...(!options.length && { initialFocusRef: cancel })}
+          {...(!choices.length && { initialFocusRef: cancel })}
           busy={edits.busy}
           error={edits.error}
           compact

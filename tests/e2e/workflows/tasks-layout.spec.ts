@@ -105,6 +105,130 @@ test("接下来、快速收集与完成历史", async () => {
   }
 });
 
+test("U05 中文长标题、独立完成命中、撤销计数和日历定位", async () => {
+  const { app, page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+    await openTasks(page);
+    const quick = activeView(page).getByTestId("task-quick-title");
+    const title = "核对本月手册的目录与无障碍标注".repeat(9);
+    await quick.fill(title);
+    await quick.press("Enter");
+    await expect(quick).toHaveValue("");
+    await expect(quick).toBeFocused();
+    const rows = activeList(page).getByTestId("task-row").filter({ hasText: title });
+    await expect(rows).toHaveCount(1);
+    const id = await rows.getAttribute("data-task-id");
+    const read = () => call<TaskDto>(page, "tasks.read", { id });
+    const original = await read();
+    const geometry = await rows.evaluate((row) => {
+      const title = row.querySelector<HTMLElement>(".tasks-row-title")!;
+      const status = row.querySelector<HTMLElement>('[data-testid="task-status"]')!.getBoundingClientRect();
+      const circle = row.querySelector(".hu-completion-indicator")!.getBoundingClientRect();
+      const open = row.querySelector('[data-testid="task-open"]')!.getBoundingClientRect();
+      return {
+        multiline: title.offsetHeight > parseFloat(getComputedStyle(title).lineHeight) * 1.5,
+        visible: title.scrollWidth <= title.clientWidth + 1 && open.left >= status.right,
+        target: status.width >= 40 && status.height >= 44,
+        centered: Math.abs(status.left + status.width / 2 - circle.left - circle.width / 2) < 1,
+        diameter: circle.width,
+      };
+    });
+    expect(geometry).toEqual({ multiline: true, visible: true, target: true, centered: true, diameter: 17 });
+    const counter = page.getByTestId("task-nav-next").locator(".tasks-count");
+    const before = Number(await counter.innerText());
+    const status = rows.getByTestId("task-status");
+    await status.click({ position: { x: 3, y: 4 } });
+    await expect(counter).toHaveText(String(before - 1));
+    await expect(page.getByTestId("task-detail")).toHaveCount(0);
+    const preview = page.locator('[data-sonner-toast][data-removed="false"]').filter({ hasText: "5 秒内可撤销" });
+    await expect(preview.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
+    await expect(preview.locator(".tasks-completion-icon")).toBeVisible();
+    await status.press("Space");
+    await expect(counter).toHaveText(String(before));
+    await status.locator(".hu-completion-indicator").click();
+    await expect(preview).toHaveCount(1);
+    await rows.getByTestId("task-undo").click();
+    await expect(counter).toHaveText(String(before));
+    expect(await read()).toMatchObject({ status: "open", version: original.version });
+    const open = rows.getByTestId("task-open");
+    await open.press("Enter");
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("detail-title")).toHaveText(title);
+    await fillDate(detail.getByTestId("task-due"), "2099-01-31");
+    await detail.getByTestId("task-order").fill("2");
+    await detail.getByTestId("detail-save").click();
+    await expect.poll(read).toMatchObject({ due: "2099-01-31", order: 2 });
+    await expect(rows.locator('time[datetime="2099-01-31"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+    await page.getByTestId("task-nav-calendar").click();
+    const calendar = activeView(page).getByTestId("task-calendar");
+    const day = calendar.locator('[data-date="2099-01-31"]');
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await day.press("ArrowRight");
+    await expect(calendar.locator('[data-date="2099-02-01"]')).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(day).toBeFocused();
+    await activeView(page).getByTestId("calendar-day").getByTestId("task-open").filter({ hasText: title }).click();
+    await expect(detail).toHaveAttribute("data-detail-task-id", original.id);
+  } finally {
+    await close();
+  }
+});
+
+test("U05 详细新建带前置和提醒，提醒结果不明只核对原提醒", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const before = await call<TaskDto>(page, "tasks.create", { title: "校验路线数据" });
+    const title = "发布步道手册";
+    const reminders: string[] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (request?.capability !== "automations.plans.createUser") return route.continue();
+      reminders.push(request.input.intentId);
+      if (reminders.length > 1) return route.continue();
+      return route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "提醒回执丢失" } } });
+    });
+    await openTasks(page);
+    await activeView(page).getByTestId("task-new").click();
+    const editor = page.getByTestId("task-editor");
+    await editor.getByRole("textbox", { name: "任务名称" }).fill(title);
+    await editor.getByTestId("task-planning").click();
+    const picker = editor.getByRole("combobox", { name: "前置任务" });
+    await picker.fill(before.title);
+    await picker.press("Enter");
+    await fillDate(editor.getByTestId("task-create-reminder"), "2099-12-17T09:30");
+    await editor.getByTestId("task-save").click();
+    await expect(editor).toBeHidden();
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByTestId("detail-title")).toHaveText(title);
+    await expect(page.getByText(/提醒结果待核对/)).toBeVisible();
+    await detail.getByRole("button", { name: "核对原提醒" }).click();
+    const confirmation = page.getByRole("dialog", { name: "添加任务提醒" });
+    await confirmation.getByRole("button", { name: "核对原提醒" }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(page.getByText(/提醒结果待核对/)).toHaveCount(0);
+    expect(reminders).toHaveLength(2);
+    expect(reminders[0]).toBeTruthy();
+    expect(reminders[1]).toBe(reminders[0]);
+    const matches = (await call<TaskDto[]>(page, "tasks.list", { category: "all" })).filter((row) => row.title === title);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]!.prerequisiteIds).toEqual([before.id]);
+    await detail.getByTestId("task-status").click();
+    const early = page.getByRole("dialog", { name: "提前完成任务" });
+    await expect(early).toBeVisible();
+    await expect(detail.getByTestId("task-status")).toHaveAttribute("data-status", "open");
+    await early.getByRole("button", { name: "取消" }).click();
+    await expect(early).toBeHidden();
+    expect((await call<TaskDto>(page, "tasks.read", { id: matches[0]!.id })).status).toBe("open");
+  } finally {
+    await close();
+  }
+});
+
 test("分类轨道与关系图共用依赖", async () => {
   const { app, page, close } = await openApp();
   const renderer = join(root, "out", "renderer");
@@ -182,6 +306,19 @@ test("分类轨道与关系图共用依赖", async () => {
     const rail = page.getByTestId("task-rail-list");
     await expect(rail).toHaveAttribute("data-rail", "lines");
     await expect(rail.locator("svg.tasks-rail path")).toHaveCount(2);
+    const railAligned = () => rail.evaluate((list) => {
+      const centers = [...list.querySelectorAll(".hu-completion-indicator")].map((circle) => {
+        const box = circle.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      });
+      return [...list.querySelectorAll<SVGPathElement>("svg.tasks-rail path")].every((path) =>
+        [0, path.getTotalLength()].every((distance) => {
+          const point = path.getPointAtLength(distance).matrixTransform(path.getScreenCTM()!);
+          return centers.some(({ x, y }) => Math.abs(point.x - x) < 1 && Math.abs(point.y - y) < 2);
+        }),
+      );
+    });
+    await expect.poll(railAligned).toBe(true);
     await expect(rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]))).resolves.toEqual(expect.arrayContaining([draft.id, review.id, publish.id]));
     const order = await rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]));
     expect(order.indexOf(draft.id)).toBeLessThan(order.indexOf(review.id));
@@ -241,11 +378,16 @@ test("分类轨道与关系图共用依赖", async () => {
       await touchSession.detach();
     }
     await expect(relations).not.toHaveAttribute("open", "");
-    await relationSummary.press("Enter");
+    await relationSummary.press("Space");
     await expect(relations.getByRole("listitem")).toHaveCount(2);
     await expect(relations.getByText("写文案 → 评审文案", { exact: true })).toBeVisible();
     await expect(relations.getByText("评审文案 → 发布上线", { exact: true })).toBeVisible();
     await relationSummary.press("Enter");
+
+    await node(draft).press("Space");
+    await expect(page.getByTestId("task-detail")).toHaveAttribute("data-detail-task-id", draft.id);
+    await page.keyboard.press("Escape");
+    await expect(node(draft)).toBeFocused();
 
     // 选节点 = 打开同一个右侧详情；详情里仍能看到全部显式前置。
     await node(publish).press("Enter");

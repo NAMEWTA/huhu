@@ -195,6 +195,7 @@ function NextRows({ tasks, data, selectedId, fresh }: NextRowProps) {
 
 export function NextBody({
   sections,
+  counts,
   data,
   selectedId,
   fresh,
@@ -204,6 +205,7 @@ export function NextBody({
   onClearFilter,
 }: {
   sections: NextSection[];
+  counts: ReadonlyMap<NextSection["group"], number>;
   data: RowData;
   selectedId: string | null;
   fresh: ReadonlySet<string>;
@@ -231,7 +233,8 @@ export function NextBody({
             key={group}
             id={group}
             label={t.groups[group]}
-            count={tasks.length}
+            count={counts.get(group) ?? 0}
+            size={tasks.length}
             collapsed={folds.isCollapsed(`next-${group}`)}
             onToggle={() => folds.toggle(`next-${group}`)}
             {...(group in TONE && { tone: TONE[group as keyof typeof TONE] })}
@@ -311,6 +314,7 @@ export function FolderBody({
   onGraph(): void;
 }) {
   const rail = useRail(open, index, lanes);
+  const remaining = useMemo(() => open.reduce((count, task) => count + Number(ctx.preview(task) !== "completed"), 0), [open, ctx.preview]);
   const active = `active-${scopeKey}`;
   const ended = `ended-${scopeKey}`;
   return (
@@ -318,7 +322,7 @@ export function FolderBody({
       {toolbar}
       {open.length > 0 && rail === null && !ctx.selection ? <RailNote onGraph={onGraph} /> : null}
       {open.length > 0 ? (
-        <TaskGroup id={active} label={t.openGroup} count={open.length} collapsed={folds.isCollapsed(active)} onToggle={() => folds.toggle(active)}>
+        <TaskGroup id={active} label={t.openGroup} count={remaining} size={open.length} collapsed={folds.isCollapsed(active)} onToggle={() => folds.toggle(active)}>
           <RailList tasks={open} rail={rail} ctx={ctx} index={index} lanes={lanes} />
         </TaskGroup>
       ) : null}

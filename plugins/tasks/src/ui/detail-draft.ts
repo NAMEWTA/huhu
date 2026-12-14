@@ -2,11 +2,21 @@ import type { TaskDto } from "@huhu/contracts";
 import { localExitRequest, type EngineClient, type ExitParticipant, type ExitRequest } from "@huhu/workbench";
 import { draftFromTask, draftToWritable, type TaskDraft } from "../shared/draft.js";
 
-type Writable = ReturnType<typeof draftToWritable>;
+// 顺序由任务服务和批量移位共用。新建继续由服务分配，详情仅在用户修改时写入。
+export type DetailDraft = TaskDraft & { order?: number };
+type Writable = ReturnType<typeof draftToWritable> & { order?: number };
 
-export function detailPatch(base: TaskDto, draft: TaskDraft): Partial<Writable> {
-  const before = draftToWritable(draftFromTask(base));
-  const after = draftToWritable(draft);
+export function detailDraftFromTask(task: TaskDto): DetailDraft {
+  return { ...draftFromTask(task), order: task.order };
+}
+
+export function detailValues(task: TaskDto): Writable {
+  return { ...draftToWritable(draftFromTask(task)), order: task.order };
+}
+
+export function detailPatch(base: TaskDto, draft: DetailDraft): Partial<Writable> {
+  const before = detailValues(base);
+  const after = { ...draftToWritable(draft), order: draft.order ?? base.order };
   // The rich editor exposes LF offsets and strips the file BOM. Opening an existing
   // task with a different Markdown envelope must not turn a title edit into a body write.
   const editorBody = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");

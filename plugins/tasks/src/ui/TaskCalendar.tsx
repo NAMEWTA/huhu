@@ -2,11 +2,20 @@ import { ContentButton } from "@huhu/ui/controls";
 import type { TaskDto } from "@huhu/contracts";
 import { Button, IconButton, controlMotion } from "@huhu/ui";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { addCalendarDays } from "../shared/categories.js";
+import { compareTaskOrder } from "../shared/folders.js";
 import { monthGrid, projectCalendar, shiftMonth } from "../shared/calendar.js";
 import { t } from "./i18n.js";
 import { TaskGroup, TaskRow, type RowContext } from "./TaskRows.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
+
+const arrowDays = new Map<string, number>([
+  ["ArrowLeft", -1],
+  ["ArrowRight", 1],
+  ["ArrowUp", -7],
+  ["ArrowDown", 7],
+]);
 
 export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskDto[]; day: string; ctx: RowContext; onDay(day: string | null): void }) {
   const ym = day.slice(0, 7);
@@ -14,7 +23,23 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
   const month = Number(ym.slice(5));
   const title = t.calendar.month(year, month);
   const byDay = useMemo(() => projectCalendar(tasks, ctx.zone), [tasks, ctx.zone]);
-  const selected = byDay.get(day) ?? [];
+  const selected = useMemo(() => [...(byDay.get(day) ?? [])].sort((a, b) => compareTaskOrder(a.task, b.task)), [byDay, day]);
+  const grid = useRef<HTMLTableElement>(null);
+  const keyboardDay = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (keyboardDay.current === day) grid.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    keyboardDay.current = null;
+  }, [day]);
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, date: string) {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || event.nativeEvent.isComposing) return;
+    const offset = arrowDays.get(event.key);
+    if (offset === undefined) return;
+    event.preventDefault();
+    const next = addCalendarDays(date, offset);
+    keyboardDay.current = next;
+    onDay(next);
+  }
   const rowContext = {
     ...ctx,
     folderBadges: {
@@ -41,7 +66,7 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
           </span>
           <IconButton data-control-hit-box="" icon={ChevronRight} label={t.calendar.next} onClick={() => onDay(`${shiftMonth(ym, 1)}-01`)} />
         </div>
-        <table className="tasks-calendar-grid" aria-label={title}>
+        <table ref={grid} className="tasks-calendar-grid" aria-label={title}>
           <thead>
             <tr>
               {t.calendar.weekdays.map((label) => (
@@ -67,6 +92,8 @@ export function TaskCalendar({ tasks, day, ctx, onDay }: { tasks: readonly TaskD
                           aria-pressed={date === day}
                           aria-current={date === ctx.today ? "date" : undefined}
                           data-date={date}
+                          tabIndex={date === day ? 0 : -1}
+                          onKeyDown={(event) => navigate(event, date)}
                           onClick={() => onDay(date)}
                         >
                           {Number(date.slice(8))}

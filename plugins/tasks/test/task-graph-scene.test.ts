@@ -161,6 +161,23 @@ test("选中节点的血缘：前置链与后续链，其余可淡化", () => {
   expect([...chain.down]).toEqual(["c"]);
 });
 
+test("U05 星形图双向高亮保持 4000 条边的输入顺序，切换节点不残留旧集合", () => {
+  const leaves = Array.from({ length: 4000 }, (_, i) => `leaf-${i}`);
+  const edges = leaves.map((id): [string, string] => ["hub", id]);
+  const root = lineage(edges, "hub");
+  expect([...root.down]).toEqual(leaves);
+  expect([...root.up]).toEqual([]);
+  expect([...lineage(edges, "leaf-3999").up]).toEqual(["hub"]);
+  expect([...lineage(edges.map(([a, b]): [string, string] => [b, a]), "hub").up]).toEqual(leaves);
+  expect(lineage(edges, "isolated")).toEqual({ up: new Set(), down: new Set() });
+});
+
+test("U05 菱形和环按可见边顺序遍历，重复边不重复高亮", () => {
+  const chain = lineage([["a", "b"], ["a", "c"], ["b", "d"], ["c", "d"], ["c", "d"], ["d", "a"], ["x", "y"]], "a");
+  expect([...chain.down]).toEqual(["b", "c", "d", "a"]);
+  expect([...chain.up]).toEqual(["d", "b", "c", "a"]);
+});
+
 test("竖排节点宽度随一层最多的节点数和容器宽度收窄，横排固定 184", () => {
   expect(nodeSize(true, 5, 300)).toEqual({ width: 184, height: 60 });
   expect(nodeSize(false, 1, 600).width).toBe(146);

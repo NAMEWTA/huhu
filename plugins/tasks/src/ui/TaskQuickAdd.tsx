@@ -86,7 +86,7 @@ export function useTaskQuickDrafts(onCreated: (task: TaskDto) => void) {
 }
 
 /**
- * 标题下方的胶囊形快速添加栏：行内输入、可见的归属目标、详细新建入口、发送。
+ * 标题下方的快速添加栏：行内输入、可见的归属目标、详细新建入口、发送。
  * 创建失败时输入、目标和同一个意图键都保留，重试不会重复创建；成功后清空草稿。
  */
 export function TaskQuickAdd({
@@ -117,6 +117,7 @@ export function TaskQuickAdd({
 }) {
   const [choosing, setChoosing] = useState(false);
   const composing = useRef(false);
+  const title = useRef<HTMLInputElement>(null);
   const targetButton = useRef<HTMLButtonElement>(null);
   const targetPopupId = useId();
   const targetId = useId();
@@ -132,15 +133,18 @@ export function TaskQuickAdd({
   return (
     <div className="tasks-entry">
       <EntryForm
-        variant="pill"
         data-testid="task-quick-add"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!readOnly && !sending && !composing.current) onSubmit();
+          if (readOnly || sending || composing.current || titleProblem(draft)) return;
+          title.current?.focus({ preventScroll: true });
+          onSubmit();
         }}
       >
+        <IconButton icon={Plus} label={t.create} aria-haspopup="dialog" disabled={readOnly || sending} data-testid="task-new" onClick={() => !composing.current && onDetailed()} />
         <EntryInput
-          variant="pill"
+          variant="inset"
+          ref={title}
           type="text"
           value={draft}
           aria-label={t.quick.label}
@@ -158,10 +162,9 @@ export function TaskQuickAdd({
             composing.current = false;
           }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && (composing.current || confirmsComposition(event))) event.preventDefault();
+            if (event.key === "Enter" && (event.repeat || composing.current || confirmsComposition(event))) event.preventDefault();
           }}
         />
-        <IconButton icon={Plus} label={t.create} aria-haspopup="dialog" disabled={readOnly || sending} data-testid="task-new" onClick={() => !composing.current && onDetailed()} />
         <span className="tasks-quick-target">
           <Button
             ref={targetButton}

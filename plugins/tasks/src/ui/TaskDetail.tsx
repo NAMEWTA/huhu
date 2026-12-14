@@ -105,6 +105,7 @@ export function TaskDetail({
   onMessage,
   onChanged,
   onSaved,
+  onReminderSaved,
   onOpenFolder,
   onOpenRelated,
   onOpenNotes,
@@ -119,7 +120,7 @@ export function TaskDetail({
   destination?: TaskDestination | undefined;
   pending: boolean;
   previewStatus?: TaskStatus | undefined;
-  onStatus(task: TaskDto, next: TaskStatus): void;
+  onStatus(task: TaskDto, next: TaskStatus, offerUndo?: boolean): void;
   folders: TaskFolderTree["folders"];
   onDuplicate(): void;
   onDelete(): void;
@@ -127,6 +128,7 @@ export function TaskDetail({
   onMessage(m: string): void;
   onChanged(): void;
   onSaved(task: TaskDto): void;
+  onReminderSaved(): void;
   onOpenFolder(id: string | null): void;
   onOpenRelated(id: string): void;
   onOpenNotes(target: string): void;
@@ -185,7 +187,7 @@ export function TaskDetail({
   const openWiki = (target: string) => {
     onOpenNotes(target);
   };
-  const previewing = previewStatus === "completed" && task.status !== "completed";
+  const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
   return (
     <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
@@ -193,7 +195,7 @@ export function TaskDetail({
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
           <div className="tasks-detail-name">
-            <h2 className="tasks-detail-heading" data-testid="detail-title" data-detail-focus tabIndex={-1}>
+            <h2 className="tasks-detail-heading" data-status={previewStatus ?? task.status} data-testid="detail-title" data-detail-focus tabIndex={-1}>
               {writable && !editing ? <ContentButton onClick={onEdit}>{task.title}</ContentButton> : task.title}
             </h2>
             <div className="tasks-detail-chips">
@@ -316,7 +318,7 @@ export function TaskDetail({
           ) : null}
           <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
           <div ref={reminders}>
-            <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} />
+            <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} onSaved={onReminderSaved} />
           </div>
           {task.type === "agent" ? (
             <section className="tasks-detail-section" data-testid="detail-agent">
@@ -338,7 +340,7 @@ export function TaskDetail({
           {secondaryReady && (
             <>
               <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
-              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed")} />
+              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed", true)} />
             </>
           )}
           <section className="hu-tw-detail-section" data-testid="detail-activity">
@@ -360,6 +362,10 @@ export function TaskDetail({
             <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
               <DisclosureSummary>更多信息</DisclosureSummary>
               <dl className="tasks-detail-facts">
+                <div>
+                  <dt>排序优先级</dt>
+                  <dd>{task.order}</dd>
+                </div>
                 <div>
                   <dt>{t.detail.path}</dt>
                   <dd className="tasks-path-text">{task.path}</dd>
