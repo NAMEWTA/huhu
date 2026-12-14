@@ -49,7 +49,14 @@ function seedNotes(vault: string) {
 }
 
 async function enter(page: Page, name: string) {
-  await area(page).getByRole("button", { name, exact: true }).click();
+  if (await area(page).isVisible()) {
+    await area(page).getByRole("button", { name, exact: true }).click();
+    return;
+  }
+  await page.getByTestId("workbench-nav-button").click();
+  const drawer = page.getByTestId("workbench-drawer");
+  await drawer.getByRole("button", { name, exact: true }).click();
+  await expect(drawer).toBeHidden();
 }
 
 async function applyRendererMetrics(page: Page, cell: MatrixCell) {
@@ -616,7 +623,7 @@ async function homecli({ page }: Desktop, save: Checkpoint) {
     await expect(terminal).toHaveAttribute("data-state", "open");
     await expect.poll(() => pane.evaluate((node) => node.contains(document.activeElement))).toBe(true);
     await page.keyboard.press("F6");
-    await expect(area(page).getByRole("button", { name: "HomeCLI", exact: true })).toBeFocused();
+    await expect((await area(page).isVisible()) ? area(page).getByRole("button", { name: "HomeCLI", exact: true }) : page.getByTestId("workbench-nav-button")).toBeFocused();
   }
   await tabMenu(page, strip, save, "W1-homecli");
 }
@@ -657,7 +664,7 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
     await trust.press("Enter");
     await expect(pane).toHaveAttribute("data-phase", "ready");
     await page.keyboard.press("F6");
-    await expect(area(page).getByRole("button", { name: "远程连接", exact: true })).toBeFocused();
+    await expect((await area(page).isVisible()) ? area(page).getByRole("button", { name: "远程连接", exact: true }) : page.getByTestId("workbench-nav-button")).toBeFocused();
     await tabMenu(page, run.locator(".hu-tabstrip"), save, "W1-ssh");
   } finally {
     try {

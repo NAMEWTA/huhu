@@ -40,7 +40,7 @@ test("UX12 工作台逐模块输入走查", async ({ browserName: _browserName }
     await engineReady(desktop.page);
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "输入走查");
     for (const [host, width] of environments) {
-      const narrow = width < 820;
+      const narrow = width <= 820;
       const page = host === "electron" ? desktop.page : await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: true, isMobile: narrow });
       if (host === "electron") {
         const win = await desktop.app.browserWindow(page);
@@ -108,7 +108,7 @@ for (const [host, width] of environments) {
     let browser: Browser | undefined;
     let page: Page;
     let harnessCommit: string;
-    const narrow = width < 820;
+    const narrow = width <= 820;
     test.beforeAll(async () => {
       test.setTimeout(90_000);
       harnessCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();

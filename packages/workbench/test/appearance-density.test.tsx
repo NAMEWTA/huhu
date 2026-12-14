@@ -116,6 +116,34 @@ function deferredSettings() {
   return { promise, resolve };
 }
 
+test("四张预览随系统明暗更新，显式模式和当前焦点不受系统切换影响", async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", () => media);
+  fixtures.write.mockImplementation(async (vault, patch) => persist(vault, patch));
+  await mount();
+  const samples = () => [...container.querySelectorAll<HTMLElement>('[aria-hidden="true"][data-theme]')];
+  expect(samples().map((sample) => sample.dataset["theme"])).toEqual(["claude", "apple", "notion", "vercel"]);
+  const card = container.querySelector<HTMLButtonElement>('[data-testid="theme-apple"]')!;
+  card.focus();
+  await act(async () => card.click());
+  expect(card.getAttribute("aria-pressed")).toBe("true");
+  const changeMode = (dark: boolean) =>
+    act(() => {
+      media.matches = dark;
+      media.dispatchEvent(new Event("change"));
+    });
+  await changeMode(true);
+  expect(samples().map((sample) => sample.dataset["mode"])).toEqual(Array(4).fill("dark"));
+  expect(document.activeElement).toBe(card);
+  const light = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent?.trim() === t.settings.modeLight)!;
+  await act(async () => light.click());
+  await changeMode(false);
+  await changeMode(true);
+  expect(samples().map((sample) => sample.dataset["mode"])).toEqual(Array(4).fill("light"));
+  expect(fixtures.persisted.get("a")?.appearance).toMatchObject({ theme: "apple", mode: "light" });
+  expect(fixtures.write).toHaveBeenCalledTimes(2);
+});
+
 test("写入失败回到已保存档位，保持焦点并提示原因，重试成功后应用", async () => {
   fixtures.write.mockRejectedValueOnce(new Error("当前 Vault 只读")).mockImplementation(async (vault, patch) => persist(vault, patch));
   await mount();

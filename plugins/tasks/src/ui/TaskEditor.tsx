@@ -1,9 +1,9 @@
-import { TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
+import { futureReminderTime, TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { DialogPresence, Button, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
+import { DialogPresence, Button, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
 import {
   browserDraftStorage,
   browserSessionLifetime,
@@ -12,6 +12,7 @@ import {
   createRequestId,
   host,
   useCapability,
+  useDiscoveredCapabilities,
   useEngine,
   useQueryClient,
   useWorkbenchTimeZone,
@@ -20,10 +21,11 @@ import {
 } from "@huhu/workbench";
 import { FolderOpen, X } from "lucide-react";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
-import { detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
+import { draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
+import { detailDraftFromTask, detailValues, type DetailDraft, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
 import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
+import { dependencyChoices } from "./TaskDependencyPanel.js";
 import { TaskMarkdownInput } from "./compact.js";
 import { useReferenceIndex } from "./references.js";
 
@@ -120,11 +122,14 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
   );
 }
 
+export type EditorDraft = DetailDraft & { prerequisiteId?: string; reminderAt?: string | null };
+
 /** 新建与编辑共用表单，Agent 执行配置排在通用字段之后。 */
 export function TaskEditor({
   open,
   task,
   initial,
+  candidates,
   folders,
   onClose,
   onClosed,
@@ -138,16 +143,17 @@ export function TaskEditor({
 }: {
   open: boolean;
   task: TaskDto | null;
-  initial?: Partial<TaskDraft>;
+  initial?: Partial<EditorDraft>;
+  candidates?: readonly TaskDto[];
   folders: TaskFolderTree["folders"];
-  onClose(draft?: TaskDraft): void;
+  onClose(draft?: EditorDraft): void;
   onClosed?(): void;
   onOpenPath?(path: string): void;
   showDates?: boolean;
   startCalendar?: DateCalendarControl | undefined;
   dueCalendar?: DateCalendarControl | undefined;
   writable?: boolean;
-  onCreate?(input: ReturnType<typeof draftToWritable>): Promise<TaskDto>;
+  onCreate?(input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] }, reminderAt?: string | null): Promise<TaskDto>;
   onSaved(saved: TaskDto): void;
 }) {
   const engine = useEngine();
@@ -156,8 +162,13 @@ export function TaskEditor({
   const storage = useMemo(() => (task && engine.endpoint?.host?.kind === "browser" ? browserDraftStorage(engine.endpoint, "tasks/" + task.id) : undefined), [engine, task?.id]);
   const [recovery, setRecovery] = useState(() => storage?.read() ?? null);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
-  const [comparison, setComparison] = useState<{ latest: TaskDto; draft: TaskDraft } | null>(null);
-  const [draft, setDraft] = useState<TaskDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
+  const [comparison, setComparison] = useState<{ latest: TaskDto; draft: DetailDraft } | null>(null);
+  const [draft, setDraft] = useState<EditorDraft>(() => (start ? detailDraftFromTask(start) : emptyDraft(initial)));
+  const [planning, setPlanning] = useState(Boolean(initial?.prerequisiteId || initial?.reminderAt));
+  const [reminderUnresolved, setReminderUnresolved] = useState(false);
+  const planId = useId();
+  const canRemind = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.createUser");
+  const prerequisites = useMemo(() => (planning && candidates ? dependencyChoices(candidates, new Set()) : []), [planning, candidates]);
   const agentFields = draft.type === "agent";
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
   const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: agentFields && Boolean(host()) });
@@ -166,6 +177,7 @@ export function TaskEditor({
   const composingTag = useRef(false);
   const composingTitle = useRef(false);
   const titleId = useId();
+  const orderId = useId();
   const folderFieldId = useId();
   const typeId = useId();
   const tagId = useId();
@@ -193,7 +205,7 @@ export function TaskEditor({
   const [checkConflict, setCheckConflict] = useState(false);
   const [startUnresolved, setStartUnresolved] = useState(false);
   const [dispatchUnresolved, setDispatchUnresolved] = useState(false);
-  const unresolved = startUnresolved || (draft.type === "agent" && dispatchUnresolved);
+  const unresolved = reminderUnresolved || startUnresolved || (draft.type === "agent" && dispatchUnresolved);
   const frozen = useRef(false);
   const released = useRef(false);
   const writeAllowed = useRef(writable);
@@ -211,7 +223,7 @@ export function TaskEditor({
       return null;
     }
   }, [zone]);
-  const set = <K extends keyof TaskDraft>(k: K, v: TaskDraft[K]) => {
+  const set = <K extends keyof EditorDraft>(k: K, v: EditorDraft[K]) => {
     setDraft((d) => ({ ...d, [k]: v }));
     if (k === "title" || k === "type") setProblems((previous) => previous.filter((problem) => (k === "title" ? problem !== "title" : problem === "title")));
   };
@@ -227,7 +239,7 @@ export function TaskEditor({
   const models = agentById(draft.provider ?? "")?.options.models ?? [];
   const model = models.find((m) => m.id === draft.model);
   const canFast = model?.fast === true;
-  const readDraft = async (): Promise<TaskDraft> => {
+  const readDraft = async (): Promise<EditorDraft> => {
     const port = bodyPort.current;
     if (!port) return draft;
     await port.flush();
@@ -238,7 +250,7 @@ export function TaskEditor({
     try {
       const current = await readDraft();
       const next = includeTag(current);
-      const original = start ? draftFromTask(start) : initialDraft.current;
+      const original = start ? detailDraftFromTask(start) : initialDraft.current;
       onClose(JSON.stringify(next) === JSON.stringify(original) ? undefined : next);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -273,7 +285,7 @@ export function TaskEditor({
     }));
   }
 
-  function includeTag(current: TaskDraft) {
+  function includeTag(current: EditorDraft) {
     const tag = normalizeTag(tagInput);
     return tag && !current.tags.includes(tag) && current.tags.length < 20 ? { ...current, tags: [...current.tags, tag] } : current;
   }
@@ -290,7 +302,7 @@ export function TaskEditor({
     if (composingTitle.current || composingTag.current || bodyPort.current?.isComposing() || tagInput) return;
     if (Object.keys(detailPatch(start, liveDraft())).length) return;
     setStart(task);
-    setDraft(draftFromTask(task));
+    setDraft(detailDraftFromTask(task));
   });
 
   function finishLeave(allow: boolean) {
@@ -372,7 +384,7 @@ export function TaskEditor({
       }
       const latest = await engine.call<TaskDto>("tasks.read", { id: start.id });
       if (frozen.current) return;
-      const recovered = draftFromTask(TaskDtoSchema.parse({ ...latest, ...patch }));
+      const recovered = detailDraftFromTask(TaskDtoSchema.parse({ ...latest, ...patch }));
       setComparison({ latest, draft: recovered });
       setFailure(latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash ? "任务版本已变化，请对照最新内容后决定是否恢复。" : null);
     } catch (error) {
@@ -399,11 +411,16 @@ export function TaskEditor({
     setFailure(null);
     try {
       if (unresolved) {
+        if (reminderUnresolved) setPlanning(true);
         setFailure("请确认日期字段中的时间。");
         return false;
       }
       const current = includeTag(await readDraft());
       if (frozen.current || !writeAllowed.current) return false;
+      if (current.order !== undefined && (!Number.isSafeInteger(current.order) || current.order < 0)) {
+        setFailure("排序优先级须为非负整数。");
+        return false;
+      }
       const patch = start ? detailPatch(start, current) : undefined;
       if ((current.startAt !== (start?.startAt ?? null) || current.availableAt !== (start?.availableAt ?? null)) && !timeZone.zone) {
         setFailure("请在工作台时区读取成功后再保存时间");
@@ -429,7 +446,18 @@ export function TaskEditor({
         operation.current = null;
       } else {
         if (!onCreate) return false;
-        saved = await onCreate(draftToWritable(current));
+        const { prerequisiteId, reminderAt } = current;
+        if (prerequisiteId && !candidates?.some((row) => row.id === prerequisiteId && !row.readOnly && !row.recoveryProblem)) {
+          setPlanning(true);
+          setFailure("前置任务已不可用，请重新选择或清除。");
+          return false;
+        }
+        if (reminderAt && (!timeZone.zone || !canRemind || !futureReminderTime(reminderAt))) {
+          setPlanning(true);
+          setFailure(!canRemind || !timeZone.zone ? "当前无法创建提醒，请清除提醒或恢复权限和时区后再保存。" : "请选择未来的提醒时间。");
+          return false;
+        }
+        saved = await onCreate({ ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) }, reminderAt);
       }
       if (frozen.current) return false;
       storage?.remove();
@@ -453,7 +481,7 @@ export function TaskEditor({
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
-  const fieldNames = { title: t.editor.name, body: t.editor.body, folderId: t.editor.folder, type: t.editor.type, tags: t.editor.tags, due: t.editor.due, availableAt: "最早派遣时间", startAt: "最早可做时间", execution: "Agent 执行目标" };
+  const fieldNames = { order: "排序优先级", title: t.editor.name, body: t.editor.body, folderId: t.editor.folder, type: t.editor.type, tags: t.editor.tags, due: t.editor.due, availableAt: "最早派遣时间", startAt: "最早可做时间", execution: "Agent 执行目标" };
   const newSession = !draft.target || draft.target.mode === "new";
   const titleField = (
     <Field label={t.editor.name} htmlFor={titleId} error={err("title")}>
@@ -584,7 +612,63 @@ export function TaskEditor({
       {folderField}
       {tagsField}
       {showDates && dates}
+      {start && showDates ? (
+        <Field label={fieldNames.order} htmlFor={orderId}>
+          <input
+            id={orderId}
+            type="number"
+            min={0}
+            max={Number.MAX_SAFE_INTEGER}
+            step={1}
+            inputMode="numeric"
+            data-testid="task-order"
+            aria-describedby={`${orderId}-hint`}
+            placeholder={String(start.order)}
+            value={draft.order ?? ""}
+            onChange={({ currentTarget }) => {
+              const order = currentTarget.valueAsNumber;
+              setDraft(({ order: _previous, ...rest }) => (Number.isNaN(order) ? rest : { ...rest, order }));
+            }}
+          />
+          <p className="tasks-hint" id={`${orderId}-hint`}>
+            同一分类、有效截止日期相同时，数值越小越靠前。留空保留原顺序。
+          </p>
+        </Field>
+      ) : null}
       {typeField}
+      {!start && candidates ? (
+        <>
+          <Button variant="ghost" aria-expanded={planning} aria-controls={planId} disabled={reminderUnresolved} onClick={() => setPlanning(!planning)} data-testid="task-planning">
+            前置任务与提醒{draft.prerequisiteId ? " · 已选前置" : ""}{draft.reminderAt ? " · 已设时间" : ""}
+          </Button>
+          <section id={planId} hidden={!planning}>
+            {planning ? (
+              <div className="tasks-create-plan">
+                <div className="tasks-dependency-picker">
+                  <span className="hu-field-label">前置任务</span>
+                  <Combobox label="前置任务" placeholder="按分类或标题搜索" options={prerequisites} value={draft.prerequisiteId ?? ""} onChange={(id) => set("prerequisiteId", id)} />
+                  {draft.prerequisiteId ? <Button variant="ghost" onClick={() => set("prerequisiteId", "")}>清除前置</Button> : null}
+                </div>
+                <DateTimeField
+                  label="提醒时间"
+                  showLabel
+                  name="reminderAt"
+                  data-testid="task-create-reminder"
+                  field={{ kind: "instant", value: draft.reminderAt ?? null }}
+                  timeZone={scheduleZone}
+                  disabled={!timeZone.zone || !scheduleZone || !canRemind}
+                  onUnresolvedChange={setReminderUnresolved}
+                  onChange={(next) => {
+                    if (next.kind === "instant") set("reminderAt", next.value);
+                  }}
+                />
+                {draft.reminderAt && (!timeZone.zone || !canRemind) ? <Button variant="ghost" onClick={() => set("reminderAt", null)}>清除提醒</Button> : null}
+                <p className="tasks-hint">{canRemind ? "任务创建后单独保存提醒，可在任务详情管理。" : "当前会话无法创建提醒。"}</p>
+              </div>
+            ) : null}
+          </section>
+        </>
+      ) : null}
       {agentFields && missingCli && !executionInvalid ? (
         <Button variant="ghost" aria-expanded={executionVisible} aria-controls={executionId} onClick={() => setShowExecution(!executionVisible)}>
           {executionVisible ? "收起 Agent 执行目标" : "展开 Agent 执行目标"} · {t.editor.cliEmpty}
@@ -731,7 +815,7 @@ export function TaskEditor({
                     return (
                       <div key={key}>
                         <strong>{fieldNames[key]}</strong>
-                        <p>最新值 {JSON.stringify(draftToWritable(draftFromTask(comparison.latest))[key])}</p>
+                        <p>最新值 {JSON.stringify(detailValues(comparison.latest)[key])}</p>
                         <p>我的改动 {JSON.stringify(mine)}</p>
                       </div>
                     );
@@ -772,7 +856,7 @@ export function TaskEditor({
               <h3>核对最新版本</h3>
               {Object.entries(detailPatch(start, liveDraft())).map(([name, mine]) => {
                 const key = name as keyof typeof fieldNames;
-                const latest = draftToWritable(draftFromTask(conflict))[key];
+                const latest = detailValues(conflict)[key];
                 return (
                   <div key={key}>
                     <strong>{fieldNames[key]}</strong>
@@ -783,7 +867,7 @@ export function TaskEditor({
               })}
               <Button
                 onClick={() => {
-                  setDraft(draftFromTask({ ...conflict, ...detailPatch(start, liveDraft()) }));
+                  setDraft(detailDraftFromTask({ ...conflict, ...detailPatch(start, liveDraft()) }));
                   setTagInput("");
                   setStart(conflict);
                   setConflict(null);

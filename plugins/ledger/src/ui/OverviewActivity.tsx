@@ -11,7 +11,7 @@ import { useRecordDrill } from "./Reports.js";
 
 export type CycleTarget = "fixed" | "loan";
 
-export function OverviewReportCharts({ book, today, openReports }: { book: Book; today: string; openReports(): void }) {
+export function OverviewReportCharts({ book, today, label, openReports }: { book: Book; today: string; label: string; openReports(): void }) {
   const { showDrill, drillDialog } = useRecordDrill(book);
   const month = today.slice(0, 7);
   const from = shiftMonth(month, -5) + "-01";
@@ -22,8 +22,8 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
   if (!series.length)
     return (
       <>
-        <Card title="本月支出分类">
-          <p className="ledger-card-empty">本月暂无支出分类。</p>
+        <Card title={label + "支出分类"}>
+          <p className="ledger-card-empty">{label}暂无支出分类。</p>
         </Card>
         <Card title="近六个月收支趋势" actions={<Button onClick={openReports}>查看报表</Button>}>
           <p className="ledger-card-empty">近六个月暂无流水。</p>
@@ -41,7 +41,7 @@ export function OverviewReportCharts({ book, today, openReports }: { book: Book;
             <DistributionChart
               id="overview-spending"
               compact
-              title={`本月支出分类 · ${currency}`}
+              title={label + "支出分类 · " + currency}
               currency={currency}
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}
               open={(category) => open(category.label, { from: month + "-01", to: today, types: ["expense"], ...categoryFilter(category.id) })}

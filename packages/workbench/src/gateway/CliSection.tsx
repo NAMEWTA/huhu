@@ -20,12 +20,15 @@ export function CliSection() {
   const clipboard = useTextCopy(h?.copyText);
   const [st, setSt] = useState<Status | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const load = useCallback(async () => {
+    if (!h?.cliStatus) return;
+    setLoadError(undefined);
     try {
-      setSt((await h?.cliStatus()) as Status);
+      setSt((await h.cliStatus()) as Status);
     } catch (e) {
-      setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setLoadError(e instanceof Error ? e.message : String(e));
     }
   }, [h]);
   useEffect(() => {
@@ -51,7 +54,7 @@ export function CliSection() {
           </span>
           <div className="hu-flex-fill">
             <h2>{c.title}</h2>
-            <p>结构化 JSON · 稳定退出码 · 脚本与 MCP 共享同一套能力</p>
+            <p>按命令选定的资料库检查工具授权。CLI 调用不依赖 MCP 服务开关。</p>
           </div>
           {st && st.supported ? (
             confirm ? null : st.installed ? (
@@ -67,8 +70,13 @@ export function CliSection() {
         </div>
         {!h?.cliStatus ? (
           <p className="hu-hint-text">{c.hostOnly}</p>
+        ) : loadError !== undefined ? (
+          <div role="alert" className="hu-field-error">
+            无法读取本机命令行状态。{loadError}
+            <Button onClick={() => void load()}>重试读取</Button>
+          </div>
         ) : !st ? (
-          <p>…</p>
+          <p role="status">正在读取本机命令行状态…</p>
         ) : (
           <>
             <p data-testid="cli-state">

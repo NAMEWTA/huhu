@@ -51,6 +51,7 @@ type ActionProps = ControlProps &
     | "tabIndex"
     | "disabled"
     | "onClick"
+    | "onDoubleClick"
     | "onFocus"
     | "onBlur"
     | "onKeyDown"

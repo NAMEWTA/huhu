@@ -5,7 +5,6 @@ import {
   ControlsProvider,
   CrossfadeSwitch,
   EmptyState,
-  Hint,
   IconButton,
   MotionProvider,
   Segmented,
@@ -17,15 +16,18 @@ import {
   useNarrowNavigation,
   useWorkbenchFeedback,
   type CrossfadePane,
+  type MenuAction,
 } from "@huhu/ui";
-import { AlertCircle, ChevronRight, Compass, Folder, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
-import { Component, Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode, type RefObject } from "react";
+import { AlertCircle, ChevronDown, Compass, Folder, House, Keyboard, LogOut, Maximize2, Minimize2, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Search, SquarePen } from "lucide-react";
+import { Component, Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode, type Ref, type RefObject } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, type ModuleContribution } from "../contributions.js";
 import { host, type VaultHostState } from "../settings/host.js";
 import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";
+import { ModuleButton, ModuleRail } from "./ModuleRail.js";
+import { useQuickActions } from "./QuickCapture.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
@@ -125,6 +127,7 @@ type NavSection = NonNullable<ModuleContribution["sections"]>[number];
 type ShellNavigation = ({ kind: "workbench" } | { kind: "section"; moduleId: string }) & { narrow: boolean; open: boolean };
 
 function SectionNavigation({
+  navRef,
   label,
   moduleId,
   sections,
@@ -132,6 +135,7 @@ function SectionNavigation({
   currentRef,
   onSelect,
 }: {
+  navRef?: Ref<HTMLElement>;
   label: string;
   moduleId: string;
   sections: readonly NavSection[];
@@ -140,7 +144,7 @@ function SectionNavigation({
   onSelect(id: string): void;
 }) {
   return (
-    <nav className="shell-section-nav" aria-label={label}>
+    <nav ref={navRef} className="shell-section-nav" aria-label={label}>
       {sections.map((section, i) => (
         <Fragment key={section.id}>
           {section.group && section.group !== sections[i - 1]?.group ? <div className="shell-section-nav-group">{section.group}</div> : null}
@@ -167,7 +171,7 @@ function SectionNavigation({
 
 const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stopped: "引擎已停止", crashed: "引擎已停止" } as const;
 
-/** 应用外壳（原型 App）：窗口栏 → 左侧图标栏 + 主区（标签条 → 面包屑栏 → 模块页面）。模块各自带自己的导航栏。 */
+/** 功能栏贯穿整个工作台。页签、当前位置和工具在同一网格内重排，始终保留一个模块树。 */
 export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, onVaultChange, statusSlot, statusBar, search, onOpenTour }: AppShellProps) {
   const requestLogout = useContext(BrowserLogoutContext);
   const feedback = useWorkbenchFeedback();
@@ -187,6 +191,21 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const [switchOpen, setSwitchOpen] = useState(false);
   const switchChecking = useRef<AbortController | null>(null);
   const narrow = useNarrowNavigation();
+  const [tabsExpanded, setTabsExpanded] = useState(false);
+  const capture = useQuickActions().find((action) => action.id === "inbox.capture");
+  const restoreCaptureFocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      const doc = button.ownerDocument;
+      if (doc.activeElement !== button) return;
+      queueMicrotask(() => {
+        if (doc.activeElement === doc.body) doc.querySelector<HTMLElement>('[data-testid="capture-trigger"]')?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  const captureButton = capture && engineState === "ready" ? (
+    <IconButton ref={restoreCaptureFocus} icon={SquarePen} label="快速捕获" aria-haspopup="dialog" data-testid="capture-trigger" onClick={(event) => capture.open(event.currentTarget)} />
+  ) : null;
   const [nav, setNav] = useState<ShellNavigation | null>(null);
   const navOpen = nav?.kind === "workbench" && nav.narrow === narrow && nav.open;
   const closeNavigation = () => setNav((current) => (current?.open ? { ...current, open: false } : current));
@@ -194,7 +213,12 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const currentNavItemRef = useRef<HTMLButtonElement>(null);
   const sectionNavButtonRef = useRef<HTMLButtonElement>(null);
   const currentSectionRef = useRef<HTMLButtonElement>(null);
-  const afterNavClosed = useRef<(() => void) | null>(null);
+  const afterNavClosed = useRef<((isNarrow: boolean) => void) | null>(null);
+  const finishWorkbenchNavigation = useCallback(() => {
+    const next = afterNavClosed.current;
+    afterNavClosed.current = null;
+    next?.(narrow);
+  }, [narrow]);
   useRegionCycle();
   const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
   useLayoutEffect(
@@ -308,19 +332,32 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const sectionNavLabel = `${active?.title ?? "模块"}导航`;
   useLayoutEffect(() => {
     if (!nav || (nav.narrow === narrow && (nav.kind === "workbench" || (shellNav && nav.moduleId === active?.id)))) return;
-    afterNavClosed.current = null;
     setNav(null);
     const trigger = nav.kind === "section" ? sectionNavButtonRef.current : navButtonRef.current;
-    trigger?.focus({ preventScroll: true });
-  }, [active?.id, narrow, nav, shellNav]);
+    (trigger ?? navButtonRef.current)?.focus({ preventScroll: true });
+    // Resizing unmounts the keyed drawer before its exit animation can call onClosed.
+    if (nav.kind === "workbench" && !nav.open) finishWorkbenchNavigation();
+  }, [active?.id, narrow, nav, shellNav, finishWorkbenchNavigation]);
+  useLayoutEffect(() => {
+    if ((!navOpen && !sectionNavOpen) || typeof ResizeObserver === "undefined") return;
+    const item = navOpen ? currentNavItemRef.current : currentSectionRef.current;
+    const body = item?.closest(".hu-slide-drawer-body");
+    if (!body) return;
+    const observer = new ResizeObserver(() => {
+      const focused = body.ownerDocument.activeElement;
+      if (focused && body.contains(focused)) focused.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [navOpen, sectionNavOpen]);
   const sidebarId = useId();
   const [sidebarPreview, setSidebarPreview] = useState<number | null>(null);
   const sidebarWidth = sidebarPreview ?? s.sidebarWidth;
-  const sidebarSeparator = useCallback((element: HTMLDivElement | null) => {
+  const restoreSectionFocus = useCallback((element: HTMLElement | null) => {
     if (!element) return;
     return () => {
       const doc = element.ownerDocument;
-      if (doc.activeElement !== element) return;
+      if (!element.contains(doc.activeElement)) return;
       queueMicrotask(() => {
         if (!element.isConnected && doc.activeElement === doc.body) sectionNavButtonRef.current?.focus({ preventScroll: true });
       });
@@ -330,30 +367,14 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     setSidebarPreview(null);
   }, [active?.id, narrow, s.focusMode, s.sidebarCollapsed, shellNav]);
 
-  const railItem = (m: (typeof modules)[number]) => {
-    const badge = m.badge?.() ?? null;
-    const on = m.id === s.activeModule;
-    return (
-      <Hint key={m.id} label={m.title} side="right">
-        <ContentButton
-          variant="navigation"
-          data-shell-rail-item=""
-          data-press
-          aria-label={m.title}
-          data-module-id={m.id}
-          aria-current={on ? "page" : undefined}
-          onClick={(event) => {
-            // Pointer and keyboard activation both expand from the icon's measured centre, relative to the workspace later.
-            const box = event.currentTarget.getBoundingClientRect();
-            void s.openModule(m.id, { origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
-          }}
-        >
-          {m.icon}
-          {badge ? <span className="shell-rail-dot" aria-label={`${badge} 项待处理`} /> : null}
-        </ContentButton>
-      </Hint>
-    );
-  };
+  const menuItems: MenuAction[] = [
+    ...(home ? [{ id: "home", icon: House, label: "返回工作台", run: () => navigate(home.id) }] : []),
+    ...(engineState === "ready" ? [{ id: "palette", label: "搜索与命令", icon: Search, run: () => s.setPaletteOpen(true) }] : []),
+    { id: "focus", label: s.focusMode ? "退出专注模式" : "专注模式", icon: s.focusMode ? Minimize2 : Maximize2, run: () => s.setFocusMode(!s.focusMode) },
+    ...(onOpenTour ? [{ id: "tour", icon: Compass, label: "工作台导览", run: onOpenTour }] : []),
+  ];
+  const railVisible = !s.focusMode && !narrow;
+  const compactHeader = railVisible && s.tabLayout === "single" && engineState === "ready" && moduleTabs.some(({ id }) => id === s.activeModule);
 
   const findOpenModule = (id: string) => (s.openTabs.includes(id) ? modules.find((module) => module.id === id) : undefined);
   const homePane = useVisitedModulePane(findOpenModule("home"), s.sections.home, ui, navigate);
@@ -429,29 +450,33 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       <ControlsProvider>
         <ModuleIconsContext.Provider value={moduleIcons}>
           <SettingsPagesContext.Provider value={settingsPages}>
-            <div className={`hu-app${s.focusMode ? " hu-focus-mode" : ""}`}>
+            <div className={`hu-app${s.focusMode ? " hu-focus-mode" : ""}`} data-rail={railVisible || undefined}>
+              {railVisible && <ModuleRail main={main} system={system} active={s.activeModule} openModule={s.openModule} menuItems={menuItems} navigation={navButtonRef} />}
               <WindowTitleBar
+                menuItems={menuItems}
                 onHome={() => home && s.openModule(home.id)}
                 navigation={
-                  <IconButton
-                    ref={navButtonRef}
-                    icon={LayoutGrid}
-                    label="工作台导航"
-                    aria-haspopup="dialog"
-                    aria-expanded={navOpen}
-                    data-testid="workbench-nav-button"
-                    onClick={() => {
-                      s.setPaletteOpen(false);
-                      afterNavClosed.current = null;
-                      setNav({ kind: "workbench", narrow, open: true });
-                    }}
-                  />
+                  <span className="shell-navigation-trigger" data-region={railVisible ? undefined : "navigation"}>
+                    <IconButton
+                      ref={navButtonRef}
+                      icon={PanelLeft}
+                      label="工作台导航"
+                      aria-haspopup="dialog"
+                      aria-expanded={navOpen}
+                      data-testid="workbench-nav-button"
+                      onClick={() => {
+                        s.setPaletteOpen(false);
+                        afterNavClosed.current = null;
+                        setNav({ kind: "workbench", narrow, open: true });
+                      }}
+                    />
+                  </span>
                 }
                 center={
                   onVaultChange ? (
                     <VaultMenu vaultName={vaultName} onSwitch={requestVaultSwitch} />
                   ) : (
-                    <div className="shell-vault-title" data-testid="vault-name">
+                    <div className="shell-vault-title" data-testid="vault-name" title={vaultName}>
                       <Folder size={13} aria-hidden />
                       <span>{vaultName}</span>
                     </div>
@@ -460,6 +485,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 actions={
                   <>
                     {requestLogout && <IconButton icon={LogOut} label="退出登录" onClick={requestLogout} />}
+                    {!narrow && captureButton}
                     {search}
                   </>
                 }
@@ -476,47 +502,49 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 onClose={closeNavigation}
                 onClosed={() => {
                   setNav((current) => (current?.kind === "workbench" && !current.open ? null : current));
-                  const next = afterNavClosed.current;
-                  afterNavClosed.current = null;
-                  next?.();
+                  finishWorkbenchNavigation();
                 }}
               >
                 <nav className="shell-drawer-nav" aria-label="工作台导航">
-                  {[...main, ...system].map((m) => {
-                    const on = m.id === s.activeModule;
-                    return (
-                      <ContentButton
-                        key={m.id}
-                        ref={on ? currentNavItemRef : undefined}
-                        variant="navigation"
-                        data-press
-                        data-testid={`drawer-module-${m.id}`}
-                        aria-current={on ? "page" : undefined}
-                        onClick={() => {
-                          // Leave guards can open their own dialogs, so run them after releasing the modal.
-                          afterNavClosed.current = () =>
-                            void ui.getState().openModule(m.id, {
-                              onOpen: () => {
-                                if (!narrow) focusOpenedModule(ui, m.id);
-                              },
-                            });
-                          closeNavigation();
-                        }}
-                      >
-                        <span className="shell-nav-icon" aria-hidden>
-                          {m.icon}
-                        </span>
-                        <span className="shell-nav-label">{m.title}</span>
-                      </ContentButton>
-                    );
-                  })}
+                  {[...main, ...system].map((module) => (
+                    <ModuleButton
+                      key={module.id}
+                      drawer
+                      module={module}
+                      current={module.id === s.activeModule}
+                      currentRef={currentNavItemRef}
+                      onSelect={() => {
+                        // Leave guards may open a dialog. Release the navigation modal first.
+                        afterNavClosed.current = (isNarrow) =>
+                          void ui.getState().openModule(module.id, {
+                            isCurrent: () => registry.getSnapshot().modules.some(({ id }) => id === module.id),
+                            onOpen: () => {
+                              if (!isNarrow) focusOpenedModule(ui, module.id);
+                            },
+                          });
+                        closeNavigation();
+                      }}
+                    />
+                  ))}
+                  {narrow && engineState === "ready" && settingsPages.some(({ id }) => id === "shortcuts") && (
+                    <ContentButton
+                      variant="navigation"
+                      onClick={() => {
+                        afterNavClosed.current = () => navigate("settings", "shortcuts");
+                        closeNavigation();
+                      }}
+                    >
+                      <span className="shell-nav-icon" aria-hidden><Keyboard /></span>
+                      <span className="shell-nav-label">快捷键</span>
+                    </ContentButton>
+                  )}
                   {onOpenTour ? (
                     <ContentButton
                       variant="navigation"
                       data-press
                       data-testid="drawer-tour"
                       onClick={() => {
-                        afterNavClosed.current = onOpenTour;
+                        afterNavClosed.current = () => onOpenTour();
                         closeNavigation();
                       }}
                     >
@@ -565,13 +593,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 />
               ) : null}
               <div className="workbench">
-                {!s.focusMode && !narrow ? (
-                  <nav className="rail" aria-label="功能图标栏" data-region="rail">
-                    <div className="hu-rail-scroll">{main.map(railItem)}</div>
-                    <div className="hu-rail-bottom">{system.map(railItem)}</div>
-                  </nav>
-                ) : null}
-                <div className="shell-module-area">
+                <div className="shell-module-area" data-inline-status={compactHeader || undefined} data-tabs-expanded={tabsExpanded || undefined}>
                   <TabStrip
                     idBase={moduleTabId}
                     appearance="workspace"
@@ -590,30 +612,48 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     actions={
                       <>
                         <IconButton icon={Plus} label="打开功能标签" onClick={openPaletteFromButton} />
-                        {shellNav ? (
-                          <IconButton
-                            ref={sectionNavButtonRef}
-                            icon={narrow || s.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
-                            label={narrow ? `打开${sectionNavLabel}` : s.sidebarCollapsed ? "展开导航" : "收起导航"}
-                            aria-haspopup={narrow && shellNav ? "dialog" : undefined}
-                            aria-expanded={narrow && shellNav ? sectionNavOpen : undefined}
-                            data-testid="section-nav-button"
-                            onClick={() => {
-                              if (!narrow || !active) {
-                                s.toggleSidebar();
-                                return;
-                              }
-                              s.setPaletteOpen(false);
-                              setNav({ kind: "section", narrow, moduleId: active.id, open: true });
-                            }}
-                          />
-                        ) : (
-                          <span className="shell-section-nav-space" aria-hidden="true" />
-                        )}
                         <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
                       </>
                     }
                   />
+                  <div className="hu-breadcrumb-bar">
+                    {shellNav && (
+                      <IconButton
+                        ref={sectionNavButtonRef}
+                        icon={narrow || s.sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
+                        label={narrow ? `打开${sectionNavLabel}` : s.sidebarCollapsed ? "展开导航" : "收起导航"}
+                        aria-haspopup={narrow && shellNav ? "dialog" : undefined}
+                        aria-expanded={narrow && shellNav ? sectionNavOpen : undefined}
+                        data-testid="section-nav-button"
+                        onClick={() => {
+                          if (!narrow || !active) {
+                            s.toggleSidebar();
+                            return;
+                          }
+                          s.setPaletteOpen(false);
+                          setNav({ kind: "section", narrow, moduleId: active.id, open: true });
+                        }}
+                      />
+                    )}
+                    <span className="hu-breadcrumb" title={active?.title}>{active?.title ?? "没有打开的功能"}</span>
+                    <ContentButton
+                      data-phone-tabs=""
+                      aria-expanded={tabsExpanded}
+                      aria-label={tabsExpanded ? "收起功能标签" : "展开功能标签"}
+                      aria-description={active?.title}
+                      onClick={() => setTabsExpanded(!tabsExpanded)}
+                    >
+                      <span title={active?.title}>{active?.title ?? "标签"}</span>
+                      <ChevronDown size={14} aria-hidden />
+                    </ContentButton>
+                    <span className={engineState === "ready" ? "shell-visually-hidden" : "shell-quiet-button"} data-testid="engine-state" role="status">
+                      {engineState !== "ready" ? <AlertCircle size={13} aria-hidden /> : null}
+                      <span>{ENGINE_TEXT[engineState]}</span>
+                    </span>
+                    {narrow && captureButton}
+                    {engineState === "ready" ? statusSlot : null}
+                    <div data-quick-dock="" />
+                  </div>
                   <div className="shell-module-row">
                     {!narrow && shellNav && active ? (
                       <>
@@ -638,7 +678,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                                         <div className="hu-nav-heading">
                                           <strong>{active.title}</strong>
                                         </div>
-                                        <SectionNavigation label={sectionNavLabel} moduleId={active.id} sections={sections} current={section} onSelect={setSection} />
+                                        <SectionNavigation navRef={restoreSectionFocus} label={sectionNavLabel} moduleId={active.id} sections={sections} current={section} onSelect={setSection} />
                                       </aside>
                                     ),
                                   },
@@ -647,7 +687,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         />
                         {!s.focusMode && !s.sidebarCollapsed ? (
                           <AdjustableSeparator
-                            ref={sidebarSeparator}
+                            ref={restoreSectionFocus}
                             key={active.id}
                             variant="divider"
                             label="调整导航栏宽度"
@@ -665,21 +705,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       </>
                     ) : null}
                     <main className="hu-main-shell" data-region="content">
-                      <div className="hu-breadcrumb-bar">
-                        <div className="hu-breadcrumb">
-                          <Folder size={13} aria-hidden />
-                          <span>{vaultName}</span>
-                          <ChevronRight size={12} aria-hidden />
-                          <span className="current">{active?.title ?? "—"}</span>
-                        </div>
-                        <div className="row">
-                          <span className={engineState === "ready" ? "shell-visually-hidden" : "shell-quiet-button"} data-testid="engine-state" role="status">
-                            {engineState !== "ready" ? <AlertCircle size={13} aria-hidden /> : null}
-                            <span>{ENGINE_TEXT[engineState]}</span>
-                          </span>
-                          {engineState === "ready" ? statusSlot : null}
-                        </div>
-                      </div>
                       {engineState !== "ready" ? (
                         <Banner tone={engineState === "starting" ? "blue" : "danger"} action={engineState === "crashed" || engineState === "stopped" ? <Button onClick={onRestartEngine}>重启引擎</Button> : null}>
                           {engineState === "starting" ? "工作台引擎正在启动…" : "工作台引擎未连接"}
@@ -704,7 +729,13 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   </div>
                 </div>
               </div>
-              <footer className="shell-status-bar">{engineState === "ready" ? statusBar : null}</footer>
+              <footer className="shell-status-bar">
+                <span className="shell-connection" data-ready={engineState === "ready" || undefined}>
+                  <span className="shell-status-dot" />
+                  {ENGINE_TEXT[engineState]}
+                </span>
+                {engineState === "ready" ? statusBar : null}
+              </footer>
             </div>
           </SettingsPagesContext.Provider>
         </ModuleIconsContext.Provider>

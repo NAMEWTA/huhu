@@ -29,6 +29,7 @@ select {
 }
 button {
   cursor: pointer;
+  touch-action: manipulation;
   border: 0;
   background: none;
 }
@@ -39,28 +40,30 @@ button:disabled {
 input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])),
 textarea,
 select {
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--panel);
-  padding: 0 10px;
+  padding: 4px 9px;
   width: 100%;
   min-width: 0;
-  min-height: var(--control-h);
+  min-height: var(--field-h);
 }
 input:is([type="radio"], [type="checkbox"]) {
   accent-color: var(--accent-strong);
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   min-height: 0;
   padding: 0;
   flex: none;
 }
 input[type="range"] {
-  accent-color: var(--accent-strong);
+  accent-color: var(--accent);
   padding: 0;
+  min-block-size: var(--control-min);
+  inline-size: min(160px, 100%);
 }
 textarea {
-  padding: 8px 10px;
+  min-height: 88px;
   resize: vertical;
   line-height: 1.65;
 }
@@ -93,12 +96,12 @@ h1:where(:not([class~="ok-root"] *)) {
   line-height: 1.4;
 }
 h2:where(:not([class~="ok-root"] *)) {
-  font-size: 16px;
-  letter-spacing: -0.2px;
+  font-size: var(--fs-section);
+  line-height: 1.45;
   font-weight: 600;
 }
 h3:where(:not([class~="ok-root"] *)) {
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 p {
@@ -132,7 +135,7 @@ pre {
 }
 ::selection {
   color: var(--text);
-  background: color-mix(in srgb, var(--focus) 22%, transparent);
+  background: var(--selection);
 }
 .hu-app {
   display: flex;
@@ -144,24 +147,17 @@ pre {
   line-height: 15px;
   padding: 0 5px;
 }
-.hu-breadcrumb-bar .hu-icon-btn {
-  height: 26px;
-  width: 26px;
-  min-height: 26px;
-}
-.hu-breadcrumb-bar .hu-icon-btn svg {
-  width: 14px;
-}
 .hu-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   white-space: nowrap;
-  padding: 2px 7px;
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 450;
-  line-height: 16px;
+  padding: 2px 6px;
+  border-radius: var(--radius-badge);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
   background: var(--muted-bg);
   color: var(--muted);
 }
@@ -207,10 +203,10 @@ pre {
 .hu-search-box {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
-  min-height: var(--control-h);
-  padding-inline: 10px;
+  min-height: var(--field-h);
+  padding-inline: 9px;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--panel);
@@ -220,8 +216,9 @@ pre {
   flex: none;
 }
 .hu-search-box > input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])) {
-  min-height: calc(var(--control-h) - 2px);
-  padding: 0 4px;
+  min-height: max(var(--field-h) - 2px, var(--touch-min, 0px));
+  margin-block: -1px;
+  padding: 3px 0;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -234,41 +231,14 @@ pre {
   outline-offset: -1px;
 }
 .hu-search-box button {
-  padding: 0;
   display: grid;
   place-items: center;
+  padding: 0;
+  flex: none;
+  min-inline-size: var(--control-min);
+  min-block-size: var(--control-min);
+  margin-block: -1px;
   color: var(--muted);
-}
-.hu-segmented-alt {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--muted-bg);
-  max-width: 100%;
-  flex-shrink: 0;
-}
-.hu-segmented-alt > button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 24px;
-  border-radius: 4px;
-  font-size: 12px;
-  white-space: nowrap;
-  color: var(--muted);
-  padding: 3px 8px;
-}
-.hu-segmented-alt > button.active {
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow-ink) 4%, transparent);
-}
-.hu-segmented-alt > button:not(.active):hover {
-  color: var(--text);
 }
 .hu-module-layout {
   display: flex;
@@ -297,15 +267,6 @@ pre {
 }
 .hu-focus-card .hu-badge {
   font-size: 12px;
-}
-.hu-timer-buttons .hu-btn {
-  font-size: 12px;
-  min-height: 32px;
-  min-width: 128px;
-}
-.hu-timer-buttons .hu-icon-btn {
-  border: 1px solid var(--line);
-  height: 32px;
 }
 .markdown {
   font-size: var(--fs-editor);
@@ -418,12 +379,6 @@ pre {
     font-size: 12px;
   }
 }
-@media (max-width: 1280px) {
-  .hu-home-content .hu-page-head .hu-page-actions .hu-btn {
-    font-size: 12px;
-    padding: 6px 9px;
-  }
-}
 @media (max-width: 900px) {
   .hu-page-head {
     padding: 20px 18px;
@@ -463,11 +418,6 @@ pre {
 @media (max-width: 700px) {
   .hu-page-head {
     padding: 18px 16px;
-  }
-}
-@media (max-width: 700px) {
-  .hu-page-actions .hu-btn {
-    font-size: 12px;
   }
 }
 @media (max-width: 520px) {
@@ -517,47 +467,6 @@ pre {
 }
 .hu-setting-row:last-child {
   border-bottom: 0;
-}
-@media (max-width: 520px) {
-  .hu-plugin-detail-actions > .hu-btn {
-    font-size: 12px;
-    padding: 5px 7px;
-  }
-}
-.hu-module-local-tabs {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 24px;
-  height: 40px;
-  min-height: 40px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-}
-.hu-module-local-tabs > button {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 0 1px;
-  position: relative;
-  white-space: nowrap;
-}
-.hu-module-local-tabs > button.active {
-  color: var(--text);
-  font-weight: 600;
-}
-.hu-module-local-tabs > button.active:after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent-strong);
-  border-radius: 2px;
 }
 .hu-module-nav-hidden > .hu-module-layout > .hu-resource-pane {
   display: none;
@@ -609,13 +518,6 @@ pre {
   }
 }
 @media (max-width: 780px) {
-  .hu-module-local-tabs {
-    gap: 15px;
-    padding: 0 16px;
-    overflow: auto;
-  }
-}
-@media (max-width: 780px) {
   .hu-page-head {
     flex-wrap: wrap;
     gap: 14px;
@@ -640,21 +542,6 @@ pre {
 .hu-module-plugins:not(.hu-module-section-installed) .hu-resource-pane,
 .hu-module-versioning.hu-module-section-sync .hu-resource-pane {
   display: none;
-}
-.hu-app .hu-btn {
-  font-size: var(--fs-list);
-  border-radius: var(--radius-control);
-}
-.hu-app .hu-field-label {
-  font-size: var(--fs-list);
-}
-.hu-app .hu-segmented-alt button {
-  font-size: var(--fs-list);
-}
-.hu-app .hu-nav-heading .hu-icon-btn {
-  min-height: 26px;
-  height: 26px;
-  width: 26px;
 }
 .hu-app code,
 .hu-app .mono {
@@ -707,45 +594,12 @@ pre {
 .hu-tooltip[data-state="closed"]:not([data-dismiss="instant"]) {
   animation: huhu-hint-out var(--motion-soft-exit) var(--ease-exit);
 }
-.hu-segmented {
-  position: relative;
-  isolation: isolate;
-}
-.hu-segmented-indicator {
-  transition: none;
-  position: absolute;
-  z-index: 0;
-  pointer-events: none;
-  top: 3px;
-  bottom: 3px;
-  left: 0;
-  border-radius: 5px;
-  background: var(--panel);
-  box-shadow:
-    0 1px 3px color-mix(in srgb, var(--shadow-ink) 6%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
-  transform-origin: left center;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :where(:root:not([data-motion="reduced"])) .hu-segmented[data-indicator-ready] > .hu-segmented-indicator {
-    transition: transform var(--motion-peer) var(--ease-spring-snappy);
-  }
-}
-.hu-segmented > button {
-  z-index: 1;
-  position: relative;
-  transition: color var(--motion-fast) var(--ease-out);
-}
-.hu-segmented[data-measured="true"] > button.active {
-  background: transparent;
-  box-shadow: none;
-}
 :where(button, input, textarea, select, .hu-card) {
   transition:
-    background-color var(--motion-fast) var(--ease-out),
-    border-color var(--motion-fast) var(--ease-out),
-    color var(--motion-fast) var(--ease-out),
-    box-shadow var(--motion-fast) var(--ease-out);
+    background-color var(--motion-opacity-fast) var(--ease-out),
+    border-color var(--motion-opacity-fast) var(--ease-out),
+    color var(--motion-opacity-fast) var(--ease-out),
+    box-shadow var(--motion-opacity-fast) var(--ease-out);
 }
 :is(button, a, input, textarea, select, [tabindex]):focus-visible {
   outline: var(--focus-width) solid var(--focus);
@@ -753,7 +607,7 @@ pre {
 }
 :is(input, select, textarea):where(:not([class~="ok-root"] *)) {
   font-size: var(--fs-list);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))[aria-invalid="true"],
 textarea[aria-invalid="true"],
@@ -765,60 +619,14 @@ textarea[aria-invalid="true"]:focus-visible,
 select[aria-invalid="true"]:focus-visible {
   outline-color: var(--danger);
 }
-.hu-badge {
-  min-height: 20px;
-  padding: 1px 6px;
-  border-radius: 5px;
-  font-size: var(--fs-meta);
-  font-weight: 500;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.hu-segmented-alt {
-  gap: 2px;
-  padding: 3px;
-  border-radius: 8px;
-  border-color: transparent;
-  background: var(--muted-bg);
-}
-.hu-segmented-alt button {
-  min-height: 26px;
-  padding: 4px 10px;
-  border-radius: 5px;
-  font-size: var(--fs-meta);
-  font-weight: 500;
-  line-height: 18px;
-}
-.hu-segmented-alt button.active {
-  background: var(--panel);
-  box-shadow:
-    0 1px 3px color-mix(in srgb, var(--shadow-ink) 5%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
-}
-.hu-breadcrumb-bar .hu-icon-btn {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-}
-.hu-module-local-tabs {
-  min-height: 40px;
-  padding: 0 var(--page-gutter);
-  gap: 24px;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.hu-module-local-tabs > button {
-  font-size: var(--fs-list);
-  flex-shrink: 0;
-}
 .hu-page-head {
   padding: 24px var(--page-gutter) 20px;
   gap: 20px;
 }
 .hu-page-head h1 {
-  font-size: 22px;
+  font-size: calc(var(--font-size) * 20 / 14);
   font-weight: 600;
-  letter-spacing: -0.35px;
+  overflow-wrap: anywhere;
   line-height: 1.4;
 }
 .hu-page-head p {
@@ -836,17 +644,11 @@ select[aria-invalid="true"]:focus-visible {
   padding: 32px 36px 24px;
 }
 .hu-home-content .hu-page-head h1 {
-  font-size: 24px;
-  line-height: 1.45;
+  font-size: var(--fs-page);
+  line-height: 1.4;
 }
 .hu-focus-card .hu-badge {
   font-size: var(--fs-meta);
-}
-.hu-timer-buttons .hu-btn {
-  font-size: var(--fs-meta);
-  min-height: 32px;
-  line-height: 18px;
-  padding: 6px 12px;
 }
 @media (max-width: 1440px) {
   .hu-home-content .hu-page-head {
@@ -857,12 +659,6 @@ select[aria-invalid="true"]:focus-visible {
 @media (max-width: 1280px) {
   :root {
     --page-gutter: 24px;
-  }
-}
-@media (max-width: 1280px) {
-  .hu-home-content .hu-page-head .hu-page-actions .hu-btn {
-    font-size: 13px;
-    padding: 7px 12px;
   }
 }
 @media (max-width: 1080px) {
@@ -890,7 +686,6 @@ select[aria-invalid="true"]:focus-visible {
 @media (max-width: 780px) {
   :root {
     --page-gutter: 16px;
-    --rail-w: 48px;
   }
 }
 @media (max-width: 780px) {
@@ -900,19 +695,8 @@ select[aria-invalid="true"]:focus-visible {
   }
 }
 @media (max-width: 780px) {
-  .hu-page-head h1,
-  .hu-knowledge-root .hu-view-content > .hu-page-head h1 {
-    font-size: 20px;
-  }
-}
-@media (max-width: 780px) {
   .hu-home-content .hu-page-head {
     padding: 24px 16px 20px;
-  }
-}
-@media (max-width: 780px) {
-  .hu-home-content .hu-page-head h1 {
-    font-size: 22px;
   }
 }
 @media (max-width: 780px) {
@@ -927,9 +711,8 @@ select[aria-invalid="true"]:focus-visible {
   }
 }
 @media (forced-colors: active) {
-  .hu-segmented-alt button.active {
-    outline: 1px solid Highlight;
-    outline-offset: -2px;
+  :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
   }
 }
 .hu-page-head {
@@ -939,10 +722,6 @@ select[aria-invalid="true"]:focus-visible {
 .hu-page-head h1,
 .hu-page-head h2 {
   letter-spacing: -0.022em;
-}
-.hu-badge,
-.hu-badge * {
-  font-size: 11px;
 }
 /* The page sections after the head enter in a short stagger. The child-index bound comes first in each compound so
    that a long sibling list (the 1,000-row inbox) is rejected by index instead of scanning back over every earlier
@@ -967,9 +746,6 @@ select[aria-invalid="true"]:focus-visible {
 .hu-settings-section .hu-form-body,
 .hu-settings-section .row {
   margin-top: 4px;
-}
-.hu-module-local-tabs {
-  overflow-y: hidden;
 }
 
 .hu-terminal-mobile-controls {

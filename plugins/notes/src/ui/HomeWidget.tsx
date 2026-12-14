@@ -67,14 +67,14 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
         <EmptyState title="还没有笔记" />
       ) : (
         <div className="notes-home-widget-list">
-          {recent.data.map((note) => (
+          {recent.data.slice(0, 4).map((note) => (
             <article className="notes-home-widget-note" key={note.path}>
-              <ContentButton variant="link" disabled={pending} onClick={() => void open(note)}>
-                <FileText size={16} aria-hidden /> {note.title}
+              <ContentButton variant="link" title={note.path} disabled={pending} onClick={() => void open(note)}>
+                <FileText size={16} aria-hidden /> <span>{note.title}</span>
               </ContentButton>
               <p>{note.snippet}</p>
               <div className="row">
-                <span>{note.folder}</span>
+                <span title={note.path}>{note.folder || note.path}</span>
                 <time dateTime={note.updatedAt}>{new Date(note.updatedAt).toLocaleDateString("zh-CN", { timeZone: settings.data?.dateTime.zone })}</time>
               </div>
             </article>

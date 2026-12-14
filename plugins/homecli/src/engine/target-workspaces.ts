@@ -312,16 +312,18 @@ export class TargetWorkspaces {
     return this.publishLayout(input, current.version, next.layout, signal, terminalId);
   }
 
-  async launchHistory(input: LayoutBasis & CheckoutSelection, id: string, directory: string, program: { argv: string[]; env?: Record<string, string> }, signal: AbortSignal) {
+  async launchHistory(input: LayoutBasis & CheckoutSelection, id: string, directory: string, program: { argv: string[]; env?: Record<string, string> }, position: WorkspaceTarget, signal: AbortSignal) {
     const { space, target, cwd: root } = await this.checkout(input, signal);
     const cwd = await target.directory(space.os, directory);
     assertInside(space.os, root, cwd);
-    const intent = launchHash(["history", space.id, space.revision, root, cwd, program]);
+    const intent = launchHash(["history", space.id, space.revision, root, cwd, program, position]);
     const recover = () => this.machines.recoverWorkspaceLaunch(id, { spaceId: space.id, coreId: space.coreId, machineId: space.machineId, intent }, signal);
     const previous = await recover();
     const current = await this.layout(input, signal);
     if (previous && sessionPlacement(current.layout, previous.terminal.id)) return { terminal: previous.terminal, workspace: current };
     if (!current.writable || current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
+    const placement = placeSession(current.layout, position, id, id);
+    if (!placement || !SpaceLayoutSchema.safeParse(placement.layout).success) throw errors.invalidInput("工作区没有可用的分栏");
     const terminal =
       previous?.terminal ??
       (await this.machines.launchProgram({ id: space.machineId, name: target.binding.machine.name }, cwd, id, program, signal, {
@@ -329,7 +331,7 @@ export class TargetWorkspaces {
         assertCurrent: () => this.spaces.remote(space.id, space.revision),
         launch: { intent, coreId: space.coreId, document: this.docKey(space) },
       }));
-    const workspace = await this.attachTerminal(input, terminal.id, { kind: "tab" }, signal);
+    const workspace = await this.attachTerminal(input, terminal.id, position, signal);
     return { terminal, workspace };
   }
 

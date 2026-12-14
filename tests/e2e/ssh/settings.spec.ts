@@ -596,6 +596,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await expect(grants.getByRole("status")).toContainText("已保存 SSH 主机授权");
     const mcp = gateway.getByRole("switch", { name: "启用 MCP 服务" });
     await mcp.click();
+    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
     await expect(mcp).toBeChecked();
     await gateway.getByTestId("gateway-mcp-config").click();
     await expect(page.getByTestId("gateway-mcp-dialog").getByLabel("本机端口")).toHaveValue(new URL(url).port);

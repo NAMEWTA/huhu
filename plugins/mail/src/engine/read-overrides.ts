@@ -29,3 +29,11 @@ export async function preserveReadOverrides(files: Files, accountId: string, ids
   const body = readOverrideFile.parse({ format: 1, messages, messageLocations: previous.messageLocations });
   await files.write(readOverridePath(accountId), Buffer.from(JSON.stringify(body) + "\n"), { expectedVersion: previous.version });
 }
+
+/** Remove only this message under the same snapshot writer as preserveReadOverrides. */
+export async function removeReadOverride(files: Files, accountId: string, id: string) {
+  const previous = readOverrides(files, accountId);
+  if (!previous.ids.delete(id)) return;
+  const body = readOverrideFile.parse({ format: 1, messages: [...previous.ids], messageLocations: previous.messageLocations });
+  await files.write(readOverridePath(accountId), Buffer.from(JSON.stringify(body) + "\n"), { expectedVersion: previous.version });
+}

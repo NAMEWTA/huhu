@@ -27,7 +27,7 @@ import { ArrowUpRight, Brain, Check, Clock3, Cpu, Database, Filter, Layers, More
 import { useEffect, useId, useRef, useState } from "react";
 import { ForgetMemory, ForgottenMemory, MemoryTimeline, TimeQueryField } from "./KnowledgeLifecycle.js";
 import { KnowledgeSkillsPanel, ProposeSkill } from "./KnowledgeSkills.js";
-import { KnowledgeCore, KnowledgeSearch } from "./KnowledgeSearch.js";
+import { KnowledgeCore, KnowledgeReference, KnowledgeSearch } from "./KnowledgeSearch.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
 import { DETAIL_BREAKPOINT, DETAIL_MASTER_WIDTH, KnowledgeFilter, KnowledgeTabs, MemoryStateBadge, MemoryTypeBadge, memoryStatus, memoryStates, memoryTypes as types } from "./KnowledgeControls.js";
 import { KnowledgeAgent } from "./KnowledgeAgent.js";
@@ -183,13 +183,25 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
   );
 }
 
-const columns: DataTableColumn<KnowledgeReadItem>[] = [
+type Hit = Result["hits"][number];
+const reviewQuery = { view: "memory", query: "*", reviewOnly: true, limit: 20 } as const;
+
+export function usePendingMemories(enabled: boolean) {
+  const engine = useEngine();
+  const allowed = enabled && engine.endpoint.host.kind === "desktop";
+  const result = useCapability<Result>("knowledge.search", reviewQuery, { enabled: allowed });
+  if (!allowed || result.error || !result.data || result.isFetching) return 0;
+  const count = result.data.hits.filter(({ trust }) => trust.status === "candidate").length;
+  return count && (result.data.nextCursor || result.data.index.partial || result.data.budget.budgetExceeded) ? count + "+" : count;
+}
+
+const columns: DataTableColumn<Hit>[] = [
   {
     id: "title",
     header: "内容",
     cell: (row) => (
       <span className="notes-kn-truncate" title={row.title}>
-        {row.title}
+        {row.snippet || row.title}
       </span>
     ),
   },
@@ -210,7 +222,7 @@ function describeSource(source: Source | undefined, fallback: string) {
   return fallback;
 }
 
-function reviewColumns(sources: ReadonlyMap<string, Source>): DataTableColumn<KnowledgeReadItem>[] {
+function reviewColumns(sources: ReadonlyMap<string, Source>): DataTableColumn<Hit>[] {
   return [
     { ...columns[0]!, header: "候选内容" },
     columns[1]!,
@@ -243,6 +255,7 @@ const emptyScope = { projectId: "", userId: "", agentId: "", teamId: "" };
 export function KnowledgeMemoryPanel({
   writable,
   pendingCount,
+  canReview: reviewGranted,
   sourceAction,
   selection,
   searchRequest,
@@ -252,7 +265,8 @@ export function KnowledgeMemoryPanel({
   openGateway,
 }: {
   writable: boolean;
-  pendingCount: number;
+  pendingCount: number | string;
+  canReview: boolean;
   sourceAction(path: string, action: "purposes" | "delete"): void;
   selection: KnowledgeRef | undefined;
   searchRequest?: { query: string; sequence: number } | undefined;
@@ -300,10 +314,34 @@ export function KnowledgeMemoryPanel({
   const [cursor, setCursor] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<MasterDetailLayout>("split");
-  const reviewing = page === "review";
+  const canReview = reviewGranted && writable && engine.endpoint.host.kind === "desktop";
+  const reviewing = canReview && page === "review";
+  const changeCursor = (next?: string) => {
+    setCursor(next);
+    select(undefined);
+    setBatch(undefined);
+    setReviewSelection(new Set());
+  };
+  useEngineEvents((event) => {
+    if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
+    changeCursor();
+    setReviewSources([]);
+    setNotice("");
+    if (reviewing) setPage("list");
+  });
+  useEffect(() => {
+    if (page !== "review" || canReview) return;
+    setPage("list");
+    setCursor(undefined);
+    setBatch(undefined);
+    select(undefined);
+  }, [page, canReview, select]);
   const [reviewSources, setReviewSources] = useState<readonly Source[]>([]);
   useEffect(() => {
-    if (!reviewing) return;
+    if (!reviewing) {
+      setReviewSources([]);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const collected: Source[] = [];
@@ -333,15 +371,15 @@ export function KnowledgeMemoryPanel({
       .filter(([, value]) => value),
   );
   const input = {
-    view: "memory",
+    ...(reviewing ? reviewQuery : { view: "memory", limit: 20 }),
     query: query.trim() || "*",
     ...(!reviewing && { ...(Object.keys(scope).length > 0 && { scope }), ...(validAt && { validAt }), ...(knownAt && { knownAt }) }),
     ...(cursor && { cursor }),
   };
   const results = useCapability<Result>("knowledge.search", input, { enabled: (page === "list" && !showForgotten) || reviewing });
-  const rows = results.error ? [] : (results.data?.hits ?? []);
+  const rows = results.error || results.isFetching ? [] : (results.data?.hits ?? []);
   const shown = rows.filter((row) => {
-    if (kind && row.memoryType !== kind) return false;
+    if (row.corpus !== "memory" || (kind && row.memoryType !== kind)) return false;
     if (reviewing) {
       if (row.trust.status !== "candidate") return false;
       if (!machine && !provider) return true;
@@ -355,7 +393,7 @@ export function KnowledgeMemoryPanel({
     return !layer || coreIds.has(row.id) === (layer === "core");
   });
   const checked = shown.filter(({ ref }) => reviewSelection.has(ref));
-  const canLoad = !results.error && (results.isLoading || Boolean(shown.length));
+  const canLoad = !results.error && (results.isFetching || Boolean(shown.length));
   const clear = () => {
     setQuery("");
     setKind("");
@@ -366,16 +404,14 @@ export function KnowledgeMemoryPanel({
     setScope(emptyScope);
     setValidAt(null);
     setKnownAt(null);
-    setCursor(undefined);
+    changeCursor();
   };
   const changePage = (next: MemoryPage) => {
     setPage(next);
-    select(undefined);
-    setCursor(undefined);
-    setReviewSelection(new Set());
+    changeCursor();
   };
   const primaryPage = page === "list" || page === "review" || page === "search" ? page : null;
-  const detailOpen = !!selection && (reviewing || !showForgotten);
+  const detailOpen = !!selection && (reviewing || (page === "list" && !showForgotten));
   const closeDetail = () => select(undefined);
   const forgottenCount = cleanup.error ? 0 : (cleanup.data?.length ?? 0);
   return (
@@ -386,7 +422,7 @@ export function KnowledgeMemoryPanel({
           value={primaryPage ?? "more"}
           tabs={[
             { id: "list", label: "记忆", icon: Brain },
-            { id: "review", label: "审核队列", icon: Check, count: pendingCount, emphasis: true },
+            ...(canReview ? [{ id: "review" as const, label: "审核队列", icon: Check, count: pendingCount, emphasis: true }] : []),
             { id: "search", label: "检索", icon: Search },
           ]}
           onChange={(value) => {
@@ -440,7 +476,7 @@ export function KnowledgeMemoryPanel({
                                     value={query}
                                     onChange={(value) => {
                                       setQuery(value);
-                                      setCursor(undefined);
+                                      changeCursor();
                                     }}
                                   />
                                   <div className="notes-kn-filters">
@@ -496,7 +532,7 @@ export function KnowledgeMemoryPanel({
                                           value={scopeInput}
                                           onApply={(next) => {
                                             setScope(next);
-                                            setCursor(undefined);
+                                            changeCursor();
                                           }}
                                         >
                                           {(draft, patch) =>
@@ -520,7 +556,7 @@ export function KnowledgeMemoryPanel({
                                           onApply={(next) => {
                                             setValidAt(next.validAt);
                                             setKnownAt(next.knownAt);
-                                            setCursor(undefined);
+                                            changeCursor();
                                           }}
                                         >
                                           {(draft, patch) => (
@@ -581,28 +617,28 @@ export function KnowledgeMemoryPanel({
                                           ),
                                         },
                                       })}
-                                    loading={results.isLoading}
+                                    loading={results.isFetching}
                                   />
                                 ) : (
                                   !results.error && (
                                     <div className="notes-kn-empty">
                                       <EmptyState
                                         icon={Brain}
-                                        title={reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
+                                        title={results.data?.nextCursor ? "本页没有匹配项，请查看下一页" : reviewing ? "没有待审核记忆" : "没有匹配的记忆"}
                                         action={query || kind || machine || provider || state || layer || Object.keys(scope).length || validAt || knownAt ? <Button onClick={clear}>清除筛选</Button> : undefined}
                                       />
                                     </div>
                                   )
                                 )}
-                                {results.data?.budget.budgetExceeded && (
+                                {!results.error && results.data?.budget.budgetExceeded && (
                                   <p className="notes-kn-meta" role="status">
                                     已达到默认读取上限，请缩小搜索范围。
                                   </p>
                                 )}
                                 {(results.data?.nextCursor || cursor) && (
                                   <div className="notes-kn-toolbar">
-                                    {cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
-                                    {results.data?.nextCursor && <Button onClick={() => setCursor(results.data?.nextCursor)}>下一页</Button>}
+                                    {cursor && <Button onClick={() => changeCursor()}>返回第一页</Button>}
+                                    {!results.error && results.data?.nextCursor && <Button onClick={() => changeCursor(results.data?.nextCursor)}>下一页</Button>}
                                   </div>
                                 )}
                               </>
@@ -613,9 +649,14 @@ export function KnowledgeMemoryPanel({
                           detailOpen && selection ? (
                             <MemoryDetails
                               key={selection}
+                              reviewing={reviewing}
+                              historical={!reviewing && Boolean(validAt || knownAt || rows.find(({ ref }) => ref === selection)?.historical)}
                               reference={selection}
                               writable={writable}
-                              select={select}
+                              select={(ref) => {
+                                if (reviewing) changeCursor();
+                                else select(ref);
+                              }}
                               close={closeDetail}
                               showClose={layout === "split"}
                               core={coreIds.has(decodeKnowledgeRef(selection).id)}
@@ -717,15 +758,16 @@ export function KnowledgeMemoryPanel({
       <DialogPresence key={String(writable)}>
         {(presentation) =>
           batch &&
-          writable && (
+          reviewing && (
             <BatchReview
               presentation={presentation}
               action={batch.action}
               rows={batch.rows}
               close={() => setBatch(undefined)}
               completed={(count) => {
-                setReviewSelection(new Set());
+                setCursor(undefined);
                 select(undefined);
+                setReviewSelection(new Set());
                 setNotice(count + (batch.action === "accept" ? " 条候选已接纳。" : " 条候选已拒绝。"));
               }}
             />
@@ -832,7 +874,9 @@ function BatchReview({ presentation, action, rows, close, completed }: { action:
 
 function MemoryDetails({
   reference,
-  writable,
+  historical,
+  reviewing,
+  writable: mayWrite,
   select,
   close,
   showClose,
@@ -845,6 +889,8 @@ function MemoryDetails({
   forgotten,
 }: {
   reference: KnowledgeRef;
+  historical: boolean;
+  reviewing: boolean;
   writable: boolean;
   select(ref: KnowledgeRef | undefined): void;
   close(): void;
@@ -860,7 +906,8 @@ function MemoryDetails({
 }) {
   const api = useEngine();
   const qc = useQueryClient();
-  const details = useCapability<Details>("knowledge.read", { ref: reference });
+  const details = useCapability<Details>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required" });
+  const [revision, setRevision] = useState<KnowledgeRef>();
   const [editing, edit] = useState(false);
   const [proposingSkill, setProposingSkill] = useState(false);
   const [forget, setForget] = useState(false);
@@ -876,7 +923,11 @@ function MemoryDetails({
   const [latest, setLatest] = useState<Details>();
   const [conflict, setConflict] = useState(false);
   const id = useId();
-  const value = details.error ? undefined : (latest ?? details.data);
+  const loaded = details.error ? undefined : (latest ?? details.data);
+  const changed = !!loaded && (loaded.trust.status === "candidate") !== reviewing;
+  const value = changed ? undefined : loaded;
+  const readOnly = historical || !!value?.historical || value?.trust.status === "superseded" || value?.freshness.state === "stale";
+  const writable = mayWrite && !readOnly;
   const candidate = value?.trust.status === "candidate";
   const replacement = value?.evidence.find(({ relation, ref }) => relation === "contradicts" && decodeKnowledgeRef(ref).kind === "memory");
   const prior = useCapability<Details>("knowledge.read", replacement ? { ref: replacement.ref } : {}, { enabled: candidate && !!replacement });
@@ -885,7 +936,7 @@ function MemoryDetails({
   });
 
   async function write(capability: string, input: object) {
-    if (!value || busy) return;
+    if (!value || !writable || busy) return;
     setBusy(true);
     setError(null);
     setConflict(false);
@@ -940,7 +991,8 @@ function MemoryDetails({
             <div className="notes-knowledge-memory-actions">
               <MemoryTypeBadge item={value} />
               <MemoryStateBadge item={value} />
-              {core && value.trust.status === "active" && <Badge tone="violet">核心</Badge>}
+              {readOnly && <Badge tone="warning">历史修订 · 只读</Badge>}
+              {!readOnly && core && value.trust.status === "active" && <Badge tone="violet">核心</Badge>}
             </div>
             <h3 className="notes-knowledge-memory-text">{value.content ?? value.title}</h3>
             <p className="notes-kn-meta">
@@ -959,7 +1011,7 @@ function MemoryDetails({
                   </Button>
                 </>
               )}
-              {value.path && (
+              {!readOnly && value.path && (
                 <Button icon={ArrowUpRight} onClick={() => open(value.path!)}>
                   在编辑器中打开
                 </Button>
@@ -980,7 +1032,7 @@ function MemoryDetails({
       </header>
       {!value ? (
         <div className="notes-kn-detail-body">
-          <p role={details.error ? "alert" : "status"}>{details.error ? message(details.error) : "加载记忆…"}</p>
+          <p role={details.error || changed ? "alert" : "status"}>{details.error ? message(details.error) : changed ? "审核状态已变化，请返回列表重新选择。" : "加载记忆…"}</p>
         </div>
       ) : candidate ? (
         <>
@@ -1088,15 +1140,16 @@ function MemoryDetails({
             {tab === "evidence" && (
               <>
                 {value.evidenceStatus === "partial" && <Banner>部分来源已失联或无权读取。</Banner>}
-                {value.sourceRefs.length ? value.sourceRefs.map((ref) => <MemoryEvidence key={ref} reference={ref} open={open} memoryId={value.id} />) : <EmptyState icon={Quote} title="没有来源原句" />}
+                {value.sourceRefs.length ? value.sourceRefs.map((ref) => <MemoryEvidence key={ref} reference={ref} historical={readOnly} open={open} memoryId={value.id} />) : <EmptyState icon={Quote} title="没有来源原句" />}
               </>
             )}
-            {tab === "timeline" && <MemoryTimeline reference={value.ref} select={select} />}
+            {tab === "timeline" && <MemoryTimeline reference={value.ref} select={setRevision} />}
           </div>
         </>
       )}
       <DialogPresence>
         {(presentation) =>
+          writable &&
           editing &&
           value && (
             <FormDialog
@@ -1183,9 +1236,11 @@ function MemoryDetails({
           )
         }
       </DialogPresence>
-      <DialogPresence>{(presentation) => proposingSkill && value && <ProposeSkill presentation={presentation} reference={value.ref} close={() => setProposingSkill(false)} saved={skill} />}</DialogPresence>
+      <DialogPresence>{(presentation) => revision && <KnowledgeReference key={revision} presentation={presentation} reference={revision} historical close={() => setRevision(undefined)} />}</DialogPresence>
+      <DialogPresence>{(presentation) => writable && proposingSkill && value && <ProposeSkill presentation={presentation} reference={value.ref} close={() => setProposingSkill(false)} saved={skill} />}</DialogPresence>
       <DialogPresence>
         {(presentation) =>
+          writable &&
           forget &&
           value && (
             <ForgetMemory
@@ -1222,11 +1277,15 @@ function formatTime(value: string) {
   return new Date(value).toLocaleString();
 }
 
-function MemoryEvidence({ reference, open, memoryId, sourceInfo }: { reference: KnowledgeRef; open(path: string, locate?: string): void; memoryId?: string; sourceInfo?: Source | undefined }) {
-  const source = useCapability<Details>("knowledge.read", { ref: reference, freshness: "allow_stale", budget: { maxBytes: 6000 } });
+function MemoryEvidence({ reference, open, memoryId, sourceInfo, historical = false }: { reference: KnowledgeRef; historical?: boolean; open(path: string, locate?: string): void; memoryId?: string; sourceInfo?: Source | undefined }) {
+  const [cursor, setCursor] = useState<string>();
+  const source = useCapability<Details>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required", budget: { maxBytes: 6000 } });
   const item = source.error ? undefined : source.data;
-  const passages = useCapability<Result>("knowledge.search", { view: "memory", query: "*", sourcePath: item?.path }, { enabled: !!(memoryId && item?.path) && item?.freshness.state !== "stale" });
-  const passage = !passages.error ? passages.data?.hits.find(({ id }) => id === memoryId)?.sourcePassages?.find(({ state }) => state === "located") : undefined;
+  const current = !historical && !item?.historical && item?.freshness.state === "current";
+  const locate = current && !!memoryId && !!item?.path;
+  const passages = useCapability<Result>("knowledge.search", { view: "memory", query: "*", sourcePath: item?.path, limit: 20, ...(cursor && { cursor }) }, { enabled: locate });
+  const match = locate && !passages.error ? passages.data?.hits.find((hit) => hit.id === memoryId && hit.trust.status === "active" && !hit.historical) : undefined;
+  const passage = match?.sourcePassages?.find(({ state }) => state === "located");
   const quote = passage?.state === "located" ? passage.passage.exact : item?.content;
   return (
     <div className="notes-kn-card">
@@ -1246,7 +1305,10 @@ function MemoryEvidence({ reference, open, memoryId, sourceInfo }: { reference: 
           </p>
           {quote ? <blockquote className="notes-kn-quote notes-knowledge-memory-text">{quote}</blockquote> : <p>默认读取上限内无原句。</p>}
           {item.freshness.state === "stale" && <Badge tone="warning">历史原文</Badge>}
-          {item.path && item.freshness.state !== "stale" && (
+          {locate && passages.error && <p role="alert">{message(passages.error)}</p>}
+          {locate && !match && !passages.error && passages.data?.nextCursor && <Button onClick={() => setCursor(passages.data?.nextCursor)}>继续查找选区</Button>}
+          {locate && cursor && !match && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
+          {item.path && current && (
             <Button icon={ArrowUpRight} onClick={() => open(item.path!, passage?.state === "located" ? passage.passage.exact : undefined)}>
               {passage?.state === "located" ? "在来源笔记中定位" : "打开来源文件"}
             </Button>

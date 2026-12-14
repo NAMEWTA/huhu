@@ -100,14 +100,17 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
   const edits = useDependencyEdit(onChanged);
 
   const scene = useMemo(() => buildGraphScene(index, folderIds, includeCompleted), [index, folderIds, includeCompleted]);
-  const folderBadges = { foldersById, labels: folderBadgeLabels(scene.tasks, foldersById), onOpenFolder };
+  const labels = useMemo(() => folderBadgeLabels(scene.tasks, foldersById), [scene, foldersById]);
+  const folderBadges = { foldersById, labels, onOpenFolder };
   const inScene = (id: string | null): id is string => id !== null && scene.tasks.some((task) => task.id === id);
-  const ids = scene.tasks.map((task) => task.id).sort();
-  const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
-  const node = { width: across ? 150 : Math.min(116, nodeSize(false, widest(ids, sorted), wrap.current?.clientWidth || FALLBACK_WIDTH).width), height: 64 };
-
-  // 只有形状变了才重新排版：标题、状态或列表顺序变化不触发。
-  const shape = JSON.stringify([ids, sorted, node, across]);
+  // 选择节点不改变布局输入。只在场景或排布方向变化时重新排序和统计层宽。
+  const topology = useMemo(() => {
+    const ids = scene.tasks.map((task) => task.id).sort();
+    const sorted = [...scene.edges].sort((a, b) => (edgeKey(a) < edgeKey(b) ? -1 : 1));
+    return { ids, sorted, perLayer: across ? 1 : widest(ids, sorted) };
+  }, [scene, across]);
+  const nodeWidth = across ? 150 : Math.min(116, nodeSize(false, topology.perLayer, wrap.current?.clientWidth || FALLBACK_WIDTH).width);
+  const shape = useMemo(() => JSON.stringify([topology.ids, topology.sorted, { width: nodeWidth, height: 64 }, across]), [topology, nodeWidth, across]);
   useEffect(() => {
     const controller = new AbortController();
     const [list, links, size, wide] = JSON.parse(shape) as [string[], DependencyEdge[], Size, boolean];
@@ -157,29 +160,38 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
 
   // 浏览详情时，选中的节点不在视野里就平移过去，缩放不变。
   useLayoutEffect(() => {
-    if (linking) return;
-    if (reduced && pan.current) {
-      const { target, endsAt } = pan.current;
-      pan.current = null;
-      if (performance.now() < endsAt) {
-        void flow.setViewport(target, { duration: 0 });
-        return;
-      }
-    }
+    if (!active || !surfaceActive || linking) return;
+    const finishing = reduced && pan.current && performance.now() < pan.current.endsAt ? pan.current.target : null;
+    if (reduced) pan.current = null;
     const at = selectedId ? laid?.at.get(selectedId) : undefined;
     const element = wrap.current;
-    if (!at || !laid || !element?.clientWidth || !element.clientHeight) return;
-    const { x, y, zoom } = flow.getViewport();
-    const [left, top] = [at.x * zoom + x, at.y * zoom + y];
-    if (left < 0 || top < 0 || left + laid.node.width * zoom > element.clientWidth || top + laid.node.height * zoom > element.clientHeight) {
-      const target = { x: element.clientWidth / 2 - (at.x + laid.node.width / 2) * zoom, y: element.clientHeight / 2 - (at.y + laid.node.height / 2) * zoom, zoom };
+    if (!at || !laid || !element) return;
+    let width = 0;
+    let height = 0;
+    const reveal = () => {
+      if (width === element.clientWidth && height === element.clientHeight) return;
+      width = element.clientWidth;
+      height = element.clientHeight;
+      if (!width || !height) return;
+      const { x, y, zoom } = flow.getViewport();
+      const [left, top] = [at.x * zoom + x, at.y * zoom + y];
+      if (left >= 0 && top >= 0 && left + laid.node.width * zoom <= width && top + laid.node.height * zoom <= height) return;
+      const target = { x: width / 2 - (at.x + laid.node.width / 2) * zoom, y: height / 2 - (at.y + laid.node.height / 2) * zoom, zoom };
       const movement = reduced ? null : { target, endsAt: performance.now() + MOTION_TOKENS.move };
       pan.current = movement;
       void flow.setViewport(target, { duration: reduced ? MOTION_TOKENS.instant : MOTION_TOKENS.move }).then(() => {
         if (pan.current === movement) pan.current = null;
       });
-    }
-  }, [selectedId, laid, flow, reduced, linking]);
+    };
+    if (finishing) {
+      width = element.clientWidth;
+      height = element.clientHeight;
+      void flow.setViewport(finishing, { duration: 0 });
+    } else reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [selectedId, laid, flow, reduced, linking, active, surfaceActive]);
 
   // Native popups and text editing can consume Esc before the canvas cancels connection mode.
   useLayoutEffect(() => {
@@ -205,7 +217,7 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
 
   const title = (id: string) => index.byId.get(id)?.title ?? id;
   const hl = inScene(selectedId) ? selectedId : null;
-  const chain = hl ? lineage(scene.edges, hl) : null;
+  const chain = useMemo(() => (hl ? lineage(scene.edges, hl) : null), [scene, hl]);
   const inChain = (id: string) => !chain || id === hl || chain.up.has(id) || chain.down.has(id);
   const side = (members: Set<string>, id: string) => id === hl || members.has(id);
   const lit = ([a, b]: DependencyEdge) => !!chain && ((side(chain.up, a) && side(chain.up, b)) || (side(chain.down, a) && side(chain.down, b)));
@@ -295,7 +307,18 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
   const from = source ? index.byId.get(source) : undefined;
   const selected = hl ? index.byId.get(hl) : undefined;
   return (
-    <div className="tasks-graph" data-testid="task-graph" data-reduced-motion={reduced ? "" : undefined} data-direction={across ? "across" : "down"} role="group" aria-label={t.graph.label}>
+    <div
+      className="tasks-graph"
+      data-testid="task-graph"
+      data-reduced-motion={reduced ? "" : undefined}
+      data-direction={across ? "across" : "down"}
+      role="group"
+      aria-label={t.graph.label}
+      onKeyDown={(event) => {
+        // 节点、连线和工具使用原生空格激活。空白画布仍交给 React Flow 平移。
+        if (event.key === " " && event.target instanceof Element && event.target.closest("button, summary, input, select, textarea, [contenteditable]")) event.stopPropagation();
+      }}
+    >
       <div className="tasks-graph-tools">
         {writable ? (
           <Button variant="ghost" icon={linking ? Check : GitBranch} controlSize="compact" aria-pressed={linking} data-testid="graph-connect-toggle" onClick={toggleConnect}>
@@ -366,14 +389,7 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
         </p>
       ) : null}
       {scene.edges.length > 0 ? (
-        <details
-          className="tasks-graph-relations"
-          data-testid="graph-relations"
-          onKeyDown={(event) => {
-            // Keep React Flow’s window-level pan shortcut from consuming native Space activation.
-            if (event.key === " ") event.stopPropagation();
-          }}
-        >
+        <details className="tasks-graph-relations" data-testid="graph-relations">
           <DisclosureSummary>查看连线（{scene.edges.length}）</DisclosureSummary>
           <ul>
             {scene.edges.map(([before, after]) => (

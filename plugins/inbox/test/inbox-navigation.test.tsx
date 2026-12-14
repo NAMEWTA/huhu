@@ -51,7 +51,8 @@ vi.mock("@huhu/workbench", () => {
     requestOpenMailDelivery: vi.fn(),
     requestOpenPath: vi.fn(),
     requestOpenTask: vi.fn(),
-    useDiscoveredCapabilities: () => ({ data: [] }),
+    useQuickActions: () => [],
+    useDiscoveredCapabilities: () => ({ data: ["inbox.capture", "inbox.dismiss", "inbox.delete", "inbox.update"].map((name) => ({ name })) }),
     useEngine: () => engine,
     useQueryClient: () => ({ invalidateQueries: () => store.notify() }),
     useReferenceIndex: () => ({ pages: [], search: () => [] }),
@@ -391,4 +392,30 @@ test("narrow: reopening the same long record restores its reading position, anot
   click(back()!);
   click(rowOf("第二条"));
   expect(host.querySelector<HTMLElement>(".inbox-knowledge-inbox-main")!.scrollTop).toBe(0);
+});
+
+test("U06 同标题记录重排后以 ID 缩窄、返回、重开并读回最新正文", async () => {
+  const a = { ...row("cap-uxmotion0", "采访", "pending"), body: "甲稿" };
+  const b = { ...row("cap-uxmotion1", "采访", "pending"), body: "乙稿" };
+  store.rows = [a, b];
+  await mount();
+  const trigger = (id: string) => host.querySelector<HTMLButtonElement>(`[data-record-id="${id}"] [data-testid="capture-item"]`)!;
+  const current = () => host.querySelector('[data-layer="active"] article')?.getAttribute("data-detail-capture-id");
+  click(trigger(a.id));
+  expect(current()).toBe(a.id);
+  const original = trigger(b.id);
+  original.focus();
+  click(original);
+  store.rows = [{ ...b, body: "乙稿修订", version: "2" }, a];
+  await act(async () => store.notify());
+  resize(390);
+  expect(current()).toBe(b.id);
+  expect(host.querySelector('[data-layer="active"] article')?.textContent).toContain("乙稿修订");
+  click(back()!);
+  expect(document.activeElement).toBe(trigger(b.id));
+  expect(trigger(b.id).getAttribute("aria-current")).toBe("true");
+  click(trigger(b.id));
+  resize(1280);
+  expect(current()).toBe(b.id);
+  expect(trigger(a.id).hasAttribute("aria-current")).toBe(false);
 });

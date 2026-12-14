@@ -4,8 +4,20 @@ import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { canRestoreOverlayFocus, invokerOverlayContainer, NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 
 const GUTTER = 8;
-const GAP = 4;
+const GAP = 5;
 const FOCUSABLE = '[data-popover-focus], [tabindex="0"], input:not(:disabled), button:not(:disabled), a[href]';
+
+// A submenu is portalled beside its parent. Follow the invokers across portals
+// so focusing the child does not dismiss the parent or give it the child's Esc.
+const invokers = new WeakMap<Element, HTMLElement>();
+function ownsSurface(layer: Element, target: Element) {
+  let current = target.closest(".hu-anchored-popover");
+  while (current) {
+    if (current === layer) return true;
+    current = invokers.get(current)?.closest(".hu-anchored-popover") ?? null;
+  }
+  return false;
+}
 
 type Rect = Pick<DOMRectReadOnly, "left" | "right" | "top" | "bottom">;
 type Align = "start" | "end";
@@ -146,6 +158,7 @@ export function AnchoredPopover({
       };
     }
 
+    invokers.set(node, anchor);
     node.toggleAttribute("data-css-anchor", cssAnchor);
     if (cssAnchor) {
       node.style.removeProperty("left");
@@ -174,7 +187,7 @@ export function AnchoredPopover({
       body.style.setProperty("--hu-popup-max-width", `${Math.max(0, width - 2 * GUTTER)}px`);
       body.style.setProperty("--hu-popup-max-height", `${Math.max(0, height - 2 * GUTTER)}px`);
       if (matchAnchor) body.style.inlineSize = `${origin.right - origin.left}px`;
-      // Measure the untransformed layer so a spring overshoot doesn't move its own anchor.
+      // Measure the untransformed layer, even while its surface is scaling.
       let rect = node.getBoundingClientRect();
       if (!cssAnchor || (width > 0 && (rect.left < bounds.left || rect.right > bounds.right || rect.top < bounds.top || rect.bottom > bounds.bottom))) {
         node.removeAttribute("data-css-anchor");
@@ -184,9 +197,8 @@ export function AnchoredPopover({
         rect = node.getBoundingClientRect();
       }
       lastPosition.current = { left: rect.left, top: rect.top };
-      const right = (align === "end") !== (win?.getComputedStyle(anchor).direction === "rtl");
-      const x = right ? origin.right : origin.left;
-      node.style.setProperty("--hu-popup-origin", `${clamp(x - rect.left, 0, rect.width)}px ${rect.bottom <= origin.top + 1 ? "bottom" : "top"}`);
+      const x = (origin.left + origin.right) / 2;
+      node.style.setProperty("--hu-popup-origin", `${clamp(x - rect.left, 0, rect.width)}px ${rect.top >= origin.bottom ? "top" : "bottom"}`);
     };
     const originalAnchorName = anchor.style.getPropertyValue("anchor-name");
     if (cssAnchor) {
@@ -197,6 +209,7 @@ export function AnchoredPopover({
     if (latest.current.autoFocus && !body.contains(doc.activeElement)) {
       const target = body.querySelector<HTMLElement>("[data-popover-focus]") ?? body.querySelector<HTMLElement>(FOCUSABLE) ?? body;
       target.focus({ preventScroll: true });
+      if (body.scrollHeight > body.clientHeight) target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
     let closing = false;
     const dismiss = () => {
@@ -206,10 +219,17 @@ export function AnchoredPopover({
     };
     const outside = (event: Event) => {
       const target = event.target;
-      if (target instanceof Node && !node.contains(target) && !anchor.contains(target)) dismiss();
+      if (target instanceof Element && !anchor.contains(target) && !ownsSurface(node, target)) dismiss();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      if (event.target instanceof Element) {
+        // A submenu may leave focus on its trigger. Only the deepest open layer handles Escape.
+        for (const child of doc.querySelectorAll(".hu-anchored-popover[data-open]")) {
+          if (child !== node && ownsSurface(node, child)) return;
+        }
+        if (event.target.closest("dialog[open]") !== node.closest("dialog[open]")) return;
+      }
       event.preventDefault();
       event.stopImmediatePropagation();
       dismiss();
@@ -228,6 +248,7 @@ export function AnchoredPopover({
     observer?.observe(anchor);
     observer?.observe(body);
     return () => {
+      invokers.delete(node);
       if (cssAnchor) {
         if (originalAnchorName) anchor.style.setProperty("anchor-name", originalAnchorName);
         else anchor.style.removeProperty("anchor-name");

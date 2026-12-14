@@ -58,7 +58,7 @@ beforeEach(() => {
   readList = async () => rows;
   reply = () => failed("NOT_FOUND");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(width < 820px)" && narrow }));
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && narrow }));
   vi.stubGlobal(
     "WebSocket",
     class {
@@ -215,9 +215,40 @@ test("依赖确认使用服务端精确集合，取消和新确认前没有提�
   expect(writes().at(-1)?.input).toMatchObject({ id: "邮件", enabled: false, alsoEnabled: [], alsoDisabled: ["汇总"] });
   await click(button("汇总"));
   expect(selection().getAttribute("aria-checked")).toBe("true");
+  const beforeRestore = writes().length;
   await click(byId("plugin-restore"));
+  expect(document.activeElement).toBe(button("取消", currentDialog()));
+  await click(button("取消", currentDialog()));
+  expect(writes()).toHaveLength(beforeRestore);
+  expect(document.activeElement).toBe(byId("plugin-restore"));
+  await click(byId("plugin-restore"));
+  await click(byId("plugin-restore-confirm"));
   expect(writes().at(-1)).toEqual({ capability: "plugins.resetToDefault", input: { id: "汇总", expectedVersion: "1.0.0" } });
   expect(selection().getAttribute("aria-checked")).toBe("false");
+});
+
+test("声明的能力按当前连接标明授权，未核实项不推断为已开放", async () => {
+  const capabilities = ["tasks.list", "tasks.create", "tasks.internal", "tasks.unknown"];
+  rows = [plugin("任务", {
+    optionalDeps: ["日历"],
+    permissions: ["files.read"],
+    contributes: { modules: [], settingsPages: [], capabilities },
+  })];
+  reply = (name) => name === "capabilities.list" ? ok([
+    { plugin: "任务", name: "tasks.list", exposable: true, selected: true },
+    { plugin: "任务", name: "tasks.create", exposable: true, selected: false },
+    { plugin: "任务", name: "tasks.internal", exposable: false, selected: false },
+    { plugin: "其他", name: "tasks.unknown", exposable: true, selected: true },
+  ]) : failed("NOT_FOUND");
+  await mount();
+  const detail = byId("plugin-permissions-runtime");
+  expect(detail.textContent).toContain("日历");
+  expect(detail.textContent).toContain("files.read");
+  expect(selection().getAttribute("aria-checked")).toBe("false");
+  expect([...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent)).toEqual([
+    "tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实",
+  ]);
+  expect(writes()).toHaveLength(0);
 });
 
 test("依赖未运行时保留开启选择，可以从同一个开关直接关闭", async () => {

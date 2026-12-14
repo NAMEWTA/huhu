@@ -24,10 +24,7 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     await expect(create).toBeEnabled();
 
     // Use the live controls while independently varying the allocation from their enclosing layout.
-    for (const [width, height, glyph] of [
-      [819, 36, 18],
-      [820, 32, 16],
-    ] as const) {
+    for (const width of [819, 820]) {
       await rows.evaluateAll((elements, size) => {
         for (const row of elements) {
           const toolbar = row as HTMLElement;
@@ -35,14 +32,18 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
           toolbar.style.inlineSize = `${size}px`;
         }
       }, width);
-      for (const control of [search, select, create]) await expect(control).toHaveCSS("height", `${height}px`);
-      await expect(search.locator(":scope > svg")).toHaveCSS("width", `${glyph}px`);
+      for (const field of [search, select]) await expect(field).toHaveCSS("height", "32px");
+      await expect(create).toHaveCSS("height", "30px");
+      await expect(search.locator(":scope > svg")).toHaveCSS("width", "16px");
     }
     const root = page.locator("html");
     const priorDensity = await root.getAttribute("data-density");
+    await root.evaluate((element) => element.setAttribute("data-density", "compact"));
+    for (const field of [search, select]) await expect(field).toHaveCSS("height", "30px");
+    await expect(create).toHaveCSS("height", "28px");
     await root.evaluate((element) => element.setAttribute("data-density", "touch"));
-    for (const control of [search, select, create]) await expect(control).toHaveCSS("height", "44px");
-    await expect(search.locator(":scope > svg")).toHaveCSS("width", "18px");
+    for (const control of [search, input, select, create]) await expect(control).toHaveCSS("height", "44px");
+    await expect(search.locator(":scope > svg")).toHaveCSS("width", "16px");
     await root.evaluate((element, value) => {
       if (value === null) element.removeAttribute("data-density");
       else element.setAttribute("data-density", value);
@@ -66,7 +67,8 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
 
     await create.hover();
     await page.mouse.down();
-    await expect(create).toHaveCSS("scale", "0.97");
+    await expect(create).toHaveCSS("scale", "none");
+    await expect(create).toHaveCSS("height", "30px");
     await expect(create).toHaveCSS("transform", "none");
     await page.mouse.move(1, 1);
     await page.mouse.up();
@@ -99,13 +101,13 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
       expect(await layout.evaluate((control) => getComputedStyle(control, "::before").blockSize)).toBe("28px");
       const hit = await layout.evaluate((control) => {
         const { x, y, width, height } = control.getBoundingClientRect();
-        const points = [-21, 21].flatMap((dx) => [-21, 21].map((dy) => ({ x: x + width / 2 + dx, y: y + height / 2 + dy })));
+        const points = [-21, 0, 21].flatMap((dx) => [-21, 0, 21].map((dy) => ({ x: x + width / 2 + dx, y: y + height / 2 + dy })));
         return {
           points,
-          allCornersReachControl: points.every((point) => document.elementFromPoint(point.x, point.y)?.closest("button") === control),
+          allPointsReachControl: points.every((point) => document.elementFromPoint(point.x, point.y)?.closest("button") === control),
         };
       });
-      expect(hit.allCornersReachControl).toBe(true);
+      expect(hit.allPointsReachControl).toBe(true);
       const adjacent = strip.getByRole("button", { name: "打开功能标签", exact: true });
       const targets = await Promise.all([layout.boundingBox(), adjacent.boundingBox()]);
       expect(targets[1]!.x + targets[1]!.width / 2 - (targets[0]!.x + targets[0]!.width / 2)).toBeGreaterThanOrEqual(44);
@@ -234,6 +236,59 @@ test("T3 标签关闭槽、390px 滚入与取消归焦", async () => {
     await confirm.getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect(editedTab).toHaveCount(0);
     await expect(next).toBeFocused();
+  } finally {
+    await close();
+  }
+});
+
+test("P7 工作台普通、图标和微型操作分档，按压只缩图形，触摸保持九点命中", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ notes: true }));
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+    await engineReady(page);
+    const home = page.getByTestId("home-module");
+    const edit = home.getByTestId("home-customize");
+    const create = home.locator(".hu-page-actions").getByRole("button", { name: "新建", exact: true });
+    await expect(create).toBeEnabled();
+    await expect(edit).toBeEnabled();
+    await expect(edit).toHaveCSS("height", "30px");
+    await expect(edit.locator("svg")).toHaveCSS("width", "15px");
+    const closeWelcome = home.getByRole("button", { name: "关闭欢迎卡片" });
+    await expect(closeWelcome).toHaveCSS("height", "28px");
+    await expect(closeWelcome.locator("svg")).toHaveCSS("width", "16px");
+    await expect(create).toHaveCSS("background-color", "rgb(169, 88, 62)");
+    await create.hover();
+    const hover = await create.evaluate((button) => getComputedStyle(button).getPropertyValue("--accent-hover").trim());
+    const pressed = await create.evaluate((button) => getComputedStyle(button).getPropertyValue("--accent-pressed").trim());
+    const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+    await expect(create).toHaveCSS("background-color", rgb(hover));
+    const box = await create.boundingBox();
+    await page.mouse.down();
+    await expect(create).toHaveCSS("background-color", rgb(pressed));
+    await expect(create.locator("svg")).toHaveCSS("scale", "0.86");
+    expect(await create.boundingBox()).toEqual(box);
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await edit.click();
+    const micro = home.locator("[data-dashboard-drag]").first();
+    await expect(micro).toHaveCSS("height", "24px");
+    await expect(micro.locator("svg")).toHaveCSS("width", "13px");
+    await page.locator("html").evaluate((element) => element.setAttribute("data-density", "touch"));
+    for (const button of [create, closeWelcome, micro]) {
+      await expect(button).toHaveCSS("height", "44px");
+      await button.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          button.evaluate((node) => {
+            const rect = node.getBoundingClientRect();
+            return rect.width >= 44 && [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].every((x) =>
+              [rect.top + 1, rect.top + rect.height / 2, rect.bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))),
+            );
+          }),
+        )
+        .toBe(true);
+    }
   } finally {
     await close();
   }

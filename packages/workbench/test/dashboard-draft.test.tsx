@@ -184,11 +184,17 @@ test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已�
     await resize(560);
     expect(originalGrid.hasAttribute("data-dashboard-narrow")).toBe(true);
 
+    expect(customize().disabled).toBe(true);
+    await act(() => registry.setEnabledPlugins([]));
+    expect(customize().disabled).toBe(false);
     await act(() => customize().click());
-    expect(customize().getAttribute("aria-pressed")).toBe("true");
+    const save = () => container.querySelector<HTMLButtonElement>('[data-testid="home-dashboard-save"]');
+    expect(customize()).toBeNull();
+    expect(save()?.disabled).toBe(true);
     await show("other");
     await show("home");
-    expect(customize().getAttribute("aria-pressed")).toBe("false");
+    expect(save()).toBeNull();
+    expect(customize().disabled).toBe(false);
     expect(fixture.call).not.toHaveBeenCalled();
   } finally {
     initialWidth.mockRestore();

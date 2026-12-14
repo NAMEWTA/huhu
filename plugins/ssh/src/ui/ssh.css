@@ -50,7 +50,11 @@
   .ssh-key-details dt {
     color: var(--muted);
   }
-  .ssh-key-details dd {
+  .ssh-key-details dd,
+  .ssh-key-card code {
+    user-select: text;
+    white-space: normal;
+    min-inline-size: 0;
     margin: 0;
     overflow-wrap: anywhere;
   }

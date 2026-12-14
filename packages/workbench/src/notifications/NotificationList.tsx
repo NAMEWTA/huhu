@@ -1,5 +1,5 @@
 import type { PlanOccurrenceLink } from "@huhu/contracts";
-import { CollapsibleRow } from "@huhu/ui";
+import { Button, CollapsibleRow, EmptyState } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -32,20 +32,28 @@ const sources: Readonly<Record<string, string>> = {
   plugins: "插件中心",
   health: "健康中心",
   kernel: "工作台",
+  settings: "设置",
+  gateway: "能力网关",
 };
 
 export function workbenchSourceName(module: string): string {
-  return sources[module] ?? "其他来源";
+  return sources[module] ?? (module.trim() || "其他来源");
 }
 
 export function NotificationList({
   rows,
+  pending,
+  retry,
+  resetFilter,
   leaving,
   onOpen,
   onExited,
   actions,
 }: {
   rows: readonly WorkbenchNotice[];
+  pending?: boolean;
+  retry?: (() => void) | undefined;
+  resetFilter?: (() => void) | undefined;
   leaving?(id: string): boolean;
   onOpen(notice: WorkbenchNotice): void;
   onExited?(id: string): void;
@@ -53,6 +61,9 @@ export function NotificationList({
 }) {
   const { lastKnownZone } = useWorkbenchTimeZone();
   const formatter = lastKnownZone ? new Intl.DateTimeFormat("zh-CN", { timeZone: lastKnownZone, hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
+  if (retry) return <div role="alert"><EmptyState title="无法读取通知" action={<Button onClick={retry}>重试读取</Button>} /></div>;
+  if (pending) return <p role="status">正在读取通知…</p>;
+  if (!rows.length && resetFilter) return <EmptyState title="没有匹配的通知" action={<Button variant="ghost" onClick={resetFilter}>清除筛选</Button>} />;
   if (!rows.length) return <p className="shell-tw-empty-group">{t.notifications.empty}</p>;
 
   return rows.map((notice) => (
@@ -65,7 +76,7 @@ export function NotificationList({
             {notice.body ? <small>{notice.body}</small> : null}
             <small>
               {workbenchSourceName(notice.module)}
-              {formatter ? ` · ${formatter.format(new Date(notice.at))}` : ""}
+              {formatter && <time dateTime={notice.at}> · {formatter.format(new Date(notice.at))}</time>}
             </small>
           </span>
           <ChevronRight size={14} aria-hidden />

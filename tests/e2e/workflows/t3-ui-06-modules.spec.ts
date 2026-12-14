@@ -235,6 +235,7 @@ test("T3 插件中心、网关及健康中心的入口和状态", async () => {
     const copy = page.getByRole("button", { name: "复制客户端配置" });
     await expect(copy).toBeDisabled();
     await page.getByRole("switch", { name: "启用 MCP 服务" }).click();
+    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
     await expect(copy).toBeEnabled();
     await app.evaluate(({ clipboard }) => {
       const writeText = clipboard.writeText;

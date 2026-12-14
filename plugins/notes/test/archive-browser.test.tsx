@@ -300,7 +300,7 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
     await act(async () => {
       root.render(
         <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
-          <ArchiveView path={original.path} session={session} snapshot={session.getSnapshot()} autosave onOpenType={noop} onOpenFile={noop} onOpenFolder={noop} onGone={removed} />
+          <ArchiveView path={original.path} directory={{ path: "", navigate: noop, open: noop, rename: noop, remove: noop }} session={session} snapshot={session.getSnapshot()} autosave onOpenType={noop} onOpenFile={noop} onOpenFolder={noop} onGone={removed} />
         </EngineProvider>,
       );
     });

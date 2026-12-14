@@ -1,8 +1,9 @@
-import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, Combobox, ChoiceSwitch, CrossfadeSwitch, PageHead, Select, appearanceController, useWorkbenchFeedback } from "@huhu/ui";
+import "./settings.css";
 import { RangeField } from "./RangeField.js";
 import { SettingsSchema, type AppearanceDensity, type Settings } from "@huhu/contracts";
 import { NotebookPen } from "lucide-react";
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
 import type { EngineClient } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -48,9 +49,13 @@ export function useSettingsData(): SettingsData {
 }
 
 /** 设置（原型 Preferences）：页面由外壳左侧导航选择（系统页 + 插件页，见注册表）；修改立即生效，随当前 Vault 独立保存。 */
-export function SettingsModule({ section, onNavigate }: ModuleProps) {
+export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) {
   const pages = useSettingsPages();
   const page = pages.find((p) => p.id === section);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [page?.id]);
   const [visited, setVisited] = useState<ReadonlySet<string>>(() => new Set());
   if (page && !visited.has(page.id)) setVisited(new Set([...visited, page.id]));
   const engine = useEngine();
@@ -76,7 +81,7 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
         <Button onClick={() => void settings.refetch()}>重试</Button>
       </div>
     );
-  if (!settings.data) return <p>{t.loading}</p>;
+  if (!settings.data) return <p role="status">{t.loading}</p>;
   const s = settings.data;
   const key = queryKey(engine.vaultId, "settings.get", {});
   const applyAppearance = (patch: Partial<Settings["appearance"]>) => {
@@ -154,9 +159,24 @@ export function SettingsModule({ section, onNavigate }: ModuleProps) {
 
   return (
     <div className="hu-module-layout" data-testid="settings-module">
-      <div className="hu-view-content">
-        <PageHead title={page?.title ?? "设置"} />
-        <div className="shell-system-scroll hu-scroll shell-settings-content">
+      <div className="hu-view-content" data-settings-page={page?.id}>
+        <PageHead
+          title={page?.title ?? "设置"}
+          actions={
+            <div className="settings-lookup">
+              <Combobox
+                label="查找设置"
+                placeholder="查找设置…"
+                emptyText="没有匹配的设置页"
+                value=""
+                options={pages.map(({ id, title, plugin }) => ({ value: id, label: title, hint: plugin === "kernel" ? "系统" : "插件" }))}
+                onChange={onSection}
+              />
+            </div>
+          }
+        />
+        <div ref={content} role="region" aria-label={`${page?.title ?? "设置"}内容`} tabIndex={0} className="shell-system-scroll hu-scroll shell-settings-content">
+          {!page && <p role="status">当前设置页不可用，请选择其他设置。</p>}
           {error ? (
             <div role="alert" className="hu-field-error">
               {error}

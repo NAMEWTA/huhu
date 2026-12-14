@@ -13,7 +13,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
-const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown): Promise<unknown> => ({ ok: true })));
+const call = vi.hoisted(() => vi.fn(async (_capability: string, _input: unknown, _options?: { signal?: AbortSignal; write?: boolean }): Promise<unknown> => ({ ok: true })));
 const connection = vi.hoisted(() => ({ engine: { vaultId: "fixture", connectionGeneration: 1, call } }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
@@ -36,8 +36,8 @@ vi.mock("@huhu/workbench", () => ({
   requestOpenPath,
   useEngine: () => connection.engine,
   useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
-  useCapability: (name: string, input?: { path?: string }) => {
-    const value = data.get(`${name}:${input?.path}`) ?? data.get(name);
+  useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
+    const value = data.get(`${name}:${input?.entryId ?? input?.path}`) ?? data.get(name);
     return { data: value, isSuccess: value !== undefined, refetch: name === "git.status" ? refetchGitStatus : async () => undefined };
   },
 }));
@@ -47,6 +47,7 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   data.clear();
+  data.set("vault.info", { readOnly: false });
   connection.engine = { vaultId: "fixture", connectionGeneration: 1, call };
   call.mockReset();
   call.mockResolvedValue({ ok: true });
@@ -125,7 +126,7 @@ test("桌面取消恢复后把焦点还给所选历史修订", async () => {
   data.set("notes.list", [{ path, title: "记录" }]);
   data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-09T12:00:00Z", source: "checkpoint" }]);
   data.set("history.read", { text: "旧版正文" });
-  data.set("notes.read", { text: "当前正文" });
+  data.set("notes.read", { text: "当前正文", version: "v1" });
   await mount();
   await click("history-entry");
   await clickButton(button("恢复到此版本"));
@@ -134,13 +135,156 @@ test("桌面取消恢复后把焦点还给所选历史修订", async () => {
   expect(call).not.toHaveBeenCalled();
 });
 
+test("从无历史保存命名版本，首版没有前版，比较保留代码区位置，确认不覆盖外部修改", async () => {
+  const path = "项目/会议 #1.md";
+  const first = { id: "first", path, title: "初稿", at: "2026-12-10", source: "checkpoint" };
+  const second = { ...first, id: "second", title: "复核版" };
+  data.set("notes.list", [{ path }]);
+  data.set("notes.read", { text: "初稿文字", version: "v1" });
+  data.set("history.timeline", []);
+  data.set("history.read:first", { text: "初稿文字" });
+  data.set("history.read:second", { text: "复核文字" });
+  await mount();
+  const name = () => container.querySelector<HTMLInputElement>('[aria-label="版本名称"]')!;
+  await fill(name(), "  ");
+  expect(button("保存当前版本").disabled).toBe(true);
+  call.mockImplementationOnce(async () => {
+    data.set("history.timeline", [first]);
+    return first;
+  });
+  await fill(name(), " 初稿 ");
+  await clickButton(button("保存当前版本"));
+  expect(call).toHaveBeenCalledExactlyOnceWith("history.checkpoint", { path, title: "初稿", expectedVersion: "v1" }, { write: true });
+  expect(name().value).toBe("");
+  expect(button("与前一版").disabled).toBe(true);
+  expect(button("恢复到此版本").disabled).toBe(true);
+
+  data.set("notes.read", { text: "复核文字", version: "v2" });
+  call.mockImplementationOnce(async () => {
+    data.set("history.timeline", [second, first]);
+    return second;
+  });
+  await fill(name(), "复核版");
+  await clickButton(button("保存当前版本"));
+  expect(container.querySelector('[data-testid="history-entry"][aria-current=true]')?.textContent).toContain("复核版");
+  data.set("notes.read", { text: "后续文字", version: "v3" });
+  await mount();
+  const code = container.querySelector<HTMLElement>(".hu-review-body")!;
+  code.scrollTop = 48;
+  code.scrollLeft = 24;
+  await clickButton(button("与前一版"));
+  expect(button("与前一版").getAttribute("aria-selected")).toBe("true");
+  expect(container.querySelector('[data-testid="version-diff-labels"]')?.textContent).toContain("前一版本 · 初稿所选历史版本 · 复核版");
+  expect(container.querySelector(".hu-review-body")).toBe(code);
+  expect([code.scrollTop, code.scrollLeft]).toEqual([48, 24]);
+  await clickButton(button("与当前内容"));
+  await clickButton(button("恢复到此版本"));
+  expect(dialog().textContent).toContain(path);
+  expect(dialog().textContent).toContain("复核版");
+  data.set("notes.read", { text: "并发编辑", version: "v4" });
+  await mount();
+  expect(button("确认恢复", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(call).toHaveBeenCalledTimes(2);
+  await clickButton(button("恢复到此版本"));
+  call.mockResolvedValueOnce({ restored: true });
+  await clickButton(button("确认恢复", dialog()));
+  expect(call).toHaveBeenLastCalledWith("history.restore", { path, entryId: "second", expectedCurrentVersion: "v4" }, { write: true });
+});
+
+test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支变化需重新核对", async () => {
+  const files = ["one.md", "two.md"].map((path) => ({ path, index: "A", worktree: " " }));
+  const status = { isRepo: true, branch: "main", files };
+  data.set("git.status", status);
+  await mount();
+  await click("versioning-nav-git");
+  await clickButton(button("暂存区"));
+  await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
+  const message = container.querySelector<HTMLInputElement>('[aria-label="提交说明"]')!;
+  await fill(message, "说明");
+  await clickButton(button("提交"));
+  expect(dialog().textContent).toContain("two.md");
+  await clickButton(button("取消", dialog()));
+  expect(message.value).toBe("说明");
+  await clickButton(button("提交"));
+  data.set("git.status", { ...status, branch: "another" });
+  await mount();
+  expect(button("确认提交", dialog()).disabled).toBe(true);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替换选中提交", async () => {
+  const older = { id: "a".repeat(40), parents: [], at: "2026-12-10T00:00:00Z", author: "fixture", subject: "根提交" };
+  const newer = { ...older, id: "b".repeat(40), parents: [older.id], subject: "最新提交" };
+  const commits = [newer, older];
+  let finish!: (data: unknown) => void;
+  const delayed = new Promise((resolve) => (finish = resolve));
+  const version = (text: string) => ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } });
+  data.set("git.status", { isRepo: true, branch: "main", files: [] });
+  call.mockImplementation(async (_, input) => {
+    const { request } = input as { request: { kind: string; id: string } };
+    if (request.kind === "history") return { kind: "history", commits, refs: [], branch: "main", head: newer.id, more: false };
+    if (request.kind === "commit") {
+      const changes = [{ path: "draft.md", oldPath: null, status: "A", additions: 1, deletions: 0 }];
+      return { kind: "commit", commit: commits.find(({ id }) => id === request.id), changes, truncated: false, restricted: false };
+    }
+    return request.id === newer.id ? delayed : version("根文件正文");
+  });
+  await mount();
+  await click("versioning-nav-git");
+  await clickButton(button("提交历史"));
+  const graph = container.querySelector('[data-testid="commit-graph"]')!;
+  expect(call).toHaveBeenLastCalledWith("git.history", { request: { kind: "file", id: newer.id, path: "draft.md", oldPath: null } }, { signal: expect.any(AbortSignal) });
+  const signal = call.mock.calls.at(-1)?.[2]?.signal;
+  await clickButton(button("根提交", graph));
+  expect(signal?.aborted).toBe(true);
+  await act(async () => finish(version("迟到内容")));
+  expect(graph.textContent).toContain("根文件正文");
+  expect(graph.textContent).not.toContain("迟到内容");
+  expect(call.mock.calls.every(([name]) => name === "git.history")).toBe(true);
+});
+
+test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引、同步或冲突写入", async () => {
+  data.set("vault.info", { readOnly: true });
+  data.set("notes.list", [{ path: "a.md" }]);
+  data.set("notes.read", { text: "当前", version: "v1" });
+  data.set("git.status", { isRepo: true, branch: "main", files: [{ path: "a.md", index: " ", worktree: "M" }] });
+  data.set("sync.get", { remote: "fixture", branch: "main" });
+  data.set("sync.status", { name: "conflict", detail: "draft.md" });
+  data.set("conflicts.list", { conflict: { id: "session", files: [unit] } });
+  data.set("conflicts.read", { path: unit.path, kind: "blocks", segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }] });
+  call.mockResolvedValue({ kind: "history", commits: [], refs: [], branch: "main", head: null, more: false });
+  await mount();
+  expect(button("保存当前版本").disabled).toBe(true);
+  await click("versioning-nav-git");
+  expect(button("全部暂存").disabled).toBe(true);
+  const history = button("提交历史");
+  await clickButton(history);
+  expect(container.querySelector('[data-testid="commit-graph"]')?.textContent).toContain("当前范围没有提交");
+  await clickButton(button("返回 Git 变更"));
+  expect(document.activeElement).toBe(history);
+  await click("versioning-nav-sync");
+  await click("sync-push");
+  await click("sync-preview");
+  const graph = button("打开图谱");
+  await clickButton(graph);
+  await clickButton(button("返回同步对比"));
+  expect(document.activeElement).toBe(graph);
+  await click("sync-resolve");
+  await click("block-pick-ours");
+  await click("conflict-apply");
+  await click("conflict-cancel");
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenNthCalledWith(1, "git.history", { request: { kind: "history", limit: 100, ref: "*" } }, { signal: expect.any(AbortSignal) });
+  expect(call).toHaveBeenNthCalledWith(2, "git.history", { request: { kind: "history", limit: 100, ref: "*" } }, { signal: expect.any(AbortSignal) });
+});
+
 test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧", async () => {
   const status = (files: unknown[]) => data.set("git.status", { isRepo: true, branch: "main", files });
   status([
     { path: "alpha.md", index: " ", worktree: "M" },
     { path: "beta.md", index: "?", worktree: "?" },
   ]);
-  data.set("git.log", []);
   await mount();
   await click("versioning-nav-git");
   const change = (path: string) => container.querySelector<HTMLButtonElement>(`[data-testid="git-change"] button[title="${path}"]`)!;
@@ -266,6 +410,22 @@ test("同步对比按方向显示领先数和待同步文件，为受保护文�
   const comparison = preview.querySelector(`[aria-label="差异 ${protectedPath}"]`)!;
   expect([...comparison.querySelectorAll('[role="status"]')].map((status) => status.textContent)).toEqual(["本地 HEAD · 受保护文件，无法预览内容", "待同步文件 · 受保护文件，无法预览内容"]);
   expect(preview.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("远端离线且未配置认证时显示服务状态，打开设置不会启动同步", async () => {
+  data.set("sync.get", { remote: "https://fixture.invalid/project.git", branch: "main" });
+  data.set("sync.status", { name: "offline", detail: "" });
+  data.set("sync.auth.get", { state: "unconfigured", revision: null });
+  const onNavigate = vi.fn();
+  await render(<VersioningModule section="" onSection={() => {}} onNavigate={onNavigate} />);
+  await click("versioning-nav-sync");
+  const page = container.querySelector('[data-testid="sync-page"]')!;
+  expect(page.textContent).toContain("尚未配置认证");
+  expect(page.textContent).toContain("无法连接远端");
+  expect(page.textContent).toContain("origin/main");
+  await clickButton(button("同步设置", page));
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith("settings", "versioning");
+  expect(call).not.toHaveBeenCalled();
 });
 
 test("未配置同步时聚焦设置入口，配置后只有当前操作显示加载", async () => {

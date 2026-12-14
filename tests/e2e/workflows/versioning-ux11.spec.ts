@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
+import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
@@ -24,7 +25,7 @@ function prepare(vault: string) {
   git(vault, "init", "-q", "--initial-branch=main", "--template=");
   git(vault, "config", "user.name", "Versioning fixture");
   git(vault, "config", "user.email", "versioning-fixture@example.invalid");
-  git(vault, "add", ".");
+  git(vault, "add", "--", note);
   git(vault, "commit", "-qm", "议程初稿");
   writeFileSync(path.join(vault, note), editedText);
   git(vault, "commit", "-qam", "修订议程");
@@ -89,16 +90,26 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await page.getByRole("button", { name: "暂存区", exact: true }).click();
     await page.getByLabel("提交说明").fill("验收批量提交");
     await page.getByRole("button", { name: "提交", exact: true }).click();
+    const confirmation = page.getByRole("dialog", { name: "确认提交" });
+    await expect(confirmation).toContainText("二号待提交.md");
+    const before = git(vault, "rev-parse", "HEAD");
+    await confirmation.getByRole("button", { name: "取消" }).click();
+    expect(git(vault, "rev-parse", "HEAD")).toBe(before);
+    await expect(page.getByLabel("提交说明")).toHaveValue("验收批量提交");
+    await page.getByRole("button", { name: "提交", exact: true }).click();
+    await confirmation.getByRole("button", { name: "确认提交" }).click();
     await expect(page.getByText("已创建提交", { exact: true })).toBeVisible();
     await expect.poll(() => git(vault, "log", "-1", "--format=%s")).toBe("验收批量提交");
     expect(git(vault, "show", "HEAD:一号待提交.md")).toBe("一号内容");
     expect(git(vault, "show", "HEAD:二号待提交.md")).toBe("二号内容");
     await page.getByRole("button", { name: "提交历史", exact: true }).click();
-    await page.getByRole("searchbox", { name: "搜索提交历史" }).fill("修订议程");
-    const commit = page.getByTestId("git-commit");
-    await expect(commit).toHaveCount(1);
-    await commit.click();
-    const diff = page.getByRole("region", { name: "提交差异 修订议程", exact: true });
+    const graph = page.getByTestId("commit-graph");
+    const search = graph.getByLabel("查找提交、作者或哈希");
+    await search.fill("修订议程");
+    const commit = graph.getByRole("button", { name: "修订议程", exact: true });
+    await expect(graph.locator("tr[data-matched=true]")).toHaveCount(1);
+    await commit.press("Enter");
+    const diff = graph.getByRole("region", { name: `差异 ${note}`, exact: true });
     await expect(diff).toContainText("第二版正文");
 
     await page.getByRole("button", { name: "设置", exact: true }).first().click();
@@ -106,7 +117,8 @@ test("桌面版本历史打开原名笔记，Git 全部暂存、取消与提交�
     await page.getByRole("tab", { name: "深色", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
     await versioning.click();
-    await expect(page.getByTestId("git-commit").filter({ hasText: "修订议程" })).toHaveAttribute("aria-current", "true");
+    await expect(commit).toHaveAttribute("aria-pressed", "true");
+    await expect(search).toHaveValue("修订议程");
     await expect(diff).toContainText("第二版正文");
     expect(readFileSync(path.join(vault, note), "utf8")).toBe(editedText);
   } finally {
@@ -130,29 +142,35 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
       const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN", reducedMotion: "reduce" });
       await connectWebWorkbench(web, url.href);
       const gitPage = web.getByTestId("git-page");
-      const detail = gitPage.locator(".hu-master-detail");
-      const firstDiff = gitPage.getByRole("region", { name: "提交差异 议程初稿", exact: true });
+      const graph = gitPage.getByTestId("commit-graph");
+      const detail = graph.locator(".hu-graph-layout");
+      const firstDiff = graph.getByRole("region", { name: `差异 ${note}`, exact: true });
       await expect(detail).toHaveAttribute("data-layout", "stack");
       await expect(firstDiff).toContainText("第一版正文");
-      const firstRow = gitPage.getByTestId("git-commit").filter({ hasText: "议程初稿" });
-      await gitPage.getByRole("button", { name: "返回提交历史", exact: true }).tap();
-      await expect(firstRow).toHaveAttribute("aria-current", "true");
+      await expect(graph.getByRole("heading", { name: "议程初稿" })).toBeVisible();
+      const firstRow = graph.getByRole("button", { name: "议程初稿", exact: true });
+      await graph.getByRole("button", { name: "返回图谱", exact: true }).tap();
+      await expect(firstRow).toHaveAttribute("aria-pressed", "true");
       await expect(firstRow).toBeFocused();
-      await gitPage.getByTestId("git-commit").filter({ hasText: "修订议程" }).tap();
-      await expect(gitPage.getByRole("region", { name: "提交差异 修订议程", exact: true })).toContainText("第二版正文");
+      await graph.getByRole("button", { name: "修订议程", exact: true }).tap();
+      await expect(firstDiff).toContainText("第二版正文");
       await web.goBack();
+      await expect(graph.getByRole("heading", { name: "议程初稿" })).toBeVisible();
       await expect(firstDiff).toContainText("第一版正文");
       expect(new URL(web.url()).pathname).toBe(entry);
 
       await web.setViewportSize({ width: 1200, height: 844 });
       await expect(detail).toHaveAttribute("data-layout", "split");
-      await expect(firstRow).toHaveAttribute("aria-current", "true");
+      await expect(firstRow).toHaveAttribute("aria-pressed", "true");
       await web.setViewportSize({ width: 320, height: 760 });
       await expect(detail).toHaveAttribute("data-layout", "stack");
       await expect(firstDiff).toBeVisible();
       const width = await detail.evaluate((node) => {
         const diff = node.querySelector<HTMLElement>(".hu-review-diff")!;
-        return { diff: diff.getBoundingClientRect().width, pane: node.getBoundingClientRect().width, viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth };
+        const aside = node.querySelector<HTMLElement>(".hu-graph-details")!;
+        const style = getComputedStyle(aside);
+        const pane = node.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return { diff: diff.getBoundingClientRect().width, pane, viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth };
       });
       expect(width.diff).toBeGreaterThanOrEqual(width.pane - 4);
       expect(width.document).toBeLessThanOrEqual(width.viewport);
@@ -160,6 +178,124 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
       expect(git(vault, "status", "--porcelain")).toBe(initialStatus);
     } finally {
       await browser.close();
+    }
+  } finally {
+    await close();
+  }
+});
+
+test("U14 无历史文件保存两版，切换比较、取消恢复后打开当前正文", async () => {
+  const file = "会议/" + "跨部门审批议程".repeat(8) + " #2.md";
+  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, (root) => {
+    mkdirSync(path.join(root, "会议"), { recursive: true });
+    writeFileSync(path.join(root, file), initialText);
+  }));
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+    await page.getByTestId("versioning-nav-git").click();
+    await expect(page.getByTestId("git-not-repo")).toBeVisible();
+    await page.getByTestId("versioning-nav-history").click();
+    await page.getByTestId("history-file").fill("#2");
+    await page.getByRole("option", { name: file, exact: true }).click();
+    await expect(page.getByText("这个文件还没有历史版本")).toBeVisible();
+    const name = page.getByLabel("版本名称", { exact: true });
+    const save = page.getByRole("button", { name: "保存当前版本" });
+    await name.fill("  ");
+    await expect(save).toBeDisabled();
+    await name.fill("议程草案");
+    await save.click();
+    const labels = page.getByTestId("version-diff-labels");
+    await expect(labels).toContainText("议程草案");
+    const previous = page.getByRole("tab", { name: "与前一版" });
+    await expect(previous).toBeDisabled();
+    const { version } = await call<{ version: string }>(page, "notes.read", { path: file });
+    await call(page, "notes.save", { path: file, text: editedText, expectedVersion: version });
+    const draft = page.getByTestId("history-entry").filter({ hasText: "议程草案" });
+    await draft.click();
+    const content = page.getByTestId("history-content");
+    await expect(content).toContainText("第二版正文");
+    await name.fill("议程定稿");
+    await save.click();
+    await expect(labels).toContainText("议程定稿");
+    await previous.click();
+    await expect(labels).toContainText("前一版本");
+    await expect(labels).toContainText("议程定稿");
+    await draft.click();
+    await expect(previous).toBeDisabled();
+    await expect(page.getByRole("tab", { name: "与当前内容" })).toHaveAttribute("aria-selected", "true");
+    await expect(content).toContainText("第一版正文");
+    await expect(content).toContainText("第二版正文");
+    await page.getByRole("button", { name: "恢复到此版本" }).click();
+    const restore = page.getByRole("dialog", { name: "恢复到此版本" });
+    await expect(restore).toContainText(file);
+    await restore.getByRole("button", { name: "取消" }).click();
+    await expect(draft).toBeFocused();
+    expect(readFileSync(path.join(vault, file), "utf8")).toBe(editedText);
+    await page.getByTestId("history-edit-current").click();
+    await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("第二版正文");
+  } finally {
+    await close();
+  }
+});
+
+test("U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快速返回均不改引用、索引或工作树", async () => {
+  test.setTimeout(90_000);
+  let ids!: ReturnType<typeof seedCommitGraph>;
+  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, (root) => {
+    ids = seedCommitGraph(root);
+    mkdirSync(path.join(root, ".agents"), { recursive: true });
+    writeFileSync(path.join(root, ".agents", "private.txt"), "受限路径样例");
+    git(root, "add", "-f", "--", ".agents/private.txt");
+    git(root, "commit", "-qm", "受限路径");
+  }));
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
+    const fingerprint = () => [
+      git(vault, "show-ref"), git(vault, "ls-files", "--stage"), git(vault, "--no-optional-locks", "status", "--porcelain"),
+      readFileSync(path.join(vault, "uncommitted.md"), "utf8"),
+    ];
+    const before = fingerprint();
+    for (const area of ["git", "sync"] as const) {
+      await page.getByTestId("versioning-nav-" + area).click();
+      const opener = page.getByRole("button", { name: area === "git" ? "提交历史" : "打开图谱", exact: true });
+      if (area === "git") await page.getByLabel("搜索变更文件").fill("uncommitted");
+      else await expect(page.getByText("未配置远端引用")).toBeVisible();
+      await opener.click();
+      const graph = page.getByTestId("commit-graph");
+      const details = graph.getByRole("complementary", { name: "所选提交详情" });
+      const row = (id: string) => graph.locator(`tr[data-commit="${id}"]`).getByRole("button");
+      const file = (name: string) => details.locator(`[role="treeitem"][data-item-path="${name}"]`);
+      await expect(details).toContainText("受保护的路径已隐藏");
+      await expect(details).not.toContainText("private.txt");
+      await graph.getByLabel("范围").selectOption("@head");
+      await graph.getByRole("button", { name: "刷新提交" }).click();
+      await row(ids.head).press("Enter");
+      await expect(details).toContainText("二进制文件");
+      await expect(details.getByRole("button", { name: "跳转到父提交 " + ids.main })).toBeVisible();
+      await details.getByRole("button", { name: "跳转到父提交 " + ids.side }).click();
+      await expect(file("renamed.md")).toHaveAttribute("title", "old.md → renamed.md");
+      await file("renamed.md").click();
+      await details.getByRole("tab", { name: "改名前" }).click();
+      await expect(details.locator("pre")).toHaveText("根文件");
+      await row(ids.head).click();
+      await row(ids.base).click();
+      await row(ids.main).click();
+      await expect(details).toContainText("第一父提交 " + ids.base.slice(0, 12));
+      await expect(details.getByRole("region", { name: "差异 main.md" })).toContainText("第二行");
+      await file("remove.md").click();
+      await details.getByRole("tab", { name: "删除前" }).click();
+      await expect(details.locator("pre")).toHaveText("删除前正文");
+      await details.getByRole("button", { name: "跳转到父提交 " + ids.base }).click();
+      await expect(details).toContainText(`空树 → ${ids.base.slice(0, 12)}`);
+      await expect(details.getByRole("region", { name: "差异 old.md" })).toContainText("根文件");
+      await graph.getByRole("button", { name: area === "git" ? "返回 Git 变更" : "返回同步对比" }).click();
+      await expect(opener).toBeFocused();
+      if (area === "git") await expect(page.getByLabel("搜索变更文件")).toHaveValue("uncommitted");
+      expect(fingerprint()).toEqual(before);
     }
   } finally {
     await close();

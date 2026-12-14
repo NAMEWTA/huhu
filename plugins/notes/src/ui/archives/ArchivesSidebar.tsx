@@ -9,6 +9,7 @@ import { folderName } from "./route.js";
 export interface ArchivesSidebarProps {
   /** 展开的类型：`Archives/<类型>`（无结尾斜杠，与 `ArchivesState.expanded` 同键）。 */
   expanded: readonly string[];
+  query: string;
   /** 当前选中：`Archives` / `Archives/<类型>` / `Archives/<类型>/<名称>`。 */
   selected: string | null;
   onToggle(key: string): void;
@@ -42,7 +43,8 @@ function TypeRecords({ type, selected, onOpenArchive }: { type: ArchiveTypeDto; 
  */
 export function ArchivesSidebar(p: ArchivesSidebarProps) {
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
-  const list = types.data ?? [];
+  const query = p.query.trim().toLowerCase();
+  const list = (types.data ?? []).filter((type) => type.name.toLowerCase().includes(query));
   const selectedRoot = p.selected === "Archives";
   return (
     <div data-testid="archives-sidebar">
@@ -50,7 +52,7 @@ export function ArchivesSidebar(p: ArchivesSidebarProps) {
         <span className="hu-flex-fill">{a.homeTitle}</span>
         <small>{list.length}</small>
       </Button>
-      {list.length === 0 && !types.isLoading ? <EmptyState icon={Folder} title={a.noTypes} /> : null}
+      {list.length === 0 && !types.isLoading ? <EmptyState icon={Folder} title={query ? "没有匹配的档案类型" : a.noTypes} /> : null}
       {list.map((t) => {
         const key = t.path.replace(/\/+$/, "");
         const open = p.expanded.includes(key);

@@ -169,10 +169,12 @@
     flex: 1 1 120px;
     min-inline-size: 0;
   }
-  .tasks-editor {
-    display: grid;
-  }
   .tasks-editor,
+  .tasks-create-plan {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-2);
+  }
   .tasks-editor .tasks-execution-fields {
     gap: var(--space-2);
   }
@@ -488,6 +490,8 @@
     color: var(--muted);
   }
   .tasks-count {
+    display: inline-block;
+    white-space: nowrap;
     margin-inline-start: auto;
     color: var(--muted);
     font-size: var(--fs-meta);
@@ -606,8 +610,22 @@
     flex: none;
     margin: 0 clamp(14px, 3%, 32px) 8px;
   }
+  .tasks-entry > form {
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border-radius: 11px;
+  }
+  .tasks-entry > form:focus-within {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+  }
+  @media (forced-colors: none) {
+    .tasks-entry > form:focus-within > input:focus-visible {
+      outline-color: transparent;
+    }
+  }
   .tasks-quick-target {
-    max-inline-size: 11rem;
+    max-inline-size: min(11rem, 35%);
     min-inline-size: 0;
   }
   .tasks-quick-problem {
@@ -648,13 +666,32 @@
 
   /* ───────── 分组与任务行 ───────── */
   .tasks-group-title {
-    margin: 14px 0 5px;
+    margin: 10px 0 5px;
   }
   .tasks-group-title small {
     font-weight: 400;
   }
-  .tasks-group-title > button[aria-expanded="true"] > small {
-    display: none;
+  .tasks-module [data-resting] .hu-completion-indicator[data-state="complete"],
+  .tasks-module [data-resting] .hu-completion-indicator[data-state="complete"] > svg path {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="reduced"]) .tasks-count[data-changed] {
+      animation: tasks-count-in var(--motion-enter) var(--ease-out);
+    }
+    :root:not([data-motion="reduced"]) .tasks-completion-icon {
+      animation: hu-motion-check-in var(--motion-settle) var(--ease-spring-settle);
+    }
+    :root:not([data-motion="reduced"]) .tasks-completion-icon path {
+      stroke-dasharray: 26;
+      animation: hu-motion-check-stroke var(--motion-move) var(--ease-out);
+    }
+  }
+  @keyframes tasks-count-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
   .tasks-groupbox {
     position: relative;
@@ -687,19 +724,33 @@
   .tasks-row-body {
     flex: 1;
     min-width: 0;
-    padding: 7px 4px;
+    padding: 4px;
+  }
+  .tasks-row > button {
+    flex: none;
+  }
+  .tasks-row > [data-content-variant="link"] {
+    min-block-size: max(30px, var(--control-min));
+    min-inline-size: max(36px, var(--control-min));
+    text-align: center;
+    white-space: nowrap;
+  }
+  .tasks-row-body > button {
+    flex-wrap: wrap;
+    line-height: 1.4;
+    min-block-size: var(--control-min);
   }
   .tasks-row-title {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--fs-list);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-body);
     font-weight: 550;
   }
   .tasks-row.is-wait .tasks-row-title {
     color: var(--muted);
   }
+  .tasks-detail-heading[data-status="completed"],
   .tasks-row.is-done .tasks-row-title {
     color: var(--muted);
     text-decoration: line-through;
@@ -1167,7 +1218,7 @@
       margin-inline: 10px;
     }
     .tasks-quick-target {
-      max-inline-size: 6.8rem;
+      max-inline-size: min(6.8rem, 30%);
     }
   }
 
@@ -1215,7 +1266,8 @@
   .tasks-row.is-rail > button:first-child {
     position: absolute;
     inset-block-start: calc(50% - 22px);
-    inset-inline-start: calc(var(--rail-x) - 20px);
+    inset-inline-start: var(--rail-x);
+    translate: -50% 0;
     z-index: 2;
   }
   .tasks-rail-note {

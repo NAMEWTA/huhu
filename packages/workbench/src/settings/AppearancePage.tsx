@@ -1,8 +1,9 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
 import { Button, ContentButton } from "@huhu/ui/controls";
-import { Segmented, SettingsGroup, SettingsRow, THEMES, resolveMode, themeList, useWorkbenchFeedback, type ThemeId } from "@huhu/ui";
-import { Check, Moon, Sun } from "lucide-react";
+import { Segmented, SettingsGroup, SettingsRow, resolveMode, themeList, useWorkbenchFeedback, type ThemeId } from "@huhu/ui";
+import { ArrowUpRight, Check, House, ListTodo, Moon, NotebookPen, Plus, RotateCcw, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { ModuleProps } from "../contributions.js";
 import { t } from "../i18n/zh-CN.js";
 import { RangeField } from "./RangeField.js";
 import { useSettingsData } from "./SettingsModule.js";
@@ -13,33 +14,30 @@ const prefersDark = (): boolean => typeof window.matchMedia === "function" && wi
 /** 主题预览卡：用局部 data-theme / data-mode 套用对应主题，渲染一个迷你工作台；不使用任何硬编码的预览色。 */
 function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) {
   return (
-    <span className="shell-theme-mini" data-theme={theme} data-mode={mode} aria-hidden>
-      <span className="shell-theme-mini-side">
-        <i />
-        <i />
-        <i />
+    <span className="shell-theme-sample" data-theme={theme} data-mode={mode} aria-hidden>
+      <span className="shell-theme-sample-rail">
+        <House />
+        <NotebookPen />
+        <ListTodo />
       </span>
-      <span className="shell-theme-mini-main">
-        <strong>{THEMES[theme].name}</strong>
-        <span />
-        <span />
-        <small className="shell-theme-mini-row">
-          <b>主按钮</b>
-          <em>标签</em>
-        </small>
+      <span className="shell-theme-sample-page">
+        <i />
+        <i />
+        <i />
+        <Plus size={16} strokeWidth={3} />
       </span>
     </span>
   );
 }
 
 /** 外观：主题（Claude / Apple / Notion / Vercel）、明暗、字号、密度、动效、导航宽度。 */
-export function AppearancePage() {
+export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const { s, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave } = useSettingsData();
   const a = s.appearance;
   const feedback = useWorkbenchFeedback();
   const [resetting, setResetting] = useState(false);
   // 预览卡的明暗跟随当前设置；选“跟随系统”时随系统变化
-  const [dark, setDark] = useState(prefersDark());
+  const [dark, setDark] = useState(prefersDark);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const q = window.matchMedia("(prefers-color-scheme: dark)");
@@ -50,8 +48,8 @@ export function AppearancePage() {
   const mode = resolveMode(a.mode, dark);
   return (
     <div className="shell-appearance hu-settings-stack" data-testid="settings-appearance">
-      <SettingsGroup title="主题与色彩">
-        <SettingsRow title="明暗" description="日期弹层、表格与编辑区域同步切换。">
+      <SettingsGroup title="颜色模式">
+        <SettingsRow title="外观模式" description="侧栏、按钮和菜单随主题一起切换。">
           <Segmented
             label={t.settings.mode}
             value={a.mode}
@@ -63,25 +61,22 @@ export function AppearancePage() {
             ]}
           />
         </SettingsRow>
-        <SettingsRow title="使用主题" description="调整面板、边界和焦点反馈。" fullWidth>
-          <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
-            {themeList().map((th) => (
-              <div key={th.id} className="shell-theme-option-frame">
-                <ContentButton variant="card" aria-pressed={a.theme === th.id} aria-label={`${t.settings.theme} ${th.name}`} data-testid={`theme-${th.id}`} onClick={() => void updateAppearance({ theme: th.id })}>
-                  <span className="shell-theme-option-content">
-                    <ThemeMini theme={th.id} mode={mode} />
-                    <strong className="shell-theme-option-name">
-                      {th.name}
-                      {a.theme === th.id ? <Check size={14} aria-hidden /> : null}
-                    </strong>
-                    <small className="shell-theme-option-description">{th.description}</small>
-                  </span>
-                </ContentButton>
-              </div>
-            ))}
-          </div>
-        </SettingsRow>
       </SettingsGroup>
+      <section className="shell-theme-picker">
+        <h2>使用主题</h2>
+        <div className="shell-theme-options" role="group" aria-label={t.settings.theme}>
+          {themeList().map((th) => (
+            <ContentButton key={th.id} variant="sample" aria-pressed={a.theme === th.id} aria-label={`${t.settings.theme} ${th.name}`} data-testid={`theme-${th.id}`} onClick={() => void updateAppearance({ theme: th.id })}>
+              <ThemeMini theme={th.id} mode={mode} />
+              <strong className="shell-theme-option-name">
+                {th.name}
+                {a.theme === th.id ? <Check size={16} aria-hidden /> : null}
+              </strong>
+              <small className="shell-theme-option-description">{th.description}</small>
+            </ContentButton>
+          ))}
+        </div>
+      </section>
       <SettingsGroup title="字体与密度">
         <SettingsRow title={t.settings.density} description={t.settings.densityNote}>
           <div className="shell-appearance-density-control">
@@ -96,7 +91,7 @@ export function AppearancePage() {
             </p>
           </div>
         </SettingsRow>
-        <SettingsRow title={t.settings.fontSize} description="按外观选择 12 至 18 px。">
+        <SettingsRow title={t.settings.fontSize} description="从 12 到 18 px。">
           <RangeField
             label={t.settings.fontSize}
             value={a.fontSize}
@@ -119,7 +114,7 @@ export function AppearancePage() {
             ]}
           />
         </SettingsRow>
-        <SettingsRow title={t.settings.navWidth} description="仅影响此类分类导航，不增加重复栏位。">
+        <SettingsRow title={t.settings.navWidth} description="调整模块二级导航的默认宽度。">
           <RangeField
             label={t.settings.navWidth}
             value={a.navWidth}
@@ -131,25 +126,31 @@ export function AppearancePage() {
             onCommit={(navWidth) => updateAppearance({ navWidth })}
           />
         </SettingsRow>
-        <div className="row">
-          <Button
-            variant="ghost"
-            loading={resetting}
-            onClick={async () => {
-              setResetting(true);
-              try {
-                if (await updateAppearance(SettingsSchema.shape.appearance.parse(undefined))) {
-                  feedback("已恢复默认外观", "success", { action: { label: "撤销", onClick: () => void updateAppearance(a) } });
-                }
-              } finally {
-                setResetting(false);
-              }
-            }}
-          >
-            {t.settings.reset}
-          </Button>
-        </div>
       </SettingsGroup>
+      <div className="shell-appearance-actions">
+        <Button
+          icon={RotateCcw}
+          controlSize="compact"
+          loading={resetting}
+          onClick={async () => {
+            setResetting(true);
+            try {
+              if (await updateAppearance(SettingsSchema.shape.appearance.parse(undefined))) {
+                feedback("已恢复默认外观", "success", { action: { label: "撤销", onClick: () => void updateAppearance(a) } });
+              }
+            } finally {
+              setResetting(false);
+            }
+          }}
+        >
+          {t.settings.reset}
+        </Button>
+        {onNavigate && (
+          <Button variant="ghost" icon={ArrowUpRight} controlSize="compact" onClick={() => onNavigate("home")}>
+            查看工作台
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

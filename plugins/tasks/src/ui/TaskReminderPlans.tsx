@@ -10,7 +10,7 @@ type PlanPage = z.infer<typeof PlanListPageSchema>;
 type ReminderWrite = ReturnType<typeof createTaskReminderWrite>;
 const pendingWrites = new WeakMap<ReturnType<typeof useEngine>, Map<string, ReminderWrite>>();
 
-function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string) {
+export function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string) {
   const writes = pendingWrites.get(engine) ?? new Map<string, ReminderWrite>();
   pendingWrites.set(engine, writes);
   const existing = writes.get(taskId);
@@ -23,7 +23,7 @@ function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string) {
   return write;
 }
 
-export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDto; writable: boolean; onNavigate: ModuleProps["onNavigate"] }) {
+export function TaskReminderPlans({ task, writable, onNavigate, onSaved }: { task: TaskDto; writable: boolean; onNavigate: ModuleProps["onNavigate"]; onSaved?(): void }) {
   const engine = useEngine();
   const capabilities = useDiscoveredCapabilities();
   const has = (name: string) => capabilities.data?.some((entry) => entry.name === name);
@@ -58,6 +58,7 @@ export function TaskReminderPlans({ task, writable, onNavigate }: { task: TaskDt
     }
     const saved = await write.save(engine.call.bind(engine), canSave && scheduledFor && task.status !== "completed" ? { taskId: task.id, scheduledFor } : null);
     if (!saved) return;
+    onSaved?.();
     close();
     setCursors([]);
     void plans.refetch();

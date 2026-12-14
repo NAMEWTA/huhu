@@ -11,6 +11,7 @@ const Tags = z.tuple([Color, Color, Color, Color, Color, Color, Color, Color]);
 export const CorePalette = z.object({
   bg: Color,
   sidebar: Color,
+  railBase: Color,
   chrome: Color,
   panel: Color,
   elevated: Color,
@@ -70,7 +71,6 @@ export const ThemeDefinition = z.object({
     popover: Css,
     badge: Css,
     buttonPrimary: Css,
-    /** 按下效果：Apple 为 "scale(.95)"，其余为 "none"。 */
     pressTransform: Css,
     /** 焦点环外的柔光（box-shadow 片段），可以为 "none"。 */
     focusHalo: Css,

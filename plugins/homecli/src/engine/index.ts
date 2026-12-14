@@ -896,7 +896,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     c.signal.throwIfAborted();
     if (!selected) throw errors.notFound(matches > 1 ? "会话标识不唯一，请重新选择历史记录" : "历史文件或其原工作目录已不可用，请重新查询");
     if (!(await historyReadRoots(i, c.caller, c.signal)).some((root) => isWithin(root, selected.cwd))) throw errors.notFound("历史会话已不在所选工作树，请重新查询");
-    if ((external || launch) && !launch?.sent && selected.revision !== i.historyRevision) throw errors.versionConflict(selected.revision);
+    if (!launch?.sent && i.historyRevision !== undefined && selected.revision !== i.historyRevision) throw errors.versionConflict(selected.revision);
     if (external) vaultWorkspaceDirectory(spaceOf(i.spaceId).root, selected.cwd);
     return { selected, unique: matches === 1 };
   }
@@ -996,7 +996,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     bindCapability(mainAgentDescriptors.historyRead, async (c, i) => {
       const { selected: hit } = await historyReference(c, i);
       if (hit.provider === "agy" && hit.partial) return { messages: [], truncated: true };
-      const transcript = readSelectedHistory(hit.provider, hit.file, hit.nativeSessionId, hit.historyId, (fd) => readTranscript(hit.provider, fd), isAgentTool(c.caller) ? hit.revision : undefined, hit.cwd);
+      const transcript = readSelectedHistory(hit.provider, hit.file, hit.nativeSessionId, hit.historyId, (fd) => readTranscript(hit.provider, fd), hit.revision, hit.cwd);
       if (!transcript) throw errors.notFound("历史文件已变化，请重新选择");
       return transcript;
     }),
@@ -1023,10 +1023,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       const session = bound.length === 1 ? bound[0] : undefined;
       if (!session?.terminalId || !spaceCanLaunch(spaces.list().find((s) => s.id === session.spaceId))) throw errors.notFound("原会话已关闭或无法核对");
       const execution = await sessions.executionSession(session.id, observer);
-      const view = execution && !execution.finished && (await workspaceLayout.read(session.spaceId, !external));
-      const placement = view && sessionPlacement(view.layout, session.id);
-      if (!placement || execution?.binding.coreAddress !== session.terminalId) throw errors.notFound("原会话的分栏已变化，请重新查询");
-      return { spaceId: session.spaceId, sessionId: session.id, terminalId: session.terminalId, generation: execution.binding.processGeneration, ...placement };
+      if (!execution || execution.finished || execution.binding.coreAddress !== session.terminalId) throw errors.notFound("原会话已关闭或无法核对");
+      const view = await workspaceLayout.read(session.spaceId, !external);
+      const placement = sessionPlacement(view.layout, session.id);
+      if (!placement && !isWorkbenchCaller(c.caller)) throw errors.notFound("原会话的分栏已变化，请重新查询");
+      return { spaceId: session.spaceId, sessionId: session.id, terminalId: session.terminalId, generation: execution.binding.processGeneration, tab: placement?.tab ?? null, leaf: placement?.leaf ?? null };
     }),
   );
   const diffs = new Map<string, { stamp: string; view: Awaited<ReturnType<typeof reviewDiff>> & { observedAt: string; diffRevision: string } }>();

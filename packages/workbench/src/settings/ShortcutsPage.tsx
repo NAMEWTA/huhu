@@ -1,5 +1,5 @@
-import { DataTable, SettingsGroup } from "@huhu/ui";
-import { useEffect, useState } from "react";
+import { Button, DataTable, EmptyState, SearchBox, SettingsGroup } from "@huhu/ui";
+import { useEffect, useRef, useState } from "react";
 import { SHORTCUTS, displayKeys } from "../shortcuts.js";
 import { t } from "../i18n/zh-CN.js";
 import { host } from "./host.js";
@@ -22,12 +22,22 @@ export function ShortcutsPage() {
       );
   }, []);
   const c = t.settings.shortcuts;
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const needle = query.trim().toLowerCase();
+  const rows = SHORTCUTS.filter((s) => [s.action, displayKeys(s.keys, platform), s.scope].some((text) => text.toLowerCase().includes(needle)));
   return (
     <div data-testid="settings-shortcuts">
       <SettingsGroup title={c.title} description={c.note}>
+        <div><SearchBox inputRef={search} value={query} onChange={setQuery} placeholder="搜索操作、按键或范围…" /></div>
         <DataTable
           label={c.title}
-          rows={SHORTCUTS}
+          rows={rows}
+          empty={
+            <EmptyState title="没有匹配的快捷键" action={
+              <Button variant="ghost" onClick={() => { setQuery(""); search.current?.focus(); }}>清除筛选</Button>
+            } />
+          }
           rowKey={(s) => s.keys}
           rowTestId="shortcut-row"
           columns={[

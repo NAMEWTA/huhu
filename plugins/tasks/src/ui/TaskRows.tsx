@@ -79,14 +79,19 @@ export function TaskCompletion({
   onStatus: (task: TaskDto, next: TaskStatus) => void;
 }) {
   const completed = status === "completed";
+  // 已完成页、虚拟行重挂和打开详情不重播历史记录的勾选。
+  const [initiallyDone, setInitiallyDone] = useState(completed);
+  if (initiallyDone && !completed) setInitiallyDone(false);
   const disabled = pending || readOnly || task.readOnly;
   const waiting = !completed && task.readiness !== "ready";
   return (
     <CompletionButton
       data-status={status}
+      data-resting={initiallyDone || undefined}
+      aria-busy={pending || undefined}
       data-testid="task-status"
       state={completed ? "complete" : waiting ? "waiting" : "available"}
-      label={previewing ? t.undoCompletion(task.title) : t.statusAction(task.title, status)}
+      label={previewing && !pending ? t.undoCompletion(task.title) : t.statusAction(task.title, status)}
       aria-disabled={disabled || undefined}
       onClick={() => onStatus(task, completed ? "open" : "completed")}
     />
@@ -381,6 +386,19 @@ const TaskRowFace = memo(function TaskRowFace({
         {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
         {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>
+      {!onPick && previewing && !pending && !readOnly ? (
+        <ContentButton
+          variant="link"
+          data-testid="task-undo"
+          aria-label={`撤销勾选 ${task.title}`}
+          onClick={(event) => {
+            event.currentTarget.parentElement?.querySelector<HTMLButtonElement>("button[data-status]")?.focus({ preventScroll: true });
+            onStatus(task, "open");
+          }}
+        >
+          {t.undo}
+        </ContentButton>
+      ) : null}
       {!onPick && chainId ? (
         <IconButton
           icon={ChevronDown}
@@ -398,7 +416,7 @@ const TaskRowFace = memo(function TaskRowFace({
   return (
     <SwipeActionRow
       variant={railX === undefined ? "list" : "translucent"}
-      moreAction={chainId ? "inset" : "on-interaction"}
+      moreAction="on-interaction"
       selected={Boolean(chosen || current)}
       label={task.title}
       disabled={readOnly || Boolean(onPick) || Boolean(task.recoveryProblem)}
@@ -413,19 +431,36 @@ const TaskRowFace = memo(function TaskRowFace({
   );
 });
 
+/** 数值改变才替换数字，筛选或展开不会重播其他计数。 */
+export function TaskCount({ count, grouped = false }: { count: number; grouped?: boolean }) {
+  const previous = useRef(count);
+  const label = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (previous.current !== count) label.current?.setAttribute("data-changed", "");
+    previous.current = count;
+  }, [count]);
+  return (
+    <span key={count} ref={label} className="tasks-count">
+      {grouped ? t.itemCount(count) : count}
+    </span>
+  );
+}
+
 /** 整行可折叠的组：标题行显示条数。组内用同一圆角框。 */
-export function TaskGroup({ id, label, count, tone, collapsed, onToggle, children }: { id: string; label: string; count: number; tone?: "danger" | "warn"; collapsed: boolean; onToggle(): void; children: ReactNode }) {
+export function TaskGroup({ id, label, count, size = count, tone, collapsed, onToggle, children }: { id: string; label: string; count: number; size?: number; tone?: "danger" | "warn"; collapsed: boolean; onToggle(): void; children: ReactNode }) {
   const body = useId();
   return (
     <section className="tasks-group" data-group={id} data-testid="task-group">
       <h2 className="tasks-group-title">
         <ContentButton variant="disclosure" tone={tone === "warn" ? "warning" : tone} aria-expanded={!collapsed} aria-controls={body} onClick={onToggle}>
           <span>{label}</span>
-          <small>{t.itemCount(count)}</small>
+          <small>
+            <TaskCount count={count} grouped />
+          </small>
           <ChevronRight size={15} className={controlMotion.chevron} aria-hidden />
         </ContentButton>
       </h2>
-      <div id={body} className={count <= 24 ? `tasks-groupbox ${controlMotion.compactGroup}` : "tasks-groupbox"} hidden={collapsed} inert={collapsed}>
+      <div id={body} className={size <= 24 ? `tasks-groupbox ${controlMotion.compactGroup}` : "tasks-groupbox"} hidden={collapsed} inert={collapsed}>
         {children}
       </div>
     </section>

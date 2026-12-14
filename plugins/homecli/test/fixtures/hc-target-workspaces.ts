@@ -55,7 +55,9 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
         if (value === projectRoot || value.startsWith(projectRoot + "/")) return path.join(machine, "app", value.slice(projectRoot.length));
         return value.startsWith("/srv/") ? path.join(machine, value.slice(5)) : value;
       };
-      const back = (value: string) => value.replaceAll(machine, "/srv");
+      // Git for Windows prints forward slashes, while realpath returns native separators.
+      const gitRoot = machine.split(path.sep).join("/");
+      const back = (value: string) => value.replaceAll(gitRoot, "/srv");
       const cwd = translate(String(params.cwd ?? shared));
       try {
         if (method === "file.read") return { result: { text: readFileSync(path.join(cwd, String(params.path)), "utf8") } };
@@ -76,7 +78,7 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
         const script = argv[2] ?? "";
         if (argv[0] === "/bin/sh" && script.startsWith("CDPATH=")) {
           const root = realpathSync(path.resolve(cwd, translate(argv[4]!)));
-          const result = root === path.join(machine, "app") ? projectRoot : back(root);
+          const result = root === path.join(machine, "app") ? projectRoot : back(root.split(path.sep).join("/"));
           return lstatSync(root).isDirectory() ? execResult(0, `${result}\n`) : execResult(1, "", "not a directory");
         }
         if (argv[0] === "/bin/sh" && script.includes("huhu-terminal.XXXXXXXXXX")) {

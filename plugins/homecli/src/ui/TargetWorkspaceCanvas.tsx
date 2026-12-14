@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { FolderOpen, Plus } from "lucide-react";
-import { DialogPresence, Button, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
+import { DialogPresence, Button, IconButton, Dialog, EmptyState, Field, TabStrip, stripTabId, type TerminalControl } from "@huhu/ui";
 import { terminalToken, CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
 import { leaves, movePane, replacePane, sessionPlacement, type ManagedLaunchReceipt, type PaneDrop, type PaneLeaf, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
@@ -13,7 +13,8 @@ import type { Activity } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { readSpaceFocus, rememberSpaceFocus } from "./space-navigation.js";
-import { locatePane, paneCheckout, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
+import { useWorkspaceTabs } from "./WorkspaceTabs.js";
+import { detachPane, locatePane, paneCheckout, resolveSavedFocus, workspaceTabLabel, type PaneContext } from "./pane-tools.js";
 import { ScopedTerminal } from "./ScopedTerminal.js";
 import { ParkedWorkspaceNotice } from "./ParkedWorkspaceNotice.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession } from "./WorkspaceCanvas.js";
@@ -294,6 +295,7 @@ export function TargetWorkspaceCanvas({
     if (location) {
       resolvedRequest.current = requestedSession.request;
       select(location.tab);
+      setZoom((items) => items[location.tab] && items[location.tab] !== location.leaf ? { ...items, [location.tab]: null } : items);
       setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
       setFocusTarget(location.leaf);
     } else {
@@ -441,8 +443,10 @@ export function TargetWorkspaceCanvas({
     );
   }
 
-  function title({ pane }: SpaceLayout["tabs"][number]) {
-    return workspaceTabLabel(pane, (id) => terminals[id]?.label ?? "目标终端");
+  const tabTools = useWorkspaceTabs(JSON.stringify([engine.vaultId, spaceId, spaceRevision]), view.layout, editable && !moving, (layout) => save(layout));
+  function title({ pane, id }: SpaceLayout["tabs"][number]) {
+    const selected = leaves(pane).find((item) => item.id === focus[id]);
+    return tabTools.name(id) ?? workspaceTabLabel(pane, (id) => terminals[id]?.label ?? "目标终端", selected?.sessionId);
   }
 
   if (tab && !visited.has(tab.id)) setVisited(new Set([...visited, tab.id]));
@@ -465,7 +469,7 @@ export function TargetWorkspaceCanvas({
           </div>
         ))}
       <div
-        className="homecli-tabs"
+        className="homecli-tabs" {...tabTools.gestures}
         hidden={!tabs.some(({ pane }) => hasPane(pane)) && !settledTabs.some((id) => view.layout.tabs.some((item) => item.id === id))}
         onContextMenuCapture={(event) => {
           trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
@@ -494,6 +498,7 @@ export function TargetWorkspaceCanvas({
           onActivate={select}
           {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }) })}
           extraActions={(item) => [
+            ...tabTools.actions(item.id),
             {
               label: "收起标签",
               run: () => {
@@ -512,6 +517,7 @@ export function TargetWorkspaceCanvas({
           ]}
           actions={
             <>
+              <IconButton icon={Plus} label="新建目标工作区标签" disabled={!editable || checkoutUnavailable} onClick={(event) => chooseLaunch({ kind: "tab" }, event.currentTarget)} />
               {settledTabs.some((id) => view.layout.tabs.some((item) => item.id === id)) && (
                 <WorkbenchMenu label={`已收起 ${settledTabs.length} 个标签`}>
                   {(close) =>
@@ -538,6 +544,7 @@ export function TargetWorkspaceCanvas({
           }
         />
       </div>
+      {tabTools.dialog}
       {checkoutLanding && (
         <CheckoutLaunch
           worktree={checkoutLanding}
@@ -624,6 +631,16 @@ export function TargetWorkspaceCanvas({
             }}
             onMoveStart={(pane) => {
               if (tab) setMoving({ tab: tab.id, pane, version: view.version });
+            }}
+            onDetach={(leaf) => {
+              const id = createRequestId();
+              const layout = detachPane(view.layout, moving?.tab ?? tab?.id ?? "", leaf, id);
+              setMoving(undefined);
+              if (!layout || !editable || (moving && moving.version !== view.version)) return;
+              save(layout, view.version, () => {
+                select(id);
+                setFocusTarget(leaf.id);
+              });
             }}
             onMoveDrop={(leaf, direction) => {
               if (moving) move(moving, leaf, direction);
@@ -734,6 +751,7 @@ export function TargetWorkspaceCanvas({
               presentation={presentation}
               kind={closing.input.selection.kind}
               preview={closing.preview}
+              sessions={sessions}
               busy={busy}
               trigger={trigger}
               onCancel={() => setClosing(undefined)}

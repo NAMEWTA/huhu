@@ -150,10 +150,10 @@ export async function openImapFixture(
           const message = box.messages.find((item) => uidOf(item) === Number(range));
           if (!message) return socket.write(`${tag} BAD unsupported UID command\r\n`);
           const uid = uidOf(message);
-          if (line.toUpperCase().includes(`UID STORE ${uid} `) && /\+FLAGS(?:\.SILENT)? \(\\Seen\)/i.test(line)) {
+          if (line.toUpperCase().includes(`UID STORE ${uid} `) && /[+-]FLAGS(?:\.SILENT)? \(\\Seen\)/i.test(line)) {
             storeRequests.push(line);
             if (message.refuseRead) return socket.write(`${tag} NO read update denied\r\n`);
-            if (!message.ignoreRead) message.seen = true;
+            if (!message.ignoreRead) message.seen = /\+FLAGS/i.test(line);
             return socket.write(`${tag} OK STORE\r\n`);
           }
           const matchingFetch = line.toUpperCase().includes(`UID FETCH ${uid} `);

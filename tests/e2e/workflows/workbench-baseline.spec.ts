@@ -149,7 +149,7 @@ async function openSettingsPage(page: Page, section: string) {
   if (!(await current.isVisible())) await openWorkbenchModule(page, "设置");
   await expect(current).toBeVisible();
   const trigger = page.getByTestId("section-nav-button");
-  const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
+  const narrow = await page.evaluate(() => matchMedia("(max-width: 820px)").matches);
   if (narrow) {
     await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
     await trigger.click();
@@ -177,7 +177,7 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
       await openWorkbenchModule(page, "知识库");
       const notes = page.getByTestId("notes-module");
       await expect(notes).toBeVisible();
-      const narrow = await page.evaluate(() => matchMedia("(width < 820px)").matches);
+      const narrow = await page.evaluate(() => matchMedia("(max-width: 820px)").matches);
       const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
       if (narrow) {
         if (name === "electron") await notes.getByRole("button", { name: "笔记列表", exact: true }).click();
@@ -663,10 +663,10 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await expect.poll(metrics).toMatchObject({ columns: 4, scrollFillsWidth: true, pageFits: true, lastColumnFillsGrid: true });
     const firstWide = await metrics();
     await page.setViewportSize({ width: 1200, height: 850 });
-    await expect.poll(metrics).toMatchObject({ columns: 2, pageFits: true, lastColumnFillsGrid: true });
+    await expect.poll(metrics).toMatchObject({ columns: 4, pageFits: true, lastColumnFillsGrid: true });
     await page.setViewportSize({ width: 490, height: 830 });
     await expect(page.locator('[data-region="sidebar"]')).toHaveCount(0);
-    await expect.poll(metrics).toMatchObject({ columns: 1, pageFits: true });
+    await expect.poll(metrics).toMatchObject({ columns: 2, pageFits: true });
     const theme = name === "electron" ? "vercel" : "notion";
     const mode = name === "electron" ? "dark" : "light";
     await appearance.getByTestId(`theme-${theme}`).click();
@@ -677,7 +677,7 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     await font.press("Home");
     await expect.poll(metrics).toMatchObject({ fontSize: "12px" });
     await font.press("End");
-    await expect.poll(metrics).toMatchObject({ fontSize: "18px", columns: 1, pageFits: true });
+    await expect.poll(metrics).toMatchObject({ fontSize: "18px", columns: 2, pageFits: true });
     const narrow = await metrics();
     await expect.poll(() => call(page, "settings.get", {})).toMatchObject({ appearance: { theme, mode, fontSize: 18 } });
     await page.setViewportSize({ width: 1920, height: 940 });
@@ -1140,7 +1140,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
             await input.focus();
             await expect(input).toBeFocused();
             await expect(pane).toHaveAttribute("data-active", "true");
-            if (await page.evaluate(() => matchMedia("(width < 820px)").matches)) {
+            if (await page.evaluate(() => matchMedia("(max-width: 820px)").matches)) {
               await expect(pane.getByRole("group", { name: /输入控制$/u })).toBeVisible();
             }
             // 激活窄窗分栏会加入输入控制条；只采样这次布局完成后的控制连接。

@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { hasPluginContributions, type PluginReasonCode, type PluginSelectionResult, type PluginStatus } from "@huhu/contracts";
+import { hasPluginContributions, type CapabilityCatalogEntry, type PluginReasonCode, type PluginSelectionResult, type PluginStatus } from "@huhu/contracts";
 import { Badge, Banner, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SlideDrawer, SwipeCategoryBar, useNarrowNavigation, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { Blocks, ExternalLink, House, List, PackageOpen, RefreshCw, RotateCcw, Settings2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -7,13 +7,14 @@ import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contribut
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
+import { catalogReturn, pluginInspection } from "./capability-link.js";
 import { DiscoverPanel } from "./DiscoverPanel.js";
 import { runExternalCommand } from "./run-command.js";
 import "./plugin-center.css";
 
 type Filter = "all" | "enabled" | "disabled";
 type Change = { id: string; expectedVersion: string; enabled?: boolean; alsoEnabled?: string[]; alsoDisabled?: string[]; trustContent?: string };
-type Review = { kind: "dependencies"; change: Change; alsoEnabled: string[]; alsoDisabled: string[] } | { kind: "trust"; change: Change; plugin: PluginStatus; changed: boolean };
+type Review = { kind: "restore"; change: Change; plugin: PluginStatus } | { kind: "dependencies"; change: Change; alsoEnabled: string[]; alsoDisabled: string[] } | { kind: "trust"; change: Change; plugin: PluginStatus; changed: boolean };
 
 const titles: Record<string, string> = { installed: "插件中心", discover: "发现外部扩展", runtime: "插件运行时", permissions: "权限与依赖" };
 const requiresTrust = (reason: unknown): boolean => reason === "untrusted" || reason === "hash-mismatch";
@@ -57,10 +58,11 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const preferences = useCapability<{ state: "ready" | "missing" | "unrecognized"; revision: number }>("plugins.preferences.status");
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const commands = useCapability<{ pluginId: string; id: string; title: string }[]>("plugins.commands.list");
+  const [inspection] = useState(() => pluginInspection.get(engine));
   const [origin, setOrigin] = useState<PluginStatus["origin"]>("builtin");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedId, setSelectedId] = useState(inspection?.plugin);
   const [drawer, setDrawer] = useState(false);
   const [reviewDraft, setReview] = useState<Review>();
   const [uninstallDraft, setUninstall] = useState<{ id: string; title: string; erase: boolean }>();
@@ -77,7 +79,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const drawerTrigger = useRef<HTMLButtonElement>(null);
   const selectionFromDrawer = useRef(false);
-  const focusInstalled = useRef<string | undefined>(undefined);
+  const focusInstalled = useRef<string | undefined>(inspection?.plugin);
   const detailHeadings = useRef(new Map<string, HTMLHeadingElement>());
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const cancelReview = useRef<HTMLButtonElement>(null);
@@ -88,6 +90,13 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const readOnly = vault.data?.readOnly === true;
   const writeBlocked = readOnly || vault.isPending || vault.isError || list.isError;
   const plugins = list.data ?? [];
+  const inspecting = plugins.find((plugin) => plugin.id === inspection?.plugin);
+  useLayoutEffect(() => {
+    if (!inspection || !list.data || pluginInspection.get(engine) !== inspection) return;
+    pluginInspection.delete(engine);
+    if (inspecting) setOrigin(inspecting.origin);
+    else setFeedback({ text: "当前连接中找不到所属插件，请返回网关刷新目录。", error: true });
+  }, [engine, inspecting, inspection, list.data]);
   const byOrigin = plugins.filter((p) => p.origin === origin);
   const term = query.trim().toLocaleLowerCase();
   const matching = (status: Filter) => byOrigin.filter((p) => (status === "all" || (status === "enabled") === p.desiredEnabled) && `${p.title} ${p.id} ${p.description}`.toLocaleLowerCase().includes(term));
@@ -95,6 +104,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const current = visible.find((p) => p.id === selectedId) ?? visible[0];
   const activeSection = Object.hasOwn(titles, section) ? section : "installed";
   const installed = activeSection === "installed";
+  const catalog = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true }, { enabled: installed && !!current?.contributes?.capabilities.length });
   const pane = installed && current ? `plugin:${current.id}` : activeSection;
   const titleOf = (id: string) => plugins.find((p) => p.id === id)?.title ?? id;
   const counts = { builtin: plugins.filter((p) => p.origin === "builtin").length, external: plugins.filter((p) => p.origin === "external").length };
@@ -197,7 +207,10 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   function start(plugin: PluginStatus, trigger: HTMLButtonElement, enabled?: boolean) {
     returnFocus.current = trigger;
     const input: Change = { id: plugin.id, expectedVersion: plugin.version, ...(enabled !== undefined && { enabled }) };
-    if ((enabled ?? plugin.defaultEnabled) && requiresTrust(plugin.reasonCode) && plugin.contentDigest) {
+    if (enabled === undefined) {
+      setDialogError(undefined);
+      setReview({ kind: "restore", change: input, plugin });
+    } else if (enabled && requiresTrust(plugin.reasonCode) && plugin.contentDigest) {
       setFeedback(undefined);
       setDialogError(undefined);
       setReview({ kind: "trust", change: input, plugin, changed: false });
@@ -207,7 +220,11 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   function acceptReview() {
     if (!review) return;
     if (review.kind === "dependencies") void change({ ...review.change, alsoEnabled: review.alsoEnabled, alsoDisabled: review.alsoDisabled });
-    else if (review.plugin.contentDigest) void change({ ...review.change, trustContent: review.plugin.contentDigest });
+    else if (review.kind === "restore") {
+      const { plugin } = review;
+      if (plugin.defaultEnabled && requiresTrust(plugin.reasonCode) && plugin.contentDigest) setReview({ kind: "trust", change: review.change, plugin, changed: false });
+      else void change(review.change);
+    } else if (review.plugin.contentDigest) void change({ ...review.change, trustContent: review.plugin.contentDigest });
   }
 
   async function submitUninstall() {
@@ -247,6 +264,12 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     }
   }
 
+  function clearFilters() {
+    setQuery("");
+    setFilter("all");
+    searchRef.current?.focus();
+  }
+
   function renderList(status: Filter) {
     const rows = matching(status);
     const selected = rows.find((p) => p.id === selectedId) ?? rows[0];
@@ -268,10 +291,15 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           <ContentButton variant="navigation" aria-current={p.id === selected?.id} key={p.id} data-testid="plugin-row" data-plugin={p.id} onClick={() => select(p.id)}>
             <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
             <strong className="hu-flex-fill">{p.title}</strong>
-            <span className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={stateLabel(p)} />
+            <span role="img" title={stateLabel(p)} className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={stateLabel(p)} />
           </ContentButton>
         ))}
-        {!rows.length && <p className="shell-plugin-center-placeholder">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>}
+        {!rows.length && (
+          <div className="shell-plugin-center-placeholder">
+            <p role="status">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>
+            {(term || status !== "all") && <Button onClick={clearFilters}>清除筛选</Button>}
+          </div>
+        )}
       </div>
     );
   }
@@ -280,7 +308,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     <>
       <div className="hu-resource-head">
         <span>插件与扩展</span>
-        <Badge>{list.isPending ? "…" : plugins.length}</Badge>
+        <Badge>{list.isError ? "未知" : list.isPending ? "…" : `${visible.length} / ${byOrigin.length}`}</Badge>
       </div>
       <div className="shell-plugin-origin-tabs">
         <Segmented<PluginStatus["origin"]>
@@ -336,11 +364,15 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     const retry = plugin.reasonCode === "activation-failed" || plugin.reasonCode === "cleanup-unconfirmed";
     const trust = requiresTrust(plugin.reasonCode);
     const commandList = available && external ? (commands.data ?? []).filter(({ pluginId }) => pluginId === plugin.id) : [];
+    const registered = catalog.data?.filter((entry) => entry.plugin === plugin.id && plugin.contributes?.capabilities.includes(entry.name));
     const details = [
+      ["生效范围", "当前资料库"],
+      ["目标状态", plugin.desiredEnabled ? "已启用" : "已停用"],
+      ["运行状态", stateLabel(plugin)],
       ["选择来源", plugin.selectionSource === "user" ? "用户选择" : "插件默认"],
       ["激活时机", plugin.activation === "on-demand" ? "首次使用时" : "打开资料库时"],
       ["所需插件", plugin.dependsOn.map(titleOf).join("、") || "无"],
-      ["所需权限", plugin.permissions.join("、") || (external ? "无" : "内置清单")],
+      ["可选依赖", plugin.optionalDeps?.map(titleOf).join("、") || "无"],
       ...(external ? [["本机信任", trust ? "需重新核对" : plugin.runtimeState === "active" ? "已核对当前包" : "启动时核对"]] : []),
     ];
     return (
@@ -434,6 +466,12 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                   <td>{value}</td>
                 </tr>
               ))}
+              <tr>
+                <th scope="row">所需权限</th>
+                <td>
+                  {plugin.permissions.length ? plugin.permissions.map((permission) => <code key={permission}>{permission}</code>) : external ? "无" : "内置清单"}
+                </td>
+              </tr>
             </tbody>
           </table>
           {commandList.length > 0 && (
@@ -461,10 +499,22 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             </div>
           )}
           {plugin.contributes?.capabilities.length ? (
-            <div className="shell-permission-tags" data-testid="plugin-capabilities">
-              {plugin.contributes.capabilities.map((name) => (
-                <code key={name}>{name}</code>
-              ))}
+            <div className="shell-plugin-capabilities" data-testid="plugin-capabilities">
+              <h3>声明的能力</h3>
+              <p className="small muted">外部工具授权独立于插件启停。实际调用还需入口和身份检查。</p>
+              {catalog.isError && (
+                <Banner action={<Button onClick={() => void catalog.refetch()}>重试读取授权</Button>}>当前连接无法核实工具授权。</Banner>
+              )}
+              {plugin.contributes.capabilities.map((name) => {
+                const entry = catalog.isError ? undefined : registered?.find((item) => item.name === name);
+                const grant = !entry ? "未核实" : !entry.exposable ? "不可对外开放" : entry.selected === null ? "未确认授权" : entry.selected ? "已选择开放" : "未开放";
+                return (
+                  <div className="shell-plugin-capability" key={name}>
+                    <code>{name}</code>
+                    <span>{grant}</span>
+                  </div>
+                );
+              })}
             </div>
           ) : null}
         </section>
@@ -507,9 +557,13 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     if (activeSection === "runtime" || activeSection === "permissions") {
       return (
         <section className="hu-card shell-plugin-center-card">
+          <p role="status">
+            {origin === "builtin" ? "内置功能" : "外部扩展"} · 匹配 {visible.length} 项 · 已选启用 {visible.filter((p) => p.desiredEnabled).length} 项 · 运行中 {visible.filter((p) => p.runtimeState === "active").length} 项
+          </p>
           <DataTable
             label={titles[activeSection]!}
-            rows={plugins}
+            empty={<EmptyState icon={PackageOpen} title="没有匹配的插件" />}
+            rows={visible}
             rowKey={(p) => p.id}
             columns={[
               {
@@ -519,7 +573,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                 cell: (p) => (
                   <Button
                     onClick={() => {
-                      switchOrigin(p.origin);
+                      focusInstalled.current = p.id;
                       select(p.id);
                     }}
                   >
@@ -527,12 +581,19 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                   </Button>
                 ),
               },
+              { id: "selection", header: "当前资料库", width: 165, cell: (p) => `${p.desiredEnabled ? "已启用" : "已停用"} · ${p.selectionSource === "user" ? "用户选择" : "默认"}` },
               { id: "state", header: "运行状态", width: 140, cell: (p) => <RuntimeBadge plugin={p} /> },
               {
                 id: "description",
                 header: activeSection === "permissions" ? "权限与所需插件" : "运行原因",
                 width: 300,
-                cell: (p) => (activeSection === "permissions" ? [...p.permissions, ...p.dependsOn.map(titleOf)].join("、") || "无" : p.reasonCode ? reasonText[p.reasonCode] : stateLabel(p)),
+                cell: (p) =>
+                  activeSection === "permissions" ? (
+                    <div className="shell-plugin-requirements">
+                      <span>依赖 {p.dependsOn.map(titleOf).join("、") || "无"}</span>
+                      {p.permissions.length ? p.permissions.map((name) => <code key={name}>{name}</code>) : <span>{p.origin === "external" ? "无需权限" : "内置清单"}</span>}
+                    </div>
+                  ) : p.reasonCode ? reasonText[p.reasonCode] : stateLabel(p),
               },
             ]}
           />
@@ -581,6 +642,24 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           />
         </div>
         <div className="shell-system-scroll hu-scroll shell-plugin-center-content">
+          {inspection && onNavigate && (
+            <div>
+              <Button
+                onClick={() => {
+                  catalogReturn.set(engine, inspection.capability);
+                  onNavigate("gateway", "mcp");
+                }}
+              >
+                返回能力目录
+              </Button>{" "}
+              <code>{inspection.capability}</code>
+            </div>
+          )}
+          {!visible.length && list.isSuccess && activeSection !== "discover" && (term || filter !== "all") && (
+            <div>
+              <Button onClick={clearFilters}>清除插件筛选</Button>
+            </div>
+          )}
           {readOnly && <Banner data-testid="plugin-readonly">此资料库为只读，可查看插件设置和运行状态。</Banner>}
           {vault.isError && (
             <Banner tone="danger" action={<Button onClick={() => void vault.refetch()}>重试</Button>}>
@@ -629,7 +708,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           open={reviewOpen}
           compact
           testId={review.kind === "trust" ? "plugin-trust-dialog" : "plugin-confirm"}
-          title={review.kind === "trust" ? "核对当前扩展包" : review.alsoEnabled.length ? "同时启用所需插件？" : "以下插件将暂停运行"}
+          title={review.kind === "restore" ? "恢复插件默认？" : review.kind === "trust" ? "核对当前扩展包" : review.alsoEnabled.length ? "同时启用所需插件？" : "以下插件将暂停运行"}
           description={review.kind === "trust" ? `${review.plugin.title} · 版本 ${review.plugin.version}` : titleOf(review.change.id)}
           initialFocusRef={cancelReview}
           returnFocusRef={returnFocus}
@@ -641,13 +720,15 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
               <Button ref={cancelReview} disabled={busy} onClick={() => setReview(undefined)}>
                 取消
               </Button>
-              <Button variant="primary" loading={busy} disabled={writeBlocked} data-testid={review.kind === "trust" ? "plugin-trust-confirm" : "plugin-dependency-confirm"} onClick={acceptReview}>
-                {review.kind === "trust" ? "信任此内容" : "确认"}
+              <Button variant="primary" loading={busy} disabled={writeBlocked} data-testid={review.kind === "restore" ? "plugin-restore-confirm" : review.kind === "trust" ? "plugin-trust-confirm" : "plugin-dependency-confirm"} onClick={acceptReview}>
+                {review.kind === "restore" ? "恢复默认" : review.kind === "trust" ? "信任此内容" : "确认"}
               </Button>
             </>
           }
         >
-          {review.kind === "trust" ? (
+          {review.kind === "restore" ? (
+            <p>将移除此插件在当前资料库中的启停选择，恢复为默认{review.plugin.defaultEnabled ? "启用" : "停用"}。其他资料库和工具授权保持不变。</p>
+          ) : review.kind === "trust" ? (
             <>
               {review.changed && <Banner data-testid="plugin-trust-updated">内容再次变化。请重新核对下面的摘要。</Banner>}
               <div className="shell-plugin-center-digest">

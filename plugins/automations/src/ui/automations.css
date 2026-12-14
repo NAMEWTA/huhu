@@ -72,7 +72,7 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 6px;
   }
   .automations-pagination {
     justify-content: flex-end;
@@ -88,13 +88,27 @@
     margin: 0;
     font-size: var(--fs-page);
   }
-  .automations-plan-filters {
+  .automations-plan-filters,
+  .automations-history-search,
+  .automations-table-toolbar {
     display: flex;
     flex: none;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: 6px;
   }
+  .automations-plan-filters select,
+  .automations-history-search select {
+    inline-size: auto;
+    max-inline-size: 100%;
+  }
+  .automations-plan-list-panel > .automations-plan-filters {
+    margin-block-end: var(--space-3);
+  }
+  .automations-workbench .hu-data-table-frame {
+    border-radius: 10px;
+  }
+  .automations-history-search > .hu-search-box,
   .automations-plan-filters > .hu-search-box {
     flex: 1 1 13rem;
     min-inline-size: 0;
@@ -108,6 +122,9 @@
     justify-content: flex-end;
     gap: var(--space-2);
     margin-block-start: var(--space-3);
+  }
+  .automations-table-toolbar {
+    margin-block-end: var(--space-3);
   }
   .automations-run-control {
     display: flex;
@@ -147,7 +164,7 @@
   .automations-plan-list-panel {
     container: plan-list / inline-size;
   }
-  .automations-plan-list-panel col:nth-child(2) {
+  .automations-plan-list-panel col:nth-last-child(3) {
     width: min(40%, 17rem);
   }
   .automations-inspector-name {
@@ -159,6 +176,14 @@
     font-size: var(--fs-section);
     font-weight: 600;
   }
+  .automations-directory-source,
+  .automations-directory-schedule time,
+  .automations-plan-history time,
+  .automations-run-list time,
+  .automations-latest small,
+  .automations-batch small {
+    font-size: max(12px, var(--fs-meta));
+  }
   .automations-directory-source {
     display: block;
     color: var(--muted);
@@ -166,11 +191,11 @@
   .automations-directory-schedule {
     display: grid;
     gap: var(--space-1);
-    overflow-wrap: normal;
+    overflow-wrap: anywhere;
   }
   .automations-directory-schedule time {
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    white-space: normal;
   }
   @container plan-list (inline-size < 550px) {
     .automations-plan-list-panel colgroup {
@@ -201,6 +226,13 @@
       grid-row: 1 / 4;
       align-self: start;
     }
+    .automations-plan-list-panel tr[data-plan-id] > .hu-data-table-check {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .automations-plan-list-panel tr[data-plan-id] > .hu-data-table-check ~ .hu-data-table-action-cell {
+      grid-row: 2 / 4;
+    }
     .automations-plan-list-panel .hu-data-table,
     .automations-plan-list-panel .hu-data-table tbody {
       display: block;
@@ -214,18 +246,58 @@
   }
   .automations-plan-inspector .row {
     flex-wrap: wrap;
+    gap: 6px;
   }
   .automations-plan-history {
     padding: var(--space-4) clamp(var(--space-3), 3%, var(--space-6));
   }
   .automations-plan-history > * + * {
-    margin-block-start: var(--space-2);
+    margin-block-start: var(--space-3);
   }
-  .automations-history-search,
-  .automations-table-toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  .automations-scope,
+  .automations-facts dt,
+  .automations-batch small,
+  .automations-latest small {
+    color: var(--muted);
+  }
+  .automations-facts,
+  .automations-batch li,
+  .automations-receipt,
+  .automations-latest {
+    display: grid;
+    gap: var(--space-1) var(--space-3);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .automations-facts {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .automations-facts dd,
+  .automations-batch {
+    margin: 0;
+    padding: 0;
+  }
+  .automations-batch li,
+  .automations-latest,
+  .automations-receipt {
+    border-block-start: 1px solid var(--line);
+    padding-block: var(--space-2);
+  }
+  .automations-receipt > button {
+    justify-self: start;
+  }
+  .automations-occurrence,
+  .automations-plan-confirm {
+    overflow-wrap: anywhere;
+  }
+  .automations-occurrence > * + *,
+  .automations-occurrence article {
+    margin-block-start: var(--space-3);
+  }
+  .automations-occurrence summary,
+  .automations-identifiers summary {
+    cursor: pointer;
+    padding-block: var(--space-2);
   }
   .automations-plan-editor-transition {
     min-inline-size: 0;
@@ -233,7 +305,7 @@
   .automations-narrow-nav {
     display: none;
   }
-  @container automation-workbench (inline-size < 820px) {
+  @container automation-workbench (inline-size <= 820px) {
     .automations-workbench {
       flex-direction: column;
     }

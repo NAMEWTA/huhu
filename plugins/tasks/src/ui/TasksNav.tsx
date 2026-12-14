@@ -1,7 +1,8 @@
 import { EntryInput } from "@huhu/ui/controls";
 import { ContentButton } from "@huhu/ui/controls";
 import type { TaskFolderTree } from "@huhu/contracts";
-import { IconButton, controlMotion } from "@huhu/ui";
+import { IconButton } from "@huhu/ui";
+import { TaskCount } from "./TaskRows.js";
 import { ArrowUpRight, CalendarDays, ChevronRight, ChevronsDownUp, ChevronsUpDown, Ellipsis, FolderPlus, History, ListChecks, Search, Workflow } from "lucide-react";
 import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import { FolderGlyph } from "./FolderGlyph.js";
@@ -18,11 +19,7 @@ function NavLink({ icon: Icon, label, count, active, onClick, testId }: { icon: 
     <ContentButton variant="navigation" data-control-hit-box="" aria-current={active ? "page" : undefined} data-testid={testId} onClick={onClick}>
       <Icon size={16} aria-hidden />
       <span className="tasks-truncate">{label}</span>
-      {count === undefined ? null : (
-        <span key={count} className={`tasks-count ${controlMotion.count}`}>
-          {count}
-        </span>
-      )}
+      {count === undefined ? null : <TaskCount count={count} />}
     </ContentButton>
   );
 }
@@ -76,9 +73,7 @@ function FolderBranch({ folder, count, children, depth, navigation }: { folder: 
         <ContentButton variant="navigation" aria-current={active ? "page" : undefined} aria-label={`${path}，未完成 ${count} 项`} data-testid="task-folder-link" title={path} onClick={() => navigation.onFolder(id)}>
           <FolderGlyph icon={folder?.icon ?? null} colorSlot={folder?.colorSlot ?? null} root={id === null} size={18} />
           <span className="tasks-truncate">{folder?.name ?? t.folderRoot}</span>
-          <span key={count} className={`tasks-count ${controlMotion.count}`}>
-            {count}
-          </span>
+          <TaskCount count={count} />
         </ContentButton>
         {navigation.onMenu ? (
           <div className="tasks-folder-actions" data-row-action-group="">
@@ -119,6 +114,7 @@ export function TasksNav({
   searching,
   query,
   nextCount,
+  completedCount,
   tree,
   collapsed,
   writable,
@@ -138,7 +134,8 @@ export function TasksNav({
   folderId: string | null;
   searching: boolean;
   query: string;
-  nextCount: number;
+  nextCount: number | undefined;
+  completedCount: number | undefined;
   tree: TaskFolderTree | undefined;
   collapsed: ReadonlySet<string>;
   writable: boolean;
@@ -209,7 +206,7 @@ export function TasksNav({
         />
       </form>
       <NavLink icon={ListChecks} label={t.categories.next} count={nextCount} active={!searching && page === "next"} testId="task-nav-next" onClick={() => onPage("next")} />
-      <NavLink icon={History} label={t.categories.completed} active={!searching && page === "completed"} testId="task-nav-completed" onClick={() => onPage("completed")} />
+      <NavLink icon={History} label={t.categories.completed} count={completedCount} active={!searching && page === "completed"} testId="task-nav-completed" onClick={() => onPage("completed")} />
       <NavLink icon={CalendarDays} label={t.categories.calendar} active={!searching && page === "calendar"} testId="task-nav-calendar" onClick={() => onPage("calendar")} />
       <div className="tasks-nav-title">
         <span>{t.nav.folders}</span>

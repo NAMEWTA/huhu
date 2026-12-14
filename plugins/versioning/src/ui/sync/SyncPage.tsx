@@ -1,13 +1,15 @@
 import "./sync-page.css";
-import { Badge, Banner, Button, Card, ChangeFileTree, CommitGraph, GitFileComparison, Segmented, useCrossfadePaneActive, type CommitGraphSelection, type LoadGitHistory } from "@huhu/ui";
+import { Badge, Banner, Button, Card, ChangeFileTree, GitFileComparison, Segmented, useCrossfadePaneActive, type CommitGraphSelection } from "@huhu/ui";
 import type { GitHistoryResponse } from "@huhu/ui/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { GitBranch } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
+import { VaultCommitGraph } from "../VaultCommitGraph.js";
 import { VersioningLoading } from "../VersioningLoading.js";
 import type { SyncPreview } from "../../engine/sync.js";
+import { GitAuthStatus, canConfigureAuth } from "./GitAuthPanel.js";
 import type { Cfg, SyncStatus } from "./types.js";
 
 type Group = "push" | "pull" | "skip" | "conflict";
@@ -48,7 +50,7 @@ function syncView(engine: ReturnType<typeof useEngine>, scope: string) {
   return view;
 }
 
-export function SyncPage({ onResolve, onOpenSettings }: { onResolve: () => void; onOpenSettings: () => void }) {
+export function SyncPage({ writable, onResolve, onOpenSettings }: { writable: boolean; onResolve: () => void; onOpenSettings: () => void }) {
   const engine = useEngine();
   const location = useCapability<{ root: string }>("vault.location", {});
   const cfg = useCapability<Cfg>("sync.get", {});
@@ -57,19 +59,21 @@ export function SyncPage({ onResolve, onOpenSettings }: { onResolve: () => void;
     return (
       <div role="alert" className="hu-overdue" data-testid="sync-load-error">
         {cfg.error instanceof Error ? cfg.error.message : String(cfg.error)}
+        <Button onClick={() => void cfg.refetch()}>重试读取</Button>
       </div>
     );
   if (!cfg.data) return <VersioningLoading label="正在读取同步配置" />;
   const { remote, branch, revision } = cfg.data;
-  const scope = JSON.stringify([remote, branch, revision]);
+  const scope = JSON.stringify([engine.vaultId, engine.connectionGeneration, remote, branch, revision]);
   return (
     <SyncActions
-      key={JSON.stringify([engine.connectionGeneration, scope])}
+      key={scope}
+      writable={writable && status.data?.name !== "read-only"}
       view={syncView(engine, scope)}
       revision={revision}
       branch={branch}
-      root={location.data?.root ?? ""}
-      configured={remote.trim() !== ""}
+      root={location.data?.root ?? "当前资料库"}
+      remote={remote.trim()}
       status={status.data ?? { name: "unknown", detail: "", pausedReason: null }}
       onResolve={onResolve}
       onOpenSettings={onOpenSettings}
@@ -78,7 +82,8 @@ export function SyncPage({ onResolve, onOpenSettings }: { onResolve: () => void;
 }
 
 function SyncActions({
-  configured,
+  writable,
+  remote,
   status,
   onResolve,
   onOpenSettings,
@@ -87,7 +92,8 @@ function SyncActions({
   view,
   revision,
 }: {
-  configured: boolean;
+  writable: boolean;
+  remote: string;
   status: SyncStatus;
   onResolve: () => void;
   onOpenSettings: () => void;
@@ -96,26 +102,30 @@ function SyncActions({
   view: ReturnType<typeof createSyncView>;
   revision: string | undefined;
 }) {
-  const engine = useEngine();
+  const configured = remote !== "";
   const active = useCrossfadePaneActive();
   const [graphOpen, setGraphOpen] = useState(false);
   const graphTrigger = useRef<HTMLButtonElement>(null);
   const setupTrigger = useRef<HTMLButtonElement>(null);
+  const returning = useRef<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    if (active && !configured && !graphOpen) setupTrigger.current?.focus({ preventScroll: true });
+    if (!active || graphOpen) return;
+    const target = returning.current;
+    returning.current = null;
+    if (target?.isConnected) target.focus({ preventScroll: true });
+    else if (!configured) setupTrigger.current?.focus({ preventScroll: true });
   }, [active, configured, graphOpen]);
-  function closeGraph() {
-    setGraphOpen(false);
-    requestAnimationFrame(() => graphTrigger.current?.focus({ preventScroll: true }));
+  function resolve() {
+    returning.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
+    onResolve();
   }
-  const loadGraph = useCallback<LoadGitHistory>((request, signal) => engine.call("git.history", { request }, { signal }), [engine]);
   const call = useCall();
   const { operation, msg, preview, group, paths, graph } = useSyncExternalStore(view.subscribe, view.getSnapshot, view.getSnapshot);
   const busy = operation !== null;
   const conflictCount = status.name === "conflict" ? status.detail.split("、").filter(Boolean).length : 0;
 
   async function doPreview() {
-    if (view.getSnapshot().operation) return;
+    if (!writable || view.getSnapshot().operation) return;
     view.update({ operation: "preview", msg: null });
     const r = await call<SyncPreview>("sync.preview", {});
     if (!r.ok) view.update({ operation: null, msg: { tone: "error", text: describe(r.code, r.message) } });
@@ -124,7 +134,7 @@ function SyncActions({
   }
 
   async function doRun(m: "pull" | "push" | "sync") {
-    if (view.getSnapshot().operation) return;
+    if (!writable || view.getSnapshot().operation) return;
     view.update({ operation: m, msg: null, preview: null, group: "push", paths: {} });
     const r = await call<RunResult>("sync.run", { mode: m });
     if (r.ok) view.update({ operation: null, msg: { tone: "ok", text: `${t.sync.done}：${t.sync.pulledPushed(r.data.pulled, r.data.pushed)}` } });
@@ -134,11 +144,19 @@ function SyncActions({
   return (
     <div data-testid="sync-page" className="hu-sync-page">
       {graphOpen ? (
-        <section className="version-commit-graph-surface version-diff-surface" aria-label="提交图谱与差异">
-          <CommitGraph root={root} source="资料库同步对比" returnLabel="返回同步对比" load={loadGraph} selection={graph} onSelectionChange={(selection) => view.update({ graph: selection })} onClose={closeGraph} />
-        </section>
+        <VaultCommitGraph
+          root={root}
+          source="资料库同步对比"
+          returnLabel="返回同步对比"
+          selection={graph}
+          onSelectionChange={(selection) => view.update({ graph: selection })}
+          onClose={() => {
+            returning.current = graphTrigger.current;
+            setGraphOpen(false);
+          }}
+        />
       ) : null}
-      <div hidden={graphOpen}>
+      <div className="version-sync-content" hidden={graphOpen}>
         <h1>
           {t.nav.sync}{" "}
           <span data-testid="sync-state">
@@ -150,7 +168,7 @@ function SyncActions({
           <Banner
             tone="danger"
             action={
-              <Button variant="primary" onClick={onResolve} data-testid="sync-resolve">
+              <Button variant="primary" onClick={resolve} data-testid="sync-resolve">
                 {t.sync.resolveNow}
               </Button>
             }
@@ -178,16 +196,16 @@ function SyncActions({
 
         {configured ? (
           <div className="hu-row" role="group" aria-label={t.nav.sync}>
-            <Button loading={operation === "preview"} disabled={busy} onClick={() => void doPreview()} data-testid="sync-preview">
+            <Button loading={operation === "preview"} disabled={busy || !writable} onClick={() => void doPreview()} data-testid="sync-preview">
               {t.sync.preview}
             </Button>
-            <Button loading={operation === "pull"} disabled={busy} onClick={() => void doRun("pull")} data-testid="sync-pull">
+            <Button loading={operation === "pull"} disabled={busy || !writable} onClick={() => void doRun("pull")} data-testid="sync-pull">
               {t.sync.pull}
             </Button>
-            <Button loading={operation === "push"} disabled={busy} onClick={() => void doRun("push")} data-testid="sync-push">
+            <Button loading={operation === "push"} disabled={busy || !writable} onClick={() => void doRun("push")} data-testid="sync-push">
               {t.sync.push}
             </Button>
-            <Button variant="primary" loading={operation === "sync"} disabled={busy} onClick={() => void doRun("sync")} data-testid="sync-run">
+            <Button variant="primary" loading={operation === "sync"} disabled={busy || !writable} onClick={() => void doRun("sync")} data-testid="sync-run">
               {t.sync.run}
             </Button>
           </div>
@@ -203,6 +221,14 @@ function SyncActions({
             <p>设置要同步的 Git 远端地址和分支。</p>
           </Card>
         )}
+
+        {configured ? (
+          <div className="hu-sync-target">
+            {canConfigureAuth(remote) ? <GitAuthStatus remote={remote} /> : null}
+            <Button variant="ghost" controlSize="compact" onClick={onOpenSettings}>{t.sync.settings}</Button>
+            <small>预览会获取最新远端引用。打开图谱只查看本地已有记录。</small>
+          </div>
+        ) : null}
 
         {msg ? (
           <div role={msg.tone === "error" ? "alert" : "status"} className={msg.tone === "error" ? "hu-overdue" : undefined} data-testid="sync-message">
@@ -225,7 +251,7 @@ function SyncActions({
             conflictCount={conflictCount}
             onGroup={(next) => view.update({ group: next })}
             onPath={(path) => view.update({ paths: { ...view.getSnapshot().paths, [group]: path } })}
-            onResolve={onResolve}
+            onResolve={resolve}
           />
         ) : null}
       </div>
@@ -291,7 +317,10 @@ function SyncComparisonView({
       {skipReason ? <p>{skipReason}</p> : null}
       {(group === "push" || group === "pull") && selected ? (
         read.isError ? (
-          <p role="alert">{read.error.message}</p>
+          <p role="alert">
+            {read.error.message}
+            <Button onClick={() => void read.refetch()}>重试读取</Button>
+          </p>
         ) : read.data ? (
           <GitFileComparison path={selected.path} before={read.data.before} after={read.data.after} labels={group === "push" ? ["本地 HEAD", "待同步文件"] : [t.conflicts.base, "远端"]} />
         ) : (

@@ -21,6 +21,7 @@ async function checkControls(page: Page) {
   await standard.click();
   await expect(html).toHaveAttribute("data-motion-preference", "standard");
   await expect(indicator).toHaveCSS("transition-property", "transform");
+  await expect(indicator).toHaveCSS("transition-duration", "0.24s");
 
   // Mount the page again with an already-selected non-first option.
   await page.getByTestId("settings-nav-data").click();
@@ -51,12 +52,16 @@ async function checkControls(page: Page) {
     expect(await skeleton.evaluate((element) => getComputedStyle(element, "::after").animationName)).toBe("hu-skeleton-shimmer");
     await button.hover();
     await page.mouse.down();
-    await expect(button).toHaveCSS("scale", "0.97");
-    // Switching preference during a press drops the scale immediately.
+    await expect(button).toHaveCSS("scale", "none");
+    await expect(button).toHaveCSS("height", "26px");
+    await expect(button.locator("svg")).toHaveCSS("width", "14px");
+    await expect(button.locator("svg")).toHaveCSS("scale", "0.86");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(html).toHaveAttribute("data-motion", "reduced");
     await expect(button).toHaveCSS("scale", "none");
+    await expect(button.locator("svg")).toHaveCSS("scale", "none");
     await expect(button).toHaveCSS("transition-property", "background-color, border-color, color");
+    await expect(button).toHaveCSS("transition-duration", "0.08s, 0.08s, 0.08s");
     await page.mouse.move(1, 1);
     await page.mouse.up();
     expect(await skeleton.evaluate((element) => getComputedStyle(element, "::after").animationName)).toBe("none");
@@ -71,12 +76,12 @@ async function checkControls(page: Page) {
     await page.getByTestId("settings-nav-editor").click();
     const choice = page.getByRole("switch", { name: "自动保存", exact: true });
     const thumb = choice.locator("span");
-    await expect(thumb).toHaveCSS("width", "16px");
-    await expect(thumb).toHaveCSS("transition-property", "transform, background-color");
-    await expect(thumb).toHaveCSS("transition-duration", "0s, 0.12s");
+    await expect(thumb).toHaveCSS("width", "14px");
+    await expect(thumb).toHaveCSS("transition-property", "background-color");
+    await expect(thumb).toHaveCSS("transition-duration", "0.08s");
     await choice.hover();
     await page.mouse.down();
-    await expect(thumb).toHaveCSS("width", "16px");
+    await expect(thumb).toHaveCSS("width", "14px");
     await page.mouse.move(1, 1);
     await page.mouse.up();
 

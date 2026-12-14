@@ -30,7 +30,7 @@ export function NoteContextMenu({ menu, onOpen, onDialog, onCreate, onClose, onC
       { id: "rename", label: n.menu.rename, run: () => onDialog({ kind: "rename", note }) },
       { id: "move", label: n.menu.move, run: () => onDialog({ kind: "move", note }) },
     );
-    if (!note.folder) {
+    if (!note.folder && !note.file) {
       items.push(
         { id: "duplicate", label: n.menu.duplicate, run: () => onDuplicate(note.path) },
         { id: "save-version", label: n.menu.saveVersion, run: () => onDialog({ kind: "version", note }) },

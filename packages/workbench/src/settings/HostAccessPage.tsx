@@ -12,7 +12,7 @@ import {
 } from "@huhu/contracts";
 import { Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, Field, SearchBox, Select, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { host } from "./host.js";
 import { useCapability, useEngine, useHasCapability } from "../engine-client/react.js";
 
@@ -27,18 +27,20 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
   const [enabled, setEnabled] = useState(initial.enabled);
   const [bind, setBind] = useState(initial.bind);
   const [port, setPort] = useState(String(initial.port));
-  const [origin, setOrigin] = useState(listener.requested?.publicOrigin ?? "");
+  const configuredOrigin = listener.requested?.publicOrigin ?? "";
+  const [origin, setOrigin] = useState(configuredOrigin);
   const [stopping, setStopping] = useState(false);
   const configuring = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const configuredOrigin = listener.requested?.publicOrigin ?? "";
-  useEffect(() => {
+  const changed = enabled !== initial.enabled || bind !== initial.bind || port !== String(initial.port) || origin !== configuredOrigin;
+  function discard() {
     setEnabled(initial.enabled);
     setBind(initial.bind);
     setPort(String(initial.port));
     setOrigin(configuredOrigin);
-  }, [configuredOrigin, initial.bind, initial.enabled, initial.port]);
+    setError("");
+  }
   const active = listener.state === "running" ? listener : undefined;
   const publicAddress = publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
   const statusLabel = { stopped: "已停止", running: "运行中", error: "启动失败", starting: "正在启动", closing: "正在停止" }[listener.state];
@@ -56,7 +58,9 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
         return;
       }
       setStopping(false);
-      feedback(config.enabled ? "已更新网页访问设置" : "已停止网页访问", "success");
+      if (updated.state === "running" && config.enabled) feedback("已更新网页访问设置", "success");
+      else if (updated.state === "stopped" && !config.enabled) feedback("已停止网页访问", "success");
+      else feedback("已提交设置，请查看最新监听状态。", "info");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "无法应用网页访问设置");
     } finally {
@@ -141,9 +145,12 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
           />
           <div className="shell-host-access-actions">
             {canConfigure ? (
-              <Button type="submit" variant="primary" loading={busy}>
-                应用设置
-              </Button>
+              <>
+                <Button type="button" disabled={!changed || busy} onClick={discard}>取消更改</Button>
+                <Button type="submit" variant="primary" loading={busy}>
+                  应用设置
+                </Button>
+              </>
             ) : (
               <p>可在桌面或本机控制端修改监听设置。</p>
             )}
@@ -445,7 +452,13 @@ export function HostAccessPage() {
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const readOnly = vault.data?.readOnly === true;
   const canWrite = vault.data?.readOnly === false && !vault.isError;
-  if (!status.data) return <p role={status.isError ? "alert" : "status"}>{status.isError ? status.error.message : "正在读取网页访问状态…"}</p>;
+  if (status.isError || vault.isError) return (
+    <div role="alert" className="hu-callout danger">
+      <p>{status.error?.message ?? vault.error?.message ?? "无法读取网页访问状态。"}</p>
+      <Button onClick={() => { void status.refetch(); void vault.refetch(); }}>重试读取</Button>
+    </div>
+  );
+  if (!status.data) return <p role="status">正在读取网页访问状态…</p>;
   return (
     <div className="shell-host-access-settings">
       {readOnly && <p role="status">当前资料库为只读，无法修改监听设置或访问密钥。</p>}

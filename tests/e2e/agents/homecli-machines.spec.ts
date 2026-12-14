@@ -263,8 +263,65 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await expect(row).toContainText("已固定");
     }
     await workbench.getByRole("button", { name: "在原目录恢复", exact: true }).click();
+    const confirmation = page.getByTestId("history-launch");
+    const resume = confirmation.getByRole("button", { name: "恢复会话", exact: true });
+    await expect(confirmation).toContainText("历史 lab");
+    await expect(resume).toBeDisabled();
+    await confirmation.getByRole("button", { name: "确认已核对目标机，原会话未运行" }).click();
+    await resume.click();
     await expect(workbench.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel")).toContainText(/lab\/t/);
     expect(core.calls.filter(({ method }) => method === "terminal.run").at(-1)?.params).toMatchObject({ on: "host-lab", cwd: "/srv/app", argv: ["/opt/fixture/codex", "resume", expect.stringMatching(/^019a7c31/)] });
+  } finally {
+    try {
+      await app?.close();
+    } finally {
+      await core.close();
+    }
+  }
+});
+
+test("U09 目标机历史拖至中心预选标签，拖至左缘确认后在原机分栏", async () => {
+  const core = await startHcHistoryCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "lab", command: "/fixture" }, interactive: false });
+    const space = await desktopCall<Space>(page, "homecli.workspaces.save", { machineId: "host-lab", name: "历史 lab", directory: "/srv/app" });
+    const scope = { spaceId: space.id, spaceRevision: space.revision };
+    const shellId = id();
+    await desktopCall(page, "homecli.workspaces.launch", { ...scope, id: shellId, baseVersion: 0, target: { kind: "tab" }, provider: "shell" });
+    const runs = () => core.calls.filter(({ method }) => method === "terminal.run");
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
+    const workbench = page.getByTestId("homecli-module");
+    await workbench.getByTestId("homecli-space-item").filter({ hasText: "历史 lab" }).click();
+    const canvas = workbench.getByRole("region", { name: "目标终端画布" });
+    const panes = canvas.getByTestId("workspace-pane");
+    await expect(panes).toHaveCount(1);
+    await workbench.getByRole("tab", { name: "历史", exact: true }).click();
+    const row = workbench.getByRole("region", { name: "目标机会话历史" }).getByTestId("history-view").filter({ hasText: "host-lab 原句" });
+    await expect(row).toHaveAttribute("draggable", "true");
+    const confirm = page.getByTestId("history-launch");
+    await row.dragTo(panes.first());
+    await expect(confirm.getByLabel("打开位置")).toHaveValue("tab");
+    await page.keyboard.press("Escape");
+    await expect(confirm).toBeHidden();
+    expect(runs()).toHaveLength(1);
+    const height = await panes.first().evaluate((node) => node.clientHeight);
+    await row.dragTo(panes.first(), { targetPosition: { x: 8, y: height / 2 } });
+    await expect(confirm.getByLabel("打开位置")).toHaveValue("left");
+    const resume = confirm.getByRole("button", { name: "恢复会话", exact: true });
+    await expect(resume).toBeDisabled();
+    await confirm.getByRole("button", { name: "确认已核对目标机，原会话未运行" }).click();
+    await resume.click();
+    await expect(panes).toHaveCount(2);
+    await expect(panes.first()).toHaveAttribute("data-active", "true");
+    await expect(panes.last()).toHaveAttribute("data-session-id", shellId);
+    const view = await desktopCall<WorkspaceView>(page, "homecli.layout.get", scope);
+    expect(view.layout.tabs).toMatchObject([{ pane: { axis: "columns", first: { sessionId: await panes.first().getAttribute("data-session-id") }, second: { sessionId: shellId } } }]);
+    expect(runs()).toHaveLength(2);
+    expect(runs()[1]?.params).toMatchObject({ on: "host-lab", cwd: "/srv/app", argv: ["/opt/fixture/codex", "resume", expect.stringMatching(/^019a7c31/)] });
   } finally {
     try {
       await app?.close();

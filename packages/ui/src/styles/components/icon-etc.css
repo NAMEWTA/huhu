@@ -1,4 +1,8 @@
+.hu-icon-btn:where(:not([data-control-size="compact"], [data-control-size="micro"])) {
+  --control-h: var(--control-icon-h);
+}
 .hu-icon-btn {
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
@@ -10,21 +14,14 @@
   border-radius: var(--radius-control);
   color: var(--muted);
 }
-@media (hover: hover) {
-  .hu-icon-btn:where(:hover:not(:disabled, [aria-disabled="true"])) {
-    background: var(--muted-bg);
-    color: var(--text);
-  }
-}
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"] {
     opacity: 0;
     transition:
       opacity var(--motion-opacity-fast) var(--ease-out),
-      background-color var(--motion-fast) var(--ease-out),
-      border-color var(--motion-fast) var(--ease-out),
-      color var(--motion-fast) var(--ease-out),
-      scale var(--motion-fast) var(--ease-spring-snappy);
+      background-color var(--motion-opacity-fast) var(--ease-out),
+      border-color var(--motion-opacity-fast) var(--ease-out),
+      color var(--motion-opacity-fast) var(--ease-out);
   }
   [data-row-actions]:is(:hover, :focus-within) .hu-icon-btn[data-row-action="on-interaction"],
   [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"]:is([aria-pressed="true"], [aria-expanded="true"]) {
@@ -58,18 +55,8 @@
   gap: 6px;
   min-width: 0;
 }
-.hu-field-label {
-  font-size: 12px;
-  font-weight: 500;
-}
-.hu-field-description {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--muted);
-}
 .hu-field-error {
   color: var(--danger-text);
-  font-size: 12px;
 }
 .hu-form-body {
   display: flex;
@@ -79,7 +66,6 @@
 .hu-field-label {
   font-size: var(--fs-list);
   font-weight: 500;
-  margin-bottom: 7px;
 }
 .hu-field-description,
 .hu-field-error {
@@ -87,10 +73,6 @@
   line-height: 1.6;
 }
 
-.hu-icon-btn[data-icon-variant="primary"] {
-  background: var(--accent-strong);
-  color: var(--accent-fg);
-}
 .hu-icon-btn[data-icon-variant="drag"] {
   cursor: grab;
   user-select: none;

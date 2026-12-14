@@ -1,8 +1,9 @@
 import { Button, Dialog, Field, SecretVisibilityButton, useRetainedValue } from "@huhu/ui";
 import { BrandMark, clearBrowserDrafts, hasPreviousBrowserDrafts } from "@huhu/workbench";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy: boolean; message: string; retryAt: number; keyRejected: number; login(key: string): void }) {
+  const input = useRef<HTMLInputElement>(null);
   const [key, setKey] = useState("");
   const [visible, setVisible] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
@@ -12,6 +13,12 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
     setKey("");
     setVisible(false);
   }, [keyRejected]);
+  useLayoutEffect(() => {
+    if (!busy && message && (document.activeElement === document.body || document.activeElement === input.current)) {
+      input.current?.focus();
+      input.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [busy, message]);
   useEffect(() => {
     setNow(Date.now());
     if (!retryAt || retryAt <= Date.now()) return;
@@ -27,7 +34,7 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
         <BrandMark className="shell-web-access-mark" />
         <h1 id="login-title">访问 HUHU 工作台</h1>
         <p id="login-help">使用管理员提供的网页访问密钥登录。</p>
-        {message && <p role="alert">{message}</p>}
+        {message && <p id="login-error" role="alert">{message}</p>}
         {remaining > 0 && (
           <p className="shell-web-access-retry" role="status">
             剩余 {remaining} 秒可重试
@@ -43,6 +50,7 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
           <Field label="网页访问密钥" htmlFor="web-key">
             <div className="shell-web-access-key">
               <input
+                ref={input}
                 className="hu-input"
                 id="web-key"
                 name="key"
@@ -55,7 +63,7 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
                 autoCapitalize="none"
                 spellCheck={false}
                 autoComplete="off"
-                aria-describedby="login-help"
+                aria-describedby={message ? "login-help login-error" : "login-help"}
                 disabled={busy}
               />
               <SecretVisibilityButton visible={visible} onChange={setVisible} />

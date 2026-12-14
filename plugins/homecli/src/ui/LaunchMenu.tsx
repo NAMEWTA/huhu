@@ -26,7 +26,7 @@ export interface Detected {
   installed: boolean;
 }
 export type LaunchScope = { spaceId: string; spaceRevision: number };
-export type LaunchDestination = { target: WorkspaceTarget; checkoutRoot?: string | undefined };
+export type LaunchDestination = { target: WorkspaceTarget; cwd?: string | undefined; checkoutRoot?: string | undefined };
 export type LaunchFormSelection = LaunchDestination & { provider: string; options: LaunchOptions };
 
 const directions = [
@@ -77,6 +77,7 @@ export function LaunchMenu({
   const [chosenProvider, setProvider] = useState<string | null>(preferredTemplate ? "template" : null);
   const [template, setTemplate] = useState(preferredTemplate ?? "");
   const [environment, setEnvironment] = useState<AgentEnvironmentSelection>();
+  const [explicitDirectory, setExplicitDirectory] = useState(false);
   const [directory, setDirectory] = useState(destination.checkoutRoot ?? root);
   const [position, setPosition] = useState(destination.target.kind === "leaf" ? (destination.target.direction ?? "empty") : "tab");
   const [busy, setBusy] = useState(false);
@@ -86,7 +87,8 @@ export function LaunchMenu({
   const [advanced, setAdvanced] = useState(Boolean(preferredTemplate));
   const checkout = worktrees?.find(({ root }) => root === directory);
   const target = position === "tab" ? { kind: "tab" as const } : position === "empty" ? destination.target : split && { ...split, direction: position as SplitDirection };
-  const selected = target && { target, ...(directory !== root && { checkoutRoot: directory }) };
+  const cwd = !remoteScope && target?.kind === "tab" && directory === root && !explicitDirectory ? destination.cwd : undefined;
+  const selected = target && { target, ...(cwd && { cwd }), ...(directory !== root && { checkoutRoot: directory }) };
   const targetCli = useCapability<{ provider: string; path: string | null }[]>(
     "homecli.workspaces.cli",
     { ...remoteScope, ...(selected?.checkoutRoot && { checkoutRoot: selected.checkoutRoot }) },
@@ -186,12 +188,12 @@ export function LaunchMenu({
           <p className="homecli-launch-directory">
             {machine} / <strong>{space}</strong>
             <br />
-            <code>{directory}</code>
+            <code>{provider !== "template" && cwd ? cwd : directory}</code>
           </p>
           {!!worktrees?.length && (
             <label className="homecli-launch-field">
               目标工作树
-              <Select name="checkout" value={directory} onChange={(event) => setDirectory(event.target.value)}>
+              <Select name="checkout" value={directory} onChange={(event) => { setExplicitDirectory(true); setDirectory(event.target.value); }}>
                 {!checkout && <option value={directory}>{directory}</option>}
                 {worktrees.map((tree) => (
                   <option key={tree.root} value={tree.root} disabled={tree.availability === "missing"}>

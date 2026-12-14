@@ -33,7 +33,7 @@ test("fallback flips and clamps the placement at the bottom-right corner", () =>
   const viewport = { left: 0, top: 0, right: 390, bottom: 800 };
   const anchor = { left: 340, right: 373, top: 755, bottom: 780 };
   const size = { width: 160, height: 180 };
-  expect(placeAnchoredPopover(anchor, size, viewport, "start")).toEqual({ left: 213, top: 571 });
+  expect(placeAnchoredPopover(anchor, size, viewport, "start")).toEqual({ left: 213, top: 570 });
   expect(placeAnchoredPopover(anchor, { width: 370, height: 780 }, viewport, "start")).toEqual({ left: 12, top: 12 });
 });
 
@@ -69,6 +69,41 @@ test("fallback retains the overlay under the host dialog and returns keyboard fo
   await key(menu, "Escape");
   expect(document.activeElement).toBe(trigger);
   expect(host.querySelector('[role="menu"]')).toBeNull();
+  expect(host.querySelector("dialog")?.open).toBe(true);
+});
+
+test("搜索弹窗内的二级菜单逐层收起，合成输入不抢 Esc，焦点逐级返回", async () => {
+  function Fixture() {
+    const trigger = useRef<HTMLButtonElement>(null);
+    const more = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [child, setChild] = useState(false);
+    return (
+      <dialog open>
+        <input type="search" aria-label="搜索" />
+        <button ref={trigger} onClick={() => setOpen(true)}>操作</button>
+        <ContextMenu anchor={trigger.current} open={open} onOpenChange={setOpen} aria-label="操作">
+          <button ref={more} role="menuitem" aria-haspopup="menu" onClick={() => setChild(true)}>更多</button>
+          <ActionMenu anchor={more.current} open={child} onOpenChange={setChild} label="更多" items={[{ id: "remove", label: "删除", tone: "danger", run: vi.fn() }]} />
+        </ContextMenu>
+      </dialog>
+    );
+  }
+  await act(() => root.render(<Fixture />));
+  const trigger = host.querySelector("button")!;
+  await act(() => trigger.click());
+  const more = host.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
+  await act(() => more.click());
+  const remove = host.querySelector('[data-tone="danger"]')!;
+  expect(document.activeElement).toBe(remove);
+  await act(() => remove.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true, bubbles: true, cancelable: true })));
+  expect(host.querySelectorAll('[role="menu"]')).toHaveLength(2);
+  await key(remove, "Escape");
+  expect(host.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  expect(document.activeElement).toBe(more);
+  await key(more, "Escape");
+  expect(host.querySelector('[role="menu"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
   expect(host.querySelector("dialog")?.open).toBe(true);
 });
 
@@ -210,4 +245,36 @@ test("Tab focus keeps the combobox closed; arrows open and Enter selects", async
   await key(input, "Enter");
   expect(changed).toHaveBeenCalledExactlyOnceWith("甲");
   expect(input.getAttribute("aria-expanded")).toBe("false");
+});
+
+test("子层不抢焦点时，留在父层的 Esc 仍只收起子层", async () => {
+  function Fixture() {
+    const entry = useRef<HTMLButtonElement>(null);
+    const sub = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [child, setChild] = useState(false);
+    return (
+      <dialog open>
+        <button ref={entry} onClick={() => setOpen(true)}>打开</button>
+        <AnchoredPopover anchor={entry.current} open={open} onOpenChange={setOpen} aria-label="外层">
+          <button ref={sub} onClick={() => setChild(true)}>更多</button>
+          <AnchoredPopover anchor={sub.current} open={child} onOpenChange={setChild} autoFocus={false} aria-label="内层">
+            <button>选项</button>
+          </AnchoredPopover>
+        </AnchoredPopover>
+      </dialog>
+    );
+  }
+  await act(() => root.render(<Fixture />));
+  const entry = host.querySelector("button")!;
+  await act(() => entry.click());
+  const sub = host.querySelectorAll("button")[1]!;
+  await act(() => sub.click());
+  expect(document.activeElement).toBe(sub);
+  expect(host.querySelectorAll(".hu-anchored-popover[data-open]")).toHaveLength(2);
+  await key(sub, "Escape");
+  expect(host.querySelectorAll(".hu-anchored-popover[data-open]")).toHaveLength(1);
+  expect(document.activeElement).toBe(sub);
+  await key(sub, "Escape");
+  expect(document.activeElement).toBe(entry);
 });

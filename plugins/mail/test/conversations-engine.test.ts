@@ -173,6 +173,8 @@ engineTest(
       analyzed.mockRestore();
       expect(next).toMatchObject({ total: 2, nextOffset: null, conversations: [{ participants: [alice, bob], count: 5, latest: { source: "sent", operationId: sentOnly } }] });
       const group = next.conversations[0]!;
+      expect(await call<ConversationsPage>("mail.conversations.list", { accountId: a, contact: bob.toUpperCase(), limit: 1 })).toEqual({ total: 1, nextOffset: null, conversations: [group] });
+      expect(await call<ConversationsPage>("mail.conversations.list", { accountId: a, contact: blind })).toMatchObject({ total: 0, conversations: [] });
       const all = await call<ConversationsPage>("mail.conversations.list");
       expect(all.total).toBe(2);
       const combined = all.conversations.find((item) => item.participants.length === 2);

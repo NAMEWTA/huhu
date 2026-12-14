@@ -75,6 +75,9 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
         <span className={v.running ? "hu-status-pulse" : undefined}>:</span>
         {fmt(remaining).slice(3)}
       </div>
+      <div className="home-focus-progress" aria-hidden>
+        <span style={{ transform: `scaleX(${Math.max(0, 1 - remaining / FOCUS_SECONDS)})` }} />
+      </div>
       <div className="hu-timer-buttons">
         {v.running ? (
           <Button variant="primary" icon={Pause} loading={pending === "pause"} disabled={pending !== null} onClick={() => void act("pause")} data-testid="focus-pause">

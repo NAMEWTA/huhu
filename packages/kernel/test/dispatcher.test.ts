@@ -367,10 +367,44 @@ describe("Dispatcher 管线", () => {
     expect(a.list().length).toBe(500);
     const dir = mkdtempSync(path.join(tmpdir(), "huhu-a-"));
     dirs.push(dir);
-    const f = new GatewayAudit(path.join(dir, "a.ndjson"));
-    for (let i = 0; i < 520; i++) f.add({ at: "", entry: "cli", capability: "c", code: "OK", ms: i });
-    expect(f.list().length).toBe(500);
-    expect(new GatewayAudit(path.join(dir, "a.ndjson")).list().length).toBe(500);
+    const file = path.join(dir, "a.ndjson");
+    const f = new GatewayAudit(file);
+    const rows = Array.from({ length: 520 }, (_, i) => ({ at: new Date(i).toISOString(), entry: i % 2 ? "cli" : "http", capability: i % 3 ? "vault.info" : "tasks.list", code: i % 4 ? "OK" : "NOT_FOUND", ms: i }));
+    for (const [index, row] of rows.entries()) {
+      f.add(row);
+      if (![498, 499, 500, 519].includes(index)) continue;
+      const expected = rows.slice(0, index + 1).slice(-500);
+      expect(f.list()).toEqual(expected);
+      expect(new GatewayAudit(file).list()).toEqual(expected);
+    }
+    appendFileSync(file, '{"at":"partial');
+    const recovered = new GatewayAudit(file);
+    expect(recovered.list()).toEqual(rows.slice(-500));
+    recovered.clear();
+    expect(new GatewayAudit(file).list()).toEqual([]);
+    recovered.add(rows[0]!);
+    expect(new GatewayAudit(file).list()).toEqual([rows[0]]);
+  });
+
+  test("审计写入失败保留调用结果并告警，重开只显示已落盘的记录", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "huhu-audit-failure-"));
+    dirs.push(root);
+    const parent = path.join(root, "blocked");
+    writeFileSync(parent, "occupied");
+    const file = path.join(parent, "audit.ndjson");
+    const s = setup({ exposure: true, auditFile: file });
+    const responses = await Promise.all([s.d.call("cli", req("vault.info")), s.d.call("cli", req("tasks.create", {}))]);
+    expect(responses[0]?.ok).toBe(true);
+    expect(responses[1]?.ok).toBe(false);
+    expect(s.logs.filter((entry) => Array.isArray(entry) && entry[1] === "网关审计写入失败")).toHaveLength(2);
+    expect(
+      s.audit
+        .list()
+        .map(({ capability }) => capability)
+        .sort(),
+    ).toEqual(["tasks.create", "vault.info"]);
+    expect(new GatewayAudit(file).list()).toEqual([]);
+    expect(readFileSync(parent, "utf8")).toBe("occupied");
   });
 });
 

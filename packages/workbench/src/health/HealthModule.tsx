@@ -1,8 +1,8 @@
-import { Badge, Button, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
-import { AlertTriangle, CheckCircle2, ChevronRight, Download, HeartPulse, RefreshCw, ShieldCheck, Square, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { Badge, Button, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, Select, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
+import { Download, RefreshCw, Square, Trash2 } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import type { ModuleProps } from "../contributions.js";
+import { useSettingsPages, type ModuleProps } from "../contributions.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import type { OpenNotification } from "../notifications/NotificationBell.js";
@@ -12,18 +12,8 @@ import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { registerExitParticipant } from "../state/exit-participants.js";
 import { registerFlusher } from "../state/flushers.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
+import { DiagnosticTree, type CheckAction, type Diagnosis, type Run } from "./DiagnosticTree.js";
 
-interface Check {
-  id: string;
-  title: string;
-  status: "ok" | "warning" | "error";
-  detail: string;
-  action?: { label: string; target: string; section?: string; capability?: string };
-}
-interface Run {
-  overall: "ok" | "warning" | "error";
-  checks: Check[];
-}
 interface EventRow {
   id: string;
   time: string;
@@ -32,27 +22,21 @@ interface EventRow {
   tone: "success" | "error" | "neutral";
 }
 const TITLE = { all: "健康中心", logs: "事件日志", notifications: "通知中心" } as Record<string, string>;
-const STATE = { ok: "success", warning: "warning", error: "danger" } as const;
-/** 没有故障时每项也给一个查看入口（原型：每行右侧的“备份与存储 >”之类）。 */
-const DEFAULT_ACTION: Record<string, { label: string; target: string; section?: string; capability?: string }> = {
-  plugins: { label: "插件中心", target: "plugins" },
-  files: { label: "数据与存储", target: "settings", section: "data" },
-  index: { label: "数据与存储", target: "settings", section: "data" },
-  watcher: { label: "数据与存储", target: "settings", section: "data" },
-  herdr: { label: "HomeCLI", target: "homecli" },
-  safe: { label: "保险箱", target: "safe" },
-};
-const UNCHECKED = ["插件", "文件", "索引", "文件监听", "HomeCLI", "保险箱"];
-const STATE_TEXT = { ok: "正常", warning: "需留意", error: "需处理" } as const;
+const EVENT_SETTINGS: Record<string, string> = { 笔记: "editor", 同步: "versioning", 远程: "ssh", 自动化: "automations", 设置: "vault" };
 const EVENT_STATE = { error: "故障", success: "成功", neutral: "记录" } as const;
 
 /** 健康中心（原型 Health）：系统状态（诊断）/ 事件日志 / 通知中心。 */
-export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & { ui: StoreApi<UiState>; onOpenNotification?: OpenNotification }) {
+export function HealthModule({ section, ui, onNavigate, onOpenNotification }: ModuleProps & { ui: StoreApi<UiState>; onOpenNotification?: OpenNotification }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  // 诊断只在用户点“运行诊断”时执行：打开页面时是“尚未检查”，不显示“正常”（ACC-SY-01）
-  const [result, setResult] = useState<Run | null>(null);
-  const [state, setState] = useState<"idle" | "running" | "done" | "cancelled" | "failed">("idle");
+  const [diagnosis, setDiagnosis] = useState<Diagnosis>({ state: "idle" });
+  const request = useRef<AbortController | null>(null);
+  const settingsPages = useSettingsPages();
+  const [source, setSource] = useState("");
+  const [noticeQuery, setNoticeQuery] = useState("");
+  const [readFilter, setReadFilter] = useState("");
+  const noticeSearch = useRef<HTMLInputElement>(null);
+  const overview = section !== "logs" && section !== "notifications";
   const [confirmAction, setConfirmAction] = useState<string | null>(null);
   const [failedAction, setFailedAction] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
@@ -67,53 +51,74 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
   const [eventOpen, setEventOpen] = useState(false);
   const eventSearch = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const token = useRef(0);
-  const running = state === "running";
-  const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", { limit: 500, ...(query ? { query } : {}) });
-  const notices = useCapability<WorkbenchNotice[]>("notifications.list", {});
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => {
+    setConfirmAction(null);
+    setFailedAction(null);
+    setEventOpen(false);
+    setEventDetail(null);
+  }, [section]);
+  const running = diagnosis.state === "running";
+  const events = useCapability<{ events: EventRow[]; modules: string[] }>(
+    "health.events", { limit: 500, ...(query.trim() && { query: query.trim() }), ...(source && { module: source }) }, { enabled: section === "logs" },
+  );
+  const notices = useCapability<WorkbenchNotice[]>("notifications.list", {}, { enabled: section === "notifications" });
   const feedback = useWorkbenchFeedback(engine.vaultId);
   const refresh = (cap: string) => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === cap });
   const call = (cap: string, input: unknown) => engine.call(cap, input, { write: true });
   const { lastKnownZone } = useWorkbenchTimeZone();
   const fmt = (iso: string) => (lastKnownZone ? new Date(iso).toLocaleString("zh-CN", { timeZone: lastKnownZone }) : "—");
   const noticeRows = (notices.data ?? []).filter(({ id }) => !hidden.has(id));
-  const unread = noticeRows.filter((n) => !n.read && !leaving.has(n.id)).length;
-  const failureText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-  const sourceLabel = (module: string) => (/\p{Script=Han}/u.test(module) ? module : workbenchSourceName(module));
-  const overall = result?.overall;
+  const failureText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)).replaceAll("Herdr Core", "HomeCLI");
+  const destination = eventDetail && settingsPages.find((page) => page.id === (EVENT_SETTINGS[eventDetail.module] ?? eventDetail.module));
+  const pluginEvent = eventDetail?.module === "插件";
+  const needle = noticeQuery.trim().toLowerCase();
+  const visibleNotices = noticeRows.filter((notice) =>
+    (!readFilter || notice.read === (readFilter === "read")) &&
+    (!needle || [notice.title, notice.body, workbenchSourceName(notice.module)].some((text) => text?.toLowerCase().includes(needle))),
+  );
 
-  /** 开始一次新的诊断（会让在途的那次失效）。 */
-  function startDiagnostics() {
-    const mine = ++token.current;
-    setResult(null);
-    setState("running");
-    void engine
-      .call<Run>("health.run", {})
-      .then((r) => {
-        if (token.current !== mine) return;
-        setResult(r);
-        setState("done");
-      })
-      .catch(() => {
-        if (token.current !== mine) return;
-        setResult(null);
-        setState("failed"); // 诊断本身没能运行：不保留任何旧结果
-      });
-  }
-  function runDiagnostics() {
-    if (running) {
-      // 取消：在途结果丢弃，之前的结果也不再标为当前（ACC-SY-03）
-      token.current += 1;
-      setResult(null);
-      setState("cancelled");
-      return;
+  const filtered = Boolean(needle || readFilter);
+  const available = visibleNotices.filter(({ id }) => !leaving.has(id));
+  const unread = available.filter((n) => !n.read).map(({ id }) => id);
+  const read = available.filter((n) => n.read).map(({ id }) => id);
+
+  // 取消请求并丢弃迟到的结果（包括不响应 AbortSignal 的宿主）。
+  async function startDiagnostics() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setConfirmAction(null);
+    setFailedAction(null);
+    setError(null);
+    setDiagnosis({ state: "running" });
+    try {
+      const result = await engine.call<Run>("health.run", {}, { signal: controller.signal });
+      if (!controller.signal.aborted) setDiagnosis({ state: "done", result });
+    } catch (cause) {
+      if (controller.signal.aborted) return;
+      const message = cause instanceof TypeError && /fetch|network|load failed/i.test(cause.message) ? "连接中断，无法取得检查结果。" : failureText(cause);
+      setDiagnosis({ state: "failed", message });
     }
-    startDiagnostics();
   }
-  async function runAction(a: { label: string; target: string; section?: string; capability?: string }) {
-    if (!a.capability) return a.target === "settings" ? openSettings(ui, a.section) : ui.getState().openModule(a.target);
+
+  function runDiagnostics() {
+    if (activeRecovery.current || savingExport.current) return;
+    if (!running) return void startDiagnostics();
+    request.current?.abort();
+    setDiagnosis({ state: "cancelled" });
+  }
+
+  function locate(target: string, page?: string) {
+    if (onNavigate) onNavigate(target, page);
+    else if (target === "settings") openSettings(ui, page);
+    else ui.getState().openModule(target);
+  }
+
+  async function runAction(a: CheckAction) {
+    if (!a.capability) return locate(a.target, a.section);
     const capability = a.capability;
-    if (activeRecovery.current) return;
+    if (activeRecovery.current || savingExport.current) return;
     if (confirmAction !== capability && failedAction !== capability) return setConfirmAction(capability);
     activeRecovery.current = true;
     setActionBusy(capability);
@@ -122,7 +127,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
     setError(null);
     try {
       await call(capability, {});
-      startDiagnostics();
+      if (!request.current?.signal.aborted) void startDiagnostics();
     } catch (cause) {
       setFailedAction(capability);
       setError(`${a.label === "重启 Core" ? "重启 HomeCLI" : a.label}失败。${failureText(cause)}`);
@@ -133,7 +138,7 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
   }
 
   async function exportDiagnostics() {
-    if (savingExport.current) return;
+    if (savingExport.current || diagnosis.state !== "done" || activeRecovery.current) return;
     savingExport.current = true;
     setExporting(true);
     setError(null);
@@ -143,16 +148,21 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
       const h = host();
       if (h?.saveTextFile) {
         if (!(await h.saveTextFile("HUHU-Diagnostics.json", body))) return;
-      } else {
+      } else if (engine.endpoint.host.kind === "browser") {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([body], { type: "application/json" }));
         a.download = "HUHU-Diagnostics.json";
         a.click();
-        URL.revokeObjectURL(a.href);
+        setTimeout(() => URL.revokeObjectURL(a.href), 0);
+        feedback("已请求浏览器下载诊断文件", "info");
+        return;
+      } else {
+        setError("当前宿主不支持保存诊断文件。");
+        return;
       }
       feedback("已导出诊断");
     } catch (cause) {
-      setError(failureText(cause));
+      setError(`无法导出诊断。${failureText(cause)}`);
     } finally {
       savingExport.current = false;
       setExporting(false);
@@ -214,27 +224,22 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
   }
 
   return (
-    <div className="hu-module-layout" data-testid="health-module">
-      <div className="hu-view-content">
-        {error ? (
-          <div role="alert" className="hu-callout danger">
-            <p>{error}</p>
-          </div>
-        ) : null}
+    <div className="hu-module-layout health-workspace" data-testid="health-module">
+      <div className="hu-view-content" data-overview={overview || undefined}>
         <PageHead
           title={TITLE[section] ?? TITLE["all"]!}
-          actions={
+          actions={overview && (
             <>
-              <Button icon={Download} controlSize="compact" data-testid="health-export" loading={exporting} onClick={() => void exportDiagnostics()}>
+              <Button icon={Download} controlSize="compact" data-testid="health-export" disabled={diagnosis.state !== "done" || !!actionBusy} loading={exporting} onClick={() => void exportDiagnostics()}>
                 导出诊断
               </Button>
-              <Button variant="primary" icon={running ? Square : RefreshCw} controlSize="compact" onClick={runDiagnostics} data-testid="health-run">
-                {running ? "取消检查" : result || state === "cancelled" ? tHome.health.run : "运行诊断"}
+              <Button variant="primary" icon={running ? Square : RefreshCw} controlSize="compact" disabled={!!actionBusy || exporting} onClick={runDiagnostics} data-testid="health-run">
+                {running ? "取消检查" : diagnosis.state === "idle" ? "运行诊断" : tHome.health.run}
               </Button>
             </>
-          }
+          )}
         />
-        <div className="shell-system-scroll hu-scroll" tabIndex={0} role="region" aria-label="健康中心内容">
+        <div className="shell-system-scroll hu-scroll" tabIndex={0} role="region" aria-label={`${TITLE[section] ?? "健康中心"}内容`}>
           <CrossfadeSwitch
             activeKey={section}
             paneClassName="hu-stack"
@@ -243,22 +248,37 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                 key: section,
                 node:
                   section === "notifications" ? (
-                    <section className="hu-panel-frame">
+                    <section className="hu-panel-frame diagnostic-inbox">
                       <div className="shell-card-head">
                         <h2>
-                          通知 <Badge>{unread} 未读</Badge>
+                          通知 {notices.data && !notices.isError && <Badge>{unread.length} 未读</Badge>}
                         </h2>
                         <div className="row">
-                          <Button disabled={!unread} onClick={() => markRead("all")}>
-                            全部标为已读
+                          <Button disabled={!unread.length || notices.isError} onClick={() => markRead(filtered ? unread : "all")}>
+                            {filtered ? "筛选结果标为已读" : "全部标为已读"}
                           </Button>
-                          <Button variant="ghost" disabled={!noticeRows.some(({ id, read }) => read && !leaving.has(id))} onClick={() => removeNotices(noticeRows.filter(({ read }) => read).map(({ id }) => id))}>
-                            清除已读
+                          <Button variant="ghost" disabled={notices.isError || !read.length} onClick={() => removeNotices(read)}>
+                            {filtered ? "清除筛选内已读" : "清除已读"}
                           </Button>
                         </div>
                       </div>
+                      <div className="diagnostic-filter">
+                        <SearchBox inputRef={noticeSearch} value={noticeQuery} onChange={setNoticeQuery} placeholder="搜索通知内容或来源…" />
+                        <Select aria-label="通知状态" value={readFilter} onChange={(e) => setReadFilter(e.target.value)}>
+                          <option value="">全部通知</option>
+                          <option value="unread">未读</option>
+                          <option value="read">已读</option>
+                        </Select>
+                      </div>
                       <NotificationList
-                        rows={noticeRows}
+                        rows={visibleNotices}
+                        pending={notices.isPending}
+                        retry={notices.isError ? () => void notices.refetch() : undefined}
+                        resetFilter={filtered ? () => {
+                          setReadFilter("");
+                          setNoticeQuery("");
+                          noticeSearch.current?.focus();
+                        } : undefined}
                         leaving={(id) => leaving.has(id)}
                         onExited={(id) => {
                           if (pendingRemoval.current.has(id)) setHidden((current) => new Set(current).add(id));
@@ -273,8 +293,14 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                     </section>
                   ) : section === "logs" ? (
                     <>
-                      <div data-control-toolbar="">
+                      <div className="diagnostic-filter">
                         <SearchBox inputRef={eventSearch} value={query} onChange={setQuery} placeholder="搜索事件内容或来源…" />
+                        <Select aria-label="事件来源" value={source} onChange={(e) => setSource(e.target.value)}>
+                          <option value="">全部来源</option>
+                          {[...new Set([...(events.data?.modules ?? []), source])].filter(Boolean).map((name) => (
+                            <option key={name} value={name}>{workbenchSourceName(name)}</option>
+                          ))}
+                        </Select>
                       </div>
                       <section className="hu-panel-frame shell-system-section">
                         <DataTable
@@ -297,13 +323,14 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                               </div>
                             ) : (
                               <EmptyState
-                                title={query ? "没有匹配的事件" : "还没有事件记录"}
+                                title={query.trim() || source ? "没有匹配的事件" : "还没有事件记录"}
                                 action={
-                                  query ? (
+                                  query.trim() || source ? (
                                     <Button
                                       variant="ghost"
                                       controlSize="compact"
                                       onClick={() => {
+                                        setSource("");
                                         setQuery("");
                                         eventSearch.current?.focus();
                                       }}
@@ -329,8 +356,8 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                             </Button>
                           )}
                           columns={[
-                            { id: "time", header: "时间", width: 170, format: "mono", cell: (e) => fmt(e.time) },
-                            { id: "module", header: "来源", width: 140, cell: (e) => sourceLabel(e.module) },
+                            { id: "time", header: "时间", width: 170, format: "mono", cell: (e) => <time dateTime={e.time}>{fmt(e.time)}</time> },
+                            { id: "module", header: "来源", width: 140, cell: (e) => workbenchSourceName(e.module) },
                             { id: "message", header: "事件", width: 420, cell: (e) => e.message },
                             {
                               id: "tone",
@@ -343,87 +370,35 @@ export function HealthModule({ section, ui, onOpenNotification }: ModuleProps & 
                       </section>
                       <Dialog open={eventOpen} title="事件详情" onClose={() => setEventOpen(false)} onClosed={() => setEventDetail(null)} actions={<Button onClick={() => setEventOpen(false)}>完成</Button>}>
                         {eventDetail ? (
-                          <div className="hu-stack">
+                          <div className="hu-stack diagnostic-event">
                             <p>{eventDetail.message}</p>
                             <p>
-                              {sourceLabel(eventDetail.module)} · <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> · {EVENT_STATE[eventDetail.tone]}
+                              {workbenchSourceName(eventDetail.module)} · <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> · {EVENT_STATE[eventDetail.tone]}
                             </p>
+                            {(destination || pluginEvent) && (
+                              <Button onClick={() => {
+                                setEventOpen(false);
+                                if (destination) locate("settings", destination.id);
+                                else locate("plugins");
+                              }}>
+                                {destination ? `前往设置 · ${destination.title}` : "前往插件中心"}
+                              </Button>
+                            )}
                           </div>
                         ) : null}
                       </Dialog>
                     </>
                   ) : (
                     <>
-                      <div className="hu-health-hero hu-card">
-                        <div className={running ? "shell-health-orb hu-status-pulse" : "shell-health-orb"} data-running={running || undefined}>
-                          <HeartPulse size={36} aria-hidden />
-                        </div>
-                        <div>
-                          <h1 data-testid="health-overall">
-                            {running ? "正在检查资料库…" : state === "cancelled" ? "已取消" : state === "failed" ? "诊断没有运行成功" : overall ? (overall === "ok" ? "资料库状态良好" : tHome.health.overall[overall]) : "尚未检查"}
-                          </h1>
-                          <p role="status">
-                            {state === "done"
-                              ? "检查已完成。"
-                              : state === "cancelled"
-                                ? "检查已取消，之前的结果不再有效。"
-                                : state === "failed"
-                                  ? "请重试运行诊断。"
-                                  : running
-                                    ? "正在读取诊断结果…"
-                                    : "还没有运行过诊断，运行后这里显示每一项的状态。"}
-                          </p>
-                        </div>
-                        <Badge tone={running ? "warning" : overall ? STATE[overall] : state === "failed" ? "danger" : "neutral"}>
-                          {running ? "检查中" : overall ? STATE_TEXT[overall] : state === "failed" ? "检查失败" : state === "cancelled" ? "已取消" : "未检查"}
-                        </Badge>
-                      </div>
-                      <section className="hu-panel-frame shell-system-section">
-                        {result === null
-                          ? UNCHECKED.map((title) => (
-                              <div className="hu-health-check" key={title} data-testid="health-check" data-status="unchecked">
-                                <span className="shell-health-check-icon">
-                                  <HeartPulse size={20} aria-hidden />
-                                </span>
-                                <div className="hu-flex-fill">
-                                  <h3>{title}</h3>
-                                  <p>尚未检查</p>
-                                </div>
-                                <Badge>未检查</Badge>
-                              </div>
-                            ))
-                          : null}
-                        {(result?.checks ?? []).map((c) => (
-                          <div className="hu-health-check" key={c.id} data-testid="health-check" data-status={c.status}>
-                            <span className={`shell-health-check-icon ${c.status === "ok" ? "success" : STATE[c.status]}`}>{c.status === "ok" ? <CheckCircle2 size={20} aria-hidden /> : <AlertTriangle size={20} aria-hidden />}</span>
-                            <div className="hu-flex-fill">
-                              <h3>{c.id === "herdr" ? "HomeCLI" : c.title}</h3>
-                              <p>{c.detail.replaceAll("Herdr Core", "HomeCLI")}</p>
-                            </div>
-                            <Badge tone={STATE[c.status]}>{STATE_TEXT[c.status]}</Badge>
-                            {(c.action ?? DEFAULT_ACTION[c.id]) ? (
-                              <Button
-                                variant="ghost"
-                                controlSize="compact"
-                                loading={Boolean(actionBusy && actionBusy === c.action?.capability)}
-                                disabled={Boolean(actionBusy)}
-                                onClick={() => void runAction((c.action ?? DEFAULT_ACTION[c.id])!)}
-                              >
-                                {confirmAction && confirmAction === c.action?.capability
-                                  ? "确认重启（会中断运行中的终端）"
-                                  : failedAction && failedAction === c.action?.capability
-                                    ? "重试恢复"
-                                    : (c.action ?? DEFAULT_ACTION[c.id])?.label.replaceAll("Herdr Core", "HomeCLI").replace("重启 Core", "重启 HomeCLI")}
-                                <ChevronRight size={14} aria-hidden />
-                              </Button>
-                            ) : null}
-                          </div>
-                        ))}
-                      </section>
-                      <div className="hu-callout shell-system-note">
-                        <ShieldCheck size={17} aria-hidden />
-                        <p>诊断导出包含版本、模块状态与事件记录，不包含凭据值或笔记正文。</p>
-                      </div>
+                      <DiagnosticTree
+                        diagnosis={diagnosis}
+                        confirming={confirmAction}
+                        failed={failedAction}
+                        busy={actionBusy ?? (exporting ? "export" : null)}
+                        onAction={(action) => void runAction(action)}
+                        onCancel={() => setConfirmAction(null)}
+                      />
+                      {error && <div role="alert" className="hu-callout danger">{error}</div>}
                     </>
                   ),
               },

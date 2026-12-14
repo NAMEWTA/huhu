@@ -19,7 +19,8 @@ type ComposeAction = (typeof composeActions)[number]["id"];
 type Body = { text: string | null; untrustedHtml: string | null; attachments: { name: string; mediaType: string }[] };
 type BodyReply = { state: "ready"; body: Body; sourceDigest: string } | { state: "needs-refresh" };
 type RemoteImages = { images: { url: string; mediaType: string; base64: string }[]; failed: number };
-type ReadState = "local" | "synced" | "needs-refresh";
+export type ReaderCommand = { action: "reply" | "read" | "unread"; trigger: HTMLButtonElement };
+type ReadState = "unread" | "local" | "synced" | "needs-refresh";
 const readLabels = { unknown: "已读状态尚未核实", unread: "未读", local: "本机已读 · 待同步", synced: "已读 · 服务器已确认", "needs-refresh": "邮件定位已变化" };
 
 function PlainBody({ text }: { text: string }) {
@@ -45,7 +46,9 @@ export function MailReader({
   onRefresh,
   onCompose,
   onRevoked,
+  command,
 }: {
+  command?: ReaderCommand;
   message: MessageSummary;
   view: "conversation" | "mailbox";
   readOnly: boolean;
@@ -57,6 +60,7 @@ export function MailReader({
   const engine = useEngine();
   const { accountId, folder, localMessageId } = message;
   const identity = useMemo(() => ({ accountId, folder, localMessageId }), [accountId, folder, localMessageId]);
+  const lastCommand = useRef<ReaderCommand | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState(false);
   const [body, setBody] = useState<(Body & { sourceDigest: string }) | null>(null);
@@ -71,6 +75,7 @@ export function MailReader({
   const [overflowing, setOverflowing] = useState(false);
   const [readResult, setReadResult] = useState<ReadState | null>(null);
   const [marking, setMarking] = useState(false);
+  const [localUnread, setLocalUnread] = useState(false);
   const [markError, setMarkError] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState("");
   const clipboard = useTextCopy(host()?.copyText);
@@ -154,15 +159,17 @@ export function MailReader({
     [engine, identity],
   );
 
-  const markRead = useCallback(async () => {
+  const markRead = useCallback(async (unread = false) => {
     if (readOnly || activeWrite.current) return;
     const controller = new AbortController();
+    marked.current = true;
     activeWrite.current = controller;
     setMarking(true);
     setMarkError(false);
     try {
-      const response = await engine.call<{ state: ReadState }>("mail.messages.markRead", identity, { write: true, signal: controller.signal });
+      const response = await engine.call<{ state: ReadState; remoteSynced: boolean }>(unread ? "mail.messages.markUnread" : "mail.messages.markRead", identity, { write: true, signal: controller.signal });
       if (!controller.signal.aborted) {
+        setLocalUnread(response.state === "unread" && !response.remoteSynced);
         setReadResult(response.state);
         const latest = await onRead();
         if (!controller.signal.aborted && !latest.isError && response.state !== "needs-refresh") setReadResult(null);
@@ -314,10 +321,24 @@ export function MailReader({
       if (!signal.aborted) setPreparing(null);
     }
   }
+  useEffect(() => {
+    if (!command || command === lastCommand.current || readOnly || changed) return;
+    if (command.action === "reply") {
+      if (!visible) setVisible(true);
+      if (!canCompose) return;
+      lastCommand.current = command;
+      void startCompose("reply", command.trigger);
+    } else {
+      if (marking) return;
+      lastCommand.current = command;
+      void markRead(command.action === "unread");
+    }
+  });
   const localMarks = message.transport === "gmail" || message.transport === "graph";
   let status = readLabels[state ?? "unknown"];
   if (changed) status = readLabels["needs-refresh"];
-  else if (marking) status = localMarks ? "正在记录本机已读状态…" : "正在同步已读状态…";
+  else if (marking) status = localMarks ? "正在记录本机读信状态…" : "正在同步读信状态…";
+  else if (state === "unread" && localUnread) status = "仅在本机标为未读";
   else if (state === "local" && localMarks) status = "仅在本机标为已读";
   else if (readOnly && state !== "local" && state !== "synced") status = "只读 · 不更新已读状态";
 
@@ -334,13 +355,23 @@ export function MailReader({
     >
       <div className="hu-mail-row">
         <p role="status">{status}</p>
-        {!readOnly && !changed && state !== "synced" && ((state === "local" && !localMarks) || markError) && (
+        {!readOnly && !changed && (
+          <Button disabled={marking} onClick={() => void markRead(state === "local" || state === "synced")}>
+            {state === "local" || state === "synced" ? "标为未读" : "标为已读"}
+          </Button>
+        )}
+        {!readOnly && !changed && state === "unread" && localUnread && !localMarks && (
+          <Button loading={marking} onClick={() => void markRead(true)}>
+            重试同步未读
+          </Button>
+        )}
+        {!readOnly && !changed && state === "local" && !localMarks && (
           <Button loading={marking} onClick={() => void markRead()}>
             重试同步已读
           </Button>
         )}
       </div>
-      {markError && state !== "synced" && <Banner tone="danger">无法确认已读同步结果，请重试。</Banner>}
+      {markError && <Banner tone="danger">无法确认读信状态，请重试。</Banner>}
       {changed && (
         <Banner
           action={

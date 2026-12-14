@@ -51,8 +51,11 @@ export function modeVars(m: ModeTokens, mode: ModeName): VarMap {
   const accentSoft = m.overrides?.["accent-soft"];
   v["accent-soft"] = accentSoft ? hex(accentSoft) : mix(c.accent, bg, 0.14);
   v["accent-text"] = readable(c.accent, text, [bg, panel, v["accent-soft"]]);
-  v["accent-pressed"] = mix(c.accentStrong, text, 0.85);
-  v["selection"] = mix(c.accent, bg, 0.22);
+  v["accent-hover"] = mix(c.accentStrong, text, 0.88);
+  v["accent-pressed"] = mix(c.accentStrong, text, 0.76);
+  v["rail-over"] = mix(c.accentStrong, c.railBase, 0.08);
+  v["rail-active"] = mix(c.accentStrong, c.railBase, 0.18);
+  v["selection"] = m.overrides?.["selection"] ?? mix(c.accent, bg, 0.22);
   v["chrome-glass"] = alpha(c.chrome, 0.8);
   const soften = (name: string, color: string) => {
     const given = m.overrides?.[`${name}-bg`]; // 主题指定的底色（例如 Notion 的 card-tint）优先，文字色再按它搜索
@@ -62,7 +65,7 @@ export function modeVars(m: ModeTokens, mode: ModeName): VarMap {
   };
   for (const s of STATUS) soften(s, c[s]);
   c.tags.forEach((t, i) => soften(`tag-${i + 1}`, t));
-  v["overlay-scrim"] = dark ? alpha("#000000", 0.6) : alpha(text, 0.4);
+  v["overlay-scrim"] = dark ? alpha("#000000", 0.47) : alpha("#1b1b17", 0.23);
 
   // 终端与 ANSI 色板
   const [darker, lighter] = (wcagLuminance(text) <= wcagLuminance(bg) ? [text, bg] : [bg, text]) as [string, string];
@@ -120,8 +123,9 @@ export function themeVars(def: ThemeDefinition): VarMap {
 }
 
 /** 一种模式下的非颜色变量：阴影、毛玻璃、启动页背景。 */
-export function modeExtras(m: ModeTokens): VarMap {
+export function modeExtras(m: ModeTokens, mode: ModeName): VarMap {
   return {
+    "glint-strength": mode === "dark" ? "0.9" : "0.55",
     "shadow-card": m.elevation.card,
     "shadow-popover": m.elevation.popover,
     "shadow-dialog": m.elevation.dialog,
@@ -140,7 +144,7 @@ const sel = (id: string, mode?: ModeName): string => (mode ? `[data-theme="${id}
 /** 一套主题的 CSS：主题级变量 + 浅色 + 深色。运行时的自定义主题与构建期生成共用这一个函数。 */
 export function themeToCss(def: ThemeDefinition | ThemeOverride, registry: Record<string, ThemeDefinition> = {}): string {
   const t = resolveTheme(def, registry);
-  const block = (mode: ModeName) => `${sel(t.id, mode)} {\n  color-scheme: ${mode};\n${decls({ ...modeVars(t.modes[mode], mode), ...modeExtras(t.modes[mode]) })}\n}`;
+  const block = (mode: ModeName) => `${sel(t.id, mode)} {\n  color-scheme: ${mode};\n${decls({ ...modeVars(t.modes[mode], mode), ...modeExtras(t.modes[mode], mode) })}\n}`;
   return [`${sel(t.id)} {\n${decls(themeVars(t))}\n}`, block("light"), block("dark")].join("\n");
 }
 
@@ -148,7 +152,7 @@ export function themeToCss(def: ThemeDefinition | ThemeOverride, registry: Recor
 export function allThemesCss(themes: Record<string, ThemeDefinition>, defaultId: string): string {
   const d = resolveTheme(themes[defaultId]!, themes);
   const fallback = (mode: ModeName, indent: string) =>
-    `${indent}:root:not([data-theme]) {\n${indent}  color-scheme: ${mode};\n${decls({ ...(mode === "light" ? themeVars(d) : {}), ...modeVars(d.modes[mode], mode), ...modeExtras(d.modes[mode]) }, `${indent}  `)}\n${indent}}`;
+    `${indent}:root:not([data-theme]) {\n${indent}  color-scheme: ${mode};\n${decls({ ...(mode === "light" ? themeVars(d) : {}), ...modeVars(d.modes[mode], mode), ...modeExtras(d.modes[mode], mode) }, `${indent}  `)}\n${indent}}`;
   return [
     "/* 由 `pnpm gen:themes` 生成，不要手改；改 packages/ui/src/themes/ 下的主题定义后重新生成。 */",
     "@layer theme {",

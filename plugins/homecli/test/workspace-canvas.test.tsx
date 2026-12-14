@@ -4,7 +4,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Pane, PaneLeaf } from "../src/shared/workspace-layout.js";
-import { hasPane, WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
+import { dropDirection, hasPane, WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 import { WorkspaceDirectory } from "../src/ui/WorkspaceDirectory.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -61,8 +61,8 @@ const input = () => leaf().querySelector("textarea")!;
 const render = (axis: "columns" | "rows", active = "original") => act(() => root.render(<WorkspaceCanvas {...props} pane={split(axis)} active={active} />));
 
 beforeEach(() => {
-  // 两个 150px 窗格加分隔线需要 306px：画布矮 14px，让下方窗格超出可视区。
-  canvasHeight = 292;
+  // 两个 215px 窗格、6px 轨道和 64px 行程共 500px。
+  canvasHeight = 486;
   props.onFocus.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("CSS", { escape: (value: string) => value });
@@ -206,7 +206,7 @@ test("reordering and shrinking keep the focused terminal visible without remount
   await render("rows");
   expect(canvas().scrollTop).toBe(14);
 
-  canvasHeight = 284;
+  canvasHeight = 478;
   await act(() => notifyResize());
   expect(canvas().scrollTop).toBe(22);
   expect(leaf().getBoundingClientRect().bottom).toBe(canvas().getBoundingClientRect().bottom);
@@ -226,7 +226,7 @@ test("390px 连续向右分栏时内层仍能键盘和拖动调节", async () =>
   expect(Number(inner.getAttribute("aria-valuemin"))).toBeLessThan(50);
   expect(Number(inner.getAttribute("aria-valuemax"))).toBeGreaterThan(50);
   await act(() => void inner.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
-  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.52);
+  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.55);
   inner.setPointerCapture = vi.fn();
   inner.hasPointerCapture = () => false;
   const send = (type: string, clientX: number) =>
@@ -238,7 +238,7 @@ test("390px 连续向右分栏时内层仍能键盘和拖动调节", async () =>
   await send("pointermove", 260);
   await send("pointerup", 260);
   expect(onResize).toHaveBeenCalledTimes(2);
-  expect(onResize).toHaveBeenLastCalledWith("split", expect.closeTo(0.5 + 10 / 504, 5));
+  expect(onResize).toHaveBeenLastCalledWith("split", expect.closeTo(0.5 + 10 / 528, 5));
   expect(input()).toBe(terminal);
 });
 
@@ -263,9 +263,9 @@ test("分隔轨变宽时两层分栏各自预留空间，保留终端和键盘�
   expect(Number.parseFloat(right.style.left)).toBe(Number.parseFloat(vertical.style.left) + 44);
   expect(horizontal.style.top).toBe(upper.style.height);
   expect(Number.parseFloat(leaf().style.top)).toBe(Number.parseFloat(horizontal.style.top) + 44);
-  expect(Number.parseFloat(leaf().style.height)).toBeGreaterThanOrEqual(150);
+  expect(Number.parseFloat(leaf().style.height)).toBeGreaterThanOrEqual(284);
   await act(() => void horizontal.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
-  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.52);
+  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.55);
   width.mockReturnValue(6);
   await act(() => notifyResize());
   expect([vertical.style.width, horizontal.style.height]).toEqual(["6px", "6px"]);
@@ -318,4 +318,20 @@ test("HomeCLI 标签切换保留缓存分栏的唯一终端、输入与选区", 
   expect(input()).toBe(terminal);
   expect(terminal.value).toBe("keep selection");
   expect([terminal.selectionStart, terminal.selectionEnd]).toEqual([1, 5]);
+});
+
+test("桌面同向嵌套分隔即使在最小宽度也有行程，双击只复位当前层", async () => {
+  const onResize = vi.fn();
+  const pane: Pane = { kind: "split", id: "outer", axis: "columns", ratio: 0.15, first: split("columns"), second: { kind: "leaf", id: "other", sessionId: null } };
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
+  await act(() => root.render(<WorkspaceCanvas {...props} pane={pane} active="original" onResize={onResize} />));
+  const bars = canvas().querySelectorAll<HTMLElement>('[data-testid="workspace-divider"]');
+  for (const bar of bars) {
+    expect(Number(bar.getAttribute("aria-valuemax"))).toBeGreaterThan(Number(bar.getAttribute("aria-valuemin")));
+    expect(bar.style.width).toBe("6px");
+  }
+  await act(() => void bars[1]!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.5);
+  expect(dropDirection(new DOMRect(0, 0, 100, 100), 27, 60)).toBe("left");
+  expect(dropDirection(new DOMRect(0, 0, 100, 100), 28, 60)).toBe("center");
 });

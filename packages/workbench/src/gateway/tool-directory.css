@@ -1,4 +1,48 @@
 @layer shell {
+  .hu-gateway-overview.hu-mcp-overview {
+    min-inline-size: 0;
+    padding: var(--space-3) var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .hu-mcp-overview > .row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .hu-mcp-overview .shell-plugin-large-icon {
+    inline-size: 38px;
+    block-size: 38px;
+  }
+
+  .hu-mcp-overview .shell-gateway-meta {
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .hu-mcp-overview code,
+  .hu-tool-detail code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .hu-mcp-overview ~ .hu-capabilities-toolbar {
+    margin-block: var(--space-2);
+    overflow-x: auto;
+  }
+
+  .hu-tool-detail {
+    display: grid;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .hu-tool-detail > :is(h3, p) {
+    margin: 0;
+  }
+
   .hu-tool-directory-section {
     display: grid;
     gap: var(--space-3);
@@ -58,7 +102,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-block-size: 1.75rem;
+    min-block-size: max(1.75rem, var(--control-h));
     padding-inline: var(--space-1);
     overflow-wrap: anywhere;
   }
@@ -80,7 +124,13 @@
     flex: none;
   }
 
-  .hu-tool-code,
+  .hu-tool-code {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: start;
+  }
+
   .hu-tool-description > span:first-child:not(.hu-badge) {
     display: block;
     min-inline-size: 0;

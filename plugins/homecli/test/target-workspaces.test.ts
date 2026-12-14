@@ -182,6 +182,30 @@ test("两个目标使用同名目录各自读取文件、探测 CLI、开启终�
   }
 });
 
+test("目标历史启动先核对分栏和版本，按拖放方向放置且重试不重复启动", async () => {
+  const { box, fake, workspaces, close } = await workspaceFixture();
+  try {
+    const shell = await workspaces.launch({ ...scope(box), baseVersion: 0, target: { kind: "tab" }, provider: "shell", id: requestId(201) });
+    const basis = { ...scope(box), baseVersion: shell.workspace.version };
+    const position = { kind: "leaf" as const, ...sessionPlacement(shell.workspace.layout, shell.terminal.id)!, direction: "left" as const };
+    const program = { argv: ["/opt/box/codex", "resume", "fixture"] };
+    const signal = new AbortController().signal;
+    const id = requestId(202);
+    const runs = () => fake.calls.filter(({ method }) => method === "terminal.run");
+    await expect(workspaces.launchHistory(basis, id, box.root, program, { ...position, leaf: "gone" }, signal)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(workspaces.launchHistory({ ...basis, baseVersion: 0 }, id, box.root, program, position, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(runs()).toHaveLength(1);
+    const result = await workspaces.launchHistory(basis, id, box.root, program, position, signal);
+    expect(result.workspace.layout.tabs).toMatchObject([{ id: position.tab, pane: { axis: "columns", first: { sessionId: id }, second: { sessionId: shell.terminal.id } } }]);
+    expect((await workspaces.launchHistory(basis, id, box.root, program, position, signal)).workspace).toEqual(result.workspace);
+    await expect(workspaces.launchHistory(basis, id, box.root, program, { kind: "tab" }, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(runs()).toHaveLength(2);
+    expect(runs()[1]?.params).toMatchObject({ on: "host-box", cwd: box.root, argv: program.argv });
+  } finally {
+    await close();
+  }
+});
+
 test("同一启动请求并发和布局冲突取回原回执，保留检出和机器归属", async () => {
   const fixture = await workspaceFixture();
   try {

@@ -1,5 +1,5 @@
 import { type DialogPresentation, Button, ChoiceSwitch, Dialog } from "@huhu/ui";
-import { CapabilityError, useEngine, type EngineClient } from "@huhu/workbench";
+import { CapabilityError, useDraftDismissal, useEngine, type EngineClient, type ModuleProps } from "@huhu/workbench";
 import { Plus } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { z } from "zod";
@@ -19,6 +19,18 @@ const blankAccount = (key: number): AccountDraft => ({ key, account: "", phone: 
 function normalizeWebAddress(input: string) {
   const value = input.trim();
   return value && !/^[a-z][\da-z+.-]*:\/\//i.test(value) ? `https://${value}` : value;
+}
+
+function validWebAddress(input: string) {
+  const text = input.trim();
+  if (!text) return true;
+  if (/^[a-z][\da-z+.-]*:/i.test(text) && !/^https?:\/\//i.test(text) && !/^[^:/]+:\d+(?:[/?#]|$)/.test(text)) return false;
+  try {
+    const url = new URL(normalizeWebAddress(text));
+    return (url.protocol === "https:" || url.protocol === "http:") && !!url.hostname;
+  } catch {
+    return false;
+  }
 }
 
 function fieldsFor(target: EditTarget): Fields {
@@ -71,6 +83,7 @@ const feedbackText: Record<SaveFeedback, string> = {
 
 export function EntryEditor({
   presentation,
+  registerLeaveGuard,
   target,
   tags,
   session,
@@ -80,6 +93,7 @@ export function EntryEditor({
   onClose,
   onError,
 }: {
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
   target: EditTarget;
   tags: Tag[];
   session: SafeSession;
@@ -110,6 +124,17 @@ export function EntryEditor({
   const focusNew = useRef<number | null>(null);
   const title = { create: "新建条目", entry: "编辑条目", "add-account": "新增账号", account: "编辑账号" }[base.kind];
   const editsEntry = base.kind === "create" || base.kind === "entry";
+  const [urlError, setUrlError] = useState(false);
+  const webAddress = useRef<HTMLInputElement>(null);
+  const duplicate = newTag && [...tags, ...fields.newTags].some((tag) => tag.name === newTag.name.trim());
+  const { confirmation } = useDraftDismissal({
+    registerLeaveGuard,
+    dirty: dirty || !!newTag?.name,
+    enabled: presentation?.open !== false,
+    locked: busy !== null,
+    saving: busy !== null,
+    close: onClose,
+  });
 
   useLayoutEffect(() => {
     if (confirm) continueButton.current?.focus();
@@ -165,6 +190,11 @@ export function EntryEditor({
   async function save() {
     const signal = getSessionSignal();
     if (active.current || conflict || newTag || !signal || signal.aborted) return;
+    if (editsEntry && !validWebAddress(fields.url)) {
+      setUrlError(true);
+      webAddress.current?.focus();
+      return;
+    }
     active.current = true;
     setBusy("save");
     setFeedback(null);
@@ -217,6 +247,7 @@ export function EntryEditor({
         const next = account ? { kind: "account" as const, entry, account } : { kind: base.kind === "add-account" ? ("add-account" as const) : ("entry" as const), entry };
         setBase(next);
         setFields(fieldsFor(next));
+        setUrlError(false);
         setDirty(false);
       }
       setConflict(false);
@@ -231,9 +262,8 @@ export function EntryEditor({
   return (
     <Dialog
       {...(presentation ?? { open: true })}
-      compact={base.kind === "create"}
-      wide={base.kind !== "create"}
-      {...(base.kind === "create" && { layout: "form" as const })}
+      compact
+      layout={editsEntry ? "form" : "small-form"}
       title={confirm === "discard" ? "放弃本次编辑？" : confirm === "reload" ? "重读当前版本？" : title}
       onClose={requestClose}
       testId="safe-item-dialog"
@@ -259,7 +289,8 @@ export function EntryEditor({
         )
       }
     >
-      <div ref={root} className={base.kind === "create" ? "safe-editor-create" : undefined}>
+      {confirmation}
+      <div ref={root} className={base.kind === "create" ? "safe-editor-create" : undefined} hidden={presentation?.open === false}>
         {confirm ? (
           <p id={`${formId}-confirm`}>{confirm === "discard" ? "本次编辑尚未确认保存。" : "当前保存的内容会替换表单中的字段。"}</p>
         ) : (
@@ -272,6 +303,12 @@ export function EntryEditor({
               void save();
             }}
           >
+            {base.kind !== "create" && (
+              <p className="safe-edit-context">
+                {base.entry.name} · {base.entry.accounts.length} 个账号
+                {base.kind === "entry" ? "。仅修改名称、网址和标签。" : base.kind === "account" ? "。仅修改当前账号。" : "。保存后将选中新账号。"}
+              </p>
+            )}
             <fieldset className="safe-editor-fields" disabled={busy !== null}>
               {editsEntry ? (
                 <div className="safe-form-pair">
@@ -280,16 +317,26 @@ export function EntryEditor({
                     {(id) => (
                       <input
                         id={id}
+                        ref={webAddress}
                         inputMode="url"
                         value={fields.url}
-                        onChange={(event) => update({ ...fields, url: event.target.value })}
+                        aria-invalid={urlError}
+                        aria-describedby={urlError ? formId + "-url-error" : undefined}
+                        onChange={(event) => {
+                          setUrlError(false);
+                          update({ ...fields, url: event.target.value });
+                        }}
                         onBlur={(event) => {
+                          const valid = validWebAddress(event.target.value);
+                          setUrlError(!valid);
+                          if (!valid) return;
                           const url = normalizeWebAddress(event.target.value);
                           if (url !== fields.url) update({ ...fields, url });
                         }}
                       />
                     )}
                   </FormField>
+                  {urlError && <span className="hu-field-error" role="alert" id={formId + "-url-error"}>请输入有效的 HTTP 或 HTTPS 网址。</span>}
                 </div>
               ) : null}
               {editsEntry ? (
@@ -324,6 +371,7 @@ export function EntryEditor({
                   {newTag ? (
                     <div ref={inlineTag} className="hu-stack">
                       <TagFieldsInput value={newTag} onChange={setNewTag} nested />
+                      {duplicate && <p role="status">已有同名标签，应用后将选中现有标签并保留原颜色。</p>}
                       <div className="safe-tag-strip">
                         <Button onClick={closeNewTag}>取消新增标签</Button>
                         <Button variant="primary" disabled={!newTag.name.trim()} onClick={() => applyTag(newTag)}>
@@ -334,6 +382,7 @@ export function EntryEditor({
                   ) : null}
                 </fieldset>
               ) : null}
+              {base.kind === "create" && <p className="safe-edit-context">本次一起保存 {fields.accounts.length} 个账号，至少保留一个。</p>}
               {fields.accounts.map((account, index) => (
                 <fieldset className="hu-card hu-stack safe-account-card" key={account.key} data-account-key={account.key}>
                   <legend>{base.kind === "create" ? `账号 ${index + 1}` : "账号信息"}</legend>
@@ -397,14 +446,17 @@ function AccountFields({ draft, creating, onChange }: { draft: AccountDraft; cre
         <FormField label="账号（必填）">{(id) => <input id={id} required pattern={String.raw`.*\S.*`} value={draft.account} onChange={(event) => onChange({ ...draft, account: event.target.value })} />}</FormField>
         <FormField label="手机号">{(id) => <input id={id} type="tel" value={draft.phone} onChange={(event) => onChange({ ...draft, phone: event.target.value })} />}</FormField>
       </div>
-      <FormField label="邮箱">{(id) => <input id={id} type="email" value={draft.email} onChange={(event) => onChange({ ...draft, email: event.target.value })} />}</FormField>
-      <FormField label="备注">{(id) => <textarea id={id} value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} />}</FormField>
+      <div className="safe-form-pair">
+        <FormField label="邮箱">{(id) => <input id={id} type="email" value={draft.email} onChange={(event) => onChange({ ...draft, email: event.target.value })} />}</FormField>
+        <FormField label="备注">{(id) => <textarea id={id} rows={2} value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} />}</FormField>
+      </div>
       {!creating ? (
         <div className="row">
           <span>清空密码</span>
           <ChoiceSwitch checked={draft.clearPassword} label="清空密码" onChange={(clearPassword) => onChange({ ...draft, password: "", clearPassword })} />
         </div>
       ) : null}
+      {!creating && <p aria-live="polite">{draft.clearPassword ? "保存后清空密码" : draft.password ? "保存后替换密码" : "留空保留原密码"}</p>}
       <FormField label={creating ? "密码" : "新密码"}>
         {(id) => (
           <input

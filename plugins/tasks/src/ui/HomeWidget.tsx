@@ -1,12 +1,13 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
-import { Badge, EmptyState, IconButton, Segmented, Select } from "@huhu/ui";
-import { CapabilityError, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
-import { ArrowRight, CheckCircle2, ChevronRight, Plus, Square } from "lucide-react";
-import { useCallback, useState, type ComponentProps } from "react";
+import { Badge, EmptyState, IconButton, MOTION_TOKENS, Segmented, Select, useMotionPolicy } from "@huhu/ui";
+import { HomeTaskCardContext, requestOpenTask, useQuickActions, useCapability, useDiscoveredCapabilities, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
+import { ArrowRight, Check, CheckCircle2, ChevronRight, Plus, Square } from "lucide-react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
+import { useTaskStatusChanges } from "./useTaskStatusChanges.js";
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
 
 type Filter = "all" | "today";
@@ -19,45 +20,65 @@ export function TasksHomeWidget({ config, onNavigate }: Props) {
 }
 
 function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavigate: Props["onNavigate"] }) {
-  const engine = useEngine();
-  const qc = useQueryClient();
-  const tasks = useCapability<TaskDto[]>("tasks.list", { status: ["open"] });
+  const card = useContext(HomeTaskCardContext);
+  const reportCount = card?.reportCount;
+  const { reduced } = useMotionPolicy();
+  const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, retryStatusReads } = useTaskStatusChanges();
+  const create = useQuickActions().find((action) => action.id === "tasks.new");
+  // Share the exact cache entry reread by useTaskStatusChanges after a write or conflict.
+  const tasks = useCapability<TaskDto[]>("tasks.list", { category: "all" });
   const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const capabilities = useDiscoveredCapabilities();
   const [filter, setFilter] = useState(initialFilter);
-  const [completing, setCompleting] = useState<string | null>(null);
+  const [mark, setMark] = useState<string | null>(null);
+  const submitted = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
-  const [earlyCompletion, setEarlyCompletion] = useState<TaskDto | null>(null);
   const today = useTaskToday(settings.isError ? null : settings.data?.dateTime.zone);
   const { refetch } = tasks;
   const reread = useCallback(() => void refetch(), [refetch]);
   useTaskReadinessClock(tasks.data, today, reread);
   const canComplete = vault.isSuccess && !vault.data.readOnly && capabilities.isSuccess && capabilities.data.some(({ name }) => name === "tasks.setStatus");
-  const matching = tasks.data?.filter((task) => filter === "all" || (today !== null && inCategory(task, filter, today))) ?? [];
-  const datePending = filter === "today" && today === null;
+  const isCompleting = (task: TaskDto) => {
+    const change = changes.get(task.id);
+    return change?.next === "completed" && !change.failed;
+  };
+  const open = tasks.data?.filter((task) => task.status === "open") ?? [];
+  const remaining = open.filter((task) => !isCompleting(task)).length;
+  useLayoutEffect(() => {
+    if (tasks.isSuccess) return reportCount?.(remaining);
+  }, [tasks.isSuccess, remaining, reportCount]);
 
-  async function complete(task: TaskDto, confirmEarlyCompletion = false) {
-    if (!canComplete || completing) return;
-    if (task.waitingReasons.length && !confirmEarlyCompletion) {
-      setEarlyCompletion(task);
-      return;
+  // Report a failed write only in the card which initiated it. The shared store owns
+  // the five-second undo window, version check, reread and flush on departure.
+  useLayoutEffect(() => {
+    for (const id of submitted.current) {
+      const change = changes.get(id);
+      if (change?.failed) setError("未能保存任务状态。请检查写入权限，若任务已被修改，请核对后重试。");
+      if (!change || change.failed) submitted.current.delete(id);
     }
-    setCompleting(task.id);
+  }, [changes]);
+  const readFailed = [...changes.values()].some((change) => change.readFailed);
+  useEffect(() => {
+    if (!mark) return;
+    const timer = setTimeout(() => setMark(null), MOTION_TOKENS.settle);
+    return () => clearTimeout(timer);
+  }, [mark]);
+
+  const datePending = filter === "today" && today === null;
+  const matching = open.filter((task) => filter === "all" || (today !== null && inCategory(task, filter, today)));
+  const count = matching.filter((task) => !isCompleting(task)).length;
+  const rows = matching.filter((task) => !isCompleting(task) || (!reduced && task.id === mark)).slice(0, 5);
+
+  function complete(task: TaskDto, confirmed = false) {
+    if (!canComplete || task.readOnly || changes.has(task.id)) return;
     setError(null);
-    try {
-      await engine.call("tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version, ...(confirmEarlyCompletion && { confirmEarlyCompletion }) }, { write: true });
-      await qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === engine.vaultId });
-    } catch (error) {
-      if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT") {
-        const refreshed = await tasks.refetch();
-        setError(refreshed.isSuccess ? "任务已被修改，已重新读取，请核对后重试。" : "任务已被修改，暂时无法读取新版本。");
-      } else {
-        setError(error instanceof Error ? error.message : String(error));
-      }
-    } finally {
-      setCompleting(null);
+    if (!task.waitingReasons.length || confirmed) {
+      submitted.current.add(task.id);
+      if (!reduced) setMark(task.id);
     }
+    if (confirmed) confirmEarlyCompletion();
+    else changeStatus(task, "completed", true);
   }
 
   return (
@@ -66,15 +87,15 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
         <EarlyTaskCompletionDialog
           task={earlyCompletion}
           zone={settings.data.dateTime.zone}
-          onCancel={() => setEarlyCompletion(null)}
+          onCancel={cancelEarlyCompletion}
           onConfirm={() => {
-            setEarlyCompletion(null);
-            void complete(earlyCompletion, true);
+            if (canComplete && !changes.has(earlyCompletion.id)) complete(earlyCompletion, true);
+            else cancelEarlyCompletion();
           }}
         />
       ) : null}
       <div className="shell-card-head">
-        <span>待办 {tasks.data && !datePending ? <Badge>{matching.length}</Badge> : null}</span>
+        <h2>{card?.title || "我的任务"} {tasks.isSuccess && !datePending && !readFailed ? <Badge>{count}</Badge> : null}</h2>
         <div className="row">
           <Segmented<Filter>
             label="任务范围"
@@ -85,7 +106,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               { value: "today", label: "今天" },
             ]}
           />
-          <IconButton icon={Plus} label="添加任务" onClick={() => onNavigate("tasks")} />
+          <IconButton icon={Plus} label="添加任务" aria-description={!create ? "当前无法新建任务，请检查插件及写入权限。" : undefined} disabled={!create} onClick={(event) => create?.open(event.currentTarget)} />
         </div>
       </div>
       {error ? (
@@ -93,18 +114,31 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
           {error}
         </p>
       ) : null}
-      {tasks.isError || !tasks.data || datePending ? (
-        <WidgetReadStatus failed={tasks.isError || (datePending && settings.isError)} retry={() => void (datePending && !tasks.isError ? settings.refetch() : tasks.refetch())} />
+      {readFailed || tasks.isError || !tasks.data || datePending ? (
+        <WidgetReadStatus
+          failed={readFailed || tasks.isError || (datePending && settings.isError)}
+          retry={() => {
+            if (!retryStatusReads()) void (datePending && !tasks.isError ? settings.refetch() : tasks.refetch());
+          }}
+        />
       ) : (
         <div>
-          {matching.slice(0, 5).map((task) => (
+          {rows.map((task) => (
             <div className="tasks-home-widget-row" key={task.id}>
-              <IconButton icon={Square} label={`完成任务 ${task.title}`} disabled={!canComplete || completing !== null} onClick={() => void complete(task)} />
+              <IconButton
+                icon={isCompleting(task) ? Check : Square}
+                data-checking={isCompleting(task) || undefined}
+                label={`${isCompleting(task) ? "已勾选" : "完成任务"} ${task.title}`}
+                disabled={!canComplete || task.readOnly || changes.has(task.id) || (task.waitingReasons.length > 0 && !settings.data?.dateTime.zone)}
+                aria-description={!canComplete || task.readOnly ? "此任务只读或当前没有完成权限。" : undefined}
+                onClick={() => complete(task)}
+              />
               <div className="hu-flex-fill tasks-home-widget-task">
-                <strong>{task.title}</strong>
+                <strong title={task.title}>{task.title}</strong>
                 <span>
                   {task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot}
                   {task.due ? ` · ${task.due}` : ""}
+                  {task.prerequisiteIds.length ? " · 有依赖" : ""}
                 </span>
               </div>
               <span className="tasks-home-widget-type">
@@ -120,7 +154,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               />
             </div>
           ))}
-          {matching.length === 0 ? <EmptyState icon={CheckCircle2} title={filter === "today" ? "今天没有待办任务" : "任务都完成了"} /> : null}
+          {rows.length === 0 ? <EmptyState icon={CheckCircle2} title={filter === "today" ? "今天没有待办任务" : "任务都完成了"} /> : null}
         </div>
       )}
       <ContentButton variant="footer" onClick={() => onNavigate("tasks")}>

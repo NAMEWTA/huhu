@@ -1,7 +1,8 @@
 import { homeWidgetType, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
 import { Button, Dialog, Select, controlMotion, useMotionPolicy } from "@huhu/ui";
 import { RotateCw } from "lucide-react";
-import { useId, useLayoutEffect, useState, type MouseEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useCardLight } from "./useCardLight.js";
 
 type Instance = DashboardBoard["instances"][number];
 
@@ -98,6 +99,8 @@ function CatalogCard({ definition, available, instances, unavailableReason, sour
 }
 
 export function DashboardCatalog({ open, definitions, instances, allowed, unavailableReason, sourceName, onAdd, onRestore, onClose }: DashboardCatalogProps) {
+  const grid = useRef<HTMLDivElement>(null);
+  useCardLight(grid, ".hu-dashboard-catalog-card", open);
   const [search, setSearch] = useState("");
   const [source, setSource] = useState("all");
   useLayoutEffect(() => {
@@ -123,7 +126,7 @@ export function DashboardCatalog({ open, definitions, instances, allowed, unavai
         </Select>
       </div>
       {!candidates.length ? <p role="status">没有符合条件的卡片。</p> : null}
-      <div className="hu-dashboard-catalog">
+      <div ref={grid} className="hu-dashboard-catalog">
         {candidates.map((definition) => {
           const type = homeWidgetType(definition.owner, definition.id);
           return <CatalogCard key={type} definition={definition} available={allowed(type)} instances={instances} unavailableReason={unavailableReason} sourceName={sourceName} onAdd={onAdd} onRestore={onRestore} />;

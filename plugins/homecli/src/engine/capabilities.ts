@@ -455,7 +455,7 @@ export const mainAgentDescriptors = {
     title: "定位历史会话",
     description: "查看已核实的会话及其原分栏。",
     input: HistoryReference,
-    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), generation: z.string(), tab: z.string(), leaf: z.string() }),
+    output: z.object({ spaceId: z.string(), sessionId: z.string(), terminalId: z.string(), generation: z.string(), tab: z.string().nullable(), leaf: z.string().nullable() }),
   }),
   reviewDiff: defineCapabilityDescriptor({
     ...publicAgentTool,

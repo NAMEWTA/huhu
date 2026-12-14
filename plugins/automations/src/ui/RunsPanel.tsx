@@ -8,7 +8,7 @@ import { t } from "./i18n.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 import { formatMoment } from "../shared/schedule-summary.js";
 
-type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string };
+type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string; planId: string };
 type Navigate = ((module: string) => void) | undefined;
 
 /** 运行时间一律按工作台全局时区显示；时区未取得前不退回浏览器时区。 */
@@ -23,7 +23,7 @@ const runTone: Record<string, BadgeTone> = {
   waiting_input: "warning",
 };
 
-export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?: boolean; onNavigate?: Navigate; onCreatePlan?: () => void }) {
+export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }: { active?: boolean; onNavigate?: Navigate; onCreatePlan?: () => void; openPlan?(id: string): void }) {
   const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent", {}, { enabled: active });
   const terminal = useCapability<{ occurrences: Occurrence[] }>("automations.plans.history", { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 }, { enabled: active });
   const plans = useCapability<{ plans: { planId: string; title: string }[] }>("automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 }, { enabled: active });
@@ -44,8 +44,9 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
       at: dispatch.acceptedAt,
     }));
     const titles = new Map(plans.data?.plans.map(({ planId, title }) => [planId, title]));
-    const terminalRows = (terminal.data?.occurrences ?? []).map((occurrence) => ({
+    const terminalRows = (terminal.error ? [] : terminal.data?.occurrences ?? []).map((occurrence) => ({
       id: occurrence.occurrenceId,
+      planId: occurrence.plan.planId,
       kind: "terminal" as const,
       title: titles.get(occurrence.plan.planId) ?? "固定终端命令",
       state: occurrence.state,
@@ -53,9 +54,11 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
       at: occurrence.actualAt ?? (occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : null),
     }));
     return [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
-  }, [tasks.data, tasks.error, terminal.data, plans.data, views]);
+  }, [tasks.data, tasks.error, terminal.data, terminal.error, plans.data, views]);
   const needle = query.trim().toLocaleLowerCase();
-  const rows = needle ? runs.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : runs;
+  const rows = needle ? runs.filter((row) =>
+    [row.title, row.id, row.label, row.kind === "terminal" ? row.planId : ""].some((part) => part.toLocaleLowerCase().includes(needle)),
+  ) : runs;
   const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => shown?.kind === "task" && dispatch.runId === shown.id);
   const selected = runs.find(({ id, kind }) => id === shown?.id && kind === shown.kind);
   const taskError = tasksDisabled ? null : tasks.error;
@@ -152,7 +155,20 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan }: { active?
       />
       <Dialog open={selection !== null && active} title={selected?.title ?? t.runs.detail} wide testId="run-detail" onClose={() => setSelection(null)} onClosed={() => setSelection(null)}>
         {shown?.kind === "task" && task ? <ManagedRun key={shown.id} row={task} onNavigate={onNavigate} /> : null}
-        {shown?.kind === "terminal" ? <OccurrenceDetail key={shown.id} id={shown.id} onNavigate={onNavigate} /> : null}
+        {shown?.kind === "terminal" ? (
+          <OccurrenceDetail
+            key={shown.id}
+            id={shown.id}
+            expectedPlanId={shown.planId}
+            onNavigate={onNavigate}
+            {...(openPlan && {
+              onOpenPlan: () => {
+                setSelection(null);
+                openPlan(shown.planId);
+              },
+            })}
+          />
+        ) : null}
         {shown?.kind === "task" && !task ? <p role="status">当前查询中没有这条运行记录。</p> : null}
       </Dialog>
     </>

@@ -1,5 +1,5 @@
 import { type DialogPresentation, Select, Button, Dialog } from "@huhu/ui";
-import { CapabilityError, useEngine } from "@huhu/workbench";
+import { CapabilityError, useDraftDismissal, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SafeSession, Tag, TagFields } from "../engine/personal.js";
 import { SAFE_TAG_COLORS, type SafeTagColor } from "../shared/tag-colors.js";
@@ -50,6 +50,7 @@ type ManagerView = { kind: "list" } | { kind: "create" } | { kind: "update" | "d
 
 export function TagManager({
   presentation,
+  registerLeaveGuard,
   tags,
   counts,
   revision,
@@ -59,6 +60,7 @@ export function TagManager({
   onError,
   onClose,
 }: {
+  registerLeaveGuard: ModuleProps["registerLeaveGuard"];
   tags: Tag[];
   counts: ReadonlyMap<string, number>;
   revision: number;
@@ -78,6 +80,16 @@ export function TagManager({
   const active = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const formId = useId();
+  const baseline = view.kind === "update" ? view.tag : emptyTag;
+  const editing = view.kind === "create" || view.kind === "update";
+  const { dismiss, confirmation } = useDraftDismissal({
+    registerLeaveGuard,
+    enabled: editing && presentation?.open !== false,
+    dirty: fields.name !== baseline.name || fields.color !== baseline.color,
+    locked: pending,
+    saving: pending,
+    close: () => open({ kind: "list" }),
+  });
 
   useLayoutEffect(() => {
     if (view.kind === "list") root.current?.querySelector<HTMLElement>("h3")?.focus();
@@ -97,7 +109,8 @@ export function TagManager({
     if (active.current) return;
     if (view.kind === "list") {
       onClose();
-    } else open({ kind: "list" });
+    } else if (editing) dismiss();
+    else open({ kind: "list" });
   }
 
   async function submit(reloadOnly = false) {
@@ -179,7 +192,8 @@ export function TagManager({
         )
       }
     >
-      <div className="hu-stack" ref={root}>
+      {confirmation}
+      <div className="hu-stack safe-tag-manager" ref={root}>
         {view.kind === "list" ? (
           <>
             <h3 tabIndex={-1}>标签列表</h3>
@@ -227,6 +241,9 @@ export function TagManager({
           >
             <fieldset className="safe-editor-fields" disabled={pending}>
               <TagFieldsInput value={fields} onChange={setFields} />
+              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && (
+                <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>
+              )}
             </fieldset>
           </form>
         )}

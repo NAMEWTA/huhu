@@ -13,7 +13,13 @@ export const edgeKey = ([before, after]: DependencyEdge) => `${before}>${after}`
 export function lineage(edges: readonly DependencyEdge[], id: string): { up: Set<string>; down: Set<string> } {
   const walk = (from: 0 | 1) => {
     const next = new Map<string, string[]>();
-    for (const edge of edges) next.set(edge[from], [...(next.get(edge[from]) ?? []), edge[1 - from]!]);
+    // 和 widest 一样按边的原顺序追加，星形图不为每条边重抄已有邻居。
+    const to = from === 0 ? 1 : 0;
+    for (const edge of edges) {
+      const neighbors = next.get(edge[from]);
+      if (neighbors) neighbors.push(edge[to]);
+      else next.set(edge[from], [edge[to]]);
+    }
     const found = new Set<string>();
     const stack = [id];
     while (stack.length) {

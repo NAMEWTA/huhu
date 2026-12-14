@@ -154,6 +154,125 @@ test("UX05 Electron 网页访问字段、插件撤销和开发者测试台", asy
   }
 });
 
+test("J16 新资料库按真实检查结果定位存储，重新运行可立即取消，失败可重试", async () => {
+  const desktop = await openApp({}, withPluginChoices({ safe: true }));
+  const { page } = desktop;
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await rail(page).getByRole("button", { name: "健康中心", exact: true }).click();
+    const run = page.getByTestId("health-run");
+    const save = page.getByTestId("health-export");
+    const overall = page.getByTestId("health-overall");
+    await expect(overall).toHaveText("尚未检查");
+    await expect(save).toBeDisabled();
+    await expect(page.getByTestId("health-check")).toHaveCount(6);
+    await run.press("Enter");
+    await expect(save).toBeEnabled();
+    const index = page.getByRole("button", { name: "索引 · 前往数据与存储" });
+    await expect(index).toBeVisible();
+    await expect(page.locator('[data-check="safe"]')).toHaveAttribute("data-result", "info");
+    let repeat = 0;
+    let waiting = false;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (request.method() !== "POST" || request.postDataJSON()?.capability !== "health.run") return route.continue();
+      repeat++;
+      if (repeat === 1) {
+        const response = await route.fetch();
+        waiting = true;
+        await hold;
+        // 取消后 Chromium 可能已销毁请求。
+        await route.fulfill({ response }).catch(() => undefined);
+        return;
+      }
+      if (repeat === 2) {
+        return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: { ok: false, error: { code: "INTERNAL", message: "检查暂时不可用" } } });
+      }
+      return route.continue();
+    });
+    await run.press("Enter");
+    await expect(page.locator('[data-result="running"][data-testid="health-check"]')).toHaveCount(6);
+    await expect(index).toHaveCount(0);
+    await expect(save).toBeDisabled();
+    await expect.poll(() => waiting).toBe(true);
+    await run.press("Enter");
+    release();
+    await expect(overall).toHaveText("已取消");
+    await expect(save).toBeDisabled();
+    await run.press("Enter");
+    await expect(overall).toHaveText("诊断没有运行成功");
+    await expect(save).toBeDisabled();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await run.press("Enter");
+    await expect(save).toBeEnabled();
+    await index.press("Enter");
+    await expect(page.getByTestId("settings-storage")).toBeVisible();
+    await page.getByRole("tab", { name: "索引与恢复" }).click();
+    await expect(page.getByTestId("storage-reindex")).toBeVisible();
+    await expect(page.getByTestId("settings-storage")).not.toContainText(/向量|嵌入模型/);
+  } finally {
+    release();
+    await desktop.close();
+  }
+});
+
+test("J16 日志与通知的来源、空结果和清除筛选，窄窗查找系统与插件设置", async () => {
+  const desktop = await openApp({}, withPluginChoices({ versioning: true }));
+  const { page } = desktop;
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await rail(page).getByRole("button", { name: "健康中心", exact: true }).click();
+    await page.getByTestId("health-nav-logs").click();
+    const events = page.getByRole("textbox", { name: "搜索事件内容或来源…" });
+    const source = page.getByRole("combobox", { name: "事件来源" });
+    await expect(source.locator("option").nth(1)).toBeAttached();
+    await source.selectOption({ index: 1 });
+    await events.fill("不存在的事件-j16");
+    await expect(page.getByText("没有匹配的事件", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "清除筛选" }).click();
+    await expect(events).toBeFocused();
+    await expect(source).toHaveValue("");
+    await page.getByTestId("health-nav-notifications").click();
+    const notices = page.getByRole("textbox", { name: "搜索通知内容或来源…" });
+    await page.getByRole("combobox", { name: "通知状态" }).selectOption("unread");
+    await notices.fill("不存在的通知-j16");
+    await expect(page.getByText("没有匹配的通知", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "清除筛选" }).click();
+    await expect(notices).toBeFocused();
+    await expect(page.getByRole("combobox", { name: "通知状态" })).toHaveValue("");
+
+    await openSettings(page, "vault");
+    await page.setViewportSize({ width: 640, height: 800 });
+    const lookup = page.getByRole("combobox", { name: "查找设置" });
+    await lookup.fill("快捷键");
+    await lookup.press("Enter");
+    const search = page.getByRole("textbox", { name: "搜索操作、按键或范围…" });
+    await search.fill("F6");
+    await expect(page.getByTestId("shortcut-row")).toHaveCount(1);
+    await lookup.fill("网页与远程");
+    await lookup.press("Enter");
+    const toggle = page.getByRole("switch", { name: "允许浏览器访问" });
+    await toggle.click();
+    await page.getByLabel("监听地址", { exact: true }).fill("127.0.0.2");
+    await page.getByRole("button", { name: "取消更改" }).click();
+    await expect(toggle).not.toBeChecked();
+    await expect(page.getByTestId("host-network-fields")).toBeHidden();
+    await lookup.fill("版本与同步");
+    await expect(page.getByRole("option", { name: /版本与同步.*插件/ })).toBeVisible();
+    await lookup.press("Enter");
+    await expect(page.getByTestId("settings-module").getByRole("heading", { name: "版本与同步", exact: true }).first()).toBeVisible();
+    await lookup.fill("快捷键");
+    await lookup.press("Enter");
+    await expect(search).toHaveValue("F6");
+  } finally {
+    await desktop.close();
+  }
+});
+
 test("UX05 公开 Web 在 macOS 浏览器显示实际快捷键", async () => {
   const desktop = await openApp();
   try {

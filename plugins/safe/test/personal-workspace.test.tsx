@@ -124,7 +124,7 @@ beforeEach(() => {
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const id = this.getAttribute("data-testid");
-    const width = id === "safe-pane" ? outerWidth : id === "safe-account-pane" ? innerWidth : 0;
+    const width = this.classList.contains("safe-avatar") ? (this.closest(".safe-identity") ? 36 : 29) : id === "safe-pane" ? outerWidth : id === "safe-account-pane" ? innerWidth : 0;
     return { width, height: 600, top: 0, left: 0, right: width, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   // 转场动画停在半途：用来证明离场层里没有明文。
@@ -512,4 +512,115 @@ test.each(["full", "reduced"] as const)("外壳离开 Safe 当帧脱敏和中止
   await show("safe");
   expect(host.querySelector('[data-testid="safe-locked"]')).not.toBeNull();
   expect(locks()).toHaveLength(1);
+});
+
+const accountRows = () => [...host.querySelectorAll<HTMLButtonElement>('[data-testid="safe-account-row"]')];
+
+async function typeFixture(input: HTMLInputElement, value: string) {
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test.each(["full", "reduced"] as const)("M04 快速换项只移动当前首字，空密码没有操作入口，自动锁定撤掉移动层（%s）", async (preference) => {
+  harness.extraAccount = true;
+  await mount(preference);
+  await click(host.querySelector('[data-testid="safe-item"]'));
+  await reveal();
+  hold = true;
+  const moving = () => [...document.querySelectorAll<HTMLElement>(".safe-avatar-moving")];
+  await click(accountRows()[1]);
+  expect(host.textContent?.includes(SECRET)).toBe(false);
+  expect(button("显示密码")).toBeUndefined();
+  expect(button("复制密码")).toBeUndefined();
+  expect(host.querySelector('[data-testid="secret-value"]')?.textContent).toBe("未设置");
+  expect(moving().map((node) => node.textContent)).toEqual(preference === "full" ? ["备"] : []);
+  await click(accountRows()[0]);
+  expect(moving().map((node) => node.textContent)).toEqual(preference === "full" ? ["第"] : []);
+  for (const node of moving()) {
+    expect(node.getAttribute("aria-hidden")).toBe("true");
+    expect(node.inert).toBe(true);
+    expect(node.childElementCount).toBe(0);
+  }
+  expect(host.querySelector('[data-testid="secret-value"]')?.textContent).toBe("••••••••");
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, reason: "auto" } }));
+  expect(moving()).toHaveLength(0);
+  expect(accountRows()).toHaveLength(0);
+  expect(button("编辑账号")).toBeUndefined();
+});
+
+test("M04 开启减少动效、隐藏页面或离开详情立即停止头像，迟到读取不能重新显示", async () => {
+  harness.extraAccount = true;
+  await mount();
+  await click(host.querySelector('[data-testid="safe-item"]'));
+  hold = true;
+  await click(accountRows()[1]);
+  expect(document.querySelector(".safe-avatar-moving")).not.toBeNull();
+  await mount("reduced");
+  expect(document.querySelector(".safe-avatar-moving")).toBeNull();
+  hold = false;
+  await click(accountRows()[0]);
+  await reveal();
+  await act(() => { window.dispatchEvent(new Event("pagehide")); });
+  expect(host.textContent?.includes(SECRET)).toBe(false);
+  await act(() => { window.dispatchEvent(new Event("pageshow")); });
+  expect(host.querySelector('[data-testid="secret-value"]')?.textContent).toBe("••••••••");
+  const response = deferred<{ password: string }>();
+  let pending: AbortSignal | undefined;
+  harness.revealImpl = (signal) => {
+    pending = signal;
+    return response.promise;
+  };
+  await click(button("显示密码"));
+  await act(() => { window.dispatchEvent(new Event("pagehide")); });
+  expect(pending?.aborted).toBe(true);
+  await act(() => response.resolve({ password: SECRET }));
+  await act(() => { window.dispatchEvent(new Event("pageshow")); });
+  expect(host.textContent?.includes(SECRET)).toBe(false);
+});
+
+test("检索命中另一账号时收起原密码，筛掉当前条目后清空搜索不会复活旧详情", async () => {
+  harness.extraAccount = true;
+  await mount("reduced");
+  await openFirstDetail();
+  await reveal();
+  const search = host.querySelector<HTMLInputElement>('input[aria-label="搜索个人条目"]')!;
+  await typeFixture(search, "备用账号");
+  expect(accountRows()[1]?.getAttribute("aria-pressed")).toBe("true");
+  expect(accountRows()[1]?.textContent).toContain("匹配");
+  expect(host.textContent?.includes(SECRET)).toBe(false);
+  await typeFixture(search, "没有这个条目");
+  expect(rows()).toBe(0);
+  expect(button("编辑账号")).toBeUndefined();
+  await typeFixture(search, "");
+  expect(rows()).toBe(2);
+  expect(accountRows()).toHaveLength(0);
+  expect(host.querySelector('[data-testid="secret-value"]')).toBeNull();
+});
+
+test("自动锁定中断编辑，关闭确认、清空草稿且不写入", async () => {
+  await mount("reduced");
+  await openFirstDetail();
+  await click(button("编辑账号"));
+  const input = document.querySelector<HTMLInputElement>('dialog[open] input[type="password"]')!;
+  expect(input.value).toBe("");
+  await typeFixture(input, "synthetic-draft");
+  await click(button("取消编辑"));
+  expect(button("继续编辑")).toBeDefined();
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, reason: "auto" } }));
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(button("编辑账号")).toBeUndefined();
+  expect(harness.calls.some(({ capability }) => capability === "safe.accounts.update")).toBe(false);
+});
+
+test("初设示例可切换且不创建保险箱或读取任何凭据", async () => {
+  harness.status = { ...SESSION, initialized: false, locked: true, corrupt: false, autoLockMinutes: 5, cooldownSeconds: 0, lockOnLeave: true };
+  await act(() => root.render(<MotionProvider preference="reduced"><SafeModule section="all" onSection={() => undefined} /></MotionProvider>));
+  await click(button("打开多账号示例"));
+  await click(button("林可 · 校对"));
+  expect(document.querySelector("dialog[open]")?.textContent).toContain("旧码头");
+  await click(button("返回初设"));
+  expect(host.querySelector('[data-testid="safe-setup"]')).not.toBeNull();
+  expect(harness.calls).toHaveLength(0);
 });

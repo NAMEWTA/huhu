@@ -81,6 +81,7 @@ test("输入法合成期间的 Enter（isComposing 或 keyCode 229）只确认�
   expect(confirmsComposition({ key: "Enter", nativeEvent: { isComposing: false, keyCode: 13 } as KeyboardEvent })).toBe(false);
   expect(keydown({ key: "Enter", isComposing: true }).defaultPrevented).toBe(true);
   expect(keydown({ key: "Enter", keyCode: 229 }).defaultPrevented).toBe(true);
+  expect(keydown({ key: "Enter", repeat: true }).defaultPrevented).toBe(true);
   expect(keydown({ key: "Enter" }).defaultPrevented).toBe(false);
   expect(fixture.call).not.toHaveBeenCalled();
 });
@@ -97,6 +98,21 @@ test("空标题与超长标题不能发送，并给出原因；发送按钮同�
   type("正常标题");
   expect(send().disabled).toBe(false);
   expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+test("点击提交立即返回输入框，回执到达时不抢走后续焦点", async () => {
+  const response = deferred<ReturnType<typeof makeTask>>();
+  fixture.call.mockReturnValueOnce(response.promise);
+  await act(async () => root.render(<Harness />));
+  type("整理回执");
+  send().focus();
+  await act(async () => send().click());
+  expect(document.activeElement).toBe(input());
+  const target = host.querySelector<HTMLButtonElement>('[data-testid="task-quick-target"]')!;
+  target.focus();
+  await act(async () => response.resolve(makeTask("saved")));
+  expect(document.activeElement).toBe(target);
+  expect(input().value).toBe("");
 });
 
 test("目标按钮显示分类本身的名字，可访问名称与提示保留完整路径", async () => {

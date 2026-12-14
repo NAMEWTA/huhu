@@ -154,7 +154,14 @@ function DraftFields({
   const observe = target.kind === "homecli-observation";
   const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: observe });
   const objects = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: observe });
-  const selectionError = tasks.error ?? mail.error ?? spaces.error ?? sessions.error ?? objects.error;
+  const selectors = [
+    ...(action.selectors.some((s) => s.kind === "task") ? [tasks] : []),
+    ...(target.kind === "mail-draft" ? [mail] : []),
+    ...(target.kind === "space" ? [spaces] : []),
+    ...(observe ? [sessions, objects] : []),
+  ];
+  const selectionError = selectors.find((query) => query.error)?.error;
+  const loadingTargets = selectors.some((query) => query.isFetching);
   const chosen = mail.data?.drafts.find((d) => d.draftId === selected);
   const activeFields = action.fields.filter((field) => planFieldApplies(field.path, values["trigger.kind"], values["trigger.frequency"]));
   const data: Record<string, unknown> = { trigger: {}, params: {} };
@@ -178,23 +185,6 @@ function DraftFields({
   });
   const usesZone = values["trigger.kind"] === "cron" || values["trigger.kind"] === "calendar";
   const waitingForZone = usesZone && !zone;
-  const valid = draft.success && missing.length === 0;
-  const setBackendErrors = (errors: readonly PlanFieldError[]) => setFieldErrors(Object.fromEntries(errors.map(({ path, message }) => [path, message])));
-  function validateDraft() {
-    const errors: Record<string, string> = {};
-    if (!selected) errors["target"] = `请选择${target.label}`;
-    for (const field of missing) errors[field.path] = `请填写${field.label}`;
-    if (!draft.success) {
-      for (const issue of draft.error.issues) {
-        const path = issue.path[0] === "target" ? "target" : issue.path.join(".");
-        const field = activeFields.find((candidate) => candidate.path === path);
-        if (field) errors[path] ??= `请检查${field.label}`;
-      }
-    }
-    if (Object.keys(errors).length === 0) errors["summary"] = "请检查动作、目标和排期。";
-    setFieldErrors(errors);
-  }
-  const change = (f: PlanFieldView, value: unknown) => setValues((prev) => ({ ...prev, [f.path]: value }));
   const choices =
     target.kind === "task"
       ? (tasks.data?.map((task) => ({ id: task.id, label: task.title })) ?? [])
@@ -208,6 +198,24 @@ function DraftFields({
                 ...(objects.data ?? []).map(({ target: t, title }) => ({ id: JSON.stringify([t.kind, t.id, t.coreId, t.machineId, ...("processGeneration" in t ? [t.processGeneration] : [])]), label: title })),
               ]
             : null;
+  const missingTarget = !selected.trim() || (choices !== null && !choices.some(({ id }) => selected === id));
+  const valid = draft.success && missing.length === 0 && !missingTarget && !selectionError;
+  const setBackendErrors = (errors: readonly PlanFieldError[]) => setFieldErrors(Object.fromEntries(errors.map(({ path, message }) => [path, message])));
+  function validateDraft() {
+    const errors: Record<string, string> = {};
+    if (missingTarget || selectionError) errors["target"] = selected ? "请重新核对目标" : `请选择${target.label}`;
+    for (const field of missing) errors[field.path] = `请填写${field.label}`;
+    if (!draft.success) {
+      for (const issue of draft.error.issues) {
+        const path = issue.path[0] === "target" ? "target" : issue.path.join(".");
+        const field = activeFields.find((candidate) => candidate.path === path);
+        if (field) errors[path] ??= `请检查${field.label}`;
+      }
+    }
+    if (Object.keys(errors).length === 0) errors["summary"] = "请检查动作、目标和排期。";
+    setFieldErrors(errors);
+  }
+  const change = (f: PlanFieldView, value: unknown) => setValues((prev) => ({ ...prev, [f.path]: value }));
   function renderField(f: PlanFieldView) {
     if (target.kind === "mail-draft" && ["params.draftId", "params.confirmedRevision"].includes(f.path)) return null;
     if (f.kind === "object" && action.selectors.some((s) => s.selectorId === f.selectorId && s.kind === "task")) {
@@ -287,7 +295,12 @@ function DraftFields({
               </span>
             )}
           </label>
-          {selectionError ? <p role="alert">{selectionError.message}</p> : null}
+          {(selectionError || (choices && (choices.length === 0 || (selected && missingTarget)))) && (
+            <div role={selectionError ? "alert" : "status"}>
+              <p>{selectionError?.message ?? (loadingTargets ? "正在读取目标…" : selected ? "原目标不可用，请重新选择。" : "暂无可选目标，请先在来源模块准备目标。")}</p>
+              <Button variant="ghost" disabled={locked || loadingTargets} onClick={() => selectors.forEach((query) => void query.refetch())}>重新读取目标</Button>
+            </div>
+          )}
           {chosen && (
             <p>
               已保存版本 {chosen.revision} · {chosen.sender} · {chosen.recipientSummary}

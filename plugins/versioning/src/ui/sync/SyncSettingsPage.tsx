@@ -1,10 +1,9 @@
 import { Button, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { AutomationPlanLink, host, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
-import { canSendAuthentication } from "../../shared/git-auth.js";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
-import { GitAuthPanel, GitCredentialFields } from "./GitAuthPanel.js";
+import { GitAuthPanel, GitCredentialFields, canConfigureAuth } from "./GitAuthPanel.js";
 import { VersioningLoading } from "../VersioningLoading.js";
 import type { Cfg, SyncStatus } from "./types.js";
 import type { GitPlanRevisions } from "../../engine/sync-plans.js";
@@ -250,12 +249,4 @@ function SyncSettingsForm({ cfg, status, onNavigate }: { cfg: Cfg; status: SyncS
       {authenticates && desktop && !combinedAuth ? <GitAuthPanel key={cfg.remote} remote={cfg.remote} readOnly={readOnly} /> : null}
     </div>
   );
-}
-
-function canConfigureAuth(remote: string): boolean {
-  try {
-    return canSendAuthentication(remote);
-  } catch {
-    return false;
-  }
 }

@@ -10,6 +10,14 @@ type Directory = {
   groups: readonly { groupId: string; name: string; parentId: string | null }[];
   hosts: readonly { hostId: string; groupId: string | null }[];
 };
+export interface SessionLink {
+  id: string;
+  name: string;
+  detail: string;
+  selected: boolean;
+  activate(): void;
+}
+
 export type HostAction = { kind: "create" } | { kind: "edit" | "copy" | "remove"; host: Host; route?: boolean };
 type HostActionItem = { label: string; run(): void; danger?: boolean; disabled?: boolean };
 
@@ -86,6 +94,7 @@ export function HostSidebar({
   selected,
   settings,
   temporary,
+  connected = [],
   onSelect,
   onConnect,
   onAction,
@@ -101,6 +110,7 @@ export function HostSidebar({
   recent: readonly string[];
   selected: string | undefined;
   settings: boolean;
+  connected?: readonly SessionLink[];
   temporary: readonly { id: string; name: string; selected: boolean; activate(): void }[];
   onSelect(host: Host): void;
   onConnect(host: Host): void;
@@ -129,7 +139,7 @@ export function HostSidebar({
   const recentHosts = recent.map((id) => hosts.find((host) => host.id === id)).filter((host): host is Host => Boolean(host));
   function hostRow(host: Host) {
     const tone = pending.has(host.id) ? "busy" : connectionTone(statuses.get(host.id)?.state);
-    const state = { on: "已连接", busy: "连接中", off: "不可达", idle: "未连接" }[tone];
+    const state = { on: "已连接", busy: "连接中", off: "连接失败", idle: "未连接" }[tone];
     return (
       <li key={host.id} className={`ssh-host-row ${controlMotion.highlight}`} data-row-actions="" data-selected={selected === host.id}>
         <ActionMenu
@@ -164,7 +174,7 @@ export function HostSidebar({
               <span className="ssh-host-select">
                 <ConnectionDot tone={tone} label={state} />
                 <strong>{host.name}</strong>
-                <code>{host.host}</code>
+                <code title={`${host.user}@${host.host} · 端口 ${host.port}`}>{host.host}</code>
               </span>
             </Button>
           )}
@@ -180,10 +190,34 @@ export function HostSidebar({
         <IconButton icon={Zap} label="快速连接" onClick={onQuick} />
         <IconButton icon={Plus} label="新建主机" variant="primary" onClick={() => onAction({ kind: "create" })} />
       </div>
+      {connected.length > 0 && (
+        <nav aria-label="已连接" className="ssh-connected">
+          <h3 className="ssh-group-head">已连接 · {connected.length}</h3>
+          {connected.map(({ id, name, detail, selected, activate }) => (
+            <Button
+              key={id}
+              variant="ghost"
+              layout="item"
+              aria-current={selected}
+              data-autofocus={selected || undefined}
+              data-session-id={id}
+              title={`${name} · ${detail}`}
+              onClick={activate}
+            >
+              <span className="ssh-host-select">
+                <ConnectionDot tone="on" />
+                <strong>{name}</strong>
+                <code>{detail}</code>
+              </span>
+            </Button>
+          ))}
+        </nav>
+      )}
       <span className="ssh-host-search">
         <SearchBox value={query} onChange={search} placeholder="搜索主机、地址、备注" />
       </span>
       <nav className="ssh-host-tree" aria-label="主机目录">
+        <h3 className="ssh-group-head">主机目录</h3>
         {terms.length === 0 && recentHosts.length > 0 && (
           <section aria-label="最近">
             <h3 className={`ssh-group-head ${controlMotion.highlight}`}>
@@ -220,7 +254,7 @@ export function HostSidebar({
             </section>
           );
         })}
-        {temporary.length > 0 && terms.length === 0 && (
+        {temporary.length > 0 && (
           <section aria-label="临时主机">
             <h3 className={`ssh-group-head ${controlMotion.highlight}`}>临时</h3>
             <ul>

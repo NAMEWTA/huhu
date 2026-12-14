@@ -1,30 +1,102 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
+  .shell-vault-launch {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--rail-base);
+  }
+  .shell-vault-launch-main {
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
+    padding: 25px 20px 24px;
+    overflow: auto;
+  }
+  .shell-vault-launch-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: auto;
+    inline-size: min(790px, 100%);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    overflow: clip;
+    background: var(--panel);
+    box-shadow: var(--shadow-popover);
+  }
+  .shell-vault-launch-card > section {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    padding: 34px;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .shell-vault-launch-card > section + section {
+    background: var(--chrome);
+    border-inline-start: 1px solid var(--line);
+  }
+  .shell-launch-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .shell-launch-brand .shell-brand-mark {
+    --mark-size: 39px;
+    inline-size: var(--mark-size);
+    block-size: var(--mark-size);
+  }
+  .shell-launch-brand h1 {
+    font-size: 28px;
+    letter-spacing: -1px;
+  }
+  .shell-vault-launch-card :is(h1, h2, p) {
+    margin: 0;
+  }
+  .shell-vault-launch-card :is(p, small) {
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .shell-vault-launch-card > section > button {
+    min-block-size: max(38px, var(--control-h));
+  }
+  .shell-vault-launch-card [data-testid="vault-recent"] {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    height: auto;
+    padding: 8px;
+    text-align: start;
+    white-space: normal;
+  }
   .shell-launch-recent-title {
     flex: 1;
     min-inline-size: 0;
   }
-
   .shell-launch-recent-title strong {
     display: block;
     font-size: var(--fs-list);
   }
-
   .shell-launch-recent-title small {
     display: block;
-    max-inline-size: 230px;
     margin-block-start: var(--space-1);
-    overflow: hidden;
-    color: var(--muted);
     font-family: var(--font-mono);
     font-size: var(--fs-meta);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-
-  .shell-launch-recent-chevron {
-    flex: none;
-    color: var(--faint);
+  .shell-vault-launch-error .row {
+    flex-wrap: wrap;
+  }
+  @media (max-width: 660px) {
+    .shell-vault-launch-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .shell-vault-launch-card > section {
+      padding: 19px;
+    }
+    .shell-vault-launch-card > section + section {
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--line);
+    }
   }
 }

@@ -5,7 +5,7 @@ import { CapabilityError, createRequestId, host, useEngine, useHasCapability, ty
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { MAX_DRAFT_ATTACHMENT_BYTES, type DesktopDraftAttachmentHost, type DraftAttachmentError, type DraftAttachmentState, type SelectDraftAttachmentResult } from "../desktop-attachments.js";
 import type { DraftContent } from "../engine/draft-content.js";
@@ -95,6 +95,8 @@ export function MailComposer({
   const attachmentsGroup = useRef<HTMLElement>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const restoreAttachmentFocus = useRef(false);
+  const [confirmSend, setConfirmSend] = useState(false);
+  const cancelSend = useRef<HTMLButtonElement>(null);
   const keepEditing = useRef<HTMLButtonElement>(null);
   /** 刚被服务端确认移除的附件：行高收起之后才真正离开列表，不弹确认（07 只管不可恢复的删除，未发送草稿的附件随时可重新添加）。 */
   const [departing, setDeparting] = useState<{ row: NonNullable<DraftAttachmentState["attachments"]>[number]; index: number }[]>([]);
@@ -378,14 +380,14 @@ export function MailComposer({
   });
   const senderOptions = accounts.filter((account) => (reply ? account.accountId === accountId : account.definition.settings.smtpEnabled));
   const senderInList = senderOptions.some((account) => account.accountId === accountId);
-  const blocked = !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
+  const blocked = editorError || !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
 
   function send() {
     if (blocked || busyRef.current || readOnly) return;
     const invalidAddress = addressFields.find(({ key }) => addresses[key].split(/[,，;；\s]+/).some((address) => address && !emailAddress.safeParse(address).success));
     const problem = invalidAddress
       ? ({ name: invalidAddress.key, message: `请检查${invalidAddress.label}的邮箱地址。` } as const)
-      : !Object.values(addresses).some((value) => value.trim())
+      : !Object.values(addresses).some((value) => /[^,，;；\s]/.test(value))
         ? ({ name: "to", message: "请填写收件人。" } as const)
         : !subject.trim()
           ? ({ name: "subject", message: "请填写主题。" } as const)
@@ -400,7 +402,7 @@ export function MailComposer({
       }
       return;
     }
-    void run("send");
+    setConfirmSend(true);
   }
 
   function requestClose() {
@@ -698,6 +700,54 @@ export function MailComposer({
           {formContent}
         </Dialog>
       )}
+      <DialogPresence>
+        {(confirmation) =>
+          confirmSend && (
+            <Dialog
+              {...confirmation}
+              title="发送这封邮件？"
+              initialFocusRef={cancelSend}
+              onClose={() => setConfirmSend(false)}
+              actions={
+                <>
+                  <Button ref={cancelSend} onClick={() => setConfirmSend(false)}>
+                    取消发送
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={readOnly || busy !== null || !!blocked}
+                    onClick={() => {
+                      if (blocked || busyRef.current || readOnly) return;
+                      setConfirmSend(false);
+                      void run("send");
+                    }}
+                  >
+                    确认发送
+                  </Button>
+                </>
+              }
+            >
+              <dl className="hu-mail-summary">
+                <dt>发件人</dt>
+                <dd>{sender?.definition.settings.email ?? "原邮箱不可用"}</dd>
+                {addressFields.map(({ key, label }) =>
+                  addresses[key].trim() ? (
+                    <Fragment key={key}>
+                      <dt>{label}</dt>
+                      <dd>{addresses[key]}</dd>
+                    </Fragment>
+                  ) : null,
+                )}
+                <dt>主题</dt>
+                <dd>{subject}</dd>
+                <dt>附件</dt>
+                <dd>{attachments.length + originalAttachments.length} 个</dd>
+              </dl>
+              {blocked && <Banner>当前无法发送，请返回写信页核对邮箱和草稿状态。</Banner>}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
       <DialogPresence
         afterClose={() => {
           const action = confirmedAction.current;

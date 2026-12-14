@@ -7,7 +7,7 @@ import { movePlacement, orderPlacements, samePlacement, type Placement } from ".
 
 export const DASHBOARD_NARROW_WIDTH = 620;
 const gridConfig = { cols: DASHBOARD_COLUMNS, maxRows: Infinity, rowHeight: 100, margin: [12, 12] as const, containerPadding: [0, 0] as const };
-const flow: PositionStrategy = { type: "absolute", scale: 1, calcStyle: () => ({ position: "static" }) };
+const flow: PositionStrategy = { type: "absolute", scale: 1, calcStyle: () => ({ position: "relative" }) };
 
 function placement({ i, x, y, w, h }: LayoutItem): Placement {
   return { instanceId: i, x, y, w, h };

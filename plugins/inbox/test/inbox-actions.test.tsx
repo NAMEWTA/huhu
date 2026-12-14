@@ -33,6 +33,8 @@ const store = vi.hoisted(() => ({
   links: {} as Record<string, unknown>,
   navigate: vi.fn(),
   failId: "",
+  revoked: "",
+  conversions: [] as { id: string; target: string; fields: Record<string, unknown>; resume?: boolean }[],
   keepReceiptAhead: false,
   waitForWrite: undefined as ((id: string) => Promise<void>) | undefined,
   accepted: new Map<string, unknown>(),
@@ -67,6 +69,21 @@ vi.mock("@huhu/workbench", () => {
       }
       return changed;
     }
+    if (capability === "vault.list" || capability === "archives.types.list") return store.links[capability];
+    if (capability === "inbox.convert") {
+      const params = input as (typeof store.conversions)[number];
+      store.conversions.push(params);
+      await store.waitForWrite?.(params.id);
+      if (store.failNext) {
+        store.failNext = false;
+        throw new Error("目标不可写");
+      }
+      const original = (store.rows as Row[]).find((entry) => entry.id === params.id)!;
+      const change = { ...original, version: "2", status: "processed", pendingConversion: null, result: { kind: params.target, id: "target-id" } };
+      store.rows = (store.rows as Row[]).map((entry) => entry.id === params.id ? change : entry);
+      store.notify();
+      return change;
+    }
     if (capability !== "inbox.capture") return;
     store.captures.push(input);
     if (store.failNext) {
@@ -86,6 +103,7 @@ vi.mock("@huhu/workbench", () => {
     };
     store.rows = [...store.rows, created];
     store.notify();
+    return created;
   });
   const engine = { vaultId: "vault", call };
   const subscribe = (listener: () => void) => {
@@ -97,17 +115,17 @@ vi.mock("@huhu/workbench", () => {
     WidgetReadStatus: () => null,
     SystemDeleteDialog: ({ entries, onClose, onRemoved }: { entries: { path: string; input: { id: string } }[]; onClose(): void; onRemoved?(result: unknown): void }) => (
       <div data-testid="delete-double">
-        <span data-testid="delete-path">{entries[0]!.path}</span>
+        {entries.map((entry) => <span key={entry.path} data-testid="delete-path">{entry.path}</span>)}
         <button type="button" data-testid="delete-cancel" onClick={onClose} />
         <button
           type="button"
           data-testid="delete-confirm"
           onClick={() => {
             if (!store.holdList) {
-              store.rows = (store.rows as Row[]).filter((row) => row.id !== entries[0]!.input.id);
+              store.rows = (store.rows as Row[]).filter((row) => !entries.some((entry) => entry.input.id === row.id));
               store.notify();
             }
-            onRemoved?.({ status: "removed", path: entries[0]!.path });
+            for (const entry of entries.toReversed()) onRemoved?.({ status: "removed", path: entry.path });
             onClose();
           }}
         />
@@ -116,7 +134,8 @@ vi.mock("@huhu/workbench", () => {
     requestOpenMailDelivery: vi.fn(),
     requestOpenPath: vi.fn(),
     requestOpenTask: vi.fn(),
-    useDiscoveredCapabilities: () => ({ data: [] }),
+    useQuickActions: () => [],
+    useDiscoveredCapabilities: () => ({ data: ["inbox.list", "inbox.capture", "inbox.update", "inbox.convert", "inbox.dismiss", "inbox.restore", "inbox.undo", "inbox.delete", "tasks.create", "notes.create", "archives.create", "archives.types.list", "vault.list"].filter((name) => name !== store.revoked).map((name) => ({ name })) }),
     useEngine: () => engine,
     useQueryClient: () => ({
       invalidateQueries: (options: unknown) => {
@@ -130,7 +149,7 @@ vi.mock("@huhu/workbench", () => {
     useCapability: (capability: string) => {
       useSyncExternalStore(subscribe, () => store.version);
       const fixed: Record<string, unknown> = { "vault.info": { readOnly: store.readOnly }, "archives.types.list": [], "tasks.attention": [], "mail.outbox.list": { operations: [] } };
-      return { data: capability === "inbox.list" ? store.rows : (store.links[capability] ?? fixed[capability]), isPending: false, error: null };
+      return { data: capability === "inbox.list" ? store.rows : (store.links[capability] ?? fixed[capability]), isPending: false, error: null, refetch: vi.fn() };
     },
   };
 });
@@ -195,6 +214,8 @@ beforeEach(() => {
   store.writes = [];
   store.links = {};
   store.failId = "";
+  store.revoked = "";
+  store.conversions = [];
   store.keepReceiptAhead = false;
   store.waitForWrite = undefined;
   store.accepted.clear();
@@ -588,4 +609,112 @@ test("the Home widget uses the same readable source name", async () => {
   expect(host.querySelector(".shell-inbox-preview small")?.textContent).toBe("Agent 终端");
   click(byLabel("打开收件 终端捕获"));
   expect(store.navigate).toHaveBeenCalledWith("inbox");
+});
+
+test("U06 筛选后全选锁定可处理 ID，刷新后保留交集，批删回执按路径关联", async () => {
+  store.rows = [
+    row("a", "校样甲"), row("b", "校样乙"), row("c", "未选"),
+    { ...row("d", "校样待核实"), pendingConversion: "task" },
+  ];
+  await mount();
+  const search = host.querySelector<HTMLInputElement>('input[aria-label="搜索收集内容…"]')!;
+  typeInto(search, "校样");
+  click(host.querySelector('input[aria-label="选择收集记录 校样甲"]')!);
+  click(byText("全选"));
+  expect(host.textContent).toContain("已选 2 条");
+  store.rows = [row("a", "校样甲"), row("b", "移出筛选"), row("c", "未选"), row("e", "校样丙")];
+  await act(async () => store.notify());
+  expect(host.textContent).toContain("已选 1 条");
+  click(byText("全选"));
+  click([...host.querySelectorAll('[aria-label="所选记录"] button')].find((button) => button.textContent === "删除")!);
+  const paths = () => [...host.querySelectorAll('[data-testid="delete-path"]')].map((node) => node.textContent);
+  expect(paths()).toEqual(["Inbox/e.md", "Inbox/a.md"]);
+  await clickAsync(host.querySelector('[data-testid="delete-confirm"]')!);
+  typeInto(search, "");
+  expect(titles()).toEqual(["未选", "移出筛选"]);
+  expect(host.querySelectorAll("input:checked")).toHaveLength(0);
+});
+
+test("U06 批量还原按关联目标回到两个队列，失败只保留原 ID", async () => {
+  store.rows = [
+    row("a", "甲", "quick", "dismissed"),
+    { ...row("b", "乙", "quick", "dismissed"), result: { kind: "note", id: "note-b" } },
+    row("c", "丙", "quick", "dismissed"),
+  ];
+  store.failId = "c";
+  await mount();
+  click(tab("dismissed"));
+  click(host.querySelector('input[aria-label="选择收集记录 甲"]')!);
+  click(byText("全选"));
+  await clickAsync(byText("还原"));
+  expect(tabCount("pending")).toBe("1");
+  expect(tabCount("processed")).toBe("1");
+  expect(titles()).toEqual(["丙"]);
+  expect(host.querySelector("input:checked")?.getAttribute("aria-label")).toBe("选择收集记录 丙");
+  expect(host.textContent).toContain("1 条记录未能恢复");
+});
+
+test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不写来源，失败可重试", async () => {
+  const path = "Archives/通讯录/";
+  store.links["archives.types.list"] = [
+    { path: "Archives/项目/", name: "项目", fields: [] },
+    { path, name: "通讯录", templateVersion: "v1", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
+  ];
+  store.links["vault.list"] = { entries: [{ name: "第三条" }] };
+  await mount();
+  click(byText("转为档案"));
+  const form = host.querySelector('[data-testid="convert-dialog"]')!;
+  const types = form.querySelector<HTMLSelectElement>('select[aria-label="档案类型"]')!;
+  const field = (label: string) => form.querySelector<HTMLInputElement>('input[aria-label="' + label + '"]')!;
+  const save = byText("创建档案并完成处理");
+  expect(form.querySelector('[data-testid="inbox-convert-source"]')?.textContent).toContain("第三条");
+  typeInto(types, path);
+  typeInto(field("人数"), "无效");
+  await clickAsync(save);
+  expect(form.textContent).toContain("需要数字");
+  typeInto(field("人数"), "12");
+  typeInto(field("电话"), "0123");
+  typeInto(types, "Archives/项目/");
+  expect(field("电话")).toBeNull();
+  typeInto(types, path);
+  expect(field("电话").value).toBe("0123");
+  await clickAsync(save);
+  expect(form.textContent).toContain("同名");
+  store.revoked = "archives.create";
+  await act(async () => store.notify());
+  expect(save.disabled).toBe(true);
+  expect(store.conversions).toHaveLength(0);
+  store.revoked = "";
+  store.failNext = true;
+  await act(async () => store.notify());
+  typeInto(field("档案名称"), "张三");
+  await clickAsync(save);
+  expect(form.textContent).toContain("目标不可写");
+  expect(field("电话").value).toBe("0123");
+  expect(tabCount("pending")).toBe("3");
+  await clickAsync(save);
+  expect(store.conversions).toHaveLength(2);
+  expect(store.conversions[1]).toMatchObject({
+    id: "c3",
+    target: "archive",
+    fields: {
+      type: path,
+      name: "张三",
+      fields: { 电话: "0123", 人数: 12 },
+      expected: { path: path + "张三/", templateVersion: "v1", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
+    },
+  });
+  expect(tabCount("pending")).toBe("2");
+});
+
+test("U06 待核实条目只恢复原转换，不能编辑、删除或重新创建", async () => {
+  store.rows = [{ ...row("a", "待核实"), pendingConversion: "task" }];
+  await mount();
+  expect(byLabel("编辑收集条目").disabled).toBe(true);
+  expect(byLabel("删除收集记录").disabled).toBe(true);
+  click(byText("核实原转换"));
+  const dialog = host.querySelector('[data-testid="convert-dialog"]')!;
+  const resume = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "核实原转换")!;
+  await act(async () => { resume.click(); resume.click(); });
+  expect(store.conversions).toEqual([{ id: "a", expectedVersion: "1", target: "task", fields: {}, resume: true }]);
 });

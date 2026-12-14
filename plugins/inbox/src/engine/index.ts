@@ -1,4 +1,4 @@
-import { errors, isWorkbenchCaller, KINDS, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
+import { errors, INBOX_ARCHIVE_COMMIT, isWorkbenchCaller, type InboxArchiveLookup, KINDS, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import { lstatSync } from "node:fs";
 import path from "node:path";
 import type { CapabilityContext } from "@huhu/kernel";
@@ -63,7 +63,7 @@ export const inboxCapabilityDescriptors = {
   convert: descriptor({
     name: "inbox.convert",
     title: "转换收件项",
-    description: "将收件项转换为任务、笔记或档案。转换为任务时可在 fields 中提供 folderId，重交同一转换返回原任务 ID。",
+    description: "将收件项转换为任务、笔记或档案。任务可提供 folderId。档案使用 type、name，可用 fields.expected 提交预期目录 path、类型字段定义 fields 和模板版本 templateVersion，重名拒绝创建。重交同一转换返回原目标。",
     ...publicTool,
     scope: "write",
     ...durableExternal,
@@ -133,6 +133,8 @@ export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions): InboxSer
     readTarget: opts.readTarget,
   });
 
+  api.provide(INBOX_ARCHIVE_COMMIT, ((id) => svc.archiveCommit(id)) satisfies InboxArchiveLookup);
+
   const trusted = (c: CapabilityContext) => isWorkbenchCaller(c.caller) || (c.caller.startsWith("plugin:") && !c.delegatedBy);
   const view = (c: CapabilityContext, item: CaptureDto) => (trusted(c) && !c.parentOperationId ? item : ResultRef.parse(item));
   const assertInbox = (c: CapabilityContext) => {
@@ -180,7 +182,15 @@ export function apply(_ctx: Context, api: HuhuApi, opts: InboxOptions): InboxSer
       if (i.target === "task" && (i.fields["type"] === "agent" || i.fields["execution"] != null) && !isWorkbenchCaller(c.caller)) {
         throw errors.permissionDenied("收件项转 Agent 任务，请使用工作台或 tasks.agent.create");
       }
-      return change(c, i, undefined, async () => view(c, await svc.convert(i.id, i.target, i.fields, { expectedVersion: i.expectedVersion, resume: i.resume, signal: c.signal })), false);
+      return change(c, i, undefined, async () => {
+        const item = await svc.convert(i.id, i.target, i.fields, {
+          expectedVersion: i.expectedVersion,
+          resume: i.resume,
+          signal: c.signal,
+          assertCurrent: () => c.assertCapabilityCurrent?.(),
+        });
+        return view(c, item);
+      }, false);
     }),
   );
   api.defineCapability(bindCapability(inboxCapabilityDescriptors.dismiss, (c, i) => change(c, i, undefined, async () => view(c, await svc.dismiss(i.id)))));

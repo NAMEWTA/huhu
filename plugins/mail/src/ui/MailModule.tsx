@@ -1,6 +1,9 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import type { Settings } from "@huhu/contracts";
 import {
+  ActionMenu,
+  IconButton,
+  useTextCopy,
   type DialogPresentation,
   DialogPresence,
   Banner,
@@ -12,6 +15,7 @@ import {
   EmptyState,
   MasterDetailPane,
   PageLayout,
+  SearchBox,
   Select,
   SlideDrawer,
   useCrossfadePaneActive,
@@ -33,7 +37,7 @@ import {
   type ExitParticipant,
   type ModuleProps,
 } from "@huhu/workbench";
-import { ChevronRight, Folder, Mail, Plus, Search } from "lucide-react";
+import { ChevronRight, Folder, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { DraftContent } from "../engine/draft-content.js";
 import type { ConversationMessage, ConversationMessagesPage, ConversationSummary, ConversationsPage, LocatedMessage, MailLocationTarget } from "../engine/conversations.js";
@@ -51,7 +55,7 @@ import { MailAiSettings } from "./MailAiSettings.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailComposer } from "./MailComposer.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
-import { MailReader, type RelatedDraft } from "./MailReader.js";
+import { MailReader, type ReaderCommand, type RelatedDraft } from "./MailReader.js";
 import { deliveryLabels, MailOutbox, RecipientDeliveryList } from "./MailOutbox.js";
 import { MailPaneSeparator, useMailColumn } from "./MailPaneSeparator.js";
 import { MailSearch } from "./MailSearch.js";
@@ -178,7 +182,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const rowRequests = useRef(new Map<string, AbortController>());
   const [rowSync, setRowSync] = useState<ReadonlyMap<string, { busy: boolean; failure?: string; failedAt?: number }>>(() => new Map());
   const [collapsed, setCollapsed] = useState<Set<MailProvider>>(() => new Set());
-  const [composer, setComposer] = useState<{ draft: Draft | null; seed?: DraftContent } | null>(null);
+  const [composer, setComposer] = useState<{ draft: Draft | null; seed?: DraftContent; inline: boolean } | null>(null);
   const approvedComposer = useRef<typeof composer>(null);
   const paneActive = useCrossfadePaneActive();
   const [readingTarget, setReadingTarget] = useState<string | null>(null);
@@ -233,6 +237,13 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const composeTrigger = useRef<HTMLElement | null>(null);
   const accountActionTrigger = useRef<HTMLButtonElement | null>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
+  const detailSearch = useRef<HTMLButtonElement>(null);
+  const searchReturn = useRef<HTMLButtonElement | null>(null);
+  const openSearch = useCallback(() => {
+    const detail = detailSearch.current;
+    searchReturn.current = detail?.getClientRects().length && !detail.closest("[inert]") ? detail : searchTrigger.current;
+    setSearchOpen(true);
+  }, []);
   const periodControl = useRef<HTMLSelectElement>(null);
   const accountList = useRef<HTMLElement>(null);
   const rememberedConversations = useRef(new Map<string, ConversationSelection>());
@@ -317,7 +328,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   useEffect(() => {
     void query.invalidateQueries({ predicate: (entry) => entry.queryKey[0] === engine.vaultId && String(entry.queryKey[1]).startsWith("mail.conversations.") });
   }, [accountVersions, engine, query]);
-  useEffect(() => onMailSearchRequest(() => setSearchOpen(true)), []);
+  useEffect(() => onMailSearchRequest(openSearch), [openSearch]);
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 30_000);
     return () => clearInterval(timer);
@@ -558,7 +569,9 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     composing.current = true;
     composerSender.current = draft ? draft.accountId : seed ? seed.accountId : account?.definition.settings.smtpEnabled ? account.accountId : null;
     composeTrigger.current = trigger instanceof HTMLElement ? trigger : null;
-    setComposer({ draft, ...(seed && { seed }) });
+    // Keep this editor mounted when navigation changes the active message.
+    const inline = !!seed?.reply || (readingMessage !== null && draft?.reply?.localMessageId === readingMessage);
+    setComposer({ draft, ...(seed && { seed }), inline });
   }
 
   function composeFromMessage(draft: RelatedDraft, quote: string, trigger: HTMLElement | null) {
@@ -602,7 +615,6 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const accountNames = useMemo(() => new Map(rows.map((row) => [row.accountId, accountTitle(row)])), [rows]);
   const libraryQuery = library === "drafts" ? drafts : deliveries;
   const libraryError = library && error;
-  const original = (composer?.draft ?? composer?.seed)?.reply;
 
   function addAccount(trigger: HTMLButtonElement) {
     accountActionTrigger.current = trigger;
@@ -724,9 +736,9 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
           切换邮箱
         </Button>
       </span>
-      <Button type="button" layout="item" ref={searchTrigger} onClick={() => setSearchOpen(true)}>
+      <Button type="button" aria-label="搜索邮件" layout="item" ref={searchTrigger} onClick={openSearch}>
         <Search size={14} aria-hidden="true" />
-        <span>搜索邮件</span>
+        <span className="hu-mail-search-label">搜索邮件</span>
         <kbd className="hu-mail-search-shortcut" aria-hidden="true">
           {host()?.windowChrome?.platform === "darwin" ? "⌘ K" : "Ctrl K"}
         </kbd>
@@ -737,7 +749,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
     </div>
   );
 
-  const inlineComposer = !!original && original.localMessageId === readingMessage;
+  const inlineComposer = composer?.inline === true;
   const renderComposer = (presentation?: DialogPresentation) =>
     composer && (
       <MailComposer
@@ -776,7 +788,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
         if (searchKey && searchOpen) event.preventDefault();
         else if (searchKey && !inDialog && !(event.target instanceof Element && event.target.closest("[contenteditable]"))) {
           event.preventDefault();
-          setSearchOpen(true);
+          openSearch();
         }
       }}
     >
@@ -786,7 +798,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
           <>
             {!rows.length && accounts.isSuccess && (
               <>
-                <Button ref={searchTrigger} variant="ghost" icon={Search} onClick={() => setSearchOpen(true)}>
+                <Button ref={searchTrigger} variant="ghost" icon={Search} onClick={openSearch}>
                   搜索邮件
                 </Button>
                 <Button variant="ghost" disabled={readOnly} onClick={(event) => showComposer(null, undefined, event.currentTarget)}>
@@ -819,7 +831,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
             <MailSubsetSettings readOnly={readOnly} canRestore={accounts.data?.available === true} accounts={accountNames} />
           </div>
         </Dialog>
-        <MailSearch open={searchOpen} zone={zone} accounts={rows} sourceRevision={`${accountEpoch}:${accountVersions}`} returnFocusRef={searchTrigger} onClose={() => setSearchOpen(false)} onLocate={locate} />
+        <MailSearch open={searchOpen} zone={zone} accounts={rows} sourceRevision={`${accountEpoch}:${accountVersions}`} returnFocusRef={searchReturn} onClose={() => setSearchOpen(false)} onLocate={locate} />
         {error && !library && <Banner tone="danger">{error}</Banner>}
         {paneSaveFailed && (
           <Banner tone="danger" action={<Button onClick={retryPaneSaves}>重试保存分栏</Button>}>
@@ -874,6 +886,16 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
               remembered={rememberedConversations.current.get(selectionKey)}
               onConversation={(selection) => rememberedConversations.current.set(selectionKey, selection)}
               listActions={listActions}
+              detailActions={
+                <div className="hu-mail-detail-actions">
+                  <Button ref={detailSearch} icon={Search} onClick={openSearch}>
+                    搜索邮件
+                  </Button>
+                  <Button variant="primary" disabled={readOnly} onClick={(event) => showComposer(null, undefined, event.currentTarget)}>
+                    写信
+                  </Button>
+                </div>
+              }
             />
           </div>
         ) : accounts.isSuccess ? (
@@ -1060,6 +1082,7 @@ export function Mailbox({
   onPeriod,
   readOnly,
   listActions,
+  detailActions,
   onReading,
   onReadingTarget,
   remembered,
@@ -1082,6 +1105,7 @@ export function Mailbox({
   onPeriod(period: MailPeriod): void;
   readOnly: boolean;
   listActions: ReactNode;
+  detailActions?: ReactNode;
   onReadingTarget(path: string | null): void;
   onReading(id: string | null): void;
   remembered?: ConversationSelection | undefined;
@@ -1102,6 +1126,8 @@ export function Mailbox({
   const [error, setError] = useState("");
   const [opened, setOpened] = useState<ConversationMessage | null>(location?.message ?? null);
   const [ordinary, setOrdinary] = useState<ReceivedSummary | null>(null);
+  const [contactFilter, setContactFilter] = useState("");
+  const contact = contactFilter.trim();
   const [offset, setOffset] = useState(location?.contactOffset ?? remembered?.offset ?? 0);
   const [conversationId, setConversationId] = useState(location?.conversationId ?? remembered?.id ?? "");
   const request = useRef<{ controller: AbortController; accountId: string } | null>(null);
@@ -1109,7 +1135,7 @@ export function Mailbox({
   const [showConversation, setShowConversation] = useState(!!location);
   const previousFolder = useRef(folder);
   const sync = useCapability<MailFolderSyncStatus | null>("mail.sync.status", { accountId: account?.accountId, folder }, { enabled: !!account });
-  const list = useCapability<ConversationsPage>("mail.conversations.list", { ...(account && { accountId: account.accountId }), ...(time && { time }), offset, limit: conversationPageSize });
+  const list = useCapability<ConversationsPage>("mail.conversations.list", { ...(contact && { contact }), ...(account && { accountId: account.accountId }), ...(time && { time }), offset, limit: conversationPageSize });
   const conversations = list.data?.conversations ?? [];
   const conversation = conversations.find((row) => row.conversationId === conversationId) ?? conversations[0];
   const owner = opened && accounts.find((row) => row.accountId === opened.accountId);
@@ -1296,7 +1322,7 @@ export function Mailbox({
                   <h2 ref={contactsHeading} tabIndex={-1}>
                     {account ? accountTitle(account) : "全部账号"}
                   </h2>
-                  <div className="hu-mail-row">
+                  <div className="hu-mail-period">
                     <label htmlFor={periodId}>时间</label>
                     <Select id={periodId} ref={periodControl} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
                       <option value="all">全部时间</option>
@@ -1333,6 +1359,16 @@ export function Mailbox({
                       {account.authState["account-password"] !== "configured" && <p>本机邮箱凭据当前不可用，已有缓存仍可查看。</p>}
                     </>
                   )}
+                  <SearchBox
+                    type="search"
+                    placeholder="按联系人筛选"
+                    value={contactFilter}
+                    maxLength={254}
+                    onChange={(value) => {
+                      setContactFilter(value);
+                      setOffset(0);
+                    }}
+                  />
                   {error && <Banner tone="danger">{error}</Banner>}
                   {list.isError && (
                     <Banner tone="danger" action={<Button onClick={() => void list.refetch()}>重试读取</Button>}>
@@ -1359,7 +1395,7 @@ export function Mailbox({
                           }}
                         >
                           <span className="hu-mail-conversation-row">
-                            <MailAvatar name={row.participants[0] ?? ""} group={row.participants.length > 1} unread={row.unread} />
+                            <MailAvatar name={row.participants[0] ?? ""} group={row.participants.length > 1} />
                             <span className="hu-mail-contact-label">
                               <span className="hu-mail-contact-heading">
                                 <strong title={participants}>{participants}</strong>
@@ -1368,8 +1404,9 @@ export function Mailbox({
                               <span className="hu-mail-contact-subject" title={row.latest.subject}>
                                 {row.latest.subject || "无主题"}
                               </span>
-                              <span className="hu-mail-help">
-                                {row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}
+                              <span className="hu-mail-contact-summary hu-mail-help">
+                                <span>{row.count} 封邮件 · {row.latest.source === "sent" ? "本机已发" : row.latest.folder}</span>
+                                {row.unread > 0 && <span className="hu-mail-unread">{row.unread} 封未读</span>}
                               </span>
                             </span>
                           </span>
@@ -1381,7 +1418,7 @@ export function Mailbox({
                 {list.isSuccess && !conversations.length && (
                   <EmptyState
                     icon={Mail}
-                    title={period === "all" ? "此邮箱暂无已缓存的公开对话。" : "所选时间没有缓存对话"}
+                    title={contact ? "没有匹配的会话" : period === "all" ? "此邮箱暂无已缓存的公开对话。" : "所选时间没有缓存对话"}
                     action={
                       period === "all" ? null : (
                         <Button variant="ghost" controlSize="compact" onClick={() => onPeriod("all")}>
@@ -1408,6 +1445,7 @@ export function Mailbox({
         }
         detail={
           <div className="hu-mail-reading-column">
+            {detailActions}
             <CrossfadeSwitch className="hu-mail-reading-switch" activeKey={readingKind} panes={[{ key: readingKind, node: readingNode }]} />
           </div>
         }
@@ -1470,6 +1508,14 @@ function ConversationTimeline({
   onOpen(message: ConversationMessage | null, trigger: HTMLButtonElement): void;
   onRevoked(): void;
 }) {
+  const engine = useEngine();
+  const feedback = useWorkbenchFeedback("reminders");
+  const clipboard = useTextCopy(host()?.copyText);
+  const menuId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<{ key: string; anchor: HTMLButtonElement } | null>(null);
+  const [command, setCommand] = useState<(ReaderCommand & { id: string }) | null>(null);
+  const [marking, setMarking] = useState(false);
   const [offset, setOffset] = useState(location?.messageOffset ?? 0);
   const [highlighted, setHighlighted] = useState(false);
   const [atEnd, setAtEnd] = useState(true);
@@ -1523,7 +1569,33 @@ function ConversationTimeline({
     return () => observer.disconnect();
   }, [page.isSuccess]);
 
+  const menuMessage = menu && page.data?.messages.find((item) => conversationMessageKey(item) === menu.key);
+
+  function act(message: ConversationMessage, action: ReaderCommand["action"], trigger: HTMLButtonElement) {
+    if (readOnly || message.source === "sent") return;
+    if (conversationMessageKey(message) === current || action === "reply") {
+      setCommand({ action, trigger, id: conversationMessageKey(message) });
+      onOpen(message, trigger);
+      return;
+    }
+    // Updating a collapsed message must not open its body and trigger automatic reading.
+    const { accountId, folder, localMessageId } = message;
+    setMarking(true);
+    const capability = action === "unread" ? "mail.messages.markUnread" : "mail.messages.markRead";
+    void engine
+      .call<{ state: string; remoteSynced: boolean }>(capability, { accountId, folder, localMessageId }, { write: true })
+      .then((result) => {
+        if (result.state === "needs-refresh") feedback("邮件定位已变化，请重新同步目录。", "info");
+        else if (!result.remoteSynced) feedback(action === "unread" ? "仅在本机标为未读" : "仅在本机标为已读", "info");
+        void onChanged();
+        void page.refetch();
+      })
+      .catch(() => feedback("无法更新读信状态，请重试。", "info"))
+      .finally(() => setMarking(false));
+  }
+
   function movePage(next: number, trigger: HTMLButtonElement) {
+    setCommand(null);
     onOpen(null, trigger);
     setOffset(next);
     heading.current?.focus();
@@ -1551,7 +1623,7 @@ function ConversationTimeline({
       )}
       {page.data && (
         <div ref={timeline} className="hu-mail-timeline" role="region" aria-label="往来邮件" tabIndex={0}>
-          {[...page.data.messages].reverse().map((message, index, chronological) => {
+          {[...page.data.messages].reverse().map((message) => {
             const key = conversationMessageKey(message);
             const selected = key === current;
             const outgoing = message.source === "sent" || !!message.delivery;
@@ -1559,60 +1631,120 @@ function ConversationTimeline({
             const subject = message.subject || "无主题";
             const avatar = <MailAvatar name={address} group={!outgoing && conversation.participants.length > 1} />;
             return (
-              <div key={key}>
-                {(index === 0 || chronological[index - 1]?.subject !== message.subject) && <div className="hu-mail-topic">{subject}</div>}
-                <article className="hu-mail-message" data-outgoing={outgoing}>
-                  {!outgoing && avatar}
-                  <div className="hu-mail-bubble">
-                    <div className="hu-mail-message-meta">
-                      <span>{address}</span>
-                      <MailTime date={message.date} zone={zone} />
-                    </div>
-                    <ContentButton variant="text" data-mail-timeline-message={key} aria-expanded={selected} onClick={(event) => onOpen(selected ? null : message, event.currentTarget)}>
+              <article key={key} className="hu-mail-message" data-outgoing={outgoing}>
+                <div className="hu-mail-bubble">
+                  <div className="hu-mail-message-meta">
+                    {avatar}
+                    <span className="hu-mail-sender" title={address}>{address}</span>
+                    <MailTime date={message.date} zone={zone} />
+                    <IconButton
+                      icon={MoreHorizontal}
+                      label={`邮件操作 ${subject}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen && menu?.key === key}
+                      aria-controls={menuOpen && menu?.key === key ? menuId : undefined}
+                      onClick={(event) => {
+                        setMenu({ key, anchor: event.currentTarget });
+                        setMenuOpen(!menuOpen || menu?.key !== key);
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key !== "ArrowDown") return;
+                        event.preventDefault();
+                        setMenuOpen(true);
+                        setMenu({ key, anchor: event.currentTarget });
+                      }}
+                    />
+                  </div>
+                  <div className="hu-mail-subject-line">
+                    <ContentButton
+                      variant="text"
+                      data-mail-timeline-message={key}
+                      aria-expanded={selected}
+                      onClick={(event) => {
+                        setCommand(null);
+                        onOpen(selected ? null : message, event.currentTarget);
+                      }}
+                    >
                       <span className="hu-mail-message-subject">{subject}</span>
                     </ContentButton>
-                    {message.source !== "sent" && message.readState === "unread" && <span className="hu-mail-message-unread">未读</span>}
-                    {selected && reader && (
-                      <div ref={targetReader} {...(isTarget && { tabIndex: -1, role: "group", "aria-label": "已定位邮件", "data-mail-highlighted": highlighted })}>
-                        {readerDelivery && (
-                          <>
-                            <RecipientDeliveryList recipients={readerDelivery.recipients} />
-                            {readerDelivery.recipients.some(({ state }) => state === "unknown") && <Button onClick={() => onCheckDelivery(readerDelivery.operationId)}>在发件箱核对投递</Button>}
-                          </>
-                        )}
-                        {reader.source !== "sent" ? (
-                          <MailReader
-                            key={current}
-                            view="conversation"
-                            message={reader}
-                            onRevoked={onRevoked}
-                            readOnly={readOnly}
-                            onRead={async () => {
-                              void onChanged();
-                              return page.refetch();
-                            }}
-                            onRefresh={() => onRefresh(reader.folder, reader.accountId)}
-                            onCompose={onCompose}
-                          />
-                        ) : (
-                          <SentConversationMessage key={reader.operationId} message={reader} />
-                        )}
-                      </div>
-                    )}
+                    {message.source !== "sent" && message.readState === "unread" && <span className="hu-mail-unread">未读</span>}
                   </div>
-                  {outgoing && avatar}
-                </article>
-              </div>
+                  {selected && reader && (
+                    <div ref={targetReader} {...(isTarget && { tabIndex: -1, role: "group", "aria-label": "已定位邮件", "data-mail-highlighted": highlighted })}>
+                      {readerDelivery && (
+                        <>
+                          <RecipientDeliveryList recipients={readerDelivery.recipients} />
+                          {readerDelivery.recipients.some(({ state }) => state === "unknown") && <Button onClick={() => onCheckDelivery(readerDelivery.operationId)}>在发件箱核对投递</Button>}
+                        </>
+                      )}
+                      {reader.source !== "sent" ? (
+                        <MailReader
+                          key={current}
+                          view="conversation"
+                          {...(command && command.id === current && { command })}
+                          message={reader}
+                          onRevoked={onRevoked}
+                          readOnly={readOnly}
+                          onRead={async () => {
+                            void onChanged();
+                            return page.refetch();
+                          }}
+                          onRefresh={() => onRefresh(reader.folder, reader.accountId)}
+                          onCompose={onCompose}
+                        />
+                      ) : (
+                        <SentConversationMessage key={reader.operationId} message={reader} />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </article>
             );
           })}
           <div ref={timelineEnd} aria-hidden="true" />
         </div>
       )}
+      {clipboard.dialog}
+      {menu && menuMessage && (
+        <ActionMenu
+          id={menuId}
+          anchor={menu.anchor}
+          label={`邮件操作 ${menuMessage.subject || "无主题"}`}
+          align="end"
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          onClosed={() => setMenu(null)}
+          items={[
+            ...(menuMessage.source === "sent" || readOnly
+              ? []
+              : [
+                  { id: "reply", label: "回复", run: () => act(menuMessage, "reply", menu.anchor) },
+                  {
+                    id: "mark",
+                    label: menuMessage.readState === "unread" ? "标为已读" : "标为未读",
+                    disabled: marking,
+                    run: () => act(menuMessage, menuMessage.readState === "unread" ? "read" : "unread", menu.anchor),
+                  },
+                ]),
+            {
+              id: "copy",
+              label: "复制地址",
+              run: () => void clipboard.copy(conversation.participants.join(", ")).then((result) => {
+                if (result === "copied") feedback("已复制地址。");
+              }),
+            },
+          ]}
+        />
+      )}
       <footer className="hu-mail-timeline-actions">
+        {!readOnly && page.data && (reader || !offset) && (reader ?? conversation.latest).source !== "sent" && (
+          <Button onClick={(event) => act(reader ?? conversation.latest, "reply", event.currentTarget)}>回复</Button>
+        )}
         {page.data && (offset > 0 || !atEnd || (current && current !== latest)) && (
           <Button
             type="button"
             onClick={(event) => {
+              setCommand(null);
               setOffset(0);
               if (timeline.current) {
                 timeline.current.scrollTop = timeline.current.scrollHeight;

@@ -68,6 +68,10 @@ export function HostOverview({
   group,
   state,
   outbound,
+  fingerprint,
+  savedFingerprints,
+  onCommands,
+  onTransfers,
   audit,
   tunnels,
   extra,
@@ -75,6 +79,7 @@ export function HostOverview({
   onConnect,
   onSelect,
   onFiles,
+  onSessionFiles,
   onImport,
 }: {
   host: Host | null;
@@ -82,6 +87,10 @@ export function HostOverview({
   group: string;
   state: ConnectionStatus["state"] | undefined;
   outbound?: OutboundProxySummary | undefined;
+  fingerprint?: string | undefined;
+  savedFingerprints?: readonly string[] | undefined;
+  onCommands?(): void;
+  onTransfers?: (() => void) | undefined;
   audit: readonly SshAuditEntry[];
   tunnels: ReactNode;
   extra: ReactNode;
@@ -89,6 +98,7 @@ export function HostOverview({
   onConnect(host: Host): void;
   onSelect(host: Host): void;
   onFiles(host: Host): void;
+  onSessionFiles(host: Host): void;
   onImport?: ((trigger: HTMLButtonElement) => void) | undefined;
 }) {
   const [query, setQuery] = useState("");
@@ -115,11 +125,15 @@ export function HostOverview({
   const { chain, error } = resolveRoute(hosts, host.id);
   const connected = state === "connected";
   const failed = state === "failed" || state === "key-changed";
-  const status = connected ? "已连接" : failed ? "不可达" : "未连接";
+  const status = connected ? "已连接" : state === "key-changed" ? "主机密钥发生变化" : failed ? "连接失败" : state === "waiting" ? "等待核对" : state === "auth-waiting" ? "等待认证" : state === "connecting" ? "连接中" : "未连接";
   const rows: { label: string; value: ReactNode }[] = [
     { label: "地址", value: <code>{host.host}</code> },
     { label: "端口", value: <code>{host.port}</code> },
     { label: "用户名", value: host.user },
+    {
+      label: fingerprint ? "本次核验指纹" : "已保存指纹",
+      value: fingerprint ? <code>{fingerprint}</code> : savedFingerprints?.length ? <code>{savedFingerprints.join(" · ")}</code> : "暂无可展示的记录",
+    },
     {
       label: "认证",
       value: (
@@ -129,7 +143,7 @@ export function HostOverview({
       ),
     },
     { label: "分组", value: group || "未分组" },
-    { label: "版本", value: <code title={host.revision}>{host.revision.slice(0, 8)}</code> },
+    { label: "版本", value: <code>{host.revision}</code> },
   ];
   if (host.tags.length) rows.push({ label: "标签", value: host.tags.join("、") });
   const recent = audit.filter((entry) => entry.hostId === host.id && ["connect", "disconnect"].includes(entry.action)).slice(0, 6);
@@ -168,7 +182,7 @@ export function HostOverview({
           </Select>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder="搜索主机" />
-        <Button icon={FolderOpen} aria-label="打开独立文件管理" onClick={() => onFiles(host)}>
+        <Button icon={FolderOpen} aria-label={connected ? "返回会话文件" : "打开独立文件管理"} onClick={() => connected ? onSessionFiles(host) : onFiles(host)}>
           SFTP
         </Button>
         <Button icon={Pencil} data-testid="ssh-host-edit" onClick={() => onAction({ kind: "edit", host })}>
@@ -177,6 +191,10 @@ export function HostOverview({
         <ActionMenu
           label="更多操作"
           actions={[
+            { label: "编辑主机…", run: () => onAction({ kind: "edit", host }) },
+            ...(connected ? [{ label: "打开独立文件管理", run: () => onFiles(host) }] : []),
+            ...(onCommands ? [{ label: "命令", run: onCommands }] : []),
+            ...(onTransfers ? [{ label: "传输中心", run: onTransfers }] : []),
             { label: "复制主机", run: () => onAction({ kind: "copy", host }) },
             { label: "删除…", danger: true, run: () => onAction({ kind: "remove", host }) },
           ]}
@@ -224,9 +242,12 @@ export function HostOverview({
           {tunnels}
         </section>
         <section className="hu-card ssh-host-card ssh-host-wide">
-          <h2 className="ssh-host-summary-heading">
-            <Clock size={14} aria-hidden /> 最近会话
-          </h2>
+          <div className="ssh-card-heading">
+            <h2 className="ssh-host-summary-heading">
+              <Clock size={14} aria-hidden /> 最近会话
+            </h2>
+            {onTransfers && <Button variant="ghost" onClick={onTransfers}>查看传输中心</Button>}
+          </div>
           {recent.length ? (
             <ul className="ssh-connection-log">
               {recent.map((entry, i) => (

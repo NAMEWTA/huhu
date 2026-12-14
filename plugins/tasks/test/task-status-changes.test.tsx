@@ -147,6 +147,21 @@ test("等待项先确认，取消不写入，确认后沿用撤销窗口并提�
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", { id: waiting.id, status: "completed", expectedVersion: waiting.version, confirmEarlyCompletion: true }, { write: true });
 });
 
+test("U05 详情提前完成在确认和回读后才显示成功，不提供延迟撤销", async () => {
+  const waiting = { ...task, waitingReasons: ["等待前置"] };
+  const refreshed = deferred<void>();
+  fixture.cache.invalidateQueries.mockReturnValueOnce(refreshed.promise);
+  fixture.engine.call.mockResolvedValueOnce({ ...waiting, status: "completed" });
+  await act(async () => current.changeStatus(waiting, "completed"));
+  expect(fixture.feedback).not.toHaveBeenCalled();
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(async () => current.confirmEarlyCompletion());
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.setStatus", expect.objectContaining({ id: task.id, confirmEarlyCompletion: true }), { write: true });
+  expect(fixture.feedback).not.toHaveBeenCalled();
+  await act(async () => refreshed.resolve());
+  expect(fixture.feedback).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(task.title), "success", expect.objectContaining({ action: null, icon: expect.anything() }));
+});
+
 test("写入失败移除预览，不覆盖查询里的任务，并报错后重新读取", async () => {
   fixture.engine.call.mockRejectedValueOnce(new Error("文件已变更"));
   await act(async () => current.changeStatus(task, "completed", true));

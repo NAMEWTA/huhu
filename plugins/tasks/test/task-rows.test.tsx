@@ -143,6 +143,17 @@ test("完成预览期间圆圈显示为已勾选，名称变为「撤销完成�
   expect(ctx.onStatus).toHaveBeenCalledWith(baseTask, "open");
 });
 
+test("读入历史完成项和打开预览详情不重播勾选，新的完成正常描勾", async () => {
+  await mount(<TaskRow task={{ ...baseTask, status: "completed" }} ctx={ctx} />);
+  expect(circle("t1").hasAttribute("data-resting")).toBe(true);
+  await mount(<TaskRow task={baseTask} ctx={ctx} />);
+  await mount(<TaskRow task={baseTask} ctx={{ ...ctx, preview: () => "completed" }} />);
+  expect(circle("t1").hasAttribute("data-resting")).toBe(false);
+  await act(async () => rowOf("t1").querySelector<HTMLButtonElement>('[data-testid="task-undo"]')!.click());
+  expect(ctx.onStatus).toHaveBeenCalledExactlyOnceWith(baseTask, "open");
+  expect(ctx.onOpen).not.toHaveBeenCalled();
+});
+
 test("次行：分类路径可点进文件夹，逾期用危险色，等待前置、解锁数与 Agent 状态各自成段", async () => {
   ctx = context({ summary: () => ({ state: "queued", occupied: false, occupiedByOtherInput: false }) as never });
   const task = makeTask("t3", {
@@ -222,13 +233,14 @@ test("后续展开：先列 8 项，其余折成「还有 N 项」，展开点�
 test("接下来打开、切换与关闭详情时，只重算选中项所在批次，跨批后续同步选中", async () => {
   const tasks = Array.from({ length: 65 }, (_, index) => makeTask(`next-${index}`));
   const sections = [{ group: "none" as const, tasks }];
-  const pending = vi.fn(() => false);
+  const pending = vi.fn((_task: (typeof tasks)[number]) => false);
+  const checkedRows = () => pending.mock.calls.map(([task]) => task.id);
   const data = context({ pending, hasFollowing: ({ id }) => id === "next-24" });
   const fresh = new Set<string>();
   const folds = { isCollapsed: () => false, toggle: vi.fn() };
   const status = { loading: false, error: null, retry: vi.fn() };
   const onClearFilter = vi.fn();
-  const render = (selectedId: string | null) => mount(<NextBody sections={sections} data={data} selectedId={selectedId} fresh={fresh} folds={folds} filtered={false} status={status} onClearFilter={onClearFilter} />);
+  const render = (selectedId: string | null) => mount(<NextBody sections={sections} counts={new Map([["none" as const, tasks.length]])} data={data} selectedId={selectedId} fresh={fresh} folds={folds} filtered={false} status={status} onClearFilter={onClearFilter} />);
   fixture.dependents = [{ id: "next-64", title: "next-64", reasons: ["完成后可做"], unlocksOnCompletion: true }];
 
   await render(null);
@@ -239,19 +251,19 @@ test("接下来打开、切换与关闭详情时，只重算选中项所在批�
 
   pending.mockClear();
   await render("next-0");
-  expect(pending).toHaveBeenCalledTimes(8);
+  expect(checkedRows()).toEqual(["next-0", "next-1"]);
   expect(title("next-0").getAttribute("aria-current")).toBe("true");
 
   pending.mockClear();
   await render("next-64");
-  expect(pending).toHaveBeenCalledTimes(8 + 9);
+  expect(checkedRows()).toEqual(["next-0", "next-1", "next-64"]);
   expect(title("next-0").hasAttribute("aria-current")).toBe(false);
   expect(title("next-64").getAttribute("aria-current")).toBe("true");
   expect(chainLine.classList.contains("selected")).toBe(true);
 
   pending.mockClear();
   await render(null);
-  expect(pending).toHaveBeenCalledTimes(9);
+  expect(checkedRows()).toEqual(["next-64"]);
   expect(title("next-64").hasAttribute("aria-current")).toBe(false);
   expect(chainLine.classList.contains("selected")).toBe(false);
   expect(title("next-24")).toBe(middle);

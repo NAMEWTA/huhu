@@ -45,7 +45,7 @@ const openDrawers = new Set<DrawerHandle>();
  */
 const nativeOpen = new Set<DrawerHandle>();
 
-const navigationQuery = "(width < 820px)";
+const navigationQuery = "(max-width: 820px)";
 const navigationMedia = () => (typeof window === "undefined" ? undefined : window.matchMedia?.(navigationQuery));
 const isNarrowNavigation = () => navigationMedia()?.matches ?? false;
 

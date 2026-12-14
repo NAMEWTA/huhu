@@ -102,6 +102,10 @@ test("加载、失败重试、原始空和恢复正常使用各自的表格状�
   render();
   expect(message()).toBeUndefined();
   expect(container.querySelectorAll('[data-testid="run-row"]')).toHaveLength(1);
+  mocks.terminalError = new Error("终端回执已不可访问");
+  render();
+  expect(message()).toContain("终端回执已不可访问");
+  expect(container.textContent).not.toContain("已恢复的运行");
 });
 
 test("任务来源单独失败或停用时仍可查看终端运行", () => {

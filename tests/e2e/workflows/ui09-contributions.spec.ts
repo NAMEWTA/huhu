@@ -107,7 +107,7 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
     browser = await chromium.launch();
     const hosts = [{ name: "electron", page: owner, width: wide.width, touch: false }];
     for (const width of [1280, 390, 320]) {
-      const touch = width < 820;
+      const touch = width <= 820;
       const page = await browser.newPage({ locale: "zh-CN", viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch });
       await connectWebWorkbench(page, access.link);
       hosts.push({ name: `web-${width}`, page, width, touch });

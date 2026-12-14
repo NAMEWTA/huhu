@@ -42,7 +42,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await separator.press("End");
     await expect(separator).toHaveAttribute("aria-valuenow", "640");
     await separator.press("Home");
-    await expect(separator).toHaveAttribute("aria-valuenow", "280");
+    await expect(separator).toHaveAttribute("aria-valuenow", "290");
 
     await module.getByRole("button", { name: "分栏", exact: true }).click();
     await page.getByRole("menuitem", { name: "向右分栏", exact: true }).click();

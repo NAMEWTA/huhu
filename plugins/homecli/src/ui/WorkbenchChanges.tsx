@@ -21,6 +21,8 @@ export function WorkspaceChangeGraph({
   space,
   remote,
   device,
+  scopeKey,
+  review,
   checkoutRoot,
   selection,
   onSelectionChange,
@@ -29,6 +31,8 @@ export function WorkspaceChangeGraph({
   space: Space;
   remote: boolean;
   device: CommitGraphDevice;
+  scopeKey: string;
+  review: boolean;
   checkoutRoot: string | undefined;
   selection: CommitGraphSelection | undefined;
   onSelectionChange(selection: CommitGraphSelection): void;
@@ -44,9 +48,10 @@ export function WorkspaceChangeGraph({
     <CommitGraph
       key={engine.connectionGeneration}
       root={checkoutRoot ?? space.root}
-      source="Home CLI / 工作区变更"
+      scopeKey={scopeKey}
+      source={review ? "Home CLI / 审阅" : "Home CLI / 工作区变更"}
       context={{ name: space.name, device }}
-      returnLabel="返回工作区变更"
+      returnLabel={review ? "返回审阅" : "返回工作区变更"}
       load={load}
       selection={selection}
       onSelectionChange={onSelectionChange}

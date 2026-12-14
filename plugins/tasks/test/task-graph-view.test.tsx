@@ -538,6 +538,24 @@ test("顶层模态框打开时，画布放行 Esc 并保持连线", async () => 
   }
 });
 
+test("U05 图节点和工具栏的空格不冒泡至平移快捷键，保留原生激活", async () => {
+  await mount();
+  const pan = vi.fn();
+  window.addEventListener("keydown", pan);
+  try {
+    for (const target of [node("a"), get("graph-done-toggle"), get("graph-relations").querySelector("summary")!]) {
+      const key = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+      act(() => void target.dispatchEvent(key));
+      expect(key.defaultPrevented).toBe(false);
+    }
+    expect(pan).not.toHaveBeenCalled();
+    act(() => void get("task-graph").dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })));
+    expect(pan).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener("keydown", pan);
+  }
+});
+
 test("画布表面失活时，即使关系图仍挂载也放行 Esc", async () => {
   await mount();
   await click(get("graph-connect-toggle"));

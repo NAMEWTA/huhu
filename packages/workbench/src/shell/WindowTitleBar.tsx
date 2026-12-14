@@ -1,10 +1,16 @@
+import type { MenuAction } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
-import { BrandMark } from "./BrandMark.js";
 
-export function WindowTitleBar({ onHome, navigation, center, actions }: { onHome?: () => void; /** 左上角的工作台导航按钮。 */ navigation?: ReactNode; center?: ReactNode; actions?: ReactNode }) {
+export function WindowTitleBar({ onHome, navigation, center, actions, menuItems }: {
+  onHome?: () => void;
+  navigation?: ReactNode;
+  center?: ReactNode;
+  actions?: ReactNode;
+  menuItems?: readonly MenuAction[];
+}) {
   const chrome = host()?.windowChrome;
   const [state, setState] = useState<WindowChromeState>();
   useEffect(() => {
@@ -27,14 +33,6 @@ export function WindowTitleBar({ onHome, navigation, center, actions }: { onHome
     };
   }, [chrome]);
 
-  const brand = (
-    <>
-      <BrandMark className="shell-brand-mark" />
-      <span>
-        huhu<span className="shell-brand-suffix">workbench</span>
-      </span>
-    </>
-  );
   return (
     <header
       className="shell-window-titlebar"
@@ -56,14 +54,12 @@ export function WindowTitleBar({ onHome, navigation, center, actions }: { onHome
       <div className="shell-window-titlebar-content" data-control-toolbar>
         <div className="shell-window-titlebar-controls">
           {navigation}
-          <AppMenuButton />
           <div className="brand">
-            {onHome ? (
+            <AppMenuButton items={menuItems ?? []} />
+            {onHome && (
               <ContentButton onClick={onHome} aria-label="huhu workbench 首页">
-                {brand}
+                <span className="shell-brand-suffix">workbench</span>
               </ContentButton>
-            ) : (
-              brand
             )}
           </div>
         </div>

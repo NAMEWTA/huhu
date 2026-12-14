@@ -1,16 +1,19 @@
 import type { TaskDto, TaskStatus } from "@huhu/contracts";
 import { dismissWorkbenchFeedback, showWorkbenchFeedback, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { queryKey, registerFlusher, useEngine, useQueryClient } from "@huhu/workbench";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "./i18n.js";
 
 export const TASK_STATUS_FEEDBACK = "tasks-status";
 const UNDO_MS = 5000;
+const completionIcon = createElement(CheckCircle2, { size: 17, className: "tasks-completion-icon", "aria-hidden": true });
 
 interface Change {
   task: TaskDto;
   next: TaskStatus;
   timer: ReturnType<typeof setTimeout> | null;
+  preview?: boolean;
   toast?: string | number;
   confirmEarlyCompletion?: boolean;
   write?: Promise<boolean>;
@@ -63,6 +66,23 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   const pane = useMemo(() => ({ active: false, mounted: false }), [store]);
   const completion = useRef(onCompletionAccepted);
+  const receipts = useRef(new Map<string, string | number>());
+  const receipt = useCallback(
+    (task: TaskDto, completed: boolean) => {
+      const forget = (item: { id: string | number }) => {
+        if (receipts.current.get(task.id) === item.id) receipts.current.delete(task.id);
+      };
+      const id = feedback(completed ? t.completed(task.title) : t.completionUndone, completed ? "success" : "info", {
+        action: null,
+        duration: 1800,
+        ...(completed && { icon: completionIcon }),
+        onDismiss: forget,
+        onAutoClose: forget,
+      });
+      receipts.current.set(task.id, id);
+    },
+    [feedback],
+  );
   useLayoutEffect(() => {
     completion.current = onCompletionAccepted;
   }, [onCompletionAccepted]);
@@ -127,15 +147,13 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
         }
         if (!change.failed && next === "completed" && pane.mounted && pane.active) completion.current?.(task);
         const refreshed = await reconcile(change);
-        if (!change.failed && refreshed && pane.mounted && pane.active && change.toast !== undefined) {
-          feedback(t.completed(task.title), "success", { action: null, duration: 1800 });
-        }
+        if (!change.failed && refreshed && pane.mounted && pane.active && next === "completed") receipt(task, true);
         return !change.failed && refreshed;
       });
       publish();
       return change.write;
     },
-    [engine, feedback, pane, publish, reconcile, rejectedVersions, report],
+    [engine, pane, publish, receipt, reconcile, rejectedVersions, report],
   );
 
   const flush = useCallback(async () => {
@@ -166,7 +184,7 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
     publish();
     if (change.toast !== undefined) {
       dismissWorkbenchFeedback(change.toast);
-      feedback(t.completionUndone, "info", { action: null });
+      receipt(change.task, false);
     }
   }
 
@@ -186,6 +204,11 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
       setEarlyCompletion({ task, offerUndo });
       return;
     }
+    const previous = receipts.current.get(task.id);
+    if (previous !== undefined) {
+      dismissWorkbenchFeedback(previous);
+      receipts.current.delete(task.id);
+    }
     const change: Change = { task, next, timer: null, ...(confirmed && { confirmEarlyCompletion: true }) };
     changes.set(task.id, change);
     if (!offerUndo || next !== "completed") {
@@ -194,9 +217,11 @@ export function useTaskStatusChanges(onCompletionAccepted?: (task: TaskDto) => v
     }
     // Engine's reopening can start a new dispatch intent. Until the undo window expires,
     // completion is a local preview so cancelling leaves the original task and revision intact.
+    change.preview = true;
     change.timer = setTimeout(() => void commit(change), UNDO_MS);
     change.toast = feedback(t.completionPreview(task.title), "success", {
       duration: UNDO_MS,
+      icon: completionIcon,
       action: { label: t.undo, onClick: () => undo(change) },
     });
     publish();

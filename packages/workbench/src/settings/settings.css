@@ -1,0 +1,111 @@
+@layer shell {
+  [data-settings-page] .hu-page-head {
+    flex-wrap: wrap;
+  }
+  [data-settings-page]:not([data-settings-page="appearance"]) {
+    inline-size: 100%;
+    max-inline-size: calc(910px + 2 * var(--page-gutter));
+    margin-inline: auto;
+  }
+  [data-settings-page] .hu-page-actions {
+    max-inline-size: 100%;
+  }
+  .settings-lookup {
+    inline-size: 14em;
+    max-inline-size: 100%;
+  }
+  .settings-lookup input {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .shell-settings-content {
+    container: preferences / inline-size;
+    overflow-wrap: anywhere;
+  }
+  .shell-settings-content .shell-host-access-settings {
+    gap: 22px;
+  }
+  .shell-settings-content .shell-host-access-actions {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .shell-host-access-advanced summary {
+    display: list-item;
+    min-block-size: var(--control-h);
+    padding-block: 6px;
+    cursor: pointer;
+  }
+  .shell-settings-content .row {
+    flex-wrap: wrap;
+  }
+  .shell-settings-content .row > :is(input, textarea) {
+    flex: 1 1 16em;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .shell-settings-content .settings-root-path {
+    resize: vertical;
+    overflow-wrap: anywhere;
+    font: var(--fs-mono) / 1.5 var(--font-mono);
+  }
+  .shell-settings-content .shell-date-format-samples code,
+  .shell-settings-content .shell-storage-preview-head > code {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font-size: var(--fs-mono);
+  }
+  .shell-settings-content .shell-storage-preview-head {
+    flex-wrap: wrap;
+    flex: none;
+  }
+  .shell-settings-content .shell-storage-preview-head > code {
+    flex: 1 1 12em;
+    max-block-size: 6em;
+    overflow: auto;
+    user-select: text;
+  }
+  .shell-settings-content .hu-storage-local-tabs {
+    overflow: auto;
+    padding-block: 3px;
+  }
+  .shell-settings-content .hu-storage-browser > header,
+  .shell-settings-content .shell-storage-ownership {
+    flex-wrap: wrap;
+  }
+  .shell-settings-content .hu-storage-browser > header > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .shell-settings-content .shell-storage-two-cards { gap: 22px; }
+  .shell-settings-content .shell-storage-rules { overflow-wrap: anywhere; }
+  @container preferences (max-width: 40rem) {
+    .shell-settings-content .shell-storage-file-panes {
+      display: flex;
+      flex-direction: column;
+      block-size: 650px;
+    }
+    .shell-settings-content .shell-storage-file-list {
+      flex: 0 0 220px;
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--line);
+    }
+    .shell-settings-content .shell-storage-file-preview {
+      min-block-size: 0;
+      flex: 1;
+    }
+    .shell-settings-content .shell-storage-two-cards,
+    .shell-settings-content .shell-storage-export-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .shell-settings-content .shell-about-hero {
+      flex-wrap: wrap;
+      padding: 16px;
+      gap: 12px;
+    }
+    .shell-settings-content .shell-storage-metrics {
+      margin-inline-start: 0;
+      flex-wrap: wrap;
+    }
+  }
+}

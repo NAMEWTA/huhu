@@ -178,7 +178,7 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
             const primary = row.firstElementChild!;
             const description = primary.lastElementChild!;
             const heading = element.previousElementSibling!;
-            const previousGroup = element.parentElement!.previousElementSibling!.querySelector(".hu-settings-group")!;
+            const previousGroup = element.parentElement!.previousElementSibling!;
             return {
               radii: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius],
               rowRadius: rowStyle.borderTopLeftRadius,
@@ -192,7 +192,7 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
             };
           });
 
-        for (const theme of ["claude", "apple", "notion", "vercel"]) {
+        for (const theme of ["claude", "apple", "notion", "vercel"] as const) {
           await appearance.getByTestId(`theme-${theme}`).click();
           await expect(html).toHaveAttribute("data-theme", theme);
           for (const [label, mode] of [
@@ -201,14 +201,39 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
           ] as const) {
             await appearance.getByRole("tab", { name: label, exact: true }).click();
             await expect(html).toHaveAttribute("data-mode", mode);
+            const selected = appearance.getByTestId(`theme-${theme}`);
+            await expect(selected).toHaveCSS("border-width", "2px");
+            await expect(appearance.locator(`.shell-theme-sample[data-mode="${mode}"]`)).toHaveCount(4);
+            await expect(selected.locator(".shell-theme-sample")).toHaveCSS("height", "84px");
+            await expect
+              .poll(() =>
+                selected.evaluate((card) => {
+                  const theme = getComputedStyle(document.documentElement);
+                  const color = (name: string) => {
+                    const hex = theme.getPropertyValue(name).trim();
+                    return `rgb(${[1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+                  };
+                  const rail = card.querySelector(".shell-theme-sample-rail")!;
+                  const active = getComputedStyle(rail.firstElementChild!);
+                  const plus = getComputedStyle(card.querySelector(".shell-theme-sample-page svg")!);
+                  return (
+                    getComputedStyle(rail).backgroundColor === color("--rail-base") &&
+                    active.backgroundColor === color("--rail-active") &&
+                    active.color === color("--accent-strong") &&
+                    plus.backgroundColor === color("--accent-strong") &&
+                    plus.color === color("--accent-fg")
+                  );
+                }),
+              )
+              .toBe(true);
             await expect.poll(metrics).toMatchObject({
-              radii: ["12px", "12px", "12px", "12px"],
+              radii: Array(4).fill({ claude: "15px", apple: "14px", notion: "8px", vercel: "9px" }[theme]),
               rowRadius: "0px",
               rowPad: ["12px", "12px", "16px", "16px"],
               gap: "32px",
               descriptionGap: 4,
-              headingGap: 10,
-              groupGap: 32,
+              headingGap: 12,
+              groupGap: 22,
               singleColumn: false,
               aligned: true,
             });
@@ -242,5 +267,76 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
     }
   } finally {
     await desktop.close();
+  }
+});
+
+test("P7 系统明暗保留菜单焦点，键盘切换明暗后底片按实宽落位，显式选择与恢复默认", async () => {
+  const { page, close } = await openApp();
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
+    await engineReady(page);
+    const appearance = await openAppearance(page);
+    const html = page.locator("html");
+    const mode = appearance.getByRole("tablist", { name: "明暗模式" });
+    const marker = mode.locator(".hu-segmented-indicator");
+    const layout = page.getByTestId("workbench-tabs").getByRole("button", { name: "标签排列" });
+    const menu = page.getByRole("menu", { name: "标签排列" });
+    await appearance.getByTestId("theme-notion").click();
+    await expect(html).toHaveAttribute("data-theme", "notion");
+    await layout.press("Enter");
+    const last = menu.getByRole("menuitemradio").last();
+    await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(last).toBeFocused();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveAttribute("data-mode", "dark");
+    await expect(last).toBeFocused();
+    await expect(menu).toHaveCSS("border-radius", "13px");
+    await expect(appearance.locator('.shell-theme-sample[data-mode="dark"]')).toHaveCount(4);
+    await page.keyboard.press("Escape");
+    await expect(layout).toBeFocused();
+
+    await expect(marker).toHaveCSS("transition-duration", "0.24s");
+    const widths = () => mode.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().width));
+    const before = await widths();
+    expect(new Set(before).size).toBeGreaterThan(1);
+    await mode.getByRole("tab", { name: "跟随系统" }).focus();
+    for (const [key, label] of [
+      ["ArrowRight", "浅色"],
+      ["ArrowRight", "深色"],
+      ["ArrowLeft", "浅色"],
+    ] as const) {
+      await page.keyboard.press(key);
+      const selected = mode.getByRole("tab", { name: label, exact: true });
+      await expect(selected).toBeFocused();
+      await page.keyboard.press("Space");
+      await expect(selected).toHaveAttribute("aria-selected", "true");
+      await expect(selected).toHaveCSS("outline-width", "2px");
+      await expect(selected).toHaveCSS("outline-offset", "-2px");
+      expect(await widths()).toEqual(before);
+    }
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await expect(marker).toHaveCSS("transition-duration", "0s");
+    await expect
+      .poll(() =>
+        marker.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          const selected = element.parentElement!.querySelector('[aria-selected="true"]')!.getBoundingClientRect();
+          return Math.abs(rect.left - selected.left) < 1 && Math.abs(rect.width - selected.width) < 1 && element.getAnimations().length === 0;
+        }),
+      )
+      .toBe(true);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveAttribute("data-mode", "light");
+    await expect(appearance.locator('.shell-theme-sample[data-mode="light"]')).toHaveCount(4);
+    await appearance.getByRole("button", { name: "恢复默认外观" }).click();
+    await expect(html).toHaveAttribute("data-theme", "claude");
+    await expect(html).toHaveAttribute("data-mode", "dark");
+    await expect(mode.getByRole("tab", { name: "跟随系统" })).toHaveAttribute("aria-selected", "true");
+    await appearance.getByRole("button", { name: "查看工作台" }).click();
+    await expect(page.getByTestId("home-dashboard")).toBeVisible();
+  } finally {
+    await close();
   }
 });

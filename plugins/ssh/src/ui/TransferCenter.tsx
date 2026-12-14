@@ -153,6 +153,9 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
                       {leaf(job.source)} → {leaf(job.target)}
                     </strong>
                   </span>
+                  <small className="ssh-transfer-route">
+                    从 {describe(job.source)} <bdi>{job.source.path}</bdi> 到 {describe(job.target)} <bdi>{job.target.path}</bdi>
+                  </small>
                   <span role="status" className="ssh-transfer-state" data-state={job.state}>
                     {labels[job.state]}
                     {job.state === "running" ? ` · ${Math.round(job.bytesPerSecond)} B/s` : ""}

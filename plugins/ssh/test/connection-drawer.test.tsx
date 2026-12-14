@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TransferLocation } from "../src/shared/transfers.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
-import { ConnectionWorkspace, connectionCancelled } from "../src/ui/ConnectionWorkspace.js";
+import { ConnectionWorkspace, connectionCancelled, type ResumeSession } from "../src/ui/ConnectionWorkspace.js";
 import type { Host } from "../src/ui/host-record.js";
 
 // Reuse the desktop renderer for the component test.
@@ -111,7 +111,7 @@ afterEach(async () => {
 const host = { id: "host", name: "ubuntu26", user: "wta", host: "ubuntu26", port: 22 } as Host;
 const connected = { state: "connected", connectionId: "connection", attemptId: "attempt" } as ConnectionStatus;
 
-async function render(overrides: { status?: ConnectionStatus; onTransferOrigin?: (location: TransferLocation) => void } = {}) {
+async function render(overrides: { status?: ConnectionStatus; resume?: ResumeSession; onTransferOrigin?: (location: TransferLocation) => void } = {}) {
   await act(async () => {
     root.render(
       <ConnectionWorkspace
@@ -126,7 +126,8 @@ async function render(overrides: { status?: ConnectionStatus; onTransferOrigin?:
         onTransfers={() => {}}
         onTransferOrigin={overrides.onTransferOrigin ?? (() => {})}
         onExec={() => {}}
-        onOverview={() => {}}
+        overview={<p data-testid="overview">主机概况</p>}
+        resume={overrides.resume}
         onEdit={() => {}}
       />,
     );
@@ -221,6 +222,35 @@ async function openNarrowDrawer() {
   expect(drawer.dataset.side).toBe("right");
   return { drawer, toggle };
 }
+
+test("U10 从抽屉切到五个会话视图保留终端输入和文件节点，恢复时只接受当前连接的终端", async () => {
+  const { drawer, toggle } = await openNarrowDrawer();
+  const files = drawer.querySelector("[data-testid='attached-files']");
+  expect(files).not.toBeNull();
+  await act(async () => toggle.click());
+  const input = container.querySelector<HTMLInputElement>("[data-testid='terminal-test-input']")!;
+  input.value = "未发送的输入";
+  const views = [...container.querySelectorAll<HTMLButtonElement>("[aria-label='会话视图'] [role='tab']")];
+  expect(views.map(tabName)).toEqual(["终端", "文件 · SFTP", "并排", "监控", "主机概况"]);
+  for (const view of views) {
+    await act(async () => view.click());
+    expect(view.getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector("[data-testid='attached-files']")).toBe(files);
+    expect(container.querySelector("[data-testid='terminal-test-input']")).toBe(input);
+    expect(input.value).toBe("未发送的输入");
+  }
+  await render({ resume: { connection: "old", view: "terminal", shellId: "shell-1" } });
+  expect(container.querySelector("[data-testid='overview']")).not.toBeNull();
+  await render({ resume: { connection: "connection", view: "split", shellId: "shell-1" } });
+  expect(container.querySelector("[data-testid='overview']")).toBeNull();
+  expect(container.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("shell-1");
+  expect(container.querySelector("[data-testid='attached-files']")).toBe(files);
+  expect(files?.getAttribute("data-shell-id")).toBe("shell-1");
+  expect(call).not.toHaveBeenCalled();
+  await render({ status: { state: "disconnected", hostId: "host", attemptId: "attempt" } });
+  expect(input.isConnected).toBe(false);
+  expect(files?.isConnected).toBe(false);
+});
 
 test("窄窗抽屉：原生取消收起抽屉，焦点回到面板入口，文件会话保持挂载", async () => {
   const { drawer, toggle } = await openNarrowDrawer();

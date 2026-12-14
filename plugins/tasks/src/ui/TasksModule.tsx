@@ -18,9 +18,10 @@ import {
   type ModuleProps,
   type TaskDestination,
 } from "@huhu/workbench";
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
-import type { TaskDraft } from "../shared/draft.js";
+import { reminderWrite } from "./TaskReminderPlans.js";
 import { taskFolderScope } from "../shared/folders.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
 import { COLUMN_WIDTHS, MID_SIDEBAR, observeWidth, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
@@ -31,7 +32,7 @@ import { longDate } from "./format.js";
 import { t } from "./i18n.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
-import { TaskEditor } from "./TaskEditor.js";
+import { TaskEditor, type EditorDraft } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { TaskFolderMenu, type FolderMenuOrigin } from "./TaskFolderMenu.js";
@@ -52,7 +53,7 @@ const EMPTY_FOLDER_SCOPE: ReadonlySet<string | null> = new Set();
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
-type EditorInput = { scope: string; initial: Partial<TaskDraft>; clearQuickDraft(): void };
+type EditorInput = { scope: string; initial: Partial<EditorDraft>; clearQuickDraft(): void };
 type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
@@ -154,7 +155,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [navOpen, setNavOpen] = useState(false);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
   const quickDrafts = useTaskQuickDrafts(created);
-  const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: TaskDraft; clearQuickDraft(): void } | undefined>>({});
+  const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: EditorDraft; clearQuickDraft(): void } | undefined>>({});
   const detailedAttempts = useRef(new Map<string, { input: string; intentKey: string }>());
   const detailedOpen = useRef(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
@@ -167,6 +168,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
   const [completions, setCompletions] = useState<ReadonlyMap<string, RowCompletion>>(() => new Map());
   const [failure, setFailure] = useState<string | null>(null);
+  const [reminderFailure, setReminderFailure] = useState<{ id: string; message: string } | null>(null);
   const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, departureFailure, dismissDepartureFailure, retryStatusReads } = useTaskStatusChanges(collapseCompletion);
   useWebSelection(
     "tasks",
@@ -236,7 +238,8 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     (task: TaskDto) => {
       if (completions.get(task.id)?.view === rowView && task.status === "open") return "completed";
       const change = changes.get(task.id);
-      return change?.failed ? undefined : change?.next;
+      // 只有列表的撤销窗口可预览。详情直接写入，收到回执前保留原状态。
+      return change?.preview && !change.failed ? change.next : undefined;
     },
     [changes, completions, rowView],
   );
@@ -257,6 +260,35 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     [listTasks, tasks, sections, today, filter, folders, retained],
   );
   const visibleNextTasks = useMemo(() => visibleSections.flatMap(({ group, tasks }) => (toggled.has(`next-${group}`) ? [] : tasks)), [visibleSections, toggled]);
+  // 预览只更新数量，保留原分组和虚拟批次的对象身份。
+  const remaining = useMemo(() => {
+    const counts = new Map(sections.map(({ group, tasks }) => [group, tasks.length]));
+    if (!changes.size) return { counts, tree, total: nextCount(sections) };
+    const previews: TaskDto[] = [];
+    const deductions = new Map<string, number>();
+    for (const [id, change] of changes) {
+      const task = taskById.get(id);
+      if (!task || task.status !== "open" || change.failed || !change.preview) continue;
+      previews.push(task);
+      let folder = task.folderId;
+      while (folder) {
+        deductions.set(folder, (deductions.get(folder) ?? 0) + 1);
+        folder = foldersById.get(folder)?.parentId ?? null;
+      }
+    }
+    const hidden = nextSections(previews, today, filter, folders);
+    for (const { group, tasks } of hidden) counts.set(group, (counts.get(group) ?? 0) - tasks.length);
+    const navigation =
+      tree && previews.length
+        ? {
+            ...tree,
+            root: { ...tree.root, openCount: Math.max(0, tree.root.openCount - previews.length) },
+            folders: folders.map((folder) => ({ ...folder, openCount: Math.max(0, folder.openCount - (deductions.get(folder.id) ?? 0)) })),
+          }
+        : tree;
+    return { counts, tree: navigation, total: nextCount(sections) - nextCount(hidden) };
+  }, [changes, taskById, sections, today, filter, folders, foldersById, tree]);
+  const completedCount = useMemo(() => tasks.reduce((count, task) => count + Number(task.status === "completed"), 0), [tasks]);
   const filtered = isFiltered(filter);
   const allTags = useMemo(() => [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) => a.localeCompare(b)), [tasks]);
 
@@ -377,6 +409,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   function go(next: Exclude<PageKey, "folder">) {
     depart(() => {
       setPicks(null);
+      if (next === "calendar" && selected?.due) setCalendarDay(selected.due);
       setPage(next);
       setQuery("");
       setSelectedId(null);
@@ -416,7 +449,14 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     depart(() => {
       setSelectedId(null);
       setTaskRequest(null);
-      if (tier === "wide") requestAnimationFrame(() => resolveFocus(detailNeighbors.current)?.focus({ preventScroll: true }));
+      if (tier === "wide") {
+        requestAnimationFrame(() => {
+          if (workspace.current?.dataset["detail"] === "open") return;
+          const target = resolveFocus(detailNeighbors.current);
+          target?.focus({ preventScroll: true });
+          if (target?.matches('[data-testid="task-open"]')) target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        });
+      }
     });
   }
   const resolveReturnFocus = () => resolveFocus(detailNeighbors.current, true);
@@ -434,7 +474,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     setFresh(new Set([task.id]));
     if (freshTimer.current) clearTimeout(freshTimer.current);
     freshTimer.current = setTimeout(() => setFresh(new Set()), FRESH_MS);
-    feedback(t.quick.added(task.title, targetName(task.folderId)), "success", { duration: 2400 });
+    feedback(t.quick.added(task.title, targetName(task.folderId)), "info", { duration: 2400 });
   }
 
   const dayGroups = useMemo(() => (page === "completed" ? completedDays(listTasks, zone).map((day) => ({ ...day, tasks: keepRowPosition(day.tasks, retained) })) : []), [page, listTasks, zone, retained]);
@@ -617,6 +657,11 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     if (paneActive && (vault.data || vault.error)) return onCreateReady?.(openDetailed);
   });
 
+  const createAction = (
+    <Button icon={Plus} variant="primary" disabled={!writable || quick.sending} aria-haspopup="dialog" data-testid="task-new" onClick={openDetailed}>
+      {t.create}
+    </Button>
+  );
   const entry = (
     <TaskQuickAdd
       {...quick}
@@ -747,19 +792,31 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   let pageNode;
   if (searching) {
     pageNode = (
-      <PageShell page="search" crumb={t.title} title={pageTitle} navButton={navButton} busy={isLoading}>
+      <PageShell page="search" crumb={t.title} title={pageTitle} navButton={navButton} actions={createAction} busy={isLoading}>
         <SearchBody results={searchRows} query={query} ctx={ctx} folds={folds} status={status} onClear={() => setQuery("")} />
       </PageShell>
     );
   } else if (page === "next") {
     pageNode = (
       <PageShell page="next" crumb={longDate(today)} title={pageTitle} navButton={navButton} actions={<NextHeaderActions filters={activeFilters} onOpen={() => setFiltering("open")} />} entry={entry} busy={isLoading}>
-        <NextBody sections={visibleSections} data={rowData} selectedId={selectedId} fresh={fresh} folds={folds} filtered={filtered} status={status} onClearFilter={() => setFilter(NO_FILTER)} />
+        <NextBody sections={visibleSections} counts={remaining.counts} data={rowData} selectedId={selectedId} fresh={fresh} folds={folds} filtered={filtered} status={status} onClearFilter={() => setFilter(NO_FILTER)} />
       </PageShell>
     );
   } else if (page === "completed") {
     pageNode = (
-      <PageShell page="completed" crumb={longDate(today)} title={selectionTitle} navButton={navButton} actions={batchHeader} busy={isLoading}>
+      <PageShell
+        page="completed"
+        crumb={longDate(today)}
+        title={selectionTitle}
+        navButton={navButton}
+        actions={
+          <>
+            {batchHeader}
+            {!selection && createAction}
+          </>
+        }
+        busy={isLoading}
+      >
         <CompletedBody days={dayGroups} today={today} ctx={ctx} folds={folds} status={status} toolbar={toolbar} />
       </PageShell>
     );
@@ -871,8 +928,9 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
       folderId={folderId}
       searching={searching}
       query={query}
-      nextCount={nextCount(sections)}
-      tree={tree}
+      nextCount={data ? remaining.total : undefined}
+      completedCount={data ? completedCount : undefined}
+      tree={remaining.tree}
       collapsed={collapsedFolders}
       writable={writable}
       drawer={narrow}
@@ -929,6 +987,14 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             </Banner>
           ) : null}
           {failure ? <Banner tone="danger">{failure}</Banner> : null}
+          {reminderFailure ? (
+            <Banner tone="danger">
+              {reminderFailure.message}{" "}
+              <Button variant="ghost" onClick={() => setReminderFailure(null)}>
+                {t.done}
+              </Button>
+            </Banner>
+          ) : null}
           {readOnlyBanner}
           <TaskDeletionRecovery records={deletionQuery.data ?? []} writable={writable} onOpen={(receipt) => openOrganization({ kind: "receipt", receipt })} />
           {folderQuery.error && !folderPage ? <Banner tone="danger">{folderQuery.error.message}</Banner> : null}
@@ -970,7 +1036,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
                   destination={taskRequest?.taskId === selected.id ? taskRequest.destination : undefined}
                   pending={pending.has(selected.id)}
                   previewStatus={previewOf(selected)}
-                  onStatus={(task, next) => changeStatus(task, next, true)}
+                  onStatus={changeStatus}
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
@@ -984,6 +1050,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
                   onNavigate={onNavigate && ((moduleId, section) => depart(() => onNavigate(moduleId, section)))}
                   folders={folders}
                   onSaved={(saved) => {
+                    if (saved.due && saved.due !== selected.due) setCalendarDay(saved.due);
                     qc.setQueryData<TaskDto[]>(key, (rows) => rows?.map((row) => (row.id === saved.id ? saved : row)));
                     qc.setQueryData(queryKey(engine.vaultId, "tasks.read", { id: saved.id }), saved);
                     void refresh();
@@ -996,6 +1063,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
                     refreshFolders();
                   }}
                   onClose={closeDetail}
+                  onReminderSaved={() => setReminderFailure((current) => (current?.id === selected.id ? null : current))}
                   onMessage={setFailure}
                 />
               ) : null
@@ -1097,7 +1165,9 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           task={null}
           initial={editor.initial}
           folders={folders}
-          onCreate={async (input) => {
+          candidates={tasks}
+          writable={writable}
+          onCreate={async (input, reminderAt) => {
             if (!writable) throw new Error(t.readOnlyVault);
             const encoded = JSON.stringify(input);
             const previous = detailedAttempts.current.get(editor.scope);
@@ -1105,6 +1175,20 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             detailedAttempts.current.set(editor.scope, attempt);
             const saved = await engine.call<TaskDto>("tasks.create", input, { write: true, intentKey: attempt.intentKey });
             detailedAttempts.current.delete(editor.scope);
+            // 任务已有回执。提醒的失败只能重试提醒，不能让新建表单再提交任务。
+            if (reminderAt) {
+              try {
+                const reminder = reminderWrite(engine, saved.id);
+                const plan = await reminder.save(engine.call.bind(engine), { taskId: saved.id, scheduledFor: reminderAt });
+                if (!plan) {
+                  const { error, pending } = reminder.snapshot();
+                  const next = pending ? "提醒结果待核对，请在详情核对原提醒。" : "提醒未创建，请在详情重新添加。";
+                  setReminderFailure({ id: saved.id, message: `任务「${saved.title}」已创建。${next}${error}` });
+                }
+              } catch (error) {
+                setReminderFailure({ id: saved.id, message: `任务「${saved.title}」已创建。请在详情核对提醒。${error instanceof Error ? error.message : String(error)}` });
+              }
+            }
             return saved;
           }}
           onClose={(draft) => {
@@ -1117,7 +1201,13 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             setDetailsDrafts((current) => ({ ...current, [editor.scope]: undefined }));
             editor.clearQuickDraft();
             setEditor({ ...editor, open: false });
-            depart(() => setSelectedId(saved.id));
+            depart(() => {
+              detailNeighbors.current = [saved.id];
+              detailTrigger.current = null;
+              if (page === "completed" && !searching) setPage("next");
+              if (saved.due) setCalendarDay(saved.due);
+              setSelectedId(saved.id);
+            });
             void refresh();
             refreshFolders();
           }}

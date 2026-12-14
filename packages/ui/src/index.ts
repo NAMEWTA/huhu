@@ -37,6 +37,7 @@ export * from "./components/FileTree.js";
 export * from "./components/DirectoryFileTree.js";
 export * from "./components/ChangeFileTree.js";
 export * from "./components/CommitGraph.js";
+export * from "./components/GitFileComparison.js";
 export * from "./components/file-tree-presentation.js";
 export type { FileTreeEntry, FileTreePage, LoadFileTreePage } from "./components/file-tree-directory.js";
 export * from "./components/SortableList.js";

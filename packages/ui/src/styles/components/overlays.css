@@ -1,170 +1,89 @@
 .hu-modal {
+  --dialog-gutter: 20px;
   width: 480px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 56px);
-  background: var(--panel);
   border: 1px solid var(--line);
+  border-radius: var(--radius-dialog);
   box-shadow: var(--shadow-dialog);
-  overflow: auto;
-}
-.hu-modal-head {
-  padding: 19px 22px 16px;
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-.hu-modal-head h2 {
-  font-size: 16px;
-}
-.hu-modal-head p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 5px;
-}
-.hu-modal-head .hu-icon-btn {
-  margin-top: -3px;
-  margin-right: -6px;
-}
-.hu-modal-head-actions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-.hu-modal-body {
-  padding: 22px;
-}
-.hu-modal-footer {
-  padding: 14px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  border-top: 1px solid var(--line);
-  background: var(--sidebar);
-  --modal-inner-radius: max(0px, calc(var(--radius-popover) - 1px));
-  border-radius: 0 0 var(--modal-inner-radius) var(--modal-inner-radius);
-}
-@media (max-width: 700px) {
-  .hu-modal {
-    max-height: calc(100dvh - 24px);
-  }
-}
-@media (max-width: 520px) {
-  .hu-modal-head,
-  .hu-modal-body {
-    padding: 17px;
-  }
-}
-.hu-modal {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-popover);
-  box-shadow: var(--shadow-dialog);
-  background: var(--panel);
-  max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 48px);
-}
-.hu-modal-head {
-  padding: 20px 24px 16px;
-}
-.hu-modal-head h2 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: -0.15px;
-}
-.hu-modal-head p {
-  font-size: var(--fs-meta);
-  line-height: 1.6;
-  margin-top: 6px;
-}
-.hu-modal-body {
-  padding: 24px;
-}
-.hu-modal-footer {
-  padding: 16px 24px;
-  gap: 8px;
-  background: var(--sidebar);
-}
-@media (max-width: 780px) {
-  .hu-modal {
-    max-height: calc(100dvh - 32px);
-  }
-}
-@media (max-width: 780px) {
-  .hu-modal-head {
-    padding: 20px 20px 16px;
-  }
-}
-@media (max-width: 780px) {
-  .hu-modal-body {
-    padding: 20px;
-  }
-}
-@media (max-width: 780px) {
-  .hu-modal-footer {
-    padding: 16px 20px;
-    flex-wrap: wrap;
-  }
+  background: var(--elevated);
+  overflow: hidden;
 }
 dialog.hu-modal {
   padding: 0;
-  color: inherit;
+  color: var(--text);
   margin: auto;
   inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  max-inline-size: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 24px);
+  max-inline-size: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 28px);
   max-block-size: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 32px);
+}
+dialog.hu-modal[open] {
+  display: flex;
+  flex-direction: column;
 }
 .hu-modal-wide {
   width: min(780px, calc(100vw - 32px));
 }
-dialog.hu-modal[open]:is(.hu-modal-compact, :has(> .hu-modal-body > .hu-form-columns)) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.hu-modal-compact > .hu-modal-body,
-.hu-modal-body:has(> .hu-form-columns) {
-  min-block-size: 0;
-  overflow: auto;
-}
 .hu-modal-compact {
-  max-width: calc(100vw - 28px);
   max-height: min(86dvh, 760px);
-  border-color: var(--line-strong);
-  background: var(--elevated);
 }
-.hu-modal-compact > .hu-modal-head {
+.hu-modal-head {
+  display: flex;
   align-items: center;
-  padding: 20px 22px 8px;
-  border: 0;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px var(--dialog-gutter) 12px;
+  padding-inline-end: min(17px, var(--dialog-gutter));
+  border-block-end: 1px solid var(--hairline);
+  overflow-wrap: anywhere;
 }
-.hu-modal-compact > .hu-modal-head h2 {
-  font: var(--title-weight) 23px/1.3 var(--font-display);
+.hu-modal-head h2 {
+  font: 600 max(16px, var(--font-size) + 2px) / 1.5 var(--font-ui);
 }
-.hu-modal-compact > .hu-modal-body {
-  padding: 10px 22px 12px;
+.hu-modal-head p {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  margin-block-start: 5px;
+}
+.hu-modal-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.hu-modal-body {
+  min-block-size: 0;
+  padding: 15px var(--dialog-gutter) 18px;
+  overflow: auto;
+  scroll-padding-block: 10px;
   overscroll-behavior: contain;
 }
-.hu-modal-compact > .hu-modal-body:last-child {
-  padding-block-end: 20px;
-}
-.hu-modal-compact > .hu-modal-footer {
+.hu-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 22px 20px;
-  border: 0;
-  background: transparent;
+  padding: 12px var(--dialog-gutter);
+  border-block-start: 1px solid var(--hairline);
+  background: var(--chrome);
+}
+.hu-modal-footer > .hu-btn:is(.hu-btn-primary, .hu-btn-danger) {
+  min-block-size: var(--field-h);
+}
+@media (max-width: 520px) {
+  .hu-modal {
+    --dialog-gutter: 14px;
+  }
 }
 @media (max-width: 440px) {
   .hu-modal[data-dialog-narrow-gutters="compact"] > :is(.hu-modal-head, .hu-modal-body) {
-    padding-inline: calc((var(--space-2) + var(--space-3)) / 2);
+    padding-inline: 10px;
   }
 }
 dialog.hu-modal > :is(.hu-modal-head, .hu-modal-footer) {
-  flex-shrink: 0;
+  flex: none;
+  max-block-size: 33dvh;
+  overflow: auto;
 }
 dialog.hu-modal::backdrop {
   background: var(--overlay-scrim);
@@ -179,10 +98,8 @@ dialog.hu-modal[data-closing] {
   pointer-events: none;
 }
 [role="dialog"] {
-  border-radius: 16px;
-  box-shadow:
-    0 28px 72px -20px color-mix(in srgb, var(--shadow-ink) 32%, transparent),
-    0 0 0 1px var(--line);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-dialog);
 }
 .hu-date-popup[role="dialog"] {
   border-radius: 0;
@@ -341,7 +258,7 @@ dialog.hu-modal[data-closing] {
   transform-origin: var(--hu-popup-origin, top left);
   transition:
     opacity var(--motion-soft-enter) var(--ease-out),
-    scale var(--motion-soft-enter) var(--ease-spring-snappy);
+    scale var(--motion-soft-enter) var(--ease-out);
 }
 .hu-anchored-popover[data-closing] > .hu-anchored-surface {
   opacity: 0;
@@ -352,14 +269,22 @@ dialog.hu-modal[data-closing] {
 }
 @starting-style {
   .hu-anchored-popover[data-open] > .hu-anchored-surface {
-    opacity: 0;
-    scale: calc(1 - 0.06 * var(--motion-distance));
+    opacity: 0.2;
+    scale: calc(1 - 0.07 * var(--motion-distance));
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hu-anchored-popover:is([data-open], [data-closing]) > .hu-anchored-surface {
+    transition-property: opacity;
+  }
+}
+:root[data-motion="reduced"] .hu-anchored-popover > .hu-anchored-surface {
+  transition-property: opacity;
 }
 @supports (position-area: block-end) {
   .hu-anchored-popover[data-css-anchor] {
     inset: auto;
-    margin: 4px 0;
+    margin: 5px 0;
     position-area: block-end span-inline-end;
     position-try-fallbacks:
       flip-block,
@@ -382,73 +307,61 @@ dialog.hu-modal[data-closing] {
 }
 
 .hu-action-menu {
-  max-inline-size: min(22rem, var(--hu-popup-max-width, 22rem));
   display: grid;
-  gap: var(--space-1);
-  min-inline-size: min(190px, var(--hu-popup-max-width, 190px));
-  padding: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: min(228px, var(--hu-popup-max-width, calc(100vw - 16px)));
+  padding: 5px;
   border: 1px solid var(--line);
   border-radius: var(--radius-popover);
-  background: var(--panel);
+  background: var(--elevated);
   color: var(--text);
+  font-size: var(--fs-list);
   box-shadow: var(--shadow-popover);
   overflow: auto;
+  scroll-padding-block: 5px;
 }
 .hu-action-menu-group {
   display: grid;
-  gap: var(--space-1);
   min-inline-size: 0;
 }
 .hu-action-menu-heading {
   margin: 0;
-  padding: var(--space-1) var(--space-2);
+  padding: 6px 9px;
   color: var(--muted);
   font-size: var(--fs-meta);
 }
 .hu-action-menu > hr {
-  margin: 0;
+  margin: 5px 0;
   border: 0;
   border-block-start: 1px solid var(--line);
 }
-:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"] {
+:is(.hu-action-menu, .hu-action-menu-group) > [role^="menuitem"] {
+  --control-icon-size: 15px;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--control-compact-h);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
+  gap: 9px;
+  min-inline-size: 0;
+  min-block-size: max(32px, var(--row-h));
+  padding: 5px 9px;
+  border-radius: 8px;
   text-align: start;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"][data-tone="danger"] {
-  color: var(--danger-text);
-}
-:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"]:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
-}
-:is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
-  background: var(--muted-bg);
+:is(.hu-action-menu, .hu-action-menu-group) > [role^="menuitem"]:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--hover);
   outline-offset: -2px;
 }
-:root[data-density="touch"] :is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"] {
-  min-block-size: var(--control-hit-size);
+:is(.hu-action-menu, .hu-action-menu-group) > [role^="menuitem"][data-tone="danger"] {
+  color: var(--danger-text);
 }
-@media (pointer: coarse) {
-  :is(.hu-action-menu, .hu-action-menu-group) > [role="menuitem"] {
-    min-block-size: var(--control-hit-size);
-  }
+:is(.hu-action-menu, .hu-action-menu-group) > [data-tone="danger"]:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--danger-bg);
 }
-
-.hu-action-menu[data-surface="context"] {
-  grid-template-columns: minmax(0, 1fr);
-  inline-size: min(248px, var(--hu-popup-max-width, calc(100vw - 16px)));
-}
-.hu-action-menu > [role^="menuitem"] {
-  justify-content: flex-start;
-}
-.hu-action-menu > [role^="menuitem"] > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.hu-action-menu [role^="menuitem"] > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .hu-search-surface {
   border: 1px solid var(--line-strong);
@@ -468,7 +381,7 @@ dialog.hu-modal[data-closing] {
   padding: var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-popover);
-  background: var(--panel);
+  background: var(--elevated);
   color: var(--text);
   box-shadow: var(--shadow-popover);
 }

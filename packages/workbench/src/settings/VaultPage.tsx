@@ -101,7 +101,7 @@ function VaultForm({
           <p>{c.readOnly}</p>
         </div>
       ) : null}
-      <SettingsGroup title="知识库信息">
+      <SettingsGroup title="资料库信息">
         <form
           className="hu-form-body"
           onSubmit={(e) => {
@@ -133,7 +133,7 @@ function VaultForm({
         ) : null}
         <Field label={c.root} description="修改名称或描述后，目录位置保持原样。">
           <div className="row">
-            <input readOnly aria-label={c.root} data-testid="svault-root" value={root || "…"} />
+            <textarea className="settings-root-path" rows={2} readOnly aria-label={c.root} data-testid="svault-root" value={root || "…"} />
             {host()?.revealVault ? (
               <Button icon={Folder} onClick={() => void host()?.revealVault()} data-testid="svault-reveal">
                 {c.reveal}

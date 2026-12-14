@@ -226,8 +226,27 @@ async function shellTracks(page: Page, cdp: CDPSession, web: boolean) {
   const drawer = page.getByTestId("section-nav-drawer");
   await expect(drawer.getByTestId("settings-nav-shortcuts")).toBeFocused();
   await page.setViewportSize({ ...viewport, width: 820 });
+  await expect(drawer.getByTestId("settings-nav-shortcuts")).toBeFocused();
+  await page.setViewportSize({ ...viewport, width: 821 });
   await expect(drawer).toHaveCount(0);
   await expect(toggle).toBeFocused();
+  await expect(separator).toHaveAttribute("aria-valuenow", "260");
+  const selected = sidebar.getByTestId("settings-nav-shortcuts");
+  await selected.focus();
+  await page.setViewportSize({ ...viewport, width: 820 });
+  await expect(toggle).toBeFocused();
+  await expect(sidebar).toHaveCount(0);
+  await touchCenter(cdp, toggle);
+  const current = drawer.getByTestId("settings-nav-shortcuts");
+  await expect(current).toBeFocused();
+  await page.setViewportSize({ width: 819, height: 320 });
+  await expect(current).toHaveAttribute("aria-current", "page");
+  await expect(current).toBeFocused();
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await touchCenter(cdp, current);
+  await expect(toggle).toBeFocused();
+  await page.setViewportSize({ ...viewport, width: 821 });
+  await expect(selected).toHaveAttribute("aria-current", "page");
   await expect(separator).toHaveAttribute("aria-valuenow", "260");
   await separator.press("End");
   await expect(separator).toHaveAttribute("aria-valuenow", "300");
@@ -477,8 +496,11 @@ for (const [host, width] of [
           if (host === "Electron") await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
           await expect.poll(() => page.evaluate(() => ({ width: innerWidth, coarse: matchMedia("(pointer: coarse)").matches, touch: navigator.maxTouchPoints > 0 }))).toEqual({ width, coarse: true, touch: true });
           await test.step("底栏的触控范围完整留在视口内", async () => {
-            const footer = page.locator("footer.shell-status-bar");
-            await expect(footer.getByRole("button", { name: "快捷键" })).toBeVisible();
+            const footer = page.locator(narrow ? ".hu-breadcrumb-bar" : "footer.shell-status-bar");
+            if (narrow) {
+              await expect(footer.getByTestId("theme-toggle")).toBeVisible();
+              await expect(footer.getByTestId("bell")).toBeVisible();
+            } else await expect(footer.getByRole("button", { name: "快捷键" })).toBeVisible();
             for (const button of await footer.getByRole("button").all()) {
               const rect = await button.evaluate((node) => {
                 const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
@@ -495,7 +517,7 @@ for (const [host, width] of [
             }
           });
           await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
-          if (!narrow) await test.step("壳层分隔条、相邻导航及 819/820 切换", () => shellTracks(page, cdp, host === "Web"));
+          if (!narrow) await test.step("壳层分隔条、相邻导航及 819/820/821 切换", () => shellTracks(page, cdp, host === "Web"));
           await test.step("任务圆形提交、完成和撤销", () => tasks(page, cdp, owner));
           if (narrow) await test.step("月历全月日期四角与相邻选择", () => taskCalendar(page, cdp, true));
           else await test.step("任务双向分隔条与三栏月历", () => taskTracks(page, cdp, host === "Web"));

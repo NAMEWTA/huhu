@@ -21,7 +21,7 @@ import { messageBody, parseMessageBody } from "./message-body.js";
 import { forwardSeed, forwardSource, newTopicRecipients, newTopicSeed, sourceDigest } from "./prepare-forward.js";
 import { prepareReply, replyMode, replySeed, rootHeaders } from "./prepare-reply.js";
 import { cachedPublicMail, publicMail, publicMailHeaders, readPublicMail } from "./public-mail.js";
-import { gmailMessageLocation, graphMessageLocation, imapMessageLocation, preserveReadOverrides, readOverridePath, readOverrides, type PortableMessageLocation } from "./read-overrides.js";
+import { gmailMessageLocation, graphMessageLocation, imapMessageLocation, preserveReadOverrides, readOverridePath, readOverrides, removeReadOverride, type PortableMessageLocation } from "./read-overrides.js";
 import { loadRemoteImages, maxRemoteImages, remoteImageTypes } from "./remote-images.js";
 import { sourceMessage } from "../shared/reply-context.js";
 import { searchableHtml, type makeMailSearchText } from "./search-text.js";
@@ -53,6 +53,7 @@ const cacheEntry = z.strictObject({
   cachedAt: z.iso.datetime().optional(),
   receivedAt: z.iso.datetime().optional(),
   localRead: z.literal(true).optional(),
+  localUnread: z.literal(true).optional(),
   deleted: z.literal(true).optional(),
 });
 const messageKey = sourceMessage;
@@ -486,6 +487,18 @@ export const messageCacheDescriptors = {
     input: messageKey,
     output: newTopicSeed,
   }),
+  messagesMarkUnread: defineCapabilityDescriptor({
+    ...mailTool,
+    exposable: false,
+    name: "mail.messages.markUnread",
+    title: "标记邮件未读",
+    description: "将当前邮件标为未读，在 IMAP 邮箱核对远端结果。",
+    risk: "high",
+    scope: "write",
+    idempotency: "handler",
+    input: messageKey,
+    output: z.strictObject({ state: z.enum(["unread", "needs-refresh"]), remoteSynced: z.boolean() }),
+  }),
   messagesMarkRead: defineCapabilityDescriptor({
     ...mailTool,
     name: "mail.messages.markRead",
@@ -641,7 +654,7 @@ export function registerMessageCache(
       const existing = old.get(row.id);
       const localMessageId = nativeMessageId(input, transport, binding, row.id);
       const localRead = existing?.localRead || existing?.summary.readState === "local" || marked.has(localMessageId);
-      const state = row.seen ? "synced" : localRead ? "local" : "unread";
+      const state = existing?.localUnread && !localRead ? "unread" : row.seen ? "synced" : localRead ? "local" : "unread";
       if (row.bytes && row.receivedAt) {
         const headers = await rootHeaders(row.bytes).catch(() => undefined);
         rows.set(row.id, {
@@ -656,10 +669,14 @@ export function registerMessageCache(
           source: row.bytes.toString("base64"),
           ...(headers && { publicMail: publicMailHeaders(headers) }),
           ...(localRead && { localRead: true }),
+          ...(existing?.localUnread && !localRead && row.seen && { localUnread: true }),
           receivedAt: row.receivedAt,
           cachedAt: existing?.cachedAt ?? new Date().toISOString(),
         });
-      } else if (existing) rows.set(row.id, { ...existing, summary: { ...existing.summary, readState: state } });
+      } else if (existing) {
+        if (!row.seen || localRead) delete existing.localUnread;
+        rows.set(row.id, { ...existing, summary: { ...existing.summary, readState: state } });
+      }
     }
     let size = 0;
     return [...rows.values()]
@@ -866,12 +883,13 @@ export function registerMessageCache(
       const projection = row.source ? await readPublicMail(row.source).catch(() => undefined) : existing?.publicMail;
       const localMessageId = messageId(input, result.uidValidity, row.uid);
       const localRead = existing?.localRead || existing?.summary.readState === "local" || marked.has(localMessageId);
-      const state = row.seen ? "synced" : localRead ? "local" : "unread";
+      const state = existing?.localUnread && !localRead ? "unread" : row.seen ? "synced" : localRead ? "local" : "unread";
       entries.push({
         summary: { ...input, uidValidity: result.uidValidity, uid: row.uid, localMessageId, subject: row.subject, transport: "imap", readState: state },
         source,
         ...(projection && { publicMail: projection }),
         ...(localRead && { localRead: true }),
+        ...(existing?.localUnread && !localRead && row.seen && { localUnread: true }),
         cachedAt: existing?.cachedAt ?? new Date().toISOString(),
       });
       size += source.length;
@@ -1214,6 +1232,42 @@ export function registerMessageCache(
     }),
   );
   api.defineCapability(
+    bindCapability(messageCacheDescriptors.messagesMarkUnread, ({ caller, signal }, input) => {
+      if (!isWorkbenchCaller(caller)) throw errors.permissionDenied(messageCacheDescriptors.messagesMarkUnread.name);
+      files.assertWritable();
+      const cancelled = AbortSignal.any([signal, lifetime, epoch.signal, removals.signal(input.accountId)]);
+      return serialize(input, async () => {
+        cancelled.throwIfAborted();
+        const { record, snapshot, version } = readSnapshot(files, input);
+        const message = findCachedMessage(snapshot, input.localMessageId);
+        const stale = { state: "needs-refresh" as const, remoteSynced: false };
+        if (!record || !message || !accounts || !configured(input)) return stale;
+        const summary = message.summary;
+        let remoteSynced = false;
+        if (summary.transport === "imap") {
+          try {
+            const result = await accounts.markRead(input.accountId, input.folder, summary.uidValidity, summary.uid, cancelled, false);
+            if (result === "needs-refresh") return stale;
+            remoteSynced = result === "synced";
+          } catch (error) {
+            if (!(error instanceof CredentialError || error instanceof MailAccountError)) throw error;
+          }
+        }
+        await writer.serialize(() => {
+          cancelled.throwIfAborted();
+          return removeReadOverride(files, input.accountId, input.localMessageId);
+        });
+        delete message.localRead;
+        if (remoteSynced) delete message.localUnread;
+        else message.localUnread = true;
+        summary.readState = "unread";
+        await write(input, record, version, cancelled);
+        api.events.publish("entity.changed", { kind: "mail-message", id: input.accountId, op: "updated" });
+        return { state: "unread" as const, remoteSynced };
+      });
+    }),
+  );
+  api.defineCapability(
     bindCapability(messageCacheDescriptors.messagesMarkRead, (context, { requestId, expectedRevision, ...input }) => {
       const { caller, signal } = context;
       const name = messageCacheDescriptors.messagesMarkRead.name;
@@ -1241,6 +1295,7 @@ export function registerMessageCache(
                 return preserveReadOverrides(files, input.accountId, [input.localMessageId]);
               });
               message.summary.readState = "local";
+              delete message.localUnread;
               message.localRead = true;
               expectedVersion = (await write(input, record, version, cancelled)).version;
               api.events.publish("entity.changed", { kind: "mail-message", id: input.accountId, op: "updated" });

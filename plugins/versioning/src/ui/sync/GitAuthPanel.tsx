@@ -1,9 +1,27 @@
 import { Button, Dialog } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { host, useCapability } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { ConfigureGitAuth, GitAuthSummary } from "../../engine/remote-auth.js";
+import { canSendAuthentication } from "../../shared/git-auth.js";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
+
+export function canConfigureAuth(remote: string): boolean {
+  try {
+    return canSendAuthentication(remote);
+  } catch {
+    return false;
+  }
+}
+
+export function GitAuthStatus({ remote }: { remote: string }) {
+  const desktop = Boolean(host());
+  const auth = useCapability<GitAuthSummary>("sync.auth.get", { remote }, { enabled: desktop });
+  if (!desktop) return <span>{t.sync.credentialDesktop}</span>;
+  if (auth.isError) return <span role="alert">{t.sync.credentialLoadError}</span>;
+  if (!auth.data || auth.isFetching) return <span>正在读取认证状态…</span>;
+  return <span>{t.sync.credentialState[auth.data.state]}</span>;
+}
 
 export function GitCredentialFields({ username, token, onUsername, onToken }: { username: string; token: string; onUsername(value: string): void; onToken(value: string): void }) {
   return (

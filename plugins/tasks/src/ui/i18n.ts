@@ -102,7 +102,7 @@ export const t = {
   filter: { open: "筛选分类和任务", title: "筛选任务", folders: "分类", all: "全部分类", type: "任务类型", anyType: "全部", tags: "普通标签（全部匹配）", apply: "应用", clear: "清除筛选" },
   quick: {
     label: "添加任务标题",
-    placeholder: "添加任务",
+    placeholder: "添加任务，按 Enter 保存",
     readOnly: "当前 Vault 只读，不能添加任务",
     send: "添加任务",
     target: (name: string) => `添加到 ${name}，点击更换`,

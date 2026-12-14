@@ -7,6 +7,7 @@ import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
 import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, type Placement } from "./dashboard-layout.js";
 import type { useDashboard } from "./useDashboard.js";
+import { useCardLight } from "./useCardLight.js";
 import "./dashboard.css";
 
 type Instance = DashboardBoard["instances"][number];
@@ -124,6 +125,7 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
   const restoring = recovery?.intent.action === "restore";
   const byId = new Map(board?.instances.map((item) => [item.instanceId, item]));
   const layout = orderPlacements(board?.layout ?? []);
+  useCardLight(containerRef, ".hu-dashboard-grid > .hu-dashboard-tile", Boolean(board) && !editing && !backupOpen);
   const items = layout.filter((p) => editing || byId.get(p.instanceId)?.hidden === false);
   const settingsOpen = editing && Boolean(cardSettings && byId.has(cardSettings));
   const settingsCard = useRetainedValue(settingsOpen && cardSettings ? byId.get(cardSettings) : null);

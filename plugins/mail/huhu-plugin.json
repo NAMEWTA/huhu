@@ -49,6 +49,7 @@
       "mail.messages.prepareForward",
       "mail.messages.prepareNewTopic",
       "mail.messages.markRead",
+      "mail.messages.markUnread",
       "mail.conversations.list",
       "mail.conversations.messages",
       "mail.conversations.loadBody",

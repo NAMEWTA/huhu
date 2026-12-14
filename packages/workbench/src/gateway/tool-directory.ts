@@ -1,4 +1,4 @@
-import type { CapabilityCatalogEntry, CapabilityScope, McpCatalogView, McpSourcesView } from "@huhu/contracts";
+import { publicHostOrigin, type CapabilityCatalogEntry, type CapabilityScope, type GatewayMcpStatus, type HostAccessStatus, type McpCatalogView, type McpSourcesView } from "@huhu/contracts";
 import { createRequestId, type EngineClient } from "../engine-client/client.js";
 
 type ExternalEntry = McpCatalogView["entries"][number];
@@ -26,6 +26,48 @@ export type ToolPlan = {
 } & ({ kind: "builtin"; input: GatewayInput } | { kind: "external"; input: ExternalInput });
 
 type Client = Pick<EngineClient, "call">;
+
+export type McpAvailability = "ready" | "closed" | "unknown";
+
+export function mcpAvailability(mcp: GatewayMcpStatus | undefined, host: HostAccessStatus | undefined): McpAvailability {
+  if (!mcp || !host || host.mcpEnabled !== mcp.enabled) return "unknown";
+  if (!mcp.enabled) return "closed";
+  return host.localMcpUrl || publicHostOrigin(host.listener) ? "ready" : "unknown";
+}
+
+const unavailable = {
+  "plugin-disabled": "模块已停用",
+  "plugin-failed": "模块运行失败",
+  "handler-missing": "处理函数未注册",
+};
+const sourceStatus = {
+  disabled: "来源已停用",
+  offline: "来源离线",
+  stale: "目录已失效",
+  "auth-required": "需认证",
+  "approval-required": "需本机执行许可",
+  incompatible: "协议不兼容",
+};
+
+export function toolStatus(row: ToolRow, service: McpAvailability, sshHosts?: number) {
+  if (row.kind === "builtin") {
+    const capability = row.capability;
+    if (!capability.exposable) return "不可对外开放";
+    if (capability.availability !== "active") return unavailable[capability.availability];
+    if (capability.selected === null) return "未确认授权";
+  } else {
+    if (!row.state) return "来源状态未知";
+    if (row.state !== "ready") return sourceStatus[row.state];
+  }
+  if (!row.selected) return "已关闭";
+  if (service === "unknown") return "服务状态未知";
+  if (service === "closed") return "服务已关闭";
+  if (row.kind === "builtin") {
+    if (!row.capability.exposed) return "尚未生效";
+    if (row.capability.plugin === "ssh" && !sshHosts) return "无授权主机";
+  }
+  return "可调用";
+}
 
 export function toolDirectory(entries: CapabilityCatalogEntry[], external: McpCatalogView | undefined, sources: SourceView[]) {
   const sourceMap = new Map<string, ToolSource>();

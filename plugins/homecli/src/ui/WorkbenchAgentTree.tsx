@@ -95,11 +95,13 @@ export function AgentRow({
         ) : null}
       </div>
       {children.length > 0 ? (
-        <ul id={id} className="homecli-tools-tree homecli-tools-tree-children" hidden={!expanded}>
-          {children.map((child) => (
-            <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} nested />
-          ))}
-        </ul>
+        <div id={id} className="homecli-branch" inert={!expanded}>
+          <ul className="homecli-tools-tree homecli-tools-tree-children">
+            {children.map((child) => (
+              <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} nested />
+            ))}
+          </ul>
+        </div>
       ) : null}
     </li>
   );

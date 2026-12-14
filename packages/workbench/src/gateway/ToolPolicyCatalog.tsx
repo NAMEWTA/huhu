@@ -1,11 +1,12 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, ToolAccessSnapshot } from "@huhu/contracts";
 import { ActionMenu, Badge, Banner, Button, ChoiceSwitch, DataTable, Dialog, EmptyState, SearchBox } from "@huhu/ui";
 import { Activity, ChevronDown, Filter as FilterIcon, X } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useEngine, useQueryClient } from "../engine-client/react.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
-import { canChangeTool, matchTools, previewToolChanges, saveToolPlan, toolDirectory, type ToolChange, type ToolPlan, type ToolRow } from "./tool-directory.js";
+import { catalogReturn } from "../plugins/capability-link.js";
+import { canChangeTool, toolStatus, type McpAvailability, matchTools, previewToolChanges, saveToolPlan, toolDirectory, type ToolChange, type ToolPlan, type ToolRow } from "./tool-directory.js";
 import "./tool-directory.css";
 
 export type BuiltinToolCatalog = {
@@ -13,6 +14,7 @@ export type BuiltinToolCatalog = {
   catalogFailed: boolean;
   policy: ToolAccessSnapshot | undefined;
   restriction: string | undefined;
+  onInspect(plugin: string, capability: string): void;
 };
 
 type Choice = { id: string; label: string };
@@ -24,32 +26,8 @@ const states = [
   { id: "closed", label: "已关闭" },
 ];
 const gatewayQueries = new Set(["gateway.get", "capabilities.list", "mcp.catalog.list", "mcp.sources.list"]);
-const availability = {
-  active: "所属模块可用",
-  "plugin-disabled": "模块已停用",
-  "plugin-failed": "模块运行失败",
-  "handler-missing": "处理函数未注册",
-};
-const externalStates = {
-  ready: "可调用",
-  disabled: "来源已停用",
-  offline: "来源离线",
-  stale: "目录已失效",
-  "auth-required": "需认证",
-  "approval-required": "需本机执行许可",
-  incompatible: "协议不兼容",
-};
-
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
-}
-
-function status(row: ToolRow, selected: boolean, published: boolean) {
-  if (row.kind === "builtin" && row.capability.availability !== "active") return availability[row.capability.availability];
-  if (!selected) return "已关闭";
-  if (!published) return "服务已关闭";
-  if (row.kind === "external") return row.state ? externalStates[row.state] : "已开放";
-  return "可调用";
 }
 
 function Filter({ label, options, value, onChange }: { label: string; options: Choice[]; value: readonly string[]; onChange(value: string[]): void }) {
@@ -111,7 +89,8 @@ export function ToolPolicyCatalog({
   restriction,
   external,
   sources,
-  published,
+  service,
+  onInspect,
   sourceFilter,
   onSourceFilter,
   externalFailed,
@@ -119,7 +98,7 @@ export function ToolPolicyCatalog({
 }: BuiltinToolCatalog & {
   external: McpCatalogView | undefined;
   sources: McpSourcesView["sources"];
-  published: boolean;
+  service: McpAvailability;
   sourceFilter: string[];
   onSourceFilter(value: string[]): void;
   externalFailed: boolean;
@@ -127,7 +106,15 @@ export function ToolPolicyCatalog({
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const [query, setQuery] = useState("");
+  const [restored] = useState(() => catalogReturn.get(engine));
+  const [query, setQuery] = useState(restored ?? "");
+  const [detailKey, setDetailKey] = useState<string | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const detailTrigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(restored);
+  useLayoutEffect(() => {
+    if (restored && catalogReturn.get(engine) === restored) catalogReturn.delete(engine);
+  }, [engine, restored]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [selection, setSelection] = useState<Set<string>>(() => new Set());
   const [draft, setDraft] = useState<Selection | null>(null);
@@ -335,12 +322,25 @@ export function ToolPolicyCatalog({
     ...states.filter(({ id }) => statusFilter.includes(id)).map((item) => ({ ...item, clear: () => setStatusFilter(statusFilter.filter((id) => id !== item.id)) })),
   ];
   const sshHosts = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []).length : undefined;
+  const detail = directory.rows.find((row) => row.key === detailKey);
+  const status = (row: ToolRow) =>
+    row.kind === "builtin" && (catalogFailed || policy?.state !== "ready")
+      ? "授权待核实"
+      : row.kind === "external" && externalFailed
+        ? "来源状态未知"
+        : toolStatus(row, service, sshHosts);
+  const incomplete = catalogFailed || externalFailed || !external || !entries;
+  const count = list.filter((row) => status(row) === "可调用").length;
+  const loadingCatalog = !entries && !catalogFailed && !external && !externalFailed;
 
   return (
     <>
       <section className="hu-tool-directory hu-panel-frame" aria-label="工具开放策略" data-testid="mcp-tools">
         <header>
           <h2>能力目录</h2>
+          <p role="status" className="hu-hint-text">
+            当前资料库 · {incomplete ? "已读取部分" : "全目录"} {directory.rows.length} 项 · 匹配 {list.length} 项 · {service === "unknown" ? "可调用数待核实" : `匹配中可调用 ${count} 项`}
+          </p>
         </header>
         {restriction && <Banner>{restriction}</Banner>}
         {policy?.state === "error" && <Banner tone="danger">{policy.message}，外部调用已暂停。</Banner>}
@@ -350,7 +350,7 @@ export function ToolPolicyCatalog({
           </Banner>
         )}
         <search className="hu-tool-toolbar" aria-label="筛选能力目录">
-          <SearchBox value={query} onChange={setQuery} label={g.filter} placeholder="搜索能力名称或说明…" />
+          <SearchBox inputRef={search} value={query} onChange={setQuery} label={g.filter} placeholder="搜索能力名称或说明…" />
           <Filter label="来源" options={directory.sources} value={visibleSources} onChange={onSourceFilter} />
           <Filter label="状态" options={states} value={statusFilter} onChange={setStatusFilter} />
           {selectedFilters.map((item) => (
@@ -360,7 +360,7 @@ export function ToolPolicyCatalog({
             </Button>
           ))}
           <span className="hu-tool-count">
-            {directory.rows.filter((row) => row.selected).length} / {directory.rows.length} 已开放
+            已选择开放 {directory.rows.filter((row) => row.selected).length} / {directory.rows.length}
           </span>
           <Button ref={moreTrigger} icon={ChevronDown} aria-haspopup="menu" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOpen(!moreOpen)}>
             更多
@@ -418,12 +418,12 @@ export function ToolPolicyCatalog({
           rowKey={(row) => row.key}
           rowTestId="cap-row"
           rowAttrs={(row) => ({ "data-cap": row.name, "data-tool-source": row.source.id })}
-          loading={(!entries && !catalogFailed) || (!external && !externalFailed)}
+          loading={loadingCatalog}
           density="standard"
           empty={
             <EmptyState
               icon={Activity}
-              title={hasFilter ? "没有匹配的能力" : "来源尚无已发现的能力"}
+              title={hasFilter ? "没有匹配的能力" : incomplete ? "目录尚未完整读取" : "来源尚无已发现的能力"}
               action={
                 hasFilter && (
                   <Button
@@ -431,6 +431,7 @@ export function ToolPolicyCatalog({
                       setQuery("");
                       onSourceFilter([]);
                       setStatusFilter([]);
+                      search.current?.focus();
                     }}
                   >
                     清除筛选
@@ -471,9 +472,22 @@ export function ToolPolicyCatalog({
               header: "能力名称",
               width: 210,
               cell: (row) => (
-                <code className="hu-tool-code" title={row.title}>
-                  {row.name}
-                </code>
+                <Button
+                  variant="ghost"
+                  aria-label={`查看能力 ${row.name}`}
+                  onClick={(event) => {
+                    detailTrigger.current = event.currentTarget;
+                    setDetailKey(row.key);
+                  }}
+                  ref={(button) => {
+                    if (button && row.kind === "builtin" && row.name === restoreFocus.current) {
+                      restoreFocus.current = undefined;
+                      button.focus();
+                    }
+                  }}
+                >
+                  <code className="hu-tool-code" title={row.title}>{row.name}</code>
+                </Button>
               ),
             },
             { id: "source", header: "来源", width: 135, cell: (row) => <Badge tone={row.source.kind === "external" ? "blue" : "neutral"}>{row.source.label}</Badge> },
@@ -499,7 +513,7 @@ export function ToolPolicyCatalog({
                 const selected = pending ? optimistic.selected : row.selected;
                 return (
                   <span className="hu-tool-switch" aria-busy={pending || undefined}>
-                    <span className="small muted">{pending ? "保存中…" : status(row, selected, published)}</span>
+                    <span className="small muted">{pending ? "保存中…" : status(row)}</span>
                     <ChoiceSwitch label={`暴露 ${row.name}`} checked={selected} disabled={working || !editable(row) || !canChangeTool(row, !row.selected, false)} onChange={(next, trigger) => void toggle(row, next, trigger)} />
                   </span>
                 );
@@ -508,6 +522,34 @@ export function ToolPolicyCatalog({
           ]}
         />
       </section>
+      <Dialog
+        open={detailKey !== null}
+        title="能力详情"
+        onClose={() => setDetailKey(null)}
+        returnFocusRef={detailTrigger}
+        actions={<Button onClick={() => setDetailKey(null)}>完成</Button>}
+      >
+        {detail ? (
+          <div className="hu-tool-detail">
+            <h3>{detail.title}</h3>
+            <code>{detail.name}</code>
+            <p>{detail.description}</p>
+            <p>来源 · {detail.source.label}</p>
+            <p>当前资料库 · {detail.selected ? "已选择开放" : "未选择开放"} · {status(detail)}</p>
+            {detail.kind === "builtin" && (
+              <>
+                <p>作用域 · {detail.capability.scope ?? "未声明"}{detail.capability.individualExposure ? " · 需逐项确认" : ""}</p>
+                {detail.capability.plugin !== "kernel" && (
+                  <Button onClick={() => {
+                    setDetailKey(null);
+                    onInspect(detail.capability.plugin, detail.name);
+                  }}>查看所属插件</Button>
+                )}
+              </>
+            )}
+          </div>
+        ) : <p role="status">当前目录中已找不到此能力，请刷新后重试。</p>}
+      </Dialog>
       <Dialog
         open={draft !== null}
         title={draft?.title ?? "影响预览"}

@@ -1,15 +1,17 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { DialogPresence, Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
-import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { ArrowLeft, BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
 import { Overview, RecordsSection } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";
-import { LedgerHeader, LedgerLayout } from "./LedgerLayout.js";
+import { RecordEditor } from "./RecordEditor.js";
+import type { AccountsView, RecordFilters } from "../shared/entries.js";
+import { LedgerHeader, LedgerLayout, LedgerNavigationContext, type LedgerNavigation } from "./LedgerLayout.js";
 import { LedgerLoans } from "./Loans.js";
 import type { CycleTarget } from "./OverviewActivity.js";
 import { LedgerBackupsSection } from "./Backups.js";
@@ -43,11 +45,16 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const { vaultId } = useEngine();
   const quickEntry = useSyncExternalStore(quick.subscribe, quick.get);
   const list = useCapability<BookList>("ledger.books.list", {});
-  const feedback = useWorkbenchFeedback("reminders");
+  const feedback = useWorkbenchFeedback("ledger");
   const { run, working, error, clearError } = useLedgerAction();
   const [ephemeralBook, setEphemeralBook] = useState("");
   const [source, setSource] = useState<{ bookId: string; planId: string }>();
   const [linkedRecord, setLinkedRecord] = useState<{ bookId: string; recordId: string }>();
+  const [entryBook, setEntryBook] = useState<Book>();
+  const [period, setPeriod] = useState<{ bookId: string; month: string }>();
+  const [drill, setDrill] = useState<{ bookId: string; filters: RecordFilters; origin: "accounts" | "overview" }>();
+  const moduleRoot = useRef<HTMLDivElement>(null);
+  const focusPage = useRef(false);
   const [cycleJump, setCycleJump] = useState<{ bookId: string; target: CycleTarget }>();
   const cycleHeading = useRef<HTMLHeadingElement>(null);
   const [editor, setEditor] = useState<Editor>();
@@ -64,6 +71,14 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     },
     list.isSuccess,
   );
+  const recordFeedback = useWorkbenchFeedback(selectedBookId ?? undefined);
+  const liveBook = useRef<string | null | undefined>(selectedBookId);
+  useLayoutEffect(() => {
+    liveBook.current = selectedBookId;
+    return () => { liveBook.current = undefined; };
+  }, [selectedBookId]);
+  const extraEntry = !!section && section !== "overview" && section !== "records";
+  const entryView = useCapability<AccountsView>("ledger.accounts.list", { bookId: selectedBookId }, { enabled: extraEntry && !!selectedBookId });
   const target = cycleJump && cycleJump.bookId === selectedBookId ? cycleJump.target : undefined;
   useEffect(() => {
     if (section !== "recurring") return;
@@ -84,6 +99,21 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     header.scrollIntoView({ block: "start" });
     setCycleJump(undefined);
   }, [section, target]);
+  useLayoutEffect(() => {
+    if (!focusPage.current) return;
+    const heading = moduleRoot.current?.querySelector<HTMLElement>('[data-layer="active"] h1');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      focusPage.current = false;
+    }
+  }, [section]);
+  useEffect(() => {
+    if (section !== "records") {
+      setDrill(undefined);
+      setLinkedRecord(undefined);
+    }
+  }, [section]);
   if (list.isPending) return <Banner tone="blue">正在读取账本…</Banner>;
   if (list.isError) return <Banner tone="danger">{list.error.message}</Banner>;
   const { books, readOnly } = list.data;
@@ -94,6 +124,62 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     requestOpenPath(path, true);
     onNavigate("notes");
   };
+
+  const origin = drill && drill.bookId === current?.id && section === "records" ? drill.origin : "overview";
+  const navigation: LedgerNavigation = {
+    month: period?.bookId === current?.id ? period?.month : undefined,
+    selectMonth(month) {
+      setPeriod(current && month ? { bookId: current.id, month } : undefined);
+    },
+    filters: drill?.bookId === current?.id ? drill?.filters : undefined,
+    showRecords(filters, recordId) {
+      if (!current || liveBook.current !== current.id) return;
+      setDrill({ bookId: current.id, filters, origin: section === "accounts" ? "accounts" : "overview" });
+      setLinkedRecord(recordId ? { bookId: current.id, recordId } : undefined);
+      focusPage.current = !recordId;
+      if (onNavigate) onNavigate("ledger", "records");
+      else onSection("records");
+    },
+    saved(id, date, edited) {
+      if (!current || liveBook.current !== current.id) return;
+      navigation.selectMonth(date.slice(0, 7));
+      recordFeedback(edited ? "流水已更新" : "已记入「" + current.name + "」", "success", {
+        action: { label: "查看流水", onClick: () => navigation.showRecords({ from: date, to: date }, id) },
+      });
+    },
+    entry: extraEntry && current && (
+      <Button
+        icon={Plus}
+        variant="primary"
+        disabled={locked || current.status !== "active" || !entryView.data?.accounts.some(({ status }) => status === "active")}
+        onClick={() => setEntryBook(entryView.data?.book)}
+      >
+        记一笔
+      </Button>
+    ),
+    back: current && section && section !== "overview" && (
+      <Button
+        variant="ghost"
+        controlSize="compact"
+        icon={ArrowLeft}
+        onClick={() => {
+          focusPage.current = true;
+          onSection(origin);
+        }}
+      >
+        {origin === "accounts" ? "返回账户" : "返回总览"}
+      </Button>
+    ),
+  };
+
+  function resetBookView() {
+    setEntryBook(undefined);
+    setLinkedRecord(undefined);
+    setSource(undefined);
+    setPeriod(undefined);
+    setDrill(undefined);
+    setCycleJump(undefined);
+  }
 
   function edit(next: Editor) {
     clearError();
@@ -112,6 +198,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
         firstAccount: { name: form.get("account") },
       });
       if (!book) return;
+      resetBookView();
       onSection(quickEntry ? "records" : "overview");
       feedback("账本已创建。");
     } else if (editor.mode === "rename") {
@@ -133,9 +220,14 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
           disabled={working}
           onChange={(event) => {
             const bookId = event.currentTarget.value;
-            setSource(undefined);
-            if (readOnly) setEphemeralBook(bookId);
-            else if (bookId) void run("ledger.books.open", { bookId });
+            if (readOnly) {
+              resetBookView();
+              setEphemeralBook(bookId);
+            } else if (bookId) {
+              void run("ledger.books.open", { bookId }).then((result) => {
+                if (result) resetBookView();
+              });
+            }
           }}
         >
           <option value="" disabled>
@@ -172,7 +264,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
           book={current}
           readOnly={readOnly}
           restored={(book) => {
-            setSource(undefined);
+            resetBookView();
             feedback(`已恢复为新账本「${book.name}」。`);
             onSection("overview");
           }}
@@ -235,7 +327,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
           <AccountsSection key={current.id} book={current} readOnly={readOnly} />
         ) : section === "records" ? (
           <RecordsSection
-            key={current.id}
+            key={JSON.stringify([current.id, navigation.filters])}
             book={current}
             readOnly={readOnly}
             openResource={openResource}
@@ -292,10 +384,20 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   );
 
   return (
-    <div className="hu-module-layout" data-testid="ledger-module">
+    <div ref={moduleRoot} className="hu-module-layout" data-testid="ledger-module">
       <LedgerHeader.Provider value={{ controls, status }}>
-        <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
+        <LedgerNavigationContext.Provider value={navigation}>
+          <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
+        </LedgerNavigationContext.Provider>
       </LedgerHeader.Provider>
+      {entryBook && entryBook.id === current?.id && entryView.data?.book.id === entryBook.id && (
+        <RecordEditor
+          book={entryBook}
+          view={entryView.data}
+          onClose={() => setEntryBook(undefined)}
+          onSaved={(id, date) => navigation.saved(id, date, false)}
+        />
+      )}
       <DialogPresence>
         {(presentation) =>
           editor && (
