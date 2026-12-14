@@ -4,12 +4,13 @@ import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { ArchiveBatch, KnowledgeArchive } from "./archive.js";
 import { verifyCandidates } from "./admission.js";
-import { DEFAULT_MANAGED_ROOTS, type KnowledgeCatalog } from "./catalog.js";
+import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { maintenanceSourceId, readMaintenanceEvidence, type MaintenanceEvidence } from "./maintenance-evidence.js";
 import { consolidateRows, coreWrites, overlaps, physicalVersion, sameFact, sameScope, scopeIdentity } from "./maintenance-policy.js";
 import { MaintenanceWork, maintenanceFingerprint, type MaintenanceChange } from "./maintenance-work.js";
 import { memoryFingerprint, memoryRef, safeKnowledgeText, scopeMatches, type KnowledgeMemory, type MemoryRecord } from "./memory.js";
 import { KnowledgeModelError, type KnowledgeModel, type KnowledgeModelBudget } from "./model.js";
+import { KNOWLEDGE_DIR } from "./publication.js";
 import { memoryUse } from "./memory-use.js";
 import { repeatedWorkflow, writeSkillDraft } from "./skill-drafts.js";
 
@@ -178,12 +179,12 @@ export class KnowledgeMaintenance {
     const changes: MaintenanceChange[] = [];
     try {
       if (lease.view.commitSeq !== view.commitSeq + 1 || !current()) throw errors.versionConflict(String(lease.view.commitSeq));
-      const ready = lease.view;
+      let ready = lease.view;
       const roots = this.catalog.managedRoots(ready);
       const allowsWrite = (row: MemoryRecord) => physicalVersion(ready, this.api.vault.files, row.path) !== undefined;
       const evidenceByRow = new Map<string, Set<string>>();
       const evidenceAvailable = new Set<string>();
-      const material: MaintenanceEvidence[] = [];
+      const available: MaintenanceEvidence[] = [];
       const verified: MaintenanceEvidence[] = [];
       for (const row of batch) {
         const fragments = [];
@@ -199,8 +200,8 @@ export class KnowledgeMaintenance {
         if (fragments.length === row.sourceRefs.length) evidenceByRow.set(row.id, new Set(fragments.flatMap((fragment) => fragment.rootEvidenceIds)));
         for (const fragment of fragments) {
           if (archive && !archive.material(row)) continue;
-          if (!fragment.source.permissions.model || !fragment.source.permissions.extract || material.some(({ ref }) => fragment.ref === ref)) continue;
-          material.push(fragment);
+          if (!fragment.source.permissions.model || !fragment.source.permissions.extract || available.some(({ ref }) => fragment.ref === ref)) continue;
+          available.push(fragment);
         }
       }
       const consolidated = stage === "consolidate" ? consolidateRows(batch, rows, allowsWrite) : { edits: new Map<string, MemoryRecord>(), changes: [] };
@@ -214,97 +215,118 @@ export class KnowledgeMaintenance {
         }
       }
       const writes: ReturnType<KnowledgeMemory["maintenanceWrites"]> = [];
-      if ((stage === "consolidate" || stage === "reflect") && material.length) {
-        const cap = lease.usage.maxTokens;
-        const outputLimit = (total: number) => Math.min(requested.maxOutputTokens, Math.max(1, Math.floor(total / 4)));
-        const inputLimit = (total: number) => Math.min(requested.maxInputTokens, total - outputLimit(total));
-        const maxOutputTokens = outputLimit(cap);
-        const maxInputTokens = inputLimit(cap);
-        const inputRows = batch.filter((row) => material.some(({ ref }) => row.sourceRefs.includes(ref)) && safeKnowledgeText(row.statement)).map((row) => ({ ref: memoryRef(row), statement: row.statement, status: row.status }));
-        const encode = (evidence: readonly MaintenanceEvidence[]) =>
-          JSON.stringify({
-            memories: inputRows,
-            evidence: evidence.map(({ ref, text, workflow }) => ({ ref, text, workflow })),
-          });
-        const overhead = Buffer.byteLength(encode(material.map((row) => ({ ...row, text: "" })))) + Buffer.byteLength(instruction) + 32;
-        const minimumInput = overhead + 64 * material.length;
-        const fullDayCap = Math.min(lease.usage.dailyLimit, requested.maxTotalTokens);
-        if ((cap < 100 || maxInputTokens < minimumInput) && fullDayCap >= 100 && inputLimit(fullDayCap) >= minimumInput) {
-          const result = await this.work.settle(lease, "blocked", usage, [], [], current, "daily-budget");
-          if (result?.maintenance.retryAt) ctx.wake(Date.parse(result.maintenance.retryAt) - this.now());
-          return "failed";
-        }
-        if (cap < 100 || maxInputTokens < minimumInput) throw new KnowledgeModelError("budget");
-        const clipBudget = Math.min(1800, Math.floor((maxInputTokens - overhead) / material.length));
-        const supplied = material.map((fragment) => ({
-          ...fragment,
-          text: Buffer.from(fragment.text).subarray(0, clipBudget).toString("utf8").replace(/�$/u, ""),
-        }));
-        const body = encode(supplied);
-        if (Buffer.byteLength(body) + Buffer.byteLength(instruction) + 32 > maxInputTokens) throw new KnowledgeModelError("budget");
-        if (!current() || !supplied.every((entry) => entry.current()) || ready.commitSeq !== this.catalog.writer.snapshot().commitSeq) throw errors.versionConflict(String(ready.commitSeq));
-        const reply = await this.model.run({ ...requested, maxTotalTokens: cap, maxInputTokens, maxOutputTokens }, ctx.signal, async (model) => {
-          try {
-            return await model.complete(
-              [
-                { role: "system", content: instruction },
-                { role: "user", content: body },
-              ],
-              reflection,
-            );
-          } finally {
-            Object.assign(usage, model.usage());
+      const staged: string[] = [];
+      const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
+      const size = input.batchSize ?? configured.batch;
+      if (stage === "consolidate" || stage === "reflect")
+        for (let offset = 0; offset < available.length; offset += size) {
+          const material = available.slice(offset, offset + size);
+          const checkpoint = KNOWLEDGE_DIR + "/jobs/maintenance/staged/" + key + "/" + maintenanceFingerprint(material.map(({ ref, rootEvidenceIds }) => [ref, rootEvidenceIds])) + ".json";
+          const resumed = readKnowledgeRecord(ready, checkpoint, reflection);
+          const cap = resumed ? Math.min(lease.usage.dailyLimit, requested.maxTotalTokens) : lease.usage.maxTokens;
+          const outputLimit = (total: number) => Math.min(requested.maxOutputTokens, Math.max(1, Math.floor(total / 4)));
+          const inputLimit = (total: number) => Math.min(requested.maxInputTokens, total - outputLimit(total));
+          const maxOutputTokens = outputLimit(cap);
+          const maxInputTokens = inputLimit(cap);
+          const inputRows = batch.filter((row) => material.some(({ ref }) => row.sourceRefs.includes(ref)) && safeKnowledgeText(row.statement)).map((row) => ({ ref: memoryRef(row), statement: row.statement, status: row.status }));
+          const encode = (evidence: readonly MaintenanceEvidence[]) =>
+            JSON.stringify({
+              memories: inputRows,
+              evidence: evidence.map(({ ref, text, workflow }) => ({ ref, text, workflow })),
+            });
+          const overhead = Buffer.byteLength(encode(material.map((row) => ({ ...row, text: "" })))) + Buffer.byteLength(instruction) + 32;
+          const minimumInput = overhead + 64 * material.length;
+          const fullDayCap = Math.min(lease.usage.dailyLimit, requested.maxTotalTokens);
+          if ((cap < 100 || maxInputTokens < minimumInput) && fullDayCap >= 100 && inputLimit(fullDayCap) >= minimumInput) {
+            const result = await this.work.settle(lease, "blocked", usage, [], [], current, "daily-budget");
+            if (result?.maintenance.retryAt) ctx.wake(Date.parse(result.maintenance.retryAt) - this.now());
+            return "failed";
           }
-        });
-        const { accepted, rejected } = verifyCandidates(reply.candidates, supplied);
-        for (const reason of rejected) changes.push({ kind: "skipped", reason });
-        const drafts: Parameters<KnowledgeMemory["stageCandidates"]>[1][number][] = [];
-        for (const { candidate } of accepted) {
-          const proof = quoteProof(candidate.evidence, supplied);
-          const scope = proof?.[0]?.source.scope;
-          if (!proof || !scope || proof.some(({ source }) => !sameScope(source.scope, scope))) continue;
-          if (proof.every(({ workflow }) => workflow && !workflow.succeeded) && (candidate.type !== "experience" || /成功|succeeded|successful/i.test(candidate.statement))) {
-            changes.push({ kind: "skipped", reason: "failed-run-only" });
-            continue;
+          if (cap < 100 || maxInputTokens < minimumInput) throw new KnowledgeModelError("budget");
+          const clipBudget = Math.min(1800, Math.floor((maxInputTokens - overhead) / material.length));
+          const supplied = material.map((fragment) => ({
+            ...fragment,
+            text: Buffer.from(fragment.text).subarray(0, clipBudget).toString("utf8").replace(/�$/u, ""),
+          }));
+          const body = encode(supplied);
+          if (Buffer.byteLength(body) + Buffer.byteLength(instruction) + 32 > maxInputTokens) throw new KnowledgeModelError("budget");
+          if (!current() || !supplied.every((entry) => entry.current()) || ready.commitSeq !== this.catalog.writer.snapshot().commitSeq) throw errors.versionConflict(String(ready.commitSeq));
+          const reply =
+            resumed?.data ??
+            (await this.model.run({ ...requested, maxTotalTokens: cap, maxInputTokens, maxOutputTokens }, ctx.signal, async (model) => {
+              try {
+                return await model.complete(
+                  [
+                    { role: "system", content: instruction },
+                    { role: "user", content: body },
+                  ],
+                  reflection,
+                );
+              } finally {
+                Object.assign(usage, model.usage());
+              }
+            }));
+          const { accepted, rejected } = verifyCandidates(reply.candidates, supplied);
+          for (const reason of rejected) changes.push({ kind: "skipped", reason });
+          if (resumed) staged.push(checkpoint);
+          for (const { candidate } of accepted) {
+            const proof = quoteProof(candidate.evidence, supplied);
+            const scope = proof?.[0]?.source.scope;
+            if (!proof || !scope || proof.some(({ source }) => !sameScope(source.scope, scope))) continue;
+            if (proof.every(({ workflow }) => workflow && !workflow.succeeded) && (candidate.type !== "experience" || /成功|succeeded|successful/i.test(candidate.statement))) {
+              changes.push({ kind: "skipped", reason: "failed-run-only" });
+              continue;
+            }
+            const { statement, type, subject, attribute, condition, validFrom } = candidate;
+            const draft = { statement, type, scope, sourceRefs: candidate.evidence.map(({ ref }) => ref), ...(condition && { condition }), ...(validFrom && { validFrom }), fact: { subject, attribute } };
+            if (rows.some((row) => row.type === type && memoryFingerprint(row) === memoryFingerprint(draft))) continue;
+            const probe = { ...draft, validFrom: validFrom ?? null, validTo: null } as MemoryRecord;
+            const targets = rows.filter((row) => row.status === "active" && sameFact(row, probe) && overlaps(row, probe) && !edits.has(row.id));
+            drafts.push({ ...draft, ...(targets.length === 1 && { replaces: memoryRef(targets[0]!) }) });
+            if (targets.length > 0) changes.push({ kind: targets.length === 1 ? "replacement" : "disputed", reason: "reflection-counterevidence" });
           }
-          const { statement, type, subject, attribute, condition, validFrom } = candidate;
-          const draft = { statement, type, scope, sourceRefs: candidate.evidence.map(({ ref }) => ref), ...(condition && { condition }), ...(validFrom && { validFrom }), fact: { subject, attribute } };
-          if (rows.some((row) => row.type === type && memoryFingerprint(row) === memoryFingerprint(draft))) continue;
-          const probe = { ...draft, validFrom: validFrom ?? null, validTo: null } as MemoryRecord;
-          const targets = rows.filter((row) => row.status === "active" && sameFact(row, probe) && overlaps(row, probe) && !edits.has(row.id));
-          drafts.push({ ...draft, ...(targets.length === 1 && { replaces: memoryRef(targets[0]!) }) });
-          if (targets.length > 0) changes.push({ kind: targets.length === 1 ? "replacement" : "disputed", reason: "reflection-counterevidence" });
-        }
-        writes.push(...this.memory().stageCandidates(ready, drafts));
-        for (const challenge of reply.challenges) {
-          const row = batch.find((value) => memoryRef(value) === challenge.ref);
-          if (!row || !inputRows.some(({ ref }) => ref === challenge.ref) || edits.has(row.id)) continue;
-          const proof = challenge.evidence && quoteProof(challenge.evidence, supplied);
-          if (!proof?.length || proof.some(({ source }) => !sameScope(source.scope, row.scope))) continue;
-          if (row.status === "candidate" && !row.locked && !row.confirmed && allowsWrite(row) && challenge.reason === "contradicted") {
-            edits.set(row.id, { ...row, status: "retracted", core: false });
-            changes.push({ kind: "retracted", ref: challenge.ref, reason: challenge.reason });
-          } else changes.push({ kind: "disputed", ref: challenge.ref, reason: challenge.reason });
-        }
-        for (const draft of reply.skills) {
-          const proof = quoteProof(draft.evidence, supplied);
-          if (!proof || !roots.skill || [draft.title, draft.description, ...draft.steps].some((text) => !safeKnowledgeText(text))) continue;
-          const workflow = repeatedWorkflow(proof);
-          if (!workflow) {
-            changes.push({ kind: "skipped", reason: "workflow-needs-independent-successes" });
-            continue;
+          for (const challenge of reply.challenges) {
+            const row = batch.find((value) => memoryRef(value) === challenge.ref);
+            if (!row || !inputRows.some(({ ref }) => ref === challenge.ref) || edits.has(row.id)) continue;
+            const proof = challenge.evidence && quoteProof(challenge.evidence, supplied);
+            if (!proof?.length || proof.some(({ source }) => !sameScope(source.scope, row.scope))) continue;
+            if (row.status === "candidate" && !row.locked && !row.confirmed && allowsWrite(row) && challenge.reason === "contradicted") {
+              edits.set(row.id, { ...row, status: "retracted", core: false });
+              changes.push({ kind: "retracted", ref: challenge.ref, reason: challenge.reason });
+            } else changes.push({ kind: "disputed", ref: challenge.ref, reason: challenge.reason });
           }
-          const draftWrites = writeSkillDraft(ready, roots.skill, workflow.scope, workflow.taskId, {
-            ...draft,
-            refs: [...new Set(proof.map(({ ref }) => ref))],
-            roots: workflow.roots,
-          });
-          if (draftWrites.length && !writes.some(({ path }) => path === draftWrites[0]!.path)) {
-            writes.push(...draftWrites);
-            changes.push({ kind: "skill", reason: "verified-repeated-workflow" });
+          for (const draft of reply.skills) {
+            const proof = quoteProof(draft.evidence, supplied);
+            if (!proof || !roots.skill || [draft.title, draft.description, ...draft.steps].some((text) => !safeKnowledgeText(text))) continue;
+            const workflow = repeatedWorkflow(proof);
+            if (!workflow) {
+              changes.push({ kind: "skipped", reason: "workflow-needs-independent-successes" });
+              continue;
+            }
+            const draftWrites = writeSkillDraft(ready, roots.skill, workflow.scope, workflow.taskId, {
+              ...draft,
+              refs: [...new Set(proof.map(({ ref }) => ref))],
+              roots: workflow.roots,
+            });
+            if (draftWrites.length && !writes.some(({ path }) => path === draftWrites[0]!.path)) {
+              writes.push(...draftWrites);
+              changes.push({ kind: "skill", reason: "verified-repeated-workflow" });
+            }
+          }
+          if (!resumed && offset + size < available.length) {
+            const page = reflection.parse({
+              candidates: accepted.map(({ candidate }) => candidate),
+              challenges: reply.challenges.filter(({ evidence }) => evidence && quoteProof(evidence, supplied)),
+              skills: reply.skills.filter((draft) => [draft.title, draft.description, ...draft.steps].every(safeKnowledgeText) && quoteProof(draft.evidence, supplied)),
+            });
+            await this.work.advance(lease, knowledgeRecordStep(checkpoint, page, null), usage, requested.maxTotalTokens, () => current() && verified.every((item) => item.current()));
+            ready = lease.view;
+            staged.push(checkpoint);
+            usage.calls = 0;
+            usage.chargedTokens = 0;
           }
         }
-      }
+      if (drafts.length) writes.push(...this.memory().stageCandidates(ready, drafts));
       if (stage !== "reflect" && roots.wiki) {
         const core = coreWrites(ready, this.api.vault.files, roots.wiki, this.api.vault.vaultId, batch, rows, evidenceByRow, edits, this.now(), stage);
         writes.push(...core.writes);
@@ -325,7 +347,7 @@ export class KnowledgeMaintenance {
         () => {
           if (!verified.every((item) => item.current())) throw errors.versionConflict(String(ready.commitSeq));
         },
-        removes,
+        [...removes, ...staged],
       );
       if (!result) return "skipped";
       if (rows.length > batch.length) ctx.wake(1_000);

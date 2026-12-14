@@ -93,7 +93,44 @@ export class MaintenanceWork {
         if (!current()) throw errors.permissionDenied("整理发生已取消");
       },
     });
-    return { work, costPath, usage, view: this.writer.snapshot(), occurrence };
+    return { work, costPath, usage, spent: { calls: 0, chargedTokens: 0, maxTokens: 0 }, view: this.writer.snapshot(), occurrence };
+  }
+
+  /** Save only a verified sub-batch. No active document or consumption is advanced here. */
+  async advance(lease: NonNullable<Awaited<ReturnType<MaintenanceWork["claim"]>>>, step: Write, spent: Pick<MaintenanceUsage, "calls" | "chargedTokens">, requested: number, current: () => boolean) {
+    const { view, work, usage } = lease;
+    const stored = readKnowledgeRecord(view, workPath(work.key), workShape);
+    const now = this.now();
+    if (!stored || stored.data.token !== work.token || stored.data.state !== "leased" || now >= work.until || !current()) throw errors.versionConflict(work.key);
+    const day = date(now).slice(0, 10);
+    const dayTokens = this.dayUsage(view, day) + (lease.costPath.startsWith(usagePrefix + day + "/") ? spent.chargedTokens - usage.maxTokens : 0);
+    const maxTokens = Math.min(requested, Math.max(0, usage.dailyLimit - dayTokens));
+    const next = { ...work, until: now + 45_000 };
+    const costPath = usagePrefix + day + "/" + randomUUID() + ".json";
+    await this.writer.commit({
+      expectedCommitSeq: view.commitSeq,
+      expectedEpochs: epoch(view),
+      intentKey: "maintenance-progress:" + work.token + ":" + view.commitSeq,
+      fingerprint: maintenanceFingerprint([step.path, next, spent]),
+      writes: [
+        step,
+        knowledgeRecordStep(workPath(work.key), next, stored.version),
+        knowledgeRecordStep(lease.costPath, { tokens: spent.chargedTokens }, view.read(lease.costPath)!.version),
+        knowledgeRecordStep(costPath, { tokens: maxTokens }, null),
+      ],
+      fence: () => {
+        if (!current() || this.now() >= work.until) throw errors.versionConflict(work.key);
+      },
+    });
+    const updated = this.writer.snapshot();
+    if (updated.commitSeq !== view.commitSeq + 1) throw errors.versionConflict(work.key);
+    lease.view = updated;
+    lease.work = next;
+    lease.costPath = costPath;
+    lease.usage = { ...usage, dayTokens, maxTokens };
+    lease.spent.calls += spent.calls;
+    lease.spent.chargedTokens += spent.chargedTokens;
+    lease.spent.maxTokens += usage.maxTokens;
   }
 
   async settle(
@@ -121,7 +158,13 @@ export class MaintenanceWork {
       maintenance: {
         attempt,
         ...(retryAt && { retryAt: date(retryAt) }),
-        usage: { ...lease.usage, ...usage, dayTokens: lease.usage.dayTokens + usage.chargedTokens },
+        usage: {
+          ...lease.usage,
+          calls: lease.spent.calls + usage.calls,
+          maxTokens: lease.spent.maxTokens + lease.usage.maxTokens,
+          chargedTokens: lease.spent.chargedTokens + usage.chargedTokens,
+          dayTokens: lease.usage.dayTokens + usage.chargedTokens,
+        },
         changes,
         ...(reason && { reason }),
       },

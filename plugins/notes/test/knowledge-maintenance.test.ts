@@ -81,6 +81,35 @@ test("failures leave the input pending through retry and publish dead letter wit
   expect(await work.claim(snapshot(), "job", "repeat", 10_000, 500, () => true)).toBeUndefined();
 });
 
+test("only the final archive step advances consumption across budget exhaustion and restart", { timeout: durableWait(8_000) }, async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-archive-restart-"));
+  let clock = now;
+  const initial = knowledgeFixture(dir.path).catalog.writer;
+  const work = new MaintenanceWork(initial, () => clock);
+  const key = maintenanceFingerprint(["archive", "full-scope", "receipts"]);
+  const valid = () => true;
+  const lease = await work.claim(initial.snapshot(), key, "first", 500, 500, valid);
+  const checkpoint = knowledgeRecordStep(KNOWLEDGE_DIR + "/jobs/maintenance/staged/" + key + "/first.json", { candidates: [] }, null);
+  const consumed = knowledgeRecordStep(KNOWLEDGE_DIR + "/jobs/archive/example/clock.json", { completed: at }, null);
+  clock += 30_000;
+  await work.advance(lease!, checkpoint, { calls: 1, chargedTokens: 480 }, 500, valid);
+  expect(lease!.usage.maxTokens).toBe(20);
+  clock += 20_000;
+  const paused = await work.settle(lease!, "blocked", { calls: 0, chargedTokens: 0 }, [], [], valid, "daily-budget");
+  expect(paused?.maintenance).toMatchObject({ attempt: 0, usage: { calls: 1, chargedTokens: 480, dayTokens: 480 } });
+  const writer = knowledgeFixture(dir.path).catalog.writer;
+  const resume = new MaintenanceWork(writer, () => clock);
+  expect(writer.snapshot().read(consumed.path)).toBeNull();
+  expect(writer.snapshot().read(checkpoint.path)).not.toBeNull();
+  clock = Date.parse(paused!.maintenance.retryAt!);
+  const finish = await resume.claim(writer.snapshot(), key, "next", 500, 500, valid);
+  expect(finish!.usage.maxTokens).toBe(500);
+  await resume.settle(finish!, "committed", { calls: 1, chargedTokens: 50 }, [], [consumed], valid, undefined, undefined, [checkpoint.path]);
+  expect(writer.snapshot().read(checkpoint.path)).toBeNull();
+  expect(writer.snapshot().read(consumed.path)).not.toBeNull();
+  expect(await resume.claim(writer.snapshot(), key, "duplicate", 500, 500, valid)).toBeUndefined();
+});
+
 test("daily budget waits survive three rollovers without consuming a failed attempt", { timeout: durableWait(12_000) }, async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-maintenance-budget-"));
   const { catalog } = knowledgeFixture(dir.path);

@@ -72,7 +72,7 @@ test(
       if (!answer.ok) throw new Error(capability + " " + JSON.stringify(answer.error));
       return answer.data;
     };
-    const schedulerPoll = { timeout: 12_000 };
+    const schedulerPoll = { timeout: durableWait(12_000) };
     const scope = { projectId: "Atlas" };
     const start = async (input: object) => {
       const result = await call("knowledge.jobs.run", input);
@@ -102,7 +102,7 @@ test(
         endpoint: "http://127.0.0.1:" + address.port,
         model: "fixture",
         maintenanceDailyTokens: 4000,
-        maintenanceBatchSize: 6,
+        maintenanceBatchSize: 1,
       });
       const initial = await prepare("original.md", "Atlas uses Qt6");
       const active = await call("memory.review", { ref: initial.ref, expectedRevision: initial.revision, action: "accept" });
@@ -121,7 +121,7 @@ test(
           state: "committed",
           maintenance: {
             attempt: 1,
-            usage: { calls: 1, chargedTokens: 50, dailyLimit: 4000 },
+            usage: { calls: 2, chargedTokens: 100, dailyLimit: 4000 },
             changes: [expect.objectContaining({ kind: "replacement" })],
           },
         });
@@ -138,7 +138,7 @@ test(
 
       hold = true;
       const reflection = await start({ stage: "reflect", scope });
-      await expect.poll(() => calls, schedulerPoll).toEqual(["extract", "extract", "reflect", "reflect"]);
+      await expect.poll(() => calls, schedulerPoll).toEqual(["extract", "extract", "reflect", "reflect", "reflect"]);
       await call("knowledge.jobs.cancel", { jobId: reflection });
       await expect.poll(() => cancelled).toBe(true);
       await expect.poll(() => call("knowledge.jobs.read", { jobId: reflection }), schedulerPoll).toMatchObject({ stage: "reflect", state: "cancelled" });
