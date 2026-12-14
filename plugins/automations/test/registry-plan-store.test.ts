@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,7 +22,7 @@ import {
 } from "@huhu/contracts";
 import { CapabilityRegistry, createHuhuContext, Dispatcher, EventBus, GatewayAudit, IdempotencyStore, PluginManager, type VaultServices } from "@huhu/kernel";
 import { AUTOMATION_DATABASE_PATH, Vault } from "@huhu/vault";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import extensionManifest from "../../../tests/fixtures/automation-action/extension/huhu-plugin.json";
 import { AUTOMATIONS_HOST_SERVICE, type AutomationPlanHost } from "../src/engine/action-registry.js";
 import { applyPlanManagement, planManagementDescriptors } from "../src/engine/plan-management.js";
@@ -30,6 +30,19 @@ import { insertOccurrence, updateOccurrence } from "../src/engine/plan-journal.j
 import { getPlan, insertPlan, saveIntent } from "../src/engine/plan-records.js";
 import type { PlanService, PlanServiceOptions } from "../src/engine/plan-service.js";
 import type { VerifyPlanObject } from "../src/engine/policy.js";
+
+// Windows treats directories as writable for W_OK even after chmod. Only deny the Vault metadata probe.
+const permissions = vi.hoisted(() => ({ readOnlyDirectory: "" }));
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    accessSync(file: import("node:fs").PathLike, mode?: number) {
+      if (permissions.readOnlyDirectory && file === permissions.readOnlyDirectory && mode === fs.constants.W_OK) throw Object.assign(new Error("read-only"), { code: "EACCES" });
+      return fs.accessSync(file, mode);
+    },
+  };
+});
 
 const instant = "2026-12-06T01:00:00.000Z";
 const first = { kind: "fixture-object", id: "first" };
@@ -213,59 +226,73 @@ function addOccurrence(plans: PlanService, ref: PlanRef, phase: Occurrence["phas
   });
 }
 
-test("scoped ensures share one revision per object and upgrades preserve overrides, pause, history and object isolation", async () => {
+async function setupScopedPlans() {
   const env = await setup(temporaryVault());
   const id = baseline.definitionId;
   const [one, repeat, two] = await Promise.all([env.host.ensureBuiltin(id, first), env.host.ensureBuiltin(id, first), env.host.ensureBuiltin(id, second)]);
-  expect(repeat).toEqual(one);
-  expect(two.planId).not.toBe(one.planId);
-  await expect(env.other.ensureBuiltin(id, first)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-  expect(() => env.other.retireBuiltin(id, first)).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
   const override = completed(await env.mutate("update", { ...request(one), patch: { "trigger.every": 40, "params.safeText": "overridden" } }));
   const paused = completed(await env.mutate("pause", request(override)));
-  const historical = addOccurrence(env.plans, paused, "acknowledged", "completed");
   const user = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  return { env, id, one, repeat, two, paused, user };
+}
 
-  env.source("dependency-disabled");
-  const previousHost = env.host;
-  await env.manager.disable("fixture");
-  const offline = await env.read(one.planId);
-  expect(offline).toMatchObject({ revision: paused.revision, availability: { state: "blocked", reason: "plugin-disabled", sourceReason: "dependency-disabled" }, intent: "paused" });
-  expect(JSON.stringify(offline)).not.toContain("private-body");
-  expect((await env.list({ state: "blocked" })).plans).toHaveLength(3);
-  expect(() => previousHost.retireBuiltin(id, first)).toThrow();
-  env.source(undefined);
+describe("scoped builtin plans", () => {
+  let fixture: Awaited<ReturnType<typeof setupScopedPlans>>;
+  beforeEach(async () => {
+    fixture = await setupScopedPlans();
+  });
 
-  const limited: ActionDefinition = { ...action, version: "2", fields: action.fields.map((field) => ({ ...field, ...(field.path === "trigger.every" && { max: 30 }) })) };
-  const next: BuiltinPlanDefinition = {
-    ...baseline,
-    version: "2",
-    defaults: { trigger: { kind: "interval", every: 25, unit: "minutes" }, params: { safeText: "new default" } },
-    fixed: { "params.safeText": { value: "new fixed", reason: "Fixed in version 2" } },
-    overridable: ["trigger.every"],
-  };
-  await env.upgrade(next, limited);
-  const upgraded = await env.host.ensureBuiltin(id, first);
-  expect(upgraded.planId).toBe(one.planId);
-  expect(upgraded.revision).not.toBe(paused.revision);
-  const invalid = await env.read(one.planId);
-  expect(invalid).toMatchObject({ state: "blocked", availability: { reason: "needs-adjustment" }, intent: "paused", nextAt: null });
-  expect(invalid.policy.fieldValues["trigger.every"]).toMatchObject({ safeValue: 40, source: "override" });
-  expect(invalid.policy.fixedFields).toContainEqual({ path: "params.safeText", reason: "Fixed in version 2", safeValue: "overridden" });
-  const restored = completed(await env.mutate("restoreDefaults", request(upgraded)));
-  const restoredView = await env.read(one.planId);
-  expect(restoredView).toMatchObject({ state: "paused", intent: "paused", revision: restored.revision });
-  expect(restoredView.policy.fieldValues["trigger.every"]).toMatchObject({ safeValue: 25, source: "default" });
-  expect(restoredView.policy.fixedFields).toContainEqual({ path: "params.safeText", reason: "Fixed in version 2", safeValue: "new fixed" });
+  test("scoped ensures share one revision per object and a disabled source blocks all its plans", async () => {
+    const { env, id, one, repeat, two, paused } = fixture;
+    expect(repeat).toEqual(one);
+    expect(two.planId).not.toBe(one.planId);
+    await expect(env.other.ensureBuiltin(id, first)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    expect(() => env.other.retireBuiltin(id, first)).toThrow(expect.objectContaining({ code: "PERMISSION_DENIED" }));
 
-  const updatedTwo = await env.host.ensureBuiltin(id, second);
-  const retired = env.host.retireBuiltin(id, first);
-  expect(env.host.retireBuiltin(id, first)).toEqual(retired);
-  expect(await env.read(one.planId)).toMatchObject({ state: "retired", nextAt: null });
-  expect(await env.call("readOccurrence", { occurrenceId: historical.occurrence.occurrenceId })).toEqual(historical);
-  expect(await env.read(user.planId)).toMatchObject({ state: "blocked", availability: { reason: "target-unavailable" } });
-  expect((await env.list({ state: "scheduled" })).plans.map(({ planId }) => planId)).toEqual([updatedTwo.planId]);
-  expect((await env.list({ state: "retired" })).plans.map(({ planId }) => planId)).toEqual([one.planId]);
+    env.source("dependency-disabled");
+    const previousHost = env.host;
+    await env.manager.disable("fixture");
+    const offline = await env.read(one.planId);
+    expect(offline).toMatchObject({ revision: paused.revision, availability: { state: "blocked", reason: "plugin-disabled", sourceReason: "dependency-disabled" }, intent: "paused" });
+    expect(JSON.stringify(offline)).not.toContain("private-body");
+    expect((await env.list({ state: "blocked" })).plans).toHaveLength(3);
+    expect(() => previousHost.retireBuiltin(id, first)).toThrow();
+  });
+
+  test("upgrades preserve overrides, pause, history and object isolation through retirement", async () => {
+    const { env, id, one, paused, user } = fixture;
+    const historical = addOccurrence(env.plans, paused, "acknowledged", "completed");
+    const limited: ActionDefinition = { ...action, version: "2", fields: action.fields.map((field) => ({ ...field, ...(field.path === "trigger.every" && { max: 30 }) })) };
+    const next: BuiltinPlanDefinition = {
+      ...baseline,
+      version: "2",
+      defaults: { trigger: { kind: "interval", every: 25, unit: "minutes" }, params: { safeText: "new default" } },
+      fixed: { "params.safeText": { value: "new fixed", reason: "Fixed in version 2" } },
+      overridable: ["trigger.every"],
+    };
+    await env.upgrade(next, limited);
+    const upgraded = await env.host.ensureBuiltin(id, first);
+    expect(upgraded.planId).toBe(one.planId);
+    expect(upgraded.revision).not.toBe(paused.revision);
+    const invalid = await env.read(one.planId);
+    expect(invalid).toMatchObject({ state: "blocked", availability: { reason: "needs-adjustment" }, intent: "paused", nextAt: null });
+    expect(invalid.policy.fieldValues["trigger.every"]).toMatchObject({ safeValue: 40, source: "override" });
+    expect(invalid.policy.fixedFields).toContainEqual({ path: "params.safeText", reason: "Fixed in version 2", safeValue: "overridden" });
+    const restored = completed(await env.mutate("restoreDefaults", request(upgraded)));
+    const restoredView = await env.read(one.planId);
+    expect(restoredView).toMatchObject({ state: "paused", intent: "paused", revision: restored.revision });
+    expect(restoredView.policy.fieldValues["trigger.every"]).toMatchObject({ safeValue: 25, source: "default" });
+    expect(restoredView.policy.fixedFields).toContainEqual({ path: "params.safeText", reason: "Fixed in version 2", safeValue: "new fixed" });
+
+    const updatedTwo = await env.host.ensureBuiltin(id, second);
+    const retired = env.host.retireBuiltin(id, first);
+    expect(env.host.retireBuiltin(id, first)).toEqual(retired);
+    expect(await env.read(one.planId)).toMatchObject({ state: "retired", nextAt: null });
+    expect(await env.call("readOccurrence", { occurrenceId: historical.occurrence.occurrenceId })).toEqual(historical);
+    expect(await env.read(user.planId)).toMatchObject({ state: "blocked", availability: { reason: "target-unavailable" } });
+    expect((await env.list({ state: "scheduled" })).plans.map(({ planId }) => planId)).toEqual([updatedTwo.planId]);
+    expect((await env.list({ state: "retired" })).plans.map(({ planId }) => planId)).toEqual([one.planId]);
+  });
 });
 
 test("Dispatcher validates atomic CAS, exact intent replay, target ownership and indexed cursor filters", async () => {
@@ -391,7 +418,10 @@ test("a chmod read-only Vault reads the original DELETE database and leaves main
     chmodSync(file, 0o644);
   });
 
-  const viewer = await setup(root, true);
+  if (process.platform === "win32") permissions.readOnlyDirectory = metadata;
+  const viewer = await setup(root, true).finally(() => {
+    permissions.readOnlyDirectory = "";
+  });
   expect(viewer.vault.files.readOnly).toBe(true);
   expect(viewer.vault.stateDir).not.toBe(metadata);
   const scratch = readdirSync(viewer.vault.stateDir);
@@ -402,10 +432,10 @@ test("a chmod read-only Vault reads the original DELETE database and leaves main
   expect(viewer.callbacks.execute).not.toHaveBeenCalled();
   expect(readdirSync(viewer.vault.stateDir)).toEqual(scratch);
   expect(readdirSync(directory)).toEqual(["automations.sqlite"]);
-  expect(readFileSync(file)).toEqual(bytes);
+  expect(readFileSync(file).equals(bytes)).toBe(true);
 });
 
-test("readonly diagnostics preserve a real hot journal, WAL format, unreadable and corrupt files; only missing is empty", async () => {
+test("readonly diagnostics return an empty list for a missing database and preserve a real hot journal until writable recovery", async () => {
   const empty = await setup(temporaryVault(), true);
   expect(await empty.list()).toEqual({ plans: [], nextCursor: null });
   expect(existsSync(path.join(empty.vault.root, AUTOMATION_DATABASE_PATH))).toBe(false);
@@ -413,6 +443,9 @@ test("readonly diagnostics preserve a real hot journal, WAL format, unreadable a
   const root = temporaryVault();
   const writer = await setup(root);
   const plan = completed(await writer.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  const searchText = (db: DatabaseSync) => db.prepare("SELECT search_text FROM plans WHERE plan_id = ?").get(plan.planId)?.["search_text"];
+  const original = writer.plans.database.read(searchText);
+  expect(original).toBeTypeOf("string");
   await writer.close();
   const file = path.join(root, AUTOMATION_DATABASE_PATH);
   const directory = path.dirname(file);
@@ -424,25 +457,48 @@ test("readonly diagnostics preserve a real hot journal, WAL format, unreadable a
     const { DatabaseSync } = require('node:sqlite');
     const database = new DatabaseSync(process.argv[1]);
     database.exec("PRAGMA cache_size=1; BEGIN IMMEDIATE; UPDATE plans SET search_text = hex(randomblob(132000))");
+    const { writeSync } = require('node:fs');
+    process.on("exit", () => writeSync(1, "exited"));
+    if (database.isTransaction) writeSync(1, "in transaction");
     process.kill(process.pid, "SIGKILL");
   `,
       file,
     ],
     { encoding: "utf8" },
   );
-  expect(crashedWriter.signal, crashedWriter.stderr).toBe("SIGKILL");
+  expect(crashedWriter.error).toBeUndefined();
+  expect(crashedWriter.stdout, crashedWriter.stderr).toBe("in transaction");
+  // A self-kill uses TerminateProcess(..., 1) on Windows. The parent receives no POSIX signal.
+  if (process.platform === "win32") {
+    expect(crashedWriter.signal, crashedWriter.stderr).toBeNull();
+    expect(crashedWriter.status, crashedWriter.stderr).toBe(1);
+  } else {
+    expect(crashedWriter.signal, crashedWriter.stderr).toBe("SIGKILL");
+  }
   expect(readdirSync(directory).sort()).toEqual(["automations.sqlite", "automations.sqlite-journal"]);
   const mainBefore = readFileSync(file);
   const journalBefore = readFileSync(file + "-journal");
   const hot = await setup(root, true);
   expect(await hot.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "hot-journal" } } });
   await hot.close();
-  expect(readFileSync(file)).toEqual(mainBefore);
-  expect(readFileSync(file + "-journal")).toEqual(journalBefore);
+  expect(readdirSync(directory).sort()).toEqual(["automations.sqlite", "automations.sqlite-journal"]);
+  expect(readFileSync(file).equals(mainBefore)).toBe(true);
+  expect(readFileSync(file + "-journal").equals(journalBefore)).toBe(true);
 
   const recovery = await setup(root);
   expect(await recovery.read(plan.planId)).toMatchObject({ revision: plan.revision });
+  expect(recovery.plans.database.read(searchText)).toBe(original);
   await recovery.close();
+  expect(readdirSync(directory)).toEqual(["automations.sqlite"]);
+});
+
+test("readonly diagnostics preserve WAL format, unreadable and corrupt files", async () => {
+  const root = temporaryVault();
+  const writer = await setup(root);
+  completed(await writer.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  await writer.close();
+  const file = path.join(root, AUTOMATION_DATABASE_PATH);
+  const directory = path.dirname(file);
   const wal = new DatabaseSync(file);
   expect(wal.prepare("PRAGMA journal_mode=WAL").get()).toMatchObject({ journal_mode: "wal" });
   wal.close();
@@ -452,18 +508,22 @@ test("readonly diagnostics preserve a real hot journal, WAL format, unreadable a
   expect(await unsupported.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "wal-format" } } });
   await unsupported.close();
   expect(readdirSync(directory)).toEqual(walListing);
-  expect(readFileSync(file)).toEqual(walBefore);
+  expect(readFileSync(file).equals(walBefore)).toBe(true);
 
   const damaged = Buffer.from("damaged database image");
   writeFileSync(file, damaged);
   const corrupt = await setup(root, true);
   expect(await corrupt.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "corrupt" } } });
   expect(readFileSync(file)).toEqual(damaged);
-  chmodSync(file, 0);
+  // Windows chmod cannot revoke reads. Deny only file data reads on this temporary database.
+  if (process.platform === "win32") execFileSync("icacls.exe", [file, "/deny", "*S-1-1-0:(RD)"]);
+  else chmodSync(file, 0);
   try {
+    expect(() => readFileSync(file)).toThrow(expect.objectContaining({ code: expect.stringMatching(/^(EACCES|EPERM)$/) }));
     expect(await corrupt.invoke("list", { limit: 10 })).toMatchObject({ ok: false, error: { details: { reason: "unreadable" } } });
   } finally {
-    chmodSync(file, 0o600);
+    if (process.platform === "win32") execFileSync("icacls.exe", [file, "/remove:d", "*S-1-1-0"]);
+    else chmodSync(file, 0o600);
   }
   expect(readdirSync(directory)).toEqual(["automations.sqlite"]);
   expect(readFileSync(file)).toEqual(damaged);
