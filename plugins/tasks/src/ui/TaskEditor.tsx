@@ -27,7 +27,6 @@ import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
 import { TaskMarkdownInput } from "./compact.js";
-import { useReferenceIndex } from "./references.js";
 
 interface Space {
   id: string;
@@ -172,7 +171,6 @@ export function TaskEditor({
   const agentFields = draft.type === "agent";
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
   const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: agentFields && Boolean(host()) });
-  const refs = useReferenceIndex();
   const [tagInput, setTagInput] = useState("");
   const composingTag = useRef(false);
   const composingTitle = useRef(false);
@@ -600,7 +598,7 @@ export function TaskEditor({
   const bodyField = (
     <Field label={t.editor.body}>
       <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
-        <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={connectBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} refs={refs} placeholder={t.editor.bodyLabel} />
+        <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={connectBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} placeholder={t.editor.bodyLabel} />
       </div>
       <p className="tasks-hint">{t.editor.bodyHint}</p>
     </Field>

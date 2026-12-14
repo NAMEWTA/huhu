@@ -51,3 +51,7 @@ eded7bca8，构建 b846a126e。tasks/01-baseline-and-invariants/win-mixed-calibr
 [原票](../tasks/01-baseline-and-invariants.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dh/report01.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。5bb0210121738ab26f0127ed4f891e09332d9981 只在校准采样及裁定失败后记录脱敏诊断。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 混合校准第二轮
+
+merge-wiki6 的 diagnostics 4/4、mixed-list 2。win-mixed-calibrate-r2 在正式动作之前失败，6 次预探测之后，单次计划创建的 nextAt 与预期一致，但完成时刻已越过起点。此次没有完整负载或收益读数。后续按协议提前启动登记，保持动作相对计时、正确性、到期时刻相对偏移与判断期限。

@@ -52,3 +52,13 @@ A 为 d4f07317f1e868389a3da79e78b957e9f0fb00a8，B 为 7d00ddfc0251d26ddffbc050d
 机制核对用 stages-Uw4CG7 与 stages-yDnqJg，后者独立校验 252 次通过。取 visible-50-common-1，允许和拒绝数都为 5010、5000，realpath 从 20020 降至 10020，lstat 从 10010 降至 5010。全可见仍为 20020、10010。more-rules-common-1 的规则数组筛选比较从 1041040 降至 624，计数不包含 Map 查找。仅同一守卫内按父目录复用规则描述符，精确规则按原序合并，仍逐项核验实际路径、硬链接、授权和动态回调。Windows 未建符号链接，保留硬链接用例。
 
 暂保留低可见比例的减工作量改动。全可见一轮回退，另一轮改善。无守卫对照及同版 A 也有较大波动，不能将均值比视为稳定加速或容量 G。只有两对独立运行，不估计 P95、置信下界或跨客户端收益。此处测分派器及本地索引，真实 CLI、MCP 及混合负载另验。
+
+## 普通文档分类复用 · 交回待验
+
+[原票](../tasks/02-scoped-search.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dh/report02.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。31a00490ed3fe1ccad2643e1d2fbda8542fd6136 只记录静态分类为普通的内容摘要，上限 4096，动态转链、路径和墓碑仍逐次核对。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 文档分类
+
+merge-wiki7 树 7c1d8ce8f102ffe9b7a677d9c19e5904da08c5ca，document-policy 6/6、knowledge-access 5/5、notes 类型检查通过。覆盖等长替换、动态转链、登记和隔离、外发、墓碑及摘要淘汰。主线另测 path-compare/bench.cjs，200 个实际文件循环十次逐个校验根与路径，Node realpathSync 和 native 以 ABBA 测得 261、213、215、260 ms。尚不能推定整库耗时改善，未替换路径实现。

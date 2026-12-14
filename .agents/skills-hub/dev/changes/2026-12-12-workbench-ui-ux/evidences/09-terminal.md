@@ -63,3 +63,7 @@
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report02.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。5fb5fc24d 的 win-p7-sessions-r5 为 0/2。缩列 139→92→57 后屏幕由 72 字变成 57 字，控制连接仍为 1195 字节、同一终端同一代次。第二条在机器管理退出后未归焦。cc611e606 改用 xterm 的光标行重排选项，限 Windows 本机 Shell，另区分机器管理准备与业务写入。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows 缩列和准备中取消
+
+merge-ui6 的 terminal 7/7，workbench 64/64。homecli、ui 两包 tsc --noEmit 通过。树 76979c2486115e3d50d489b76eb813d917983330。含真实 xterm 光标行的反复重排、后续输出，以及机器管理准备期间退出、迟到响应和写入保护。待真实终端复验。

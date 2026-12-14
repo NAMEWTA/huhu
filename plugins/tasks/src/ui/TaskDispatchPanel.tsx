@@ -15,7 +15,6 @@ import { formatInstant, readableReason } from "./format.js";
 import { t } from "./i18n.js";
 import { TaskMcpAuthorization } from "./TaskMcpAuthorization.js";
 import { NewTaskRoundDialog } from "./NewTaskRoundDialog.js";
-import { useReferenceIndex } from "./references.js";
 import { TASK_DISPATCH_LABEL } from "./TaskRows.js";
 
 type Reply = z.infer<typeof TaskReplyView>;
@@ -461,7 +460,6 @@ export function TaskRunDetails({
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const refs = useReferenceIndex();
   const questions = useCapability<Question[]>("tasks.questions.list", { taskId: task.id });
   const refresh = () => qc.invalidateQueries({ predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && String(capability).startsWith("tasks.") });
   const session = row.session;
@@ -505,7 +503,7 @@ export function TaskRunDetails({
       {session && task.status === "open" && run?.state === "running" && !task.readOnly ? <RunSupplement task={task} row={row} refresh={refresh} /> : null}
       <div data-testid={run?.finishedAt ? "managed-run-result" : undefined}>
         <div role="status">{deliveryNotice ? <p>{deliveryNotice}</p> : null}</div>
-        {run?.finishedAt ? messages.map((message) => <TaskRunMarkdownView key={message.id} id={`run-result-${message.id}`} value={message.body} refs={refs} />) : null}
+        {run?.finishedAt ? messages.map((message) => <TaskRunMarkdownView key={message.id} id={`run-result-${message.id}`} value={message.body} />) : null}
         {result?.kind === "result" && result.receiptId ? <TaskRunDeliveries key={result.receiptId} task={task} receiptId={result.receiptId} onNavigate={onNavigate} /> : null}
       </div>
     </>

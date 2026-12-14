@@ -8,7 +8,6 @@ import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Tra
 import { useDeferredValue, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
-import { useReferenceIndex } from "./references.js";
 import { TaskCompletion } from "./TaskRows.js";
 import { formatInstant, readableReason, relativeDay } from "./format.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
@@ -182,7 +181,6 @@ export function TaskDetail({
   const canListReminders = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.list");
   const plans = useCapability<{ plans: unknown[]; nextCursor: string | null }>("automations.plans.list", { limit: 20, reminderTaskId: task.id }, { enabled: canListReminders !== false }).data;
   const reminderCount = plans?.plans.length;
-  const refs = useReferenceIndex();
   const reminders = useRef<HTMLDivElement>(null);
   const openWiki = (target: string) => {
     onOpenNotes(target);
@@ -285,7 +283,7 @@ export function TaskDetail({
                 </Button>
               </div>
               <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
-                <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} refs={refs} onOpen={openWiki} />
+                <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} onOpen={openWiki} />
               </div>
             </section>
           )}
@@ -339,8 +337,8 @@ export function TaskDetail({
           ) : null}
           {secondaryReady && (
             <>
-              <Timeline task={task} zone={zone} refs={refs} onOpen={openWiki} />
-              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} refs={refs} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed", true)} />
+              <Timeline task={task} zone={zone} onOpen={openWiki} />
+              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed", true)} />
             </>
           )}
           <section className="hu-tw-detail-section" data-testid="detail-activity">
@@ -401,7 +399,7 @@ export function TaskDetail({
 }
 
 /** 评论时间线：评论、系统事件、请求卡片、结果卡片都来自任务文件里的 `<comments>`（外部编辑器改了也会刷新）。 */
-function Timeline({ task, zone, refs, onOpen }: { task: TaskDto; zone: string | undefined; refs: ReturnType<typeof useReferenceIndex>; onOpen(target: string): void }) {
+function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefined; onOpen(target: string): void }) {
   if (task.comments.length === 0) return null;
   return (
     <section className="hu-tw-detail-section tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>
@@ -416,7 +414,7 @@ function Timeline({ task, zone, refs, onOpen }: { task: TaskDto; zone: string | 
           </header>
           {c.ask ? <p className="tasks-ask">{t.detail.needsYou}</p> : null}
           <div>
-            <TaskMarkdownView id={`comment-${c.id}`} value={c.body} refs={refs} onOpen={onOpen} />
+            <TaskMarkdownView id={`comment-${c.id}`} value={c.body} onOpen={onOpen} />
           </div>
         </article>
       ))}
@@ -428,14 +426,12 @@ function Timeline({ task, zone, refs, onOpen }: { task: TaskDto; zone: string | 
 function CommentComposer({
   writable,
   task,
-  refs,
   onChanged,
   onMessage,
   onComplete,
 }: {
   writable: boolean;
   task: TaskDto;
-  refs: ReturnType<typeof useReferenceIndex>;
   onChanged(): void;
   onMessage(m: string): void;
   onComplete(task: TaskDto): void;
@@ -489,7 +485,7 @@ function CommentComposer({
     >
       <h3>{t.detail.addComment}</h3>
       <div className="tasks-composer-editor" data-testid="comment-input">
-        <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={setPort} refs={refs} placeholder={t.detail.addComment} />
+        <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={setPort} placeholder={t.detail.addComment} />
       </div>
       <div className="row">
         <Button variant="primary" loading={busy} disabled={!port || !text.trim() || busy} data-testid="comment-submit" onClick={() => void submit(false)}>

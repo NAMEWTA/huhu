@@ -66,6 +66,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({
 }));
 vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => fixture.zone }));
 vi.mock("@huhu/workbench", async () => ({
+  useReferenceIndex: referenceIndex,
   ...(await import("../../../packages/workbench/src/state/browser-drafts.js")),
   ...(await import("../../../packages/workbench/src/state/flushers.js")),
   browserSessionLifetime: (await import("../../../packages/workbench/src/engine-client/client.js")).browserSessionLifetime,
@@ -137,7 +138,7 @@ vi.mock("../src/ui/TaskGraphView.js", () => ({
     </div>
   ),
 }));
-vi.mock("../src/ui/references.js", () => ({ useReferenceIndex: () => ({ pages: [{ path: "首页文案.md" }], search: () => [] }) }));
+const referenceIndex = vi.hoisted(() => vi.fn(() => ({ pages: [{ path: "首页文案.md" }], search: () => [] })));
 vi.mock("@huhu/editor/rich", () => ({
   CompactMarkdownView({ className, onOpenPath, pages, value }: { className?: string; onOpenPath?(path: string): void; pages?: readonly { path: string }[]; value: string }) {
     const target = pages?.find(({ path }) => value.includes(`[[${path}]]`))?.path;
@@ -627,6 +628,16 @@ test("详情日期属性打开同一日历，并在取消后回到属性按钮",
     expect(document.activeElement).toBe(trigger);
   }
   expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("只读纯文本详情没有富文本消费者时不请求整个资料库的引用索引", async () => {
+  fixture.readOnly = true;
+  fixture.tasks = [makeTask("draft", { body: "普通正文" })];
+  referenceIndex.mockClear();
+  render();
+  await act(async () => get("task-open").click());
+  expect(get("detail-body").textContent).toContain("普通正文");
+  expect(referenceIndex).not.toHaveBeenCalled();
 });
 
 test("只读详情描述的 wiki 链接使用内嵌富文本阅读布局并委托宿主打开", async () => {

@@ -1,28 +1,45 @@
 import { CompactMarkdownReader } from "@huhu/editor/reading";
-import type { ReferenceCandidate, RichEditorPort } from "@huhu/editor/rich";
-import { Suspense, lazy } from "react";
-import type { ReferenceIndex } from "./references.js";
+import type { RichEditorPort } from "@huhu/editor/rich";
+import { useReferenceIndex } from "@huhu/workbench";
+import { Suspense, lazy, type ComponentProps } from "react";
 
-// 紧凑 OK 编辑器（S2c）按需加载：任务模块的首屏不带编辑器闭包
-const View = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownView })));
-const Input = lazy(() => import("@huhu/editor/rich").then((m) => ({ default: m.CompactMarkdownInput })));
+// Only mounted rich editors need a vault snapshot. Let their chunks load
+// before subscribing, so the local Web host can serve the editor first.
+const View = lazy(async () => {
+  const { CompactMarkdownView } = await import("@huhu/editor/rich");
+  return {
+    default: function ReferencedView(props: Omit<ComponentProps<typeof CompactMarkdownView>, "pages">) {
+      const { pages } = useReferenceIndex();
+      return <CompactMarkdownView {...props} pages={pages} />;
+    },
+  };
+});
+
+const Input = lazy(async () => {
+  const { CompactMarkdownInput } = await import("@huhu/editor/rich");
+  return {
+    default: function ReferencedInput(props: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
+      const { pages, search } = useReferenceIndex();
+      return <CompactMarkdownInput {...props} pages={pages} referenceSearch={search} />;
+    },
+  };
+});
 
 interface TaskMarkdownViewProps {
   id: string;
   value: string;
-  refs: ReferenceIndex;
   onOpen?(path: string): void;
 }
 
-export function TaskMarkdownView({ id, value, refs, onOpen }: TaskMarkdownViewProps) {
+export function TaskMarkdownView({ id, value, onOpen }: TaskMarkdownViewProps) {
   return (
     <Suspense fallback={null}>
-      <View id={id} value={value} pages={refs.pages} {...(onOpen ? { onOpenPath: onOpen } : {})} />
+      <View id={id} value={value} {...(onOpen ? { onOpenPath: onOpen } : {})} />
     </Suspense>
   );
 }
 
-export function TaskDescriptionView({ id, value, refs, onOpen }: TaskMarkdownViewProps) {
+export function TaskDescriptionView({ id, value, onOpen }: TaskMarkdownViewProps) {
   return (
     <CompactMarkdownReader
       id={id}
@@ -36,21 +53,21 @@ export function TaskDescriptionView({ id, value, refs, onOpen }: TaskMarkdownVie
             </p>
           }
         >
-          <View key={view.id} {...view} pages={refs.pages} {...(onOpen ? { onOpenPath: onOpen } : {})} />
+          <View key={view.id} {...view} {...(onOpen ? { onOpenPath: onOpen } : {})} />
         </Suspense>
       )}
     />
   );
 }
 
-export function TaskRunMarkdownView({ id, value, refs }: { id: string; value: string; refs: ReferenceIndex }) {
+export function TaskRunMarkdownView({ id, value }: { id: string; value: string }) {
   return (
     <CompactMarkdownReader
       id={id}
       value={value}
       renderFallback={(view) => (
         <Suspense fallback={<p role="status">正在读取运行结果…</p>}>
-          <View {...view} pages={refs.pages} />
+          <View {...view} />
         </Suspense>
       )}
     />
@@ -62,7 +79,6 @@ export function TaskMarkdownInput({
   value,
   onChange,
   onPort,
-  refs,
   placeholder,
   onOpen,
 }: {
@@ -70,7 +86,6 @@ export function TaskMarkdownInput({
   value: string;
   onChange(text: string): void;
   onPort?(port: RichEditorPort | null): void;
-  refs: ReferenceIndex;
   placeholder?: string;
   onOpen?(path: string): void;
 }) {
@@ -81,10 +96,8 @@ export function TaskMarkdownInput({
         value={value}
         onChange={onChange}
         {...(onPort ? { onPort } : {})}
-        pages={refs.pages}
         {...(onOpen && { onOpenPath: onOpen })}
         ariaLabel={placeholder ?? "正文"}
-        referenceSearch={refs.search as (q: string) => readonly ReferenceCandidate[]}
         {...(placeholder ? { placeholder } : {})}
       />
     </Suspense>

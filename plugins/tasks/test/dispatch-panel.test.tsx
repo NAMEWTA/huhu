@@ -39,7 +39,6 @@ vi.mock("@huhu/workbench", () => ({
   createRequestId: () => "intent-fixture",
 }));
 vi.mock("../src/ui/compact.js", () => ({ TaskRunMarkdownView: () => null }));
-vi.mock("../src/ui/references.js", () => ({ useReferenceIndex: () => null }));
 
 const at = "2026-11-26T17:00:00Z";
 const task: TaskDto = {
