@@ -106,8 +106,9 @@ function setup(client: HerdrClient, over: Partial<ConstructorParameters<typeof S
   const root = tmp();
   const work = tmp();
   const bin = tmp();
-  writeFileSync(path.join(bin, "claude"), "#!/bin/sh\necho 2.0.0\n");
-  chmodSync(path.join(bin, "claude"), 0o755);
+  const win = process.platform === "win32";
+  const claude = path.join(bin, win ? "claude.cmd" : "claude");
+  writeFileSync(claude, win ? "@echo off\r\necho 2.0.0\r\n" : "#!/bin/sh\necho 2.0.0\n", { mode: 0o755 });
   const spaces = new SpaceStore(path.join(root, "spaces"), "m1");
   const space = spaces.save({ name: "S", root: work });
   const deps: ConstructorParameters<typeof SessionsService>[0] = {
@@ -123,7 +124,7 @@ function setup(client: HerdrClient, over: Partial<ConstructorParameters<typeof S
     ...over,
   };
   const reopen = (overrides: Partial<ConstructorParameters<typeof SessionsService>[0]> = {}) => new SessionsService({ ...deps, ...overrides });
-  return { svc: reopen(), reopen, space, spaces, work, sessionsDir: deps.dir };
+  return { svc: reopen(), reopen, space, spaces, work, claude, sessionsDir: deps.dir };
 }
 const req = (space: { id: string; revision: number }, over: Record<string, unknown> = {}) => ({
   spaceId: space.id,
@@ -241,7 +242,7 @@ describe("原生历史启动", () => {
 
   test("恢复关联工作树内的原生会话，使用原子目录并在重试时保留工作树身份", async () => {
     const core = fakeClient();
-    const { svc, reopen, space, work } = setup(core.client);
+    const { svc, reopen, space, work, claude } = setup(core.client);
     const git = (...args: string[]) => execFileSync("git", ["-C", work, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
     git("init", "-b", "main", "--template=");
     git("commit", "--allow-empty", "-m", "初始提交");
@@ -253,7 +254,7 @@ describe("原生历史启动", () => {
     const input = { ...req(space), provider: "claude" as const, cwd, checkoutRoot, history: { ...history, mode: "resume" as const }, historySelection: "linked-history" };
     const session = await svc.launch(input);
     expect(session).toMatchObject({ cwd, nativeSessionId: nativeId, state: "running", launchReceipt: { checkoutRoot } });
-    expect(core.runs).toEqual([{ cwd, argv: [expect.any(String), "--resume", nativeId] }]);
+    expect(core.runs).toEqual([{ cwd, argv: [claude, "--resume", nativeId] }]);
     const restarted = reopen();
     const replay = restarted.historyLaunchReplay(input.requestId, input.historySelection)!;
     expect(replay).toMatchObject({ cwd, checkoutRoot });
@@ -264,14 +265,14 @@ describe("原生历史启动", () => {
   test("Claude 分支异步确认只在登记子 UUID 后通知一次，仍能重放原请求", async () => {
     const core = fakeClient({ failRun: "throw-after-create" });
     const onHistoryIdentityConfirmed = vi.fn((id: string): string | undefined => svc.get(id).nativeSessionId);
-    const { svc, reopen, space, work } = setup(core.client, { onHistoryIdentityConfirmed });
+    const { svc, reopen, space, work, claude } = setup(core.client, { onHistoryIdentityConfirmed });
     const { file, projects, row, history } = source(realpathSync(work));
     const input = { ...req(space), provider: "claude" as const, cwd: realpathSync(work), history: { ...history, mode: "fork" as const, forkId }, historySelection: "frozen-request" };
     const launched = await svc.launch(input);
     expect(launched).toMatchObject({ state: "running" });
     expect(launched.nativeSessionId).toBeUndefined();
     expect(onHistoryIdentityConfirmed).not.toHaveBeenCalled();
-    expect(core.runs[0]?.argv?.slice(1)).toEqual(["--resume", nativeId, "--fork-session", "--session-id", forkId]);
+    expect(core.runs[0]?.argv).toEqual([claude, "--resume", nativeId, "--fork-session", "--session-id", forkId]);
     writeFileSync(path.join(projects, `${forkId}.jsonl`), row);
     const afterRestart = reopen();
     await afterRestart.reconcile();
@@ -746,24 +747,22 @@ describe("变更审查意见", () => {
 });
 
 describe("恢复历史会话", () => {
-  test.skipIf(process.platform === "win32")("claude：argv 为 --resume <id>，在原会话的子目录启动，记录保存原生 id", async () => {
+  test("claude：argv 为 --resume <id>，在原会话的子目录启动，记录保存原生 id", async () => {
     const f = fakeClient();
-    const { svc, space, work } = setup(f.client);
-    mkdirSync(path.join(work, "sub"));
-    const s = await svc.launch(req(space, { provider: "claude", resumeSessionId: "abc-123", cwd: path.join(work, "sub") }));
-    const run = f.runs[0];
-    expect(run?.argv?.slice(1)).toEqual(["--dangerously-skip-permissions", "--resume", "abc-123"]);
-    expect(run?.cwd).toBe(path.join(work, "sub"));
-    expect(s).toMatchObject({ nativeSessionId: "abc-123", state: "running" });
-    expect(s.cwd).toBe(path.join(work, "sub"));
+    const { svc, space, work, claude } = setup(f.client);
+    const cwd = path.join(realpathSync(work), "sub");
+    mkdirSync(cwd);
+    const s = await svc.launch(req(space, { provider: "claude", resumeSessionId: "abc-123", cwd }));
+    expect(f.runs).toEqual([{ cwd, argv: [claude, "--dangerously-skip-permissions", "--resume", "abc-123"] }]);
+    expect(s).toMatchObject({ cwd, nativeSessionId: "abc-123", state: "running" });
   });
-  test.skipIf(process.platform === "win32")("非法的原生会话 id 被拒绝（不能以 - 开头）", async () => {
+  test("非法的原生会话 id 被拒绝（不能以 - 开头）", async () => {
     const f = fakeClient();
     const { svc, space } = setup(f.client);
     await expect(svc.launch(req(space, { provider: "claude", resumeSessionId: "--dangerously-skip-permissions" }))).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(f.calls).not.toContain("terminal.run");
   });
-  test.skipIf(process.platform === "win32")("启动目录不在 Space 之内 → 拒绝，且不启动", async () => {
+  test("启动目录不在 Space 之内 → 拒绝，且不启动", async () => {
     const f = fakeClient();
     const { svc, space } = setup(f.client);
     await expect(svc.launch(req(space, { provider: "claude", resumeSessionId: "abc", cwd: tmp() }))).rejects.toMatchObject({ code: "INVALID_INPUT" });

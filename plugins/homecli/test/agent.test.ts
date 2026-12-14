@@ -135,13 +135,17 @@ describe("智能体检测", () => {
   });
   test("findOnPath：非可执行文件与目录被忽略；Windows 用 PATHEXT", () => {
     const bin = tmp();
-    writeFileSync(path.join(bin, "tool"), "x");
-    mkdirSync(path.join(bin, "dirtool"));
-    expect(findOnPath("tool", { PATH: bin }, "linux")).toBeNull();
-    expect(findOnPath("dirtool", { PATH: bin }, "linux")).toBeNull();
-    writeFileSync(path.join(bin, "cl.cmd"), "x");
-    expect(findOnPath("cl", { PATH: bin, PATHEXT: ".EXE;.CMD" }, "win32")).toBe(path.join(bin, "cl.cmd"));
-    expect(findOnPath("cl.cmd", { PATH: bin, PATHEXT: ".EXE;.CMD" }, "win32")).toBe(path.join(bin, "cl.cmd"));
+    const env = { PATH: bin, PATHEXT: ".EXE;.CMD" };
+    // POSIX 检查执行位，Windows 按 PATHEXT 查找候选文件。
+    writeFileSync(path.join(bin, "tool"), "x", { mode: 0o644 });
+    mkdirSync(path.join(bin, process.platform === "win32" ? "dirtool.cmd" : "dirtool"));
+    expect(findOnPath("tool", env)).toBeNull();
+    expect(findOnPath("dirtool", env)).toBeNull();
+    const command = path.join(bin, "cl.cmd");
+    writeFileSync(command, "@echo off\r\n");
+    expect(findOnPath("cl", { PATH: bin, PATHEXT: ".EXE" }, "win32")).toBeNull();
+    expect(findOnPath("cl", env, "win32")).toBe(command);
+    expect(findOnPath("cl.cmd", env, "win32")).toBe(command);
   });
 });
 
