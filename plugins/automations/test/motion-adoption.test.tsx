@@ -249,6 +249,15 @@ test("核实和重试各自的原效果，已完成效果和只读详情没有�
   const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
   const show = () => act(() => root.render(<OccurrenceDetail id="original-occurrence" onNavigate={undefined} />));
   await show();
+  const receipt = host.querySelector("details")!;
+  const summary = receipt.querySelector("summary")!;
+  expect(summary.textContent).toBe("运行结果与操作回执");
+  expect(receipt.open).toBe(true);
+  await click(summary);
+  expect(receipt.open).toBe(false);
+  await click(Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "查看运行结果"));
+  expect(receipt.open).toBe(true);
+  expect(document.activeElement).toBe(summary);
   for (const [id, label] of [
     ["effect-0", "核实该效果"],
     ["effect-2", "重试该效果"],

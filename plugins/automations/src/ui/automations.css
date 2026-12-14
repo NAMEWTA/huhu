@@ -294,11 +294,6 @@
   .automations-occurrence article {
     margin-block-start: var(--space-3);
   }
-  .automations-occurrence summary,
-  .automations-identifiers summary {
-    cursor: pointer;
-    padding-block: var(--space-2);
-  }
   .automations-plan-editor-transition {
     min-inline-size: 0;
   }

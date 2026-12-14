@@ -1,7 +1,8 @@
 import type { LedgerRecord } from "@huhu/contracts";
-import { Button, Card, IconButton, MOTION_TOKENS, useMotionPolicy } from "@huhu/ui";
+import { Button, Card, IconButton } from "@huhu/ui";
+import { CardActionButton, useValueChangeMotion } from "@huhu/ui/controls";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { displayGroupedMoney } from "../shared/money.js";
 import { calendarMonth, shiftMonth } from "../shared/reports.js";
 
@@ -59,21 +60,7 @@ function SummaryValue({ amount, currency }: { amount: string; currency: string }
   const value = displayGroupedMoney(amount, currency).slice(currency.length + 1);
   const [integer, fraction] = value.split(".");
   const digits = useRef<HTMLSpanElement>(null);
-  const previous = useRef(value);
-  const { reduced } = useMotionPolicy();
-  useLayoutEffect(() => {
-    const changed = previous.current !== value;
-    previous.current = value;
-    if (!changed || reduced || !digits.current?.animate) return;
-    const animation = digits.current.animate(
-      [
-        { transform: "translateY(6px)", opacity: 0.35 },
-        { transform: "translateY(0)", opacity: 1 },
-      ],
-      { duration: MOTION_TOKENS.enter, easing: "ease-out" },
-    );
-    return () => animation.cancel();
-  }, [value, reduced]);
+  useValueChangeMotion(digits, value);
   return (
     <strong className="ledger-amount" data-minor={amount}>
       <span className="ledger-unit">{currency}</span>{" "}
@@ -109,7 +96,7 @@ export function LedgerMoneySummary({ label, currency, assetsMinor, incomeMinor, 
         <Card key={id} title={title}>
           <div data-summary={id}>
             <SummaryValue amount={amount} currency={currency} />
-            {onOpen && <button type="button" className="ledger-summary-target" aria-label={title + " " + displayGroupedMoney(amount, currency) + (id === "assets" ? "，查看账户" : "，查看流水")} onClick={() => onOpen(id)} />}
+            {onOpen && <CardActionButton label={title + " " + displayGroupedMoney(amount, currency) + (id === "assets" ? "，查看账户" : "，查看流水")} onClick={() => onOpen(id)} />}
           </div>
         </Card>
       ))}

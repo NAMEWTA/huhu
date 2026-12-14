@@ -1,7 +1,7 @@
 import { ChevronRight, type LucideIcon } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { ContentButton } from "./ContentButton.js";
-import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
+import { useValueChangeMotion } from "./value-change-motion.js";
 
 interface MetricButtonProps {
   icon: LucideIcon;
@@ -30,24 +30,7 @@ export function MetricButton({ icon: Icon, label, value, unit, onClick, "data-te
 
 function MetricValue({ value, unit }: { value: number; unit: string }) {
   const node = useRef<HTMLElement>(null);
-  const previous = useRef(value);
-  const { reduced } = useMotionPolicy();
-  useLayoutEffect(() => {
-    const changed = previous.current !== value;
-    previous.current = value;
-    if (!changed || reduced || !node.current?.animate) return;
-    const animation = node.current.animate(
-      [
-        { transform: "translateY(6px)", opacity: 0.5 },
-        { transform: "none", opacity: 1 },
-      ],
-      {
-        duration: MOTION_TOKENS.enter,
-        easing: MOTION_TOKENS.easeOut,
-      },
-    );
-    return () => animation.cancel();
-  }, [value, reduced]);
+  useValueChangeMotion(node, value);
   return (
     <strong ref={node}>
       {value}

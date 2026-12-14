@@ -124,7 +124,7 @@ beforeEach(() => {
   });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const id = this.getAttribute("data-testid");
-    const width = this.classList.contains("safe-avatar") ? (this.closest(".safe-identity") ? 36 : 29) : id === "safe-pane" ? outerWidth : id === "safe-account-pane" ? innerWidth : 0;
+    const width = this.classList.contains("hu-control-initial") ? (this.hasAttribute("data-detail") ? 36 : 29) : id === "safe-pane" ? outerWidth : id === "safe-account-pane" ? innerWidth : 0;
     return { width, height: 600, top: 0, left: 0, right: width, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   // 转场动画停在半途：用来证明离场层里没有明文。
@@ -529,7 +529,7 @@ test.each(["full", "reduced"] as const)("M04 快速换项只移动当前首字�
   await click(host.querySelector('[data-testid="safe-item"]'));
   await reveal();
   hold = true;
-  const moving = () => [...document.querySelectorAll<HTMLElement>(".safe-avatar-moving")];
+  const moving = () => [...document.querySelectorAll<HTMLElement>(".hu-control-initial[data-moving]")];
   await click(accountRows()[1]);
   expect(host.textContent?.includes(SECRET)).toBe(false);
   expect(button("显示密码")).toBeUndefined();
@@ -556,9 +556,9 @@ test("M04 开启减少动效、隐藏页面或离开详情立即停止头像，�
   await click(host.querySelector('[data-testid="safe-item"]'));
   hold = true;
   await click(accountRows()[1]);
-  expect(document.querySelector(".safe-avatar-moving")).not.toBeNull();
+  expect(document.querySelector(".hu-control-initial[data-moving]")).not.toBeNull();
   await mount("reduced");
-  expect(document.querySelector(".safe-avatar-moving")).toBeNull();
+  expect(document.querySelector(".hu-control-initial[data-moving]")).toBeNull();
   hold = false;
   await click(accountRows()[0]);
   await reveal();

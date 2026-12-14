@@ -736,9 +736,9 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
           切换邮箱
         </Button>
       </span>
-      <Button type="button" aria-label="搜索邮件" layout="item" ref={searchTrigger} onClick={openSearch}>
+      <Button type="button" aria-label="搜索邮件" layout="item" rowAppearance="search" ref={searchTrigger} onClick={openSearch}>
         <Search size={14} aria-hidden="true" />
-        <span className="hu-mail-search-label">搜索邮件</span>
+        <span>搜索邮件</span>
         <kbd className="hu-mail-search-shortcut" aria-hidden="true">
           {host()?.windowChrome?.platform === "darwin" ? "⌘ K" : "Ctrl K"}
         </kbd>

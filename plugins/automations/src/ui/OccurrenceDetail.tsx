@@ -1,5 +1,5 @@
 import { DOMAIN_AUTOMATION_ACTIONS, type AutomationPlanSummarySchema, type Effect, type OccurrenceDetailSchema, type TaskDispatchView } from "@huhu/contracts";
-import { Button } from "@huhu/ui";
+import { Button, DisclosureSummary } from "@huhu/ui";
 import { requestOpenAgentSession, requestOpenMailDelivery, requestOpenTask, createPlanIntentId, useWorkbenchTimeZone, useCapability, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { z } from "zod";
@@ -89,7 +89,7 @@ export function OccurrenceDetail({ id, expectedPlanId, onOpenPlan, onNavigate }:
         查看运行结果
       </Button>
       <details open ref={receipt}>
-        <summary>运行结果与操作回执</summary>
+        <DisclosureSummary>运行结果与操作回执</DisclosureSummary>
         {consolidation && <KnowledgeReceipt planId={row.plan.planId} occurrenceId={row.occurrenceId} state={row.state} />}
         <p>
           {{ claimed: "已登记", dispatched: "已派发", acknowledged: "已收到回执" }[row.phase]}

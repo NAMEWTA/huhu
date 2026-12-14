@@ -63,16 +63,6 @@
     padding: 0 var(--space-2) var(--space-2);
   }
 
-  .ssh-connected > button {
-    min-inline-size: 0;
-  }
-
-  .ssh-connected > button[aria-current="true"] {
-    color: var(--accent-text);
-    background: var(--accent-soft);
-    box-shadow: inset 3px 0 var(--accent);
-  }
-
   .ssh-host-search {
     display: grid;
     inline-size: auto;
@@ -537,11 +527,6 @@
     padding: var(--space-2) var(--space-3);
     overflow-x: auto;
     flex: none;
-  }
-
-  .ssh-session-views > .hu-segmented {
-    min-inline-size: 0;
-    max-inline-size: 100%;
   }
 
   .ssh-panel-dock,

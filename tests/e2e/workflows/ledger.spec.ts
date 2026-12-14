@@ -1962,7 +1962,15 @@ test("U07 快捷记账校验与取消，摘要、流水、账户和报表按同�
     expect(await list()).toMatchObject({ total: 1, rows: [{ title: "当日茶点", record: { type: "expense", currency: "CNY", amountMinor: "1230" } }] });
     const summary = ledger.getByRole("group", { name: "CNY 本月汇总" });
     await expect(summary.locator(".ledger-amount")).toHaveText(["CNY 0.00", "CNY 12.30", "CNY -12.30", "CNY -12.30"]);
-    await summary.getByRole("button", { name: /本月支出.*查看流水/ }).press("Enter");
+    const expense = summary.getByRole("button", { name: "本月支出 CNY 12.30，查看流水", exact: true });
+    await expect(expense).toBeVisible();
+    expect(
+      await expense.evaluate((button) => {
+        const card = button.closest("article")!;
+        return button instanceof HTMLButtonElement && button.offsetWidth === card.clientWidth && button.offsetHeight === card.clientHeight;
+      }),
+    ).toBe(true);
+    await expense.press("Enter");
     const table = ledger.getByRole("table", { name: "流水明细" });
     const row = table.getByRole("row").filter({ hasText: "当日茶点" });
     await expect(row).toContainText("CNY -12.30");

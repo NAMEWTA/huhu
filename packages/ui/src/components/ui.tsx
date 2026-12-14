@@ -71,13 +71,14 @@ export interface ButtonProps extends ActionProps {
   children?: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger";
   layout?: "item" | "choice" | "preview" | "history" | "disclosure" | "breadcrumb" | "edit-area" | "pill" | "chip" | "tab-overflow";
+  rowAppearance?: "inset" | "navigation-link" | "search";
   active?: boolean;
   loading?: boolean;
   icon?: LucideIcon;
 }
 
 /** loading 期间禁止重复触发。 */
-export function Button({ variant = "secondary", loading = false, icon, controlSize, disabled, onClick, layout, active, className: _className, style: _style, children, ...rest }: ButtonProps) {
+export function Button({ variant = "secondary", loading = false, icon, controlSize, disabled, onClick, layout, rowAppearance, active, className: _className, style: _style, children, ...rest }: ButtonProps) {
   const Icon = loading ? Loader2 : icon;
   const tone = variant === "primary" || variant === "ghost" || variant === "danger" ? ` hu-btn-${variant}` : "";
   return (
@@ -86,6 +87,7 @@ export function Button({ variant = "secondary", loading = false, icon, controlSi
       {...rest}
       className={`hu-btn${tone}${layout === "tab-overflow" ? " hu-tabstrip-more" : ""}`}
       data-button-layout={layout}
+      data-row-appearance={rowAppearance}
       data-highlighted={active || undefined}
       data-control-size={controlSize}
       disabled={disabled || loading}
@@ -165,9 +167,9 @@ export function IconButton({ icon: Icon, label, variant, active, disclosure, con
   );
 }
 
-export function Field({ label, htmlFor, description, error, children }: { label: string; htmlFor?: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode }) {
+export function Field({ label, htmlFor, description, error, children, divided }: { label: string; htmlFor?: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode; divided?: boolean }) {
   return (
-    <div className="hu-field">
+    <div className="hu-field" data-divided={divided || undefined}>
       {htmlFor ? (
         <label className="hu-field-label" htmlFor={htmlFor}>
           {label}

@@ -164,17 +164,11 @@
 
   .hu-mail-list-actions {
     flex-wrap: nowrap;
-  }
-
-  .hu-mail-list-actions > [data-button-layout="item"] {
-    flex: 1 1 0%;
-    inline-size: auto;
-    min-inline-size: var(--control-h);
-  }
-
-  .hu-mail-list-actions > :not([data-button-layout="item"]) {
-    flex: none;
     white-space: nowrap;
+  }
+
+  .hu-mail-list-actions > :is(:first-child, :last-child) {
+    flex: none;
   }
 
   .hu-mail-period {
@@ -222,15 +216,6 @@
   }
 
   @container mail-list (width < 13rem) {
-    .hu-mail-search-label {
-      display: none;
-    }
-
-    .hu-mail-list-actions > [data-button-layout="item"] {
-      justify-content: center;
-      padding-inline: 0;
-    }
-
     .hu-mail-list-actions {
       padding-inline: var(--space-1);
     }

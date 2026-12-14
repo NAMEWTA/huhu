@@ -85,6 +85,7 @@ test("保险箱标签：复用、随条目保存、改名变色、冲突和解�
       await expect(editor.getByRole("checkbox", { name, exact: true })).toBeChecked();
     }
     await manage.press("Enter");
+    await expect(manager).toHaveCSS("width", "410px");
     await createTag(shared, "blue");
     await createTag(shared, "orange");
     await expect(manager.getByRole("status")).toHaveText("已复用现有标签");
@@ -601,6 +602,7 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
     };
     const names = ["陈舟 · 排版", "林可 · 校对", "张三 · 交付"];
     const fixture = (position: number) => "fixture-only-safe-" + position;
+    await expect(editor).toHaveCSS("width", "590px");
     await editor.getByLabel("名称（必填）").fill("地图印刷");
     await url.fill("ftp://invalid.example.test");
     await usernames.fill(names[0]!);
@@ -625,7 +627,11 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
     await editor.getByLabel("邮箱").last().fill("proof@example.test");
     await saved();
     await expect(accounts).toHaveCount(2);
+    await expect(page.getByTestId("safe-item")).toHaveCSS("padding", "10px");
+    await expect(accounts.first()).toHaveCSS("padding", "9px");
+    await expect(accounts.first()).toHaveCSS("column-gap", "9px");
     await page.getByRole("button", { name: "新增账号", exact: true }).click();
+    await expect(editor).toHaveCSS("width", "540px");
     await usernames.fill(names[2]!);
     await editor.getByLabel("密码", { exact: true }).fill(fixture(2));
     await saved();
@@ -637,7 +643,10 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
     await expect(page.getByTestId("safe-accounts")).toContainText("https://print.example.test/proof");
     await checkValue(fixture(2));
 
-    await accounts.nth(1).click();
+    await accounts.nth(1).press("Enter");
+    await expect(accounts.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(accounts.nth(1)).toHaveCSS("box-shadow", /inset/);
+    await expect(accounts.nth(2)).toHaveAttribute("aria-pressed", "false");
     await expect(detail.getByRole("button", { name: "复制备注" })).toBeVisible();
     await edit.click();
     const replacement = editor.getByLabel("新密码", { exact: true });

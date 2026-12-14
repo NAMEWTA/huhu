@@ -1,5 +1,5 @@
 import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type PluginStatus, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
-import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, Field, IconButton, MasterDetailPane, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, DisclosureSummary, Field, IconButton, MasterDetailPane, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
   AutomationPlanFields,
   useAutomationPlanTargetName,
@@ -704,8 +704,8 @@ function Inspector({
       <p>
         来源：{sourceName} · 目标：{targetName}
       </p>
-      <details className="automations-identifiers">
-        <summary>计划编号与修订</summary>
+      <details>
+        <DisclosureSummary>计划编号与修订</DisclosureSummary>
         <p>计划 ID {plan.planId}</p>
         <p>修订 {plan.revision}</p>
       </details>
