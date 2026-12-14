@@ -60,3 +60,13 @@ win-focus-b846a12 的 light-task-detail-filmstrip 中，标题反馈 39 ms，超
 [原票](../tasks/01-web.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report04.md)
 
 2026-12-14。已核对派遣与回执。顾问回执只读，优先验证在途索引读取是否随详情卸载重复发起。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 引用索引在途复用 · 交回待验
+
+[原票](../tasks/01-web.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dh/report05.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。f03707e9ce88bb11a8ef441281565c8faba48f90 将引用读取延至编辑器就绪，同工作台保留在途请求，撤权、换连接及关闭时失效。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### 引用定向复核
+
+merge-wiki9 树 db748067e1d3936c6dac84b5d82dd8a6af117db6，task-references 5/5，tasks-module 84/84，tasks tsc 退出 0。包含取消、跨连接及同库隔离、查询移除和权限失效。尚需实际计时。

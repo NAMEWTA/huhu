@@ -83,3 +83,7 @@ merge-ui6 的 terminal 7/7，workbench 64/64。homecli、ui 两包 tsc --noEmit 
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dg/report05.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。29680a4a76332a8725a05c3521e1fa94eb7cb19b 诊断补充祖先裁剪和画布交集核对。仅在失败后比对滚动前后画面，保留原判定。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### Windows R7 裁切实测
+
+merge-ui8 在独立检出上 workspace-canvas 14/14，通过 P7 会话 9 条收集。主树 bd2919602，产品沿用 7350e4b34 构建，仅新增诊断。17-integration/win-p7-sessions-r7 的双仓通过，Space 失败。第三栏 screen 顶为 883，画布底为 803，交集高 0，IntersectionObserver 为假。失败后仅滚动画布 199 px，交集高变为 119，提示符出现，52 字符，427 字节。节点、连接、代次、网格和焦点均未改变。仍按原失败记录，派 t1dg/task06 修复。
