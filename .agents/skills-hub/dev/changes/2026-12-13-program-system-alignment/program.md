@@ -1,5 +1,9 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第三十轮 · 2026-12-14**　6b6cd936e 为三个兄弟分支的共同父版本。UI t1dy 526089c621104b1fcb6ce3ba5ef46fba468d32c5，Wiki t1dz 0a994867934a7b169b64ceed3e5b6790defcbc0b，Legacy t1f0 f4bef86592854f6fdb9222b044b51ded9df8829b，均已检查交回范围与差异并回收临时终端。对应[派遣清单](../../../tools/herdr-core/2026-12-14-alignment-win/manifest.tsv)。领域脚本在 win-f1-dev 依据领域源码复核，尚不计公共验收。待独立集成树逐支合并、复核共享控件和动效及相关测试，再冻结主检出。
+
+**Windows 第二十九轮 · 2026-12-14**　6b6cd936e7f9597d117e3b74cd8f9045a65c103d 修正盘符导入、隔离源副本、测试依赖与类型，处理样式硬编码、重复、归属及前缀。分包类型、knip、类名、归属与重复复核通过。首轮领域检查在 Windows 创建文件链接报 EPERM，已换用与 Tasks 同样的独立插件副本，验收仍需重跑。win-f1-authors 记录 132 个组件规范问题，停止全量验收，全部检出快进 6b6cd936e 后按首页、诊断与任务、插件控件分工，Lead 处理终端、侧栏和设置。记录见 Herdr Core 的 t1dy、t1dz、t1f0。待合并、新候选及集中验证。
+
 **Windows 第二十八轮 · 2026-12-14**　[组合 03](evidences/03-sessions.md) 双仓和三栏实机通过。首次冻结 fdcf525f5652b46e52543274329728018a954c50，树 cfd2d4061f45bd723af1dd1134ca26ef645618bf，本地 64、远端 4、检出 4 均为祖先。集成原件 integration/windows-1214/freeze-fdcf525f5。版本、证据、格式通过，lint 8 处、knip 3 个脚本入口与 jsdom 声明、内核测试的地址类型、领域脚本 Windows 盘符导入失败。修订后重新冻结，按 validation.md 续验。
 
 **Windows 第二十七轮 · 2026-12-14**　首屏解码 P 058345eff8235e0d3fe05ca6407224a4b4999c69、C e503883031ad4414aa60e85cda380a5f7c2ea045、M 765d1a4418f2577aa196c5aec1bb0feaf4f453e6，树 692a8b31f00bdd1a3b5424f66b0982754d407beb。核对父树、子树、合并树、双亲及快进。21 条单测、两处类型、边界通过，实机重连待复验。本批所有 HC 临时会话已结束，136 个额外检出临时样本已同路径保全和校验。1ef7293d5 的 Web 1280、H5 390、收件打断及 22 组布局比较均过判据，见 [V01](../2026-12-13-seven-integrated-verification/evidences/01-web.md) 与 [V02](../2026-12-13-seven-integrated-verification/evidences/02-traces.md)。待检出包含核对、集中套件与整合签收。

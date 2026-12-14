@@ -480,3 +480,7 @@ win-pairs-1 读取 win-p7-web-r2、win-p7-knowledge 及 r2、win-p7-shell 及 r2
 ### Windows 全部入口的图片索引
 
 原型指纹复查一致。在 p7-2026-12-14T11-04-28-478Z 按原始摘要复用同尺寸图片，对居中半像素导致 820 像素截图的 window-819 重新拍摄。只改变外侧浏览器宽度 1 像素，内部仍为 819 × 680。win-pairs-2 增加 win-p7-shell-r3、win-p7-sessions-r3、win-p7-sessions-r4，win-pairs-3 再加入 726b03082 的 win-p7-web-r3。后者 276 个键、350 次采集、350 次环境一致，报告 index.json 和 pairs.ndjson。桌面双仓、三分栏的图可能来自未走完的流程，未签收。
+
+### Windows 三栏重连后复核
+
+沿用 P7 参考 p7-2026-12-14T11-04-28-478Z，win-pairs-4 增补 win-p7-sessions-r6 至 r10，276 个键齐全，432 次采集环境一致。上表使用同键最后一次匹配。r10 的两项会话流程完整通过，三栏草稿、光标与返回对象见[组合 03](../../2026-12-13-program-system-alignment/evidences/03-sessions.md)。像素差异包括本机粗指针的 44px 触控目标与参考图桌面控件的大小差异、实际测试数据和字体。图像来自分批产品版本，后续改动按影响复验，不能当作所有键在最终版本上达到像素一致。
