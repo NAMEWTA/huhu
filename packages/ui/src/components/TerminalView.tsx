@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
 import { shortcutPasteError, type ShortcutPasteError } from "./terminal-paste.js";
 import { searchTerminal, terminalHttpUrl, terminalLinks, terminalReference } from "./terminal-content.js";
+import { beginShellPaint, resizeShellGrid } from "./terminal-shell-grid.js";
 import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
 import { observeTerminalHighlights } from "./terminal-highlights.js";
 import { IconButton } from "./ui.js";
@@ -267,6 +268,7 @@ export function TerminalView({
       return false;
     });
     let ws: WebSocket | undefined;
+    let paint: ReturnType<typeof beginShellPaint> | undefined;
     let sentSize: { cols: number; rows: number } | undefined;
     let ended = false;
     let disposed = false; // 本次连接已被清理（切换会话 / 卸载 / 重连）：旧 socket 的回调不再改状态
@@ -316,7 +318,8 @@ export function TerminalView({
       if (visibleView.current && inputGranted && canSend()) ws?.send(enc.encode(keys));
     };
     const syncSize = () => {
-      const { cols, rows } = term;
+      // The temporary source grid belongs only to the decoder, never to the PTY.
+      const { cols, rows } = paint?.target ?? term;
       if (!visibleView.current || !canSend() || !el.clientWidth || !el.clientHeight || (sentSize?.cols === cols && sentSize.rows === rows)) return;
       ws?.send(JSON.stringify({ type: "resize", cols, rows }));
       sentSize = { cols, rows };
@@ -367,7 +370,14 @@ export function TerminalView({
         if (!isCurrent()) return;
         if (typeof m.data === "string") {
           try {
-            const msg = JSON.parse(m.data) as { type?: string; mode?: string; id?: string; controlId?: string; generation?: number; position?: number; reason?: { reason?: string; exit_code?: number | null } | null };
+            const msg = JSON.parse(m.data) as { type?: string; mode?: string; id?: string; controlId?: string; generation?: number; position?: number; cols?: number; rows?: number; reason?: { reason?: string; exit_code?: number | null } | null };
+            if (msg.type === "shell-paint-grid" && !paint) {
+              const { cols, rows } = msg;
+              if (cols && rows && Number.isInteger(cols) && Number.isInteger(rows) && cols >= 2 && cols <= 500 && rows >= 1 && rows <= 500) {
+                paint = beginShellPaint(term, { cols, rows }, () => { paint = undefined; });
+              }
+              return;
+            }
             if (acknowledgeOutput && msg.type === "output-window" && Number.isSafeInteger(msg.generation) && Number.isSafeInteger(msg.position)) {
               outputGeneration = msg.generation;
               outputPosition = msg.position!;
@@ -415,6 +425,8 @@ export function TerminalView({
       };
       socket.onclose = () => {
         if (!isCurrent()) return;
+        paint?.finish();
+        paint = undefined;
         revokeInput();
         setControl();
         if (!ended && !disposed) {
@@ -441,7 +453,9 @@ export function TerminalView({
       }
       const proposed = fit.proposeDimensions();
       if (!proposed || !Number.isFinite(proposed.cols) || !Number.isFinite(proposed.rows)) return;
-      fit.fit();
+      if (paint) Object.assign(paint.target, proposed);
+      else if (term.options.reflowCursorLine) resizeShellGrid(term, proposed);
+      else fit.fit();
       if (ws) syncSize();
       else connect();
     };
@@ -455,6 +469,8 @@ export function TerminalView({
       }
       const previous = ws;
       ws = undefined;
+      paint?.finish();
+      paint = undefined;
       resumeFromPause = true;
       observing = true;
       revokeInput();
@@ -494,6 +510,8 @@ export function TerminalView({
     if (attachWhenHidden && !ws && (!visibleView.current || !el.clientWidth || !el.clientHeight)) connect();
     return () => {
       disposed = true;
+      paint?.finish();
+      paint = undefined;
       pauseConnection.current = undefined;
       applyDisplay.current = undefined;
       fitVisibleView.current = undefined;

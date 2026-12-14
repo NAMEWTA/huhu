@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 
 const attaches: { cols: number; rows: number; observe: boolean; writes: Buffer[]; resizes: [number, number][]; emit(bytes: Buffer): void; end(reason: unknown): void }[] = [];
 vi.mock("@huhu/herdr-client", () => ({
-  attachTerminal: async (_e: unknown, o: { cols: number; rows: number; observe: boolean }) => {
+  attachTerminal: async (endpoint: unknown, o: { cols: number; rows: number; observe: boolean; verifyTerminal: (terminal: unknown) => void }) => {
+    if (endpoint === "shell-grid") o.verifyTerminal({ cols: 200, rows: 120 });
     let data: ((bytes: Buffer) => void) | undefined;
     let closed: ((reason: unknown) => void) | undefined;
     let open = true;
@@ -32,6 +33,7 @@ vi.mock("@huhu/herdr-client", () => ({
       },
       onData: (handler: typeof data) => {
         data = handler;
+        if (endpoint === "shell-grid") data?.(Buffer.from("paint"));
       },
       onClose: (handler: typeof closed) => {
         closed = handler;
@@ -63,6 +65,38 @@ class FakeWs extends EventEmitter {
   }
 }
 const tick = () => new Promise((r) => setTimeout(r, 10));
+
+test("仅 Windows 本地 Shell 控制流在同代校验后先发送首屏网格，再转交早到字节", async () => {
+  attaches.length = 0;
+  const verifyTerminal = vi.fn();
+  const bridge = createTerminalBridge({
+    sessions: {
+      find: (id: string) => ({ id, terminalId: "t1", provider: id }),
+      terminalAttachment: () => ({ verify: async () => undefined, verifyTerminal }),
+    } as never,
+    core: { ensure: async () => undefined, endpoint: "shell-grid" } as never,
+  });
+  const request = { cols: 64, rows: 13, observe: false };
+  const ws = new FakeWs();
+  verifyTerminal.mockImplementationOnce(() => { throw new Error("wrong generation"); });
+  await expect(bridge("shell", ws as never, request)).rejects.toThrow("wrong generation");
+  expect(ws.sent).toEqual([]);
+  await bridge("shell", ws as never, request);
+  expect(verifyTerminal).toHaveBeenCalledWith({ cols: 200, rows: 120 });
+  expect(attaches[0]).toMatchObject({ cols: 0, rows: 0, resizes: [[64, 13]] });
+  const grid = JSON.stringify({ type: "shell-paint-grid", cols: 200, rows: 120 });
+  expect(ws.sent).toEqual(process.platform === "win32" ? [grid, Buffer.from("paint")] : [Buffer.from("paint")]);
+  const viewer = new FakeWs();
+  await bridge("shell", viewer as never, request);
+  expect(viewer.sent).not.toContain(grid);
+  expect(attaches[1]).toMatchObject({ observe: true, resizes: [] });
+  const agent = new FakeWs();
+  await bridge("codex", agent as never, request);
+  expect(agent.sent).toEqual([Buffer.from("paint")]);
+  viewer.close();
+  agent.close();
+  ws.close();
+});
 
 describe("终端桥：同一会话只有一个视图可输入（ACC-AG-09）", () => {
   const bridge = createTerminalBridge({

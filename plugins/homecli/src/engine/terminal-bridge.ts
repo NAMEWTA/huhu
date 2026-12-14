@@ -237,6 +237,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
     });
     // 发送缓冲超过 4 MiB 时暂停回报 CREDIT（interfaces.md §7）
     let t: Awaited<ReturnType<typeof attachTerminal>>;
+    let paintGrid: { cols: number; rows: number } | undefined;
     let remote: RemoteTerminal | undefined;
     let lostRelay: ReturnType<typeof relayLost> | undefined;
     try {
@@ -256,7 +257,14 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
         rows: opts.observe ? opts.rows : 0,
         observe: opts.observe,
         verify: proof.verify,
-        verifyTerminal: proof.verifyTerminal,
+        verifyTerminal: process.platform === "win32" && s?.provider === "shell" && !opts.observe
+          ? (terminal) => {
+              proof.verifyTerminal(terminal);
+              // Core queued the paint on the old grid before we could safely resize.
+              const { cols, rows } = terminal as { cols: number; rows: number };
+              if (Number.isInteger(cols) && Number.isInteger(rows) && cols >= 2 && cols <= 500 && rows >= 1 && rows <= 500) paintGrid = { cols, rows };
+            }
+          : proof.verifyTerminal,
         ...(signal && { signal }),
         canSend: () => {
           const bufferedAmount = ws.bufferedAmount;
@@ -277,6 +285,7 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
       return true;
     }
     term = t;
+    if (paintGrid && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "shell-paint-grid", ...paintGrid }));
     if (!opts.observe) t.resize(opts.cols, opts.rows);
     t.onData((b) => {
       diagnostic?.received(b);
