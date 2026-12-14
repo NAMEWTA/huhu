@@ -749,7 +749,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                       const view = current === "monitor" || current === "overview" ? last : current;
                       return { ...item, position: { connection, current, view, ...(shellId && { shellId }) } };
                     }));
-                  }
+                  }}
                   active={active && shown && isReady}
                   workspaceShells={workspaceShells}
                   tunnels={tunnels(host.id)}
