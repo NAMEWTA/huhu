@@ -1,3 +1,7 @@
+import { execFile } from "node:child_process";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { cpSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -6,7 +10,7 @@ import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/
 import { knowledgeRecordStep } from "../../../plugins/notes/src/engine/knowledge/catalog.js";
 import { hashKnowledgeBytes } from "../../../plugins/notes/src/engine/knowledge/normalize-source.js";
 import { knowledgeFixture } from "../../../plugins/notes/test/fixtures/knowledge.js";
-import { openApp } from "../helpers/launch.js";
+import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 
 test("离线检索与无向量设置", async () => {
@@ -76,6 +80,98 @@ test("离线检索与无向量设置", async () => {
     expect((await search()).hits).toEqual([]);
     await expect(call(page, "knowledge.read", { ref })).rejects.toThrow(/NOT_FOUND/);
   } finally {
+    await desktop.close();
+  }
+});
+
+test("W09 连续查知识时单页更新生效且撤权阻断旧结果", async () => {
+  test.setTimeout(180_000);
+  const desktop = await openApp({}, withPluginChoices({ mcp: true }));
+  const { page, vault } = desktop;
+  let sdk: { close(): Promise<void> } | undefined;
+  try {
+    await engineReady(page);
+    const scope = { scopeId: "scope-lexical", projectId: "港口" };
+    const credential = await call<{ id: string; token: string }>(page, "access.keys.create", { purpose: "tool", name: "W09 lexical fixture" });
+    const initial = await call<{ revision: string }>(page, "knowledge.policy.read", {});
+    const policy = await call<{ revision: string }>(page, "knowledge.policy.update", {
+      expectedRevision: initial.revision,
+      grants: ["cli", "mcp:" + credential.id].map((subject) => ({ subject, scope, purposes: ["recall"] })),
+    });
+    for (const capability of ["knowledge.search", "knowledge.read"]) await call(page, "gateway.update", { capability, exposed: true });
+    const resources = { "knowledge.scopes": [scope.scopeId] };
+    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
+    await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    await call(page, "gateway.mcp.update", { enabled: true });
+    const status = await call<{ mcp: { url: string } }>(page, "gateway.get", {});
+    const cli = path.resolve(import.meta.dirname, "../../../apps/cli/dist/cli.mjs");
+    const resolve = createRequire(cli).resolve;
+    const { Client } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/index.js")).href);
+    const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve("@modelcontextprotocol/sdk/client/streamableHttp.js")).href);
+    const client = new Client({ name: "w09-lexical", version: "1" });
+    sdk = client;
+    await client.connect(new StreamableHTTPClientTransport(new URL(status.mcp.url), { requestInit: { headers: { authorization: "Bearer " + credential.token } } }));
+    type Search = KnowledgeCapabilityOutput<"knowledge.search">;
+    const engines: Record<string, (query: string) => Promise<Search>> = {
+      desktop: (query) => call<Search>(page, "knowledge.search", { query }),
+      cli: async (query) => {
+        const args = [cli, "call", "knowledge.search", "--vault", vault, "--input-json", JSON.stringify({ query }), "--json"];
+        const { stdout } = await promisify(execFile)(process.execPath, args);
+        const result = JSON.parse(stdout);
+        expect(result.ok).toBe(true);
+        return result.data;
+      },
+      mcp: async (query) => (await client.callTool({ name: "knowledge_search", arguments: { query } })).structuredContent.data,
+    };
+    const first = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { type: "fact", scope, statement: "铜湾渡轮停靠北岸" });
+    await call(page, "memory.remember", { type: "fact", scope, statement: "独立货运资料" });
+    let ref = first.ref!;
+    let coast = "北岸";
+    const samples = new Map<string, number[]>();
+    for (let round = 0; round < 6; round++) {
+      // Evict all three current auto tables through four ordinary scope projections.
+      // The miss term costs no session text. No product-only cache switch is needed.
+      for (const filter of [{}, { projectId: scope.projectId }, { scopeId: scope.scopeId }, scope]) {
+        const evict = await call<Search>(page, "knowledge.search", { query: "unrelated-miss", view: "memory", scope: filter });
+        expect(evict.index.partial).toBe(false);
+        expect(evict.hits).toEqual([]);
+      }
+      const order = Object.entries(engines);
+      if (round % 2) order.reverse();
+      let revision = "";
+      for (const phase of ["cold", "warm", "edit"]) {
+        if (phase === "edit") {
+          coast = coast === "北岸" ? "南岸" : "北岸";
+          const correction = await call<KnowledgeCapabilityOutput<"memory.correct">>(page, "memory.correct", {
+            ref, expectedRevision: revision, statement: "铜湾渡轮停靠" + coast, resolution: "correct", reason: "更改靠岸地点",
+          });
+          ref = correction.ref!;
+        }
+        for (const [name, run] of order) {
+          const start = performance.now();
+          const result = await run(phase === "warm" ? "渡輪" : "铜湾");
+          const elapsed = performance.now() - start;
+          expect(result.index.partial).toBe(false);
+          expect(result.budget.budgetExceeded).toBe(false);
+          expect(result.hits).toMatchObject([{ ref, snippet: "铜湾渡轮停靠" + coast }]);
+          revision = result.hits[0]!.revision;
+          const key = name + "-" + phase;
+          samples.set(key, [...(samples.get(key) ?? []), elapsed]);
+        }
+      }
+    }
+    for (const [name, rows] of samples) {
+      rows.sort((a, b) => a - b);
+      console.info("W09 ms", name, { min: rows[0], p50: rows[2], p95: rows[5], max: rows[5] });
+    }
+    await call(page, "knowledge.policy.update", { expectedRevision: policy.revision, grants: [] });
+    expect((await engines.cli!("铜湾")).hits).toEqual([]);
+    expect((await engines.mcp!("铜湾")).hits).toEqual([]);
+    const denied = await client.callTool({ name: "knowledge_read", arguments: { ref } });
+    expect(denied.isError).toBe(true);
+    expect((await engines.desktop!("铜湾")).hits).toMatchObject([{ ref }]);
+  } finally {
+    await sdk?.close();
     await desktop.close();
   }
 });
