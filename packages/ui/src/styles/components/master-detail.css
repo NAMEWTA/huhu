@@ -91,7 +91,7 @@
   align-items: center;
   align-self: flex-start;
   gap: 4px;
-  min-height: 36px;
+  min-height: max(36px, var(--touch-min, 0px));
   margin: 8px 12px 0;
   padding: 0 10px 0 6px;
   border: 0;
@@ -111,15 +111,15 @@
   outline-offset: 1px;
 }
 
-.hu-master-detail-back[data-back-action="corner"] {
+.hu-master-detail[data-layout="stack"] .hu-master-detail-back[data-back-action="corner"] {
   position: absolute;
   z-index: 1;
   inset-block-start: 28px;
   translate: 0 -50%;
   inset-inline-end: var(--space-4);
   justify-content: center;
-  inline-size: 36px;
-  block-size: 36px;
+  inline-size: max(36px, var(--touch-min, 0px));
+  block-size: max(36px, var(--touch-min, 0px));
   margin: 0;
   padding: 0;
 }
@@ -131,9 +131,9 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (pointer: coarse) {
-  .hu-master-detail-back[data-back-action="corner"] {
-    min-inline-size: var(--control-hit-size);
-    min-block-size: var(--control-hit-size);
-  }
+/* Keep the complete target clickable through the rounded hover surface. */
+.hu-master-detail-back[data-back-action="corner"]::before {
+  position: absolute;
+  inset: 0;
+  content: "";
 }

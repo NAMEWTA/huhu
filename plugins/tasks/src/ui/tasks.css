@@ -990,7 +990,7 @@
     padding: 21px 16px 32px;
   }
   .tasks-pane[data-layout="stack"] > .tasks-detail-pane {
-    --tasks-stack-back-size: 36px;
+    --tasks-stack-back-size: max(36px, var(--touch-min, 0px));
     overflow: auto;
     overscroll-behavior: contain;
   }
@@ -1004,11 +1004,6 @@
   }
   .tasks-pane[data-layout="stack"] .tasks-detail-head {
     padding-inline-end: calc(var(--tasks-stack-back-size) + 4px);
-  }
-  @media (pointer: coarse) {
-    .tasks-pane[data-layout="stack"] > .tasks-detail-pane {
-      --tasks-stack-back-size: 44px;
-    }
   }
   .tasks-pane[data-layout="stack"] .tasks-detail-head > .tasks-detail-close {
     display: none;

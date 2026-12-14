@@ -55,3 +55,7 @@ eded7bca8，构建 b846a126e。tasks/01-baseline-and-invariants/win-mixed-calibr
 ### Windows 混合校准第二轮
 
 merge-wiki6 的 diagnostics 4/4、mixed-list 2。win-mixed-calibrate-r2 在正式动作之前失败，6 次预探测之后，单次计划创建的 nextAt 与预期一致，但完成时刻已越过起点。此次没有完整负载或收益读数。后续按协议提前启动登记，保持动作相对计时、正确性、到期时刻相对偏移与判断期限。
+
+### Windows 混合校准第三轮
+
+5b41be61a，win-mixed-calibrate-r3。提前 30 s 开始登记。校准 1/1，九次业务均正确，包含通知唯一性和文件对账。按 samples.ndjson 九次全部逾期。六次查询约 1877、2407、2993、6015、5115、8063 ms，附件 44992 ms，保存 47191 ms，提醒 55310 ms。主机采样无跳轮、无失败，两个产品进程各缺一次读数，incomplete。登记和到期时的时序不同，不能由此断定首轮未送达已修复。此轮不能作为容量估计。

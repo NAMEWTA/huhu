@@ -48,12 +48,18 @@ async function openProcessed(web: Page, source: PendingCapture, kind: "任务" |
   await expect(tab(web, "待处理").locator(".hu-swipe-count")).toHaveText("0");
   await expect(tab(web, "已整理").locator(".hu-swipe-count")).toHaveText("1");
   await tab(web, "已整理").tap();
+  await expect(tab(web, "已整理")).toHaveAttribute("aria-selected", "true");
+  await expect(inbox(web).locator(".hu-swipe-viewport[data-moving]")).toHaveCount(0);
   await expect(card(web, source.id)).toContainText(source.title);
   await card(web, source.id).tap();
+  await expect(inbox(web)).toHaveAttribute("data-detail", "open");
+  await expect(detail(web, source.id)).toBeVisible();
   expect(await records(web)).toMatchObject([{
     id: source.id, body: source.body, status: "processed", result: { kind: kind === "任务" ? "task" : "archive", id: target },
   }]);
-  await button(detail(web, source.id), "打开原" + kind).tap();
+  const open = button(detail(web, source.id), "打开原" + kind);
+  await expect(open).toBeVisible();
+  await open.tap();
 }
 
 async function loseReceipt(page: Page, source: PendingCapture, target: "task" | "archive", fields: object) {
@@ -141,9 +147,13 @@ async function expectTouchTarget(control: Locator) {
   await control.scrollIntoViewIfNeeded();
   await expect.poll(() => control.evaluate((node) => {
     const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
-    return width >= 44 && height >= 44 && [left + 2, left + width / 2, right - 2].every((x) =>
-      [top + 2, top + height / 2, bottom - 2].every((y) => node.contains(document.elementFromPoint(x, y))));
-  })).toBe(true);
+    const hits = [left + 2, left + width / 2, right - 2].flatMap((x) =>
+      [top + 2, top + height / 2, bottom - 2].map((y) => {
+        const target = document.elementFromPoint(x, y);
+        return node.contains(target) ? "hit" : target?.className ?? "outside";
+      }));
+    return { width, height, radius: getComputedStyle(node).borderRadius, largeEnough: width >= 44 && height >= 44, hits };
+  })).toMatchObject({ largeEnough: true, hits: Array(9).fill("hit") });
 }
 
 async function observeEvents(web: Page) {
@@ -360,7 +370,10 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   await expect(field(web)).toHaveValue(revision);
   await expect(web.getByTestId("archive-body")).toContainText(source.body);
   await expect(web.getByTestId("archive-body")).toContainText(extra);
-  await archiveFile(web, "校样").tap();
+  const proof = archiveFile(web, "校样");
+  await expect(proof).toBeVisible();
+  await proof.tap({ timeout: 10_000 });
+  await expect(button(web.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
   const listing = await call<VaultListOutput>(web, "vault.list", { dir });
   expect(listing.entries.map((entry) => entry.path).sort()).toEqual(Object.keys(files).map((leaf) => dir + "/" + leaf).sort());
   for (const [leaf, content] of Object.entries(files)) {
