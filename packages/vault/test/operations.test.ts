@@ -14,7 +14,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
-  return { ...actual, rmSync: vi.fn(actual.rmSync) };
+  return { ...actual, rmSync: vi.fn(actual.rmSync), renameSync: vi.fn(actual.renameSync) };
 });
 
 import { createRequire } from "node:module";
@@ -60,6 +60,38 @@ function require_mkdir(p: string) {
 void vault;
 
 describe("VaultFiles", () => {
+  test.skipIf(process.platform !== "win32")("替换被暂时占用时重新核对原版本和授权，避免覆盖等待期间的外改", async () => {
+    const { root } = init();
+    const files = new VaultFiles(root);
+    const target = path.join(root, "a.md");
+    const expectedVersion = versionOf(Buffer.from("A-old"));
+    const next = Buffer.from("edited");
+    const beforeCommit = vi.fn();
+    const busy = () => {
+      throw Object.assign(new Error("busy"), { code: "EPERM" });
+    };
+    vi.mocked(fs.renameSync).mockImplementationOnce(() => {
+      writeFileSync(target, "external");
+      busy();
+    });
+    await expect(files.write("a.md", next, { expectedVersion, beforeCommit })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(target, "utf8")).toBe("external");
+    expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
+    beforeCommit.mockClear();
+    for (let i = 0; i < 4; i++) vi.mocked(fs.renameSync).mockImplementationOnce(busy);
+    await files.write("a.md", next, { expectedVersion: versionOf(Buffer.from("external")), beforeCommit });
+    expect(beforeCommit).toHaveBeenCalledTimes(5);
+    expect(readFileSync(target)).toEqual(next);
+    vi.mocked(fs.renameSync).mockImplementationOnce((stage) => {
+      writeFileSync(stage, "modified");
+      busy();
+    });
+    await expect(files.write("a.md", Buffer.from("proposed"), { expectedVersion: versionOf(next) })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(readFileSync(target)).toEqual(next);
+    expect(files.receipts.consume("a.md", versionOf(next))).toBe(true);
+    expect(files.receipts.consume("a.md", versionOf(next))).toBe(false);
+  });
+
   test("并发独占创建恰有一个成功，落盘字节来自成功方", async () => {
     const { root } = init();
     const f = new VaultFiles(root);

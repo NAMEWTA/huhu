@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { link, open, rm } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
 import writeFileAtomic from "write-file-atomic";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
@@ -217,22 +218,30 @@ export class VaultFiles {
       } finally {
         await file.close();
       }
-      hooks.beforeCommit?.();
-      this.checkVersion(rel, expectedVersion);
-      if (realpathSync(this.abs(rel)) !== target) throw errors.versionConflict(expectedVersion);
-      this.receipts.record(rel, version);
-      try {
-        if (hooks.publishReplacement) {
-          hooks.publishReplacement(stage, target, () => {
-            ownsStage = false;
-          });
-        } else renameSync(stage, target);
-        ownsStage = false;
-      } catch (error) {
-        this.receipts.forget(rel, version);
-        throw error;
+      for (let attempt = 0; ; attempt++) {
+        hooks.beforeCommit?.();
+        this.checkVersion(rel, expectedVersion);
+        if (realpathSync(this.abs(rel)) !== target) throw errors.versionConflict(expectedVersion);
+        this.receipts.record(rel, version);
+        try {
+          if (hooks.publishReplacement) {
+            hooks.publishReplacement(stage, target, () => {
+              ownsStage = false;
+            });
+          } else renameSync(stage, target);
+          ownsStage = false;
+          return { version };
+        } catch (error) {
+          this.receipts.forget(rel, version);
+          // A Windows reader can briefly prevent replacement. Never replay a
+          // journalled publisher, and recheck the write preconditions after waiting.
+          if (process.platform !== "win32" || hooks.publishReplacement || attempt >= 7 || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+          // At most 1.27 s of backoff. Neither staged nor original bytes may drift.
+          await delay(10 * 2 ** attempt);
+          const staged = lstatSync(stage);
+          if (!staged.isFile() || staged.nlink !== 1 || staged.size !== bytes.length || !readFileSync(stage).equals(bytes)) throw errors.versionConflict(expectedVersion);
+        }
       }
-      return { version };
     } finally {
       if (ownsStage) await rm(stage, { force: true }).catch(() => undefined);
       untrack();
