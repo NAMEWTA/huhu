@@ -86,8 +86,8 @@ test("model runs in Automations, detects a replacement with original evidence an
     });
     const id = await start({ stage: "extract", sourceIds: [approved.sourceId], scope });
     await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: id })).state, schedulerPoll).toBe("committed");
-    const { hits } = await call("knowledge.search", { query: statement, view: "memory", scope });
-    const candidate = hits.find(({ title, trust }) => title === statement && trust.status === "candidate");
+    const { hits } = await call("knowledge.search", { query: statement, view: "memory", scope, reviewOnly: true });
+    const candidate = hits.find(({ snippet, trust }) => snippet === statement && trust.status === "candidate");
     if (!candidate) throw new Error("missing fixture candidate");
     return candidate;
   };
@@ -122,7 +122,7 @@ test("model runs in Automations, detects a replacement with original evidence an
           changes: [expect.objectContaining({ kind: "replacement" })],
         },
       });
-    const { hits } = await call("knowledge.search", { view: "memory", query: "Atlas", scope });
+    const { hits } = await call("knowledge.search", { view: "memory", query: "Atlas", scope, reviewOnly: true });
     const candidate = hits.find(({ id }) => id === second.id)!;
     expect(candidate.trust).toMatchObject({ status: "candidate", independentRoots: 1 });
     const details = await call("knowledge.read", { ref: candidate.ref });
@@ -131,7 +131,7 @@ test("model runs in Automations, detects a replacement with original evidence an
     const accepted = await call("memory.review", { ref: candidate.ref, expectedRevision: candidate.revision, action: "accept", resolution: "replace" });
     expect(await call("knowledge.read", { ref: accepted.ref! })).toMatchObject({ content: "Atlas uses GTK4", trust: { status: "active" } });
     const { hits: current } = await call("knowledge.search", { view: "memory", query: "Atlas", scope });
-    expect(current.filter(({ trust }) => trust.status === "active").map(({ title }) => title)).toEqual(["Atlas uses GTK4"]);
+    expect(current.filter(({ trust }) => trust.status === "active").map(({ snippet }) => snippet)).toEqual(["Atlas uses GTK4"]);
 
     hold = true;
     const reflection = await start({ stage: "reflect", scope });

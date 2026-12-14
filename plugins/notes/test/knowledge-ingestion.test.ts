@@ -288,7 +288,7 @@ test("the engine stages supported quotes for review and refuses a model response
     await expect.poll(() => requests.length).toBe(1);
     respond(requests[0]!);
     await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: firstJob })).state).toBe("committed");
-    const listed = await call("knowledge.search", { view: "memory", query: "Qt6" });
+    const listed = await call("knowledge.search", { view: "memory", reviewOnly: true, query: "Qt6" });
     expect(listed.hits).toMatchObject([{ trust: { status: "candidate", origin: "third-party", independentRoots: 1 }, sourceRefs: [requests[0]!.ref] }]);
     expect(await call("knowledge.read", { ref: requests[0]!.ref })).toMatchObject({ content: "Project adopted Qt6" });
 
@@ -298,7 +298,7 @@ test("the engine stages supported quotes for review and refuses a model response
     await call("knowledge.sources.configure", { sourceId: second.sourceId, expectedRevision: second.configurationRevision, permissions: {}, retain: true });
     respond(requests[1]!);
     await expect.poll(async () => (await call("knowledge.jobs.read", { jobId: secondJob })).state).toBe("dead-letter");
-    expect((await call("knowledge.search", { view: "memory", query: "GTK4" })).hits).toEqual([]);
+    expect((await call("knowledge.search", { view: "memory", reviewOnly: true, query: "GTK4" })).hits).toEqual([]);
   } finally {
     await engine.shutdown();
     model.closeAllConnections();

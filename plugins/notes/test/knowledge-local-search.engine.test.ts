@@ -276,3 +276,55 @@ test("the index stage rebuilds Vault text, propagates cancellation and clears fo
     await engine.shutdown();
   }
 }, 25_000);
+
+test("review filters before paging and invited readers see only authorized active revisions", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-review-"));
+  const { engine, request, call } = await start(dir.path, []);
+  try {
+    for (const capability of ["knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.context.check"]) {
+      success(await request("gateway.update", { capability, exposed: true }));
+    }
+    const previous = await call("knowledge.policy.read", {});
+    const policy = await call("knowledge.policy.update", { expectedRevision: previous.revision, grants: [{ subject: "web:fixture", scope, purposes: ["recall"] }] });
+    const resources = { "knowledge.scopes": [scope.scopeId] };
+    const preview = success(await request<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources }));
+    success(await request("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }));
+    const refs = new Set<string>();
+    for (let n = 0; n < 21; n++) {
+      const saved = await call("memory.remember", { statement: "星港班车编号 " + n, type: "fact", scope, core: n === 0 });
+      refs.add(saved.ref!);
+    }
+    const hidden = await call("memory.remember", { statement: "星港另一区域", type: "fact", scope: outside });
+    const candidate = await call("memory.propose", { statement: "星港待核对消息", type: "fact", scope });
+    const review = { view: "memory", query: "*", reviewOnly: true };
+    expect((await call("knowledge.search", review)).hits).toMatchObject([{ ref: candidate.ref }]);
+    const web = "web:fixture";
+    expect(await request("knowledge.search", review, web)).toMatchObject({ ok: false });
+    for (const ref of [candidate.ref, hidden.ref]) expect(await request("knowledge.read", { ref }, web)).toMatchObject({ ok: false });
+    const group = (await call("knowledge.describe", { scope: outside })).collections.find(({ views }) => views.includes("memory"))!;
+    expect(await request("knowledge.search", { query: "星港", collectionId: group.collectionId }, web)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    const input = { query: "星港", limit: 5 };
+    let page = await call("knowledge.search", input, web);
+    const firstCursor = page.nextCursor!;
+    expect(page.hits.length).toBeGreaterThan(0);
+    expect(page.hits.length).toBeLessThanOrEqual(5);
+    const seen = [...page.hits];
+    while (page.nextCursor && seen.length <= refs.size) {
+      page = await call("knowledge.search", { ...input, cursor: page.nextCursor }, web);
+      seen.push(...page.hits);
+    }
+    expect(seen).toHaveLength(refs.size);
+    expect(new Set(seen.map(({ ref }) => ref))).toEqual(refs);
+    const sixth = seen[5]!;
+    expect(await call("knowledge.read", { ref: sixth.ref }, web)).toMatchObject({ ref: sixth.ref, content: sixth.snippet });
+    expect(await request("knowledge.search", { ...input, cursor: firstCursor })).toMatchObject({ ok: false });
+    const snapshot = await call("knowledge.context.get", { scope }, web);
+    expect(snapshot.items).toHaveLength(1);
+    expect(await call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false });
+    await call("knowledge.policy.update", { expectedRevision: policy.revision, grants: [] });
+    expect(await request("knowledge.read", { ref: sixth.ref }, web)).toMatchObject({ ok: false });
+    expect(await request("knowledge.search", { ...input, cursor: firstCursor }, web)).toMatchObject({ ok: false });
+  } finally {
+    await engine.shutdown();
+  }
+}, process.platform === "win32" ? 120_000 : 45_000);

@@ -88,7 +88,7 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
   };
 }
 
-test("publishes three text sources atomically, opens exact evidence, and uses current raw notes for a stale Wiki", async () => {
+test("publishes three text sources atomically, opens exact evidence, and reports stale coverage until raw notes are explicitly requested", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-first-wiki-"));
   const f = await fixture(dir.path);
   try {
@@ -146,8 +146,13 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
 
     f.write("new.md", "星桥目前开放。\n");
     expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "wiki" })).toMatchObject({ hits: [], freshness: { state: "stale" } });
-    expect(await f.call<Search>("knowledge.search", { query: "铜湾" })).toMatchObject({ route: { reason: "wiki_stale" }, hits: [{ corpus: "raw" }, { corpus: "raw" }] });
-    expect(await f.call<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ freshness: { state: "stale" } });
+    expect(await f.call<Search>("knowledge.search", { query: "铜湾" })).toMatchObject({
+      route: { reason: "no_match", used: [] }, freshness: { state: "stale" }, coverage: { state: "partial", reason: "pending_sources" }, hits: [],
+    });
+    expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "raw" })).toMatchObject({
+      route: { reason: "explicit_view", used: ["raw"] }, hits: [{ corpus: "raw" }, { corpus: "raw" }],
+    });
+    expect(await f.call<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ historical: true, freshness: { state: "stale" } });
     await f.register("new.md");
     const renewed = await f.compile();
     await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
@@ -262,6 +267,40 @@ test("external Wiki deletion retires A and its link while authorized readers can
   }
 }, durableWait(45_000));
 
+test("auto ranks a stable memory collection with its first Wiki and preserves the mixed route across pages", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-joint-recall-"));
+  const f = await fixture(dir.path);
+  try {
+    const describe = async () => (await f.call<KnowledgeCapabilityOutput<"knowledge.describe">>("knowledge.describe")).collections.find(({ views }) => views.includes("memory"))!;
+    const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>("memory.remember", { statement: "铜湾交通采用轻轨。", type: "decision", scope: {} });
+    const { collectionId } = await describe();
+    f.write("港口.md", "铜湾目前开放。\n");
+    await f.register("港口.md");
+    await f.configure();
+    await f.compile();
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "success" } });
+    expect(await describe()).toMatchObject({ collectionId, views: ["wiki", "memory", "auto"] });
+    const input = { collectionId, query: "銅灣", limit: 1 };
+    const first = await f.call<Search>("knowledge.search", input);
+    expect(first).toMatchObject({ route: { reason: "mixed_match", used: ["wiki", "memory"] }, dropped: 1, nextCursor: expect.any(String) });
+    const second = await f.call<Search>("knowledge.search", { ...input, cursor: first.nextCursor });
+    expect(second.route).toEqual(first.route);
+    expect(second.nextCursor).toBeUndefined();
+    expect([...first.hits, ...second.hits]).toMatchObject([
+      { corpus: "wiki", relevance: { rank: 1, lanes: expect.arrayContaining(["exact"]) } },
+      { ref: memory.ref, relevance: { rank: 2 } },
+    ]);
+    expect(await f.invoke("knowledge.search", { ...input, query: "交通", cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    f.write("新增.md", "新增的资料。\n");
+    expect(await f.call<Search>("knowledge.search", { ...input, freshness: "allow_stale" })).toMatchObject({
+      route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: memory.ref }], freshness: { state: "stale" }, coverage: { state: "partial" },
+    });
+    expect(await f.invoke("knowledge.search", { ...input, cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  } finally {
+    await f.close();
+  }
+}, durableWait(25_000));
+
 test("Wiki knownAt selects the accepted revision before and at a manual edit", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-known-"));
   const f = await fixture(dir.path);
@@ -282,10 +321,11 @@ test("Wiki knownAt selects the accepted revision before and at a manual edit", a
     const search = (query: string, knownAt: string) => f.call<Search>("knowledge.search", { view: "wiki", query, knownAt });
     expect(await search(term, before)).toMatchObject({ hits: [] });
     const prior = await search("铜湾", before);
-    expect(prior.hits).toMatchObject([{ ref: first.ref, time: { recordedAt: first.generatedAt }, freshness: { state: "stale" } }]);
+    expect(prior.hits).toMatchObject([{ ref: first.ref, historical: true, time: { recordedAt: first.generatedAt }, freshness: { state: "stale" } }]);
     expect(prior.hits[0]!.snippet).not.toContain(term);
     expect(await f.invoke("knowledge.read", { ref: first.ref })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     const old = await f.call<Read>("knowledge.read", { ref: first.ref, freshness: "allow_stale", section: "人工记录" });
+    expect(old.historical).toBe(true);
     expect(old.content).not.toContain(term);
     expect(await search(term, edit.at)).toMatchObject({ hits: [{ ref: edit.ref, time: { recordedAt: edit.at }, sourceRefs: [] }] });
     expect(await f.call<Read>("knowledge.read", { ref: edit.ref, section: "人工记录" })).toMatchObject({ content: expect.stringContaining(term), time: { recordedAt: edit.at } });

@@ -26,6 +26,19 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
       idempotencyKey: randomUUID(),
     }) as Promise<CapabilityResult<KnowledgeCapabilityOutput<C>>>;
   try {
+    expect(success(await call("knowledge.describe", {}))).toMatchObject({ contractVersion: 2, collections: [{ collectionId: "vault", views: ["raw"] }] });
+    for (const query of ["Qt6", "项目 A.md", "项目 A.txt"]) {
+      expect(success(await call("knowledge.search", { query }))).toMatchObject({
+        hits: [], route: { reason: "no_match", used: [] }, coverage: { state: "partial", reason: "no_manifest" },
+      });
+    }
+    for (const invalid of [
+      { query: "*" }, { query: "*", view: "raw" }, { query: "Qt6", collectionId: "vault" },
+      { query: "Qt6", view: "raw", collectionId: "wiki-" + "0".repeat(24) },
+      { query: "*", view: "memory", reviewOnly: true, knownAt: new Date().toISOString() },
+      { query: "*", view: "memory", reviewOnly: true, freshness: "allow_stale" },
+    ]) expect(await call("knowledge.search", invalid)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call("knowledge.search", { query: "Qt6", collectionId: "wiki-" + "0".repeat(24) })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     const raw = success(await call("knowledge.search", { query: "Qt6", view: "raw" }));
     const source = raw.hits[0]!;
     expect(source).toMatchObject({ path: "项目 A.md", contentKind: "source" });
@@ -43,15 +56,29 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(page).toContain(source.ref);
     expect(memory).toMatchObject({ sourceRefs: [source.ref], rootEvidenceIds: source.rootEvidenceIds, trust: { status: "active", confirmed: true } });
     const auto = success(await call("knowledge.search", { query: "Qt6", view: "auto" }));
+    const described = success(await call("knowledge.describe", { scope: input.scope }));
+    const group = described.collections.find(({ views }) => views.includes("memory"))!;
+    expect(group).toMatchObject({ scope: input.scope, views: ["memory", "auto"], coverage: { state: "partial", reason: "no_manifest" } });
+    expect(success(await call("knowledge.search", { query: "Qt6", collectionId: group.collectionId }))).toMatchObject({
+      route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: saved.ref }], coverage: { reason: "no_manifest" },
+    });
     expect(auto.hits).toHaveLength(1);
     expect(auto.hits[0]?.contentKind).toBe("memory");
     expect(success(await call("knowledge.cite", { queryId: auto.queryId, refs: [source.ref] })).state).toBe("committed");
     const core = success(await call("knowledge.context.get", {}));
-    expect(core.items).toHaveLength(1);
+    expect(core.items).toMatchObject([{ ref: saved.ref, summary: "查阅决定及依据" }]);
+    expect(JSON.stringify(core.items)).not.toContain(input.statement);
+    expect(success(await call("knowledge.context.get", { maxBytes: 1 }))).toMatchObject({ items: [], omittedCount: 1, truncated: true, budget: { budgetExceeded: true } });
+    const scoped = success(await call("knowledge.context.get", { scope: input.scope }));
+    expect(success(await call("knowledge.context.check", { snapshotId: scoped.snapshotId, scope: { projectId: "项目 B" } })).valid).toBe(false);
+    const purpose = success(await call("knowledge.context.get", {}));
+    expect(success(await call("knowledge.context.check", { snapshotId: purpose.snapshotId, purpose: "export" })).valid).toBe(false);
     expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: true });
     expect(await call("memory.correct", { ref: saved.ref, expectedRevision: "r999", statement: "Qt7", resolution: "correct", reason: "更正" })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
     const proposal = { ...input, statement: "项目 A 使用 GTK4" };
     const candidate = success(await call("memory.propose", proposal));
+    expect(success(await call("knowledge.search", { query: "*", view: "memory" })).hits).toMatchObject([{ ref: saved.ref }]);
+    expect(success(await call("knowledge.search", { query: "*", view: "memory", reviewOnly: true })).hits).toMatchObject([{ ref: candidate.ref }]);
     const review = success(await call("knowledge.read", { ref: candidate.ref }));
     expect(review.trust.status).toBe("candidate");
     expect(readdirSync(folder)).toEqual([path.basename(memory.path!)]);
@@ -59,6 +86,9 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(await call("memory.propose", proposal)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     const corrected = success(await call("memory.correct", { ref: saved.ref, expectedRevision: memory.revision, statement: "项目 A 采用 Qt7。", reason: "更正", resolution: "correct" }));
     expect(corrected.ref).not.toBe(saved.ref);
+    expect(await call("knowledge.read", { ref: saved.ref })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+    expect(success(await call("knowledge.read", { ref: saved.ref, freshness: "allow_stale" }))).toMatchObject({ historical: true, content: input.statement });
+    expect(await call("knowledge.cite", { queryId: auto.queryId, refs: [saved.ref] })).toMatchObject({ ok: false });
     expect(success(await call("knowledge.context.check", { snapshotId: core.snapshotId }))).toMatchObject({ valid: false, reason: "SNAPSHOT_INVALIDATED" });
     const current = success(await call("knowledge.read", { ref: corrected.ref }));
     const beforeRebuild = success(await call("knowledge.context.get", {}));
@@ -143,7 +173,10 @@ test("a single MCP session charges tools, resources and bootstrap, with bounds a
     };
     const [tool, resource, prompt] = await Promise.all([rpc("tools/call", { name: "knowledge_context_get", arguments: {} }), rpc("resources/read", { uri: "huhu://knowledge/core" }), rpc("prompts/get", { name: "knowledge-bootstrap" })]);
     const values = [tool.result?.structuredContent?.data, JSON.parse(resource.result!.contents![0]!.text), JSON.parse(prompt.result!.messages![0]!.content.text.split("\n")[1]!)] as KnowledgeCapabilityOutput<"knowledge.context.get">[];
-    for (const result of values) expect(result.items[0]?.summary).toBe(input.statement);
+    for (const result of values) {
+      expect(result.items).toMatchObject([{ ref: values[0]!.items[0]!.ref, summary: "核对事实和时效" }]);
+      expect(JSON.stringify(result.items)).not.toContain(input.statement);
+    }
     const charged = values.map(({ budget }) => budget.sessionChars).sort((a, b) => a - b);
     expect(charged).toEqual([1, 2, 3].map((count) => count * values[0]!.budget.returnedChars));
     const search = await rpc("tools/call", { name: "knowledge_search", arguments: { query: "budget-canary", view: "raw" } });
