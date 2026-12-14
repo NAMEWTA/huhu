@@ -572,5 +572,5 @@ describe("CLI", () => {
     expect(guidance).not.toContain("vault_search");
     await expect(client.getPrompt({ name: "knowledge-synthesis", arguments: {} })).rejects.toThrow();
     await client.close();
-  });
+  }, process.platform === "win32" ? 20_000 : 5_000);
 });
