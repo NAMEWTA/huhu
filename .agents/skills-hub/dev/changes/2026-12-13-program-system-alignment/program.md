@@ -1,5 +1,11 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第三十一轮 · 2026-12-14**　3036e175513b3576f2db5bb41e5a2cd947e68df1 的分栏、原生控件、动效与抽屉共 40 条通过，领域源码见 win-f1-dev，25 个发生状态 175 条边、450 个任务图转换和 520 次知识前缀检查，故障检出和重验通过。复用已交回的 alignment-ui 检出，独立分支 alignment/author-recheck 依次合入上轮三项 C。首项 P 为 3036e175513b3576f2db5bb41e5a2cd947e68df1，后项 P 即前项 M。均核对暂存树、双亲、父分支快进与祖先。原件均在 integration/windows-1214。
+
+- win-merge-ui，M c7111ce8bcadb39bcc5983cdd42cd3447dc10e98，树 d4d05270f8738d32b684f58d483c440d8d548eac。首页 4 条通过。
+- win-merge-wiki，M 8d16a8371bb19494956998b799598d7813007fc7，树 febbe641c5ef3bcd564bc69c8eead0231d0544fa。公共样式与导出并发追加，逐行保留双方具名入口和组件层。诊断、任务、收件与档案 7 文件 193 条通过。
+- win-merge-legacy，M 45ba23576558fa1359946f3199acea26cc269883，树 850bf355ef45b29fd9890264cbced457f21afb0e。账本和首页合用数值变更动效，首轮漏删回调导致格式、lint 和前四文件收集失败；r2 整组 94 条通过，lint 检出 rail 与外观名冲突。改为 navigation-link，r3 的 18 条 SSH 及完整 lint 通过，132 条组件规范诊断归零。待新候选公共验收。
+
 **Windows 第三十轮 · 2026-12-14**　6b6cd936e 为三个兄弟分支的共同父版本。UI t1dy 526089c621104b1fcb6ce3ba5ef46fba468d32c5，Wiki t1dz 0a994867934a7b169b64ceed3e5b6790defcbc0b，Legacy t1f0 f4bef86592854f6fdb9222b044b51ded9df8829b，均已检查交回范围与差异并回收临时终端。对应[派遣清单](../../../tools/herdr-core/2026-12-14-alignment-win/manifest.tsv)。领域脚本在 win-f1-dev 依据领域源码复核，尚不计公共验收。待独立集成树逐支合并、复核共享控件和动效及相关测试，再冻结主检出。
 
 **Windows 第二十九轮 · 2026-12-14**　6b6cd936e7f9597d117e3b74cd8f9045a65c103d 修正盘符导入、隔离源副本、测试依赖与类型，处理样式硬编码、重复、归属及前缀。分包类型、knip、类名、归属与重复复核通过。首轮领域检查在 Windows 创建文件链接报 EPERM，已换用与 Tasks 同样的独立插件副本，验收仍需重跑。win-f1-authors 记录 132 个组件规范问题，停止全量验收，全部检出快进 6b6cd936e 后按首页、诊断与任务、插件控件分工，Lead 处理终端、侧栏和设置。记录见 Herdr Core 的 t1dy、t1dz、t1f0。待合并、新候选及集中验证。
