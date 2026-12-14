@@ -50,13 +50,25 @@ describe("knowledge reference", () => {
 describe("knowledge capabilities", () => {
   it("converts every request and response schema for discovery with distinct MCP names", () => {
     const names = Object.keys(KNOWLEDGE_CAPABILITY_CONTRACTS);
-    expect(names).toHaveLength(41);
+    expect(names).toHaveLength(42);
     expect(names).not.toContain("knowledge.index.status");
     expect(names).not.toContain("knowledge.index.rebuild");
     expect(new Set(names.map((name) => name.replaceAll(".", "_"))).size).toBe(names.length);
     for (const { input, output } of Object.values(KNOWLEDGE_CAPABILITY_CONTRACTS)) {
       expect(z.toJSONSchema(input, { io: "input" })).toHaveProperty("$schema");
       expect(z.toJSONSchema(output, { io: "output" })).toHaveProperty("$schema");
+    }
+  });
+
+  it("binds job reads to a plan and rejects caller-supplied occurrence facts", () => {
+    const jobs = KNOWLEDGE_CAPABILITY_CONTRACTS;
+    const planId = "plan-fixture";
+    const jobId = "50f88246-bac4-4c4c-aa7c-b21dff50299a";
+    expect(jobs["knowledge.jobs.plan"].input.parse({ stage: "consolidate" })).toEqual({ stage: "consolidate" });
+    expect(jobs["knowledge.jobs.list"].input.parse({ planId })).toMatchObject({ planId });
+    expect(jobs["knowledge.jobs.read"].input.parse({ planId, jobId })).toEqual({ planId, jobId });
+    for (const extra of [{ planId }, { trigger: "manual" }, { lastSuccessfulAt: null }, { completedAt: null }, { batchId: "0".repeat(64) }]) {
+      expect(jobs["knowledge.jobs.run"].input.safeParse({ stage: "consolidate", ...extra }).success).toBe(false);
     }
   });
 

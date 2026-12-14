@@ -30,6 +30,7 @@ import {
   type AutomationSourceCaller,
   type AutomationSourceUpdate,
   type OwnedAutomationPlan,
+  type OwnedOccurrenceFilter,
   type PlanParams,
   type Caller,
   type Occurrence,
@@ -165,7 +166,7 @@ export class PlanService {
       },
       updateUser: (input, caller, options) => this.mutate(caller, "update", input, { binding, options }),
       configureBuiltins: (updates, caller) => this.configureSourceBuiltins(binding, updates, caller),
-      occurrences: (ids) => this.sourceOccurrences(binding, ids),
+      occurrences: (ids, filter) => this.sourceOccurrences(binding, ids, filter),
       cancelOccurrence: (id) => this.cancelSourceOccurrence(binding, id),
       wake: (ref) => {
         const plan = this.database.read((db) => getPlan(db, ref.planId)?.plan);
@@ -883,17 +884,36 @@ export class PlanService {
     });
   }
 
-  private sourceOccurrences(binding: ScopedServiceBinding, ids: readonly string[]): ReturnType<AutomationPlanHost["occurrences"]> {
+  private sourceOccurrences(binding: ScopedServiceBinding, ids: readonly string[], filter?: OwnedOccurrenceFilter): ReturnType<AutomationPlanHost["occurrences"]> {
     for (const id of ids) this.assertSourceAction(binding, id);
     return (
       this.database.read((database) => {
+        // Apply ownership and exact lookup before the history cap, including during recovery.
+        const args = [this.instance, binding.consumer.pluginId, JSON.stringify(ids)];
+        let match = "";
+        if (filter && "planId" in filter) {
+          match = "AND o.plan_id = ?";
+          args.push(filter.planId);
+        } else if (filter && "occurrenceId" in filter) {
+          match = "AND o.occurrence_id = ?";
+          args.push(filter.occurrenceId);
+        } else if (filter && "operationRef" in filter) {
+          match = "AND o.operation_ref = ?";
+          args.push(filter.operationRef);
+        }
+        const latest = filter && "planId" in filter && filter.latestCompletedBatch;
         const rows = database
           .prepare(`
-        SELECT occurrences.occurrence_id, plans.action_id FROM occurrences JOIN plans USING (plan_id)
-        WHERE plans.vault_instance = ? AND plans.source_plugin = ? AND plans.action_id IN (SELECT value FROM json_each(?))
-        ORDER BY occurrences.at DESC, occurrences.occurrence_id DESC LIMIT 1000
+        SELECT o.occurrence_id, p.action_id FROM occurrences o JOIN plans p USING (plan_id)
+        WHERE p.vault_instance = ? AND p.source_plugin = ? AND p.action_id IN (SELECT value FROM json_each(?))
+        ${match}
+        ${latest ? `AND o.state IN ('completed', 'no-change') AND EXISTS (
+          SELECT 1 FROM effects e WHERE e.occurrence_id = o.occurrence_id AND e.operation_ref = o.operation_ref
+            AND json_extract(e.payload, '$.state') = 'completed' AND json_extract(e.payload, '$.batch.completedAt') IS NOT NULL
+        )` : ""}
+        ORDER BY ${latest ? "o.sequence DESC LIMIT 1" : "o.at DESC, o.occurrence_id DESC LIMIT 1000"}
       `)
-          .all(this.instance, binding.consumer.pluginId, JSON.stringify(ids));
+          .all(...args);
         return rows.flatMap((row) => {
           const id = String(row["occurrence_id"]);
           const entry = journalEntry(database, id);

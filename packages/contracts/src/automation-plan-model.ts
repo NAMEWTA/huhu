@@ -94,6 +94,13 @@ export const AutomationActionReceiptSchema = z.strictObject({
   operationRef: automationId,
   domainRef: AutomationObjectRefSchema.nullable(),
   safeSummary: z.string(),
+  // Only aggregate batch evidence belongs in the automation journal.
+  batch: z.strictObject({
+    id: z.string().regex(/^[a-f0-9]{64}$/),
+    completedAt: instant.nullable(),
+    operations: z.int().nonnegative(),
+    modelCalls: z.int().nonnegative(),
+  }).optional(),
 });
 export const EffectSchema = AutomationActionReceiptSchema.extend({ effectId: automationId, occurrenceId: automationId });
 export type Effect = z.infer<typeof EffectSchema>;
@@ -184,12 +191,16 @@ export interface AutomationPlanHost extends AutomationRegistration {
   createUser(input: z.infer<typeof PlanCreateInputSchema>, caller: AutomationSourceCaller): Promise<z.infer<typeof PlanMutationResultSchema>>;
   updateUser(input: z.infer<typeof PlanUpdateInputSchema>, caller: AutomationSourceCaller, options?: AutomationSourceUpdate): Promise<z.infer<typeof PlanMutationResultSchema>>;
   configureBuiltins(updates: readonly BuiltinPlanChange[], caller: Pick<AutomationSourceCaller, "signal" | "assertCapabilityCurrent">): void;
-  occurrences(actionIds: readonly string[]): OwnedAutomationOccurrence[];
+  occurrences(actionIds: readonly string[], filter?: OwnedOccurrenceFilter): OwnedAutomationOccurrence[];
   wake(ref: PlanRef): void;
   cancelOccurrence(occurrenceId: string): boolean;
 }
 
 export type OwnedAutomationPlan = { detail: z.infer<typeof PlanDetailSchema>; configuration: PlanDefaults | null };
+export type OwnedOccurrenceFilter =
+  | { planId: string; latestCompletedBatch?: boolean }
+  | { occurrenceId: string }
+  | { operationRef: string };
 export type OwnedAutomationOccurrence = {
   occurrence: Occurrence;
   actionId: string;
