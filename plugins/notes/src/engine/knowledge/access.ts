@@ -1,9 +1,9 @@
 import { lstatSync } from "node:fs";
 import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeAccessResource, KnowledgePolicy, KnowledgeSource, KnowledgePurpose, errors, type KnowledgeAccessResource as AccessResource, type KnowledgeScope } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor, durableExternal, type HuhuApi, type KnowledgeAccessState, type KnowledgePathRule } from "@huhu/kernel";
+import { bindCapability, defineCapabilityDescriptor, durableExternal, type CapabilityContext, type HuhuApi, type KnowledgeAccessState, type KnowledgePathRule } from "@huhu/kernel";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
+import { DEFAULT_MANAGED_ROOTS, type KnowledgeCatalog, knowledgeRecordStep, readKnowledgeRecord } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { allowOrdinaryFile, documentPolicy, unregisteredCopy } from "./document-policy.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
@@ -19,6 +19,18 @@ export function knowledgeAccessResourceStep(record: AccessResource, view: Knowle
   const data = KnowledgeAccessResource.parse(record);
   const rel = `${RESOURCE_PREFIX}${data.id}.json`;
   return knowledgeRecordStep(rel, data, view.read(rel)?.version ?? null);
+}
+
+/** Current path authority alone cannot authorize dependencies removed in a newer edition. */
+export function permitsArchive(ctx: CapabilityContext, catalog: KnowledgeCatalog, view: KnowledgeSnapshot, id: string, bytes: Uint8Array) {
+  const gate = ctx.currentKnowledge?.();
+  const owner = ctx.caller === "desktop";
+  const authorities = view.entries(RESOURCE_PREFIX).map((rel) => readKnowledgeRecord(view, rel, KnowledgeAccessResource)!.data);
+  const resource = authorities.find((row) => row.id === id);
+  if (!resource || (!owner && !gate?.allowPath(resource.path, "recall"))) return false;
+  const sources = new Map(catalog.sources(view).map((source) => [source.sourceId, source] as const));
+  const permits = documentPolicy(view, authorities, sources);
+  return permits(resource, "recall", (scope) => owner || gate?.allowScope(scope, "recall") === true, owner, bytes);
 }
 
 export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter, notesEnabled: boolean): KnowledgeAccessState {

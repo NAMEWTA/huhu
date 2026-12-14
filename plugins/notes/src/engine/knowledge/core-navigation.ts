@@ -35,15 +35,16 @@ export function memoryNavigation(row: MemoryRecord, usage: number, title?: strin
 }
 
 const markdown = (value: string) => value.replace(/[\r\n]+/gu, " ").replace(/[\\<>&[\]()*_`]/gu, "\\$&").replaceAll("|", "｜");
-const priority = (a: NavigationPage, b: NavigationPage) =>
+export const navigationPriority = (a: NavigationPage, b: NavigationPage) =>
   Number(!!b.pinned) - Number(!!a.pinned) || Number(!!b.confirmed) - Number(!!a.confirmed) ||
   (b.usage ?? 0) - (a.usage ?? 0) || a.id.localeCompare(b.id);
 
 /** Both projections start from the same verified, single-collection inventory. No filesystem discovery here. */
 export function navigationProjection(pages: readonly NavigationPage[]) {
   const visible = pages.filter((page) => safeEvidenceText([page.path, page.title, page.summary, page.category].join("\n")));
-  const sorted = [...visible].sort(priority);
-  const entries = [...new Map(sorted.map((page) => [page.id, page] as const)).values()];
+  const sorted = [...visible].sort(navigationPriority);
+  const seen = new Set<string>();
+  const entries = sorted.filter(({ id }) => !seen.has(id) && seen.add(id));
   const categories = [...new Set(entries.map((page) => page.category))].sort();
   const groups = categories.map((category) => {
     const links = entries.filter((page) => page.category === category).map((page) => "- [[" + page.path + "|" + markdown(page.title) + "]]");

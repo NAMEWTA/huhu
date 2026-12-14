@@ -6,7 +6,7 @@ import { z } from "zod";
 import { knownAt, utcInterval, validAt } from "./bitemporal.js";
 import type { ForgetPlan, KnowledgeForget } from "./forget.js";
 import { deniesAdmission, knowledgeIsolated, tombstones } from "./tombstones.js";
-import { knowledgeAccessResourceStep } from "./access.js";
+import { knowledgeAccessResourceStep, permitsArchive } from "./access.js";
 import { knowledgeRecordStep, readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { memoryTitle, pruneCoreReferences } from "./core-navigation.js";
 import { collectionId, documentFields, type DocumentEdit } from "./documents.js";
@@ -274,6 +274,10 @@ export class KnowledgeMemory {
   }
 
   historicalAllowed(ctx: CapabilityContext, view: KnowledgeSnapshot, current: MemoryRecord, row: MemoryRecord): boolean {
+    if (current.revision !== row.revision) {
+      const archive = view.read(revisionFile(row.id, row.revision));
+      if (!archive || !permitsArchive(ctx, this.catalog, view, row.id, archive.bytes)) return false;
+    }
     return (
       !knowledgeIsolated(view) &&
       (row.status !== "candidate" || ctx.caller === "desktop") &&

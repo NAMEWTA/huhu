@@ -1,7 +1,8 @@
 import { errors } from "@huhu/contracts";
+import { knowledgeTerms } from "@huhu/vault";
 import { codeRanges, splitDocument } from "@huhu/vault/markdown";
 
-const normalize = (value: string) => value.normalize("NFKC").trim().toLowerCase();
+const normalize = (value: string) => knowledgeTerms(value.trim());
 const anchor = (value: string) =>
   normalize(value)
     .replace(/[^\p{L}\p{N}\s_-]/gu, "")
