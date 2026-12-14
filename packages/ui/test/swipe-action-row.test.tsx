@@ -95,6 +95,23 @@ test("settling a reset on mount or after completion preserves immediate keyboard
   expect(activate).toHaveBeenCalledTimes(2);
 });
 
+test("a fresh press after layout scrolling activates the closed row, a swipe release does not", async () => {
+  const activate = vi.fn();
+  await mount(<Row name="任务" onOpenRow={activate} />);
+  const face = row("任务").querySelector<HTMLButtonElement>('[data-testid="face-任务"]')!;
+  const press = () => act(() => void face.dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true }), { isPrimary: true })));
+  const click = () => act(() => void face.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  scrollTo_("任务", 0);
+  press();
+  act(() => scroller("任务").dispatchEvent(new Event("scrollend")));
+  click();
+  expect(activate).toHaveBeenCalledTimes(1);
+  press();
+  scrollTo_("任务", 30);
+  click();
+  expect(activate).toHaveBeenCalledTimes(1);
+});
+
 test("names the object on both entries and keeps the delete button out of reach until revealed", async () => {
   await mount(<Row name="第一条" />);
   expect(deleteButton("第一条").getAttribute("aria-label")).toBe("删除 第一条");

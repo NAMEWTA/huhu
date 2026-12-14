@@ -136,6 +136,21 @@ export function TaskDetail({
 }) {
   const [mode, setEditing] = useState<boolean | null>(() => (writable ? true : null));
   const editing = mode ?? writable;
+  const detail = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const section = detail.current;
+    const pane = section?.closest(".tasks-detail-pane");
+    if (!section || !pane || typeof ResizeObserver === "undefined") return;
+    // 横竖屏切换会改变可滚动区域，保留正在编辑的字段和光标位置。
+    const observer = new ResizeObserver(() => {
+      const field = section.ownerDocument.activeElement;
+      if (field && section.contains(field) && field.closest(".tasks-inline-editor")) {
+        field.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+    });
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, []);
   useLayoutEffect(() => {
     if (mode === null && writable) setEditing(true);
   }, [mode, writable]);
@@ -188,7 +203,7 @@ export function TaskDetail({
   const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
   return (
-    <section id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
+    <section ref={detail} id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
       <div className="tasks-detail-scroll">
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />

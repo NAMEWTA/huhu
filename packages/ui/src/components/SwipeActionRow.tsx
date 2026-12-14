@@ -134,7 +134,7 @@ export function SwipeActionRow({
     lock.current = null;
   };
 
-  const update = () => {
+  const update = (event: React.UIEvent<HTMLDivElement>) => {
     const scroller = scrollerRef.current;
     if (scroller && lock.current !== null && scroller.scrollLeft >= latest.current.leadWidth - 1) unlock();
     if (!scroller || programmatic.current !== null) return;
@@ -142,7 +142,7 @@ export function SwipeActionRow({
       const pastThreshold = rest0() - scroller.scrollLeft > latest.current.threshold;
       if (armed !== pastThreshold) setArmed(pastThreshold);
     }
-    lastScroll.current = performance.now();
+    if (event.type === "scroll") lastScroll.current = performance.now();
     const trail = trailRef.current?.offsetWidth ?? 0;
     const expanded = scroller.scrollLeft - rest0() > trail / 2;
     setOpen((current) => (current === expanded ? current : expanded));
@@ -252,9 +252,13 @@ export function SwipeActionRow({
         className="hu-swipe-row-scroller"
         style={swipeRight ? ({ "--hu-swipe-lead": `${leadWidth}px` } as React.CSSProperties) : undefined}
         onScroll={update}
-        onScrollEnd={() => {
-          update();
+        onScrollEnd={(event) => {
+          update(event);
           releaseScroll();
+        }}
+        onPointerDownCapture={(event) => {
+          // A fresh press on a closed row cannot be the click ending a previous swipe or layout scroll.
+          if (event.isPrimary && !open) lastScroll.current = -Infinity;
         }}
         onTouchStart={touchStart}
         onTouchEnd={touchEnd}

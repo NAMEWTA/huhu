@@ -663,6 +663,8 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     const approval = page.getByRole("dialog", { name: "授予本机许可" });
     await expect(approval.getByRole("button", { name: "取消" })).toBeFocused();
     await approval.getByRole("button", { name: "确认", exact: true }).click();
+    await expect(approval).toBeHidden();
+    await expect(detail.getByRole("button", { name: "撤销本机许可" })).toBeEnabled();
     await detail.getByRole("button", { name: "检查连接" }).click();
     await expect(panel.getByRole("status").filter({ hasText: "检查成功" })).toBeVisible();
     await detail.getByRole("button", { name: "查看此来源的目录" }).click();

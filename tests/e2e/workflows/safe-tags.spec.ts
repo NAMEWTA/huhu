@@ -507,7 +507,7 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
           if (!leaving) return;
           observer.disconnect();
           const text = leaving.textContent ?? "";
-          document.documentElement.dataset["safeExitRedacted"] = String(text.includes("正在锁定保险箱") && secrets.every((secret) => !text.includes(secret)));
+          document.documentElement.dataset["safeExitRedacted"] = String(leaving.childElementCount === 0 && text === "" && secrets.every((secret) => !text.includes(secret)));
           (button as HTMLElement).click();
         });
         observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-layer"] });
@@ -519,6 +519,7 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
     await expect(safe).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("html")).toHaveAttribute("data-safe-exit-redacted", "true");
     await expect(page.getByTestId("safe-account-detail")).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "正在锁定保险箱" })).toBeVisible();
     release.resolve();
     await expect(page.getByTestId("safe-locked")).toBeVisible();
     expect(await call("safe.status")).toMatchObject({ locked: true });

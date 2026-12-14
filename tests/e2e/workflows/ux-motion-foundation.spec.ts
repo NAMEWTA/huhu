@@ -53,7 +53,8 @@ async function checkControls(page: Page) {
     await button.hover();
     await page.mouse.down();
     await expect(button).toHaveCSS("scale", "none");
-    await expect(button).toHaveCSS("height", "26px");
+    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+    await expect(button).toHaveCSS("height", coarse ? "44px" : "26px");
     await expect(button.locator("svg")).toHaveCSS("width", "14px");
     await expect(button.locator("svg")).toHaveCSS("scale", "0.86");
     await page.emulateMedia({ reducedMotion: "reduce" });

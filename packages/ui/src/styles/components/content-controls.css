@@ -172,10 +172,13 @@
   cursor: default;
   opacity: 0.6;
 }
-.hu-control-completion {
+:is(.hu-control-completion, .hu-control-round-submit) {
   display: inline-grid;
+  place-content: center;
   place-items: center;
   flex: none;
+}
+.hu-control-completion {
   inline-size: max(40px, var(--control-min));
   block-size: 44px;
 }
@@ -221,14 +224,11 @@
   }
 }
 .hu-control-round-submit {
-  display: inline-grid;
-  place-items: center;
   aspect-ratio: 1;
   min-inline-size: var(--control-min);
   min-block-size: var(--control-min);
   inline-size: var(--control-h);
   block-size: var(--control-h);
-  flex: none;
   border-radius: 50%;
 }
 @media (hover: hover) {
