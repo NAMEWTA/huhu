@@ -86,3 +86,19 @@ win-h5-f321d8e06，c0b47056c，Windows 有头 Chromium 158，390×844、DPR 2、
 [原票](../tasks/01-web.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dp/report01.md)
 
 2026-12-14。已核对派遣、提交范围和 git show --check。5d97039e4285784cddc31c0a27a8e4cd112f06f9 更新已打开的 @ 菜单，并在选择前再核候选。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### 已展开菜单及宽屏复测
+
+merge-wiki10b，独立检出树 5ad98851393a26b0cd81c3d042c1e1dff17d3b8d。9 个文件格式通过，task-references 5/5，compact-agent-highlight 3/3，Editor（含 vendor、host 类型）与 Tasks 类型通过，编辑器 harness 构建通过。真实 Electron 的 sp6.spec.ts 紧凑编辑器用例 1/1，首次索引到达无需改输入，撤权后清空菜单，旧行不能插入，当前候选仍能插入。
+
+win-quiet-ff0e2da7b 只代表另一次同条件采样，期间有代码编辑。任务开关各组慢帧在 0–2.5%，所有组非 GC 长任务 0。浅色账本打开 5.018%、取消 6.787%，深色取消 5.455%，收件打断两主题分别 11.11%、12.62%，均未达标。浅色账本取消样本 1 关窗时 UpdateLayoutTree 涉及 1184 个元素，25.7 ms，随后另 823 个元素 9.5 ms。收件样本 1 改宽后的整页布局 819/819 个对象 18.1 ms，紧接另一次 13.3 ms。
+
+fcc486a8f 收窄表格虚拟窗口、推迟窄屏被遮列表的排版。shared-layout 10/10。win-ui-fcc486a8f 在任务 998 查询仍显示加载中时 5 秒超时，尚无动效样本。win-table-fcc486a8f 表格 199/200/201 在 60 秒超时，未得页面快照。期间 D 盘持续繁忙，不能归因于单一改动。
+
+### fcc486a8f 同版再次执行
+
+win-ui-r2-fcc486a8f，明暗真实路径均结束。账本弹窗开启、取消慢帧分别为 1.80/1.82% 和 3.23/3.14%，均过门槛。收件宽度打断 6.25%、7.21%，浅色有一次脚本或渲染长任务，仍失败。深色任务关闭第三行 5%，等于上限仍失败。win-table-r2-fcc486a8f 暴露混合指针行高冲突，见 [U01](../../2026-12-12-workbench-ui-ux/evidences/01-controls.md)。
+
+### Windows 任务冷开与静态脚本
+
+win-ui-0adf9d232 的浅色收件改宽 3.65%，关闭任务 5%、10%、10%。暗色预热 task-detail-open-0 有标题反馈但未可编辑。filmstrip 的 rich-CU6Ce9FY.js 资源未命中缓存，2,176,517 字节耗时 3820 ms。1ef7293d5 只对 Vite 带 8 字符哈希的公开 JS 和 CSS 的 200 响应设置私有长缓存。入口仍明确 no-store。主树 integration/windows-1214/cache-red 原缺头失败，cache-green 1/1，包含 GET、HEAD、无哈希与 404。

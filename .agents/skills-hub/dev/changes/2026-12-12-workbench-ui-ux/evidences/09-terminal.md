@@ -97,3 +97,19 @@ merge-ui8 在独立检出上 workspace-canvas 14/14，通过 P7 会话 9 条收�
 ### Windows 首屏与跨 Space 复测
 
 合并树 23147cf7f7634c2182c5587e0e8a6a80d7e699a1 的画布单测 16/16，homecli tsc 通过。主树格式化后 ff0e2da7b，17-integration/win-p7-sessions-r8 双仓通过，Space 首次三栏提示符、三份草稿、放大再还原及取消关闭通过。切离并返回 Space 后失败。第一、三栏各有 68 字符和自己的唯一标记，光标行未命中完整输入；第二栏屏幕在局部画布交集高为 0，读取为空，未证明文字丢失。09-terminal/win-ui09-placed 的 Web 嵌套分屏触控、键盘与原终端输入 1/1。
+
+## 切回时逐栏校验 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dr/report01.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。82d80e66f5865859e2b0ba5c2be873871dd29660 在超高窗格按实际光标行定位，测试保留 15 秒期限，逐栏用已有快捷键核实焦点和完整草稿。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### 合并裁决
+
+p7-sessions.spec.ts 的冲突一侧为格式化。取 stage 1 用当前 oxfmt 重排，git hash-object 与 stage 2 完全相同。取 stage 3 保留新诊断再格式化，未更改原超时。merge-ui10 的画布 17/17、homecli 类型和 9 条收集通过。
+
+## 首屏网格与缩列光标复核 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dv/report01.md)
+
+2026-12-14。已核对顾问派遣、底层源码位置与实测。确认首屏生成与尺寸申请不在同一阶段，顾问指出本地 xterm 重排还会单独截列。Lead 实测三栏回到相同的越界光标地址。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
