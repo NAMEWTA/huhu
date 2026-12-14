@@ -103,30 +103,15 @@
     min-height: 0;
   }
   .inbox-knowledge-inbox-item {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 4px;
     padding: 10px 0 10px 8px;
   }
-  .inbox-knowledge-inbox-item > [data-content-variant="preview"] {
-    min-inline-size: 0;
-    flex: 1 1 0;
-    text-align: start;
-  }
   .inbox-knowledge-inbox-item > input {
-    flex: none;
-    min-inline-size: 24px;
-    min-block-size: 24px;
-  }
-  [data-density="touch"] .inbox-knowledge-inbox-item > input {
-    min-inline-size: 44px;
-    min-block-size: 44px;
-  }
-  @media (pointer: coarse) {
-    .inbox-knowledge-inbox-item > input {
-      min-inline-size: var(--control-hit-size);
-      min-block-size: var(--control-hit-size);
-    }
+    min-inline-size: var(--control-min);
+    min-block-size: var(--control-min);
   }
   .inbox-knowledge-inbox-item-meta {
     display: flex;

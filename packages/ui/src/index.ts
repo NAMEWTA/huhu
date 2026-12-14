@@ -50,3 +50,7 @@ export * from "./components/VirtualRowGroups.js";
 export { FloatingActionMenu } from "./components/FloatingActionMenu.js";
 export { MetricButton } from "./components/MetricButton.js";
 export { useEdgeLight } from "./components/useEdgeLight.js";
+export * from "./components/StatusTree.js";
+export * from "./components/CompactTabs.js";
+export * from "./components/CompletionFeedback.js";
+export * from "./components/QuickEntryForm.js";

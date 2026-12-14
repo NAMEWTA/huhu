@@ -360,6 +360,17 @@ test("MO02 收件箱宽屏分栏只换右侧详情，窄屏推入详情、返回
     await resizeWindow(app, 1500);
     await openInbox(page);
 
+    const checkbox = page.getByRole("checkbox", { name: "选择收集记录 收件乙" });
+    const preview = captureRow(page, "收件乙");
+    const menu = page.getByRole("button", { name: "整理记录 收件乙" });
+    await expect(checkbox).toBeVisible();
+    const selectionBox = (await checkbox.boundingBox())!;
+    const previewBox = (await preview.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(Math.min(selectionBox.width, selectionBox.height)).toBeGreaterThanOrEqual(24);
+    expect(selectionBox.x + selectionBox.width).toBeLessThanOrEqual(previewBox.x);
+    expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(menuBox.x);
+
     // 宽屏：点击条目只更新右侧详情，列表节点保持，没有返回按钮
     await expect(inboxPane(page)).toHaveAttribute("data-layout", "split");
     await page.locator(".inbox-knowledge-inbox-list .hu-resource-list").evaluate((element) => ((window as unknown as { __list?: Element }).__list = element));

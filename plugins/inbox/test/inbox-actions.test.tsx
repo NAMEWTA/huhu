@@ -381,6 +381,17 @@ test("a filter without matches shows the empty state and keeps the filter entry"
   expect(host.querySelector('button[aria-label^="清除来源筛选："]')?.closest("[inert]")).not.toBeNull();
 });
 
+test("批量选择与预览独立，勾选另一行不切换当前记录", async () => {
+  await mount();
+  const current = () => host.querySelector('[data-testid="capture-item"][aria-current="true"]');
+  const preview = current();
+  expect(preview?.textContent).toContain("第三条");
+  const checkbox = host.querySelector<HTMLInputElement>('input[aria-label="选择收集记录 第二条"]')!;
+  click(checkbox);
+  expect(checkbox.checked).toBe(true);
+  expect(current()).toBe(preview);
+});
+
 test("every row offers the same delete through its … button, named after the record", async () => {
   await mount();
   const first = rows()[0]!;

@@ -155,7 +155,7 @@ test("UX05 Electron 网页访问字段、插件撤销和开发者测试台", asy
 });
 
 test("J16 新资料库按真实检查结果定位存储，重新运行可立即取消，失败可重试", async () => {
-  const desktop = await openApp({}, withPluginChoices({ safe: true }));
+  const desktop = await openApp({}, withPluginChoices({ safe: true, homecli: true }));
   const { page } = desktop;
   let release!: () => void;
   const hold = new Promise<void>((resolve) => {
@@ -164,6 +164,7 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1280, height: 850 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await rail(page).getByRole("button", { name: "健康中心", exact: true }).click();
     const run = page.getByTestId("health-run");
     const save = page.getByTestId("health-export");
@@ -176,6 +177,11 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
     const index = page.getByRole("button", { name: "索引 · 前往数据与存储" });
     await expect(index).toBeVisible();
     await expect(page.locator('[data-check="safe"]')).toHaveAttribute("data-result", "info");
+    const checks = page.getByTestId("health-check");
+    await expect(checks).toHaveCount(6);
+    const symbol = checks.nth(1).locator(":scope > svg");
+    await expect(symbol).toHaveCSS("animation-delay", "0.025s");
+    const wait = checks.first().locator(".hu-status-wait");
     let repeat = 0;
     let waiting = false;
     await page.route("**/api/v1/call", async (route) => {
@@ -197,12 +203,16 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
     });
     await run.press("Enter");
     await expect(page.locator('[data-result="running"][data-testid="health-check"]')).toHaveCount(6);
+    await expect(symbol).toHaveCSS("animation-name", "hu-spin");
+    await expect(wait).toHaveCSS("opacity", "1");
+    await expect(wait).toBeVisible();
     await expect(index).toHaveCount(0);
     await expect(save).toBeDisabled();
     await expect.poll(() => waiting).toBe(true);
     await run.press("Enter");
     release();
     await expect(overall).toHaveText("已取消");
+    await expect(wait).toHaveCSS("opacity", "0");
     await expect(save).toBeDisabled();
     await run.press("Enter");
     await expect(overall).toHaveText("诊断没有运行成功");
@@ -210,6 +220,8 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
     await page.emulateMedia({ reducedMotion: "reduce" });
     await run.press("Enter");
     await expect(save).toBeEnabled();
+    await expect(symbol).toHaveCSS("animation-name", "none");
+    await expect(index).toBeVisible();
     await index.press("Enter");
     await expect(page.getByTestId("settings-storage")).toBeVisible();
     await page.getByRole("tab", { name: "索引与恢复" }).click();

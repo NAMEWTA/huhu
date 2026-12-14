@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { folderBadgeLabels } from "../src/ui/TaskBadges.js";
 import { NextBody } from "../src/ui/TaskPages.js";
-import { TaskGroup, TaskRow, useTaskRowActions, type RowContext } from "../src/ui/TaskRows.js";
+import { TaskCount, TaskGroup, TaskRow, useTaskRowActions, type RowContext } from "../src/ui/TaskRows.js";
 import { baseTask, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({ dependents: [] as TaskReachableDependent[] }));
@@ -149,7 +149,10 @@ test("读入历史完成项和打开预览详情不重播勾选，新的完成�
   await mount(<TaskRow task={baseTask} ctx={ctx} />);
   await mount(<TaskRow task={baseTask} ctx={{ ...ctx, preview: () => "completed" }} />);
   expect(circle("t1").hasAttribute("data-resting")).toBe(false);
-  await act(async () => rowOf("t1").querySelector<HTMLButtonElement>('[data-testid="task-undo"]')!.click());
+  const undo = rowOf("t1").querySelector<HTMLButtonElement>('[data-testid="task-undo"]')!;
+  undo.focus();
+  await act(async () => undo.click());
+  expect(document.activeElement).toBe(circle("t1"));
   expect(ctx.onStatus).toHaveBeenCalledExactlyOnceWith(baseTask, "open");
   expect(ctx.onOpen).not.toHaveBeenCalled();
 });
@@ -318,6 +321,21 @@ test("左滑只揭示删除，删除经 onDelete 交给系统删除对话框", a
   expect(ctx.onDelete).toHaveBeenCalledOnce();
   expect(vi.mocked(ctx.onDelete).mock.calls[0]?.[0]).toBe(baseTask);
   expect(ctx.onStatus).not.toHaveBeenCalled();
+});
+
+test("计数只在数量改变时入场，切换格式不重播，撤销回到原数也更新", async () => {
+  await mount(<TaskCount count={3} />);
+  const changed = () => host.querySelector("[data-changed]");
+  expect(changed()).toBeNull();
+  await mount(<TaskCount count={2} />);
+  const decreased = changed();
+  expect(decreased?.textContent).toBe("2");
+  await mount(<TaskCount count={2} grouped />);
+  expect(changed()).toBe(decreased);
+  expect(changed()?.textContent).toBe("2 项");
+  await mount(<TaskCount count={3} grouped />);
+  expect(changed()).not.toBe(decreased);
+  expect(changed()?.textContent).toBe("3 项");
 });
 
 test("分组标题整行可折叠并显示条数", async () => {

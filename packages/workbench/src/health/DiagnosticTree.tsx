@@ -1,5 +1,5 @@
-import { Badge, Button, IconButton, useMotionPolicy } from "@huhu/ui";
-import { ArrowUpRight, Circle, CircleCheck, CircleX, HeartPulse, Info, LoaderCircle } from "lucide-react";
+import { Badge, Button, IconButton, StatusBranch, StatusTree } from "@huhu/ui";
+import { ArrowUpRight, HeartPulse } from "lucide-react";
 import { tHome } from "../i18n/zh-CN.js";
 import "./health.css";
 
@@ -71,7 +71,6 @@ export function DiagnosticTree({
   onAction(action: CheckAction): void;
   onCancel(): void;
 }) {
-  const { reduced } = useMotionPolicy();
   const { state } = diagnosis;
   const running = state === "running";
   const result = diagnosis.state === "done" ? diagnosis.result : null;
@@ -80,7 +79,7 @@ export function DiagnosticTree({
   const summary = diagnosis.state === "failed" ? `${diagnosis.message} 请重试运行诊断。` : running ? "正在读取诊断结果…" : result ? "检查已完成。" : state === "cancelled" ? "检查已取消，之前的结果不再有效。" : "运行后在这里查看各项状态。";
   const rows: (Pick<Check, "id" | "title"> | Check)[] = result?.checks ?? initial;
   return (
-    <section className="shell-diagnostic-tree" data-phase={state} data-reduced={reduced || undefined} aria-label="运行诊断">
+    <section className="shell-diagnostic-tree" data-phase={state} aria-label="运行诊断">
       <header>
         <span className="shell-diagnostic-symbol">
           <HeartPulse size={20} aria-hidden />
@@ -91,41 +90,43 @@ export function DiagnosticTree({
         </div>
         <Badge tone={overall ? tones[overall] : state === "failed" ? "danger" : "neutral"}>{overall ? labels[overall] : running ? "检查中" : state === "failed" ? "检查失败" : state === "cancelled" ? "已取消" : "未检查"}</Badge>
       </header>
-      <ol aria-busy={running} data-complete={!!result || undefined}>
-        {rows.map((row) => {
+      <StatusTree busy={running} complete={!!result}>
+        {rows.map((row, index) => {
           const check = "status" in row ? row : null;
           const kind = check ? presentation(check) : running ? "running" : "unchecked";
-          const Icon = kind === "ok" ? CircleCheck : kind === "error" ? CircleX : kind === "running" ? LoaderCircle : kind === "unchecked" ? Circle : Info;
           const action = check && (check.action ?? destinations[row.id]);
           const detail = check ? homeLabel(check.detail) : running ? "检查中" : state === "cancelled" ? "已取消" : state === "failed" ? "无结果" : "未检查";
           const title = row.id === "herdr" ? "HomeCLI" : row.title;
           return (
-            <li key={row.id} data-testid="health-check" data-check={row.id} data-status={check?.status ?? kind} data-result={kind}>
-              <Icon size={15} aria-hidden />
-              <strong>{title}</strong>
-              <span className="shell-diagnostic-detail">{detail}</span>
-              {action && !action.capability && <IconButton icon={ArrowUpRight} label={`${title} · 前往${homeLabel(action.label)}`} controlSize="compact" disabled={!!busy} onClick={() => onAction(action)} />}
-              {action?.capability && (
-                <div className="shell-diagnostic-recovery">
-                  <Button variant="ghost" controlSize="compact" loading={busy === action.capability} disabled={!!busy} onClick={() => onAction(action)}>
-                    {confirming === action.capability ? "确认重启（会中断运行中的终端）" : failed === action.capability ? "重试恢复" : homeLabel(action.label)}
-                  </Button>
-                  {confirming === action.capability && (
-                    <Button controlSize="compact" onClick={onCancel}>
-                      取消
+            <StatusBranch
+              key={row.id}
+              index={index}
+              data-testid="health-check"
+              data-check={row.id}
+              data-status={check?.status ?? kind}
+              result={kind}
+              title={title}
+              detail={detail}
+              waitingLabel="等待读取诊断结果"
+              action={action && !action.capability && <IconButton icon={ArrowUpRight} label={`${title} · 前往${homeLabel(action.label)}`} controlSize="compact" disabled={!!busy} onClick={() => onAction(action)} />}
+              recovery={
+                action?.capability && (
+                  <>
+                    <Button variant="ghost" controlSize="compact" loading={busy === action.capability} disabled={!!busy} onClick={() => onAction(action)}>
+                      {confirming === action.capability ? "确认重启（会中断运行中的终端）" : failed === action.capability ? "重试恢复" : homeLabel(action.label)}
                     </Button>
-                  )}
-                </div>
-              )}
-              <div className="shell-diagnostic-wait" aria-hidden="true">
-                <div>
-                  <span>等待读取诊断结果</span>
-                </div>
-              </div>
-            </li>
+                    {confirming === action.capability && (
+                      <Button controlSize="compact" onClick={onCancel}>
+                        取消
+                      </Button>
+                    )}
+                  </>
+                )
+              }
+            />
           );
         })}
-      </ol>
+      </StatusTree>
       <footer>导出时会重新读取版本、模块状态、检查结果与事件记录，不包含凭据值或笔记正文。</footer>
     </section>
   );

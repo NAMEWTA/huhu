@@ -1,0 +1,14 @@
+.hu-quick-entry > .hu-entry-form {
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: 11px;
+}
+.hu-quick-entry > .hu-entry-form:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
+}
+@media (forced-colors: none) {
+  .hu-quick-entry > .hu-entry-form:focus-within > .hu-entry-input:focus-visible {
+    outline-color: transparent;
+  }
+}

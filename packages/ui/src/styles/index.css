@@ -36,8 +36,12 @@
 @import "./components/sortable.css" layer(components);
 @import "./components/step-flow.css" layer(components);
 @import "./components/collapsible-header.css" layer(components);
-@import "./vendor-overrides.css";
 @import "./components/floating-actions.css" layer(components);
 @import "./components/metric-button.css" layer(components);
 @import "./components/record-card.css" layer(components);
 @import "./components/edge-light.css" layer(components);
+@import "./components/status-tree.css" layer(components);
+@import "./components/compact-tabs.css" layer(components);
+@import "./components/completion-feedback.css" layer(components);
+@import "./components/quick-entry-form.css" layer(components);
+@import "./vendor-overrides.css";

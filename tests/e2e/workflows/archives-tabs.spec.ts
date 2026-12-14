@@ -40,8 +40,12 @@ test("E01 分区顺序为 文件/星标/日记/标签/档案；点“档案”�
   const { page, close } = await openApp();
   try {
     await seed(page);
-    const sections = page.locator(".notes-explorer-filters > button");
+    const sections = page.getByRole("tablist", { name: "文件分类" }).getByRole("tab");
     await expect(sections).toHaveText(["文件", "星标", "日记", "标签", "档案"]);
+    await sections.first().press("ArrowLeft");
+    await expect(sections.last()).toBeFocused();
+    await expect(sections.first()).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("archives-home")).toHaveCount(0);
 
     await page.getByTestId("notes-open-archives").click();
     await expect(page.getByTestId("archives-home")).toBeVisible();
@@ -106,6 +110,9 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await page.getByTestId("archive-open-markdown").click();
     await page.getByTestId("archive-open-record-view").click();
     await child("校样").click();
+    const currentFolder = page.getByRole("navigation", { name: "当前目录" }).getByRole("button", { name: "校样", exact: true });
+    await expect(currentFolder).toHaveAttribute("aria-current", "page");
+    await expect(currentFolder.locator("strong")).toHaveCSS("font-weight", "600");
     await child("跟进.md").click();
     await expect(page.getByTestId("markdown-editor")).toContainText("校样备注");
     await tab("archive-type", original).click();

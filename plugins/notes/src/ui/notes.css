@@ -672,63 +672,6 @@
   .notes-explorer-head > .row {
     flex-wrap: wrap;
   }
-  .notes-explorer-filters {
-    position: relative;
-    isolation: isolate;
-    display: grid;
-    grid-template-columns: repeat(5, minmax(max(2em + 8px, var(--control-min)), 1fr));
-    grid-template-rows: auto;
-    gap: 2px;
-    padding: 3px;
-    overflow-x: auto;
-    scrollbar-width: thin;
-    font-size: var(--fs-meta);
-    border-radius: 999px;
-    background: var(--muted-bg);
-  }
-  .notes-explorer-filters > button {
-    padding-inline: 4px;
-    min-inline-size: var(--control-min);
-    font-size: inherit;
-    border-radius: inherit;
-    white-space: nowrap;
-  }
-  .notes-explorer-filters > button:focus-visible {
-    outline-offset: -2px;
-  }
-  .notes-explorer-filters > button[aria-selected="true"] {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .notes-explorer-filters::before {
-    content: "";
-    position: absolute;
-    pointer-events: none;
-    inset: 0;
-    grid-area: 1 / 1 / 2 / 2;
-    z-index: -1;
-    border-radius: inherit;
-    background: var(--panel);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow-ink) 6.67%, transparent);
-    transform: translateX(calc(var(--filter-index, 0) * (100% + 2px)));
-  }
-  .notes-explorer-filters[data-section="favorites"] {
-    --filter-index: 1;
-  }
-  .notes-explorer-filters[data-section="daily"] {
-    --filter-index: 2;
-  }
-  .notes-explorer-filters[data-section="tags"] {
-    --filter-index: 3;
-  }
-  .notes-explorer-filters[data-section="archives"] {
-    --filter-index: 4;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :where(:root:not([data-motion="reduced"])) .notes-explorer-filters::before {
-      transition: transform var(--motion-move) var(--ease-out);
-    }
-  }
   .notes-result-name {
     display: grid;
     min-inline-size: 0;
@@ -991,9 +934,6 @@
   .notes-archive-crumb-bar button {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-  .notes-archive-shelf nav button[aria-current] {
-    font-weight: 600;
   }
   .notes-archive-entry {
     padding-block: var(--space-1);

@@ -539,6 +539,8 @@ test("J16 取消中止请求，迟到的结果不覆盖重试，未连接、已�
   const save = button("导出诊断");
   expect(save.disabled).toBe(true);
   expect(container.querySelectorAll('[data-status="unchecked"]')).toHaveLength(6);
+  const waiting = () => container.querySelectorAll('[data-testid="health-check"] [aria-hidden="true"][data-visible]');
+  expect(waiting()).toHaveLength(0);
   await act(async () => run.click());
   expect(container.querySelectorAll('[data-result="info"]')).toHaveLength(3);
   expect(container.querySelectorAll('[data-result="ok"]')).toHaveLength(1);
@@ -548,10 +550,13 @@ test("J16 取消中止请求，迟到的结果不覆盖重试，未连接、已�
   await click(run);
   expect(container.textContent).not.toContain("已索引 3 个文件");
   expect(container.querySelectorAll('ol[aria-busy="true"] [data-result="running"]')).toHaveLength(6);
+  expect(waiting()).toHaveLength(6);
+  expect(waiting()[0]?.textContent).toBe("等待读取诊断结果");
   expect(save.disabled).toBe(true);
   const options = (fixtures.call.mock.calls[1] as unknown[])[2] as { signal: AbortSignal };
   await click(run);
   expect(options.signal.aborted).toBe(true);
+  expect(waiting()).toHaveLength(0);
   expect(container.querySelector('[data-testid="health-overall"]')?.textContent).toBe("已取消");
   await act(async () => run.click());
   expect(container.textContent).toContain("连接中断");

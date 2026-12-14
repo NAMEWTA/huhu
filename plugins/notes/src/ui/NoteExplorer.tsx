@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
+import { Badge, Button, CompactTabs, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { FilePlus2, FileText, FolderPlus, Hash, MoreHorizontal, Search, Star, Upload } from "lucide-react";
 import { useRef } from "react";
@@ -67,6 +67,7 @@ export interface ExplorerProps {
 
 /** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 标签云 / 日记选择 → 底部导入。 */
 export function NoteExplorer(p: ExplorerProps) {
+  const sections: (Section | "archives")[] = p.onOpenArchives ? [...SECTIONS, "archives"] : SECTIONS;
   const fileInput = useRef<HTMLInputElement>(null);
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
@@ -124,41 +125,12 @@ export function NoteExplorer(p: ExplorerProps) {
           <SearchBox label={p.archivesActive ? "搜索档案类型" : "筛选资料"} value={p.query} onChange={p.onQuery} placeholder={p.archivesActive ? "搜索档案类型" : n.searchPlaceholder} />
           {p.onFullText && !p.archivesActive && p.query.trim() && <IconButton icon={Search} label="在当前分类中查找全文" controlSize="compact" onClick={p.onFullText} />}
         </search>
-        <div
-          className="notes-explorer-filters"
-          data-section={p.archivesActive ? "archives" : p.section}
-          role="tablist"
-          aria-label="文件分类"
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-            const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-            const index = tabs.indexOf(event.target as HTMLButtonElement);
-            if (index < 0) return;
-            const targets: Record<string, number> = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 };
-            const next = targets[event.key];
-            if (next === undefined) return;
-            event.preventDefault();
-            tabs[(next + tabs.length) % tabs.length]?.focus();
-          }}
-        >
-          {[...SECTIONS, ...(p.onOpenArchives ? ["archives" as const] : [])].map((s) => {
-            const selected = s === "archives" ? p.archivesActive === true : !p.archivesActive && p.section === s;
-            return (
-              <Button
-                key={s}
-                variant="ghost"
-                controlSize="micro"
-                role="tab"
-                tabIndex={selected ? 0 : -1}
-                aria-selected={selected}
-                data-testid={s === "archives" ? "notes-open-archives" : `notes-section-${s}`}
-                onClick={() => (s === "archives" ? p.onOpenArchives?.() : p.onSection(s))}
-              >
-                {n.sections[s]}
-              </Button>
-            );
-          })}
-        </div>
+        <CompactTabs
+          label="文件分类"
+          value={p.archivesActive ? "archives" : p.section}
+          items={sections.map((id) => ({ id, label: n.sections[id], testId: id === "archives" ? "notes-open-archives" : `notes-section-${id}` }))}
+          onChange={(id) => (id === "archives" ? p.onOpenArchives?.() : p.onSection(id))}
+        />
       </div>
       {p.archivesActive ? (
         <div className="hu-resource-list notes-explorer-tree" data-testid="notes-archives-tree">

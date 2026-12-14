@@ -495,7 +495,6 @@
     margin-inline-start: auto;
     color: var(--muted);
     font-size: var(--fs-meta);
-    font-variant-numeric: tabular-nums;
   }
   .tasks-nav-title {
     display: flex;
@@ -610,20 +609,6 @@
     flex: none;
     margin: 0 clamp(14px, 3%, 32px) 8px;
   }
-  .tasks-entry > form {
-    gap: var(--space-1);
-    padding: var(--space-1);
-    border-radius: 11px;
-  }
-  .tasks-entry > form:focus-within {
-    border-color: var(--focus);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
-  }
-  @media (forced-colors: none) {
-    .tasks-entry > form:focus-within > input:focus-visible {
-      outline-color: transparent;
-    }
-  }
   .tasks-quick-target {
     max-inline-size: min(11rem, 35%);
     min-inline-size: 0;
@@ -671,28 +656,6 @@
   .tasks-group-title small {
     font-weight: 400;
   }
-  .tasks-module [data-resting] .hu-completion-indicator[data-state="complete"],
-  .tasks-module [data-resting] .hu-completion-indicator[data-state="complete"] > svg path {
-    animation: none;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-motion="reduced"]) .tasks-count[data-changed] {
-      animation: tasks-count-in var(--motion-enter) var(--ease-out);
-    }
-    :root:not([data-motion="reduced"]) .tasks-completion-icon {
-      animation: hu-motion-check-in var(--motion-settle) var(--ease-spring-settle);
-    }
-    :root:not([data-motion="reduced"]) .tasks-completion-icon path {
-      stroke-dasharray: 26;
-      animation: hu-motion-check-stroke var(--motion-move) var(--ease-out);
-    }
-  }
-  @keyframes tasks-count-in {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-  }
   .tasks-groupbox {
     position: relative;
     overflow: clip;
@@ -728,12 +691,6 @@
   }
   .tasks-row > button {
     flex: none;
-  }
-  .tasks-row > [data-content-variant="link"] {
-    min-block-size: max(30px, var(--control-min));
-    min-inline-size: max(36px, var(--control-min));
-    text-align: center;
-    white-space: nowrap;
   }
   .tasks-row-body > button {
     flex-wrap: wrap;
