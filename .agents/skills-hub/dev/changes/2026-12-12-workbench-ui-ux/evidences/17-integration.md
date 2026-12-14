@@ -444,3 +444,9 @@
 | [Agent 导航 · 触屏](../prototype/index.html#phone-homecli-agents) | HomeCLI → 展开导航 → Agents | 390 × 844 | claude light · default · 14px | 待验 |
 | [任务详情](../prototype/index.html#phone-task-detail) | 导航抽屉 → 任务 → 首条详情 | 390 × 844 | claude light · default · 14px | 待验 |
 | [设置二级导航](../prototype/index.html#phone-settings-nav) | 导航抽屉 → 设置 → 展开设置导航 | 390 × 844 | claude light · default · 14px | 待验 |
+
+## 桌面启动与工作台用例 · 交回待验
+
+[原票](../tasks/17-integration.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report14.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。4178e574e 和 685d2c100 已将档案改名接入真实导航。04a26e31e 提交 11 个桌面用例，按 72 个入口编写，尚未实测。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
