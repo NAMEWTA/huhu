@@ -1,0 +1,5 @@
+# t1dg · task02
+共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，Windows 本机 Core t1dg 。先核对 HC_TERMINAL_ID、topic.md 和 manifest.tsv。
+代码目录 D:\Document\code\huhu\temp\skills-hub\worktree\alignment-ui ，alignment/ui 基准 b615433a4c63f6b484c30a3f0b4686351382f1bd，只改分工内的产品代码、对应单测及 Playwright 用例。规格和旧报告用主树 D:\Document\code\huhu\.agents\skills-hub\dev\changes 下最新版本。遵守主树 AGENTS.md 和 huhu-development-gpt。禁止再派发、合并、推送、清理及改动其他人的文件。Git 用 git -c core.symlinks=false 忽略 Windows 占位链接的类型差异，勿改 .claude。前端先按主树 zh-modern-web-guidance search 与 retrieve。在命令中设置 TEMP 和 TMP 为 D:\huhu-win-1214-1bcfae9 ，NPM_CONFIG_CACHE 为 D:\Document\code\huhu\temp\npm-cache 。
+继续 U09 按主树 win-p7-sessions-r5 新诊断修产品及附定向单测。首处 139→92→57 列展开提交详情时原屏草稿被截成前 57 字，原会话同代未收到主机新字节。查终端重排与 ConPTY 适配，不能靠补回、模拟输入、改 Shell、隐藏命令、锁定大窗或放宽断言。第二处机器管理关闭未归还焦点，按实际产品修复。继续核查三分栏首屏既往失败的同因问题。检查既有成熟实现后提交最小修正，注意平台范围，不影响其他终端历史与实时输出。
+Lead 独占验证额度，不跑任何验证、安装和构建。只提交自己明确列名的改动。交回报告写到 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win\t1dg\report02.md ，按主树 tools-herdr-core 模板记录身份、结果、SHA、文件、剩余缺口、未运行项和待 Lead 验证命令，完整临时文件不覆盖发布，终端回告绝对路径。无须附件。不要编辑业务报告。
