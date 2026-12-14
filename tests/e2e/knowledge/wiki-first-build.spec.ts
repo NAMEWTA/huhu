@@ -79,6 +79,11 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
 
     const read = await call<{ version: string }>(page, "notes.read", { path: "铜湾.md" });
     await call(page, "notes.save", { path: "铜湾.md", expectedVersion: read.version, text: body.replace("目前开放", "已经关闭") });
+    const search = (query: string) => call<KnowledgeCapabilityOutput<"knowledge.search">>(page, "knowledge.search", { view: "auto", query });
+    expect((await search("铜湾")).hits).toEqual([]);
+    const independent = await search("南港");
+    expect(independent).toMatchObject({ hits: [{ title: "南港", freshness: { state: "current" } }], coverage: { state: "partial", reason: "pending_sources" } });
+    expect(await call(page, "knowledge.read", { ref: independent.hits[0]!.ref })).toMatchObject({ content: expect.stringContaining("南港目前开放。") });
     const scope = await call<KnowledgeCapabilityOutput<"knowledge.sources.list">>(page, "knowledge.sources.list", {});
     const source = scope.sources.find((row) => row.sourceId === sources[0]!.sourceId)!;
     await call(

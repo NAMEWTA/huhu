@@ -144,14 +144,15 @@ test("publishes three text sources atomically, opens exact evidence, and reports
     expect(f.provider.calls).toHaveLength(callCount);
 
     f.write("new.md", "星桥目前开放。\n");
-    expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "wiki" })).toMatchObject({ hits: [], freshness: { state: "stale" } });
+    expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "wiki" })).toMatchObject({ hits: [{ ref: page.ref }], freshness: { state: "stale" } });
     expect(await f.call<Search>("knowledge.search", { query: "铜湾" })).toMatchObject({
-      route: { reason: "no_match", used: [] }, freshness: { state: "stale" }, coverage: { state: "partial", reason: "pending_sources" }, hits: [],
+      route: { reason: "wiki_match", used: ["wiki"] }, freshness: { state: "stale" }, coverage: { state: "partial", reason: "pending_sources" },
+      hits: [{ ref: page.ref, freshness: { state: "current" }, coverage: { state: "partial" } }],
     });
     expect(await f.call<Search>("knowledge.search", { query: "铜湾", view: "raw" })).toMatchObject({
       route: { reason: "explicit_view", used: ["raw"] }, hits: [{ corpus: "raw" }, { corpus: "raw" }],
     });
-    expect(await f.call<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ historical: true, freshness: { state: "stale" } });
+    expect(await f.call<Read>("knowledge.read", { ref: page.ref })).toMatchObject({ freshness: { state: "current" }, coverage: { state: "partial" } });
     await f.register("new.md");
     const renewed = await f.compile();
     await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
@@ -200,6 +201,36 @@ test("publishes three text sources atomically, opens exact evidence, and reports
     await f.close();
   }
 }, durableWait(50_000));
+
+test("a same-size source change leaves an unrelated Wiki page searchable and readable with a coverage gap", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-independent-"));
+  const f = await fixture(dir.path);
+  try {
+    f.write("A.md", "铜湾目前开放。\n");
+    f.write("B.md", "南港目前开放。\n");
+    await f.register("A.md");
+    await f.register("B.md");
+    await f.configure();
+    await f.compile();
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "success" } });
+    const search = (query: string) => f.call<Search>("knowledge.search", { query, view: "auto" });
+    const a = (await search("铜湾")).hits[0]!;
+    const b = (await search("南港")).hits[0]!;
+    f.write("B.md", "南港已经关闭。\n");
+    const after = await search("铜湾");
+    expect(after).toMatchObject({
+      coverage: { state: "partial", reason: "pending_sources" },
+      hits: [{ ref: a.ref, freshness: { state: "current" } }],
+    });
+    expect(after.hits[0]!.historical).toBeUndefined();
+    expect((await search("南港")).hits).toEqual([]);
+    expect(await f.call<Read>("knowledge.read", { ref: a.ref })).toMatchObject({ content: expect.stringContaining("铜湾目前开放。"), freshness: { state: "current" } });
+    expect(await f.invoke("knowledge.read", { ref: b.ref })).toMatchObject({ ok: false });
+    expect((await f.pages()).find(({ ref }) => ref === a.ref)?.freshness.state).toBe("current");
+  } finally {
+    await f.close();
+  }
+}, durableWait(25_000));
 
 test("external Wiki deletion retires A and its link while authorized readers can follow B through recompilation", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-delete-"));
@@ -296,7 +327,7 @@ test("auto ranks a stable memory collection with its first Wiki and preserves th
     f.write("新增.md", "新增的资料。\n");
     expect(await f.call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false });
     expect(await f.call<Search>("knowledge.search", { ...input, freshness: "allow_stale" })).toMatchObject({
-      route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: memory.ref }], freshness: { state: "stale" }, coverage: { state: "partial" },
+      route: { reason: "mixed_match", used: ["wiki", "memory"] }, hits: [{ corpus: "wiki" }], freshness: { state: "stale" }, coverage: { state: "partial" },
     });
     expect(await f.invoke("knowledge.search", { ...input, cursor: first.nextCursor })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   } finally {

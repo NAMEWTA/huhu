@@ -126,6 +126,26 @@ export class WikiReader {
     }
   }
 
+  /** A changed corpus affects coverage. A self-contained topic can still prove
+   * its own dependencies against the successful build and the live files. */
+  pageFreshness(view: KnowledgeSnapshot, build: WikiPublication, page: WikiPage, aggregate: Freshness): Freshness {
+    if (aggregate.state !== "stale" || build.build.freshness.state !== "current" || !page.sourceIds.length ||
+        page.links.length || page.override || build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)) return aggregate;
+    try {
+      const dependencies = new Set([...page.sourceIds, ...(page.authoredScope ?? []).map(({ id }) => id)]);
+      for (const id of dependencies) {
+        const source = this.store.sourceAvailable(view, id, page.scope);
+        if (!source || source.locator.kind !== "vault" || build.inputs[id] !== source.sourceRevision || source.admittedHash !== source.contentHash) return aggregate;
+        const rel = this.store.catalog.registeredFilePath(id, source.locator.path);
+        if (view.live(rel)?.sha256 !== source.contentHash) return aggregate;
+      }
+      if (page.facts.some((fact) => fact.evidence.some((edge) => !dependencies.has(edge.sourceId) || edge.sourceRevision !== build.inputs[edge.sourceId]))) return aggregate;
+      return build.build.freshness;
+    } catch {
+      return aggregate;
+    }
+  }
+
   collections(ctx: CapabilityContext, view: KnowledgeSnapshot, scope?: KnowledgeScope) {
     return this.store
       .builds(view)
@@ -175,7 +195,7 @@ export class WikiReader {
             title: page.title,
             path: page.path,
             category: page.category,
-            freshness,
+            freshness: this.pageFreshness(view, build, page, freshness),
             revision: page.revision,
             sourceRefs: page.sourceRefs,
             generatedAt: page.generatedAt,
@@ -256,9 +276,11 @@ export class WikiReader {
       }
       if (checked.state !== "current" || !complete) coverage = { state: "partial", reason: "pending_sources", gaps: [] };
       else if (collections.size === 1 || (coverage.state === "complete" && build.build.coverage.state !== "complete")) coverage = build.build.coverage;
-      if (checked.state !== "current" && (input.view === "auto" || input.freshness !== "allow_stale")) continue;
       for (const current of pages) {
         if (current.override || ["index", "schema", "usage"].includes(current.category)) continue;
+        if (performance.now() >= deadline) return { documents, collections, freshness, coverage, partial: true };
+        const state = this.pageFreshness(view, build, current, checked);
+        if (state.state !== "current" && (input.view === "auto" || input.freshness !== "allow_stale")) continue;
         let page = current;
         const instant = input.knownAt;
         if (instant) {
@@ -283,13 +305,13 @@ export class WikiReader {
         const body = filtered ? [authored, ...selected.map(({ statement }) => statement)].join("\n") : fields.body;
         if (!safeKnowledgeText(page.retained) || !safeKnowledgeText(page.path)) continue;
         const matching = input.query === "*" ? selected : matches(authored) ? [] : selected.filter(({ statement }) => matches(statement));
-        const item = this.item(page, page === current ? checked : historical(checked), matching);
-        if (page !== current || input.knownAt || input.validAt || checked.state !== "current") item.historical = true;
+        const item = this.item(page, page === current ? state : historical(state), matching);
+        if (page !== current || input.knownAt || input.validAt || state.state !== "current") item.historical = true;
         if (input.view === "auto" && !item.historical && (filtered || selected.some((fact) => fact.validTo))) {
           item.ref = encodeKnowledgeRef({ kind: "wiki", id: page.id, revision: page.revision, fragmentId: automaticFragment(selected) });
         }
         documents.push({
-          item: complete ? item : { ...item, coverage: { state: "partial", reason: "pending_sources", gaps: [] } },
+          item: complete && checked.state === "current" ? item : { ...item, coverage: { state: "partial", reason: "pending_sources", gaps: [] } },
           body,
           excludeHit: filtered && !selected.length && !matches(authored),
           aliases: fields.aliases,
@@ -306,7 +328,8 @@ export class WikiReader {
     const current = this.store.page(view, target.id);
     const build = current && this.store.build(view, current.collection.collectionId);
     if (!current || current.override || !build || !this.visible(ctx, view, current, build)) throw absent();
-    const state = this.freshness(view, build);
+    const aggregate = this.freshness(view, build);
+    const state = this.pageFreshness(view, build, current, aggregate);
     if (state.state !== "current" && (requirement === "required" || !target.revision)) {
       throw new HuhuError("VERSION_CONFLICT", "Wiki 需要按当前语料重新核对", { details: { reason: "WIKI_STALE" } });
     }
@@ -337,7 +360,12 @@ export class WikiReader {
       if (!fact || line.start < start || line.end > start + content.length || !fact.evidence.every((edge) => line.sourceRefs.includes(evidenceRef(edge)))) return [];
       return [{ start: line.start - start, end: line.end - start, fact }];
     });
-    const projectItem = (included: WikiPage["facts"]) => ({ ...this.item(row, freshness, included), ref, ...(freshness.state !== "current" && { historical: true as const }) });
+    const projectItem = (included: WikiPage["facts"]): KnowledgeReadItem => ({
+      ...this.item(row, freshness, included),
+      ref,
+      ...(aggregate.state !== "current" && { coverage: { state: "partial" as const, reason: "pending_sources" as const, gaps: [] } }),
+      ...(freshness.state !== "current" && { historical: true as const }),
+    });
     const item = projectItem([]);
     return {
       item,

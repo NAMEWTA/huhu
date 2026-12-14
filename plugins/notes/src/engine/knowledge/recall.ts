@@ -38,6 +38,7 @@ import { deniesFragment, deniesRef, redactSource, tombstones, vaultSourceFragmen
 import { readMarkdownSection } from "./read-section.js";
 import { locatePassage, rememberPassage } from "./source-passages.js";
 import type { WikiReader } from "../wiki/read.js";
+import type { WikiPublication } from "../wiki/store.js";
 
 type Purpose = KnowledgeCapabilityInput<"knowledge.context.get">["purpose"];
 type Budget = KnowledgeCapabilityInput<"knowledge.search">["budget"];
@@ -687,7 +688,7 @@ export class KnowledgeRecall {
       let verified = false;
       try {
         const gate = ctx.currentKnowledge?.();
-        const checked = new Set<string>();
+        const checked = new Map<string, { build: WikiPublication; aggregate: KnowledgeReadItem["freshness"] }>();
         const timeout = () => ({ selection, wiki, ranked: { ...ranked, hits: [], relaxed: false, partial: true } });
         for (const { item } of selection.documents) {
           if (performance.now() >= deadline) return timeout();
@@ -706,13 +707,19 @@ export class KnowledgeRecall {
             const current = this.wiki.store.page(view, item.id, scan?.fields);
             if (!current || (!item.historical && item.revision !== current.revision)) return;
             const collection = current.collection.collectionId;
-            if (!item.historical && !checked.has(collection)) {
-              const build = this.wiki.store.build(view, collection);
-              if (!build || this.wiki.freshness(view, build, deadline).state !== "current") {
+            if (!item.historical) {
+              let check = checked.get(collection);
+              if (!check) {
+                const build = this.wiki.store.build(view, collection);
+                if (!build) return;
+                check = { build, aggregate: this.wiki.freshness(view, build, deadline) };
+                checked.set(collection, check);
+              }
+              if (this.wiki.pageFreshness(view, check.build, current, check.aggregate).state !== "current") {
                 if (performance.now() >= deadline) return timeout();
                 return;
               }
-              checked.add(collection);
+              if (check.aggregate.state !== "current" && item.coverage.state === "complete") return;
             }
           }
         }
