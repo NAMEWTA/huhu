@@ -158,9 +158,16 @@ test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", a
 test("U10 已连接按终端恢复工作视图，隔离模板、外部终端及变更的目标", async () => {
   fixtures.data.set("ssh.hosts.list", hosts);
   fixtures.data.set("ssh.workspace.runs.list", [{ panes: [{ sessionId: "owned" }] }]);
-  fixtures.data.set("ssh.shells.list", ["first", "second", "owned", "external"].map((id) => ({
-    id, name: id, state: "running", hostId: "a", ...(id === "external" && { source: "external" }),
-  })));
+  fixtures.data.set(
+    "ssh.shells.list",
+    ["first", "second", "owned", "external"].map((id) => ({
+      id,
+      name: id,
+      state: "running",
+      hostId: "a",
+      ...(id === "external" && { source: "external" }),
+    })),
+  );
   const status = { state: "connected", hostId: "a", connectionId: "current", route: [hosts[0]] };
   fixtures.data.set("ssh.connections.status", [status]);
   await render(<SshModule />);

@@ -125,7 +125,14 @@ export function NotificationBell({ onOpenModule, onOpenNotification }: { onOpenM
         }
       >
         {error && <p role="alert">{error}</p>}
-        <NotificationList pending={list.isPending} retry={list.isError ? () => void list.refetch() : undefined} rows={visible} leaving={(id) => removals.has(id)} onOpen={openNotice} onExited={(id) => setRemoved((current) => new Map(current).set(id, null))} />
+        <NotificationList
+          pending={list.isPending}
+          retry={list.isError ? () => void list.refetch() : undefined}
+          rows={visible}
+          leaving={(id) => removals.has(id)}
+          onOpen={openNotice}
+          onExited={(id) => setRemoved((current) => new Map(current).set(id, null))}
+        />
       </SlideDrawer>
     </>
   );

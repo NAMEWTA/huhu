@@ -88,7 +88,13 @@ export class WindowsTree {
     const rows = batch.rows.map((row) => {
       const role = roleOf(row);
       const life: Life = this.lives.get(row.id) ?? {
-        id: row.id, first: sweep, last: sweep, samples: 0, missing: 0, regressions: 0, role,
+        id: row.id,
+        first: sweep,
+        last: sweep,
+        samples: 0,
+        missing: 0,
+        regressions: 0,
+        role,
         observed: fields(counters, () => null),
       };
       const missing: (Gauge | Counter)[] = [];
@@ -133,7 +139,9 @@ export class WindowsTree {
   summary() {
     const present = this.present;
     const processes = [...this.lives.values()].map((life) => ({
-      ...life, cpuSeconds: cpuSeconds(life.observed), presentAtEnd: present?.has(life.id) ?? null,
+      ...life,
+      cpuSeconds: cpuSeconds(life.observed),
+      presentAtEnd: present?.has(life.id) ?? null,
     }));
     const totals = fields(groups, (group) => ({ ...accumulated(processes, group), peaks: this.peaks[group] }));
     return { root: this.root, sweeps: this.sweep, failedSweeps: this.failed, unresolved: this.unresolved, processes, totals };

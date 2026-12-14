@@ -11,18 +11,14 @@ type RecordKind = keyof typeof recordKinds;
 
 type AmountName = "amount" | "toAmount";
 
-function AmountField({ name, currency, value, invalid, clear }: {
-  name: AmountName;
-  currency: string | undefined;
-  value: string;
-  invalid: boolean;
-  clear(): void;
-}) {
+function AmountField({ name, currency, value, invalid, clear }: { name: AmountName; currency: string | undefined; value: string; invalid: boolean; clear(): void }) {
   const id = useId();
   const incoming = name === "toAmount";
   return (
     <div className="hu-field">
-      <label className="hu-field-label" htmlFor={id}>{incoming ? "转入实际金额" : "金额"}</label>
+      <label className="hu-field-label" htmlFor={id}>
+        {incoming ? "转入实际金额" : "金额"}
+      </label>
       <div className="ledger-amount-input">
         <input
           id={id}
@@ -41,13 +37,7 @@ function AmountField({ name, currency, value, invalid, clear }: {
   );
 }
 
-export function RecordEditor({ book, view, row, onClose, onSaved }: {
-  book: Book;
-  view: AccountsView;
-  row?: RecordView;
-  onClose(): void;
-  onSaved(id: string, businessDate: string): void;
-}) {
+export function RecordEditor({ book, view, row, onClose, onSaved }: { book: Book; view: AccountsView; row?: RecordView; onClose(): void; onSaved(id: string, businessDate: string): void }) {
   const [open, setOpen] = useState(true);
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
@@ -146,7 +136,11 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: {
       onClosed={onClose}
       busy={action.working}
       title={row ? "编辑流水" : "记一笔"}
-      titleActions={<span className="ledger-form-book">{book.name} · {book.defaultCurrency}</span>}
+      titleActions={
+        <span className="ledger-form-book">
+          {book.name} · {book.defaultCurrency}
+        </span>
+      }
       compact
       testId="ledger-record-form"
       error={action.error}
@@ -172,10 +166,14 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: {
           ) : (
             <>
               <LedgerField label="交易类型">
-                <Select name="type" value={type} onChange={(event) => {
-                  clearAmountError();
-                  setType(event.currentTarget.value as RecordKind);
-                }}>
+                <Select
+                  name="type"
+                  value={type}
+                  onChange={(event) => {
+                    clearAmountError();
+                    setType(event.currentTarget.value as RecordKind);
+                  }}
+                >
                   {Object.entries(recordKinds).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
@@ -219,10 +217,15 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: {
           {!row?.offset && (
             <>
               <LedgerField label={type === "transfer" ? "转出账户" : "资金账户"}>
-                <Select name="account" required value={sourceId} onChange={(event) => {
-                  clearAmountError();
-                  setSourceId(event.currentTarget.value);
-                }}>
+                <Select
+                  name="account"
+                  required
+                  value={sourceId}
+                  onChange={(event) => {
+                    clearAmountError();
+                    setSourceId(event.currentTarget.value);
+                  }}
+                >
                   {offered(source).map(({ id, name, currency }) => (
                     <option key={id} value={id}>
                       {name} · {currency}
@@ -232,10 +235,15 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: {
               </LedgerField>
               {type === "transfer" && (
                 <LedgerField label="转入账户">
-                  <Select name="to" required value={targetId} onChange={(event) => {
-                    clearAmountError();
-                    setTargetId(event.currentTarget.value);
-                  }}>
+                  <Select
+                    name="to"
+                    required
+                    value={targetId}
+                    onChange={(event) => {
+                      clearAmountError();
+                      setTargetId(event.currentTarget.value);
+                    }}
+                  >
                     <option value="" disabled>
                       选择转入账户
                     </option>

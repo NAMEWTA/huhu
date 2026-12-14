@@ -115,9 +115,7 @@ async function sampler(web: Page, origin: string) {
         return value;
       });
       const { metrics } = await cdp.send("Performance.getMetrics");
-      cpuSeconds[name] = Object.fromEntries(
-        metrics.filter(({ name }) => ["ScriptDuration", "TaskDuration", "LayoutDuration", "RecalcStyleDuration"].includes(name)).map(({ name, value }) => [name, value]),
-      );
+      cpuSeconds[name] = Object.fromEntries(metrics.filter(({ name }) => ["ScriptDuration", "TaskDuration", "LayoutDuration", "RecalcStyleDuration"].includes(name)).map(({ name, value }) => [name, value]));
       return result;
     } finally {
       phase = "between";
@@ -151,10 +149,17 @@ for (const [name, width, height, touch] of [
     const evidence: Record<string, unknown> = {
       candidate: process.env["HUHU_CANDIDATE_GIT_SHA"],
       network: "127.0.0.1 loopback, no shaping, warm Host and browser, fresh context",
-      viewport, touchEmulation: touch, platform: process.platform, node: process.version, completed: false,
+      viewport,
+      touchEmulation: touch,
+      platform: process.platform,
+      node: process.version,
+      completed: false,
       timing: "Driver milestones from sampler start. CDP resource times relative to first request. Phase HTTP bytes by completion. CPU counters are cumulative snapshots. One sample per phase.",
     };
-    const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true }, (vault) => writeFileSync(path.join(vault, note), original + "\n")));
+    const desktop = await openApp(
+      {},
+      withPluginChoices({ tasks: true, notes: true }, (vault) => writeFileSync(path.join(vault, note), original + "\n")),
+    );
     try {
       await engineReady(desktop.page);
       const task = await call<TaskDto>(desktop.page, "tasks.create", { title: "P06 初始任务", type: "human" });
@@ -171,7 +176,7 @@ for (const [name, width, height, touch] of [
         web.on("pageerror", (error) => errors.push(error.name));
         const { sample, snapshot, data, cdp } = await sampler(web, origin);
         Object.assign(evidence, data, { errors });
-        const activate = (target: Locator) => touch ? target.tap() : target.click();
+        const activate = (target: Locator) => (touch ? target.tap() : target.click());
         const bootstrap = () => web.waitForResponse(origin + "/api/v1/bootstrap");
         const saving = (capability: string) => web.waitForResponse((r) => r.url() === origin + "/api/v1/call" && r.request().method() === "POST" && r.request().postDataJSON()?.capability === capability);
         const keyField = web.getByLabel("网页访问密钥", { exact: true });
@@ -185,8 +190,11 @@ for (const [name, width, height, touch] of [
         });
         // A Windows laptop can report a touch screen alongside a primary mouse.
         const input = await web.evaluate(() => ({
-          width: innerWidth, maxTouchPoints: navigator.maxTouchPoints, native: "huhuHost" in window,
-          coarse: matchMedia("(pointer: coarse)").matches, hover: matchMedia("(hover: hover)").matches,
+          width: innerWidth,
+          maxTouchPoints: navigator.maxTouchPoints,
+          native: "huhuHost" in window,
+          coarse: matchMedia("(pointer: coarse)").matches,
+          hover: matchMedia("(hover: hover)").matches,
         }));
         evidence.input = input;
         expect(input).toMatchObject({ width, coarse: touch, hover: !touch, native: false });

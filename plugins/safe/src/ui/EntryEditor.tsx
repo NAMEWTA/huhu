@@ -336,7 +336,11 @@ export function EntryEditor({
                       />
                     )}
                   </FormField>
-                  {urlError && <span className="hu-field-error" role="alert" id={formId + "-url-error"}>请输入有效的 HTTP 或 HTTPS 网址。</span>}
+                  {urlError && (
+                    <span className="hu-field-error" role="alert" id={formId + "-url-error"}>
+                      请输入有效的 HTTP 或 HTTPS 网址。
+                    </span>
+                  )}
                 </div>
               ) : null}
               {editsEntry ? (

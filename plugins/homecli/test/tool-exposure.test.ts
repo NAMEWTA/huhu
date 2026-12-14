@@ -811,10 +811,13 @@ test("桌面读取历史时拒绝列表核对后原地追加的同一 Pi 会话"
   writeFileSync(source, JSON.stringify({ type: "session", version: 3, id: nativeSessionId, cwd: root }) + "\n");
   coreFixture();
   const manage = desktop(await start(root, true));
-  unwrap(await manage("homecli.runtime.settings.update", {
-    expectedRevision: 0, defaultAgent: null,
-    agents: { pi: { enabled: false }, claude: { enabled: false }, codex: { enabled: false }, agy: { enabled: false } },
-  }));
+  unwrap(
+    await manage("homecli.runtime.settings.update", {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: { pi: { enabled: false }, claude: { enabled: false }, codex: { enabled: false }, agy: { enabled: false } },
+    }),
+  );
   const space = await rootSpace(manage, root);
   const query = { spaceId: space.id, provider: "pi" };
   const { entries } = unwrap(await manage<{ entries: { historyId: string; revision: string }[] }>("homecli.history.local.list", query));

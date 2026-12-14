@@ -86,8 +86,7 @@ test("ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任�
     expect((await call("tasks.read", { id: t.data.id })).data).toMatchObject({ status: "open", version: t.data.version });
     await complete.click();
     await expect(undo).toBeVisible();
-    await expect.poll(async () => (await call("tasks.list", { category: "completed" })).data, { timeout: 15_000 })
-      .toEqual([expect.objectContaining({ id: t.data.id, title: "首页勾选", status: "completed" })]);
+    await expect.poll(async () => (await call("tasks.list", { category: "completed" })).data, { timeout: 15_000 }).toEqual([expect.objectContaining({ id: t.data.id, title: "首页勾选", status: "completed" })]);
     await expect(open).toContainText("0");
     await expect(complete).toHaveCount(0);
   } finally {
@@ -165,8 +164,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     await complete.click();
     await expect(today.getByText("今天没有待办任务")).toBeVisible();
     await expect(all.getByText("西侧日期任务", { exact: true })).toBeVisible();
-    await expect.poll(async () => (await call("tasks.list", { category: "completed" })).data, { timeout: 15_000 })
-      .toEqual([expect.objectContaining({ id: eastTask.id, status: "completed" })]);
+    await expect.poll(async () => (await call("tasks.list", { category: "completed" })).data, { timeout: 15_000 }).toEqual([expect.objectContaining({ id: eastTask.id, status: "completed" })]);
     const savedPath = path.join(vault, ".huhu/home/widgets.json");
     expect(readFileSync(savedPath, "utf8")).toBe(legacyBytes);
 

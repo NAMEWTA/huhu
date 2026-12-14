@@ -24,8 +24,26 @@ export function LedgerLayout({ label, children, empty, ...props }: Omit<Componen
       <PageLayout
         {...props}
         headerControls={header?.controls}
-        toolbarStart={navigation?.back ? <>{navigation.back}{props.toolbarStart}</> : props.toolbarStart}
-        actions={navigation?.entry ? <>{props.actions}{navigation.entry}</> : props.actions}
+        toolbarStart={
+          navigation?.back ? (
+            <>
+              {navigation.back}
+              {props.toolbarStart}
+            </>
+          ) : (
+            props.toolbarStart
+          )
+        }
+        actions={
+          navigation?.entry ? (
+            <>
+              {props.actions}
+              {navigation.entry}
+            </>
+          ) : (
+            props.actions
+          )
+        }
         empty={
           empty ? (
             <div className="hu-stack">

@@ -77,11 +77,7 @@ function useMailUnread() {
 }
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
-function PluginFilter({ registry, resetList, onVaultName }: {
-  registry: ContributionRegistry;
-  resetList: RefObject<(() => void) | null>;
-  onVaultName(name: string): void;
-}) {
+function PluginFilter({ registry, resetList, onVaultName }: { registry: ContributionRegistry; resetList: RefObject<(() => void) | null>; onVaultName(name: string): void }) {
   const { vaultId } = useEngine();
   const qc = useQueryClient();
   const vault = useCapability<{ name: string }>("vault.info");

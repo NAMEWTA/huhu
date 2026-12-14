@@ -21,7 +21,9 @@ function openReader() {
   const encoded = Buffer.from(script + "\nStart-SampleReader\n", "utf16le").toString("base64");
   const exe = join(process.env["SystemRoot"]!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const reader = spawn(exe, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], {
-    windowsHide: true, shell: false, stdio: ["pipe", "pipe", "ignore"],
+    windowsHide: true,
+    shell: false,
+    stdio: ["pipe", "pipe", "ignore"],
   });
   // Errors on either pipe are reported as failed samples. Never copy exception text or argv.
   const lines = createInterface({ input: reader.stdout, crlfDelay: Infinity });
@@ -61,8 +63,8 @@ async function run() {
   const interval = Number(values["interval-ms"]);
   const role = values.root;
   const command = args[i + 1];
-  if (process.platform !== "win32" || i < 0 || !command || !values.out || !Number.isSafeInteger(interval) ||
-    interval < 100 || interval > 60_000 || (role !== "driver" && role !== "product") || /\.(cmd|bat|ps1)$/i.test(command)) throw new Error();
+  if (process.platform !== "win32" || i < 0 || !command || !values.out || !Number.isSafeInteger(interval) || interval < 100 || interval > 60_000 || (role !== "driver" && role !== "product") || /\.(cmd|bat|ps1)$/i.test(command))
+    throw new Error();
   const dir = resolve(values.out);
   mkdirSync(dirname(dir), { recursive: true });
   mkdirSync(dir);
@@ -76,8 +78,16 @@ async function run() {
     const start = performance.now();
     const elapsed = () => performance.now() - start;
     save("run.json", {
-      platform: "win32", node: process.version, arch: process.arch, kernel: release(),
-      epochMs: Date.now(), intervalMs: interval, rootRole: role, samplerPid: process.pid, readerPid: reader.pid, host: before,
+      platform: "win32",
+      node: process.version,
+      arch: process.arch,
+      kernel: release(),
+      epochMs: Date.now(),
+      intervalMs: interval,
+      rootRole: role,
+      samplerPid: process.pid,
+      readerPid: reader.pid,
+      host: before,
       scope: [
         "CIM PID/creation FILETIME under the launched child. Retain observed descendants after parent exit.",
         "Short-lived processes, unseen intermediate parents, external services and work after the last observation may be missed.",
@@ -90,7 +100,9 @@ async function run() {
     });
     const tree = new WindowsTree(role);
     const child = spawn(/^pnpm$/i.test(command) ? "pnpm.exe" : command, args.slice(i + 2), {
-      shell: false, stdio: "inherit", windowsHide: true,
+      shell: false,
+      stdio: "inherit",
+      windowsHide: true,
     });
     const pid = child.pid;
     let status: Status | undefined;
@@ -122,10 +134,21 @@ async function run() {
         minAvailableBytes = Math.min(minAvailableBytes, system.availableBytes);
         peakUnavailableBytes = Math.max(peakUnavailableBytes, system.unavailableBytes);
         survivors = sample.rows && batch?.root && !batch.unresolved ? sample.rows.map((row) => row.id) : null;
-        appendFileSync(raw, JSON.stringify({
-          atMs, epochMs, dueMs: due, endMs: elapsed(), rootPid: pid, root: batch?.root ?? null, rootRunning: !status, ...sample, host: system,
-          sampler: { nodeCpuMicroseconds: process.cpuUsage(), nodeRssBytes: process.memoryUsage.rss() },
-        }) + "\n");
+        appendFileSync(
+          raw,
+          JSON.stringify({
+            atMs,
+            epochMs,
+            dueMs: due,
+            endMs: elapsed(),
+            rootPid: pid,
+            root: batch?.root ?? null,
+            rootRunning: !status,
+            ...sample,
+            host: system,
+            sampler: { nodeCpuMicroseconds: process.cpuUsage(), nodeRssBytes: process.memoryUsage.rss() },
+          }) + "\n",
+        );
         const now = elapsed();
         totalSweepMs += now - atMs;
         maxSweepMs = Math.max(maxSweepMs, now - atMs);
@@ -166,7 +189,12 @@ async function run() {
     const incomplete = !!(failures || summary.failedSweeps || summary.unresolved || !summary.root || missing || regressions || survivors?.length || skipped);
     try {
       save("summary.json", {
-        ...summary, rootPid: pid ?? null, status, elapsedMs: elapsed(), survivors, incomplete,
+        ...summary,
+        rootPid: pid ?? null,
+        status,
+        elapsedMs: elapsed(),
+        survivors,
+        incomplete,
         host: { end, minAvailableBytes: Math.min(minAvailableBytes, end.availableBytes), peakUnavailableBytes: Math.max(peakUnavailableBytes, end.unavailableBytes) },
         sampler: { skipped, failures, missing, regressions, maxSweepMs, totalSweepMs, nodeCpuMicroseconds: process.cpuUsage() },
       });

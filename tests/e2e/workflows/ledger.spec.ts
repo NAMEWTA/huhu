@@ -2000,7 +2000,11 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
     const { businessDate } = await accounts();
     const first = Date.parse(businessDate.slice(0, 7) + "-01T00:00:00Z");
     const previous = new Date(first - 86_400_000).toISOString().slice(0, 7);
-    for (const [days, title, amountMinor] of [[2, "上月文具", "120"], [1, "上月茶点", "503"], [0, "本月车票", "800"]] as const) {
+    for (const [days, title, amountMinor] of [
+      [2, "上月文具", "120"],
+      [1, "上月茶点", "503"],
+      [0, "本月车票", "800"],
+    ] as const) {
       const view = await accounts();
       const date = days === 0 ? businessDate : new Date(first - days * 86_400_000).toISOString().slice(0, 10);
       await call(desktop, "ledger.records.create", {
@@ -2009,8 +2013,16 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
         intentKey: randomUUID(),
         title,
         record: {
-          type: "expense", accountId: view.accounts[0]!.id, currency: "CNY", amountMinor, occurredAt: ledgerBusinessDayRange(date, view.zone).from,
-          categoryId: null, tagIds: [], payee: null, memo: null, attachmentIds: [],
+          type: "expense",
+          accountId: view.accounts[0]!.id,
+          currency: "CNY",
+          amountMinor,
+          occurredAt: ledgerBusinessDayRange(date, view.zone).from,
+          categoryId: null,
+          tagIds: [],
+          payee: null,
+          memo: null,
+          attachmentIds: [],
         },
       });
     }
@@ -2032,10 +2044,14 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
     const wide = await canvas.evaluate((node) => node.getBoundingClientRect().width);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => summary.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length)).toBe(2);
-    await expect.poll(() => chart.evaluate((node, initial) => {
-      const width = node.querySelector("canvas")?.getBoundingClientRect().width ?? 0;
-      return width > 0 && width < initial && Math.abs(width - node.clientWidth) <= 1;
-    }, wide)).toBe(true);
+    await expect
+      .poll(() =>
+        chart.evaluate((node, initial) => {
+          const width = node.querySelector("canvas")?.getBoundingClientRect().width ?? 0;
+          return width > 0 && width < initial && Math.abs(width - node.clientWidth) <= 1;
+        }, wide),
+      )
+      .toBe(true);
     await ledger.locator("summary").filter({ hasText: "月度趋势数据" }).click();
     const trend = ledger.getByRole("table", { name: "月度趋势数据" });
     await expect(trend.getByRole("row").filter({ hasText: previous })).toContainText("CNY 6.23");

@@ -36,7 +36,20 @@ import {
   useWorkbenchFeedback,
   type MasterDetailLayout,
 } from "@huhu/ui";
-import { requestOpenMailDelivery, requestOpenPath, requestOpenTask, useCapability, useDiscoveredCapabilities, useEngine, useQueryClient, useQuickActions, useReferenceIndex, useTaskAutomationViews, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
+import {
+  requestOpenMailDelivery,
+  requestOpenPath,
+  requestOpenTask,
+  useCapability,
+  useDiscoveredCapabilities,
+  useEngine,
+  useQueryClient,
+  useQuickActions,
+  useReferenceIndex,
+  useTaskAutomationViews,
+  type ModuleProps,
+  type OpenOrigin,
+} from "@huhu/workbench";
 import { Archive, ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, CircleCheck, FileText, Inbox, ListFilter, MoreHorizontal, Paperclip, Pencil, Plus, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import { Suspense, lazy, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { archiveValues, checkDestination, type ArchiveTemplate } from "./archive-destination.js";
@@ -180,7 +193,9 @@ const CaptureListRow = memo(function CaptureListRow({ item, selected, checked, r
       onCollapsed={() => onCollapsed(item.id)}
       onDelete={(invoker) => onDelete(item, invoker)}
     >
-      <div className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`} data-record-id={item.id}
+      <div
+        className={`inbox-knowledge-inbox-item${selected ? " active" : ""}`}
+        data-record-id={item.id}
         onContextMenu={(event) => {
           const trigger = event.currentTarget.querySelector<HTMLElement>('[data-testid="capture-item"]');
           if (!trigger) return;
@@ -814,19 +829,17 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
           <div>
             <div className="inbox-knowledge-inbox-bulk" role="group" aria-label="所选记录">
               <span role="status">已选 {selectedGroup.length} 条</span>
-              <Button
-                controlSize="compact"
-                variant="ghost"
-                disabled={busy}
-                title="选择当前筛选范围内全部可处理记录"
-                onClick={() => setChecked(new Set(list.filter((item) => !item.pendingConversion).map(({ id }) => id)))}
-              >
+              <Button controlSize="compact" variant="ghost" disabled={busy} title="选择当前筛选范围内全部可处理记录" onClick={() => setChecked(new Set(list.filter((item) => !item.pendingConversion).map(({ id }) => id)))}>
                 全选
               </Button>
               {s === "dismissed" ? (
-                <Button controlSize="compact" icon={RotateCcw} disabled={!can("inbox.restore")} loading={busy} onClick={() => restore(selectedGroup)}>还原</Button>
+                <Button controlSize="compact" icon={RotateCcw} disabled={!can("inbox.restore")} loading={busy} onClick={() => restore(selectedGroup)}>
+                  还原
+                </Button>
               ) : (
-                <Button controlSize="compact" icon={Archive} disabled={!can("inbox.dismiss")} loading={busy} onClick={() => archive(selectedGroup)}>归档</Button>
+                <Button controlSize="compact" icon={Archive} disabled={!can("inbox.dismiss")} loading={busy} onClick={() => archive(selectedGroup)}>
+                  归档
+                </Button>
               )}
               <Button
                 controlSize="compact"
@@ -840,10 +853,16 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
               >
                 删除
               </Button>
-              <IconButton icon={X} label="取消选择" controlSize="compact" disabled={busy} onClick={() => {
-                setChecked(new Set());
-                resolveReturnFocus()?.focus({ preventScroll: true });
-              }} />
+              <IconButton
+                icon={X}
+                label="取消选择"
+                controlSize="compact"
+                disabled={busy}
+                onClick={() => {
+                  setChecked(new Set());
+                  resolveReturnFocus()?.focus({ preventScroll: true });
+                }}
+              />
             </div>
           </div>
         </div>
@@ -915,9 +934,7 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
             <header className="inbox-list-head">
               <div className="inbox-list-head-row">
                 <h1>{t.title}</h1>
-                {quickCapture && (
-                  <IconButton icon={Plus} label="快速捕获" data-testid="inbox-quick-capture" aria-haspopup="dialog" onClick={(event) => quickCapture.open(event.currentTarget)} />
-                )}
+                {quickCapture && <IconButton icon={Plus} label="快速捕获" data-testid="inbox-quick-capture" aria-haspopup="dialog" onClick={(event) => quickCapture.open(event.currentTarget)} />}
                 {InboxScheduleDialog && canSchedule ? (
                   <>
                     <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label="收件箱更多操作" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} />
@@ -1063,12 +1080,7 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
                             {t.dismiss}
                           </Button>
                         )}
-                        <IconButton
-                          icon={Trash2}
-                          label="删除收集记录"
-                          disabled={!can("inbox.delete") || !!cur.pendingConversion || busy}
-                          onClick={(event) => deleteRow(cur, event.currentTarget)}
-                        />
+                        <IconButton icon={Trash2} label="删除收集记录" disabled={!can("inbox.delete") || !!cur.pendingConversion || busy} onClick={(event) => deleteRow(cur, event.currentTarget)} />
                         <IconButton icon={Pencil} label="编辑收集条目" disabled={!can("inbox.update") || !!cur.pendingConversion || busy} onClick={() => openDialog({ kind: "edit", item: cur })} />
                       </div>
                       {error && !dialog ? <Banner tone="danger">{error}</Banner> : null}
@@ -1104,7 +1116,9 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
                         <p className="small muted">{readOnly ? "当前资料库不可写。" : `暂不能转为${missingTargets.map((target) => TARGET_TEXT[target]).join("、")}，请检查插件状态和写入权限。`}</p>
                       )}
                       {cur.status === "pending" && !cur.pendingConversion && types.error && (
-                        <Banner tone="danger" action={<Button onClick={() => void types.refetch()}>重试</Button>}>无法读取档案类型。{types.error.message}</Banner>
+                        <Banner tone="danger" action={<Button onClick={() => void types.refetch()}>重试</Button>}>
+                          无法读取档案类型。{types.error.message}
+                        </Banner>
                       )}
                       {cur.status === "pending" && !cur.pendingConversion && noTypes && onNavigate ? (
                         <Button
@@ -1126,21 +1140,23 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
                           <div>
                             <h3>{t.processed}</h3>
                             <ConvertedTarget result={cur.result} onNavigate={onNavigate} />
-                            {cur.status === "processed" && <Button
-                              variant="ghost"
-                              controlSize="compact"
-                              icon={Undo2}
-                              disabled={!can("inbox.undo")}
-                              loading={busy}
-                              onClick={() =>
-                                void write(setError, async () => {
-                                  applyReceipts([await changeCapture("inbox.undo", cur)]);
-                                  if (owner.current === engine) feedback("已撤销处理，原内容仍保留");
-                                })
-                              }
-                            >
-                              {t.undo}
-                            </Button>}
+                            {cur.status === "processed" && (
+                              <Button
+                                variant="ghost"
+                                controlSize="compact"
+                                icon={Undo2}
+                                disabled={!can("inbox.undo")}
+                                loading={busy}
+                                onClick={() =>
+                                  void write(setError, async () => {
+                                    applyReceipts([await changeCapture("inbox.undo", cur)]);
+                                    if (owner.current === engine) feedback("已撤销处理，原内容仍保留");
+                                  })
+                                }
+                              >
+                                {t.undo}
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ) : null}
@@ -1159,7 +1175,9 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
           label={`整理记录 ${menuItem.title}`}
           anchor={menu.anchor}
           open={!!rowMenu}
-          onOpenChange={(open) => { if (!open) setRowMenu(null); }}
+          onOpenChange={(open) => {
+            if (!open) setRowMenu(null);
+          }}
           items={[
             { id: "edit", icon: Pencil, label: "编辑收集条目", disabled: busy || !!menuTarget || !can("inbox.update"), run: () => openDialog({ kind: "edit", item: menuItem }) },
             ...(menuTarget
@@ -1203,7 +1221,10 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
           item={shown.item}
           draft={captureDraft}
           onDraft={setCaptureDraft}
-          onClose={() => { setError(null); setDialog(null); }}
+          onClose={() => {
+            setError(null);
+            setDialog(null);
+          }}
           onSave={({ title, body }) =>
             write(setError, async () => {
               if (shown.item) {
@@ -1248,7 +1269,10 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
           types={types.data ?? []}
           canSubmit={!!liveConvert && !every.isError && (checking ? can("inbox.convert") : liveConvert.status === "pending" && !liveConvert.pendingConversion && (shown.target === "archive" ? canArchive : canConvert(shown.target)))}
           refreshTypes={() => void types.refetch()}
-          onClose={() => { setError(null); setDialog(null); }}
+          onClose={() => {
+            setError(null);
+            setDialog(null);
+          }}
           checking={checking}
           resolveReturnFocus={() => (byId.get(shown.item.id)?.status === "pending" ? null : (activeDetail()?.querySelector<HTMLElement>("[data-detail-focus]") ?? resolveReturnFocus()))}
           onSubmit={(fields, resume) =>
@@ -1310,7 +1334,7 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
             setRemovedIds((ids) => new Set(ids).add(removed.id));
             if (index >= 0 && rootRef.current) {
               const mounted = Array.from(rootRef.current.querySelectorAll<HTMLElement>("[data-record-id]")).some((row) => row.dataset.recordId === removed.id);
-              if (mounted) setGone((rows) => rows.some(({ item }) => item.id === removed.id) ? rows : [...rows, { item: removed, index }].sort((a, b) => a.index - b.index));
+              if (mounted) setGone((rows) => (rows.some(({ item }) => item.id === removed.id) ? rows : [...rows, { item: removed, index }].sort((a, b) => a.index - b.index)));
             }
             if (removed.id === selected) clearSelection();
           }}
@@ -1338,7 +1362,11 @@ function ConvertedTarget({ result, onNavigate }: { result: NonNullable<Capture["
   return (
     <>
       <p>{destination ? `已转为${label} · ${destination}` : pending ? `正在读取原${label}…` : `原${label}暂不可用`}</p>
-      {lookup.error && <Button controlSize="compact" onClick={() => void lookup.refetch()}>重新读取{label}</Button>}
+      {lookup.error && (
+        <Button controlSize="compact" onClick={() => void lookup.refetch()}>
+          重新读取{label}
+        </Button>
+      )}
       {destination && onNavigate ? (
         <Button
           variant="ghost"
@@ -1538,7 +1566,7 @@ function EditDialog({
       {...(item && { description: "先把想法放进来，稍后再决定它应该去哪里。" })}
       dismissOnBackdrop={!item}
       initialFocusRef={titleRef}
-      error={!writable ? "当前没有写入权限，内容尚未保存。" : validation ?? failure ?? error}
+      error={!writable ? "当前没有写入权限，内容尚未保存。" : (validation ?? failure ?? error)}
       testId={item ? "edit-capture-dialog" : "quick-capture-dialog"}
       title={item ? "编辑收集条目" : "完整编辑收集记录"}
       onClose={dismiss}
@@ -1758,7 +1786,11 @@ function ConvertDialog({
               <Field label="任务文件夹">
                 <Select aria-label="任务文件夹" value={folder} disabled={saving} onChange={(e) => setFolder(e.target.value)}>
                   <option value="">未分类</option>
-                  {folders.data?.folders.map((entry) => <option key={entry.id} value={entry.id}>{entry.path.join(" / ")}</option>)}
+                  {folders.data?.folders.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.path.join(" / ")}
+                    </option>
+                  ))}
                 </Select>
               </Field>
               <Field label="截止日期">
@@ -1770,7 +1802,11 @@ function ConvertDialog({
             <Field label="保存到">
               <Select aria-label="保存到" value={folder} disabled={saving} onChange={(e) => setFolder(e.target.value)}>
                 <option value="">资料库根目录</option>
-                {directories.data?.filter(Boolean).map((path) => <option key={path} value={path}>{path}</option>)}
+                {directories.data?.filter(Boolean).map((path) => (
+                  <option key={path} value={path}>
+                    {path}
+                  </option>
+                ))}
               </Select>
             </Field>
           )}
@@ -1782,7 +1818,11 @@ function ConvertDialog({
               <Field label="档案类型">
                 <Select aria-label="档案类型" value={archiveType} disabled={saving} onChange={(e) => setArchiveType(e.target.value)}>
                   {!template && <option value="">重新选择档案类型</option>}
-                  {types.map((x) => <option key={x.path} value={x.path}>{x.name}</option>)}
+                  {types.map((x) => (
+                    <option key={x.path} value={x.path}>
+                      {x.name}
+                    </option>
+                  ))}
                 </Select>
               </Field>
               {template?.encodingIssue && <p role="alert">{template.encodingIssue.message}</p>}

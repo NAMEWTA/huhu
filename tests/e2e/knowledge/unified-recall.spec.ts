@@ -52,10 +52,17 @@ async function exerciseTools(readOnly: boolean) {
       });
       return JSON.parse(stdout);
     };
-    const sourceRecord = await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(page, "knowledge.sources.configure", {
-      registration: { kind: "vault", path: "技术决定.md" },
-      expectedRevision: "r0", scope, permissions: { recall: true, evidence: true, ...(readOnly && { wiki: true, model: true }) },
-    }, "m04-cli-source");
+    const sourceRecord = await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(
+      page,
+      "knowledge.sources.configure",
+      {
+        registration: { kind: "vault", path: "技术决定.md" },
+        expectedRevision: "r0",
+        scope,
+        permissions: { recall: true, evidence: true, ...(readOnly && { wiki: true, model: true }) },
+      },
+      "m04-cli-source",
+    );
     const raw = await cliCall("knowledge.search", { view: "raw", query: readOnly ? "铜湾" : "Qt6", scope });
     expect(raw).toMatchObject({ ok: true, data: { hits: [{ contentKind: "source", path: "技术决定.md" }] } });
     const source = raw.data.hits[0];
@@ -95,9 +102,9 @@ async function exerciseTools(readOnly: boolean) {
       const before = await call<KnowledgeCapabilityOutput<"knowledge.context.get">>(page, "knowledge.context.get", { scope });
       const query = { scope, view: "auto", query: "铜湾", limit: 5 };
       const cliResult = (await cliCall("knowledge.search", query)).data as KnowledgeCapabilityOutput<"knowledge.search">;
-      const { snapshotId, policyEpoch, deletionEpoch } = await mcp("knowledge.context.get", { scope, purpose: "evidence" }) as typeof before;
+      const { snapshotId, policyEpoch, deletionEpoch } = (await mcp("knowledge.context.get", { scope, purpose: "evidence" })) as typeof before;
       const binding = { snapshotId, policyEpoch, deletionEpoch, purpose: "evidence" };
-      const sdkResult = await mcp("knowledge.search", { ...query, supplement: binding }) as typeof cliResult;
+      const sdkResult = (await mcp("knowledge.search", { ...query, supplement: binding })) as typeof cliResult;
       const supplement = { ...binding, queryId: sdkResult.queryId };
       expect(await cliCall("knowledge.read", { ref: saved.data.ref, supplement })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
       expect(await client.callTool({ name: "knowledge_read", arguments: { ref: saved.data.ref, supplement: { ...supplement, purpose: "recall" } } })).toMatchObject({ isError: true });
@@ -106,7 +113,7 @@ async function exerciseTools(readOnly: boolean) {
       expect(sdkResult.hits.map(({ ref }) => ref)).toEqual(cliResult.hits.map(({ ref }) => ref));
       expect(sdkResult.hits).toMatchObject([{ corpus: "wiki" }, { corpus: "memory", ref: saved.data.ref }]);
       const read = async (ref: string, automatic = true) => {
-        const result = await mcp("knowledge.read", { ref, ...(automatic && { supplement }) }) as KnowledgeCapabilityOutput<"knowledge.read">;
+        const result = (await mcp("knowledge.read", { ref, ...(automatic && { supplement }) })) as KnowledgeCapabilityOutput<"knowledge.read">;
         expect(result.ref).toBe(ref);
         expect(await cliCall("knowledge.read", { ref })).toMatchObject({ ok: true, data: { ref, revision: result.revision, content: result.content } });
         return result;
@@ -117,11 +124,11 @@ async function exerciseTools(readOnly: boolean) {
       expect(pageRead.content).not.toContain("已经关闭");
       expect(pageRead.sourceRefs).toHaveLength(1);
       for (const section of ["Current picture", "关键结论"]) {
-        const part = await mcp("knowledge.read", { ref: pageRead.ref, section, supplement }) as typeof pageRead;
+        const part = (await mcp("knowledge.read", { ref: pageRead.ref, section, supplement })) as typeof pageRead;
         expect(part).toMatchObject({ ref: pageRead.ref, truncated: false, content: expect.stringContaining(statement) });
         expect(part.content).not.toContain("已经关闭");
       }
-      const explicit = await mcp("knowledge.search", { ...query, view: "wiki" }) as typeof cliResult;
+      const explicit = (await mcp("knowledge.search", { ...query, view: "wiki" })) as typeof cliResult;
       expect(await client.callTool({ name: "knowledge_read", arguments: { ref: explicit.hits[0]!.ref, supplement } })).toMatchObject({ isError: true });
       expect((await read(explicit.hits[0]!.ref, false)).content).toContain("已经关闭");
       expect(await read(pageRead.sourceRefs[0]!)).toMatchObject({ contentKind: "evidence", content: statement });

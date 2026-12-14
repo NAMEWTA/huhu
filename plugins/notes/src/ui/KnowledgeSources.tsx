@@ -261,7 +261,8 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
               <div className="notes-kn-stack">
                 {wikiLinks.map((page) => (
                   <Button key={page.ref} onClick={() => setReference(page.ref)}>
-                    {page.title}{page.freshness.state !== "current" && " · 查看历史修订"}
+                    {page.title}
+                    {page.freshness.state !== "current" && " · 查看历史修订"}
                   </Button>
                 ))}
               </div>
@@ -278,17 +279,19 @@ export function KnowledgeSources({ writable, path }: { writable: boolean; path?:
                 {source.admittedHash !== source.contentHash ? "重新接纳…" : "调整用途…"}
               </Button>
             )}
-            {source.locator.kind === "vault" && (
-              <Button onClick={() => setReference(encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision }))}>
-                读取准确原文
-              </Button>
-            )}
+            {source.locator.kind === "vault" && <Button onClick={() => setReference(encodeKnowledgeRef({ kind: "source", id: source.sourceId, revision: source.sourceRevision }))}>读取准确原文</Button>}
           </div>
         </section>
       )}
       {path && canWrite && !source && !list.error && list.data && <Button onClick={() => edit(true)}>为当前文件登记用途…</Button>}
       {memoryPath && <SourceMemories key={memoryPath} path={memoryPath} open={setReference} />}
-      <DialogPresence>{(presentation) => reference && <KnowledgeReference presentation={presentation} key={reference} reference={reference} historical={wikiLinks.some((page) => page.ref === reference && page.freshness.state !== "current")} close={() => setReference(undefined)} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) =>
+          reference && (
+            <KnowledgeReference presentation={presentation} key={reference} reference={reference} historical={wikiLinks.some((page) => page.ref === reference && page.freshness.state !== "current")} close={() => setReference(undefined)} />
+          )
+        }
+      </DialogPresence>
       <DialogPresence>
         {(presentation) =>
           editing && (

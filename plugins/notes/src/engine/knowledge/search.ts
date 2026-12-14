@@ -53,19 +53,18 @@ export function rankKnowledge(documents: readonly SearchDocument[], query: strin
     rows.set(row.item.ref, row);
   }
   const reuse = partial ? undefined : scan;
-  const fts = enumerate
-    ? { hits: [], exact: new Set(rows.keys()), relaxed: false, partial: false, failed: false }
-    : (reuse?.pool ?? new KnowledgeTables()).match(rows, term, query, deadline, reuse);
+  const fts = enumerate ? { hits: [], exact: new Set(rows.keys()), relaxed: false, partial: false, failed: false } : (reuse?.pool ?? new KnowledgeTables()).match(rows, term, query, deadline, reuse);
   const { exact } = fts;
   const scores = new Map(fts.hits.map((hit) => [hit.id!, hit.score] as const));
-  const candidates = [...new Set([...exact, ...scores.keys()])].filter((ref) => !rows.get(ref)?.excludeHit).map((ref) => ({
-    row: rows.get(ref)!,
-    exact: exact.has(ref),
-    score: scores.get(ref) ?? 0,
-  }));
-  const compare = (a: typeof candidates[number], b: typeof candidates[number]) =>
-    Number(b.exact) - Number(a.exact) || (enumerate ? 0 : Number(!!b.row.preferred) - Number(!!a.row.preferred) || b.score - a.score) ||
-    a.row.item.id.localeCompare(b.row.item.id);
+  const candidates = [...new Set([...exact, ...scores.keys()])]
+    .filter((ref) => !rows.get(ref)?.excludeHit)
+    .map((ref) => ({
+      row: rows.get(ref)!,
+      exact: exact.has(ref),
+      score: scores.get(ref) ?? 0,
+    }));
+  const compare = (a: (typeof candidates)[number], b: (typeof candidates)[number]) =>
+    Number(b.exact) - Number(a.exact) || (enumerate ? 0 : Number(!!b.row.preferred) - Number(!!a.row.preferred) || b.score - a.score) || a.row.item.id.localeCompare(b.row.item.id);
   candidates.sort(compare);
   // Rerank only the best matches, never truncate the explicit browsing tail.
   if (auto && !enumerate) {

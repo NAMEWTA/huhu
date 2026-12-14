@@ -111,7 +111,7 @@ export function HabitsCard() {
           adding.current = true;
           void act({ action: "add", title: title.trim() }).then((ok) => {
             adding.current = false;
-            if (ok) setTitle((current) => current === title ? "" : current);
+            if (ok) setTitle((current) => (current === title ? "" : current));
           });
         }}
       >

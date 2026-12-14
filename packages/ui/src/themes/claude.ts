@@ -36,7 +36,7 @@ export const claude: ThemeDefinition = {
       overrides: {
         ...lightStates,
         "accent-soft": "#faeee8",
-        "selection": "#f7e5db",
+        selection: "#f7e5db",
       },
     },
     dark: {
@@ -64,7 +64,7 @@ export const claude: ThemeDefinition = {
       overrides: {
         ...darkStates,
         "accent-soft": "#3e2d26",
-        "selection": "#473228",
+        selection: "#473228",
       },
     },
   },

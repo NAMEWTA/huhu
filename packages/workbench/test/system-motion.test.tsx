@@ -523,8 +523,16 @@ test("J16 取消中止请求，迟到的结果不覆盖重试，未连接、已�
   ];
   const done = { overall: "ok", checks };
   let finish!: (result: unknown) => void;
-  fixtures.call.mockResolvedValueOnce(done).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
-    .mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(done);
+  fixtures.call
+    .mockResolvedValueOnce(done)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValueOnce(done);
   const navigate = vi.fn();
   await mount(<HealthModule section="all" ui={createUiStore()} onSection={noop} onNavigate={navigate} />);
   const run = container.querySelector<HTMLButtonElement>('[data-testid="health-run"]')!;
@@ -577,8 +585,19 @@ test("J16 全文重建以实际完成回执为准，迟到的取消失败不能�
   fixtures.data.set("vault.pendingOperations", []);
   let complete!: (data: unknown) => void;
   let cancel!: (data: unknown) => void;
-  fixtures.call.mockImplementationOnce(() => new Promise((resolve) => { complete = resolve; }))
-    .mockImplementationOnce(() => new Promise((resolve) => { cancel = resolve; }));
+  fixtures.call
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          cancel = resolve;
+        }),
+    );
   await mount(<StoragePage />);
   await click(button("索引与恢复"));
   await click(button("从原始文件重建索引"));

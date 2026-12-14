@@ -33,7 +33,12 @@ export function expectNoVectorResources(directory: string, archive?: string) {
   const matches = readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => retired.test(entry.name))
     .map((entry) => path.join(entry.parentPath, entry.name));
-  if (archive) matches.push(...desktopAsar().listPackage(archive).filter((entry) => retired.test(entry)));
+  if (archive)
+    matches.push(
+      ...desktopAsar()
+        .listPackage(archive)
+        .filter((entry) => retired.test(entry)),
+    );
   expect(matches, "发行物包含已移除的向量资源").toEqual([]);
 }
 

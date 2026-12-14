@@ -31,7 +31,10 @@ import { loopbackOAuth } from "./fixtures/mcp-oauth.js";
 
 test("knowledge core, bootstrap and revision templates follow the granted tools independently", () => {
   const visible = (...names: string[]) =>
-    builtinMcpDirectory(names.map((name) => ({ name })), false)
+    builtinMcpDirectory(
+      names.map((name) => ({ name })),
+      false,
+    )
       .map(({ identity }) => identity)
       .filter((id) => id.startsWith("huhu://knowledge/") || id === "knowledge-bootstrap");
   const core = ["huhu://knowledge/core", "knowledge-bootstrap"];

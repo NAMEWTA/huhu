@@ -154,12 +154,7 @@ function DraftFields({
   const observe = target.kind === "homecli-observation";
   const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: observe });
   const objects = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: observe });
-  const selectors = [
-    ...(action.selectors.some((s) => s.kind === "task") ? [tasks] : []),
-    ...(target.kind === "mail-draft" ? [mail] : []),
-    ...(target.kind === "space" ? [spaces] : []),
-    ...(observe ? [sessions, objects] : []),
-  ];
+  const selectors = [...(action.selectors.some((s) => s.kind === "task") ? [tasks] : []), ...(target.kind === "mail-draft" ? [mail] : []), ...(target.kind === "space" ? [spaces] : []), ...(observe ? [sessions, objects] : [])];
   const selectionError = selectors.find((query) => query.error)?.error;
   const loadingTargets = selectors.some((query) => query.isFetching);
   const chosen = mail.data?.drafts.find((d) => d.draftId === selected);
@@ -298,7 +293,9 @@ function DraftFields({
           {(selectionError || (choices && (choices.length === 0 || (selected && missingTarget)))) && (
             <div role={selectionError ? "alert" : "status"}>
               <p>{selectionError?.message ?? (loadingTargets ? "正在读取目标…" : selected ? "原目标不可用，请重新选择。" : "暂无可选目标，请先在来源模块准备目标。")}</p>
-              <Button variant="ghost" disabled={locked || loadingTargets} onClick={() => selectors.forEach((query) => void query.refetch())}>重新读取目标</Button>
+              <Button variant="ghost" disabled={locked || loadingTargets} onClick={() => selectors.forEach((query) => void query.refetch())}>
+                重新读取目标
+              </Button>
             </div>
           )}
           {chosen && (

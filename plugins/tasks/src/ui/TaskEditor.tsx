@@ -479,7 +479,18 @@ export function TaskEditor({
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
-  const fieldNames = { order: "排序优先级", title: t.editor.name, body: t.editor.body, folderId: t.editor.folder, type: t.editor.type, tags: t.editor.tags, due: t.editor.due, availableAt: "最早派遣时间", startAt: "最早可做时间", execution: "Agent 执行目标" };
+  const fieldNames = {
+    order: "排序优先级",
+    title: t.editor.name,
+    body: t.editor.body,
+    folderId: t.editor.folder,
+    type: t.editor.type,
+    tags: t.editor.tags,
+    due: t.editor.due,
+    availableAt: "最早派遣时间",
+    startAt: "最早可做时间",
+    execution: "Agent 执行目标",
+  };
   const newSession = !draft.target || draft.target.mode === "new";
   const titleField = (
     <Field label={t.editor.name} htmlFor={titleId} error={err("title")}>
@@ -637,7 +648,8 @@ export function TaskEditor({
       {!start && candidates ? (
         <>
           <Button variant="ghost" aria-expanded={planning} aria-controls={planId} disabled={reminderUnresolved} onClick={() => setPlanning(!planning)} data-testid="task-planning">
-            前置任务与提醒{draft.prerequisiteId ? " · 已选前置" : ""}{draft.reminderAt ? " · 已设时间" : ""}
+            前置任务与提醒{draft.prerequisiteId ? " · 已选前置" : ""}
+            {draft.reminderAt ? " · 已设时间" : ""}
           </Button>
           <section id={planId} hidden={!planning}>
             {planning ? (
@@ -645,7 +657,11 @@ export function TaskEditor({
                 <div className="tasks-dependency-picker">
                   <span className="hu-field-label">前置任务</span>
                   <Combobox label="前置任务" placeholder="按分类或标题搜索" options={prerequisites} value={draft.prerequisiteId ?? ""} onChange={(id) => set("prerequisiteId", id)} />
-                  {draft.prerequisiteId ? <Button variant="ghost" onClick={() => set("prerequisiteId", "")}>清除前置</Button> : null}
+                  {draft.prerequisiteId ? (
+                    <Button variant="ghost" onClick={() => set("prerequisiteId", "")}>
+                      清除前置
+                    </Button>
+                  ) : null}
                 </div>
                 <DateTimeField
                   label="提醒时间"
@@ -660,7 +676,11 @@ export function TaskEditor({
                     if (next.kind === "instant") set("reminderAt", next.value);
                   }}
                 />
-                {draft.reminderAt && (!timeZone.zone || !canRemind) ? <Button variant="ghost" onClick={() => set("reminderAt", null)}>清除提醒</Button> : null}
+                {draft.reminderAt && (!timeZone.zone || !canRemind) ? (
+                  <Button variant="ghost" onClick={() => set("reminderAt", null)}>
+                    清除提醒
+                  </Button>
+                ) : null}
                 <p className="tasks-hint">{canRemind ? "任务创建后单独保存提醒，可在任务详情管理。" : "当前会话无法创建提醒。"}</p>
               </div>
             ) : null}

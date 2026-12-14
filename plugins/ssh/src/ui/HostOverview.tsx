@@ -182,7 +182,7 @@ export function HostOverview({
           </Select>
         </div>
         <SearchBox value={query} onChange={setQuery} placeholder="搜索主机" />
-        <Button icon={FolderOpen} aria-label={connected ? "返回会话文件" : "打开独立文件管理"} onClick={() => connected ? onSessionFiles(host) : onFiles(host)}>
+        <Button icon={FolderOpen} aria-label={connected ? "返回会话文件" : "打开独立文件管理"} onClick={() => (connected ? onSessionFiles(host) : onFiles(host))}>
           SFTP
         </Button>
         <Button icon={Pencil} data-testid="ssh-host-edit" onClick={() => onAction({ kind: "edit", host })}>
@@ -246,7 +246,11 @@ export function HostOverview({
             <h2 className="ssh-host-summary-heading">
               <Clock size={14} aria-hidden /> 最近会话
             </h2>
-            {onTransfers && <Button variant="ghost" onClick={onTransfers}>查看传输中心</Button>}
+            {onTransfers && (
+              <Button variant="ghost" onClick={onTransfers}>
+                查看传输中心
+              </Button>
+            )}
           </div>
           {recent.length ? (
             <ul className="ssh-connection-log">

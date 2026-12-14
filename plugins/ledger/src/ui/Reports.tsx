@@ -88,7 +88,9 @@ function RecordDrill({ book, controller }: { book: Book; controller: Ref<(drill:
                 <tr key={record.id} data-row-key={record.id}>
                   <td>{businessDate}</td>
                   <th scope="row">{title}</th>
-                  <td className="ledger-amount"><RecordAmount record={record} /></td>
+                  <td className="ledger-amount">
+                    <RecordAmount record={record} />
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -140,7 +140,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       documentSessions.revalidateBrowserAccess(vaultId);
       void qc.resetQueries({
         predicate: ({ queryKey: [id, name] }) =>
-          id === vaultId && typeof name === "string" && (["knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.describe", "knowledge.sources.list", "knowledge.sessions.search", "memory.timeline"].includes(name) || name.startsWith("wiki.") || name.startsWith("memory.skills.")),
+          id === vaultId &&
+          typeof name === "string" &&
+          (["knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.describe", "knowledge.sources.list", "knowledge.sessions.search", "memory.timeline"].includes(name) ||
+            name.startsWith("wiki.") ||
+            name.startsWith("memory.skills.")),
       });
     }
     if (event.type === "vault.fileChanged" || event.type === "vault.dirChanged" || (event.type === "entity.changed" && (event.payload as EventPayload<"entity.changed">).kind === "wiki-build")) {
@@ -493,7 +497,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     dispatch({ type: "remap", from, to });
     setDirectories((previous) => {
       if (!previous.size) return previous;
-      const relocate = (path: string) => path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path;
+      const relocate = (path: string) => (path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path);
       return new Map([...previous].map(([root, path]) => [relocate(root), relocate(path)] as const));
     });
   };
@@ -727,18 +731,23 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   }, []);
 
   const owningArchive = tab?.kind === "file" ? archiveOfFile(tab.path) : null;
-  const archiveReturn = owningArchive && tab?.kind === "file" ? (
-    <div className="notes-archive-crumb-bar">
-      <Folder size={13} aria-hidden />
-      <ContentButton variant="link" data-testid="archive-breadcrumb" onClick={() => {
-        rememberDirectory(owningArchive, tab.path.slice(0, tab.path.lastIndexOf("/")));
-        openArchive(owningArchive);
-      }}>
-        {a.breadcrumbBack(folderName(owningArchive))}
-      </ContentButton>
-      <small>{tab.path.slice(owningArchive.length)}</small>
-    </div>
-  ) : null;
+  const archiveReturn =
+    owningArchive && tab?.kind === "file" ? (
+      <div className="notes-archive-crumb-bar">
+        <Folder size={13} aria-hidden />
+        <ContentButton
+          variant="link"
+          data-testid="archive-breadcrumb"
+          onClick={() => {
+            rememberDirectory(owningArchive, tab.path.slice(0, tab.path.lastIndexOf("/")));
+            openArchive(owningArchive);
+          }}
+        >
+          {a.breadcrumbBack(folderName(owningArchive))}
+        </ContentButton>
+        <small>{tab.path.slice(owningArchive.length)}</small>
+      </div>
+    ) : null;
   const archiveIndexOfTab = tab?.kind === "file" && archiveNoteRoute(tab.path) ? tab.path : null;
   const archivesActive = shell.sidebar.context === "archives";
   const toggleInspector = (trigger: HTMLButtonElement) => {
@@ -817,15 +826,17 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       tag={tag}
       onTag={setTag}
       query={archivesActive && !reveal ? archiveQuery : query}
-      onQuery={archivesActive && !reveal ? setArchiveQuery : (value) => {
-        setTextQuery("");
-        setQuery(value);
-      }}
-      {...(canSearch && { onFullText: () => searching ? void fullText.refetch() : setTextQuery(query) })}
+      onQuery={
+        archivesActive && !reveal
+          ? setArchiveQuery
+          : (value) => {
+              setTextQuery("");
+              setQuery(value);
+            }
+      }
+      {...(canSearch && { onFullText: () => (searching ? void fullText.refetch() : setTextQuery(query)) })}
       searchError={searching ? fullText.error?.message : undefined}
-      searchStatus={searching && !fullText.error
-        ? fullText.isFetching ? "正在查找全文…" : `全文结果 · ${notes.length}（库内前 200 条中筛选）${fullText.data?.indexing ? " · 正在索引" : ""}`
-        : undefined}
+      searchStatus={searching && !fullText.error ? (fullText.isFetching ? "正在查找全文…" : `全文结果 · ${notes.length}（库内前 200 条中筛选）${fullText.data?.indexing ? " · 正在索引" : ""}`) : undefined}
       selected={reveal?.path ?? (tab?.kind === "file" ? tab.path : null)}
       onOpen={openNote}
       onFolderClick={(folder) => setFolderSelection({ folder, tab })}
@@ -918,7 +929,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
               {hasSourceSelection ? "记住所选" : "记住…"}
             </Button>
           )}
-          {visitedViews.size > 1 && <div className="notes-kn-head-actions" hidden={knowledgeView === "files"}><VaultTextIndex key={vaultId} /></div>}
+          {visitedViews.size > 1 && (
+            <div className="notes-kn-head-actions" hidden={knowledgeView === "files"}>
+              <VaultTextIndex key={vaultId} />
+            </div>
+          )}
           {knowledgeView !== "files" && writable && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
         </header>
         {rememberError && knowledgeView === "files" && (

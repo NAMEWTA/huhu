@@ -72,7 +72,7 @@ function lastView(position: WorkspaceTab["position"], shellId: string | undefine
 }
 
 function workspaceShellIds(runs: WorkspaceRun[]) {
-  return new Set(runs.flatMap(({ panes }) => panes.flatMap(({ sessionId }) => sessionId ? [sessionId] : [])));
+  return new Set(runs.flatMap(({ panes }) => panes.flatMap(({ sessionId }) => (sessionId ? [sessionId] : []))));
 }
 
 function ownedStatus(entry: ConnectionStatus) {
@@ -207,17 +207,20 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const knownKeys = useCapability<KnownHostKey[]>("ssh.knownHosts.list", {}, { enabled: Boolean(overviewHostId) });
   const currentStatus = currentHost ? byHost.get(currentHost.id) : undefined;
   const purpose = openingFiles ? "files" : "shell";
-  const purposeStatus = connections.data?.find((status) =>
-    status.source !== "external" && status.hostId === currentHost?.id && status.purpose === purpose &&
-    !("workspace" in status && status.workspace) && ["waiting", "key-changed", "auth-waiting"].includes(status.state),
+  const purposeStatus = connections.data?.find(
+    (status) => status.source !== "external" && status.hostId === currentHost?.id && status.purpose === purpose && !("workspace" in status && status.workspace) && ["waiting", "key-changed", "auth-waiting"].includes(status.state),
   );
   const challenge = purposeStatus ?? (openingFiles ? undefined : currentStatus);
   const prompt = challenge?.state === "waiting" || challenge?.state === "key-changed" ? challenge.prompt : undefined;
   const targetHop = challenge?.route?.find((hop) => hop.id === currentHost?.id);
   const serverHop = prompt && challenge?.route?.[prompt.hop];
   const trust =
-    prompt && currentHost && prompt.attemptId === challenge?.attemptId &&
-    prompt.target.id === currentHost.id && prompt.target.host === currentHost.host && prompt.target.port === currentHost.port &&
+    prompt &&
+    currentHost &&
+    prompt.attemptId === challenge?.attemptId &&
+    prompt.target.id === currentHost.id &&
+    prompt.target.host === currentHost.host &&
+    prompt.target.port === currentHost.port &&
     (!targetHop || connectionTarget(challenge, currentHost)) &&
     (!serverHop || (serverHop.id === prompt.server.id && serverHop.host === prompt.server.host && serverHop.port === prompt.server.port))
       ? prompt
@@ -376,9 +379,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       const previous = items.find((item) => item.id === host.id);
       const view = requestedView ?? lastView(previous?.position?.connection === connection ? previous.position : undefined, shellId, narrow);
       const resume: ResumeSession = { connection, view, ...(shellId && { shellId }) };
-      return previous
-        ? items.map((item) => item === previous ? { ...item, resume } : item)
-        : [...items, { id: host.id, hostId: host.id, resume }];
+      return previous ? items.map((item) => (item === previous ? { ...item, resume } : item)) : [...items, { id: host.id, hostId: host.id, resume }];
     });
     select(host.id);
     activateTab(host.id);
@@ -738,7 +739,9 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         ) : tab.file ? (
           <FileWorkspace active={shown} selectedId={tab.file.fileSessionId} seed={tab.file} onClose={() => removeTab(tab.id)} focus={fileFocus} />
         ) : mismatched ? (
-          <p role="alert" className="hu-callout danger">已连接的目标与当前配置不同。请关闭原会话后再连接新目标。</p>
+          <p role="alert" className="hu-callout danger">
+            已连接的目标与当前配置不同。请关闭原会话后再连接新目标。
+          </p>
         ) : host ? (
           <>
             {status?.reconnect && <ReconnectSchedule progress={status.reconnect} />}
@@ -752,14 +755,16 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                   overview={hostOverview(host)}
                   onPosition={(current, shellId) => {
                     if (!connection) return;
-                    setTabs((items) => items.map((item) => {
-                      if (item.id !== tab.id) return item;
-                      const previous = item.position?.connection === connection ? item.position : undefined;
-                      const view = current === "monitor" || current === "overview" ? lastView(previous, shellId, narrow) : current;
-                      const views = new Map(previous?.views);
-                      if (shellId) views.set(shellId, view);
-                      return { ...item, position: { connection, current, view, views, ...(shellId && { shellId }) } };
-                    }));
+                    setTabs((items) =>
+                      items.map((item) => {
+                        if (item.id !== tab.id) return item;
+                        const previous = item.position?.connection === connection ? item.position : undefined;
+                        const view = current === "monitor" || current === "overview" ? lastView(previous, shellId, narrow) : current;
+                        const views = new Map(previous?.views);
+                        if (shellId) views.set(shellId, view);
+                        return { ...item, position: { connection, current, view, views, ...(shellId && { shellId }) } };
+                      }),
+                    );
                   }}
                   active={active && shown && isReady}
                   workspaceShells={workspaceShells}
@@ -812,9 +817,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   }
 
   function hostOverview(host: Host | null) {
-    const saved = host && host.id === overviewHostId && (!host.jumpHostIds.length || host.routeDisabled)
-      ? knownKeys.data?.filter((key) => !key.routeScope && key.host === host.host && key.port === host.port)
-      : undefined;
+    const saved = host && host.id === overviewHostId && (!host.jumpHostIds.length || host.routeDisabled) ? knownKeys.data?.filter((key) => !key.routeScope && key.host === host.host && key.port === host.port) : undefined;
     return (
       <HostOverview
         host={host}
@@ -891,7 +894,12 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     if (status?.state !== "connected" || (status.route?.length && !connectionTarget(status, host))) continue;
     const connection = status.connectionId ?? status.attemptId;
     const position = tabs.find((tab) => tab.id === host.id && tab.position?.connection === connection)?.position;
-    const running = workspaceShells ? runningConnectionShells((shells.data ?? []).filter((shell) => shell.hostId === host.id), workspaceShells) : [];
+    const running = workspaceShells
+      ? runningConnectionShells(
+          (shells.data ?? []).filter((shell) => shell.hostId === host.id),
+          workspaceShells,
+        )
+      : [];
     for (const shell of running.length ? running : [undefined]) {
       const view = lastView(position, shell?.id, narrow);
       linked.push({
@@ -929,8 +937,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     />
   );
 
-  const reviewAllowed = active && !drawer && !transfers && !palette && !execHost && !settings && !hostAction && !importOpen &&
-    quickTarget === undefined && Boolean(openingFiles || (currentTab && !currentTab.quick && !currentTab.file));
+  const reviewAllowed = active && !drawer && !transfers && !palette && !execHost && !settings && !hostAction && !importOpen && quickTarget === undefined && Boolean(openingFiles || (currentTab && !currentTab.quick && !currentTab.file));
   return (
     <div ref={root} className="ssh-workbench" data-testid="ssh-module" data-narrow={narrow}>
       <div className="ssh-workbench-grid">

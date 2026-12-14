@@ -200,7 +200,18 @@ test("U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从�
     const draft = "网页中继续编辑";
     await title.fill(draft);
     await title.press("End");
-    for (const [width, height] of [[320, 568], [768, 390], [819, 540], [820, 540], [821, 540], [820, 540], [819, 540], [1280, 800], [1440, 900], [390, 320]] as const) {
+    for (const [width, height] of [
+      [320, 568],
+      [768, 390],
+      [819, 540],
+      [820, 540],
+      [821, 540],
+      [820, 540],
+      [819, 540],
+      [1280, 800],
+      [1440, 900],
+      [390, 320],
+    ] as const) {
       await page.setViewportSize({ width, height });
       await expect(page.locator('[data-region="rail"]')).toHaveCount(width > 820 ? 1 : 0);
       await expect(title).toHaveValue(draft);

@@ -630,10 +630,14 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
   const older = versions.data?.find(({ revision, current }) => !current && revision === selectedRevision) ?? versions.data?.find(({ current }) => !current);
   const historical = page.freshness.state !== "current";
   const [showHistory, setShowHistory] = useState(false);
-  const document = useCapability<Read>("knowledge.read", {
-    ref: page.ref,
-    freshness: historical ? "allow_stale" : "required",
-  }, { enabled: !historical || showHistory });
+  const document = useCapability<Read>(
+    "knowledge.read",
+    {
+      ref: page.ref,
+      freshness: historical ? "allow_stale" : "required",
+    },
+    { enabled: !historical || showHistory },
+  );
   const article = (!historical || showHistory) && !document.error && !document.isFetching ? document.data : undefined;
   const editable = writable && !historical && !!article && !article.historical && article.freshness.state === "current";
   const restorable = editable && older && ["entity", "topic", "relation", "metric"].includes(page.category);
@@ -792,7 +796,9 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
         </section>
       )}
       {article?.truncated && <p role="status">预览已达到默认读取上限。{editable && "打开笔记可查看全文。"}</p>}
-      <DialogPresence>{(presentation) => ref && sources.includes(ref) && <SourcePanel presentation={presentation} key={ref} reference={ref} historical={historical || !!article?.historical} close={() => setRef(undefined)} open={open} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) => ref && sources.includes(ref) && <SourcePanel presentation={presentation} key={ref} reference={ref} historical={historical || !!article?.historical} close={() => setRef(undefined)} open={open} />}
+      </DialogPresence>
     </article>
   );
 }
@@ -833,7 +839,9 @@ function SourcePanel({ presentation, reference, close, open, historical }: { ref
         {item?.content && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content}</blockquote>}
         {original && source.error && <Banner tone="danger">{message(source.error)}</Banner>}
         {original && !source.error && source.data?.content && <pre className="notes-knowledge-memory-text">{source.data.content}</pre>}
-        {original && !historical && !item?.historical && !source.error && source.data?.path && !source.data.historical && source.data.freshness.state === "current" && <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>}
+        {original && !historical && !item?.historical && !source.error && source.data?.path && !source.data.historical && source.data.freshness.state === "current" && (
+          <Button onClick={() => open(source.data!.path!, item?.content)}>在来源笔记中定位</Button>
+        )}
       </div>
     </Dialog>
   );

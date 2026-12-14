@@ -44,7 +44,7 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
       at: dispatch.acceptedAt,
     }));
     const titles = new Map(plans.data?.plans.map(({ planId, title }) => [planId, title]));
-    const terminalRows = (terminal.error ? [] : terminal.data?.occurrences ?? []).map((occurrence) => ({
+    const terminalRows = (terminal.error ? [] : (terminal.data?.occurrences ?? [])).map((occurrence) => ({
       id: occurrence.occurrenceId,
       planId: occurrence.plan.planId,
       kind: "terminal" as const,
@@ -56,9 +56,7 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
     return [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
   }, [tasks.data, tasks.error, terminal.data, terminal.error, plans.data, views]);
   const needle = query.trim().toLocaleLowerCase();
-  const rows = needle ? runs.filter((row) =>
-    [row.title, row.id, row.label, row.kind === "terminal" ? row.planId : ""].some((part) => part.toLocaleLowerCase().includes(needle)),
-  ) : runs;
+  const rows = needle ? runs.filter((row) => [row.title, row.id, row.label, row.kind === "terminal" ? row.planId : ""].some((part) => part.toLocaleLowerCase().includes(needle))) : runs;
   const task = (tasks.error ? undefined : tasks.data)?.find(({ dispatch }) => shown?.kind === "task" && dispatch.runId === shown.id);
   const selected = runs.find(({ id, kind }) => id === shown?.id && kind === shown.kind);
   const taskError = tasksDisabled ? null : tasks.error;

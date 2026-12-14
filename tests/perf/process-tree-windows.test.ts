@@ -6,22 +6,31 @@ import { test as nodeTest } from "node:test";
 import { join } from "node:path";
 import { WindowsTree, type WindowsRow } from "./process-tree-windows-sample.ts";
 
-const test: (name: string, body: () => void, timeout?: number) => void =
-  process.env["VITEST"] ? (await import("vitest")).test : (name, body) => nodeTest(name, body);
+const test: (name: string, body: () => void, timeout?: number) => void = process.env["VITEST"] ? (await import("vitest")).test : (name, body) => nodeTest(name, body);
 
 const root = "51/133750000000000000";
 function row(id: string, parent: string | null, n: number, kind: WindowsRow["kind"] = null): WindowsRow {
   return {
-    id, parent, kind, user100ns: n * 10_000, kernel100ns: n * 20_000,
-    workingSetBytes: n * 10, privateBytes: n, threads: 1, handles: 2,
-    logicalReadBytes: n * 2, logicalWriteBytes: n, logicalOtherBytes: 0,
+    id,
+    parent,
+    kind,
+    user100ns: n * 10_000,
+    kernel100ns: n * 20_000,
+    workingSetBytes: n * 10,
+    privateBytes: n,
+    threads: 1,
+    handles: 2,
+    logicalReadBytes: n * 2,
+    logicalWriteBytes: n,
+    logicalOtherBytes: 0,
   };
 }
 
 test("同轮峰值与跨轮累计分离，已退出成员保留，PID 重用按创建时刻分账", () => {
   const tree = new WindowsTree("driver");
   const first = tree.sample({
-    root, unresolved: 0,
+    root,
+    unresolved: 0,
     rows: [row("60/3", "55/2", 3), row(root, null, 100), row("55/2", root, 4, "desktop")],
   });
   assert.equal(first.totals!.product.privateBytes, 7);
@@ -39,7 +48,10 @@ test("同轮峰值与跨轮累计分离，已退出成员保留，PID 重用按�
   assert.deepEqual(result.totals.all.peaks.handles, { value: 6, sweep: 1 });
   assert.equal(result.totals.all.cpuSeconds, 0.93);
   assert.equal(result.totals.product.observed.logicalWriteBytes, 210);
-  assert.equal(result.processes.every((life) => !life.presentAtEnd), true);
+  assert.equal(
+    result.processes.every((life) => !life.presentAtEnd),
+    true,
+  );
   assert.doesNotMatch(JSON.stringify(result), /pss|physicalWrite|physicalRead/i);
 });
 
@@ -92,15 +104,22 @@ Inspect-Family @{ root = $null; seen = @{} } $false @((Item 10 9 300), (Item 20 
 `;
     const exe = join(process.env["SystemRoot"]!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const result = spawnSync(exe, ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(probe + "\n" + fixture, "utf16le").toString("base64")], {
-      encoding: "utf8", windowsHide: true,
+      encoding: "utf8",
+      windowsHide: true,
     });
     assert.equal(result.status, 0);
-    assert.deepEqual(result.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line)), [
-      { ids: [], unresolved: 1 },
-      { ids: ["10/100", "20/110", "30/111"], unresolved: 1 },
-      { ids: ["30/111", "40/211"], unresolved: 0 },
-      { ids: [], unresolved: 0 },
-    ]);
+    assert.deepEqual(
+      result.stdout
+        .trim()
+        .split(/\r?\n/)
+        .map((line) => JSON.parse(line)),
+      [
+        { ids: [], unresolved: 1 },
+        { ids: ["10/100", "20/110", "30/111"], unresolved: 1 },
+        { ids: ["30/111", "40/211"], unresolved: 0 },
+        { ids: [], unresolved: 0 },
+      ],
+    );
   }, 30_000);
 
   test("真实 Windows 命令透传参数和退出码，跟踪子进程，不覆盖原件或写入参数、环境和路径", () => {
@@ -109,7 +128,9 @@ Inspect-Family @{ root = $null; seen = @{} } $false @((Item 10 9 300), (Item 20 
       const cli = join(import.meta.dirname, "process-tree-windows.ts");
       const run = (name: string, ...cmd: string[]) =>
         spawnSync(process.execPath, [cli, "--out", join(dir, name), "--interval-ms", "250", "--", ...cmd], {
-          windowsHide: true, encoding: "utf8", env: { ...process.env, SAMPLE_TEST: "fixed-env-marker" },
+          windowsHide: true,
+          encoding: "utf8",
+          env: { ...process.env, SAMPLE_TEST: "fixed-env-marker" },
         });
       const code = `
         const { spawn } = require("node:child_process");

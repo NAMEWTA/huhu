@@ -1,19 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
-import {
-  HuhuError,
-  KINDS,
-  KnowledgeEvidence,
-  KnowledgeId,
-  KnowledgeRevision,
-  KnowledgeRevisionId,
-  KnowledgeSessionIdentity,
-  KnowledgeSource,
-  KnowledgeSourceLocator,
-  KnowledgeVaultPath,
-  errors,
-  type KnowledgeScope,
-} from "@huhu/contracts";
+import { HuhuError, KINDS, KnowledgeEvidence, KnowledgeId, KnowledgeRevision, KnowledgeRevisionId, KnowledgeSessionIdentity, KnowledgeSource, KnowledgeSourceLocator, KnowledgeVaultPath, errors, type KnowledgeScope } from "@huhu/contracts";
 import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf, takeSnapshot, type OpStep, type OperationLog, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { NotesService } from "../service.js";
@@ -226,13 +213,14 @@ export class KnowledgeCatalog {
       const view = this.writer.snapshot();
       const observed = await normalizeVaultSource(this.files.root, normalized, format, parser);
       // Keep the original discoverable by name without admitting unsafe bytes as evidence.
-      const document: NormalizedSource = observed.text !== undefined && !safeEvidenceText(observed.text)
-        ? {
-            contentHash: observed.contentHash,
-            normalizedTextHash: null,
-            coverage: { ...observed.coverage, state: "raw-only", covered: [], missing: [{ reason: "unsafe-content" }] },
-          }
-        : observed;
+      const document: NormalizedSource =
+        observed.text !== undefined && !safeEvidenceText(observed.text)
+          ? {
+              contentHash: observed.contentHash,
+              normalizedTextHash: null,
+              coverage: { ...observed.coverage, state: "raw-only", covered: [], missing: [{ reason: "unsafe-content" }] },
+            }
+          : observed;
       const sourceId = await this.notes.ensureId(normalized);
       try {
         return await this.observe(

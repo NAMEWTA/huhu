@@ -295,7 +295,7 @@ export function TargetWorkspaceCanvas({
     if (location) {
       resolvedRequest.current = requestedSession.request;
       select(location.tab);
-      setZoom((items) => items[location.tab] && items[location.tab] !== location.leaf ? { ...items, [location.tab]: null } : items);
+      setZoom((items) => (items[location.tab] && items[location.tab] !== location.leaf ? { ...items, [location.tab]: null } : items));
       setFocus((items) => ({ ...items, [location.tab]: location.leaf }));
       setFocusTarget(location.leaf);
     } else {
@@ -469,7 +469,8 @@ export function TargetWorkspaceCanvas({
           </div>
         ))}
       <div
-        className="homecli-tabs" {...tabTools.gestures}
+        className="homecli-tabs"
+        {...tabTools.gestures}
         hidden={!tabs.some(({ pane }) => hasPane(pane)) && !settledTabs.some((id) => view.layout.tabs.some((item) => item.id === id))}
         onContextMenuCapture={(event) => {
           trigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");

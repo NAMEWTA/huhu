@@ -712,10 +712,18 @@
     box-shadow: 0 1px 3px color-mix(in srgb, var(--shadow-ink) 6.67%, transparent);
     transform: translateX(calc(var(--filter-index, 0) * (100% + 2px)));
   }
-  .notes-explorer-filters[data-section="favorites"] { --filter-index: 1; }
-  .notes-explorer-filters[data-section="daily"] { --filter-index: 2; }
-  .notes-explorer-filters[data-section="tags"] { --filter-index: 3; }
-  .notes-explorer-filters[data-section="archives"] { --filter-index: 4; }
+  .notes-explorer-filters[data-section="favorites"] {
+    --filter-index: 1;
+  }
+  .notes-explorer-filters[data-section="daily"] {
+    --filter-index: 2;
+  }
+  .notes-explorer-filters[data-section="tags"] {
+    --filter-index: 3;
+  }
+  .notes-explorer-filters[data-section="archives"] {
+    --filter-index: 4;
+  }
   @media (prefers-reduced-motion: no-preference) {
     :where(:root:not([data-motion="reduced"])) .notes-explorer-filters::before {
       transition: transform var(--motion-move) var(--ease-out);

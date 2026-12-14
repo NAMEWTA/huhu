@@ -28,7 +28,16 @@ function client(context?: Context) {
     if (name === "knowledge.context.check") return { ...epochs, valid: state.valid };
     if (name === "knowledge.search") return { ...epochs, queryId: "query-current", budget, hits: state.hits, nextCursor: "do-not-follow", dropped: 1 };
     if (name !== "knowledge.read") throw new Error("unexpected call");
-    return { ...epochs, deletionEpoch: state.readDeletionEpoch, truncated: state.truncated, budget, ref: input.ref, sourceRefs: [evidenceRef], contentKind: input.ref === evidenceRef ? "evidence" : "wiki", content: input.ref === evidenceRef ? "原句" : "页" };
+    return {
+      ...epochs,
+      deletionEpoch: state.readDeletionEpoch,
+      truncated: state.truncated,
+      budget,
+      ref: input.ref,
+      sourceRefs: [evidenceRef],
+      contentKind: input.ref === evidenceRef ? "evidence" : "wiki",
+      content: input.ref === evidenceRef ? "原句" : "页",
+    };
   });
   const clearDerived = vi.fn();
   const session = knowledgeSession({ clearDerived, context });

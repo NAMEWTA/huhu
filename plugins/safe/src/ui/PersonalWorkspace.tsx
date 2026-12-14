@@ -1,6 +1,23 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { DialogPresence, MOTION_TOKENS, useMotionPolicy, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import {
+  DialogPresence,
+  MOTION_TOKENS,
+  useMotionPolicy,
+  controlMotion,
+  copyDeferredText,
+  Badge,
+  Button,
+  CopyFeedbackButton,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  MasterDetailPane,
+  SearchBox,
+  SwipeActionRow,
+  type MasterDetailLayout,
+} from "@huhu/ui";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient, type ModuleProps } from "@huhu/workbench";
 import { ChevronRight, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -46,10 +63,10 @@ function useAccountInitial(selection: Selection | null, visible: boolean, mask: 
     badge.style.left = to.left - offset + "px";
     badge.style.top = to.top + "px";
     document.body.append(badge);
-    const move = badge.animate(
-      [{ transform: `translate(${from.left - to.left + offset}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: "translate(0, 0) scale(1)" }],
-      { duration: 380, easing: MOTION_TOKENS.easeOut },
-    );
+    const move = badge.animate([{ transform: `translate(${from.left - to.left + offset}px, ${from.top - to.top}px) scale(${from.width / to.width})` }, { transform: "translate(0, 0) scale(1)" }], {
+      duration: 380,
+      easing: MOTION_TOKENS.easeOut,
+    });
     function clear() {
       badge.remove();
       window.removeEventListener("resize", stop);
@@ -65,7 +82,7 @@ function useAccountInitial(selection: Selection | null, visible: boolean, mask: 
     return stop;
   }, [selection, visible, reduced, mask]);
   function capture(button: HTMLButtonElement) {
-    origin.current = reduced ? null : button.querySelector(".safe-avatar")?.getBoundingClientRect() ?? null;
+    origin.current = reduced ? null : (button.querySelector(".safe-avatar")?.getBoundingClientRect() ?? null);
   }
   return { destination, capture };
 }
@@ -125,7 +142,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
       setPageVisible(false);
       setMask((value) => value + 1);
     };
-    const sync = () => document.hidden ? hide() : setPageVisible(true);
+    const sync = () => (document.hidden ? hide() : setPageVisible(true));
     const onDialogFocus = (event: FocusEvent) => {
       const dialog = event.target instanceof Element && event.target.closest("dialog[open]");
       if (dialog && !(event.relatedTarget instanceof Node && dialog.contains(event.relatedTarget))) setMask((value) => value + 1);
@@ -212,7 +229,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
     if (epoch !== catalogEpoch.current) return current;
     setCatalog(current);
     const available = new Set(current.tags.map((tag) => tag.tagId));
-    setTagFilter((filter) => filter && !filter.every((id) => available.has(id)) ? filter.filter((id) => available.has(id)) : filter);
+    setTagFilter((filter) => (filter && !filter.every((id) => available.has(id)) ? filter.filter((id) => available.has(id)) : filter));
     setLoadError(false);
     return current;
   }
@@ -374,15 +391,17 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
     const nextPane = receipt.accountId || (sameEntry && pane === "detail") ? "detail" : "accounts";
     select({ entryId: receipt.entryId, ...(accountId ? { accountId } : {}) }, nextPane);
     const epoch = catalogEpoch.current;
-    void reload(signal).then((current) => {
-      if (signal.aborted || epoch !== catalogEpoch.current) return;
-      const item = current.entries.find((candidate) => candidate.entryId === receipt.entryId);
-      if (!item) return;
-      if (!matchesTags(item, tagFilter)) setTagFilter((filter) => filter === tagFilter ? [] : filter);
-      if (!match(item, term)) setQuery((value) => value === query ? "" : value);
-    }).catch((error: unknown) => {
-      if (!signal.aborted && !handleError(error)) setLoadError(true);
-    });
+    void reload(signal)
+      .then((current) => {
+        if (signal.aborted || epoch !== catalogEpoch.current) return;
+        const item = current.entries.find((candidate) => candidate.entryId === receipt.entryId);
+        if (!item) return;
+        if (!matchesTags(item, tagFilter)) setTagFilter((filter) => (filter === tagFilter ? [] : filter));
+        if (!match(item, term)) setQuery((value) => (value === query ? "" : value));
+      })
+      .catch((error: unknown) => {
+        if (!signal.aborted && !handleError(error)) setLoadError(true);
+      });
   }
 
   function confirmRemove(target: RemoveTarget) {
@@ -510,9 +529,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
             master={
               <section className="hu-panel-frame safe-entries" aria-label="个人条目">
                 <div className="shell-card-head">
-                  <h2>
-                    个人条目 {catalog && <Badge>{list.length}</Badge>}
-                  </h2>
+                  <h2>个人条目 {catalog && <Badge>{list.length}</Badge>}</h2>
                   <IconButton icon={Plus} label="新建条目" disabled={!catalog} data-testid="safe-new" onClick={() => catalog && openEditor({ kind: "create", revision: catalog.revision })} />
                 </div>
                 <div ref={search} className="hu-system-pane-search" data-control-toolbar="">
@@ -667,9 +684,13 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                                       select({ entryId: entry.entryId, accountId: item.accountId }, "detail");
                                     }}
                                   >
-                                    <span className="safe-avatar" aria-hidden="true">{[...item.account][0]}</span>
+                                    <span className="safe-avatar" aria-hidden="true">
+                                      {[...item.account][0]}
+                                    </span>
                                     <span className="safe-account-label">
-                                      <strong>{index + 1}. {item.account}</strong>
+                                      <strong>
+                                        {index + 1}. {item.account}
+                                      </strong>
                                       <small>{item.hasPassword ? "已设置密码" : "未设置密码"}</small>
                                     </span>
                                     {selected?.hit === item ? <Badge>匹配</Badge> : <ChevronRight size={14} aria-hidden />}
@@ -701,8 +722,12 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                         {!entriesVisible && view === "detail" && catalogError}
                         <div className="safe-record" key={`${entry.entryId}:${account.accountId}`}>
                           <div className="safe-identity">
-                            <span className="safe-avatar" aria-hidden="true" ref={initial.destination}>{[...account.account][0]}</span>
-                            <span>{entry.name} · 第 {accountRows.indexOf(account) + 1} 个账号</span>
+                            <span className="safe-avatar" aria-hidden="true" ref={initial.destination}>
+                              {[...account.account][0]}
+                            </span>
+                            <span>
+                              {entry.name} · 第 {accountRows.indexOf(account) + 1} 个账号
+                            </span>
                           </div>
                           <Field label="账号">
                             <CopyableValue value={account.account} label="账号" />
@@ -837,7 +862,19 @@ function CopyableValue({ value, label, empty = "未设置" }: { value: string; l
   );
 }
 
-function PasswordValue({ mask, hasPassword, request, getSessionSignal, onSessionEnded }: { mask: number; hasPassword: boolean; request(signal: AbortSignal): Promise<{ password: string }>; getSessionSignal(): AbortSignal | undefined; onSessionEnded(): void }) {
+function PasswordValue({
+  mask,
+  hasPassword,
+  request,
+  getSessionSignal,
+  onSessionEnded,
+}: {
+  mask: number;
+  hasPassword: boolean;
+  request(signal: AbortSignal): Promise<{ password: string }>;
+  getSessionSignal(): AbortSignal | undefined;
+  onSessionEnded(): void;
+}) {
   const [revealed, setRevealed] = useState<{ value: string; mask: number } | null>(null);
   const password = revealed?.mask === mask ? revealed.value : null;
   const [pending, setPending] = useState<"reveal" | "copy" | null>(null);

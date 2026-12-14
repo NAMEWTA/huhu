@@ -34,7 +34,9 @@ async function open(root: string, native: boolean) {
   await index.build();
   const batches: FileChange[][] = [];
   const watcher = new vault.VaultWatcher({
-    root, receipts, forcePolling: !native,
+    root,
+    receipts,
+    forcePolling: !native,
     onChanges(changes) {
       batches.push(changes);
       if (probe) probe.deliver(changes, () => index.applyChanges(changes));
@@ -222,31 +224,35 @@ test("跨批改名先收到新名创建，下一批收到旧名删除，只发�
   const backend = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValue({ unsubscribe: async () => {} });
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   try {
-    await scenario("split-rename", async ({ files, external, batches, poll, readBack, index }) => {
-      const data = Buffer.from("rename");
-      const next = "移动后.bin";
-      const send = backend.mock.calls[0]![1];
-      external(data);
-      poll();
-      expect(batches).toEqual([[created]]);
-      renameSync(files.abs(name), files.abs(next));
-      function advance(virtualMs: number) {
-        if (probe) probe.poll(() => vi.advanceTimersByTime(250), virtualMs);
-        else vi.advanceTimersByTime(250);
-      }
-      send(null, [{ type: "create", path: files.abs(next) }]);
-      advance(250);
-      expect(batches).toEqual([[created]]);
-      send(null, [{ type: "delete", path: files.abs(name) }]);
-      advance(500);
-      const expected: FileChange[][] = [[created], [{ path: next, from: name, change: "renamed" }]];
-      expect(batches).toEqual(expected);
-      expect(index.entry(name)).toBeUndefined();
-      expect(index.entry(next)?.size).toBe(data.length);
-      readBack(data, next);
-      vi.advanceTimersByTime(250);
-      return expected;
-    }, true);
+    await scenario(
+      "split-rename",
+      async ({ files, external, batches, poll, readBack, index }) => {
+        const data = Buffer.from("rename");
+        const next = "移动后.bin";
+        const send = backend.mock.calls[0]![1];
+        external(data);
+        poll();
+        expect(batches).toEqual([[created]]);
+        renameSync(files.abs(name), files.abs(next));
+        function advance(virtualMs: number) {
+          if (probe) probe.poll(() => vi.advanceTimersByTime(250), virtualMs);
+          else vi.advanceTimersByTime(250);
+        }
+        send(null, [{ type: "create", path: files.abs(next) }]);
+        advance(250);
+        expect(batches).toEqual([[created]]);
+        send(null, [{ type: "delete", path: files.abs(name) }]);
+        advance(500);
+        const expected: FileChange[][] = [[created], [{ path: next, from: name, change: "renamed" }]];
+        expect(batches).toEqual(expected);
+        expect(index.entry(name)).toBeUndefined();
+        expect(index.entry(next)?.size).toBe(data.length);
+        readBack(data, next);
+        vi.advanceTimersByTime(250);
+        return expected;
+      },
+      true,
+    );
   } finally {
     vi.useRealTimers();
     backend.mockRestore();

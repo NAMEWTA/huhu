@@ -42,19 +42,41 @@ export function useWorkspaceTabs(scope: string, layout: SpaceLayout | undefined,
         const end = event.currentTarget.ownerDocument.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-strip-tab]");
         if (end && event.currentTarget.contains(end)) move(start.source, end.dataset.stripTab);
       },
-      onPointerCancel() { drag.current = null; },
-      onLostPointerCapture() { drag.current = null; },
+      onPointerCancel() {
+        drag.current = null;
+      },
+      onLostPointerCapture() {
+        drag.current = null;
+      },
     },
-    dialog: <DialogPresence>{(presentation) => editing && editing.scope === scope ? (
-      <Dialog {...presentation} title="重命名标签" description="清空名称后，标签跟随焦点分栏。" onClose={() => setEditing(undefined)}
-        actions={<Button variant="primary" onClick={() => {
-          setNames((prior) => ({ ...prior, [editing.key]: editing.name.trim() }));
-          setEditing(undefined);
-        }}>保存</Button>}>
-        <Field label="标签名称">
-          <input className="hu-input" aria-label="标签名称" value={editing.name} maxLength={120} onChange={(event) => setEditing({ ...editing, name: event.currentTarget.value })} />
-        </Field>
-      </Dialog>
-    ) : null}</DialogPresence>,
+    dialog: (
+      <DialogPresence>
+        {(presentation) =>
+          editing && editing.scope === scope ? (
+            <Dialog
+              {...presentation}
+              title="重命名标签"
+              description="清空名称后，标签跟随焦点分栏。"
+              onClose={() => setEditing(undefined)}
+              actions={
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setNames((prior) => ({ ...prior, [editing.key]: editing.name.trim() }));
+                    setEditing(undefined);
+                  }}
+                >
+                  保存
+                </Button>
+              }
+            >
+              <Field label="标签名称">
+                <input className="hu-input" aria-label="标签名称" value={editing.name} maxLength={120} onChange={(event) => setEditing({ ...editing, name: event.currentTarget.value })} />
+              </Field>
+            </Dialog>
+          ) : null
+        }
+      </DialogPresence>
+    ),
   };
 }

@@ -20,12 +20,12 @@ const fixture = vi.hoisted(() => ({
 }));
 
 vi.mock("@huhu/ui", async (original) => ({
-  ...await original<typeof import("@huhu/ui")>(),
+  ...(await original<typeof import("@huhu/ui")>()),
   useWorkbenchFeedback: () => fixture.feedback,
   dismissWorkbenchFeedback: vi.fn(),
 }));
 vi.mock("@huhu/workbench", async (original) => ({
-  ...await original<typeof import("@huhu/workbench")>(),
+  ...(await original<typeof import("@huhu/workbench")>()),
   useEngine: () => fixture.engine,
   useQueryClient: () => fixture.query,
   useQuickActions: () => [],
@@ -64,15 +64,17 @@ afterEach(async () => {
 });
 
 async function render(reduced = false) {
-  await act(() => root.render(
-    <MotionProvider preference={reduced ? "reduced" : "full"}>
-      {["all", "today"].map((filter) => (
-        <HomeTaskCardContext.Provider key={filter} value={{ title: filter === "all" ? "全部工作" : "当天工作", reportCount }}>
-          <TasksHomeWidget config={{ filter }} onNavigate={vi.fn()} />
-        </HomeTaskCardContext.Provider>
-      ))}
-    </MotionProvider>,
-  ));
+  await act(() =>
+    root.render(
+      <MotionProvider preference={reduced ? "reduced" : "full"}>
+        {["all", "today"].map((filter) => (
+          <HomeTaskCardContext.Provider key={filter} value={{ title: filter === "all" ? "全部工作" : "当天工作", reportCount }}>
+            <TasksHomeWidget config={{ filter }} onNavigate={vi.fn()} />
+          </HomeTaskCardContext.Provider>
+        ))}
+      </MotionProvider>,
+    ),
+  );
 }
 
 test("跨卡预览和撤销只改变显示数量，保留独立标题与筛选，不发完成或重开请求", async () => {
@@ -84,14 +86,20 @@ test("跨卡预览和撤销只改变显示数量，保留独立标题与筛选�
   expect(container.querySelectorAll("[data-checking]")).toHaveLength(1);
   expect(reportCount).toHaveBeenLastCalledWith(1);
   expect(done()).toHaveLength(0);
-  await act(async () => { await vi.advanceTimersByTimeAsync(4999); });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(4999);
+  });
   expect(container.querySelector("[data-checking]")).toBeNull();
   const toast = fixture.feedback.mock.calls.find(([message]) => String(message).includes("5 秒内可撤销"));
   expect(toast?.[2].action.label).toBe("撤销");
-  await act(() => { toast![2].action.onClick(); });
+  await act(() => {
+    toast![2].action.onClick();
+  });
   expect(done()).toHaveLength(2);
   expect(reportCount).toHaveBeenLastCalledWith(2);
-  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+  });
   expect(fixture.engine.call).not.toHaveBeenCalled();
 });
 
@@ -101,9 +109,11 @@ test("减少动效直接移出列表，到期只按原版本提交一次，两�
   expect(container.querySelector("[data-checking]")).toBeNull();
   expect(fixture.engine.call).not.toHaveBeenCalled();
   fixture.query.invalidateQueries.mockImplementationOnce(async () => {
-    fixture.tasks = fixture.tasks.map((task) => task.id === "a" ? { ...task, status: "completed" as const } : task);
+    fixture.tasks = fixture.tasks.map((task) => (task.id === "a" ? { ...task, status: "completed" as const } : task));
   });
-  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+  });
   expect(fixture.engine.call).toHaveBeenCalledTimes(1);
   expect(fixture.engine.call).toHaveBeenCalledWith("tasks.setStatus", { id: "a", status: "completed", expectedVersion: "v1" }, { write: true });
   expect(fixture.query.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["home", "tasks.list", { category: "all" }], exact: true, refetchType: "all" }, { throwOnError: true });
@@ -121,8 +131,12 @@ test("只读禁止提交，写入失败后只在发起卡片报错并恢复两�
   const reread = deferred<void>();
   fixture.query.invalidateQueries.mockReturnValueOnce(reread.promise);
   await act(() => done()[1]!.click());
-  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-  await act(async () => { reread.resolve(); });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5000);
+  });
+  await act(async () => {
+    reread.resolve();
+  });
   expect(done()).toHaveLength(2);
   expect(reportCount).toHaveBeenLastCalledWith(2);
   const cards = container.querySelectorAll(".tasks-home-widget");

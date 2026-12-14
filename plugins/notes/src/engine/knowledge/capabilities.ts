@@ -20,7 +20,8 @@ const definitions = {
     ...contracts["knowledge.search"],
     name: "knowledge.search",
     title: "检索知识",
-    description: "auto 联查有效 Wiki 和记忆，缺口不自动改查原文。仅按明确请求用 raw。wiki 或 memory 可用 * 列举，待审仅限桌面 memory 加 reviewOnly=true。自动补读沿用 scope，limit=5，supplement 传 snapshotId、原 purpose、policyEpoch、deletionEpoch。",
+    description:
+      "auto 联查有效 Wiki 和记忆，缺口不自动改查原文。仅按明确请求用 raw。wiki 或 memory 可用 * 列举，待审仅限桌面 memory 加 reviewOnly=true。自动补读沿用 scope，limit=5，supplement 传 snapshotId、原 purpose、policyEpoch、deletionEpoch。",
   }),
   read: describe({
     ...read,

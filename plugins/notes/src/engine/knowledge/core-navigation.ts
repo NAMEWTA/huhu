@@ -29,15 +29,24 @@ export type NavigationPage = {
 
 export function memoryNavigation(row: MemoryRecord, usage: number, title?: string): NavigationPage {
   return {
-    id: row.id, path: row.path, category: "memories", title: memoryTitle(row, title), summary: purposes[row.type],
-    core: row.core, confirmed: row.confirmed, pinned: !!row.locked && row.core, usage,
+    id: row.id,
+    path: row.path,
+    category: "memories",
+    title: memoryTitle(row, title),
+    summary: purposes[row.type],
+    core: row.core,
+    confirmed: row.confirmed,
+    pinned: !!row.locked && row.core,
+    usage,
   };
 }
 
-const markdown = (value: string) => value.replace(/[\r\n]+/gu, " ").replace(/[\\<>&[\]()*_`]/gu, "\\$&").replaceAll("|", "｜");
-export const navigationPriority = (a: NavigationPage, b: NavigationPage) =>
-  Number(!!b.pinned) - Number(!!a.pinned) || Number(!!b.confirmed) - Number(!!a.confirmed) ||
-  (b.usage ?? 0) - (a.usage ?? 0) || a.id.localeCompare(b.id);
+const markdown = (value: string) =>
+  value
+    .replace(/[\r\n]+/gu, " ")
+    .replace(/[\\<>&[\]()*_`]/gu, "\\$&")
+    .replaceAll("|", "｜");
+export const navigationPriority = (a: NavigationPage, b: NavigationPage) => Number(!!b.pinned) - Number(!!a.pinned) || Number(!!b.confirmed) - Number(!!a.confirmed) || (b.usage ?? 0) - (a.usage ?? 0) || a.id.localeCompare(b.id);
 
 /** Both projections start from the same verified, single-collection inventory. No filesystem discovery here. */
 export function navigationProjection(pages: readonly NavigationPage[]) {
@@ -55,8 +64,15 @@ export function navigationProjection(pages: readonly NavigationPage[]) {
   const heading = "# 核心记忆\n\n";
   const line = (page: NavigationPage, compact: boolean) => {
     const relative = page.path.replace(/^.*?\/wiki-[a-f0-9]{24}\//u, "");
-    const url = relative.split("/").map((part) => encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29")).join("/");
-    const summary = compact ? Array.from(page.summary ?? page.category).slice(0, 8).join("") : page.summary ?? page.category;
+    const url = relative
+      .split("/")
+      .map((part) => encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29"))
+      .join("/");
+    const summary = compact
+      ? Array.from(page.summary ?? page.category)
+          .slice(0, 8)
+          .join("")
+      : (page.summary ?? page.category);
     return "- [" + markdown(page.title) + "](" + url + ") · " + markdown(summary) + " <!-- " + page.id + " -->\n";
   };
   const compact = 2 + short.length >= 160 || Buffer.byteLength(heading) + short.reduce((bytes, page) => bytes + Buffer.byteLength(line(page, false)), 0) >= 20_000;

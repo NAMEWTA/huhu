@@ -21,33 +21,41 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     mkdirSync(history);
-    const probe = process.platform === "win32"
-      ? '@echo off\r\nif "%~1"=="--version" (echo pi 1.0.0&exit /b 0)\r\nif "%~1"=="--help" (echo   --session PATH&exit /b 0)\r\nexit /b 1\r\n'
-      : '#!/bin/sh\ncase "$1" in --version) echo "pi 1.0.0";; --help) echo "  --session PATH";; *) exit 1;; esac\n';
+    const probe =
+      process.platform === "win32"
+        ? '@echo off\r\nif "%~1"=="--version" (echo pi 1.0.0&exit /b 0)\r\nif "%~1"=="--help" (echo   --session PATH&exit /b 0)\r\nexit /b 1\r\n'
+        : '#!/bin/sh\ncase "$1" in --version) echo "pi 1.0.0";; --help) echo "  --session PATH";; *) exit 1;; esac\n';
     writeFileSync(command, probe, { mode: 0o755 });
-    fixture = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-      const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
-      git("init", "-b", "main", "--template=");
-      git("commit", "--allow-empty", "-m", "不能显示为对话");
-      git("worktree", "add", "-b", "review", linked);
-      mkdirSync(path.join(root, "manual"));
-      for (let i = 0; i < 54; i++) {
-        const id = `u09-history-${i}`;
-        const cwd = i === 53 ? linked : i % 2 ? path.join(root, "manual") : root;
-        const timestamp = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
-        const records = [
-          { type: "session", version: 3, id, timestamp, cwd },
-          { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: `原生指令 ${i}` }] } },
-        ];
-        writeFileSync(path.join(history, id + ".jsonl"), records.map((row) => JSON.stringify(row)).join("\n") + "\n");
-      }
-    }));
+    fixture = await openApp(
+      {},
+      withPluginChoices({ homecli: true }, (root) => {
+        const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
+        git("init", "-b", "main", "--template=");
+        git("commit", "--allow-empty", "-m", "不能显示为对话");
+        git("worktree", "add", "-b", "review", linked);
+        mkdirSync(path.join(root, "manual"));
+        for (let i = 0; i < 54; i++) {
+          const id = `u09-history-${i}`;
+          const cwd = i === 53 ? linked : i % 2 ? path.join(root, "manual") : root;
+          const timestamp = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
+          const records = [
+            { type: "session", version: 3, id, timestamp, cwd },
+            { type: "message", id: "p1", parentId: null, timestamp, message: { role: "user", content: [{ type: "text", text: `原生指令 ${i}` }] } },
+          ];
+          writeFileSync(path.join(history, id + ".jsonl"), records.map((row) => JSON.stringify(row)).join("\n") + "\n");
+        }
+      }),
+    );
     const { page } = fixture;
     await engineReady(page);
     await desktopCall(page, "homecli.runtime.settings.update", {
-      expectedRevision: 0, defaultAgent: null, agents: {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: {
         pi: { command, env: { PI_CODING_AGENT_DIR: scratch, PI_CODING_AGENT_SESSION_DIR: history } },
-        claude: { enabled: false }, codex: { enabled: false }, agy: { enabled: false },
+        claude: { enabled: false },
+        codex: { enabled: false },
+        agy: { enabled: false },
       },
     });
     const sessions = () => desktopCall<{ id: string }[]>(page, "homecli.sessions.list").then((rows) => rows.map(({ id }) => id));
@@ -135,23 +143,33 @@ test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变�
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   try {
     mkdirSync(other);
-    fixture = await openApp({}, withPluginChoices({ homecli: true }, (root) => {
-      for (const cwd of [root, other]) {
-        git(cwd, "init", "-b", "main", "--template=");
-        git(cwd, "commit", "--allow-empty", "-m", "initial");
-      }
-      git(root, "worktree", "add", "-b", "review", linked);
-      writeFileSync(path.join(linked, "review.md"), "仅关联检出");
-    }));
+    fixture = await openApp(
+      {},
+      withPluginChoices({ homecli: true }, (root) => {
+        for (const cwd of [root, other]) {
+          git(cwd, "init", "-b", "main", "--template=");
+          git(cwd, "commit", "--allow-empty", "-m", "initial");
+        }
+        git(root, "worktree", "add", "-b", "review", linked);
+        writeFileSync(path.join(linked, "review.md"), "仅关联检出");
+      }),
+    );
     const { page, vault } = fixture;
     await engineReady(page);
     const spaces = await desktopCall<{ id: string; root: string; revision: number }[]>(page, "homecli.workspaces.local.list");
     const primary = spaces.find(({ root }) => root === vault)!;
     const away = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { name: "其他项目", root: other });
     const basis = await desktopCall<WorkspaceView>(page, "homecli.layout.local.get", { spaceId: primary.id });
-    const launch = (baseVersion: number, target: object, checkoutRoot?: string) => desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
-      spaceId: primary.id, spaceRevision: primary.revision, baseVersion, target, requestId: randomUUID(), provider: "shell", checkoutRoot,
-    });
+    const launch = (baseVersion: number, target: object, checkoutRoot?: string) =>
+      desktopCall<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
+        spaceId: primary.id,
+        spaceRevision: primary.revision,
+        baseVersion,
+        target,
+        requestId: randomUUID(),
+        provider: "shell",
+        checkoutRoot,
+      });
     const main = await launch(basis.version, { kind: "tab" });
     const review = await launch(main.workspace.version, { kind: "leaf", ...main.placement!, direction: "right" }, linked);
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
@@ -213,9 +231,13 @@ test("U09 整机范围隔离工作树查询失败的次级项目，刷新后按�
     const [main] = await desktopCall<{ id: string }[]>(page, "homecli.workspaces.local.list");
     const secondary = await desktopCall<{ id: string }>(page, "homecli.workspaces.local.save", { root: project, name: "次级项目" });
     await desktopCall(page, "homecli.runtime.settings.update", {
-      expectedRevision: 0, defaultAgent: null, agents: {
+      expectedRevision: 0,
+      defaultAgent: null,
+      agents: {
         pi: { enabled: false, env: { PI_CODING_AGENT_DIR: scratch, PI_CODING_AGENT_SESSION_DIR: history } },
-        claude: { enabled: false }, codex: { enabled: false }, agy: { enabled: false },
+        claude: { enabled: false },
+        codex: { enabled: false },
+        agy: { enabled: false },
       },
     });
     const query = { spaceId: secondary.id, provider: "pi" };

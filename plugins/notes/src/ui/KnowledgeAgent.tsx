@@ -170,7 +170,8 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                 <ul>
                   {describe.data.collections.map((collection) => (
                     <li key={collection.collectionId}>
-                      {collection.title} · {collection.views.join(" / ")}{collection.coverage.state !== "complete" && " · 覆盖不全"}
+                      {collection.title} · {collection.views.join(" / ")}
+                      {collection.coverage.state !== "complete" && " · 覆盖不全"}
                     </li>
                   ))}
                 </ul>
@@ -190,13 +191,17 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
                 turn();
               }}
             >
-              <Select aria-label="试运行范围" value={corpus} onChange={(event) => {
-                const view = event.target.value;
-                if (view !== "auto" && view !== "wiki" && view !== "memory" && view !== "raw") return;
-                setSubmitted("");
-                turn();
-                setCorpus(view);
-              }}>
+              <Select
+                aria-label="试运行范围"
+                value={corpus}
+                onChange={(event) => {
+                  const view = event.target.value;
+                  if (view !== "auto" && view !== "wiki" && view !== "memory" && view !== "raw") return;
+                  setSubmitted("");
+                  turn();
+                  setCorpus(view);
+                }}
+              >
                 <option value="auto">Wiki 与记忆</option>
                 <option value="memory">记忆</option>
                 <option value="wiki">Wiki</option>
@@ -233,12 +238,16 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
           </li>
           <li>
             <strong>打开证据</strong>
-            {detail?.sourceRefs.filter((ref) => ref !== reference).map((ref, index) => (
-              <Button key={ref} onClick={() => setEvidence(ref)}>
-                打开证据 {index + 1}
-              </Button>
-            ))}
-            <DialogPresence>{(presentation) => evidence && detail?.sourceRefs.includes(evidence) && <KnowledgeReference presentation={presentation} key={evidence} reference={evidence} close={() => setEvidence(undefined)} />}</DialogPresence>
+            {detail?.sourceRefs
+              .filter((ref) => ref !== reference)
+              .map((ref, index) => (
+                <Button key={ref} onClick={() => setEvidence(ref)}>
+                  打开证据 {index + 1}
+                </Button>
+              ))}
+            <DialogPresence>
+              {(presentation) => evidence && detail?.sourceRefs.includes(evidence) && <KnowledgeReference presentation={presentation} key={evidence} reference={evidence} close={() => setEvidence(undefined)} />}
+            </DialogPresence>
           </li>
         </ol>
       </section>

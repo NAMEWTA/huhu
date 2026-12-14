@@ -127,7 +127,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
   // An incoming epoch alone cannot replace a local deletion decision.
   for (const row of current) merged.set(row.id, row);
   const selectors = [...merged.values()];
-  const deletionEpoch = Math.max(incoming.publication?.deletionEpoch ?? 0, sameVault ? local?.publication?.deletionEpoch ?? 0 : 0, ...selectors.map((row) => row.deletionEpoch));
+  const deletionEpoch = Math.max(incoming.publication?.deletionEpoch ?? 0, sameVault ? (local?.publication?.deletionEpoch ?? 0) : 0, ...selectors.map((row) => row.deletionEpoch));
   const isolated = !sameVault || !local?.publication || knowledgeIsolated(incoming) || current.some((row) => !received.some((prior) => prior.id === row.id && JSON.stringify(prior) === JSON.stringify(row)));
   const policyEpoch = Math.max(local?.publication?.policyEpoch ?? 0, incoming.publication?.policyEpoch ?? 0) + 1;
   const commitSeq = Math.max(incoming.commitSeq, sameVault ? (local?.commitSeq ?? 0) : 0) + 1;

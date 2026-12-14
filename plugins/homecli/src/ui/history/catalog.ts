@@ -94,10 +94,20 @@ export async function verifyLocal(engine: Client, row: Row, signal: AbortSignal,
   if (!("historyId" in source)) return;
   let offset = 0;
   do {
-    const page = await engine.call<Browse>("homecli.history.local.list", {
-      spaceId: row.owner.space.id, checkoutRoot: row.owner.checkoutRoot, allSpaces: false,
-      filter: "all", provider: source.provider, query: source.nativeSessionId, offset, limit: 50,
-    }, { signal });
+    const page = await engine.call<Browse>(
+      "homecli.history.local.list",
+      {
+        spaceId: row.owner.space.id,
+        checkoutRoot: row.owner.checkoutRoot,
+        allSpaces: false,
+        filter: "all",
+        provider: source.provider,
+        query: source.nativeSessionId,
+        offset,
+        limit: 50,
+      },
+      { signal },
+    );
     signal.throwIfAborted();
     const item = page.entries.find((entry) => entry.provider === source.provider && entry.historyId === source.historyId && entry.nativeSessionId === source.nativeSessionId);
     if (item) {
@@ -152,10 +162,11 @@ export function matches(row: Row, query: string) {
 }
 export function ordered(rows: Row[], options: Options, provider: AgentId | "") {
   const date = (row: Row) => {
-    const parsed = Date.parse(options.sort === "first" ? row.sample?.first ?? "" : row.updatedAt);
+    const parsed = Date.parse(options.sort === "first" ? (row.sample?.first ?? "") : row.updatedAt);
     return Number.isFinite(parsed) ? parsed : -Infinity;
   };
-  return rows.filter((row) => (!provider || row.provider === provider) && options.providers.includes(row.provider) && (!options.pinned || row.pinned) && (!options.hideEmpty || !row.sample?.empty) && matches(row, options.query))
+  return rows
+    .filter((row) => (!provider || row.provider === provider) && options.providers.includes(row.provider) && (!options.pinned || row.pinned) && (!options.hideEmpty || !row.sample?.empty) && matches(row, options.query))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || date(b) - date(a));
 }
 
@@ -206,8 +217,16 @@ export async function collect(engine: Client, context: Context, options: Options
           const page = await engine.call<{ entries: (WorkbenchHistoryRow & { pinned: boolean })[]; limited: boolean }>("homecli.history.list", target, { signal });
           result.limited ||= page.limited;
           for (const entry of page.entries) {
-            if (entry.vaultId !== engine.vaultId || (context.coreId && entry.coreId !== context.coreId) || entry.machineId !== target.machineId ||
-                entry.spaceId !== spaceId || entry.spaceRevision !== target.spaceRevision || entry.provider !== id || entry.checkoutRoot !== scope.checkoutRoot) continue;
+            if (
+              entry.vaultId !== engine.vaultId ||
+              (context.coreId && entry.coreId !== context.coreId) ||
+              entry.machineId !== target.machineId ||
+              entry.spaceId !== spaceId ||
+              entry.spaceRevision !== target.spaceRevision ||
+              entry.provider !== id ||
+              entry.checkoutRoot !== scope.checkoutRoot
+            )
+              continue;
             accept(remoteRow(entry, owner, JSON.stringify([entry.coreId, entry.profileId, id, entry.sourceId, entry.sourceRevision])));
           }
           continue;
@@ -242,7 +261,10 @@ export async function collect(engine: Client, context: Context, options: Options
       signal.throwIfAborted();
       try {
         const data = await readTranscript(engine, row, signal);
-        if (data.unavailable) { result.skipped++; continue; }
+        if (data.unavailable) {
+          result.skipped++;
+          continue;
+        }
         const first = data.messages.find((message) => message.role === "user");
         row.sample = {
           first: first?.at ?? null,

@@ -31,17 +31,20 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
   const page = useCapability<z.infer<typeof PlanHistoryPageSchema>>("automations.plans.history", { limit: 30, ...(planId && { planId }), ...(cursors.length > 0 && { cursor: cursors.at(-1) }) }, { enabled: active });
   const title = runs ? "计划运行回执" : "触发记录";
   const needle = search.trim().toLocaleLowerCase();
-  const rows = (page.error ? [] : page.data?.occurrences ?? []).filter((row) => (!planId || row.plan.planId === planId) && (!runs || row.phase !== "claimed"));
+  const rows = (page.error ? [] : (page.data?.occurrences ?? [])).filter((row) => (!planId || row.plan.planId === planId) && (!runs || row.phase !== "claimed"));
   const sources = new Set(rows.map((row) => row.plan.planId));
   if (source) sources.add(source);
-  const matched = rows.filter((row) => (!source || row.plan.planId === source) &&
-    [row.plan.planId, row.occurrenceId, when(row, zone), occurrenceStateLabel[row.state], trigger(row)].some((part) => part.toLocaleLowerCase().includes(needle)));
+  const matched = rows.filter(
+    (row) => (!source || row.plan.planId === source) && [row.plan.planId, row.occurrenceId, when(row, zone), occurrenceStateLabel[row.state], trigger(row)].some((part) => part.toLocaleLowerCase().includes(needle)),
+  );
   if (order === "earliest") matched.reverse();
 
   return (
     <section className="automations-plan-history" data-testid="automation-occurrence-history">
       <header className="automations-plan-heading" data-control-toolbar>
-        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
         {planId && (
           <div>
             {showAll && (
@@ -53,13 +56,21 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
           </div>
         )}
       </header>
-      {planId && <p className="automations-scope"><OccurrencePlanName planId={planId} /> · 计划 ID {planId}</p>}
+      {planId && (
+        <p className="automations-scope">
+          <OccurrencePlanName planId={planId} /> · 计划 ID {planId}
+        </p>
+      )}
       <div className="automations-history-search" data-control-toolbar>
         <SearchBox label={`筛选本页${title}`} placeholder="时间、触发方式、状态或编号" value={search} onChange={setSearch} />
         {!planId && (
           <Select aria-label="筛选本页来源计划" value={source} onChange={(event) => setSource(event.currentTarget.value)}>
             <option value="">本页全部计划</option>
-            {[...sources].map((id) => <option key={id} value={id}><OccurrencePlanName planId={id} /> · {id.slice(-8)}</option>)}
+            {[...sources].map((id) => (
+              <option key={id} value={id}>
+                <OccurrencePlanName planId={id} /> · {id.slice(-8)}
+              </option>
+            ))}
           </Select>
         )}
         <Select aria-label="本页触发顺序" value={order} onChange={(event) => setOrder(event.currentTarget.value)}>
@@ -79,7 +90,23 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
         rowAttrs={(row) => ({ "data-occurrence-id": row.occurrenceId })}
         rows={matched}
         loading={page.isPending}
-        empty={page.error ? "无法显示本页记录" : needle || source ? <Button variant="ghost" onClick={() => { setSource(""); setSearch(""); }}>本页没有匹配的记录，清除筛选</Button> : "本页暂无" + title}
+        empty={
+          page.error ? (
+            "无法显示本页记录"
+          ) : needle || source ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setSource("");
+                setSearch("");
+              }}
+            >
+              本页没有匹配的记录，清除筛选
+            </Button>
+          ) : (
+            "本页暂无" + title
+          )
+        }
         columns={[
           { id: "plan", header: "计划", cell: (row) => <OccurrencePlanName planId={row.plan.planId} /> },
           { id: "trigger", header: "触发方式", cell: trigger },
@@ -96,13 +123,25 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
         <span role="status">
           第 {cursors.length + 1} 页 · 显示 {matched.length} 条
         </span>
-        <Button disabled={!cursors.length} onClick={() => { setSource(""); setCursors((current) => current.slice(0, -1)); }}>
+        <Button
+          disabled={!cursors.length}
+          onClick={() => {
+            setSource("");
+            setCursors((current) => current.slice(0, -1));
+          }}
+        >
           上一页
         </Button>
-        <Button disabled={!page.data?.nextCursor} onClick={() => {
-          const cursor = page.data?.nextCursor;
-          if (cursor) { setSource(""); setCursors((current) => [...current, cursor]); }
-        }}>
+        <Button
+          disabled={!page.data?.nextCursor}
+          onClick={() => {
+            const cursor = page.data?.nextCursor;
+            if (cursor) {
+              setSource("");
+              setCursors((current) => [...current, cursor]);
+            }
+          }}
+        >
           下一页
         </Button>
       </nav>

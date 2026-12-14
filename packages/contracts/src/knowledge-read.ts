@@ -148,13 +148,13 @@ export const KnowledgeSearchInput = z
     budget: KnowledgeBudget.optional(),
     cursor: z.string().min(1).optional(),
   })
-  .refine(({ supplement, view, freshness, limit, cursor, validAt, knownAt, collectionId }) =>
-    !supplement || (view === "auto" && freshness === "required" && limit === 5 && !cursor && !validAt && !knownAt && !collectionId),
-    "上下文补读仅允许当前范围的首次自动检索，limit=5")
+  .refine(
+    ({ supplement, view, freshness, limit, cursor, validAt, knownAt, collectionId }) => !supplement || (view === "auto" && freshness === "required" && limit === 5 && !cursor && !validAt && !knownAt && !collectionId),
+    "上下文补读仅允许当前范围的首次自动检索，limit=5",
+  )
   .refine(({ query, view }) => query !== "*" || view === "wiki" || view === "memory", "列举只适用于 Wiki 或记忆")
   .refine(({ collectionId, view }) => !collectionId || (collectionId === "vault") === (view === "raw"), "集合与视图不匹配")
-  .refine(({ reviewOnly, view, sourcePath, validAt, knownAt, freshness }) =>
-    !reviewOnly || (view === "memory" && !sourcePath && !validAt && !knownAt && freshness === "required"), "待审筛选仅适用于当前记忆队列")
+  .refine(({ reviewOnly, view, sourcePath, validAt, knownAt, freshness }) => !reviewOnly || (view === "memory" && !sourcePath && !validAt && !knownAt && freshness === "required"), "待审筛选仅适用于当前记忆队列")
   .refine(({ sourcePath, view }) => sourcePath === undefined || view === "memory", "sourcePath requires the memory view");
 export const KnowledgeSearchOutput = z.strictObject({
   queryId: KnowledgeId,
@@ -182,15 +182,16 @@ export const KnowledgeSearchOutput = z.strictObject({
   nextCursor: z.string().min(1).optional(),
 });
 
-export const KnowledgeReadInput = z.strictObject({
-  supplement: supplement.extend({ queryId: KnowledgeId }).optional(),
-  ref: KnowledgeReadReference,
-  section: z.string().min(1).optional(),
-  freshness: KnowledgeFreshnessRequirement.default("required"),
-  budget: KnowledgeBudget.optional(),
-  cursor: z.string().min(1).optional(),
-}).refine(({ supplement, ref, freshness, cursor }) =>
-  !supplement || (typeof ref === "string" && freshness === "required" && !cursor), "上下文补读须使用本次检索返回的完整引用");
+export const KnowledgeReadInput = z
+  .strictObject({
+    supplement: supplement.extend({ queryId: KnowledgeId }).optional(),
+    ref: KnowledgeReadReference,
+    section: z.string().min(1).optional(),
+    freshness: KnowledgeFreshnessRequirement.default("required"),
+    budget: KnowledgeBudget.optional(),
+    cursor: z.string().min(1).optional(),
+  })
+  .refine(({ supplement, ref, freshness, cursor }) => !supplement || (typeof ref === "string" && freshness === "required" && !cursor), "上下文补读须使用本次检索返回的完整引用");
 export const KnowledgeReadOutput = KnowledgeReadItem.extend({
   content: z.string().optional(),
   truncated: z.boolean(),

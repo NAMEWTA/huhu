@@ -95,12 +95,14 @@ export const AutomationActionReceiptSchema = z.strictObject({
   domainRef: AutomationObjectRefSchema.nullable(),
   safeSummary: z.string(),
   // Only aggregate batch evidence belongs in the automation journal.
-  batch: z.strictObject({
-    id: z.string().regex(/^[a-f0-9]{64}$/),
-    completedAt: instant.nullable(),
-    operations: z.int().nonnegative(),
-    modelCalls: z.int().nonnegative(),
-  }).optional(),
+  batch: z
+    .strictObject({
+      id: z.string().regex(/^[a-f0-9]{64}$/),
+      completedAt: instant.nullable(),
+      operations: z.int().nonnegative(),
+      modelCalls: z.int().nonnegative(),
+    })
+    .optional(),
 });
 export const EffectSchema = AutomationActionReceiptSchema.extend({ effectId: automationId, occurrenceId: automationId });
 export type Effect = z.infer<typeof EffectSchema>;
@@ -197,10 +199,7 @@ export interface AutomationPlanHost extends AutomationRegistration {
 }
 
 export type OwnedAutomationPlan = { detail: z.infer<typeof PlanDetailSchema>; configuration: PlanDefaults | null };
-export type OwnedOccurrenceFilter =
-  | { planId: string; latestCompletedBatch?: boolean }
-  | { occurrenceId: string }
-  | { operationRef: string };
+export type OwnedOccurrenceFilter = { planId: string; latestCompletedBatch?: boolean } | { occurrenceId: string } | { operationRef: string };
 export type OwnedAutomationOccurrence = {
   occurrence: Occurrence;
   actionId: string;

@@ -94,9 +94,13 @@ export class KnowledgeTables {
 
   attach(files: VaultFiles, lifetime: AbortSignal) {
     resident.set(files, this);
-    lifetime.addEventListener("abort", () => {
-      if (resident.get(files) === this) resident.delete(files);
-    }, { once: true });
+    lifetime.addEventListener(
+      "abort",
+      () => {
+        if (resident.get(files) === this) resident.delete(files);
+      },
+      { once: true },
+    );
   }
 
   targets(id: string, hash: string): readonly string[] | undefined {
@@ -149,12 +153,15 @@ export class KnowledgeTables {
   private schedule() {
     if (this.timer || !this.tables.size) return;
     const first = this.tables.values().next().value!;
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      const cutoff = Date.now() - this.limits.idleMs;
-      for (const [key, table] of this.tables) if (table.used <= cutoff) this.drop(key);
-      this.schedule();
-    }, Math.max(1, first.used + this.limits.idleMs - Date.now()));
+    this.timer = setTimeout(
+      () => {
+        this.timer = undefined;
+        const cutoff = Date.now() - this.limits.idleMs;
+        for (const [key, table] of this.tables) if (table.used <= cutoff) this.drop(key);
+        this.schedule();
+      },
+      Math.max(1, first.used + this.limits.idleMs - Date.now()),
+    );
     this.timer.unref?.();
   }
 
@@ -196,9 +203,10 @@ export class KnowledgeTables {
       }
       index ??= new KnowledgeLexicalIndex();
       // Remove *all* obsolete paths first, including both sides of a rename swap.
-      if (old) for (const [key, member] of old.members) {
-        if (members.get(key) !== member) index.removePath(member.path);
-      }
+      if (old)
+        for (const [key, member] of old.members) {
+          if (members.get(key) !== member) index.removePath(member.path);
+        }
       for (const { item, body, tags } of additions) {
         scan?.signal.throwIfAborted();
         if (performance.now() >= deadline) return expired();

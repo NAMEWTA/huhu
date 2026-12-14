@@ -48,8 +48,12 @@ export function VaultTextIndex() {
     }
   };
   return busy || info.data.indexing ? (
-    <Button controlSize="compact" icon={X} loading={stopping} disabled={!cancellable} onClick={() => void cancel()}>取消重建全文索引</Button>
+    <Button controlSize="compact" icon={X} loading={stopping} disabled={!cancellable} onClick={() => void cancel()}>
+      取消重建全文索引
+    </Button>
   ) : (
-    <Button controlSize="compact" icon={RefreshCw} onClick={() => void rebuild()}>重建全文索引</Button>
+    <Button controlSize="compact" icon={RefreshCw} onClick={() => void rebuild()}>
+      重建全文索引
+    </Button>
   );
 }

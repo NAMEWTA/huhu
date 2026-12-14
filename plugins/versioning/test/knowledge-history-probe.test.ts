@@ -251,7 +251,12 @@ test("managed history checks retained bytes against the current policy on both l
   try {
     const files = new VaultFiles(root);
     let withdrawn = false;
-    const history = new FileHistory(files, () => new Date(), () => ({ id: FORGOTTEN_ID, blocked: false }), (_, bytes) => !withdrawn || !Buffer.from(bytes).includes(FORGOTTEN));
+    const history = new FileHistory(
+      files,
+      () => new Date(),
+      () => ({ id: FORGOTTEN_ID, blocked: false }),
+      (_, bytes) => !withdrawn || !Buffer.from(bytes).includes(FORGOTTEN),
+    );
     const old = await history.recordRevision(OLD_PATH, Buffer.from(FORGOTTEN), false, "edit", "before", false);
     const kept = await history.recordRevision(OLD_PATH, Buffer.from(SHARED), false, "edit", "after", false);
     expect(await history.read(old!)).toBe(FORGOTTEN);

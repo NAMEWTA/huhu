@@ -129,7 +129,10 @@ test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可�
     for (const theme of ["claude", "apple", "notion", "vercel"]) {
       await appearance.getByTestId("theme-" + theme).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      for (const [label, mode] of [["浅色", "light"], ["深色", "dark"]] as const) {
+      for (const [label, mode] of [
+        ["浅色", "light"],
+        ["深色", "dark"],
+      ] as const) {
         await appearance.getByRole("tab", { name: label, exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
         await page.setViewportSize({ width: 820, height: 440 });

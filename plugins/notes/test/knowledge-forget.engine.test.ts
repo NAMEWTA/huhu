@@ -38,163 +38,169 @@ function knowledge(engine: RunningEngine) {
   return async <C extends KnowledgeCapabilityName>(capability: C, input: object = {}) => success(await call<KnowledgeCapabilityOutput<C>>(capability, input));
 }
 
-test("late correction separates known and valid boundaries and forgetting blocks prior identities after a package restore", async () => {
-  using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-engine-"));
-  const vault = path.join(tmp.path, "vault");
-  mkdirSync(vault);
-  const secret = "Fixture canary winter-signal-b58d14";
-  const replacement = "Fixture correction summer-signal-c12af0";
-  const unrelated = "Fixture ordinary shared paragraph orange-870ef9";
-  const original = "# Shared evidence\n" + secret + "\n" + unrelated + "\n";
-  writeFileSync(path.join(vault, "Shared.md"), original);
-  seedPluginPreferences(vault, { versioning: true });
-  const engine = await boot({ vaultPath: vault, create: true });
-  let restored: RunningEngine | undefined;
-  const call = invoke(engine);
-  const k = knowledge(engine);
-  try {
-    const source = (await k("knowledge.search", { view: "raw", query: "Shared.md" })).hits[0]!;
-    const initial = { statement: secret, type: "fact", scope: {}, sourceRefs: [source.ref], validFrom: "2020-01-01T00:00:00Z" };
-    const saved = await k("memory.remember", initial);
-    const first = await k("knowledge.read", { ref: saved.ref });
-    const managedCheckpoint = success(await call<{ id: string }>("history.checkpoint", { path: first.path, title: "Before correction" }));
-    expect(success(await call<{ text: string }>("history.read", { path: first.path, entryId: managedCheckpoint.id })).text).toContain(secret);
-    const oldText = "# Shared evidence\n" + unrelated + "\n";
-    writeFileSync(path.join(vault, "Shared.md"), oldText);
-    success(await call("history.checkpoint", { path: "Shared.md", title: "Independent older version" }));
+test(
+  "late correction separates known and valid boundaries and forgetting blocks prior identities after a package restore",
+  async () => {
+    using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-engine-"));
+    const vault = path.join(tmp.path, "vault");
+    mkdirSync(vault);
+    const secret = "Fixture canary winter-signal-b58d14";
+    const replacement = "Fixture correction summer-signal-c12af0";
+    const unrelated = "Fixture ordinary shared paragraph orange-870ef9";
+    const original = "# Shared evidence\n" + secret + "\n" + unrelated + "\n";
     writeFileSync(path.join(vault, "Shared.md"), original);
-    success(await call("history.checkpoint", { path: "Shared.md", title: "Version with restricted evidence" }));
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    const updated = await k("memory.correct", { ref: first.ref, expectedRevision: first.revision, statement: replacement, reason: "late evidence", resolution: "correct", validFrom: "2021-01-01T00:00:00Z" });
-    const last = await k("knowledge.read", { ref: updated.ref });
-    const at = (validAt: string, knownAt: string) => k("knowledge.search", { view: "memory", query: "*", validAt, knownAt });
-    expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
-    expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
-    expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([replacement]);
-    expect(await k("memory.timeline", { ref: last.ref })).toEqual(
-      expect.arrayContaining([expect.objectContaining({ recordedAt: first.time.recordedAt, supersededAt: last.time.recordedAt }), expect.objectContaining({ recordedAt: last.time.recordedAt, validFrom: "2021-01-01T00:00:00.000Z" })]),
-    );
-    const other = await k("memory.remember", { statement: unrelated, type: "fact", scope: {} });
-    const oldZip = path.join(tmp.path, "old.zip");
-    const shareZip = path.join(tmp.path, "share.zip");
-    const newZip = path.join(tmp.path, "new.zip");
-    const backup = success(await call<{ files: number }>("vault.exportPackage", { dest: oldZip }));
-    const share = success(await call<{ files: number }>("vault.exportPackage", { dest: shareZip, purpose: "share" }));
-    expect(backup.files).toBeGreaterThan(share.files);
-
-    const purge = vi.spyOn(KnowledgeWriter.prototype, "purgeVersions").mockRejectedValueOnce(new Error("Interrupted object cleanup"));
-    const forgotten = await k("memory.forget", { mode: "apply", ref: last.ref, expectedRevision: last.revision });
-    if (forgotten.mode !== "apply") throw new Error("no deletion receipt");
-    expect(forgotten.deletionEpoch).toBe(1);
-    expect(await call("knowledge.read", { ref: first.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    expect(await call("memory.remember", { ...initial, scope: { projectId: "copied-to-new-id" }, sourceRefs: [] })).toMatchObject({ ok: false });
-    expect(await call("knowledge.read", { ref: source.ref })).toMatchObject({ ok: false });
-    const redacted = (await k("knowledge.search", { view: "raw", query: "orange-870ef9" })).hits[0]!;
-    expect(redacted.ref).not.toBe(source.ref);
-    const remainder = await k("knowledge.read", { ref: redacted.ref });
-    expect(remainder.content).toContain(unrelated);
-    expect(remainder.content).not.toContain(secret);
-    const otherMemory = await k("knowledge.read", { ref: other.ref });
-    expect(otherMemory.content).toContain(unrelated);
-    expect(readFileSync(path.join(vault, "Shared.md"), "utf8")).toBe(original);
-    const status = () => k("memory.cleanup.read", { cleanupId: forgotten.cleanupId });
+    seedPluginPreferences(vault, { versioning: true });
+    const engine = await boot({ vaultPath: vault, create: true });
+    let restored: RunningEngine | undefined;
+    const call = invoke(engine);
+    const k = knowledge(engine);
     try {
-      await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "failed" })]));
-    } finally {
-      purge.mockRestore();
-    }
-    await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });
-    await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "cleared" })]));
-    expect((await status()).cleanup.map(({ state }) => state)).not.toContain("failed");
-    expect((await status()).cleanup).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" }), expect.objectContaining({ kind: "sync", state: "outside-control" })]));
-    await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });
-    expect(await call("history.read", { path: first.path, entryId: managedCheckpoint.id })).toMatchObject({ ok: false });
-    expect(existsSync(path.join(vault, ".huhu", "history", "managed-versions", first.id))).toBe(false);
-    const versions = success(await call<{ id: string; path: string }[]>("history.timeline", { path: "Shared.md" }));
-    expect(versions.length).toBeGreaterThan(0);
-    for (const version of versions) {
-      const { text } = success(await call<{ text: string }>("history.read", { path: version.path, entryId: version.id }));
-      expect(text).toContain(unrelated);
-      expect(text).not.toContain(secret);
-    }
-    const privateRoot = path.join(vault, ".huhu", "knowledge");
-    for (const file of readdirSync(privateRoot, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())) {
-      const saved = readFileSync(path.join(file.parentPath, file.name), "utf8");
-      expect(saved, file.name).not.toContain(secret);
-      expect(saved, file.name).not.toContain(replacement);
-    }
-    const targetDir = path.join(tmp.path, "restored");
-    const imported = success(await call<{ knowledge: object }>("vault.importPackage", { zipPath: oldZip, targetDir }));
-    expect(imported.knowledge).toMatchObject({ state: "isolated", deletionEpoch: 1, warning: expect.any(String) });
-    restored = await boot({ vaultPath: targetDir });
-    const recovered = knowledge(restored);
-    expect(await recovered("knowledge.restore.status")).toMatchObject({ isolated: true, deletionEpoch: 1 });
-    expect(await invoke(restored)("knowledge.read", { ref: other.ref })).toMatchObject({ ok: false });
-    await recovered("knowledge.restore.approve", { expectedDeletionEpoch: 1 });
-    expect((await recovered("knowledge.read", { ref: other.ref })).content).toContain(unrelated);
-    expect(await invoke(restored)("memory.remember", initial)).toMatchObject({ ok: false });
-    const externalZip = path.join(tmp.path, "new-share.zip");
-    const shared = path.join(tmp.path, "shared-output");
-    success(await call("vault.exportPackage", { dest: externalZip, purpose: "share" }));
-    importPackage(externalZip, shared);
-    expect(existsSync(path.join(shared, ".huhu", "knowledge"))).toBe(false);
-    expect(existsSync(path.join(shared, "Shared.md"))).toBe(false);
-    expect(existsSync(path.join(shared, first.path!))).toBe(false);
-    expect(readFileSync(path.join(shared, otherMemory.path!), "utf8")).toContain(unrelated);
-    success(await call("vault.exportPackage", { dest: newZip }));
-    expect(success(await call<{ knowledge: object }>("vault.importPackage", { zipPath: newZip, targetDir: path.join(tmp.path, "restored-current") })).knowledge).toMatchObject({ state: "merged", deletionEpoch: 1 });
-  } finally {
-    await restored?.shutdown();
-    await engine.shutdown();
-  }
-}, durableWait(30_000));
+      const source = (await k("knowledge.search", { view: "raw", query: "Shared.md" })).hits[0]!;
+      const initial = { statement: secret, type: "fact", scope: {}, sourceRefs: [source.ref], validFrom: "2020-01-01T00:00:00Z" };
+      const saved = await k("memory.remember", initial);
+      const first = await k("knowledge.read", { ref: saved.ref });
+      const managedCheckpoint = success(await call<{ id: string }>("history.checkpoint", { path: first.path, title: "Before correction" }));
+      expect(success(await call<{ text: string }>("history.read", { path: first.path, entryId: managedCheckpoint.id })).text).toContain(secret);
+      const oldText = "# Shared evidence\n" + unrelated + "\n";
+      writeFileSync(path.join(vault, "Shared.md"), oldText);
+      success(await call("history.checkpoint", { path: "Shared.md", title: "Independent older version" }));
+      writeFileSync(path.join(vault, "Shared.md"), original);
+      success(await call("history.checkpoint", { path: "Shared.md", title: "Version with restricted evidence" }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const updated = await k("memory.correct", { ref: first.ref, expectedRevision: first.revision, statement: replacement, reason: "late evidence", resolution: "correct", validFrom: "2021-01-01T00:00:00Z" });
+      const last = await k("knowledge.read", { ref: updated.ref });
+      const at = (validAt: string, knownAt: string) => k("knowledge.search", { view: "memory", query: "*", validAt, knownAt });
+      expect((await at("2021-01-01T00:00:00Z", first.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
+      expect((await at("2020-12-31T23:59:59Z", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([secret]);
+      expect((await at("2020-12-31T19:00:00-05:00", last.time.recordedAt)).hits.map((row) => row.snippet)).toEqual([replacement]);
+      expect(await k("memory.timeline", { ref: last.ref })).toEqual(
+        expect.arrayContaining([expect.objectContaining({ recordedAt: first.time.recordedAt, supersededAt: last.time.recordedAt }), expect.objectContaining({ recordedAt: last.time.recordedAt, validFrom: "2021-01-01T00:00:00.000Z" })]),
+      );
+      const other = await k("memory.remember", { statement: unrelated, type: "fact", scope: {} });
+      const oldZip = path.join(tmp.path, "old.zip");
+      const shareZip = path.join(tmp.path, "share.zip");
+      const newZip = path.join(tmp.path, "new.zip");
+      const backup = success(await call<{ files: number }>("vault.exportPackage", { dest: oldZip }));
+      const share = success(await call<{ files: number }>("vault.exportPackage", { dest: shareZip, purpose: "share" }));
+      expect(backup.files).toBeGreaterThan(share.files);
 
-test("forget retries an unpublished draft after restart without deleting a replacement or a sibling", async () => {
-  using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-draft-"));
-  const vault = tmp.path;
-  const engine = await boot({ vaultPath: vault, create: true });
-  const k = knowledge(engine);
-  const folder = path.join(vault, ".huhu", "drafts");
-  let cleanupId: string;
-  let draft: string;
-  const guard = VaultFiles.prototype.guardSynchronousCommit;
-  const reservation = vi.spyOn(VaultFiles.prototype, "guardSynchronousCommit");
-  try {
-    const saved = await k("memory.remember", { statement: "Private draft canary", type: "fact", scope: {} });
-    const item = await k("knowledge.read", { ref: saved.ref });
-    const note = success(await invoke(engine)<{ version: string }>("notes.read", { path: item.path }));
-    success(await invoke(engine)("notes.draft.save", { path: item.path, text: "Private draft canary edited", baseVersion: note.version }));
-    draft = path.join(folder, readdirSync(folder)[0]!);
-    const original = readFileSync(draft);
-    const sibling = JSON.stringify({ path: "Independent.md", text: "Keep me" });
-    writeFileSync(path.join(folder, "sibling.json"), sibling);
-    reservation.mockImplementation(function (this: VaultFiles, paths) {
-      if (paths.some((rel) => this.abs(rel) === draft)) writeFileSync(draft, sibling);
-      guard.call(this, paths);
-    });
-    const receipt = await k("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: item.revision });
-    if (receipt.mode !== "apply") throw new Error("no deletion receipt");
-    cleanupId = receipt.cleanupId;
-    await expect.poll(async () => (await k("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 })
-      .toContainEqual(expect.objectContaining({ kind: "snapshot", state: "failed" }));
-    expect(readFileSync(draft, "utf8")).toBe(sibling);
-    writeFileSync(draft, original);
-  } finally {
-    reservation.mockRestore();
-    await engine.shutdown();
-  }
-  const reopened = await boot({ vaultPath: vault, create: false });
-  try {
-    const retry = knowledge(reopened);
-    await retry("memory.cleanup.retry", { cleanupId });
-    await expect.poll(async () => (await retry("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 })
-      .toContainEqual(expect.objectContaining({ kind: "snapshot", state: "cleared" }));
-    expect(existsSync(draft)).toBe(false);
-    expect(readdirSync(folder)).toEqual(["sibling.json"]);
-  } finally {
-    await reopened.shutdown();
-  }
-}, durableWait(30_000));
+      const purge = vi.spyOn(KnowledgeWriter.prototype, "purgeVersions").mockRejectedValueOnce(new Error("Interrupted object cleanup"));
+      const forgotten = await k("memory.forget", { mode: "apply", ref: last.ref, expectedRevision: last.revision });
+      if (forgotten.mode !== "apply") throw new Error("no deletion receipt");
+      expect(forgotten.deletionEpoch).toBe(1);
+      expect(await call("knowledge.read", { ref: first.ref })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      expect(await call("memory.remember", { ...initial, scope: { projectId: "copied-to-new-id" }, sourceRefs: [] })).toMatchObject({ ok: false });
+      expect(await call("knowledge.read", { ref: source.ref })).toMatchObject({ ok: false });
+      const redacted = (await k("knowledge.search", { view: "raw", query: "orange-870ef9" })).hits[0]!;
+      expect(redacted.ref).not.toBe(source.ref);
+      const remainder = await k("knowledge.read", { ref: redacted.ref });
+      expect(remainder.content).toContain(unrelated);
+      expect(remainder.content).not.toContain(secret);
+      const otherMemory = await k("knowledge.read", { ref: other.ref });
+      expect(otherMemory.content).toContain(unrelated);
+      expect(readFileSync(path.join(vault, "Shared.md"), "utf8")).toBe(original);
+      const status = () => k("memory.cleanup.read", { cleanupId: forgotten.cleanupId });
+      try {
+        await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "failed" })]));
+      } finally {
+        purge.mockRestore();
+      }
+      await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });
+      await expect.poll(async () => (await status()).cleanup, { timeout: 10_000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "backup", state: "cleared" })]));
+      expect((await status()).cleanup.map(({ state }) => state)).not.toContain("failed");
+      expect((await status()).cleanup).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" }), expect.objectContaining({ kind: "sync", state: "outside-control" })]));
+      await k("memory.cleanup.retry", { cleanupId: forgotten.cleanupId });
+      expect(await call("history.read", { path: first.path, entryId: managedCheckpoint.id })).toMatchObject({ ok: false });
+      expect(existsSync(path.join(vault, ".huhu", "history", "managed-versions", first.id))).toBe(false);
+      const versions = success(await call<{ id: string; path: string }[]>("history.timeline", { path: "Shared.md" }));
+      expect(versions.length).toBeGreaterThan(0);
+      for (const version of versions) {
+        const { text } = success(await call<{ text: string }>("history.read", { path: version.path, entryId: version.id }));
+        expect(text).toContain(unrelated);
+        expect(text).not.toContain(secret);
+      }
+      const privateRoot = path.join(vault, ".huhu", "knowledge");
+      for (const file of readdirSync(privateRoot, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())) {
+        const saved = readFileSync(path.join(file.parentPath, file.name), "utf8");
+        expect(saved, file.name).not.toContain(secret);
+        expect(saved, file.name).not.toContain(replacement);
+      }
+      const targetDir = path.join(tmp.path, "restored");
+      const imported = success(await call<{ knowledge: object }>("vault.importPackage", { zipPath: oldZip, targetDir }));
+      expect(imported.knowledge).toMatchObject({ state: "isolated", deletionEpoch: 1, warning: expect.any(String) });
+      restored = await boot({ vaultPath: targetDir });
+      const recovered = knowledge(restored);
+      expect(await recovered("knowledge.restore.status")).toMatchObject({ isolated: true, deletionEpoch: 1 });
+      expect(await invoke(restored)("knowledge.read", { ref: other.ref })).toMatchObject({ ok: false });
+      await recovered("knowledge.restore.approve", { expectedDeletionEpoch: 1 });
+      expect((await recovered("knowledge.read", { ref: other.ref })).content).toContain(unrelated);
+      expect(await invoke(restored)("memory.remember", initial)).toMatchObject({ ok: false });
+      const externalZip = path.join(tmp.path, "new-share.zip");
+      const shared = path.join(tmp.path, "shared-output");
+      success(await call("vault.exportPackage", { dest: externalZip, purpose: "share" }));
+      importPackage(externalZip, shared);
+      expect(existsSync(path.join(shared, ".huhu", "knowledge"))).toBe(false);
+      expect(existsSync(path.join(shared, "Shared.md"))).toBe(false);
+      expect(existsSync(path.join(shared, first.path!))).toBe(false);
+      expect(readFileSync(path.join(shared, otherMemory.path!), "utf8")).toContain(unrelated);
+      success(await call("vault.exportPackage", { dest: newZip }));
+      expect(success(await call<{ knowledge: object }>("vault.importPackage", { zipPath: newZip, targetDir: path.join(tmp.path, "restored-current") })).knowledge).toMatchObject({ state: "merged", deletionEpoch: 1 });
+    } finally {
+      await restored?.shutdown();
+      await engine.shutdown();
+    }
+  },
+  durableWait(30_000),
+);
+
+test(
+  "forget retries an unpublished draft after restart without deleting a replacement or a sibling",
+  async () => {
+    using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-draft-"));
+    const vault = tmp.path;
+    const engine = await boot({ vaultPath: vault, create: true });
+    const k = knowledge(engine);
+    const folder = path.join(vault, ".huhu", "drafts");
+    let cleanupId: string;
+    let draft: string;
+    const guard = VaultFiles.prototype.guardSynchronousCommit;
+    const reservation = vi.spyOn(VaultFiles.prototype, "guardSynchronousCommit");
+    try {
+      const saved = await k("memory.remember", { statement: "Private draft canary", type: "fact", scope: {} });
+      const item = await k("knowledge.read", { ref: saved.ref });
+      const note = success(await invoke(engine)<{ version: string }>("notes.read", { path: item.path }));
+      success(await invoke(engine)("notes.draft.save", { path: item.path, text: "Private draft canary edited", baseVersion: note.version }));
+      draft = path.join(folder, readdirSync(folder)[0]!);
+      const original = readFileSync(draft);
+      const sibling = JSON.stringify({ path: "Independent.md", text: "Keep me" });
+      writeFileSync(path.join(folder, "sibling.json"), sibling);
+      reservation.mockImplementation(function (this: VaultFiles, paths) {
+        if (paths.some((rel) => this.abs(rel) === draft)) writeFileSync(draft, sibling);
+        guard.call(this, paths);
+      });
+      const receipt = await k("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: item.revision });
+      if (receipt.mode !== "apply") throw new Error("no deletion receipt");
+      cleanupId = receipt.cleanupId;
+      await expect.poll(async () => (await k("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 }).toContainEqual(expect.objectContaining({ kind: "snapshot", state: "failed" }));
+      expect(readFileSync(draft, "utf8")).toBe(sibling);
+      writeFileSync(draft, original);
+    } finally {
+      reservation.mockRestore();
+      await engine.shutdown();
+    }
+    const reopened = await boot({ vaultPath: vault, create: false });
+    try {
+      const retry = knowledge(reopened);
+      await retry("memory.cleanup.retry", { cleanupId });
+      await expect.poll(async () => (await retry("memory.cleanup.read", { cleanupId })).cleanup, { timeout: 10_000 }).toContainEqual(expect.objectContaining({ kind: "snapshot", state: "cleared" }));
+      expect(existsSync(draft)).toBe(false);
+      expect(readdirSync(folder)).toEqual(["sibling.json"]);
+    } finally {
+      await reopened.shutdown();
+    }
+  },
+  durableWait(30_000),
+);
 
 test("system trash preserves an unrelated deletion receipt during forgetting and allows only the unrelated file to be restored", async () => {
   using tmp = mkdtempDisposableSync(path.join(tmpdir(), "huhu-forget-trash-"));
@@ -291,7 +297,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     });
     const skillPath = draft[0]!.path;
     const other = await k("knowledge.read", { ref: two.ref });
-    const navigation = (rows: typeof item[]) => navigationProjection(rows.map(({ id, path, title }) => ({ id, path: path!, title, core: true, category: "memories" }))).core;
+    const navigation = (rows: (typeof item)[]) => navigationProjection(rows.map(({ id, path, title }) => ({ id, path: path!, title, core: true, category: "memories" }))).core;
     const savedIndex = navigation([item, other]) + "\nIndependent annotation.\n";
     await writer.commit({
       expectedCommitSeq: before.commitSeq,

@@ -247,9 +247,10 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
   const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "core.symlinks=false", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", ...args]);
   try {
-    const script = process.platform === "win32"
-      ? '@echo off\r\nif "%~1"=="--version" (echo pi 1.0.0&exit /b 0)\r\nif "%~1"=="--help" (echo   --session PATH&exit /b 0)\r\necho hc05 Pi ready\r\nset /p "line="\r\n'
-      : "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n";
+    const script =
+      process.platform === "win32"
+        ? '@echo off\r\nif "%~1"=="--version" (echo pi 1.0.0&exit /b 0)\r\nif "%~1"=="--help" (echo   --session PATH&exit /b 0)\r\necho hc05 Pi ready\r\nset /p "line="\r\n'
+        : "#!/bin/sh\ncase \"$1\" in --version) echo 'pi 1.0.0';; --help) echo '  --session PATH';; *) echo 'hc05 Pi ready'; cat;; esac\n";
     writeFileSync(command, script, { mode: 0o755 });
     fixture = await openApp(
       {},

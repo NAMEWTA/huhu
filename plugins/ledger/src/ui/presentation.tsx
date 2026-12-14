@@ -28,7 +28,9 @@ export function LedgerMonth({ today, month, onChange }: { today: string; month: 
       <IconButton label="上个月" icon={ChevronLeft} disabled={(month ?? current) <= "0001-06"} onClick={() => onChange(shiftMonth(month ?? current, -1))} />
       <strong aria-live="polite">{month ?? "全部期间"}</strong>
       <IconButton label="下个月" icon={ChevronRight} disabled={(month ?? current) >= "9999-12"} onClick={() => onChange(shiftMonth(month ?? current, 1))} />
-      <Button controlSize="compact" variant="ghost" onClick={() => onChange(current)}>本月</Button>
+      <Button controlSize="compact" variant="ghost" onClick={() => onChange(current)}>
+        本月
+      </Button>
     </div>
   );
 }
@@ -36,14 +38,19 @@ export function LedgerMonth({ today, month, onChange }: { today: string; month: 
 export function RecordAmount({ record }: { record: LedgerRecord }) {
   const leg = (minor: string, currency: string, incoming: boolean) => (
     <span data-tone={incoming ? "income" : "expense"}>
-      {currency} {incoming ? "+" : "-"}{displayGroupedMoney(minor, currency).slice(currency.length + 1)}
+      {currency} {incoming ? "+" : "-"}
+      {displayGroupedMoney(minor, currency).slice(currency.length + 1)}
     </span>
   );
   return (
     <span className="ledger-record-amount">
       {record.type === "transfer" ? (
-        <>{leg(record.fromAmountMinor, record.fromCurrency, false)} → {leg(record.toAmountMinor, record.toCurrency, true)}</>
-      ) : leg(record.amountMinor, record.currency, record.type === "income")}
+        <>
+          {leg(record.fromAmountMinor, record.fromCurrency, false)} → {leg(record.toAmountMinor, record.toCurrency, true)}
+        </>
+      ) : (
+        leg(record.amountMinor, record.currency, record.type === "income")
+      )}
     </span>
   );
 }
@@ -59,7 +66,10 @@ function SummaryValue({ amount, currency }: { amount: string; currency: string }
     previous.current = value;
     if (!changed || reduced || !digits.current?.animate) return;
     const animation = digits.current.animate(
-      [{ transform: "translateY(6px)", opacity: 0.35 }, { transform: "translateY(0)", opacity: 1 }],
+      [
+        { transform: "translateY(6px)", opacity: 0.35 },
+        { transform: "translateY(0)", opacity: 1 },
+      ],
       { duration: MOTION_TOKENS.enter, easing: "ease-out" },
     );
     return () => animation.cancel();
@@ -68,7 +78,8 @@ function SummaryValue({ amount, currency }: { amount: string; currency: string }
     <strong className="ledger-amount" data-minor={amount}>
       <span className="ledger-unit">{currency}</span>{" "}
       <span className="ledger-digits" ref={digits}>
-        {integer}{fraction !== undefined && <span className="ledger-fraction">.{fraction}</span>}
+        {integer}
+        {fraction !== undefined && <span className="ledger-fraction">.{fraction}</span>}
       </span>
     </strong>
   );
@@ -98,14 +109,7 @@ export function LedgerMoneySummary({ label, currency, assetsMinor, incomeMinor, 
         <Card key={id} title={title}>
           <div data-summary={id}>
             <SummaryValue amount={amount} currency={currency} />
-            {onOpen && (
-              <button
-                type="button"
-                className="ledger-summary-target"
-                aria-label={title + " " + displayGroupedMoney(amount, currency) + (id === "assets" ? "，查看账户" : "，查看流水")}
-                onClick={() => onOpen(id)}
-              />
-            )}
+            {onOpen && <button type="button" className="ledger-summary-target" aria-label={title + " " + displayGroupedMoney(amount, currency) + (id === "assets" ? "，查看账户" : "，查看流水")} onClick={() => onOpen(id)} />}
           </div>
         </Card>
       ))}

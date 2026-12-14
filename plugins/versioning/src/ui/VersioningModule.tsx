@@ -1,6 +1,26 @@
 import { EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Badge, Button, ChoiceSegmented, CollapsibleRow, Combobox, CrossfadeSwitch, Dialog, EmptyState, FileIcon, FileTree, MasterDetailPane, ReviewDiff, ReviewPatch, Segmented, buildDiffRows, useCrossfadePaneActive, useNarrowNavigation, useWorkbenchFeedback, type CommitGraphSelection } from "@huhu/ui";
+import {
+  Badge,
+  Button,
+  ChoiceSegmented,
+  CollapsibleRow,
+  Combobox,
+  CrossfadeSwitch,
+  Dialog,
+  EmptyState,
+  FileIcon,
+  FileTree,
+  MasterDetailPane,
+  ReviewDiff,
+  ReviewPatch,
+  Segmented,
+  buildDiffRows,
+  useCrossfadePaneActive,
+  useNarrowNavigation,
+  useWorkbenchFeedback,
+  type CommitGraphSelection,
+} from "@huhu/ui";
 import { Cloud, FileText, GitBranch, History, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { CapabilityError, host, queryKey, requestOpenPath, useCapability, useEngine, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -97,7 +117,9 @@ function VersioningView({ onNavigate }: ModuleProps) {
           <Button onClick={() => void vault.refetch()}>重试读取</Button>
         </p>
       ) : vault.data?.readOnly || state === "read-only" ? (
-        <p role="status" className="version-note">资料库以只读方式打开，可查看历史和差异，无法保存、恢复或同步。</p>
+        <p role="status" className="version-note">
+          资料库以只读方式打开，可查看历史和差异，无法保存、恢复或同步。
+        </p>
       ) : null}
       <CrossfadeSwitch
         className="version-surface"
@@ -113,11 +135,7 @@ function VersioningView({ onNavigate }: ModuleProps) {
               <div className="version-body">
                 <main className="version-main">
                   <div className="version-sync-main">
-                    {key === "sync" ? (
-                      <SyncPage writable={writable} onResolve={() => selectTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} />
-                    ) : (
-                      <ConflictView onBack={() => selectTab("sync")} />
-                    )}
+                    {key === "sync" ? <SyncPage writable={writable} onResolve={() => selectTab("conflicts")} onOpenSettings={() => onNavigate?.("settings", "versioning")} /> : <ConflictView onBack={() => selectTab("sync")} />}
                   </div>
                 </main>
               </div>
@@ -304,7 +322,11 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                 {t.checkpoint}
               </Button>
             </form>
-            {error && !confirmation && narrow ? <p role="alert" className="version-error">{error}</p> : null}
+            {error && !confirmation && narrow ? (
+              <p role="alert" className="version-error">
+                {error}
+              </p>
+            ) : null}
             <div className="version-entry-list">
               {entries.map((e) => (
                 <Button
@@ -345,7 +367,9 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
               ) : null}
               {file && timeline.isSuccess && entries.length === 0 ? <EmptyState icon={History} title={t.noHistory} hint="输入名称后保存，之后可以比较和恢复正文。" /> : null}
               {file && current.isError && !chosen ? (
-                <p role="alert">无法读取当前正文 <Button onClick={() => void current.refetch()}>重试读取</Button></p>
+                <p role="alert">
+                  无法读取当前正文 <Button onClick={() => void current.refetch()}>重试读取</Button>
+                </p>
               ) : null}
               {notes.isSuccess && !file ? <EmptyState icon={History} title={path ? "当前文件已不可用" : "请先创建笔记"} /> : null}
             </div>
@@ -354,7 +378,11 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
         }
         detail={
           <main className="version-main">
-            {error && !confirmation && !narrow ? <p role="alert" className="version-error">{error}</p> : null}
+            {error && !confirmation && !narrow ? (
+              <p role="alert" className="version-error">
+                {error}
+              </p>
+            ) : null}
             {ok ? (
               <div role="status" className="version-note">
                 {t.restored}
@@ -421,12 +449,19 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                     </>
                   ) : (
                     <>
-                      <span>所选历史版本 · {entryName(chosen)}{!previous && "（没有更早的版本）"}</span>
+                      <span>
+                        所选历史版本 · {entryName(chosen)}
+                        {!previous && "（没有更早的版本）"}
+                      </span>
                       <span>当前有效内容</span>
                     </>
                   )}
                 </div>
-                {stats && diffBefore === diffAfter ? <p role="status" className="version-note">正文相同，没有内容差异。</p> : null}
+                {stats && diffBefore === diffAfter ? (
+                  <p role="status" className="version-note">
+                    正文相同，没有内容差异。
+                  </p>
+                ) : null}
                 {failedRead ? (
                   <div role="alert">
                     <EmptyState
@@ -450,7 +485,9 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
             ) : notes.isPending ? (
               <VersioningLoading label="正在读取笔记" />
             ) : file ? (
-              sel && timeline.isSuccess ? <EmptyState icon={History} title="所选历史版本已不可用" hint="请在文件历史中重新选择版本。" /> : null
+              sel && timeline.isSuccess ? (
+                <EmptyState icon={History} title="所选历史版本已不可用" hint="请在文件历史中重新选择版本。" />
+              ) : null
             ) : (
               <div className="version-panel-fill">
                 <EmptyState icon={History} variant="page" title="暂无可查看历史的笔记" />
@@ -480,7 +517,9 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
           </>
         }
       >
-        <p className="version-confirm-target">{confirmation?.file} · {confirmation && entryName(confirmation.entry)}</p>
+        <p className="version-confirm-target">
+          {confirmation?.file} · {confirmation && entryName(confirmation.entry)}
+        </p>
       </Dialog>
     </div>
   );
@@ -714,14 +753,7 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
               </div>
               <div className="version-search">
                 <Search size={13} aria-hidden />
-                <EntryInput
-                  ref={listSearch}
-                  type="search"
-                  aria-label="搜索变更文件"
-                  placeholder="搜索文件…"
-                  value={fileQuery}
-                  onChange={(e) => setFileQuery(e.target.value)}
-                />
+                <EntryInput ref={listSearch} type="search" aria-label="搜索变更文件" placeholder="搜索文件…" value={fileQuery} onChange={(e) => setFileQuery(e.target.value)} />
               </div>
               <div className="version-index-actions">
                 <Button controlSize="compact" disabled={areaFiles.length === 0 || blocked} loading={pending === "all-index"} onClick={() => void moveIndex(areaFiles, "all-index")}>
@@ -864,7 +896,9 @@ function GitPage({ writable, location, select }: { writable: boolean; location: 
       >
         {confirmation ? (
           <div className="version-confirm-target">
-            <p>{confirmation.status.branch ?? "分离 HEAD"} · {confirmation.message}</p>
+            <p>
+              {confirmation.status.branch ?? "分离 HEAD"} · {confirmation.message}
+            </p>
             <ul>
               {confirmation.status.files.filter(isStaged).map((file) => (
                 <li key={file.path}>{file.from ? `${file.from} → ${file.path}` : file.path}</li>

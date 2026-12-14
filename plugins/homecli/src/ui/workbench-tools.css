@@ -1374,7 +1374,9 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     :root:not([data-motion="reduced"]) .homecli-branch {
-      transition: grid-template-rows 240ms ease, opacity 160ms ease;
+      transition:
+        grid-template-rows 240ms ease,
+        opacity 160ms ease;
     }
   }
   @media (any-pointer: coarse) {

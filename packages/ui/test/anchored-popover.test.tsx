@@ -81,9 +81,13 @@ test("搜索弹窗内的二级菜单逐层收起，合成输入不抢 Esc，焦�
     return (
       <dialog open>
         <input type="search" aria-label="搜索" />
-        <button ref={trigger} onClick={() => setOpen(true)}>操作</button>
+        <button ref={trigger} onClick={() => setOpen(true)}>
+          操作
+        </button>
         <ContextMenu anchor={trigger.current} open={open} onOpenChange={setOpen} aria-label="操作">
-          <button ref={more} role="menuitem" aria-haspopup="menu" onClick={() => setChild(true)}>更多</button>
+          <button ref={more} role="menuitem" aria-haspopup="menu" onClick={() => setChild(true)}>
+            更多
+          </button>
           <ActionMenu anchor={more.current} open={child} onOpenChange={setChild} label="更多" items={[{ id: "remove", label: "删除", tone: "danger", run: vi.fn() }]} />
         </ContextMenu>
       </dialog>
@@ -255,9 +259,13 @@ test("子层不抢焦点时，留在父层的 Esc 仍只收起子层", async () 
     const [child, setChild] = useState(false);
     return (
       <dialog open>
-        <button ref={entry} onClick={() => setOpen(true)}>打开</button>
+        <button ref={entry} onClick={() => setOpen(true)}>
+          打开
+        </button>
         <AnchoredPopover anchor={entry.current} open={open} onOpenChange={setOpen} aria-label="外层">
-          <button ref={sub} onClick={() => setChild(true)}>更多</button>
+          <button ref={sub} onClick={() => setChild(true)}>
+            更多
+          </button>
           <AnchoredPopover anchor={sub.current} open={child} onOpenChange={setChild} autoFocus={false} aria-label="内层">
             <button>选项</button>
           </AnchoredPopover>

@@ -87,7 +87,11 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
     const row = (name: string) => page.getByTestId("archive-row").filter({ hasText: name });
     const search = page.getByTestId("archive-category-view").getByLabel("搜索档案");
-    for (const [query, match] of [["张三", "张三"], ["456", "李四"], ["李四正文", "李四"]] as const) {
+    for (const [query, match] of [
+      ["张三", "张三"],
+      ["456", "李四"],
+      ["李四正文", "李四"],
+    ] as const) {
       await search.fill(query);
       await expect(page.getByTestId("archive-row")).toHaveCount(1);
       await expect(row(match)).toBeVisible();

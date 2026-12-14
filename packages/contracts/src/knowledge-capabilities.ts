@@ -355,9 +355,7 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     input: z.strictObject({ stage: z.enum(["extract", "consolidate", "compile", "index"]) }),
     output: z.strictObject({
       schedulerAvailable: z.boolean(),
-      plan: AutomationPlanSummarySchema.pick({ planId: true, revision: true, title: true, intent: true, availability: true, nextAt: true })
-        .extend({ lastSuccessfulAt: KnowledgeInstant.nullable() })
-        .nullable(),
+      plan: AutomationPlanSummarySchema.pick({ planId: true, revision: true, title: true, intent: true, availability: true, nextAt: true }).extend({ lastSuccessfulAt: KnowledgeInstant.nullable() }).nullable(),
     }),
   },
   "knowledge.jobs.list": {

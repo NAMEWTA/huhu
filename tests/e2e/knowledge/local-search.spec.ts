@@ -155,7 +155,11 @@ test("W09 连续查知识时单页更新生效且撤权阻断旧结果", async (
         if (phase === "edit") {
           coast = coast === "北岸" ? "南岸" : "北岸";
           const correction = await call<KnowledgeCapabilityOutput<"memory.correct">>(page, "memory.correct", {
-            ref, expectedRevision: revision, statement: "铜湾渡轮停靠" + coast, resolution: "correct", reason: "更改靠岸地点",
+            ref,
+            expectedRevision: revision,
+            statement: "铜湾渡轮停靠" + coast,
+            resolution: "correct",
+            reason: "更改靠岸地点",
           });
           ref = correction.ref!;
         }

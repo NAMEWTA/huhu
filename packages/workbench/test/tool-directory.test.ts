@@ -41,12 +41,7 @@ it("requires matching service and host status and a visible endpoint", () => {
 it("keeps the saved choice separate from runtime, publication, SSH grants and source availability", () => {
   const selected = { selected: true, exposed: true };
   const { rows } = toolDirectory(
-    [
-      capability("tasks.list", "tasks", selected),
-      capability("tasks.create", "tasks", { selected: true, availability: "plugin-disabled" }),
-      capability("tasks.update", "tasks", { selected: true }),
-      capability("ssh.list", "ssh", selected),
-    ],
+    [capability("tasks.list", "tasks", selected), capability("tasks.create", "tasks", { selected: true, availability: "plugin-disabled" }), capability("tasks.update", "tasks", { selected: true }), capability("ssh.list", "ssh", selected)],
     catalog,
     [{ ...externalSource("notes", "Docs"), state: "offline" }],
   );

@@ -329,12 +329,7 @@ export class NotesService {
   }
 
   /** 来源转换的正文、稳定 ID 和目标凭据共同提交。 */
-  async createConversionDocument(
-    rel: string,
-    bytes: Uint8Array,
-    conversionId: string,
-    archive?: { commit: InboxArchiveCommit; hooks: NonNullable<Parameters<OperationLog["run"]>[3]> },
-  ): Promise<string> {
+  async createConversionDocument(rel: string, bytes: Uint8Array, conversionId: string, archive?: { commit: InboxArchiveCommit; hooks: NonNullable<Parameters<OperationLog["run"]>[3]> }): Promise<string> {
     if (this.creationPathTaken(rel)) throw errors.nameConflict("这个文件夹中已有同名文件");
     const key = rel.toLowerCase();
     this.pendingCreations.add(key);

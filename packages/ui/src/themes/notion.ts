@@ -36,7 +36,7 @@ export const notion: ThemeDefinition = {
       overrides: {
         ...lightStates,
         "accent-soft": "#f1edfb",
-        "selection": "#f1edfb",
+        selection: "#f1edfb",
         "tag-1-bg": "#ffe8d4",
         "tag-2-bg": "#fde0ec",
         "tag-3-bg": "#d9f3e1",
@@ -72,7 +72,7 @@ export const notion: ThemeDefinition = {
       overrides: {
         ...darkStates,
         "accent-soft": "#362f47",
-        "selection": "#362f47",
+        selection: "#362f47",
       },
     },
   },

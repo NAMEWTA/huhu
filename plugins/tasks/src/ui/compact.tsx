@@ -25,10 +25,13 @@ const Input = lazy(async () => {
   return {
     default: function ReferencedInput({ onPort, ...props }: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
       const [ready, setReady] = useState(false);
-      const connect = useCallback((port: RichEditorPort | null) => {
-        setReady(port !== null);
-        onPort?.(port);
-      }, [onPort]);
+      const connect = useCallback(
+        (port: RichEditorPort | null) => {
+          setReady(port !== null);
+          onPort?.(port);
+        },
+        [onPort],
+      );
       const { pages, search, subscription } = useTaskReferences(ready);
       return (
         <>
@@ -106,15 +109,7 @@ export function TaskMarkdownInput({
 }) {
   return (
     <Suspense fallback={null}>
-      <Input
-        id={id}
-        value={value}
-        onChange={onChange}
-        {...(onPort ? { onPort } : {})}
-        {...(onOpen && { onOpenPath: onOpen })}
-        ariaLabel={placeholder ?? "正文"}
-        {...(placeholder ? { placeholder } : {})}
-      />
+      <Input id={id} value={value} onChange={onChange} {...(onPort ? { onPort } : {})} {...(onOpen && { onOpenPath: onOpen })} ariaLabel={placeholder ?? "正文"} {...(placeholder ? { placeholder } : {})} />
     </Suspense>
   );
 }

@@ -62,7 +62,10 @@ test.each(["summary", "listing", "empty", "success"])("整机历史只把次级�
 
 test("对话搜索按列表修订读取，来源变化后丢弃该条结果", async () => {
   const entry = local(space.root);
-  const call = vi.fn().mockResolvedValueOnce({ entries: [entry], nextOffset: null, limitedProviders: [], skipped: 0 }).mockRejectedValueOnce(new Error("版本冲突"));
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce({ entries: [entry], nextOffset: null, limitedProviders: [], skipped: 0 })
+    .mockRejectedValueOnce(new Error("版本冲突"));
   const result = await collect({ call, vaultId: "fixture" }, context, { ...defaults, dialogue: true, query: "追加消息" }, signal());
   expect(call.mock.calls[1]).toMatchObject(["homecli.history.local.read", { historyId: entry.historyId, historyRevision: entry.revision, spaceId: space.id }, { signal: expect.any(AbortSignal) }]);
   expect(result).toMatchObject({ rows: [], skipped: 1 });
@@ -128,7 +131,10 @@ test("移至新标签只移动匹配的叶节点，保留会话身份并拒绝�
   const second = { ...first, id: "second", sessionId: "two" };
   const pane = { kind: "split" as const, id: "split", axis: "columns" as const, ratio: 0.6, first, second };
   const original = { tabs: [{ id: "tab", pane }] };
-  expect(detachPane(original, "tab", first, "next")?.tabs).toEqual([{ id: "tab", pane: second }, { id: "next", pane: first }]);
+  expect(detachPane(original, "tab", first, "next")?.tabs).toEqual([
+    { id: "tab", pane: second },
+    { id: "next", pane: first },
+  ]);
   expect(detachPane(original, "tab", { ...first, sessionId: "stale" }, "next")).toBeNull();
   expect(original.tabs[0]?.pane.ratio).toBe(0.6);
 });

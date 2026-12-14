@@ -285,9 +285,7 @@ export function WorkspaceCanvas({
   const activeCell = cells.find(({ pane }) => pane.id === active);
   const area = activeCell?.bounds;
   const measured = !!measurement && available.width > 0 && available.height > 0;
-  const placedSession = visible && measured && !zoom && pane.kind === "split"
-    ? sessions.find(({ id, state }) => id === activeCell?.pane.sessionId && state === "running")?.id
-    : undefined;
+  const placedSession = visible && measured && !zoom && pane.kind === "split" ? sessions.find(({ id, state }) => id === activeCell?.pane.sessionId && state === "running")?.id : undefined;
   useLayoutEffect(() => {
     const canvas = host.current;
     if (!canvas || !visible || !measured) return;
@@ -385,11 +383,15 @@ export function WorkspaceCanvas({
         }
       }}
     >
-      <div className="homecli-workspace-surface" style={size} onDoubleClick={(event) => {
-        if (!editable || !(event.target instanceof HTMLElement)) return;
-        const id = event.target.dataset.divider;
-        if (id && dividers.some((divider) => divider.id === id)) onResize(id, 0.5);
-      }}>
+      <div
+        className="homecli-workspace-surface"
+        style={size}
+        onDoubleClick={(event) => {
+          if (!editable || !(event.target instanceof HTMLElement)) return;
+          const id = event.target.dataset.divider;
+          if (id && dividers.some((divider) => divider.id === id)) onResize(id, 0.5);
+        }}
+      >
         <span ref={track} className="homecli-workspace-track" aria-hidden="true" />
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
@@ -520,10 +522,18 @@ export function WorkspaceCanvas({
                           {isSource ? "取消移动" : "移动分栏"}
                         </Button>
                         {onDetach && paneCount > 1 && !retained && (
-                          <Button role="menuitem" tabIndex={-1} variant="ghost" disabled={!editable} onClick={() => {
-                            close();
-                            onDetach(leaf);
-                          }}>移至新标签页</Button>
+                          <Button
+                            role="menuitem"
+                            tabIndex={-1}
+                            variant="ghost"
+                            disabled={!editable}
+                            onClick={() => {
+                              close();
+                              onDetach(leaf);
+                            }}
+                          >
+                            移至新标签页
+                          </Button>
                         )}
                         {retained && !isSource && (
                           <Button

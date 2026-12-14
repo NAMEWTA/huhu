@@ -907,10 +907,14 @@ export class PlanService {
         SELECT o.occurrence_id, p.action_id FROM occurrences o JOIN plans p USING (plan_id)
         WHERE p.vault_instance = ? AND p.source_plugin = ? AND p.action_id IN (SELECT value FROM json_each(?))
         ${match}
-        ${latest ? `AND o.state IN ('completed', 'no-change') AND EXISTS (
+        ${
+          latest
+            ? `AND o.state IN ('completed', 'no-change') AND EXISTS (
           SELECT 1 FROM effects e WHERE e.occurrence_id = o.occurrence_id AND e.operation_ref = o.operation_ref
             AND json_extract(e.payload, '$.state') = 'completed' AND json_extract(e.payload, '$.batch.completedAt') IS NOT NULL
-        )` : ""}
+        )`
+            : ""
+        }
         ORDER BY ${latest ? "o.sequence DESC LIMIT 1" : "o.at DESC, o.occurrence_id DESC LIMIT 1000"}
       `)
           .all(...args);

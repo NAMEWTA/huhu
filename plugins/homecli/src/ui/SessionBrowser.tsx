@@ -54,12 +54,18 @@ export function SessionBrowser({
     if (page && focusHeading) heading.current?.focus({ preventScroll: true });
   }, [focusHeading, page]);
   const ownerNames = new Map(spaces.map(({ id, name }) => [id, name]));
-  const grouped = (machine: string) => sessionGroups(agents, ownerNames, { query, machine, attention: pending || attention, grouping: grouping === "space" ? "space" : "priority" }, (provider) => agentById(provider)?.displayName ?? provider);
-  const groups: ReturnType<typeof sessionGroups> = !browsing ? [] : grouping === "machine" ?
-    machines.filter(({ id }) => !machine || id === machine).flatMap(({ id, name }) => {
-      const items = grouped(id);
-      return items.length ? [{ key: id, title: name, count: items.reduce((sum, item) => sum + item.count, 0), branches: items.flatMap((item) => item.branches) }] : [];
-    }) : grouped(machine);
+  const grouped = (machine: string) =>
+    sessionGroups(agents, ownerNames, { query, machine, attention: pending || attention, grouping: grouping === "space" ? "space" : "priority" }, (provider) => agentById(provider)?.displayName ?? provider);
+  const groups: ReturnType<typeof sessionGroups> = !browsing
+    ? []
+    : grouping === "machine"
+      ? machines
+          .filter(({ id }) => !machine || id === machine)
+          .flatMap(({ id, name }) => {
+            const items = grouped(id);
+            return items.length ? [{ key: id, title: name, count: items.reduce((sum, item) => sum + item.count, 0), branches: items.flatMap((item) => item.branches) }] : [];
+          })
+      : grouped(machine);
   const total = groups.reduce((count, group) => count + group.count, 0);
   const clear = () => {
     setMachine("");
@@ -107,11 +113,13 @@ export function SessionBrowser({
                 </div>
               </div>
               <div className="homecli-session-conditions" id={`${id}-filters`} hidden={!expanded}>
-                {!pending && <fieldset>
-                  <legend>状态</legend>
-                  <RadioChoice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
-                  <RadioChoice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
-                </fieldset>}
+                {!pending && (
+                  <fieldset>
+                    <legend>状态</legend>
+                    <RadioChoice name={`${id}-status`} label="全部" value="all" selected={status} onSelect={setStatus} />
+                    <RadioChoice name={`${id}-status`} label="待处理" value="action" selected={status} onSelect={setStatus} />
+                  </fieldset>
+                )}
                 <fieldset>
                   <legend>机器</legend>
                   {[{ id: "", name: "全部" }, ...machines].map((item) => (

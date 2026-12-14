@@ -65,7 +65,6 @@ export interface ExplorerProps {
   calendarAvailableDates: ReadonlySet<string>;
 }
 
-
 /** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 标签云 / 日记选择 → 底部导入。 */
 export function NoteExplorer(p: ExplorerProps) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -102,13 +101,13 @@ export function NoteExplorer(p: ExplorerProps) {
       ) : null}
       <IconButton
         icon={MoreHorizontal}
-          controlSize="compact"
-          rowAction="on-interaction"
-          label={`文件操作 ${note.title}`}
-          aria-haspopup="menu"
-          aria-expanded={p.menuAnchor?.dataset["notePath"] === note.path}
-          data-note-path={note.path}
-          onClick={(e) => p.onMenu(note, e.currentTarget)}
+        controlSize="compact"
+        rowAction="on-interaction"
+        label={`文件操作 ${note.title}`}
+        aria-haspopup="menu"
+        aria-expanded={p.menuAnchor?.dataset["notePath"] === note.path}
+        data-note-path={note.path}
+        onClick={(e) => p.onMenu(note, e.currentTarget)}
       />
     </div>
   );
@@ -123,9 +122,7 @@ export function NoteExplorer(p: ExplorerProps) {
         </div>
         <search className="notes-path-filter" aria-label="资料筛选">
           <SearchBox label={p.archivesActive ? "搜索档案类型" : "筛选资料"} value={p.query} onChange={p.onQuery} placeholder={p.archivesActive ? "搜索档案类型" : n.searchPlaceholder} />
-          {p.onFullText && !p.archivesActive && p.query.trim() && (
-            <IconButton icon={Search} label="在当前分类中查找全文" controlSize="compact" onClick={p.onFullText} />
-          )}
+          {p.onFullText && !p.archivesActive && p.query.trim() && <IconButton icon={Search} label="在当前分类中查找全文" controlSize="compact" onClick={p.onFullText} />}
         </search>
         <div
           className="notes-explorer-filters"
@@ -185,8 +182,16 @@ export function NoteExplorer(p: ExplorerProps) {
       ) : null}
       {p.archivesActive ? null : (
         <div className="hu-resource-list notes-explorer-tree" data-testid="notes-explorer-tree" role={p.notes.length > 0 ? "group" : undefined} aria-label={p.notes.length > 0 ? caption : undefined}>
-          {p.searchError && <p role="alert" className="hu-field-error">{p.searchError}</p>}
-          {p.searchStatus && <p className="notes-list-caption" role="status">{p.searchStatus}</p>}
+          {p.searchError && (
+            <p role="alert" className="hu-field-error">
+              {p.searchError}
+            </p>
+          )}
+          {p.searchStatus && (
+            <p className="notes-list-caption" role="status">
+              {p.searchStatus}
+            </p>
+          )}
           {p.section === "all" && !p.query.trim() ? (
             <ResourceTree
               selected={p.selected}
@@ -212,10 +217,18 @@ export function NoteExplorer(p: ExplorerProps) {
         </div>
       )}
       <div className="notes-explorer-footer">
-        <input ref={fileInput} type="file" hidden accept=".md,.markdown,.txt" multiple disabled={!p.canCreate} onChange={(e) => {
-          if (e.target.files) p.onImport(e.target.files);
-          e.target.value = "";
-        }} />
+        <input
+          ref={fileInput}
+          type="file"
+          hidden
+          accept=".md,.markdown,.txt"
+          multiple
+          disabled={!p.canCreate}
+          onChange={(e) => {
+            if (e.target.files) p.onImport(e.target.files);
+            e.target.value = "";
+          }}
+        />
         <Button variant="ghost" icon={Upload} disabled={!p.canCreate} onClick={() => fileInput.current?.click()}>
           {n.import}
         </Button>

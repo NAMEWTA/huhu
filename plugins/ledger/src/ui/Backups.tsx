@@ -51,7 +51,11 @@ export function LedgerBackupsSection({ book, readOnly, restored }: { book?: Book
             </div>
           }
         >
-          {book && <p>当前快照来自「{book.name}」 · {book.defaultCurrency}</p>}
+          {book && (
+            <p>
+              当前快照来自「{book.name}」 · {book.defaultCurrency}
+            </p>
+          )}
           <p className="muted">检查备份只生成预览。确认后会创建新账本并切换到该账本。</p>
         </Card>
       </div>
@@ -311,7 +315,9 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
             <LedgerField label="恢复到新账本">
               <input value={name} onChange={(event) => setName(event.currentTarget.value)} required maxLength={100} disabled={busy} />
             </LedgerField>
-            <p role="status" className="ledger-restore-target">{name.trim() ? "确认后切换到新账本「" + name.trim() + "」" : "请填写新账本名称"}</p>
+            <p role="status" className="ledger-restore-target">
+              {name.trim() ? "确认后切换到新账本「" + name.trim() + "」" : "请填写新账本名称"}
+            </p>
             <ModuleFields available={preview.modules} selected={modules} onChange={setModules} disabled={busy} />
             <Dependencies modules={modules} />
             <p>

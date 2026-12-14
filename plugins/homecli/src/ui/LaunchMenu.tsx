@@ -193,7 +193,14 @@ export function LaunchMenu({
           {!!worktrees?.length && (
             <label className="homecli-launch-field">
               目标工作树
-              <Select name="checkout" value={directory} onChange={(event) => { setExplicitDirectory(true); setDirectory(event.target.value); }}>
+              <Select
+                name="checkout"
+                value={directory}
+                onChange={(event) => {
+                  setExplicitDirectory(true);
+                  setDirectory(event.target.value);
+                }}
+              >
                 {!checkout && <option value={directory}>{directory}</option>}
                 {worktrees.map((tree) => (
                   <option key={tree.root} value={tree.root} disabled={tree.availability === "missing"}>

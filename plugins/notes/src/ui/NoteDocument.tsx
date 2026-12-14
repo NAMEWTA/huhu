@@ -79,7 +79,10 @@ export function NoteDocument(props: NoteDocumentProps) {
   const encodingNotice = encodingUnsupported ? <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} /> : null;
   const deferredText = useDeferredValue(text);
   const memories = useSourceMemories(path);
-  const passages = useMemo(() => (memories.error || memories.isFetching ? [] : (memories.data?.hits ?? []).filter((hit) => hit.trust.status !== "candidate").flatMap(({ sourcePassages }) => sourcePassages ?? [])), [memories.data, memories.error, memories.isFetching]);
+  const passages = useMemo(
+    () => (memories.error || memories.isFetching ? [] : (memories.data?.hits ?? []).filter((hit) => hit.trust.status !== "candidate").flatMap(({ sourcePassages }) => sourcePassages ?? [])),
+    [memories.data, memories.error, memories.isFetching],
+  );
   const located = useMemo(
     () => (state === "saved" ? passages.flatMap((entry) => (entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact ? [entry.passage] : [])) : []),
     [passages, state, text],
@@ -138,19 +141,22 @@ export function NoteDocument(props: NoteDocumentProps) {
     findLine.current = null;
     setFinding(true);
   };
-  const revealMatch = useCallback((port: RichEditorPort) => {
-    const target = findLine.current;
-    if (!target || !session) return;
-    requestAnimationFrame(() => {
-      if (findLine.current !== target || editor.current !== port) return;
-      findLine.current = null;
-      if (session.currentText() !== target.source) setLocationError("正文已变化，请重新查找。");
-      else {
-        setLocationError(undefined);
-        port.gotoLine(target.line);
-      }
-    });
-  }, [session]);
+  const revealMatch = useCallback(
+    (port: RichEditorPort) => {
+      const target = findLine.current;
+      if (!target || !session) return;
+      requestAnimationFrame(() => {
+        if (findLine.current !== target || editor.current !== port) return;
+        findLine.current = null;
+        if (session.currentText() !== target.source) setLocationError("正文已变化，请重新查找。");
+        else {
+          setLocationError(undefined);
+          port.gotoLine(target.line);
+        }
+      });
+    },
+    [session],
+  );
   const locateLine = async () => {
     const target = findLine.current;
     if (!target || !session) return;
@@ -343,7 +349,9 @@ export function NoteDocument(props: NoteDocumentProps) {
       {/* 单行工具栏按文档容器宽度收纳，详情面板仅覆盖编辑区。 */}
       <div className="notes-document-toolbar" data-testid="note-toolbar">
         <div className="row hu-flex-fill">
-          <span className="notes-breadcrumb" title={folder}>{folder}</span>
+          <span className="notes-breadcrumb" title={folder}>
+            {folder}
+          </span>
           <ChevronRight size={12} aria-hidden />
           <span className="notes-filename" title={path}>
             {filename}
@@ -373,15 +381,21 @@ export function NoteDocument(props: NoteDocumentProps) {
         <IconButton icon={PanelRight} label={n.inspector} aria-expanded={props.inspectorOpen} aria-controls={props.inspectorOpen ? props.inspectorId : undefined} onClick={(event) => props.onToggleInspector(event.currentTarget)} />
         <IconButton icon={MoreHorizontal} label={n.noteActions} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))} />
       </div>
-      <Dialog open={finding} title="查找文字" description={path} onClose={() => setFinding(false)} onClosed={() => void locateLine()}
-        actions={<Button onClick={() => setFinding(false)}>关闭</Button>}>
+      <Dialog open={finding} title="查找文字" description={path} onClose={() => setFinding(false)} onClosed={() => void locateLine()} actions={<Button onClick={() => setFinding(false)}>关闭</Button>}>
         <SearchBox label="文内查找" placeholder="输入要查找的文字" value={phrase} onChange={setPhrase} />
-        <p className="small muted" role="status">{phrase ? matches.length ? `显示前 ${matches.length} 个匹配行，选择后在源码中定位。` : "没有匹配的文字" : "按正文和 Markdown 源码查找"}</p>
+        <p className="small muted" role="status">
+          {phrase ? (matches.length ? `显示前 ${matches.length} 个匹配行，选择后在源码中定位。` : "没有匹配的文字") : "按正文和 Markdown 源码查找"}
+        </p>
         {matches.map(({ line, preview }) => (
-          <Button key={line} variant="ghost" layout="item" onClick={() => {
-            findLine.current = { line, source: text };
-            setFinding(false);
-          }}>
+          <Button
+            key={line}
+            variant="ghost"
+            layout="item"
+            onClick={() => {
+              findLine.current = { line, source: text };
+              setFinding(false);
+            }}
+          >
             <span>{line}</span>
             <span className="hu-flex-fill">{preview}</span>
           </Button>

@@ -22,13 +22,25 @@ const inputs = ["src/watch/watcher.ts", "src/watch/snapshot.ts", "src/write.ts",
 inputs.push("pnpm-lock.yaml");
 const isolated = process.env.HUHU_WATCH_ISOLATE;
 assert(isolated === undefined || isolated === "live" || isolated === "mismatch", "HUHU_WATCH_ISOLATE must be live or mismatch");
-export const plan = isolated
-  ? ({ sizesMiB: [8], warmup: isolated, states: [isolated] } as const)
-  : ({ sizesMiB: [1, 8, 32], warmup: "empty", states: ["empty", "live", "expired", "mismatch"] } as const);
+export const plan = isolated ? ({ sizesMiB: [8], warmup: isolated, states: [isolated] } as const) : ({ sizesMiB: [1, 8, 32], warmup: "empty", states: ["empty", "live", "expired", "mismatch"] } as const);
 const manifest = {
-  pair, arm, root, startedAt: new Date().toISOString(), node: process.version, platform: process.platform, arch: process.arch,
+  pair,
+  arm,
+  root,
+  startedAt: new Date().toISOString(),
+  node: process.version,
+  platform: process.platform,
+  arch: process.arch,
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
-  sha256: Object.fromEntries(inputs.map((file) => [file, crypto.createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex")])),
+  sha256: Object.fromEntries(
+    inputs.map((file) => [
+      file,
+      crypto
+        .createHash("sha256")
+        .update(fs.readFileSync(path.join(root, file)))
+        .digest("hex"),
+    ]),
+  ),
   clock: "performance.now() ms from scenario start. inputMs precedes external write or first poll of the prepared self-write.",
   scope: "poll() includes snapshot + classification/pairing + synchronous index delivery. Separate VaultFiles readback. Native batches use virtual timer boundaries. No native wait or remote transport.",
   reads: "Logical bytes returned by readFileSync/readSync, SHA-256 constructions per phase. Linux read_bytes is process-wide storage I/O for poll only, null if unavailable.",
@@ -121,7 +133,8 @@ vi.doMock("../src/watch/snapshot.js", async (importOriginal) => {
 
 function record(id: string) {
   return {
-    id, input: null as { state: string; bytes: number; sha256: string; inputMs: number } | null,
+    id,
+    input: null as { state: string; bytes: number; sha256: string; inputMs: number } | null,
     polls: [] as ReturnType<typeof pollRecord>[],
     events: [] as { atMs: number; changes: FileChange[]; index: ReturnType<typeof phase> }[],
     readbacks: [] as { io: ReturnType<typeof phase>; version: string | null; sha256: string | null }[],
@@ -172,7 +185,7 @@ export function read<T extends { version: string; sha256: string } | null>(run: 
 
 function append(failure: string | null) {
   const first = sample.polls[0];
-  const fromInput = (end?: number | null) => sample.input && end != null ? end - sample.input.inputMs : null;
+  const fromInput = (end?: number | null) => (sample.input && end != null ? end - sample.input.inputMs : null);
   const event = sample.events[0];
   const firstDelivery = first && event && event.atMs <= first.endMs ? event : null;
   const latencyMs = {

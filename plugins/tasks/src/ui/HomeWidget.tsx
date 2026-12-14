@@ -95,7 +95,9 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
         />
       ) : null}
       <div className="shell-card-head">
-        <h2>{card?.title || "我的任务"} {tasks.isSuccess && !datePending && !readFailed ? <Badge>{count}</Badge> : null}</h2>
+        <h2>
+          {card?.title || "我的任务"} {tasks.isSuccess && !datePending && !readFailed ? <Badge>{count}</Badge> : null}
+        </h2>
         <div className="row">
           <Segmented<Filter>
             label="任务范围"

@@ -306,18 +306,19 @@ test("分类轨道与关系图共用依赖", async () => {
     const rail = page.getByTestId("task-rail-list");
     await expect(rail).toHaveAttribute("data-rail", "lines");
     await expect(rail.locator("svg.tasks-rail path")).toHaveCount(2);
-    const railAligned = () => rail.evaluate((list) => {
-      const centers = [...list.querySelectorAll(".hu-completion-indicator")].map((circle) => {
-        const box = circle.getBoundingClientRect();
-        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    const railAligned = () =>
+      rail.evaluate((list) => {
+        const centers = [...list.querySelectorAll(".hu-completion-indicator")].map((circle) => {
+          const box = circle.getBoundingClientRect();
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        });
+        return [...list.querySelectorAll<SVGPathElement>("svg.tasks-rail path")].every((path) =>
+          [0, path.getTotalLength()].every((distance) => {
+            const point = path.getPointAtLength(distance).matrixTransform(path.getScreenCTM()!);
+            return centers.some(({ x, y }) => Math.abs(point.x - x) < 1 && Math.abs(point.y - y) < 2);
+          }),
+        );
       });
-      return [...list.querySelectorAll<SVGPathElement>("svg.tasks-rail path")].every((path) =>
-        [0, path.getTotalLength()].every((distance) => {
-          const point = path.getPointAtLength(distance).matrixTransform(path.getScreenCTM()!);
-          return centers.some(({ x, y }) => Math.abs(point.x - x) < 1 && Math.abs(point.y - y) < 2);
-        }),
-      );
-    });
     await expect.poll(railAligned).toBe(true);
     await expect(rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]))).resolves.toEqual(expect.arrayContaining([draft.id, review.id, publish.id]));
     const order = await rail.getByTestId("task-row").evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset["taskId"]));

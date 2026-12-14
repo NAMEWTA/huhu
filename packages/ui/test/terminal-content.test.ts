@@ -13,7 +13,14 @@ test.each(["", " echo p7-draft"])("Windows Shell 分栏缩放保留未重绘的�
   try {
     await write(terminal, "before\r\n" + line);
     // No new host data between the file pane, expanded graph, split and restore.
-    for (const [cols, rows] of [[92, 15], [57, 15], [57, 7], [139, 15], [57, 7], [92, 15]] as const) {
+    for (const [cols, rows] of [
+      [92, 15],
+      [57, 15],
+      [57, 7],
+      [139, 15],
+      [57, 7],
+      [92, 15],
+    ] as const) {
       terminal.resize(cols, rows);
       const wrapped = cols < line.length;
       expect(buffer.cursorY).toBe(wrapped ? 2 : 1);

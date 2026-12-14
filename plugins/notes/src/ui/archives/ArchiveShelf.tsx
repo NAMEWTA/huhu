@@ -21,11 +21,7 @@ export interface ArchiveDirectory {
 const titles = { note: a.newNote, folder: "新建文件夹", file: "新建文件" };
 type Kind = keyof typeof titles;
 
-export function ArchiveShelf({ record, directory, session }: {
-  record: ArchiveDetailDto;
-  directory: ArchiveDirectory;
-  session: DocumentSession;
-}) {
+export function ArchiveShelf({ record, directory, session }: { record: ArchiveDetailDto; directory: ArchiveDirectory; session: DocumentSession }) {
   const engine = useEngine();
   const cache = useQueryClient();
   const permissions = useDiscoveredCapabilities();
@@ -48,7 +44,9 @@ export function ArchiveShelf({ record, directory, session }: {
   const shelf = useRef<HTMLElement>(null);
   useEffect(() => {
     current.current = true;
-    return () => { current.current = false; };
+    return () => {
+      current.current = false;
+    };
   }, []);
   useEngineEvents((event) => {
     // The shared event handler already refreshes vault.list and handles file changes.
@@ -58,11 +56,8 @@ export function ArchiveShelf({ record, directory, session }: {
       void cache.invalidateQueries({ queryKey: [engine.vaultId, "archives.read", { path: record.path }] });
     }
   });
-  const entries = nested
-    ? directoryEntries(dir, listing.error ? [] : (listing.data?.entries ?? []))
-    : record.files.filter((entry) => validChild(entry.name) && entry.path === dir + "/" + entry.name);
-  const can = (capability: string) => !!dir && !busy && (!nested || (!!listing.data && !listing.error)) &&
-    !vault.error && vault.data?.readOnly === false && !permissions.error && !!permissions.data?.some(({ name }) => name === capability);
+  const entries = nested ? directoryEntries(dir, listing.error ? [] : (listing.data?.entries ?? [])) : record.files.filter((entry) => validChild(entry.name) && entry.path === dir + "/" + entry.name);
+  const can = (capability: string) => !!dir && !busy && (!nested || (!!listing.data && !listing.error)) && !vault.error && vault.data?.readOnly === false && !permissions.error && !!permissions.data?.some(({ name }) => name === capability);
 
   const create = async (kind: Kind | "attachment", file?: File) => {
     if (pending.current || !dir) return;
@@ -92,8 +87,9 @@ export function ArchiveShelf({ record, directory, session }: {
       } else {
         saved = await attachFile(engine, { dir, file: file ?? new File([text], leaf, { type: "text/plain" }) });
       }
-      await cache.invalidateQueries({ predicate: ({ queryKey: [id, capability] }) =>
-        id === engine.vaultId && ["vault.list", "vault.indexSnapshot", "archives.read", "archives.list", "notes.folders", "notes.list"].includes(String(capability)) });
+      await cache.invalidateQueries({
+        predicate: ({ queryKey: [id, capability] }) => id === engine.vaultId && ["vault.list", "vault.indexSnapshot", "archives.read", "archives.list", "notes.folders", "notes.list"].includes(String(capability)),
+      });
       if (!current.current) return;
       setDialog(null);
       setCursor(undefined);
@@ -124,37 +120,76 @@ export function ArchiveShelf({ record, directory, session }: {
     <section ref={shelf} className="notes-archive-shelf" aria-label={a.files}>
       <h3>{a.files}</h3>
       <div className="notes-archive-actions">
-        <Button controlSize="compact" icon={FilePlus2} disabled={!can("notes.create")} onClick={() => start("note")} data-testid="archive-new-note">{a.newNote}</Button>
-        <Button controlSize="compact" icon={FileText} disabled={!can("notes.attach")} onClick={() => start("file")} data-testid="archive-new-file">{titles.file}</Button>
-        <Button controlSize="compact" icon={FolderPlus} disabled={!can("folders.create")} onClick={() => start("folder")} data-testid="archive-new-folder">{titles.folder}</Button>
-        <Button controlSize="compact" icon={Paperclip} disabled={!can(nested ? "notes.attach" : "archives.addFile")} onClick={() => input.current?.click()} data-testid="archive-add-file">{a.addFile}</Button>
-        <input ref={input} type="file" hidden data-testid="archive-file-input" onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) void create("attachment", file);
-        }} />
+        <Button controlSize="compact" icon={FilePlus2} disabled={!can("notes.create")} onClick={() => start("note")} data-testid="archive-new-note">
+          {a.newNote}
+        </Button>
+        <Button controlSize="compact" icon={FileText} disabled={!can("notes.attach")} onClick={() => start("file")} data-testid="archive-new-file">
+          {titles.file}
+        </Button>
+        <Button controlSize="compact" icon={FolderPlus} disabled={!can("folders.create")} onClick={() => start("folder")} data-testid="archive-new-folder">
+          {titles.folder}
+        </Button>
+        <Button controlSize="compact" icon={Paperclip} disabled={!can(nested ? "notes.attach" : "archives.addFile")} onClick={() => input.current?.click()} data-testid="archive-add-file">
+          {a.addFile}
+        </Button>
+        <input
+          ref={input}
+          type="file"
+          hidden
+          data-testid="archive-file-input"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void create("attachment", file);
+          }}
+        />
       </div>
       <nav aria-label="当前目录">
         <ol>
           {trail.map((path, index) => (
             <li key={path}>
               {index > 0 && <ChevronRight size={13} aria-hidden />}
-              <Button variant="ghost" controlSize="compact" title={path} aria-current={dir === path ? "page" : undefined} onClick={() => enter(path)}>{folderName(path)}</Button>
+              <Button variant="ghost" controlSize="compact" title={path} aria-current={dir === path ? "page" : undefined} onClick={() => enter(path)}>
+                {folderName(path)}
+              </Button>
             </li>
           ))}
         </ol>
       </nav>
-      {!dir && <p role="alert">目录超出当前档案或不可访问。<Button onClick={() => directory.navigate("")}>返回档案根目录</Button></p>}
-      {nested && listing.error && <p role="alert">{listing.error.message} <Button onClick={() => void listing.refetch()}>重试</Button></p>}
-      {error && !dialog && <p role="alert" className="hu-field-error">{error}</p>}
-      {status && <p role="status" className="small" data-testid="archive-save-result">{status}</p>}
+      {!dir && (
+        <p role="alert">
+          目录超出当前档案或不可访问。<Button onClick={() => directory.navigate("")}>返回档案根目录</Button>
+        </p>
+      )}
+      {nested && listing.error && (
+        <p role="alert">
+          {listing.error.message} <Button onClick={() => void listing.refetch()}>重试</Button>
+        </p>
+      )}
+      {error && !dialog && (
+        <p role="alert" className="hu-field-error">
+          {error}
+        </p>
+      )}
+      {status && (
+        <p role="status" className="small" data-testid="archive-save-result">
+          {status}
+        </p>
+      )}
       {nested && listing.isLoading ? <p role="status">{a.loading}</p> : null}
       {dir && (!nested || (listing.data && !listing.error)) && !entries.length ? <p className="small muted">{a.noFiles}</p> : null}
       <div className="archive-files" data-testid="archive-files">
         {entries.map((entry) => (
           <div key={entry.path} className="notes-archive-entry" data-row-actions="">
-            <Button variant="ghost" layout="item" icon={entry.kind === "folder" ? Folder : FileText} title={entry.path} data-testid="archive-file" disabled={busy}
-              onClick={() => entry.kind === "folder" ? enter(entry.path) : directory.open(entry.path)}>
+            <Button
+              variant="ghost"
+              layout="item"
+              icon={entry.kind === "folder" ? Folder : FileText}
+              title={entry.path}
+              data-testid="archive-file"
+              disabled={busy}
+              onClick={() => (entry.kind === "folder" ? enter(entry.path) : directory.open(entry.path))}
+            >
               <span className="hu-flex-fill">{entry.name}</span>
               <Badge>{entry.kind === "note" ? "笔记" : entry.kind === "folder" ? "文件夹" : "文件"}</Badge>
             </Button>
@@ -166,21 +201,51 @@ export function ArchiveShelf({ record, directory, session }: {
       {nested && cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
       {nested && listing.data?.nextCursor && <Button onClick={() => setCursor(listing.data?.nextCursor)}>下一页</Button>}
       {shown && (
-        <Dialog open={dialog !== null} busy={busy} title={titles[shown]} description={"保存到 " + dir + "/"} error={error || null} onClose={() => { setDialog(null); setError(""); }}
-          actions={<>
-            <Button disabled={busy} onClick={() => { setDialog(null); setError(""); }}>{a.cancel}</Button>
-            <Button variant="primary" loading={busy} disabled={!name.trim() || (shown === "file" && !text)} data-testid={"archive-" + shown + "-save"} onClick={() => void create(shown)}>{a.create}</Button>
-          </>}>
-          <form className="hu-form-body" onSubmit={(event) => {
-            event.preventDefault();
-            if (dialog && name.trim() && (dialog !== "file" || text)) void create(dialog);
-          }} onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
-          }}>
+        <Dialog
+          open={dialog !== null}
+          busy={busy}
+          title={titles[shown]}
+          description={"保存到 " + dir + "/"}
+          error={error || null}
+          onClose={() => {
+            setDialog(null);
+            setError("");
+          }}
+          actions={
+            <>
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  setDialog(null);
+                  setError("");
+                }}
+              >
+                {a.cancel}
+              </Button>
+              <Button variant="primary" loading={busy} disabled={!name.trim() || (shown === "file" && !text)} data-testid={"archive-" + shown + "-save"} onClick={() => void create(shown)}>
+                {a.create}
+              </Button>
+            </>
+          }
+        >
+          <form
+            className="hu-form-body"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (dialog && name.trim() && (dialog !== "file" || text)) void create(dialog);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+            }}
+          >
             <Field label={shown === "note" ? a.noteName : "名称"}>
               <input autoFocus required readOnly={busy} aria-label={shown === "note" ? a.noteName : "名称"} value={name} placeholder={shown === "file" ? "例如 校样.txt" : ""} onChange={(event) => setName(event.target.value)} />
             </Field>
-            {shown !== "folder" && <Field label="文件内容"><textarea aria-label="文件内容" readOnly={busy} required={shown === "file"} value={text} rows={5} onChange={(event) => setText(event.target.value)} /></Field>}
+            {shown !== "folder" && (
+              <Field label="文件内容">
+                <textarea aria-label="文件内容" readOnly={busy} required={shown === "file"} value={text} rows={5} onChange={(event) => setText(event.target.value)} />
+              </Field>
+            )}
           </form>
         </Dialog>
       )}

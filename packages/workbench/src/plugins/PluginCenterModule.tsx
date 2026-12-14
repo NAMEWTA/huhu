@@ -468,9 +468,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
               ))}
               <tr>
                 <th scope="row">所需权限</th>
-                <td>
-                  {plugin.permissions.length ? plugin.permissions.map((permission) => <code key={permission}>{permission}</code>) : external ? "无" : "内置清单"}
-                </td>
+                <td>{plugin.permissions.length ? plugin.permissions.map((permission) => <code key={permission}>{permission}</code>) : external ? "无" : "内置清单"}</td>
               </tr>
             </tbody>
           </table>
@@ -502,9 +500,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             <div className="shell-plugin-capabilities" data-testid="plugin-capabilities">
               <h3>声明的能力</h3>
               <p className="small muted">外部工具授权独立于插件启停。实际调用还需入口和身份检查。</p>
-              {catalog.isError && (
-                <Banner action={<Button onClick={() => void catalog.refetch()}>重试读取授权</Button>}>当前连接无法核实工具授权。</Banner>
-              )}
+              {catalog.isError && <Banner action={<Button onClick={() => void catalog.refetch()}>重试读取授权</Button>}>当前连接无法核实工具授权。</Banner>}
               {plugin.contributes.capabilities.map((name) => {
                 const entry = catalog.isError ? undefined : registered?.find((item) => item.name === name);
                 const grant = !entry ? "未核实" : !entry.exposable ? "不可对外开放" : entry.selected === null ? "未确认授权" : entry.selected ? "已选择开放" : "未开放";
@@ -593,7 +589,11 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
                       <span>依赖 {p.dependsOn.map(titleOf).join("、") || "无"}</span>
                       {p.permissions.length ? p.permissions.map((name) => <code key={name}>{name}</code>) : <span>{p.origin === "external" ? "无需权限" : "内置清单"}</span>}
                     </div>
-                  ) : p.reasonCode ? reasonText[p.reasonCode] : stateLabel(p),
+                  ) : p.reasonCode ? (
+                    reasonText[p.reasonCode]
+                  ) : (
+                    stateLabel(p)
+                  ),
               },
             ]}
           />
@@ -720,7 +720,13 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
               <Button ref={cancelReview} disabled={busy} onClick={() => setReview(undefined)}>
                 取消
               </Button>
-              <Button variant="primary" loading={busy} disabled={writeBlocked} data-testid={review.kind === "restore" ? "plugin-restore-confirm" : review.kind === "trust" ? "plugin-trust-confirm" : "plugin-dependency-confirm"} onClick={acceptReview}>
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={writeBlocked}
+                data-testid={review.kind === "restore" ? "plugin-restore-confirm" : review.kind === "trust" ? "plugin-trust-confirm" : "plugin-dependency-confirm"}
+                onClick={acceptReview}
+              >
                 {review.kind === "restore" ? "恢复默认" : review.kind === "trust" ? "信任此内容" : "确认"}
               </Button>
             </>

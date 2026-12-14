@@ -111,7 +111,9 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   :where(:root:not([data-motion="reduced"])) :is(.hu-btn, .hu-icon-btn) > .hu-control-icon:not(.hu-spin) {
-    transition: scale var(--motion-peer) var(--ease-out), rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
+    transition:
+      scale var(--motion-peer) var(--ease-out),
+      rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
   }
   :where(:root:not([data-motion="reduced"])) :is(.hu-btn, .hu-icon-btn):active:not(:disabled, [aria-disabled="true"]) > .hu-control-icon:not(.hu-spin) {
     scale: 0.86;

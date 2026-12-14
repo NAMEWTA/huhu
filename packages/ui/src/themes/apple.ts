@@ -36,7 +36,7 @@ export const apple: ThemeDefinition = {
       overrides: {
         ...lightStates,
         "accent-soft": "#eaf1fb",
-        "selection": "#eaf1fb",
+        selection: "#eaf1fb",
       },
     },
     dark: {
@@ -64,7 +64,7 @@ export const apple: ThemeDefinition = {
       overrides: {
         ...darkStates,
         "accent-soft": "#25344b",
-        "selection": "#25344b",
+        selection: "#25344b",
       },
     },
   },

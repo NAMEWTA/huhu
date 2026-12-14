@@ -37,9 +37,7 @@ type Target = Omit<KnowledgeRefParts, "revision"> & { revision?: string | undefi
 const historical = (state: Freshness): Freshness => ({ ...state, state: "stale", reason: "source_changed" });
 
 function eligibleFacts(page: WikiPage, instant: string, automatic: boolean) {
-  return page.facts.filter((fact) =>
-    validAt(fact, instant) && (!automatic || (fact.check !== "disputed" && !fact.evidence.some((edge) => edge.relation === "contradicts"))),
-  );
+  return page.facts.filter((fact) => validAt(fact, instant) && (!automatic || (fact.check !== "disputed" && !fact.evidence.some((edge) => edge.relation === "contradicts"))));
 }
 
 // Pin the eligible subset as well as the revision. A time boundary can change
@@ -130,8 +128,7 @@ export class WikiReader {
   /** A changed corpus affects coverage. A self-contained topic can still prove
    * its own dependencies against the successful build and the live files. */
   pageFreshness(view: KnowledgeSnapshot, build: WikiPublication, page: WikiPage, aggregate: Freshness): Freshness {
-    if (aggregate.state !== "stale" || build.build.freshness.state !== "current" || !page.sourceIds.length ||
-        page.links.length || page.override || build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)) return aggregate;
+    if (aggregate.state !== "stale" || build.build.freshness.state !== "current" || !page.sourceIds.length || page.links.length || page.override || build.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)) return aggregate;
     try {
       const dependencies = new Set([...page.sourceIds, ...(page.authoredScope ?? []).map(({ id }) => id)]);
       for (const id of dependencies) {
@@ -230,7 +227,13 @@ export class WikiReader {
       evidenceStatus: sourceRefs.length ? "verified" : "none",
       freshness,
       coverage: page.coverage,
-      trust: { origin: "system", status: "active", epistemic: facts.some(({ check }) => check === "disputed") || edges.some(({ relation }) => relation === "contradicts") ? "disputed" : "observed", confirmed: false, independentRoots: rootEvidenceIds.length },
+      trust: {
+        origin: "system",
+        status: "active",
+        epistemic: facts.some(({ check }) => check === "disputed") || edges.some(({ relation }) => relation === "contradicts") ? "disputed" : "observed",
+        confirmed: false,
+        independentRoots: rootEvidenceIds.length,
+      },
       time: { validFrom: null, validTo: null, recordedAt: page.history.at(-1)!.at },
       applicability: { scope: page.scope },
     };

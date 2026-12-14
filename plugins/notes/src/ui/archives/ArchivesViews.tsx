@@ -238,7 +238,11 @@ export function ArchiveTypeView({
           />
         </div>
       ) : null}
-      {rows.error && <p role="alert" className="hu-field-error">{rows.error.message}</p>}
+      {rows.error && (
+        <p role="alert" className="hu-field-error">
+          {rows.error.message}
+        </p>
+      )}
       <div ref={listRef} className="notes-archive-rows" role="list" aria-label={a.homeTitle}>
         {visible.map((r, index) => (
           <SwipeActionRow
@@ -340,13 +344,7 @@ export function ArchiveTypeView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button
-                variant="primary"
-                disabled={!name.trim()}
-                onClick={() =>
-                  void run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs })))
-                }
-              >
+              <Button variant="primary" disabled={!name.trim()} onClick={() => void run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs })))}>
                 {a.save}
               </Button>
             </>
@@ -588,7 +586,11 @@ export function ArchiveView({
       ) : null}
       <h3>
         {a.fields}
-        {type && <Button variant="ghost" controlSize="compact" icon={Pencil} disabled={!!type.encodingIssue} data-testid="archive-record-fields" onClick={() => setDialog("fields")}>{a.editFields}</Button>}
+        {type && (
+          <Button variant="ghost" controlSize="compact" icon={Pencil} disabled={!!type.encodingIssue} data-testid="archive-record-fields" onClick={() => setDialog("fields")}>
+            {a.editFields}
+          </Button>
+        )}
       </h3>
       {defs.length === 0 ? <p className="small muted">{a.noFields}</p> : null}
       <div className="notes-archive-fields" data-testid="archive-fields">
@@ -696,11 +698,15 @@ export function ArchiveView({
             close();
             resetDialog();
           }}
-          onSave={(v) => run(() => changeType(d.type, async () => {
-            const updated = await rawCall<ArchiveTypeDto>("archives.types.save", { path: d.type, ...v });
-            if (updated.path === d.type) session.notifyExternalChange();
-            return updated;
-          }))}
+          onSave={(v) =>
+            run(() =>
+              changeType(d.type, async () => {
+                const updated = await rawCall<ArchiveTypeDto>("archives.types.save", { path: d.type, ...v });
+                if (updated.path === d.type) session.notifyExternalChange();
+                return updated;
+              }),
+            )
+          }
         />
       )}
     </section>

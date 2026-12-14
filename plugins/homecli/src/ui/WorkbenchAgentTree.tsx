@@ -47,7 +47,14 @@ function pendingBranch(node: AgentBranch): AgentBranch[] {
   return [{ ...node, children, count: 1 + children.reduce((sum, child) => sum + child.count, 0) }];
 }
 
-export function AgentNavigation({ agents, spaces, selected, onOpen, touch, unavailable }: {
+export function AgentNavigation({
+  agents,
+  spaces,
+  selected,
+  onOpen,
+  touch,
+  unavailable,
+}: {
   agents: WorkbenchAgent[];
   spaces: (Space | DerivedSpace)[];
   selected: string | null;
@@ -58,7 +65,10 @@ export function AgentNavigation({ agents, spaces, selected, onOpen, touch, unava
   const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState(false);
   const id = useId();
-  const roots = agentBranches(agents.filter((agent) => agent.provider !== "shell" && agent.activity !== "ended" && agent.address), false);
+  const roots = agentBranches(
+    agents.filter((agent) => agent.provider !== "shell" && agent.activity !== "ended" && agent.address),
+    false,
+  );
   const branches = pending ? roots.flatMap(pendingBranch) : roots;
   const count = branches.reduce((sum, node) => sum + node.count, 0);
   return (
@@ -67,14 +77,29 @@ export function AgentNavigation({ agents, spaces, selected, onOpen, touch, unava
         <Button variant="ghost" icon={expanded ? ChevronDown : ChevronRight} aria-label="Agents" aria-description={unavailable ?? `${count} 个 Agent`} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           Agents{!unavailable && ` · ${count}`}
         </Button>
-        <IconButton icon={ListFilter} label={pending ? "显示全部 Agent" : "仅看需要处理的 Agent"} aria-pressed={pending} onClick={() => { setPending(!pending); setExpanded(true); }} />
+        <IconButton
+          icon={ListFilter}
+          label={pending ? "显示全部 Agent" : "仅看需要处理的 Agent"}
+          aria-pressed={pending}
+          onClick={() => {
+            setPending(!pending);
+            setExpanded(true);
+          }}
+        />
       </div>
       <div id={id} hidden={!expanded}>
-        {expanded && (branches.length ? (
-          <ul className="homecli-tools-tree">
-            {branches.map((node) => <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} navigation={touch ? "touch" : "sidebar"} />)}
-          </ul>
-        ) : <small role="status" className="homecli-tools-muted">{unavailable ?? (pending ? "没有待处理任务" : "暂无运行中的 Agent")}</small>)}
+        {expanded &&
+          (branches.length ? (
+            <ul className="homecli-tools-tree">
+              {branches.map((node) => (
+                <AgentRow key={node.agent.id} node={node} selected={selected} spaces={spaces} onOpen={onOpen} navigation={touch ? "touch" : "sidebar"} />
+              ))}
+            </ul>
+          ) : (
+            <small role="status" className="homecli-tools-muted">
+              {unavailable ?? (pending ? "没有待处理任务" : "暂无运行中的 Agent")}
+            </small>
+          ))}
       </div>
     </section>
   );
@@ -90,23 +115,39 @@ function AgentActions({ agent, onOpen }: { agent: WorkbenchAgent; onOpen(agent: 
       <WorkbenchMenu label={`${agent.title} 的会话操作`}>
         {(close) => (
           <>
-            <Button variant="ghost" role="menuitem" tabIndex={-1} icon={PanelsTopLeft} disabled={!agent.sessionId && !host()}
+            <Button
+              variant="ghost"
+              role="menuitem"
+              tabIndex={-1}
+              icon={PanelsTopLeft}
+              disabled={!agent.sessionId && !host()}
               onClick={(event) => {
                 const trigger = event.currentTarget;
                 close(() => onOpen(agent, trigger));
-              }}>
+              }}
+            >
               {agent.sessionId ? "定位终端" : "预览终端"}
             </Button>
-            <Button variant="ghost" role="menuitem" tabIndex={-1} icon={Copy} onClick={() => {
-              void clipboard.copy(address).then((result) => setCopied(result === "copied"));
-              close();
-            }}>
+            <Button
+              variant="ghost"
+              role="menuitem"
+              tabIndex={-1}
+              icon={Copy}
+              onClick={() => {
+                void clipboard.copy(address).then((result) => setCopied(result === "copied"));
+                close();
+              }}
+            >
               复制终端地址 · {address}
             </Button>
           </>
         )}
       </WorkbenchMenu>
-      {copied && <span role="status" className="homecli-session-sr-only">已复制终端地址</span>}
+      {copied && (
+        <span role="status" className="homecli-session-sr-only">
+          已复制终端地址
+        </span>
+      )}
       {clipboard.dialog}
     </>
   );
@@ -140,15 +181,9 @@ export function AgentRow({
   const desktopOnly = !agent.sessionId && !host();
   const space = spaces.find(({ id }) => id === agent.spaceId);
   const program = showProgram && (agent.provider === "shell" ? "Shell" : (agentById(agent.provider)?.displayName ?? agent.provider));
-  const details = [
-    navigation && activityLabels[agentActivity(agent)],
-    desktopOnly && "仅桌面可附着",
-    showScope && (agent.machine ?? "本机"),
-    showScope && (space?.name ?? "未归类"),
-    program,
-    agent.branch,
-    address && agent.address,
-  ].filter(Boolean).join(" · ");
+  const details = [navigation && activityLabels[agentActivity(agent)], desktopOnly && "仅桌面可附着", showScope && (agent.machine ?? "本机"), showScope && (space?.name ?? "未归类"), program, agent.branch, address && agent.address]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <li>
       <div className="homecli-tools-tree-row" data-activity={agentActivity(agent)}>

@@ -27,7 +27,7 @@ export function remapArchiveType(navigation: ArchiveNavigation, from: string, to
   const newKey = tabKey(newType);
   if (tabs.some((tab) => tabKey(tab) === oldKey)) {
     // The move holds the open paths until the receipt arrives, including during index refresh.
-    const next = tabs.filter((tab) => tabKey(tab) !== newKey).map((tab) => tabKey(tab) === oldKey ? newType : tab);
+    const next = tabs.filter((tab) => tabKey(tab) !== newKey).map((tab) => (tabKey(tab) === oldKey ? newType : tab));
     dispatch({ type: "restore", vaultId, tabs: next, activeKey: activeKey === oldKey ? newKey : activeKey });
   }
   if (shell.sidebar.views.archives.expanded.includes(from)) {

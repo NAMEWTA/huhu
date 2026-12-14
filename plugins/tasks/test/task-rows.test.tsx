@@ -240,7 +240,8 @@ test("接下来打开、切换与关闭详情时，只重算选中项所在批�
   const folds = { isCollapsed: () => false, toggle: vi.fn() };
   const status = { loading: false, error: null, retry: vi.fn() };
   const onClearFilter = vi.fn();
-  const render = (selectedId: string | null) => mount(<NextBody sections={sections} counts={new Map([["none" as const, tasks.length]])} data={data} selectedId={selectedId} fresh={fresh} folds={folds} filtered={false} status={status} onClearFilter={onClearFilter} />);
+  const render = (selectedId: string | null) =>
+    mount(<NextBody sections={sections} counts={new Map([["none" as const, tasks.length]])} data={data} selectedId={selectedId} fresh={fresh} folds={folds} filtered={false} status={status} onClearFilter={onClearFilter} />);
   fixture.dependents = [{ id: "next-64", title: "next-64", reasons: ["完成后可做"], unlocksOnCompletion: true }];
 
   await render(null);

@@ -54,12 +54,20 @@ export function KnowledgeReference({
   const readOnly = !!(target.historical || item?.historical || item?.freshness.state === "stale");
   const push = (next: Target) => setTrail([...trail, next]);
   return (
-    <Dialog compact {...(presentation ?? { open: true })} wide title={item?.title ?? "准确版本"} ariaLabel="准确版本" onClose={close} actions={
-      <>
-        {trail.length > 1 && <Button onClick={() => setTrail(trail.slice(0, -1))}>返回上一条</Button>}
-        <Button onClick={close}>关闭</Button>
-      </>
-    }>
+    <Dialog
+      compact
+      {...(presentation ?? { open: true })}
+      wide
+      title={item?.title ?? "准确版本"}
+      ariaLabel="准确版本"
+      onClose={close}
+      actions={
+        <>
+          {trail.length > 1 && <Button onClick={() => setTrail(trail.slice(0, -1))}>返回上一条</Button>}
+          <Button onClick={close}>关闭</Button>
+        </>
+      }
+    >
       <div className="notes-kn-stack">
         {result.error && <p role="alert">{result.error.message} 请关闭后重新检索。</p>}
         {result.isFetching && <p role="status">正在读取准确版本…</p>}
@@ -73,17 +81,31 @@ export function KnowledgeReference({
             </div>
             {item.path && <p className="notes-wiki-path">{item.path}</p>}
             <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</blockquote>
-            {item.truncated && <p role="status" className="notes-kn-meta">仅显示预算内的内容。</p>}
+            {item.truncated && (
+              <p role="status" className="notes-kn-meta">
+                仅显示预算内的内容。
+              </p>
+            )}
             <div className="notes-knowledge-memory-actions">
               {item.nextCursor && <Button onClick={() => push({ ...target, cursor: item.nextCursor })}>继续读取</Button>}
               {open && item.path && !readOnly && item.freshness.state === "current" && (
-                <Button icon={ArrowUpRight} onClick={() => { close(); open(item.path!); }}>
+                <Button
+                  icon={ArrowUpRight}
+                  onClick={() => {
+                    close();
+                    open(item.path!);
+                  }}
+                >
                   打开源文件
                 </Button>
               )}
-              {item.sourceRefs.filter((ref) => !trail.some((entry) => entry.ref === ref)).map((ref, index) => (
-                <Button key={ref} onClick={() => push({ ref, historical: readOnly })}>打开证据 {index + 1}</Button>
-              ))}
+              {item.sourceRefs
+                .filter((ref) => !trail.some((entry) => entry.ref === ref))
+                .map((ref, index) => (
+                  <Button key={ref} onClick={() => push({ ref, historical: readOnly })}>
+                    打开证据 {index + 1}
+                  </Button>
+                ))}
             </div>
           </>
         )}
@@ -118,7 +140,11 @@ export function SearchStatus({ data, count }: { data: Search; count: number }) {
     <div className="notes-kn-card" role="status">
       <div className="notes-knowledge-memory-actions">
         <strong>{historical ? "按历史修订检索" : routes[data.route.reason]}</strong>
-        {data.route.used.map((used) => <Badge key={used} tone="blue">{corpora[used]}</Badge>)}
+        {data.route.used.map((used) => (
+          <Badge key={used} tone="blue">
+            {corpora[used]}
+          </Badge>
+        ))}
         <span className="notes-kn-meta">本页 {count} 条命中</span>
       </div>
       <p className="notes-kn-meta">
@@ -129,7 +155,9 @@ export function SearchStatus({ data, count }: { data: Search; count: number }) {
           data.index.partial ? "索引待追平" : undefined,
           data.index.relaxed ? "已放宽匹配" : undefined,
           data.budget.budgetExceeded ? "已达到读取上限，请缩小范围" : undefined,
-        ].filter(Boolean).join(" · ")}
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       {data.coverage.state !== "complete" && data.coverage.gaps.map(({ reason }, index) => <p key={index}>{reason}</p>)}
       {wiki && (!count || data.coverage.state !== "complete") && <p>如需核对原件，请选择「原文」后重新检索。</p>}
@@ -137,11 +165,7 @@ export function SearchStatus({ data, count }: { data: Search; count: number }) {
   );
 }
 
-function DocumentResults({ data, view, select }: {
-  data: Search;
-  view: Query["view"];
-  select(target: Target): void;
-}) {
+function DocumentResults({ data, view, select }: { data: Search; view: Query["view"]; select(target: Target): void }) {
   const hits = visibleHits(data, view);
   return (
     <section className="notes-kn-stack" aria-label={(view === "auto" ? "Wiki 与记忆" : corpora[view]) + "检索结果"}>
@@ -197,9 +221,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
   const [allowStale, setStale] = useState(false);
   const [effective, setEffective] = useState<string | null>(null);
   const [known, setKnown] = useState<string | null>(null);
-  const [active, setActive] = useState<SearchRequest | undefined>(
-    initialQuery?.trim() && initialQuery.trim() !== "*" ? { view: "auto", query: initialQuery.trim(), freshness: "required" } : undefined,
-  );
+  const [active, setActive] = useState<SearchRequest | undefined>(initialQuery?.trim() && initialQuery.trim() !== "*" ? { view: "auto", query: initialQuery.trim(), freshness: "required" } : undefined);
   const [selected, select] = useState<Target>();
   const [invalid, setInvalid] = useState(initialQuery?.trim() === "*");
   useEngineEvents((event) => {
@@ -291,7 +313,19 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
       >
         <div className="notes-kn-search-line">
           <div className="notes-kn-search-input">
-            <SearchBox id={id + "-term"} label="知识查询" placeholder="检索知识…" type="search" required maxLength={8000} value={term} onChange={(value) => { setInvalid(false); setTerm(value); }} />
+            <SearchBox
+              id={id + "-term"}
+              label="知识查询"
+              placeholder="检索知识…"
+              type="search"
+              required
+              maxLength={8000}
+              value={term}
+              onChange={(value) => {
+                setInvalid(false);
+                setTerm(value);
+              }}
+            />
           </div>
           <Button variant="primary" type="submit">
             检索
@@ -305,16 +339,26 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
               </Field>
             )}
           </KnowledgeFilter>
-          <Segmented<View> label="检索视图" value={view} options={views} onChange={(value) => { setInvalid(false); setView(value); }} />
+          <Segmented<View>
+            label="检索视图"
+            value={view}
+            options={views}
+            onChange={(value) => {
+              setInvalid(false);
+              setView(value);
+            }}
+          />
           {view !== "sessions" && (
             <>
-              {view === "wiki" && <label className="notes-kn-freshness">
-                <span>新鲜度</span>
-                <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
-                  <option value="required">仅已核对的当前结论</option>
-                  <option value="allow_stale">允许过期结论</option>
-                </Select>
-              </label>}
+              {view === "wiki" && (
+                <label className="notes-kn-freshness">
+                  <span>新鲜度</span>
+                  <Select value={allowStale ? "allow_stale" : "required"} onChange={(event) => setStale(event.target.value === "allow_stale")}>
+                    <option value="required">仅已核对的当前结论</option>
+                    <option value="allow_stale">允许过期结论</option>
+                  </Select>
+                </label>
+              )}
               <KnowledgeFilter
                 label="历史时点"
                 icon={Clock3}
@@ -353,9 +397,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                     正在检索授权范围内的候选…
                   </p>
                 )}
-                {active?.view === "sessions" ? sessionResults : active && data && (
-                  <DocumentResults data={data} view={active.view} select={select} />
-                )}
+                {active?.view === "sessions" ? sessionResults : active && data && <DocumentResults data={data} view={active.view} select={select} />}
               </>
             ),
           },
@@ -367,7 +409,9 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
           {next && <Button onClick={() => turn(next)}>下一页</Button>}
         </div>
       )}
-      <DialogPresence>{(presentation) => selected && <KnowledgeReference presentation={presentation} key={selected.ref} reference={selected.ref} historical={selected.historical} close={() => select(undefined)} open={open} />}</DialogPresence>
+      <DialogPresence>
+        {(presentation) => selected && <KnowledgeReference presentation={presentation} key={selected.ref} reference={selected.ref} historical={selected.historical} close={() => select(undefined)} open={open} />}
+      </DialogPresence>
     </div>
   );
 }
@@ -485,7 +529,10 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
                   <Button variant="ghost" layout="item" controlSize="compact" title={item.summary || item.title} onClick={() => select(item.ref)}>
                     <span>{item.title}</span>
                   </Button>
-                  <span className="notes-kn-meta">{item.summary && item.summary + " · "}{item.rootEvidenceIds.length} 条独立证据</span>
+                  <span className="notes-kn-meta">
+                    {item.summary && item.summary + " · "}
+                    {item.rootEvidenceIds.length} 条独立证据
+                  </span>
                   {writable && item.contentKind === "memory" && (
                     <Button disabled={!!busy} loading={busy === item.id} onClick={() => void remove(item)}>
                       移出核心

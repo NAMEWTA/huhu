@@ -54,7 +54,9 @@ export function SourceMemories({ path, open }: { path: string; open(ref: Knowled
                     <MemoryTypeBadge item={row} />
                   </span>
                 </Button>
-                <small className="notes-kn-meta">{row.freshness.state === "current" ? "当前" : row.freshness.state === "stale" ? "过期" : "待核对"} · {row.revision}</small>
+                <small className="notes-kn-meta">
+                  {row.freshness.state === "current" ? "当前" : row.freshness.state === "stale" ? "过期" : "待核对"} · {row.revision}
+                </small>
                 {row.sourcePassages?.some(({ state }) => state === "unavailable") && <span>原文选区已无法定位</span>}
               </li>
             ))}

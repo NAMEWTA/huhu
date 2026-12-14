@@ -116,7 +116,14 @@ test("real CLI and MCP SDK clear model state on invalidation, expiry, reconnect,
     const restricted = knowledgeSession({ clearDerived: () => {}, now: Date.now, context: { scope, purpose: "model" } });
     restricted.bind(sdk);
     let started = false;
-    await expect(restricted.forModel(() => { started = true; }, { query: "Context" })).rejects.toThrow("NOT_FOUND");
+    await expect(
+      restricted.forModel(
+        () => {
+          started = true;
+        },
+        { query: "Context" },
+      ),
+    ).rejects.toThrow("NOT_FOUND");
     expect(started).toBe(false);
     restricted.disconnect();
     harness.bind(sdk);

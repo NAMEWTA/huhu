@@ -213,9 +213,7 @@ export function ConnectionWorkspace({
   const inDrawer = narrow && !inline;
   const panelOpen = inline || (inDrawer && drawer);
   const terminalVisible = mode === "terminal" || mode === "split";
-  const running = connected
-    ? runningConnectionShells(shells.data ?? [], workspaceShells).filter(({ id }) => workspaceShells || order.includes(id))
-    : [];
+  const running = connected ? runningConnectionShells(shells.data ?? [], workspaceShells).filter(({ id }) => workspaceShells || order.includes(id)) : [];
   const panes = [...running].sort((a, b) => (order.indexOf(a.id) + 1 || Number.MAX_SAFE_INTEGER) - (order.indexOf(b.id) + 1 || Number.MAX_SAFE_INTEGER));
   const selected = panes.find(({ id }) => id === focused)?.id ?? panes.at(-1)?.id;
   const max = panes.some(({ id }) => id === maximized) ? maximized : undefined;
@@ -610,7 +608,9 @@ export function ConnectionWorkspace({
           ))}
         </div>
         <div className="ssh-panel-dock" ref={dock}>
-          <div className="ssh-panel-surface" ref={surface}>{panelContent}</div>
+          <div className="ssh-panel-surface" ref={surface}>
+            {panelContent}
+          </div>
         </div>
         {inDrawer && (
           <SlideDrawer open={active && drawer && mode === "terminal"} title="SSH 面板" side="right" variant="panel" panelWidth={preview ?? width} returnFocusRef={panelButton} onClose={() => showDrawer(false)} keepMounted>

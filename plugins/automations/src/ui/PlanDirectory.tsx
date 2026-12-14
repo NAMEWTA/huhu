@@ -48,11 +48,11 @@ export function sortPlanPage(rows: Row[], order: string) {
   const byTitle = (a: Row, b: Row) => a.title.localeCompare(b.title, "zh-CN", { numeric: true });
   return [...rows].sort((a, b) => {
     if (order === "next") {
-      const next = (row: Row) => row.nextAt ? Date.parse(row.nextAt) : Infinity;
+      const next = (row: Row) => (row.nextAt ? Date.parse(row.nextAt) : Infinity);
       return next(a) - next(b) || byTitle(a, b);
     }
     if (order === "recent") {
-      const last = (row: Row) => row.lastOccurrence ? Date.parse(row.lastOccurrence.at) : -Infinity;
+      const last = (row: Row) => (row.lastOccurrence ? Date.parse(row.lastOccurrence.at) : -Infinity);
       return last(b) - last(a) || byTitle(a, b);
     }
     return byTitle(a, b);
@@ -106,7 +106,7 @@ export function PlanDirectory({
   }
   const catalog = useCapability<{ actions: ActionDescriptor[] }>("automations.plans.actions", {}, { enabled: active });
   const list = useCapability<Page>("automations.plans.list", { limit: 20, ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)), ...(cursors.length > 0 && { cursor: cursors.at(-1) }) }, { enabled: active });
-  const rows = sortPlanPage(list.error ? [] : list.data?.plans ?? [], order);
+  const rows = sortPlanPage(list.error ? [] : (list.data?.plans ?? []), order);
   const detail = useCapability<AutomationPlanDetail | null>("automations.plans.read", { planId: id }, { enabled: active && !!id });
   const targetName = useAutomationPlanTargetName(active ? detail.data : null);
   const actions = catalog.data?.actions ?? [];
@@ -245,12 +245,13 @@ export function PlanDirectory({
               <DataTable
                 label="计划列表"
                 rows={rows}
-                {...(selecting && writable && {
-                  selection: {
-                    keys: new Set(selected.map((row) => row.planId)),
-                    onChange: (keys: ReadonlySet<string>) => setSelected(rows.filter((row) => keys.has(row.planId))),
-                  },
-                })}
+                {...(selecting &&
+                  writable && {
+                    selection: {
+                      keys: new Set(selected.map((row) => row.planId)),
+                      onChange: (keys: ReadonlySet<string>) => setSelected(rows.filter((row) => keys.has(row.planId))),
+                    },
+                  })}
                 rowKey={(p) => p.planId}
                 rowAttrs={(p) => ({ "data-plan-id": p.planId })}
                 selectedKey={id}
@@ -296,7 +297,12 @@ export function PlanDirectory({
                       return (
                         <div className="automations-directory-schedule">
                           <span>{once ? "一次性" : p.scheduleSummary}</span>
-                          {p.nextAt && <time dateTime={p.nextAt}>{paused ? "原排期 " : isConsolidation(p) ? "下次检查 " : ""}{next}</time>}
+                          {p.nextAt && (
+                            <time dateTime={p.nextAt}>
+                              {paused ? "原排期 " : isConsolidation(p) ? "下次检查 " : ""}
+                              {next}
+                            </time>
+                          )}
                         </div>
                       );
                     },
@@ -307,13 +313,21 @@ export function PlanDirectory({
                     cell: (p) => (
                       <>
                         <span className={controlMotion.fadeIn} key={p.state + String(paused)}>
-                          <Badge tone={p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"}>
-                            {paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}
-                          </Badge>
+                          <Badge tone={p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"}>{paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}</Badge>
                         </span>
-                        <span> · {p.lastOccurrence ? isConsolidation(p) && active
-                          ? <KnowledgeReceipt compact planId={p.planId} occurrenceId={p.lastOccurrence.occurrenceId} state={p.lastOccurrence.state} />
-                          : occurrenceStateLabel[p.lastOccurrence.state] : "尚未运行"}</span>
+                        <span>
+                          {" "}
+                          ·{" "}
+                          {p.lastOccurrence ? (
+                            isConsolidation(p) && active ? (
+                              <KnowledgeReceipt compact planId={p.planId} occurrenceId={p.lastOccurrence.occurrenceId} state={p.lastOccurrence.state} />
+                            ) : (
+                              occurrenceStateLabel[p.lastOccurrence.state]
+                            )
+                          ) : (
+                            "尚未运行"
+                          )}
+                        </span>
                       </>
                     ),
                   },
@@ -338,10 +352,24 @@ export function PlanDirectory({
                   <span role="status">
                     第 {cursors.length + 1} 页 · 显示 {list.data?.plans.length ?? 0} 条
                   </span>
-                  <Button disabled={!cursors.length} onClick={() => { setSelected([]); setCursors(cursors.slice(0, -1)); }}>
+                  <Button
+                    disabled={!cursors.length}
+                    onClick={() => {
+                      setSelected([]);
+                      setCursors(cursors.slice(0, -1));
+                    }}
+                  >
                     上一页
                   </Button>
-                  <Button disabled={!list.data?.nextCursor} onClick={() => { if (list.data?.nextCursor) { setSelected([]); setCursors([...cursors, list.data.nextCursor]); } }}>
+                  <Button
+                    disabled={!list.data?.nextCursor}
+                    onClick={() => {
+                      if (list.data?.nextCursor) {
+                        setSelected([]);
+                        setCursors([...cursors, list.data.nextCursor]);
+                      }
+                    }}
+                  >
                     下一页
                   </Button>
                 </nav>
@@ -372,11 +400,15 @@ export function PlanDirectory({
                                 plan={detail.data}
                                 active={active}
                                 paused={paused}
-                                close={paneLayout === "split" ? async () => {
-                                  if (beforeLeave && !(await beforeLeave())) return;
-                                  select(null);
-                                  fallback.current?.focus({ preventScroll: true });
-                                } : undefined}
+                                close={
+                                  paneLayout === "split"
+                                    ? async () => {
+                                        if (beforeLeave && !(await beforeLeave())) return;
+                                        select(null);
+                                        fallback.current?.focus({ preventScroll: true });
+                                      }
+                                    : undefined
+                                }
                                 sourceName={sourceTitle(detail.data.source.plugin)}
                                 targetName={targetName}
                                 writable={writable}
@@ -589,8 +621,7 @@ function Inspector({
       await reload();
       return;
     }
-    if (result.plan.planId !== input.id || input.operation === "runNow" ||
-      (input.operation === "pause" && result.plan.intent !== "paused") || (input.operation === "resume" && result.plan.intent !== "enabled")) {
+    if (result.plan.planId !== input.id || input.operation === "runNow" || (input.operation === "pause" && result.plan.intent !== "paused") || (input.operation === "resume" && result.plan.intent !== "enabled")) {
       feedback("回执与请求不符，请重新读取计划", "error");
       return;
     }
@@ -646,7 +677,11 @@ function Inspector({
           </h2>
           {targetName && targetName !== plan.title && <p> · {targetName}</p>}
         </hgroup>
-        {close && <Button variant="ghost" onClick={close}>关闭详情</Button>}
+        {close && (
+          <Button variant="ghost" onClick={close}>
+            关闭详情
+          </Button>
+        )}
         <Button variant="ghost" onClick={history}>
           查看触发记录
         </Button>
@@ -654,14 +689,16 @@ function Inspector({
       <p>
         {plan.managementKind === "builtin" ? "内置计划" : "用户计划"} · {plan.action.title} · {stateLabel[plan.state]}
       </p>
-      <p>{consolidation && "检查间隔 · "}{plan.scheduleSummary}</p>
+      <p>
+        {consolidation && "检查间隔 · "}
+        {plan.scheduleSummary}
+      </p>
       {paused && <p role="status">全局暂停中，单条计划的启用设置保留。</p>}
-      {consolidation && (
-        <p>{plan.state === "paused" && "整理计划已暂停。"}自动检查需同时满足 24 小时和 5 条独立会话。手动整理可跳过这两个门槛。</p>
-      )}
+      {consolidation && <p>{plan.state === "paused" && "整理计划已暂停。"}自动检查需同时满足 24 小时和 5 条独立会话。手动整理可跳过这两个门槛。</p>}
       {nextTime && !plan.scheduleSummary.includes(nextTime) && (
         <p>
-          {paused ? "原排期 " : consolidation ? "下次检查 " : "下次执行 "}<time dateTime={plan.nextAt!}>{nextTime}</time>
+          {paused ? "原排期 " : consolidation ? "下次检查 " : "下次执行 "}
+          <time dateTime={plan.nextAt!}>{nextTime}</time>
         </p>
       )}
       <p>
@@ -675,7 +712,10 @@ function Inspector({
       {admitted && <p role="status">已受理手动请求 · 发生 ID {admitted}</p>}
       {plan.lastOccurrence && (
         <div className="automations-latest">
-          <p>最近触发 · {!consolidation && occurrenceStateLabel[plan.lastOccurrence.state] + " · "}<time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, zone)}</time></p>
+          <p>
+            最近触发 · {!consolidation && occurrenceStateLabel[plan.lastOccurrence.state] + " · "}
+            <time dateTime={plan.lastOccurrence.at}>{formatMoment(plan.lastOccurrence.at, zone)}</time>
+          </p>
           <small>发生 ID {plan.lastOccurrence.occurrenceId}</small>
           {active && consolidation && <KnowledgeReceipt planId={plan.planId} occurrenceId={plan.lastOccurrence.occurrenceId} state={plan.lastOccurrence.state} />}
         </div>
@@ -739,7 +779,9 @@ function Inspector({
           <p>
             {operationLabel[operation]}「{plan.title}」 · {plan.action.title}
           </p>
-          <p>{plan.scheduleSummary} · {targetName}</p>
+          <p>
+            {plan.scheduleSummary} · {targetName}
+          </p>
           <p className="automations-plan-confirm">计划 ID {plan.planId}</p>
           {operation === "resume" && paused && <p>全局暂停仍生效。恢复全局自动运行后才会按排期触发。</p>}
           {operation === "runNow" && <p>立即运行将产生真实效果。{consolidation && "本次手动整理不改变启用设置或下次检查时间。"}</p>}

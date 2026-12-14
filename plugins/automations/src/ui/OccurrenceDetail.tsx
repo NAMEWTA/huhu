@@ -52,16 +52,30 @@ export function OccurrenceDetail({ id, expectedPlanId, onOpenPlan, onNavigate }:
   return (
     <section className="automations-occurrence" data-testid="occurrence-detail" data-occurrence-id={row.occurrenceId} data-plan-id={row.plan.planId} data-operation-ref={row.operationRef}>
       <h3>{currentPlan?.title ?? (plan.isPending ? "正在读取计划…" : "原计划不可访问")}</h3>
-      <p role="status">{row.timing.trigger === "manual" ? "手动触发 · 立即运行" : "按排期触发"} · {consolidation ? "整理检查" : occurrenceStateLabel[row.state]}</p>
+      <p role="status">
+        {row.timing.trigger === "manual" ? "手动触发 · 立即运行" : "按排期触发"} · {consolidation ? "整理检查" : occurrenceStateLabel[row.state]}
+      </p>
       {reason && <p>{reason}</p>}
       {!reason && row.state === "failed" && <p>运行失败，请核对本次操作回执后再处理。</p>}
       <dl className="automations-facts">
-        <dt>计划 ID</dt><dd>{row.plan.planId}</dd>
-        <dt>发生 ID</dt><dd>{row.occurrenceId}</dd>
-        <dt>计划修订</dt><dd>{row.plan.revision}</dd>
-        {row.timing.trigger === "scheduled" && <><dt>原定时间</dt><dd><time dateTime={row.timing.scheduledFor}>{formatMoment(row.timing.scheduledFor, zone)}</time></dd></>}
-        <dt>实际开始</dt><dd>{row.actualAt ? <time dateTime={row.actualAt}>{formatMoment(row.actualAt, zone)}</time> : "暂无开始记录"}</dd>
-        <dt>执行时区</dt><dd>{row.effectiveZone}</dd>
+        <dt>计划 ID</dt>
+        <dd>{row.plan.planId}</dd>
+        <dt>发生 ID</dt>
+        <dd>{row.occurrenceId}</dd>
+        <dt>计划修订</dt>
+        <dd>{row.plan.revision}</dd>
+        {row.timing.trigger === "scheduled" && (
+          <>
+            <dt>原定时间</dt>
+            <dd>
+              <time dateTime={row.timing.scheduledFor}>{formatMoment(row.timing.scheduledFor, zone)}</time>
+            </dd>
+          </>
+        )}
+        <dt>实际开始</dt>
+        <dd>{row.actualAt ? <time dateTime={row.actualAt}>{formatMoment(row.actualAt, zone)}</time> : "暂无开始记录"}</dd>
+        <dt>执行时区</dt>
+        <dd>{row.effectiveZone}</dd>
       </dl>
       <Button
         variant="ghost"
@@ -156,9 +170,8 @@ function EffectRecovery({ planId, effect, refresh }: { planId: string; effect: E
     try {
       const detail = await engine.call<z.infer<typeof OccurrenceDetailSchema>>("automations.plans.recoverEffect", { planId, occurrenceId: effect.occurrenceId, effectId: effect.effectId }, { write: true, idempotencyKey: key });
       pending.current = null;
-      const current = detail.occurrence.plan.planId === planId && detail.occurrence.occurrenceId === effect.occurrenceId
-        ? detail.effects.find((item) => item.occurrenceId === effect.occurrenceId && item.effectId === effect.effectId)
-        : undefined;
+      const current =
+        detail.occurrence.plan.planId === planId && detail.occurrence.occurrenceId === effect.occurrenceId ? detail.effects.find((item) => item.occurrenceId === effect.occurrenceId && item.effectId === effect.effectId) : undefined;
       setMessage(current ? "原效果：" + effects[current.state] : "未找到原效果。");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "暂时无法核实原效果。");

@@ -225,7 +225,9 @@ function SyncActions({
         {configured ? (
           <div className="hu-sync-target">
             {canConfigureAuth(remote) ? <GitAuthStatus remote={remote} /> : null}
-            <Button variant="ghost" controlSize="compact" onClick={onOpenSettings}>{t.sync.settings}</Button>
+            <Button variant="ghost" controlSize="compact" onClick={onOpenSettings}>
+              {t.sync.settings}
+            </Button>
             <small>预览会获取最新远端引用。打开图谱只查看本地已有记录。</small>
           </div>
         ) : null}

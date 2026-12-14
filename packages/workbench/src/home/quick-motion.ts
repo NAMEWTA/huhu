@@ -23,21 +23,27 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
     const end = { borderRadius: "999px", transform: "none", backgroundColor: "var(--drop-color)", opacity: 1 };
     const label = { transform: "none", opacity: 1 };
     return [
-      item.querySelector(".home-quick-shape")!.animate([
-        { ...start, offset: 0 },
-        { ...start, offset: offset(0) },
-        { ...drop, transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`, opacity: 1, offset: offset(0.18), easing: token("--ease-drop-rise") },
-        { ...drop, transform: `translate(${dx * 0.9}px,-3px) scale(${x * 1.28},${y * 1.12})`, offset: offset(0.48), easing: token("--ease-drop-expand") },
-        { ...end, transform: "translate(0,1px) scale(1.025,1)", offset: offset(0.84) },
-        { ...end, offset: offset(1) },
-        { ...end, offset: 1 },
-      ], duration),
-      item.querySelector(".home-quick-label")!.animate([
-        { opacity: 0, offset: 0 },
-        { transform: "translateY(3px)", opacity: 0, offset: offset(0.65), easing: token("--ease-out") },
-        { ...label, offset: offset(1) },
-        { ...label, offset: 1 },
-      ], duration),
+      item.querySelector(".home-quick-shape")!.animate(
+        [
+          { ...start, offset: 0 },
+          { ...start, offset: offset(0) },
+          { ...drop, transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`, opacity: 1, offset: offset(0.18), easing: token("--ease-drop-rise") },
+          { ...drop, transform: `translate(${dx * 0.9}px,-3px) scale(${x * 1.28},${y * 1.12})`, offset: offset(0.48), easing: token("--ease-drop-expand") },
+          { ...end, transform: "translate(0,1px) scale(1.025,1)", offset: offset(0.84) },
+          { ...end, offset: offset(1) },
+          { ...end, offset: 1 },
+        ],
+        duration,
+      ),
+      item.querySelector(".home-quick-label")!.animate(
+        [
+          { opacity: 0, offset: 0 },
+          { transform: "translateY(3px)", opacity: 0, offset: offset(0.65), easing: token("--ease-out") },
+          { ...label, offset: offset(1) },
+          { ...label, offset: 1 },
+        ],
+        duration,
+      ),
     ];
   });
 }
@@ -77,7 +83,7 @@ export function useQuickMotion(trigger: RefObject<HTMLButtonElement | null>, men
     }
     const effects = running.current;
     // play() at the destination would rewind to the opposite edge on a same-frame toggle.
-    if (effects.every((effect) => open ? Number(effect.currentTime) >= Number(effect.effect?.getComputedTiming().endTime) : !effect.currentTime)) {
+    if (effects.every((effect) => (open ? Number(effect.currentTime) >= Number(effect.effect?.getComputedTiming().endTime) : !effect.currentTime))) {
       for (const effect of effects) effect.cancel();
       running.current = [];
       panel.removeAttribute("data-returning");
@@ -94,6 +100,8 @@ export function useQuickMotion(trigger: RefObject<HTMLButtonElement | null>, men
       running.current = [];
       panel.removeAttribute("data-returning");
     });
-    return () => { current = false; };
+    return () => {
+      current = false;
+    };
   }, [open, reduced, trigger, menu]);
 }

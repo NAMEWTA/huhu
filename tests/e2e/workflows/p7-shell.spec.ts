@@ -26,8 +26,12 @@ async function nativeWindow(app: ElectronApplication) {
   return app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0]!;
     return {
-      bounds: win.getBounds(), content: win.getContentBounds(), minimum: win.getMinimumSize(),
-      zoom: win.webContents.getZoomFactor(), platform: process.platform, versions: process.versions,
+      bounds: win.getBounds(),
+      content: win.getContentBounds(),
+      minimum: win.getMinimumSize(),
+      zoom: win.webContents.getZoomFactor(),
+      platform: process.platform,
+      versions: process.versions,
     };
   });
 }
@@ -52,27 +56,45 @@ async function scene({ app, page }: Desktop, key: string, anchor: Locator, viewp
       const controls = Array.from(document.querySelectorAll<HTMLElement>('button, input, select, textarea, [role="tab"], [role="menuitem"], [role="switch"], [role="dialog"]'))
         .filter((node) => {
           const r = node.getBoundingClientRect();
-          return r.width && r.height && r.right > 0 && r.bottom > 0 && r.x < innerWidth && r.y < innerHeight &&
-            !node.closest('[hidden], [aria-hidden="true"]') && getComputedStyle(node).visibility === "visible";
+          return r.width && r.height && r.right > 0 && r.bottom > 0 && r.x < innerWidth && r.y < innerHeight && !node.closest('[hidden], [aria-hidden="true"]') && getComputedStyle(node).visibility === "visible";
         })
         .map((node) => {
           const r = node.getBoundingClientRect();
           return {
-            id: node.dataset.testid, role: node.getAttribute("role") ?? node.localName,
+            id: node.dataset.testid,
+            role: node.getAttribute("role") ?? node.localName,
             label: node.getAttribute("aria-label") ?? node.innerText?.trim().slice(0, 80),
-            x: r.x, y: r.y, w: r.width, h: r.height, focus: document.activeElement === node,
-            selected: node.getAttribute("aria-selected"), font: getComputedStyle(node).fontSize,
+            x: r.x,
+            y: r.y,
+            w: r.width,
+            h: r.height,
+            focus: document.activeElement === node,
+            selected: node.getAttribute("aria-selected"),
+            font: getComputedStyle(node).fontSize,
           };
         });
       return {
-        w: innerWidth, h: innerHeight, dpr: devicePixelRatio, theme: html.dataset.theme, mode: html.dataset.mode,
-        density: html.dataset.density, motion: html.dataset.motion, motionPreference: html.dataset.motionPreference,
-        font: style.getPropertyValue("--font-size").trim(), rootFont: style.fontSize, controls,
+        w: innerWidth,
+        h: innerHeight,
+        dpr: devicePixelRatio,
+        theme: html.dataset.theme,
+        mode: html.dataset.mode,
+        density: html.dataset.density,
+        motion: html.dataset.motion,
+        motionPreference: html.dataset.motionPreference,
+        font: style.getPropertyValue("--font-size").trim(),
+        rootFont: style.fontSize,
+        controls,
       };
     });
     const evidence = {
-      key, ...measurements, requested: viewport, native: await nativeWindow(app), anchor: await anchor.boundingBox(),
-      sha256: createHash("sha256").update(png).digest("hex"), capturedAt: new Date().toISOString(),
+      key,
+      ...measurements,
+      requested: viewport,
+      native: await nativeWindow(app),
+      anchor: await anchor.boundingBox(),
+      sha256: createHash("sha256").update(png).digest("hex"),
+      capturedAt: new Date().toISOString(),
     };
     await mkdir(output, { recursive: true });
     await writeFile(path.join(output, key + ".png"), png, { flag: "wx" });
@@ -139,37 +161,51 @@ test("P7 U02 新用户启动和三页导览，完成与跳过后归焦", async (
 });
 
 test("P7 U02 桌面窗口下限、六档内容视口与宽窄导航恢复", async () => {
-  await workbench(async (desktop) => {
-    const { app, page } = desktop;
-    expect((await nativeWindow(app)).minimum[0]).toBe(820);
-    const nav = page.getByTestId("workbench-nav-button");
-    const drawer = page.getByTestId("workbench-drawer");
-    for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768], [820, 680], [819, 680], [800, 680]] as const) {
-      await app.evaluate(({ BrowserWindow }, size) => {
-        const win = BrowserWindow.getAllWindows()[0]!;
-        if (win.isMaximized()) win.unmaximize();
-        win.setContentSize(size.width, size.height);
-      }, { width, height });
-      // A native window cannot shrink below 820. Measure that clamp separately from the renderer.
-      await expect.poll(async () => (await nativeWindow(app)).content.width).toBe(Math.max(width, 820));
-      if (width < 820) await page.setViewportSize({ width, height });
-      if (width <= 820) {
-        await expect(rail(page)).toHaveCount(0);
-        await nav.click();
-        await expect(drawer).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(drawer).toBeHidden();
-        await expect(nav).toBeFocused();
-      } else {
-        await expect(home(page)).toHaveAttribute("aria-current", "page");
+  await workbench(
+    async (desktop) => {
+      const { app, page } = desktop;
+      expect((await nativeWindow(app)).minimum[0]).toBe(820);
+      const nav = page.getByTestId("workbench-nav-button");
+      const drawer = page.getByTestId("workbench-drawer");
+      for (const [width, height] of [
+        [1440, 900],
+        [1280, 800],
+        [1024, 768],
+        [820, 680],
+        [819, 680],
+        [800, 680],
+      ] as const) {
+        await app.evaluate(
+          ({ BrowserWindow }, size) => {
+            const win = BrowserWindow.getAllWindows()[0]!;
+            if (win.isMaximized()) win.unmaximize();
+            win.setContentSize(size.width, size.height);
+          },
+          { width, height },
+        );
+        // A native window cannot shrink below 820. Measure that clamp separately from the renderer.
+        await expect.poll(async () => (await nativeWindow(app)).content.width).toBe(Math.max(width, 820));
+        if (width < 820) await page.setViewportSize({ width, height });
+        if (width <= 820) {
+          await expect(rail(page)).toHaveCount(0);
+          await nav.click();
+          await expect(drawer).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(drawer).toBeHidden();
+          await expect(nav).toBeFocused();
+        } else {
+          await expect(home(page)).toHaveAttribute("aria-current", "page");
+        }
+        await scene(desktop, "window-" + width, customize(page), { width, height });
       }
-      await scene(desktop, "window-" + width, customize(page), { width, height });
-    }
-    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), wide);
-    await page.setViewportSize(wide);
-    await expect(home(page)).toHaveAttribute("aria-current", "page");
-    await expect(drawer).toBeHidden();
-  }, {}, true);
+      await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height), wide);
+      await page.setViewportSize(wide);
+      await expect(home(page)).toHaveAttribute("aria-current", "page");
+      await expect(drawer).toBeHidden();
+    },
+    {},
+    true,
+  );
 });
 
 async function cancelEdit(page: Page) {
@@ -201,18 +237,21 @@ test("P7 U03 空资料库保留默认卡片，取消自定义不写布局", asyn
 });
 
 async function studio(run: (desktop: Desktop) => Promise<void>) {
-  await workbench(async (desktop) => {
-    const { page } = desktop;
-    const due = new Intl.DateTimeFormat("sv-SE", { timeZone: (await settings(page)).dateTime.zone }).format(new Date());
-    await call(page, "vault.update", { name: "山海工作室" });
-    await call(page, "tasks.create", { title: "核对旅行书单", due });
-    await call(page, "tasks.create", { title: "下月归档", due: "2099-12-31" });
-    await page.reload();
-    await engineReady(page);
-    await expect(page.getByTestId("vault-name")).toContainText("山海工作室");
-    await expect(page.getByTestId("card-tasks")).toContainText("核对旅行书单");
-    await run(desktop);
-  }, { inbox: true, tasks: true, notes: true });
+  await workbench(
+    async (desktop) => {
+      const { page } = desktop;
+      const due = new Intl.DateTimeFormat("sv-SE", { timeZone: (await settings(page)).dateTime.zone }).format(new Date());
+      await call(page, "vault.update", { name: "山海工作室" });
+      await call(page, "tasks.create", { title: "核对旅行书单", due });
+      await call(page, "tasks.create", { title: "下月归档", due: "2099-12-31" });
+      await page.reload();
+      await engineReady(page);
+      await expect(page.getByTestId("vault-name")).toContainText("山海工作室");
+      await expect(page.getByTestId("card-tasks")).toContainText("核对旅行书单");
+      await run(desktop);
+    },
+    { inbox: true, tasks: true, notes: true },
+  );
 }
 
 test("P7 U03 工作台菜单、捕获草稿、键盘与专注模式可返回", async () => {
@@ -292,7 +331,9 @@ test("P7 U03 布局备份、目录筛选、草稿离开与隐藏恢复不改原�
     const backup = dialog(page, "选择布局备份");
     await scene(desktop, "home-backup", backup);
     await backup.getByLabel("布局备份文件（JSON）").setInputFiles({
-      name: "损坏布局.json", mimeType: "application/json", buffer: Buffer.from("{broken"),
+      name: "损坏布局.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("{broken"),
     });
     const failure = page.getByText("所选文件不是可读取的当前格式布局备份。", { exact: true });
     await failure.scrollIntoViewIfNeeded();
@@ -449,7 +490,10 @@ test("P7 U15 四种主题各切换明暗，返回工作台读回并恢复默认�
     const { page } = desktop;
     const original = (await settings(page)).appearance;
     for (const theme of ["claude", "apple", "notion", "vercel"] as const) {
-      for (const [mode, label] of [["light", "浅色"], ["dark", "深色"]] as const) {
+      for (const [mode, label] of [
+        ["light", "浅色"],
+        ["dark", "深色"],
+      ] as const) {
         const panel = await appearance(page);
         await panel.getByTestId("theme-" + theme).click();
         await applied(page, { theme });
@@ -468,7 +512,10 @@ test("P7 U15 减少动效下的紧凑与触摸密度、字号两端及大字号�
   await workbench(async (desktop) => {
     const { page } = desktop;
     const original = (await settings(page)).appearance;
-    for (const [density, label] of [["compact", "紧凑"], ["touch", "触摸"]] as const) {
+    for (const [density, label] of [
+      ["compact", "紧凑"],
+      ["touch", "触摸"],
+    ] as const) {
       const panel = await appearance(page);
       await panel.getByRole("tab", { name: "减少", exact: true }).click();
       await applied(page, { motion: "reduced" });
@@ -477,7 +524,10 @@ test("P7 U15 减少动效下的紧凑与触摸密度、字号两端及大字号�
     }
     await resetAppearance(page, original);
     await home(page).click();
-    for (const [fontSize, key] of [[12, "Home"], [18, "End"]] as const) {
+    for (const [fontSize, key] of [
+      [12, "Home"],
+      [18, "End"],
+    ] as const) {
       const panel = await appearance(page);
       await panel.getByRole("slider", { name: "界面字号" }).press(key);
       await homeScene(desktop, "font-" + fontSize, { ...original, fontSize });
@@ -570,95 +620,104 @@ test("P7 U15 系统设置逐页操作、撤回编辑和引擎读回", async () =
 });
 
 test("P7 U15 五个插件设置入口，返回、筛选、展开和取消", async () => {
-  await workbench(async (desktop) => {
-    const { page } = desktop;
-    const module = await openSection(page, "safe");
-    const setup = button(module, "前往设置主密码");
-    await scene(desktop, "settings-safe", setup);
-    await setup.click();
-    await expect(page.getByTestId("safe-setup")).toBeVisible();
-    await openSection(page, "safe");
-    await expect(setup).toBeVisible();
+  await workbench(
+    async (desktop) => {
+      const { page } = desktop;
+      const module = await openSection(page, "safe");
+      const setup = button(module, "前往设置主密码");
+      await scene(desktop, "settings-safe", setup);
+      await setup.click();
+      await expect(page.getByTestId("safe-setup")).toBeVisible();
+      await openSection(page, "safe");
+      await expect(setup).toBeVisible();
 
-    await openSection(page, "versioning");
-    const remote = module.getByTestId("sync-remote");
-    await scene(desktop, "settings-versioning", remote);
-    const current = await remote.inputValue();
-    await remote.fill("https://example.invalid/studio.git");
-    await remote.fill(current);
-    await expect(remote).toHaveValue(current);
+      await openSection(page, "versioning");
+      const remote = module.getByTestId("sync-remote");
+      await scene(desktop, "settings-versioning", remote);
+      const current = await remote.inputValue();
+      await remote.fill("https://example.invalid/studio.git");
+      await remote.fill(current);
+      await expect(remote).toHaveValue(current);
 
-    await openSection(page, "ssh");
-    const ssh = module.getByTestId("ssh-settings");
-    const find = ssh.getByRole("textbox", { name: "搜索 SSH 设置" });
-    await scene(desktop, "settings-ssh", find);
-    await find.fill("P7-无此设置");
-    await expect(ssh).toContainText("没有匹配的 SSH 设置");
-    await find.fill("");
-    await expect(ssh).not.toContainText("没有匹配的 SSH 设置");
+      await openSection(page, "ssh");
+      const ssh = module.getByTestId("ssh-settings");
+      const find = ssh.getByRole("textbox", { name: "搜索 SSH 设置" });
+      await scene(desktop, "settings-ssh", find);
+      await find.fill("P7-无此设置");
+      await expect(ssh).toContainText("没有匹配的 SSH 设置");
+      await find.fill("");
+      await expect(ssh).not.toContainText("没有匹配的 SSH 设置");
 
-    await openSection(page, "homecli");
-    const row = module.getByTestId("homecli-provider-row").first();
-    await scene(desktop, "settings-homecli", module.getByTestId("homecli-default"));
-    const expand = row.locator("button[aria-expanded]").first();
-    const initial = await expand.getAttribute("aria-expanded");
-    await expand.click();
-    await expect(expand).toHaveAttribute("aria-expanded", initial === "true" ? "false" : "true");
-    await expand.click();
-    await expect(expand).toHaveAttribute("aria-expanded", initial!);
+      await openSection(page, "homecli");
+      const row = module.getByTestId("homecli-provider-row").first();
+      await scene(desktop, "settings-homecli", module.getByTestId("homecli-default"));
+      const expand = row.locator("button[aria-expanded]").first();
+      const initial = await expand.getAttribute("aria-expanded");
+      await expand.click();
+      await expect(expand).toHaveAttribute("aria-expanded", initial === "true" ? "false" : "true");
+      await expand.click();
+      await expect(expand).toHaveAttribute("aria-expanded", initial!);
 
-    await openSection(page, "automations");
-    const control = module.getByTestId("automatic-run-control");
-    const pause = button(control, "暂停自动运行");
-    await scene(desktop, "settings-automations", pause);
-    await pause.click();
-    const confirm = dialog(page, "暂停自动运行");
-    await button(confirm, "取消").click();
-    await expect(confirm).toBeHidden();
-    await expect(control.getByRole("status")).toHaveText("自动运行已开启");
-    await home(page).click();
-    await expect(customize(page)).toBeEnabled();
-  }, { safe: true, versioning: true, ssh: true, homecli: true, automations: true });
+      await openSection(page, "automations");
+      const control = module.getByTestId("automatic-run-control");
+      const pause = button(control, "暂停自动运行");
+      await scene(desktop, "settings-automations", pause);
+      await pause.click();
+      const confirm = dialog(page, "暂停自动运行");
+      await button(confirm, "取消").click();
+      await expect(confirm).toBeHidden();
+      await expect(control.getByRole("status")).toHaveText("自动运行已开启");
+      await home(page).click();
+      await expect(customize(page)).toBeEnabled();
+    },
+    { safe: true, versioning: true, ssh: true, homecli: true, automations: true },
+  );
 });
 
 test("P7 U15 健康中心真实诊断、事件与通知筛选恢复并定位存储", async () => {
-  await workbench(async (desktop) => {
-    const { page } = desktop;
-    await call(page, "inbox.capture", { title: "核实沿海步道", body: "询问南入口开放时间。", source: "quick" });
-    await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("收件箱");
-    await button(rail(page), "健康中心").click();
-    const run = page.getByTestId("health-run");
-    const save = page.getByTestId("health-export");
-    const overall = page.getByTestId("health-overall");
-    await expect(overall).toHaveText("尚未检查");
-    await expect(save).toBeDisabled();
-    await scene(desktop, "health", run);
-    await run.press("Enter");
-    await expect(save).toBeEnabled({ timeout: 30_000 });
-    await expect(page.getByTestId("health-check")).toHaveCount(6);
-    await expect(page.locator('[data-check="safe"]')).toHaveAttribute("data-result", "info");
-    await scene(desktop, "health-report", overall);
+  await workbench(
+    async (desktop) => {
+      const { page } = desktop;
+      await call(page, "inbox.capture", { title: "核实沿海步道", body: "询问南入口开放时间。", source: "quick" });
+      await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("收件箱");
+      await button(rail(page), "健康中心").click();
+      const run = page.getByTestId("health-run");
+      const save = page.getByTestId("health-export");
+      const overall = page.getByTestId("health-overall");
+      await expect(overall).toHaveText("尚未检查");
+      await expect(save).toBeDisabled();
+      await scene(desktop, "health", run);
+      await run.press("Enter");
+      await expect(save).toBeEnabled({ timeout: 30_000 });
+      await expect(page.getByTestId("health-check")).toHaveCount(6);
+      await expect(page.locator('[data-check="safe"]')).toHaveAttribute("data-result", "info");
+      await scene(desktop, "health-report", overall);
 
-    for (const [section, kind, filter] of [["logs", "事件", "事件来源"], ["notifications", "通知", "通知状态"]] as const) {
-      await page.getByTestId("health-nav-" + section).click();
-      const search = page.getByRole("textbox", { name: "搜索" + kind + "内容或来源…" });
-      const select = page.getByRole("combobox", { name: filter });
-      await expect(select.locator("option").nth(1)).toBeAttached();
-      if (section === "notifications") await expect(button(page, "全部标为已读")).toBeVisible();
-      await scene(desktop, "health-" + section, search);
-      await select.selectOption({ index: 1 });
-      await search.fill("P7-不存在的" + kind);
-      await expect(page.getByText("没有匹配的" + kind, { exact: true })).toBeVisible();
-      await button(page, "清除筛选").click();
-      await expect(search).toBeFocused();
-      await expect(search).toHaveValue("");
-      await expect(select).toHaveValue("");
-    }
-    await page.getByTestId("health-nav-all").click();
-    await expect(save).toBeEnabled();
-    await button(page, "索引 · 前往数据与存储").click();
-    await expect(page.getByTestId("settings-storage")).toBeVisible();
-    await home(page).click();
-    await expect(customize(page)).toBeEnabled();
-  }, { safe: true, homecli: true, inbox: true });
+      for (const [section, kind, filter] of [
+        ["logs", "事件", "事件来源"],
+        ["notifications", "通知", "通知状态"],
+      ] as const) {
+        await page.getByTestId("health-nav-" + section).click();
+        const search = page.getByRole("textbox", { name: "搜索" + kind + "内容或来源…" });
+        const select = page.getByRole("combobox", { name: filter });
+        await expect(select.locator("option").nth(1)).toBeAttached();
+        if (section === "notifications") await expect(button(page, "全部标为已读")).toBeVisible();
+        await scene(desktop, "health-" + section, search);
+        await select.selectOption({ index: 1 });
+        await search.fill("P7-不存在的" + kind);
+        await expect(page.getByText("没有匹配的" + kind, { exact: true })).toBeVisible();
+        await button(page, "清除筛选").click();
+        await expect(search).toBeFocused();
+        await expect(search).toHaveValue("");
+        await expect(select).toHaveValue("");
+      }
+      await page.getByTestId("health-nav-all").click();
+      await expect(save).toBeEnabled();
+      await button(page, "索引 · 前往数据与存储").click();
+      await expect(page.getByTestId("settings-storage")).toBeVisible();
+      await home(page).click();
+      await expect(customize(page)).toBeEnabled();
+    },
+    { safe: true, homecli: true, inbox: true },
+  );
 });

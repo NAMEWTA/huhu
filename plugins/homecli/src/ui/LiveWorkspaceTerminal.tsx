@@ -25,20 +25,19 @@ export type LiveTerminalSelection = {
 };
 
 /** Only the desktop may resolve an external process. The preview never selects a Space or edits its layout. */
-export function AgentPreviewTerminal({ agent, coreId, acknowledge, onClose }: {
-  agent: WorkbenchAgent;
-  coreId: string;
-  acknowledge(id: string, completedAt: number): void;
-  onClose(): void;
-}) {
+export function AgentPreviewTerminal({ agent, coreId, acknowledge, onClose }: { agent: WorkbenchAgent; coreId: string; acknowledge(id: string, completedAt: number): void; onClose(): void }) {
   const engine = useEngine();
   const [request, retry] = useState(() => createRequestId());
   const [result, setResult] = useState<{ sessionId?: string; error?: string }>({});
   useEffect(() => {
     const controller = new AbortController();
     void engine.call<{ sessionId: string }>("homecli.sessions.attach", { agentId: agent.id }, { signal: controller.signal }).then(
-      (value) => { if (!controller.signal.aborted) setResult(value); },
-      (error: unknown) => { if (!controller.signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) }); },
+      (value) => {
+        if (!controller.signal.aborted) setResult(value);
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setResult({ error: error instanceof Error ? error.message : String(error) });
+      },
     );
     return () => controller.abort();
   }, [engine, agent.id, request]);
@@ -53,7 +52,10 @@ export function AgentPreviewTerminal({ agent, coreId, acknowledge, onClose }: {
           ended={false}
           showSpaceHeading={false}
           onClose={onClose}
-          onReconnect={() => { setResult({}); retry(createRequestId()); }}
+          onReconnect={() => {
+            setResult({});
+            retry(createRequestId());
+          }}
         />
       </div>
     </ActiveResult.Provider>

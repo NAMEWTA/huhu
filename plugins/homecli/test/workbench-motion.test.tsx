@@ -75,7 +75,7 @@ beforeEach(() => {
   fake.data.clear();
   fake.fetching.clear();
   fake.call.mockReset();
-  fake.call.mockImplementation(async (name) => name === "homecli.history.local.list" ? fake.data.get(name) : name === "homecli.history.local.read" ? { messages: [], truncated: false } : {});
+  fake.call.mockImplementation(async (name) => (name === "homecli.history.local.list" ? fake.data.get(name) : name === "homecli.history.local.read" ? { messages: [], truncated: false } : {}));
   fake.terminalView.mockClear();
   fake.qc.getQueryData.mockReset();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -231,7 +231,8 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
       const { request, checkoutRoot } = value as { request: { kind: string; id?: string }; checkoutRoot?: string };
       if (checkoutRoot !== review) return {};
       if (request.kind === "history") return { kind: "history", head: head.id, branch: "refs/heads/review", commits: [head, parent], refs: [], more: false };
-      if (request.kind === "commit") return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "src/source.md", oldPath: null, status: "A", additions: 1, deletions: 0 }], restricted: false, truncated: false };
+      if (request.kind === "commit")
+        return { kind: "commit", commit: request.id === parent.id ? parent : head, changes: [{ path: "src/source.md", oldPath: null, status: "A", additions: 1, deletions: 0 }], restricted: false, truncated: false };
       return { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "图谱中的版本" } };
     }
     if (name === "homecli.workspaces.review.diff") {
@@ -637,7 +638,7 @@ test("子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原�
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "map", sessionId: "guide" } }] } });
   fake.data.set("homecli.sessions.list", [{ id: "guide", spaceId: space.id, name: "导览", cwd: space.root, provider: "codex", terminalId: "t1", state: "running" }]);
-  fake.call.mockImplementation(async (name) => name === "homecli.sessions.attach" ? { sessionId: "attached" } : {});
+  fake.call.mockImplementation(async (name) => (name === "homecli.sessions.attach" ? { sessionId: "attached" } : {}));
   const render = (completedAt: number) => {
     fake.data.set("homecli.sessions.live", { coreId: "fixture", spaces: [], agents: [parent, { ...child, completedAt }] });
     return mount(<HomecliModule section="" onSection={() => {}} />);
@@ -1083,9 +1084,19 @@ test.each(["placed", "parked", "replaced"])("从历史定位原进程，已移�
   const tabs = [{ id: "one", pane: first }];
   if (state !== "parked") tabs.push({ id: "two", pane: original });
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 1, layout: { tabs } });
-  fake.data.set("homecli.sessions.list", [first, original].map(({ sessionId }) => ({
-    id: sessionId, spaceId: space.id, cwd: space.root, name: sessionId, provider: "claude", state: "running", generation: "g1", terminalId: sessionId === "source" ? "t2" : "t1",
-  })));
+  fake.data.set(
+    "homecli.sessions.list",
+    [first, original].map(({ sessionId }) => ({
+      id: sessionId,
+      spaceId: space.id,
+      cwd: space.root,
+      name: sessionId,
+      provider: "claude",
+      state: "running",
+      generation: "g1",
+      terminalId: sessionId === "source" ? "t2" : "t1",
+    })),
+  );
   const entry = { historyId: "record", revision: "r1", title: "原会话", provider: "claude", nativeSessionId: "native", cwd: space.root, updatedAt: "2026-12-01", active: true };
   const location = { spaceId: space.id, sessionId: "source", terminalId: "t2", generation: state === "replaced" ? "g2" : "g1", tab: state === "parked" ? null : "two", leaf: state === "parked" ? null : original.id };
   fake.call.mockImplementation(async (name) => {
@@ -1536,7 +1547,9 @@ test.each(["homecli.machines.options", "homecli.machines.open"])("机器管理�
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, version: 0, layout: { tabs: [] }, writable: true });
   let release!: (value: unknown) => void;
-  const delayed = new Promise((resolve) => { release = resolve; });
+  const delayed = new Promise((resolve) => {
+    release = resolve;
+  });
   fake.call.mockImplementation(async (name) => {
     if (name === slow && capability(slow).length === 1) return delayed;
     if (name === "homecli.machines.options") return { aliases: [], sshAvailable: true, platform: "win32" };
@@ -1564,7 +1577,9 @@ test.each(["homecli.machines.options", "homecli.machines.open"])("机器管理�
 
 test("机器管理写入期间仍阻止 Escape 关闭", async () => {
   let finish!: () => void;
-  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
   fake.call.mockImplementation(async (name) => {
     if (name === "homecli.machines.add") {
       await pending;
@@ -1913,7 +1928,13 @@ test("从另一个项目直接选中工作树，定位目标项目的活动分�
   const second = { kind: "leaf", id: "right", sessionId: "review" };
   const pane = { kind: "split", id: "split", axis: "columns", ratio: 0.5, first, second };
   const sessions = [main, review].map(({ branch, root }) => ({
-    id: branch, spaceId: other.id, name: branch, cwd: root + "/src", provider: "shell", terminalId: "t-" + branch, state: "running",
+    id: branch,
+    spaceId: other.id,
+    name: branch,
+    cwd: root + "/src",
+    provider: "shell",
+    terminalId: "t-" + branch,
+    state: "running",
   }));
   fake.desktop = true;
   fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
@@ -1926,9 +1947,21 @@ test("从另一个项目直接选中工作树，定位目标项目的活动分�
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   fake.data.set("homecli.layout.local.get:other", { spaceId: other.id, writable: true, version: 1, layout: { tabs: [{ id: "tab", pane }] } });
   fake.data.set("homecli.sessions.list", sessions);
-  fake.data.set("homecli.sessions.live", { coreId: "fixture-core", spaces: [], agents: sessions.map(({ id, spaceId, cwd, provider, terminalId }) => ({
-    id: "agent-" + id, sessionId: id, spaceId, cwd, provider, title: id, address: terminalId, parentId: null, activity: "running",
-  })) });
+  fake.data.set("homecli.sessions.live", {
+    coreId: "fixture-core",
+    spaces: [],
+    agents: sessions.map(({ id, spaceId, cwd, provider, terminalId }) => ({
+      id: "agent-" + id,
+      sessionId: id,
+      spaceId,
+      cwd,
+      provider,
+      title: id,
+      address: terminalId,
+      parentId: null,
+      activity: "running",
+    })),
+  });
   fake.call.mockResolvedValue({ spaceId: other.id, spaceRevision: other.revision, worktree: review });
   rememberSpaceSelection("fixture", space.id);
   await mount(<HomecliModule section="" onSection={() => {}} />);
@@ -2022,7 +2055,11 @@ test("本机历史的固定按钮与查看按钮独立，固定保留预览且�
   await click(view);
   await click(pin);
   expect(capability("homecli.history.local.pin")).toEqual([
-    ["homecli.history.local.pin", { spaceId: space.id, checkoutRoot: undefined, provider: "claude", nativeSessionId: "native", historyId: "item", historyRevision: "r1", allSpaces: false, pinned: true }, { write: true, signal: expect.any(AbortSignal) }],
+    [
+      "homecli.history.local.pin",
+      { spaceId: space.id, checkoutRoot: undefined, provider: "claude", nativeSessionId: "native", historyId: "item", historyRevision: "r1", allSpaces: false, pinned: true },
+      { write: true, signal: expect.any(AbortSignal) },
+    ],
   ]);
   expect(view.getAttribute("aria-expanded")).toBe("true");
   expect(outer.querySelector('[data-testid="history-transcript"]')).not.toBeNull();
@@ -2034,7 +2071,14 @@ test("目录历史重新授权后恢复第二批详情和返回位置，修订�
   const memory = new Map<string, HistoryMemory>();
   const other = { ...space, id: "other", root: "/other" };
   const rows = Array.from({ length: 24 }, (_, n) => ({
-    title: "会话" + n, historyId: "id-" + n, nativeSessionId: "native-" + n, revision: "r1", provider: "pi", cwd: space.root, updatedAt: "2026-01-01", pinned: false,
+    title: "会话" + n,
+    historyId: "id-" + n,
+    nativeSessionId: "native-" + n,
+    revision: "r1",
+    provider: "pi",
+    cwd: space.root,
+    updatedAt: "2026-01-01",
+    pinned: false,
   }));
   const show = async (owner: typeof space, entries = rows) => {
     fake.data.set("homecli.history.local.list", { entries, nextOffset: null, skipped: 0, limitedProviders: [] });
@@ -2059,7 +2103,10 @@ test("目录历史重新授权后恢复第二批详情和返回位置，修订�
   expect(outer.querySelectorAll('[data-testid="history-item"]')).toHaveLength(24);
   await click(button("查看记录 会话17"));
   await show(other, []);
-  await show(space, rows.map((row) => ({ ...row, revision: "r2" })));
+  await show(
+    space,
+    rows.map((row) => ({ ...row, revision: "r2" })),
+  );
   expect(detail()).toBeNull();
   expect(capability("homecli.history.local.read")).toHaveLength(reads + 2);
   await click(button("查看记录 会话17"));

@@ -75,7 +75,9 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const liveBook = useRef<string | null | undefined>(selectedBookId);
   useLayoutEffect(() => {
     liveBook.current = selectedBookId;
-    return () => { liveBook.current = undefined; };
+    return () => {
+      liveBook.current = undefined;
+    };
   }, [selectedBookId]);
   const extraEntry = !!section && section !== "overview" && section !== "records";
   const entryView = useCapability<AccountsView>("ledger.accounts.list", { bookId: selectedBookId }, { enabled: extraEntry && !!selectedBookId });
@@ -148,12 +150,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       });
     },
     entry: extraEntry && current && (
-      <Button
-        icon={Plus}
-        variant="primary"
-        disabled={locked || current.status !== "active" || !entryView.data?.accounts.some(({ status }) => status === "active")}
-        onClick={() => setEntryBook(entryView.data?.book)}
-      >
+      <Button icon={Plus} variant="primary" disabled={locked || current.status !== "active" || !entryView.data?.accounts.some(({ status }) => status === "active")} onClick={() => setEntryBook(entryView.data?.book)}>
         记一笔
       </Button>
     ),
@@ -391,12 +388,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
         </LedgerNavigationContext.Provider>
       </LedgerHeader.Provider>
       {entryBook && entryBook.id === current?.id && entryView.data?.book.id === entryBook.id && (
-        <RecordEditor
-          book={entryBook}
-          view={entryView.data}
-          onClose={() => setEntryBook(undefined)}
-          onSaved={(id, date) => navigation.saved(id, date, false)}
-        />
+        <RecordEditor book={entryBook} view={entryView.data} onClose={() => setEntryBook(undefined)} onSaved={(id, date) => navigation.saved(id, date, false)} />
       )}
       <DialogPresence>
         {(presentation) =>

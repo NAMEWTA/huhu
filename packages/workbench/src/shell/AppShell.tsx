@@ -203,9 +203,8 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       });
     };
   }, []);
-  const captureButton = capture && engineState === "ready" ? (
-    <IconButton ref={restoreCaptureFocus} icon={SquarePen} label="快速捕获" aria-haspopup="dialog" data-testid="capture-trigger" onClick={(event) => capture.open(event.currentTarget)} />
-  ) : null;
+  const captureButton =
+    capture && engineState === "ready" ? <IconButton ref={restoreCaptureFocus} icon={SquarePen} label="快速捕获" aria-haspopup="dialog" data-testid="capture-trigger" onClick={(event) => capture.open(event.currentTarget)} /> : null;
   const [nav, setNav] = useState<ShellNavigation | null>(null);
   const navOpen = nav?.kind === "workbench" && nav.narrow === narrow && nav.open;
   const closeNavigation = () => setNav((current) => (current?.open ? { ...current, open: false } : current));
@@ -534,7 +533,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         closeNavigation();
                       }}
                     >
-                      <span className="shell-nav-icon" aria-hidden><Keyboard /></span>
+                      <span className="shell-nav-icon" aria-hidden>
+                        <Keyboard />
+                      </span>
                       <span className="shell-nav-label">快捷键</span>
                     </ContentButton>
                   )}
@@ -635,14 +636,10 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                         }}
                       />
                     )}
-                    <span className="hu-breadcrumb" title={active?.title}>{active?.title ?? "没有打开的功能"}</span>
-                    <ContentButton
-                      data-phone-tabs=""
-                      aria-expanded={tabsExpanded}
-                      aria-label={tabsExpanded ? "收起功能标签" : "展开功能标签"}
-                      aria-description={active?.title}
-                      onClick={() => setTabsExpanded(!tabsExpanded)}
-                    >
+                    <span className="hu-breadcrumb" title={active?.title}>
+                      {active?.title ?? "没有打开的功能"}
+                    </span>
+                    <ContentButton data-phone-tabs="" aria-expanded={tabsExpanded} aria-label={tabsExpanded ? "收起功能标签" : "展开功能标签"} aria-description={active?.title} onClick={() => setTabsExpanded(!tabsExpanded)}>
                       <span title={active?.title}>{active?.title ?? "标签"}</span>
                       <ChevronDown size={14} aria-hidden />
                     </ContentButton>

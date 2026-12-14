@@ -50,7 +50,10 @@ beforeEach(() => {
   create.mockReset();
   registry.register({
     modules: modules.map((id, order) => ({ id, plugin: id, title: id, order, group: "primary" as const, component: () => null, icon: null })),
-    commands: [{ id: "tasks.new", plugin: "tasks", title: "新建任务", run: create }, { id: "ledger.record", plugin: "ledger", title: "记一笔", run: vi.fn() }],
+    commands: [
+      { id: "tasks.new", plugin: "tasks", title: "新建任务", run: create },
+      { id: "ledger.record", plugin: "ledger", title: "记一笔", run: vi.fn() },
+    ],
   });
   registry.setEnabledPlugins(modules);
 });
@@ -62,30 +65,35 @@ afterEach(async () => {
 });
 
 async function render(active = true, hidden = false) {
-  await act(() => root.render(
-    <StrictMode>
-      <MotionProvider preference="reduced">
-        <QuickActionsProvider registry={registry} ready onOpenCapture={vi.fn()}>
-          <div className="shell-module-area">
-            <div data-quick-dock="" />
-            <CrossfadeSwitch mode="instant" activeKey={active ? "home" : null}
-              panes={[{ key: "home", node: <HomeQuickActions ui={ui} restore={restore} hidden={hidden} /> }]} />
-          </div>
-        </QuickActionsProvider>
-      </MotionProvider>
-    </StrictMode>,
-  ));
+  await act(() =>
+    root.render(
+      <StrictMode>
+        <MotionProvider preference="reduced">
+          <QuickActionsProvider registry={registry} ready onOpenCapture={vi.fn()}>
+            <div className="shell-module-area">
+              <div data-quick-dock="" />
+              <CrossfadeSwitch mode="instant" activeKey={active ? "home" : null} panes={[{ key: "home", node: <HomeQuickActions ui={ui} restore={restore} hidden={hidden} /> }]} />
+            </div>
+          </QuickActionsProvider>
+        </MotionProvider>
+      </StrictMode>,
+    ),
+  );
 }
 
 async function key(value: string) {
-  await act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true })); });
+  await act(() => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: value, bubbles: true, cancelable: true }));
+  });
 }
 
 test("仅列出已注册命令，按实际授权删项，失去最后一个动作或写权限后销毁", async () => {
   await render();
   await act(() => trigger().click());
   expect(items().map((item) => item.textContent)).toEqual(["快速捕获", "新建任务", "记一笔"]);
-  await act(() => { registry.register({ commands: [{ id: "notes.new", plugin: "notes", title: "新建笔记", run: vi.fn() }] }); });
+  await act(() => {
+    registry.register({ commands: [{ id: "notes.new", plugin: "notes", title: "新建笔记", run: vi.fn() }] });
+  });
   expect(items().map((item) => item.textContent)).toEqual(["快速捕获", "新建任务", "新建笔记", "记一笔"]);
   expect(trigger().getAttribute("aria-expanded")).toBe("false");
   for (const id of modules) {
@@ -112,12 +120,16 @@ test("移动同一组控件保留选项，失焦和离场清空菜单，重新�
   const selected = items()[1]!;
   for (const next of [true, false, true]) {
     narrow = next;
-    await act(() => { media.dispatchEvent(new Event("change")); });
+    await act(() => {
+      media.dispatchEvent(new Event("change"));
+    });
     expect(trigger()).toBe(original);
     expect(slot().contains(original)).toBe(next);
     expect(document.activeElement).toBe(selected);
   }
-  await act(() => { window.dispatchEvent(new Event("blur")); });
+  await act(() => {
+    window.dispatchEvent(new Event("blur"));
+  });
   expect(document.activeElement).toBe(original);
   expect(original.getAttribute("aria-expanded")).toBe("false");
   await key("End");

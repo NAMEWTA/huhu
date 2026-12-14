@@ -218,7 +218,9 @@ export function StoragePage() {
             key: tab,
             node: (
               <>
-                {tab === "files" ? <FileBrowser files={files.isError ? [] : (files.data?.files ?? [])} loading={files.isPending} error={files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null} /> : null}
+                {tab === "files" ? (
+                  <FileBrowser files={files.isError ? [] : (files.data?.files ?? [])} loading={files.isPending} error={files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null} />
+                ) : null}
                 {tab === "index" ? (
                   <div className="shell-storage-two-cards">
                     <SettingsGroup title={c.indexTitle}>
@@ -272,7 +274,9 @@ export function StoragePage() {
 
                     <SettingsGroup title="未完成的操作" data-testid="storage-pending-ops">
                       {pending.isError ? (
-                        <div role="alert">无法读取未完成的操作。 <Button onClick={() => void pending.refetch()}>重试读取</Button></div>
+                        <div role="alert">
+                          无法读取未完成的操作。 <Button onClick={() => void pending.refetch()}>重试读取</Button>
+                        </div>
                       ) : pending.isPending ? (
                         <p role="status">正在读取未完成的操作…</p>
                       ) : (pending.data ?? []).length === 0 ? (
@@ -538,7 +542,9 @@ function FilePreview({ file }: { file: ManagedFile }) {
   return (
     <>
       <div className="shell-storage-preview-head">
-        <code title={file.path} tabIndex={0}>{file.path}</code>
+        <code title={file.path} tabIndex={0}>
+          {file.path}
+        </code>
         <div className="row">
           <CopyFeedbackButton label="复制文件内容" disabled={!content.data} value={text} writeText={h?.copyText} successMessage="已复制文件内容。" />
           {h?.openVaultFile ? <IconButton icon={FolderOpen} label="在文件管理器中显示" data-testid="storage-reveal" onClick={() => void h.openVaultFile?.(file.path, true)} /> : null}

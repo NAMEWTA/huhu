@@ -44,14 +44,17 @@ test("U04 快捷操作打开笔记表单，取消归焦、保存一次，标题�
 test("U04 档案子目录跨页同名时区分复用、另存和新增，第二页可核对原件", async () => {
   test.setTimeout(120_000);
   const dir = "Archives/校对/样书/批次";
-  const { page, vault, close } = await openApp({}, withPluginChoices({ notes: true }, (root) => {
-    const folder = path.join(root, dir);
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(root, "Archives/校对/index.md"), "---\nfields: []\n---\n");
-    writeFileSync(path.join(root, "Archives/校对/样书/index.md"), "样书正文");
-    for (let i = 0; i < 2000; i++) writeFileSync(path.join(folder, i + ".txt"), "占位");
-    writeFileSync(path.join(folder, "example.txt"), "原件");
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ notes: true }, (root) => {
+      const folder = path.join(root, dir);
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(path.join(root, "Archives/校对/index.md"), "---\nfields: []\n---\n");
+      writeFileSync(path.join(root, "Archives/校对/样书/index.md"), "样书正文");
+      for (let i = 0; i < 2000; i++) writeFileSync(path.join(folder, i + ".txt"), "占位");
+      writeFileSync(path.join(folder, "example.txt"), "原件");
+    }),
+  );
   try {
     await engineReady(page);
     await openNotes(page);

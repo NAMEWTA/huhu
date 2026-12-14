@@ -323,12 +323,7 @@ export function ToolPolicyCatalog({
   ];
   const sshHosts = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []).length : undefined;
   const detail = directory.rows.find((row) => row.key === detailKey);
-  const status = (row: ToolRow) =>
-    row.kind === "builtin" && (catalogFailed || policy?.state !== "ready")
-      ? "授权待核实"
-      : row.kind === "external" && externalFailed
-        ? "来源状态未知"
-        : toolStatus(row, service, sshHosts);
+  const status = (row: ToolRow) => (row.kind === "builtin" && (catalogFailed || policy?.state !== "ready") ? "授权待核实" : row.kind === "external" && externalFailed ? "来源状态未知" : toolStatus(row, service, sshHosts));
   const incomplete = catalogFailed || externalFailed || !external || !entries;
   const count = list.filter((row) => status(row) === "可调用").length;
   const loadingCatalog = !entries && !catalogFailed && !external && !externalFailed;
@@ -486,7 +481,9 @@ export function ToolPolicyCatalog({
                     }
                   }}
                 >
-                  <code className="hu-tool-code" title={row.title}>{row.name}</code>
+                  <code className="hu-tool-code" title={row.title}>
+                    {row.name}
+                  </code>
                 </Button>
               ),
             },
@@ -522,33 +519,38 @@ export function ToolPolicyCatalog({
           ]}
         />
       </section>
-      <Dialog
-        open={detailKey !== null}
-        title="能力详情"
-        onClose={() => setDetailKey(null)}
-        returnFocusRef={detailTrigger}
-        actions={<Button onClick={() => setDetailKey(null)}>完成</Button>}
-      >
+      <Dialog open={detailKey !== null} title="能力详情" onClose={() => setDetailKey(null)} returnFocusRef={detailTrigger} actions={<Button onClick={() => setDetailKey(null)}>完成</Button>}>
         {detail ? (
           <div className="hu-tool-detail">
             <h3>{detail.title}</h3>
             <code>{detail.name}</code>
             <p>{detail.description}</p>
             <p>来源 · {detail.source.label}</p>
-            <p>当前资料库 · {detail.selected ? "已选择开放" : "未选择开放"} · {status(detail)}</p>
+            <p>
+              当前资料库 · {detail.selected ? "已选择开放" : "未选择开放"} · {status(detail)}
+            </p>
             {detail.kind === "builtin" && (
               <>
-                <p>作用域 · {detail.capability.scope ?? "未声明"}{detail.capability.individualExposure ? " · 需逐项确认" : ""}</p>
+                <p>
+                  作用域 · {detail.capability.scope ?? "未声明"}
+                  {detail.capability.individualExposure ? " · 需逐项确认" : ""}
+                </p>
                 {detail.capability.plugin !== "kernel" && (
-                  <Button onClick={() => {
-                    setDetailKey(null);
-                    onInspect(detail.capability.plugin, detail.name);
-                  }}>查看所属插件</Button>
+                  <Button
+                    onClick={() => {
+                      setDetailKey(null);
+                      onInspect(detail.capability.plugin, detail.name);
+                    }}
+                  >
+                    查看所属插件
+                  </Button>
                 )}
               </>
             )}
           </div>
-        ) : <p role="status">当前目录中已找不到此能力，请刷新后重试。</p>}
+        ) : (
+          <p role="status">当前目录中已找不到此能力，请刷新后重试。</p>
+        )}
       </Dialog>
       <Dialog
         open={draft !== null}

@@ -61,9 +61,24 @@ export function NotificationList({
 }) {
   const { lastKnownZone } = useWorkbenchTimeZone();
   const formatter = lastKnownZone ? new Intl.DateTimeFormat("zh-CN", { timeZone: lastKnownZone, hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
-  if (retry) return <div role="alert"><EmptyState title="无法读取通知" action={<Button onClick={retry}>重试读取</Button>} /></div>;
+  if (retry)
+    return (
+      <div role="alert">
+        <EmptyState title="无法读取通知" action={<Button onClick={retry}>重试读取</Button>} />
+      </div>
+    );
   if (pending) return <p role="status">正在读取通知…</p>;
-  if (!rows.length && resetFilter) return <EmptyState title="没有匹配的通知" action={<Button variant="ghost" onClick={resetFilter}>清除筛选</Button>} />;
+  if (!rows.length && resetFilter)
+    return (
+      <EmptyState
+        title="没有匹配的通知"
+        action={
+          <Button variant="ghost" onClick={resetFilter}>
+            清除筛选
+          </Button>
+        }
+      />
+    );
   if (!rows.length) return <p className="shell-tw-empty-group">{t.notifications.empty}</p>;
 
   return rows.map((notice) => (

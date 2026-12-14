@@ -80,7 +80,7 @@ vi.mock("@huhu/workbench", () => {
       }
       const original = (store.rows as Row[]).find((entry) => entry.id === params.id)!;
       const change = { ...original, version: "2", status: "processed", pendingConversion: null, result: { kind: params.target, id: "target-id" } };
-      store.rows = (store.rows as Row[]).map((entry) => entry.id === params.id ? change : entry);
+      store.rows = (store.rows as Row[]).map((entry) => (entry.id === params.id ? change : entry));
       store.notify();
       return change;
     }
@@ -115,7 +115,11 @@ vi.mock("@huhu/workbench", () => {
     WidgetReadStatus: () => null,
     SystemDeleteDialog: ({ entries, onClose, onRemoved }: { entries: { path: string; input: { id: string } }[]; onClose(): void; onRemoved?(result: unknown): void }) => (
       <div data-testid="delete-double">
-        {entries.map((entry) => <span key={entry.path} data-testid="delete-path">{entry.path}</span>)}
+        {entries.map((entry) => (
+          <span key={entry.path} data-testid="delete-path">
+            {entry.path}
+          </span>
+        ))}
         <button type="button" data-testid="delete-cancel" onClick={onClose} />
         <button
           type="button"
@@ -135,7 +139,11 @@ vi.mock("@huhu/workbench", () => {
     requestOpenPath: vi.fn(),
     requestOpenTask: vi.fn(),
     useQuickActions: () => [],
-    useDiscoveredCapabilities: () => ({ data: ["inbox.list", "inbox.capture", "inbox.update", "inbox.convert", "inbox.dismiss", "inbox.restore", "inbox.undo", "inbox.delete", "tasks.create", "notes.create", "archives.create", "archives.types.list", "vault.list"].filter((name) => name !== store.revoked).map((name) => ({ name })) }),
+    useDiscoveredCapabilities: () => ({
+      data: ["inbox.list", "inbox.capture", "inbox.update", "inbox.convert", "inbox.dismiss", "inbox.restore", "inbox.undo", "inbox.delete", "tasks.create", "notes.create", "archives.create", "archives.types.list", "vault.list"]
+        .filter((name) => name !== store.revoked)
+        .map((name) => ({ name })),
+    }),
     useEngine: () => engine,
     useQueryClient: () => ({
       invalidateQueries: (options: unknown) => {
@@ -613,10 +621,7 @@ test("the Home widget uses the same readable source name", async () => {
 });
 
 test("U06 筛选后全选锁定可处理 ID，刷新后保留交集，批删回执按路径关联", async () => {
-  store.rows = [
-    row("a", "校样甲"), row("b", "校样乙"), row("c", "未选"),
-    { ...row("d", "校样待核实"), pendingConversion: "task" },
-  ];
+  store.rows = [row("a", "校样甲"), row("b", "校样乙"), row("c", "未选"), { ...row("d", "校样待核实"), pendingConversion: "task" }];
   await mount();
   const search = host.querySelector<HTMLInputElement>('input[aria-label="搜索收集内容…"]')!;
   typeInto(search, "校样");
@@ -637,11 +642,7 @@ test("U06 筛选后全选锁定可处理 ID，刷新后保留交集，批删回�
 });
 
 test("U06 批量还原按关联目标回到两个队列，失败只保留原 ID", async () => {
-  store.rows = [
-    row("a", "甲", "quick", "dismissed"),
-    { ...row("b", "乙", "quick", "dismissed"), result: { kind: "note", id: "note-b" } },
-    row("c", "丙", "quick", "dismissed"),
-  ];
+  store.rows = [row("a", "甲", "quick", "dismissed"), { ...row("b", "乙", "quick", "dismissed"), result: { kind: "note", id: "note-b" } }, row("c", "丙", "quick", "dismissed")];
   store.failId = "c";
   await mount();
   click(tab("dismissed"));
@@ -659,7 +660,15 @@ test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不�
   const path = "Archives/通讯录/";
   store.links["archives.types.list"] = [
     { path: "Archives/项目/", name: "项目", fields: [] },
-    { path, name: "通讯录", templateVersion: "v1", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
+    {
+      path,
+      name: "通讯录",
+      templateVersion: "v1",
+      fields: [
+        { name: "人数", type: "number" },
+        { name: "电话", type: "text" },
+      ],
+    },
   ];
   store.links["vault.list"] = { entries: [{ name: "第三条" }] };
   await mount();
@@ -702,7 +711,14 @@ test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不�
       type: path,
       name: "张三",
       fields: { 电话: "0123", 人数: 12 },
-      expected: { path: path + "张三/", templateVersion: "v1", fields: [{ name: "人数", type: "number" }, { name: "电话", type: "text" }] },
+      expected: {
+        path: path + "张三/",
+        templateVersion: "v1",
+        fields: [
+          { name: "人数", type: "number" },
+          { name: "电话", type: "text" },
+        ],
+      },
     },
   });
   expect(tabCount("pending")).toBe("2");
@@ -716,6 +732,9 @@ test("U06 待核实条目只恢复原转换，不能编辑、删除或重新创�
   click(byText("核实原转换"));
   const dialog = host.querySelector('[data-testid="convert-dialog"]')!;
   const resume = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "核实原转换")!;
-  await act(async () => { resume.click(); resume.click(); });
+  await act(async () => {
+    resume.click();
+    resume.click();
+  });
   expect(store.conversions).toEqual([{ id: "a", expectedVersion: "1", target: "task", fields: {}, resume: true }]);
 });

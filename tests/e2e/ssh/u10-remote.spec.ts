@@ -109,7 +109,10 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       await remote.click();
       const module = page.getByTestId("ssh-module");
       const sidebar = await sshSidebar(page);
-      await sidebar.getByRole("button", { name: /^A 会话 127/ }).first().click();
+      await sidebar
+        .getByRole("button", { name: /^A 会话 127/ })
+        .first()
+        .click();
       await module.getByRole("button", { name: "连接", exact: true }).click();
       await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接" }).click();
       const session = module.locator(".ssh-connection-workspace:visible");
@@ -147,7 +150,10 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       await expect(page.getByRole("dialog", { name: "传输中心" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(transfers).toBeFocused();
-      await sidebar.getByRole("button", { name: /^B 目录 127/ }).first().click();
+      await sidebar
+        .getByRole("button", { name: /^B 目录 127/ })
+        .first()
+        .click();
       await expect(module.getByRole("heading", { name: "B 目录" })).toBeVisible();
       await page.getByRole("button", { name: "任务", exact: true }).first().click();
       await expect(module).toBeHidden();
@@ -173,7 +179,10 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       await connected.locator('[data-session-id="' + second + '"]').click();
       await views.getByRole("tab", { name: "并排" }).click();
       await sidebar.getByRole("button", { name: "清空搜索" }).click();
-      await sidebar.getByRole("button", { name: /^B 目录 127/ }).first().click();
+      await sidebar
+        .getByRole("button", { name: /^B 目录 127/ })
+        .first()
+        .click();
       await expect(module.getByRole("heading", { name: "B 目录" })).toBeVisible();
       const focused = session.locator('.ssh-terminal-pane[data-focused="true"]');
       await connected.locator('[data-session-id="' + shell + '"]').click();
@@ -188,7 +197,10 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       await expect(connected.getByRole("button")).toHaveCount(1);
       await expect(link).toHaveAttribute("data-session-id", shell);
       await expect(terminal).toHaveAttribute("data-state", "open");
-      await sidebar.getByRole("button", { name: /^B 目录 127/ }).first().click();
+      await sidebar
+        .getByRole("button", { name: /^B 目录 127/ })
+        .first()
+        .click();
       await module.getByRole("button", { name: "连接", exact: true }).click();
       const secondTrust = page.getByTestId("hostkey-dialog");
       await expect(secondTrust).toContainText(other.fingerprint);
@@ -208,7 +220,12 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       await confirmation.getByRole("button", { name: "关闭", exact: true }).click();
       await expect(module.getByRole("alert").filter({ hasText: "请重新核对" })).toBeVisible();
       const live = await desktopCall<{ id: string; state: string }[]>(page, "ssh.shells.list", { hostId });
-      expect(live.filter(({ state }) => state === "running").map(({ id }) => id).sort()).toEqual([shell, added.id].sort());
+      expect(
+        live
+          .filter(({ state }) => state === "running")
+          .map(({ id }) => id)
+          .sort(),
+      ).toEqual([shell, added.id].sort());
       await expect(session).toHaveAttribute("data-connection", connection);
       await session.getByRole("button", { name: "断开", exact: true }).click();
       await page.getByTestId("ssh-end-session").getByRole("button", { name: "断开并结束终端" }).click();

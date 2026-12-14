@@ -136,9 +136,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
   const eligible = caps.data?.filter((entry) => entry.exposable);
   const readyPolicy = !gw.isError && gw.data?.toolAccess?.state === "ready" ? gw.data.toolAccess : undefined;
   const sshHosts = readyPolicy?.resources?.["ssh.hosts"]?.length ?? 0;
-  const callable = !caps.isError && eligible && readyPolicy && service !== "unknown"
-    ? toolDirectory(eligible, undefined, []).rows.filter((row) => toolStatus(row, service, sshHosts) === "可调用").length
-    : undefined;
+  const callable = !caps.isError && eligible && readyPolicy && service !== "unknown" ? toolDirectory(eligible, undefined, []).rows.filter((row) => toolStatus(row, service, sshHosts) === "可调用").length : undefined;
   const serviceLabel = service === "ready" ? "已运行" : service === "closed" ? "已关闭" : "状态待核实";
 
   const argsError = (() => {
@@ -277,13 +275,19 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                           <div className="hu-flex-fill">
                             <h2>浏览器访问</h2>
                             <p>
-                              {publicHost.isError ? "监听状态未知。" : publicHost.data?.listener.state === "running"
-                                ? `监听 ${publicHost.data.listener.bind}，端口 ${publicHost.data.listener.port}`
-                                : publicHost.data?.listener.state === "error"
-                                  ? publicHost.data.listener.message
-                                  : publicHost.isPending
-                                    ? "正在读取监听状态…"
-                                    : publicHost.data?.listener.state === "starting" ? "正在启动…" : publicHost.data?.listener.state === "closing" ? "正在停止…" : "浏览器访问已停止。"}
+                              {publicHost.isError
+                                ? "监听状态未知。"
+                                : publicHost.data?.listener.state === "running"
+                                  ? `监听 ${publicHost.data.listener.bind}，端口 ${publicHost.data.listener.port}`
+                                  : publicHost.data?.listener.state === "error"
+                                    ? publicHost.data.listener.message
+                                    : publicHost.isPending
+                                      ? "正在读取监听状态…"
+                                      : publicHost.data?.listener.state === "starting"
+                                        ? "正在启动…"
+                                        : publicHost.data?.listener.state === "closing"
+                                          ? "正在停止…"
+                                          : "浏览器访问已停止。"}
                             </p>
                           </div>
                           <Button icon={Settings} onClick={() => openSettings(ui, "host-access")}>
@@ -307,7 +311,9 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                         </div>
                         <p className="hu-hint-text">只记录外部入口（CLI / MCP / HTTP）的调用：时间、入口、能力、结果与耗时，不含输入内容。</p>
                         {audit.isError ? (
-                          <Banner tone="danger" action={<Button onClick={() => void audit.refetch()}>重试读取记录</Button>}>无法读取调用记录。</Banner>
+                          <Banner tone="danger" action={<Button onClick={() => void audit.refetch()}>重试读取记录</Button>}>
+                            无法读取调用记录。
+                          </Banner>
                         ) : audit.isPending ? (
                           <p role="status">正在读取调用记录…</p>
                         ) : (audit.data ?? []).length === 0 ? (
@@ -331,38 +337,42 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                       {tester}
                     </>
                   ) : section === "desktop" ? (
-                    !desktop ? <Banner>本机交互入口仅在桌面工作台可用。</Banner> : <>
-                      <section className="hu-card hu-gateway-overview">
-                        <div className="row">
-                          <span className="shell-plugin-large-icon">
-                            <Monitor size={26} aria-hidden />
-                          </span>
-                          <div className="hu-flex-fill">
-                            <h2>本机工作台</h2>
-                            <p>从系统文件管理器打开资料库，或前往设置调整连接。</p>
+                    !desktop ? (
+                      <Banner>本机交互入口仅在桌面工作台可用。</Banner>
+                    ) : (
+                      <>
+                        <section className="hu-card hu-gateway-overview">
+                          <div className="row">
+                            <span className="shell-plugin-large-icon">
+                              <Monitor size={26} aria-hidden />
+                            </span>
+                            <div className="hu-flex-fill">
+                              <h2>本机工作台</h2>
+                              <p>从系统文件管理器打开资料库，或前往设置调整连接。</p>
+                            </div>
                           </div>
-                        </div>
-                      </section>
-                      <section className="hu-panel-frame shell-system-section">
-                        <div className="shell-card-head">
-                          <h2>桌面交互入口</h2>
-                        </div>
-                        <div className="shell-desktop-action-grid">
-                          <Button icon={Folder} onClick={() => openSettings(ui, "vault")}>
-                            Vault配置
-                          </Button>
-                          <Button icon={Command} onClick={() => ui.getState().setPaletteOpen(true)}>
-                            命令面板
-                          </Button>
-                          <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
-                            插件生命周期
-                          </Button>
-                          <Button icon={HeartPulse} onClick={() => ui.getState().openModule("health")}>
-                            宿主诊断
-                          </Button>
-                        </div>
-                      </section>
-                    </>
+                        </section>
+                        <section className="hu-panel-frame shell-system-section">
+                          <div className="shell-card-head">
+                            <h2>桌面交互入口</h2>
+                          </div>
+                          <div className="shell-desktop-action-grid">
+                            <Button icon={Folder} onClick={() => openSettings(ui, "vault")}>
+                              Vault配置
+                            </Button>
+                            <Button icon={Command} onClick={() => ui.getState().setPaletteOpen(true)}>
+                              命令面板
+                            </Button>
+                            <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
+                              插件生命周期
+                            </Button>
+                            <Button icon={HeartPulse} onClick={() => ui.getState().openModule("health")}>
+                              宿主诊断
+                            </Button>
+                          </div>
+                        </section>
+                      </>
+                    )
                   ) : (
                     <>
                       <section className="hu-card hu-gateway-overview hu-mcp-overview" aria-label="MCP 服务概览">
@@ -372,7 +382,9 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                           </span>
                           <div className="hu-flex-fill">
                             <h2>MCP Server</h2>
-                            <p>当前资料库 · {desktop ? `本机端口 ${mcp?.activePort ?? "未就绪"}` : "浏览器连接"} · {serviceLabel}</p>
+                            <p>
+                              当前资料库 · {desktop ? `本机端口 ${mcp?.activePort ?? "未就绪"}` : "浏览器连接"} · {serviceLabel}
+                            </p>
                           </div>
                           <Badge tone={callable ? "success" : "neutral"}>{callable === undefined ? "内置工具可调用数待核实" : `内置可调用工具 ${callable}/${eligible?.length}`}</Badge>
                           <ChoiceSwitch
@@ -391,11 +403,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                           {service === "ready" && hostStatus?.localMcpUrl && <code> {hostStatus.localMcpUrl} · 仅本机</code>}
                         </p>
                         {!mcp?.enabled && mcpPlugin?.availability !== "active" && !caps.isPending && (
-                          <Banner>
-                            {mcpPlugin?.availability === "plugin-disabled"
-                              ? "MCP 插件已停用。请先在“管理所属插件”中启用，再启动服务。"
-                              : "尚未确认 MCP 插件可运行，请检查所属插件及能力目录。"}
-                          </Banner>
+                          <Banner>{mcpPlugin?.availability === "plugin-disabled" ? "MCP 插件已停用。请先在“管理所属插件”中启用，再启动服务。" : "尚未确认 MCP 插件可运行，请检查所属插件及能力目录。"}</Banner>
                         )}
                         {desktop && mcp && !mcp.activePort && <Banner>当前端口不能用于 MCP。请配置本机端口并重新启动。</Banner>}
                         {listener?.state === "error" && <Banner tone="danger">浏览器访问异常。{listener.message}</Banner>}
@@ -444,7 +452,9 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                         onClose={closeConfiguration}
                         actions={
                           <>
-                            <Button ref={cancelToggle} disabled={savingPort} onClick={closeConfiguration}>取消</Button>
+                            <Button ref={cancelToggle} disabled={savingPort} onClick={closeConfiguration}>
+                              取消
+                            </Button>
                             <Button variant="primary" disabled={!canEditMcp || requested === null || (requested && !canStart)} loading={savingPort} onClick={() => requested !== null && void updateMcp(requested)}>
                               {requested ? "启动服务" : "停止服务"}
                             </Button>
@@ -505,7 +515,9 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                               }
                             }}
                           />
-                          <span className="hu-hint-text" id={`${portId}-hint`}>取值为 1–65535，需使用浏览器允许的 HTTP 端口。</span>
+                          <span className="hu-hint-text" id={`${portId}-hint`}>
+                            取值为 1–65535，需使用浏览器允许的 HTTP 端口。
+                          </span>
                         </form>
                       </Dialog>
                       <div className="hu-capabilities-toolbar">
@@ -521,7 +533,9 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                           restriction: toolPolicyRestriction,
                           onInspect: inspectPlugin,
                         }}
-                        resourcePanels={<SshHostGrants policy={gw.isError ? undefined : gw.data?.toolAccess} writable={canEditVault && canManagePolicy} desktop={canManagePolicy} tokens={keys.data?.filter((key) => key.purpose === "tool")} />}
+                        resourcePanels={
+                          <SshHostGrants policy={gw.isError ? undefined : gw.data?.toolAccess} writable={canEditVault && canManagePolicy} desktop={canManagePolicy} tokens={keys.data?.filter((key) => key.purpose === "tool")} />
+                        }
                       />
                       <div className="hu-callout shell-system-note">
                         <ShieldCheck size={17} aria-hidden />

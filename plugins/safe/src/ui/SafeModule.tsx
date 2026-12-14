@@ -146,13 +146,18 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
     }
   }
   if (!active) return null;
-  if (!status.data) return (
-    <div className="hu-module-layout" data-testid="safe-module">
-      {status.error ? (
-        <p role="alert">无法读取保险箱状态。<Button onClick={() => void status.refetch()}>重新读取</Button></p>
-      ) : <p role="status">正在读取保险箱状态…</p>}
-    </div>
-  );
+  if (!status.data)
+    return (
+      <div className="hu-module-layout" data-testid="safe-module">
+        {status.error ? (
+          <p role="alert">
+            无法读取保险箱状态。<Button onClick={() => void status.refetch()}>重新读取</Button>
+          </p>
+        ) : (
+          <p role="status">正在读取保险箱状态…</p>
+        )}
+      </div>
+    );
   const st = status.data;
   const session = { instanceId: st.instanceId, generation: st.generation };
   const usable = unlockedNow && !st.corrupt && !locking && !leaving && !leaveLock;
@@ -256,7 +261,9 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
         <Lock size={23} aria-hidden />
       </div>
       <h2>{t.setupTitle}</h2>
-      <p role="note" id={id + "-warning"}>{t.warning}。</p>
+      <p role="note" id={id + "-warning"}>
+        {t.warning}。
+      </p>
       <form
         className="safe-auth-form"
         onSubmit={(e) => {
@@ -306,7 +313,9 @@ function Setup({ onSetup, error }: { onSetup(p: string): Promise<unknown>; error
           </p>
         ) : null}
       </form>
-      <Button variant="ghost" disabled={saving} onClick={() => setExample(true)}>打开多账号示例</Button>
+      <Button variant="ghost" disabled={saving} onClick={() => setExample(true)}>
+        打开多账号示例
+      </Button>
       <Dialog open={example} title="多账号示例" onClose={() => setExample(false)} actions={<Button onClick={() => setExample(false)}>返回初设</Button>}>
         {example && <AccountExample />}
       </Dialog>
@@ -328,7 +337,11 @@ function AccountExample() {
       <h3>地图印刷 · 3 个账号</h3>
       <p>虚构示例，仅供查看。切换账号不会创建保险箱或保存资料。</p>
       <div className="safe-panel-actions" role="group" aria-label="示例账号">
-        {examples.map((item, i) => <Button key={item.name} aria-pressed={index === i} onClick={() => setIndex(i)}>{item.name}</Button>)}
+        {examples.map((item, i) => (
+          <Button key={item.name} aria-pressed={index === i} onClick={() => setIndex(i)}>
+            {item.name}
+          </Button>
+        ))}
       </div>
       <div role="status">
         <p>{current.email}</p>
@@ -411,7 +424,9 @@ function Audit() {
         <h2>凭据访问记录</h2>
       </div>
       {rows.error ? (
-        <p role="alert">无法读取访问记录。<Button onClick={() => void rows.refetch()}>重试</Button></p>
+        <p role="alert">
+          无法读取访问记录。<Button onClick={() => void rows.refetch()}>重试</Button>
+        </p>
       ) : rows.isPending ? (
         <p role="status">正在读取访问记录…</p>
       ) : (rows.data ?? []).length ? (
@@ -421,7 +436,17 @@ function Audit() {
           rowKey={(a) => a.key}
           rowTestId="safe-audit-row"
           columns={[
-            { id: "at", header: "时间", width: 170, format: "mono", cell: (a) => <time className="safe-time" dateTime={a.at}>{fmt(a.at)}</time> },
+            {
+              id: "at",
+              header: "时间",
+              width: 170,
+              format: "mono",
+              cell: (a) => (
+                <time className="safe-time" dateTime={a.at}>
+                  {fmt(a.at)}
+                </time>
+              ),
+            },
             { id: "action", header: "动作", width: 140, cell: (a) => ACTION_TEXT[a.action] ?? a.action },
             { id: "subject", header: "主体", width: 160, cell: (a) => a.subject },
             { id: "result", header: "结果", width: 100, cell: (a) => <Badge tone={a.result === "ok" ? "success" : "danger"}>{a.result === "ok" ? "成功" : a.result === "denied" ? "被拒绝" : "失败"}</Badge> },

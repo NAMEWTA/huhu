@@ -262,7 +262,14 @@ export function McpSourcesPanel({ kind, service, builtin, resourcePanels }: { ki
                             rowKey={(entry) => JSON.stringify([entry.sourceId, entry.kind, entry.upstreamIdentity])}
                             empty={
                               activeFilter !== "all" || entryState !== "all" ? (
-                                <Button onClick={() => { setSourceFilter("all"); setEntryState("all"); }}>清除筛选</Button>
+                                <Button
+                                  onClick={() => {
+                                    setSourceFilter("all");
+                                    setEntryState("all");
+                                  }}
+                                >
+                                  清除筛选
+                                </Button>
                               ) : (
                                 <p>{sources.isError ? "来源状态未知，请重试读取来源。" : "此来源尚无已发现的条目。可以检查或刷新来源目录。"}</p>
                               )
@@ -313,7 +320,9 @@ export function McpSourcesPanel({ kind, service, builtin, resourcePanels }: { ki
 
       <section className="hu-panel-frame">
         <div className="shell-card-head">
-          <h2 ref={sourceHeading} tabIndex={-1}>外部 MCP 服务</h2>
+          <h2 ref={sourceHeading} tabIndex={-1}>
+            外部 MCP 服务
+          </h2>
           <div className="row">
             <Button onClick={() => open("add")} disabled={locked}>
               添加服务

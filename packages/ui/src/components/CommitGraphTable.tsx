@@ -50,12 +50,7 @@ export function CommitGraphTable({ rows, refsByCommit, matches, selected, select
     onWidthChange(Math.max(44, Math.min(220, Math.round(next))));
   }
   return (
-    <table
-      ref={table}
-      aria-label="Git 提交历史"
-      className="hu-graph-table"
-      style={{ "--graph-width": `${width}px`, "--graph-lanes": `${laneX(lanes) + 10}px` } as CSSProperties}
-    >
+    <table ref={table} aria-label="Git 提交历史" className="hu-graph-table" style={{ "--graph-width": `${width}px`, "--graph-lanes": `${laneX(lanes) + 10}px` } as CSSProperties}>
       <thead>
         <tr>
           <th scope="col">分支 / 标签</th>
@@ -108,7 +103,11 @@ export function CommitGraphTable({ rows, refsByCommit, matches, selected, select
           return (
             <tr key={id} data-commit={id} data-selected={id === selected} data-matched={matches.has(id)}>
               <td id={description + "-refs"}>
-                {row.kind === "head" ? <span className="hu-graph-ref" data-kind="head">HEAD</span> : null}
+                {row.kind === "head" ? (
+                  <span className="hu-graph-ref" data-kind="head">
+                    HEAD
+                  </span>
+                ) : null}
                 {badges.map((item) => (
                   <span key={item.id} className="hu-graph-ref" data-kind={item.kind} title={item.id}>
                     {item.name}

@@ -241,9 +241,7 @@ export function TagManager({
           >
             <fieldset className="safe-editor-fields" disabled={pending}>
               <TagFieldsInput value={fields} onChange={setFields} />
-              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && (
-                <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>
-              )}
+              {view.kind === "create" && tags.some((tag) => tag.name === fields.name.trim()) && <p role="status">已有同名标签。保存时将复用它并保留原颜色。</p>}
             </fieldset>
           </form>
         )}

@@ -38,7 +38,13 @@ test("U06 非默认档案模板、取消、重名、来源回跳和重载后还�
   try {
     await engineReady(page);
     for (const name of ["资料", "通讯录"]) {
-      await call(page, "archives.types.save", { name, fields: [{ name: "电话", type: "text" }, { name: "人数", type: "number" }] });
+      await call(page, "archives.types.save", {
+        name,
+        fields: [
+          { name: "电话", type: "text" },
+          { name: "人数", type: "number" },
+        ],
+      });
     }
     const idea = await capture(page, "采访预约");
     await enter(page);
@@ -77,7 +83,12 @@ test("U06 非默认档案模板、取消、重名、来源回跳和重载后还�
     expect(await byId(page, idea.id)).toMatchObject({ status: "processed", result: { kind: "archive", id: target } });
     expect(await call(page, "archives.read", { path: target })).toMatchObject({ fields: { 电话: "01234", 人数: 2 } });
     expect(readFileSync(path.join(vault, target, "index.md"), "utf8")).toContain(idea.body);
-    expect(readdirSync(path.join(vault, alternate), { withFileTypes: true }).filter((item) => item.isDirectory()).map((item) => item.name).sort()).toEqual(["同名", "张三"].sort());
+    expect(
+      readdirSync(path.join(vault, alternate), { withFileTypes: true })
+        .filter((item) => item.isDirectory())
+        .map((item) => item.name)
+        .sort(),
+    ).toEqual(["同名", "张三"].sort());
     await view.getByRole("button", { name: "打开原档案" }).click();
     await expect(page.getByTestId("archive-view").getByRole("heading", { name: "张三", exact: true })).toBeVisible();
     await enterMotionModule(page, "收件箱");
@@ -152,7 +163,9 @@ test("U06 预检后抢名或改模板均不写来源，重新确认后仅建预�
     expect(await byId(page, source.id)).toMatchObject({ status: "processed", result: { kind: "archive", id: target } });
     expect(await call(page, "archives.read", { path: target })).toMatchObject({ fields: { 电话: "01234", 地区: "北区" } });
     expect(await call(page, "archives.read", { path: type + "抢占/" })).toMatchObject({ body: expect.stringContaining("其他写者") });
-    const dirs = readdirSync(path.join(vault, type), { withFileTypes: true }).filter((item) => item.isDirectory()).map((item) => item.name);
+    const dirs = readdirSync(path.join(vault, type), { withFileTypes: true })
+      .filter((item) => item.isDirectory())
+      .map((item) => item.name);
     expect(dirs.sort()).toEqual(["抢占", "正式"].sort());
   } finally {
     await close();
@@ -197,7 +210,10 @@ test("U06 快速捕获共用草稿，编辑长记录，取消转任务后按文�
     expect((await tasks()).filter((task) => task.title === "码头采访")).toHaveLength(0);
     await view.getByRole("button", { name: "转为任务", exact: true }).click();
     await form.getByLabel("任务文件夹").selectOption(folder.id);
-    await create.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+    await create.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
     await expect(form).toBeHidden();
     await expect(view.getByRole("button", { name: "打开原任务" })).toBeVisible();
     const result = (await byId(page, source.id))?.result;
@@ -230,7 +246,13 @@ test("U06 筛选全选后批量归档、还原、取消删除和刷新核对", a
     const statuses = async () => (await records(page)).map((item) => [item.id, item.status]).sort();
     await selectBoth();
     await selected.getByRole("button", { name: "归档" }).click();
-    await expect.poll(statuses).toEqual([[a.id, "dismissed"], [b.id, "dismissed"], [keep.id, "pending"]].sort());
+    await expect.poll(statuses).toEqual(
+      [
+        [a.id, "dismissed"],
+        [b.id, "dismissed"],
+        [keep.id, "pending"],
+      ].sort(),
+    );
     await queue(page, "待处理").press("End");
     await expect(queue(page, "已归档")).toHaveAttribute("aria-selected", "true");
     await selectBoth();

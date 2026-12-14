@@ -4,7 +4,16 @@ import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { DOMAIN_AUTOMATION_ACTIONS, KnowledgePublication, KnowledgePublicationManifest, PlanMutationResultSchema, type KnowledgeCapabilityOutput, type Occurrence, type OwnedAutomationPlan, type PlanDraft } from "../../../packages/contracts/src/index.js";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  KnowledgePublication,
+  KnowledgePublicationManifest,
+  PlanMutationResultSchema,
+  type KnowledgeCapabilityOutput,
+  type Occurrence,
+  type OwnedAutomationPlan,
+  type PlanDraft,
+} from "../../../packages/contracts/src/index.js";
 import { openApp } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
@@ -259,7 +268,10 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
     await prompt.getByRole("button", { name: "取消", exact: true }).click();
     await expect(prompt).toBeHidden();
     for (const item of selected) expect(await persisted(page, item.planId)).toMatchObject({ intent: "enabled", revision: item.revision });
-    for (const [action, intent, state] of [["批量暂停", "paused", "已暂停"], ["批量恢复", "enabled", "已安排"]] as const) {
+    for (const [action, intent, state] of [
+      ["批量暂停", "paused", "已暂停"],
+      ["批量恢复", "enabled", "已安排"],
+    ] as const) {
       if (intent === "enabled") {
         for (const item of selected) await row(page, item.planId).getByRole("checkbox").check();
       }

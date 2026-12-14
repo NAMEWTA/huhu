@@ -29,7 +29,11 @@ test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }
 const button = (root: Locator, name: string) => root.getByRole("button", { name, exact: true });
 const inbox = (page: Page) => page.getByTestId("inbox-pane");
 const tab = (page: Page, name: string) => inbox(page).getByRole("tab", { name, exact: true });
-const card = (page: Page, id: string) => inbox(page).getByRole("tabpanel").locator('[data-record-id="' + id + '"]').getByTestId("capture-item");
+const card = (page: Page, id: string) =>
+  inbox(page)
+    .getByRole("tabpanel")
+    .locator('[data-record-id="' + id + '"]')
+    .getByTestId("capture-item");
 const detail = (page: Page, id: string) => inbox(page).locator('[data-layer="active"] article[data-detail-capture-id="' + id + '"]');
 type Capture = PendingCapture & { status: string; result: { kind: string; id: string } | null };
 const records = (page: Page) => call<Capture[]>(page, "inbox.list", {});
@@ -54,9 +58,14 @@ async function openProcessed(web: Page, source: PendingCapture, kind: "任务" |
   await card(web, source.id).tap();
   await expect(inbox(web)).toHaveAttribute("data-detail", "open");
   await expect(detail(web, source.id)).toBeVisible();
-  expect(await records(web)).toMatchObject([{
-    id: source.id, body: source.body, status: "processed", result: { kind: kind === "任务" ? "task" : "archive", id: target },
-  }]);
+  expect(await records(web)).toMatchObject([
+    {
+      id: source.id,
+      body: source.body,
+      status: "processed",
+      result: { kind: kind === "任务" ? "task" : "archive", id: target },
+    },
+  ]);
   const open = button(detail(web, source.id), "打开原" + kind);
   await expect(open).toBeVisible();
   await open.tap();
@@ -145,15 +154,20 @@ const taskWrite = (request: Request) => request.method() === "POST" && request.u
 
 async function expectTouchTarget(control: Locator) {
   await control.scrollIntoViewIfNeeded();
-  await expect.poll(() => control.evaluate((node) => {
-    const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
-    const hits = [left + 2, left + width / 2, right - 2].flatMap((x) =>
-      [top + 2, top + height / 2, bottom - 2].map((y) => {
-        const target = document.elementFromPoint(x, y);
-        return node.contains(target) ? "hit" : target?.className ?? "outside";
-      }));
-    return { width, height, radius: getComputedStyle(node).borderRadius, largeEnough: width >= 44 && height >= 44, hits };
-  })).toMatchObject({ largeEnough: true, hits: Array(9).fill("hit") });
+  await expect
+    .poll(() =>
+      control.evaluate((node) => {
+        const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+        const hits = [left + 2, left + width / 2, right - 2].flatMap((x) =>
+          [top + 2, top + height / 2, bottom - 2].map((y) => {
+            const target = document.elementFromPoint(x, y);
+            return node.contains(target) ? "hit" : (target?.className ?? "outside");
+          }),
+        );
+        return { width, height, radius: getComputedStyle(node).borderRadius, largeEnough: width >= 44 && height >= 44, hits };
+      }),
+    )
+    .toMatchObject({ largeEnough: true, hits: Array(9).fill("hit") });
 }
 
 async function observeEvents(web: Page) {
@@ -191,8 +205,7 @@ async function observeEvents(web: Page) {
 
 test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一次并拒绝撤权后的离线写入", async ({ desktop, page: web }) => {
   const page = desktop.page;
-  const folder = async (name: string, parentId: string | null) =>
-    (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
+  const folder = async (name: string, parentId: string | null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
   const parent = await folder("展览", null);
   const child = await folder("布展", parent.id);
   const { task, source } = await test.step("快速捕获，丢失成功回执后核实同一任务", () => quickTask(page, child.id));
@@ -250,7 +263,11 @@ test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一�
 
   const after = await call<TaskDto>(page, "tasks.create", { folderId: child.id, title: "确认进场", prerequisiteIds: [task.id] });
   await active.getByTestId("task-nav-toggle").tap();
-  await web.getByTestId("task-nav").locator('[data-folder-id="' + parent.id + '"]').getByTestId("task-folder-link").tap();
+  await web
+    .getByTestId("task-nav")
+    .locator('[data-folder-id="' + parent.id + '"]')
+    .getByTestId("task-folder-link")
+    .tap();
   await expect(active.getByTestId("task-page-title")).toHaveText(parent.name);
   await expect(original).toContainText(edited);
   const tabs = active.getByTestId("task-folder-view");
@@ -283,9 +300,7 @@ test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一�
   await expect(view).toBeHidden();
   await call(page, "tasks.create", { title: "撤权后仅桌面可见" });
   const all = await call<TaskDto[]>(page, "tasks.list", { category: "all" });
-  expect(all.filter(({ origin }) => origin.kind === "inbox" && origin.captureId === source.id)).toMatchObject([
-    { id: task.id, title: edited, version: saved.version },
-  ]);
+  expect(all.filter(({ origin }) => origin.kind === "inbox" && origin.captureId === source.id)).toMatchObject([{ id: task.id, title: edited, version: saved.version }]);
   expect(events.created).toEqual(expectedEvents);
 });
 
@@ -360,7 +375,12 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   await expect(page.getByTestId("markdown-editor")).toContainText(files["纪要.md"]);
   await page.getByTestId("archive-breadcrumb").click();
   await expect(archiveFile(page, "纪要.md")).toBeVisible();
-  expect(readdirSync(path.join(vault, type), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()).toEqual(["林可", "周宁"].sort());
+  expect(
+    readdirSync(path.join(vault, type), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort(),
+  ).toEqual(["林可", "周宁"].sort());
   expect(readdirSync(path.join(vault, dir)).sort()).toEqual(Object.keys(files).sort());
 
   const access = await createWebAccess(page, await startLocalHost(page), "组合档案");
@@ -376,7 +396,11 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   await proof.tap({ timeout: 10_000 });
   await expect(button(web.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
   const listing = await call<VaultListOutput>(web, "vault.list", { dir });
-  expect(listing.entries.map((entry) => entry.path).sort()).toEqual(Object.keys(files).map((leaf) => dir + "/" + leaf).sort());
+  expect(listing.entries.map((entry) => entry.path).sort()).toEqual(
+    Object.keys(files)
+      .map((leaf) => dir + "/" + leaf)
+      .sort(),
+  );
   for (const [leaf, content] of Object.entries(files)) {
     await expect(archiveFile(web, leaf)).toBeVisible();
     const file = dir + "/" + leaf;
@@ -395,6 +419,8 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   expect(await records(page)).toMatchObject([{ id: source.id, status: "processed", result: { kind: "archive", id: target } }]);
   expect(disk(type + "林可/index.md")).toBe(existing);
   await revokeAndExpectDenied(page, web, access, {
-    capability: "vault.readRange", input: { path: dir + "/点位.json", offset: 0, length: 4096 }, requestId: randomUUID(),
+    capability: "vault.readRange",
+    input: { path: dir + "/点位.json", offset: 0, length: 4096 },
+    requestId: randomUUID(),
   });
 });

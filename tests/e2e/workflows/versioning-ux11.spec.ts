@@ -186,10 +186,13 @@ test("独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄
 
 test("U14 无历史文件保存两版，切换比较、取消恢复后打开当前正文", async () => {
   const file = "会议/" + "跨部门审批议程".repeat(8) + " #2.md";
-  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, (root) => {
-    mkdirSync(path.join(root, "会议"), { recursive: true });
-    writeFileSync(path.join(root, file), initialText);
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ versioning: true }, (root) => {
+      mkdirSync(path.join(root, "会议"), { recursive: true });
+      writeFileSync(path.join(root, file), initialText);
+    }),
+  );
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1360, height: 900 });
@@ -243,21 +246,21 @@ test("U14 无历史文件保存两版，切换比较、取消恢复后打开当�
 test("U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快速返回均不改引用、索引或工作树", async () => {
   test.setTimeout(90_000);
   let ids!: ReturnType<typeof seedCommitGraph>;
-  const { page, vault, close } = await openApp({}, withPluginChoices({ versioning: true }, (root) => {
-    ids = seedCommitGraph(root);
-    mkdirSync(path.join(root, ".agents"), { recursive: true });
-    writeFileSync(path.join(root, ".agents", "private.txt"), "受限路径样例");
-    git(root, "add", "-f", "--", ".agents/private.txt");
-    git(root, "commit", "-qm", "受限路径");
-  }));
+  const { page, vault, close } = await openApp(
+    {},
+    withPluginChoices({ versioning: true }, (root) => {
+      ids = seedCommitGraph(root);
+      mkdirSync(path.join(root, ".agents"), { recursive: true });
+      writeFileSync(path.join(root, ".agents", "private.txt"), "受限路径样例");
+      git(root, "add", "-f", "--", ".agents/private.txt");
+      git(root, "commit", "-qm", "受限路径");
+    }),
+  );
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "版本历史", exact: true }).first().click();
-    const fingerprint = () => [
-      git(vault, "show-ref"), git(vault, "ls-files", "--stage"), git(vault, "--no-optional-locks", "status", "--porcelain"),
-      readFileSync(path.join(vault, "uncommitted.md"), "utf8"),
-    ];
+    const fingerprint = () => [git(vault, "show-ref"), git(vault, "ls-files", "--stage"), git(vault, "--no-optional-locks", "status", "--porcelain"), readFileSync(path.join(vault, "uncommitted.md"), "utf8")];
     const before = fingerprint();
     for (const area of ["git", "sync"] as const) {
       await page.getByTestId("versioning-nav-" + area).click();

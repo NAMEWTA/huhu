@@ -71,16 +71,24 @@ async function capture(page: Page, id: string, subject: Locator, state: object =
     const bounds = await page.locator("button, a, input, textarea, select, [contenteditable=true], [role=button], [role=tab], [role=menuitem], [role=checkbox], [data-item-path], [data-testid=archive-row]").evaluateAll((nodes) =>
       nodes.flatMap((el) => {
         const { x, y, width, height } = el.getBoundingClientRect();
-        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !width || !height ||
-          x >= innerWidth || y >= innerHeight || x + width <= 0 || y + height <= 0) return [];
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !width || !height || x >= innerWidth || y >= innerHeight || x + width <= 0 || y + height <= 0) return [];
         const row = el.closest("[data-task-id], [data-record-id], [data-folder-id]");
-        return [{
-          tag: el.tagName, role: el.getAttribute("role"), testId: el.getAttribute("data-testid"),
-          name: el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.getAttribute("data-item-path") ?? el.textContent?.trim().slice(0, 80),
-          objectId: row?.getAttribute("data-task-id") ?? row?.getAttribute("data-record-id") ?? row?.getAttribute("data-folder-id"),
-          focused: el.matches(":focus"), selected: el.getAttribute("aria-selected") ?? el.getAttribute("aria-current"),
-          font: getComputedStyle(el).fontSize, x, y, width, height,
-        }];
+        return [
+          {
+            tag: el.tagName,
+            role: el.getAttribute("role"),
+            testId: el.getAttribute("data-testid"),
+            name: el.getAttribute("aria-label") ?? el.getAttribute("title") ?? el.getAttribute("data-item-path") ?? el.textContent?.trim().slice(0, 80),
+            objectId: row?.getAttribute("data-task-id") ?? row?.getAttribute("data-record-id") ?? row?.getAttribute("data-folder-id"),
+            focused: el.matches(":focus"),
+            selected: el.getAttribute("aria-selected") ?? el.getAttribute("aria-current"),
+            font: getComputedStyle(el).fontSize,
+            x,
+            y,
+            width,
+            height,
+          },
+        ];
       }),
     );
     const meta = await screen(page, id + ".png");
@@ -270,9 +278,16 @@ test("P7 U04 真实知识编译与记忆回读", async ({ desktop: { page } }) =
   const provider = await wikiModel();
   try {
     const { path: rel } = await call<{ path: string }>(page, "notes.create", { name: "铜湾", body: "铜湾目前开放。" });
-    const source = await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(page, "knowledge.sources.configure", {
-      registration: { kind: "vault", path: rel }, expectedRevision: "r0", permissions: { model: true, wiki: true, recall: true, evidence: true },
-    }, "p7-wiki-source");
+    const source = await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(
+      page,
+      "knowledge.sources.configure",
+      {
+        registration: { kind: "vault", path: rel },
+        expectedRevision: "r0",
+        permissions: { model: true, wiki: true, recall: true, evidence: true },
+      },
+      "p7-wiki-source",
+    );
     await call(page, "knowledge.model.configure", { endpoint: provider.endpoint, model: "wiki-fixture", enabled: true, expectedRevision: null });
     const statement = "沿海步道调研先核对北入口的坡道和旧码头照明。";
     const memory = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement, type: "decision", scope: {} });
@@ -293,7 +308,10 @@ test("P7 U04 真实知识编译与记忆回读", async ({ desktop: { page } }) =
     await button(wikiDirectory, "铜湾").click();
     const article = wiki.getByRole("article", { name: "铜湾", exact: true });
     await expect(article).toContainText("Current picture");
-    await article.getByRole("button", { name: /打开来源 1/ }).first().click();
+    await article
+      .getByRole("button", { name: /打开来源 1/ })
+      .first()
+      .click();
     const citation = page.getByRole("dialog", { name: "引用来源" });
     await expect(citation).toContainText("铜湾目前开放。");
     await button(citation, "关闭来源").click();
@@ -313,8 +331,11 @@ const memo = "印刷校对，周五在工作室碰面。请带上第二版地图
 async function contacts(page: Page) {
   await call(page, "archives.types.save", { name: "资料", fields: [] });
   await call(page, "archives.types.save", {
-    name: "通讯录", fields: [
-      { name: "电子邮箱", type: "text" }, { name: "负责事项", type: "text" }, { name: "下次见面", type: "date" },
+    name: "通讯录",
+    fields: [
+      { name: "电子邮箱", type: "text" },
+      { name: "负责事项", type: "text" },
+      { name: "下次见面", type: "date" },
     ],
   });
   await call(page, "archives.create", { type: directory, name: "林可", body: "核对展架净宽。", fields: { 负责事项: "展览布置" } });
@@ -363,14 +384,22 @@ test("P7 U04 档案分类、通讯录、张三字段和文件", async ({ desktop
 
 const titles = [
   "补充北入口到旧码头沿途的无障碍设施位置与夜间照明记录",
-  "把采访录音整理成文字稿", "确认周末沿海步道的集合点", "校对第二版路线图", "取回冲洗好的照片",
-  "读完《看不见的城市》", "整理上周的收据", "整理照片和底片编号", "寄出工作坊邀请函",
+  "把采访录音整理成文字稿",
+  "确认周末沿海步道的集合点",
+  "校对第二版路线图",
+  "取回冲洗好的照片",
+  "读完《看不见的城市》",
+  "整理上周的收据",
+  "整理照片和底片编号",
+  "寄出工作坊邀请函",
 ] as const;
 const active = (page: Page) => page.locator('.tasks-views > [data-layer="active"]');
-const taskRow = (page: Page, id: string) => active(page).locator('[data-testid="task-row"][data-task-id="' + id + '"]').filter({ visible: true });
+const taskRow = (page: Page, id: string) =>
+  active(page)
+    .locator('[data-testid="task-row"][data-task-id="' + id + '"]')
+    .filter({ visible: true });
 const taskRead = (page: Page, id: string) => call<TaskDto>(page, "tasks.read", { id });
-const taskFolder = async (page: Page, name: string, parentId: string | null = null) =>
-  (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder.id;
+const taskFolder = async (page: Page, name: string, parentId: string | null = null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { parentId, name })).folder.id;
 
 async function tasks(page: Page) {
   const project = await taskFolder(page, "山海计划");
@@ -384,11 +413,16 @@ async function tasks(page: Page) {
   const day = Date.parse(todayInZone(new Date(), zone) + "T00:00:00Z");
   const rows: TaskDto[] = [];
   for (const [index, title] of titles.entries()) {
-    rows.push(await call<TaskDto>(page, "tasks.create", {
-      title, ...(folders[index] && { folderId: folders[index] }), tags: [tags[index]], order: index + 1,
-      due: new Date(day + offsets[index]! * 86400000).toISOString().slice(0, 10),
-      ...(index === 0 && { body: "沿无障碍坡道步行一次，标出可供休息的位置。记得带上照度计。" }),
-    }));
+    rows.push(
+      await call<TaskDto>(page, "tasks.create", {
+        title,
+        ...(folders[index] && { folderId: folders[index] }),
+        tags: [tags[index]],
+        order: index + 1,
+        due: new Date(day + offsets[index]! * 86400000).toISOString().slice(0, 10),
+        ...(index === 0 && { body: "沿无障碍坡道步行一次，标出可供休息的位置。记得带上照度计。" }),
+      }),
+    );
   }
   const before = await taskRead(page, rows[1]!.id);
   await call(page, "tasks.dependencies.add", { beforeId: before.id, afterId: rows[3]!.id, expectedGraphVersion: before.graphVersion });
@@ -484,7 +518,10 @@ test("P7 U05 分类新建、任务表单与录入位置", async ({ desktop: { pa
 test("P7 U05 山海计划、分类菜单、依赖图、空搜索与收起导航", async ({ desktop: { page } }) => {
   const { project, rows } = await tasks(page);
   const view = active(page);
-  const link = page.getByTestId("task-nav").locator('[data-folder-id="' + project + '"]').getByTestId("task-folder-link");
+  const link = page
+    .getByTestId("task-nav")
+    .locator('[data-folder-id="' + project + '"]')
+    .getByTestId("task-folder-link");
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "page");
   await expect(taskRow(page, rows[0]!.id)).toBeVisible();
@@ -532,7 +569,11 @@ type RecordInfo = {
 const records = (page: Page) => call<RecordInfo[]>(page, "inbox.list", {});
 const byId = async (page: Page, id: string) => (await records(page)).find((record) => record.id === id);
 const pane = (page: Page) => page.getByTestId("inbox-pane");
-const row = (page: Page, id: string) => pane(page).getByRole("tabpanel").locator('[data-record-id="' + id + '"]').getByTestId("capture-item");
+const row = (page: Page, id: string) =>
+  pane(page)
+    .getByRole("tabpanel")
+    .locator('[data-record-id="' + id + '"]')
+    .getByTestId("capture-item");
 const detail = (page: Page, id: string) => pane(page).locator('[data-layer="active"] article[data-detail-capture-id="' + id + '"]');
 const queue = (page: Page, name: string) => pane(page).getByRole("tab", { name, exact: true });
 const stand = "周五之前确认展架尺寸";
@@ -544,7 +585,10 @@ async function inbox(page: Page, quick = false) {
   await call(page, "inbox.dismiss", { id: archived.id, expectedVersion: archived.version });
   const processed = await put("把集合地点写进通知", "周末集合点在旧车站。", "import");
   await call(page, "inbox.convert", {
-    id: processed.id, expectedVersion: processed.version, target: "note", fields: { name: processed.title, body: processed.body },
+    id: processed.id,
+    expectedVersion: processed.version,
+    target: "note",
+    fields: { name: processed.title, body: processed.body },
   });
   await put("拍一张北入口的夜景", "等亮灯以后再去。", "import");
   await put("借一支录音笔", "下周三之前归还。", "quick");
@@ -632,7 +676,9 @@ test("P7 U06 已整理、已归档和批量归档还原", async ({ desktop: { pa
   const selected = pane(page).getByRole("group", { name: "所选记录" });
   const selectBoth = async () => {
     for (const item of [source, history]) {
-      await pane(page).getByRole("checkbox", { name: "选择收集记录 " + item.title, exact: true }).check();
+      await pane(page)
+        .getByRole("checkbox", { name: "选择收集记录 " + item.title, exact: true })
+        .check();
     }
     await expect(selected).toContainText("已选 2 条");
   };

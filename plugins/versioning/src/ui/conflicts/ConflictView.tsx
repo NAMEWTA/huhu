@@ -139,7 +139,9 @@ export function ConflictView({ onBack }: { onBack: () => void }) {
 
   return (
     <div className="version-conflict-view version-diff-surface" data-testid="conflict-view">
-      <Button variant="ghost" onClick={onBack}>{t.conflicts.back}</Button>
+      <Button variant="ghost" onClick={onBack}>
+        {t.conflicts.back}
+      </Button>
       <h1>{t.conflicts.title}</h1>
       {msg ? (
         <Banner

@@ -7,7 +7,13 @@ import { AppMenuButton } from "./AppMenuButton.js";
 
 const noBadge = () => null;
 
-export function ModuleButton({ module, current, currentRef, drawer = false, onSelect }: {
+export function ModuleButton({
+  module,
+  current,
+  currentRef,
+  drawer = false,
+  onSelect,
+}: {
   module: ModuleContribution;
   current: boolean;
   currentRef?: RefObject<HTMLButtonElement | null>;
@@ -39,14 +45,23 @@ export function ModuleButton({ module, current, currentRef, drawer = false, onSe
       {drawer && badge && <small>{badge}</small>}
     </ContentButton>
   );
-  return drawer ? trigger : (
+  return drawer ? (
+    trigger
+  ) : (
     <Hint label={<span data-rail-tip="">{badge ? `${module.title} · ${badge}` : module.title}</span>} side="right" dismiss="instant">
       {trigger}
     </Hint>
   );
 }
 
-export function ModuleRail({ main, system, active, openModule, menuItems, navigation }: {
+export function ModuleRail({
+  main,
+  system,
+  active,
+  openModule,
+  menuItems,
+  navigation,
+}: {
   main: ModuleContribution[];
   system: ModuleContribution[];
   active: string | null;
@@ -95,10 +110,16 @@ export function ModuleRail({ main, system, active, openModule, menuItems, naviga
       motion.current?.cancel();
       const near = from?.group === group && Math.abs(delta) <= height * 4;
       const offset = near ? delta : Math.sign(delta) * 6;
-      motion.current = mark.animate([{ transform: `translateY(${offset}px)`, opacity: near ? 1 : 0.35 }, { transform: "none", opacity: 1 }], {
-        duration: near ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
-        easing: MOTION_TOKENS.easeOut,
-      });
+      motion.current = mark.animate(
+        [
+          { transform: `translateY(${offset}px)`, opacity: near ? 1 : 0.35 },
+          { transform: "none", opacity: 1 },
+        ],
+        {
+          duration: near ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
+          easing: MOTION_TOKENS.easeOut,
+        },
+      );
     };
     if (reduced) motion.current?.cancel();
     if (typeof ResizeObserver === "undefined") {

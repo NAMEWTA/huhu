@@ -562,9 +562,13 @@ test("M04 开启减少动效、隐藏页面或离开详情立即停止头像，�
   hold = false;
   await click(accountRows()[0]);
   await reveal();
-  await act(() => { window.dispatchEvent(new Event("pagehide")); });
+  await act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
   expect(host.textContent?.includes(SECRET)).toBe(false);
-  await act(() => { window.dispatchEvent(new Event("pageshow")); });
+  await act(() => {
+    window.dispatchEvent(new Event("pageshow"));
+  });
   expect(host.querySelector('[data-testid="secret-value"]')?.textContent).toBe("••••••••");
   const response = deferred<{ password: string }>();
   let pending: AbortSignal | undefined;
@@ -573,10 +577,14 @@ test("M04 开启减少动效、隐藏页面或离开详情立即停止头像，�
     return response.promise;
   };
   await click(button("显示密码"));
-  await act(() => { window.dispatchEvent(new Event("pagehide")); });
+  await act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
   expect(pending?.aborted).toBe(true);
   await act(() => response.resolve({ password: SECRET }));
-  await act(() => { window.dispatchEvent(new Event("pageshow")); });
+  await act(() => {
+    window.dispatchEvent(new Event("pageshow"));
+  });
   expect(host.textContent?.includes(SECRET)).toBe(false);
 });
 
@@ -616,7 +624,13 @@ test("自动锁定中断编辑，关闭确认、清空草稿且不写入", async
 
 test("初设示例可切换且不创建保险箱或读取任何凭据", async () => {
   harness.status = { ...SESSION, initialized: false, locked: true, corrupt: false, autoLockMinutes: 5, cooldownSeconds: 0, lockOnLeave: true };
-  await act(() => root.render(<MotionProvider preference="reduced"><SafeModule section="all" onSection={() => undefined} /></MotionProvider>));
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <SafeModule section="all" onSection={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
   await click(button("打开多账号示例"));
   await click(button("林可 · 校对"));
   expect(document.querySelector("dialog[open]")?.textContent).toContain("旧码头");

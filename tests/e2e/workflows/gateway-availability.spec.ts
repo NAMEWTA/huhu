@@ -104,12 +104,35 @@ test("切换后的知识工具按开放名单登记，网关与插件授权均�
     const entries = await call<Entry[]>(page, "capabilities.list", { includeInactive: true });
     const knowledge = entries.filter((entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name));
     const allowed = [
-      "knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.context.check",
-      "knowledge.sources.list", "knowledge.sessions.search", "knowledge.sessions.read", "knowledge.cite", "knowledge.sources.ingest",
-      "memory.timeline", "memory.skills.list", "memory.skills.read", "memory.skills.export", "memory.remember", "memory.propose", "memory.skills.propose",
-      "wiki.status", "wiki.pages", "wiki.lint", "wiki.history", "wiki.diff",
+      "knowledge.describe",
+      "knowledge.search",
+      "knowledge.read",
+      "knowledge.context.get",
+      "knowledge.context.check",
+      "knowledge.sources.list",
+      "knowledge.sessions.search",
+      "knowledge.sessions.read",
+      "knowledge.cite",
+      "knowledge.sources.ingest",
+      "memory.timeline",
+      "memory.skills.list",
+      "memory.skills.read",
+      "memory.skills.export",
+      "memory.remember",
+      "memory.propose",
+      "memory.skills.propose",
+      "wiki.status",
+      "wiki.pages",
+      "wiki.lint",
+      "wiki.history",
+      "wiki.diff",
     ];
-    expect(knowledge.filter((entry) => entry.exposable).map((entry) => entry.name).sort()).toEqual(allowed.sort());
+    expect(
+      knowledge
+        .filter((entry) => entry.exposable)
+        .map((entry) => entry.name)
+        .sort(),
+    ).toEqual(allowed.sort());
     expect(knowledge.filter((entry) => !entry.exposable)).toHaveLength(24);
     expect(knowledge.filter((entry) => entry.selected || entry.exposed)).toEqual([]);
     const removed = ["knowledge.index.status", "knowledge.index.rebuild"];

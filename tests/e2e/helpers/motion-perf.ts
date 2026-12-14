@@ -81,15 +81,19 @@ export async function sampleMotion(page: Page, probe: MotionProbe, act: () => Pr
         currentFrame = requestAnimationFrame(frame);
       });
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      return { sample, cancel, diagnostic() {
-        return {
-          feedback: matches(feedback),
-          settled: !settled || matches(settled),
-          feedbackNodes: document.querySelectorAll(feedback.selector).length,
-          settledNodes: settled ? document.querySelectorAll(settled.selector).length : null,
-          running: animations ? [...document.querySelectorAll(animations)].flatMap((element) => element.getAnimations().map((a) => a.playState)) : [],
-        };
-      } };
+      return {
+        sample,
+        cancel,
+        diagnostic() {
+          return {
+            feedback: matches(feedback),
+            settled: !settled || matches(settled),
+            feedbackNodes: document.querySelectorAll(feedback.selector).length,
+            settledNodes: settled ? document.querySelectorAll(settled.selector).length : null,
+            running: animations ? [...document.querySelectorAll(animations)].flatMap((element) => element.getAnimations().map((a) => a.playState)) : [],
+          };
+        },
+      };
     },
     { ...probe, mark },
   );

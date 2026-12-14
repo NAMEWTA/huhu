@@ -93,15 +93,7 @@ export function RecordsSection(props: RecordsSectionProps) {
   return (
     <>
       <RecordsList {...props} view={accounts.data} accountError={accounts.error?.message} openEditor={setEditor} />
-      {editor && accounts.data && (
-        <RecordEditor
-          book={editor.book}
-          view={accounts.data}
-          {...(editor.row && { row: editor.row })}
-          onSaved={(id, date) => navigation?.saved(id, date, !!editor.row)}
-          onClose={() => setEditor(undefined)}
-        />
-      )}
+      {editor && accounts.data && <RecordEditor book={editor.book} view={accounts.data} {...(editor.row && { row: editor.row })} onSaved={(id, date) => navigation?.saved(id, date, !!editor.row)} onClose={() => setEditor(undefined)} />}
     </>
   );
 }
@@ -127,7 +119,7 @@ const RecordsList = memo(function RecordsList({
     ...(initial?.accountIds && { accountIds: initial.accountIds }),
   }));
   const { vaultId } = useEngine();
-  const [dates, setDates] = useState<DateRange | null>(() => initial?.from && initial.to ? { from: initial.from, to: initial.to } : null);
+  const [dates, setDates] = useState<DateRange | null>(() => (initial?.from && initial.to ? { from: initial.from, to: initial.to } : null));
   const [offset, setOffset] = useState<boolean | undefined>(initial?.offset);
   const includeOffset = offset !== false;
   const [search, setSearch] = useState("");
@@ -747,13 +739,37 @@ function LinkedRecord({ presentation, book, view, recordId, close }: { book: Boo
           </p>
           {record && (
             <dl className="ledger-book-details">
-              <dt>账本</dt><dd>{book.name}</dd>
+              <dt>账本</dt>
+              <dd>{book.name}</dd>
               <dt>{recordKinds[record.type]}</dt>
               <dd>{record.type === "transfer" ? account(record.fromAccountId) + " → " + account(record.toAccountId) : account(record.accountId)}</dd>
-              {record.categoryId && <><dt>分类</dt><dd>{view.dictionary.find((item) => item.id === record.categoryId)?.name ?? "原分类已缺失"}</dd></>}
-              {record.payee && <><dt>交易对方</dt><dd>{record.payee}</dd></>}
-              {record.memo && <><dt>备注</dt><dd>{record.memo}</dd></>}
-              {result.data.attachments.map((item) => <Fragment key={item.id}><dt>凭证</dt><dd>{item.fileName}{item.missing && "（缺失）"}</dd></Fragment>)}
+              {record.categoryId && (
+                <>
+                  <dt>分类</dt>
+                  <dd>{view.dictionary.find((item) => item.id === record.categoryId)?.name ?? "原分类已缺失"}</dd>
+                </>
+              )}
+              {record.payee && (
+                <>
+                  <dt>交易对方</dt>
+                  <dd>{record.payee}</dd>
+                </>
+              )}
+              {record.memo && (
+                <>
+                  <dt>备注</dt>
+                  <dd>{record.memo}</dd>
+                </>
+              )}
+              {result.data.attachments.map((item) => (
+                <Fragment key={item.id}>
+                  <dt>凭证</dt>
+                  <dd>
+                    {item.fileName}
+                    {item.missing && "（缺失）"}
+                  </dd>
+                </Fragment>
+              ))}
             </dl>
           )}
         </div>
@@ -779,11 +795,7 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
   const label = month && month !== day?.slice(0, 7) ? month + " " : "本月";
   const showSummary = cards.some(({ id, visible }) => id === "summary" && visible);
   const showRecent = cards.some(({ id, visible }) => id === "recent" && visible);
-  const monthly = useCapability<RecordsPage>(
-    "ledger.records.list",
-    { bookId: book.id, pageSize: 5, filters: { ...dates, offset: false } },
-    { enabled: !!dates && (showSummary || showRecent) },
-  );
+  const monthly = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 5, filters: { ...dates, offset: false } }, { enabled: !!dates && (showSummary || showRecent) });
   // Keep the previous digits mounted but hidden while the new period loads.
   const retained = useRetainedValue(monthly.data);
   const assets = new Map<Book["defaultCurrency"], bigint>([[book.defaultCurrency, 0n]]);
@@ -862,7 +874,7 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
           .flatMap(({ id }) => {
             if (id === "summary") return dates ? [<OverviewReportCharts key={id} book={book} today={dates.to} label={label} openReports={() => onSection("reports")} />] : [];
             return [
-              <Card key={id} title={cardLabels[id]} actions={<Button onClick={() => id === "recent" ? navigation?.showRecords({ ...dates, offset: false }) : onSection("accounts")}>{id === "recent" ? "全部流水" : "管理账户"}</Button>}>
+              <Card key={id} title={cardLabels[id]} actions={<Button onClick={() => (id === "recent" ? navigation?.showRecords({ ...dates, offset: false }) : onSection("accounts"))}>{id === "recent" ? "全部流水" : "管理账户"}</Button>}>
                 {id === "recent" && monthly.data && !monthly.isError ? (
                   monthly.data.rows.length ? (
                     <dl className="ledger-money-list">
@@ -873,7 +885,9 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
                               <time dateTime={businessDate}>{businessDate.slice(5).replace("-", "/")}</time> {title}
                             </Button>
                           </dt>
-                          <dd className="ledger-amount"><RecordAmount record={record} /></dd>
+                          <dd className="ledger-amount">
+                            <RecordAmount record={record} />
+                          </dd>
                         </div>
                       ))}
                     </dl>
@@ -900,14 +914,7 @@ export function Overview({ book, readOnly, openResource, onSection, onCycle }: {
           })}
       </div>
       <OverviewActivityCards book={book} openBudgets={() => onSection("budgets")} openCycles={onCycle} />
-      {recordBook && accounts.data && (
-        <RecordEditor
-          book={recordBook}
-          view={accounts.data}
-          onClose={() => setRecordBook(undefined)}
-          onSaved={(id, date) => navigation?.saved(id, date, false)}
-        />
-      )}
+      {recordBook && accounts.data && <RecordEditor book={recordBook} view={accounts.data} onClose={() => setRecordBook(undefined)} onSaved={(id, date) => navigation?.saved(id, date, false)} />}
       <DialogPresence>
         {(presentation) =>
           draft ? (

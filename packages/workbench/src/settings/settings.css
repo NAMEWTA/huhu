@@ -77,8 +77,12 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .shell-settings-content .shell-storage-two-cards { gap: 22px; }
-  .shell-settings-content .shell-storage-rules { overflow-wrap: anywhere; }
+  .shell-settings-content .shell-storage-two-cards {
+    gap: 22px;
+  }
+  .shell-settings-content .shell-storage-rules {
+    overflow-wrap: anywhere;
+  }
   @container preferences (max-width: 40rem) {
     .shell-settings-content .shell-storage-file-panes {
       display: flex;

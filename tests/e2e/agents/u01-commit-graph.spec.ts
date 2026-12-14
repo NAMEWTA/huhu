@@ -102,12 +102,15 @@ for (const surface of ["工作区", "同步"] as const) {
       await page.getByRole("button", { name: "打开图谱" }).click();
       const restored = row(ids.base).getByRole("button");
       await expect(restored).toHaveAttribute("aria-pressed", "true");
-      await expect.poll(() => restored.evaluate((button) => {
-        const viewport = button.closest(".hu-graph-list")!;
-        const bounds = button.getBoundingClientRect();
-        return viewport.scrollTop > 0 && bounds.top >= viewport.querySelector("thead")!.getBoundingClientRect().bottom - 1 &&
-          bounds.bottom <= viewport.getBoundingClientRect().bottom + 1;
-      })).toBe(true);
+      await expect
+        .poll(() =>
+          restored.evaluate((button) => {
+            const viewport = button.closest(".hu-graph-list")!;
+            const bounds = button.getBoundingClientRect();
+            return viewport.scrollTop > 0 && bounds.top >= viewport.querySelector("thead")!.getBoundingClientRect().bottom - 1 && bounds.bottom <= viewport.getBoundingClientRect().bottom + 1;
+          }),
+        )
+        .toBe(true);
       await expect(graph.getByRole("button", { name: surface === "同步" ? "返回同步对比" : "返回工作区变更", exact: true })).toBeFocused();
       await expect(search).toHaveValue("主线");
       expect(fingerprint(vault)).toEqual(before);

@@ -256,17 +256,28 @@ function openArchiveTabs(id: string) {
   let shell = createShellState(id);
   const typeTab = archiveTypeTab(id, TYPE)!;
   for (const tab of [
-    typeTab, archiveRecordTab(id, TYPE + "张三/")!, archiveRecordTab(id, TYPE + "李四/")!,
-    fileTab(id, TYPE + "张三/index.md", "source"), fileTab(id, TYPE + "张三/校样/跟进.md"), fileTab(id, "Archives/通讯录副本/张三/index.md"),
-  ]) shell = shellReducer(shell, { type: "open", tab });
+    typeTab,
+    archiveRecordTab(id, TYPE + "张三/")!,
+    archiveRecordTab(id, TYPE + "李四/")!,
+    fileTab(id, TYPE + "张三/index.md", "source"),
+    fileTab(id, TYPE + "张三/校样/跟进.md"),
+    fileTab(id, "Archives/通讯录副本/张三/index.md"),
+  ])
+    shell = shellReducer(shell, { type: "open", tab });
   shell = shellReducer(shell, { type: "open", tab: typeTab });
   shell = shellReducer(shell, { type: "sidebar", action: { type: "expand", path: "Archives/通讯录", context: "archives", open: true } });
   const navigation: ArchiveNavigation = {
-    get shell() { return shell; },
+    get shell() {
+      return shell;
+    },
     vaultRef: { current: id },
-    dispatch(action) { shell = shellReducer(shell, action); },
+    dispatch(action) {
+      shell = shellReducer(shell, action);
+    },
     holdOpenPaths: async (_from, move) => move(),
-    remapSelected(from, to) { shell = shellReducer(shell, { type: "remap", from, to }); },
+    remapSelected(from, to) {
+      shell = shellReducer(shell, { type: "remap", from, to });
+    },
   };
   return navigation;
 }
@@ -301,8 +312,12 @@ test("U04 类型改名按回执重映射全部标签，未保存或写入失败�
   expect(hold).toHaveBeenCalledTimes(3);
   expect(opened).not.toHaveBeenCalled();
   expect(navigation.shell.tabs.tabs.map(tabFilePath)).toEqual([
-    null, "Archives/联系人-1234/张三/index.md", "Archives/联系人-1234/李四/index.md", "Archives/联系人-1234/张三/index.md",
-    "Archives/联系人-1234/张三/校样/跟进.md", "Archives/通讯录副本/张三/index.md",
+    null,
+    "Archives/联系人-1234/张三/index.md",
+    "Archives/联系人-1234/李四/index.md",
+    "Archives/联系人-1234/张三/index.md",
+    "Archives/联系人-1234/张三/校样/跟进.md",
+    "Archives/通讯录副本/张三/index.md",
   ]);
   expect(navigation.shell.tabs.tabs[3]).toMatchObject({ view: "source" });
   expect(navigation.shell.sidebar.views.archives.expanded).toEqual(["Archives/联系人-1234"]);
@@ -385,7 +400,17 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
       root.render(
         <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
           <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
-            <ArchiveView path={original.path} directory={{ path: "", navigate: noop, open: noop, rename: noop, remove: noop }} session={session} snapshot={session.getSnapshot()} autosave onOpenType={noop} onOpenFile={noop} onOpenFolder={noop} onGone={removed} />
+            <ArchiveView
+              path={original.path}
+              directory={{ path: "", navigate: noop, open: noop, rename: noop, remove: noop }}
+              session={session}
+              snapshot={session.getSnapshot()}
+              autosave
+              onOpenType={noop}
+              onOpenFile={noop}
+              onOpenFolder={noop}
+              onGone={removed}
+            />
           </ArchiveNavigationContext.Provider>
         </EngineProvider>,
       );

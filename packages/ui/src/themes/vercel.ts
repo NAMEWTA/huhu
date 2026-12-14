@@ -38,7 +38,7 @@ export const vercel: ThemeDefinition = {
       overrides: {
         ...lightStates,
         "accent-soft": "#f1f1ee",
-        "selection": "#e9e9e5",
+        selection: "#e9e9e5",
         "accent-hover": "#363636",
         "accent-pressed": "#484848",
       },
@@ -69,7 +69,7 @@ export const vercel: ThemeDefinition = {
       overrides: {
         ...darkStates,
         "accent-soft": "#30312f",
-        "selection": "#41433e",
+        selection: "#41433e",
         "accent-hover": "#d7d7d7",
         "accent-pressed": "#bebebe",
       },

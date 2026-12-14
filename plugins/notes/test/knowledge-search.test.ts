@@ -8,12 +8,22 @@ function document(n: number, roots: string[] = [], projectId = "project-a"): Sea
   const id = "mem-" + String(n).padStart(6, "0");
   const revision = "r1";
   const item: KnowledgeReadItem = {
-    id, revision, ref: encodeKnowledgeRef({ kind: "memory", id, revision }),
-    title: "港口手册 " + n, path: "memories/" + id + ".md", corpus: "memory", contentKind: "memory",
-    sourceRefs: [], evidence: [], claimIds: [], rootEvidenceIds: roots, evidenceStatus: "none",
+    id,
+    revision,
+    ref: encodeKnowledgeRef({ kind: "memory", id, revision }),
+    title: "港口手册 " + n,
+    path: "memories/" + id + ".md",
+    corpus: "memory",
+    contentKind: "memory",
+    sourceRefs: [],
+    evidence: [],
+    claimIds: [],
+    rootEvidenceIds: roots,
+    evidenceStatus: "none",
     trust: { status: "active", origin: "owner", confirmed: true, epistemic: "explicit", independentRoots: roots.length },
     time: { recordedAt: "2026-12-12T00:00:00Z", validFrom: null, validTo: null },
-    applicability: { scope: { projectId } }, coverage: { state: "complete" },
+    applicability: { scope: { projectId } },
+    coverage: { state: "complete" },
     freshness: { state: "current", checkedAt: null, manifestRevision: null, processedThrough: null },
   };
   return { item, body: "铜湾码头\n\n## 人工记录\n\n夜间接驳", tags: "" };
@@ -127,7 +137,9 @@ test("partial writes, cancellation, byte and table eviction, expiry and shutdown
     }
     resident(pool, docs, "铜湾");
     docs[0]!.body = "新址";
-    add.mockImplementationOnce(() => { throw new Error("injected write failure"); });
+    add.mockImplementationOnce(() => {
+      throw new Error("injected write failure");
+    });
     expect(resident(pool, docs, "铜湾")).toMatchObject({ failed: true, partial: true, hits: [] });
     expect(pool.stats.tables).toBe(0);
     expect(resident(pool, docs, "新址").hits).toEqual(rank(docs, "新址"));
@@ -154,8 +166,12 @@ test("partial writes, cancellation, byte and table eviction, expiry and shutdown
 
 test("W09 alternating cold, warm and one-page cost on the same 320 visible documents", () => {
   const base = Array.from({ length: 320 }, (_, i) => ({ ...document(i + 1), body: "铜湾码头 " + i + " service schedule 夜間接駁" }));
-  const edited = base.map((row, i) => i === 200 ? { ...row, body: "海湾改址 service schedule" } : row);
-  const workload: [string, SearchDocument[], string][] = [["cold", base, "接驳"], ["warm", base, "schedule"], ["edit", edited, "改址"]];
+  const edited = base.map((row, i) => (i === 200 ? { ...row, body: "海湾改址 service schedule" } : row));
+  const workload: [string, SearchDocument[], string][] = [
+    ["cold", base, "接驳"],
+    ["warm", base, "schedule"],
+    ["edit", edited, "改址"],
+  ];
   const samples = new Map<string, number[]>();
   const add = vi.spyOn(KnowledgeLexicalIndex.prototype, "add");
   const remove = vi.spyOn(KnowledgeLexicalIndex.prototype, "removePath");
@@ -198,10 +214,12 @@ test("W09 alternating cold, warm and one-page cost on the same 320 visible docum
         for (const handle of built) expect(close.mock.contexts).toContain(handle);
       }
     }
-    const timings = Object.fromEntries([...samples].map(([key, ms]) => {
-      ms.sort((a, b) => a - b);
-      return [key, { min: ms[0], p50: ms[2], p95: ms[5], max: ms[5] }];
-    }));
+    const timings = Object.fromEntries(
+      [...samples].map(([key, ms]) => {
+        ms.sort((a, b) => a - b);
+        return [key, { min: ms[0], p50: ms[2], p95: ms[5], max: ms[5] }];
+      }),
+    );
     console.info("W09 lexical milliseconds", { timings, peakBytes, rss, handlesClosed: close.mock.calls.length });
   } finally {
     add.mockRestore();

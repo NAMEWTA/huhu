@@ -110,7 +110,9 @@ export function NewNoteDialog({
       testId="new-note-dialog"
       actions={
         <>
-          <Button disabled={busy} onClick={onClose}>{n.cancel}</Button>
+          <Button disabled={busy} onClick={onClose}>
+            {n.cancel}
+          </Button>
           <Button variant="primary" icon={FileText} loading={busy} disabled={disabled || !name.trim()} onClick={() => void submit()} data-testid="new-note-submit">
             {n.create}
           </Button>
@@ -185,7 +187,9 @@ export function MoveDialog({ open, note, folders, error, onClose, onMove }: { op
       onClose={onClose}
       actions={
         <>
-          <Button disabled={busy} onClick={onClose}>{n.cancel}</Button>
+          <Button disabled={busy} onClick={onClose}>
+            {n.cancel}
+          </Button>
           <Button variant="primary" loading={busy} disabled={dir === current} onClick={() => void move()}>
             {n.moveDo}
           </Button>

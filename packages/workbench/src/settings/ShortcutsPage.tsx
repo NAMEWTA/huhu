@@ -29,14 +29,27 @@ export function ShortcutsPage() {
   return (
     <div data-testid="settings-shortcuts">
       <SettingsGroup title={c.title} description={c.note}>
-        <div><SearchBox inputRef={search} value={query} onChange={setQuery} placeholder="搜索操作、按键或范围…" /></div>
+        <div>
+          <SearchBox inputRef={search} value={query} onChange={setQuery} placeholder="搜索操作、按键或范围…" />
+        </div>
         <DataTable
           label={c.title}
           rows={rows}
           empty={
-            <EmptyState title="没有匹配的快捷键" action={
-              <Button variant="ghost" onClick={() => { setQuery(""); search.current?.focus(); }}>清除筛选</Button>
-            } />
+            <EmptyState
+              title="没有匹配的快捷键"
+              action={
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setQuery("");
+                    search.current?.focus();
+                  }}
+                >
+                  清除筛选
+                </Button>
+              }
+            />
           }
           rowKey={(s) => s.keys}
           rowTestId="shortcut-row"

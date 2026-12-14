@@ -695,10 +695,11 @@ test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧",
 test("工作台抽屉退出时跨过断点，已选动作只执行一次，取消或只打开时不导航", async () => {
   const media = Object.assign(new EventTarget(), { matches: true });
   vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
-  const resize = (matches: boolean) => act(() => {
-    media.matches = matches;
-    media.dispatchEvent(new Event("change"));
-  });
+  const resize = (matches: boolean) =>
+    act(() => {
+      media.matches = matches;
+      media.dispatchEvent(new Event("change"));
+    });
   const tour = vi.fn();
   await mount({ onOpenTour: tour });
   const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;

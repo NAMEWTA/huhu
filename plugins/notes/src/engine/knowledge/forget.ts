@@ -243,12 +243,7 @@ export class KnowledgeForget {
       writes.push({ action: "write", path: page.path, bytes, expectedVersion: file.version });
       const location = WIKI.pages + page.id + ".json";
       const { override: _override, ...safe } = page;
-      writes.push(
-        ...wikiPageSteps(
-          view,
-          wikiPage.parse({ ...safe, title, revision, generated, retained, renderedHash, facts: [], questions: [], sourceIds: [], sourceRefs: [], rootEvidenceIds: [], links: [], history: [] }),
-        ),
-      );
+      writes.push(...wikiPageSteps(view, wikiPage.parse({ ...safe, title, revision, generated, retained, renderedHash, facts: [], questions: [], sourceIds: [], sourceRefs: [], rootEvidenceIds: [], links: [], history: [] })));
       removes.delete(location);
       removes.delete(page.path);
     }

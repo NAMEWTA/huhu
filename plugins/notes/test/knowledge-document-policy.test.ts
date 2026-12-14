@@ -63,7 +63,7 @@ test("没有传入转链检查时也不能把 documentPath 记成静态，后续
   expect(unregisteredCopy("A.md", text, [])).toBe(false);
   let granted = true;
   const target = vi.fn(() => granted);
-  const linked = (name: string): boolean => name === "C.md" ? target() : name === "B.md" && allowOrdinaryFile(view, name, [], false, linked);
+  const linked = (name: string): boolean => (name === "C.md" ? target() : name === "B.md" && allowOrdinaryFile(view, name, [], false, linked));
   expect(allowOrdinaryFile(view, "A.md", [], false, linked)).toBe(true);
   granted = false;
   expect(allowOrdinaryFile(view, "A.md", [], false, linked)).toBe(false);

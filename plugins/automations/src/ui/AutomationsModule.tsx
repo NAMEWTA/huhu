@@ -157,7 +157,17 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
               },
               {
                 key: "activations",
-                node: <OccurrenceHistory key={historyPlan ?? "all-plans"} active={view === "activations"} planId={historyPlan} showAll={() => setHistoryPlan(null)} openPlan={openPlan} back={() => historyPlan ? openPlan(historyPlan) : setView("plans")} onNavigate={onNavigate} />,
+                node: (
+                  <OccurrenceHistory
+                    key={historyPlan ?? "all-plans"}
+                    active={view === "activations"}
+                    planId={historyPlan}
+                    showAll={() => setHistoryPlan(null)}
+                    openPlan={openPlan}
+                    back={() => (historyPlan ? openPlan(historyPlan) : setView("plans"))}
+                    onNavigate={onNavigate}
+                  />
+                ),
               },
               {
                 key: "runs",

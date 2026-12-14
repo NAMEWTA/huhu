@@ -528,49 +528,53 @@ describe("CLI", () => {
     expect(await (await mcpRequest(endpoint, token, mcpRpc("tools/call", { name: "vault_info", arguments: {} }), fresh)).json()).toMatchObject({ result: { isError: true } });
   });
 
-  test("ACC-PL-06 MCP：只列出对外开放的能力；调用经 Dispatcher 授权；safe 能力不出现；资源可读", async () => {
-    const dir = tmp();
-    seedPluginPreferences(dir, { mcp: true, inbox: true, safe: true });
-    const e = await boot({ vaultPath: dir, create: true });
-    engines.push(e);
-    await allowTools(e, "vault.info", "tasks.list", "inbox.capture", "vault.indexEntries", "notes.list", "notes.read");
-    await setMcp(e, true);
-    const endpoint = `http://127.0.0.1:${e.port}/mcp`;
-    const token = await issueMcpCredential(e);
-    const client = new Client({ name: "t", version: "1" });
-    await client.connect(new StreamableHTTPClientTransport(new URL(endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
-    const tools = (await client.listTools()).tools.map((t) => t.name);
-    expect(tools).toEqual(expect.arrayContaining(["vault_info", "tasks_list", "inbox_capture"]));
-    expect(tools).not.toContain("safe_items_reveal");
-    expect(tools).not.toContain("tasks_create"); // 默认不对外
-    const info = await client.callTool({ name: "vault_info", arguments: {} });
-    expect(JSON.parse((info.content as { text: string }[])[0]?.text ?? "{}")).toMatchObject({ id: e.vault.id });
-    expect(info.structuredContent).toMatchObject({ data: { id: e.vault.id } });
-    const arrayTool = { name: "tasks_list", arguments: {} };
-    const array = await client.callTool(arrayTool);
-    expect(array.structuredContent).toEqual({ data: [] });
-    const denied = await client.callTool({ name: "tasks_create", arguments: { title: "x" } });
-    expect(denied.isError).toBe(true);
-    const cap = await client.callTool({ name: "inbox_capture", arguments: { body: "来自 MCP", source: "quick" } });
-    expect(JSON.parse((cap.content as { text: string }[])[0]?.text ?? "{}").source).toBe("http"); // 身份来自令牌，输入里的 source 被忽略
-    const res = await client.readResource({ uri: "huhu://vault/summary" });
-    expect(JSON.parse((res.contents[0] as { text: string }).text)).toMatchObject({ id: e.vault.id });
-    // 最近笔记、笔记模板与提示词（ACC-PL-05：资源/模板/提示词都经同一授权）
-    writeFileSync(path.join(dir, "最近.md"), "# 最近\n\n正文内容\n");
-    await vi.waitFor(async () => {
-      const recent = JSON.parse(((await client.readResource({ uri: "huhu://notes/recent" })).contents[0] as { text: string }).text) as { path: string }[];
-      expect(recent.map((r) => r.path)).toContain("最近.md");
-    });
-    const tpl = await client.listResourceTemplates();
-    expect(tpl.resourceTemplates.map((t) => t.uriTemplate)).toContain("huhu://notes/{id}");
-    const byPath = await client.readResource({ uri: `huhu://notes/${encodeURIComponent("最近.md")}` });
-    expect((byPath.contents[0] as { text: string }).text).toContain("正文内容");
-    expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(expect.arrayContaining(["daily-review", "knowledge-synthesis"]));
-    const prompt = await client.getPrompt({ name: "knowledge-synthesis", arguments: { topic: "发布" } });
-    const guidance = JSON.stringify(prompt.messages);
-    for (const term of ["发布", "tools/list", "contractVersion=2", "knowledge_context_check", "view=auto", "limit=5", "knowledge_read", "只读流程不调用 knowledge_cite"]) expect(guidance).toContain(term);
-    expect(guidance).not.toContain("vault_search");
-    await expect(client.getPrompt({ name: "knowledge-synthesis", arguments: {} })).rejects.toThrow();
-    await client.close();
-  }, process.platform === "win32" ? 20_000 : 5_000);
+  test(
+    "ACC-PL-06 MCP：只列出对外开放的能力；调用经 Dispatcher 授权；safe 能力不出现；资源可读",
+    async () => {
+      const dir = tmp();
+      seedPluginPreferences(dir, { mcp: true, inbox: true, safe: true });
+      const e = await boot({ vaultPath: dir, create: true });
+      engines.push(e);
+      await allowTools(e, "vault.info", "tasks.list", "inbox.capture", "vault.indexEntries", "notes.list", "notes.read");
+      await setMcp(e, true);
+      const endpoint = `http://127.0.0.1:${e.port}/mcp`;
+      const token = await issueMcpCredential(e);
+      const client = new Client({ name: "t", version: "1" });
+      await client.connect(new StreamableHTTPClientTransport(new URL(endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+      const tools = (await client.listTools()).tools.map((t) => t.name);
+      expect(tools).toEqual(expect.arrayContaining(["vault_info", "tasks_list", "inbox_capture"]));
+      expect(tools).not.toContain("safe_items_reveal");
+      expect(tools).not.toContain("tasks_create"); // 默认不对外
+      const info = await client.callTool({ name: "vault_info", arguments: {} });
+      expect(JSON.parse((info.content as { text: string }[])[0]?.text ?? "{}")).toMatchObject({ id: e.vault.id });
+      expect(info.structuredContent).toMatchObject({ data: { id: e.vault.id } });
+      const arrayTool = { name: "tasks_list", arguments: {} };
+      const array = await client.callTool(arrayTool);
+      expect(array.structuredContent).toEqual({ data: [] });
+      const denied = await client.callTool({ name: "tasks_create", arguments: { title: "x" } });
+      expect(denied.isError).toBe(true);
+      const cap = await client.callTool({ name: "inbox_capture", arguments: { body: "来自 MCP", source: "quick" } });
+      expect(JSON.parse((cap.content as { text: string }[])[0]?.text ?? "{}").source).toBe("http"); // 身份来自令牌，输入里的 source 被忽略
+      const res = await client.readResource({ uri: "huhu://vault/summary" });
+      expect(JSON.parse((res.contents[0] as { text: string }).text)).toMatchObject({ id: e.vault.id });
+      // 最近笔记、笔记模板与提示词（ACC-PL-05：资源/模板/提示词都经同一授权）
+      writeFileSync(path.join(dir, "最近.md"), "# 最近\n\n正文内容\n");
+      await vi.waitFor(async () => {
+        const recent = JSON.parse(((await client.readResource({ uri: "huhu://notes/recent" })).contents[0] as { text: string }).text) as { path: string }[];
+        expect(recent.map((r) => r.path)).toContain("最近.md");
+      });
+      const tpl = await client.listResourceTemplates();
+      expect(tpl.resourceTemplates.map((t) => t.uriTemplate)).toContain("huhu://notes/{id}");
+      const byPath = await client.readResource({ uri: `huhu://notes/${encodeURIComponent("最近.md")}` });
+      expect((byPath.contents[0] as { text: string }).text).toContain("正文内容");
+      expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(expect.arrayContaining(["daily-review", "knowledge-synthesis"]));
+      const prompt = await client.getPrompt({ name: "knowledge-synthesis", arguments: { topic: "发布" } });
+      const guidance = JSON.stringify(prompt.messages);
+      for (const term of ["发布", "tools/list", "contractVersion=2", "knowledge_context_check", "view=auto", "limit=5", "knowledge_read", "只读流程不调用 knowledge_cite"]) expect(guidance).toContain(term);
+      expect(guidance).not.toContain("vault_search");
+      await expect(client.getPrompt({ name: "knowledge-synthesis", arguments: {} })).rejects.toThrow();
+      await client.close();
+    },
+    process.platform === "win32" ? 20_000 : 5_000,
+  );
 });

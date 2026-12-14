@@ -33,7 +33,9 @@ export function terminalIntersection(g: TerminalGeometry) {
   return {
     inWindow: extent(g.screen && overlap(g.screen, g.window)),
     inCanvas: extent(g.screen && g.canvas && overlap(g.screen, g.canvas)),
-    screen, firstRow: clipped(g.firstRow), cursorRow: clipped(g.cursorRow),
+    screen,
+    firstRow: clipped(g.firstRow),
+    cursorRow: clipped(g.cursorRow),
     visible: screen.width > 0 && screen.height > 0 && !!g.observed?.isIntersecting && actual.width > 0 && actual.height > 0,
   };
 }

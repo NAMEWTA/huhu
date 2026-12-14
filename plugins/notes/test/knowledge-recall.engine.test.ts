@@ -29,15 +29,20 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     expect(success(await call("knowledge.describe", {}))).toMatchObject({ contractVersion: 2, collections: [{ collectionId: "vault", views: ["raw"] }] });
     for (const query of ["Qt6", "项目 A.md", "项目 A.txt"]) {
       expect(success(await call("knowledge.search", { query }))).toMatchObject({
-        hits: [], route: { reason: "no_match", used: [] }, coverage: { state: "partial", reason: "no_manifest" },
+        hits: [],
+        route: { reason: "no_match", used: [] },
+        coverage: { state: "partial", reason: "no_manifest" },
       });
     }
     for (const invalid of [
-      { query: "*" }, { query: "*", view: "raw" }, { query: "Qt6", collectionId: "vault" },
+      { query: "*" },
+      { query: "*", view: "raw" },
+      { query: "Qt6", collectionId: "vault" },
       { query: "Qt6", view: "raw", collectionId: "wiki-" + "0".repeat(24) },
       { query: "*", view: "memory", reviewOnly: true, knownAt: new Date().toISOString() },
       { query: "*", view: "memory", reviewOnly: true, freshness: "allow_stale" },
-    ]) expect(await call("knowledge.search", invalid)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    ])
+      expect(await call("knowledge.search", invalid)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(await call("knowledge.search", { query: "Qt6", collectionId: "wiki-" + "0".repeat(24) })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     const raw = success(await call("knowledge.search", { query: "Qt6", view: "raw" }));
     const source = raw.hits[0]!;
@@ -60,7 +65,9 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const group = described.collections.find(({ views }) => views.includes("memory"))!;
     expect(group).toMatchObject({ scope: input.scope, views: ["memory", "auto"], coverage: { state: "partial", reason: "no_manifest" } });
     expect(success(await call("knowledge.search", { query: "Qt6", collectionId: group.collectionId }))).toMatchObject({
-      route: { reason: "memory_match", used: ["memory"] }, hits: [{ ref: saved.ref }], coverage: { reason: "no_manifest" },
+      route: { reason: "memory_match", used: ["memory"] },
+      hits: [{ ref: saved.ref }],
+      coverage: { reason: "no_manifest" },
     });
     expect(await call("knowledge.search", { query: "Qt6", collectionId: group.collectionId, view: "wiki" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(auto.hits).toHaveLength(1);
@@ -123,11 +130,20 @@ test("automatic reads bind the actor, exact filter, purpose, live query, policy 
     const policy = success(await call("knowledge.policy.update", { expectedRevision: "r0", grants }, "desktop"));
     const resources = { "knowledge.scopes": [scope.scopeId, other.scopeId] };
     const admin = async (capability: string, input: object) => success(await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }));
-    const { revision, catalogRevision } = await admin("gateway.policy.preview", { resources }) as { revision: number; catalogRevision: string };
+    const { revision, catalogRevision } = (await admin("gateway.policy.preview", { resources })) as { revision: number; catalogRevision: string };
     await admin("gateway.policy.update", { expectedRevision: revision, catalogRevision, resources });
-    success(await call("knowledge.sources.configure", {
-      registration: { kind: "vault", path: "source.md" }, expectedRevision: "r0", scope, permissions: { recall: true, evidence: true, export: true },
-    }, "desktop"));
+    success(
+      await call(
+        "knowledge.sources.configure",
+        {
+          registration: { kind: "vault", path: "source.md" },
+          expectedRevision: "r0",
+          scope,
+          permissions: { recall: true, evidence: true, export: true },
+        },
+        "desktop",
+      ),
+    );
     const source = success(await call("knowledge.search", { query: "Saffron", view: "raw" }, "desktop")).hits[0]!.ref;
     const saved = success(await call("memory.remember", { statement: "Saffron export", type: "fact", scope, sourceRefs: [source], core: true }, "desktop"));
     const hidden = success(await call("memory.remember", { statement: "Saffron recall", type: "fact", scope: other, core: true }, "desktop"));
@@ -147,8 +163,7 @@ test("automatic reads bind the actor, exact filter, purpose, live query, policy 
     expect(success(await call("knowledge.search", { ...query, supplement: desktopBinding }, "desktop")).hits).toEqual([]);
     const supplement = await snapshot("export", scope);
     const search = { ...query, scope, supplement };
-    for (const patch of [{ scope: undefined }, { scope: { scopeId: scope.scopeId } }, { scope: other },
-      { supplement: { ...supplement, purpose: "recall" } }, { supplement: { ...supplement, policyEpoch: supplement.policyEpoch + 1 } }]) {
+    for (const patch of [{ scope: undefined }, { scope: { scopeId: scope.scopeId } }, { scope: other }, { supplement: { ...supplement, purpose: "recall" } }, { supplement: { ...supplement, policyEpoch: supplement.policyEpoch + 1 } }]) {
       expect(await call("knowledge.search", { ...search, ...patch })).toMatchObject(denied);
     }
     expect(await call("knowledge.search", search, "web:other")).toMatchObject(denied);
@@ -183,7 +198,7 @@ test("review pagination skips an oversized candidate without losing later rows o
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-review-budget-"));
   const engine = await boot({ vaultPath: directory.path, create: true });
   const call = async <C extends KnowledgeCapabilityName>(capability: C, input: object) =>
-    success(await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as CapabilityResult<KnowledgeCapabilityOutput<C>>);
+    success((await engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() })) as CapabilityResult<KnowledgeCapabilityOutput<C>>);
   try {
     const proposal = { type: "fact", scope: {} };
     const large = await call("memory.propose", { ...proposal, statement: "超长条件", condition: "Only on weekdays. ".repeat(500) });
@@ -384,8 +399,7 @@ test("required search freshness becomes unknown when the source check exhausts i
 test("publishes owner edits through notes.save and refuses stale or locked writes", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-edit-"));
   const engine = await boot({ vaultPath: dir.path, create: true });
-  const call = <T>(capability: string, input: object) =>
-    engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<T>>;
+  const call = <T>(capability: string, input: object) => engine.dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }) as Promise<CapabilityResult<T>>;
   type Read = KnowledgeCapabilityOutput<"knowledge.read">;
   try {
     for (const locked of [false, true]) {

@@ -651,11 +651,14 @@ test("U07 按业务日截取当月，其他月份包含闰日和跨年边界", (
 
 test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值并支持减少动效", async () => {
   const open = vi.fn();
-  const render = (net: string, label: string, reduced = false) => act(() => root.render(
-    <MotionProvider preference={reduced ? "reduced" : "full"}>
-      <LedgerMoneySummary label={label} currency="CNY" assetsMinor="900719925474099301" incomeMinor="0" expenseMinor="120" netMinor={net} onOpen={open} />
-    </MotionProvider>,
-  ));
+  const render = (net: string, label: string, reduced = false) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference={reduced ? "reduced" : "full"}>
+          <LedgerMoneySummary label={label} currency="CNY" assetsMinor="900719925474099301" incomeMinor="0" expenseMinor="120" netMinor={net} onOpen={open} />
+        </MotionProvider>,
+      ),
+    );
   await render("-120", "本月");
   const digits = [...host.querySelectorAll<HTMLElement>(".ledger-digits")];
   expect(digits.map((item) => item.textContent)).toEqual(["0.00", "1.20", "-1.20", "9,007,199,254,740,993.01"]);
@@ -679,9 +682,22 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
 
 test("U07 跨币种转账两端分别保留零位和三位小数以及方向", async () => {
   const record = {
-    id: "transfer-1", bookId: "b1", revision: "1", type: "transfer" as const, fromAccountId: "a1", toAccountId: "a2",
-    fromCurrency: "JPY" as const, fromAmountMinor: "123456", toCurrency: "KWD" as const, toAmountMinor: "1234001",
-    occurredAt: "2026-12-01T00:00:00Z", tagIds: [], attachmentIds: [], categoryId: null, payee: null, memo: null,
+    id: "transfer-1",
+    bookId: "b1",
+    revision: "1",
+    type: "transfer" as const,
+    fromAccountId: "a1",
+    toAccountId: "a2",
+    fromCurrency: "JPY" as const,
+    fromAmountMinor: "123456",
+    toCurrency: "KWD" as const,
+    toAmountMinor: "1234001",
+    occurredAt: "2026-12-01T00:00:00Z",
+    tagIds: [],
+    attachmentIds: [],
+    categoryId: null,
+    payee: null,
+    memo: null,
   };
   await act(() => root.render(<RecordAmount record={record} />));
   expect(host.textContent).toBe("JPY -123,456 → KWD +1,234.001");

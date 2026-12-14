@@ -10,11 +10,7 @@ type Request = { rows: Row[]; action: Action };
 const labels = { pause: "批量暂停", resume: "批量恢复" };
 const intents = { pause: "paused", resume: "enabled" } as const;
 
-export function PlanBatch({ rows, clear, beforeLeave }: {
-  rows: Row[];
-  clear(): void;
-  beforeLeave: (() => Promise<boolean>) | undefined;
-}) {
+export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): void; beforeLeave: (() => Promise<boolean>) | undefined }) {
   const engine = useEngine();
   const cache = useQueryClient();
   const [request, setRequest] = useState<Request | null>(null);
@@ -27,7 +23,9 @@ export function PlanBatch({ rows, clear, beforeLeave }: {
   const alive = useRef(false);
   useEffect(() => {
     alive.current = true;
-    return () => { alive.current = false; };
+    return () => {
+      alive.current = false;
+    };
   }, []);
 
   async function prepare(action: Action) {
@@ -62,11 +60,7 @@ export function PlanBatch({ rows, clear, beforeLeave }: {
           }
           const intentId = createPlanIntentId();
           sent = true;
-          const result = await engine.call<z.infer<typeof PlanMutationResultSchema>>(
-            "automations.plans." + action,
-            { planId, expectedRevision: revision, intentId },
-            { write: true, idempotencyKey: intentId },
-          );
+          const result = await engine.call<z.infer<typeof PlanMutationResultSchema>>("automations.plans." + action, { planId, expectedRevision: revision, intentId }, { write: true, idempotencyKey: intentId });
           if (result.outcome === "completed" && result.plan.planId === planId && result.plan.intent === intents[action]) {
             status(action === "pause" ? "已暂停" : "已启用");
           } else if (result.outcome === "not-accepted") {
@@ -101,7 +95,9 @@ export function PlanBatch({ rows, clear, beforeLeave }: {
     <>
       <Button onClick={() => void prepare("pause")}>批量暂停</Button>
       <Button onClick={() => void prepare("resume")}>批量恢复</Button>
-      <Button variant="ghost" onClick={clear}>取消选择</Button>
+      <Button variant="ghost" onClick={clear}>
+        取消选择
+      </Button>
       {shown && (
         <Dialog
           open={!!request}
@@ -111,8 +107,14 @@ export function PlanBatch({ rows, clear, beforeLeave }: {
           onClose={close}
           actions={
             <>
-              <Button ref={cancel} disabled={busy} onClick={close}>{finished ? "完成" : "取消"}</Button>
-              {!finished && <Button variant="primary" loading={busy} disabled={!request} onClick={() => request && void apply(request)}>确认{labels[shown.action]}</Button>}
+              <Button ref={cancel} disabled={busy} onClick={close}>
+                {finished ? "完成" : "取消"}
+              </Button>
+              {!finished && (
+                <Button variant="primary" loading={busy} disabled={!request} onClick={() => request && void apply(request)}>
+                  确认{labels[shown.action]}
+                </Button>
+              )}
             </>
           }
         >
@@ -122,7 +124,9 @@ export function PlanBatch({ rows, clear, beforeLeave }: {
             {shown.rows.map((row) => (
               <li key={row.planId}>
                 <strong>{row.title}</strong>
-                <span>{row.intent === "paused" ? "已设为暂停" : "已设为启用"} · {row.scheduleSummary}</span>
+                <span>
+                  {row.intent === "paused" ? "已设为暂停" : "已设为启用"} · {row.scheduleSummary}
+                </span>
                 <small>计划 ID {row.planId}</small>
                 <span>{results.get(row.planId) ?? (finished ? "未执行" : "等待确认")}</span>
               </li>

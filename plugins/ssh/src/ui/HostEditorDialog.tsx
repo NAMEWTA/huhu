@@ -69,12 +69,10 @@ export function HostEditorDialog({
   const [editing, setEditing] = useState(original);
   const connections = useCapability<ConnectionStatus[]>("ssh.connections.status", {}, { enabled: !!editing });
   const fileSessions = useCapability<FileSession[]>("ssh.fileSessions.list", {}, { enabled: !!editing });
-  const inUse = editing && (
-    connections.data?.some((item) =>
-      item.state !== "failed" && item.state !== "disconnected" && item.state !== "key-changed" &&
-      (item.hostId === editing.id || item.route?.some((hop) => hop.id === editing.id))) ||
-    fileSessions.data?.some((item) => item.hostId === editing.id && item.state === "ready")
-  );
+  const inUse =
+    editing &&
+    (connections.data?.some((item) => item.state !== "failed" && item.state !== "disconnected" && item.state !== "key-changed" && (item.hostId === editing.id || item.route?.some((hop) => hop.id === editing.id))) ||
+      fileSessions.data?.some((item) => item.hostId === editing.id && item.state === "ready"));
   const [groupId, setGroupId] = useState(createDraft?.groupId ?? directory?.hosts.find(({ hostId }) => hostId === editing?.id)?.groupId ?? "");
   const [versionConflict, setVersionConflict] = useState(false);
   const [visiblePassword, setVisiblePassword] = useState(false);
@@ -107,8 +105,7 @@ export function HostEditorDialog({
   const [useJump, setUseJump] = useState(createDraft?.useJump ?? Boolean(jump && !routeDisabled));
   const [identity, setIdentity] = useState(createDraft?.identity ?? { name: editing?.name ?? "", host: editing?.host ?? "", port: editing?.port ?? 22, user: editing?.user ?? "" });
   const fields = useRef({ ...createDraft?.fields });
-  const targetChanged = (target: Pick<Host, "host" | "user" | "port">) =>
-    !!editing && (target.host.trim() !== editing.host || target.user.trim() !== editing.user || target.port !== editing.port);
+  const targetChanged = (target: Pick<Host, "host" | "user" | "port">) => !!editing && (target.host.trim() !== editing.host || target.user.trim() !== editing.user || target.port !== editing.port);
   const blockedTarget = !!inUse && targetChanged(identity);
   const originalProxy = editing?.outboundProxy?.mode === "profile" ? editing.outboundProxy.profileId : (editing?.outboundProxy?.mode ?? "inherit");
   const draftRun = useRef<AbortController | null>(null);
@@ -400,7 +397,9 @@ export function HostEditorDialog({
         </p>
       )}
       <fieldset disabled={busy || choosingFile} className="ssh-host-fields">
-        <EditorField label={t.hostName}>{(id) => <input ref={nameControl} id={id} name="name" value={identity.name} placeholder="留空则使用地址" onChange={(event) => setIdentity({ ...identity, name: event.currentTarget.value })} />}</EditorField>
+        <EditorField label={t.hostName}>
+          {(id) => <input ref={nameControl} id={id} name="name" value={identity.name} placeholder="留空则使用地址" onChange={(event) => setIdentity({ ...identity, name: event.currentTarget.value })} />}
+        </EditorField>
         <div className="ssh-host-endpoint-fields">
           <EditorField label={t.address}>{(id) => <input id={id} name="host" required value={identity.host} onChange={(event) => setIdentity({ ...identity, host: event.currentTarget.value })} />}</EditorField>
           <EditorField label={t.port}>
@@ -779,7 +778,14 @@ export function HostEditorDialog({
             <Button form={formId} type="submit" data-testid="ssh-host-save" loading={busy} disabled={blockedTarget || choosingFile || Boolean(routeError) || versionConflict}>
               保存
             </Button>
-            <Button form={formId} type="submit" data-connect="true" variant="primary" loading={busy} disabled={blockedTarget || choosingFile || Boolean(routeError) || versionConflict || (authKind === "password" && passwordMode === "temporary")}>
+            <Button
+              form={formId}
+              type="submit"
+              data-connect="true"
+              variant="primary"
+              loading={busy}
+              disabled={blockedTarget || choosingFile || Boolean(routeError) || versionConflict || (authKind === "password" && passwordMode === "temporary")}
+            >
               保存并连接
             </Button>
           </>

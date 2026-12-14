@@ -17,7 +17,9 @@ const decode = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const missing = () => errors.notFound("资料不存在或不可访问");
 
 export function collectionId(vaultId: string, scope: KnowledgeScope) {
-  const fields = Object.entries(KnowledgeScope.parse(scope)).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b));
+  const fields = Object.entries(KnowledgeScope.parse(scope))
+    .filter(([, value]) => value !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
   return "wiki-" + hashKnowledgeBytes(JSON.stringify([vaultId, fields])).slice(0, 24);
 }
 
@@ -104,7 +106,11 @@ export class KnowledgeDocuments {
   private readonly conflicts = new Set<string>();
   private readonly subscribers = new Set<(change: DocumentChange) => void>();
 
-  constructor(private readonly files: VaultFiles, private readonly writer: KnowledgeWriter, private readonly root: (view: KnowledgeSnapshot) => string | undefined) {
+  constructor(
+    private readonly files: VaultFiles,
+    private readonly writer: KnowledgeWriter,
+    private readonly root: (view: KnowledgeSnapshot) => string | undefined,
+  ) {
     writer.subscribe(({ commitSeq, paths, previous, current }) => {
       if (!this.subscribers.size) return;
       for (const rel of paths) {
@@ -159,7 +165,8 @@ export class KnowledgeDocuments {
   read(ctx: CapabilityContext, id: string, revision: string, view = this.writer.snapshot(), section?: string) {
     const resource = documentResource(view, id);
     const gate = ctx.currentKnowledge?.();
-    if (!resource || resource.state !== "admitted" || resource.revision !== revision || !this.available(id) || knowledgeIsolated(view) || !gate?.allowId(id) || !gate.allowPath(resource.path) || !gate.allowScope(resource.scope)) throw missing();
+    if (!resource || resource.state !== "admitted" || resource.revision !== revision || !this.available(id) || knowledgeIsolated(view) || !gate?.allowId(id) || !gate.allowPath(resource.path) || !gate.allowScope(resource.scope))
+      throw missing();
     if (resource.wiki) {
       if (resource.wiki.deletionEpoch !== (view.publication?.deletionEpoch ?? 0) || resource.wiki.sources.some(({ id }) => !gate.allowId(id))) throw missing();
       const meta = view.read(KNOWLEDGE_DIR + "/wiki/revisions/" + id + "/" + revision + ".json");
@@ -173,18 +180,23 @@ export class KnowledgeDocuments {
     if (!parsed.success || parsed.data.huhu.id !== id || !safeEvidenceText(text)) throw missing();
     const kind = parsed.data.huhu.kind;
     const memory = "memory" in parsed.data ? parsed.data.memory : undefined;
-    const refs = "wiki" in parsed.data ? parsed.data.wiki.sourceRefs ?? [] : parsed.data.memory.sources;
+    const refs = "wiki" in parsed.data ? (parsed.data.wiki.sourceRefs ?? []) : parsed.data.memory.sources;
     if (deniesAdmission(view, text, refs) || (refs.length && !this.verifySources)) throw missing();
     this.verifySources?.(ctx, refs, view);
     const fields = documentFields(text);
     const evidence = resource.wiki ? evidenceLines(text, refs) : [];
     const content = section ? readMarkdownSection(text, section) : fields.body;
     const start = fields.body.indexOf(content);
-    const sourceRefs = section && resource.wiki
-      ? [...new Set(evidence.filter((line) => line.start >= start && line.end <= start + content.length).flatMap((line) => line.sourceRefs))]
-      : refs;
+    const sourceRefs = section && resource.wiki ? [...new Set(evidence.filter((line) => line.start >= start && line.end <= start + content.length).flatMap((line) => line.sourceRefs))] : refs;
     return {
-      ...resource, ...fields, kind, evidence, content, text, version: file.version, sourceRefs,
+      ...resource,
+      ...fields,
+      kind,
+      evidence,
+      content,
+      text,
+      version: file.version,
+      sourceRefs,
       ...(memory && { condition: memory.condition, validFrom: memory.validFrom ?? null, validTo: memory.validTo ?? null }),
     };
   }

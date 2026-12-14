@@ -57,11 +57,13 @@ function ChangePaths({ data, path, onSelect }: { data: CommitData; path: string 
         selected={path}
         onSelect={onSelect}
         empty={data.restricted ? null : "这个提交相对比较基线没有文件变更。"}
-        actions={files.length > 0 && (
-          <span className="hu-graph-stats">
-            <span>+{additions}</span> <span>−{deletions}</span>
-          </span>
-        )}
+        actions={
+          files.length > 0 && (
+            <span className="hu-graph-stats">
+              <span>+{additions}</span> <span>−{deletions}</span>
+            </span>
+          )
+        }
       />
     </>
   );
@@ -105,13 +107,7 @@ function CommitDetails({ id, load, selected, onSelect, onParent }: { id: string;
       {file && !version ? <p role="status">正在读取文件版本…</p> : null}
       {version?.error ? <p role="alert">读取文件失败。{version.error}</p> : null}
       {file && version?.data ? (
-        <GitFileComparison
-          path={file.path}
-          oldPath={file.oldPath}
-          before={version.data.before}
-          after={version.data.after}
-          labels={[commit.parents[0] ? `第一父提交 ${commit.parents[0].slice(0, 12)}` : "空树", commit.id.slice(0, 12)]}
-        />
+        <GitFileComparison path={file.path} oldPath={file.oldPath} before={version.data.before} after={version.data.after} labels={[commit.parents[0] ? `第一父提交 ${commit.parents[0].slice(0, 12)}` : "空树", commit.id.slice(0, 12)]} />
       ) : null}
     </>
   );
@@ -323,15 +319,7 @@ function RepositoryGraph({ root, source, context, returnLabel, load, selection, 
             <div className="hu-graph-list" ref={list} role="region" aria-label="浏览提交" tabIndex={0}>
               {data ? (
                 <>
-                  <CommitGraphTable
-                    rows={rows}
-                    refsByCommit={refsByCommit}
-                    matches={matches}
-                    selected={selected}
-                    select={select}
-                    columnWidth={current.width}
-                    onWidthChange={(width) => change({ width })}
-                  />
+                  <CommitGraphTable rows={rows} refsByCommit={refsByCommit} matches={matches} selected={selected} select={select} columnWidth={current.width} onWidthChange={(width) => change({ width })} />
                   {data.more && limit < 1000 ? (
                     <Button variant="ghost" onClick={() => change({ limit: limit + 100 })}>
                       加载更多

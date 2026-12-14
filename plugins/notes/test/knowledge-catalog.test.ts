@@ -151,14 +151,23 @@ test("reports unadmitted fields and malformed/future documents, and verifies onl
 
 const vaultId = "vault-example01";
 const decision = { statement: "采用甲线", type: "decision" as const, scope: { projectId: "同名", teamId: "西" }, condition: "工作日", sourceRefs: [] };
-const owner = (allowed = true) => ({
-  caller: "desktop", requestId: randomUUID(), signal: new AbortController().signal,
-  currentKnowledge: () => ({ allowReceiptId: () => allowed, allowPath: () => allowed, allowId: () => allowed, allowScope: () => allowed }),
-} as unknown as CapabilityContext);
+const owner = (allowed = true) =>
+  ({
+    caller: "desktop",
+    requestId: randomUUID(),
+    signal: new AbortController().signal,
+    currentKnowledge: () => ({ allowReceiptId: () => allowed, allowPath: () => allowed, allowId: () => allowed, allowScope: () => allowed }),
+  }) as unknown as CapabilityContext;
 
 function pages(f: ReturnType<typeof fixture>) {
   const api = { vault: { vaultId, files: f.files }, events: { publish() {} } } as unknown as HuhuApi;
-  return new KnowledgeMemory(api, f.catalog, () => new Date(), () => {}, {} as KnowledgeForget);
+  return new KnowledgeMemory(
+    api,
+    f.catalog,
+    () => new Date(),
+    () => {},
+    {} as KnowledgeForget,
+  );
 }
 
 test("one managed collection per vault and full scope, with isolated pending and historical Markdown", async () => {

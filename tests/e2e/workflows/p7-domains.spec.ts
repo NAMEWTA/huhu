@@ -236,7 +236,11 @@ test("P7 自动化预览、保存与暂停取消", async () => {
     await page.keyboard.press("Escape");
     await panel(page, "automations-pause", "暂停自动运行");
     const nav = page.getByRole("navigation", { name: "自动化导航" });
-    for (const [name, key] of [["触发记录", "history"], ["运行结果", "results"], ["计划", "plans"]] as const) {
+    for (const [name, key] of [
+      ["触发记录", "history"],
+      ["运行结果", "results"],
+      ["计划", "plans"],
+    ] as const) {
       const button = nav.getByRole("button", { name, exact: true });
       await button.click();
       await expect(button).toHaveAttribute("aria-current", "page");

@@ -168,12 +168,28 @@ test("U05 星形图双向高亮保持 4000 条边的输入顺序，切换节点�
   expect([...root.down]).toEqual(leaves);
   expect([...root.up]).toEqual([]);
   expect([...lineage(edges, "leaf-3999").up]).toEqual(["hub"]);
-  expect([...lineage(edges.map(([a, b]): [string, string] => [b, a]), "hub").up]).toEqual(leaves);
+  expect([
+    ...lineage(
+      edges.map(([a, b]): [string, string] => [b, a]),
+      "hub",
+    ).up,
+  ]).toEqual(leaves);
   expect(lineage(edges, "isolated")).toEqual({ up: new Set(), down: new Set() });
 });
 
 test("U05 菱形和环按可见边顺序遍历，重复边不重复高亮", () => {
-  const chain = lineage([["a", "b"], ["a", "c"], ["b", "d"], ["c", "d"], ["c", "d"], ["d", "a"], ["x", "y"]], "a");
+  const chain = lineage(
+    [
+      ["a", "b"],
+      ["a", "c"],
+      ["b", "d"],
+      ["c", "d"],
+      ["c", "d"],
+      ["d", "a"],
+      ["x", "y"],
+    ],
+    "a",
+  );
   expect([...chain.down]).toEqual(["b", "c", "d", "a"]);
   expect([...chain.up]).toEqual(["d", "b", "c", "a"]);
 });

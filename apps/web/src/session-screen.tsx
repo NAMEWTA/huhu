@@ -34,7 +34,11 @@ export function WebLogin({ busy, message, retryAt, keyRejected, login }: { busy:
         <BrandMark className="shell-web-access-mark" />
         <h1 id="login-title">访问 HUHU 工作台</h1>
         <p id="login-help">使用管理员提供的网页访问密钥登录。</p>
-        {message && <p id="login-error" role="alert">{message}</p>}
+        {message && (
+          <p id="login-error" role="alert">
+            {message}
+          </p>
+        )}
         {remaining > 0 && (
           <p className="shell-web-access-retry" role="status">
             剩余 {remaining} 秒可重试

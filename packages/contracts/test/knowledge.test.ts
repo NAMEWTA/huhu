@@ -52,9 +52,16 @@ describe("knowledge capabilities", () => {
     const supplement = { snapshotId: "snap-example01", purpose: "export", policyEpoch: 2, deletionEpoch: 1 };
     const query = { query: "项目", limit: 5, supplement };
     expect(KnowledgeSearchInput.parse(query)).toMatchObject(query);
-    for (const patch of [{ view: "raw" }, { view: "memory", reviewOnly: true }, { limit: 6 }, { cursor: "next" },
-      { freshness: "allow_stale" }, { supplement: { ...supplement, purpose: undefined } }, { supplement: { ...supplement, subject: "desktop" } },
-      { supplement: { ...supplement, deletionEpoch: undefined } }]) {
+    for (const patch of [
+      { view: "raw" },
+      { view: "memory", reviewOnly: true },
+      { limit: 6 },
+      { cursor: "next" },
+      { freshness: "allow_stale" },
+      { supplement: { ...supplement, purpose: undefined } },
+      { supplement: { ...supplement, subject: "desktop" } },
+      { supplement: { ...supplement, deletionEpoch: undefined } },
+    ]) {
       expect(KnowledgeSearchInput.safeParse({ ...query, ...patch }).success).toBe(false);
     }
     const ref = encodeKnowledgeRef({ kind: "memory", id: "mem-example01", revision: "r1" });
@@ -140,7 +147,9 @@ it("keeps memory and Wiki in one root and accepts only typed provenance and user
   const source = encodeKnowledgeRef({ kind: "source", id: "src-example01", revision: "r1" });
   const page = {
     huhu: { kind: "memory", id: "mem-example01", schema: 1 },
-    title: "开发环境", tags: ["本机"], aliases: ["环境"],
+    title: "开发环境",
+    tags: ["本机"],
+    aliases: ["环境"],
     memory: { type: "decision", scope: { projectId: "p" }, condition: "测试时", sources: [source] },
   };
   const parse = KINDS.memory.schema.safeParse;

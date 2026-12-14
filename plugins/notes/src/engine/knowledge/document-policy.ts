@@ -67,17 +67,12 @@ export function policyLinkTargets(markdown: string) {
 }
 
 /** One publication, but fresh byte checks for each decision. No authorization is cached across requests. */
-export function documentPolicy(
-  view: KnowledgeSnapshot,
-  resources: readonly KnowledgeAccessResource[],
-  sources: ReadonlyMap<string, KnowledgeSource>,
-  parsedTargets?: (id: string, hash: string) => readonly string[] | undefined,
-) {
+export function documentPolicy(view: KnowledgeSnapshot, resources: readonly KnowledgeAccessResource[], sources: ReadonlyMap<string, KnowledgeSource>, parsedTargets?: (id: string, hash: string) => readonly string[] | undefined) {
   const deleted = tombstones(view);
   const isolated = knowledgeIsolated(view);
   const byId = new Map(resources.map((resource) => [resource.id, resource]));
   const byPath = new Map(resources.map((resource) => [key(resource.path), resource]));
-  const sourcePaths = new Map([...sources.values()].flatMap((source) => source.locator.kind === "vault" ? [[key(source.locator.path), source] as const] : []));
+  const sourcePaths = new Map([...sources.values()].flatMap((source) => (source.locator.kind === "vault" ? [[key(source.locator.path), source] as const] : [])));
 
   return (resource: KnowledgeAccessResource, purpose: Purpose, allowScope: (scope: KnowledgeScope) => boolean, owner: boolean, archive?: Uint8Array) => {
     const visited = new Set<string>();
@@ -121,9 +116,7 @@ export function documentPolicy(
         }
       }
       const historical = row === resource && archive;
-      const bytes = historical || (row.id.startsWith("mem-") && !row.purposes.length && owner
-        ? view.read(KNOWLEDGE_DIR + "/records/memory-versions/" + row.id + "/" + row.revision + ".md")?.bytes
-        : view.live(row.path)?.bytes);
+      const bytes = historical || (row.id.startsWith("mem-") && !row.purposes.length && owner ? view.read(KNOWLEDGE_DIR + "/records/memory-versions/" + row.id + "/" + row.revision + ".md")?.bytes : view.live(row.path)?.bytes);
       if (!bytes) return false;
       const hash = hashKnowledgeBytes(bytes);
       if (hash !== row.contentHash) {

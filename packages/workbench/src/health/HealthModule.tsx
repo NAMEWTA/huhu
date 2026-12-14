@@ -59,9 +59,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
     setEventDetail(null);
   }, [section]);
   const running = diagnosis.state === "running";
-  const events = useCapability<{ events: EventRow[]; modules: string[] }>(
-    "health.events", { limit: 500, ...(query.trim() && { query: query.trim() }), ...(source && { module: source }) }, { enabled: section === "logs" },
-  );
+  const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", { limit: 500, ...(query.trim() && { query: query.trim() }), ...(source && { module: source }) }, { enabled: section === "logs" });
   const notices = useCapability<WorkbenchNotice[]>("notifications.list", {}, { enabled: section === "notifications" });
   const feedback = useWorkbenchFeedback(engine.vaultId);
   const refresh = (cap: string) => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === cap });
@@ -73,9 +71,8 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
   const destination = eventDetail && settingsPages.find((page) => page.id === (EVENT_SETTINGS[eventDetail.module] ?? eventDetail.module));
   const pluginEvent = eventDetail?.module === "插件";
   const needle = noticeQuery.trim().toLowerCase();
-  const visibleNotices = noticeRows.filter((notice) =>
-    (!readFilter || notice.read === (readFilter === "read")) &&
-    (!needle || [notice.title, notice.body, workbenchSourceName(notice.module)].some((text) => text?.toLowerCase().includes(needle))),
+  const visibleNotices = noticeRows.filter(
+    (notice) => (!readFilter || notice.read === (readFilter === "read")) && (!needle || [notice.title, notice.body, workbenchSourceName(notice.module)].some((text) => text?.toLowerCase().includes(needle))),
   );
 
   const filtered = Boolean(needle || readFilter);
@@ -228,16 +225,18 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
       <div className="hu-view-content" data-overview={overview || undefined}>
         <PageHead
           title={TITLE[section] ?? TITLE["all"]!}
-          actions={overview && (
-            <>
-              <Button icon={Download} controlSize="compact" data-testid="health-export" disabled={diagnosis.state !== "done" || !!actionBusy} loading={exporting} onClick={() => void exportDiagnostics()}>
-                导出诊断
-              </Button>
-              <Button variant="primary" icon={running ? Square : RefreshCw} controlSize="compact" disabled={!!actionBusy || exporting} onClick={runDiagnostics} data-testid="health-run">
-                {running ? "取消检查" : diagnosis.state === "idle" ? "运行诊断" : tHome.health.run}
-              </Button>
-            </>
-          )}
+          actions={
+            overview && (
+              <>
+                <Button icon={Download} controlSize="compact" data-testid="health-export" disabled={diagnosis.state !== "done" || !!actionBusy} loading={exporting} onClick={() => void exportDiagnostics()}>
+                  导出诊断
+                </Button>
+                <Button variant="primary" icon={running ? Square : RefreshCw} controlSize="compact" disabled={!!actionBusy || exporting} onClick={runDiagnostics} data-testid="health-run">
+                  {running ? "取消检查" : diagnosis.state === "idle" ? "运行诊断" : tHome.health.run}
+                </Button>
+              </>
+            )
+          }
         />
         <div className="shell-system-scroll hu-scroll" tabIndex={0} role="region" aria-label={`${TITLE[section] ?? "健康中心"}内容`}>
           <CrossfadeSwitch
@@ -250,9 +249,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                   section === "notifications" ? (
                     <section className="hu-panel-frame diagnostic-inbox">
                       <div className="shell-card-head">
-                        <h2>
-                          通知 {notices.data && !notices.isError && <Badge>{unread.length} 未读</Badge>}
-                        </h2>
+                        <h2>通知 {notices.data && !notices.isError && <Badge>{unread.length} 未读</Badge>}</h2>
                         <div className="row">
                           <Button disabled={!unread.length || notices.isError} onClick={() => markRead(filtered ? unread : "all")}>
                             {filtered ? "筛选结果标为已读" : "全部标为已读"}
@@ -274,11 +271,15 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                         rows={visibleNotices}
                         pending={notices.isPending}
                         retry={notices.isError ? () => void notices.refetch() : undefined}
-                        resetFilter={filtered ? () => {
-                          setReadFilter("");
-                          setNoticeQuery("");
-                          noticeSearch.current?.focus();
-                        } : undefined}
+                        resetFilter={
+                          filtered
+                            ? () => {
+                                setReadFilter("");
+                                setNoticeQuery("");
+                                noticeSearch.current?.focus();
+                              }
+                            : undefined
+                        }
                         leaving={(id) => leaving.has(id)}
                         onExited={(id) => {
                           if (pendingRemoval.current.has(id)) setHidden((current) => new Set(current).add(id));
@@ -298,7 +299,9 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                         <Select aria-label="事件来源" value={source} onChange={(e) => setSource(e.target.value)}>
                           <option value="">全部来源</option>
                           {[...new Set([...(events.data?.modules ?? []), source])].filter(Boolean).map((name) => (
-                            <option key={name} value={name}>{workbenchSourceName(name)}</option>
+                            <option key={name} value={name}>
+                              {workbenchSourceName(name)}
+                            </option>
                           ))}
                         </Select>
                       </div>
@@ -376,11 +379,13 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                               {workbenchSourceName(eventDetail.module)} · <time dateTime={eventDetail.time}>{fmt(eventDetail.time)}</time> · {EVENT_STATE[eventDetail.tone]}
                             </p>
                             {(destination || pluginEvent) && (
-                              <Button onClick={() => {
-                                setEventOpen(false);
-                                if (destination) locate("settings", destination.id);
-                                else locate("plugins");
-                              }}>
+                              <Button
+                                onClick={() => {
+                                  setEventOpen(false);
+                                  if (destination) locate("settings", destination.id);
+                                  else locate("plugins");
+                                }}
+                              >
                                 {destination ? `前往设置 · ${destination.title}` : "前往插件中心"}
                               </Button>
                             )}
@@ -398,7 +403,11 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                         onAction={(action) => void runAction(action)}
                         onCancel={() => setConfirmAction(null)}
                       />
-                      {error && <div role="alert" className="hu-callout danger">{error}</div>}
+                      {error && (
+                        <div role="alert" className="hu-callout danger">
+                          {error}
+                        </div>
+                      )}
                     </>
                   ),
               },

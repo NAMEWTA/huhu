@@ -51,9 +51,7 @@ export function needsAction(agent: WorkbenchAgent) {
 }
 
 export function displayAgent(agent: WorkbenchAgent, seen: ReadonlyMap<string, number>): WorkbenchAgent {
-  return agent.activity === "done" && agent.completedAt !== undefined && seen.get(agent.id) === agent.completedAt
-    ? { ...agent, activity: "idle" }
-    : agent;
+  return agent.activity === "done" && agent.completedAt !== undefined && seen.get(agent.id) === agent.completedAt ? { ...agent, activity: "idle" } : agent;
 }
 
 const rank: Record<Activity, number> = { action: 5, done: 5, running: 4, waiting: 3, idle: 2, unknown: 1, ended: 0 };

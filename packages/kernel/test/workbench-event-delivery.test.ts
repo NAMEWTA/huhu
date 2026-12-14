@@ -67,10 +67,17 @@ async function fixture() {
     await once(socket, "open");
     if (cursor === "terminal") await expect.poll(() => terminal.mock.calls.length).toBe(1);
     else await expect.poll(() => frames.length).toBeGreaterThan(0);
-    console.info("P06 open", JSON.stringify({
-      name, resumeFrom: typeof cursor === "object" ? cursor.seq : null, ...counts(),
-      projections: projections.slice(before), sent: send.mock.calls.length - sends, observedMs: performance.now() - started,
-    }));
+    console.info(
+      "P06 open",
+      JSON.stringify({
+        name,
+        resumeFrom: typeof cursor === "object" ? cursor.seq : null,
+        ...counts(),
+        projections: projections.slice(before),
+        sent: send.mock.calls.length - sends,
+        observedMs: performance.now() - started,
+      }),
+    );
     return { socket, frames };
   }
 
@@ -163,7 +170,12 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const cursor = { ...hello, seq: 3 };
     const start = f.projections.length;
     const resumed = await f.open("a", cursor);
-    await expect.poll(() => resumed.frames).toEqual([{ seq: 4, ...offline.event }, { seq: 5, ...last.event }]);
+    await expect
+      .poll(() => resumed.frames)
+      .toEqual([
+        { seq: 4, ...offline.event },
+        { seq: 5, ...last.event },
+      ]);
     expect(f.projections.slice(start)).toEqual([offline, last].map(({ event }) => ({ id: event.id, subject: "a", allowed: true })));
 
     // Revoking only the second event must also withhold the otherwise valid prefix.
@@ -171,7 +183,12 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const rejected = await f.open("a", cursor);
     expect(rejected.frames).toEqual([{ ...cursor, type: "resync", seq: 5 }]);
     const tail = f.publish("tail.md");
-    await expect.poll(() => rejected.frames).toEqual([{ ...cursor, type: "resync", seq: 5 }, { seq: 6, ...tail.event }]);
+    await expect
+      .poll(() => rejected.frames)
+      .toEqual([
+        { ...cursor, type: "resync", seq: 5 },
+        { seq: 6, ...tail.event },
+      ]);
     a.abort();
     await expect.poll(() => f.counts().connections).toBe(0);
     expect(f.publish("revoked.md")).toMatchObject({ calls: [], sent: 0 });
@@ -235,6 +252,11 @@ describe.skipIf(process.env["HUHU_P06"] !== "1")("P06 workbench event delivery",
     const resumed = await f.open("a", hello);
     expect(f.projections.slice(start)).toHaveLength(2);
     const live = f.publish("live.md");
-    await expect.poll(() => resumed.frames).toEqual([{ type: "resync", seq: 2, epoch: hello.epoch }, { seq: 3, ...live.event }]);
+    await expect
+      .poll(() => resumed.frames)
+      .toEqual([
+        { type: "resync", seq: 2, epoch: hello.epoch },
+        { seq: 3, ...live.event },
+      ]);
   });
 });

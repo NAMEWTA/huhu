@@ -282,9 +282,7 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
         .poll(() =>
           button.evaluate((node) => {
             const rect = node.getBoundingClientRect();
-            return rect.width >= 44 && [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].every((x) =>
-              [rect.top + 1, rect.top + rect.height / 2, rect.bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))),
-            );
+            return rect.width >= 44 && [rect.left + 1, rect.left + rect.width / 2, rect.right - 1].every((x) => [rect.top + 1, rect.top + rect.height / 2, rect.bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))));
           }),
         )
         .toBe(true);

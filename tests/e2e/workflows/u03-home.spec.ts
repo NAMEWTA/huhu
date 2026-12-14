@@ -93,10 +93,12 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
       await toggle();
       const layers = Array.from(panel.querySelectorAll(".home-quick-shape, .home-quick-label"));
       const animations = layers.map((layer) => layer.getAnimations()[0]!);
-      const offsets = animations.filter((_, i) => i % 2 === 0).map((animation) => {
-        const effect = animation.effect as KeyframeEffect;
-        return Math.round(Number(effect.getComputedTiming().endTime) * effect.getKeyframes()[1]!.computedOffset);
-      });
+      const offsets = animations
+        .filter((_, i) => i % 2 === 0)
+        .map((animation) => {
+          const effect = animation.effect as KeyframeEffect;
+          return Math.round(Number(effect.getComputedTiming().endTime) * effect.getKeyframes()[1]!.computedOffset);
+        });
       for (const animation of animations) animation.currentTime = 180;
       await toggle();
       const inert = panel.hasAttribute("inert") && getComputedStyle(panel.querySelector("button")!).pointerEvents === "none";
@@ -132,7 +134,11 @@ test("U03 快捷操作逐项展开、中途逆放和记账取消", async () => {
     await trigger.click();
     await page.getByTestId("home-module").getByRole("heading", { level: 1 }).click();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    for (const [id, label] of [["ledger", "记一笔"], ["inbox", "快速捕获"], ["tasks", "新建任务"]] as const) {
+    for (const [id, label] of [
+      ["ledger", "记一笔"],
+      ["inbox", "快速捕获"],
+      ["tasks", "新建任务"],
+    ] as const) {
       await trigger.click();
       await expect(page.getByRole("menuitem", { name: label })).toBeVisible();
       await call(page, "plugins.setEnabled", { id, enabled: false });
@@ -212,11 +218,12 @@ async function pointBetweenCards(page: Page, selector: string) {
   await expect(cards.first()).toBeVisible();
   const point = await cards.evaluateAll((elements) => {
     const boxes = elements.map((element) => element.getBoundingClientRect());
-    for (const a of boxes) for (const b of boxes) {
-      const top = Math.max(a.top, b.top, 0);
-      const bottom = Math.min(a.bottom, b.bottom, innerHeight);
-      if (b.left >= a.right && b.left - a.right < 32 && bottom - top > 40) return { x: (a.right + b.left) / 2, y: (top + bottom) / 2 };
-    }
+    for (const a of boxes)
+      for (const b of boxes) {
+        const top = Math.max(a.top, b.top, 0);
+        const bottom = Math.min(a.bottom, b.bottom, innerHeight);
+        if (b.left >= a.right && b.left - a.right < 32 && bottom - top > 40) return { x: (a.right + b.left) / 2, y: (top + bottom) / 2 };
+      }
     throw new Error("没有可见的相邻卡片");
   });
   await page.mouse.move(point.x, point.y);

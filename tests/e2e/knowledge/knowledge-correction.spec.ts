@@ -37,7 +37,12 @@ test.use({ trace: "off", screenshot: "off", video: "off" });
 
 async function createEvidence(page: Page, vault: string) {
   const plugins = await call<{ id: string; runtimeState: string }[]>(page, "plugins.list", {});
-  expect(plugins.filter((plugin) => plugin.runtimeState === "active").map(({ id }) => id).sort()).toEqual(["automations", "notes", "tasks"]);
+  expect(
+    plugins
+      .filter((plugin) => plugin.runtimeState === "active")
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual(["automations", "notes", "tasks"]);
   const quick = page.getByTestId("home-quick");
   const form = page.getByTestId("new-note-dialog");
   const open = async () => {
@@ -113,10 +118,17 @@ async function prepareCollection(page: Page, vault: string, model: Awaited<Retur
   mkdirSync(path.join(vault, "内港"));
   writeFileSync(path.join(vault, "内港", note), "内港私有 pnpm 决策");
   const register = (file: string, target: typeof scope) =>
-    call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(page, "knowledge.sources.configure", {
-      registration: { kind: "vault", path: file }, expectedRevision: "r0", scope: target,
-      permissions: { recall: true, evidence: true, wiki: true, model: true },
-    }, "correction-source-" + target.scopeId);
+    call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(
+      page,
+      "knowledge.sources.configure",
+      {
+        registration: { kind: "vault", path: file },
+        expectedRevision: "r0",
+        scope: target,
+        permissions: { recall: true, evidence: true, wiki: true, model: true },
+      },
+      "correction-source-" + target.scopeId,
+    );
   const source = await register(note, scope);
   await register("内港/" + note, outside);
   const core = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: "查阅工程工具决策", type: "reference", scope, core: true });
@@ -175,7 +187,7 @@ async function compareReaders(page: Page, readers: Reader[], current: Read, core
   const snapshot = await call<Snapshot>(page, "knowledge.context.get", { scope });
   expect(snapshot.items).toMatchObject([{ ref: coreRef }]);
   for (const reader of readers) {
-    const result = await reader.call("knowledge.search", query) as Search;
+    const result = (await reader.call("knowledge.search", query)) as Search;
     expect(ranks(result)).toEqual(ranks(auto));
     expect(await reader.call("knowledge.context.get", { scope })).toMatchObject({ items: snapshot.items });
     expect(await reader.call("knowledge.read", { ref: current.ref })).toMatchObject({ content: current.content, revision: current.revision });
@@ -190,9 +202,9 @@ async function compareReaders(page: Page, readers: Reader[], current: Read, core
 
 async function revokeMidQuery(examples: Examples, mcp: Tools, web: Reader, revoke: () => Promise<unknown>, current: Read) {
   const paged = { ...query, limit: 1 };
-  const first = await web.call("knowledge.search", paged) as Search;
+  const first = (await web.call("knowledge.search", paged)) as Search;
   expect(first.nextCursor).toBeTruthy();
-  const snapshot = await web.call("knowledge.context.get", { scope }) as Snapshot;
+  const snapshot = (await web.call("knowledge.context.get", { scope })) as Snapshot;
   const derived = new Set<string>();
   const session = examples.knowledgeSession({ context: { scope }, clearDerived: () => derived.clear() });
   let withdrew = false;
@@ -217,9 +229,12 @@ async function revokeMidQuery(examples: Examples, mcp: Tools, web: Reader, revok
     expect(batch.pages.length + batch.omitted).toBe(6);
     for (const item of batch.pages) derived.add(item.ref);
     expect(derived.size).toBe(batch.pages.length);
-    const pending = session.forModel(() => {
-      delivered = true;
-    }, { query: query.query, maxBytes: 8000 });
+    const pending = session.forModel(
+      () => {
+        delivered = true;
+      },
+      { query: query.query, maxBytes: 8000 },
+    );
     await expect(pending).rejects.toThrow("HUHU_SNAPSHOT_INVALID");
     expect(withdrew).toBe(true);
     expect(delivered).toBe(false);
@@ -237,7 +252,7 @@ async function revokeMidQuery(examples: Examples, mcp: Tools, web: Reader, revok
 
 async function crossCheck(page: Page, vault: string, current: Read, before: Read, collection: Awaited<ReturnType<typeof prepareCollection>>) {
   const cliRoot = path.resolve(import.meta.dirname, "../../../apps/cli");
-  const examples = await import(pathToFileURL(path.join(cliRoot, "examples/knowledge-context.mjs")).href) as Examples;
+  const examples = (await import(pathToFileURL(path.join(cliRoot, "examples/knowledge-context.mjs")).href)) as Examples;
   const cli = examples.cliKnowledge({ vault, executable: process.execPath, prefix: [path.join(cliRoot, "dist/cli.mjs")] });
   const access = await createWebAccess(page, await startLocalHost(page), "工具决策读者");
   const browser = await chromium.launch();
@@ -255,11 +270,11 @@ async function crossCheck(page: Page, vault: string, current: Read, before: Read
         for (const name of ["knowledge.cite", "memory.remember", "knowledge.index.status", "knowledge.index.rebuild"]) expect(names.has(name)).toBe(false);
       }
       const source = await compareReaders(page, [web, cli, mcp], current, collection.core.ref!, collection.candidate.ref!);
-      const visible = await web.call("knowledge.search", { query: query.query }) as Search;
-      const navigation = await web.call("knowledge.context.get", {}) as Snapshot;
+      const visible = (await web.call("knowledge.search", { query: query.query })) as Search;
+      const navigation = (await web.call("knowledge.context.get", {})) as Snapshot;
       const hidden = await call<KnowledgeCapabilityOutput<"memory.remember">>(page, "memory.remember", { statement: "内港私有 pnpm pnpm", type: "fact", scope: collection.outside, core: true });
       expect((await read(page, hidden.ref!)).content).toContain("内港私有");
-      expect(ranks(await web.call("knowledge.search", { query: query.query }) as Search)).toEqual(ranks(visible));
+      expect(ranks((await web.call("knowledge.search", { query: query.query })) as Search)).toEqual(ranks(visible));
       expect(await web.call("knowledge.context.get", {})).toMatchObject({ items: navigation.items, contentHash: navigation.contentHash });
       await expect(web.call("knowledge.read", { ref: hidden.ref })).rejects.toThrow("NOT_FOUND");
 

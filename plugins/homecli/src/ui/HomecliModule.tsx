@@ -256,7 +256,11 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.") });
   const desktop = Boolean(host());
-  const hosts = useCapability<{ engineHost: string; core?: { id: string; version: string } | null; machines: MachineStatus[]; local?: { os: string; keepsRunningAfterLogout: boolean | null } }>("homecli.machines.list", {}, { enabled: workspaceActive });
+  const hosts = useCapability<{ engineHost: string; core?: { id: string; version: string } | null; machines: MachineStatus[]; local?: { os: string; keepsRunningAfterLogout: boolean | null } }>(
+    "homecli.machines.list",
+    {},
+    { enabled: workspaceActive },
+  );
   const shellDisplay = hosts.data?.local?.os === "win32" ? windowsShellDisplay : undefined;
   const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: desktop && workspaceActive });
   const remote = remoteSpaces.data?.find(({ id, hidden }) => id === remoteId && !hidden);
@@ -289,7 +293,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const liveAgents = useLiveAgents(desktop && workspaceActive);
   const derivedSpaces = liveAgents.data?.spaces ?? [];
   const scopedSpaceId = scopedAgents.isSuccess ? scopedSpace?.id : undefined;
-  const lastAgentRows = desktop ? liveAgents.data?.agents ?? [] : scopedSpaceId ? (scopedAgents.data ?? []).filter((agent) => agent.spaceId === scopedSpaceId) : [];
+  const lastAgentRows = desktop ? (liveAgents.data?.agents ?? []) : scopedSpaceId ? (scopedAgents.data ?? []).filter((agent) => agent.spaceId === scopedSpaceId) : [];
   const { agents: agentRows, acknowledge } = useAgentResults(desktop && liveAgents.isError ? lastAgentRows.map((agent) => ({ ...agent, offline: true })) : lastAgentRows);
   const allSpaces = [...availableSpaces, ...(remoteSpaces.data ?? [])];
   const hiddenSpaceIds = new Set(allSpaces.filter(({ hidden }) => hidden).map(({ id }) => id));
@@ -439,7 +443,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [graphScope, setGraphScope] = useState<{ key: string; review: boolean; trigger: HTMLButtonElement }>();
   const graphReturn = useRef<typeof graphScope>(undefined);
   const graphKey = JSON.stringify([directoryKey, toolKey]);
-  const graphShown = !!graphScope && graphScope.key === graphKey && !(remote ? remoteSpaces.isError : spaces.isError) && !sessionPage && (graphScope.review ? showReview : aux === "changes") && !checkoutUnavailable && spaceCanLaunch(toolSpace);
+  const graphShown =
+    !!graphScope && graphScope.key === graphKey && !(remote ? remoteSpaces.isError : spaces.isError) && !sessionPage && (graphScope.review ? showReview : aux === "changes") && !checkoutUnavailable && spaceCanLaunch(toolSpace);
   const graphMemoryKey = JSON.stringify([directoryKey, checkoutListing.data?.repository, graphScope?.review]);
   const graphSelection = workspaceChangeBrowsing[graphMemoryKey]?.graph;
   const enlarged = graphShown && graphSelection?.expanded === true;
@@ -664,8 +669,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const selectedRoot = selected.checkoutRoot;
     // A manually selected checkout always starts at its root. The local host accepts
     // subdirectories only for the primary Space, and validates the real path again.
-    const inherit = !explicitCheckout && !selectedRoot && target.kind === "tab" && observedDirectory && observedDirectory !== space.root &&
-      worktreeForDirectory([{ root: space.root }], observedDirectory) && !observedDirectory.replaceAll("\\", "/").split("/").some((part) => part === "." || part === "..");
+    const inherit =
+      !explicitCheckout &&
+      !selectedRoot &&
+      target.kind === "tab" &&
+      observedDirectory &&
+      observedDirectory !== space.root &&
+      worktreeForDirectory([{ root: space.root }], observedDirectory) &&
+      !observedDirectory
+        .replaceAll("\\", "/")
+        .split("/")
+        .some((part) => part === "." || part === "..");
     const intent: LaunchIntent = { space, view, target, split, ...(inherit && { cwd: observedDirectory }), navigation: navigation.current, id: createRequestId(), ...(selectedRoot && { checkoutRoot: selectedRoot }) };
     return trigger ? { ...intent, trigger } : intent;
   }
@@ -756,9 +770,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     if (navigation.current !== startedAt || currentToolKey.current !== toolKey) return;
     selectSpace(result.spaceId, false);
     if (!desktop) {
-      setBrowserTarget(result.tab && result.leaf
-        ? workspacePaneLocation(result.spaceId, { tab: result.tab, leaf: result.leaf, sessionId: result.sessionId })
-        : [result.spaceId, "session", result.sessionId].join("/"));
+      setBrowserTarget(result.tab && result.leaf ? workspacePaneLocation(result.spaceId, { tab: result.tab, leaf: result.leaf, sessionId: result.sessionId }) : [result.spaceId, "session", result.sessionId].join("/"));
     }
     setRequestedSession({ spaceId: result.spaceId, sessionId: result.sessionId, exact: result });
     setAux(null);
@@ -1959,11 +1971,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const historyUnavailable = !spaceCanLaunch(toolSpace) || (remote ? remoteSpaces.isError || targetView.isError : spaces.isError || workspace.isError) || branches.isError || (canCheckWorktrees && checkoutListing.isError);
   const historyPending = desktop && (!remote || remoteOnline) && (branches.isLoading || (canCheckWorktrees && !projectTrees));
   const countHistory = workspaceActive && navigationDrawer === "open" && !historyDisabled && !remote && !checkoutUnavailable && !historyUnavailable && !historyPending;
-  const historyTotal = useCapability<{ total: number }>(
-    "homecli.history.local.list",
-    { spaceId: toolSpace?.id, checkoutRoot, allSpaces: false, offset: 0, limit: 1 },
-    { enabled: countHistory },
-  );
+  const historyTotal = useCapability<{ total: number }>("homecli.history.local.list", { spaceId: toolSpace?.id, checkoutRoot, allSpaces: false, offset: 0, limit: 1 }, { enabled: countHistory });
   const historyCount = countHistory && historyTotal.isSuccess && !historyTotal.isFetching ? historyTotal.data.total : undefined;
   function manageMachines(trigger: HTMLButtonElement) {
     fromNavigation(() => {
@@ -1977,10 +1985,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         <header className="homecli-brand">
           <strong>HomeCLI</strong>
           <IconButton icon={Server} label="机器管理" onClick={(event) => manageMachines(event.currentTarget)} />
-          <IconButton icon={Plus} label="新建会话" disabled={launchDisabled} onClick={() => fromNavigation(() => {
-            setSessionPage(undefined);
-            if (navigationButton.current) openHeadingLaunch(navigationButton.current);
-          })} />
+          <IconButton
+            icon={Plus}
+            label="新建会话"
+            disabled={launchDisabled}
+            onClick={() =>
+              fromNavigation(() => {
+                setSessionPage(undefined);
+                if (navigationButton.current) openHeadingLaunch(navigationButton.current);
+              })
+            }
+          />
         </header>
       )}
       <Button
@@ -1999,21 +2014,36 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       </Button>
       {narrow && (
         <>
-          <Button variant="ghost" icon={History} layout="item" aria-label="会话历史" disabled={historyDisabled}
+          <Button
+            variant="ghost"
+            icon={History}
+            layout="item"
+            aria-label="会话历史"
+            disabled={historyDisabled}
             aria-description={historyCount === undefined ? undefined : `当前目录共 ${historyCount} 条历史`}
             aria-current={!sessionPage && aux === "history" ? "page" : undefined}
-            onClick={() => fromNavigation(() => {
-              setSessionPage(undefined);
-              selectTool("history");
-            })}>
+            onClick={() =>
+              fromNavigation(() => {
+                setSessionPage(undefined);
+                selectTool("history");
+              })
+            }
+          >
             会话历史
             {historyCount !== undefined && <small className="homecli-space-count">{historyCount}</small>}
             {remote && !remoteOnline && <small className="homecli-space-count">离线</small>}
           </Button>
           {(pendingCount > 0 || sessionPage?.kind === "pending") && (
-            <Button variant="ghost" icon={Bell} layout="item" aria-label="需要处理" data-attention="" aria-description={`${pendingCount} 个会话`}
+            <Button
+              variant="ghost"
+              icon={Bell}
+              layout="item"
+              aria-label="需要处理"
+              data-attention=""
+              aria-description={`${pendingCount} 个会话`}
               aria-current={sessionPage?.kind === "pending" ? "page" : undefined}
-              onClick={() => fromNavigation(() => setSessionPage({ kind: "pending" }))}>
+              onClick={() => fromNavigation(() => setSessionPage({ kind: "pending" }))}
+            >
               需要处理 <small className="homecli-space-count">{pendingCount}</small>
             </Button>
           )}
@@ -2025,7 +2055,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     <AgentNavigation
       agents={visibleAgents}
       spaces={[...allSpaces, ...derivedSpaces]}
-      selected={sessionPage ? null : peek?.id ?? liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null}
+      selected={sessionPage ? null : (peek?.id ?? liveTerminal?.agent.id ?? (remote ? focusedTargetSession : currentSession) ?? null)}
       onOpen={(agent, trigger) => visitAgent(agent, trigger, true)}
       touch={narrow}
       unavailable={desktop || sessionsKnown ? undefined : !scopedSpace ? "请选择已绑定的工作区" : scopedAgents.isError ? "无法核对会话" : "正在核对会话…"}
@@ -2067,18 +2097,13 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           </p>
         ) : null}
       </div>
-      {!narrow && <footer className="homecli-sidebar-footer">
-        <Button
-          icon={Server}
-          variant="ghost"
-          layout="item"
-          controlSize="compact"
-          aria-label="机器管理"
-          onClick={(event) => manageMachines(event.currentTarget)}
-        >
-          <span className="homecli-sidebar-label">机器管理</span>
-        </Button>
-      </footer>}
+      {!narrow && (
+        <footer className="homecli-sidebar-footer">
+          <Button icon={Server} variant="ghost" layout="item" controlSize="compact" aria-label="机器管理" onClick={(event) => manageMachines(event.currentTarget)}>
+            <span className="homecli-sidebar-label">机器管理</span>
+          </Button>
+        </footer>
+      )}
     </>
   );
   const paneAgent = paneContext?.sessionId && visibleAgents.find(({ sessionId, spaceId }) => sessionId === paneContext.sessionId && spaceId === toolSpace?.id);
@@ -2155,8 +2180,16 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       ) : remote ? (
         <TargetHistory
           key={JSON.stringify([toolKey, directoryKey])}
-          space={remote} spaces={remoteSpaces.data} checkoutRoot={checkoutRoot} worktrees={projectTrees}
-          coreId={hosts.data?.core?.id} desktop={desktop} directoryKey={directoryKey} memory={historyMemory.current} paneKey={toolKey} onNew={openHeadingLaunch}
+          space={remote}
+          spaces={remoteSpaces.data}
+          checkoutRoot={checkoutRoot}
+          worktrees={projectTrees}
+          coreId={hosts.data?.core?.id}
+          desktop={desktop}
+          directoryKey={directoryKey}
+          memory={historyMemory.current}
+          paneKey={toolKey}
+          onNew={openHeadingLaunch}
           machine={machine?.name ?? remote.machineId}
           connected={remoteOnline}
           view={targetReady === remote.id ? targetView.data : undefined}
@@ -2171,9 +2204,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           }}
         />
       ) : (
-        <HistoryPanel key={JSON.stringify([toolKey, directoryKey, view?.version])} space={toolSpace} spaces={availableSpaces} checkoutRoot={checkoutRoot} worktrees={projectTrees} desktop={desktop}
-          memory={historyMemory.current} paneKey={toolKey} directoryKey={directoryKey} onNew={openHeadingLaunch}
-          writable={Boolean(view?.writable)} canLaunch={editable} planLaunch={planHistory} onLocate={locateHistory} />
+        <HistoryPanel
+          key={JSON.stringify([toolKey, directoryKey, view?.version])}
+          space={toolSpace}
+          spaces={availableSpaces}
+          checkoutRoot={checkoutRoot}
+          worktrees={projectTrees}
+          desktop={desktop}
+          memory={historyMemory.current}
+          paneKey={toolKey}
+          directoryKey={directoryKey}
+          onNew={openHeadingLaunch}
+          writable={Boolean(view?.writable)}
+          canLaunch={editable}
+          planLaunch={planHistory}
+          onLocate={locateHistory}
+        />
       )
     ) : null;
   const viewedAgent = liveTerminal ? attachedAgent : paneAgent;
@@ -2182,18 +2228,24 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   return (
     <div className="homecli-workbench-root">
       <DialogPresence>
-        {(presentation) => peek && workspaceActive && (
-          <Dialog {...presentation} title="预览终端" testId="homecli-agent-preview" wide
-            description={peekAgent ? [peekAgent.machine ?? "本机", [...allSpaces, ...derivedSpaces].find(({ id }) => id === peekAgent.spaceId)?.name, peekAgent.address].filter(Boolean).join(" · ") : "原会话不可用"}
-            returnFocusRef={peekTrigger}
-            resolveReturnFocus={() => sessionFilter.current ?? navigationButton.current ?? desktopNavigation.current?.querySelector<HTMLElement>('button[aria-label="Agents"]') ?? null}
-            onClose={() => setPeek(undefined)}
-            actions={<Button onClick={() => setPeek(undefined)}>关闭预览</Button>}>
-            {peekAgent
-              ? <AgentPreviewTerminal key={peek.id} agent={peekAgent} coreId={peek.coreId} acknowledge={acknowledge} onClose={() => setPeek(undefined)} />
-              : <p role="alert">原终端已离线、结束或失效，请重新核对会话。</p>}
-          </Dialog>
-        )}
+        {(presentation) =>
+          peek &&
+          workspaceActive && (
+            <Dialog
+              {...presentation}
+              title="预览终端"
+              testId="homecli-agent-preview"
+              wide
+              description={peekAgent ? [peekAgent.machine ?? "本机", [...allSpaces, ...derivedSpaces].find(({ id }) => id === peekAgent.spaceId)?.name, peekAgent.address].filter(Boolean).join(" · ") : "原会话不可用"}
+              returnFocusRef={peekTrigger}
+              resolveReturnFocus={() => sessionFilter.current ?? navigationButton.current ?? desktopNavigation.current?.querySelector<HTMLElement>('button[aria-label="Agents"]') ?? null}
+              onClose={() => setPeek(undefined)}
+              actions={<Button onClick={() => setPeek(undefined)}>关闭预览</Button>}
+            >
+              {peekAgent ? <AgentPreviewTerminal key={peek.id} agent={peekAgent} coreId={peek.coreId} acknowledge={acknowledge} onClose={() => setPeek(undefined)} /> : <p role="alert">原终端已离线、结束或失效，请重新核对会话。</p>}
+            </Dialog>
+          )
+        }
       </DialogPresence>
       <HcMachinesDialog
         desktop={desktop}
@@ -2276,546 +2328,579 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           </div>
         )}
         {tabTools.dialog}
-        <SessionBrowser key={sessionPage?.kind === "pending" ? "pending" : "browse"} page={sessionPage} focusHeading={!narrow} machines={sessionMachines} spaces={allSpaces} directories={derivedSpaces} agents={visibleAgents} onOpen={visitAgent} footer={footer} />
+        <SessionBrowser
+          key={sessionPage?.kind === "pending" ? "pending" : "browse"}
+          page={sessionPage}
+          focusHeading={!narrow}
+          machines={sessionMachines}
+          spaces={allSpaces}
+          directories={derivedSpaces}
+          agents={visibleAgents}
+          onOpen={visitAgent}
+          footer={footer}
+        />
         <ActiveResult.Provider value={reading && viewedAgent && viewedSession ? { agent: viewedAgent, sessionId: viewedSession, acknowledge } : null}>
-        <section className="homecli-main" aria-label={liveTerminal?.owner.name ?? toolSpace?.name} hidden={!!sessionPage}>
-          {currentSavedSpace && (
-            <div className="homecli-space-frame">
-              {spaceHeader()}
-              {offlineNotice}
-              {mainTools}
-            </div>
-          )}
-          {workspaceActive && !sessionPage && currentDirectory && (
-            <WorkspaceDirectory directory={currentDirectory} scope={JSON.stringify([toolKey, paneContext?.leaf, paneContext?.sessionId, paneContext?.generation, liveTerminal?.request, aux, reviewOpen])} />
-          )}
-          <div ref={body} className="homecli-space-body" data-overlay={overlay || undefined} style={{ "--inspector-width": `${inspector}px` } as CSSProperties}>
-            {liveTerminal ? (
-              <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
-                {error && <p role="status">{error}</p>}
-                {taskRunLink(liveTerminal.agent.sessionId)}
-                {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
-                {!currentSavedSpace && offlineNotice}
-                <LiveWorkspaceTerminal
-                  key={`${liveTerminal.connection}:${attachedAgent?.address ?? liveTerminal.agent.address ?? ""}`}
-                  selection={liveTerminal}
-                  endpoint={engine.endpoint}
-                  visible={workspaceActive}
-                  showSpaceHeading={!currentSavedSpace}
-                  ended={liveEnded}
-                  invalid={liveInvalid}
-                  offline={liveOffline}
-                  currentAddress={attachedAgent?.address}
-                  activity={attachedAgent ? agentActivity(attachedAgent) : undefined}
-                  onAssign={
-                    desktop && localWritable && attachedAgent?.external && !attachedAgent.offline
-                      ? (element) => {
-                          assignTrigger.current = element;
-                          setAssigning(liveTerminal);
-                        }
-                      : undefined
-                  }
-                  onBack={
-                    liveTerminal.derivedId
-                      ? () => {
-                          const id = liveTerminal.agent.machineId ?? "local";
-                          setSessionPage({ kind: "inbox", machine: { id, name: liveTerminal.agent.machine ?? "本机" } });
-                        }
-                      : undefined
-                  }
-                  onClose={() => {
-                    clearLiveTerminal();
-                    if (!desktop) setBrowserTarget(space?.id ?? null);
-                    liveCloseFocus.current?.focus();
-                  }}
-                  onReconnect={() => reconnectLiveTerminal(liveTerminal)}
-                  onInterrupt={
-                    liveTerminal.agent.sessionId
-                      ? (controlId) => {
-                          const id = liveTerminal.agent.sessionId!;
-                          if (!remote) void act("homecli.sessions.interrupt", id, controlId);
-                          else
-                            void engine.call("homecli.layout.paneAction", { spaceId: remote.id, spaceRevision: remote.revision, sessionId: id, controlId, operation: { kind: "interrupt" } }, { write: true }).then(
-                              () => setNotice("已向原进程发送中断。"),
-                              (failure: Error) => setError(failure.message),
-                            );
-                        }
-                      : undefined
-                  }
-                  onTerminate={liveTerminal.agent.sessionId ? (controlId, trigger) => void requestDetachedTermination(liveTerminal.agent.sessionId!, controlId, trigger) : undefined}
-                  onSave={
-                    liveTerminal.derivedId && localWritable
-                      ? () => {
-                          const machine = hosts.data?.machines.find(({ id }) => id === liveTerminal.agent.machineId);
-                          setSpaceForm({
-                            discovered: { spaceId: liveTerminal.derivedId!, agentId: liveTerminal.agent.id, root: liveTerminal.owner.root },
-                            name: liveTerminal.owner.name,
-                            folder: liveTerminal.owner.root ?? "",
-                            ...(machine && { machine }),
-                          });
-                        }
-                      : undefined
-                  }
-                />
-                {footer}
-              </div>
-            ) : remote ? (
-              <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
-                {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
-                {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
-                {targetView.data ? (
-                  <TargetWorkspaceCanvas
-                    key={remote.id}
-                    scope={{ spaceId: remote.id, spaceRevision: remote.revision }}
-                    view={targetView.data}
-                    machine={machine?.name ?? "机器待绑定"}
-                    spaceName={remote.name}
-                    rootDirectory={remote.root}
-                    worktrees={projectTrees}
-                    requestedLaunch={targetLaunch?.spaceId === remote.id ? targetLaunch : undefined}
-                    clearRequestedLaunch={() => setTargetLaunch(undefined)}
-                    launchButton={headingLaunch}
-                    recoveries={targetRecoveries.filter(({ spaceId }) => spaceId === remote.id)}
-                    onRecovery={(request, keep) => setTargetRecoveries((items) => (keep ? [...items.filter(({ id }) => id !== request.id), request] : items.filter(({ id }) => id !== request.id)))}
-                    connected={remoteOnline}
-                    connectionName={`${hosts.data?.core?.id ?? ""}:${machine?.id ?? ""}:${machine?.name ?? ""}`}
-                    activities={new Map(agentRows.flatMap((agent) => (agent.sessionId ? [[agent.sessionId, agentActivity(agent)] as const] : [])))}
-                    onView={(next) => qc.setQueryData<WorkspaceView>(queryKey(engine.vaultId, "homecli.layout.get", scope), (current) => (current && current.version > next.version ? current : next))}
-                    busy={busy}
-                    beginWrite={() => (writeReceipt.current ? undefined : beginWrite())}
-                    onNotice={setNotice}
-                    onOpenSettings={() => onNavigate?.("settings", "homecli")}
-                    onReview={() => setAux("changes")}
-                    requestedSession={remoteFocus}
-                    onPaneFocus={(id) => focusedSessionBySpace.current.set(remote.id, id)}
-                    onPaneContext={(pane) => {
-                      setFocusedTargetPane(pane ? { spaceId: remote.id, pane } : undefined);
-                      if (pane?.cwd) setCheckoutSelection((current) => (current?.worktree.root === worktreeForDirectory(projectTrees ?? [], pane.cwd)?.root ? current : undefined));
-                    }}
-                    checkoutRoot={checkoutRoot}
-                    checkoutUnavailable={checkoutUnavailable}
-                    checkoutLanding={checkoutLanding}
-                    {...(selectedAgents.length && {
-                      activeSessions: {
-                        count: selectedAgents.length,
-                        open: () => {
-                          const session = lastLive(remote);
-                          if (session) chooseAgent(session, remote);
-                        },
-                      },
-                    })}
-                    onOpenLink={terminalLink}
-                    onLaunchReadiness={setTargetReady}
-                  />
-                ) : (
-                  <SpaceDirectoryNotice space={remote} onBind={machine ? () => setMachinePicker({ id: machine.id, request: createRequestId() }) : undefined} />
-                )}
-                {footer}
-              </div>
-            ) : (
-              <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
-                <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
-                {presetStatus ? <p role="status">{presetStatus}</p> : null}
-                {space ? <SpaceDirectoryNotice space={space} onBind={view?.writable ? () => setSpaceForm({ id: space.id, revision: space.revision, name: space.name, folder: "" }) : undefined} /> : null}
-                {error ? (
-                  <div role="alert" className="hu-callout danger">
-                    <p>{error}</p>
-                  </div>
-                ) : null}
-                {recovery ? (
-                  <div className="hu-callout" role="status" data-testid="workspace-launch-recovery">
-                    <p>{recovery.outcome === "unknown" ? "启动结果待核对。可使用原请求找回终端。" : "确认尚未创建终端。可按原配置重试。"}</p>
-                    <Button disabled={busy} onClick={() => void launch({ ...recovery.intent, navigation: navigation.current }, recovery.provider, recovery.options)}>
-                      {recovery.outcome === "unknown" ? "核对原启动" : "重试原启动"}
-                    </Button>
-                  </div>
-                ) : null}
-                {!recovery
-                  ? list
-                      .filter(({ state }) => state === "unknown")
-                      .map((session) => (
-                        <div key={session.id} className="hu-callout" data-testid="workspace-persisted-launch-recovery">
-                          <p role="status">{session.name} · 启动结果待核对</p>
-                          <Button onClick={() => void act("homecli.sessions.recover", session.id)}>核对原启动</Button>
-                        </div>
-                      ))
-                  : null}
-                <div
-                  className="homecli-tabs" {...tabTools.gestures}
-                  hidden={!visibleTabs.some(({ pane }) => hasPane(pane)) && !tabOrder.some(({ id }) => settledTabs.has(id))}
-                  onContextMenuCapture={(event) => {
-                    closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
-                  }}
-                  onPointerDownCapture={(event) => {
-                    const close = (event.target as HTMLElement).closest(".hu-tabstrip-close");
-                    if (close) closeTrigger.current = close.parentElement?.querySelector("[data-strip-tab]") ?? null;
-                  }}
-                  onKeyDownCapture={(event) => {
-                    if (event.key === "Delete" || event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
-                  }}
-                >
-                  <TabStrip
-                    idBase={tabsId}
-                    label="工作区标签"
-                    appearance="framed"
-                    tabs={visibleTabs.filter(({ pane }) => hasPane(pane)).map(tabDisplay)}
-                    activeId={preview || !tab || !hasPane(tab.pane) ? null : tab.id}
-                    tabTestId="workspace-tab"
-                    onActivate={selectTab}
-                    {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }, closeTrigger.current ?? (document.activeElement as HTMLElement | null)) })}
-                    extraActions={(entry) => [{ label: "收起标签", run: () => settleTab(entry.id) }, ...tabTools.actions(entry.id)]}
-                    testId="homecli-workspace-tabstrip"
-                    actions={
-                      <>
-                        <IconButton icon={Plus} label="新建工作区标签" disabled={!canOpenLocalLaunch} onClick={(event) => openLocalLaunch(event.currentTarget)} />
-                        {tabOrder.some(({ id }) => settledTabs.has(id)) && (
-                          <WorkbenchMenu label={`已收起 ${tabOrder.filter(({ id }) => settledTabs.has(id)).length} 个标签`}>
-                            {(close) =>
-                              tabOrder
-                                .filter(({ id }) => settledTabs.has(id))
-                                .map((entry) => (
-                                  <Button
-                                    role="menuitem"
-                                    tabIndex={-1}
-                                    variant="ghost"
-                                    key={entry.id}
-                                    onClick={() => {
-                                      close();
-                                      selectTab(entry.id);
-                                    }}
-                                  >
-                                    {tabDisplay(entry).label}
-                                  </Button>
-                                ))
-                            }
-                          </WorkbenchMenu>
-                        )}
-                      </>
-                    }
-                  />
-                </div>
-                {taskRunLink(currentSession)}
-                {currentSession && modules.automations && onNavigate && <SessionPlanLinks sessionId={currentSession} onNavigate={onNavigate} />}
-                {moving ? (
-                  <div className="homecli-workspace-move" role="status">
-                    <span>拖到目标分栏的边缘或中心，也可以选择移动方向。</span>
-                    <Button
-                      disabled={busy}
-                      onClick={() => {
-                        setMoveSource(null);
-                        tabFocus(moving.tab, moving.leaf.id, moving.leaf.sessionId);
-                        setFocusTarget(moving.leaf.id);
-                      }}
-                    >
-                      取消移动
-                    </Button>
-                  </div>
-                ) : null}
-                {workspace.isError ? (
-                  <div role="alert" className="hu-callout danger">
-                    <p>{workspace.error?.message ?? "工作区布局当前无法读取"}</p>
-                    <Button onClick={() => void Promise.all([workspace.refetch(), sessions.refetch()])}>重试</Button>
-                  </div>
-                ) : null}
-                {requestedSession && sessions.isError && !workspace.isError ? (
-                  <div role="alert" className="hu-callout danger">
-                    <p>暂时无法核对原会话。</p>
-                    <Button onClick={() => void Promise.all([workspace.refetch(), sessions.refetch()])}>重试定位</Button>
-                  </div>
-                ) : null}
-                {checkoutLanding && (
-                  <CheckoutLaunch
-                    worktree={checkoutLanding}
-                    compact={Boolean(preview || (tab && hasPane(tab.pane)))}
-                    disabled={!canOpenLocalLaunch}
-                    unavailable={checkoutUnavailable}
-                    onLaunch={(trigger) => setMenu(startTarget({ kind: "tab" }, trigger))}
-                  />
-                )}
-                {preview ? (
-                  <div className="homecli-workspace-preview" data-testid="workspace-session-preview">
-                    <div className="homecli-workspace-pane-header">
-                      <strong>{preview.name}</strong>
-                      {stateBadge(preview)}
-                      <IconButton
-                        icon={X}
-                        label="关闭预览"
-                        onClick={() => {
-                          setActive(currentLeaf?.sessionId ?? null);
-                          setFocusTarget(currentLeaf?.id ?? null);
-                          if (!desktop && space) setBrowserTarget(tab && currentLeaf ? workspacePaneLocation(space.id, { tab: tab.id, leaf: currentLeaf.id, sessionId: currentLeaf.sessionId }) : space.id);
-                        }}
-                      />
-                      <Button
-                        disabled={!editable || !boundSpace || !currentPaneTarget || preview.state !== "running" || !terminalControls.get(`preview:${preview.id}`)?.canInput}
-                        onClick={() => {
-                          if (currentPaneTarget) placePreview(currentPaneTarget);
-                        }}
-                      >
-                        放入当前标签
-                      </Button>
-                      <Button disabled={!editable || preview.state !== "running" || !terminalControls.get(`preview:${preview.id}`)?.canInput} onClick={() => placePreview({ kind: "tab" })}>
-                        放入新标签
-                      </Button>
-                      {preview.state === "running" ? (
-                        <Button aria-expanded={showReview} data-testid="homecli-review-toggle" onClick={() => setShowReview(!showReview)}>
-                          {showReview ? t.review.close : t.review.open}
-                        </Button>
-                      ) : null}
-                    </div>
-                    {preview.state === "running" ? (
-                      <div className="homecli-workspace-pane-body">
-                        <ScopedTerminal
-                          key={preview.id}
-                          workspace={space ?? undefined}
-                          baseUrl={engine.endpoint.baseUrl}
-                          token={terminalToken(engine.endpoint)}
-                          sessionId={preview.id}
-                          {...(preview.provider === "shell" && shellDisplay && { displayOptions: shellDisplay })}
-                          {...(livePaneFocus?.leaf === `preview:${preview.id}` && { focusRequest: livePaneFocus.request })}
-                          visible={workspaceActive}
-                          scrollbackSearch
-                          onOpenLink={terminalLink}
-                          ariaLabel={t.terminalLabel}
-                          onTerminalControl={(control) => updateTerminalControl(`preview:${preview.id}`, control)}
-                        />
-                      </div>
-                    ) : (
-                      <EmptyState icon={FolderOpen} title={preview.state === "exited" ? t.exitedTitle(preview.exitCode ?? null) : (preview.error ?? t.failed)} />
-                    )}
-                  </div>
-                ) : tab && hasPane(tab.pane) ? (
-                  <div className="homecli-workspace-panel" role="tabpanel" aria-labelledby={stripTabId(tabsId, tab.id)}>
-                    <WorkspaceCanvas
-                      key={space?.id}
-                      pane={tab.pane}
-                      shellDisplay={shellDisplay}
-                      visible={workspaceActive}
-                      active={currentLeaf?.id ?? null}
-                      terminalFocus={livePaneFocus}
-                      zoom={zoom}
-                      retained={moving?.leaf ?? null}
-                      cached={cached}
-                      sessions={list}
-                      worktrees={projectTrees}
-                      endpoint={engine.endpoint}
-                      workspace={space ?? undefined}
-                      editable={editable}
-                      launchable={boundSpace}
-                      showReview={showReview && active === currentLeaf?.sessionId}
-                      status={stateBadge}
-                      onFocus={(leafId, sessionId) => {
-                        if (writeReceipt.current) ++navigation.current;
-                        tabFocus(tab.id, leafId, sessionId, zoom);
-                        const cwd = list.find(({ id }) => id === sessionId)?.cwd;
-                        if (leafId !== currentLeaf?.id && sessionId) setCheckoutSelection((current) => (cwd && current?.worktree.root === worktreeForDirectory(projectTrees ?? [], cwd)?.root ? current : undefined));
-                      }}
-                      onRequest={(trigger, leaf, direction) => {
-                        if (moving && direction) moveTo(leaf, direction);
-                        else if (menu?.trigger === trigger) dismissMenu();
-                        else setMenu(startTarget({ kind: "leaf", tab: tab.id, leaf, ...(direction ? { direction } : {}) }, trigger));
-                      }}
-                      onMoveStart={(leaf) => {
-                        if (!view) return;
-                        dismissMenu(false);
-                        setMoveSource({ spaceId: view.spaceId, tab: tab.id, leaf, version: view.version });
-                      }}
-                      onDetach={(leaf) => {
-                        if (!view) return;
-                        const id = createRequestId();
-                        const layout = detachPane(view.layout, moving?.tab ?? tab.id, leaf, id);
-                        if (!layout || !editable || (moving && moving.version !== view.version)) return cancelMove();
-                        setMoveSource(null);
-                        void edit(view, layout, { tab: id, leaf });
-                      }}
-                      onMoveDrop={moveTo}
-                      onHoverTab={(id) => {
-                        if (moving && id !== tab.id) selectTab(id);
-                      }}
-                      onMoveCancel={cancelMove}
-                      onSwap={(source, target) => {
-                        if (!view) return;
-                        const leaf = openLeaves.find(({ id }) => id === source);
-                        if (!leaf) return;
-                        const next = movePane(view.layout, { tab: tab.id, leaf: source }, { tab: tab.id, leaf: target }, "center", createRequestId());
-                        if (next !== view.layout) void edit(view, next, { tab: tab.id, leaf });
-                      }}
-                      onClose={(leafId) => hidePane(tab.id, leafId)}
-                      onTerminate={(leafId, trigger) => void requestClose({ kind: "pane", tab: tab.id, leaf: leafId }, trigger)}
-                      onPark={parkPane}
-                      canControl={(leafId) => terminalControls.get(leafId)?.canInput === true}
-                      onOpenLink={terminalLink}
-                      onZoom={(leaf) => {
-                        const current = openLeaves.find(({ id }) => id === leaf);
-                        if (!current) return;
-                        ++navigation.current;
-                        tabFocus(tab.id, leaf, current.sessionId, zoom ? null : leaf);
-                        setFocusTarget(leaf);
-                      }}
-                      onResize={(id, ratio) => {
-                        if (!view) return;
-                        const tabs = view.layout.tabs.map((entry) => {
-                          if (entry.id !== tab.id) return entry;
-                          return { ...entry, pane: replacePane(entry.pane, id, (node) => (node.kind === "split" ? { ...node, ratio } : node)) };
-                        });
-                        void edit(view, { tabs });
-                      }}
-                      onReview={(sessionId) => {
-                        const location = view && locatePane(view.layout, sessionId);
-                        if (!location) return;
-                        setShowReview(active !== sessionId || !showReview);
-                        tabFocus(location.tab, location.leaf, sessionId, zoom);
-                      }}
-                      onTerminalControl={updateTerminalControl}
-                      onInterrupt={(id, leaf) => {
-                        const control = terminalControls.get(leaf);
-                        if (control?.canInput) void act("homecli.sessions.interrupt", id, control.id);
-                      }}
-                      onRename={(id) => {
-                        const session = list.find((item) => item.id === id);
-                        if (session) setRenamingPane({ id, name: session.name });
-                      }}
-                    />
-                  </div>
-                ) : checkoutLanding ? null : !space || view ? (
-                  <div className="homecli-workspace-empty">
-                    {space ? (
-                      selectedAgents.length ? (
-                        <ParkedWorkspaceNotice
-                          count={selectedAgents.length}
-                          onOpen={() => {
-                            const session = lastLive(space);
-                            if (session) chooseAgent(session, space);
-                          }}
-                        />
-                      ) : (
-                        <EmptyState
-                          icon={FolderOpen}
-                          title="这个 Space 还没有终端"
-                          hint="Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"
-                          action={
-                            <Button icon={Plus} disabled={!canOpenLocalLaunch} onClick={(event) => openLocalLaunch(event.currentTarget)}>
-                              启动第一个会话
-                            </Button>
-                          }
-                        />
-                      )
-                    ) : (
-                      "没有打开的 Space。新建一个（Ctrl+Shift+N）。"
-                    )}
-                  </div>
-                ) : !workspace.isError ? (
-                  <p role="status" className="hu-hint-text">
-                    正在读取工作区…
-                  </p>
-                ) : null}
-                {footer}
+          <section className="homecli-main" aria-label={liveTerminal?.owner.name ?? toolSpace?.name} hidden={!!sessionPage}>
+            {currentSavedSpace && (
+              <div className="homecli-space-frame">
+                {spaceHeader()}
+                {offlineNotice}
+                {mainTools}
               </div>
             )}
-            {toolsOpen && toolSpace ? (
-              <div id={inspectorId} className="homecli-inspector">
-                {!overlay && (
-                  <AdjustableSeparator variant="divider" label="调整工作区工具宽度" controls={inspectorId} value={inspector} min={270} max={maxInspector}
-                    step={8} edge="end" onChange={enlarged ? setDetailWidth : setInspectorWidth} onReset={() => enlarged ? setDetailWidth(600) : setInspectorWidth(324)} />
-                )}
-                <WorkbenchAuxiliary
-                  hidden={graphShown}
-                  title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : aux === "changes" ? "变更" : "预览与审查"}
-                  regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
-                  panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
-                  bodyRef={auxiliaryBody}
-                  scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
-                  onClose={() => {
-                    if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
-                    else {
-                      setAux(null);
-                      if (!aux) setShowReview(false);
+            {workspaceActive && !sessionPage && currentDirectory && (
+              <WorkspaceDirectory directory={currentDirectory} scope={JSON.stringify([toolKey, paneContext?.leaf, paneContext?.sessionId, paneContext?.generation, liveTerminal?.request, aux, reviewOpen])} />
+            )}
+            <div ref={body} className="homecli-space-body" data-overlay={overlay || undefined} style={{ "--inspector-width": `${inspector}px` } as CSSProperties}>
+              {liveTerminal ? (
+                <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
+                  {error && <p role="status">{error}</p>}
+                  {taskRunLink(liveTerminal.agent.sessionId)}
+                  {liveTerminal.agent.sessionId && modules.automations && onNavigate && <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />}
+                  {!currentSavedSpace && offlineNotice}
+                  <LiveWorkspaceTerminal
+                    key={`${liveTerminal.connection}:${attachedAgent?.address ?? liveTerminal.agent.address ?? ""}`}
+                    selection={liveTerminal}
+                    endpoint={engine.endpoint}
+                    visible={workspaceActive}
+                    showSpaceHeading={!currentSavedSpace}
+                    ended={liveEnded}
+                    invalid={liveInvalid}
+                    offline={liveOffline}
+                    currentAddress={attachedAgent?.address}
+                    activity={attachedAgent ? agentActivity(attachedAgent) : undefined}
+                    onAssign={
+                      desktop && localWritable && attachedAgent?.external && !attachedAgent.offline
+                        ? (element) => {
+                            assignTrigger.current = element;
+                            setAssigning(liveTerminal);
+                          }
+                        : undefined
                     }
-                  }}
-                  onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
-                  actions={
-                    aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
-                      <Hint label="新建 Git 工作树" dismiss="instant">
-                        <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
-                      </Hint>
-                    ) : undefined
-                  }
-                >
-                  <ChoiceSegmented label="检查器页签" items={[...spaceViews.map((item) => ({ ...item, label: item.label + "面板" })), { id: "review", label: "审阅", icon: FileText, disabled: !canReviewPane }]}
-                    value={aux ?? "review"} onChange={(id) => {
-                      setShowReview(id === "review");
-                      selectTool(id === "review" ? null : id as AuxiliaryView);
-                    }} />
-                  <div hidden={aux === "history" && !reviewOpen}>
-                    <WorkbenchToolGroup
-                      icon={FolderOpen}
-                      label="工作区文件"
-                      count={aux === "files" ? countFor("files") : undefined}
-                      expanded={aux === "files"}
-                      onToggle={!toolsDisabled ? () => selectTool(aux === "files" ? null : "files") : undefined}
-                    >
-                      {aux === "files" && toolContent}
-                    </WorkbenchToolGroup>
-                    <WorkbenchToolGroup
-                      icon={GitBranch}
-                      label="Git 变更"
-                      count={aux === "changes" ? countFor("changes") : undefined}
-                      expanded={aux === "changes"}
-                      onToggle={!toolsDisabled ? () => selectTool(aux === "changes" ? null : "changes") : undefined}
-                    >
-                      {aux === "changes" && toolContent}
-                    </WorkbenchToolGroup>
-                    <WorkbenchToolGroup icon={FileText} label="预览与审查" count={reviewOpen ? countFor("review") : undefined} expanded={reviewOpen} onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}>
-                      {reviewOpen && !checkoutUnavailable && <Button icon={GitBranch} onClick={(event) => openGraph(event.currentTarget, true)}>提交图谱</Button>}
-                      {reviewOpen &&
-                        cur &&
-                        space &&
-                        (checkoutUnavailable ? (
-                          <p role="status">请选择有效工作树后重开审查。</p>
-                        ) : (
-                          <ReviewPanel
-                            key={toolKey}
-                            spaceId={space.id}
-                            spaceRevision={space.revision}
-                            checkoutRoot={checkoutRoot}
-                            sessionId={cur.id}
-                            running={cur.state === "running"}
-                            provider={cur.provider}
-                            control={reviewControl}
-                            onCommentCount={countReviewComments}
-                          />
-                        ))}
-                    </WorkbenchToolGroup>
-                  </div>
-                  {aux === "history" && toolContent}
-                </WorkbenchAuxiliary>
-                {graphShown && (
-                  <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
-                    {remote && !remoteOnline ? (
-                      <div role="status">目标机离线，无法读取提交图谱。<Button onClick={closeGraph}>返回工作区变更</Button></div>
-                    ) : <WorkspaceChangeGraph
-                      key={graphKey}
-                      scopeKey={graphMemoryKey}
-                      review={graphScope?.review === true}
-                      space={toolSpace}
-                      remote={!!remote}
-                      device={{
-                        name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
-                        icon: remote ? Server : Monitor,
-                        connected: graphConnected,
-                        status: machineStateLabel[graphMachineState] ?? "需要更新",
+                    onBack={
+                      liveTerminal.derivedId
+                        ? () => {
+                            const id = liveTerminal.agent.machineId ?? "local";
+                            setSessionPage({ kind: "inbox", machine: { id, name: liveTerminal.agent.machine ?? "本机" } });
+                          }
+                        : undefined
+                    }
+                    onClose={() => {
+                      clearLiveTerminal();
+                      if (!desktop) setBrowserTarget(space?.id ?? null);
+                      liveCloseFocus.current?.focus();
+                    }}
+                    onReconnect={() => reconnectLiveTerminal(liveTerminal)}
+                    onInterrupt={
+                      liveTerminal.agent.sessionId
+                        ? (controlId) => {
+                            const id = liveTerminal.agent.sessionId!;
+                            if (!remote) void act("homecli.sessions.interrupt", id, controlId);
+                            else
+                              void engine.call("homecli.layout.paneAction", { spaceId: remote.id, spaceRevision: remote.revision, sessionId: id, controlId, operation: { kind: "interrupt" } }, { write: true }).then(
+                                () => setNotice("已向原进程发送中断。"),
+                                (failure: Error) => setError(failure.message),
+                              );
+                          }
+                        : undefined
+                    }
+                    onTerminate={liveTerminal.agent.sessionId ? (controlId, trigger) => void requestDetachedTermination(liveTerminal.agent.sessionId!, controlId, trigger) : undefined}
+                    onSave={
+                      liveTerminal.derivedId && localWritable
+                        ? () => {
+                            const machine = hosts.data?.machines.find(({ id }) => id === liveTerminal.agent.machineId);
+                            setSpaceForm({
+                              discovered: { spaceId: liveTerminal.derivedId!, agentId: liveTerminal.agent.id, root: liveTerminal.owner.root },
+                              name: liveTerminal.owner.name,
+                              folder: liveTerminal.owner.root ?? "",
+                              ...(machine && { machine }),
+                            });
+                          }
+                        : undefined
+                    }
+                  />
+                  {footer}
+                </div>
+              ) : remote ? (
+                <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
+                  {error || presetStatus ? <p role="status">{error ?? presetStatus}</p> : null}
+                  {targetView.isError ? <p role="alert">{targetView.error.message}</p> : null}
+                  {targetView.data ? (
+                    <TargetWorkspaceCanvas
+                      key={remote.id}
+                      scope={{ spaceId: remote.id, spaceRevision: remote.revision }}
+                      view={targetView.data}
+                      machine={machine?.name ?? "机器待绑定"}
+                      spaceName={remote.name}
+                      rootDirectory={remote.root}
+                      worktrees={projectTrees}
+                      requestedLaunch={targetLaunch?.spaceId === remote.id ? targetLaunch : undefined}
+                      clearRequestedLaunch={() => setTargetLaunch(undefined)}
+                      launchButton={headingLaunch}
+                      recoveries={targetRecoveries.filter(({ spaceId }) => spaceId === remote.id)}
+                      onRecovery={(request, keep) => setTargetRecoveries((items) => (keep ? [...items.filter(({ id }) => id !== request.id), request] : items.filter(({ id }) => id !== request.id)))}
+                      connected={remoteOnline}
+                      connectionName={`${hosts.data?.core?.id ?? ""}:${machine?.id ?? ""}:${machine?.name ?? ""}`}
+                      activities={new Map(agentRows.flatMap((agent) => (agent.sessionId ? [[agent.sessionId, agentActivity(agent)] as const] : [])))}
+                      onView={(next) => qc.setQueryData<WorkspaceView>(queryKey(engine.vaultId, "homecli.layout.get", scope), (current) => (current && current.version > next.version ? current : next))}
+                      busy={busy}
+                      beginWrite={() => (writeReceipt.current ? undefined : beginWrite())}
+                      onNotice={setNotice}
+                      onOpenSettings={() => onNavigate?.("settings", "homecli")}
+                      onReview={() => setAux("changes")}
+                      requestedSession={remoteFocus}
+                      onPaneFocus={(id) => focusedSessionBySpace.current.set(remote.id, id)}
+                      onPaneContext={(pane) => {
+                        setFocusedTargetPane(pane ? { spaceId: remote.id, pane } : undefined);
+                        if (pane?.cwd) setCheckoutSelection((current) => (current?.worktree.root === worktreeForDirectory(projectTrees ?? [], pane.cwd)?.root ? current : undefined));
                       }}
                       checkoutRoot={checkoutRoot}
-                      selection={graphSelection}
-                      onSelectionChange={(graph) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [graphMemoryKey]: { ...previous[graphMemoryKey], graph } }))}
-                      onClose={closeGraph}
-                    />}
+                      checkoutUnavailable={checkoutUnavailable}
+                      checkoutLanding={checkoutLanding}
+                      {...(selectedAgents.length && {
+                        activeSessions: {
+                          count: selectedAgents.length,
+                          open: () => {
+                            const session = lastLive(remote);
+                            if (session) chooseAgent(session, remote);
+                          },
+                        },
+                      })}
+                      onOpenLink={terminalLink}
+                      onLaunchReadiness={setTargetReady}
+                    />
+                  ) : (
+                    <SpaceDirectoryNotice space={remote} onBind={machine ? () => setMachinePicker({ id: machine.id, request: createRequestId() }) : undefined} />
+                  )}
+                  {footer}
+                </div>
+              ) : (
+                <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
+                  <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
+                  {presetStatus ? <p role="status">{presetStatus}</p> : null}
+                  {space ? <SpaceDirectoryNotice space={space} onBind={view?.writable ? () => setSpaceForm({ id: space.id, revision: space.revision, name: space.name, folder: "" }) : undefined} /> : null}
+                  {error ? (
+                    <div role="alert" className="hu-callout danger">
+                      <p>{error}</p>
+                    </div>
+                  ) : null}
+                  {recovery ? (
+                    <div className="hu-callout" role="status" data-testid="workspace-launch-recovery">
+                      <p>{recovery.outcome === "unknown" ? "启动结果待核对。可使用原请求找回终端。" : "确认尚未创建终端。可按原配置重试。"}</p>
+                      <Button disabled={busy} onClick={() => void launch({ ...recovery.intent, navigation: navigation.current }, recovery.provider, recovery.options)}>
+                        {recovery.outcome === "unknown" ? "核对原启动" : "重试原启动"}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {!recovery
+                    ? list
+                        .filter(({ state }) => state === "unknown")
+                        .map((session) => (
+                          <div key={session.id} className="hu-callout" data-testid="workspace-persisted-launch-recovery">
+                            <p role="status">{session.name} · 启动结果待核对</p>
+                            <Button onClick={() => void act("homecli.sessions.recover", session.id)}>核对原启动</Button>
+                          </div>
+                        ))
+                    : null}
+                  <div
+                    className="homecli-tabs"
+                    {...tabTools.gestures}
+                    hidden={!visibleTabs.some(({ pane }) => hasPane(pane)) && !tabOrder.some(({ id }) => settledTabs.has(id))}
+                    onContextMenuCapture={(event) => {
+                      closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
+                    }}
+                    onPointerDownCapture={(event) => {
+                      const close = (event.target as HTMLElement).closest(".hu-tabstrip-close");
+                      if (close) closeTrigger.current = close.parentElement?.querySelector("[data-strip-tab]") ?? null;
+                    }}
+                    onKeyDownCapture={(event) => {
+                      if (event.key === "Delete" || event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) closeTrigger.current = (event.target as HTMLElement).closest("[data-strip-tab]");
+                    }}
+                  >
+                    <TabStrip
+                      idBase={tabsId}
+                      label="工作区标签"
+                      appearance="framed"
+                      tabs={visibleTabs.filter(({ pane }) => hasPane(pane)).map(tabDisplay)}
+                      activeId={preview || !tab || !hasPane(tab.pane) ? null : tab.id}
+                      tabTestId="workspace-tab"
+                      onActivate={selectTab}
+                      {...(editable && !moving && { onClose: (ids: readonly string[]) => requestClose({ kind: "tabs", ids: [...ids] }, closeTrigger.current ?? (document.activeElement as HTMLElement | null)) })}
+                      extraActions={(entry) => [{ label: "收起标签", run: () => settleTab(entry.id) }, ...tabTools.actions(entry.id)]}
+                      testId="homecli-workspace-tabstrip"
+                      actions={
+                        <>
+                          <IconButton icon={Plus} label="新建工作区标签" disabled={!canOpenLocalLaunch} onClick={(event) => openLocalLaunch(event.currentTarget)} />
+                          {tabOrder.some(({ id }) => settledTabs.has(id)) && (
+                            <WorkbenchMenu label={`已收起 ${tabOrder.filter(({ id }) => settledTabs.has(id)).length} 个标签`}>
+                              {(close) =>
+                                tabOrder
+                                  .filter(({ id }) => settledTabs.has(id))
+                                  .map((entry) => (
+                                    <Button
+                                      role="menuitem"
+                                      tabIndex={-1}
+                                      variant="ghost"
+                                      key={entry.id}
+                                      onClick={() => {
+                                        close();
+                                        selectTab(entry.id);
+                                      }}
+                                    >
+                                      {tabDisplay(entry).label}
+                                    </Button>
+                                  ))
+                              }
+                            </WorkbenchMenu>
+                          )}
+                        </>
+                      }
+                    />
                   </div>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </section>
+                  {taskRunLink(currentSession)}
+                  {currentSession && modules.automations && onNavigate && <SessionPlanLinks sessionId={currentSession} onNavigate={onNavigate} />}
+                  {moving ? (
+                    <div className="homecli-workspace-move" role="status">
+                      <span>拖到目标分栏的边缘或中心，也可以选择移动方向。</span>
+                      <Button
+                        disabled={busy}
+                        onClick={() => {
+                          setMoveSource(null);
+                          tabFocus(moving.tab, moving.leaf.id, moving.leaf.sessionId);
+                          setFocusTarget(moving.leaf.id);
+                        }}
+                      >
+                        取消移动
+                      </Button>
+                    </div>
+                  ) : null}
+                  {workspace.isError ? (
+                    <div role="alert" className="hu-callout danger">
+                      <p>{workspace.error?.message ?? "工作区布局当前无法读取"}</p>
+                      <Button onClick={() => void Promise.all([workspace.refetch(), sessions.refetch()])}>重试</Button>
+                    </div>
+                  ) : null}
+                  {requestedSession && sessions.isError && !workspace.isError ? (
+                    <div role="alert" className="hu-callout danger">
+                      <p>暂时无法核对原会话。</p>
+                      <Button onClick={() => void Promise.all([workspace.refetch(), sessions.refetch()])}>重试定位</Button>
+                    </div>
+                  ) : null}
+                  {checkoutLanding && (
+                    <CheckoutLaunch
+                      worktree={checkoutLanding}
+                      compact={Boolean(preview || (tab && hasPane(tab.pane)))}
+                      disabled={!canOpenLocalLaunch}
+                      unavailable={checkoutUnavailable}
+                      onLaunch={(trigger) => setMenu(startTarget({ kind: "tab" }, trigger))}
+                    />
+                  )}
+                  {preview ? (
+                    <div className="homecli-workspace-preview" data-testid="workspace-session-preview">
+                      <div className="homecli-workspace-pane-header">
+                        <strong>{preview.name}</strong>
+                        {stateBadge(preview)}
+                        <IconButton
+                          icon={X}
+                          label="关闭预览"
+                          onClick={() => {
+                            setActive(currentLeaf?.sessionId ?? null);
+                            setFocusTarget(currentLeaf?.id ?? null);
+                            if (!desktop && space) setBrowserTarget(tab && currentLeaf ? workspacePaneLocation(space.id, { tab: tab.id, leaf: currentLeaf.id, sessionId: currentLeaf.sessionId }) : space.id);
+                          }}
+                        />
+                        <Button
+                          disabled={!editable || !boundSpace || !currentPaneTarget || preview.state !== "running" || !terminalControls.get(`preview:${preview.id}`)?.canInput}
+                          onClick={() => {
+                            if (currentPaneTarget) placePreview(currentPaneTarget);
+                          }}
+                        >
+                          放入当前标签
+                        </Button>
+                        <Button disabled={!editable || preview.state !== "running" || !terminalControls.get(`preview:${preview.id}`)?.canInput} onClick={() => placePreview({ kind: "tab" })}>
+                          放入新标签
+                        </Button>
+                        {preview.state === "running" ? (
+                          <Button aria-expanded={showReview} data-testid="homecli-review-toggle" onClick={() => setShowReview(!showReview)}>
+                            {showReview ? t.review.close : t.review.open}
+                          </Button>
+                        ) : null}
+                      </div>
+                      {preview.state === "running" ? (
+                        <div className="homecli-workspace-pane-body">
+                          <ScopedTerminal
+                            key={preview.id}
+                            workspace={space ?? undefined}
+                            baseUrl={engine.endpoint.baseUrl}
+                            token={terminalToken(engine.endpoint)}
+                            sessionId={preview.id}
+                            {...(preview.provider === "shell" && shellDisplay && { displayOptions: shellDisplay })}
+                            {...(livePaneFocus?.leaf === `preview:${preview.id}` && { focusRequest: livePaneFocus.request })}
+                            visible={workspaceActive}
+                            scrollbackSearch
+                            onOpenLink={terminalLink}
+                            ariaLabel={t.terminalLabel}
+                            onTerminalControl={(control) => updateTerminalControl(`preview:${preview.id}`, control)}
+                          />
+                        </div>
+                      ) : (
+                        <EmptyState icon={FolderOpen} title={preview.state === "exited" ? t.exitedTitle(preview.exitCode ?? null) : (preview.error ?? t.failed)} />
+                      )}
+                    </div>
+                  ) : tab && hasPane(tab.pane) ? (
+                    <div className="homecli-workspace-panel" role="tabpanel" aria-labelledby={stripTabId(tabsId, tab.id)}>
+                      <WorkspaceCanvas
+                        key={space?.id}
+                        pane={tab.pane}
+                        shellDisplay={shellDisplay}
+                        visible={workspaceActive}
+                        active={currentLeaf?.id ?? null}
+                        terminalFocus={livePaneFocus}
+                        zoom={zoom}
+                        retained={moving?.leaf ?? null}
+                        cached={cached}
+                        sessions={list}
+                        worktrees={projectTrees}
+                        endpoint={engine.endpoint}
+                        workspace={space ?? undefined}
+                        editable={editable}
+                        launchable={boundSpace}
+                        showReview={showReview && active === currentLeaf?.sessionId}
+                        status={stateBadge}
+                        onFocus={(leafId, sessionId) => {
+                          if (writeReceipt.current) ++navigation.current;
+                          tabFocus(tab.id, leafId, sessionId, zoom);
+                          const cwd = list.find(({ id }) => id === sessionId)?.cwd;
+                          if (leafId !== currentLeaf?.id && sessionId) setCheckoutSelection((current) => (cwd && current?.worktree.root === worktreeForDirectory(projectTrees ?? [], cwd)?.root ? current : undefined));
+                        }}
+                        onRequest={(trigger, leaf, direction) => {
+                          if (moving && direction) moveTo(leaf, direction);
+                          else if (menu?.trigger === trigger) dismissMenu();
+                          else setMenu(startTarget({ kind: "leaf", tab: tab.id, leaf, ...(direction ? { direction } : {}) }, trigger));
+                        }}
+                        onMoveStart={(leaf) => {
+                          if (!view) return;
+                          dismissMenu(false);
+                          setMoveSource({ spaceId: view.spaceId, tab: tab.id, leaf, version: view.version });
+                        }}
+                        onDetach={(leaf) => {
+                          if (!view) return;
+                          const id = createRequestId();
+                          const layout = detachPane(view.layout, moving?.tab ?? tab.id, leaf, id);
+                          if (!layout || !editable || (moving && moving.version !== view.version)) return cancelMove();
+                          setMoveSource(null);
+                          void edit(view, layout, { tab: id, leaf });
+                        }}
+                        onMoveDrop={moveTo}
+                        onHoverTab={(id) => {
+                          if (moving && id !== tab.id) selectTab(id);
+                        }}
+                        onMoveCancel={cancelMove}
+                        onSwap={(source, target) => {
+                          if (!view) return;
+                          const leaf = openLeaves.find(({ id }) => id === source);
+                          if (!leaf) return;
+                          const next = movePane(view.layout, { tab: tab.id, leaf: source }, { tab: tab.id, leaf: target }, "center", createRequestId());
+                          if (next !== view.layout) void edit(view, next, { tab: tab.id, leaf });
+                        }}
+                        onClose={(leafId) => hidePane(tab.id, leafId)}
+                        onTerminate={(leafId, trigger) => void requestClose({ kind: "pane", tab: tab.id, leaf: leafId }, trigger)}
+                        onPark={parkPane}
+                        canControl={(leafId) => terminalControls.get(leafId)?.canInput === true}
+                        onOpenLink={terminalLink}
+                        onZoom={(leaf) => {
+                          const current = openLeaves.find(({ id }) => id === leaf);
+                          if (!current) return;
+                          ++navigation.current;
+                          tabFocus(tab.id, leaf, current.sessionId, zoom ? null : leaf);
+                          setFocusTarget(leaf);
+                        }}
+                        onResize={(id, ratio) => {
+                          if (!view) return;
+                          const tabs = view.layout.tabs.map((entry) => {
+                            if (entry.id !== tab.id) return entry;
+                            return { ...entry, pane: replacePane(entry.pane, id, (node) => (node.kind === "split" ? { ...node, ratio } : node)) };
+                          });
+                          void edit(view, { tabs });
+                        }}
+                        onReview={(sessionId) => {
+                          const location = view && locatePane(view.layout, sessionId);
+                          if (!location) return;
+                          setShowReview(active !== sessionId || !showReview);
+                          tabFocus(location.tab, location.leaf, sessionId, zoom);
+                        }}
+                        onTerminalControl={updateTerminalControl}
+                        onInterrupt={(id, leaf) => {
+                          const control = terminalControls.get(leaf);
+                          if (control?.canInput) void act("homecli.sessions.interrupt", id, control.id);
+                        }}
+                        onRename={(id) => {
+                          const session = list.find((item) => item.id === id);
+                          if (session) setRenamingPane({ id, name: session.name });
+                        }}
+                      />
+                    </div>
+                  ) : checkoutLanding ? null : !space || view ? (
+                    <div className="homecli-workspace-empty">
+                      {space ? (
+                        selectedAgents.length ? (
+                          <ParkedWorkspaceNotice
+                            count={selectedAgents.length}
+                            onOpen={() => {
+                              const session = lastLive(space);
+                              if (session) chooseAgent(session, space);
+                            }}
+                          />
+                        ) : (
+                          <EmptyState
+                            icon={FolderOpen}
+                            title="这个 Space 还没有终端"
+                            hint="Space 已保存。可以在这个目录启动 Agent CLI 或 Shell。"
+                            action={
+                              <Button icon={Plus} disabled={!canOpenLocalLaunch} onClick={(event) => openLocalLaunch(event.currentTarget)}>
+                                启动第一个会话
+                              </Button>
+                            }
+                          />
+                        )
+                      ) : (
+                        "没有打开的 Space。新建一个（Ctrl+Shift+N）。"
+                      )}
+                    </div>
+                  ) : !workspace.isError ? (
+                    <p role="status" className="hu-hint-text">
+                      正在读取工作区…
+                    </p>
+                  ) : null}
+                  {footer}
+                </div>
+              )}
+              {toolsOpen && toolSpace ? (
+                <div id={inspectorId} className="homecli-inspector">
+                  {!overlay && (
+                    <AdjustableSeparator
+                      variant="divider"
+                      label="调整工作区工具宽度"
+                      controls={inspectorId}
+                      value={inspector}
+                      min={270}
+                      max={maxInspector}
+                      step={8}
+                      edge="end"
+                      onChange={enlarged ? setDetailWidth : setInspectorWidth}
+                      onReset={() => (enlarged ? setDetailWidth(600) : setInspectorWidth(324))}
+                    />
+                  )}
+                  <WorkbenchAuxiliary
+                    hidden={graphShown}
+                    title={aux === "history" ? "会话历史" : aux === "files" ? "文件" : aux === "changes" ? "变更" : "预览与审查"}
+                    regionLabel={aux === "files" ? "工作区文件" : aux === "changes" ? "工作区变更" : undefined}
+                    panelLabel={spaceViews.find(({ id }) => id === aux)?.label}
+                    bodyRef={auxiliaryBody}
+                    scrollMemory={{ key: JSON.stringify([toolKey, aux, worktreeSpace === toolSpace.id]), positions: auxiliaryScroll.current }}
+                    onClose={() => {
+                      if (aux === "files" && worktreeSpace === toolSpace.id) returnToFiles();
+                      else {
+                        setAux(null);
+                        if (!aux) setShowReview(false);
+                      }
+                    }}
+                    onEscape={worktreeSpace === toolSpace.id && aux === "files" ? returnToFiles : undefined}
+                    actions={
+                      aux === "files" && desktop && !!currentCheckout && !checkoutUnavailable && (!remote || remoteOnline) && localWritable && worktreeSpace !== toolSpace.id ? (
+                        <Hint label="新建 Git 工作树" dismiss="instant">
+                          <IconButton ref={fileWorktreeTrigger} type="button" icon={FolderTree} label="新建 Git 工作树" onClick={() => showWorktrees(toolSpace.id)} />
+                        </Hint>
+                      ) : undefined
+                    }
+                  >
+                    <ChoiceSegmented
+                      label="检查器页签"
+                      items={[...spaceViews.map((item) => ({ ...item, label: item.label + "面板" })), { id: "review", label: "审阅", icon: FileText, disabled: !canReviewPane }]}
+                      value={aux ?? "review"}
+                      onChange={(id) => {
+                        setShowReview(id === "review");
+                        selectTool(id === "review" ? null : (id as AuxiliaryView));
+                      }}
+                    />
+                    <div hidden={aux === "history" && !reviewOpen}>
+                      <WorkbenchToolGroup
+                        icon={FolderOpen}
+                        label="工作区文件"
+                        count={aux === "files" ? countFor("files") : undefined}
+                        expanded={aux === "files"}
+                        onToggle={!toolsDisabled ? () => selectTool(aux === "files" ? null : "files") : undefined}
+                      >
+                        {aux === "files" && toolContent}
+                      </WorkbenchToolGroup>
+                      <WorkbenchToolGroup
+                        icon={GitBranch}
+                        label="Git 变更"
+                        count={aux === "changes" ? countFor("changes") : undefined}
+                        expanded={aux === "changes"}
+                        onToggle={!toolsDisabled ? () => selectTool(aux === "changes" ? null : "changes") : undefined}
+                      >
+                        {aux === "changes" && toolContent}
+                      </WorkbenchToolGroup>
+                      <WorkbenchToolGroup icon={FileText} label="预览与审查" count={reviewOpen ? countFor("review") : undefined} expanded={reviewOpen} onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}>
+                        {reviewOpen && !checkoutUnavailable && (
+                          <Button icon={GitBranch} onClick={(event) => openGraph(event.currentTarget, true)}>
+                            提交图谱
+                          </Button>
+                        )}
+                        {reviewOpen &&
+                          cur &&
+                          space &&
+                          (checkoutUnavailable ? (
+                            <p role="status">请选择有效工作树后重开审查。</p>
+                          ) : (
+                            <ReviewPanel
+                              key={toolKey}
+                              spaceId={space.id}
+                              spaceRevision={space.revision}
+                              checkoutRoot={checkoutRoot}
+                              sessionId={cur.id}
+                              running={cur.state === "running"}
+                              provider={cur.provider}
+                              control={reviewControl}
+                              onCommentCount={countReviewComments}
+                            />
+                          ))}
+                      </WorkbenchToolGroup>
+                    </div>
+                    {aux === "history" && toolContent}
+                  </WorkbenchAuxiliary>
+                  {graphShown && (
+                    <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
+                      {remote && !remoteOnline ? (
+                        <div role="status">
+                          目标机离线，无法读取提交图谱。<Button onClick={closeGraph}>返回工作区变更</Button>
+                        </div>
+                      ) : (
+                        <WorkspaceChangeGraph
+                          key={graphKey}
+                          scopeKey={graphMemoryKey}
+                          review={graphScope?.review === true}
+                          space={toolSpace}
+                          remote={!!remote}
+                          device={{
+                            name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
+                            icon: remote ? Server : Monitor,
+                            connected: graphConnected,
+                            status: machineStateLabel[graphMachineState] ?? "需要更新",
+                          }}
+                          checkoutRoot={checkoutRoot}
+                          selection={graphSelection}
+                          onSelectionChange={(graph) => setWorkspaceChangeBrowsing((previous) => ({ ...previous, [graphMemoryKey]: { ...previous[graphMemoryKey], graph } }))}
+                          onClose={closeGraph}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          </section>
         </ActiveResult.Provider>
         <DialogPresence>
           {(presentation) =>

@@ -447,7 +447,25 @@ export function TaskCount({ count, grouped = false }: { count: number; grouped?:
 }
 
 /** 整行可折叠的组：标题行显示条数。组内用同一圆角框。 */
-export function TaskGroup({ id, label, count, size = count, tone, collapsed, onToggle, children }: { id: string; label: string; count: number; size?: number; tone?: "danger" | "warn"; collapsed: boolean; onToggle(): void; children: ReactNode }) {
+export function TaskGroup({
+  id,
+  label,
+  count,
+  size = count,
+  tone,
+  collapsed,
+  onToggle,
+  children,
+}: {
+  id: string;
+  label: string;
+  count: number;
+  size?: number;
+  tone?: "danger" | "warn";
+  collapsed: boolean;
+  onToggle(): void;
+  children: ReactNode;
+}) {
   const body = useId();
   return (
     <section className="tasks-group" data-group={id} data-testid="task-group">

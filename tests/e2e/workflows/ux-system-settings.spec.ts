@@ -158,7 +158,9 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
   const desktop = await openApp({}, withPluginChoices({ safe: true }));
   const { page } = desktop;
   let release!: () => void;
-  const hold = new Promise<void>((resolve) => { release = resolve; });
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1280, height: 850 });

@@ -36,16 +36,17 @@ afterEach(async () => {
 const base: HistoryCommit = { id: "a".repeat(40), parents: [], subject: "根提交", author: "甲", at: "2026-12-12T12:00:00Z" };
 const head = { ...base, id: "b".repeat(40), parents: [base.id], subject: "最新提交" };
 const history = { kind: "history", head: head.id, branch: null, refs: [], commits: [head, base], more: false } satisfies GitHistoryResponse;
-const detail = (commit: HistoryCommit) => ({
-  kind: "commit",
-  commit,
-  changes: [
-    { path: "one.md", oldPath: null, status: "A", additions: 1, deletions: 0 },
-    { path: "two.md", oldPath: "old.md", status: "R", additions: 1, deletions: 1 },
-  ],
-  truncated: false,
-  restricted: false,
-}) satisfies GitHistoryResponse;
+const detail = (commit: HistoryCommit) =>
+  ({
+    kind: "commit",
+    commit,
+    changes: [
+      { path: "one.md", oldPath: null, status: "A", additions: 1, deletions: 0 },
+      { path: "two.md", oldPath: "old.md", status: "R", additions: 1, deletions: 1 },
+    ],
+    truncated: false,
+    restricted: false,
+  }) satisfies GitHistoryResponse;
 const file = (text: string) => ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } }) satisfies GitHistoryResponse;
 const show = (load: LoadGitHistory, scopeKey = "machine-1") => act(async () => root.render(<CommitGraph root="/same" source="工作区" scopeKey={scopeKey} returnLabel="返回工作区" load={load} onClose={vi.fn()} />));
 const click = (element: HTMLElement) => act(async () => element.click());
@@ -118,7 +119,12 @@ test("删除前正文与二进制、截断、受保护和不可用提示互不�
   await act(async () => root.render(<GitFileComparison path="gone.md" labels={["父提交", "当前"]} before={{ kind: "text", text: "已删除" }} after={{ kind: "absent" }} />));
   await click(tab("删除前"));
   expect(host.querySelector("pre")?.textContent).toBe("已删除");
-  for (const [kind, hint] of [["binary", "二进制"], ["truncated", "超过预览上限"], ["restricted", "受保护"], ["unavailable", "不可用"]] as const) {
+  for (const [kind, hint] of [
+    ["binary", "二进制"],
+    ["truncated", "超过预览上限"],
+    ["restricted", "受保护"],
+    ["unavailable", "不可用"],
+  ] as const) {
     await act(async () => root.render(<GitFileComparison path="gone.md" labels={["父提交", "当前"]} before={{ kind }} after={{ kind: "absent" }} />));
     expect(host.textContent).toContain(hint);
     expect(host.textContent).not.toContain("已删除");
@@ -156,18 +162,18 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
   const parent = commits[100]!.id;
   await click(host.querySelector<HTMLButtonElement>('[aria-label="跳转到父提交 ' + parent + '"]')!);
   const details = host.querySelector<HTMLElement>(".hu-graph-details")!;
-  await act(async () => { details.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+  await act(async () => {
+    details.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
   expect(row(parent)).not.toBeNull();
   expect(document.activeElement).toBe(row(parent));
 });
 
 test("重开图谱在异步载入后只滚动一次，焦点留在返回入口", async () => {
   const scroll = vi.fn();
-  const load: LoadGitHistory = async (request) => request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file("正文");
+  const load: LoadGitHistory = async (request) => (request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file("正文"));
   const selection = { scope: JSON.stringify(["machine-1", "/same", "工作区", null, null]), ref: "*", limit: 100, query: "", commit: base.id, expanded: false };
-  const render = (query: string) => act(async () => root.render(
-    <CommitGraph root="/same" source="工作区" scopeKey="machine-1" returnLabel="返回工作区" load={load} selection={{ ...selection, query }} onClose={vi.fn()} />,
-  ));
+  const render = (query: string) => act(async () => root.render(<CommitGraph root="/same" source="工作区" scopeKey="machine-1" returnLabel="返回工作区" load={load} selection={{ ...selection, query }} onClose={vi.fn()} />));
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
   try {

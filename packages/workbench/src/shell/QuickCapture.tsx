@@ -22,12 +22,7 @@ export function useQuickActions() {
 }
 
 /** 只有已登记的动作才能打开对应表单。命令由所属模块处理离场检查、草稿和保存。 */
-export function QuickActionsProvider({ registry, ready, onOpenCapture, children }: {
-  registry: ContributionRegistry;
-  ready: boolean;
-  onOpenCapture(id: string): void;
-  children: ReactNode;
-}) {
+export function QuickActionsProvider({ registry, ready, onOpenCapture, children }: { registry: ContributionRegistry; ready: boolean; onOpenCapture(id: string): void; children: ReactNode }) {
   const snapshot = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const capabilities = useDiscoveredCapabilities();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
@@ -83,12 +78,15 @@ function QuickCapture({ ref, enabled, onOpenCapture }: { ref: Ref<OpenCapture>; 
     if (saved.current) setBody("");
     saved.current = false;
   };
-  const show = useCallback((trigger?: HTMLElement) => {
-    if (!enabled || writing.current || document.querySelector("dialog[open]")) return;
-    invoker.current = trigger ?? null;
-    setOpen(true);
-    setError(null);
-  }, [enabled]);
+  const show = useCallback(
+    (trigger?: HTMLElement) => {
+      if (!enabled || writing.current || document.querySelector("dialog[open]")) return;
+      invoker.current = trigger ?? null;
+      setOpen(true);
+      setError(null);
+    },
+    [enabled],
+  );
   useImperativeHandle(ref, () => show, [show]);
   useEffect(() => {
     if (!enabled) return;

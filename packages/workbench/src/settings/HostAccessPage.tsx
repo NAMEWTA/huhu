@@ -146,7 +146,9 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
           <div className="shell-host-access-actions">
             {canConfigure ? (
               <>
-                <Button type="button" disabled={!changed || busy} onClick={discard}>取消更改</Button>
+                <Button type="button" disabled={!changed || busy} onClick={discard}>
+                  取消更改
+                </Button>
                 <Button type="submit" variant="primary" loading={busy}>
                   应用设置
                 </Button>
@@ -452,12 +454,20 @@ export function HostAccessPage() {
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const readOnly = vault.data?.readOnly === true;
   const canWrite = vault.data?.readOnly === false && !vault.isError;
-  if (status.isError || vault.isError) return (
-    <div role="alert" className="hu-callout danger">
-      <p>{status.error?.message ?? vault.error?.message ?? "无法读取网页访问状态。"}</p>
-      <Button onClick={() => { void status.refetch(); void vault.refetch(); }}>重试读取</Button>
-    </div>
-  );
+  if (status.isError || vault.isError)
+    return (
+      <div role="alert" className="hu-callout danger">
+        <p>{status.error?.message ?? vault.error?.message ?? "无法读取网页访问状态。"}</p>
+        <Button
+          onClick={() => {
+            void status.refetch();
+            void vault.refetch();
+          }}
+        >
+          重试读取
+        </Button>
+      </div>
+    );
   if (!status.data) return <p role="status">正在读取网页访问状态…</p>;
   return (
     <div className="shell-host-access-settings">

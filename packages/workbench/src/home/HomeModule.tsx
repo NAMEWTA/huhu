@@ -62,11 +62,12 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const reportCount = useCallback((count: number) => {
     const card = Symbol();
     setTaskCounts((current) => new Map(current).set(card, count));
-    return () => setTaskCounts((current) => {
-      const next = new Map(current);
-      next.delete(card);
-      return next;
-    });
+    return () =>
+      setTaskCounts((current) => {
+        const next = new Map(current);
+        next.delete(card);
+        return next;
+      });
   }, []);
   const available = useDiscoveredCapabilities();
   const { vaultId } = useEngine();
@@ -161,16 +162,18 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
       <div className="hu-view-content hu-home-content">
         <PageHead
           title={editing ? tHome.customize.title : tHome.headline.overview}
-          actions={!editing && (
-            <>
-              <Button ref={customize} icon={LayoutGrid} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
-                {tHome.customize.open}
-              </Button>
-              <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
-                {tHome.newItem}
-              </Button>
-            </>
-          )}
+          actions={
+            !editing && (
+              <>
+                <Button ref={customize} icon={LayoutGrid} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
+                  {tHome.customize.open}
+                </Button>
+                <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
+                  {tHome.newItem}
+                </Button>
+              </>
+            )
+          }
         />
         <div className="shell-home-scroll hu-scroll">
           {welcome && !editing ? (
@@ -242,13 +245,24 @@ function MetricValue({ value, unit }: { value: number; unit: string }) {
     const changed = previous.current !== value;
     previous.current = value;
     if (!changed || reduced || !node.current?.animate) return;
-    const animation = node.current.animate([{ transform: "translateY(6px)", opacity: 0.5 }, { transform: "none", opacity: 1 }], {
-      duration: MOTION_TOKENS.enter,
-      easing: MOTION_TOKENS.easeOut,
-    });
+    const animation = node.current.animate(
+      [
+        { transform: "translateY(6px)", opacity: 0.5 },
+        { transform: "none", opacity: 1 },
+      ],
+      {
+        duration: MOTION_TOKENS.enter,
+        easing: MOTION_TOKENS.easeOut,
+      },
+    );
     return () => animation.cancel();
   }, [value, reduced]);
-  return <strong ref={node}>{value}<small>{unit}</small></strong>;
+  return (
+    <strong ref={node}>
+      {value}
+      <small>{unit}</small>
+    </strong>
+  );
 }
 
 function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | undefined; title: Instance["title"]; onNavigate: Navigate }) {

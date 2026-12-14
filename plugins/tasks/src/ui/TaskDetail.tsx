@@ -423,19 +423,7 @@ function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefi
 }
 
 /** 发表评论：追加一条 source=human 的评论；不会启动 Agent、不改变 inputRevision，会进入下一次派发的快照。 */
-function CommentComposer({
-  writable,
-  task,
-  onChanged,
-  onMessage,
-  onComplete,
-}: {
-  writable: boolean;
-  task: TaskDto;
-  onChanged(): void;
-  onMessage(m: string): void;
-  onComplete(task: TaskDto): void;
-}) {
+function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: { writable: boolean; task: TaskDto; onChanged(): void; onMessage(m: string): void; onComplete(task: TaskDto): void }) {
   const engine = useEngine();
   const [text, setText] = useState("");
   const [port, setPort] = useState<RichEditorPort | null>(null);

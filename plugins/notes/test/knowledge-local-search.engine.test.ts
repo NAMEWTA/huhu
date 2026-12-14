@@ -215,117 +215,123 @@ test("describe charges the full Vault collection in UTF-8 and accepts the exact 
   }
 }, 20_000);
 
-test("the index stage rebuilds Vault text, propagates cancellation and clears forgotten projections", async () => {
-  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-local-index-"));
-  const { engine, request, call } = await start(dir.path);
-  const transport = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
-  const run = async () => {
-    const receipt = await call("knowledge.jobs.run", { stage: "index" });
-    if (receipt.state === "blocked") throw new Error(receipt.reason);
-    return receipt.runId;
-  };
-  const state = async (jobId: string) => (await call("knowledge.jobs.read", { jobId })).state;
-  const search = async () => success(await request<{ hits: { path: string }[] }>("vault.search", { query: "backoff" })).hits;
-  const indexStatus = async () => (await call("knowledge.describe", {})).index;
-  const held = Promise.withResolvers<boolean>();
-  const reindex = vi.spyOn(engine.index, "reindex");
-  const cancel = vi.spyOn(engine.index, "cancel");
-  try {
-    expect(await search()).toMatchObject([{ path: "allowed.md" }]);
-    expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
-    expect(success(await request("vault.clearIndex", {}))).toEqual({ cleared: true });
-    expect(await indexStatus()).toMatchObject({ indexing: false, partial: true, indexedSeq: 0 });
-    expect(await search()).toEqual([]);
-    const source = (await call("knowledge.search", { query: "backoff", view: "raw", scope })).hits[0]!;
-    expect(source.path).toBe("allowed.md");
-    const job = await run();
-    await expect.poll(() => state(job), { timeout: 8000 }).toBe("committed");
-    expect(reindex).toHaveBeenCalledTimes(1);
-    expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
-    expect(await search()).toMatchObject([{ path: source.path }]);
+test(
+  "the index stage rebuilds Vault text, propagates cancellation and clears forgotten projections",
+  async () => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-local-index-"));
+    const { engine, request, call } = await start(dir.path);
+    const transport = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
+    const run = async () => {
+      const receipt = await call("knowledge.jobs.run", { stage: "index" });
+      if (receipt.state === "blocked") throw new Error(receipt.reason);
+      return receipt.runId;
+    };
+    const state = async (jobId: string) => (await call("knowledge.jobs.read", { jobId })).state;
+    const search = async () => success(await request<{ hits: { path: string }[] }>("vault.search", { query: "backoff" })).hits;
+    const indexStatus = async () => (await call("knowledge.describe", {})).index;
+    const held = Promise.withResolvers<boolean>();
+    const reindex = vi.spyOn(engine.index, "reindex");
+    const cancel = vi.spyOn(engine.index, "cancel");
+    try {
+      expect(await search()).toMatchObject([{ path: "allowed.md" }]);
+      expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
+      expect(success(await request("vault.clearIndex", {}))).toEqual({ cleared: true });
+      expect(await indexStatus()).toMatchObject({ indexing: false, partial: true, indexedSeq: 0 });
+      expect(await search()).toEqual([]);
+      const source = (await call("knowledge.search", { query: "backoff", view: "raw", scope })).hits[0]!;
+      expect(source.path).toBe("allowed.md");
+      const job = await run();
+      await expect.poll(() => state(job), { timeout: 8000 }).toBe("committed");
+      expect(reindex).toHaveBeenCalledTimes(1);
+      expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
+      expect(await search()).toMatchObject([{ path: source.path }]);
 
-    success(await request("knowledge.model.configure", settings));
-    reindex.mockImplementationOnce(() => held.promise);
-    const running = await run();
-    await expect.poll(() => reindex.mock.calls.length, { timeout: 8000 }).toBe(2);
-    await call("knowledge.jobs.cancel", { jobId: running });
-    expect(cancel).toHaveBeenCalledOnce();
-    held.resolve(false);
-    await expect.poll(() => state(running), { timeout: 8000 }).toBe("cancelled");
-    expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
-    expect(await search()).toMatchObject([{ path: source.path }]);
-    expect(transport).not.toHaveBeenCalled();
+      success(await request("knowledge.model.configure", settings));
+      reindex.mockImplementationOnce(() => held.promise);
+      const running = await run();
+      await expect.poll(() => reindex.mock.calls.length, { timeout: 8000 }).toBe(2);
+      await call("knowledge.jobs.cancel", { jobId: running });
+      expect(cancel).toHaveBeenCalledOnce();
+      held.resolve(false);
+      await expect.poll(() => state(running), { timeout: 8000 }).toBe("cancelled");
+      expect(await indexStatus()).toMatchObject({ indexing: false, partial: false });
+      expect(await search()).toMatchObject([{ path: source.path }]);
+      expect(transport).not.toHaveBeenCalled();
 
-    const saved = await call("memory.remember", { statement: text, type: "fact", scope, sourceRefs: [source.ref] });
-    const memory = await call("knowledge.read", { ref: saved.ref });
-    expect(memory.rootEvidenceIds).toEqual(source.rootEvidenceIds);
-    expect((await call("knowledge.search", { view: "auto", query: "星港", scope })).hits).toHaveLength(1);
-    await engine.index.reindex();
-    expect(engine.index.query("backoff").hits.map(({ path }) => path)).toContain(memory.path);
-    const deletion = await call("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: memory.revision });
-    if (deletion.mode !== "apply") throw new Error("missing cleanup receipt");
-    await expect
-      .poll(async () => (await call("memory.cleanup.read", { cleanupId: deletion.cleanupId })).cleanup, { timeout: 8000 })
-      .toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" })]));
-    expect(engine.index.query("backoff").hits.map(({ path }) => path)).not.toContain(memory.path);
-    for (const view of ["memory", "raw"]) expect((await call("knowledge.search", { view, query: "星港", scope })).hits).toEqual([]);
-  } finally {
-    held.resolve(false);
-    reindex.mockRestore();
-    cancel.mockRestore();
-    transport.mockRestore();
-    await engine.shutdown();
-  }
-}, durableWait(25_000));
+      const saved = await call("memory.remember", { statement: text, type: "fact", scope, sourceRefs: [source.ref] });
+      const memory = await call("knowledge.read", { ref: saved.ref });
+      expect(memory.rootEvidenceIds).toEqual(source.rootEvidenceIds);
+      expect((await call("knowledge.search", { view: "auto", query: "星港", scope })).hits).toHaveLength(1);
+      await engine.index.reindex();
+      expect(engine.index.query("backoff").hits.map(({ path }) => path)).toContain(memory.path);
+      const deletion = await call("memory.forget", { mode: "apply", ref: saved.ref, expectedRevision: memory.revision });
+      if (deletion.mode !== "apply") throw new Error("missing cleanup receipt");
+      await expect.poll(async () => (await call("memory.cleanup.read", { cleanupId: deletion.cleanupId })).cleanup, { timeout: 8000 }).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "index", state: "cleared" })]));
+      expect(engine.index.query("backoff").hits.map(({ path }) => path)).not.toContain(memory.path);
+      for (const view of ["memory", "raw"]) expect((await call("knowledge.search", { view, query: "星港", scope })).hits).toEqual([]);
+    } finally {
+      held.resolve(false);
+      reindex.mockRestore();
+      cancel.mockRestore();
+      transport.mockRestore();
+      await engine.shutdown();
+    }
+  },
+  durableWait(25_000),
+);
 
-test("review filters before paging and invited readers see only authorized active revisions", async () => {
-  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-review-"));
-  const { engine, request, call } = await start(dir.path, []);
-  try {
-    for (const capability of ["knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.context.check"]) {
-      success(await request("gateway.update", { capability, exposed: true }));
+test(
+  "review filters before paging and invited readers see only authorized active revisions",
+  async () => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-review-"));
+    const { engine, request, call } = await start(dir.path, []);
+    try {
+      for (const capability of ["knowledge.describe", "knowledge.search", "knowledge.read", "knowledge.context.get", "knowledge.context.check"]) {
+        success(await request("gateway.update", { capability, exposed: true }));
+      }
+      const previous = await call("knowledge.policy.read", {});
+      const policy = await call("knowledge.policy.update", { expectedRevision: previous.revision, grants: [{ subject: "web:fixture", scope, purposes: ["recall"] }] });
+      const resources = { "knowledge.scopes": [scope.scopeId] };
+      const preview = success(await request<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources }));
+      success(await request("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }));
+      const refs = new Set<string>();
+      for (let n = 0; n < 21; n++) {
+        const saved = await call("memory.remember", { statement: "星港班车编号 " + n, type: "fact", scope, core: n === 0 });
+        refs.add(saved.ref!);
+      }
+      const hidden = await call("memory.remember", { statement: "星港另一区域", type: "fact", scope: outside });
+      const candidate = await call("memory.propose", { statement: "星港待核对消息", type: "fact", scope });
+      const review = { view: "memory", query: "*", reviewOnly: true };
+      expect((await call("knowledge.search", review)).hits).toMatchObject([{ ref: candidate.ref }]);
+      const web = "web:fixture";
+      expect(await request("knowledge.search", review, web)).toMatchObject({ ok: false });
+      for (const ref of [candidate.ref, hidden.ref]) expect(await request("knowledge.read", { ref }, web)).toMatchObject({ ok: false });
+      const group = (await call("knowledge.describe", { scope: outside })).collections.find(({ views }) => views.includes("memory"))!;
+      expect(await request("knowledge.search", { query: "星港", collectionId: group.collectionId }, web)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+      const input = { query: "星港", limit: 5 };
+      let page = await call("knowledge.search", input, web);
+      const firstCursor = page.nextCursor!;
+      expect(page.hits.length).toBeGreaterThan(0);
+      expect(page.hits.length).toBeLessThanOrEqual(5);
+      const seen = [...page.hits];
+      while (page.nextCursor && seen.length <= refs.size) {
+        page = await call("knowledge.search", { ...input, cursor: page.nextCursor }, web);
+        seen.push(...page.hits);
+      }
+      expect(seen).toHaveLength(refs.size);
+      expect(new Set(seen.map(({ ref }) => ref))).toEqual(refs);
+      const sixth = seen[5]!;
+      expect(await call("knowledge.read", { ref: sixth.ref }, web)).toMatchObject({ ref: sixth.ref, content: sixth.snippet });
+      expect(await request("knowledge.search", { ...input, cursor: firstCursor })).toMatchObject({ ok: false });
+      const snapshot = await call("knowledge.context.get", { scope }, web);
+      expect(snapshot.items).toHaveLength(1);
+      expect(await call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false });
+      await call("knowledge.policy.update", { expectedRevision: policy.revision, grants: [] });
+      expect(await request("knowledge.read", { ref: sixth.ref }, web)).toMatchObject({ ok: false });
+      expect(await request("knowledge.search", { ...input, cursor: firstCursor }, web)).toMatchObject({ ok: false });
+    } finally {
+      await engine.shutdown();
     }
-    const previous = await call("knowledge.policy.read", {});
-    const policy = await call("knowledge.policy.update", { expectedRevision: previous.revision, grants: [{ subject: "web:fixture", scope, purposes: ["recall"] }] });
-    const resources = { "knowledge.scopes": [scope.scopeId] };
-    const preview = success(await request<{ revision: number; catalogRevision: string }>("gateway.policy.preview", { resources }));
-    success(await request("gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision }));
-    const refs = new Set<string>();
-    for (let n = 0; n < 21; n++) {
-      const saved = await call("memory.remember", { statement: "星港班车编号 " + n, type: "fact", scope, core: n === 0 });
-      refs.add(saved.ref!);
-    }
-    const hidden = await call("memory.remember", { statement: "星港另一区域", type: "fact", scope: outside });
-    const candidate = await call("memory.propose", { statement: "星港待核对消息", type: "fact", scope });
-    const review = { view: "memory", query: "*", reviewOnly: true };
-    expect((await call("knowledge.search", review)).hits).toMatchObject([{ ref: candidate.ref }]);
-    const web = "web:fixture";
-    expect(await request("knowledge.search", review, web)).toMatchObject({ ok: false });
-    for (const ref of [candidate.ref, hidden.ref]) expect(await request("knowledge.read", { ref }, web)).toMatchObject({ ok: false });
-    const group = (await call("knowledge.describe", { scope: outside })).collections.find(({ views }) => views.includes("memory"))!;
-    expect(await request("knowledge.search", { query: "星港", collectionId: group.collectionId }, web)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
-    const input = { query: "星港", limit: 5 };
-    let page = await call("knowledge.search", input, web);
-    const firstCursor = page.nextCursor!;
-    expect(page.hits.length).toBeGreaterThan(0);
-    expect(page.hits.length).toBeLessThanOrEqual(5);
-    const seen = [...page.hits];
-    while (page.nextCursor && seen.length <= refs.size) {
-      page = await call("knowledge.search", { ...input, cursor: page.nextCursor }, web);
-      seen.push(...page.hits);
-    }
-    expect(seen).toHaveLength(refs.size);
-    expect(new Set(seen.map(({ ref }) => ref))).toEqual(refs);
-    const sixth = seen[5]!;
-    expect(await call("knowledge.read", { ref: sixth.ref }, web)).toMatchObject({ ref: sixth.ref, content: sixth.snippet });
-    expect(await request("knowledge.search", { ...input, cursor: firstCursor })).toMatchObject({ ok: false });
-    const snapshot = await call("knowledge.context.get", { scope }, web);
-    expect(snapshot.items).toHaveLength(1);
-    expect(await call("knowledge.context.check", { snapshotId: snapshot.snapshotId })).toMatchObject({ valid: false });
-    await call("knowledge.policy.update", { expectedRevision: policy.revision, grants: [] });
-    expect(await request("knowledge.read", { ref: sixth.ref }, web)).toMatchObject({ ok: false });
-    expect(await request("knowledge.search", { ...input, cursor: firstCursor }, web)).toMatchObject({ ok: false });
-  } finally {
-    await engine.shutdown();
-  }
-}, process.platform === "win32" ? 120_000 : 45_000);
+  },
+  process.platform === "win32" ? 120_000 : 45_000,
+);

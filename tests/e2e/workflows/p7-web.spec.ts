@@ -27,17 +27,24 @@ test.beforeAll(async () => {
   const records = path.join(codex, "sessions", "2026", "12", "14");
   mkdirSync(records, { recursive: true });
   core = await startHcMachineCore();
-  desktop = await openApp({
-    CODEX_HOME: codex, HC_TERMINAL_ID: undefined, HC_ENDPOINT: undefined, HC_SESSION: undefined,
-    HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "p7-web",
-  }, withPluginChoices(plugins, (vault) => {
-    const id = "019a7c31-2b9e-7c12-85fd-98abc0123500";
-    const rows = [
-      { type: "session_meta", payload: { id, cwd: realpathSync(vault) } },
-      { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "北入口无障碍路线" }] } },
-    ];
-    writeFileSync(path.join(records, "rollout-" + id + ".jsonl"), rows.map((row) => JSON.stringify(row) + "\n").join(""));
-  }));
+  desktop = await openApp(
+    {
+      CODEX_HOME: codex,
+      HC_TERMINAL_ID: undefined,
+      HC_ENDPOINT: undefined,
+      HC_SESSION: undefined,
+      HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint,
+      HUHU_HOMECLI_CORE_SESSION: "p7-web",
+    },
+    withPluginChoices(plugins, (vault) => {
+      const id = "019a7c31-2b9e-7c12-85fd-98abc0123500";
+      const rows = [
+        { type: "session_meta", payload: { id, cwd: realpathSync(vault) } },
+        { type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text: "北入口无障碍路线" }] } },
+      ];
+      writeFileSync(path.join(records, "rollout-" + id + ".jsonl"), rows.map((row) => JSON.stringify(row) + "\n").join(""));
+    }),
+  );
   await engineReady(desktop.page);
   link = (await createWebAccess(desktop.page, await startLocalHost(desktop.page), "逐页核对")).link;
 });
@@ -59,7 +66,12 @@ async function prepareHomecli(page: Page) {
   // Only the isolated Core supplies process state. No provider CLI or external terminal is started.
   const launch = async (name: string, app: string, state: string) => {
     const result = await call<WorkspaceLaunchView>(page, "homecli.sessions.launchInWorkspace", {
-      ...scope, provider: "shell", name, target: { kind: "tab" }, requestId: randomUUID(), baseVersion: (await layout()).version,
+      ...scope,
+      provider: "shell",
+      name,
+      target: { kind: "tab" },
+      requestId: randomUUID(),
+      baseVersion: (await layout()).version,
     });
     const terminal = core.terminals.get(result.receipt.address);
     if (!terminal || terminal.labels["huhu.session"] !== result.sessionId || !result.placement) throw new Error("未取得原会话绑定");
@@ -71,10 +83,12 @@ async function prepareHomecli(page: Page) {
   const read = () => call<WorkbenchAgent[]>(page, "homecli.sessions.agents", scope);
   const rows = await read();
   expect(rows).toHaveLength(2);
-  expect(rows).toEqual(expect.arrayContaining([
-    expect.objectContaining({ spaceId: space.id, sessionId: guide.sessionId, address: guide.receipt.address, provider: "codex", activity: "running" }),
-    expect.objectContaining({ spaceId: space.id, sessionId: review.sessionId, address: review.receipt.address, provider: "pi", activity: "action" }),
-  ]));
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ spaceId: space.id, sessionId: guide.sessionId, address: guide.receipt.address, provider: "codex", activity: "running" }),
+      expect.objectContaining({ spaceId: space.id, sessionId: review.sessionId, address: review.receipt.address, provider: "pi", activity: "action" }),
+    ]),
+  );
   return { guide, review, rows, layout, read, space };
 }
 
@@ -95,7 +109,11 @@ test.describe("P7 独立网页", () => {
 test("P7 触屏工作台与导览", async ({ page }) => {
   await connectWebWorkbench(page, link);
   const nav = page.getByTestId("workbench-nav-button");
-  for (const [width, height] of [[320, 640], [768, 1024], [390, 844]] as const) {
+  for (const [width, height] of [
+    [320, 640],
+    [768, 1024],
+    [390, 844],
+  ] as const) {
     await page.setViewportSize({ width, height });
     await expect(page.getByTestId("home-dashboard")).toBeVisible();
     await expect(nav).toBeVisible();

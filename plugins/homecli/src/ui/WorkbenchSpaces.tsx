@@ -60,20 +60,29 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                 </Button>
               </Hint>
               {children.length > 0 && (
-                <IconButton icon={ChevronRight} disclosure="right" controlSize="compact"
+                <IconButton
+                  icon={ChevronRight}
+                  disclosure="right"
+                  controlSize="compact"
                   label={`${folded.has(agent.id) ? "展开" : "收起"} ${agent.title} 的子 Agent`}
-                  aria-expanded={!folded.has(agent.id)} aria-controls={branch + agent.id}
-                  onClick={() => setFolded((current) => {
-                    const next = new Set(current);
-                    if (next.has(agent.id)) next.delete(agent.id);
-                    else next.add(agent.id);
-                    return next;
-                  })} />
+                  aria-expanded={!folded.has(agent.id)}
+                  aria-controls={branch + agent.id}
+                  onClick={() =>
+                    setFolded((current) => {
+                      const next = new Set(current);
+                      if (next.has(agent.id)) next.delete(agent.id);
+                      else next.add(agent.id);
+                      return next;
+                    })
+                  }
+                />
               )}
             </div>
             {children.length > 0 && (
               <div id={branch + agent.id} className="homecli-branch" inert={folded.has(agent.id)}>
-                <div><SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested /></div>
+                <div>
+                  <SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested />
+                </div>
               </div>
             )}
           </li>
@@ -223,7 +232,11 @@ function SpaceRow({
               <SpaceMark slot={space.colorSlot} open={open} />
               <span>{space.name}</span>
               {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
-              {countKnown && <small className="homecli-space-count" aria-hidden>{agents.length}</small>}
+              {countKnown && (
+                <small className="homecli-space-count" aria-hidden>
+                  {agents.length}
+                </small>
+              )}
             </Button>
           )}
         />

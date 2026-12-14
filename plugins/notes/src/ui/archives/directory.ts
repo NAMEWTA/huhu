@@ -29,7 +29,7 @@ export function directoryEntries(directory: string, entries: readonly VaultListE
   return entries.flatMap((entry) => {
     const { name, path, kind } = entry;
     if (entry.protected || entry.linkTarget || kind === "symlink" || !validChild(name) || path !== directory + "/" + name) return [];
-    return [{ name, path, kind: kind === "dir" ? "folder" as const : /\.md$/i.test(name) ? "note" as const : "file" as const }];
+    return [{ name, path, kind: kind === "dir" ? ("folder" as const) : /\.md$/i.test(name) ? ("note" as const) : ("file" as const) }];
   });
 }
 

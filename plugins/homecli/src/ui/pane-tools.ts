@@ -51,5 +51,5 @@ export function detachPane(layout: SpaceLayout, source: string, leaf: PaneLeaf, 
   if (!match) return null;
   const pane = removePane(tab.pane, leaf.id);
   if (!pane) return null;
-  return { tabs: [...layout.tabs.map((item) => item === tab ? { ...item, pane } : item), { id, pane: match }] };
+  return { tabs: [...layout.tabs.map((item) => (item === tab ? { ...item, pane } : item)), { id, pane: match }] };
 }

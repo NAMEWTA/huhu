@@ -100,7 +100,10 @@ describe("真实 Git 提交图谱", () => {
         ],
       });
       expect(await readGitHistory(run, { kind: "commit", id: base }, allow)).toMatchObject({
-        changes: [{ path: "old.md", additions: 1, deletions: 0 }, { path: "remove.md", additions: 1, deletions: 0 }],
+        changes: [
+          { path: "old.md", additions: 1, deletions: 0 },
+          { path: "remove.md", additions: 1, deletions: 0 },
+        ],
       });
       expect(await readGitHistory(run, { kind: "file", id: head, path: "restricted.txt", oldPath: null }, allow)).toMatchObject({ before: { kind: "restricted" }, after: { kind: "restricted" } });
       const hidden = await readGitHistory(run, { kind: "commit", id: head }, (path) => allow(path) && path !== "old.md");

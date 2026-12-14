@@ -159,31 +159,34 @@ export function MailReader({
     [engine, identity],
   );
 
-  const markRead = useCallback(async (unread = false) => {
-    if (readOnly || activeWrite.current) return;
-    const controller = new AbortController();
-    marked.current = true;
-    activeWrite.current = controller;
-    setMarking(true);
-    setMarkError(false);
-    try {
-      const response = await engine.call<{ state: ReadState; remoteSynced: boolean }>(unread ? "mail.messages.markUnread" : "mail.messages.markRead", identity, { write: true, signal: controller.signal });
-      if (!controller.signal.aborted) {
-        setLocalUnread(response.state === "unread" && !response.remoteSynced);
-        setReadResult(response.state);
-        const latest = await onRead();
-        if (!controller.signal.aborted && !latest.isError && response.state !== "needs-refresh") setReadResult(null);
+  const markRead = useCallback(
+    async (unread = false) => {
+      if (readOnly || activeWrite.current) return;
+      const controller = new AbortController();
+      marked.current = true;
+      activeWrite.current = controller;
+      setMarking(true);
+      setMarkError(false);
+      try {
+        const response = await engine.call<{ state: ReadState; remoteSynced: boolean }>(unread ? "mail.messages.markUnread" : "mail.messages.markRead", identity, { write: true, signal: controller.signal });
+        if (!controller.signal.aborted) {
+          setLocalUnread(response.state === "unread" && !response.remoteSynced);
+          setReadResult(response.state);
+          const latest = await onRead();
+          if (!controller.signal.aborted && !latest.isError && response.state !== "needs-refresh") setReadResult(null);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setMarkError(true);
+          await onRead();
+        }
+      } finally {
+        if (activeWrite.current === controller) activeWrite.current = null;
+        if (!controller.signal.aborted) setMarking(false);
       }
-    } catch {
-      if (!controller.signal.aborted) {
-        setMarkError(true);
-        await onRead();
-      }
-    } finally {
-      if (activeWrite.current === controller) activeWrite.current = null;
-      if (!controller.signal.aborted) setMarking(false);
-    }
-  }, [engine, identity, onRead, readOnly]);
+    },
+    [engine, identity, onRead, readOnly],
+  );
 
   useEffect(() => {
     const element = readingArea.current;

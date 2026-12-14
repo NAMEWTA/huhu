@@ -24,7 +24,8 @@ test("遗忘清理完成时磁盘上的普通记忆草稿已经移除", async ()
     expect(existsSync(path.join(folder, draft!))).toBe(true);
     const receipt = await call<KnowledgeCapabilityOutput<"memory.forget">>(page, "memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
     if (receipt.mode !== "apply") throw new Error("缺少清理回执");
-    await expect.poll(async () => (await call<KnowledgeCapabilityOutput<"memory.cleanup.read">>(page, "memory.cleanup.read", { cleanupId: receipt.cleanupId })).cleanup, { timeout: 15_000 })
+    await expect
+      .poll(async () => (await call<KnowledgeCapabilityOutput<"memory.cleanup.read">>(page, "memory.cleanup.read", { cleanupId: receipt.cleanupId })).cleanup, { timeout: 15_000 })
       .toContainEqual(expect.objectContaining({ kind: "snapshot", state: "cleared" }));
     expect(existsSync(path.join(folder, draft!))).toBe(false);
   } finally {

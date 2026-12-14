@@ -212,7 +212,9 @@ test("三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕�
       window: { left: 0, top: 0, right: 1440, bottom: 900 },
       main: null,
       canvas: { ...box(441, 803), clientHeight: canvasHeight, scrollTop: canvas().scrollTop, scrollHeight: 676 },
-      screen: box(top, top + 221), firstRow: box(top, top + 17), cursorRow: null,
+      screen: box(top, top + 221),
+      firstRow: box(top, top + 17),
+      cursorRow: null,
       observed: { isIntersecting, intersection: isIntersecting ? intersection : box(0, 0) },
     };
   };
@@ -243,7 +245,7 @@ test("新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷�
   outer.scrollTop = 23;
   Object.defineProperty(outer, "scrollHeight", { value: 600 });
   const show = (state: string) => {
-    const sessions = props.sessions.map((item) => item.id === original.sessionId ? { ...item, state } : item);
+    const sessions = props.sessions.map((item) => (item.id === original.sessionId ? { ...item, state } : item));
     return act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={original.id} sessions={sessions} />));
   };
   await show("starting");
@@ -275,8 +277,7 @@ test("新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷�
 test("切回、重新定位和还原时仅滚入当前活动栏，隐藏或已有正文焦点时不抢位置", async () => {
   canvasHeight = 362;
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(44);
-  const show = (active: string, visible = true, zoom: string | null = null) =>
-    act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={active} visible={visible} zoom={zoom} />));
+  const show = (active: string, visible = true, zoom: string | null = null) => act(() => root.render(<WorkspaceCanvas {...props} pane={threePanes()} active={active} visible={visible} zoom={zoom} />));
   await show(original.id, false);
   const terminal = input();
   expect(canvas().scrollTop).toBe(0);

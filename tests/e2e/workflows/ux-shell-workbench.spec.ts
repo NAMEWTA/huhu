@@ -217,11 +217,14 @@ test("U16 触屏底行加号保持命中，短窗菜单末项可滚动选择并�
         for (const id of ["capture-trigger", "theme-toggle", "bell", "home-quick"]) {
           const control = bar.getByTestId(id);
           await expect(control).toBeInViewport({ ratio: 1 });
-          await expect.poll(() => control.evaluate((button) => {
-            const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
-            return width >= 44 && height >= 44 && [left + 2, (left + right) / 2, right - 2].every((x) =>
-              [top + 2, (top + bottom) / 2, bottom - 2].every((y) => button.contains(document.elementFromPoint(x, y))));
-          })).toBe(true);
+          await expect
+            .poll(() =>
+              control.evaluate((button) => {
+                const { left, right, top, bottom, width, height } = button.getBoundingClientRect();
+                return width >= 44 && height >= 44 && [left + 2, (left + right) / 2, right - 2].every((x) => [top + 2, (top + bottom) / 2, bottom - 2].every((y) => button.contains(document.elementFromPoint(x, y))));
+              }),
+            )
+            .toBe(true);
         }
         await trigger.tap();
         await expect(menu.getByRole("menuitem", { name: "快速捕获" })).toBeFocused();

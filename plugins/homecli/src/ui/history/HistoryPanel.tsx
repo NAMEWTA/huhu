@@ -27,13 +27,14 @@ export function historyLaunchPlan(view: WorkspaceView, leaf: string | undefined,
 }
 export type HistoryMemory = { options: Options; scroll: number; detail?: string | undefined; pane?: string | undefined };
 export type Preferences = { memory?: Map<string, HistoryMemory>; paneKey?: string; directoryKey?: string; onNew?(button: HTMLButtonElement): void };
-type Props = Context & Preferences & {
-  machine?: string;
-  writable: boolean;
-  canLaunch: boolean;
-  planLaunch(row: Row, action: HistoryAction, leaf?: string): LaunchPlan | null;
-  onLocate?(selection: HistorySelection, owner: Source, signal: AbortSignal): Promise<void>;
-};
+type Props = Context &
+  Preferences & {
+    machine?: string;
+    writable: boolean;
+    canLaunch: boolean;
+    planLaunch(row: Row, action: HistoryAction, leaf?: string): LaunchPlan | null;
+    onLocate?(selection: HistorySelection, owner: Source, signal: AbortSignal): Promise<void>;
+  };
 type Confirmation = { row: Row; action: HistoryAction; plan: LaunchPlan; checked: boolean };
 type Destination = "tab" | "pane" | SplitDirection;
 
@@ -61,7 +62,7 @@ function groupedRows(catalog: Catalog | undefined, filters: Options, category: A
   const groups = new Map<string, Row[]>();
   for (const row of sorted) {
     const label = heading(row, filters.group, filters.sort);
-    const groupKey = row.pinned ? "pinned" : filters.group === "project" ? row.owner.space.id : label ?? "";
+    const groupKey = row.pinned ? "pinned" : filters.group === "project" ? row.owner.space.id : (label ?? "");
     const bucket = groups.get(groupKey) ?? [];
     bucket.push(row);
     groups.set(groupKey, bucket);
@@ -113,15 +114,18 @@ function Browser(props: Props & { initial: HistoryMemory }) {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const load = () => void collect(engine, context.current, { ...defaults, range, provider, hideEmpty, sort, dialogue, query: search }, signal).then((page) => {
-      if (signal.aborted) return;
-      setCatalog(page);
-      if (page.errors.length) setOutgoing(undefined);
-    }).catch((failure: unknown) => {
-      if (signal.aborted) return;
-      setOutgoing(undefined);
-      setError(failure instanceof Error ? failure.message : String(failure));
-    });
+    const load = () =>
+      void collect(engine, context.current, { ...defaults, range, provider, hideEmpty, sort, dialogue, query: search }, signal)
+        .then((page) => {
+          if (signal.aborted) return;
+          setCatalog(page);
+          if (page.errors.length) setOutgoing(undefined);
+        })
+        .catch((failure: unknown) => {
+          if (signal.aborted) return;
+          setOutgoing(undefined);
+          setError(failure instanceof Error ? failure.message : String(failure));
+        });
     const timer = search ? window.setTimeout(load, 300) : undefined;
     if (!search) load();
     return () => {
@@ -181,7 +185,10 @@ function Browser(props: Props & { initial: HistoryMemory }) {
         setChosen(undefined);
       }
     } finally {
-      if (operation.current === controller) { operation.current = null; setBusy(false); }
+      if (operation.current === controller) {
+        operation.current = null;
+        setBusy(false);
+      }
     }
   }
   function pin(row: Row) {
@@ -192,7 +199,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
       const local = "historyId" in row.source;
       await engine.call(local ? "homecli.history.local.pin" : "homecli.history.pin", local ? { ...localInput(row), pinned } : { source: row.source, pinned }, { write: true, signal });
       if (signal.aborted) return;
-      setCatalog((page) => page && { ...page, rows: page.rows.map((item) => item === row ? { ...item, pinned } : item) });
+      setCatalog((page) => page && { ...page, rows: page.rows.map((item) => (item === row ? { ...item, pinned } : item)) });
       if (!pinned && options.pinned) setChosen(undefined);
     });
   }
@@ -200,8 +207,14 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     if (!canLaunch || busy || row.local?.active || row.local?.possiblyActive) return;
     if (row.local && !(action === "resume" ? row.local.canResume : row.local.canFork)) return;
     const plan = props.planLaunch(row, action, leaf);
-    if (!plan) { setError("无法核对打开位置，请刷新工作区。"); return; }
-    if (direction && !plan.split) { setError("无法在此处分栏，请拖到标签栏或窗格中心打开新标签页。"); return; }
+    if (!plan) {
+      setError("无法核对打开位置，请刷新工作区。");
+      return;
+    }
+    if (direction && !plan.split) {
+      setError("无法在此处分栏，请拖到标签栏或窗格中心打开新标签页。");
+      return;
+    }
     setError(undefined);
     setDestination(direction ?? "tab");
     setConfirmation({ row, action, plan, checked: !remote });
@@ -251,57 +264,114 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     const rows = active && catalog ? currentRows : groupedRows(!active && leaving ? leaving.catalog : data, filters, category);
     const visible = rows.slice(0, filters.limit);
     let group: string | undefined;
-    return <>
-      {active && error && <p role="alert">{error}</p>}
-      {active && catalog?.errors.map((failure, index) => <p key={index} role="alert">{failure}</p>)}
-      {active && !pending && rows.length > 0 && !entry && <small role="status">已显示 {visible.length} 条{visible.length < rows.length ? "，可继续加载" : ""}</small>}
-      {active && range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
-      {active && catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
-      {active && !!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
-      {active && pending && !error && <p role="status">正在扫描会话历史…</p>}
-      {active && catalog && !rows.length && <div role="status">
-        当前范围没有匹配的会话。
-        <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>
-        {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
-      </div>}
-      <ul className="homecli-history-rows" data-returning={returning || undefined} aria-busy={pending} inert={pending || !active}>
-        {(entry && active ? [entry] : visible).map((row) => {
-          const selected = active && row === entry;
-          const title = heading(row, filters.group, filters.sort);
-          const showHeading = title && group !== title;
-          group = title;
+    return (
+      <>
+        {active && error && <p role="alert">{error}</p>}
+        {active &&
+          catalog?.errors.map((failure, index) => (
+            <p key={index} role="alert">
+              {failure}
+            </p>
+          ))}
+        {active && !pending && rows.length > 0 && !entry && (
+          <small role="status">
+            已显示 {visible.length} 条{visible.length < rows.length ? "，可继续加载" : ""}
+          </small>
+        )}
+        {active && range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
+        {active && catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
+        {active && !!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
+        {active && pending && !error && <p role="status">正在扫描会话历史…</p>}
+        {active && catalog && !rows.length && (
+          <div role="status">
+            当前范围没有匹配的会话。
+            <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>
+            {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
+          </div>
+        )}
+        <ul className="homecli-history-rows" data-returning={returning || undefined} aria-busy={pending} inert={pending || !active}>
+          {(entry && active ? [entry] : visible).map((row) => {
+            const selected = active && row === entry;
+            const title = heading(row, filters.group, filters.sort);
+            const showHeading = title && group !== title;
+            group = title;
 
-          return <ActionListItem key={row.key} data-testid="history-item">
-            <Button ref={selected ? trigger : undefined} variant="ghost" type="button" layout="history" aria-expanded={selected} aria-label={`查看记录 ${row.title}`} data-testid="history-view"
-              draggable={canLaunch && !busy && !pending && !row.local?.active && !row.local?.possiblyActive && (!row.local || row.local.canResume)}
-              onDragStart={(event) => { dragging.current = row; event.dataTransfer.setData("application/x-huhu-history", "resume"); }}
-              onDragEnd={() => { dragging.current = null; }}
-              onClick={(event) => {
-                if (pending || !active) return;
-                if (selected) close();
-                else { lastScroll.current = event.currentTarget.closest(".hu-swipe-viewport")?.scrollTop ?? 0; setReturning(false); setChosen(detailIdentity(row)); }
-              }}>
-              <AgentIcon id={row.provider} />
-              <strong data-testid="history-title">{row.title || "未命名会话"}</strong>
-              <Badge tone={row.partial ? "warning" : "success"}>{row.local?.active ? "运行中" : row.partial ? "部分" : "完整"}</Badge>
-              <small title={row.cwd}>{showHeading ? `${title} · ` : ""}{machine} · {agentById(row.provider)?.displayName} · {row.owner.branch ?? row.cwd}</small>
-              {row.sample?.match && <small className="homecli-history-sample">{row.sample.match}</small>}
-            </Button>
-            <span className="homecli-history-tail">
-              <time dateTime={row.updatedAt} title={new Date(row.updatedAt).toLocaleString("zh-CN")}>{new Date(row.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}</time>
-              <IconButton icon={row.pinned ? PinOff : Pin} label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`} aria-pressed={row.pinned}
-                controlSize="compact" rowAction="on-interaction" data-testid="history-pin" disabled={!writable || busy || pending} onClick={() => pin(row)} />
-            </span>
-          </ActionListItem>;
-        })}
-      </ul>
-      {active && !entry && visible.length < rows.length && <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>}
-      {active && entry && <HistoryDetail key={entry.key} row={entry} machine={machine} busy={busy} canLaunch={canLaunch} canPin={writable} close={close}
-        pin={() => pin(entry)} locate={() => {
-          const { source, owner } = entry;
-          if ("historyId" in source && onLocate) void perform((signal) => onLocate(source, owner, signal));
-        }} launch={(action) => selectLaunch(entry, action)} />}
-    </>;
+            return (
+              <ActionListItem key={row.key} data-testid="history-item">
+                <Button
+                  ref={selected ? trigger : undefined}
+                  variant="ghost"
+                  type="button"
+                  layout="history"
+                  aria-expanded={selected}
+                  aria-label={`查看记录 ${row.title}`}
+                  data-testid="history-view"
+                  draggable={canLaunch && !busy && !pending && !row.local?.active && !row.local?.possiblyActive && (!row.local || row.local.canResume)}
+                  onDragStart={(event) => {
+                    dragging.current = row;
+                    event.dataTransfer.setData("application/x-huhu-history", "resume");
+                  }}
+                  onDragEnd={() => {
+                    dragging.current = null;
+                  }}
+                  onClick={(event) => {
+                    if (pending || !active) return;
+                    if (selected) close();
+                    else {
+                      lastScroll.current = event.currentTarget.closest(".hu-swipe-viewport")?.scrollTop ?? 0;
+                      setReturning(false);
+                      setChosen(detailIdentity(row));
+                    }
+                  }}
+                >
+                  <AgentIcon id={row.provider} />
+                  <strong data-testid="history-title">{row.title || "未命名会话"}</strong>
+                  <Badge tone={row.partial ? "warning" : "success"}>{row.local?.active ? "运行中" : row.partial ? "部分" : "完整"}</Badge>
+                  <small title={row.cwd}>
+                    {showHeading ? `${title} · ` : ""}
+                    {machine} · {agentById(row.provider)?.displayName} · {row.owner.branch ?? row.cwd}
+                  </small>
+                  {row.sample?.match && <small className="homecli-history-sample">{row.sample.match}</small>}
+                </Button>
+                <span className="homecli-history-tail">
+                  <time dateTime={row.updatedAt} title={new Date(row.updatedAt).toLocaleString("zh-CN")}>
+                    {new Date(row.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                  </time>
+                  <IconButton
+                    icon={row.pinned ? PinOff : Pin}
+                    label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`}
+                    aria-pressed={row.pinned}
+                    controlSize="compact"
+                    rowAction="on-interaction"
+                    data-testid="history-pin"
+                    disabled={!writable || busy || pending}
+                    onClick={() => pin(row)}
+                  />
+                </span>
+              </ActionListItem>
+            );
+          })}
+        </ul>
+        {active && !entry && visible.length < rows.length && <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>}
+        {active && entry && (
+          <HistoryDetail
+            key={entry.key}
+            row={entry}
+            machine={machine}
+            busy={busy}
+            canLaunch={canLaunch}
+            canPin={writable}
+            close={close}
+            pin={() => pin(entry)}
+            locate={() => {
+              const { source, owner } = entry;
+              if ("historyId" in source && onLocate) void perform((signal) => onLocate(source, owner, signal));
+            }}
+            launch={(action) => selectLaunch(entry, action)}
+          />
+        )}
+      </>
+    );
   }
 
   function rememberScroll(event: UIEvent<HTMLElement>) {
@@ -312,33 +382,69 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     if (saved) saved.scroll = target.scrollTop;
   }
 
-  return <section ref={panel} onScrollCapture={rememberScroll} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
-    <HistoryFilters options={options} change={change} refresh={refresh} renderPanel={renderPanel} />
-    <DialogPresence>{(presentation) => {
-      if (!confirmation) return null;
-      const { row, action, plan, checked } = confirmation;
-      return <Dialog {...presentation} title={action === "resume" ? "恢复原会话" : "创建会话分支"} description={row.title} testId="history-launch" onClose={() => setConfirmation(undefined)}
-        actions={<Button variant="primary" disabled={busy || !canLaunch || !checked} onClick={() => {
-          setConfirmation(undefined);
-          void perform(async (signal) => {
-            await verifyLocal(engine, row, signal, action);
-            const data = await readTranscript(engine, row, signal);
-            signal.throwIfAborted();
-            if (data.unavailable) throw new Error("原生来源已变化，请刷新历史。");
-            if (destination === "tab") await plan.tab();
-            else if (destination === "pane") await plan.pane?.();
-            else await plan.split?.(destination);
-          });
-        }}>{action === "resume" ? "恢复会话" : "创建分支"}</Button>}>
-        <p>{machine} · {row.owner.space.name} · {row.nativeSessionId}</p>
-        <code>{action === "fork" && row.provider === "pi" && !remote ? row.owner.root : row.cwd}</code>
-        {remote && <Button aria-pressed={checked} onClick={() => setConfirmation({ ...confirmation, checked: !checked })}>{checked ? "已核对，原会话未运行" : "确认已核对目标机，原会话未运行"}</Button>}
-        <label>打开位置<Select value={destination} onChange={(event) => setDestination(event.currentTarget.value as Destination)}>
-          <option value="tab">打开新标签页</option>
-          {plan.pane && <option value="pane">在当前空分栏打开</option>}
-          {plan.split && <><option value="left">向左分栏</option><option value="right">向右分栏</option><option value="up">向上分栏</option><option value="down">向下分栏</option></>}
-        </Select></label>
-      </Dialog>;
-    }}</DialogPresence>
-  </section>;
+  return (
+    <section ref={panel} onScrollCapture={rememberScroll} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
+      <HistoryFilters options={options} change={change} refresh={refresh} renderPanel={renderPanel} />
+      <DialogPresence>
+        {(presentation) => {
+          if (!confirmation) return null;
+          const { row, action, plan, checked } = confirmation;
+          return (
+            <Dialog
+              {...presentation}
+              title={action === "resume" ? "恢复原会话" : "创建会话分支"}
+              description={row.title}
+              testId="history-launch"
+              onClose={() => setConfirmation(undefined)}
+              actions={
+                <Button
+                  variant="primary"
+                  disabled={busy || !canLaunch || !checked}
+                  onClick={() => {
+                    setConfirmation(undefined);
+                    void perform(async (signal) => {
+                      await verifyLocal(engine, row, signal, action);
+                      const data = await readTranscript(engine, row, signal);
+                      signal.throwIfAborted();
+                      if (data.unavailable) throw new Error("原生来源已变化，请刷新历史。");
+                      if (destination === "tab") await plan.tab();
+                      else if (destination === "pane") await plan.pane?.();
+                      else await plan.split?.(destination);
+                    });
+                  }}
+                >
+                  {action === "resume" ? "恢复会话" : "创建分支"}
+                </Button>
+              }
+            >
+              <p>
+                {machine} · {row.owner.space.name} · {row.nativeSessionId}
+              </p>
+              <code>{action === "fork" && row.provider === "pi" && !remote ? row.owner.root : row.cwd}</code>
+              {remote && (
+                <Button aria-pressed={checked} onClick={() => setConfirmation({ ...confirmation, checked: !checked })}>
+                  {checked ? "已核对，原会话未运行" : "确认已核对目标机，原会话未运行"}
+                </Button>
+              )}
+              <label>
+                打开位置
+                <Select value={destination} onChange={(event) => setDestination(event.currentTarget.value as Destination)}>
+                  <option value="tab">打开新标签页</option>
+                  {plan.pane && <option value="pane">在当前空分栏打开</option>}
+                  {plan.split && (
+                    <>
+                      <option value="left">向左分栏</option>
+                      <option value="right">向右分栏</option>
+                      <option value="up">向上分栏</option>
+                      <option value="down">向下分栏</option>
+                    </>
+                  )}
+                </Select>
+              </label>
+            </Dialog>
+          );
+        }}
+      </DialogPresence>
+    </section>
+  );
 }

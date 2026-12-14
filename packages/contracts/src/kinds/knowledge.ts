@@ -10,7 +10,9 @@ const annotations = {
 };
 
 export const MemoryFrontmatterSchema = z.strictObject({
-  huhu: HuhuHeaderSchema("memory").extend({ id: z.string().regex(/^mem-[a-z0-9]{5,64}$/), schema: z.literal(1) }).strict(),
+  huhu: HuhuHeaderSchema("memory")
+    .extend({ id: z.string().regex(/^mem-[a-z0-9]{5,64}$/), schema: z.literal(1) })
+    .strict(),
   ...annotations,
   memory: z.strictObject({
     type: KnowledgeMemoryType,
@@ -23,7 +25,9 @@ export const MemoryFrontmatterSchema = z.strictObject({
 });
 
 export const WikiFrontmatterSchema = z.strictObject({
-  huhu: HuhuHeaderSchema("wiki").extend({ id: z.string().regex(/^wiki-[a-z0-9]{5,64}$/), schema: z.literal(1) }).strict(),
+  huhu: HuhuHeaderSchema("wiki")
+    .extend({ id: z.string().regex(/^wiki-[a-z0-9]{5,64}$/), schema: z.literal(1) })
+    .strict(),
   ...annotations,
   wiki: z.strictObject({
     scope: KnowledgeScope.optional(),
