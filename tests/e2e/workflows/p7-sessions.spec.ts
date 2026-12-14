@@ -458,9 +458,25 @@ function shellDrafts(page: Page) {
       const ime = input?.style;
       let cursor = painted;
       if (cursor < 0 && ime?.top && parseFloat(ime.height) > 0) cursor = Math.round(parseFloat(ime.top) / parseFloat(ime.height));
-      // The fixture is ASCII. Join only full-width predecessors of the cursor row.
-      let line = lines[cursor] ?? "";
-      for (let i = cursor - 1; i >= 0 && lines[i]!.length === target.cols; i--) line = lines[i] + line;
+      // The fixture is ASCII. Join only full-width predecessors of the measured row.
+      const logicalLine = (end: number) => {
+        let value = lines[end] ?? "";
+        for (let i = end - 1; i >= 0 && lines[i]!.length === target.cols; i--) value = lines[i] + value;
+        return value;
+      };
+      const line = logicalLine(cursor);
+      // Locate the complete command independently of the caret. Never log terminal text.
+      const command = "echo " + target.marker;
+      const endRow = lines.findIndex((part, i) => part.trimEnd() && logicalLine(i).trimEnd().endsWith(command));
+      const draftEnd = endRow < 0 ? null : { row: endRow, column: lines[endRow]!.trimEnd().length };
+      const cell = rows[painted]?.querySelector(".xterm-cursor");
+      let column: number | null = null;
+      if (cell) {
+        const prefix = document.createRange();
+        prefix.selectNodeContents(rows[painted]!);
+        prefix.setEndBefore(cell);
+        column = prefix.toString().length;
+      }
       const rect = host?.getBoundingClientRect();
       const visible = !!rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight
         && rect.right > 0 && rect.left < innerWidth && !!host?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -484,7 +500,8 @@ function shellDrafts(page: Page) {
         focused: input === document.activeElement, visible, width, height,
         stable: !!host?.isConnected && width === host.clientWidth && height === host.clientHeight,
         cols: target.cols, rows: rows.length, cursor, painted, chars: text.trimEnd().length,
-        prompt: /[>$#❯]/.test(line), draft: line.includes("echo " + target.marker),
+        prompt: /[>$#❯]/.test(line), draft: line.includes(command), column, draftEnd,
+        cursorAtEnd: !!draftEnd && painted === draftEnd.row && column === Math.min(draftEnd.column, (target.cols ?? 0) - 1),
         hits: targets.map(({ marker }) => text.split(marker).length - 1),
       };
     });
@@ -536,11 +553,65 @@ function shellDrafts(page: Page) {
   const check = async (stage: string, options: { prompt?: string; typing?: string; zoom?: string; restored?: boolean; hidden?: boolean } = {}) => {
     await test.step(stage, async () => {
       const current = await sessions(page);
+      const assertIdentity = (items: Session[]) => {
+        for (const { session, terminalId, generation } of opened) {
+          const actual = items.find((item) => item.id === session);
+          expect(actual?.terminalId).toBe(terminalId);
+          expect(actual?.generation === generation).toBe(true);
+        }
+      };
       let readings: Readings = [];
       let first: Readings | undefined;
       let firstMissing: number[] | undefined;
       const timeout = options.prompt ? 20_000 : options.restored ? 15_000 : 5_000;
+      const visits: Readings = [];
+      const deadline = Date.now() + timeout;
+      const remaining = () => Math.max(1, deadline - Date.now());
+      const screenStatus = (reading: Readings[number], index: number) => {
+        const { session, leaf } = opened[index]!;
+        const connection = connections.get(session);
+        if (reading.leaf !== leaf) return "窗格身份变化";
+        if (reading.state !== "open" || connection?.mode !== "control") return "未取得控制权";
+        if (options.hidden || (options.zoom && session !== options.zoom)) return reading.visible ? "应隐藏" : "就绪";
+        if (!reading.visible || !reading.stable) return "未稳定显示";
+        if (connection.cols !== reading.cols || connection.cols < 1 || connection.rows !== reading.rows) return "网格未同步";
+        if (!connection.bytes || !reading.chars) return "首屏或当前屏幕为空";
+        return null;
+      };
+      const focusStatus = (reading: Readings[number]) => {
+        if (!reading.active || !reading.focused) return "原分栏输入框未获焦";
+        if (!reading.intersection.visible) return "终端屏幕未进入可视区";
+        if (reading.painted < 0) return "定位后未见光标";
+        const row = reading.geometry.cursorRow;
+        const visible = reading.intersection.cursorRow;
+        if (!row || !visible.width || !visible.height || visible.width < row.right - row.left || visible.height < row.bottom - row.top) return "输入光标行被裁切";
+        return null;
+      };
+      const draftStatus = (reading: Readings[number], index: number) => {
+        const pending = opened[index]!.session === options.prompt;
+        if (pending && process.platform === "win32" && !reading.prompt) return "未见提示符";
+        if (reading.hits.some((count, i) => count !== (i === index && !pending ? 1 : 0))) return "草稿缺失、重复或串栏";
+        if (options.restored && !reading.draftEnd) return "屏幕未见完整草稿";
+        if (options.restored && !reading.cursorAtEnd) return "草稿完整但输入光标不在末尾";
+        if (!pending && !reading.draft) return "光标行缺少完整草稿";
+        return "就绪";
+      };
       try {
+        assertIdentity(current);
+        if (options.restored) {
+          // The upper and lower input rows cannot both fit. Visit each pane once within
+          // the original deadline, collecting all three paints before judging the drafts.
+          for (const [index, key] of [[2, "Alt+ArrowUp"], [1, "Alt+ArrowLeft"], [0, "Alt+ArrowDown"]] as const) {
+            await expect.poll(async () => {
+              readings = await sample();
+              first ??= readings;
+              const reading = readings[index]!;
+              return focusStatus(reading) ?? screenStatus(reading, index) ?? "就绪";
+            }, { timeout: remaining(), message: stage + " · 第 " + (index + 1) + " 栏" }).toBe("就绪");
+            visits[index] = readings[index]!;
+            await page.keyboard.press(key);
+          }
+        }
         await expect.poll(async () => {
           readings = await sample();
           first ??= readings;
@@ -551,26 +622,19 @@ function shellDrafts(page: Page) {
           });
           if (missing.length && !firstMissing) firstMissing = missing;
           return readings.map((reading, index) => {
-            const { session, leaf } = opened[index]!;
-            const connection = connections.get(session);
-            if (reading.leaf !== leaf) return "窗格身份变化";
-            if (reading.state !== "open" || connection?.mode !== "control") return "未取得控制权";
-            if (options.hidden || (options.zoom && session !== options.zoom)) return reading.visible ? "应隐藏" : "就绪";
-            if (!reading.visible || !reading.stable) return "未稳定显示";
-            if (connection.cols !== reading.cols || connection.cols < 1 || connection.rows !== reading.rows) return "网格未同步";
-            if (!connection.bytes || !reading.chars) return "首屏或当前屏幕为空";
-            const pending = session === options.prompt;
-            if (pending && process.platform === "win32" && !reading.prompt) return "未见提示符";
-            if (!pending && !reading.draft) return "光标行缺少完整草稿";
-            if (reading.hits.some((count, i) => count !== (i === index && !pending ? 1 : 0))) return "草稿重复或串栏";
-            if ((options.prompt || options.restored || session === options.typing || session === options.zoom) && !reading.intersection.visible) return "终端屏幕未进入可视区";
-            return "就绪";
+            const { session } = opened[index]!;
+            const status = screenStatus(reading, index);
+            if (status) return status;
+            if (options.restored && index === 2) return focusStatus(reading) ?? draftStatus(reading, index);
+            const canvas = reading.geometry.canvas;
+            const fits = canvas && canvas.scrollHeight <= canvas.clientHeight && canvas.scrollWidth <= canvas.clientWidth;
+            if ((options.prompt || (options.restored && fits) || session === options.typing || session === options.zoom) && !reading.intersection.visible) return "终端屏幕未进入可视区";
+            return draftStatus(reading, index);
           });
-        }, { timeout, message: stage }).toEqual(opened.map(() => "就绪"));
-        for (const { session, terminalId, generation } of opened) {
-          const actual = current.find((item) => item.id === session);
-          expect(actual?.terminalId).toBe(terminalId);
-          expect(actual?.generation === generation).toBe(true);
+        }, { timeout: remaining(), message: stage }).toEqual(opened.map(() => "就绪"));
+        if (options.restored) {
+          expect(visits.map(draftStatus), "逐栏获焦时的草稿和输入光标").toEqual(opened.map(() => "就绪"));
+          assertIdentity(await sessions(page));
         }
       } catch (failure) {
         if (options.prompt && opened.length === 3 && opened[2]?.session === options.prompt) {
@@ -582,7 +646,7 @@ function shellDrafts(page: Page) {
           const actual = current.find((item) => item.id === session);
           return {
             session, terminalId, leaf, sameTerminal: actual?.terminalId === terminalId, sameGeneration: actual?.generation === generation,
-            connection: connections.get(session), first: first?.[i], screen: readings[i],
+            connection: connections.get(session), first: first?.[i], focused: visits[i], screen: readings[i],
           };
         });
         console.info("[p7-drafts]", JSON.stringify({ stage, firstMissing, panes: states }));
