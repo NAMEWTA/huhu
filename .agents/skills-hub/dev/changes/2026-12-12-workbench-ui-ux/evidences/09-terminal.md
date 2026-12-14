@@ -113,3 +113,13 @@ p7-sessions.spec.ts 的冲突一侧为格式化。取 stage 1 用当前 oxfmt �
 [原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dv/report01.md)
 
 2026-12-14。已核对顾问派遣、底层源码位置与实测。确认首屏生成与尺寸申请不在同一阶段，顾问指出本地 xterm 重排还会单独截列。Lead 实测三栏回到相同的越界光标地址。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+## 首屏网格与逻辑光标 · 交回待验
+
+[原票](../tasks/09-terminal.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dv/report02.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。e503883031ad4414aa60e85cda380a5f7c2ea045 传入本机已核验的 Shell 首屏网格，按软换行保持光标偏移。执行依赖当前 HC 和 xterm 的实现细节。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### 合并复核
+
+merge-ui11 在独立检出运行。TerminalView、terminal-content 用例和 p7-sessions 用例涉及格式差异，先将共同祖先按 oxfmt 重排，逐文件确认哈希与主线完全相同，再重排子分支源码合入。terminal-content 11/11，terminal-view 3/3，terminal-bridge 7/7，ui 和 homecli 类型、终端边界退出 0。含中间光标位置、拆包、重排和控制权。依赖锁定版本 HC 首屏终止的 9001h/l 与 xterm 6 内部缓冲 x/y，后续升级需复核。

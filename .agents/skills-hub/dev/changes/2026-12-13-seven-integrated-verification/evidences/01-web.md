@@ -102,3 +102,13 @@ win-ui-r2-fcc486a8f，明暗真实路径均结束。账本弹窗开启、取消�
 ### Windows 任务冷开与静态脚本
 
 win-ui-0adf9d232 的浅色收件改宽 3.65%，关闭任务 5%、10%、10%。暗色预热 task-detail-open-0 有标题反馈但未可编辑。filmstrip 的 rich-CU6Ce9FY.js 资源未命中缓存，2,176,517 字节耗时 3820 ms。1ef7293d5 只对 Vite 带 8 字符哈希的公开 JS 和 CSS 的 200 响应设置私有长缓存。入口仍明确 no-store。主树 integration/windows-1214/cache-red 原缺头失败，cache-green 1/1，包含 GET、HEAD、无哈希与 404。
+
+### Windows 1ef7293d5 全路径
+
+原件 win-cache-1ef7293d5/metrics/web-1280-1797254504782-32356。独立有头 Chromium，60 Hz 两主题，任务、收件、账本各千条，Playwright 零重试 1/1。22 组 440 条，全组明示呈现及有界帧观察各 20/20，最大业务反馈 P95 33.50 ms，呈现 P95 48.636 ms。含边界最高慢帧占比 1.4852%，非 GC 长任务 0。暗色预热 rich 脚本 ResourceFinish 编码传输 0，解码 2,176,517 字节。不能据单轮把所有差异归功于缓存。
+
+win-select-1ef7293d5 用同一构建单跑 inbox-selection-resize，1/1。预选 0、切 1、100 ms 后缩窄、逆向切换与内容断言通过。此前的首轮、各次加载与动态超标仍保留。
+
+### H5 复验
+
+同 1ef7293d5 构建，win-cache-h5-1ef7293d5，1/1。两主题 16 组 320 次，最大业务反馈 P95 50.40 ms，最大呈现 P95 65.362 ms，有界帧窗口各 20/20，含边界慢帧率最高 0.561%。

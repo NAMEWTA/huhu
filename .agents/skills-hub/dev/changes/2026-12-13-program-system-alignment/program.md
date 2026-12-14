@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第二十七轮 · 2026-12-14**　首屏解码 P 058345eff8235e0d3fe05ca6407224a4b4999c69、C e503883031ad4414aa60e85cda380a5f7c2ea045、M 765d1a4418f2577aa196c5aec1bb0feaf4f453e6，树 692a8b31f00bdd1a3b5424f66b0982754d407beb。核对父树、子树、合并树、双亲及快进。21 条单测、两处类型、边界通过，实机重连待复验。本批所有 HC 临时会话已结束，136 个额外检出临时样本已同路径保全和校验。1ef7293d5 的 Web 1280、H5 390、收件打断及 22 组布局比较均过判据，见 [V01](../2026-12-13-seven-integrated-verification/evidences/01-web.md) 与 [V02](../2026-12-13-seven-integrated-verification/evidences/02-traces.md)。待检出包含核对、集中套件与整合签收。
+
 **Windows 第二十六轮 · 2026-12-14**　编辑器 P 51184af704a3f0cb57d539a2713396ce61d222ec，C 5d97039e4285784cddc31c0a27a8e4cd112f06f9，M 0dd3e8b39027b55696aa80fdaec2831dd89090b4，树 5ad98851393a26b0cd81c3d042c1e1dff17d3b8d。U09 P fcc486a8f394b7220339fb38369cd97d3e9feafe，C 82d80e66f5865859e2b0ba5c2be873871dd29660，M 69d882d422fc43e79ba4e881b48928987780e48a，树 aef8584a00d5b5d2db1bb3dfcf321a915aac532a。验双亲、树、快进与包含。菜单真实编辑器通过，切回逐栏检查待实测。0adf9d232 的触控表格 199/200/201 通过。Windows 临时成员均已回收。余项为 V01 宽度打断、切回终端、性能缺口及集中验收。
 
 **Windows 第二十五轮 · 2026-12-14**　活动分栏 P c0b47056c1f73fb8ec8fb87be4dbc9951a949531，C 25ce02eeb4b99fc934a39ebc12d85e685690083d，M fc5b2635519d6e572f377794d5b9cf2bd602049e，树 23147cf7f7634c2182c5587e0e8a6a80d7e699a1。独立检出验树、双亲、包含及快进。画布 16/16、HomeCLI 类型通过。c0b47056c 的 UX12 H5 390 通过，Web 1280 跑到末尾但慢帧未达标。独立复算确认 P09 校准不能估算 G，待核实已展开引用菜单失效路径。下一步验分栏、动效和引用菜单，未冻结。
