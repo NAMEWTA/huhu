@@ -14,8 +14,15 @@ import { deferred, makeTask } from "./ui-task-fixture.js";
 const fixtureCapabilities = ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"];
 const fixture = vi.hoisted(() => ({
   zone: { zone: "Asia/Taipei" as string | null, lastKnownZone: "Asia/Taipei" as string | null, error: null as Error | null, retry: vi.fn() },
-  engine: { vaultId: "vault", endpoint: undefined as EngineEndpoint | undefined, readOperation: vi.fn(), call: vi.fn() },
-  cache: { invalidateQueries: vi.fn(), getQueryData: vi.fn(), getQueryState: vi.fn(), setQueryData: vi.fn() },
+  engine: { vaultId: "vault", connectionGeneration: 1, endpoint: undefined as EngineEndpoint | undefined, readOperation: vi.fn(), call: vi.fn() },
+  cache: {
+    invalidateQueries: vi.fn(),
+    getQueryData: vi.fn(),
+    getQueryState: vi.fn(),
+    setQueryData: vi.fn(),
+    defaultQueryOptions: () => ({ queryHash: "snapshot" }),
+    getQueryCache: () => ({ subscribe: () => () => {} }),
+  },
   tasks: [] as TaskDto[],
   taskById: undefined as TaskDto | undefined,
   openPath: vi.fn(),
@@ -66,6 +73,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", () => ({
 }));
 vi.mock("../../../packages/workbench/src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => fixture.zone }));
 vi.mock("@huhu/workbench", async () => ({
+  useEngineEvents: () => {},
   useReferenceIndex: referenceIndex,
   ...(await import("../../../packages/workbench/src/state/browser-drafts.js")),
   ...(await import("../../../packages/workbench/src/state/flushers.js")),
@@ -225,7 +233,7 @@ beforeEach(() => {
   fixture.deletionPreview = undefined;
   fixture.noAgentCli = false;
   fixture.flush.mockReset().mockResolvedValue(undefined);
-  fixture.engine.endpoint = undefined;
+  fixture.engine.endpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "desktop", token: "test" } };
   fixture.engine.readOperation.mockReset();
   fixture.engine.call.mockReset();
   fixture.cache.getQueryData.mockImplementation(() => fixture.tasks);

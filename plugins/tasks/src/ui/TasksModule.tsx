@@ -39,6 +39,7 @@ import { TaskFolderMenu, type FolderMenuOrigin } from "./TaskFolderMenu.js";
 import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
 import { CalendarBody, CompletedBody, FolderBody, FolderMenuButton, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
 import { TaskQuickAdd, useTaskQuickDrafts } from "./TaskQuickAdd.js";
+import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
 import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js";
@@ -93,6 +94,7 @@ const taskOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-tas
 type TasksModuleProps = ModuleProps & { onCreateReady?(show: () => void): () => void };
 
 export function TasksModule(props: TasksModuleProps) {
+  const active = useCrossfadePaneActive();
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const today = useTaskToday(zone);
@@ -103,7 +105,11 @@ export function TasksModule(props: TasksModuleProps) {
       </div>
     );
   }
-  return <TasksWorkbench {...props} today={today} zone={zone} timeZone={timeZone} />;
+  return (
+    <TaskReferenceScope active={active}>
+      <TasksWorkbench {...props} today={today} zone={zone} timeZone={timeZone} />
+    </TaskReferenceScope>
+  );
 }
 
 const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) => `${task.id}:${task.inputRevision}:${task.inputHash}`;

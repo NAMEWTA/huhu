@@ -1,7 +1,7 @@
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { useReferenceIndex } from "@huhu/workbench";
-import { Suspense, lazy, type ComponentProps } from "react";
+import { Suspense, lazy, useCallback, useState, type ComponentProps } from "react";
+import { useTaskReferences } from "./TaskReferences.js";
 
 // Only mounted rich editors need a vault snapshot. Let their chunks load
 // before subscribing, so the local Web host can serve the editor first.
@@ -9,8 +9,13 @@ const View = lazy(async () => {
   const { CompactMarkdownView } = await import("@huhu/editor/rich");
   return {
     default: function ReferencedView(props: Omit<ComponentProps<typeof CompactMarkdownView>, "pages">) {
-      const { pages } = useReferenceIndex();
-      return <CompactMarkdownView {...props} pages={pages} />;
+      const { pages, subscription } = useTaskReferences(true);
+      return (
+        <>
+          {subscription}
+          <CompactMarkdownView {...props} pages={pages} />
+        </>
+      );
     },
   };
 });
@@ -18,9 +23,19 @@ const View = lazy(async () => {
 const Input = lazy(async () => {
   const { CompactMarkdownInput } = await import("@huhu/editor/rich");
   return {
-    default: function ReferencedInput(props: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
-      const { pages, search } = useReferenceIndex();
-      return <CompactMarkdownInput {...props} pages={pages} referenceSearch={search} />;
+    default: function ReferencedInput({ onPort, ...props }: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
+      const [ready, setReady] = useState(false);
+      const connect = useCallback((port: RichEditorPort | null) => {
+        setReady(port !== null);
+        onPort?.(port);
+      }, [onPort]);
+      const { pages, search, subscription } = useTaskReferences(ready);
+      return (
+        <>
+          {subscription}
+          <CompactMarkdownInput {...props} onPort={connect} pages={pages} referenceSearch={search} />
+        </>
+      );
     },
   };
 });
