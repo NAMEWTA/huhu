@@ -255,10 +255,11 @@ test("跨批改名先收到新名创建，下一批收到旧名删除，只发�
 
 if (enabled) {
   test("P03 真实轮询入口的分阶段逻辑读取及版本回读", async () => {
-    for (const mib of [1, 8, 32]) {
+    const { plan } = probe!;
+    for (const mib of plan.sizesMiB) {
       const bytes = mib * 1024 ** 2;
-      await attachment("empty", bytes, "warmup");
-      for (const state of states) await attachment(state, bytes, "sample");
+      await attachment(plan.warmup, bytes, "warmup");
+      for (const state of plan.states) await attachment(state, bytes, "sample");
     }
   }, 120_000);
 }

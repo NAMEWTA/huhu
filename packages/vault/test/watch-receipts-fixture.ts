@@ -20,6 +20,11 @@ const directory = fs.mkdtempSync(path.join(base, pair + "-"));
 console.log("[P03]", directory);
 const inputs = ["src/watch/watcher.ts", "src/watch/snapshot.ts", "src/write.ts", "src/receipts.ts", "src/index/vault-index.ts", "test/watch-receipts-perf.test.ts", "test/watch-receipts-fixture.ts"].map((s) => "packages/vault/" + s);
 inputs.push("pnpm-lock.yaml");
+const isolated = process.env.HUHU_WATCH_ISOLATE;
+assert(isolated === undefined || isolated === "live" || isolated === "mismatch", "HUHU_WATCH_ISOLATE must be live or mismatch");
+export const plan = isolated
+  ? ({ sizesMiB: [8], warmup: isolated, states: [isolated] } as const)
+  : ({ sizesMiB: [1, 8, 32], warmup: "empty", states: ["empty", "live", "expired", "mismatch"] } as const);
 const manifest = {
   pair, arm, root, startedAt: new Date().toISOString(), node: process.version, platform: process.platform, arch: process.arch,
   commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(),
@@ -27,7 +32,7 @@ const manifest = {
   clock: "performance.now() ms from scenario start. inputMs precedes external write or first poll of the prepared self-write.",
   scope: "poll() includes snapshot + classification/pairing + synchronous index delivery. Separate VaultFiles readback. Native batches use virtual timer boundaries. No native wait or remote transport.",
   reads: "Logical bytes returned by readFileSync/readSync, SHA-256 constructions per phase. Linux read_bytes is process-wide storage I/O for poll only, null if unavailable.",
-  plan: { sizesMiB: [1, 8, 32], warmup: "one empty per size", states: ["empty", "live", "expired", "mismatch"], cache: "freshly written files, no page cache eviction", path: "附件.bin", fill: 0x5a, mismatchLastByte: 0x41 },
+  plan: { ...plan, cache: "freshly written files, no page cache eviction", path: "附件.bin", fill: 0x5a, mismatchLastByte: 0x41 },
 };
 fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify(manifest, null, 2));
 
