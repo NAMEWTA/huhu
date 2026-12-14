@@ -47,6 +47,8 @@ export interface KnowledgeCommit {
   observed?: readonly { path: string; contentHash: string | null }[];
   work?: readonly KnowledgeWorkIntent[];
   collections?: readonly z.infer<typeof KnowledgeCollectionVersion>[];
+  /** Check the caller against the committed snapshot, before reserving the paths for this write. */
+  authorizeEdit?: () => void;
   fence?: (phase: "writing" | "finalizing") => void;
 }
 
@@ -296,6 +298,7 @@ export class KnowledgeWriter {
       ...hooks,
       retainCommitProof: true,
       beforeCommit: () => {
+        request.authorizeEdit?.();
         verifyObserved();
         const current = this.readPublication();
         if ((current?.version ?? null) !== (existing?.version ?? null)) throw errors.versionConflict(String(current?.publication.commitSeq ?? 0));

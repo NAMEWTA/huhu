@@ -536,7 +536,6 @@ export class WikiStore {
     const writes: Write[] = [];
     const removes: string[] = [];
     const fence = () => {
-      edit.beforeCommit?.();
       if (text === null) return;
       if (resource.wiki!.deletionEpoch !== (view.publication?.deletionEpoch ?? 0)) throw errors.versionConflict(old.revision);
       for (const { id, scope } of resource.wiki!.sources) {
@@ -552,10 +551,14 @@ export class WikiStore {
       const parsed = this.catalog.documents.validate(path, text, "wiki", old.retained);
       const blocks = generatedBlocks(text);
       if (!resource.wiki.editable || !blocks || deniesAdmission(view, text, old.sourceRefs)) throw errors.versionConflict(old.revision);
+      edit.beforeCommit?.();
       fence();
       if (blocks.generated !== old.generated || old.override) {
         // Leave the draft outside the publication. The compiler preserves the three versions for review.
-        if (expectedVersion !== undefined) await this.api.vault.files.write(path, Buffer.from(text), { expectedVersion, beforeCommit: fence });
+        if (expectedVersion !== undefined) await this.api.vault.files.write(path, Buffer.from(text), { expectedVersion, beforeCommit: () => {
+          edit.beforeCommit?.();
+          fence();
+        } });
         return;
       }
       const at = new Date().toISOString();
@@ -595,6 +598,7 @@ export class WikiStore {
     }, view));
     await this.catalog.writer.commit({
       expectedCommitSeq: view.commitSeq, intentKey: "wiki-edit:" + fingerprint, fingerprint, writes, removes, fence,
+      ...(edit.beforeCommit && { authorizeEdit: edit.beforeCommit }),
       observed: expectedVersion !== undefined ? [] : [{ path, contentHash }, ...(old.path === path ? [] : [{ path: old.path, contentHash: null }])],
     });
     for (const write of writes) {

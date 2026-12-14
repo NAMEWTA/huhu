@@ -204,8 +204,8 @@ export class KnowledgeMemory {
       fingerprint,
       writes: this.memoryWrites(view, row, edit),
       observed: edit.expectedVersion !== undefined ? [] : [{ path, contentHash }, ...(old.path === path ? [] : [{ path: old.path, contentHash: null }])],
+      ...(edit.beforeCommit && { authorizeEdit: edit.beforeCommit }),
       fence: () => {
-        edit.beforeCommit?.();
         if (text !== null) this.validateSources(ctx, old.sourceRefs, view);
       },
     });
