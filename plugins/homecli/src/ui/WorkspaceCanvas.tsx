@@ -81,17 +81,32 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement) {
+function focusedTerminalPane(canvas: HTMLElement) {
+  const body = canvas.ownerDocument.activeElement?.closest(".homecli-workspace-pane-body");
+  const leaf = body?.closest<HTMLElement>("[data-pane-id]:not([hidden])");
+  return leaf && canvas.contains(leaf) ? leaf : null;
+}
+
+function revealTerminalPane(canvas: HTMLElement, pane: HTMLElement, mode: "focus" | "placement" = "focus") {
   const viewport = canvas.getBoundingClientRect();
   const top = viewport.top + canvas.clientTop;
   const bottom = top + canvas.clientHeight;
   const left = viewport.left + canvas.clientLeft;
   const right = left + canvas.clientWidth;
   const bounds = pane.getBoundingClientRect();
-  if (bounds.bottom > bottom) canvas.scrollTop += Math.ceil(bounds.bottom - bottom);
+  if (mode === "placement") {
+    // xterm 可能还没挂载。先露出正文前半段，给上栏保留空间，正文获焦后再滚到末行。
+    const body = pane.querySelector(".homecli-workspace-pane-body")?.getBoundingClientRect();
+    if (!body || !body.height || !body.width) return;
+    const end = body.top + Math.min(body.height, canvas.clientHeight) / 2;
+    if (end > bottom) canvas.scrollTop += Math.ceil(end - bottom);
+    else if (body.top < top) canvas.scrollTop -= Math.ceil(top - (bounds.height <= canvas.clientHeight ? bounds.top : body.top));
+  } else if (bounds.bottom > bottom) canvas.scrollTop += Math.ceil(bounds.bottom - bottom);
   else if (bounds.top < top && bounds.height <= canvas.clientHeight) canvas.scrollTop -= Math.ceil(top - bounds.top);
-  if (bounds.right > right) canvas.scrollLeft += Math.ceil(bounds.right - right);
+  if (mode === "placement" && bounds.width > canvas.clientWidth) canvas.scrollLeft += Math.round(bounds.left - left);
+  else if (bounds.right > right) canvas.scrollLeft += Math.ceil(bounds.right - right);
   else if (bounds.left < left && bounds.width <= canvas.clientWidth) canvas.scrollLeft -= Math.ceil(left - bounds.left);
+  if (mode === "placement") return;
 
   const main = canvas.closest<HTMLElement>(".homecli-main");
   if (main && main.scrollHeight > main.clientHeight) {
@@ -210,7 +225,8 @@ export function WorkspaceCanvas({
 }: CanvasProps) {
   const host = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLSpanElement>(null);
-  const [available, setAvailable] = useState({ ...minPane, gap: fineGap });
+  const [measurement, setMeasurement] = useState<(Size & { gap: number }) | null>(null);
+  const available = measurement ?? { ...minPane, gap: fineGap };
   const [preview, setPreview] = useState<Preview | null>(null);
   const [drop, setDrop] = useState<{ id: string; direction: PaneDrop } | null>(null);
   const moving = useRef<{ leaf: PaneLeaf; pointer: number; x: number; y: number; active: boolean } | null>(null);
@@ -222,19 +238,13 @@ export function WorkspaceCanvas({
     const ruler = track.current;
     if (!element || !ruler) return;
     // 输入设备变化时画布大小可能不变。轨道和画布共用一次测量，所有层级按同一尺寸排版。
-    const measure = () => setAvailable({ width: element.clientWidth, height: element.clientHeight, gap: ruler.offsetWidth || fineGap });
+    const measure = () => setMeasurement({ width: element.clientWidth, height: element.clientHeight, gap: ruler.offsetWidth || fineGap });
     const resize = new ResizeObserver(measure);
     resize.observe(element);
     resize.observe(ruler);
     measure();
     return () => resize.disconnect();
   }, []);
-  useLayoutEffect(() => {
-    const canvas = host.current;
-    const body = canvas?.ownerDocument.activeElement?.closest(".homecli-workspace-pane-body");
-    const leaf = body?.closest<HTMLElement>("[data-pane-id]:not([hidden])");
-    if (canvas && leaf && canvas.contains(leaf)) revealTerminalPane(canvas, leaf);
-  }, [pane, zoom, available.width, available.height, available.gap]);
   useEffect(() => {
     const cancel = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key !== "Escape") return;
@@ -272,6 +282,25 @@ export function WorkspaceCanvas({
   if (zoom) {
     for (const leaf of leaves(pane)) cells.push({ pane: leaf, bounds });
   } else positions(pane, bounds, cells, dividers, preview, available.gap);
+  const activeCell = cells.find(({ pane }) => pane.id === active);
+  const area = activeCell?.bounds;
+  const measured = !!measurement && available.width > 0 && available.height > 0;
+  const placedSession = visible && measured && !zoom && pane.kind === "split"
+    ? sessions.find(({ id, state }) => id === activeCell?.pane.sessionId && state === "running")?.id
+    : undefined;
+  useLayoutEffect(() => {
+    const canvas = host.current;
+    if (!canvas || !visible || !measured) return;
+    const leaf = focusedTerminalPane(canvas);
+    if (leaf) revealTerminalPane(canvas, leaf);
+  }, [visible, measured, zoom, area?.left, area?.top, area?.width, area?.height, available.width, available.height]);
+  // 只在活动分栏就位、恢复或会话就绪时定位。输出和列表刷新不能撤销用户的手动滚动。
+  useLayoutEffect(() => {
+    const canvas = host.current;
+    if (!canvas || !placedSession || focusedTerminalPane(canvas)) return;
+    const leaf = canvas.querySelector<HTMLElement>('[data-active="true"][data-pane-id]:not([hidden])');
+    if (leaf && leaf.dataset.paneId === active && leaf.dataset.sessionId === placedSession) revealTerminalPane(canvas, leaf, "placement");
+  }, [active, placedSession, available.gap]);
   const paneCount = cells.length;
   for (const leaf of [...(retained ? [retained] : []), ...(cached ?? [])]) {
     if (!cells.some(({ pane }) => pane.id === leaf.id)) cells.push({ pane: leaf, bounds });
@@ -388,6 +417,9 @@ export function WorkspaceCanvas({
               onFocusCapture={(event) => {
                 if (session?.state === "running" && host.current && event.target.closest(".homecli-workspace-pane-body")) {
                   revealTerminalPane(host.current, event.currentTarget);
+                } else if (event.target === event.currentTarget && host.current && !hidden && active === leaf.id && placedSession) {
+                  // 父级可能在布局完成后才从旧栏移交焦点，此时输入框还未挂载。
+                  revealTerminalPane(host.current, event.currentTarget, "placement");
                 }
                 onFocus(leaf.id, leaf.sessionId);
               }}
