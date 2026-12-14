@@ -16,6 +16,8 @@ export type KnowledgePathRule = {
   current?: () => boolean;
   /** The local owner may edit this exact file independently of its accepted knowledge revision. */
   ownerEditable?: boolean;
+  /** An unpublished local edit may acknowledge only its exact on-disk version. */
+  confirmsDraft?: (version: string) => boolean;
   externalRestricted?: () => boolean;
   /** Recheck the actual reader and purpose against the dependencies of this revision. */
   permits?: (purpose: Purpose, scopeAllowed: (scope: KnowledgeScope) => boolean, owner: boolean) => boolean;
@@ -75,6 +77,11 @@ const object = (value: unknown): Record<string, unknown> | undefined => (value !
 
 function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boolean {
   return Object.entries(scope).every(([key, val]) => grant[key as keyof KnowledgeScope] === val) && Object.entries(grant).every(([key, val]) => scope[key as keyof KnowledgeScope] === val);
+}
+
+export function noteSaveVersion(data: unknown): string | undefined {
+  if (!data || typeof data !== "object" || Object.keys(data).length !== 1 || !("version" in data)) return;
+  return typeof data.version === "string" ? data.version : undefined;
 }
 
 export function knowledgeSurface(capability: string): boolean {
@@ -215,16 +222,13 @@ export class KnowledgeAccessGate {
       stamp,
       policyStamp,
       allowScope,
-      allowForget: (id: string, revision: string) =>
-        owner && state.available && rules.some(({ rule }) => rule.id === id && rule.revision === revision && rule.forgettable?.() === true),
-      allowReceiptId: (id: string) =>
-        rules.some(({ rule }) => rule.id === id && rule.state === "admitted" && rule.current?.() !== false && allowScope(rule.scope) && rule.permits?.("recall", allowScope, owner) !== false),
+      allowForget: (id: string, revision: string) => owner && state.available && rules.some(({ rule }) => rule.id === id && rule.revision === revision && rule.forgettable?.() === true),
+      allowReceiptId: (id: string) => rules.some(({ rule }) => rule.id === id && rule.state === "admitted" && rule.current?.() !== false && allowScope(rule.scope) && rule.permits?.("recall", allowScope, owner) !== false),
       allowPath,
       allowId,
-      allowDocument: (id: string, revision: string, purpose: Purpose = "recall") =>
-        rules.some(({ rule }) => rule.id === id && rule.revision === revision && allowPath(rule.path, purpose)),
+      allowDocument: (id: string, revision: string, purpose: Purpose = "recall") => rules.some(({ rule }) => rule.id === id && rule.revision === revision && allowPath(rule.path, purpose)),
       canBackUp: state.available && owner,
-      assert: (binding: KnowledgeBinding | undefined) => {
+      assert: (binding: KnowledgeBinding | undefined, savedVersion?: string) => {
         if (!binding || !active) return;
         if (
           (binding.stamp && binding.stamp !== stamp && binding.stamp !== policyStamp) ||
@@ -234,7 +238,11 @@ export class KnowledgeAccessGate {
               owner &&
               (binding.noteEdit || binding.managedDelete || binding.managedHistory) &&
               aliases(rel).some((key) => rules.some((entry) => entry.key === key && ((binding.noteEdit && entry.rule.ownerEditable) || ((binding.managedDelete || binding.managedHistory) && entry.rule.state === "admitted"))));
-            return !allowPath(rel, binding.purpose, binding.subtree && !exactOwnerAction);
+            if (allowPath(rel, binding.purpose, binding.subtree && !exactOwnerAction)) return false;
+            if (!state.available || !exactOwnerAction || !binding.noteEdit || !savedVersion || binding.paths.length !== 1) return true;
+            const exact = rules.filter(({ rule }) => rule.path === rel);
+            const rule = exact.length === 1 ? exact[0]?.rule : undefined;
+            return rule?.state !== "admitted" || !rule.ownerEditable || !rule.confirmsDraft?.(savedVersion);
           }) ||
           binding.ids.some((id) => !allowId(id, binding.purpose))
         )
@@ -250,7 +258,7 @@ export class KnowledgeAccessGate {
     if (!knowledgeSurface(capability)) return value;
     const guard = this.guard(actor);
     if (!guard.active) return value;
-    guard.assert(binding);
+    guard.assert(binding, capability === "notes.save" ? noteSaveVersion(value) : undefined);
     if (capability === "vault.exportPackage" || capability === "vault.importPackage") return value;
     const owner = actor.caller === "desktop" && actor.subject === "desktop";
     if (owner && /^(?:knowledge\.sources\.(?:configure|list)|knowledge\.jobs\.(?:read|list))$/.test(capability)) return value;

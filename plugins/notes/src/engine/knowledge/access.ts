@@ -72,6 +72,14 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
         }
       },
       permits: (purpose, allowScope, owner) => permits(r, purpose, allowScope, owner),
+      ...(live && r.wiki?.editable && {
+        confirmsDraft: (version: string) => {
+          const file = view.live(relative);
+          if (file?.version !== version || file.sha256 === r.contentHash) return false;
+          const accepted = view.read(`${KNOWLEDGE_DIR}/wiki/revisions/${r.id}/${r.revision}.md`);
+          return !!accepted && hashKnowledgeBytes(accepted.bytes) === r.contentHash && permits(r, "recall", () => true, true, accepted.bytes);
+        },
+      }),
       state: notesEnabled && live && (!r.id.startsWith("mem-") || memory) ? r.state : "withdrawn",
       current: memory?.status === "candidate" || memory?.status === "superseded"
         ? () => {

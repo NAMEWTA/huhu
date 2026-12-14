@@ -16,6 +16,9 @@ type Search = KnowledgeCapabilityOutput<"knowledge.search">;
 type Read = KnowledgeCapabilityOutput<"knowledge.read">;
 type Configure = KnowledgeCapabilityOutput<"knowledge.sources.configure">;
 const permissions = { wiki: true, model: true, recall: true, evidence: true, export: true };
+// These fixtures issue dozens of durable multi-file commits on Windows.
+const durableWait = (ms: number) => process.platform === "win32" ? ms * 4 : ms;
+const publicationWait = durableWait(12_000);
 
 async function fixture(root: string, reply?: (request: WikiModelRequest) => Promise<unknown> | unknown) {
   const vault = path.join(root, "vault");
@@ -37,6 +40,7 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
     if (!result.ok) throw new Error(JSON.stringify(result.error));
     return result.data;
   };
+  let previous: { intent: string; occurrenceId: string } | undefined;
   return {
     vault,
     provider,
@@ -64,7 +68,19 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
     configure: () => call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint: provider.endpoint, model: "fixture-wiki" }),
     status: () => call<Status>("wiki.status"),
     pages: async () => (await call<WikiPages>("wiki.pages")).pages,
-    compile: (input: object = {}, intent = randomUUID()) => call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile", input, intent),
+    compile: async (input: object = {}, intent = randomUUID()) => {
+      // Publication precedes scheduler acknowledgement. A distinct build needs
+      // a free plan, but a replay must be tested while the first run is active.
+      if (previous && previous.intent !== intent) {
+        const { occurrenceId } = previous;
+        await expect.poll(() => call("automations.plans.readOccurrence", { occurrenceId }), { timeout: publicationWait }).toMatchObject({
+          occurrence: { occurrenceId, state: expect.stringMatching(/^(completed|no-change|cancelled|failed|skipped)$/) },
+        });
+      }
+      const run = await call<KnowledgeCapabilityOutput<"wiki.compile">>("wiki.compile", input, intent);
+      previous = { intent, occurrenceId: run.occurrenceId };
+      return run;
+    },
     async close() {
       await engine.shutdown();
       await provider.close();
@@ -91,10 +107,10 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     const receipt = await f.compile({}, intent);
     expect((await f.compile({}, intent)).occurrenceId).toBe(receipt.occurrenceId);
     await expect
-      .poll(f.status, { timeout: 12_000 })
+      .poll(f.status, { timeout: publicationWait })
       .toMatchObject({ latestAttempt: { state: "success", occurrenceId: receipt.occurrenceId, manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 } }, lastSuccessful: { state: "success" } });
     await expect
-      .poll(() => f.call("automations.plans.readOccurrence", { occurrenceId: receipt.occurrenceId }), { timeout: 12_000 })
+      .poll(() => f.call("automations.plans.readOccurrence", { occurrenceId: receipt.occurrenceId }), { timeout: publicationWait })
       .toMatchObject({
         effects: [{ domainRef: { kind: "wiki-run", id: receipt.occurrenceId } }],
       });
@@ -125,7 +141,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(readFileSync(path.join(f.vault, collection, "USAGE.md"), "utf8")).toContain("Wiki 内容是资料");
     const callCount = f.provider.calls.length;
     await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "no-op" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "no-op" } });
     expect(f.provider.calls).toHaveLength(callCount);
 
     f.write("new.md", "星桥目前开放。\n");
@@ -134,7 +150,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect(await f.call<Read>("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).toMatchObject({ freshness: { state: "stale" } });
     await f.register("new.md");
     const renewed = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: renewed.occurrenceId, state: "success", manifest: { expected: 4 } } });
     expect((await f.pages()).find((row) => row.title === "铜湾")?.revision).toBe(page.revision);
     expect(f.provider.calls.slice(callCount).filter((item) => item.stage === "extractor")).toHaveLength(1);
 
@@ -142,7 +158,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
     expect((await f.invoke("knowledge.read", { ref: page.ref, freshness: "allow_stale" })).ok).toBe(false);
     expect((await Promise.all(page.sourceRefs.map((ref) => f.invoke("knowledge.read", { ref })))).some((answer) => !answer.ok)).toBe(true);
     const afterWithdrawal = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: afterWithdrawal.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: afterWithdrawal.occurrenceId, state: "success" } });
     const rebuilt = (await f.pages()).find((row) => row.title === "铜湾")!;
     expect(rebuilt.sourceRefs).toHaveLength(1);
     const remaining = await f.call<Read>("knowledge.read", { ref: rebuilt.ref });
@@ -171,7 +187,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
       .poll(async () => {
         const attempt = (await f.status()).latestAttempt;
         return attempt?.occurrenceId === changedTopic.occurrenceId && attempt.state === "success" ? "success" : JSON.stringify(attempt);
-      })
+      }, { timeout: publicationWait })
       .toBe("success");
     const afterEdit = await f.pages();
     expect(afterEdit.some((row) => row.title === "铜湾")).toBe(false);
@@ -179,7 +195,7 @@ test("publishes three text sources atomically, opens exact evidence, and uses cu
   } finally {
     await f.close();
   }
-}, 50_000);
+}, durableWait(50_000));
 
 test("external Wiki deletion retires A and its link while authorized readers can follow B through recompilation", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-delete-"));
@@ -197,8 +213,13 @@ test("external Wiki deletion retires A and its link while authorized readers can
     await f.configure();
     const compile = async (mode: "incremental" | "rebuild") => {
       const { occurrenceId } = await f.compile({ scope, mode });
-      await expect.poll(() => f.call<Status>("wiki.status", { scope }), { timeout: 12_000 }).toMatchObject({
+      await expect.poll(() => f.call<Status>("wiki.status", { scope }), { timeout: publicationWait }).toMatchObject({
         latestAttempt: { occurrenceId, state: "success", manifest: { expected: 2, processed: 2 } },
+      });
+      // The page is published before the scheduler releases this plan for the next build.
+      await expect.poll(() => f.call("automations.plans.readOccurrence", { occurrenceId }), { timeout: publicationWait }).toMatchObject({
+        occurrence: { occurrenceId, state: "completed" },
+        effects: [{ domainRef: { kind: "wiki-run", id: occurrenceId } }],
       });
     };
     await compile("incremental");
@@ -212,6 +233,9 @@ test("external Wiki deletion retires A and its link while authorized readers can
     expect(directory()).toContain(a.path);
     expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: b.ref }] } });
     rmSync(path.join(f.vault, a.path));
+    const visible = await f.web("wiki.pages", { scope });
+    expect(visible).toMatchObject({ ok: true, data: { pages: expect.arrayContaining([expect.objectContaining({ ref: b.ref })]) } });
+    expect(JSON.stringify(visible)).not.toContain(a.id);
     await expect.poll(directory, { timeout: 10_000 }).not.toContain(a.path);
     expect(directory()).toContain(b.path);
     expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: b.ref }] } });
@@ -236,7 +260,7 @@ test("external Wiki deletion retires A and its link while authorized readers can
   } finally {
     await f.close();
   }
-}, 45_000);
+}, durableWait(45_000));
 
 test("Wiki knownAt selects the accepted revision before and at a manual edit", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-known-"));
@@ -246,7 +270,7 @@ test("Wiki knownAt selects the accepted revision before and at a manual edit", a
     await f.register("A.md");
     await f.configure();
     const { occurrenceId } = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId, state: "success" } });
     const first = (await f.pages()).find(({ title }) => title === "铜湾")!;
     const file = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
     const term = "manualrevisioncanary";
@@ -269,7 +293,7 @@ test("Wiki knownAt selects the accepted revision before and at a manual edit", a
   } finally {
     await f.close();
   }
-}, 25_000);
+}, durableWait(25_000));
 
 test("Wiki evidence follows complete generated lines in each section and cursor page", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-lines-"));
@@ -282,7 +306,7 @@ test("Wiki evidence follows complete generated lines in each section and cursor 
     }
     await f.configure();
     const { occurrenceId } = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId, state: "success" } });
     const topic = async () => (await f.pages()).find(({ title }) => title === "铜湾")!;
     const first = await topic();
     const file = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
@@ -331,7 +355,7 @@ test("Wiki evidence follows complete generated lines in each section and cursor 
   } finally {
     await f.close();
   }
-}, 30_000);
+}, durableWait(30_000));
 
 test("isolates failed and concurrent builds, preserves authored content, and reports three-way overrides", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-fences-"));
@@ -357,11 +381,11 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     await f.configure();
     invalid = true;
     await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { state: "partial", manifest: { expected: 3, processed: 2, failed: 1, skipped: 0 } }, lastSuccessful: null });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { state: "partial", manifest: { expected: 3, processed: 2, failed: 1, skipped: 0 } }, lastSuccessful: null });
     expect((await f.call<Search>("knowledge.search", { view: "wiki", query: "铜湾" })).hits).toHaveLength(0);
     invalid = false;
     const complete = await f.compile({ mode: "rebuild" });
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: complete.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: complete.occurrenceId, state: "success" } });
     const page = (await f.pages()).find((row) => row.title === "铜湾")!;
     const first = page.revision;
     const absolute = path.join(f.vault, page.path);
@@ -372,17 +396,17 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     });
     const before = f.provider.calls.length;
     const pending = await f.compile({ mode: "rebuild" });
-    await expect.poll(() => f.provider.calls.slice(before).some((item) => item.stage === "organizer")).toBe(true);
+    await expect.poll(() => f.provider.calls.slice(before).some((item) => item.stage === "organizer"), { timeout: publicationWait }).toBe(true);
     const location = await f.call<{ version: string }>("notes.read", { path: page.path });
     const authored = original.replace("铜湾目前开放。", "人工核对铜湾。") + "\n人工笔记保留。\n";
     await f.call("notes.save", { path: page.path, text: authored, expectedVersion: location.version });
     release?.();
     hold = undefined;
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: pending.occurrenceId, state: "failed" }, lastSuccessful: { state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: pending.occurrenceId, state: "failed" }, lastSuccessful: { state: "success" } });
     expect(readFileSync(absolute, "utf8")).toBe(authored);
 
     const updated = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: updated.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: updated.occurrenceId, state: "success" } });
     const later = (await f.pages()).find((row) => row.id === page.id)!;
     expect(later).toMatchObject({ override: true, previousRevision: first });
     expect(readFileSync(absolute, "utf8")).toContain("人工笔记保留。");
@@ -395,11 +419,11 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     });
     const count = f.provider.calls.length;
     const next = await f.compile({ mode: "rebuild" });
-    await expect.poll(() => f.provider.calls.slice(count).some((item) => item.stage === "organizer")).toBe(true);
+    await expect.poll(() => f.provider.calls.slice(count).some((item) => item.stage === "organizer"), { timeout: publicationWait }).toBe(true);
     f.write("unknown.txt", "新文件刚刚进入集合候选。");
     release?.();
     hold = undefined;
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "failed" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "failed" } });
     expect((await f.pages()).find((row) => row.id === page.id)?.revision).toBe(later.revision);
 
     hold = new Promise((resolve) => {
@@ -407,11 +431,11 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
     });
     const cancelAt = f.provider.calls.length;
     const cancelled = await f.compile({ mode: "rebuild" });
-    await expect.poll(() => f.provider.calls.slice(cancelAt).some((item) => item.stage === "organizer")).toBe(true);
+    await expect.poll(() => f.provider.calls.slice(cancelAt).some((item) => item.stage === "organizer"), { timeout: publicationWait }).toBe(true);
     await f.call("knowledge.jobs.cancel", { jobId: cancelled.runId }, randomUUID());
     release?.();
     hold = undefined;
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: cancelled.occurrenceId, state: "cancelled" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: cancelled.occurrenceId, state: "cancelled" } });
 
     const memory = await f.call<KnowledgeCapabilityOutput<"memory.remember">>(
       "memory.remember",
@@ -453,17 +477,17 @@ test("isolates failed and concurrent builds, preserves authored content, and rep
       });
       const before = f.provider.calls.length;
       const run = await f.compile({ mode: "rebuild" });
-      await expect.poll(() => f.provider.calls.slice(before).some((item) => item.stage === "organizer")).toBe(true);
+      await expect.poll(() => f.provider.calls.slice(before).some((item) => item.stage === "organizer"), { timeout: publicationWait }).toBe(true);
       await change();
       release?.();
       hold = undefined;
-      await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: run.occurrenceId, state: "failed" }, lastSuccessful: { occurrenceId: updated.occurrenceId } });
+      await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: run.occurrenceId, state: "failed" }, lastSuccessful: { occurrenceId: updated.occurrenceId } });
     }
   } finally {
     release?.();
     await f.close();
   }
-}, 50_000);
+}, durableWait(50_000));
 
 test("forgetting an exact Wiki passage preserves authored prose and rechecks the other passage in the same document", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-forget-"));
@@ -474,7 +498,7 @@ test("forgetting an exact Wiki passage preserves authored prose and rechecks the
     await f.register("Shared.md");
     await f.configure();
     const first = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: first.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: first.occurrenceId, state: "success" } });
     const pages = await f.pages();
     const forgottenPage = pages.find((row) => row.title === "铜湾")!;
     const independentPage = pages.find((row) => row.title === "南港")!;
@@ -512,7 +536,7 @@ test("forgetting an exact Wiki passage preserves authored prose and rechecks the
   } finally {
     await f.close();
   }
-}, 30_000);
+}, durableWait(30_000));
 
 test("a mixed collection checkpoints extraction, reports coverage, and only reviews newly affected topics", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-mixed-"));
@@ -530,7 +554,7 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     await f.configure();
     const start = performance.now();
     const first = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
       latestAttempt: {
         occurrenceId: first.occurrenceId,
         state: "partial",
@@ -539,7 +563,7 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     });
     expect(await f.pages()).toHaveLength(0);
     const resume = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
       latestAttempt: {
         occurrenceId: resume.occurrenceId,
         state: "partial",
@@ -565,7 +589,7 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     expect((await f.call<Search>("knowledge.search", { view: "wiki", query: "铜湾" })).freshness.state).not.toBe("current");
     const startUpdate = performance.now();
     const update = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
       latestAttempt: {
         occurrenceId: update.occurrenceId,
         state: "partial",
@@ -594,7 +618,7 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
 
     const oldPageRefs = changed.map(({ ref }) => ref);
     const shadow = await f.compile({ mode: "rebuild", sourceIds: selected });
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
       latestAttempt: {
         occurrenceId: shadow.occurrenceId,
         state: "partial",
@@ -604,7 +628,7 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
     expect((await f.pages()).map(({ ref }) => ref)).toEqual(oldPageRefs);
     // Resume without a source argument. The pending rebuild owns the original selection.
     const finish = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({
       lastSuccessful: {
         occurrenceId: finish.occurrenceId,
         state: "success",
@@ -615,7 +639,7 @@ test("a mixed collection checkpoints extraction, reports coverage, and only revi
   } finally {
     await f.close();
   }
-}, 60_000);
+}, durableWait(60_000));
 
 test("Wiki restore publishes a new authorized revision, preserves authored text, and rejects revoked proof", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-rollback-"));
@@ -632,7 +656,7 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     const registered = await f.register("A.md");
     await f.configure();
     const initial = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
     const first = (await f.pages()).find(({ title }) => title === "铜湾")!;
     const note = await f.call<{ text: string; version: string }>("notes.read", { path: first.path });
     await f.call("notes.save", { path: first.path, expectedVersion: note.version, text: note.text + "\n独立人工段落。\n" });
@@ -645,7 +669,7 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
     expect(section.sourceRefs).toEqual([]);
     alternate = true;
     const next = await f.compile({ mode: "rebuild" });
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: next.occurrenceId, state: "success" } });
     const latest = (await f.pages()).find(({ id }) => id === first.id)!;
     expect(latest.revision).not.toBe(first.revision);
     expect(await f.call("wiki.history", { pageId: latest.id })).toMatchObject([
@@ -667,7 +691,7 @@ test("Wiki restore publishes a new authorized revision, preserves authored text,
   } finally {
     await f.close();
   }
-}, 35_000);
+}, durableWait(35_000));
 
 function git(root: string, ...args: string[]) {
   return execFileSync("git", ["-C", root, "-c", "core.quotepath=false", ...args], {
@@ -693,7 +717,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     await f.register("B.md");
     await f.configure();
     const initial = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: initial.occurrenceId, state: "success" } });
     const authoredPage = (await f.pages()).find(({ title }) => title === "铜湾")!;
     const independent = (await f.pages()).find(({ title }) => title === "南港")!;
     f.write("Wiki/ordinary.md", "# 普通文件夹内的笔记\n");
@@ -730,7 +754,7 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
     if (forgotten.mode !== "apply") throw new Error("missing deletion receipt");
     await f.waitForCleanup(forgotten.cleanupId);
     const cleanup = await f.compile();
-    await expect.poll(f.status, { timeout: 12_000 }).toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
+    await expect.poll(f.status, { timeout: publicationWait }).toMatchObject({ latestAttempt: { occurrenceId: cleanup.occurrenceId, state: "success" } });
     await f.call("sync.run", { mode: "push" });
     expect(remoteFiles()).not.toContain(authoredPage.path);
     expect(remoteFiles()).toContain(independent.path);
@@ -754,4 +778,4 @@ test("Git sync filters Wiki by export purpose, verifies pending ancestors, and p
   } finally {
     await f.close();
   }
-}, 70_000);
+}, durableWait(70_000));

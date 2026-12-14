@@ -571,6 +571,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
     }
+    // A page created and deleted within one watcher batch has no previous
+    // file snapshot. The watcher reports its missing path as a directory hint.
+    if (event.type === "vault.dirChanged") {
+      const { path } = event.payload as { path: string };
+      if (/\.md$/iu.test(path) && !files.exists(path)) {
+        void knowledgeReady.then(() => knowledge.reconcile([path])).catch(() => undefined);
+      }
+      return;
+    }
     if (event.type !== "vault.fileChanged") return;
     const { path, from } = event.payload as { path: string; from?: string };
     void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);

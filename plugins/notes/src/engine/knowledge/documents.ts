@@ -267,8 +267,7 @@ export class KnowledgeDocuments {
         if (!file && target !== original.path) throw missing();
         await handle({ view, resource, path: target, text: file ? decode.decode(file.bytes) : null });
         view = this.writer.snapshot();
-      } catch (cause) {
-        console.error("[observe]", original.path, cause);
+      } catch {
         // Quarantine this identity only. A future observation retries the intact draft.
         this.conflicts.add(id);
       }

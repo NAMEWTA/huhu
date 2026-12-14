@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { type Caller, type CapabilityResult, type KnowledgeScope, type McpSessionPrincipal } from "@huhu/contracts";
-import { readBoundedZip, Vault, VaultIndex } from "@huhu/vault";
+import { readBoundedZip, Vault, VaultIndex, versionOf } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
 import { z } from "zod";
 import {
@@ -193,6 +193,50 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     state = { ...state, paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, ownerEditable: true, current: () => false } : rule)) };
     expect(data(await call("desktop", "vault.readFile", { path: allowed }))).toMatchObject({ text: "both materials for project" });
     expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
+    const edit = { path: allowed, text: "owner edit" };
+    const version = versionOf(Buffer.from(edit.text));
+    let result = { version };
+    let revoke = false;
+    let saveDraft = false;
+    registry.register(
+      defineCapability({
+        name: "notes.save",
+        plugin: "fixture",
+        scope: "write",
+        exposable: false,
+        defaultExposed: false,
+        input: z.object({ path: z.string(), text: z.string() }),
+        output: z.object({ version: z.string() }),
+        handler: () => {
+          if (saveDraft) {
+            state = {
+              ...state,
+              paths: state.paths.map((rule) => (rule.path === allowed ? { ...rule, permits: () => false, confirmsDraft: (value: string) => value === version } : rule)),
+            };
+          } else {
+            state = { ...state, revision: (state.revision ?? 0) + 1, ...(revoke && { policyEpoch: 1 }) };
+          }
+          return result;
+        },
+      }),
+    );
+    expect(data(await call("desktop", "notes.save", edit))).toEqual({ version });
+    result = { version: "different" };
+    expect(await call("desktop", "notes.save", edit)).toEqual(missing);
+    result = { version };
+    const beforeDraft = state;
+    saveDraft = true;
+    expect(data(await call("desktop", "notes.save", edit))).toEqual({ version });
+    expect(await call("desktop", "vault.readFile", { path: allowed })).toEqual(missing);
+    expect(await call(actorA, "vault.readFile", { path: allowed })).toEqual(missing);
+    state = beforeDraft;
+    result = { version: "different" };
+    expect(await call("desktop", "notes.save", edit)).toEqual(missing);
+    state = beforeDraft;
+    result = { version };
+    saveDraft = false;
+    revoke = true;
+    expect(await call("desktop", "notes.save", edit)).toEqual(missing);
     state = previous;
     const intent = "durable-draft";
     const first = await call("http", "notes.draft.save", { path: allowed }, session, intent);

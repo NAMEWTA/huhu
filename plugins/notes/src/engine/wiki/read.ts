@@ -45,6 +45,12 @@ export class WikiReader {
   }
 
   private visible(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication) {
+    if (!this.available(ctx, view, page, build)) return false;
+    const gate = ctx.currentKnowledge?.();
+    return gate?.allowId(page.id, "recall") !== false && gate?.allowPath(page.path, "recall") !== false;
+  }
+
+  private available(ctx: CapabilityContext, view: KnowledgeSnapshot, page: WikiPage, build: WikiPublication) {
     if (
       knowledgeIsolated(view) ||
       tombstones(view).some(({ entities, deletionEpoch }) => entities.includes(page.id) && build.deletionEpoch < deletionEpoch) ||
@@ -56,8 +62,7 @@ export class WikiReader {
     )
       return false;
     const gate = ctx.currentKnowledge?.();
-    if (gate?.allowId(page.id, "recall") === false || gate?.allowPath(page.path, "recall") === false) return false;
-    if (page.authoredScope?.some(({ id, scope }) => !this.store.sourceAvailable(view, id, scope))) return false;
+    if (page.authoredScope?.some(({ id, scope }) => !this.store.sourceAvailable(view, id, scope) || (ctx.caller !== "desktop" && !gate?.allowId(id, "recall")))) return false;
     return page.sourceIds.every((sourceId) => {
       const source = this.store.sourceAvailable(view, sourceId, page.scope);
       return source && (ctx.caller === "desktop" || gate?.allowId(sourceId, "recall") === true);
@@ -71,8 +76,14 @@ export class WikiReader {
     const build = this.store.build(view, id);
     const scope = input.scope ?? build?.scope ?? {};
     if (id !== this.store.collectionId(scope) || !this.visibleScope(ctx, scope) || (input.pageId && (!page || !build || !this.visible(ctx, view, page, build)))) throw absent();
-    if (ctx.caller !== "desktop" && build && !this.buildVisible(ctx, view, build)) throw absent();
     return { id, build, page: page || undefined };
+  }
+
+  private visiblePages(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication) {
+    return build.pageIds.flatMap((id) => {
+      const page = this.store.page(view, id);
+      return page && this.visible(ctx, view, page, build) ? [page] : [];
+    });
   }
 
   private buildVisible(ctx: CapabilityContext, view: KnowledgeSnapshot, build: WikiPublication) {
@@ -104,19 +115,21 @@ export class WikiReader {
   collections(ctx: CapabilityContext, view: KnowledgeSnapshot, scope?: KnowledgeScope) {
     return this.store
       .builds(view)
-      .filter((build) => scopeMatches(build.scope, scope) && this.buildVisible(ctx, view, build))
+      .filter((build) => scopeMatches(build.scope, scope) && this.visibleScope(ctx, build.scope) && (ctx.caller === "desktop" || this.visiblePages(ctx, view, build).length > 0))
       .map((build) => ({
         ...build.collection,
         scope: build.scope,
         title: this.store.scopeFolder(build.scope) + " Wiki",
         views: ["wiki", "auto"] as const,
-        coverage: this.freshness(view, build).state === "current" ? build.build.coverage : unknownCoverage(),
+        coverage: this.buildVisible(ctx, view, build) && this.freshness(view, build).state === "current" ? build.build.coverage : unknownCoverage(),
       }));
   }
 
   status(ctx: CapabilityContext, input: Selector): KnowledgeCapabilityOutput<"wiki.status"> {
     const view = this.view();
     const { id, build } = this.select(ctx, view, input);
+    // Aggregate receipts can contain counts and details about every source.
+    if (build && !this.buildVisible(ctx, view, build)) throw absent();
     const latestAttempt = ctx.caller === "desktop" ? this.store.latest(id) : (build?.build ?? null);
     const last = build?.lastSuccessful;
     return {
@@ -138,9 +151,9 @@ export class WikiReader {
     const freshness = this.freshness(view, build);
     const checks = new Map(build.checks.map(({ pageId, reason }) => [pageId, reason]));
     return {
-      pages: build.pageIds.flatMap((id) => {
-        const page = this.store.page(view, id);
-        if (!page || (input.sourceId && !page.sourceIds.includes(input.sourceId)) || !this.visible(ctx, view, page, build)) return [];
+      pages: this.visiblePages(ctx, view, build).flatMap((page) => {
+        const { id } = page;
+        if (input.sourceId && !page.sourceIds.includes(input.sourceId)) return [];
         return [
           {
             id,
@@ -197,7 +210,6 @@ export class WikiReader {
       return;
     }
     if (!row || row.history.at(-1)?.revision !== revision || row.override || !this.visible(ctx, view, row, build)) return;
-    if (ctx.caller !== "desktop" && row.authoredScope?.some(({ id }) => !ctx.currentKnowledge?.().allowId(id, "recall"))) return;
     return row;
   }
 
@@ -209,18 +221,22 @@ export class WikiReader {
     let scope: KnowledgeScope | undefined;
     const collectionId = input.collectionId === "vault" ? this.store.collectionId(input.scope ?? {}) : input.collectionId;
     for (const build of this.store.builds(view)) {
-      if ((collectionId && collectionId !== build.collection.collectionId) || !scopeMatches(build.scope, input.scope) || !this.buildVisible(ctx, view, build)) continue;
+      if ((collectionId && collectionId !== build.collection.collectionId) || !scopeMatches(build.scope, input.scope) || !this.visibleScope(ctx, build.scope)) continue;
+      // Filter before ranking. A missing or restricted sibling cannot suppress
+      // an independent page or expose collection-wide coverage details.
+      const pages = this.visiblePages(ctx, view, build);
+      if (!pages.length) continue;
+      const complete = ctx.caller === "desktop" || pages.length === build.pageIds.length;
       if (collectionId) scope = build.scope;
       if (performance.now() >= deadline) return { documents, scope, freshness: { ...freshness, state: "unknown", processedThrough: null, reason: "check_budget" } as Freshness, coverage, partial: true };
       const checked = this.freshness(view, build, deadline);
       if (freshness.state === "missing" || checked.state !== "current") {
         freshness = checked;
-        coverage = build.build.coverage;
+        coverage = complete ? build.build.coverage : unknownCoverage();
       }
       if (checked.state !== "current" && input.freshness !== "allow_stale") continue;
-      for (const id of build.pageIds) {
-        const current = this.store.page(view, id);
-        if (!current || current.override || !this.visible(ctx, view, current, build) || ["index", "schema", "usage"].includes(current.category)) continue;
+      for (const current of pages) {
+        if (current.override || ["index", "schema", "usage"].includes(current.category)) continue;
         let page = current;
         const instant = input.knownAt;
         if (instant) {
@@ -239,8 +255,9 @@ export class WikiReader {
         const query = input.query.normalize("NFKC").toLowerCase();
         const matching = selected.filter(({ statement }) => statement.normalize("NFKC").toLowerCase().includes(query));
         const body = input.validAt ? selected.map(({ statement }) => statement).join("\n") : [fields.body, ...fields.links].join("\n");
+        const item = this.item(page, page === current ? checked : historical(checked), input.query === "*" ? selected : matching);
         documents.push({
-          item: this.item(page, page === current ? checked : historical(checked), input.query === "*" ? selected : matching),
+          item: complete ? item : { ...item, coverage: unknownCoverage() },
           body,
           tags: [page.category, ...fields.aliases, ...fields.tags].join(" "),
         });
@@ -365,9 +382,31 @@ export class WikiReader {
     const diagnostics: KnowledgeCapabilityOutput<"wiki.lint">["diagnostics"] = [];
     const rows = page ? [input.revision ? this.store.revision(view, page.id, input.revision) : page] : build.pageIds.map((id) => this.store.page(view, id));
     const revisions = new Map<string, Promise<string>>();
+    const readRevision = (id: string, revision: string) => {
+      const key = id + ":" + revision;
+      let text = revisions.get(key);
+      if (!text) {
+        text = this.store.catalog.readRevision(id, revision, view);
+        revisions.set(key, text);
+      }
+      return text;
+    };
     for (const row of rows) {
-      if (!row || !this.visible(ctx, view, row, build)) continue;
+      if (!row) continue;
       const ref = pageRef(row);
+      if (!this.visible(ctx, view, row, build)) {
+        // An owner can diagnose an exact published file whose source changed.
+        // Never return the hidden page's contents, links or other diagnostics.
+        if (ctx.caller !== "desktop" || ctx.subject !== "desktop" || input.revision || !this.available(ctx, view, row, build)) continue;
+        if (view.live(row.path)?.sha256 !== row.renderedHash) continue;
+        try {
+          for (const edge of row.facts.flatMap((fact) => fact.evidence)) await readRevision(edge.sourceId, edge.sourceRevision);
+        } catch (error) {
+          if (!(error instanceof HuhuError) || error.details?.["reason"] !== "REVISION_UNAVAILABLE") throw error;
+          diagnostics.push({ code: "REVISION_UNAVAILABLE", severity: "error", message: "无法验证准确来源修订", ref });
+        }
+        continue;
+      }
       const checkFile = !input.revision && ctx.caller === "desktop";
       const live = checkFile ? this.store.api.vault.files.read(row.path)?.bytes.toString("utf8") : undefined;
       if (checkFile && live === undefined) diagnostics.push({ code: "PAGE_MISSING", severity: "error", message: "已发布页面的物理文件缺失", ref });
@@ -383,12 +422,7 @@ export class WikiReader {
       }
       if (row.override) diagnostics.push({ code: "OVERRIDE", severity: "warning", message: "人工覆盖待核对", ref });
       for (const edge of row.facts.flatMap((fact) => fact.evidence)) {
-        const key = edge.sourceId + ":" + edge.sourceRevision;
-        let text = revisions.get(key);
-        if (!text) {
-          text = this.store.catalog.readRevision(edge.sourceId, edge.sourceRevision, view);
-          revisions.set(key, text);
-        }
+        const text = readRevision(edge.sourceId, edge.sourceRevision);
         const valid =
           this.store.sourceAvailable(view, edge.sourceId) &&
           (await text.then(
@@ -398,7 +432,7 @@ export class WikiReader {
         if (!valid) diagnostics.push({ code: "REVISION_UNAVAILABLE", severity: "error", message: "无法验证准确来源修订", ref });
       }
     }
-    return { diagnostics, coverage: build.build.coverage };
+    return { diagnostics, coverage: this.buildVisible(ctx, view, build) ? build.build.coverage : unknownCoverage() };
   }
 
   history(ctx: CapabilityContext, input: KnowledgeCapabilityInput<"wiki.history">): KnowledgeCapabilityOutput<"wiki.history"> {
