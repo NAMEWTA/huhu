@@ -1,5 +1,13 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 接续 · 2026-12-14**　主检出起点 `4dbb3751167ea211db97ef47a44820f004ce897c` 与远端一致，工作树干净。已保存[本地 61 个分支和远端 4 个分支](source/windows-start.tsv)。`alignment/integration@f31bb5925` 已在主线历史中，仍保留作性能对照。已在 `temp/skills-hub/worktree/` 恢复 `alignment-wiki@782b4baba` 和 `alignment-ui@322fd662b` 两个检出，直接父分支为 main。合并前还要核对本机旧分支中改写过提交历史的补丁。
+
+已复核 P7 全部 63 份文件及[换机包](source/pause-20261214.zip)的 115 项校验和。Windows 执行原件位于 `temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/`。[本机派遣](../../../tools/herdr-core/2026-12-14-alignment-win/manifest.tsv)从 U03 首页交互开始。Lead 先在 Wiki 原分支复现 W03 的外删和人工保存三例，再检查 W05 授权与遗忘。未冻结候选，尚无新增签收。用户本次指定本机仅验证 Windows，其他平台交 CI/CD，授权通过验收后推送并发布补丁版本。
+
+**分支复核**　[旧提交对应表](source/windows-legacy.tsv)列出 137 个仅在旧分支历史可达的提交。其中 108 个稳定 patch-id 一致，24 个同主题提交有改写，两个文件会话提交合并至 `0d279330e`，邮件缓存暂存及其两个辅助提交对应 `dcf1848a2`。该表只定位审查对象，合并仍须逐支证明包含关系。保留原 `refs/stash`。U09 由同一 UI 检出中的独立执行者复核会话和历史，和 U03 分文件提交。
+
+## 上一主机进度
+
 **当前接续点 · 2026-12-13 已启动**　开工时主检出干净，本地和远端仅有 `main@429675fd3cbb01436078e01055377609d304f8d3`。已核对 [P7 确认稿](../2026-12-12-workbench-ui-ux/prototype-review.md#用户反馈与决定) 63 份资源，指纹 `e4c2e1970ba2`。本地主检出首项修复为 `c7c9813e7f0bef78c4ffaa98d560f607449a9ef9`，未推送。尚未冻结产品候选，成员与组合票均未签收。
 
 **已保全**　[Web 1280 首轮与四轮复跑](../2026-12-13-seven-integrated-verification/evidences/01-web.md)、[原实包、首次超时和重跑](../2026-12-13-seven-integrated-verification/evidences/02-traces.md)、[开工版本和依赖](../2026-12-08-whole-system-performance/evidences/01-baseline-and-invariants.md)。已重建桌面、Web 和 CLI。万篇原样严格测试 1/1 通过，树可用 4,236 ms。

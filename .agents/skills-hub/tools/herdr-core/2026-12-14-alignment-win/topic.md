@@ -1,0 +1,2 @@
+# Windows 联合验收
+外部 Lead 使用本机默认 hc，通过终端和回执文件验收。协调项目根 D:\Document\code\huhu ，共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，按 encodeURIComponent(terminal_address) 分目录。上一主题 ../2026-12-13-alignment/ 清单均已交回，依据主树 2026-12-13-program-system-alignment/handoff.md 和 goal.md 从原票续做，按产品结果和 Windows 实测验收。使用 huhu-development-gpt 团队，Lead 串行验证。保留当前授权和既有工作。
