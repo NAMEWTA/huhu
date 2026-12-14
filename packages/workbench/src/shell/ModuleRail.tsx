@@ -1,4 +1,4 @@
-import { Hint, MOTION_TOKENS, useMotionPolicy, type MenuAction } from "@huhu/ui";
+import { Hint, moveSelectionMarker, useMotionPolicy, type MenuAction } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { ModuleContribution } from "../contributions.js";
@@ -109,17 +109,7 @@ export function ModuleRail({
       if (!moved || reduced || !height || typeof mark.animate !== "function") return;
       motion.current?.cancel();
       const near = from?.group === group && Math.abs(delta) <= height * 4;
-      const offset = near ? delta : Math.sign(delta) * 6;
-      motion.current = mark.animate(
-        [
-          { transform: `translateY(${offset}px)`, opacity: near ? 1 : 0.35 },
-          { transform: "none", opacity: 1 },
-        ],
-        {
-          duration: near ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
-          easing: MOTION_TOKENS.easeOut,
-        },
-      );
+      motion.current = moveSelectionMarker(mark, delta, near);
     };
     if (reduced) motion.current?.cancel();
     if (typeof ResizeObserver === "undefined") {

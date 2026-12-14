@@ -387,15 +387,7 @@ export function WorkspaceCanvas({
         }
       }}
     >
-      <div
-        className="homecli-workspace-surface"
-        style={size}
-        onDoubleClick={(event) => {
-          if (!editable || !(event.target instanceof HTMLElement)) return;
-          const id = event.target.dataset.divider;
-          if (id && dividers.some((divider) => divider.id === id)) onResize(id, 0.5);
-        }}
-      >
+      <div className="homecli-workspace-surface" style={size}>
         <span ref={track} className="homecli-workspace-track" aria-hidden="true" />
         {cells.map(({ pane: leaf, bounds }, index) => {
           const session = sessions.find(({ id }) => id === leaf.sessionId);
@@ -661,7 +653,7 @@ export function WorkspaceCanvas({
                   <code title={directory}>{directory}</code>
                 </div>
               )}
-              <div className="homecli-workspace-pane-body">
+              <div className="homecli-workspace-pane-body hu-terminal-dark">
                 {session && (session.state === "running" || paused) ? (
                   <ScopedTerminal
                     key={session.id}
@@ -702,6 +694,9 @@ export function WorkspaceCanvas({
             bounds={divider.bounds}
             data-testid="workspace-divider"
             data-divider={divider.id}
+            onDoubleClick={() => {
+              if (editable) onResize(divider.id, 0.5);
+            }}
             data-saved-ratio={Math.round(100 * divider.savedRatio)}
             onPointerDown={(event) => {
               if (!editable || !event.isPrimary || event.button !== 0 || drag.current) return;

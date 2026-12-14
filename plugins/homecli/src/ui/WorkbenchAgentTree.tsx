@@ -1,4 +1,4 @@
-import { Button, IconButton, useTextCopy } from "@huhu/ui";
+import { Button, controlMotion, IconButton, useTextCopy } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
 import { ChevronDown, ChevronRight, Copy, CornerDownRight, ListFilter, PanelsTopLeft } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -215,7 +215,7 @@ export function AgentRow({
         {navigation === "touch" && <AgentActions agent={agent} onOpen={onOpen} />}
       </div>
       {children.length > 0 ? (
-        <div id={id} className="homecli-branch" inert={!expanded}>
+        <div id={id} className={`homecli-branch ${controlMotion.reveal}`} data-visible={expanded || undefined} inert={!expanded}>
           <ul className="homecli-tools-tree homecli-tools-tree-children">
             {children.map((child) => (
               <AgentRow key={child.agent.id} node={child} selected={selected} spaces={spaces} onOpen={onOpen} address={address} showScope={showScope} showProgram={showProgram} navigation={navigation} nested />

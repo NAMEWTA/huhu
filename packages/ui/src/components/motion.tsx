@@ -20,6 +20,18 @@ export const MOTION_TOKENS = Object.freeze({
   easeSpringSettle: "linear(0, 0.014 1%, 0.056 2.2%, 0.22 5.2%, 0.64 12.5%, 0.89 18.8%, 1.008 25.4%, 1.03 31.8%, 1.018 40.2%, 1.004 51.5%, 0.999 66%, 1)",
 });
 
+/** Slide the active marker between nearby rows, fading in for distant jumps. */
+export function moveSelectionMarker(mark: HTMLElement, delta: number, nearby: boolean) {
+  const offset = nearby ? delta : Math.sign(delta) * 6;
+  return mark.animate(
+    [
+      { transform: `translateY(${offset}px)`, opacity: nearby ? 1 : 0.35 },
+      { transform: "none", opacity: 1 },
+    ],
+    { duration: nearby ? MOTION_TOKENS.move : MOTION_TOKENS.enter, easing: MOTION_TOKENS.easeOut },
+  );
+}
+
 export function springEasing(curve: "snappy" | "smooth" | "settle"): string {
   if (typeof CSS === "undefined" || !CSS.supports?.("animation-timing-function", "linear(0, 1)")) return MOTION_TOKENS.easeOut;
   return { snappy: MOTION_TOKENS.easeSpringSnappy, smooth: MOTION_TOKENS.easeSpringSmooth, settle: MOTION_TOKENS.easeSpringSettle }[curve];

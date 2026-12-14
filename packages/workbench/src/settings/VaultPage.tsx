@@ -133,7 +133,7 @@ function VaultForm({
         ) : null}
         <Field label={c.root} description="修改名称或描述后，目录位置保持原样。">
           <div className="row">
-            <textarea className="shell-settings-root-path" rows={2} readOnly aria-label={c.root} data-testid="svault-root" value={root || "…"} />
+            <textarea className="hu-code-field" rows={2} readOnly aria-label={c.root} data-testid="svault-root" value={root || "…"} />
             {host()?.revealVault ? (
               <Button icon={Folder} onClick={() => void host()?.revealVault()} data-testid="svault-reveal">
                 {c.reveal}

@@ -200,6 +200,11 @@ dialog.hu-modal[data-closing] {
   color: var(--muted);
   margin-top: 4px;
 }
+.hu-slide-drawer-body[data-touch-targets] :is(button, summary) {
+  min-block-size: var(--control-hit-size);
+  min-inline-size: var(--control-hit-size);
+}
+
 .hu-slide-drawer-body {
   touch-action: pan-y pinch-zoom;
   flex: 1 1 0%;

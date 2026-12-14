@@ -92,10 +92,6 @@
     flex: 1;
     text-align: start;
   }
-  .homecli-drawer-spaces :is(button, summary) {
-    min-block-size: 44px;
-    min-inline-size: 44px;
-  }
   .homecli-drawer-spaces .homecli-tools-sidebar-scroll {
     padding-inline: var(--space-1);
   }
@@ -1359,25 +1355,8 @@
     overflow: auto;
   }
   .homecli-branch {
-    display: grid;
-    grid-template-rows: 1fr;
     border-inline-start: 1px solid var(--line);
     margin-inline-start: 7px;
-  }
-  .homecli-branch > * {
-    min-block-size: 0;
-    overflow: hidden;
-  }
-  .homecli-branch[inert] {
-    grid-template-rows: 0fr;
-    opacity: 0;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-motion="reduced"]) .homecli-branch {
-      transition:
-        grid-template-rows 240ms ease,
-        opacity 160ms ease;
-    }
   }
   @media (any-pointer: coarse) {
     .homecli-layout:not(.homecli-sidebar-hidden, .homecli-mobile-layout) > .homecli-spaces {

@@ -748,6 +748,26 @@ select[aria-invalid="true"]:focus-visible {
   margin-top: 4px;
 }
 
+.hu-terminal-dark {
+  --term-bg: var(--terminal-surface);
+  --term-fg: var(--terminal-ink);
+  --term-cursor: var(--terminal-ink);
+  --term-selection: var(--terminal-highlight);
+}
+
+.hu-disclosure-summary {
+  display: list-item;
+  min-block-size: var(--control-h);
+  padding-block: 6px;
+  cursor: pointer;
+}
+
+.hu-code-field {
+  resize: vertical;
+  overflow-wrap: anywhere;
+  font: var(--fs-mono) / 1.5 var(--font-mono);
+}
+
 .hu-terminal-mobile-controls {
   flex: none;
   max-block-size: 45%;

@@ -2264,6 +2264,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           title="HomeCLI"
           variant="navigation"
           testId="homecli-sidebar-drawer"
+          touchTargets
           closeLabel="关闭会话导航"
           initialFocusRef={{
             get current() {
@@ -2627,7 +2628,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                         ) : null}
                       </div>
                       {preview.state === "running" ? (
-                        <div className="homecli-workspace-pane-body">
+                        <div className="homecli-workspace-pane-body hu-terminal-dark">
                           <ScopedTerminal
                             key={preview.id}
                             workspace={space ?? undefined}

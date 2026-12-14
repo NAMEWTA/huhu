@@ -16,6 +16,7 @@ export interface SlideDrawerProps {
   side?: "left" | "right";
   /** Shared presentation and focus behavior for workbench and module navigation. */
   variant?: "navigation" | "sidebar" | "panel";
+  touchTargets?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   initialFocusRef?: RefObject<HTMLElement | null>;
@@ -76,6 +77,7 @@ export function SlideDrawer({
   description,
   side = "left",
   variant,
+  touchTargets,
   children,
   footer,
   initialFocusRef,
@@ -332,7 +334,9 @@ export function SlideDrawer({
           </div>
           <IconButton icon={X} label={closeLabel} disabled={busy} onClick={() => handle.current.requestClose()} />
         </header>
-        <div className="hu-slide-drawer-body">{children}</div>
+        <div className="hu-slide-drawer-body" data-touch-targets={touchTargets || undefined}>
+          {children}
+        </div>
         {footer ? <footer className="hu-slide-drawer-footer">{footer}</footer> : null}
       </NativeDialogActive.Provider>
     </dialog>

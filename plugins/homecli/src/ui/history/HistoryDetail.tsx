@@ -1,4 +1,4 @@
-import { Button, CopyFeedbackButton, IconButton } from "@huhu/ui";
+import { Button, controlMotion, CopyFeedbackButton, IconButton } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 import { ArrowLeft, Pin, PinOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -55,7 +55,7 @@ export function HistoryDetail({
   const disabled = busy || !ready || !canLaunch || !!local?.possiblyActive;
   return (
     <div
-      className="homecli-history-preview"
+      className={`homecli-history-preview ${controlMotion.detailEnter}`}
       data-testid="history-transcript"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {

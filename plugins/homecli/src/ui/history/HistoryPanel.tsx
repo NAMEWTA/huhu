@@ -1,4 +1,4 @@
-import { ActionListItem, Badge, Button, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
+import { ActionListItem, Badge, Button, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
 import { useEngine, useEngineEvents } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
@@ -289,7 +289,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
             {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
           </div>
         )}
-        <ul className="homecli-history-rows" data-returning={returning || undefined} aria-busy={pending} inert={pending || !active}>
+        <ul className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"} aria-busy={pending} inert={pending || !active}>
           {(entry && active ? [entry] : visible).map((row) => {
             const selected = active && row === entry;
             const title = heading(row, filters.group, filters.sort);

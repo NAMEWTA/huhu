@@ -121,7 +121,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                             </Field>
                           </div>
                           <details className="shell-host-access-advanced">
-                            <summary>高级选项</summary>
+                            <summary className="hu-disclosure-summary">高级选项</summary>
                             <Field label="外部访问域名（HTTPS，可选）" htmlFor="host-origin">
                               <input
                                 id="host-origin"

@@ -210,10 +210,6 @@
     color: var(--accent-text);
   }
   .homecli-workspace-pane-body {
-    --term-bg: var(--terminal-surface);
-    --term-fg: var(--terminal-ink);
-    --term-cursor: var(--terminal-ink);
-    --term-selection: var(--terminal-highlight);
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
@@ -621,25 +617,5 @@
   .homecli-history-section .hu-swipe-bar,
   .homecli-history-section .homecli-history-controls {
     flex: none;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-motion="reduced"]) .homecli-history-preview {
-      animation: homecli-detail-in 180ms ease-out;
-    }
-    :root:not([data-motion="reduced"]) .homecli-history-rows[data-returning] {
-      animation: homecli-detail-return 160ms ease-out;
-    }
-  }
-  @keyframes homecli-detail-in {
-    from {
-      transform: translateX(12px);
-      opacity: 0;
-    }
-  }
-  @keyframes homecli-detail-return {
-    from {
-      transform: translateX(-8px);
-      opacity: 0;
-    }
   }
 }

@@ -91,7 +91,7 @@ export function AdjustableSeparator({ label, controls, value, min, max, step, ed
   );
 }
 
-type ResizeHandleProps = Pick<ComponentProps<"span">, "aria-controls" | "aria-disabled" | "aria-valuetext" | "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onKeyDown"> & {
+type ResizeHandleProps = Pick<ComponentProps<"span">, "aria-controls" | "aria-disabled" | "aria-valuetext" | "onDoubleClick" | "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onLostPointerCapture" | "onKeyDown"> & {
   "aria-label": string;
   "aria-orientation": "vertical" | "horizontal";
   "aria-valuemin": number;

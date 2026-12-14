@@ -493,6 +493,12 @@ test("桌面同向嵌套分隔即使在最小宽度也有行程，双击只复�
   }
   await act(() => void bars[1]!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
   expect(onResize).toHaveBeenCalledExactlyOnceWith("split", 0.5);
+
+  await act(() => root.render(<WorkspaceCanvas {...props} editable={false} pane={pane} active="original" onResize={onResize} />));
+  const locked = canvas().querySelector<HTMLElement>('[data-divider="split"]')!;
+  expect(locked.getAttribute("aria-disabled")).toBe("true");
+  await act(() => void locked.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  expect(onResize).toHaveBeenCalledTimes(1);
   expect(dropDirection(new DOMRect(0, 0, 100, 100), 27, 60)).toBe("left");
   expect(dropDirection(new DOMRect(0, 0, 100, 100), 28, 60)).toBe("center");
 });

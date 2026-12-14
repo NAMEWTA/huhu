@@ -1,3 +1,26 @@
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-motion-detail-enter {
+    animation: hu-detail-enter var(--motion-enter) ease-out;
+  }
+  :where(:root:not([data-motion="reduced"])) .hu-motion-detail-return {
+    animation: hu-detail-return 160ms ease-out;
+  }
+}
+
+@keyframes hu-detail-enter {
+  from {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes hu-detail-return {
+  from {
+    transform: translateX(-8px);
+    opacity: 0;
+  }
+}
+
 .hu-motion-fade-in {
   animation: hu-motion-fade-in var(--motion-soft-enter) var(--ease-out) both;
 }
