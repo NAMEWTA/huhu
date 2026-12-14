@@ -35,3 +35,9 @@
 [第二轮独立审查](../../../../tools/herdr-core/2026-12-13-alignment/t2s9/report04.md)确认 `d81201932` 已堵住短窗、双表示和前序早退反例。审计最后 500 条只支撑计时，整轮逐项耐久性转 P07。
 
 `aa-record` 和 `run-CxVZN0` 为同一轮，取开工构建、`run-QJzysW` 种子与 `aa copied`。单独启动 5/5，树可用 4,340、4,461、4,924、4,757、4,587 ms。固定前序后 4/5，4,309、4,427、4,877、3,988 ms。第 3 对的前序打开文档 517 ms 超 500 ms。第 5 对编辑用例在 60 秒超时，隔离显示器的 `window.txt` 捕获“无法确认退出”对话框。保留 `edit-at-timeout.md`，核对私有 profile 后停止卡住的夹具 Electron，进程组已退出。后两项前序完成，但前序不完整，测量正确拒绝缺项，整体退出 1。不能据此认定性能达标或将原因归于编辑输入延迟。
+
+## Windows 进程树取样 · 交回待验
+
+[原票](../tasks/01-baseline-and-invariants.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report04.md)
+
+2026-12-14。已核对派遣、提交范围和 git show --check。5f2d96b32 在 merge-wiki4/sample 中 4/4，包括真实子进程、PID 重用、缺样和命令退出。工作集和逻辑 IO 各自列示。 混合负载、实测样本和独立审查待执行。

@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第十四轮 · 2026-12-14**　P 7151df64ce7954070fdbce2a1f68e2345144f9af、C 5f2d96b32ef120fe127e9fe899bc3eb2d693c194、M 426d558162971a7dabf133595460997606e1aeaf，树 399aec4ce2537b8da664fde0bc22175c06c67ca6。第四批 Wiki 独立合并，已核树、双亲、差异、快进与包含关系，Windows 取样 4/4，知识脚本列出 14 例待执行。W08 时间线 10/10，P07 审计 6/6，P08 真机终端 1/1。主线 620535ef8 构建通过，U17 浏览器采集中，U09、V01 待验，P09 容量未定。未冻结。
+
 **Windows 第十三轮 · 2026-12-14**　P bdcea683f4a03cc3d4098579c845e4b0e6b1cf65、C 04a26e31ec3b481db6d6a648aeadff6c4d858329、M 43220654da9ba424a61c8a00a30487777772c2cd，树 be28a1cfa66581c7d0c4c708d43ce976ce8d4b5b。第二批工作台独立合并后核对树、双亲、git diff --check、快进和包含关系。U04、09、10、14 定向与 notes、ssh、homecli 包类型通过，关闭标签测试的错误点击已订正并保留首轮记录。W08 时间线复测中，U17 五组产品采集脚本尚待全部整合和实测。终端未读完成及 Windows 性能取样已派发。未冻结。
 
 **Windows 第十二轮 · 2026-12-14**　P a7d1ae65c77a23af8b700380354cf72e3742b0d1、C bca68c3e13a742d0dea4b20775ea6b038aa88ab0、M bdcea683f4a03cc3d4098579c845e4b0e6b1cf65，树 b30d4b0741451f829f709bf6858e285d816550e3。独立检出完成 [Wiki 三次整合](../2026-12-12-markdown-wiki-memory/evidences/04-recall.md)，核过双亲、树、git diff --check、主线快进与祖先关系。补读、CLI 与 MCP 定向通过，两处首轮异常已修复复测。[P02](../2026-12-08-whole-system-performance/evidences/02-scoped-search.md) 四轮正确性一致，低可见比例减工作量，全可见耗时未定。UI 第二批已无冲突合并待验，P7 的知识、收件和终端场景用例在办。W08 完整时间线、V01 和产品实测待跑。未冻结。

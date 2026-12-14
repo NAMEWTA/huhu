@@ -23,3 +23,7 @@ Windows，2026-12-14。0dbb5fae0 用调度器发生的手动标志区分立即�
 ## 第二次整合 · Windows
 
 主线 d4f07317f1e868389a3da79e78b957e9f0fb00a8。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-wiki2/，argv、head、tree、run.log 和 exit 按子项存放。初始树 830c98a29604373572d54e57fde35ed33f3c9a20 中 detail 17/17、automotion 17/17、contract 16/16 通过，automations 类型通过，notes 类型发现整理记录仍读已移除字段。改为按受阻原因给出操作提示，补测凭据缺失时禁止运行及查看记录。提交树 cf1facfb29f2e693b74ad9082988571146adec08 的 detail2 18/18 和 notes2 类型通过，后一处修正没改自动化和契约。引擎复验和产品入口另记。
+
+### Windows 完整时间线复验
+
+43220654da9ba424a61c8a00a30487777772c2cd 下 win-clock-r2，pnpm exec vitest run plugins/notes/test/knowledge-archive-schedule.engine.test.ts --reporter=verbose，10/10，515.64 秒。W08 的 48 小时暂停与双手动入口，23:59 和 24:00 边界，跨作用域去重与时钟回拨，空提取，第六个耗尽预算和次日续跑，含晚到新提取，都已实测。已提交、无变化、停止重试三类丢回执重启后核对同一发生；仅受理但未发布不借用旧成功；部分来源不推进全计划成功时间。原件在本成员临时任务目录 08-automation/win-clock-r2/。端到端展示与联合验收另计。
