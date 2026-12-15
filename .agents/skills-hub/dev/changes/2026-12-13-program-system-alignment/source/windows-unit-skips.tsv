@@ -1,0 +1,141 @@
+文件	用例
+plugins/tasks/test/persistence-http.test.ts	TW6 本机名额在两个 Vault 的规则之间共享，原生等待释放活动但未知仍占位
+plugins/ssh/test/public-resources.engine.test.ts	privileged SFTP uses sudo on just the original file binding and keeps file ownership
+plugins/ssh/test/public-resources.engine.test.ts	privileged SFTP consumes a password once and pins batch work to that authenticated channel
+plugins/ssh/test/public-resources.engine.test.ts	cli runs archives in an owned remote directory with bounds, revision checks and intent receipts
+plugins/ssh/test/public-resources.engine.test.ts	mcp runs archives in an owned remote directory with bounds, revision checks and intent receipts
+packages/kernel/test/workbench-event-delivery.test.ts	P06 workbench event delivery projects once per group, excludes terminals and retains only authorized offline replay
+packages/kernel/test/workbench-event-delivery.test.ts	P06 workbench event delivery shares desktop history across credentials and rotates epochs on policy and Notes changes
+packages/kernel/test/workbench-event-delivery.test.ts	P06 workbench event delivery resyncs without a partial replay when authorized frames together exceed the socket budget
+tests/perf/process-tree.test.ts	需要 Linux procfs
+tests/perf/scale-baseline.test.ts	空目录、隐藏、链接和受保护项的列举与索引范围分开核对
+packages/herdr-client/test/herdr-core.test.ts	私有 Core 关闭使用当前 Core 的 RPC 回执，不依赖再次启动可执行文件
+packages/herdr-client/test/herdr-core.test.ts	只有私有 holder 可达时，Core 关闭结果仍未知
+packages/herdr-client/test/herdr-core.test.ts	终端 attach 在等待 framed hello 回执时可取消并释放连接
+packages/herdr-client/test/herdr-core.test.ts	共享 Core 复用连接并仅关闭客户端，私有模式覆盖连接环境
+apps/cli/test/engine-lifecycle.test.ts	常驻 Engine 在无页面时运行计划，CLI 同实例，重启记录错过，原计划改期只通知一次
+apps/cli/test/host-control.test.ts	本机 CLI 在同一写者管理真实监听、签发与撤销两种 Key
+apps/cli/test/host-credentials.test.ts	huhu host init-credentials creates one private root in the selected state directory and opens it with the server provider
+apps/cli/test/host-credentials.test.ts	huhu host init-credentials uses the XDG default or the explicit mounted secret file
+apps/cli/test/host-credentials.test.ts	huhu host init-credentials rejects relative paths, shared writable state, and credentials inside a Vault
+packages/kernel/test/gateway-tokens.test.ts	合法内容的权限过宽也被拒，保留原件与权限
+packages/kernel/test/gateway-tokens.test.ts	只打开普通文件，符号链接和目标均保持原样
+packages/kernel/test/gateway-tokens.test.ts	真实目录拒写时不登记、不撤销、不旋转
+packages/kernel/test/public-host-config.test.ts	IPv6 实际绑定不报告 IPv4 地址
+packages/kernel/test/public-host-config.test.ts	私有运行目录不可写时，已保存的 Host 配置也不能启动
+packages/kernel/test/search-restricted-perf.test.ts	P02/P07 隔离万篇检索，分派与诊断独立运行
+packages/vault/test/repository.test.ts	SemanticRepository 区分大小写的文件系统上，只改大小写仍保留不同目录项的占位文件
+packages/vault/test/vault-index.test.ts	VaultIndex.applyChanges 增量事件忽略文件符号链接，自写刷新清理已替换为链接的文件
+packages/vault/test/vault.test.ts	Vault 生命周期 无 passwd 条目的数字 UID 也有稳定、按用户隔离的运行目录标识
+packages/vault/test/watcher.test.ts	原生监听 移入完整目录后继续监听所有子目录里的文件
+packages/vault/test/watcher.test.ts	原生监听 自写不回声
+plugins/homecli/test/agent.test.ts	智能体检测 找到 → 已检测 + 版本；未安装 → 未检测到；结果缓存 10 分钟；停用的不探测
+plugins/homecli/test/agent.test.ts	智能体检测 命令覆盖：存在的绝对路径视为已检测（via=override）；invalidate 后立即生效
+plugins/homecli/test/agent.test.ts	智能体检测 并行刷新共用探测，已变更的设置不接受旧探测结果
+plugins/homecli/test/agent.test.ts	智能体检测 PATH 里没有时回退到安装目录（via=installDir）
+plugins/homecli/test/agent.test.ts	智能体检测 原生历史逐动作检测，Codex 0.170.0 支持本地协议分支
+plugins/homecli/test/hc-host-runtime.test.ts	discovery skips an unrelated PATH executable, diagnoses an explicit path and falls back to the user installation
+plugins/homecli/test/hc-host-runtime.test.ts	two Engines share one installation and each resumes after rediscovery
+plugins/homecli/test/hc-host-runtime.test.ts	cancellation releases preparation, and newer release metadata does not run an installer
+plugins/homecli/test/hc-host-runtime.test.ts	a package manager's hc is left intact and an official update targets the selected Core
+plugins/homecli/test/hc-host-runtime.test.ts	official Linux installation in isolated HOME joins two first-use requests
+plugins/homecli/test/hc-host-runtime.test.ts	update waits for a different preparation intent and runs the official command once
+plugins/homecli/test/review.test.ts	变更审查：git diff HEAD 未跟踪的文件符号链接只给统计，不读目标
+plugins/homecli/test/review.test.ts	变更审查：文件名与路径的边界 文件名里的通配符按字面处理：a*b.txt 的 diff 不会混入 aXb.txt
+plugins/homecli/test/review.test.ts	变更审查：文件名与路径的边界 含 tab 的文件名：统计与二进制标记仍然正确
+plugins/homecli/test/sessions.test.ts	HerdrCore.peek（不 mock：真实端点检查） 只读诊断与外部布局读取不启动 Core：probe 区分未运行与缺程序，有旧布局时外部读取报不可用
+plugins/homecli/test/sessions.test.ts	HerdrCore.peek（不 mock：真实端点检查） 并发 peek：只保留一个连接，被丢弃的重复连接关闭后不会把保留的那个清掉
+plugins/homecli/test/sessions.test.ts	会话启动 claude 启动带 argv；中断/结束调用 terminal.interrupt/kill；重命名
+plugins/homecli/test/sessions.test.ts	真实 Herdr Core（Linux） 启动实例、launch shell 会话、按标签查回、结束会话；Core 实例相互隔离
+plugins/homecli/test/waiting-inflight.test.ts	订阅仍在建立时 poke 不再开第二条订阅，stop 关闭唯一的订阅
+plugins/ssh/test/archives.test.ts	Linux ZIP lists and publishes verified SFTP files, and rejects archived link entries
+plugins/ssh/test/identity-certificate.test.ts	悬空符号链接不能触发裸钥登录
+plugins/ssh/test/identity-certificate.test.ts	OpenSSH 服务端接受配对证书，拒绝后不尝试同一裸钥
+plugins/ssh/test/identity-certificate.test.ts	同一 OpenSSH 传输用批准 CA 验证主机，重协商后仍在原连接，拒绝错误 CA 与已撤销叶钥
+plugins/ssh/test/manager.test.ts	连接与主机密钥 approved ProxyCommand uses the first hop, rejects a stale route and closes on revocation
+plugins/ssh/test/proxy-command.test.ts	pre-cancellation and stale approval launch no process
+plugins/ssh/test/proxy-command.test.ts	uses constrained spawn options and hands off preserved bytes independently of the startup deadline
+plugins/ssh/test/proxy-command.test.ts	normalizes startup failure cancelled and discards late spawn
+plugins/ssh/test/proxy-command.test.ts	normalizes startup failure timeout and discards late spawn
+plugins/ssh/test/proxy-command.test.ts	normalizes startup failure approval-changed and discards late spawn
+plugins/ssh/test/proxy-command.test.ts	normalizes startup failure spawn-failed and discards late spawn
+plugins/ssh/test/proxy-command.test.ts	normalizes startup failure process-exited and discards late spawn
+plugins/ssh/test/proxy-command.test.ts	handles an early spawn failure that has no usable stdio
+plugins/ssh/test/proxy-command.test.ts	preserves output through half-close and bounds a child that ignores EOF
+plugins/ssh/test/proxy-command.test.ts	after handoff sanitizes a pipe error and reaps only this group
+plugins/ssh/test/proxy-command.test.ts	real exec failure is reported without the approved path or arguments
+plugins/ssh/test/proxy-command.test.ts	real local helper exchanges binary data with isolated environment and stderr
+plugins/ssh/test/proxy-command.test.ts	destroying a real stream stops its leader and a helper in the same Linux process group
+plugins/ssh/test/proxy-command.test.ts	real helper reaches only the fixed loopback fixture
+plugins/ssh/test/shell-directory.test.ts	launch removes its private startup directory even when the shell writes extra files there
+plugins/notes/test/knowledge-catalog.test.ts	does not follow a replacement symlink even when the bytes match
+plugins/notes/test/service.test.ts	移动前拒绝会改变指向的相对链接，内部链接随整目录保留
+apps/desktop/test/cli-install.test.ts	命令行安装（macOS / Linux：符号链接） 开发运行（没有启动脚本）：不支持并说明原因，安装抛错
+apps/desktop/test/cli-install.test.ts	命令行安装（macOS / Linux：符号链接） 安装 → 状态已安装并指向启动脚本；重复安装幂等；~/.local/bin 不在 PATH 时 onPath=false
+apps/desktop/test/cli-install.test.ts	命令行安装（macOS / Linux：符号链接） 应用搬了位置：旧链接（指向某个 resources/bin/huhu）会被替换；指向别的程序或普通文件的不动
+apps/desktop/test/cli-install.test.ts	命令行安装（macOS / Linux：符号链接） AppImage 等不支持的环境：给出原因，不创建链接
+apps/desktop/test/cli-install.test.ts	命令行安装（macOS / Linux：符号链接） 替换是原子的：安装后目录里没有残留的 .tmp 链接
+apps/desktop/test/cli-install.test.ts	命令行安装（macOS / Linux：符号链接） 卸载只删指向本应用的链接；其他的不动；没装过也不报错
+apps/desktop/test/ssh-external-editor.test.ts	write-back reads neither replacement links nor oversized or non-text content
+packages/herdr-client/test/attach.live.test.ts	隔离终端洪流阶段取证
+packages/herdr-client/test/attach.live.test.ts	真实 Herdr Core：attach 终端 输入回显、resize、程序退出时收到 CLOSE(exited)
+apps/cli/test/headless-engine.test.ts	CLI 自启动复用桌面 SSH 密码并完成静默 Exec（锁定 Safe：false）
+apps/cli/test/headless-engine.test.ts	CLI 自启动复用桌面 SSH 密码并完成静默 Exec（锁定 Safe：true）
+apps/cli/test/mcp-aggregate.test.ts	P6 pinned Codex App Server reads one native entry and calls both kinds of tool
+apps/cli/test/ssh-client-files.test.ts	SSH download handles SIGINT while fetching a second page and removes staged bytes before exit
+apps/cli/test/ssh-client-journey.test.ts	CLI owns a granted four-hop SSH journey from configuration to fixed and automatic listeners
+apps/cli/test/ssh-client-journey.test.ts	MCP owns a granted four-hop SSH journey from configuration to fixed and automatic listeners
+apps/engine/test/agent-history.test.ts	Claude 与具名 Codex shim 从公开入口恢复原会话、在原目录创建独立分支并按原布局意图重查
+apps/engine/test/agent-workspace.test.ts	桌面历史使用关联工作树的 Pi 资料，主树没有该条记录
+apps/engine/test/agent-workspace.test.ts	真实 Core 的热导出与冷导出均恢复纯布局，原运行状态留在源 Vault
+apps/engine/test/agent-workspace.test.ts	Core 工作区按 Space 持久化，旧版本拒绝覆盖，丢回包只核对原版本
+apps/engine/test/agent-workspace.test.ts	真实 Core 在旧布局版本下既不会启动，也不会终止已收起的会话
+apps/engine/test/automation-cost.test.ts	AU18 a shared Engine observes and delivers once across history sizes and subscriber counts
+apps/engine/test/codex-dispatch.live.test.ts	Engine dispatch uses one original Core helper and accepts only its correlated native Codex response
+apps/engine/test/engine.test.ts	Engine 启动与关闭 子进程模式：报告 ready，收到 SIGTERM 后删除端点描述并退出 0
+apps/engine/test/engine.test.ts	Engine 启动与关闭 B04a/B07：同一会话的等待状态继续显示，显式观察计划在无页面时递送
+apps/engine/test/engine.test.ts	Engine 启动与关闭 终端 WebSocket：经 Engine 桥接真实 Herdr 终端——输入回显、鉴权、关闭只 detach
+apps/engine/test/external-plugins.test.ts	外部扩展（W16.2） 只读 Vault 回退临时运行目录时仍列出外部包，拒绝运行和修改
+apps/engine/test/module-credential-host.test.ts	系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目录不继承系统密钥
+apps/engine/test/server-credential-protection.test.ts	server credential protection foreground startup validates the existing root without creating keys or envelopes
+apps/engine/test/server-credential-protection.test.ts	server credential protection wraps the key privately, opens it from a new provider, and returns caller-owned bytes
+apps/engine/test/server-credential-protection.test.ts	server credential protection concurrent creates publish exactly one complete entry
+apps/engine/test/server-credential-protection.test.ts	server credential protection keeps existing files intact when publication fails and permits a retry
+apps/engine/test/server-credential-protection.test.ts	server credential protection cannot publish a staged entry after the supplied root changes
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'missing'
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'too short'
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'too long'
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'readable by its group'
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'owner executable'
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'a directory'
+apps/engine/test/server-credential-protection.test.ts	server credential protection fails closed when the provided root is 'a symlink'
+apps/engine/test/server-credential-protection.test.ts	server credential protection checks the opened root file's owner and requires absolute paths
+apps/engine/test/server-credential-protection.test.ts	server credential protection refuses a credential directory symlink and a writable state root
+apps/engine/test/server-credential-protection.test.ts	server credential protection protects existing material against wrong roots, changed ciphertext, and copied envelopes
+apps/engine/test/server-credential-protection.test.ts	server credential protection persists and revokes a module credential through the existing host and Vault transaction
+apps/engine/test/server-module-credentials.test.ts	Mail and SSH authenticate after an Engine restart with the supplied root while Safe remains independent
+apps/engine/test/task-dispatch.live.test.ts	Tasks production HTTP dispatch keeps the original Core session, snapshot and provider ACK
+apps/engine/test/task-mcp.live.test.ts	a real Tasks dispatch gives pinned Codex only the original run's selected built-in and external tools
+packages/kernel/test/plugin-preferences.test.ts	rejects a symlink substituted at commit without touching its referent
+packages/kernel/test/server.test.ts	独立 Web 监听器 LAN 监听器声明 IPv6 回环地址时可通过该地址访问
+plugins/tasks/test/activity-reconciliation.test.ts	activity reconciliation against 0, 1000 and 10000 concluded dispatches
+plugins/homecli/test/codex-native.live.test.ts	TW2 pinned Codex runs a local workspace command only in the approved workspace
+plugins/homecli/test/codex-native.live.test.ts	Linux native Codex asks and answers in one Core session through the Tasks inbox (reused session: false)
+plugins/homecli/test/codex-native.live.test.ts	Linux native Codex asks and answers in one Core session through the Tasks inbox (reused session: true)
+plugins/homecli/test/dispatch.live.test.ts	locked Core keeps durable task ownership and independent provider evidence
+plugins/homecli/test/hc-machines.test.ts	Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着
+plugins/homecli/test/launch.live.test.ts	Core 0.1.19: capability preview matches the launched shell and synthetic agents
+plugins/homecli/test/native-receipts.live.test.ts	Engine recovers both lost ACKs for the same native receipt without another input
+plugins/homecli/test/native-receipts.live.test.ts	MCP and CLI dispatch and answer through the same Core session and production Tasks inbox
+plugins/homecli/test/native-receipts.live.test.ts	CLI-only creates, edits, dispatches, answers and reads one result in the original Core session
+plugins/homecli/test/native-receipts.live.test.ts	HTTP MCP-only creates, edits, dispatches, answers and reads one result in the original Core session
+plugins/homecli/test/native-receipts.live.test.ts	Engine sends one answer to the original native request and reconciles only matching provider proof
+plugins/homecli/test/native-stop.live.test.ts	Engine sends one native interrupt and reconciles only the original turn across races and Core replacement
+plugins/homecli/test/tool-exposure.test.ts	桌面普通主题进入真实私有 HC 的交互 Shell
+plugins/ssh/test/candidate-perf.engine.test.ts	candidate sampler drives a full small fake four-hop workload and reclaims its own channels
+plugins/ssh/test/forwarding.engine.test.ts	ViaShell forwards fixed and dynamic loopback traffic only after the target connects
+plugins/ssh/test/host-auth.engine.test.ts	system ssh-agent signs a desktop loopback connection without saving the key
+plugins/ssh/test/monitor.engine.test.ts	process list reports the kernel start ticks in the same stat record as the name
+plugins/ssh/test/monitor.engine.test.ts	Pane monitor parses the native Linux procfs probe over an original SSH connection
+plugins/ssh/test/scp-download.test.ts	desktop fallback transfers single files with real SCP and preserves existing targets
+plugins/versioning/test/sync.test.ts	审计回归 文件名里的通配符不是 pathspec：排除的 xsecret.md 不会被纳入文件 x* 带上远端

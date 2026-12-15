@@ -1,4 +1,6 @@
-# U15 健康和设置 · 交回待验
+# U15 健康和设置
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/15-system.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report10.md)
 

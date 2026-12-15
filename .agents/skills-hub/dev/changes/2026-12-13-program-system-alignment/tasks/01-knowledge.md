@@ -1,6 +1,6 @@
 # 01 从工作台保存知识到跨端撤权
 
-待联验。[共同规格第 2 节](../spec.md) · [工作台确认范围](../../2026-12-12-workbench-ui-ux/prototype-review.md) · [Wiki 计划](../../2026-12-12-markdown-wiki-memory/plan.md)
+[Windows 联验结果](../evidences/01-knowledge.md)。[共同规格第 2 节](../spec.md) · [工作台确认范围](../../2026-12-12-workbench-ui-ux/prototype-review.md) · [Wiki 计划](../../2026-12-12-markdown-wiki-memory/plan.md)
 
 **前置。** 本批无其他组合票前置。先准备两个主体、同名文件、来源与可控时钟。真实联验等 Wiki 01、03–09 的读写和调度路径，工作台 03、04、11、12、15、16 的相应入口。Wiki 02 分发另归组合 04。若采纳性能 02、03、06、07、08 中影响本路径的改动，在交付版本上重验对应步骤。
 

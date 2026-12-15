@@ -1,0 +1,805 @@
+首轮	位置	用例	原始条件	复验	最后一次环境	运行原件
+skipped	agents/hc08-integrated.spec.ts:148	agents/hc08-integrated.spec.ts › hc08 A1 A12 双机同路径建空 Space，并发越过八色后重开保留身份与色位	双机夹具使用 Linux Unix sockets	skipped
+skipped	agents/hc08-integrated.spec.ts:193	agents/hc08-integrated.spec.ts › hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检出且继续原进程	双机夹具使用 Linux Unix sockets	skipped
+skipped	agents/hc08-integrated.spec.ts:257	agents/hc08-integrated.spec.ts › hc08 A4 保存远端同目录后重试原回执，自然退出只收起未保存组	双机夹具使用 Linux Unix sockets	skipped
+skipped	agents/hc08-integrated.spec.ts:307	agents/hc08-integrated.spec.ts › hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两台 HC 进程	双机夹具使用 Linux Unix sockets	skipped
+unexpected	agents/hc09-shared-file-tree.spec.ts:30	agents/hc09-shared-file-tree.spec.ts › A10 Home CLI 目录开合、文件预览、worktree 返回和变更树切换		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/hc09-shared-file-tree.spec.ts:108	agents/hc09-shared-file-tree.spec.ts › A10 笔记沿用文件字形，改名后保留打开文件和目录位置		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/hc09-shared-file-tree.spec.ts:137	agents/hc09-shared-file-tree.spec.ts › A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表图标		expected	fixture	freeze-7eaf33526/11-synthetic
+unexpected	agents/hc10-change-graph.spec.ts:44	agents/hc10-change-graph.spec.ts › hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后提交原选路径		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/hc10-change-graph.spec.ts:115	agents/hc10-change-graph.spec.ts › hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式同步才改变引用		expected	native	dev-196bc2f31/native2
+unexpected	agents/hc10-change-graph.spec.ts:186	agents/hc10-change-graph.spec.ts › hc10 Vault 文本冲突显示共同祖先与两侧，预览不自动确认		expected	native	freeze-7eaf33526/11-native
+skipped	agents/homecli-candidate.spec.ts:62	agents/homecli-candidate.spec.ts › #19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区分同名历史	Loopback HC fixture uses Unix sockets	skipped
+unexpected	agents/homecli-control-ownership.spec.ts:129	agents/homecli-control-ownership.spec.ts › HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机器展开和相邻触控		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:71	agents/homecli-machines.spec.ts › homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:396	agents/homecli-machines.spec.ts › homecli 添加机器遇到需要登录或首次指纹时可在可见终端继续		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:424	agents/homecli-machines.spec.ts › #19 09 工作台在同路径双机查看文件，从 Space 树与搜索定位原终端		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:700	agents/homecli-machines.spec.ts › hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜色，隐藏恢复和删除只影响配置		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:803	agents/homecli-machines.spec.ts › hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试一次并刷新当行		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:953	agents/homecli-machines.spec.ts › hc02 同机独立项目保留同名检出，添加关联目录定位原 Space		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-machines.spec.ts:1025	agents/homecli-machines.spec.ts › hc02 文件标题工作树入口保留所在检出和文件，创建、取消及移除都沿用原 Space		expected	native	freeze-c1732515f/11-hc
+unexpected	agents/homecli-machines.spec.ts:1135	agents/homecli-machines.spec.ts › hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直接打开文件		expected	native	dev-196bc2f31/native2
+skipped	agents/homecli-ordinary-environment.spec.ts:9	agents/homecli-ordinary-environment.spec.ts › 桌面键盘选择普通启动环境，版本冲突保留原工作区	需要 Linux 交互 Shell	skipped
+unexpected	agents/homecli-terminal-canvas.spec.ts:198	agents/homecli-terminal-canvas.spec.ts › A6 收起接回原 Shell，中断前台后单独确认终止		expected	native	freeze-7ea92b923/11-ctl
+unexpected	agents/homecli-workbench-tools.spec.ts:11	agents/homecli-workbench-tools.spec.ts › #19 09 狭窄终端拖入文件和粘贴图片，确认送达后插入路径且不回车		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-workbench-tools.spec.ts:60	agents/homecli-workbench-tools.spec.ts › #19 09 同一文件再次保存后，旧的提交确认会被拒绝		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-workbench-tools.spec.ts:103	agents/homecli-workbench-tools.spec.ts › hc05 同标签跨检出切换时文件、变更、图谱和下一次启动跟随原窗格		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-workbench-tools.spec.ts:244	agents/homecli-workbench-tools.spec.ts › hc05 从所选工作树恢复原生历史并按新进程定位原分栏		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/homecli-workbench-tools.spec.ts:357	agents/homecli-workbench-tools.spec.ts › hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文件和原终端		expected	native	freeze-7eaf33526/11-native
+skipped	agents/linux-environment.spec.ts:245	agents/linux-environment.spec.ts › Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 Core	需要 Linux x64	skipped
+unexpected	agents/u01-commit-graph.spec.ts:14	agents/u01-commit-graph.spec.ts › U01 工作区提交图谱在 560px 分栏，窄栏按键返回同一节点		expected	native	dev-196bc2f31/native2
+unexpected	agents/u01-commit-graph.spec.ts:14	agents/u01-commit-graph.spec.ts › U01 同步提交图谱在 560px 分栏，窄栏按键返回同一节点		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/u09-homecli.spec.ts:17	agents/u09-homecli.spec.ts › U09 本机目录与项目历史按来源分页，取消跨检出恢复不创建会话		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/u09-homecli.spec.ts:210	agents/u09-homecli.spec.ts › U09 整机范围隔离工作树查询失败的次级项目，刷新后按实际检出读取		expected	native	freeze-7eaf33526/11-native
+unexpected	agents/u09-homecli.spec.ts:280	agents/u09-homecli.spec.ts › U09 Web 390 同向嵌套逐层调节并保留终端输入		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/compact-inbox.spec.ts:364	knowledge/compact-inbox.spec.ts › MO02 收件箱宽屏分栏只换右侧详情，窄屏推入详情、返回恢复触发行焦点，并随窗口宽度往返		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/compact-inbox.spec.ts:504	knowledge/compact-inbox.spec.ts › MO03 收件箱新建弹窗（窄屏）：居中、焦点在标题，关闭保留草稿，空内容报错，写入后草稿清空		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/editor-parity-closeout.spec.ts:614	knowledge/editor-parity-closeout.spec.ts › B02 同一混合笔记的编辑、阅读与保存重开保留结构与内容		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/editor-s3-properties.spec.ts:19	knowledge/editor-s3-properties.spec.ts › S3：属性显示、只改属性不丢正文与其它键、改正文保留 frontmatter、未保存正文时改属性落同一文件		expected	native	freeze-7eaf33526/11-native
+teardown	knowledge/evidence-ingestion.spec.ts:7	knowledge/evidence-ingestion.spec.ts › M05 桌面按原句读取已脱敏证据并在撤回用途后拒绝旧引用		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/explorer-first-listing.spec.ts:32	knowledge/explorer-first-listing.spec.ts › 首次挂载与新建完成同批时，真实根目录列举和树都显示新笔记		expected	native	freeze-7eaf33526/11-native
+skipped	knowledge/huge-vault.spec.ts:14	knowledge/huge-vault.spec.ts › 10 万文件 Vault：仅统计已展开目录，平铺大目录正确标记部分结果	按需运行大 Vault 文件树验收	expected	native	freeze-c1732515f/17-huge
+unexpected	knowledge/journey.spec.ts:331	knowledge/journey.spec.ts › MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（搜索词与原行焦点保留）；字段排序的按钮、键盘与鼠标拖动结果一致		expected	native	freeze-7eaf33526/11-native
+expected	knowledge/knowledge-combined.spec.ts:41	knowledge/knowledge-combined.spec.ts › M11 组合 2 同名双机历史撤权后，MCP 与 CLI 仍按同一准确版本读取 Wiki		expected	native	freeze-92ea5b2a9/11-touch
+skipped	knowledge/knowledge-combined.spec.ts:173	knowledge/knowledge-combined.spec.ts › M11 组合 3 系统回收站还原后墓碑继续约束查询、Wiki 与导出	本用例实际读取 XDG Trash	skipped	native	freeze-92ea5b2a9/11-touch
+unexpected	knowledge/layout-tab-menu.spec.ts:8	knowledge/layout-tab-menu.spec.ts › B01：标签页就地右键、键盘菜单、复制和定位		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/layout-tab-menu.spec.ts:134	knowledge/layout-tab-menu.spec.ts › U01 工作台 12 个标签单行溢出、多行稳定与重开保留		expected	native	freeze-7eaf33526/11-native
+skipped	knowledge/memory-lifecycle.spec.ts:36	knowledge/memory-lifecycle.spec.ts › M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔记仍可还原	此用例核对 Linux 的 XDG Trash 目录	skipped
+unexpected	knowledge/memory-maintenance.spec.ts:173	knowledge/memory-maintenance.spec.ts › W08 自动归档达到双门槛后只发布一次，下一时槽等待且中心显示同一发生		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/preview-html.spec.ts:31	knowledge/preview-html.spec.ts › HTML 代码块和全部起始模板在沙箱渲染，编辑和重开仍生效		expected	native	dev-196bc2f31/native2
+skipped	knowledge/system-deletion.spec.ts:9	knowledge/system-deletion.spec.ts › U03 Linux 笔记和文件夹进入系统回收站，系统外部还原后重新出现在文件树	此用例核对 Linux 的 XDG Trash 目录	skipped
+skipped	knowledge/system-deletion.spec.ts:186	knowledge/system-deletion.spec.ts › MO08 档案记录行删除（13 → 07）：行内「…」进入确认，初始焦点在取消，取消保留，回执后只有该行收起，打开着的记录标签随之关闭	此用例核对 Linux 的 XDG Trash 目录	skipped
+teardown	knowledge/vault-purpose.spec.ts:13	knowledge/vault-purpose.spec.ts › M11 目录用途继承和撤回同时约束桌面、邀请 Web、CLI 与 MCP		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/wiki-first-build.spec.ts:10	knowledge/wiki-first-build.spec.ts › M09a Wiki 构建可查看准确来源并保留并发编辑草稿		expected	native	freeze-7eaf33526/11-native
+unexpected	knowledge/wiki-maintenance.spec.ts:11	knowledge/wiki-maintenance.spec.ts › M9b Wiki 从版本面板恢复受权修订并保留人工段落		expected	native	freeze-7eaf33526/11-native
+skipped	perf-mixed.spec.ts:239	perf-mixed.spec.ts › mixed calibration · 仅校准真实入口与四类动作	显式启用校准	skipped
+skipped	perf-mixed.spec.ts:244	perf-mixed.spec.ts › mixed workload · 预排双主体 MCP、Web 保存、外写和计划	显式启用正式采样	skipped
+skipped	perf-scale-baseline.spec.ts:314	perf-scale-baseline.spec.ts › P01 万篇同版交错基线	Only via scale-baseline-run.mjs on POSIX	skipped
+skipped	perf.spec.ts:534	perf.spec.ts › 终端吞吐：10 MiB 输出期间界面输入响应 p95 ≤ 100 ms	需要 Herdr Core 与 POSIX shell（yes）	skipped
+skipped	perf.spec.ts:788	perf.spec.ts › scale-vault（10,000 篇笔记 / 1,000 任务 / 1,000 档案）：打开到文件树可用 ≤ 6 s；索引在后台完成；Engine 内存 ≤ 600 MiB	在 Windows 上生成 10,000 个文件要十几分钟；规模性能只在 Linux / macOS 与专门的性能任务里测	skipped
+skipped	perf.spec.ts:842	perf.spec.ts › F09 笔记旅程 · large-vault	按需运行三种笔记性能夹具	expected	native	freeze-92ea5b2a9/18-f09-12
+skipped	perf.spec.ts:842	perf.spec.ts › F09 笔记旅程 · long-document	按需运行三种笔记性能夹具	expected	native	freeze-92ea5b2a9/18-f09-12
+skipped	perf.spec.ts:842	perf.spec.ts › F09 笔记旅程 · many-comments	按需运行三种笔记性能夹具	expected	native	freeze-c1732515f/comments-saved
+skipped	perf.spec.ts:886	perf.spec.ts › F09 Agent 历史分页与原记录预览	按需采集历史分页	expected	native	freeze-92ea5b2a9/18-f09-12
+skipped	perf.spec.ts:951	perf.spec.ts › F12 同一 MIME 邮件正文的首次读取和重复读取	按需采集本地 IMAP 正文成本	expected	fixture	freeze-92ea5b2a9/f12
+skipped	screenshots.spec.ts:19	screenshots.spec.ts › 截图 1440×900：各模块主页面	设置 HUHU_SHOTS_DIR 才截图	expected	native	freeze-7ea92b923/26-shots
+skipped	screenshots.spec.ts:19	screenshots.spec.ts › 截图 1024×768：各模块主页面	设置 HUHU_SHOTS_DIR 才截图	expected	native	freeze-7ea92b923/26-shots
+skipped	screenshots.spec.ts:48	screenshots.spec.ts › 截图 1440×900：启动页	设置 HUHU_SHOTS_DIR 才截图	expected	native	freeze-7ea92b923/26-shots
+unexpected	shell.spec.ts:617	shell.spec.ts › ACC-AG-08：有运行中的会话，退出 HUHU 再打开同一 Vault，会话仍在运行并可重新连接		expected	native	freeze-7eaf33526/11-native
+unexpected	shell.spec.ts:1367	shell.spec.ts › ACC-AG-04 homecli：在 Space 里启动 shell，经 xterm 输入并看到输出；关闭视图后进程仍在，可重新打开		expected	native	freeze-7eaf33526/11-native
+unexpected	shell.spec.ts:1398	shell.spec.ts › 远程连接：使用模块密码完成指纹确认、Exec、交互终端和 SFTP		expected	fixture	dev-f1f70fe92/08-business
+unexpected	shell.spec.ts:1471	shell.spec.ts › homecli 历史：列出 Space 目录下 Claude 与 Codex 的原生历史会话（只读扫描），其他目录的会话不出现		expected	native	freeze-7eaf33526/11-native
+unexpected	shell.spec.ts:1544	shell.spec.ts › homecli 历史：Codex 和 Pi 在大量其他 Space 记录中分页并预览旧会话		expected	native	freeze-7eaf33526/11-native
+skipped	shell.spec.ts:1623	shell.spec.ts › homecli 历史：Claude 与 Codex 在原目录创建独立分支，恢复原会话并定位分栏	此隔离夹具使用 Linux CLI 和本地 Core	skipped
+skipped	shell.spec.ts:1794	shell.spec.ts › homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定位原分栏	需要独立的 Pi CLI 与本地 Core	expected	native	freeze-92ea5b2a9/pi6
+unexpected	shell.spec.ts:1973	shell.spec.ts › 同步设置用 Versioning 凭据补配旧 HTTPS 目标，换目标后明确提示重新配置		expected	fixture	dev-f1f70fe92/08-business
+unexpected	shell.spec.ts:2522	shell.spec.ts › 版本与同步：文件历史查看/恢复；Git 页初始化、暂存、提交		expected	native	freeze-7eaf33526/11-native
+unexpected	shell.spec.ts:2673	shell.spec.ts › homecli 递归分栏在两个 Space 隔离，终端身份、比例和收起的会话在重开后保留		expected	native	freeze-7eaf33526/11-native
+skipped	shell.spec.ts:3006	shell.spec.ts › homecli 变更审查（ACC-AG-10）：显示工作树差异，在行上加意见，发送后会话终端收到文本并标记已发送；非 Git 目录给出说明	Windows 的终端是 PowerShell，回显与报错格式不同，E2EREVIEW 的断言不适用	skipped
+unexpected	shell.spec.ts:3963	shell.spec.ts › 能力网关：开放/关闭能力开关、不可开放的能力无开关；创建令牌只显示一次并可撤销；MCP 开关		expected	native	dev-196bc2f31/native2
+unexpected	ssh/client-files.spec.ts:13	ssh/client-files.spec.ts › D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原件		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/entry-parity.spec.ts:41	ssh/entry-parity.spec.ts › CLI manages SSH authentication, transfers and versioned route edits		expected	fixture	dev-f1f70fe92/11-business
+unexpected	ssh/entry-parity.spec.ts:41	ssh/entry-parity.spec.ts › HTTP MCP manages SSH authentication, transfers and versioned route edits		expected	fixture	dev-f1f70fe92/11-business
+skipped	ssh/file-properties.spec.ts:13	ssh/file-properties.spec.ts › A09 desktop transfers a single file in both directions when SFTP is unavailable	Linux OpenSSH scp is required	skipped
+skipped	ssh/file-properties.spec.ts:85	ssh/file-properties.spec.ts › A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell connected	需要 Linux OpenSSH sftp-server 和免交互 sudo	skipped
+unexpected	ssh/file-properties.spec.ts:153	ssh/file-properties.spec.ts › A09 external editor copies text locally and writes back through the original SFTP revision		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/file-properties.spec.ts:210	ssh/file-properties.spec.ts › A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP connection	Linux system Python 3 is required	skipped
+unexpected	ssh/file-properties.spec.ts:264	ssh/file-properties.spec.ts › H6.2 工作台展示实际属性并在原 SFTP 会话中修改、移动和创建链接		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/file-properties.spec.ts:332	ssh/file-properties.spec.ts › A07 独立 Web 文件会话按路径前进和返回，保留桌面来源与原连接		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/file-properties.spec.ts:417	ssh/file-properties.spec.ts › A07 从未连接主机打开独立文件管理并单独释放原连接		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/file-properties.spec.ts:448	ssh/file-properties.spec.ts › A07 外置原生文件窗口保留打开时的分栏并在关闭后保留 SSH		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/forwarding.spec.ts:78	ssh/forwarding.spec.ts › H3.5 桌面代理分享复制配置并在测试失败和停止后清除成功状态		expected	fixture	dev-f1f70fe92/11-business
+skipped	ssh/forwarding.spec.ts:150	ssh/forwarding.spec.ts › P07 Workbench ViaShell confirms a TCP exit and cannot be selected for Remote	Linux system Python 3 is required	skipped
+unexpected	ssh/forwarding.spec.ts:208	ssh/forwarding.spec.ts › A10 Workbench forwards bytes in all four modes and releases each loopback listener		expected	fixture	dev-f1f70fe92/11-business
+unexpected	ssh/host-records.spec.ts:239	ssh/host-records.spec.ts › SSH 保存版本、保持编辑失败草稿、复制与显式修改认证补丁		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/host-records.spec.ts:335	ssh/host-records.spec.ts › SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/independent-runtime.spec.ts:7	ssh/independent-runtime.spec.ts › SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/invited-journey.spec.ts:7	ssh/invited-journey.spec.ts › B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端文件边界	需要 Chromium 和隔离的 Unix socket 夹具	expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/lifecycle.spec.ts:43	ssh/lifecycle.spec.ts › H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工作区可重新连接	需要 Linux SIGKILL	skipped
+unexpected	ssh/lifecycle.spec.ts:165	ssh/lifecycle.spec.ts › H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后可连接		expected	fixture	dev-f1f70fe92/11-business
+unexpected	ssh/lifecycle.spec.ts:230	ssh/lifecycle.spec.ts › H12.1 停用插件回收活跃 SSH 对象并拒绝旧代答复		expected	fixture	dev-f1f70fe92/11-business
+unexpected	ssh/lifecycle.spec.ts:230	ssh/lifecycle.spec.ts › H12.1 切换 Vault回收活跃 SSH 对象并拒绝旧代答复		expected	fixture	dev-f1f70fe92/11-business
+unexpected	ssh/lifecycle.spec.ts:347	ssh/lifecycle.spec.ts › mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保留原终端		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/monitoring.spec.ts:33	ssh/monitoring.spec.ts › A11 native server tools keep the original shell and query the actual Docker socket	需要 Linux 本机 Docker CLI 和可用的默认 Docker socket	skipped
+unexpected	ssh/monitoring.spec.ts:109	ssh/monitoring.spec.ts › H9.3 原生服务器工具复用原窗口并只取消自身查询		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/monitoring.spec.ts:208	ssh/monitoring.spec.ts › Workbench monitors a saved panel in the background and controls the active Pane separately		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/monitoring.spec.ts:345	ssh/monitoring.spec.ts › A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面管理		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/owned.spec.ts:54	ssh/owned.spec.ts › CLI isolates SSH terminals, files, imports and forwarded listeners		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/owned.spec.ts:54	ssh/owned.spec.ts › HTTP MCP isolates SSH terminals, files, imports and forwarded listeners		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/prototype-workbench.spec.ts:6	ssh/prototype-workbench.spec.ts › SSH 未连接时只有主机目录，连接后分栏、关闭终端和独立文件保留各自租约		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/prototype-workbench.spec.ts:75	ssh/prototype-workbench.spec.ts › P05 抽屉高度、菜单回焦与独立文件页签		expected	fixture	freeze-92ea5b2a9/p05
+unexpected	ssh/prototype-workbench.spec.ts:255	ssh/prototype-workbench.spec.ts › SSH 主机目录在 819 和 820px 可按 Escape 关闭，821px 恢复桌面		expected	native	freeze-92ea5b2a9/11-ssh820
+skipped	ssh/remaining.spec.ts:56	ssh/remaining.spec.ts › H5.1 SSH Linux 真实分页器显示宽字符并还原原终端画面	需要 Linux 的 script 与 less	skipped
+skipped	ssh/remaining.spec.ts:104	ssh/remaining.spec.ts › H4.3 原生窗口接管同一 SSH 终端并回放，启动失败保留原窗口输入	需要 Linux 桌面	skipped
+unexpected	ssh/remaining.spec.ts:169	ssh/remaining.spec.ts › SSH 密钥库生成公开摘要，草稿测试可达后由字段修改清除		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/remaining.spec.ts:204	ssh/remaining.spec.ts › H4.3 整工作区换窗和移回保留布局、全部分栏与焦点，目标分栏失败时保持原窗口	需要 Linux 桌面	skipped
+unexpected	ssh/remaining.spec.ts:293	ssh/remaining.spec.ts › 交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/remaining.spec.ts:361	ssh/remaining.spec.ts › H5.3 回放已停止的录制，可暂停并按时间定位，切换 Shell 保持隔离		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/remaining.spec.ts:488	ssh/remaining.spec.ts › H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接路径		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/remaining.spec.ts:607	ssh/remaining.spec.ts › H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分组		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/remaining.spec.ts:798	ssh/remaining.spec.ts › A06 独立 Web 通过键盘切换 SSH 标签，保留桌面原分栏会话		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/remaining.spec.ts:859	ssh/remaining.spec.ts › A06 中文输入法组合期间不向远端发送拼音，确认后只发送一次所选汉字	需要 Linux 桌面	skipped
+unexpected	ssh/settings.spec.ts:16	ssh/settings.spec.ts › H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/settings.spec.ts:102	ssh/settings.spec.ts › H10.2 非预期断线显示下一次重连并允许取消		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/settings.spec.ts:164	ssh/settings.spec.ts › H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工具栏仍可用		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/settings.spec.ts:280	ssh/settings.spec.ts › A12 SSH recording settings apply to the workspace and can be restored		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/settings.spec.ts:352	ssh/settings.spec.ts › H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设置应用到运行视图		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/settings.spec.ts:551	ssh/settings.spec.ts › SSH settings reflect the shared gateway policy and provide redacted client samples		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/settings.spec.ts:673	ssh/settings.spec.ts › 桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化		expected	native	freeze-7eaf33526/11-native
+unexpected	ssh/shortcuts.spec.ts:59	ssh/shortcuts.spec.ts › 快捷文本排序持久化，预览仅向显式选定的可输入分栏交付		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/shortcuts.spec.ts:174	ssh/shortcuts.spec.ts › H5.2 桌面 键入只广播到显式选定的可输入分栏并可一键停止		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/shortcuts.spec.ts:174	ssh/shortcuts.spec.ts › H5.2 独立 Web 键入只广播到显式选定的可输入分栏并可一键停止		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/trust.spec.ts:54	ssh/trust.spec.ts › H3.1 缺失本机身份可重开提示并使用一次性密码，旧回复和凭据不留存		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/trust.spec.ts:116	ssh/trust.spec.ts › A01 PuTTY v2, encrypted PuTTY v3 and OpenSSH keys connect after desktop trust		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/trust.spec.ts:154	ssh/trust.spec.ts › A01 desktop SSH agent authenticates with its isolated system socket	需要 Linux OpenSSH 的 ssh-agent、ssh-add 和 ssh-keygen	skipped
+unexpected	ssh/trust.spec.ts:187	ssh/trust.spec.ts › A01 desktop answers a multi-question challenge and a second SSH authentication round		expected	fixture	dev-f1f70fe92/08-business
+skipped	ssh/trust.spec.ts:230	ssh/trust.spec.ts › A03 desktop approves the first-hop ProxyCommand and revokes its live connection	ProxyCommand executor requires Linux	skipped
+unexpected	ssh/trust.spec.ts:294	ssh/trust.spec.ts › A03 route editor selects ViaShell and authenticates the target over the dedicated channel		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/trust.spec.ts:389	ssh/trust.spec.ts › B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开清理所有跳点		expected	fixture	dev-f1f70fe92/02-mirror
+unexpected	ssh/trust.spec.ts:445	ssh/trust.spec.ts › SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/trust.spec.ts:524	ssh/trust.spec.ts › SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重新确认		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/trust.spec.ts:614	ssh/trust.spec.ts › SSH 回环 Web 工作台可核对指纹，已知主机管理写入限桌面		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/u10-remote.spec.ts:18	ssh/u10-remote.spec.ts › U10 窄屏菜单、拒绝与重新核对、编辑取消和分栏回焦		expected	fixture	dev-f1f70fe92/08-business
+unexpected	ssh/u10-remote.spec.ts:97	ssh/u10-remote.spec.ts › U10 从已连接恢复终端、文件目录和传输入口，同机分栏分别关闭		expected	fixture	freeze-7eaf33526/11-synthetic
+skipped	ssh/workbench-baseline.spec.ts:8	ssh/workbench-baseline.spec.ts › SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接	隔离夹具使用 Unix socket	expected	fixture	dev-f1f70fe92/08-business
+skipped	states.spec.ts:106	states.spec.ts › ACC-WB-09 状态巡检：只读 Vault 下所有模块可以打开，没有页面报错和水平滚动	需要非 root 的 POSIX 权限	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-showcase	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-showcase-table-bulk	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-vault-menu	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-explorer	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-trash	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-trash-refused	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-properties	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-source	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-managed	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-tags	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-knowledge-tags-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-list	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-status	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-complete	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-dialog	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-agent	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tasks-calendar	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-new	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-overview	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-records	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-accounts	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-budgets	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-recurring	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-calendar	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-reports	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-settings	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-import	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-loans	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-record	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-transfer	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-range	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-ledger-report-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-reading	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-add	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-compose	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-discard	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-search	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-mail-outbox	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tabs-menu	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tabs-overflow	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-tabs-multi	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-automation-list	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-automation-new	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-automation-cron	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-automation-template	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-extensions-discover	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-extensions-install	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-gateway-catalog	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-gateway-bulk	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › 已确认工作台修复 › ux-gateway-policy	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-sidebar	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-sidebar-collapsed	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-workbench	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-commands	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-goto	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-theme	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-narrow	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-gate	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-gate-installing	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-gate-offline	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-machine-add	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-machine-recovery	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-machine-settings	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-runtime	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-new-space	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-launch-menu	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-split	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-pane-menu	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-agents	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-agent-terminal	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-history	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-files	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-changes	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-changes-confirm	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-worktree	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-close	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-same-path	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #19 homecli › h19-local-terminal	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-directory	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-host-new	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-host-edit	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-host-draft-test	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-host-storage	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-quick	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-route	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-route-impact	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-connect-progress	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-trust	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-otp	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-connect-cancel	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-hop-offline	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-auth-failed	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-changed-key	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-session	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-split	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-split-menu	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-files-drawer	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-drawer-closed	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-editor	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-editor-conflict	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-independent-files	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-disconnected	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-tunnels	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-tunnel-conflict	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-upload-conflict	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-transfers	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-grants	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-known	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-routes	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-keys	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-log	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-snippets	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-settings-import	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-theme	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #20 SSH › s20-narrow	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-all	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-note-inspector	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-remember	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-memory-list	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-memory-detail	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-evidence	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-timeline	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-correct	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-forget	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-restored-tombstone	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-review	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-sources	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-search	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-core	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-skills	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-agent	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-restricted	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-wiki-home	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-wiki-page	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-wiki-preview	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-wiki-build	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-wiki-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-automation	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-enable	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-empty	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-readonly	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › #18 知识库 › k18-theme	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-chrome-selects	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-chrome-task-modal	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-chrome-ledger-modal	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-timezone	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-timezone-utc	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-timezone-import	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-timezone-dst	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-tasks-list	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-tasks-status	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-tasks-detail	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-homecli-derived	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-homecli-terminal	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-homecli-space-terminal	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-homecli-saved	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-homecli-after-exit	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-homecli-offline	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-files-drawer	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-address	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-bookmarks	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-more-menu	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-hidden	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-batch	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-archive	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-backend	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-forwarding	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-monitor	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-transfers	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-standalone	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-runtime	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-audit.spec.ts:92	visual-audit.spec.ts › v001 修复 › v001-ssh-shared-tools	设置 HUHU_SHOTS_DIR 后采集视觉审计截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-next	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-next-1024-dark	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-detail-1024-longtitle	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-chain	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-rails	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-graph	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-graph-narrow	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-completed	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-calendar	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-reminder	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-detail	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-detail-narrow-dark	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-new-personal	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-new-agent	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-batch	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-copy	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-dispatch	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › tasks-empty	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-01-inbox-push	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-15-inbox-split	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-03-tabs	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-04-rail	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-05-new	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-05-filter	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-06-drawer-dark	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-07-delete	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-08-search	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-09-category	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-10-tour	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-13-reveal	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-02-image	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-16-image-collapsed	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-11-mail-account	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-11-mail-verify	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-11-mail-folders	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-12-flip	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-14-sort	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-ssh-drawer	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-homecli-space	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-ledger-import	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage1.spec.ts:31	visual-stage1.spec.ts › motion-safe-entry	设置 HUHU_SHOTS_DIR 后采集阶段一截图	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-workbench	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-workbench-dark	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-empty	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-launch	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-terminate	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-close-all	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-parked	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-files	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-files-dark	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-changes	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-graph	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-vault	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-vault-graph	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-notes	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-space-menu	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-remote-menu	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-machines	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-sessions	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-sessions-dark	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-unclassified	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-offline	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-reconnected	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+skipped	visual-stage3.spec.ts:102	visual-stage3.spec.ts › stage3-hc-check	设置 HUHU_SHOTS_DIR 后采集阶段三截图; 阶段三截图按 Linux Electron 验收	skipped
+unexpected	window-chrome.spec.ts:171	window-chrome.spec.ts › four themes and system mode keep the native caption transparent and send root symbol and canvas colors		expected	native	freeze-7eaf33526/11-native
+unexpected	window-chrome.spec.ts:240	window-chrome.spec.ts › native caption tracks focus, maximizing, minimizing and system fullscreen		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/a09-screen-pairs.spec.ts:40	workflows/a09-screen-pairs.spec.ts › A09 #21 桌面监听与已收起明文的 Web Key	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:80	workflows/a09-screen-pairs.spec.ts › A09 #21 手机 SSH 已连接并送达输入	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	fixture	freeze-c1732515f/a09-fixture
+skipped	workflows/a09-screen-pairs.spec.ts:133	workflows/a09-screen-pairs.spec.ts › A09 #24 Electron 的 T2 来源和同一计划中心	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:133	workflows/a09-screen-pairs.spec.ts › A09 #24 Web 的 T2 来源和同一计划中心	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:248	workflows/a09-screen-pairs.spec.ts › A09 #25 Tasks 跟随插件默认 light default	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:248	workflows/a09-screen-pairs.spec.ts › A09 #25 Tasks 跟随插件默认 light compact	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:248	workflows/a09-screen-pairs.spec.ts › A09 #25 Tasks 跟随插件默认 light touch	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:248	workflows/a09-screen-pairs.spec.ts › A09 #25 Tasks 跟随插件默认 dark default	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:248	workflows/a09-screen-pairs.spec.ts › A09 #25 Tasks 跟随插件默认 dark compact	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:248	workflows/a09-screen-pairs.spec.ts › A09 #25 Tasks 跟随插件默认 dark touch	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:276	workflows/a09-screen-pairs.spec.ts › A09 #27 A 聚合及同页 T2 正文	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:322	workflows/a09-screen-pairs.spec.ts › A09 UX S04 紧凑字号保存及恢复默认后可撤销	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:359	workflows/a09-screen-pairs.spec.ts › A09 UI P1 已填写任务的四像素键盘焦点	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:389	workflows/a09-screen-pairs.spec.ts › A09 #25 外部周报插件启用及邮件停用的依赖确认	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:443	workflows/a09-screen-pairs.spec.ts › A09 UI P2 桌面拖动联系人栏	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	fixture	freeze-c1732515f/a09-mail
+skipped	workflows/a09-screen-pairs.spec.ts:443	workflows/a09-screen-pairs.spec.ts › A09 UI P2 390px 邮件阅读与返回	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	fixture	freeze-c1732515f/a09-mail
+skipped	workflows/a09-screen-pairs.spec.ts:552	workflows/a09-screen-pairs.spec.ts › A09 UI P3 暗色下回访工作记录草稿	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:584	workflows/a09-screen-pairs.spec.ts › A09 UI P3 暗色下回访活动终端和原输出	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:619	workflows/a09-screen-pairs.spec.ts › A09 UI P4 四类作者规则的签收样例	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:635	workflows/a09-screen-pairs.spec.ts › A09 UI P3 第四季度报表在暗色下查看十二月结余	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+skipped	workflows/a09-screen-pairs.spec.ts:712	workflows/a09-screen-pairs.spec.ts › A09 UI P1 邮件已读与应用外观的原型键盘焦点	由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行	expected	native	freeze-c1732515f/a09-native
+unexpected	workflows/acceptance.spec.ts:64	workflows/acceptance.spec.ts › ACC-WB-05 首页“我的任务”勾选：待推进任务数减少，任务进入已完成		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/acceptance.spec.ts:653	workflows/acceptance.spec.ts › ACC-WB-02 目录无写权限：提示“无法写入”并可“以只读方式打开”；打开后可浏览，写操作被拒绝，磁盘无变化	需要非 root 的 POSIX 权限	skipped
+unexpected	workflows/acceptance.spec.ts:698	workflows/acceptance.spec.ts › homecli 历史固定：固定后置顶、重新进入后仍在；取消固定恢复时间顺序（落盘 homecli/pins.json）		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/acceptance.spec.ts:1317	workflows/acceptance.spec.ts › 笔记拖放移动：把笔记拖到文件夹，文件移到该目录；拖到空白处回到 Vault 根	Playwright 在 Windows / macOS 的 Electron 上模拟原生拖放会卡住（拖看板卡片可以，拖树节点不行）；移动本身由 notes.move 的单元 / 引擎测试覆盖	skipped
+skipped	workflows/acceptance.spec.ts:1588	workflows/acceptance.spec.ts › 工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务详情留下同一笔受控派遣	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/acceptance.spec.ts:1733	workflows/acceptance.spec.ts › 笔记拖放移动文件夹：拖到另一个文件夹下，其中的笔记随之移动；不能拖进自己的后代	同上：Windows / macOS 上的拖放模拟不稳定	skipped
+skipped	workflows/acceptance.spec.ts:1806	workflows/acceptance.spec.ts › homecli 新建会话：选择智能体及模型、附加提示词后启动，参数带上所选项与完全访问参数（假 Claude 记录 argv）	假 Claude 是 POSIX shell 脚本	skipped
+skipped	workflows/acceptance.spec.ts:1835	workflows/acceptance.spec.ts › homecli 智能体设置页：列出检测状态，设置默认模型并持久化到 agents.json，命令行预览实时刷新；刷新检测；重启 Core 需确认；菜单里的“智能体设置…”可达	假 Claude 是 POSIX shell 脚本	skipped
+unexpected	workflows/acceptance.spec.ts:2125	workflows/acceptance.spec.ts › 命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/acceptance.spec.ts:2188	workflows/acceptance.spec.ts › 命令面板：清空或关闭后丢弃迟到结果，取消离场不残留目标请求		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/acceptance.spec.ts:2353	workflows/acceptance.spec.ts › 本机没有 git：Git 页显示“需要安装 Git”和安装说明，而不是错误	Windows 上去掉 PATH 会让 Electron 子进程找不到系统目录	skipped
+skipped	workflows/acceptance.spec.ts:2631	workflows/acceptance.spec.ts › ACC-KN-02 输入法正在组合中文时点击“源码”：组合结束后才切换，已输入文字完整保留，撤销可撤回该段输入	CDP 输入法组合在 Windows 的 Electron 上不稳定	skipped
+unexpected	workflows/automation-center.spec.ts:692	workflows/automation-center.spec.ts › 同一 Vault 的双端目录列出每个来源并同步修订		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/automation-center.spec.ts:794	workflows/automation-center.spec.ts › 停用、换实例和切库后受阻状态正确，删除的计划不复活		expected	fixture	dev-f1f70fe92/11-business
+skipped	workflows/automation-center.spec.ts:993	workflows/automation-center.spec.ts › 任务解锁至自动派发仅受理一次	需要 Linux 固定版本的受控 Codex。	skipped
+unexpected	workflows/automation-consumers.spec.ts:81	workflows/automation-consumers.spec.ts › 固定收支与 SSH 唤醒 · 同一面板复用连接并记录统一采样发生		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/automation-mail-chain.spec.ts:4	workflows/automation-mail-chain.spec.ts › 草稿变更与过窗均未发送		expected	fixture	dev-f1f70fe92/11-business
+unexpected	workflows/automation-mail-chain.spec.ts:22	workflows/automation-mail-chain.spec.ts › 异步受理、部分成功与未知只核对原投递		expected	fixture	dev-f1f70fe92/11-business
+unexpected	workflows/automation-mail-chain.spec.ts:76	workflows/automation-mail-chain.spec.ts › 两账户各自同步		expected	fixture	dev-f1f70fe92/11-business
+unexpected	workflows/automation-mail-chain.spec.ts:127	workflows/automation-mail-chain.spec.ts › 从邮件草稿往返同一计划，修改发送窗口后保留原草稿版本		expected	fixture	dev-f1f70fe92/11-business
+unexpected	workflows/automation-mail-chain.spec.ts:153	workflows/automation-mail-chain.spec.ts › MailPlan：邮件设置和自动化中心管理同一账户的周期同步计划		expected	fixture	dev-f1f70fe92/11-business
+skipped	workflows/automation-tasks-chain.spec.ts:53	workflows/automation-tasks-chain.spec.ts › 模板两次发生各建一单，重传沿原任务	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/automation-tasks-chain.spec.ts:99	workflows/automation-tasks-chain.spec.ts › 跟进从原受理回读	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/automation-workbench-actions.spec.ts:11	workflows/automation-workbench-actions.spec.ts › 固定提示词只启动原工作区的一次 HomeCLI 会话，历史链接同一回执	本地夹具使用 POSIX 可执行文件。	skipped
+skipped	workflows/close-package.spec.ts:36	workflows/close-package.spec.ts › W05-W06 候选安装包：关闭时保存看板草稿，失败保留窗口并结算笔记	通过隔离的候选安装包包装器运行	skipped
+skipped	workflows/close-package.spec.ts:36	workflows/close-package.spec.ts › W05-W06 候选安装包：关闭时放弃看板草稿，失败保留窗口并结算笔记	通过隔离的候选安装包包装器运行	skipped
+skipped	workflows/dashboard-appearance-package.spec.ts:19	workflows/dashboard-appearance-package.spec.ts › 候选看板：四主题明暗、减少动效、放大与键盘移动保存	需要固定候选包与隔离环境	skipped
+skipped	workflows/dashboard-appearance-package.spec.ts:114	workflows/dashboard-appearance-package.spec.ts › 候选看板：卡片目录翻卡与单列长按排序、取消、保存失败重试和重开读回	需要固定候选包与隔离环境	skipped
+skipped	workflows/engine-lifecycle.spec.ts:58	workflows/engine-lifecycle.spec.ts › TW7 桌面附着当前常驻 Engine，退出工作台后同一端点继续服务	Linux only	skipped
+skipped	workflows/engine-lifecycle.spec.ts:77	workflows/engine-lifecycle.spec.ts › AW7 AU18 桌面和获邀 Web 全部关闭后，常驻 Engine 到期只递送一次，重启后双端可查同一回执	Linux only	skipped
+skipped	workflows/external-agent-desktop.spec.ts:104	workflows/external-agent-desktop.spec.ts › CLI-only 同包外部 Agent 任务派遣与原会话问答，桌面定位唯一结果	需要隔离的 Linux x64 候选包与锁定原生 Codex	skipped
+skipped	workflows/external-agent-desktop.spec.ts:104	workflows/external-agent-desktop.spec.ts › HTTP MCP-only 同包外部 Agent 任务派遣与原会话问答，桌面定位唯一结果	需要隔离的 Linux x64 候选包与锁定原生 Codex	skipped
+skipped	workflows/external-task-web.spec.ts:22	workflows/external-task-web.spec.ts › CLI 与 MCP 创建的待办即时进入 Tasks	通过隔离的候选安装包包装器运行	skipped
+unexpected	workflows/gateway-availability.spec.ts:11	workflows/gateway-availability.spec.ts › 新库未启用外部来源时仍可检查内置能力，按键往返所属插件		expected	native	dev-196bc2f31/native2
+unexpected	workflows/gateway-availability.spec.ts:99	workflows/gateway-availability.spec.ts › 切换后的知识工具按开放名单登记，网关与插件授权均无向量工具		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/gateway-package-boundaries.spec.ts:13	workflows/gateway-package-boundaries.spec.ts › G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返回明确错误	通过隔离的候选安装包包装器运行	skipped
+skipped	workflows/git-credentials-package.spec.ts:77	workflows/git-credentials-package.spec.ts › P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用认证	需要候选 AppImage 和隔离的 Linux Secret Service 会话	skipped
+skipped	workflows/github-task-connector.spec.ts:99	workflows/github-task-connector.spec.ts › TW5 GitHub 评论回包丢失后从待核实结果打开原 Issue 并核实原投递	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+skipped	workflows/github-task-connector.spec.ts:100	workflows/github-task-connector.spec.ts › TW5 GitHub 回声先于核实请求确认原投递，另一作者复制标记仍受理	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+skipped	workflows/github-task-connector.spec.ts:101	workflows/github-task-connector.spec.ts › TW5 GitHub POST 成功后只保留一个原评论和一个运行	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+skipped	workflows/github-task-connector.spec.ts:102	workflows/github-task-connector.spec.ts › 同一 GitHub 原事件按计划到期、获准 actor 回答后回传原 Issue	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+unexpected	workflows/h5-navigation.spec.ts:36	workflows/h5-navigation.spec.ts › HomeCLI 手机深链回到同一分栏，仅控制者可以使用输入条		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/h5-navigation.spec.ts:180	workflows/h5-navigation.spec.ts › U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从同库读回		expected	native	freeze-92ea5b2a9/11-touch
+unexpected	workflows/h5-navigation.spec.ts:283	workflows/h5-navigation.spec.ts › 手机主从与终端控制条		expected	fixture	dev-f1f70fe92/08-business
+skipped	workflows/headless-control.spec.ts:116	workflows/headless-control.spec.ts › 同一 writer 和两种 Key	Linux 前台服务	skipped
+skipped	workflows/headless-control.spec.ts:153	workflows/headless-control.spec.ts › 远程 CLI 的回执与重定向	Linux 前台服务	skipped
+unexpected	workflows/inbox-long-list.spec.ts:16	workflows/inbox-long-list.spec.ts › UX08 千条收集的三密度滚轮、顺序键盘、批选与尾行返焦		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/lan-client-baseline.spec.ts:373	workflows/lan-client-baseline.spec.ts › 旅程 4 · 独立 LAN Chromium 跨模块读写与 F05 基线	由 tests/e2e/helpers/run-lan-client-baseline.sh 创建隔离网络和另一客户端	skipped
+unexpected	workflows/ledger.spec.ts:1583	workflows/ledger.spec.ts › U05 记账后总览、流水、日历和报表对应业务日，筛选无结果保留卡片与表头		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/ledger.spec.ts:1811	workflows/ledger.spec.ts › P02 两本账切区跨月与导入来源		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/linux-server-deployment.spec.ts:132	workflows/linux-server-deployment.spec.ts › Compose 服务包启动、SIGTERM 与同 Vault 重启	Linux amd64 实包部署专用验收	skipped
+skipped	workflows/linux-server-deployment.spec.ts:192	workflows/linux-server-deployment.spec.ts › systemd 用户服务包启动、SIGTERM 与同 Vault 重启	Linux amd64 实包部署专用验收	skipped
+skipped	workflows/linux-server-package.spec.ts:85	workflows/linux-server-package.spec.ts › 干净服务包首登与重启	本发行物面向 Linux amd64	skipped
+skipped	workflows/linux-server-package.spec.ts:346	workflows/linux-server-package.spec.ts › 旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权扫描	本发行物面向 Linux amd64	skipped
+skipped	workflows/linux-server-reverse-proxy.spec.ts:33	workflows/linux-server-reverse-proxy.spec.ts › 发行包 Nginx HTTPS 根路径、WSS 和授权流式下载	Linux amd64 独立反代验收	skipped
+unexpected	workflows/mail-public-schedule.spec.ts:51	workflows/mail-public-schedule.spec.ts › 旅程 2 › Mail 停用跨过指定草稿排期，公开双入口立即拒权，恢复改期只投递一次		expected	fixture	dev-f1f70fe92/11-business
+unexpected	workflows/mail-ux10.spec.ts:7	workflows/mail-ux10.spec.ts › 邮件自动识别服务商，自动验证本机邮箱并在手机返回选中的往来		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:685	workflows/mail.spec.ts › 邮件无账户时显示单一空态，认证失败保留输入，首个 IMAP 邮箱可同步并从搜索定位原件		expected	fixture	dev-f1f70fe92/02-mirror
+unexpected	workflows/mail.spec.ts:769	workflows/mail.spec.ts › 添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，关闭不留账号，保存只新增一个邮箱		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:845	workflows/mail.spec.ts › 邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄屏返回保留焦点		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:1036	workflows/mail.spec.ts › 缓存越界时仍显示两个邮箱、健康邮箱可阅读、异常邮箱可修复认证		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:1081	workflows/mail.spec.ts › 邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:1159	workflows/mail.spec.ts › 邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:1236	workflows/mail.spec.ts › 邮件分栏写入失败保留原值供重试，关闭资料库等重试和下一笔保存		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:1297	workflows/mail.spec.ts › 新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mail.spec.ts:1521	workflows/mail.spec.ts › 邮件阅读按单封放行图片，原文和切换邮件保持默认屏蔽		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/mcp-aggregation.spec.ts:329	workflows/mcp-aggregation.spec.ts › P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公开名稳定		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/mcp-aggregation.spec.ts:375	workflows/mcp-aggregation.spec.ts › 关闭发布后短检结束即回收，停插件和切库无旧连接		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/mcp-aggregation.spec.ts:552	workflows/mcp-aggregation.spec.ts › P2 导入三个本地来源、聚合同名工具、刷新分页目录并即时撤权		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/mcp-aggregation.spec.ts:637	workflows/mcp-aggregation.spec.ts › P3 正式来源页面添加服务、预览发布并访问真实资源和提示		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/mcp-aggregation.spec.ts:923	workflows/mcp-aggregation.spec.ts › P4 桌面来源页面完成回环 OAuth 登录并注销	需要可用的系统凭据宿主	skipped
+unexpected	workflows/ops-ux11.spec.ts:17	workflows/ops-ux11.spec.ts › UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题保留普通终端		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/ops-ux11.spec.ts:102	workflows/ops-ux11.spec.ts › UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同一终端	回环 SSH 夹具使用 POSIX shell	skipped
+skipped	workflows/p7-domains.spec.ts:39	workflows/p7-domains.spec.ts › P7 账本创建、页签、取消与回读	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-domains-r2
+skipped	workflows/p7-domains.spec.ts:77	workflows/p7-domains.spec.ts › P7 邮件本地收取、往来、草稿和取消	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-domains-r2
+skipped	workflows/p7-domains.spec.ts:131	workflows/p7-domains.spec.ts › P7 插件中心目录、筛选和取消恢复默认	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-domains-r5
+skipped	workflows/p7-domains.spec.ts:174	workflows/p7-domains.spec.ts › P7 本机网关目录、端口与取消导入	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-domains-r3
+skipped	workflows/p7-domains.spec.ts:204	workflows/p7-domains.spec.ts › P7 自动化预览、保存与暂停取消	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-domains-r2
+skipped	workflows/p7-domains.spec.ts:253	workflows/p7-domains.spec.ts › P7 保险箱个人条目、多账号、末账号取消和锁定	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-domains-r3
+skipped	workflows/p7-knowledge.spec.ts:144	workflows/p7-knowledge.spec.ts › P7 U04 资料、文件分类和星标返回	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:176	workflows/p7-knowledge.spec.ts › P7 U04 旅行书单编辑、阅读、源码与写回	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:203	workflows/p7-knowledge.spec.ts › P7 U04 新建笔记、文件夹和模板的取消与落盘	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:252	workflows/p7-knowledge.spec.ts › P7 U04 文本、PDF 校样和查找返回	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:277	workflows/p7-knowledge.spec.ts › P7 U04 真实知识编译与记忆回读	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:354	workflows/p7-knowledge.spec.ts › P7 U04 档案分类、通讯录、张三字段和文件	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:438	workflows/p7-knowledge.spec.ts › P7 U05 接下来、筛选、详情、撤销、已完成和日历	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge-r2
+skipped	workflows/p7-knowledge.spec.ts:484	workflows/p7-knowledge.spec.ts › P7 U05 分类新建、任务表单与录入位置	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:518	workflows/p7-knowledge.spec.ts › P7 U05 山海计划、分类菜单、依赖图、空搜索与收起导航	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:632	workflows/p7-knowledge.spec.ts › P7 U06 待处理、筛选、展开完整编辑、读写展架记录	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge-r2
+skipped	workflows/p7-knowledge.spec.ts:669	workflows/p7-knowledge.spec.ts › P7 U06 已整理、已归档和批量归档还原	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:701	workflows/p7-knowledge.spec.ts › P7 U06 → U05 快速捕获，丢失成功回执后核实同一任务并返回	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:753	workflows/p7-knowledge.spec.ts › P7 U06 → U04 展架记录转笔记、打开原文并返回	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+skipped	workflows/p7-knowledge.spec.ts:773	workflows/p7-knowledge.spec.ts › P7 U06 → U04 转档案取消、重名拒绝、张三字段正文与子目录写回	仅在 P7 取证批次运行	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-knowledge
+unexpected	workflows/p7-shell.spec.ts:321	workflows/p7-shell.spec.ts › P7 U03 布局备份、目录筛选、草稿离开与隐藏恢复不改原布局		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/p7-web.spec.ts:109	workflows/p7-web.spec.ts › P7 触屏工作台与导览	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:134	workflows/p7-web.spec.ts › P7 触屏快捷操作、通知与卡片参数	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 notes	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 tasks	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 inbox	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 ledger	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 mail	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 safe	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 homecli	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r3
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 ssh	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 automations	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 versioning	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 gateway	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 health	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 plugins	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:167	workflows/p7-web.spec.ts › P7 触屏入口 settings	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+skipped	workflows/p7-web.spec.ts:97	workflows/p7-web.spec.ts › P7 独立网页 › 任务与返回	P7 产品逐页取证	expected	earlier	../../../2026-12-12-workbench-ui-ux/tasks/17-integration/win-p7-web-r2
+unexpected	workflows/plugin-center-layout.spec.ts:96	workflows/plugin-center-layout.spec.ts › 插件选择同步更新功能栏与快捷操作，旧菜单项失效且重新启用后顺序不变		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/safe-tags.spec.ts:465	workflows/safe-tags.spec.ts › 保险箱离场当帧清除明文，锁库回执前快返也无法复用会话		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/ssh-workspaces.spec.ts:74	workflows/ssh-workspaces.spec.ts › SSH 首次列表晚于工作区创建返回时仍能进入同一代次		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:127	workflows/ssh-workspaces.spec.ts › A12 disabling connection sharing isolates same-host workspace shells		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:179	workflows/ssh-workspaces.spec.ts › A06 dragging and keyboard resizing a running workspace retain the original shells		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:231	workflows/ssh-workspaces.spec.ts › A05 adding a split opens only the new host and keeps the original pane session		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:274	workflows/ssh-workspaces.spec.ts › A06 live SSH scrollback search and terminal links use the same shell		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:350	workflows/ssh-workspaces.spec.ts › A06 workspace tab actions rename and close neighboring tabs without replacing retained shells		expected	fixture	dev-f1f70fe92/08-business
+skipped	workflows/ssh-workspaces.spec.ts:603	workflows/ssh-workspaces.spec.ts › H6.4 工作台仅让原空闲 Bash 跟随，输入和切换分栏使导航授权失效	需要 Linux Bash 或配置的 Git Bash 绝对路径	expected	fixture	freeze-c1732515f/bash-fixture
+skipped	workflows/ssh-workspaces.spec.ts:604	workflows/ssh-workspaces.spec.ts › H6.4 Linux Zsh 的目录跟随跳过忙碌和全屏状态	需要 Linux Zsh，可通过 HUHU_TEST_ZSH 指定绝对路径	skipped
+unexpected	workflows/ssh-workspaces.spec.ts:720	workflows/ssh-workspaces.spec.ts › H4.2 临时运行独立信任和认证，重挂与重连保留分栏归属		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:837	workflows/ssh-workspaces.spec.ts › H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:916	workflows/ssh-workspaces.spec.ts › H6.1 附属文件跟随活动分栏，独立双栏保持原连接和单独目录		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:1056	workflows/ssh-workspaces.spec.ts › H6.3 远端编辑保持权限和文本格式，版本冲突保留两份内容		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:1165	workflows/ssh-workspaces.spec.ts › H7.1/H7.2 传输中心保留任务和来源，拒绝或确认覆盖后核对实际文件		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:1275	workflows/ssh-workspaces.spec.ts › H7.2 两个回环端点按前缀续传、暂停和继续，前缀失配保留原目标		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:1626	workflows/ssh-workspaces.spec.ts › H7.1–2 批量目录逐项确认，拖放保留内容并阻止链接逃逸		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/ssh-workspaces.spec.ts:1800	workflows/ssh-workspaces.spec.ts › H7.3 ZIP 探测报告本机支持状态，支持时验证原设备的归档内容和错误		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/t3-ui-01-controls.spec.ts:9	workflows/t3-ui-01-controls.spec.ts › T3 共享控件容器断点、焦点与粗指针命中		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/t3-ui-01-controls.spec.ts:245	workflows/t3-ui-01-controls.spec.ts › P7 工作台普通、图标和微型操作分档，按压只缩图形，触摸保持九点命中		expected	native	dev-196bc2f31/native2
+unexpected	workflows/t3-ui-02-appearance.spec.ts:25	workflows/t3-ui-02-appearance.spec.ts › T3 外观三档密度重开、换 Vault 与失败回退		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/t3-ui-02-appearance.spec.ts:141	workflows/t3-ui-02-appearance.spec.ts › T3 四主题设置组 12px 与 32rem 断点		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/t3-ui-05-workspaces.spec.ts:105	workflows/t3-ui-05-workspaces.spec.ts › T3 SSH 同排工具、主机概览和左右断点导航		expected	fixture	dev-f1f70fe92/08-business
+unexpected	workflows/t3-ui-06-modules.spec.ts:16	workflows/t3-ui-06-modules.spec.ts › T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦		expected	fixture	freeze-3dffbba2f/11-fixture
+skipped	workflows/task-journey.spec.ts:104	workflows/task-journey.spec.ts › T7.2 AU13 Linux 定时与手动运行共享 Tasks 派遣，待处理可定位受阻子运行	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/task-journey.spec.ts:190	workflows/task-journey.spec.ts › 完成与重开独立于 Agent 回执	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+skipped	workflows/task-journey.spec.ts:265	workflows/task-journey.spec.ts › C01 任务编辑器直接恢复所选的 Codex 持久历史并完成原生问答（TW3 Engine 重开与 Web） · 两个获邀页面共用设备名额与原生等待	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+skipped	workflows/task-journey.spec.ts:542	workflows/task-journey.spec.ts › TW6 历史消失后从所选摘要与产物显式开始新轮次	需要 Linux 上受控派遣白名单中的固定 Codex 二进制。	skipped
+skipped	workflows/task-journey.spec.ts:782	workflows/task-journey.spec.ts › T7.2 候选安装包：后台到期、原生问题同会话继续、一次结果与人工完成	需 W8.3 候选包及 SHA、受控派遣白名单中的真实 Codex 构建，并显式设置 HUHU_TASK_JOURNEY_ACCEPTANCE=1。	skipped
+skipped	workflows/task-journey.spec.ts:1046	workflows/task-journey.spec.ts › W8.2/W8.3 候选安装包：跨 Space 分栏、原生会话重连、消费 ACK 重交与历史恢复	需 Linux x64、W8.3 候选包和 SHA、受控的 Codex ELF，并显式设置 HUHU_AGENT_WORKSPACE_ACCEPTANCE=1。Windows 实机走独立的原生 Pi 用例。	skipped
+skipped	workflows/task-journey.spec.ts:1346	workflows/task-journey.spec.ts › W8.1 候选安装包：Vault 数据包恢复分栏与未绑定终端，保持零隐式启动	通过隔离候选安装包环境运行	skipped
+skipped	workflows/task-journey.spec.ts:1465	workflows/task-journey.spec.ts › 受控 Task 只调用授权工具，结束和撤销后旧会话失效	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/task-journey.spec.ts:1551	workflows/task-journey.spec.ts › 同一受控任务写授权文件、调用内置与外部工具并按原身份撤权	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/task-journey.spec.ts:1619	workflows/task-journey.spec.ts › TW1 各可信终态显示独立运行结果并释放已证结束的占用	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/task-journey.spec.ts:1676	workflows/task-journey.spec.ts › 停用时已受理的手动和定时运行继续收尾，未受理队列重启不派发	需要 Linux 固定版本的受控 Codex。	skipped
+skipped	workflows/task-journey.spec.ts:1733	workflows/task-journey.spec.ts › 受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可读	需要 Linux 固定版本的受控 Codex。	skipped
+unexpected	workflows/task-journey.spec.ts:1806	workflows/task-journey.spec.ts › 前置解锁、有效截止与循环拒绝		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/task-journey.spec.ts:1880	workflows/task-journey.spec.ts › 复制分类、批量串联和删除恢复		expected	native	freeze-7eaf33526/11-native
+skipped	workflows/task-journey.spec.ts:2029	workflows/task-journey.spec.ts › CLI 创建到派发回执与人工完成	需要 Linux 固定版本的受控 Codex。	skipped
+unexpected	workflows/tasks-layout.spec.ts:108	workflows/tasks-layout.spec.ts › U05 中文长标题、独立完成命中、撤销计数和日历定位		expected	native	freeze-92ea5b2a9/11-touch
+unexpected	workflows/tasks-layout.spec.ts:244	workflows/tasks-layout.spec.ts › 分类轨道与关系图共用依赖		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/u02-shell.spec.ts:26	workflows/u02-shell.spec.ts › U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单与提示归焦		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/ui09-calendar-targets.spec.ts:295	workflows/ui09-calendar-targets.spec.ts › UI09 H5 320px 日记、日期字段和账本日历的触控区域与键盘操作		expected	native	freeze-92ea5b2a9/11-touch
+expected	workflows/ui09-calendar-targets.spec.ts:295	workflows/ui09-calendar-targets.spec.ts › UI09 H5 390px 日记、日期字段和账本日历的触控区域与键盘操作		expected	native	freeze-92ea5b2a9/11-touch
+unexpected	workflows/ui09-calendar-targets.spec.ts:295	workflows/ui09-calendar-targets.spec.ts › UI09 Web 820px 日记、日期字段和账本日历的触控区域与键盘操作		expected	native	freeze-92ea5b2a9/11-touch
+expected	workflows/ui09-calendar-targets.spec.ts:295	workflows/ui09-calendar-targets.spec.ts › UI09 Web 1280px 日记、日期字段和账本日历的触控区域与键盘操作		expected	native	freeze-92ea5b2a9/11-touch
+expected	workflows/ui09-calendar-targets.spec.ts:295	workflows/ui09-calendar-targets.spec.ts › UI09 Electron 1280px 日记、日期字段和账本日历的触控区域与键盘操作		expected	native	freeze-92ea5b2a9/11-touch
+skipped	workflows/ui09-contributions.spec.ts:74	workflows/ui09-contributions.spec.ts › UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停恢复	在 Linux Electron 与独立 Chromium 上串行取证	skipped
+unexpected	workflows/ui09-focus-token.spec.ts:139	workflows/ui09-focus-token.spec.ts › UI09 Electron 单一焦点宽度在设置、邮件和任务间传播并恢复		expected	native	dev-196bc2f31/native2
+unexpected	workflows/ui09-focus-token.spec.ts:139	workflows/ui09-focus-token.spec.ts › UI09 Chromium Web 单一焦点宽度在设置、邮件和任务间传播并恢复		expected	native	dev-196bc2f31/native2
+skipped	workflows/ui09-native-ime.spec.ts:14	workflows/ui09-native-ime.spec.ts › UI09 Linux Electron 真实中文候选确认、创建失败保留原稿与单次重试	通过 tests/e2e/helpers/ui09-ime/run.sh 在私有 Xvfb 和 IBus 中运行	skipped
+skipped	workflows/ui09-professional-content.spec.ts:138	workflows/ui09-professional-content.spec.ts › AC4 xterm 同一会话在每种配色下继续接收输入并保留输出	本旅程使用 POSIX shell	skipped
+unexpected	workflows/ui09-professional-tracks.spec.ts:205	workflows/ui09-professional-tracks.spec.ts › UI09 Electron 提交图谱最窄列仍可调宽并选择提交		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/ui09-professional-tracks.spec.ts:277	workflows/ui09-professional-tracks.spec.ts › UI09 Electron SSH 连接面板和双栏文件表可独立调宽与排序		expected	fixture	freeze-7eaf33526/11-synthetic
+unexpected	workflows/ui09-professional-tracks.spec.ts:316	workflows/ui09-professional-tracks.spec.ts › UI09 Electron SSH 自定义网格与附属文件分栏保存比例并保留原会话		expected	fixture	dev-f1f70fe92/11-business
+unexpected	workflows/ui09-touch-targets.spec.ts:470	workflows/ui09-touch-targets.spec.ts › UI09 H5 320px 粗指针边缘命中、相邻操作与键盘焦点		expected	fixture	freeze-7eaf33526/11-synthetic
+unexpected	workflows/ui09-touch-targets.spec.ts:470	workflows/ui09-touch-targets.spec.ts › UI09 H5 390px 粗指针边缘命中、相邻操作与键盘焦点		expected	fixture	freeze-7eaf33526/11-synthetic
+unexpected	workflows/ui09-touch-targets.spec.ts:470	workflows/ui09-touch-targets.spec.ts › UI09 Web 1280px 粗指针边缘命中、相邻操作与键盘焦点		expected	fixture	freeze-7eaf33526/11-synthetic
+unexpected	workflows/ui09-touch-targets.spec.ts:470	workflows/ui09-touch-targets.spec.ts › UI09 Electron 1280px 粗指针边缘命中、相邻操作与键盘焦点		expected	fixture	freeze-7eaf33526/11-synthetic
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 K1–K4 W1 知识库 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 T1–T2 F1 D1–D3 S1 任务与共享日期 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 L1–L2 D1 D3 S1 账本总览与报表 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 M1 S1 邮件 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 F2 D3 S1 自动化表单 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 X1 G1 W1 S1 扩展、网关与模块标签栏 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 HomeCLI 工作台 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1920×1080 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1920×1080 DPR 1.25 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1920×1080 DPR 1.5 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 820×600 DPR 1 light text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 820×600 DPR 1 light text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1920×1080 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1920×1080 DPR 1.25 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1920×1080 DPR 1.5 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 820×600 DPR 1 dark text 100%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 1280×800 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-matrix.spec.ts:707	workflows/ux-matrix.spec.ts › U09 W1 S1 SSH 工作台 › 820×600 DPR 1 dark text 200%	U09 由 Lead 在同一 Linux 桌面开发构建上运行	skipped
+skipped	workflows/ux-module-inputs.spec.ts:34	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:139	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › 首页欢迎卡、编辑看板与删除习惯后撤销	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › notes	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › tasks	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › inbox	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › ledger	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › mail	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-fixture
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › safe	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › homecli	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › ssh	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-ssh-iso
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › automations	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 electron-1280 › versioning	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-graph-iso
+skipped	workflows/ux-module-inputs.spec.ts:139	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › 首页欢迎卡、编辑看板与删除习惯后撤销	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › notes	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › tasks	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › inbox	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › ledger	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › mail	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-fixture
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › safe	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › homecli	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › ssh	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-ssh-iso
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › automations	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 web-820 › versioning	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-graph-iso
+skipped	workflows/ux-module-inputs.spec.ts:139	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › 首页欢迎卡、编辑看板与删除习惯后撤销	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › notes	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › tasks	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › inbox	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › ledger	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › mail	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-fixture
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › safe	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › homecli	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-ui
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › ssh	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-ssh-iso
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › automations	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-320 › versioning	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-graph-iso
+skipped	workflows/ux-module-inputs.spec.ts:139	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › 首页欢迎卡、编辑看板与删除习惯后撤销	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › notes	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › tasks	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › inbox	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › ledger	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-ui
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › mail	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-fixture
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › safe	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › homecli	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-ui
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › ssh	由 Lead 在候选制品逐项取证	expected	fixture	freeze-c1732515f/walk9-ssh-iso
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › automations	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/21-walk
+skipped	workflows/ux-module-inputs.spec.ts:171	workflows/ux-module-inputs.spec.ts › UX12 工作台逐模块输入走查 · 关键流程 h5-390 › versioning	由 Lead 在候选制品逐项取证	expected	native	freeze-c1732515f/walk9-graph-iso
+skipped	workflows/ux-motion-budget.spec.ts:144	workflows/ux-motion-budget.spec.ts › UX12 Electron baseline · 1,000 tasks open and close detail	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:144	workflows/ux-motion-budget.spec.ts › UX12 Electron · Ledger dialog, anchored popover and chart drill, monthly trend period change	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:144	workflows/ux-motion-budget.spec.ts › UX12 Electron · task completion and five-second departure	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:144	workflows/ux-motion-budget.spec.ts › UX12 Electron · command palette normal open and close, drawer interruption	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:144	workflows/ux-motion-budget.spec.ts › UX12 Electron · command palette 100ms Escape reversal	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:144	workflows/ux-motion-budget.spec.ts › UX12 Electron · command palette reduced motion	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:162	workflows/ux-motion-budget.spec.ts › UX12 Web 1280 · independent Chromium workbench	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-budget.spec.ts:162	workflows/ux-motion-budget.spec.ts › UX12 H5 390 · independent Chromium workbench	UX12 性能证据由 Lead 在专用测量时段采集	expected	native	freeze-7ea92b923/23-motion
+skipped	workflows/ux-motion-extra.spec.ts:62	workflows/ux-motion-extra.spec.ts › UX12 Electron · 三模块连续切换打断交叉渐变	UX12 性能证据在专用测量时段采集	expected	native	freeze-7ea92b923/24-motion-extra
+skipped	workflows/ux-motion-extra.spec.ts:107	workflows/ux-motion-extra.spec.ts › UX12 Electron · 账本总览卡片真实拖拽重排	UX12 性能证据在专用测量时段采集	expected	native	freeze-7ea92b923/24-motion-extra
+skipped	workflows/ux-motion-extra.spec.ts:158	workflows/ux-motion-extra.spec.ts › UX12 Electron · 知识库图片头图滚动收起和恢复	UX12 性能证据在专用测量时段采集	expected	native	freeze-7ea92b923/24-motion-extra
+unexpected	workflows/ux-motion-foundation.spec.ts:134	workflows/ux-motion-foundation.spec.ts › UX02 桌面保留减动色值和加载反馈，分段首帧直接落位		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/ux-shell-workbench.spec.ts:22	workflows/ux-shell-workbench.spec.ts › UX04 Electron 窗口下限、快速收集与干净资料库无重载切换		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/ux-system-settings.spec.ts:236	workflows/ux-system-settings.spec.ts › J16 日志与通知的来源、空结果和清除筛选，窄窗查找系统与插件设置		expected	native	dev-196bc2f31/native2
+teardown	workflows/viewers.spec.ts:438	workflows/viewers.spec.ts › F04 / F10：关闭旧 HTML 后迟到签发被撤销，新页的 iframe 与内容保持		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/viewers.spec.ts:484	workflows/viewers.spec.ts › F05：恶意 HTML 在隔离预览里的越权尝试全部被拦（fetch / XHR / import() / postMessage / top 导航 / 自导航 / window.open / WebRTC / 权限 / file:// / 路径穿越 / 符号链接 / 受保护目录） [prod]		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/web-file-transfer.spec.ts:41	workflows/web-file-transfer.spec.ts › 无保存器大文件与数据包		expected	fixture	freeze-92ea5b2a9/11-fixture
+skipped	workflows/web-h5-loopback.spec.ts:145	workflows/web-h5-loopback.spec.ts › P06 Web 1280 · loopback login, edit, save and revisit	P06 由 Lead 显式启用本机回环采样	expected	native	freeze-7ea92b923/25-p06
+skipped	workflows/web-h5-loopback.spec.ts:145	workflows/web-h5-loopback.spec.ts › P06 H5 390 · loopback login, edit, save and revisit	P06 由 Lead 显式启用本机回环采样	expected	native	freeze-7ea92b923/25-p06
+skipped	workflows/web-terminal-widgets.spec.ts:242	workflows/web-terminal-widgets.spec.ts › G7.2 同包 Web Agent 观察、接管并刷新原 shell 会话	通过隔离的候选安装包包装器运行	skipped
+skipped	workflows/web-terminal-widgets.spec.ts:403	workflows/web-terminal-widgets.spec.ts › W05-W06 浏览器卡片退化：缺少读取能力时仅停用该卡片	通过隔离的候选安装包包装器运行	skipped
+skipped	workflows/web-terminal-widgets.spec.ts:429	workflows/web-terminal-widgets.spec.ts › W05-W06 浏览器卡片退化：撤回写能力后仍可读取且不发写请求	通过隔离的候选安装包包装器运行	skipped
+skipped	workflows/workbench-baseline.spec.ts:167	workflows/workbench-baseline.spec.ts › U0 中文笔记编辑与受控保存失败	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:252	workflows/workbench-baseline.spec.ts › U0 快速捕获对话框的 slash 命中与层次	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:283	workflows/workbench-baseline.spec.ts › U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单行为	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:465	workflows/workbench-baseline.spec.ts › UX15 同步表单按容器重排，保存后从原计划继续管理	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:523	workflows/workbench-baseline.spec.ts › UX16 Safe 三栏按账号取用明文，窄窗逐级返回并清理	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:638	workflows/workbench-baseline.spec.ts › UX17 外观按工作区重排四套主题，窄窗切换并重开保留	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:696	workflows/workbench-baseline.spec.ts › UX18 看板相邻卡片拖缩与键盘调整，保存重开和取消保留布局	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:794	workflows/workbench-baseline.spec.ts › UX19 看板目录可按用途与来源搜索，区分单例、恢复、多实例和不可用来源	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:865	workflows/workbench-baseline.spec.ts › F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢复	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:981	workflows/workbench-baseline.spec.ts › 普通 Herdr 事件拆分中文与 emoji 时，工作区标签和输出仍准确	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:1030	workflows/workbench-baseline.spec.ts › U0 真实 PTY 分栏拖动后的末行与光标	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:1077	workflows/workbench-baseline.spec.ts › UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:1313	workflows/workbench-baseline.spec.ts › UX09 Space 树定位同一终端，标签按工作区分组且刷新保留布局	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+skipped	workflows/workbench-baseline.spec.ts:1441	workflows/workbench-baseline.spec.ts › UX10 按需启动器支持模型搜索、键盘返回和窄窗启动	U0 使用已构建的 Linux 桌面目录和独立 Web	skipped
+unexpected	workflows/workbench-knowledge.spec.ts:227	workflows/workbench-knowledge.spec.ts › MO02：窄屏转为笔记后详情可干净退出，焦点落到同组相邻行，处理结果出现在「已整理」		expected	native	freeze-7eaf33526/11-native
+unexpected	workflows/workbench-pages.spec.ts:383	workflows/workbench-pages.spec.ts › UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草稿与逐收件人结果		expected	fixture	dev-f1f70fe92/08-business

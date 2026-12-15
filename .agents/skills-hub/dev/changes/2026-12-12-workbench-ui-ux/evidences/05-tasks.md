@@ -1,4 +1,6 @@
-# U05 任务 · 交回待验
+# U05 任务
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/05-tasks.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report02.md)
 

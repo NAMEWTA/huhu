@@ -1,4 +1,6 @@
-# U10 远程 · 交回待验
+# U10 远程
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/10-remote.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report03.md)
 

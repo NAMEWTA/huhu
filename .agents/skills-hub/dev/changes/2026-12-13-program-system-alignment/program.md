@@ -1,5 +1,9 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 联合结算 · 2026-12-15**　[根报告](evidence.md)及 [组合 04](evidences/04-acceptance.md)记录已验产品 7ea92b923acc4dd895a240937350f053749bccd3、全部成员和条件缺口。三个额外检出均已回收，本地与 origin 均只剩 main。报告提交后以 v0.0.5 核对发行。下文保留各阶段发现及当时的待办。
+
+**Windows 第四十五轮 · 2026-12-15**　7ea92b923acc4dd895a240937350f053749bccd3 通过 01–06、10、11-ctl、60 Hz 全 11 项、P06 和截图。原生系统凭据存储受限，成品 4 过、1 阻塞、1 跳过，15-one-time-workspace 另测同包通过。原件按 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)、[W02](../2026-12-12-markdown-wiki-memory/evidences/02-distribution.md) 与 [冻结对照](source/windows-candidate.tsv) 复查。已推送产品 main，保全 136 份样本，核对并回收额外检出。下一步复查仅余 main、提交联合报告和发布。
+
 **Windows 第四十四轮 · 2026-12-15**　4c1f06286926cf518e292ec94852d01192afe22c 有 75 项包含证明，01–05、10、11-list 通过，06 在 automations 引用 HomeCLI 时报告 sessions.ts:1311 的 TS2345。将 interrupt、kill 两处相同的终端检查收进共用入口，未改变异常顺序与输入权核对。control-unit 16 过、1 仅 Linux 跳过，control-ts 模块类型检查通过。下一步重新冻结、按影响重验并打包。
 
 **Windows 第四十三轮 · 2026-12-15**　c1732515fc22e0170ace9da96ce68d29a1c1028e 的 75 项祖先、01–05、10、11-hc、17-huge 均通过。A09 保留 25 组历史画面，原构建 18 条、测试凭据 3 条。21-walk 首过 30/45，按 [U17](../2026-12-12-workbench-ui-ux/evidences/17-integration.md) 分别复验。10.5 万文件目录、20 次多批注自动保存及 [H6.4](evidences/03-sessions.md) 已补。遵照用户要求，后续 GUI 仅在独立 Windows 桌面执行，不切换用户桌面。下一步核对公共检查、60 Hz 现行动效和 Windows 发行包，保留完整首轮记录。

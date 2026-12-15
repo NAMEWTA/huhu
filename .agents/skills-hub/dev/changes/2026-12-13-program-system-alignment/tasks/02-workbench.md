@@ -1,6 +1,6 @@
 # 02 从收件转任务到跨端保存和返回
 
-待联验。[共同规格第 3 节](../spec.md) · [工作台动效](../../2026-12-12-workbench-ui-ux/motion.md) · [七项 Web 原失败](../../2026-12-13-seven-integrated-verification/tasks/01-web.md)
+[Windows 联验结果](../evidences/02-workbench.md)。[共同规格第 3 节](../spec.md) · [工作台动效](../../2026-12-12-workbench-ui-ux/motion.md) · [七项 Web 原失败](../../2026-12-13-seven-integrated-verification/tasks/01-web.md)
 
 **前置。** 本批无其他组合票前置。先保留七项 01 的原触发条件。真实联验需工作台 02、03、04、05、06、07、12、16 的相关界面和授权状态。性能 04–06 有采纳项时换到相同交互版本复核。此票不要求先完成性能总评。
 

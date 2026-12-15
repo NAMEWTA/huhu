@@ -1,4 +1,6 @@
-# U13 保险箱 · 交回待验
+# U13 保险箱
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/13-safe.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report09.md)
 

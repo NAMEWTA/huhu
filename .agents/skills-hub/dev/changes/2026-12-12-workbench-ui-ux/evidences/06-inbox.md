@@ -1,4 +1,6 @@
-# U06 收件 · 交回待验
+# U06 收件
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/06-inbox.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report04.md)
 
@@ -49,3 +51,7 @@ b846a126e 构建，win-p7-knowledge。U06 首轮 4/5。已整理、已归档、�
 ### Windows 首次触控修正与档案定位
 
 a91ae144f 的 win-inbox-4 任务通过。档案的“校样”文件夹可见，10 秒内点击被“笔记列表”对话框的 notes-archives-tree 遮挡。跨模块传入档案目录时 Web 导航没有保留选中文件。对 archives.read 有版本的档案传入 index.md，确无正文文件的仍按目录定位。win-origin-red 所选 4 条中只失败可用的档案正文路径，win-origin-green 全文件 27/27。
+
+### 跨端复验
+
+[组合 02](../../2026-12-13-program-system-alignment/evidences/02-workbench.md) win-inbox-5 已核对校样子目录、正文、附件及撤权。归档流程在冻结清单按 archives-tabs 和 session-archives 复查。

@@ -1,4 +1,6 @@
-# W09 词法表复用 · 交回待验
+# W09 词法表复用
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/09-lexical-reuse.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d8/report06.md)
 

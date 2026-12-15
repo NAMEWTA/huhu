@@ -1,6 +1,6 @@
 # 03 在工作区、终端与实包间核对会话身份
 
-待联验。[共同规格第 4 节](../spec.md) · [终端](../../2026-12-12-workbench-ui-ux/tasks/09-terminal.md) · [远程](../../2026-12-12-workbench-ui-ux/tasks/10-remote.md) · [实包](../../2026-12-13-seven-integrated-verification/tasks/02-traces.md)
+[Windows 联验结果](../evidences/03-sessions.md)。[共同规格第 4 节](../spec.md) · [终端](../../2026-12-12-workbench-ui-ux/tasks/09-terminal.md) · [远程](../../2026-12-12-workbench-ui-ux/tasks/10-remote.md) · [实包](../../2026-12-13-seven-integrated-verification/tasks/02-traces.md)
 
 **前置。** 本批无其他组合票前置。工作台 09、10、12、13、14、16 提供确认范围内的产品入口。Lead 提供冻结版本的隔离 Core、可控 SSH 目标、实包和凭据夹具。复用七项 02 实包原件，性能 08 交实际采用的帧与恢复行为。在本机能构建的实包上执行对应验证。确实无法执行的按[本批范围](../validation.md#本批测试范围)标明原因，继续验证开发版及其余路径，开发版结果只代表开发版。
 

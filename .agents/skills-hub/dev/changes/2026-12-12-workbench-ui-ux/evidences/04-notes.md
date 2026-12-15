@@ -1,4 +1,6 @@
-# U04 笔记与档案 · 交回待验
+# U04 笔记与档案
+
+[Windows 联合结论](../evidence.md) · 下文按实施和复验顺序保留各轮结果。
 
 [原票](../tasks/04-notes.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1d7/report03.md)
 
