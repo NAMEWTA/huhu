@@ -25,6 +25,8 @@
 
 ## 用四种 CLI 的原生记录找回决定
 
+关键词只用于定位。引用用户决定前，回读消息正文和相邻事件，确认动作、对象和授权范围。区分目录名、工具输出和当前指令。引用执行结果时另查提交、作业或制品。例如迁移 `.agents/worktrees` 的请求不能证明用户要求删除 Git 分支。发现误引时在原记录标明更正依据。[原始会话核对与纠错](../../archive/changes/implemented/process_2026-12-13-program-system-alignment/verification-review.md)
+
 先从批次记录取主检出和已知工作树的绝对路径，再按事件时间筛选。阶段一曾在仓库旁的 `huhu-program-work` 集成，Pi 的视觉回执也在这个工作区。只查主检出会漏掉它，按目录名模糊匹配又会带入其他项目。[工作树归属记录](../../../tools/herdr-core/2026-12-02-tasks-motion-efficiency-program/t2bb/task01.md)
 
 | CLI | 本机默认入口 | 可用来核对的身份与事件 |

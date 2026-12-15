@@ -13,7 +13,8 @@
 | 新增一类实体后列表仍是旧数据 | `entity.changed` 没发或 `ENTITY_CAPS` 未登记（staleTime 5 s） | 引擎发事件 + 在 `query.ts` 登记前缀 |
 | AppShell 在没有 `EngineProvider` 时崩溃 | 启动页阶段外壳在 Provider 外渲染 | 用 `useOptionalEngine`，把需要引擎的逻辑放进只在 Provider 内渲染的子组件 |
 | Windows CI 偶发：读 `gateways.json` 取 `.mcp.enabled` 抛错；监听器重命名用例超时 | 文件尚无 `mcp` 键；Windows 监听更慢 | 读取用 `?.`；Windows 放宽等待（10 s `until` + 30 s 用例超时） |
-| “只读 Vault”用例全量运行时偶发超时 | 负载下首屏慢 | `toPass` 重试，单独跑通过才算非回归 |
+| 全量超时，单独重跑通过 | 单跑改变了机器负载、数据和前序状态，尚不能排除回归 | 保留首轮现场并复查同版、同顺序和相同负载。等待可观察的就绪信号。没有调用栈和页面快照时注明原因未明，分列首轮和重跑结果。 |
+| 视觉尺寸调整后拖动、键盘或缩放用例失败 | 默认值、可用空间和上下限改变，一条操作路径里可能有多处旧预期 | 对照规格和实际宽度，核对初值、拖动增量、触底截断、键盘下一步及可访问值。分开验未触底和触底。跨 Web 和 Electron 搜索共享辅助函数及调用处的字面量，保留独立的设计预期。[侧栏实例](../../archive/changes/implemented/process_2026-12-13-program-system-alignment/verification-review.md) |
 | 脚本批量改 JSX 后文件语法坏了 | 用子串（如 `) : null}`）切片会命中更深缩进的同样文本 | 改完必须读回/类型检查；重要尾部手工重写 |
 | 性能用例 p95 在满载机器上超标 | 指标对负载敏感，CI 上已放宽 | 只在空闲机器上做正式测量并记录负载 |
 | 全量跑时 Agent 历史用例超时，单独跑通过 | `openApp` 继承宿主真实 `~/.codex`（数 GB rollout）、`~/.claude`、`~/.pi`，全量负载下历史扫描超过断言等待 | 每个 worker 用空的原生历史目录，显式设置仍优先（`3a630037`） |

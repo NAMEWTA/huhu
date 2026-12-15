@@ -17,6 +17,7 @@
 | 账本 | 最小单位金额、业务日、固定收支期次、贷款预览确认、HomiBook 来源 | [context/ledger.md](context/ledger.md) |
 | 候选验收与发布陷阱 | 全量与打包验收、基线失败归因、整机效率结算、跨平台发包 | [errors/release-and-acceptance-pitfalls.md](errors/release-and-acceptance-pitfalls.md) |
 | Agent 编排与会话取证 | 派发与恢复、视觉差异复核、从 Claude Code／Codex／Pi／AGY 找回原始决定 | [errors/agent-orchestration-pitfalls.md](errors/agent-orchestration-pitfalls.md) |
+| 2026-12-15 联合交付复盘 | 混合输入、Wiki 外删、历史引用纠错、发行与普通 CI 差异、跨平台重复失败 | [交付记录](../archive/changes/implemented/process_2026-12-13-program-system-alignment/retrospective.md) · [错误复盘](../archive/changes/implemented/process_2026-12-13-program-system-alignment/verification-review.md) |
 | 2026-12-02 至 12-05 实施复盘 | 三阶段批次、设计系统、v0.0.3 发布与下一批原型的证据和遗留项 | [会话复盘](../archive/changes/implemented/process_2026-12-05-session-reflection/evidence.md) |
 
 0.0.1 的完整规格与决策台账（D-01…D-43）：[archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition](../archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition/README.md)
