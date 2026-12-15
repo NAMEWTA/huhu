@@ -868,8 +868,8 @@ for (const scenario of noteScenarios) {
         }
         writeFileSync(fixture.file, fixture.original);
       }
-      const { files, bytes, threads, repliesPerThread } = fixture;
-      const evidence = { scenario, fixture: { files, bytes, threads, repliesPerThread }, sampleCount: count, samples, percentiles: journeyPercentiles(samples.map(({ metrics }) => metrics)) };
+      const { files, bytes, threads } = fixture;
+      const evidence = { scenario, fixture: { files, bytes, threads }, sampleCount: count, samples, percentiles: journeyPercentiles(samples.map(({ metrics }) => metrics)) };
       const report = test.info().outputPath("note-journey.json");
       writeFileSync(report, JSON.stringify(evidence, null, 2));
       await test.info().attach("note-journey.json", { path: report, contentType: "application/json" });

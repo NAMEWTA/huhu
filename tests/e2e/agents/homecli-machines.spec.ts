@@ -1039,19 +1039,29 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await module.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
+    const pane = module.getByTestId("workspace-pane").filter({ hasText: "box/t3" });
+    await expect(pane).toHaveAttribute("data-active", "true");
+    await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await module.getByRole("tab", { name: "文件", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     const tree = files.getByRole("tree", { name: "目录内容" });
-    // End mounts the last rows. Keep navigation and activation on the keyboard while scrolling settles.
-    await tree.getByRole("treeitem").first().press("End");
-    await expect(tree.getByRole("treeitem", { name: "staged.txt", exact: true })).toBeFocused();
+    const scrollBody = tree.locator("[data-file-tree-virtualized-scroll]");
+    const staged = tree.getByRole("treeitem", { name: "staged.txt", exact: true });
     const readme = tree.getByRole("treeitem", { name: "readme.txt", exact: true });
+    await expect.poll(() => scrollBody.evaluate((node) => node.clientHeight > 0 && node.scrollHeight > node.clientHeight)).toBe(true);
+    const firstFile = tree.getByRole("treeitem").first();
+    await expect(firstFile).toBeInViewport();
+    await firstFile.press("End");
+    await expect(staged).toBeFocused();
+    await expect(staged).not.toHaveAttribute("data-item-parked", "true");
+    await expect(staged).toBeInViewport();
+    await expect(readme).toBeVisible();
+    await expect.poll(() => scrollBody.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await page.keyboard.press("ArrowUp");
     await expect(readme).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(readme).toHaveAttribute("aria-selected", "true");
     await expect(files.getByLabel("所选文件")).toContainText("host-box content");
-    const scrollBody = tree.locator("[data-file-tree-virtualized-scroll]");
     // Set a known position after opening the preview has resized the tree.
     await scrollBody.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
     const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);

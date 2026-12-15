@@ -229,10 +229,10 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
-    // ResizeObserver moves the existing panel out of the narrow drawer before the button can reopen it inline.
-    await expect(module.locator(".ssh-panel-dock .ssh-session-panel[hidden]")).toHaveCount(1);
-    await panelToggle.click();
-    await expect(panel).toBeVisible();
+    await expect(module.locator(".ssh-connection-workspace:visible")).toHaveAttribute("data-view", "split");
+    await expect(panelToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(module.locator(".ssh-panel-dock .ssh-session-panel")).toBeVisible();
+    await expect(files.getByTestId("files-path")).toHaveText("/home/test");
 
     // 独立文件页签沿用同一地址栏与工具栏。
     await fileMore(files, "在新页签打开独立文件视图");

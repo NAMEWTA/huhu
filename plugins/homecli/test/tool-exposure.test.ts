@@ -655,6 +655,7 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
   await once("homecli.workspaces.review.comment.delete", { ...commentScope, expectedRevision: latest.revision, commentId: comment.id });
   expect(unwrap(await manage("homecli.workspaces.review.comments", { sessionId: sess.id }))).toEqual([]);
   await once("homecli.sessions.interrupt", scope, () => calls("terminal.interrupt"));
+  expect(core.rpc.mock.calls.find(([method]) => method === "terminal.interrupt")?.[1]).toMatchObject({ timeout: 2 });
   await once("homecli.sessions.kill", scope, () => calls("terminal.kill"));
   expect(calls("terminal.kill")).toBe(1);
 

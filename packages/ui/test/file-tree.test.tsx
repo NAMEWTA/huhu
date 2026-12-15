@@ -130,9 +130,20 @@ test("可通过 End 到达尚未挂载的目录列表末尾并预览文件", asy
   await act(async () => root.render(<DirectoryFileTree label="目录内容" expanded={new Set()} onExpanded={() => undefined} onSelect={onSelect} loadPage={loadPage} />));
   await vi.waitFor(() => expect(row("entry-0.txt")).toBeDefined());
   expect(row("readme.txt")).toBeUndefined();
-  await act(() => row("entry-0.txt").focus());
-  await key(row("entry-0.txt"), "End");
-  await vi.waitFor(() => expect(row("readme.txt")).toBeDefined());
+  const reveal = vi.fn();
+  const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: reveal });
+  try {
+    await act(() => row("entry-0.txt").focus());
+    reveal.mockClear();
+    await key(row("entry-0.txt"), "End");
+    await vi.waitFor(() => expect(row("readme.txt")).toBeDefined());
+    await vi.waitFor(() => expect(reveal.mock.contexts).toContain(row("readme.txt")));
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  } finally {
+    if (scroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", scroll);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
   await key(row("readme.txt"), "Enter");
   expect(onSelect).toHaveBeenCalledWith("readme.txt");
 });

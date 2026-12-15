@@ -10,8 +10,7 @@ export interface ListDirOptions {
   allow?: (path: string) => boolean;
 }
 
-const rank = (e: VaultListEntry) => (e.kind === "dir" ? 0 : 1);
-const sortKey = (e: VaultListEntry) => `${rank(e)}:${e.name}`;
+const sortKey = (e: Pick<VaultListEntry, "kind" | "name">) => `${e.kind === "dir" ? 0 : 1}:${e.name}`;
 
 /**
  * 列举一个目录的直接子项（读真实文件系统：点目录、未知扩展名、空目录照常返回；
@@ -47,12 +46,13 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   const dirProtected = protectedKindOf(rel) ?? protectedKindOf(path.relative(root, realDir).split(path.sep).join("/"));
   if (dirProtected && !includeProtected) throw errors.invalidInput(`受保护目录：${rel}`);
 
+  const children = readdirSync(abs, { withFileTypes: true });
   const all: VaultListEntry[] = [];
-  for (const ent of readdirSync(abs, { withFileTypes: true })) {
+  const collect = (ent: (typeof children)[number]) => {
     const childRel = rel === "" ? ent.name : `${rel}/${ent.name}`;
-    if (opts.allow && !opts.allow(childRel)) continue;
+    if (opts.allow && !opts.allow(childRel)) return;
     let prot = dirProtected ?? protectedKindOf(childRel);
-    if (prot && !includeProtected) continue;
+    if (prot && !includeProtected) return;
     const p = path.join(abs, ent.name);
     let entry: VaultListEntry;
     try {
@@ -92,13 +92,31 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
         entry = { name: ent.name, path: childRel, kind: "dir", mtimeMs: l.mtimeMs };
       } else if (l.isFile()) {
         entry = { name: ent.name, path: childRel, kind: "file", size: l.size, mtimeMs: l.mtimeMs };
-      } else continue; // 套接字等：不列
+      } else return; // 套接字等：不列
     } catch {
-      continue; // 刚被删除
+      return; // 刚被删除
     }
-    if (prot && !includeProtected) continue;
+    if (prot && !includeProtected) return;
     if (prot) entry = { ...entry, protected: prot };
     all.push(entry);
+  };
+
+  // 纯文件目录的名称顺序就是游标顺序。只读到下一条可见文件，末页再统计游标之前的条目。
+  // 混合目录和链接可能改变排序分组，仍逐项核对。跨页不缓存权限或文件状态。
+  if (limit > 0 && children.length > limit && children.every((child) => child.isFile())) {
+    children.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    let first = 0;
+    while (opts.cursor !== undefined && first < children.length && sortKey({ kind: "file", name: children[first]!.name }) <= opts.cursor) first++;
+    for (let i = first; i < children.length; i++) {
+      collect(children[i]!);
+      if (all.length === limit + 1 && all.every((entry) => entry.kind === "file")) {
+        all.pop();
+        return { entries: all, nextCursor: sortKey(all[limit - 1]!) };
+      }
+    }
+    for (let i = 0; i < first; i++) collect(children[i]!);
+  } else {
+    for (const child of children) collect(child);
   }
   all.sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0));
   let start = 0;

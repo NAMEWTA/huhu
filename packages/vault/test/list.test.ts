@@ -40,6 +40,33 @@ describe("vault.list 的目录列举（A01 / A05 / A09 / A10）", () => {
     expect(listDir(v, "b/Tasks").entries.map((e) => e.name)).toEqual(["t.md"]);
   });
 
+  test("平铺目录在下一条可见文件处停止，后续页重查授权，末页只统计当前可见项", () => {
+    const v = tmp();
+    for (const name of ["g", "b", "d", "a", "c", "e", "f"]) put(v, name);
+    const visited: string[] = [];
+    const hidden = new Set(["b", "d"]);
+    const allow = (name: string) => {
+      visited.push(name);
+      return !hidden.has(name);
+    };
+    const first = listDir(v, "", { limit: 2, allow });
+    expect(first.entries.map((e) => e.name)).toEqual(["a", "c"]);
+    expect(visited).toEqual(["a", "b", "c", "d", "e"]);
+    expect(first.nextCursor).toBe("1:c");
+    expect(first.total).toBeUndefined();
+    hidden.add("e");
+    hidden.delete("d");
+    put(v, "h");
+    visited.length = 0;
+    const next = listDir(v, "", { limit: 2, allow, cursor: first.nextCursor });
+    expect(next.entries.map((e) => e.name)).toEqual(["d", "f"]);
+    expect(visited).toEqual(["d", "e", "f", "g"]);
+    const last = listDir(v, "", { limit: 2, allow, cursor: next.nextCursor });
+    expect(last.entries.map((e) => e.name)).toEqual(["g", "h"]);
+    expect(last.nextCursor).toBeUndefined();
+    expect(last).toMatchObject({ total: 6, counts: { files: 6, dirs: 0 } });
+  });
+
   test("A09：分页游标；total / counts 仅在本目录全部列出时出现；文件与目录分开计数", () => {
     const v = tmp();
     mkdirSync(path.join(v, "d1"));

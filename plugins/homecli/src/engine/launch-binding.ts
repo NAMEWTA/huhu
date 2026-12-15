@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 import { canonicalJson } from "@huhu/kernel";
 import type { HerdrClient } from "@huhu/herdr-client";
 
+// HC 默认观察 10 秒，与客户端的请求超时相同。按键只发送一次，观察结果不代表进程已退出。
+export function interruptTerminal(client: HerdrClient, terminal: string, signal?: AbortSignal) {
+  return client.call("terminal.interrupt", { terminal, timeout: 2 }, signal);
+}
+
 interface CoreIdentity {
   id: string;
   generation: number;

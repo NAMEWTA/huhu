@@ -28,7 +28,7 @@ export function prepareNotes(vault: string, scenario: (typeof noteScenarios)[num
   writeFileSync(path.join(notes, `${neighbor}.md`), `# ${neighbor}\n\n对照正文。\n`);
   const file = path.join(notes, `${headline}.md`);
   writeFileSync(file, original);
-  return { file, folder, original, files, bytes: Buffer.byteLength(original), threads: scenario === "many-comments" ? anchors.length : 0, repliesPerThread: scenario === "many-comments" ? 2 : 0 };
+  return { file, folder, original, files, bytes: Buffer.byteLength(original), threads: scenario === "many-comments" ? anchors.length : 0 };
 }
 
 export async function launchJourney(vault: string, profile: string) {
@@ -118,11 +118,13 @@ export async function measureNoteJourney(app: ElectronApplication, page: Page, v
   const coldOpenMs = await clockEditor(page, treeItem(page, `${headline}.md`), headline, fixture.threads > 0);
   if (fixture.threads) {
     await expect(page.getByTestId("comment-thread").nth(fixture.threads - 1)).toBeVisible();
-    const rows = await call<{ messages: unknown[]; state: string }[]>(page, "comments.list", { path: `${headline}.md` });
+    const rows = await call<{ text: string; anchor: { exact: string }; state: string }[]>(page, "comments.list", { path: `${headline}.md` });
     expect(rows).toHaveLength(fixture.threads);
-    for (const row of rows) {
-      expect(row.state).toBe("anchored");
-      expect(row.messages).toHaveLength(fixture.repliesPerThread + 1);
+    for (const [index, quote] of anchors.entries()) {
+      expect(rows.find((row) => row.anchor?.exact === quote)).toMatchObject({
+        state: "anchored",
+        text: `批注 ${index + 1}\n\n第一段补充说明。\n\n第二段补充说明。`,
+      });
     }
   }
   await clockEditor(page, treeItem(page, `${neighbor}.md`), neighbor, false);

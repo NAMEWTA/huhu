@@ -1835,8 +1835,10 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect(set.ok, set.error?.message).toBe(true);
     await page.getByRole("button", { name: "HomeCLI" }).first().click();
     await openAgentHistory(page);
-    const originSpace = page.getByTestId("homecli-space-item").first();
-    const originName = await originSpace.locator("strong").textContent();
+    const originSpace = page.getByTestId("homecli-space-item").and(page.locator('[aria-pressed="true"]'));
+    await expect(originSpace).toHaveCount(1);
+    const originalSpaceId = (await originSpace.getAttribute("data-space-id"))!;
+    expect(originalSpaceId).toBeTruthy();
     const entries = page.getByTestId("history-item");
     const entry = entries.filter({ hasText: "Pi 原始消息" });
     await expect(entry).toHaveCount(1);
@@ -1856,29 +1858,70 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect(readFileSync(source, "utf8")).toBe(original);
 
     const originalPreview = page.getByTestId("history-transcript");
-    if (!(await originalPreview.isVisible())) await entry.getByTestId("history-view").click();
+    if (!(await originalPreview.isVisible())) {
+      await page.getByRole("searchbox", { name: "搜索会话历史" }).fill("history-original-a");
+      await expect(entry).toHaveCount(1);
+      await entry.getByTestId("history-view").click();
+    }
+    await expect(originalPreview.getByText("history-original-a", { exact: true })).toBeVisible();
     await originalPreview.getByTestId("history-resume").and(page.locator(":enabled")).click();
-    await confirm.getByLabel("打开位置").selectOption("pane");
+    // The fork is running in the active pane. Keep it and open the original alongside it.
+    await confirm.getByLabel("打开位置").selectOption("right");
     await confirm.getByRole("button", { name: "恢复会话" }).click();
     const spaces = await call<{ id: string; name: string; revision: number }[]>("homecli.workspaces.local.list");
-    const originalSpaceId = spaces.data.find((space) => space.name === originName)!.id;
+    expect(spaces.data.some((space) => space.id === originalSpaceId)).toBe(true);
     type AgentSession = { id: string; state: string; terminalId: string; nativeSessionId?: string };
     const list = () => call<AgentSession[]>("homecli.sessions.list", { spaceId: originalSpaceId });
     await expect.poll(async () => (await list()).data.find((x) => x.nativeSessionId === "history-original-a")?.state).toBe("running");
     const originalBinding = (await list()).data.find((x) => x.nativeSessionId === "history-original-a")!;
     const pane = page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${originalBinding.id}"]`));
     await expect(pane).toBeVisible();
+    const paneId = await pane.getAttribute("data-pane-id");
+    expect(paneId).toBeTruthy();
+    const forkBinding = (await list()).data.find((x) => x.nativeSessionId === fork.id)!;
+    const forkPane = page.getByTestId("workspace-pane").and(page.locator(`[data-session-id="${forkBinding.id}"]`));
+    await forkPane.locator(".xterm-helper-textarea").focus();
+    await expect(forkPane).toHaveAttribute("data-active", "true");
     await page.getByTestId("space-new").click();
     const newSpace = page.getByTestId("space-dialog");
     await newSpace.getByLabel("工作空间名称").fill("验证其他空间");
     await newSpace.getByLabel("工作目录", { exact: true }).fill(other);
     await newSpace.getByTestId("space-save").click();
     await expect(page.getByTestId("homecli-space-item").filter({ hasText: "验证其他空间" })).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("combobox", { name: /范围/ }).selectOption("all");
+    // Space selection keeps the active tool while its new directory is checked.
+    const historyTab = page.getByRole("tablist", { name: "工作空间工具", exact: true }).getByRole("tab", { name: "历史", exact: true });
+    await expect(historyTab).toBeEnabled();
+    if ((await historyTab.getAttribute("aria-selected")) === "false") await historyTab.click();
+    await expect(historyTab).toHaveAttribute("aria-selected", "true");
+    const panel = page.getByTestId("homecli-history");
+    await expect(panel.getByRole("status").filter({ hasText: "当前范围没有匹配的会话" })).toBeVisible();
+    const machine = panel.getByRole("tab", { name: "整台机器" });
+    await machine.click();
+    await expect(machine).toHaveAttribute("aria-selected", "true");
     await page.getByRole("searchbox", { name: "搜索会话历史" }).fill("history-original-a");
-    await expect(entries).toHaveCount(1);
-    await entries.getByTestId("history-locate").click();
-    await expect(page.getByTestId("homecli-space-item").filter({ hasText: originName! })).toHaveAttribute("aria-pressed", "true");
+    // Pi may append to the resumed file after the first history projection.
+    // Refresh through the UI only when the stale revision was explicitly refused.
+    await expect
+      .poll(
+        async () => {
+          await expect(entries).toHaveCount(1);
+          await entries.getByTestId("history-view").click();
+          await expect(originalPreview.getByText("history-original-a", { exact: true })).toBeVisible();
+          const status = await originalPreview.getByRole("alert").or(originalPreview.getByTestId("transcript-message").first()).innerText({ timeout: 5000 });
+          if (status === "文件已被修改" || status === "来源已变化，请刷新历史。") {
+            await originalPreview.getByRole("button", { name: "返回历史" }).click();
+            await panel.getByRole("button", { name: "刷新历史" }).click();
+            return false;
+          }
+          expect(status).toContain("Pi 原始消息");
+          return true;
+        },
+        { timeout: 12_000 },
+      )
+      .toBe(true);
+    await originalPreview.getByTestId("history-locate").click();
+    await expect(pane).toHaveAttribute("data-pane-id", paneId!);
+    await expect(originSpace).toHaveAttribute("data-space-id", originalSpaceId);
     await expect(pane).toHaveAttribute("data-active", "true");
     const relocated = (await list()).data;
     expect(relocated).toHaveLength(2);
@@ -1901,7 +1944,7 @@ test("homecli 历史：在 Windows 原生 Pi 上分支、恢复并跨 Space 定�
     expect(await call("homecli.history.locate", ref)).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     const launch = { ...ref, spaceRevision: spaces.data.find(({ id }) => id === originalSpaceId)!.revision, requestId: crypto.randomUUID() };
     expect(await call("homecli.history.resume", { ...launch, action: "resume" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-    expect(await call("homecli.history.resume", { ...launch, action: "fork" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(await call("homecli.history.resume", { ...launch, requestId: crypto.randomUUID(), action: "fork" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect((await list()).data.map(({ id, terminalId }) => ({ id, terminalId }))).toEqual(relocated.map(({ id, terminalId }) => ({ id, terminalId })));
 
     const ordinaryInput = { spaceId: originalSpaceId, spaceRevision: launch.spaceRevision, provider: "pi", requestId: crypto.randomUUID() };

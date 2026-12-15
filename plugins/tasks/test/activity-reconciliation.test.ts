@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { TaskExecutionSchema, type ExecutionBinding, type ExecutionReceipt } from "@huhu/contracts";
 import { executionReceiptIdentity } from "@huhu/contracts/execution-receipt/engine";
-import { machineId, VaultFiles } from "@huhu/vault";
+import { machineId, VaultFiles, versionOf } from "@huhu/vault";
 import { assert, expect, test, vi } from "vitest";
 import { boot, type RunningEngine } from "../../../apps/engine/src/boot.js";
 import { TaskDispatch } from "../src/engine/dispatch.js";
@@ -39,6 +39,16 @@ function summarize(values: number[]) {
 
 async function seed(engine: RunningEngine, closed: number) {
   const files = new VaultFiles(engine.vault.stateDir);
+  // The engine is shut down. Seed new files exclusively without 10,000 durable
+  // replacements. DispatchStore still generates and seals every record, and
+  // the measured engine reopens the vault with its own unmodified VaultFiles.
+  vi.spyOn(files, "write").mockImplementation(async (relative, bytes, options) => {
+    if (options?.expectedVersion !== null || options.beforeCommit) throw new Error("Expected a new fixture file");
+    const filename = files.abs(relative);
+    mkdirSync(path.dirname(filename), { recursive: true });
+    writeFileSync(filename, bytes, { flag: "wx" });
+    return { version: versionOf(bytes) };
+  });
   const device = machineId();
   const store = new DispatchStore(files, engine.vault.id, device);
   mkdirSync(files.abs("tasks/receipts"), { recursive: true });

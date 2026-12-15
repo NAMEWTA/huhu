@@ -120,8 +120,10 @@ export function SwipeActionRow({
   handle.current.close = close;
 
   // The row rests on its face; with a leading panel that means scrolled past it.
+  const viewportWidth = React.useRef(0);
   const previousLeadWidth = React.useRef(0);
   React.useLayoutEffect(() => {
+    viewportWidth.current = scrollerRef.current?.clientWidth ?? 0;
     if (previousLeadWidth.current === leadWidth) return;
     previousLeadWidth.current = leadWidth;
     setOpen(false);
@@ -138,7 +140,18 @@ export function SwipeActionRow({
   const update = (event: React.UIEvent<HTMLDivElement>) => {
     const scroller = scrollerRef.current;
     if (scroller && lock.current !== null && scroller.scrollLeft >= latest.current.leadWidth - 1) unlock();
-    if (!scroller || programmatic.current !== null) return;
+    if (!scroller) return;
+    // A resize can snap a previously closed face to the trailing delete button.
+    // Keep the chosen side unless this scroll is part of a user gesture.
+    const width = scroller.clientWidth;
+    if (width !== viewportWidth.current) {
+      viewportWidth.current = width;
+      if (width && gesture.current === null && !press.current) {
+        scrollToLeft(rest0() + (open ? (trailRef.current?.offsetWidth ?? 0) : 0), false);
+        return;
+      }
+    }
+    if (programmatic.current !== null) return;
     if (gesture.current !== null) {
       const pastThreshold = rest0() - scroller.scrollLeft > latest.current.threshold;
       if (armed !== pastThreshold) setArmed(pastThreshold);
@@ -264,8 +277,12 @@ export function SwipeActionRow({
           update(event);
           releaseScroll();
         }}
+        onWheelCapture={(event) => {
+          if (event.deltaX) viewportWidth.current = event.currentTarget.clientWidth;
+        }}
         onPointerDownCapture={(event) => {
           if (!event.isPrimary) return;
+          viewportWidth.current = event.currentTarget.clientWidth;
           press.current = open ? null : { left: event.currentTarget.scrollLeft, mouse: event.pointerType === "mouse" };
           if (!open) lastScroll.current = -Infinity;
         }}

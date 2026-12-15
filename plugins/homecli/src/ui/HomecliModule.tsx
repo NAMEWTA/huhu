@@ -797,6 +797,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [workspaceActive, remote]);
   async function act(cap: string, id: string, controlId?: string) {
     setError(null);
+    if (controlId) setNotice(null);
     try {
       await engine.call(cap, { id, ...(controlId && { controlId }) }, { write: true });
       if (controlId) setNotice("已向原进程发送中断。");

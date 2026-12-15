@@ -76,6 +76,21 @@ const touchStart = (name: string, id = 1) => act(() => void scroller(name).dispa
 const touchEnd = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchend", id)));
 const touchCancel = (name: string, id = 1) => act(() => void scroller(name).dispatchEvent(touchEvent("touchcancel", id)));
 
+test("a layout snap after resizing preserves the closed face and an explicitly revealed action", async () => {
+  await mount(<Row name="任务" swipeRight={{ label: "完成", onTrigger: vi.fn() }} />);
+  const viewport = scroller("任务");
+  act(() => viewport.dispatchEvent(new Event("scrollend")));
+  Object.defineProperty(viewport, "clientWidth", { configurable: true, value: 360 });
+  scrollTo_("任务", 222);
+  expect(viewport.scrollLeft).toBe(126);
+  expect(more("任务").getAttribute("aria-expanded")).toBe("false");
+  act(() => more("任务").click());
+  Object.defineProperty(viewport, "clientWidth", { configurable: true, value: 480 });
+  scrollTo_("任务", 126);
+  expect(viewport.scrollLeft).toBe(222);
+  expect(more("任务").getAttribute("aria-expanded")).toBe("true");
+});
+
 test("settling a reset on mount or after completion preserves immediate keyboard and pointer activation", async () => {
   const activate = vi.fn();
   const action = { label: "完成", onTrigger: vi.fn() };

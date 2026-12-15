@@ -357,8 +357,7 @@ test("窄栏日历横滑不拖动抽屉，下一次点日期仍能触发", async
   const grid = element.querySelector<HTMLElement>(".hu-calendar-scroll")!;
   Object.defineProperties(grid, { scrollWidth: { value: 308 }, clientWidth: { value: 267 } });
   const day = grid.querySelector("button")!;
-  const touch = (type: string, x: number, pointerId: number) =>
-    act(() => void day.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 130 }), { pointerId, pointerType: "touch", isPrimary: true })));
+  const touch = (type: string, x: number, pointerId: number) => act(() => void day.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 130 }), { pointerId, pointerType: "touch", isPrimary: true })));
   await touch("pointerdown", 160, 1);
   await touch("pointermove", 52, 1);
   expect(element.hasAttribute("data-dragging")).toBe(false);

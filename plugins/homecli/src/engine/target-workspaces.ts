@@ -10,7 +10,7 @@ import { z } from "zod";
 import { leaves, placeSession, sessionPlacement, SpaceLayoutSchema, type SpaceLayout, type WorkspaceTarget, type WorkspaceView } from "../shared/workspace-layout.js";
 import { machineTerminalId, type MachineTerminalView } from "../shared/machines.js";
 import { spaceCanLaunch } from "../shared/space.js";
-import { launchHash, processBinding, type Terminal } from "./launch-binding.js";
+import { interruptTerminal, launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machines.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
 import { affectedChildren, childImpact, closeResults, closeSelection, previewHideAll, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
@@ -520,7 +520,7 @@ export class TargetWorkspaces {
     const terminal = await this.workspaceTerminal(space, input.sessionId, signal);
     if (terminal.state !== "live" || !hasRemoteTerminalControl(this.machines, terminal, input.controlId)) throw errors.permissionDenied("请在持有输入控制的分栏中操作");
     if (input.operation.kind === "rename") this.machines.renameDisplay(input.sessionId, input.operation.name);
-    else await target.binding.client.call("terminal.interrupt", { terminal: terminal.view.address }, signal);
+    else await interruptTerminal(target.binding.client, terminal.view.address, signal);
     return { ok: true as const };
   }
 

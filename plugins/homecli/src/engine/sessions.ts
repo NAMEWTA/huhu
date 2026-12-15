@@ -8,7 +8,7 @@ import { prepareCodexHistory, readCodexHistoryReceipt, stageCodexHistory, type C
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { shellCommand, shellProgram, type ShellName } from "../shared/shell.js";
 import type { HistoryLaunch, ResolvedLaunch, ResolveInput } from "./launch.js";
-import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
+import { hasLaunchLabels, identifyCore, interruptTerminal, launchHash, launchLabels, processBinding, sameCore, sameProcess, type LaunchReceipt, type ProcessBinding, type Terminal } from "./launch-binding.js";
 import type { SpaceStore } from "./spaces.js";
 import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { InputOwnership } from "./input-ownership.js";
@@ -1297,7 +1297,7 @@ export class SessionsService {
     return this.find(id)?.reviewComments?.some((comment) => comment.sending) ?? false;
   }
 
-  private async controlTerminal(session: SessionRecord, method: string, generation?: string, controlId?: string): Promise<void> {
+  private async controlTerminal(session: SessionRecord, method: "terminal.interrupt" | "terminal.kill", generation?: string, controlId?: string): Promise<void> {
     if (generation !== undefined && sessionGeneration(session) !== generation) throw new HuhuError("VERSION_CONFLICT", "会话进程代次已变化");
     if (this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");
     const client = await this.terminalClient(session);
@@ -1308,7 +1308,8 @@ export class SessionsService {
     const release = generation === undefined ? undefined : this.d.inputOwnership?.take(session.id, "manual");
     if (generation !== undefined && this.d.inputOwnership && !release) throw errors.invalidInput("该会话的输入权当前已被占用");
     try {
-      await client.call(method, { terminal: session.terminalId });
+      if (method === "terminal.interrupt") await interruptTerminal(client, session.terminalId);
+      else await client.call(method, { terminal: session.terminalId });
     } finally {
       release?.();
     }

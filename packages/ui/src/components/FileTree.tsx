@@ -143,13 +143,23 @@ export function FileTree({
         else delete row.dataset.testid;
       }
     };
+    // Pierre focuses with preventScroll after moving its own viewport. A
+    // narrower enclosing tool panel may still clip the focused row.
+    const revealFocus = (event: Event) => {
+      const row = event.target;
+      if (row instanceof HTMLElement && row.matches('[role="treeitem"]:focus-visible:not([data-item-parked="true"])')) {
+        row.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+    };
     const observer = new MutationObserver(sync);
     const frame = requestAnimationFrame(() => {
       sync();
+      shadow?.addEventListener("focusin", revealFocus);
       if (shadow) observer.observe(shadow, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-expanded", "data-item-path", "style"] });
     });
     return () => {
       cancelAnimationFrame(frame);
+      shadow?.removeEventListener("focusin", revealFocus);
       observer.disconnect();
     };
   }, [items, itemTestId, label, model]);
