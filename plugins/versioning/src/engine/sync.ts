@@ -643,13 +643,15 @@ export class VaultSync {
         skipped.set(file, verdict.reason);
         continue;
       }
-      const location = resolveInVault(this.root, file);
+      // Git can report literal POSIX filenames (including "*") outside the portable Vault namespace.
+      const inspect = policy?.inspect(file);
+      const location = inspect ? resolveInVault(this.root, file) : path.join(this.root, file);
       const stat = lstatSync(location, { throwIfNoEntry: false });
       if (stat?.isFile() && stat.nlink > 1) {
         skipped.set(file, "跳过硬链接文件");
         continue;
       }
-      const denied = policy?.inspect(file) && stat?.isFile() && (stat.size > 10 * 1024 * 1024 ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
+      const denied = inspect && stat?.isFile() && (stat.size > 10 * 1024 * 1024 ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
       if (denied) skipped.set(file, denied);
       else files.push(file);
     }

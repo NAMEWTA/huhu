@@ -149,3 +149,12 @@ test("A08：编辑在结算前暂停，路径重新定位后恢复", async () =>
   await moving;
   expect(timeline).toEqual(["pause", "flush", "move", "remap", "resume"]);
 });
+
+test("第一页全部为系统目录时，显示已隐藏项目仍只计入后续普通目录", async () => {
+  let page = 0;
+  const { engine } = fakeEngine({ "vault.list": () => (++page === 1 ? { entries: [{ name: ".custom", path: "外层/.custom", kind: "dir" }], nextCursor: "next" } : { entries: [{ name: "Archives", path: "外层/Archives", kind: "dir" }] }) });
+  const counted: string[] = [];
+  const deps = createFilesDeps(opts(engine, { getShowHidden: () => true, onListed: (_, state) => counted.push(...state.entries.map((item) => item.path)) }));
+  expect((await deps.list("外层")).entries.map((item) => item.path)).toEqual(["外层/Archives"]);
+  expect(counted).toEqual(["外层/Archives"]);
+});

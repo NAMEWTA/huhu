@@ -1,6 +1,6 @@
 import { errors } from "@huhu/contracts";
-import { normalizeRelPath, protectedKindOf, type VaultFiles } from "@huhu/vault";
-import { lstatSync } from "node:fs";
+import { CREATION_STAGE_PREFIX, normalizeRelPath, protectedKindOf, type VaultFiles } from "@huhu/vault";
+import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 /** Reject links in existing parents too, even when the destination does not exist yet. */
@@ -11,7 +11,18 @@ export function assertUnlinkedPath(files: VaultFiles, rel: string): void {
     entry = path.join(entry, segment);
     const info = lstatSync(entry, { throwIfNoEntry: false });
     if (!info) return;
-    if (info.isSymbolicLink() || (info.isFile() && info.nlink > 1)) throw errors.permissionDenied(rel);
+    if (info.isSymbolicLink()) throw errors.permissionDenied(rel);
+    if (info.isFile() && info.nlink > 1) {
+      // Linux keeps a second name for an exclusive create until OperationLog commits.
+      const owned =
+        info.nlink === 2 &&
+        readdirSync(path.dirname(entry)).some((name) => {
+          if (!name.startsWith(CREATION_STAGE_PREFIX) || !files.receipts.isTemporaryFile(path.posix.join(path.posix.dirname(rel), name))) return false;
+          const stage = lstatSync(path.join(path.dirname(entry), name), { throwIfNoEntry: false });
+          return stage?.isFile() && stage.dev === info.dev && stage.ino === info.ino;
+        });
+      if (!owned) throw errors.permissionDenied(rel);
+    }
     if (index < segments.length - 1 && !info.isDirectory()) throw errors.invalidInput(`不是文件夹：${segment}`);
   }
 }

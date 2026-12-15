@@ -447,6 +447,8 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(dialog).toBeHidden();
     const [plan] = (await listPlans(page, filter)).plans;
     expect(plan).toMatchObject({ intent: "paused" });
+    await center.getByRole("button", { name: "关闭详情", exact: true }).click();
+    await expect(center.getByTestId("rule-detail")).toHaveCount(0);
     await center.getByRole("button", { name: "筛选计划", exact: true }).click();
     const filters = page.getByRole("dialog", { name: "筛选计划", exact: true });
     await filters.getByRole("combobox", { name: "来源", exact: true }).selectOption("automations");
@@ -499,7 +501,7 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
     await page.getByRole("button", { name: "继续编辑" }).click();
     await expect(dialog.getByLabel("补充指令")).toHaveValue("初版草稿");
     await dialog.getByRole("button", { name: "保存计划" }).click();
-    await expect(page.locator("dialog:modal")).toHaveCount(0);
+    await expect(dialog).toBeHidden();
     const detail = page.getByTestId("rule-detail");
     await expect(detail.getByLabel("同时派遣上限")).toHaveValue("3");
     await expect(detail.getByLabel("包括已到期任务")).toBeChecked();
@@ -602,6 +604,10 @@ test("AW5：筛选原发生和逐项效果，重新读取不会再次发送通�
     await detail.getByRole("button", { name: "重新读取触发记录" }).click();
     await expect(effect).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(occurrenceRow(page, occurrence.occurrenceId)).toBeFocused();
+    await openOccurrence(page, occurrence.occurrenceId);
+    await expect(detail).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(occurrenceTrigger(page, occurrence.occurrenceId)).toBeFocused();
     await expect(occurrenceRow(page, unrelated.occurrenceId)).toHaveCount(0);
     expect(await history(page, plan)).toMatchObject([{ occurrenceId: occurrence.occurrenceId }]);
@@ -632,7 +638,7 @@ test("AW4 AU16 专注来源与中心共享计划修订和下次时间", async ()
     await expect(inspector.getByRole("heading", { name: "专注计时" })).toBeVisible();
     await inspector.getByRole("button", { name: "暂停", exact: true }).click();
     await page.getByRole("dialog", { name: "暂停" }).getByRole("button", { name: "确认暂停" }).click();
-    await expect(page.locator("dialog:modal")).toHaveCount(0);
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
     await expect.poll(read).toMatchObject({ planId: source.plan.planId, intent: "paused", nextAt: null });
     expect(await readFocus()).toMatchObject({ running: false, plan: { planId: source.plan.planId, revision: (await read()).revision } });
     await inspector.getByRole("button", { name: "打开来源专注", exact: true }).press("Enter");

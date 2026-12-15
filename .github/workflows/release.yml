@@ -119,14 +119,14 @@ jobs:
         continue-on-error: true
         run: |
           pnpm exec playwright install --with-deps chromium
-          xvfb-run -a pnpm e2e tests/e2e/knowledge/notes-ux.spec.ts tests/e2e/knowledge/editor-s3-properties.spec.ts tests/e2e/workflows/automation-center.spec.ts tests/e2e/ssh/host-records.spec.ts -g '文件树隐藏系统目录|S3：属性显示|AW2 |AW3：独立 Web|AW5：|无系统钥匙串保存主机' --workers=1 --reporter=list
+          xvfb-run -a pnpm e2e tests/e2e/knowledge/notes-ux.spec.ts tests/e2e/knowledge/editor-s3-properties.spec.ts tests/e2e/workflows/automation-center.spec.ts tests/e2e/ssh/host-records.spec.ts -g '文件树隐藏系统目录|S3：属性显示|AW2 |AW3 扫描预览|AW3：独立 Web|AW5：|无系统钥匙串保存主机' --workers=1 --reporter=list
       - name: 按文件串行回归
         run: |
           failed=0
           check() {
             pnpm exec vitest run "$@" --maxWorkers=1 --minWorkers=1 --testTimeout=120000 --hookTimeout=120000 || failed=1
           }
-          check apps/engine/test/capability-catalog.test.ts -t 'MCP 来源管理'
+          check apps/engine/test/capability-catalog.test.ts -t 'MCP 来源管理|全内置模块启动'
           check plugins/notes/test/domain-exposure.engine.test.ts -t '工作台按档案路径|inbox conversion retains'
           check packages/vault/test/repository.test.ts
           check plugins/tasks/test/service.test.ts

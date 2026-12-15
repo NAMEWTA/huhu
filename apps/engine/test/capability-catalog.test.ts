@@ -1,6 +1,6 @@
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { AccessKeyCreateResultSchema, CapabilityCatalogEntrySchema, CapabilityDiscoveryEntrySchema, CapabilityResultSchema } from "@huhu/contracts";
@@ -259,5 +259,44 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
   } finally {
     await engine?.shutdown();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("全内置模块启动与首次写入不占用用户根目录", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-managed-root-"));
+  const vaultPath = path.join(root, "vault");
+  const desktopUserData = path.join(root, "device");
+  let engine: RunningEngine | undefined;
+  try {
+    mkdirSync(vaultPath);
+    mkdirSync(desktopUserData);
+    const custom = ["Tasks", "Archives", "Wiki"];
+    for (const name of custom) mkdirSync(path.join(vaultPath, name));
+    const ids = ["automations", "notes", "tasks", "mcp", "homecli", "inbox", "ledger", "mail", "safe", "ssh", "versioning"];
+    seedPluginPreferences(vaultPath, Object.fromEntries(ids.map((id) => [id, true])));
+    engine = await boot({ vaultPath, desktopUserData, create: true });
+    const listed = await call(engine, "plugins.list");
+    expect(listed).toMatchObject({ ok: true, data: expect.arrayContaining(ids.map((id) => expect.objectContaining({ id, runtimeState: "active" }))) });
+    const checkRoot = () => {
+      expect(
+        readdirSync(vaultPath)
+          .filter((name) => ![".agents", ".huhu", ".git"].includes(name))
+          .sort(),
+      ).toEqual([...custom].sort());
+      for (const name of custom) expect(readdirSync(path.join(vaultPath, name))).toEqual([]);
+    };
+    checkRoot();
+    for (const [name, input, dir] of [
+      ["tasks.create", { title: "根目录验证" }, ".huhu/tasks/items"],
+      ["inbox.capture", { title: "收集", body: "正文" }, ".huhu/inbox/captures"],
+      ["archives.types.save", { name: "测试类型", fields: [] }, ".huhu/notes/archives"],
+    ] as const) {
+      expect(await call(engine, name, input)).toMatchObject({ ok: true });
+      expect(readdirSync(path.join(vaultPath, dir)).length).toBeGreaterThan(0);
+      checkRoot();
+    }
+  } finally {
+    await engine?.shutdown();
+    rmSync(root, { recursive: true, force: true });
   }
 });

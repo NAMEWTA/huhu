@@ -216,8 +216,9 @@ export class VaultHosts {
     signal: AbortSignal,
     isCurrent?: () => boolean,
   ) {
+    this.files.assertWritable();
     const options = { signal, ...(isCurrent && { isCurrent }) };
-    guard(options);
+    guard({ signal });
     const { data, version } = load(this.files);
     const selected = new Map<string, Entry>();
     for (const { entityId, expectedRevision } of targets) {
