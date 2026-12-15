@@ -338,6 +338,38 @@ test("导航抽屉的当前项显示提示时，Esc 仍请求关闭抽屉", asyn
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+test("窄栏日历横滑不拖动抽屉，下一次点日期仍能触发", async () => {
+  const onClose = vi.fn();
+  const select = vi.fn();
+  await act(() =>
+    root.render(
+      <SlideDrawer open title="日记" onClose={onClose}>
+        <div className="hu-calendar-scroll">
+          <button type="button" onClick={select}>
+            7
+          </button>
+        </div>
+      </SlideDrawer>,
+    ),
+  );
+  const element = dialog()!;
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 292, 700);
+  const grid = element.querySelector<HTMLElement>(".hu-calendar-scroll")!;
+  Object.defineProperties(grid, { scrollWidth: { value: 308 }, clientWidth: { value: 267 } });
+  const day = grid.querySelector("button")!;
+  const touch = (type: string, x: number, pointerId: number) =>
+    act(() => void day.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 130 }), { pointerId, pointerType: "touch", isPrimary: true })));
+  await touch("pointerdown", 160, 1);
+  await touch("pointermove", 52, 1);
+  expect(element.hasAttribute("data-dragging")).toBe(false);
+  await touch("pointercancel", 52, 1);
+  await touch("pointerdown", 52, 2);
+  await touch("pointerup", 52, 2);
+  await act(() => void day.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(select).toHaveBeenCalledOnce();
+});
+
 test("左侧抽屉的触摸拖动实时跟随，取消回位，越阈只请求关闭一次", async () => {
   const onClose = vi.fn();
   await act(() =>

@@ -251,7 +251,14 @@ export function SlideDrawer({
   const swipe = useHorizontalSwipe({
     enabled: open && active && !busy,
     direction: side === "left" ? -1 : 1,
-    canStart: (event) => !outside(event, event.currentTarget) && (!(event.target instanceof Element) || event.target.closest("dialog") === event.currentTarget),
+    canStart: (event) => {
+      if (outside(event, event.currentTarget)) return false;
+      if (!(event.target instanceof Element)) return true;
+      if (event.target.closest("dialog") !== event.currentTarget) return false;
+      // Let an overflowing week own the entire pan, including at its first and last columns.
+      const calendar = event.target.closest(".hu-calendar-scroll");
+      return !calendar || calendar.scrollWidth <= calendar.clientWidth;
+    },
     onMove(distance) {
       const dialog = dialogRef.current;
       if (!dialog || reduced) return;

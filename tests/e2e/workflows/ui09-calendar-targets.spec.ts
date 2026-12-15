@@ -53,16 +53,25 @@ async function edgeTap(cdp: CDPSession, target: Locator, side: "left" | "right")
   const point = { x: box.x + (side === "left" ? 2 : box.width - 2), y: box.y + box.height / 2 };
   const trace = await target.evaluateHandle((node) => {
     const events: string[] = [];
+    const listeners = new AbortController();
+    let clickTarget: string | null = null;
+    const options = { capture: true, once: true, signal: listeners.signal };
+    const recordClick = (event: Event) => {
+      const hit = event.target instanceof Element ? event.target : null;
+      clickTarget = node.contains(hit) ? "target" : (hit?.closest("button")?.getAttribute("data-date") ?? hit?.tagName ?? "other");
+    };
+    document.addEventListener("click", recordClick, options);
     for (const type of ["pointerdown", "pointerup", "click"]) {
-      node.addEventListener(type, (event: Event) => events.push(event instanceof PointerEvent && event.isTrusted ? `${type}:${event.pointerType}` : "untrusted"), { capture: true, once: true });
+      node.addEventListener(type, (event: Event) => events.push(event instanceof PointerEvent && event.isTrusted ? `${type}:${event.pointerType}` : "untrusted"), options);
     }
-    return events;
+    return { read: () => ({ events, clickTarget }), stop: () => listeners.abort() };
   });
   try {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect.poll(() => trace.jsonValue()).toEqual(["pointerdown:touch", "pointerup:touch", "click:touch"]);
+    await expect.poll(() => trace.evaluate((probe) => probe.read())).toEqual({ events: ["pointerdown:touch", "pointerup:touch", "click:touch"], clickTarget: "target" });
   } finally {
+    await trace.evaluate((probe) => probe.stop());
     await trace.dispose();
   }
 }
@@ -95,11 +104,26 @@ async function month(cdp: CDPSession, label: string, grid: Locator) {
     await expect(scroll).toHaveCSS("overflow-x", "auto");
     const head = (await grid.locator("thead th").nth(3).boundingBox())!;
     const point = { x: head.x + head.width / 2, y: head.y + head.height / 2 };
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    // 先等这次横滑真正结束，再逐日滚动测量。到达末列时手指可能还没松开。
+    const pan = await scroll.evaluateHandle((node) => {
+      let end = -1;
+      const recordEnd = () => {
+        end = node.scrollLeft;
+      };
+      node.addEventListener("scrollend", recordEnd);
+      return { position: () => end, stop: () => node.removeEventListener("scrollend", recordEnd) };
+    });
     try {
-      for (const dx of [24, 64, 108]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...point, x: point.x - dx }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      try {
+        for (const dx of [24, 64, 96, 104, 108]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...point, x: point.x - dx }] });
+      } finally {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      }
+      await expect.poll(() => pan.evaluate((probe) => probe.position())).toBeGreaterThanOrEqual(overflow - 1);
     } finally {
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await pan.evaluate((probe) => probe.stop());
+      await pan.dispose();
     }
     await expect.poll(() => scroll.evaluate((node) => node.scrollLeft)).toBeGreaterThanOrEqual(overflow - 1);
     await expect(grid).toBeVisible();

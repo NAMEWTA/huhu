@@ -1670,8 +1670,12 @@ test("U05 排序优先级通过详情差量保存，保留原任务版本和正�
   const order = get<HTMLInputElement>("task-order");
   expect(order.value).toBe("41");
   typeInput(order, "3");
+  get("detail-save").focus();
   await click(get("detail-save"));
   expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.update", { id: original.id, expectedVersion: original.version, baseEditHash: "base", patch: { order: 3 } }, { write: true, intentKey: "intent" });
+  expect(document.activeElement).toBe(get("detail-title"));
+  await act(async () => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(document.activeElement).toBe(get("task-open"));
 });
 
 test("正文端口就绪不重渲任务表单，保存仍刷新并读取正文", async () => {

@@ -82,6 +82,7 @@ export function SwipeActionRow({
   const [armed, setArmed] = React.useState(false);
   const programmatic = React.useRef<number | null>(null);
   const lastScroll = React.useRef(-Infinity);
+  const press = React.useRef<{ left: number; mouse: boolean } | null>(null);
   const focusDelete = React.useRef(false);
   /** Identifier of the touch that started the current right swipe; other fingers never end it. */
   const gesture = React.useRef<number | null>(null);
@@ -142,7 +143,13 @@ export function SwipeActionRow({
       const pastThreshold = rest0() - scroller.scrollLeft > latest.current.threshold;
       if (armed !== pastThreshold) setArmed(pastThreshold);
     }
-    if (event.type === "scroll") lastScroll.current = performance.now();
+    // Resize and focus can deliver a scroll after pointerdown. A mouse press on
+    // the face cannot pan it. For touch, remember movement even after snap-back.
+    const start = press.current;
+    if (event.type === "scroll" && (!start || (!start.mouse && scroller.scrollLeft !== start.left))) {
+      lastScroll.current = performance.now();
+      press.current = null;
+    }
     const trail = trailRef.current?.offsetWidth ?? 0;
     const expanded = scroller.scrollLeft - rest0() > trail / 2;
     setOpen((current) => (current === expanded ? current : expanded));
@@ -180,6 +187,7 @@ export function SwipeActionRow({
   // A tap on a revealed row folds it back instead of opening the row; a pointer click that ends a swipe is swallowed.
   // Keyboard activation (detail === 0) is never the tail of a swipe, so a nearby programmatic scroll does not cancel it.
   const guardClick = (event: React.MouseEvent) => {
+    press.current = null;
     if (event.target instanceof Element && event.target.closest(".hu-swipe-row-more")) return;
     if (open || (event.detail > 0 && performance.now() - lastScroll.current < 120)) {
       event.preventDefault();
@@ -257,8 +265,12 @@ export function SwipeActionRow({
           releaseScroll();
         }}
         onPointerDownCapture={(event) => {
-          // A fresh press on a closed row cannot be the click ending a previous swipe or layout scroll.
-          if (event.isPrimary && !open) lastScroll.current = -Infinity;
+          if (!event.isPrimary) return;
+          press.current = open ? null : { left: event.currentTarget.scrollLeft, mouse: event.pointerType === "mouse" };
+          if (!open) lastScroll.current = -Infinity;
+        }}
+        onPointerCancelCapture={() => {
+          press.current = null;
         }}
         onTouchStart={touchStart}
         onTouchEnd={touchEnd}

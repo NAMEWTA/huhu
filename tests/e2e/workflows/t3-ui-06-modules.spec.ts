@@ -41,9 +41,28 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
         .and(page.locator(`[data-task-id="${task.id}"]`))
         .filter({ visible: true });
       const title = row.getByTestId("task-open");
-      await title.click();
+      await expect(title).toBeInViewport({ ratio: 1 });
+      // 在 React 的捕获处理之前记录命中，分清点偏、被滑动行拦下和选中后详情没有挂载。
+      const activation = await title.evaluateHandle((button) => {
+        let click: MouseEvent | undefined;
+        const record = (event: MouseEvent) => {
+          click = event;
+        };
+        document.addEventListener("click", record, { capture: true, once: true });
+        return () => {
+          document.removeEventListener("click", record, true);
+          return { hit: click?.target instanceof Node && button.contains(click.target), trusted: click?.isTrusted, prevented: click?.defaultPrevented };
+        };
+      });
+      try {
+        await title.click();
+        expect(await activation.evaluate((read) => read())).toEqual({ hit: true, trusted: true, prevented: false });
+      } finally {
+        await activation.dispose();
+      }
       const detail = page.getByTestId("task-detail");
       await expect(detail).toBeVisible();
+      await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
       await page.getByTestId("task-pane-back").click();
       await expect(title).toBeFocused();
       await page.clock.install();
