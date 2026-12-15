@@ -131,3 +131,5 @@ merge-ui11 在独立检出运行。TerminalView、terminal-content 用例和 p7-
 ### 原生 Pi、PowerShell 和文件树
 
 Windows 2026-12-15。F7 pi6 确认跨 Space 原窗定位，F8 11-hc 的 A6 以相同 PID 和原终端核对中断后继续输入、取消与另行确认终止，见[组合 03](../../2026-12-13-program-system-alignment/evidences/03-sessions.md)。hc02 使用模拟机器与实际树组件，修复后 End 真实末行可见。独立复核 t1fq 提出预览后还应证明自然滚动量，另测。
+
+c1732515f 的 11-hc 按复核意见移除预览后的脚本滚动，验证上一行仍可见，1/1。21-walk 两个触屏宽度查找常驻工具栏失败，按实际入口由历史面板切换文件工具，walk9-ui 两条通过，原会话仍返回输入结果。

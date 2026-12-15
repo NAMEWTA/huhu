@@ -11,3 +11,5 @@
 ### Windows 第二次整合
 
 43220654da9ba424a61c8a00a30487777772c2cd。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-ui2/，各子目录保留 argv、head、tree、run.log、exit。graph 全文件 6/6，验证提交图选中状态。与 HomeCLI、Git 及同步视图的同一对象往返另验。
+
+walk9-graph-iso 在同一产品构建的独立桌面通过 4/4。Win32 下按实际内容框扣除滚动条，详情仍须铺满单列。保存后检查当前选中行和新版本标题，避免在窄屏对已停用列表重复点击。从详情返回可编辑笔记。断言保留 819/820/821、切换时调整尺寸、返回焦点、五次逆向及差异内容。

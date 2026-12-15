@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第四十三轮 · 2026-12-15**　c1732515fc22e0170ace9da96ce68d29a1c1028e 的 75 项祖先、01–05、10、11-hc、17-huge 均通过。A09 保留 25 组历史画面，原构建 18 条、测试凭据 3 条。21-walk 首过 30/45，按 [U17](../2026-12-12-workbench-ui-ux/evidences/17-integration.md) 分别复验。10.5 万文件目录、20 次多批注自动保存及 [H6.4](evidences/03-sessions.md) 已补。遵照用户要求，后续 GUI 仅在独立 Windows 桌面执行，不切换用户桌面。下一步核对公共检查、60 Hz 现行动效和 Windows 发行包，保留完整首轮记录。
+
 **Windows 第四十二轮 · 2026-12-15**　3dffbba2f976e0b8c7fd9b712767efde3c35619a 的 75 项祖先证明与 01–05、10 通过。11-hc 2/2，11-fixture 的 T3 测试凭据副本 1/1。185 项首轮异常最后一次原构建 89、副本 96，见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。17-huge 的目录未展开，probe-huge 确认未发平铺页请求，huge-ready 定向修正后保留完整断言通过。独立复核 t1fq 已回收，提出核对预览后自然滚动、用提交后用例复验 10.5 万文件。16-a09 六指纹通过，首轮 2/21，缺 magick、凭据和 PowerShell 命令适配。b796020be8557e40ed47d9f9bf71ddae4e9a51c8 只改四份测试。接续专项、检查与打包。
 
 **Windows 第四十一轮 · 2026-12-15**　92ea5b2a91a1307adbdc7c12285aa6a8f6b4a4de 的 75 条祖先核对与构建通过，格式在修正后通过，增量数字见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。t1fn、t1fp 只读复核已回收。pi6 使用真实 Pi 和 Core 确认跨空间定位，20-f11-r2 已测 3 档，18-comments 首个实例退出需干预，另测。383a695a5c68476f63328960d892e3cb4da176a6 修复嵌套文件树焦点、滑动行宽度变化、中断等待、平铺目录读取和相关验收。先失败后通过的 tree、controls、list 分别 7、23+16、8 项通过，另跳过 1。接续实机复查、专项、独立复核和打包。

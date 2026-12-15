@@ -37,3 +37,7 @@ win-p7-sessions-r3 关闭 trace，两项均通过。针对回环夹具仅保存�
 ### Windows 面板与目录回焦 · 2026-12-15
 
 联合 freeze-92ea5b2a9/11-ssh820，真实 Electron 819 和 820 均打开主机目录，从搜索框 Escape 关闭并回焦，821 恢复侧栏且命令面板可用。1/1。P05 按 [只读诊断](../../../../tools/herdr-core/2026-12-14-alignment-win/t1fn/report01.md)核对默认分栏。freeze-7eaf33526/11-synthetic 回宽后多点一次收起文件，dev-196bc2f31/p05 误等隐藏。去掉该点击，直接核对 split、已展开、停靠位置、原路径和新页签。freeze-92ea5b2a9/p05 1/1，隔离凭据副本。两档初次 38.36%，全高后 380 和 420 宽均为 297 / 387 = 76.74%，保留 75% 要求。原生凭据存取未通过。
+
+### Windows 输入走查
+
+freeze-c1732515f 的 walk9-fixture 已连接但测试端 /usr/bin/script 不存在。按 H6.4 的 Windows 分支，用指定 Git Bash 执行回环输入并处理回车。walk9-ssh 因用户要求避免前台干扰而主动中止，未采结果。walk9-ssh-iso 在单独 Windows 桌面重跑四宽，4/4。分栏后两会话 ID 不同，取消结束与取消断开后均保留，原终端可响应输入，确认后会话归零。使用测试保护实现，Git Bash 管道不模拟全部 TTY 特性。
