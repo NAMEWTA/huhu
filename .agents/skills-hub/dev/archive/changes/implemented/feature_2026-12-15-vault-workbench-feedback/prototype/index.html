@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUHU · 资料库与工作台交互预览</title>
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fbfbfa,#202123);--border:light-dark(#e3e2df,#444);--muted:light-dark(#686762,#bbb);--hint:light-dark(#f7eee8,#493029);--accent:light-dark(#993e23,#ffad89);accent-color:var(--accent)}
+*{box-sizing:border-box}body,button,input,textarea{font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:inherit}body{margin:auto;background:var(--paper);max-width:1480px;padding:24px;color:CanvasText}header,nav,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}h2{font-size:21px;margin:22px 0 12px}h3{margin:0}button,input,textarea,section,table{background:Canvas;border:1px solid var(--border);border-radius:8px;padding:6px 12px}button{cursor:pointer}button:hover,button.active,tr:hover td{background:var(--hint);color:var(--accent)}nav{border-bottom:1px solid var(--border);padding:16px 0}nav button,.flat{border:none;background:transparent}small,p{color:var(--muted)}section{padding:16px;margin:10px 0}textarea{resize:none;flex:1;min-width:0;max-height:42vh;field-sizing:content}table{width:100%;border-spacing:0;overflow:hidden;padding:0;text-align:left}td,th{padding:9px 12px}td{border-top:1px solid var(--border);cursor:pointer}th{font-weight:400;background:var(--paper);color:var(--muted)}td button{padding:0;text-align:left}dialog{background:var(--paper);color:inherit;border:none;margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(470px,100%);max-width:100%;padding:24px;box-shadow:-4px 0 24px #0001}dialog::backdrop{background:#0003}dialog[open]{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(100%)}}@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}@media(max-width:640px){body{padding:12px}td,th{padding:6px;font-size:13px}}label{display:block;margin:12px 0}label input:not([type=checkbox]){display:block;width:100%;margin-top:5px}form{max-width:610px}summary{cursor:pointer}#msg{color:var(--accent)}
+</style>
+<header><strong>HUHU　工作台</strong><small>交互原型 1 · 虚构数据，请勿输入真实凭据</small><button onclick="location.reload()">重置</button></header>
+<nav id="nav"></nav>
+<main>
+<article><h2>笔记属性</h2><section><div class="line">tags　　 <button class="active">#入门</button> #示例</div><br><div class="line">title　　 <textarea rows="1" aria-label="title">欢迎使用 HUHU</textarea></div></section>
+<small>文件资源管理器</small><section>▸　示例文件夹<br>　　双链示例<br>　　欢迎使用 HUHU</section></article>
+<article hidden><h2>计划</h2><div id="plans"></div></article>
+<article hidden><h2>触发记录</h2><div id="records"></div></article>
+<article hidden><h2>新建主机</h2><form id="host"><section>测试主机 · demo@example.test<br><label>密码用法　<select id="mode"><option>保存到当前资料库</option><option>仅本次输入</option><option>暂不设置</option></select></label>
+<label>登录密码<input type="password" autocomplete="off" placeholder="模拟密码"></label></section>
+<section id="phrase"><h3>设置 SSH 加密口令</h3><p>此资料库的主机凭据使用同一口令。更换设备后需要重新输入。</p>
+<label>独立加密口令<input type="password" id="key1" autocomplete="off"></label><label>再次输入口令<input type="password" id="key2" autocomplete="off"></label>
+<small>口令存放在资料库所在设备的 .huhu/local/ 下。同步和导出会跳过此目录，直接复制整个文件夹会带上口令。</small></section><button>保存</button></form><p id="msg" role="status"></p><section id="saved" hidden>测试主机 · demo@example.test <button id="other">模拟另一副本</button></section></article>
+<article hidden><h2>插件中心</h2><section><h3>MCP 管理</h3><label><input type="checkbox" checked id="mcp"> 在此资料库启用</label><p id="state">默认启用 · 运行中</p><button onclick="mcp.checked=true;state.textContent='默认启用 · 运行中'">恢复插件默认</button></section></article>
+</main>
+<dialog id="panel"><header><h3 id="heading"></h3><button aria-label="关闭" onclick="panel.close()">✕</button></header><div id="detail"></div></dialog>
+<script>
+const pages=[...document.querySelectorAll('article')];function show(i){pages.forEach((p,j)=>{p.hidden=j!==i;nav.children[j].classList.toggle('active',j===i)});resize()}
+for(const [i,name] of ['笔记','计划','触发记录','SSH','插件中心'].entries()){const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);nav.append(b)}
+const area=document.querySelector('textarea');function resize(){if(!CSS.supports('field-sizing','content')){area.style.height='auto';area.style.height=area.scrollHeight+2+'px'}}area.oninput=resize;onresize=resize;show(0)
+const plansData=[['同步 Git 仓库 · 固定仓库和同步方式','每 60 秒','受阻'],['构建 Wiki','每 3600 秒','已暂停'],['扫描可派遣的 Agent 任务','每 15 分钟','已安排']]
+const recordsData=['18:30','18:15','18:00'].map((time,i)=>[plansData[2][0],time,i===2?'已错过':'无变化'])
+function view(isRecord,i){const [name,time,state]=(isRecord?recordsData:plansData)[i];heading.textContent=isRecord?'触发记录详情':'计划详情';detail.innerHTML='<h2>'+name+'</h2><p>'+time+' · '+state+'</p>'+(isRecord?'<section>按排期触发 · '+time+'<p>结果　'+state+'</p></section><button onclick="view(false,2)">查看所属计划</button>':'<section>内置计划<p>执行范围　当前资料库</p><details><summary>查看固定属性与原因</summary><p>计划类型、来源与执行目标由模块固定。</p></details></section><button onclick="panel.close();show(2)">查看触发记录</button>');if(!panel.open)panel.showModal()}
+panel.onclick=e=>{if(e.target===panel&&e.clientX<panel.getBoundingClientRect().left)panel.close()}
+for(const [id,data,r] of [[plans,plansData,false],[records,recordsData,true]]){
+id.innerHTML='<table><thead><tr><th>计划</th><th>'+(r?'时间':'触发方式与下次时间')+'</th><th>状态与结果</th><th>操作</th></tr></thead><tbody>'+data.map(([n,t,s])=>'<tr><td><button class="flat">'+n+'</button></td><td>'+t+'</td><td>'+s+'</td><td><button class="flat">'+(r?'查看':'•••')+'</button></td></tr>').join('')+'</tbody></table>'
+id.querySelectorAll('tbody tr').forEach((row,i)=>row.onclick=e=>{if(!r&&e.target.closest('td')===row.lastChild){let b=row.lastChild.firstChild;if(b.textContent==='•••'){b.textContent='查看计划';return}b.textContent='•••'}view(r,i)})}
+mcp.onchange=()=>state.textContent='用户选择 · '+(mcp.checked?'运行中':'已停用')
+let secret='';mode.onchange=()=>phrase.hidden=mode.selectedIndex!==0
+host.onsubmit=e=>{e.preventDefault();if(!phrase.hidden&&(!key1.value||key1.value!==key2.value)){msg.textContent='请填写两次相同的加密口令';return}secret=phrase.hidden?'':key1.value;host.reset();host.hidden=true;saved.hidden=false;other.hidden=!secret;msg.textContent='已保存测试主机'}
+other.onclick=()=>{heading.textContent='解锁 SSH 凭据';detail.innerHTML='<p>此副本已收到密文，请提供原加密口令。</p><label>加密口令<input id="unlock" type="password" autocomplete="off"></label><button id="go">解锁</button><p role="status" id="feedback"></p>';panel.showModal();go.onclick=()=>{if(unlock.value!==secret){feedback.textContent='口令不正确，密文未更改';return}panel.close();detail.replaceChildren();msg.textContent='当前副本已解锁'}}
+</script></html>

@@ -6,6 +6,7 @@
 
 | 日期 | 变更 | 验收记录 |
 | --- | --- | --- |
+| 2026-12-15 | [资料库与工作台使用反馈](changes/implemented/feature_2026-12-15-vault-workbench-feedback/brief.md) | [验收](changes/implemented/feature_2026-12-15-vault-workbench-feedback/evidence.md) · [复盘](changes/implemented/feature_2026-12-15-vault-workbench-feedback/retrospective.md) |
 | 2026-12-13 | [七项合并验证](changes/implemented/process_2026-12-13-seven-integrated-verification/brief.md) | [验收](changes/implemented/process_2026-12-13-seven-integrated-verification/evidence.md) |
 | 2026-12-13 | [系统对齐与联合交付](changes/implemented/process_2026-12-13-program-system-alignment/program.md) | [验收](changes/implemented/process_2026-12-13-program-system-alignment/evidence.md) · [复盘](changes/implemented/process_2026-12-13-program-system-alignment/retrospective.md) |
 | 2026-12-12 | [工作台与全模块交互设计](changes/implemented/feature_2026-12-12-workbench-ui-ux/brief.md) | [验收](changes/implemented/feature_2026-12-12-workbench-ui-ux/evidence.md) |

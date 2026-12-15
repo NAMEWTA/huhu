@@ -2,6 +2,8 @@
 
 收件箱位于 .huhu/inbox/captures。派遣回执位于 .huhu/automations/task-runs。计划和触发记录在普通单元格单击或按 Enter 时用 SlideDrawer 右侧查看，分别按 planId 和 occurrenceId 读取。行内独立按钮、批选与选中文字不触发查看。运行结果保留原对话框。
 
+**抽屉验收**　点击普通单元格后应回焦原行，点击独立查看按钮后应回焦按钮。创建计划成功会打开详情。筛选前先关闭详情，确认操作结束时等待对应确认框消失，保留仍应打开的详情。组件验证见 [motion-adoption](../../../../../plugins/automations/test/motion-adoption.test.tsx)，浏览器验证见 [AW2、AW3 和 AW5](../../../../../tests/e2e/workflows/automation-center.spec.ts)。
+
 2026-12-05 按 `main@631db5a1` 核对任务文件、完成状态、派发准入和提醒。用户把 Task 定义为可交给 Agent 的待办，任务是否完成由显式的完成操作决定。阶段一沿同一任务 ID 验过 CLI 创建、派发、回执和人工完成。[产品决定](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/decisions.md) · [跨入口验收](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/10-integrated-acceptance.md)
 
 ## 待办、执行与提醒各由谁写

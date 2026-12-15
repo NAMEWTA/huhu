@@ -3,11 +3,6 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      feedback:
-        description: Vault workbench v0.0.7 targeted acceptance on main
-        type: boolean
-        default: false
 permissions:
   contents: read
 
@@ -48,7 +43,7 @@ jobs:
       - run: pnpm typecheck
         if: runner.os == 'Linux'
       - run: pnpm test
-        if: runner.os == 'Linux' && !inputs.feedback
+        if: runner.os == 'Linux'
       - run: pnpm notices
       - run: pnpm build
       - run: pnpm --filter @huhu/desktop exec electron-builder --publish never
@@ -98,62 +93,6 @@ jobs:
             apps/desktop/release/*.deb
             apps/desktop/release/SHA256SUMS-*.txt
 
-  feedback:
-    if: inputs.feedback
-    runs-on: ubuntu-22.04
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: |
-          test "$GITHUB_REF" = refs/heads/main
-          test "$(node -p "require('./package.json').version")" = 0.0.7
-          pnpm install --frozen-lockfile
-      - run: pnpm build
-      - name: 定向桌面与 Web
-        id: journeys
-        continue-on-error: true
-        run: |
-          pnpm exec playwright install --with-deps chromium
-          xvfb-run -a pnpm e2e tests/e2e/knowledge/notes-ux.spec.ts tests/e2e/knowledge/editor-s3-properties.spec.ts tests/e2e/workflows/automation-center.spec.ts tests/e2e/ssh/host-records.spec.ts -g '文件树隐藏系统目录|S3：属性显示|AW2 |AW3 扫描预览|AW3：独立 Web|AW5：|无系统钥匙串保存主机' --workers=1 --reporter=list
-      - name: 按文件串行回归
-        run: |
-          failed=0
-          check() {
-            pnpm exec vitest run "$@" --maxWorkers=1 --minWorkers=1 --testTimeout=120000 --hookTimeout=120000 || failed=1
-          }
-          check apps/engine/test/capability-catalog.test.ts -t 'MCP 来源管理|全内置模块启动'
-          check plugins/notes/test/domain-exposure.engine.test.ts -t '工作台按档案路径|inbox conversion retains'
-          check plugins/automations/test/motion-adoption.test.tsx
-          check packages/workbench/test/palette.test.ts
-          check apps/engine/test/server-module-credentials.test.ts
-          check packages/vault/test/repository.test.ts
-          check plugins/tasks/test/service.test.ts
-          check plugins/notes/test/comments.test.ts
-          check plugins/notes/test/explorer-deps.test.ts
-          check plugins/notes/test/archives.test.ts
-          check plugins/notes/test/archive-directory.test.ts
-          check plugins/notes/test/doc-tabs.test.ts
-          check plugins/notes/test/service.test.ts
-          check plugins/inbox/test/service.test.ts
-          check plugins/notes/test/knowledge-catalog.test.ts
-          check plugins/notes/test/knowledge-wiki.engine.test.ts
-          check plugins/versioning/test/sync.test.ts
-          check plugins/versioning/test/history.test.ts
-          check plugins/versioning/test/knowledge-history-probe.test.ts
-          check plugins/ssh/test/route-edits.test.ts
-          check plugins/ssh/test/draft-and-keys.test.ts
-          check plugins/ssh/test/host-auth.engine.test.ts
-          check packages/vault/test/package.test.ts
-          check packages/kernel/test/knowledge-access.test.ts
-          check plugins/tasks/test/persistence-http.test.ts
-          test "$failed" = 0
-          test "${{ steps.journeys.outcome }}" = success
-
   linux-server:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
@@ -186,13 +125,8 @@ jobs:
             apps/server/dist/SHA256SUMS-server-linux-amd64.txt
 
   release:
-    needs: [package, linux-server, feedback]
-    if: >-
-      !cancelled() && needs.package.result == 'success' && needs.linux-server.result == 'success' &&
-      ((startsWith(github.ref, 'refs/tags/v') && !inputs.feedback) ||
-      (inputs.feedback && github.ref == 'refs/heads/main' && needs.feedback.result == 'success'))
-    env:
-      RELEASE_TAG: ${{ inputs.feedback && 'v0.0.7' || github.ref_name }}
+    needs: [package, linux-server]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     permissions:
@@ -208,12 +142,12 @@ jobs:
           cd dist
           cat SHA256SUMS-*.txt > SHA256SUMS.txt
           rm SHA256SUMS-*.txt
-          test -s "HUHU-${RELEASE_TAG#v}-server-linux-amd64.tar.gz"
+          test -s "HUHU-${GITHUB_REF_NAME#v}-server-linux-amd64.tar.gz"
           sha256sum -c SHA256SUMS.txt
       - name: 创建 Release 草稿（人工审阅后发布）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pre=""; case "${RELEASE_TAG}" in *-*) pre="--prerelease" ;; esac # v0.0.1-rc.1 这样带后缀的标签是预发布
-          gh release create "${RELEASE_TAG}" dist/* --target "$GITHUB_SHA" --repo "${GITHUB_REPOSITORY}" --draft $pre --title "HUHU ${RELEASE_TAG}" \
+          pre=""; case "${GITHUB_REF_NAME}" in *-*) pre="--prerelease" ;; esac # v0.0.1-rc.1 这样带后缀的标签是预发布
+          gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --draft $pre --title "HUHU ${GITHUB_REF_NAME}" \
             --notes "未签名安装包。Windows SmartScreen 选择“仍要运行”；macOS 首次打开右键“打开”或执行 xattr -dr com.apple.quarantine /Applications/HUHU.app；Linux AppImage 需 chmod +x。校验：sha256sum -c SHA256SUMS.txt。"

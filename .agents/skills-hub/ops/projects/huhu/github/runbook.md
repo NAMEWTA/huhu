@@ -1,6 +1,6 @@
 # HUHU 正式补丁发布
 
-适用于 NAMEWTA/huhu 的 [release 工作流](../../../../../../.github/workflows/release.yml)。[v0.0.6 记录](../../../runs/2026-12-15-huhu-v0.0.6/run.md) · [交付结果](../../../runs/2026-12-15-huhu-v0.0.6/summary.md) · [以往版本及补包](../../../../dev/deploy/github/runbook.md)
+适用于 NAMEWTA/huhu 的 [release 工作流](../../../../../../.github/workflows/release.yml)。[v0.0.7 定向发布](../../../runs/2026-12-15-huhu-v0.0.7/summary.md) · [v0.0.6 记录](../../../runs/2026-12-15-huhu-v0.0.6/run.md) · [交付结果](../../../runs/2026-12-15-huhu-v0.0.6/summary.md) · [以往版本及补包](../../../../dev/deploy/github/runbook.md)
 
 1. 先查已发布版本、草稿、远端 main 和目标标签。版本从根 package.json 修改，运行 `node scripts/sync-version.mjs` 和 `node scripts/sync-version.mjs --check`。明确本机与 CI 的验收分工。
 2. 保留首轮失败，修复后按影响复验。在工作区与远端基线一致时，用同一产品提交推送 main 和新标签。附注标签的对象 ID 与产品提交不同，比较时使用 `git rev-parse 'vX.Y.Z^{}'`。保留已有标签，发布前如需调整已推送标签须先取得明确授权。
