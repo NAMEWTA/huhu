@@ -125,11 +125,14 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
         },
         ...(external && {
           includeFile: (relative: string) => {
-            if (selection?.includeFile?.(relative) === false) return false;
+            if (protectedKindOf(relative) && !selection?.externalFiles?.has(relative)) {
+              const state = relative.toLowerCase();
+              const shared = state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
+              if (!shared) return false;
+            }
             if (c.knowledge && !c.knowledge.allowPath(relative, "export")) return false;
-            if (!protectedKindOf(relative) || selection?.externalFiles?.has(relative)) return true;
-            const state = relative.toLowerCase();
-            return state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
+            // 快照会登记必须写入并核对哈希的文件，只把当前主体获准导出的路径交给它。
+            return selection?.includeFile?.(relative) !== false;
           },
         }),
       });
