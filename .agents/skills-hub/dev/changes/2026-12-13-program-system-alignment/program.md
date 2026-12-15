@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第四十四轮 · 2026-12-15**　4c1f06286926cf518e292ec94852d01192afe22c 有 75 项包含证明，01–05、10、11-list 通过，06 在 automations 引用 HomeCLI 时报告 sessions.ts:1311 的 TS2345。将 interrupt、kill 两处相同的终端检查收进共用入口，未改变异常顺序与输入权核对。control-unit 16 过、1 仅 Linux 跳过，control-ts 模块类型检查通过。下一步重新冻结、按影响重验并打包。
+
 **Windows 第四十三轮 · 2026-12-15**　c1732515fc22e0170ace9da96ce68d29a1c1028e 的 75 项祖先、01–05、10、11-hc、17-huge 均通过。A09 保留 25 组历史画面，原构建 18 条、测试凭据 3 条。21-walk 首过 30/45，按 [U17](../2026-12-12-workbench-ui-ux/evidences/17-integration.md) 分别复验。10.5 万文件目录、20 次多批注自动保存及 [H6.4](evidences/03-sessions.md) 已补。遵照用户要求，后续 GUI 仅在独立 Windows 桌面执行，不切换用户桌面。下一步核对公共检查、60 Hz 现行动效和 Windows 发行包，保留完整首轮记录。
 
 **Windows 第四十二轮 · 2026-12-15**　3dffbba2f976e0b8c7fd9b712767efde3c35619a 的 75 项祖先证明与 01–05、10 通过。11-hc 2/2，11-fixture 的 T3 测试凭据副本 1/1。185 项首轮异常最后一次原构建 89、副本 96，见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。17-huge 的目录未展开，probe-huge 确认未发平铺页请求，huge-ready 定向修正后保留完整断言通过。独立复核 t1fq 已回收，提出核对预览后自然滚动、用提交后用例复验 10.5 万文件。16-a09 六指纹通过，首轮 2/21，缺 magick、凭据和 PowerShell 命令适配。b796020be8557e40ed47d9f9bf71ddae4e9a51c8 只改四份测试。接续专项、检查与打包。

@@ -1298,6 +1298,7 @@ export class SessionsService {
   }
 
   private async controlTerminal(session: SessionRecord, method: "terminal.interrupt" | "terminal.kill", generation?: string, controlId?: string): Promise<void> {
+    if (!session.terminalId) throw errors.invalidInput("会话没有终端");
     if (generation !== undefined && sessionGeneration(session) !== generation) throw new HuhuError("VERSION_CONFLICT", "会话进程代次已变化");
     if (this.d.inputOwnership?.hasTask(session.id)) throw errors.invalidInput("该会话由任务持有输入权");
     const client = await this.terminalClient(session);
@@ -1324,15 +1325,11 @@ export class SessionsService {
   }
 
   async interrupt(id: string, generation?: string, controlId?: string): Promise<void> {
-    const s = this.get(id);
-    if (!s.terminalId) throw errors.invalidInput("会话没有终端");
-    await this.controlTerminal(s, "terminal.interrupt", generation, controlId);
+    await this.controlTerminal(this.get(id), "terminal.interrupt", generation, controlId);
   }
 
   async kill(id: string, generation?: string): Promise<void> {
-    const s = this.get(id);
-    if (!s.terminalId) throw errors.invalidInput("会话没有终端");
-    await this.controlTerminal(s, "terminal.kill", generation);
+    await this.controlTerminal(this.get(id), "terminal.kill", generation);
   }
 
   private lastReconcile = 0;
