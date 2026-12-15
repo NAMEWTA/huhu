@@ -57,6 +57,14 @@ jobs:
       - run: pnpm typecheck
         env:
           NODE_OPTIONS: --max-old-space-size=4096
+      - if: runner.os == 'macOS'
+        name: 使用短的物理路径创建临时资料库和 Core 套接字
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Avoid /var -> /private/var aliases and the Unix socket path fallback.
+          temp_root="$(mktemp -d /private/tmp/h.XXXXXX)"
+          echo "TMPDIR=$temp_root" >> "$GITHUB_ENV"
       - if: runner.os == 'Windows'
         name: 在同一规范路径创建临时资料库和 Git 检出
         shell: pwsh

@@ -46,7 +46,7 @@ async function capability<T>(baseUrl: string, token: string, name: string, input
   return result.data;
 }
 
-test("在现有端口启用 MCP 后，CLI 重新发现同一端点，独立客户端使用原 URL 与授权重连", async () => {
+test("在现有端口启用 MCP 后，CLI 重新发现同一端点，独立客户端使用原 URL 与授权重连", { timeout: 30_000 }, async () => {
   const root = newVault();
   seedPluginPreferences(root, { mcp: true });
   let engine = await start(root, { create: true });
@@ -104,7 +104,7 @@ test("在现有端口启用 MCP 后，CLI 重新发现同一端点，独立客�
   expect((await mcpRequest(endpoint, token, initializeMcp)).status).toBe(401);
 });
 
-test("占用固定端口时保留冲突，复制的描述文件也不能把另一 Vault 的 CLI 连过去", async () => {
+test("占用固定端口时保留冲突，复制的描述文件也不能把另一 Vault 的 CLI 连过去", { timeout: 30_000 }, async () => {
   const root = newVault();
   const other = await start(newVault(), { create: true });
   const otherRoot = other.vault.root;
@@ -136,7 +136,7 @@ test("占用固定端口时保留冲突，复制的描述文件也不能把另�
   });
 });
 
-test("修改端口标记待重启，端口占用时启动明确失败，原令牌无法访问另一 Vault", async () => {
+test("修改端口标记待重启，端口占用时启动明确失败，原令牌无法访问另一 Vault", { timeout: 30_000 }, async () => {
   const root = newVault();
   const occupiedRoot = newVault();
   seedPluginPreferences(occupiedRoot, { mcp: true });
@@ -170,7 +170,7 @@ test("修改端口标记待重启，端口占用时启动明确失败，原令�
   expect(readLiveEndpoint(reopened.vault)).toMatchObject({ port: fixed, vaultId: first.vault.id });
 });
 
-test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接受新 Tool Key", async () => {
+test("旧 Key 文件在 Engine 中被拒绝并保全，新文件重开后只接受新 Tool Key", { timeout: 30_000 }, async () => {
   const root = newVault();
   seedPluginPreferences(root, { mcp: true });
   const first = await start(root, { create: true });

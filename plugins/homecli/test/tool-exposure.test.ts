@@ -310,6 +310,9 @@ const selectedSpace = (space: Space) => ({ spaceId: space.id, spaceRevision: spa
 const rootSpace = async (manage: ReturnType<typeof desktop>, root: string) => unwrap(await manage<Space[]>("homecli.workspaces.local.list")).find(({ root: dir }) => dir === root)!;
 
 test.each(entries)("%s 默认关闭 Agent 目录，保持内部工具不可选并逐项验证无副作用读取", { timeout: 60_000 }, async (entry) => {
+  // Engine startup retries its own named-pipe subscription on Windows.
+  // Suppress only that first start so all connections made by reads remain observable.
+  const watcherStart = vi.spyOn(WaitingWatcher.prototype, "start").mockImplementationOnce(() => {});
   const fixture = scratch();
   const root = path.join(fixture, "vault");
   mkdirSync(root);
@@ -338,6 +341,8 @@ test.each(entries)("%s 默认关闭 Agent 目录，保持内部工具不可选�
   execFileSync("git", ["init", "--quiet", root]);
   unwrap(await manage("homecli.workspaces.review.diff", { spaceId: space.id }));
   unwrap(await manage("homecli.workspaces.local.worktree.list", selection));
+  expect(watcherStart).toHaveBeenCalledTimes(1);
+  watcherStart.mockClear();
   const ensure = vi.spyOn(HerdrCore.prototype, "ensure");
   const peek = vi.spyOn(HerdrCore.prototype, "peek");
   const dial = vi.spyOn(HerdrClient.prototype, "connect");
@@ -380,7 +385,7 @@ test.each(entries)("%s 默认关闭 Agent 目录，保持内部工具不可选�
   await read("homecli.workspaces.local.worktree.list", selection, (r) => expect(r).toMatchObject({ ok: true, data: { repository: root, observedAt: expect.any(String) } }));
   await read("homecli.history.local.list", { spaceId: space.id }, (r) => expect(r).toMatchObject({ ok: true, data: { entries: [] } }));
   await read("homecli.sessions.environments.list", {}, (r) => expect(r).toMatchObject({ ok: true, data: { profiles: [] } }));
-  for (const spy of [ensure, peek, dial, poke, reconcile]) expect(spy).not.toHaveBeenCalled();
+  for (const spy of [watcherStart, ensure, peek, dial, poke, reconcile]) expect(spy).not.toHaveBeenCalled();
 });
 
 type SessionView = {
