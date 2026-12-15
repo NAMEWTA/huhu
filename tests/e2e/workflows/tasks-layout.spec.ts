@@ -171,7 +171,9 @@ test("U05 中文长标题、独立完成命中、撤销计数和日历定位", a
     await detail.getByTestId("detail-save").click();
     await expect.poll(read).toMatchObject({ due: "2099-01-31", order: 2 });
     await expect(rows.locator('time[datetime="2099-01-31"]')).toBeVisible();
+    await expect(detail.getByTestId("detail-title")).toBeFocused();
     await page.keyboard.press("Escape");
+    await expect(detail).toBeHidden();
     await expect(open).toBeFocused();
     await page.getByTestId("task-nav-calendar").click();
     const calendar = activeView(page).getByTestId("task-calendar");

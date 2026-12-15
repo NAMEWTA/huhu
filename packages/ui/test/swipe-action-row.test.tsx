@@ -99,17 +99,36 @@ test("a fresh press after layout scrolling activates the closed row, a swipe rel
   const activate = vi.fn();
   await mount(<Row name="任务" onOpenRow={activate} />);
   const face = row("任务").querySelector<HTMLButtonElement>('[data-testid="face-任务"]')!;
-  const press = () => act(() => void face.dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true }), { isPrimary: true })));
+  const press = (pointerType: "mouse" | "touch") => act(() => void face.dispatchEvent(Object.assign(new Event("pointerdown", { bubbles: true }), { isPrimary: true, pointerType })));
   const click = () => act(() => void face.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
   scrollTo_("任务", 0);
-  press();
+  press("touch");
+  // The resize notification is delivered after the press, at the same offset.
+  scrollTo_("任务", 0);
   act(() => scroller("任务").dispatchEvent(new Event("scrollend")));
   click();
   expect(activate).toHaveBeenCalledTimes(1);
-  press();
+  press("touch");
   scrollTo_("任务", 30);
   click();
   expect(activate).toHaveBeenCalledTimes(1);
+  press("touch");
+  scrollTo_("任务", 40);
+  scrollTo_("任务", 0);
+  click();
+  expect(activate).toHaveBeenCalledTimes(1);
+  press("mouse");
+  scrollTo_("任务", 1);
+  click();
+  expect(activate).toHaveBeenCalledTimes(2);
+  scrollTo_("任务", 96);
+  press("touch");
+  click();
+  expect(row("任务").hasAttribute("data-open")).toBe(false);
+  expect(activate).toHaveBeenCalledTimes(2);
+  press("touch");
+  click();
+  expect(activate).toHaveBeenCalledTimes(3);
 });
 
 test("names the object on both entries and keeps the delete button out of reach until revealed", async () => {

@@ -137,6 +137,15 @@ export function TaskDetail({
   const [mode, setEditing] = useState<boolean | null>(() => (writable ? true : null));
   const editing = mode ?? writable;
   const detail = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const wasEditing = useRef(editing);
+  useLayoutEffect(() => {
+    const finished = wasEditing.current && !editing;
+    wasEditing.current = editing;
+    // 保存按钮会先禁用，再随表单卸载。只接回丢失的焦点，保留等待期间用户主动选中的控件。
+    const title = heading.current;
+    if (finished && title && title.ownerDocument.activeElement === title.ownerDocument.body) title.focus();
+  }, [editing]);
   useLayoutEffect(() => {
     const section = detail.current;
     const pane = section?.closest(".tasks-detail-pane");
@@ -208,7 +217,7 @@ export function TaskDetail({
         <div className="tasks-detail-head">
           <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
           <div className="tasks-detail-name">
-            <h2 className="tasks-detail-heading" data-status={previewStatus ?? task.status} data-testid="detail-title" data-detail-focus tabIndex={-1}>
+            <h2 ref={heading} className="tasks-detail-heading" data-status={previewStatus ?? task.status} data-testid="detail-title" data-detail-focus tabIndex={-1}>
               {writable && !editing ? <ContentButton onClick={onEdit}>{task.title}</ContentButton> : task.title}
             </h2>
             <div className="tasks-detail-chips">
