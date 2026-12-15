@@ -32,3 +32,9 @@ Vitest 九个条件项逐文件回查。CLI headless-engine 中 Safe 锁定和�
 ### Windows 定向补验与历史开关
 
 92ea5b2a91a1307adbdc7c12285aa6a8f6b4a4de 的 01、02、04、05、10 通过。03 首次报 slide-drawer 测试格式，原处格式化后 03-format-r2 通过。11-list 仍为 1,438 项，11-touch 的 8 项通过，1 项限 Linux，11-ssh820 已核实两侧焦点。11-fixture 中 Web 文件传输通过，T3 标题在布局改变后只见 81.557%。p05 修正宽屏双栏操作后通过。08-audit 431 文件、4,351 通过、140 跳。另启用 F11，首次在写入历史时超时，20-f11-r2 的 3 档对账通过，详见[成本](../../2026-12-08-whole-system-performance/evidences/04-task-detail-and-lists.md)。以上为增量追踪，定向和条件项各留原件，未与全量直接相加。
+
+### F8 全量去向核实
+
+3dffbba2f976e0b8c7fd9b712767efde3c35619a 的 01–05、10 通过，11-list 仍为 193 个文件 1,438 条，mapping/rows.json 逐名及原文件内序号交叉核对，两项重命名，零流失。首轮 182 失败与 3 个 worker 退出异常的 185 条，按最后一次实际环境为 89 条原构建、96 条隔离凭据副本通过。mapping/native.txt 和 fixture.txt 为最初分派清单 91 / 94，归因后 agents/hc09-shared-file-tree.spec.ts:137 和 workflows/t3-ui-06-modules.spec.ts:16 另属凭据依赖。原生系统写入未通过。其余首轮正常完成 638 条，Windows 原生标题栏 6 条中首过 4、复验 2。11-hc 中断与回接已过，hc02 仍待进一步验证自然滚动。08-audit/results.json 定向结果合并 431 份文件，4,353 过、140 跳、未结 0。专项启用结果另列。以上均不是重新从头执行的一次全绿。
+
+旧首轮失败对应的 P04 首扫和桌面焦点走查随现行同名业务断言，Linux 专用 ux-matrix 原 1280×800 DPR1.5 组合未运行。旧两项 Wiki 失败改验新授权契约下发布、并发与故障隔离，见 [W03](../../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md)。Windows 不复用 Linux 实包结论。

@@ -127,3 +127,7 @@ merge-ui11 在独立检出运行。TerminalView、terminal-content 用例和 p7-
 ### Windows 实机
 
 765d1a4418f2577aa196c5aec1bb0feaf4f453e6 上 U17 的 `win-p7-sessions-r10` 2/2 通过。临时按首屏源网格解码后由 xterm 重排，三栏的 68 字符各自完整唯一，重连后 64 列下光标与草稿末尾同为零基 (1,4)。与 r9、win-p7-cursor 同读，见[组合 03](../../2026-12-13-program-system-alignment/evidences/03-sessions.md)。`win-ui09-grid` 的 Web HomeCLI 触控后键盘操作 1/1。此路径涉及 HC 0.1.23 与 xterm 6.0.0 的内部表示，升级时须复测。
+
+### 原生 Pi、PowerShell 和文件树
+
+Windows 2026-12-15。F7 pi6 确认跨 Space 原窗定位，F8 11-hc 的 A6 以相同 PID 和原终端核对中断后继续输入、取消与另行确认终止，见[组合 03](../../2026-12-13-program-system-alignment/evidences/03-sessions.md)。hc02 使用模拟机器与实际树组件，修复后 End 真实末行可见。独立复核 t1fq 提出预览后还应证明自然滚动量，另测。

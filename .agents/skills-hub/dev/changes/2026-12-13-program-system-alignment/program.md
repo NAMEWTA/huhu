@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第四十二轮 · 2026-12-15**　3dffbba2f976e0b8c7fd9b712767efde3c35619a 的 75 项祖先证明与 01–05、10 通过。11-hc 2/2，11-fixture 的 T3 测试凭据副本 1/1。185 项首轮异常最后一次原构建 89、副本 96，见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。17-huge 的目录未展开，probe-huge 确认未发平铺页请求，huge-ready 定向修正后保留完整断言通过。独立复核 t1fq 已回收，提出核对预览后自然滚动、用提交后用例复验 10.5 万文件。16-a09 六指纹通过，首轮 2/21，缺 magick、凭据和 PowerShell 命令适配。b796020be8557e40ed47d9f9bf71ddae4e9a51c8 只改四份测试。接续专项、检查与打包。
+
 **Windows 第四十一轮 · 2026-12-15**　92ea5b2a91a1307adbdc7c12285aa6a8f6b4a4de 的 75 条祖先核对与构建通过，格式在修正后通过，增量数字见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。t1fn、t1fp 只读复核已回收。pi6 使用真实 Pi 和 Core 确认跨空间定位，20-f11-r2 已测 3 档，18-comments 首个实例退出需干预，另测。383a695a5c68476f63328960d892e3cb4da176a6 修复嵌套文件树焦点、滑动行宽度变化、中断等待、平铺目录读取和相关验收。先失败后通过的 tree、controls、list 分别 7、23+16、8 项通过，另跳过 1。接续实机复查、专项、独立复核和打包。
 
 **Windows 第四十轮 · 2026-12-15**　196bc2f31b7bee3560d7eb0b95b671b20c5fc858 的 native2 11/13 通过，SSH 819/820 均复验回焦，HomeCLI 的虚拟树和中断反馈未闭合。p05 宽屏返回等待失败，交 t1fn 只读诊断。t1fm 交回 alignment/e2e-recheck 2e43e55686c59757e1fbee9674a26071207466ac，预合并树 5355b66aef7cc97e1c05cafbc71039895cde2cae，dev-196bc2f31/touch-0 至 2 分别 16、22、85 通过。父 196bc2f31 在 b41358d652406ad54289c879590ac6452b8d8ae2 合入，75bd1e3e5f0c2d74b5453d8605d915fb4538e16e 为横竖屏时滚动定位增加聚焦边距，保留 U16 完整可见要求。下一步按影响复验。

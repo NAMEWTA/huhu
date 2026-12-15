@@ -32,3 +32,7 @@ win-p7-sessions-r7 在主树 bd2919602 上复现双仓通过、Space 失败。�
 freeze-92ea5b2a9 的 11-ssh820、p05 分开核对 819/820 和 380/420 宽度，Escape 后焦点回到列表。前者为正常构建，后者仅在临时测试凭据副本验证。真实系统凭据写入返回 Windows 错误 8，不能推断系统存储可用。PowerShell 中断首轮 diag-hc 调用约 10.5 秒后报 HERDR_UNAVAILABLE。按本地 Core 的 interrupt 协议指定观察上限 2 秒，本机和目标工作区共用该入口。controls-red-1 两例失败后 controls-green-1 16 通过、1 条件跳过。待复查真实进程与键盘树导航。
 
 freeze-92ea5b2a9/probeTree 的 End 已到 756/756，真实活动行纵坐标 881.5–909.5，外层可见区却只有 426–753。按实际键盘焦点最小滚入，跳过占位行。tree-red 失败、tree-green 7/7。probePi 确认工具页签已选、面板尚未出现，改按选中状态打开。pi4 同名歧义，pi5 命中过期修订提示。pi6 Windows 本地 Pi + HC 20.6 秒通过。按原生 ID 分辨同名分支，在右栏恢复，焦点转到分支后换 Space 从整机范围定位回原分栏，保留两个运行会话。真实副本被替换时拒绝定位、恢复和再分支，普通 Pi 重放后共三个会话。测试仅在明确拒绝旧修订后按界面刷新。
+
+### 3dffbba2f 复验
+
+11-hc 两条无重试通过。A6 在 17.1 秒内接回原终端、中断 60 秒前台操作后同 PID 返回标记、取消终止仍运行，另行确认才结束。hc02 的 End 末行实际持焦、挂载并进入视口，ArrowUp 选择正确文件，后段工作树创建与移除仍属原 Space。该轮预览后另有脚本滚动，不能证明预览未跳顶。[独立复核](../../../../tools/herdr-core/2026-12-14-alignment-win/t1fq/report01.md)要求去掉补滚，并核对上一行入视口。hc10-change-graph 三条原生复验、versioning-ux11 四条常规通过。ssh-workspaces 首轮 1 条原生通过，14 条需凭据副本，另 2 条条件跳过，单列 Bash 补验。

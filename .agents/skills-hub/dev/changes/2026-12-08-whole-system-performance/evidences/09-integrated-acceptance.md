@@ -21,3 +21,7 @@ resources/samples.ndjson 的第 359 次扫描中，两个桌面子进程各缺 p
 [原票](../tasks/09-integrated-acceptance.md) · [Windows 实施回执](../../../../tools/herdr-core/2026-12-14-alignment-win/t1dn/report01.md)
 
 2026-12-14。已核对独立复核范围与原件。只读复算得到相同的 0/9 和缺两次读数，确认星形差值；P03 有效分类区间下界未过噪声，不能签收为收益。已展开引用菜单失效路径待验证。 回执中的定向单测、E2E、同视口视觉对比和独立审查均待执行，未签收。
+
+### 复核跟进
+
+t1dn 的已打开引用菜单建议已由 5d97039e4285784cddc31c0a27a8e4cd112f06f9 落地。菜单跟随候选刷新，拒绝失效选择，保留现有编辑器及草稿，实测指针见[整体第二十六轮](../../2026-12-13-program-system-alignment/program.md)及 tasks 的 task-references、editor 的 compact-agent-highlight 与 sp6。对账的 0/1,000/10,000 三档见[04](04-task-detail-and-lists.md)。F11 未开 ASSERT_ACTIVITY，冷读不满足每轮少于 25 次读取，不能归为稳定低成本。
