@@ -12,6 +12,8 @@ function init(root: string) {
   git(root, "config", "user.name", "图谱夹具");
   git(root, "config", "user.email", "graph@example.invalid");
   git(root, "config", "commit.gpgsign", "false");
+  // Vault preserves bytes when switching branches, including on Git for Windows.
+  git(root, "config", "core.autocrlf", "false");
 }
 function topology(root: string, prefix: string) {
   init(root);

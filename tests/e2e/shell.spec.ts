@@ -4009,7 +4009,10 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect.poll(() => call(page, "host.status", {})).toMatchObject({ mcpEnabled: true });
     // 测试台：真实调用（桌面身份）；参数不是合法 JSON 时不能调用
     await expect(page.getByRole("dialog", { name: "启动 MCP 服务？" })).toHaveCount(0);
-    await capabilityInput.fill("vault.info");
+    await capabilityInput.click();
+    await expect(capabilityInput).toBeFocused();
+    await capabilityInput.press("ControlOrMeta+a");
+    await page.keyboard.insertText("vault.info");
     await expect(capabilityInput).toHaveValue("vault.info");
     const args = tester.getByRole("textbox", { name: "调用参数 JSON" });
     await args.click();

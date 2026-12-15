@@ -1052,6 +1052,8 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect(readme).toHaveAttribute("aria-selected", "true");
     await expect(files.getByLabel("所选文件")).toContainText("host-box content");
     const scrollBody = tree.locator("[data-file-tree-virtualized-scroll]");
+    // Set a known position after opening the preview has resized the tree.
+    await scrollBody.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
     const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);
     expect(scrollBefore).toBeGreaterThan(0);
     const branch = files.getByRole("button", { name: "新建 Git 工作树", exact: true });
@@ -1154,7 +1156,7 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     await expect(heading.locator("code")).toHaveText(linked);
     await expect(heading.getByText(`分离 HEAD · ${shortHead}`, { exact: true })).toBeVisible();
     await sidebar.getByRole("button", { name: "展开 本机项目 项目", exact: true }).click();
-    const checkout = sidebar.getByTestId("homecli-checkout").and(page.locator(`[data-checkout-root="${linked}"]`));
+    const checkout = sidebar.getByTestId("homecli-checkout").and(page.locator(`[data-checkout-root=${JSON.stringify(linked)}]`));
     await expect(checkout).toContainText(`分离 HEAD · ${shortHead}`);
     await expect(checkout).toHaveAttribute("aria-pressed", "true");
     await module.getByRole("tab", { name: "文件", exact: true }).click();

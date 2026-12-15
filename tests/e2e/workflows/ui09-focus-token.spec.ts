@@ -116,7 +116,8 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
       await expect(page.locator("html")).toHaveAttribute("data-density", "default");
       await expect(reset).toBeEnabled();
       const changed = await sample("更改", "4px");
-      expect(changed).toEqual(original.map((value) => ({ ...value, token: "4px", outlineWidth: "4px" })));
+      expect(original.find((value) => value.name === "添加任务标题")?.outlineOffset).toBe("-2px");
+      expect(changed).toEqual(original.map((value) => ({ ...value, token: "4px", outlineWidth: "4px", outlineOffset: value.name === "添加任务标题" ? "-4px" : value.outlineOffset })));
     } finally {
       await override.evaluate((style) => style.remove());
     }

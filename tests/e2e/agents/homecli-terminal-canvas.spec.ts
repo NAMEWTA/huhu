@@ -219,6 +219,10 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
       .getByTestId("space-session")
       .and(page.locator(`[data-session-id="${original!.id}"]`))
       .click();
+    const preview = page.getByTestId("workspace-session-preview");
+    await preview.getByRole("button", { name: "放入新标签", exact: true }).click();
+    await expect(tabs).toHaveCount(1);
+    await expect(page.getByTestId("workspace-pane")).toHaveAttribute("data-session-id", original!.id);
     await expect(terminal).toHaveAttribute("data-state", "open");
     await shellLine(page, terminal, windows ? '"FRONT-$PID"; Start-Sleep 60' : `printf 'FRONT-%d\\n' "$$"; sleep 60`);
     await expect(rows).toContainText(`FRONT-${pid}`);

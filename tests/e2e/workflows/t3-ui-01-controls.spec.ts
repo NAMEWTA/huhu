@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
@@ -272,12 +272,7 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     expect(await create.boundingBox()).toEqual(box);
     await page.mouse.move(1, 1);
     await page.mouse.up();
-    await edit.click();
-    const micro = home.locator("[data-dashboard-drag]").first();
-    await expect(micro).toHaveCSS("height", coarse ? "44px" : "24px");
-    await expect(micro.locator("svg")).toHaveCSS("width", "13px");
-    await page.locator("html").evaluate((element) => element.setAttribute("data-density", "touch"));
-    for (const button of [create, closeWelcome, micro]) {
+    const checkTouch = async (button: Locator) => {
       await expect(button).toHaveCSS("height", "44px");
       await button.scrollIntoViewIfNeeded();
       await expect
@@ -288,7 +283,19 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
           }),
         )
         .toBe(true);
-    }
+    };
+    const root = page.locator("html");
+    const density = await root.getAttribute("data-density");
+    await root.evaluate((element) => element.setAttribute("data-density", "touch"));
+    await checkTouch(create);
+    await checkTouch(closeWelcome);
+    await root.evaluate((element, value) => (value === null ? element.removeAttribute("data-density") : element.setAttribute("data-density", value)), density);
+    await edit.click();
+    const micro = home.locator("[data-dashboard-drag]").first();
+    await expect(micro).toHaveCSS("height", coarse ? "44px" : "24px");
+    await expect(micro.locator("svg")).toHaveCSS("width", "13px");
+    await root.evaluate((element) => element.setAttribute("data-density", "touch"));
+    await checkTouch(micro);
   } finally {
     await close();
   }

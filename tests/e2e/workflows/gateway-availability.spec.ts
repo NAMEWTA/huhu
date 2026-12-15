@@ -25,9 +25,9 @@ test("新库未启用外部来源时仍可检查内置能力，按键往返所�
     const dialog = page.getByRole("dialog", { name: "能力详情" });
     await expect(dialog).toContainText("未选择开放");
     await dialog.getByRole("button", { name: "查看所属插件" }).press("Enter");
-    const detail = page.locator('[data-pane="plugin:tasks"][data-layer="active"]').getByTestId("plugin-detail");
-    await expect(detail.getByRole("heading", { name: "任务", exact: true })).toBeVisible();
-    await expect(detail.getByTestId("plugin-capabilities")).toContainText("tasks.list");
+    const pane = page.locator('[data-pane="plugin:tasks"][data-layer="active"]');
+    await expect(pane.getByTestId("plugin-detail").getByRole("heading", { name: "任务", exact: true })).toBeVisible();
+    await expect(pane.getByTestId("plugin-permissions-runtime").getByTestId("plugin-capabilities")).toContainText("tasks.list");
     await page.getByRole("button", { name: "返回能力目录" }).press("Enter");
     await expect(filter).toHaveValue("tasks.list");
     await expect(item).toBeFocused();

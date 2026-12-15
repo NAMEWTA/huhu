@@ -229,7 +229,10 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 800));
+    // ResizeObserver moves the existing panel out of the narrow drawer before the button can reopen it inline.
+    await expect(module.locator(".ssh-panel-dock .ssh-session-panel[hidden]")).toHaveCount(1);
     await panelToggle.click();
+    await expect(panel).toBeVisible();
 
     // 独立文件页签沿用同一地址栏与工具栏。
     await fileMore(files, "在新页签打开独立文件视图");
@@ -261,18 +264,19 @@ test("SSH 主机目录在 819 和 820px 可按 Escape 关闭，821px 恢复桌�
     const drawer = module.getByRole("button", { name: "主机目录", exact: true });
     await expect(drawer).toHaveCount(0);
     await expect(module.getByRole("complementary", { name: "远程连接" })).toBeVisible();
-    await resize(820);
-    await expect(drawer).toHaveAttribute("aria-expanded", "false");
-    await resize(819);
-    await expect(drawer).toHaveAttribute("aria-expanded", "false");
-    const sidebar = await sshSidebar(page);
-    await expect(sidebar).toBeVisible();
-    await sidebar.getByPlaceholder("搜索主机、地址、备注").focus();
-    await page.keyboard.press("Escape");
-    await expect(sidebar).toBeHidden();
-    await expect(drawer).toBeFocused();
-    await resize(820);
-    await expect(drawer).toHaveAttribute("aria-expanded", "false");
+    for (const width of [819, 820]) {
+      await resize(width);
+      await expect(drawer).toHaveAttribute("aria-expanded", "false");
+      const sidebar = await sshSidebar(page);
+      await expect(sidebar).toBeVisible();
+      const search = sidebar.getByPlaceholder("搜索主机、地址、备注");
+      await search.focus();
+      await expect(search).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(sidebar).toBeHidden();
+      await expect(drawer).toHaveAttribute("aria-expanded", "false");
+      await expect(drawer).toBeFocused();
+    }
     await resize(821);
     await expect(drawer).toHaveCount(0);
     await expect(module.getByRole("complementary", { name: "远程连接" })).toBeVisible();

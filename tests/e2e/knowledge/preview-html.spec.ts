@@ -105,12 +105,14 @@ test("HTML 代码块和全部起始模板在沙箱渲染，编辑和重开仍生
       await code.press("ControlOrMeta+Enter");
       await expect(preview.locator("#edited")).toHaveText(`更新${note}`);
       await expect.poll(() => readFileSync(path.join(vault, `${note}.md`), "utf8")).toContain(`更新${note}`);
+      await expect(page.getByTestId("save-state")).toHaveText("已保存");
       await page.getByRole("button", { name: `关闭 ${note}`, exact: true }).click();
       await expect(page.getByTestId("document-tab").filter({ hasText: note })).toHaveCount(0);
       await open(note);
       await expect(preview.locator("#edited")).toHaveText(`更新${note}`);
     }
     await expect.poll(() => readFileSync(path.join(vault, "手写.md"), "utf8")).toContain("手写更新");
+    await expect(page.getByTestId("save-state")).toHaveText("已保存");
     await page.getByRole("button", { name: "关闭 手写", exact: true }).click();
     await expect(page.getByTestId("document-tab").filter({ hasText: "手写" })).toHaveCount(0);
     await open("手写");

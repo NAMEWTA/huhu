@@ -249,7 +249,7 @@ test("J16 日志与通知的来源、空结果和清除筛选，窄窗查找系�
     await expect(source).toHaveValue("收件箱");
     await events.fill("不存在的事件-j16");
     await expect(page.getByText("没有匹配的事件", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "清除筛选" }).click();
+    await page.getByRole("button", { name: "清除筛选", exact: true }).click();
     await expect(events).toBeFocused();
     await expect(source).toHaveValue("");
     await page.getByTestId("health-nav-notifications").click();
@@ -257,7 +257,7 @@ test("J16 日志与通知的来源、空结果和清除筛选，窄窗查找系�
     await page.getByRole("combobox", { name: "通知状态" }).selectOption("unread");
     await notices.fill("不存在的通知-j16");
     await expect(page.getByText("没有匹配的通知", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "清除筛选" }).click();
+    await page.getByRole("button", { name: "清除筛选", exact: true }).click();
     await expect(notices).toBeFocused();
     await expect(page.getByRole("combobox", { name: "通知状态" })).toHaveValue("");
 
