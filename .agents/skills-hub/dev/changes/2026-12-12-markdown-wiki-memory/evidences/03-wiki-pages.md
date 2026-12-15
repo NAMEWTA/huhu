@@ -42,3 +42,9 @@ alignment/wiki 831d9cc7ade57068aca11c6eeade052628500b16。原始路径同上，�
 knowledge-wiki.engine 12/12，knowledge-document-policy 6/6，knowledge-publication 9/9，knowledge-detail-pane 18/18。F5 的 wiki-first-build 与 wiki-maintenance 失败，F6 逐名复查均已通过，核对来源、并发编辑和从版本面板恢复人工内容。用新契约结果覆盖早期九例的结论，保留早期原件。
 
 按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。
+
+### 2026-12-15 · 生成后立即外删
+
+首轮 CI 的 Linux 发行作业 152243229399 与一般作业 152243229168 均在 A 删除后留下目录链接。Windows 增加独立的仅父目录通知场景，禁用该例的原生监听，真实删除 A 并只发布父目录事件。ci-2c42d046a/wiki-red 在原 10 秒磁盘断言失败。原生路径仍即时删除，不等待监听预热。2e8dad771 合并同一批目录提示，复用受管目录相关性检查，只核对知识文档，不触发全库来源发现。Linux 补订阅完成后再通知相应子树，覆盖订阅切换期间尚未进入快照的页面。
+
+wiki-green 2/2。freeze-2e8dad771 的 wiki 13/13，watcher 11 过、3 条件跳过，含仅 Linux 执行的补订阅测试。11-wiki 的 M09a、M9b 两条实机通过。旧目录引用失效、B 授权检索、增量及全量重编断言均保留。原件在组合 04 的 Windows 原件根。

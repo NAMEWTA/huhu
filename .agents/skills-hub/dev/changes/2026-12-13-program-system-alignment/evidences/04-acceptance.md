@@ -4,9 +4,9 @@
 
 ## 候选与工作范围
 
-- 实测产品 `7ea92b923acc4dd895a240937350f053749bccd3`，树 `a089e5a6c92cab682e0dbe4bbb97db39155904b6`，版本 0.0.5。从主线原值 0.0.4 增加一次补丁号，35 项同步见 7350e4b34。发行标签由报告提交承载，以 Git 对比确认报告未改动产品。Windows 11 Pro 10.0.26300 x64，Node 24.21.0、pnpm 12.10.1、Electron 44.9.1、Playwright 1.65.0、Core 0.1.23。平台取证只限 Windows。
+- 首轮实测产品 `7ea92b923acc4dd895a240937350f053749bccd3`，树 `a089e5a6c92cab682e0dbe4bbb97db39155904b6`，版本 0.0.5。从主线原值 0.0.4 增加一次补丁号，35 项同步见 7350e4b34。首轮标签由报告提交承载。后续修复和最终标签见[发行复验](#发行复验)。Windows 11 Pro 10.0.26300 x64，Node 24.21.0、pnpm 12.10.1、Electron 44.9.1、Playwright 1.65.0、Core 0.1.23。平台取证只限 Windows。
 - 原件根 `temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/`。下文使用相对目录。freeze-7ea92b923 的 profile、browsers、checksums 与 01-version/head 可复查冻结身份。首次 fetch 的 TLS 连接失败，后用 HTTP/1.1 重读成功。产品文件重建后核对 out/build-info.json，包内 engine.js SHA-256 为 `0557d3100ba398b6dbd3614ca09aef677bba7f07abfc295e71fa611cd4e4f611`。
-- 由 [Herdr 团队](../../../context/team/huhu-development-gpt.md)协调。Windows [派遣清单](../../../../tools/herdr-core/2026-12-14-alignment-win/manifest.tsv) 27 条交付已收回。Lead 负责公共验证与合入。实施与独立复核分别留原件。前端依据 Modern Web Guidance 的 search 与 retrieve 核对布局、键盘、触控、动效与性能。执行范围、凭据和设备限制见下。
+- 由 [Herdr 团队](../../../context/team/huhu-development-gpt.md)协调。Windows [派遣清单](../../../../tools/herdr-core/2026-12-14-alignment-win/manifest.tsv) 首轮 27 条交付与追加顾问 1 条已收回。Lead 负责公共验证与合入。实施与独立复核分别留原件。前端依据 Modern Web Guidance 的 search 与 retrieve 核对布局、键盘、触控、动效与性能。执行范围、凭据和设备限制见下。
 
 ## 成员与接缝
 
@@ -42,4 +42,15 @@
 
 ### 首次推送后的 CI 复查
 
-报告和 v0.0.5 标签指向 50250d0d5cdd73f26c210d4010788dd684f6511f，与 7ea92b923 的差异仅在开发资料。发行工作流 49456646742 的 Windows 和 macOS 各通过 5 项打包测试、1 跳过，包含本机无法验证的 SSH 存储与工作区。两轮一般 CI 的 Windows 单测分别在作业 152243287874、152243229246 报告临时目录路径不符和 ERR_IPC_CHANNEL_CLOSED。保留标签，main 后续仅调整 CI 环境和验收记录。Windows 使用真实 RUNNER_TEMP 子目录，最多两个单测 worker，按本机单 worker 全量 E2E 耗时给总任务预留时间。ci-50250d0d5 的 workflow 解析、tasks 66 项、mcp 26 项均通过。未据此推断 IPC 的唯一原因。最终同步以 main 回读为准。
+首轮报告和当时的 v0.0.5 标签指向 50250d0d5cdd73f26c210d4010788dd684f6511f，与 7ea92b923 的差异仅在开发资料。发行工作流 49456646742 的 Windows 和 macOS 各通过 5 项打包测试、1 跳过，包含本机无法验证的 SSH 存储与工作区。两轮一般 CI 的 Windows 单测分别在作业 152243287874、152243229246 报告临时目录路径不符和 ERR_IPC_CHANNEL_CLOSED。当时保留标签，2c42d046a 调整 CI 环境和验收记录。Windows 使用真实 RUNNER_TEMP 子目录，最多两个单测 worker，按本机单 worker 全量 E2E 耗时给总任务预留时间。ci-50250d0d5 的 workflow 解析、tasks 66 项、mcp 26 项均通过。未据此推断 IPC 的唯一原因。最终同步以 main 回读为准。
+
+### 发行复验
+
+[首轮发行](https://github.com/NAMEWTA/huhu/actions/runs/49456646742)在 Ubuntu 单测失败，未发布。用户确认后，先核对远端原标签对象 fe26723116d520a41d68781683cce6f1c58145ff 和未发布状态，再只对 v0.0.5 使用旧值租约。新标签对象 0ddcb3094dd957feee454f7905c8eb21f71abd5a，实测发行提交 `552bd37220dbbd373c02cf208209bc0f4d5f19fb`。原提交 50250d0d5 仍为 main 祖先。未改动其他标签，未强推 main。
+
+- 7ea92b923 后仅三个产品文件变化。VaultWatcher 在 Linux 新子目录重订阅后补通知。Notes 在同一批目录提示中核查受管知识文档。KnowledgeCatalog 在这一轮只核对文档。受影响的是新建后即时外删的收敛、词法查询背景计数和打包内容。原样式、动效、任务和终端产品未改动，沿用相应专项及全套清单。补测见 [W03](../../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md)、[W09](../../2026-12-12-markdown-wiki-memory/evidences/09-lexical-reuse.md) 及 [W02](../../2026-12-12-markdown-wiki-memory/evidences/02-distribution.md)。
+- ci-2c42d046a 的 plans 2、cutover 1、ledger 19 通过。固定提示词测试使用引擎已有的临时 CLI，异步派遣和账本切换等待结果。ci-2e8dad771 的 readonly 2 项验证启动之外无连接，endpoint 首轮 2 条超过 5 秒且清理遇到占用，按多次启动的实际耗时改为 30 秒上限，endpoint-all 4/4。自动审批拒绝递归清理三个残留测试目录，在 D:/huhu-win-1214-1bcfae9/huhu/ 下保留 huhu-endpoint-CPkS2B、huhu-endpoint-LANaet、huhu-endpoint-yCQCfv，共 676,463 字节，均为本轮临时库。macOS 一般 CI 使用短物理临时目录，Windows 本机不模拟异平台。
+- freeze-2e8dad771 与 freeze-552bd3722 的 01–06、10、11-wiki 均通过。前者另有 11-list 1,438 项与 wiki、watcher 全文件。后者 13-package、14-checksum、14-audit-files 通过。15-packaged 仍有一条本机受保护存储失败，15-one-time-workspace 通过。完整覆盖边界见 [V03](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。
+- 一般 CI 152269683407 在 39 份单测文件后报告 ERR_IPC_CHANNEL_CLOSED。9f9164945 将 Windows 一般 CI 单测改为单 worker。ci-552bd3722 解析工作流并实跑入口，脚本 83、server 22 通过。6e2ff52e7 只隔离 W09 计数用例的后台监听。两处均不改变发行包，未据此认定整套 CI 已通过。
+
+[发行流程 49464584583](https://github.com/NAMEWTA/huhu/actions/runs/49464584583) 的三个桌面作业、Linux Server 及草稿作业全部通过。Windows 和 macOS 各 5 过 1 跳过。Linux 发行单测 4,453 过 45 跳过，后续打包、冒烟与打包后测试成功。2026-12-15 13:05 台北时间发布 [HUHU v0.0.5](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.5)，回读为最新正式版。发布前后按 GitHub 附件摘要比对 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.5/SHA256SUMS.txt)，五个制品均相符。Windows x64 发布包摘要为 `267a14f5b4c4fb542ec160beb8638cb6a95c630dcea1aceb38c5f60ac9b34498`。原件 release-552bd3722。一般 CI 与发行流程分别计数，后续状态以对应 main 提交的 Actions 为准。

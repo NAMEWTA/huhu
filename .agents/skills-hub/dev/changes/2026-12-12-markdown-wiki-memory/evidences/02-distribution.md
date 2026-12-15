@@ -13,3 +13,7 @@
 产品 7ea92b923acc4dd895a240937350f053749bccd3。联合目录 freeze-7ea92b923，12-notices 按本机安装树生成 1,394 项，单独存为 windows.md 并核对包中摘要，通用清单保留原件。首次自动打包因该清单变化未启动，另一次缓存位于项目 ESM 目录导致图标工具加载失败。13-package-ext 使用任务临时目录，生成未签名 HUHU-0.0.5-win32-x64.exe，14-checksum 和 14-cache-compare 的 SHA-256 为 `655236ed9df91f460c2127c5a9bceaa02ece5a1411f82f362b39116d5c320fbd`。
 
 14-audit 首先传入非本机 ASAR 路径分隔符，14-audit-native 将 tween.js 目录视作文件。14-audit-files 修正两处读取，核对 ASAR 内 63,226 项及外部 634 项。14-cache 在旧资源路径 win32-x64/vec0.dll 放入唯一纯文本标记，用同一构建重新打目录包，完成后按内容删除该标记。两份 resource-check.json 均无旧扩展或标记命中。初次清单完全相等断言失败，差集仅为 NSIS 在生成安装程序时添加的 elevate.exe。14-cache-compare 逐项确认该差异、其余 63,859 项路径及引擎、构建身份、Web、CLI、声明五个摘要相同。未运行异平台包或容器。
+
+### 2026-12-15 · Wiki 删除修复后的交付包
+
+保留上轮对照包。freeze-552bd3722 使用隔离缓存和外部输出目录，先按 Windows 依赖生成声明，校验一致后打包，最后按原字节恢复通用声明。D:/huhu-win-1214-1bcfae9/release-552bd3722/HUHU-0.0.5-win32-x64.exe 未签名，SHA-256 为 `378cf4c589ce1867b3885f51ed354232aebfb8e0dd63ff62aada6c979d6cc695`。14-audit 误用旧脚本，读取 tween.js 目录失败。14-audit-files 按文件类型核验 63,226 个 ASAR 项与 634 个外部项，errors 为空，包内元数据为 552bd37220dbbd373c02cf208209bc0f4d5f19fb，引擎摘要 `78ae140f84843f4b05fd87c014ba031b6daf81d22238f1041490f87e67744998` 与构建相符。旧缓存标记对照沿用前轮，未重跑。线上安装包由发行作业独立构建，摘要以随附清单为准。

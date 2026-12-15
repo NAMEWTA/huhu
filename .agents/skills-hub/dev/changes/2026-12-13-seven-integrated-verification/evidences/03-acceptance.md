@@ -44,3 +44,7 @@ Vitest 九个条件项逐文件回查。CLI headless-engine 中 Safe 锁定和�
 [逐项记录](../../2026-12-13-program-system-alignment/source/windows-e2e.tsv)列出首轮异常和条件跳过。原件 freeze-7ea92b923/mapping/rows.json 保存全部 1,438 条和每轮尝试。原构建 638 条正常首过。185 条异常按最后实测 89 条原构建通过、96 条测试凭据副本通过。旧 615 项跳过中，77 条由专项启用原生通过，15 条使用测试凭据，37 条沿用 P7 实际取证，486 条仍跳过，包括一条复跑仍需 XDG Trash。earlier 指同名 P7 取证，以实际原件所记版本为准。57 个 P7 用例均逐名核实，另外 20 个已在常规清单计数。未把旧 visual-audit、visual-stage1、visual-stage3 采集、Linux 固定矩阵、跨机、实体设备或未启用的专项归为通过。26-shots 另有 33 份 Windows 画面，3/3。
 
 [单测条件项](../../2026-12-13-program-system-alignment/source/windows-unit-skips.tsv)与 08-audit/results.json 逐文件对照。431 文件、4,493 条，4,353 通过、140 条件跳过、未解决 0。包含 4c1f06286/control-unit 16 通过 1 Linux 跳过。7ea92b923 的 11-ctl 用实机 PowerShell 复验最后一处 ID 检查变更。原始中断和条件缺口保留，不能解释为一次性全绿。
+
+### 2026-12-15 · 发行增量
+
+首轮 4,493 条和 1,438 条的明细仍对应上文各轮，未重计为后续提交整套通过。Windows 新增两种 Wiki 删除情形的对照和补订阅测试，详情见 [W03](../../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md)。首轮包与发行候选分列，见 [W02](../../2026-12-12-markdown-wiki-memory/evidences/02-distribution.md)。freeze-552bd3722 的 15-packaged 为 4 过、1 跳过、1 因本机凭据存储不可用失败。15-one-time-workspace 用同一二进制及本次密码完成回环连接和文件读回，未验证本机持久保存。详见[发行复验](../../2026-12-13-program-system-alignment/evidences/04-acceptance.md#发行复验)。

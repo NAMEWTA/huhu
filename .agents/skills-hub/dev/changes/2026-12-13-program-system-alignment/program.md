@@ -2,6 +2,8 @@
 
 **Windows 联合结算 · 2026-12-15**　[根报告](evidence.md)及 [组合 04](evidences/04-acceptance.md)记录已验产品 7ea92b923acc4dd895a240937350f053749bccd3、全部成员和条件缺口。三个额外检出均已回收，本地与 origin 均只剩 main。报告提交后以 v0.0.5 核对发行。下文保留各阶段发现及当时的待办。
 
+**Windows 第四十六轮 · 2026-12-15**　首发流水线 49456646742 在 Linux 单测失败。顾问 [t1fs](../../../tools/herdr-core/2026-12-14-alignment-win/t1fs/report01.md) 完成交叉复核后已回收。先在 Windows 用目录提示复现旧链接，2e8dad771 修复后原生与目录两路、Wiki 文件 13 项、监听器 11 项及两条桌面旅程均通过。91593d68d 与 552bd3722 分开处理测试环境。依用户确认保全首轮提交和历史标签，按首轮标签对象校验后更新未发布的 v0.0.5 到 552bd37220dbbd373c02cf208209bc0f4d5f19fb。见[发行复验](evidences/04-acceptance.md#发行复验)。
+
 **Windows 第四十五轮 · 2026-12-15**　7ea92b923acc4dd895a240937350f053749bccd3 通过 01–06、10、11-ctl、60 Hz 全 11 项、P06 和截图。原生系统凭据存储受限，成品 4 过、1 阻塞、1 跳过，15-one-time-workspace 另测同包通过。原件按 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)、[W02](../2026-12-12-markdown-wiki-memory/evidences/02-distribution.md) 与 [冻结对照](source/windows-candidate.tsv) 复查。已推送产品 main，保全 136 份样本，核对并回收额外检出。下一步复查仅余 main、提交联合报告和发布。
 
 **Windows 第四十四轮 · 2026-12-15**　4c1f06286926cf518e292ec94852d01192afe22c 有 75 项包含证明，01–05、10、11-list 通过，06 在 automations 引用 HomeCLI 时报告 sessions.ts:1311 的 TS2345。将 interrupt、kill 两处相同的终端检查收进共用入口，未改变异常顺序与输入权核对。control-unit 16 过、1 仅 Linux 跳过，control-ts 模块类型检查通过。下一步重新冻结、按影响重验并打包。
