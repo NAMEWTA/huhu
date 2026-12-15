@@ -15,3 +15,7 @@ b846a126e 构建，win-p7-knowledge。U05 首轮 2/3，分类创建、录入位�
 ### Windows 引用索引
 
 只读纯文本在 win-refs-red 中意外请求索引。改为富文本实际挂载时才订阅，删除转发文件。win-refs-green 84/84，含轻量只读页、Wiki 链接委托与编辑，win-refs-panel 7/7。integration/windows-1214/refs-check 直接运行 tsc 时主树缺 vendor 声明，Cordis 和 Cosmokit 源码报错。按根脚本在 vendor-decl 串行生成三包声明后 refs-check-r2 通过，未更改编译选项。V01 待实测。
+
+### Windows 回焦与缩窗 · 2026-12-15
+
+联合 freeze-92ea5b2a9/11-touch 实测。U05 保存后焦点在表单卸载时落回正文的情况，现移到详情标题，Escape 返回原任务，日历核日期。U16 横竖屏保留草稿、标题完整可见，保存后桌面同库读回。日历缩到 320 后仍能可信按下、抬起和点击。11-fixture 的 T3 在点击之前只有 81.557% 可见，原件 probe-t3b/run.log 证实 [顾问判断](../../../../tools/herdr-core/2026-12-14-alignment-win/t1fn/report02.md)。390 宽时行宽 360，前置 126，删除 96，实际位置 222 且 data-open 成立。行面左移 96，标题左侧裁去 45，剩 199 / 244。保留 100% 标题可见与一次可信激活断言。

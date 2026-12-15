@@ -1,5 +1,7 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第四十一轮 · 2026-12-15**　92ea5b2a91a1307adbdc7c12285aa6a8f6b4a4de 的 75 条祖先核对与构建通过，格式在修正后通过，增量数字见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。t1fn、t1fp 只读复核已回收。pi6 使用真实 Pi 和 Core 确认跨空间定位，20-f11-r2 已测 3 档，18-comments 首个实例退出需干预，另测。383a695a5c68476f63328960d892e3cb4da176a6 修复嵌套文件树焦点、滑动行宽度变化、中断等待、平铺目录读取和相关验收。先失败后通过的 tree、controls、list 分别 7、23+16、8 项通过，另跳过 1。接续实机复查、专项、独立复核和打包。
+
 **Windows 第四十轮 · 2026-12-15**　196bc2f31b7bee3560d7eb0b95b671b20c5fc858 的 native2 11/13 通过，SSH 819/820 均复验回焦，HomeCLI 的虚拟树和中断反馈未闭合。p05 宽屏返回等待失败，交 t1fn 只读诊断。t1fm 交回 alignment/e2e-recheck 2e43e55686c59757e1fbee9674a26071207466ac，预合并树 5355b66aef7cc97e1c05cafbc71039895cde2cae，dev-196bc2f31/touch-0 至 2 分别 16、22、85 通过。父 196bc2f31 在 b41358d652406ad54289c879590ac6452b8d8ae2 合入，75bd1e3e5f0c2d74b5453d8605d915fb4538e16e 为横竖屏时滚动定位增加聚焦边距，保留 U16 完整可见要求。下一步按影响复验。
 
 **Windows 第三十九轮 · 2026-12-15**　7eaf33526a990f9eca540f57ae3c1d977303ab72 的 75 条引用与检出核验、01–06、10 通过。完整套件按影响续查见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。首批原生复查 74/91，另有凭据依赖，副本不计原生通过。独立复核 t1fj 后，由 t1fk 在 alignment/e2e-recheck 交回 0366159b6d0deede89ee5a9b2503ffe145e97ec6，父 7eaf33526a990f9eca540f57ae3c1d977303ab72 在 e8d175104c5dc10dc6e4da60d3524c19cea7336b 合入。混合权限导出先证实错误，再定向验证 13/13，[证据](evidences/01-knowledge.md)。196bc2f31b7bee3560d7eb0b95b671b20c5fc858 更新 11 个用例文件，F6 构建复查未受知识包改动影响的 UI。下一步核对触控、任务回焦、导出新构建、专项及打包，分支清理待验收后执行。

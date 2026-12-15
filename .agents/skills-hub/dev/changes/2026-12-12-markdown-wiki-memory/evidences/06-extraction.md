@@ -19,3 +19,9 @@
 ## Windows · 同根修订与半行续读
 
 2026-12-14。原始目录 tasks/06-extraction/。knowledge-ingestion.test.ts 的 archive counts 用例，win-reopen-red 首次重开补齐后仍不可自动提取，win-reopen-tail 修正临时半行后暴露同根修订令第五个会话消失。win-reopen-r1 在 071ea6438 加本地改动上通过 1/1，另 11 项按名称过滤。仅同库、同范围、同会话、同来源片段和相同证据根及正文的有效材料可用当前修订重新核实。只消费指定来源后再变修订，旧材料没有重复计数。其他场景仍按前述清单待验。
+
+### Windows 整合回查 · 2026-12-15
+
+knowledge-ingestion 12/12，knowledge-source-passages 3/3，knowledge-source-passages.engine 2/2，knowledge-model 10/10。evidence-ingestion 脱敏证据与旧引用拒绝实跑通过，F6 已复核进程退出。模型以受控响应覆盖，不计外部付费服务。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。

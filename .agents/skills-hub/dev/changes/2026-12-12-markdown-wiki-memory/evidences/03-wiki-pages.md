@@ -36,3 +36,9 @@ alignment/wiki 831d9cc7ade57068aca11c6eeade052628500b16。原始路径同上，�
 - win-published 发布与提交凭据 9/9。Windows 并发 CAS 功能测试单独限时 20 秒，保留相同断言，未设置命令行超时。备份等待同库写者完成提交凭据后再核对。
 - win-joined 的 knowledge-wiki.engine.test.ts 共 9/9，473.61 秒。外部删除、历史时点、逐行追证、并发、遗忘、恢复、导出与 Git 同步均通过。混合夹具 18 份来源，首次提取 17 次、26011 ms，增量提取 1 次、1 个主题、9646 ms。模型调用分别为 19、3 次。这是功能观测，未用于性能签收。
 - 该提交仍是 W04 联查前的语义。首例中的过期降级将随契约 2 整体替换，需改验缺口和显式追证。完整 S8、组合 01、独立审查及最终候选复验未运行。
+
+### Windows 整合回查 · 2026-12-15
+
+knowledge-wiki.engine 12/12，knowledge-document-policy 6/6，knowledge-publication 9/9，knowledge-detail-pane 18/18。F5 的 wiki-first-build 与 wiki-maintenance 失败，F6 逐名复查均已通过，核对来源、并发编辑和从版本面板恢复人工内容。用新契约结果覆盖早期九例的结论，保留早期原件。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。

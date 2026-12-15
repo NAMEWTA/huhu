@@ -41,3 +41,9 @@ mcp-sources 首轮 25/26。missing-probe 在随机不存在的本地程序上记
 ### Windows 组合 01
 
 1f616dae286ce67b488b6ea0260e4f1be5d3b315 主线用例，5b41be61a 构建。联合临时目录 tasks/01-knowledge/win-correct-1，1/1。更正、外改、资料库重开及跨端读取使用实际产品入口，模型为本地夹具。撤权后快照无效、需重建，旧游标失效、引用不可见，遗忘后保留原件。搜索过程中没有再请求模型。本轮不覆盖完整归档时钟。
+
+### Windows 整合回查 · 2026-12-15
+
+knowledge-recall.engine 9/9、knowledge-access 5/5、knowledge-supplement 2/2、CLI knowledge-context 6/6、knowledge-context-client.engine 1/1。unified-recall 五项，knowledge-correction 和 knowledge-combined 的同名历史撤权用例均通过。后者 F7 复查成功。原文、记忆与联查区别见[组合 01](../../2026-12-13-program-system-alignment/evidences/01-knowledge.md)。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。

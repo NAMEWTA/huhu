@@ -28,3 +28,7 @@ Vitest 九个条件项逐文件回查。CLI headless-engine 中 Safe 锁定和�
 ### Windows 影响复验 · 2026-12-15
 
 7eaf33526a990f9eca540f57ae3c1d977303ab72 的 01–06、10 均通过，11-list 仍为 1,438 个唯一标题，mapping/renamed.tsv 两个改名，无新增或流失。11-native 91 条中 74 过、17 失败，三个退出超时用例均通过且无全局退出错误。after-first/rows.json 区分原生和临时凭据副本，11-synthetic 8/9 与之前的副本记录重叠，不加总。SFTP 的主机存储仍失败，补验不能签收真实存储。F6 的 08-audit/results.json 含新增 document-layout 及 10 份文件的定向复验，430 文件、4,349 过、140 跳。合入知识导出修复后 dev-196bc2f31/08-audit 增加真实 Engine 知识包用例，431 文件、4,350 过、140 跳。均为按影响合并的文件级结果。
+
+### Windows 定向补验与历史开关
+
+92ea5b2a91a1307adbdc7c12285aa6a8f6b4a4de 的 01、02、04、05、10 通过。03 首次报 slide-drawer 测试格式，原处格式化后 03-format-r2 通过。11-list 仍为 1,438 项，11-touch 的 8 项通过，1 项限 Linux，11-ssh820 已核实两侧焦点。11-fixture 中 Web 文件传输通过，T3 标题在布局改变后只见 81.557%。p05 修正宽屏双栏操作后通过。08-audit 431 文件、4,351 通过、140 跳。另启用 F11，首次在写入历史时超时，20-f11-r2 的 3 档对账通过，详见[成本](../../2026-12-08-whole-system-performance/evidences/04-task-detail-and-lists.md)。以上为增量追踪，定向和条件项各留原件，未与全量直接相加。

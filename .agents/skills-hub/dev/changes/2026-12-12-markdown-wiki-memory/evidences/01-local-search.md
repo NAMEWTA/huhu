@@ -13,3 +13,9 @@
 ## Windows 主线集成
 
 2026-12-14。原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/merge-wiki/。local-search 5/6，重建、取消和遗忘清理超过 25 秒。仅将这个用例的整体上限切到已有 durableWait，四个 8 秒阶段上限和业务断言未改。local-index-r1 1/1，33.375 秒。guard 4/4、search 4/4、vault 49/49、notes 定向类型检查通过。双亲 779234150，见联合 program.md。
+
+### Windows 整合回查 · 2026-12-15
+
+local-search.engine 6/6，knowledge-search 5/5，knowledge-lexical 23/23。全文检索、重建和路径命中有覆盖。gateway-availability 的切换名单在 F6 原生复查通过，包含旧向量能力不再出现。分发核对另见 W02。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。

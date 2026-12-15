@@ -27,3 +27,9 @@ Windows，2026-12-14。0dbb5fae0 用调度器发生的手动标志区分立即�
 ### Windows 完整时间线复验
 
 43220654da9ba424a61c8a00a30487777772c2cd 下 win-clock-r2，pnpm exec vitest run plugins/notes/test/knowledge-archive-schedule.engine.test.ts --reporter=verbose，10/10，515.64 秒。W08 的 48 小时暂停与双手动入口，23:59 和 24:00 边界，跨作用域去重与时钟回拨，空提取，第六个耗尽预算和次日续跑，含晚到新提取，都已实测。已提交、无变化、停止重试三类丢回执重启后核对同一发生；仅受理但未发布不借用旧成功；部分来源不推进全计划成功时间。原件在本成员临时任务目录 08-automation/win-clock-r2/。端到端展示与联合验收另计。
+
+### Windows 整合回查 · 2026-12-15
+
+knowledge-archive-schedule.engine 10/10。定时器委托真实引擎，A5 逐项控制时钟，详见本票 win-clock-r2。knowledge-plans、memory-maintenance 与两个中心相同发生的回查均通过。未把时钟推进视作多日自然驻留。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。

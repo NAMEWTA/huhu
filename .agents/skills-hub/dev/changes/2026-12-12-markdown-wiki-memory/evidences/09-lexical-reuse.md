@@ -11,3 +11,9 @@
 win-search 对同一批 320 篇可见文档交替比较。冷查询 P50 从 15.88 到 16.50 ms，热查询从 17.20 到 3.62 ms，单页修改从 14.09 到 1.35 ms。对应 P95 从 18.38 到 17.73、20.55 到 4.24、21.19 到 1.55 ms。样本峰值索引字节 472630，进程 RSS 276176896，关闭句柄 24。冷查询中位上升，不能将微测量折算为全系统容量。长时压力、候选 E2E 与 P09 待验。
 
 2026-12-14。[第二批复核交回](../../../../tools/herdr-core/2026-12-14-alignment-win/t1db/report01.md)，见 W04 同名报告，遗忘草稿、授权链和进度一致性待验证。
+
+### Windows 整合回查 · 2026-12-15
+
+knowledge-lexical-reuse.engine 7/7、knowledge-lexical 23/23、knowledge-benchmark 1/1。保留 win-search 的冷查负向结果。重复查询与单页失效的收益限定于相同输入和可见集合，跨主体重新判定。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。

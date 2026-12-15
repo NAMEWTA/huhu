@@ -25,3 +25,9 @@ win-nav-guard 在限制等价合并前须核实所有证据后重跑原引擎用
 ## Windows · 续批、取消与导航
 
 48a08dd6e，tasks/07-consolidation/win-archive-r1，knowledge-maintenance.test.ts 10/10。覆盖已过期租约、领取与恢复、失败三次、跨日等待、连续取消不计失败、最终发布和核心页人工编辑。工作清单随领取提交，重开依当前授权、原输入指纹及记忆修订还原。逐条验证引用，模型调用前再查租约到期。遇到需要更新的导航与当前编辑冲突时停止发布。晚到输入与同发生回执恢复仍须 W08 端到端调度验证。
+
+### Windows 整合回查 · 2026-12-15
+
+knowledge-maintenance 10/10，knowledge-maintenance.engine 1/1，knowledge-jobs.engine 3/3。memory-maintenance 三项中双门槛自动归档在 F5 失败，F6 复验通过。核对手工与计划入口时保留相同的发生标识。
+
+按[联合异常账](../../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)追到 integration/windows-1214/freeze-92ea5b2a9/08-audit/results.json 的文件和 refs，以及 mapping/rows.json 的完整标题、首次结果与复测。跨构建只沿用未受后续改动影响的断言。
