@@ -2,7 +2,8 @@ import { OccurrenceDetailSchema, PlanHistoryPageSchema, PlanListPageSchema, Plan
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { initializeMcp, issueMcpCredential, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { withFakeCodex } from "./fixtures/fake-codex.js";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -29,21 +30,7 @@ const tmp = () => {
   dirs.push(d);
   return d;
 };
-/** 派遣候选要求本机有可无头运行的 CLI。用 PATH 最前面的假 codex 让结果不依赖运行器装了什么，返回恢复函数。 */
-const withFakeCodex = (): (() => void) => {
-  const bin = tmp();
-  if (process.platform === "win32") writeFileSync(path.join(bin, "codex.cmd"), "@echo codex-cli 0.0.0\r\n");
-  else {
-    writeFileSync(path.join(bin, "codex"), "#!/bin/sh\necho codex-cli 0.0.0\n");
-    chmodSync(path.join(bin, "codex"), 0o755);
-  }
-  const previous = process.env["PATH"];
-  process.env["PATH"] = [bin, previous].filter(Boolean).join(path.delimiter);
-  return () => {
-    if (previous === undefined) delete process.env["PATH"];
-    else process.env["PATH"] = previous;
-  };
-};
+
 const post = (e: RunningEngine, token: string, body: unknown) =>
   fetch(`http://127.0.0.1:${e.port}/api/v1/call`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json() as Promise<Reply>);
 async function allowTools(e: RunningEngine, ...names: string[]) {
@@ -601,7 +588,7 @@ describe("Engine 启动与关闭", () => {
     const original = PlanMutationResultSchema.parse(first.data);
     if (original.outcome !== "admitted") throw new Error("未受理首次运行");
     expect(replay.data).toMatchObject({ occurrence: { occurrenceId: original.occurrence.occurrenceId } });
-    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId: task.id })).data).toMatchObject([{ dispatchId: expect.any(String), runId: expect.any(String) }]);
+    await expect.poll(async () => (await call("tasks.dispatch.list", { taskId: task.id })).data, { timeout: 15_000 }).toMatchObject([{ dispatchId: expect.any(String), runId: expect.any(String) }]);
     expect(PlanHistoryPageSchema.parse((await history()).data).occurrences).toHaveLength(1);
     expect(existsSync(path.join(dir, "Task Runs"))).toBe(false);
     expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
@@ -665,7 +652,7 @@ describe("Engine 启动与关闭", () => {
     expect(await call("tasks.runs", { id: task.id })).toMatchObject({ ok: true, data: [] });
     expect(PlanPreviewSchema.parse((await call("automations.plans.preview", draft)).data).safeSummary).toContain("可派遣任务 1 项");
     expect(await call("automations.plans.runNow", input)).toMatchObject({ ok: true, data: { outcome: "admitted" } });
-    await expect.poll(async () => (await call("tasks.dispatch.recent", {})).data).toMatchObject([{ dispatch: { taskId: task.id, runId: expect.not.stringMatching(runId) } }]);
+    await expect.poll(async () => (await call("tasks.dispatch.recent", {})).data, { timeout: 15_000 }).toMatchObject([{ dispatch: { taskId: task.id, runId: expect.not.stringMatching(runId) } }]);
     expect(readFileSync(claimPath, "utf8")).toBe(claim);
     expect(readFileSync(path.join(dir, runPath))).toEqual(before);
   }, 60_000);

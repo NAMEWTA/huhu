@@ -203,8 +203,7 @@ test("导入向导用分步条的四步：选择账单、核对账单、处理�
   await chooseFile();
   expect(activePanel()?.textContent?.match(/bill\.csv/g)).toEqual(["bill.csv"]);
   await click(button("预览账单"));
-  await settle();
-  expect(activePanel()?.getAttribute("data-step")).toBe("review");
+  await vi.waitFor(() => expect(activePanel()?.getAttribute("data-step")).toBe("review"));
   expect(document.activeElement?.textContent).toBe("核对账单");
   // 离开的一步惰性且对读屏隐藏，但仍挂载。
   const source = panels().find((panel) => panel.getAttribute("data-step") === "source")!;

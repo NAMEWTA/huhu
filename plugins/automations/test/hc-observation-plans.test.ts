@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError, PlanMutationResultSchema, type HcObservationTarget } from "@huhu/contracts";
-import { expect, test, vi } from "vitest";
+import { withFakeCodex } from "../../../apps/engine/test/fixtures/fake-codex.js";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { HcMachines } from "../../homecli/src/engine/hc-machines.js";
@@ -49,6 +50,7 @@ test("观察只读原 Core、机器与进程世代，替换目标后不再采样
 }, 25000);
 
 test("桌面固定提示词用原发生查同一启动，Web 不能创建或立即运行", async () => {
+  onTestFinished(withFakeCodex());
   const vaultPath = mkdtempSync(path.join(tmpdir(), "huhu-prompt-plan-"));
   seedPluginPreferences(vaultPath, { homecli: true });
   const engine = await boot({ vaultPath, create: true });
