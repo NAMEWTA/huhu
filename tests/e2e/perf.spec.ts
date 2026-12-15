@@ -863,6 +863,9 @@ for (const scenario of noteScenarios) {
         try {
           const machine = await journeyMachine(app);
           samples.push({ machine, metrics: await measureNoteJourney(app, page, vault, fixture) });
+          // Reading the saved bytes may precede the renderer's acknowledgement.
+          // Keep shutdown out of the timed sample and wait for that same save.
+          if (fixture.threads) await expect(page.getByTestId("save-state")).toHaveText("已保存", { timeout: 15_000 });
         } finally {
           await app.close();
         }

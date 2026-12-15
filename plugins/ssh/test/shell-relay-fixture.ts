@@ -20,9 +20,15 @@ export const localPosixRelayShell = (channel: ServerChannel) => localPosixComman
 
 /** The OpenSSH PTY normally translates Enter (CR) to LF for the remote shell. */
 export function openPosixTestPty(channel: ServerChannel, cwd: string): Promise<void> {
+  const windows = process.platform === "win32";
+  const bash = process.env.HUHU_TEST_BASH;
   const args = process.platform === "darwin" ? ["-q", "/dev/null", "/bin/sh"] : ["-qefc", "/bin/sh", "/dev/null"];
-  const pty = spawn("/usr/bin/script", args, { cwd, env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TERM: "xterm-256color" } });
-  channel.pipe(pty.stdin);
+  // Git Bash uses pipes here, so reproduce the remote PTY's Enter translation.
+  const pty = windows
+    ? spawn(bash!, ["--noprofile", "--norc", "-s"], { cwd, windowsHide: true, env: { SystemRoot: process.env.SystemRoot, HOME: cwd, TERM: "xterm-256color" } })
+    : spawn("/usr/bin/script", args, { cwd, env: { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", TERM: "xterm-256color" } });
+  if (windows) channel.on("data", (chunk: Buffer) => pty.stdin.write(chunk.toString().replaceAll("\r", "\n")));
+  else channel.pipe(pty.stdin);
   pty.stdout.pipe(channel, { end: false });
   pty.stderr.pipe(channel, { end: false });
   pty.stdin.on("error", () => channel.end());

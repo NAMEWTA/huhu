@@ -488,7 +488,7 @@ for (const mobile of [false, true]) {
       await proto.locator("#nav-mail").click();
       const contact = app.getByTestId("mail-conversation-row").filter({ hasText: subject });
       await contact.click();
-      await app.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: subject }).click();
+      await app.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: subject, exact: true }).click();
       const reader = app.getByRole("region", { name: "邮件阅读" });
       await expect(reader).toContainText(body);
       await expect(reader.getByRole("status").filter({ hasText: "已读 · 服务器已确认" })).toBeVisible();

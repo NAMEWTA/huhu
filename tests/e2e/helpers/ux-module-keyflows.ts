@@ -1,6 +1,6 @@
 import { checkDisclosure } from "./disclosure-target.js";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { DOMAIN_AUTOMATION_ACTIONS, type OwnedAutomationPlan, type TaskDto } from "../../../packages/contracts/src/index.js";
@@ -221,7 +221,10 @@ async function ledger({ page, surface, owner, press, capture }: Walk) {
   const search = surface.getByLabel("搜索流水", { exact: true });
   if (!(await search.isVisible())) await press(button(surface, "筛选"));
   await page.getByLabel("搜索流水", { exact: true }).fill("印刷");
-  if (await filters.isVisible()) await press(button(filters, "完成"));
+  if (await filters.isVisible()) {
+    await press(button(filters, "完成"));
+    await expect(filters).toBeHidden();
+  }
   await expect(tea).toHaveCount(0);
   await expect(paper).toBeVisible();
   await capture("CSV 导入两笔后按备注即时筛选", { bookId, matched: await paper.innerText() });
@@ -292,7 +295,7 @@ async function mail({ page, surface, press, capture, width }: Walk) {
     const range = await period.inputValue();
     expect(range).toBe("all");
     await press(conversation);
-    await press(surface.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件" }));
+    await press(surface.getByRole("region", { name: "往来邮件" }).getByRole("button", { name: "早于今天的邮件", exact: true }));
     const message = surface.getByText("A prior message.", { exact: true });
     await expect(message).toBeVisible();
     await capture("保存本机 IMAP 邮箱，默认全部时间同步并阅读旧邮件", { range, message: await message.innerText() });
@@ -395,7 +398,7 @@ export async function prepareHomecli(owner: Page, vault: string) {
   await expectHomecliCoreConnected(owner);
 }
 
-async function homecli({ page, surface, press, capture }: Walk) {
+async function homecli({ page, surface, width, press, capture }: Walk) {
   await expectHomecliCoreConnected(page);
   const trigger = button(surface, "新建会话");
   await expect(trigger).toBeEnabled({ timeout: 20_000 });
@@ -413,9 +416,12 @@ async function homecli({ page, surface, press, capture }: Walk) {
   expect(session).toBeTruthy();
   const rows = terminal.locator(".xterm-rows");
   await expect(rows).toContainText("UX12_READY");
-  const tools = surface.getByRole("tablist", { name: "工作空间工具" });
-  const filesTab = tools.getByRole("tab", { name: "文件", exact: true });
-  const changesTab = tools.getByRole("tab", { name: "变更", exact: true });
+  const compact = width < 456;
+  const toolbar = surface.getByRole("tablist", { name: "工作空间工具" });
+  if (compact) await press(toolbar.getByRole("tab", { name: "历史", exact: true }));
+  const tools = compact ? surface.getByRole("tablist", { name: "检查器页签" }) : toolbar;
+  const filesTab = tools.getByRole("tab", { name: compact ? "文件面板" : "文件", exact: true });
+  const changesTab = tools.getByRole("tab", { name: compact ? "变更面板" : "变更", exact: true });
   await press(filesTab);
   await expect(filesTab).toHaveAttribute("aria-selected", "true");
   const panel = surface.getByRole("complementary", { name: "工作区文件", exact: true });
@@ -439,7 +445,7 @@ async function homecli({ page, surface, press, capture }: Walk) {
   await capture("从文件切换至变更，分段指示条对齐选中项", { start, end });
   await press(filesTab);
   await expect(panel).toBeVisible();
-  await press(filesTab);
+  await press(compact ? button(panel, "关闭 工作区文件") : filesTab);
   await expect(panel).toBeHidden();
   await expect(pane).toHaveAttribute("data-session-id", session!);
   const input = terminal.locator(".xterm-helper-textarea");
@@ -451,6 +457,10 @@ async function homecli({ page, surface, press, capture }: Walk) {
 }
 
 async function ssh({ page, surface, owner, vault, width, press, capture }: Walk) {
+  if (process.platform === "win32") {
+    const bash = process.env.HUHU_TEST_BASH;
+    if (!bash || !path.isAbsolute(bash) || !existsSync(bash)) throw new Error("Windows SSH 走查需要通过 HUHU_TEST_BASH 指定 Git Bash 绝对路径");
+  }
   const closed: Promise<void>[] = [];
   const server = await startFakeSsh({
     password: "fixture",
@@ -575,9 +585,10 @@ async function versioning(walk: Walk) {
   await press(button(gitPage, "全部取消暂存"));
   await expect.poll(staged).toBe("");
   await press(button(gitPage, "提交历史"));
-  const row = gitPage.getByTestId("git-commit").filter({ hasText: "修订议程" });
+  const graph = gitPage.getByTestId("commit-graph");
+  const row = graph.getByRole("button", { name: "修订议程", exact: true });
   await press(row);
-  const diff = gitPage.getByRole("region", { name: "提交差异 修订议程", exact: true });
+  const diff = graph.getByRole("region", { name: "差异 agenda.md", exact: true });
   await expect(diff).toContainText("第二版正文");
   await capture("全部取消暂存后查看指定提交差异", { staged: staged(), commit: git(vault, "rev-parse", "HEAD"), diff: await diff.innerText() });
   await interruptVersioning(walk, row, diff);
@@ -586,7 +597,9 @@ async function versioning(walk: Walk) {
   await press(page.getByRole("option", { name: "agenda.md", exact: true }));
   await surface.getByLabel("版本名称").fill("走查版本");
   await press(button(surface, "保存当前版本"));
-  await press(surface.getByTestId("history-entry").filter({ hasText: "走查版本" }));
+  // Saving opens the selected revision. Its list row is inert on narrow screens.
+  await expect(surface.getByTestId("history-entry").filter({ hasText: "走查版本" })).toHaveAttribute("aria-current", "true");
+  await expect(surface.getByTestId("version-diff-labels")).toContainText("走查版本");
   await press(surface.getByTestId("history-edit-current"));
   const notes = page.getByTestId("notes-module");
   await expect(notes.getByTestId("note-toolbar")).toContainText("agenda.md");

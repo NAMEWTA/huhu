@@ -144,7 +144,7 @@ async function interruptDrawer(walk: Walk) {
 
 export async function interruptVersioning(walk: Walk, row: Locator, diff: Locator) {
   const { page, surface, owner, width, capture } = walk;
-  const pane = surface.getByTestId("git-page").locator(".hu-master-detail");
+  const pane = surface.getByTestId("commit-graph").locator(".hu-graph-layout");
   const rail = page.getByRole("navigation", { name: "功能图标栏" });
   const nav = page.getByTestId("workbench-nav-button");
   const desktop = page === owner;
@@ -156,25 +156,36 @@ export async function interruptVersioning(walk: Walk, row: Locator, diff: Locato
   };
   const layouts: object[] = [];
   const check = async (next: number) => {
-    const narrow = next < 820;
+    const narrow = next <= 820;
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(next);
     if (narrow) {
       await expect(nav).toBeVisible();
       await expect(rail).toHaveCount(0);
     } else await expect(rail).toBeVisible();
-    await expect(pane).toHaveAttribute("data-layout", narrow ? "stack" : "split");
-    await expect(row).toHaveAttribute("aria-current", "true");
+    const stack = (await pane.evaluate((node) => node.clientWidth)) < 560;
+    await expect(pane).toHaveAttribute("data-layout", stack ? "stack" : "split");
+    await expect(pane.locator('tr[data-selected="true"] button[aria-pressed="true"]')).toHaveText("修订议程");
     await expect(diff).toBeVisible();
     await expect(diff).toContainText("第二版正文");
-    const geometry = await pane.evaluate((root) => ({
-      width: innerWidth,
-      scrollWidth: document.documentElement.scrollWidth,
-      layout: root.getAttribute("data-layout"),
-      pane: root.getBoundingClientRect().width,
-      diff: root.querySelector(".hu-review-diff")!.getBoundingClientRect().width,
-    }));
+    const geometry = await pane.evaluate((root) => {
+      const details = root.querySelector<HTMLElement>(".hu-graph-details")!;
+      const style = getComputedStyle(details);
+      return {
+        width: innerWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        layout: root.getAttribute("data-layout"),
+        pane: root.getBoundingClientRect().width,
+        details: details.getBoundingClientRect().width,
+        scrollbar: details.offsetWidth - details.clientWidth,
+        padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
+        diff: root.querySelector(".hu-review-diff")!.getBoundingClientRect().width,
+      };
+    });
     expect(geometry.scrollWidth).toBe(next);
-    if (narrow) expect(geometry.diff).toBeGreaterThanOrEqual(geometry.pane - 4);
+    if (stack) {
+      expect(geometry.details).toBeGreaterThanOrEqual(geometry.pane - 4);
+      expect(geometry.diff).toBeGreaterThanOrEqual(geometry.pane - geometry.scrollbar - geometry.padding - 4);
+    }
     layouts.push(geometry);
   };
   try {
@@ -190,13 +201,13 @@ export async function interruptVersioning(walk: Walk, row: Locator, diff: Locato
     await check(390);
     await capture("切换时从 1280 缩到 390 后仍能读同一提交", { sample, viewport: desktop ? "CDP renderer override" : "Chromium viewport" });
     await interruptDrawer(walk);
-    const back = pane.getByRole("button", { name: "返回提交历史", exact: true });
+    const back = pane.getByRole("button", { name: "返回图谱", exact: true });
     await walk.press(back);
     await expect(row).toBeFocused();
-    await reverseFive(walk, "MasterDetailPane", row, '[data-testid="git-page"] .hu-master-detail-detail');
+    await reverseFive(walk, "MasterDetailPane", row, '[data-testid="commit-graph"] .hu-master-detail-detail');
     await walk.press(row);
     await expect(diff).toBeVisible();
-    for (const next of [819, 820, width]) {
+    for (const next of [819, 820, 821, width]) {
       await resize(next);
       await check(next);
     }
