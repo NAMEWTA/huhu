@@ -39,3 +39,7 @@
 2026-12-15 11:28 正常推送 main。核对 origin/main 等于产品 SHA 后，保全并核对 136 份样本，逐个回收 alignment-legacy、alignment-ui、alignment-wiki，无强制删除。9 份临时测试副本按 junction 目标逐个检查后清理。原有 stash 和历史标签保留。重读两端引用，对每个分支核对未偏离冻结记录、已在远端 main 中，远端按原 SHA 校验删除 3 个分支，本地 branch -d 删除 66 个。原件 close-branches-verify.txt、close-branches-remote.txt、close-branches-local.txt 与 protected-wt-samples.tsv。
 
 11:37 再次 fetch、列 worktree、for-each-ref、ls-remote，只余主检出和同一 main。可用内存约 35.43 GiB，D 盘余 239.92 GiB，NTFS 无单独 inode 配额读数。任务缓存与临时目录在 D 盘。无本次 worker、Electron、浏览器或开发服务残留。非本次会话未动。交付只补开发报告和索引。报告提交本身以 main 与 v0.0.5 解引用回读，避免在文内写入自引用提交值。
+
+### 首次推送后的 CI 复查
+
+报告和 v0.0.5 标签指向 50250d0d5cdd73f26c210d4010788dd684f6511f，与 7ea92b923 的差异仅在开发资料。发行工作流 49456646742 的 Windows 和 macOS 各通过 5 项打包测试、1 跳过，包含本机无法验证的 SSH 存储与工作区。两轮一般 CI 的 Windows 单测分别在作业 152243287874、152243229246 报告临时目录路径不符和 ERR_IPC_CHANNEL_CLOSED。保留标签，main 后续仅调整 CI 环境和验收记录。Windows 使用真实 RUNNER_TEMP 子目录，最多两个单测 worker，按本机单 worker 全量 E2E 耗时给总任务预留时间。ci-50250d0d5 的 workflow 解析、tasks 66 项、mcp 26 项均通过。未据此推断 IPC 的唯一原因。最终同步以 main 回读为准。
