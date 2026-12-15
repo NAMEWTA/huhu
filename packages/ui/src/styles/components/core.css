@@ -624,7 +624,7 @@ select[aria-invalid="true"]:focus-visible {
   gap: 20px;
 }
 .hu-page-head h1 {
-  font-size: calc(var(--font-size) * 20 / 14);
+  font-size: var(--fs-page-title);
   font-weight: 600;
   overflow-wrap: anywhere;
   line-height: 1.4;
@@ -646,9 +646,6 @@ select[aria-invalid="true"]:focus-visible {
 .hu-home-content .hu-page-head h1 {
   font-size: var(--fs-page);
   line-height: 1.4;
-}
-.hu-focus-card .hu-badge {
-  font-size: var(--fs-meta);
 }
 @media (max-width: 1440px) {
   .hu-home-content .hu-page-head {

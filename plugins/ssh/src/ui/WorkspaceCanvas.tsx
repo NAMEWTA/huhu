@@ -164,7 +164,7 @@ export function WorkspaceCanvas({
     const first = Math.min(...bounds.map((bound) => (horizontal ? bound.left : bound.top)));
     const last = Math.max(...bounds.map((bound) => (horizontal ? bound.right : bound.bottom)));
     const handle = event.currentTarget.getBoundingClientRect();
-    const reserved = window.matchMedia?.("(any-pointer: coarse)").matches ? (horizontal ? handle.width : handle.height) : 0;
+    const reserved = window.matchMedia?.("(pointer: coarse)").matches ? (horizontal ? handle.width : handle.height) : 0;
     const length = last - first - reserved;
     if (length <= 0) return;
     event.currentTarget.focus({ preventScroll: true });

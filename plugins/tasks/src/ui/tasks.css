@@ -8,9 +8,6 @@
   .tasks-home-widget > * {
     flex-shrink: 0;
   }
-  .tasks-home-widget > .shell-card-head {
-    padding-bottom: 12px;
-  }
   .tasks-home-widget-row {
     display: flex;
     align-items: center;
@@ -396,7 +393,8 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 17px 10px;
+    scrollbar-gutter: stable;
+    padding: 12px 10px;
     background: var(--sidebar);
     border-inline-end: 1px solid var(--line);
   }
@@ -443,7 +441,7 @@
     flex: none;
     z-index: 2;
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .tasks-workspace[data-tier="wide"] > .tasks-sidebar {
       border-inline-end: 0;
     }
@@ -469,27 +467,21 @@
   .tasks-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 2px 10px 16px;
+    min-block-size: 32px;
+    padding-inline: 4px;
+    margin-block-end: 6px;
     font-size: var(--fs-section);
-  }
-  .tasks-brand-mark {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 28px;
-    block-size: 28px;
-    border-radius: var(--radius-control);
-    background: var(--accent-strong);
-    color: var(--accent-fg);
   }
   .tasks-search {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-block-end: 14px;
-    padding: 3px 10px;
+    margin-block-end: 6px;
+    padding-inline: 11px;
+    font-size: var(--fs-list);
+    box-shadow: inset 0 0 0 1px var(--line);
     border-radius: var(--radius-control);
-    background: var(--muted-bg);
+    background: var(--panel);
     color: var(--muted);
   }
   .tasks-count {
@@ -574,35 +566,30 @@
   }
   .tasks-heading {
     flex: none;
-    padding: 15px clamp(14px, 3%, 32px) 12px;
-  }
-  .tasks-toptools {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-height: 30px;
-    margin-block-end: 8px;
-    color: var(--muted);
+    padding: 22px clamp(14px, 3%, 36px) 10px;
   }
   .tasks-crumb {
+    color: var(--muted);
     font-size: var(--fs-meta);
   }
   .tasks-headingline {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    min-block-size: 30px;
+    gap: 6px;
   }
   .tasks-headingline h1 {
     margin: 0;
     min-width: 0;
-    font-size: var(--fs-page);
-    line-height: 1.25;
+    font-size: var(--fs-page-title);
+    line-height: 1.4;
+    font-weight: 600;
     letter-spacing: -0.03em;
     overflow-wrap: anywhere;
   }
   .tasks-head-actions {
+    margin-inline-start: auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -610,7 +597,7 @@
   }
   .tasks-entry {
     flex: none;
-    margin: 0 clamp(14px, 3%, 32px) 8px;
+    margin: 0 clamp(14px, 3%, 36px) 8px;
   }
   .tasks-quick-target {
     max-inline-size: min(11rem, 35%);
@@ -622,7 +609,7 @@
     font-size: var(--fs-meta);
   }
   .tasks-scroll {
-    --tasks-list-gutter: clamp(14px, 3%, 32px);
+    --tasks-list-gutter: clamp(14px, 3%, 36px);
     flex: 1;
     min-width: 0;
     min-height: 0;
@@ -630,7 +617,7 @@
     overflow-x: hidden;
     padding: 0 var(--tasks-list-gutter) 42px;
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     /* 七列日期加两侧边框，窄中栏和手机只收窄月历留白，保留下方列表的边距。 */
     .tasks-scroll:has(> .tasks-calendar) {
       padding-inline: 0;
@@ -1246,7 +1233,7 @@
     overflow: hidden;
   }
   .tasks-scroll.is-fill > .tasks-organization-bar {
-    padding-inline: clamp(14px, 3%, 32px);
+    padding-inline: clamp(14px, 3%, 36px);
   }
   .tasks-graph-loading {
     display: grid;

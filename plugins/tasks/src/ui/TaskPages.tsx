@@ -47,14 +47,12 @@ export function PageShell({
   return (
     <div className="tasks-page" data-page={page} data-testid="task-page">
       <header className="tasks-heading">
-        <div className="tasks-toptools">
-          {navButton}
-          <span className="tasks-crumb">{crumb}</span>
-        </div>
         <div className="tasks-headingline" data-control-toolbar="">
+          {navButton}
           <h1 tabIndex={-1} data-testid="task-page-title">
             {title}
           </h1>
+          <span className="tasks-crumb">{crumb}</span>
           <div className="tasks-head-actions">{actions}</div>
         </div>
       </header>

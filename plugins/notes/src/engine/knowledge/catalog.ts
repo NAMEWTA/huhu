@@ -36,6 +36,7 @@ export class KnowledgeCatalog {
   readonly semantic: SemanticRepository;
   readonly writer: KnowledgeWriter;
   private reconciling: Promise<unknown> = Promise.resolve();
+  private missingScanQueued = false;
   reconcileFailed = false;
 
   constructor(
@@ -119,6 +120,18 @@ export class KnowledgeCatalog {
 
   private sourceRecords(view: KnowledgeSnapshot): KnowledgeSource[] {
     return view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
+  }
+
+  // Native watchers can coalesce a create/delete pair into no event at all.
+  // Let the document reconciler distinguish a rename from a deletion on a fresh snapshot.
+  observeMissingDocument(path: string) {
+    if (this.files.readOnly || this.missingScanQueued || this.files.exists(path)) return;
+    // A single scan covers the entire managed root, including sibling pages in this read.
+    this.missingScanQueued = true;
+    queueMicrotask(() => {
+      this.missingScanQueued = false;
+    });
+    void this.reconcile([path], "documents").catch(() => undefined);
   }
 
   reconcile(paths?: readonly string[], scope: "all" | "documents" = "all"): Promise<void> {

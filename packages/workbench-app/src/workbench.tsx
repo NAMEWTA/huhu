@@ -284,7 +284,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
           title: "健康中心",
           group: "system",
           order: 50,
-          icon: <HeartPulse size={18} aria-hidden />,
+          icon: <Activity size={18} aria-hidden />,
           nav: "shell",
           description: "状态、诊断与问题恢复",
           sections: [

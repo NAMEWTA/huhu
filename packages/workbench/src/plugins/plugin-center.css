@@ -1,6 +1,6 @@
 @layer shell {
   .shell-system-layout.shell-plugin-center-layout > .hu-resource-pane {
-    flex-basis: clamp(220px, 21vw, 270px);
+    flex-basis: 220px;
   }
 
   .shell-plugin-center-view {

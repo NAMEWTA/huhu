@@ -18,7 +18,7 @@ import {
   type CrossfadePane,
   type MenuAction,
 } from "@huhu/ui";
-import { AlertCircle, ChevronDown, Compass, Folder, House, Keyboard, LogOut, Maximize2, Minimize2, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Search, SquarePen } from "lucide-react";
+import { AlertCircle, ChevronDown, Compass, Folder, House, Keyboard, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Search, SquarePen } from "lucide-react";
 import { Component, Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode, type Ref, type RefObject } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -184,7 +184,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     () =>
       s.openTabs.flatMap((id) => {
         const module = modules.find((item) => item.id === id);
-        return module ? [{ id, label: module.title, icon: module.icon }] : [];
+        return module ? [{ id, label: module.title, icon: id === "home" ? <LayoutGrid size={14} aria-hidden /> : module.icon }] : [];
       }),
     [s.openTabs, modules],
   );
@@ -484,8 +484,8 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                 actions={
                   <>
                     {requestLogout && <IconButton icon={LogOut} label="退出登录" onClick={requestLogout} />}
-                    {!narrow && captureButton}
                     {search}
+                    {!narrow && captureButton}
                   </>
                 }
               />
@@ -610,12 +610,8 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       const dirty = await collectDirtyDocs();
                       if (dirty.length) return `有未保存的更改：${dirty.map((doc) => doc.label).join("、")}。关闭时会尝试保存或保留草稿。`;
                     }}
-                    actions={
-                      <>
-                        <IconButton icon={Plus} label="打开功能标签" onClick={openPaletteFromButton} />
-                        <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
-                      </>
-                    }
+                    leadingAction={<IconButton icon={Plus} label="打开功能标签" onClick={openPaletteFromButton} />}
+                    actions={<IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />}
                   />
                   <div className="hu-breadcrumb-bar">
                     {shellNav && (

@@ -7,9 +7,12 @@
     max-inline-size: 100%;
   }
   .shell-health-workspace .hu-view-content[data-overview] {
-    max-inline-size: calc(760px + 2 * var(--page-gutter));
+    max-inline-size: calc(690px + 2 * var(--page-gutter));
     margin-inline: auto;
     inline-size: 100%;
+  }
+  .shell-health-workspace [data-overview] .shell-system-scroll {
+    padding-block-start: 6px;
   }
   .shell-diagnostic-tree {
     padding: 10px;

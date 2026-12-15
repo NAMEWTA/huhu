@@ -1,9 +1,9 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";
-import { Badge, EmptyState, IconButton, MOTION_TOKENS, Segmented, Select, useMotionPolicy } from "@huhu/ui";
+import { Badge, Button, EmptyState, IconButton, MOTION_TOKENS, Segmented, Select, useMotionPolicy } from "@huhu/ui";
 import { HomeTaskCardContext, requestOpenTask, useQuickActions, useCapability, useDiscoveredCapabilities, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
-import { ArrowRight, Check, CheckCircle2, ChevronRight, Plus, Square } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, ListTodo, Plus, Square } from "lucide-react";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
 import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
@@ -96,6 +96,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
       ) : null}
       <div className="shell-card-head">
         <h2>
+          <ListTodo size={16} aria-hidden />
           {card?.title || "我的任务"} {tasks.isSuccess && !datePending && !readFailed ? <Badge>{count}</Badge> : null}
         </h2>
         <div className="row">
@@ -156,7 +157,19 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
               />
             </div>
           ))}
-          {rows.length === 0 ? <EmptyState icon={CheckCircle2} title={filter === "today" ? "今天没有待办任务" : "任务都完成了"} /> : null}
+          {rows.length === 0 ? (
+            <EmptyState
+              icon={ListTodo}
+              title={filter === "today" ? "今天没有待办任务" : "任务都完成了"}
+              action={
+                create && (
+                  <Button controlSize="compact" icon={Plus} onClick={(event) => create.open(event.currentTarget)}>
+                    新建任务
+                  </Button>
+                )
+              }
+            />
+          ) : null}
         </div>
       )}
       <ContentButton variant="footer" onClick={() => onNavigate("tasks")}>

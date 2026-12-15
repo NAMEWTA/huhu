@@ -2,10 +2,16 @@
   [data-settings-page] .hu-page-head {
     flex-wrap: wrap;
   }
-  [data-settings-page]:not([data-settings-page="appearance"]) {
+  [data-settings-page] {
     inline-size: 100%;
     max-inline-size: calc(910px + 2 * var(--page-gutter));
     margin-inline: auto;
+  }
+  [data-settings-page="appearance"] {
+    max-inline-size: calc(840px + 2 * var(--page-gutter));
+  }
+  [data-settings-page] .shell-settings-content {
+    padding-block-start: 6px;
   }
   [data-settings-page] .hu-page-actions {
     max-inline-size: 100%;

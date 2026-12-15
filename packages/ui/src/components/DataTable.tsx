@@ -156,7 +156,7 @@ export function DataTable<T>({
     readDensity();
     const observer = new MutationObserver(readDensity);
     observer.observe(element.ownerDocument.documentElement, { attributes: true, attributeFilter: ["data-density"] });
-    const touch = element.ownerDocument.defaultView?.matchMedia?.("(any-pointer: coarse)");
+    const touch = element.ownerDocument.defaultView?.matchMedia?.("(pointer: coarse)");
     touch?.addEventListener("change", readDensity);
     return () => {
       touch?.removeEventListener("change", readDensity);

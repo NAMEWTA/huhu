@@ -94,6 +94,9 @@
     gap: 5px;
     padding: 12px 12px 5px;
   }
+  .notes-document-area > .hu-empty-state {
+    margin-block: auto;
+  }
   .notes-document-area {
     background: var(--bg);
   }
@@ -632,6 +635,8 @@
     }
   }
   .hu-knowledge-root > .notes-note-list {
+    overflow: hidden;
+    scrollbar-gutter: stable;
     width: 264px;
     flex-basis: 264px;
   }
@@ -639,13 +644,13 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     flex: none;
-    gap: 12px;
-    padding: 4px 12px 12px;
+    gap: 8px;
+    padding: 12px 10px;
   }
   .notes-explorer-head strong {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--muted);
+    font-size: var(--fs-section);
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
   .notes-path-filter,
   .notes-explorer-footer,
@@ -670,7 +675,10 @@
     font-size: var(--fs-meta);
   }
   .notes-explorer-head > .row {
+    min-block-size: 32px;
+    padding-inline: 4px;
     flex-wrap: wrap;
+    gap: 6px;
   }
   .notes-result-name {
     display: grid;
@@ -719,7 +727,7 @@
   .notes-note-list > .hu-month-calendar {
     border-block-end: 1px solid var(--line);
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .hu-knowledge-root > .notes-note-list:has(> .hu-month-calendar) {
       min-inline-size: min(33%, calc(7 * var(--control-hit-size) + var(--space-4)));
     }
@@ -757,12 +765,6 @@
   @media (max-width: 1050px) {
     .notes-explorer-head > .row {
       gap: 1px;
-    }
-  }
-  @media (max-width: 1050px) {
-    .notes-explorer-head {
-      padding-left: 10px;
-      padding-right: 10px;
     }
   }
   @media (max-width: 1050px) {

@@ -12,7 +12,7 @@ test("T3 共享控件容器断点、焦点与粗指针命中", async () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
-    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+    const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     const rail = page.getByRole("navigation", { name: "功能图标栏" });
     await rail.getByRole("button", { name: "远程连接", exact: true }).click();
     await sshSetting(page, "分组管理");
@@ -248,7 +248,7 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
     await engineReady(page);
-    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+    const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     const home = page.getByTestId("home-module");
     const edit = home.getByTestId("home-customize");
     const create = home.locator(".hu-page-actions").getByRole("button", { name: "新建", exact: true });
@@ -257,8 +257,8 @@ test("P7 工作台普通、图标和微型操作分档，按压只缩图形，�
     await expect(edit).toHaveCSS("height", coarse ? "44px" : "30px");
     await expect(edit.locator("svg")).toHaveCSS("width", "15px");
     const closeWelcome = home.getByRole("button", { name: "关闭欢迎卡片" });
-    await expect(closeWelcome).toHaveCSS("height", coarse ? "44px" : "28px");
-    await expect(closeWelcome.locator("svg")).toHaveCSS("width", "16px");
+    await expect(closeWelcome).toHaveCSS("height", coarse ? "44px" : "24px");
+    await expect(closeWelcome.locator("svg")).toHaveCSS("width", "13px");
     await expect(create).toHaveCSS("background-color", "rgb(169, 88, 62)");
     await create.hover();
     const hover = await create.evaluate((button) => getComputedStyle(button).getPropertyValue("--accent-hover").trim());

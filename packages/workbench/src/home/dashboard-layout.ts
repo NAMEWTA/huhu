@@ -42,6 +42,12 @@ export function resizePlacement(layout: readonly Placement[], candidate: Placeme
 }
 
 export function appendPlacement(layout: readonly Placement[], item: Pick<Placement, "instanceId" | "w" | "h">): Placement {
+  // Keep the new card last in reading order without repacking the user's layout.
+  const last = orderPlacements(layout).at(-1);
+  if (last) {
+    const adjacent = { ...item, x: last.x + last.w, y: last.y };
+    if (adjacent.x + item.w <= DASHBOARD_COLUMNS && !layout.some((other) => overlaps(adjacent, other))) return adjacent;
+  }
   return { ...item, x: 0, y: layout.reduce((bottom, p) => Math.max(bottom, p.y + p.h), 0) };
 }
 

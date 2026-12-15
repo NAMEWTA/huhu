@@ -406,7 +406,8 @@
     display: flex;
     gap: 6px;
     align-items: center;
-    inline-size: var(--shell-title-width);
+    /* The native overlay can report the previous window size while resizing. */
+    inline-size: min(var(--shell-title-width), calc(100% + var(--shell-title-start, 0px)));
     min-block-size: var(--shell-title-height);
     /* The system overlay gives a physical rectangle from the left edge. */
     margin-left: var(--shell-title-x);
@@ -432,6 +433,18 @@
   }
   .shell-window-titlebar[data-platform] :is(.shell-window-titlebar-controls, [data-vault-switch-trigger]) {
     -webkit-app-region: no-drag;
+  }
+  @container window-title (min-width: 900px) {
+    .shell-window-titlebar-controls {
+      min-inline-size: 168px;
+    }
+    .shell-window-titlebar-controls:last-child {
+      justify-content: flex-end;
+    }
+    /* Balance the extra space the system buttons occupy on the right. */
+    .shell-window-titlebar-controls:first-child + .shell-window-titlebar-drag {
+      flex-basis: max(0px, 100vw - 100cqi - var(--shell-rail-offset, 0px) - 2 * var(--shell-title-inset));
+    }
   }
   .shell-window-titlebar[data-window-focused="false"] .brand {
     color: var(--muted);
@@ -480,11 +493,12 @@
   }
   /* Color the alpha silhouette without a file:// cross-origin CSS mask. */
   [data-brand-menu] .shell-brand-mark,
+  .shell-home-welcome .shell-home-welcome-mark,
   .shell-launch-brand .shell-brand-mark {
     overflow: clip;
     color: var(--accent-strong);
   }
-  :root :is([data-brand-menu], .shell-launch-brand) .shell-mono-mark {
+  :root :is([data-brand-menu], .shell-launch-brand, .shell-home-welcome) .shell-mono-mark {
     transform: translateX(-100%);
     filter: drop-shadow(var(--mark-size, 20px) 0 currentColor);
   }
@@ -531,6 +545,7 @@
     position: relative;
     display: grid;
     place-items: center;
+    justify-content: center;
     flex: none;
     inline-size: var(--rail-hit);
     block-size: var(--rail-hit);
@@ -630,12 +645,14 @@
     flex-direction: column;
     min-height: 0;
     overflow: auto;
-    padding: var(--space-5) var(--space-3) var(--space-3);
+    scrollbar-gutter: stable;
+    padding: 12px 10px;
   }
   .shell-sidebar-surface {
     flex: none;
     z-index: 1;
   }
+  .shell-sidebar-surface > .hu-crossfade-pane,
   .shell-sidebar-surface .hu-primary-nav {
     block-size: 100%;
   }
@@ -698,6 +715,7 @@
     background: var(--chrome);
   }
   .shell-module-area > .hu-tabstrip .hu-tabstrip-list {
+    flex: 0 1 auto;
     gap: 4px;
     padding: 1px;
   }
@@ -725,8 +743,12 @@
     font-weight: 500;
   }
   .shell-module-area > .hu-tabstrip .hu-tabstrip-tools {
-    gap: 4px;
+    flex: 1 0 auto;
+    gap: 5px;
     padding-inline: 0;
+  }
+  .shell-module-area > .hu-tabstrip .hu-tabstrip-tools > :last-child {
+    margin-inline-start: auto;
   }
   .hu-breadcrumb-bar {
     grid-area: 2 / 1 / 3 / -1;
@@ -772,7 +794,7 @@
     display: none;
   }
   /* 合并时状态区自己占一列。页签列表按剩余宽度计算溢出。 */
-  @media (width > 820px) and (not (any-pointer: coarse)) {
+  @media (width > 820px) and (not (pointer: coarse)) {
     :root:not([data-density="touch"]) .shell-module-area[data-inline-status] > .hu-tabstrip {
       grid-column: 1;
       padding-inline-end: 0;
@@ -894,7 +916,7 @@
       transform: rotate(180deg);
     }
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .shell-module-area > .hu-tabstrip {
       padding-block: 8px;
     }
@@ -907,9 +929,34 @@
     flex: none;
     -webkit-app-region: no-drag;
   }
-  .shell-search > .hu-icon-btn {
+  .shell-search > .hu-btn {
     position: relative;
     z-index: 2;
+    min-block-size: var(--control-icon-h);
+    min-inline-size: var(--control-icon-h);
+    padding: 0;
+  }
+  .shell-search-hint {
+    display: none;
+  }
+  @container window-title (min-width: 900px) {
+    .shell-search:not([data-open]) > .hu-btn {
+      padding-inline: 8px;
+      gap: 6px;
+    }
+    .shell-search:not([data-open]) .shell-search-hint {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--fs-meta);
+    }
+    .shell-search-hint kbd {
+      padding: 1px 5px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 5px;
+      font: inherit;
+    }
   }
   .shell-search-panel {
     --shell-search-width: min(330px, calc(100cqi - 24px));
@@ -1222,12 +1269,12 @@
     font-size: 12px;
   }
   .shell-timer-display {
-    font-family: var(--font-mono);
-    font-size: 41px;
-    font-weight: 400;
-    letter-spacing: -2.5px;
+    font-variant-numeric: tabular-nums;
+    font-size: calc(var(--font-size) * 3);
+    font-weight: 500;
+    letter-spacing: -1px;
+    line-height: 1.25;
     text-align: center;
-    margin-top: 11px;
   }
   .shell-timer-display span {
     color: var(--faint);
@@ -1244,17 +1291,6 @@
     justify-content: center;
     gap: 8px;
     padding: 0 15px 20px;
-  }
-  .shell-habit-title {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    font-weight: 500;
-    padding: 16px 18px 9px;
-  }
-  .shell-habit-title span {
-    color: var(--faint);
-    font-weight: 400;
   }
   .shell-habit-row {
     display: flex;
@@ -2172,6 +2208,9 @@
     color: var(--muted);
   }
   [data-vault-switch-trigger] {
+    min-block-size: max(28px, var(--control-min));
+    font-size: var(--fs-list);
+    font-weight: 600;
     min-inline-size: 0;
     max-width: 34%;
     white-space: nowrap;
@@ -2186,9 +2225,14 @@
   }
   .hu-primary-nav .hu-nav-heading {
     color: var(--text);
-    padding: 0 8px 12px;
-    font-size: var(--fs-list);
+    min-block-size: 32px;
+    padding: 0 4px;
+    margin-block-end: 8px;
+    font-size: var(--fs-section);
     font-weight: 600;
+  }
+  .hu-primary-nav .shell-section-nav {
+    gap: 2px;
   }
   .shell-nav-module-description {
     font-size: 12px;
@@ -2351,20 +2395,12 @@
     background: var(--sidebar);
   }
   .hu-focus-card .shell-card-head h2,
-  .shell-habit-row,
-  .shell-habit-title {
+  .shell-habit-row {
     font-size: var(--fs-list);
   }
   .hu-focus-card > p,
   .shell-inbox-preview small {
     font-size: var(--fs-meta);
-  }
-  .shell-timer-display {
-    font-size: 40px;
-    line-height: 1.5;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -1.2px;
-    margin-top: 8px;
   }
   .shell-habit-row {
     min-height: 34px;
@@ -2417,13 +2453,6 @@
     .shell-home-side-column {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .shell-timer-display {
-    margin-bottom: var(--space-4);
-  }
-  .shell-habit-title,
-  .shell-timer-display {
-    font-variant-numeric: tabular-nums;
   }
   .shell-notice-row {
     display: flex;

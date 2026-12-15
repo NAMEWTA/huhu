@@ -12,14 +12,14 @@ import { desktopCall, fileMore, sshTool } from "../ssh/workbench.js";
 test.setTimeout(120_000);
 
 async function initialTrackSize(track: Locator, axis: "width" | "height", desktop: number) {
-  const coarse = await track.page().evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+  const coarse = await track.page().evaluate(() => matchMedia("(pointer: coarse)").matches);
   await expect(track).toHaveCSS(axis, coarse ? "44px" : `${desktop}px`);
 }
 
 async function enableTouch(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
-  await expect.poll(() => page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
+  await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
   return cdp;
 }
 
@@ -51,7 +51,7 @@ async function hitArea(target: Locator, neighbors: Locator) {
       width,
       height,
       overflow: document.documentElement.scrollWidth - innerWidth,
-      coarse: matchMedia("(any-pointer: coarse)").matches,
+      coarse: matchMedia("(pointer: coarse)").matches,
       fine: matchMedia("(any-pointer: fine)").matches,
     };
   });

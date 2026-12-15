@@ -272,7 +272,7 @@
     gap: 6px;
   }
 
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .ssh-workspace-grid[data-split] {
       --ssh-split-min: 14rem;
       --ssh-split-travel: calc(2 * var(--pane-separator-size));
@@ -447,7 +447,7 @@
     display: none;
   }
 
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .ssh-workspace-file-layout {
       --ssh-file-track: var(--pane-separator-size);
     }

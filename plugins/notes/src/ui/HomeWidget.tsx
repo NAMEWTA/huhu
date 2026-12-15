@@ -1,8 +1,8 @@
 import { ContentButton } from "@huhu/ui/controls";
 import type { Settings } from "@huhu/contracts";
-import { EmptyState } from "@huhu/ui";
-import { requestOpenPath, useCapability, useEngine, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
-import { ArrowRight, FileText } from "lucide-react";
+import { Button, EmptyState } from "@huhu/ui";
+import { requestOpenPath, useCapability, useEngine, useQuickActions, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
+import { ArrowRight, FileText, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 interface RecentNote {
@@ -15,6 +15,7 @@ interface RecentNote {
 
 export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContribution["component"]>) {
   const engine = useEngine();
+  const create = useQuickActions().find((action) => action.id === "notes.new");
   const recent = useCapability<RecentNote[]>("home.notes.recent");
   const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
   const opening = useRef<AbortController | null>(null);
@@ -64,7 +65,17 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
       {recent.isError || !recent.data ? (
         <WidgetReadStatus failed={recent.isError} retry={() => void recent.refetch()} />
       ) : recent.data.length === 0 ? (
-        <EmptyState title="还没有笔记" />
+        <EmptyState
+          icon={NotebookPen}
+          title="还没有笔记"
+          action={
+            create && (
+              <Button controlSize="compact" icon={Plus} onClick={(event) => create.open(event.currentTarget)}>
+                写下第一篇笔记
+              </Button>
+            )
+          }
+        />
       ) : (
         <div className="notes-home-widget-list">
           {recent.data.slice(0, 4).map((note) => (

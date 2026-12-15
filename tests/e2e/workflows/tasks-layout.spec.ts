@@ -34,7 +34,13 @@ test("接下来、快速收集与完成历史", async () => {
     const workspace = page.getByTestId("task-workspace");
     await expect(workspace).toHaveAttribute("data-tier", "wide");
     await expect(page.getByTestId("task-nav-next")).toHaveAttribute("aria-current", "page");
-    await expect(activeView(page).getByTestId("task-page-title")).toHaveText("接下来");
+    const title = activeView(page).getByTestId("task-page-title");
+    await expect(title).toHaveText("接下来");
+    if (await page.evaluate(() => matchMedia("(pointer: fine)").matches)) {
+      await expect(title).toHaveCSS("font-size", "20px");
+      await expect(page.locator(".tasks-search")).toHaveCSS("height", "32px");
+      await expect(activeView(page).locator(".hu-quick-entry")).toHaveCSS("height", "44px");
+    }
 
     // 只显示非空分组：已逾期在前，无截止时间在后；组标题整行可折叠并显示条数。
     const list = activeList(page);
@@ -95,11 +101,11 @@ test("接下来、快速收集与完成历史", async () => {
     // 分隔线：方向键 16px，Home 回标准宽度。
     const sidebarEdge = workspace.locator('[role="separator"][data-column="sidebar"]');
     await sidebarEdge.focus();
-    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "272");
+    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "220");
     await sidebarEdge.press("ArrowRight");
-    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "288");
+    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "236");
     await sidebarEdge.press("Home");
-    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "272");
+    await expect(sidebarEdge).toHaveAttribute("aria-valuenow", "220");
   } finally {
     await close();
   }

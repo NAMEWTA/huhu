@@ -142,7 +142,7 @@
   min-width: 44px;
   padding-inline: 0;
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-tabstrip-list,
   .hu-tabstrip-item {
     min-block-size: var(--control-hit-size);
@@ -221,7 +221,7 @@
 .hu-tabstrip-popup [role^="menuitem"]:focus-visible {
   outline-offset: -2px;
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-tabstrip-popup [role^="menuitem"],
   .hu-tabstrip-results [role="option"] {
     min-height: var(--control-hit-size);
@@ -411,7 +411,7 @@
     border-block-end: 2px solid Highlight;
   }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item,
   .hu-segmented-underline > button {
     min-block-size: var(--control-hit-size);
@@ -421,7 +421,7 @@
 .hu-tabstrip[data-appearance="workspace"] {
   --hu-tab-height: max(38px, var(--control-h));
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-tabstrip[data-appearance="workspace"] {
     padding-block: var(--space-2);
   }

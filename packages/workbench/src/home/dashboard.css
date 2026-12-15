@@ -1,9 +1,10 @@
 @import "react-grid-layout/css/styles.css" layer(vendor);
 
 @layer shell {
+  /* Keep the fixed heading and scrolling board on the same edges in edit mode too. */
+  .shell-home-layout .hu-page-head,
   .shell-home-scroll {
-    /* Entering edit mode can add a scrollbar. Reserve its space before measuring the grid tracks. */
-    scrollbar-gutter: stable;
+    scrollbar-gutter: stable both-edges;
   }
 
   .shell-home-welcome {
@@ -93,19 +94,30 @@
   }
 
   .hu-dashboard-widget .hu-dashboard-habits {
-    flex: 1 0 auto;
+    min-block-size: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  .hu-dashboard-habits > .hu-mini-empty {
+    padding: 0 10px;
+    font-size: var(--fs-meta);
+    text-align: start;
   }
 
   .hu-dashboard-habits > form {
     margin-block-start: auto;
   }
 
+  .shell-focus-count {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
   .hu-dashboard-widget .shell-timer-display {
-    margin-block-start: auto;
+    margin-block: auto 13px;
   }
 
   .hu-dashboard-widget .hu-timer-buttons {
     margin-block-end: auto;
+    padding-block-end: 11px;
   }
 
   .hu-dashboard-metrics {
@@ -137,7 +149,7 @@
   }
 
   .hu-dashboard-canvas[data-dashboard-narrow] .hu-dashboard-metrics {
-    min-block-size: 76px;
+    min-block-size: max(78px, 2 * var(--control-min) + 2px);
   }
 
   .hu-dashboard-card-controls {
@@ -323,10 +335,11 @@
   }
   .shell-home-layout .hu-home-content {
     max-width: 1440px;
-    padding: 0 clamp(54px, 4cqw, 64px) 6px;
+    padding: 0 clamp(54px, 4vw, 64px) 6px;
   }
   .shell-home-layout .hu-page-head {
     padding: 16px 0 12px;
+    overflow: hidden;
     align-items: center;
     gap: 8px;
   }
@@ -345,14 +358,18 @@
   .shell-home-layout .shell-home-welcome {
     gap: 10px;
     align-items: center;
+    min-block-size: 46px;
     padding: 9px 12px 9px 16px;
     margin-bottom: 12px;
     background: var(--chrome);
+    border-color: var(--hairline);
+    box-shadow: none;
     font-size: var(--fs-list);
   }
   .shell-home-welcome > .shell-home-welcome-mark {
-    width: 25px;
-    height: 25px;
+    --mark-size: 25px;
+    width: var(--mark-size);
+    height: var(--mark-size);
   }
   .shell-home-welcome > .hu-flex-fill {
     display: flex;
@@ -385,6 +402,24 @@
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
+  }
+  .hu-dashboard-widget .tasks-home-widget > :has(> .hu-empty-state),
+  .hu-dashboard-widget .shell-home-widget .hu-empty-state {
+    display: flex;
+    flex: 1 0 auto;
+  }
+  .hu-dashboard-widget .shell-home-widget .hu-empty-state {
+    gap: 6px;
+  }
+  .hu-dashboard-widget .shell-home-widget .hu-empty-icon {
+    inline-size: 32px;
+    block-size: 32px;
+    border-radius: 9px;
+    background: var(--muted-bg);
+  }
+  .hu-dashboard-widget .shell-home-widget .hu-empty-state h3 {
+    font-size: var(--font-size);
+    font-weight: 600;
   }
   .hu-dashboard-widget .tasks-home-widget-row {
     min-height: 47px;
@@ -446,7 +481,8 @@
     transform-origin: left;
   }
   .hu-dashboard-habits form {
-    padding: 8px 14px;
+    padding: 8px 16px;
+    border-block-start: 1px solid var(--hairline);
   }
   .hu-dashboard-habits form input {
     flex: 1;

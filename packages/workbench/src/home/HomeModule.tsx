@@ -1,6 +1,6 @@
 import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
 import { Button, IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
-import { Activity, CheckCircle2, FileText, Inbox, LayoutGrid, ListTodo, Plus, RefreshCw, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { Activity, CheckCircle2, Inbox, LayoutGrid, ListTodo, NotebookPen, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
 import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useStore } from "zustand";
 import { HomeQuickActions } from "./HomeQuickActions.js";
@@ -9,6 +9,7 @@ import type { ContributionRegistry, HomeWidgetContribution } from "../contributi
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { workbenchSourceName } from "../notifications/NotificationList.js";
+import { useQuickActions } from "../shell/QuickCapture.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
 import { FocusCard } from "./FocusCard.js";
@@ -94,6 +95,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const capabilities = new Set(available.data?.map(({ name }) => name));
   const statuses = new Map(plugins.data?.map((plugin) => [plugin.id, plugin]));
   const pluginTitles = new Map(plugins.data?.map(({ id, title }) => [id, title]));
+  const createNote = useQuickActions().find((action) => action.id === "notes.new");
   const widgets = new Map<string, HomeWidgetContribution>(contributed.map((widget) => [homeWidgetType(widget.plugin, widget.id), widget]));
   const allDefinitions = [...Object.values(kernelHomeWidgets), ...registry.getHomeWidgetCatalog(capabilities).map(({ definition }) => definition)];
   const definitions = new Map<string, HomeWidgetDefinition>(allDefinitions.map((widget) => [homeWidgetType(widget.owner, widget.id), widget]));
@@ -138,6 +140,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
     const widget = widgets.get(instance.widgetType);
     if (!widget) return null;
     const Widget = widget.component;
+    const recent = instance.widgetType === "widget:notes:recent";
     return (
       <section className="hu-panel-frame shell-home-widget" data-card-layout="records" data-testid={`card-${widget.plugin}-${widget.id}`}>
         {instance.widgetType === "widget:tasks:tasks" ? (
@@ -147,7 +150,11 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
         ) : (
           <>
             <div className="shell-card-head">
-              <h2>{instance.title || widget.title}</h2>
+              <h2>
+                {recent && <NotebookPen size={16} aria-hidden />}
+                {instance.title || widget.title}
+              </h2>
+              {recent && createNote && <IconButton icon={Plus} label="新建笔记" onClick={(e) => createNote.open(e.currentTarget)} />}
             </div>
             <Widget onNavigate={navigate} config={instance.config} />
           </>
@@ -194,6 +201,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
               </div>
               <IconButton
                 icon={X}
+                controlSize="micro"
                 label="关闭欢迎卡片"
                 onClick={() => {
                   setWelcome(false);
@@ -242,14 +250,22 @@ function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | und
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
   if (!Object.values(data.enabled).some(Boolean)) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (testId: string, icon: LucideIcon, [label, unit]: readonly [string, string], value: number, target: string) => (
-    <MetricButton icon={icon} label={label} unit={unit} value={value} data-testid={testId} onClick={() => onNavigate(target)} />
+    <MetricButton
+      tone={target === "notes" ? "violet" : target === "inbox" ? "success" : target === "automations" ? "info" : "accent"}
+      icon={icon}
+      label={label}
+      unit={unit}
+      value={value}
+      data-testid={testId}
+      onClick={() => onNavigate(target)}
+    />
   );
   return (
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
       {data.enabled.tasks ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks") : null}
-      {data.enabled.notes ? metric("card-notes", FileText, tHome.metrics.notes, data.notes, "notes") : null}
+      {data.enabled.notes ? metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes") : null}
       {data.enabled.inbox ? metric("card-inbox", Inbox, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
-      {data.enabled.automations ? metric("card-plans", RefreshCw, tHome.metrics.plans, data.plansEnabled, "automations") : null}
+      {data.enabled.automations ? metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations") : null}
     </div>
   );
 }

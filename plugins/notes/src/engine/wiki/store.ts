@@ -218,7 +218,8 @@ export class WikiStore {
       const page = readWikiRevision(view, id, current.revision, true, lexical);
       if (page?.renderedHash === resource.contentHash && page.path === resource.path) return page;
     } catch {
-      // A draft or missing file cannot be served from history.
+      // Never serve an archived copy when the published file is missing or edited.
+      if (view.has(resource.path)) this.catalog.observeMissingDocument(resource.path);
     }
   }
   revision(view: KnowledgeSnapshot, id: string, rev: string) {
@@ -551,7 +552,7 @@ export class WikiStore {
     ];
   }
 
-  private pruneIndex(view: KnowledgeSnapshot, build: WikiPublication, indexId: string, removed: string) {
+  private pruneIndex(view: KnowledgeSnapshot, build: WikiPublication, indexId: string, removed: string, missingFromScan: DocumentEdit["missingFromScan"]) {
     const index = this.page(view, indexId);
     if (!index || index.override) return;
     if (!index.links.includes(removed)) return [];
@@ -560,8 +561,14 @@ export class WikiStore {
     const remaining: WikiPage[] = [];
     for (const id of index.links) {
       if (id === removed) continue;
+      if (!build.pageIds.includes(id)) return;
+      // Withdraw siblings lost in the same scan, but never treat a move or draft as a deletion.
+      if (missingFromScan?.(id)) {
+        const sibling = documentResource(view, id);
+        if (sibling?.wiki && sibling.state === "admitted" && view.has(sibling.path) && !view.live(sibling.path)) continue;
+      }
       const page = this.page(view, id);
-      if (!page || !build.pageIds.includes(id)) return;
+      if (!page) return;
       remaining.push(page);
     }
     const next = this.prepare(
@@ -644,7 +651,7 @@ export class WikiStore {
         const retired = new Set([old.id]);
         const indexId = pageId(collection, "index");
         if (old.id !== indexId && build.pageIds.includes(indexId)) {
-          const steps = this.pruneIndex(view, build, indexId, old.id);
+          const steps = this.pruneIndex(view, build, indexId, old.id, edit.missingFromScan);
           if (steps) writes.push(...steps);
           // Keep a concurrent index draft intact and out of circulation until the next compilation.
           else retired.add(indexId);

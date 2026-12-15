@@ -5,6 +5,7 @@ import { useValueChangeMotion } from "./value-change-motion.js";
 
 interface MetricButtonProps {
   icon: LucideIcon;
+  tone?: "accent" | "info" | "success" | "violet";
   label: string;
   value: number;
   unit: string;
@@ -13,9 +14,9 @@ interface MetricButtonProps {
 }
 
 /** A linked statistic. Only a change to its number, never initial display, cues motion. */
-export function MetricButton({ icon: Icon, label, value, unit, onClick, "data-testid": testId }: MetricButtonProps) {
+export function MetricButton({ icon: Icon, tone, label, value, unit, onClick, "data-testid": testId }: MetricButtonProps) {
   return (
-    <div className="hu-metric-cell">
+    <div className="hu-metric-cell" data-tone={tone}>
       <ContentButton variant="property" data-testid={testId} onClick={onClick}>
         <Icon size={19} aria-hidden />
         <span className="hu-metric-value">

@@ -93,7 +93,7 @@ async function checkHistory(page: Page, text: string) {
   await expect(pin).toHaveAttribute("aria-pressed", "false");
   await search.focus();
   await search.hover();
-  const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+  const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
   await expect(pin).toHaveCSS("opacity", coarse ? "1" : "0");
   await view.hover();
   await expect(row).toHaveCSS("background-color", hover);

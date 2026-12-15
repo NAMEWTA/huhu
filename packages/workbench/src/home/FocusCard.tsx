@@ -1,6 +1,6 @@
 import { FOCUS_SECONDS, type FocusView } from "@huhu/contracts";
-import { Badge, Button, Dialog, IconButton, useCrossfadePaneActive } from "@huhu/ui";
-import { Flame, Pause, Play, RotateCcw } from "lucide-react";
+import { Button, Dialog, IconButton, useCrossfadePaneActive } from "@huhu/ui";
+import { Pause, Play, RotateCcw, Timer } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
@@ -54,7 +54,7 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
       <section className="hu-panel-frame hu-focus-card" data-testid="card-focus">
         <div className="shell-card-head">
           <h2>
-            <Flame size={17} aria-hidden /> {tHome.focusCard.title}
+            <Timer size={16} aria-hidden /> {tHome.focusCard.title}
           </h2>
         </div>
         <WidgetReadStatus failed={focus.isError} retry={() => void focus.refetch()} />
@@ -64,11 +64,11 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
     <section className="hu-panel-frame hu-focus-card" data-testid="card-focus" aria-label={tHome.focusCard.title}>
       <div className="shell-card-head">
         <h2>
-          <Flame size={17} aria-hidden /> {tHome.focusCard.title}
+          <Timer size={16} aria-hidden /> {tHome.focusCard.title}
         </h2>
-        <Badge tone="success">
-          <span data-testid="focus-completed">{tHome.focus.completedToday(v.completedToday)}</span>
-        </Badge>
+        <span className="shell-focus-count" data-testid="focus-completed">
+          {tHome.focus.completedToday(v.completedToday)}
+        </span>
       </div>
       <div className="shell-timer-display" data-testid="focus-time" data-running={v.running || undefined} role="timer" aria-live="off">
         {fmt(remaining).slice(0, 2)}

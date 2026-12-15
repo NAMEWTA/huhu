@@ -239,7 +239,7 @@
 .hu-control-round-submit:disabled {
   opacity: 0.5;
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-control-content[data-content-variant],
   .hu-adjustable-separator[data-separator],
   .hu-control-completion,
@@ -325,7 +325,7 @@ button.hu-control-completion:focus-visible {
   outline: var(--focus-width) solid var(--focus);
   outline-offset: 1px;
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-entry-input[data-entry] {
     min-block-size: var(--control-hit-size);
   }
@@ -348,7 +348,7 @@ button.hu-control-completion:focus-visible {
 .hu-adjustable-separator[data-separator="pane"]::before {
   background: var(--line);
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   /* 触屏分隔条独占轨道，细线只负责显示，不向相邻栏扩展命中区。 */
   .hu-adjustable-separator {
     min-inline-size: var(--pane-separator-size);
@@ -357,7 +357,7 @@ button.hu-control-completion:focus-visible {
     background: var(--line);
   }
 }
-@media not all and (any-pointer: coarse) {
+@media not all and (pointer: coarse) {
   .hu-adjustable-separator[data-separator="edge"] {
     inline-size: 8px;
     margin-inline: -4px;
@@ -552,7 +552,7 @@ button.hu-control-completion:focus-visible {
   background: var(--accent-strong);
 }
 
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   /* 专业分栏由画布留出完整轨道。网格手柄从前一格末端移入间隙，交叉处归父分栏。 */
   .hu-resize-handle[data-handle="grid"][aria-orientation="vertical"] {
     inline-size: var(--pane-separator-size);

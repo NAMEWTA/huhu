@@ -173,9 +173,6 @@ export function TasksNav({
     <nav id={id} className="tasks-nav" aria-label={t.nav.label} data-testid="task-nav">
       {drawer ? null : (
         <div className="tasks-brand">
-          <span className="tasks-brand-mark" aria-hidden>
-            <ListChecks size={16} />
-          </span>
           <strong>{t.title}</strong>
         </div>
       )}

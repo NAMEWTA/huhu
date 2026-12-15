@@ -71,7 +71,8 @@
     margin: 0;
     color: var(--text);
     margin-inline-end: auto;
-    font-size: var(--fs-page);
+    font-size: var(--fs-page-title);
+    font-weight: 600;
   }
   .inbox-list-head > button {
     justify-self: start;
@@ -188,6 +189,9 @@
   .inbox-knowledge-inbox-main {
     overflow: auto;
     container: inbox-reader / inline-size;
+  }
+  .inbox-knowledge-inbox-main > .hu-crossfade:has(.hu-crossfade-pane > .hu-empty-state) {
+    margin-block: auto;
   }
   [data-layout="stack"] .inbox-knowledge-inbox-main {
     touch-action: pan-y pinch-zoom;

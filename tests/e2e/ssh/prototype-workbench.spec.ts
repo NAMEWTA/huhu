@@ -124,7 +124,7 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     await test.info().attach("p05-drawer-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
 
     // 单行工具栏保留单一 Tab 入口，混合输入设备也须提供 44px 触摸目标。
-    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+    const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     const toolbar = files.getByRole("toolbar", { name: "远端文件操作" });
     for (const name of ["上传", "新建文件夹", "搜索", "书签", "更多"]) {
       const control = toolbar.getByRole("button", { name, exact: true });

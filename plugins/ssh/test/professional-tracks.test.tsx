@@ -28,8 +28,8 @@ afterEach(async () => {
 
 const press = (node: HTMLElement, key: string) => act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key })));
 
-test.each([true, false])("SSH 自定义网格按实际可分配宽度拖动，主指针为鼠标，另有触屏 %s", async (touch) => {
-  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(pointer: fine)" || (touch && query === "(any-pointer: coarse)") }));
+test.each([true, false])("SSH 自定义网格按实际可分配宽度拖动，混合设备主指针为触摸 %s", async (touch) => {
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(any-pointer: coarse)" || query === (touch ? "(pointer: coarse)" : "(pointer: fine)") }));
   const onResize = vi.fn(async () => {});
   const pane = { kind: "pane" } as const;
   const tree = { kind: "split", axis: "row", firstPercent: 50, first: pane, second: { kind: "split", axis: "column", firstPercent: 50, first: pane, second: pane } } as const;

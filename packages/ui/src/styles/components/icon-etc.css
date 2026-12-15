@@ -14,7 +14,7 @@
   border-radius: var(--radius-control);
   color: var(--muted);
 }
-@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+@media (hover: hover) and (pointer: fine) {
   [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"] {
     opacity: 0;
     transition:
@@ -28,7 +28,7 @@
     opacity: 1;
   }
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-icon-btn[data-row-action] {
     min-inline-size: var(--control-hit-size);
     min-block-size: var(--control-hit-size);
@@ -94,7 +94,7 @@
 .hu-icon-btn[data-disclosure="down"] {
   --hu-chevron-open: 180deg;
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-icon-btn:is([data-disclosure], [data-icon-variant="drag"]) {
     min-inline-size: var(--control-hit-size);
     min-block-size: var(--control-hit-size);

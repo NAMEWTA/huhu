@@ -1,9 +1,9 @@
 import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 
 export type Column = "sidebar" | "detail";
-/** 左栏 200–400（标准 272），右侧详情栏 320–600（标准 400），中栏至少保留 320。 */
+/** 左栏 200–400（标准 220），右侧详情栏 320–600（标准 400），中栏至少保留 320。 */
 export const COLUMN_WIDTHS = {
-  sidebar: { min: 200, standard: 272, max: 400 },
+  sidebar: { min: 200, standard: 220, max: 400 },
   detail: { min: 320, standard: 400, max: 600 },
 } as const;
 export const MIDDLE_MIN = 320;

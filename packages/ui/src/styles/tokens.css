@@ -9,6 +9,7 @@
 
   /* 字号阶梯：全部基于 --font-size */
   --fs-page: calc(var(--font-size) * 24 / 14);
+  --fs-page-title: calc(var(--font-size) * 20 / 14);
   --fs-section: calc(var(--font-size) * 16 / 14);
   --fs-body: var(--font-size);
   --fs-list: max(12px, calc(var(--font-size) - 1px));
@@ -139,7 +140,8 @@
   --rail-icon: 18px;
   --action-size: var(--control-hit-size);
 }
-@media (any-pointer: coarse) {
+/* A secondary touchscreen must not override the selected desktop density. */
+@media (pointer: coarse) {
   :root,
   :root[data-density] {
     --touch-min: var(--control-hit-size);

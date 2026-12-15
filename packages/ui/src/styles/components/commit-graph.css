@@ -409,7 +409,7 @@
 :root[data-density="touch"] .hu-graph-resize {
   inline-size: var(--control-hit-size);
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   .hu-graph-resize {
     inline-size: var(--control-hit-size);
   }

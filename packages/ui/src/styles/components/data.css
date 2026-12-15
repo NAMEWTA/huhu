@@ -84,7 +84,7 @@
 :root[data-density="touch"] .hu-data-table {
   --table-row-height: var(--control-hit-size);
 }
-@media (any-pointer: coarse) {
+@media (pointer: coarse) {
   :root .hu-data-table[data-density] {
     --table-row-height: var(--control-hit-size);
   }

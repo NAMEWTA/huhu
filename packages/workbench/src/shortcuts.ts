@@ -14,6 +14,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: "Mod+T", action: "新建终端（焦点在终端内时交给终端程序）", scope: "homecli" },
 ];
 
+export function browserPlatform(): string {
+  if (typeof navigator === "undefined") return "linux";
+  const { userAgentData, platform } = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return /mac/i.test(userAgentData?.platform ?? platform) ? "darwin" : "linux";
+}
+
 /** Mod 在 macOS 上是 ⌘，其他平台是 Ctrl。 */
 export function displayKeys(keys: string, platform: string): string {
   return keys.replace("Mod", platform === "darwin" ? "⌘" : "Ctrl");

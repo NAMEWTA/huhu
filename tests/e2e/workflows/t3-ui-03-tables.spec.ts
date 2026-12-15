@@ -238,7 +238,7 @@ test("T3 DataTable 199／200／201 阈值、滚底与焦点", async () => {
     await page.keyboard.press("End");
     const tail = records.filter({ hasText: title });
     await expect(tail).toBeFocused();
-    const coarse = await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches);
+    const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     for (const [density, height] of [
       ["default", 36],
       ["compact", 32],

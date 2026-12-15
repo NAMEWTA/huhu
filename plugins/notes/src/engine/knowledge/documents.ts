@@ -91,6 +91,7 @@ export interface DocumentEdit {
   resource: KnowledgeAccessResource;
   path: string;
   text: string | null;
+  missingFromScan?: (id: string) => boolean;
   expectedVersion?: string;
   beforeCommit?: (() => void) | undefined;
 }
@@ -259,6 +260,7 @@ export class KnowledgeDocuments {
       }
     };
     scan(root);
+    const missingFromScan = (id: string) => !found.has(id);
     this.conflicts.clear();
     for (const [id, names] of found) if (names.length > 1) this.conflicts.add(id);
     let view = initial;
@@ -277,7 +279,7 @@ export class KnowledgeDocuments {
         if (target !== original.path && (current || path.dirname(target) !== path.dirname(original.path) || view.has(target))) throw missing();
         const file = target === original.path ? current : view.live(target);
         if (!file && target !== original.path) throw missing();
-        await handle({ view, resource, path: target, text: file ? decode.decode(file.bytes) : null });
+        await handle({ view, resource, path: target, text: file ? decode.decode(file.bytes) : null, missingFromScan });
         view = this.writer.snapshot();
       } catch {
         // Quarantine this identity only. A future observation retries the intact draft.

@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
 import { COLUMN_WIDTHS, MIDDLE_MIN, readColumnWidths, resolveColumns, tierOf } from "../src/ui/columns.js";
 
-const standard = { sidebar: 272, detail: 400 };
+const standard = { sidebar: 220, detail: 400 };
 
 test("按容器宽度分三档：≥980 三栏，680–979 左树加列表/详情，更窄单栏", () => {
   expect([1400, 980, 979, 680, 679, 320].map(tierOf)).toEqual(["wide", "wide", "mid", "mid", "narrow", "narrow"]);
 });
 
-test("三栏默认 272 / 400，中栏始终不小于 320，右栏先让位", () => {
-  expect(resolveColumns({ width: 1400, trackWidth: 0, sidebarHidden: false, hasDetail: true, chosen: standard })).toMatchObject({ sidebar: 272, detail: 400 });
+test("三栏默认 220 / 400，中栏始终不小于 320，右栏先让位", () => {
+  expect(resolveColumns({ width: 1400, trackWidth: 0, sidebarHidden: false, hasDetail: true, chosen: standard })).toMatchObject({ sidebar: 220, detail: 400 });
   const tight = resolveColumns({ width: 980, trackWidth: 0, sidebarHidden: false, hasDetail: true, chosen: { sidebar: 400, detail: 600 } });
   expect(980 - tight.sidebar - tight.detail).toBeGreaterThanOrEqual(MIDDLE_MIN);
   expect(tight.detail).toBeGreaterThanOrEqual(COLUMN_WIDTHS.detail.min);

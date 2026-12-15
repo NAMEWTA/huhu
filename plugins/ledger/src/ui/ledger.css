@@ -407,7 +407,7 @@
   .ledger-calendar-grid td[data-calendar-selected] {
     background: var(--accent-soft);
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     /* 表格在 ReportTable 内横滚，给七个紧凑按钮各自留足两位数字和内边距。 */
     .ledger-calendar-grid table {
       min-inline-size: calc(7 * max(var(--control-hit-size), 2ch + var(--space-4)));

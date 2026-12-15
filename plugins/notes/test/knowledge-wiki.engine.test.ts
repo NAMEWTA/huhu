@@ -249,10 +249,10 @@ test(
   durableWait(25_000),
 );
 
-test.each(["native", "directory only"])(
-  "external Wiki deletion retires A and its link while authorized readers can follow B through recompilation (%s)",
+test.each(["native", "directory only", "no notification", "batch deletion"])(
+  "external Wiki deletion withdraws missing links and keeps surviving pages available (%s)",
   async (notification) => {
-    if (notification === "directory only") {
+    if (notification !== "native") {
       const start = vi.spyOn(VaultWatcher.prototype, "start").mockResolvedValueOnce(undefined);
       onTestFinished(() => {
         start.mockRestore();
@@ -297,7 +297,20 @@ test.each(["native", "directory only"])(
       expect(directory()).toContain(a.path);
       expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: b.ref }] } });
       rmSync(path.join(f.vault, a.path));
-      if (notification === "directory only") f.events.publish("vault.dirChanged", { path: a.path.split("/")[0]! });
+      if (notification === "batch deletion") {
+        rmSync(path.join(f.vault, b.path));
+        await pages();
+        await expect.poll(directory, { timeout: 10_000 }).not.toContain(a.path);
+        expect(directory()).not.toContain(b.path);
+        // The Markdown write precedes the publication pointer. Check the new revision as well.
+        await expect.poll(async () => (await pages()).some(({ id, ref }) => id === index.id && ref !== index.ref), { timeout: 10_000 }).toBe(true);
+        expect((await pages()).some(({ id }) => id === a.id || id === b.id)).toBe(false);
+        return;
+      }
+      if (notification === "directory only") {
+        f.events.publish("vault.dirChanged", { path: a.path.split("/")[0]! });
+        await expect.poll(directory, { timeout: 10_000 }).not.toContain(a.path);
+      }
       const visible = await f.web("wiki.pages", { scope });
       expect(visible).toMatchObject({ ok: true, data: { pages: expect.arrayContaining([expect.objectContaining({ ref: b.ref })]) } });
       expect(JSON.stringify(visible)).not.toContain(a.id);

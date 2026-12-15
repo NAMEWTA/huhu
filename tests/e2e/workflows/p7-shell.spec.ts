@@ -228,6 +228,23 @@ test("P7 U03 空资料库保留默认卡片，取消自定义不写布局", asyn
     await expect(page.getByTestId("card-tasks")).toContainText("任务都完成了");
     expect(await call(page, "tasks.list", { category: "all" })).toEqual([]);
     await scene(desktop, "empty", button(page, "关闭欢迎卡片"));
+    const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+    const current = home(page);
+    await expect.soft(rail(page)).toHaveCSS("width", coarse ? "53px" : "37px");
+    await expect.soft(current).toHaveCSS("width", coarse ? "44px" : "28px");
+    const hit = (await current.boundingBox())!;
+    const glyph = (await current.locator("svg").boundingBox())!;
+    expect.soft(glyph.width).toBe(coarse ? 18 : 15);
+    expect.soft(Math.abs(glyph.x + glyph.width / 2 - hit.x - hit.width / 2)).toBeLessThanOrEqual(0.5);
+    if (!coarse) {
+      const module = page.getByTestId("home-module");
+      expect.soft((await module.boundingBox())!.y).toBe(80);
+      await expect.soft(page.locator(".shell-status-bar")).toHaveCSS("height", "28px");
+      await expect.soft(page.locator(".shell-home-welcome")).toHaveCSS("height", "46px");
+      const tasks = (await page.getByTestId("card-tasks-tasks").boundingBox())!;
+      expect.soft(Math.round(tasks.y)).toBe(312);
+      expect.soft(tasks.height).toBe(324);
+    }
     await customize(page).click();
     await expect(page.getByTestId("home-dashboard-save")).toBeDisabled();
     await scene(desktop, "empty-edit", button(page, "添加卡片"));
@@ -432,6 +449,11 @@ test("P7 U03 今日任务、专注暂停和重置、习惯打卡重开读回", a
     await button(await catalog(page), "添加 习惯").click();
     await page.getByTestId("home-dashboard-save").click();
     const habits = page.getByTestId("card-habits");
+    await expect(habits).toBeInViewport();
+    const focusBox = (await page.getByTestId("card-focus").boundingBox())!;
+    const habitsBox = (await habits.boundingBox())!;
+    expect(Math.abs(habitsBox.y - focusBox.y)).toBeLessThanOrEqual(1);
+    expect(Math.round(habitsBox.x - focusBox.x - focusBox.width)).toBe(13); // 12px gutter plus panel border
     await habits.getByLabel("新习惯").fill("喝水");
     await button(habits, "添加").click();
     const water = habits.getByRole("checkbox", { name: "喝水" });

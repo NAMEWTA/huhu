@@ -1,6 +1,6 @@
 import { DashboardBoardSchema, defaultDashboardBoard, kernelHomeWidgets } from "@huhu/contracts";
 import { describe, expect, it } from "vitest";
-import { movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, samePlacement, type Placement } from "../src/home/dashboard-layout.js";
+import { appendPlacement, movePlacement, orderPlacements, placementAnnouncement, reorderPlacements, resizePlacement, samePlacement, type Placement } from "../src/home/dashboard-layout.js";
 
 const focus: Placement = { instanceId: "focus", x: 0, y: 0, w: 3, h: 2 };
 const tasks: Placement = { instanceId: "tasks", x: 3, y: 2, w: 3, h: 3 };
@@ -18,6 +18,16 @@ describe("Dashboard grid geometry", () => {
       { instanceId: "default-notes", x: 3, y: 1, w: 3, h: 3 },
       { instanceId: "default-focus", x: 0, y: 4, w: 3, h: 2 },
     ]);
+  });
+
+  it("uses the free space beside focus without moving saved cards or overlapping a taller neighbour", () => {
+    const { layout } = defaultDashboardBoard();
+    const habits = { instanceId: "habits", ...kernelHomeWidgets.habits.defaultSize };
+    const next = appendPlacement(layout, habits);
+    expect(next).toEqual({ ...habits, x: 3, y: 4 });
+    expect(appendPlacement([...layout, next], { ...habits, instanceId: "new" })).toMatchObject({ x: 0, y: 6 });
+    expect(appendPlacement([activity, { ...tasks, h: 7 }], habits)).toEqual({ ...habits, x: 0, y: 10 });
+    expect(layout).toEqual(defaultDashboardBoard().layout);
   });
 
   it("keeps a moved or resized card in the requested grid cells and shifts the other card", () => {

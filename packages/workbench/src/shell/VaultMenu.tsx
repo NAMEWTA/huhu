@@ -69,9 +69,9 @@ export function VaultMenu({ vaultName, onSwitch }: { vaultName: string; onSwitch
           changeOpen(true);
         }}
       >
-        <Folder size={13} aria-hidden />
+        <Folder size={14} aria-hidden />
         <span>{vaultName}</span>
-        <ChevronDown size={12} aria-hidden />
+        <ChevronDown size={14} aria-hidden />
       </Button>
       <ActionMenu
         anchor={trigger.current}

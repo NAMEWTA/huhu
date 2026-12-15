@@ -14,11 +14,21 @@
   flex: none;
 }
 
+.hu-metric-cell > .hu-control-content[data-content-variant="property"] {
+  gap: 14px;
+  padding: 8px 12px;
+}
 .hu-metric-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  line-height: 1.35;
   flex: 1;
   min-inline-size: 0;
   color: var(--muted);
-  font-size: var(--fs-meta);
+  font-size: var(--fs-list);
+  font-weight: 500;
 }
 
 .hu-metric-value > span {
@@ -31,7 +41,7 @@
   font-size: calc(var(--font-size) * 22 / 14);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
@@ -58,6 +68,24 @@
   background: var(--accent-soft);
   border-radius: 9px;
 }
+.hu-metric-cell[data-tone="violet"] > button > svg:first-child {
+  color: var(--tag-4-text);
+  background: var(--tag-4-bg);
+}
+.hu-metric-cell[data-tone="success"] > button > svg:first-child {
+  color: var(--success-text);
+  background: var(--success-bg);
+}
+.hu-metric-cell[data-tone="info"] > button > svg:first-child {
+  color: var(--info-text);
+  background: var(--info-bg);
+}
+@container (width > 620px) {
+  .hu-metric-cell {
+    padding-inline: clamp(0px, 4cqw - 30px, 10px);
+    align-self: center;
+  }
+}
 @container (max-width: 620px) {
   .hu-metric-cell > button > svg:first-child {
     width: 22px;
@@ -74,7 +102,7 @@
     gap: 4px;
   }
   .hu-metric-value {
-    display: flex;
+    flex-direction: row;
     align-items: baseline;
     gap: var(--space-1);
     justify-content: space-between;
@@ -82,6 +110,10 @@
   }
   .hu-metric-value > strong {
     font-size: var(--fs-list);
+  }
+  .hu-metric-cell + .hu-metric-cell::before {
+    inset-block: 0;
+    height: auto;
   }
   .hu-metric-cell:nth-child(odd)::before {
     display: none;

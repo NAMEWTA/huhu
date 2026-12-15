@@ -92,7 +92,7 @@
     inline-size: 6px;
     block-size: 0;
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .homecli-workspace-track {
       inline-size: var(--pane-separator-size);
     }
@@ -527,7 +527,7 @@
   .homecli-workspace-surface > [data-divider][aria-orientation="horizontal"]::before {
     inset: -2px 0;
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .homecli-workspace-surface > [data-divider]::before {
       inset: 0;
       inline-size: 10px;

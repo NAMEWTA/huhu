@@ -54,3 +54,9 @@
 - 一般 CI 152269683407 在 39 份单测文件后报告 ERR_IPC_CHANNEL_CLOSED。9f9164945 将 Windows 一般 CI 单测改为单 worker。ci-552bd3722 解析工作流并实跑入口，脚本 83、server 22 通过。6e2ff52e7 只隔离 W09 计数用例的后台监听。两处均不改变发行包，未据此认定整套 CI 已通过。
 
 [发行流程 49464584583](https://github.com/NAMEWTA/huhu/actions/runs/49464584583) 的三个桌面作业、Linux Server 及草稿作业全部通过。Windows 和 macOS 各 5 过 1 跳过。Linux 发行单测 4,453 过 45 跳过，后续打包、冒烟与打包后测试成功。2026-12-15 13:05 台北时间发布 [HUHU v0.0.5](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.5)，回读为最新正式版。发布前后按 GitHub 附件摘要比对 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.5/SHA256SUMS.txt)，五个制品均相符。Windows x64 发布包摘要为 `267a14f5b4c4fb542ec160beb8638cb6a95c630dcea1aceb38c5f60ac9b34498`。原件 release-552bd3722。一般 CI 与发行流程分别计数，后续状态以对应 main 提交的 Actions 为准。
+
+### v0.0.6 发布前补验 · 2026-12-15
+
+在 main 的 fa9c20f65 上统一补齐 [P7 混合输入与页面几何](../../2026-12-12-workbench-ui-ux/evidences/17-integration.md) 和 [Wiki 删除](../../2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md)，版本从 0.0.5 同步到 0.0.6。沿用上文未受影响的验收记录及未运行项，未重新计入本次通过数。
+
+本机 Windows 隔离桌面下串行执行。版本、票据与证据结构、格式、lint、knip 通过。单删修复后 Notes 类型检查、桌面构建和 3 个 E2E 通过，覆盖空库取消自定义、任务快速收集与完成历史、触屏短屏返回。批量删除补丁之后再次通过 Notes 类型检查和 lint。原件在 Windows 原件根下 v006。附加领域形式检查 07-domains 主动停止，未出结论。本轮本机未重跑全仓类型检查、全量单测、全量 E2E 或打包。发行结果单列。

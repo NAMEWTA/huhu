@@ -1,5 +1,5 @@
-import { Button, IconButton, showWorkbenchFeedback } from "@huhu/ui";
-import { X } from "lucide-react";
+import { Badge, Button, IconButton, showWorkbenchFeedback } from "@huhu/ui";
+import { CircleCheck, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
@@ -87,11 +87,14 @@ export function HabitsCard() {
   const list = habits.data.habits.filter(({ id }) => !hidden.has(id));
   return (
     <div className="hu-dashboard-habits" data-testid="card-habits" aria-label={tHome.habits.title}>
-      <div className="shell-habit-title">
-        {tHome.focusCard.habits}{" "}
-        <span>
+      <div className="shell-card-head">
+        <h2>
+          <CircleCheck size={16} aria-hidden />
+          {tHome.focusCard.habits}
+        </h2>
+        <Badge tone="success">
           {list.filter((h) => h.done).length} / {list.length}
-        </span>
+        </Badge>
       </div>
       {list.length === 0 ? <div className="hu-mini-empty">{tHome.habits.empty}</div> : null}
       {list.map((h) => (
@@ -116,7 +119,7 @@ export function HabitsCard() {
         }}
       >
         <input aria-label={tHome.habits.newLabel} placeholder={tHome.habits.newLabel} value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
-        <Button type="submit" disabled={!title.trim()}>
+        <Button type="submit" icon={Plus} controlSize="compact" disabled={!title.trim()}>
           {tHome.habits.add}
         </Button>
       </form>

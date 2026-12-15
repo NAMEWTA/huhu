@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { AnchoredPopover, IconButton, useWorkbenchFeedback } from "@huhu/ui";
+import { AnchoredPopover, Button, useWorkbenchFeedback } from "@huhu/ui";
 import { Command, FileText, LayoutGrid, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
@@ -9,6 +9,7 @@ import { EngineClient } from "../engine-client/client.js";
 import type { UiState } from "../state/ui-store.js";
 import { runExternalCommand, type ExternalCommandRef } from "../plugins/run-command.js";
 import { LatestOnly, rankItems, type PaletteItem } from "./palette-model.js";
+import { browserPlatform, displayKeys } from "../shortcuts.js";
 import { focusOpenedModule } from "../shell/destination-focus.js";
 import { requestKnowledgeSearch } from "../state/open-request.js";
 
@@ -313,10 +314,12 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         close(true);
       }}
     >
-      <IconButton
+      <Button
+        variant="ghost"
         ref={buttonRef}
         icon={Search}
-        label="搜索与命令"
+        aria-label="搜索与命令"
+        title="搜索与命令"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -328,7 +331,11 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
             openerRef.current = event.currentTarget;
           }
         }}
-      />
+      >
+        <span className="shell-search-hint" aria-hidden>
+          搜索 <kbd>{displayKeys("Mod K", browserPlatform())}</kbd>
+        </span>
+      </Button>
       {open || showField ? (
         <div className="shell-search-panel" role="search" aria-label="搜索与命令" data-testid="command-palette" aria-hidden={!open || undefined} inert={!open} data-closing={!open || undefined}>
           <div className="hu-palette-search" ref={setField}>

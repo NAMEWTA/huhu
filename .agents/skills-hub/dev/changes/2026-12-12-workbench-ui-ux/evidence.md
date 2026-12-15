@@ -1,5 +1,7 @@
 # 工作台 · Windows 联合验收
 
+[12 月 15 日混合输入设备复核](evidences/17-integration.md#2026-12-15-windows-混合输入设备复核)记录功能栏尺寸、卡片位置、窄屏和逐项回归。以下保留前次联合验收的范围与结果。
+
 [规格 J01–J20](spec.md) · [动效 M01–M05](motion.md) · [确认稿](prototype-review.md) · [候选与失效复验](../2026-12-13-program-system-alignment/evidences/04-acceptance.md)
 
 [17 入口索引](evidences/17-integration.md)逐项登记 23 组 276 个入口，P7 指纹 `e4c2e1970ba2bb0f1c5cb01d9634e1daf434f6ff8d87d6714438889d85bb20b4`。win-pairs-4 的 432 次采集都有同环境对照。触控目标、字体和真实业务数据造成可见差异。采集跨越多次修订，影响到的流程单列复验。旧 A09 的 25 组画面只用于历史回查。

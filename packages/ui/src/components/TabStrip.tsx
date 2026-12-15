@@ -1,5 +1,5 @@
 import * as RovingFocus from "@radix-ui/react-roving-focus";
-import { ChevronDown, List, X } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, List, X } from "lucide-react";
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog } from "./Dialog.js";
 import { AnchoredPopover } from "./AnchoredPopover.js";
@@ -44,6 +44,7 @@ interface TabStripProps {
   /** Evaluated at the moment of closing. Return the consequence shown in the shared confirmation. */
   closeImpact?(tab: StripTab): string | undefined | Promise<string | undefined>;
   extraActions?: ((tab: StripTab) => readonly TabMenuAction[]) | undefined;
+  leadingAction?: ReactNode;
   actions?: ReactNode;
   testId?: string;
   tabTestId?: string;
@@ -70,7 +71,24 @@ interface CloseFocus {
   neighbours: string[];
 }
 
-export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientation = "horizontal", appearance, activateOnFocus = false, closeImpact, extraActions, actions, testId, tabTestId, closeLabel, idBase }: TabStripProps) {
+export function TabStrip({
+  label,
+  tabs,
+  activeId,
+  onActivate,
+  onClose,
+  orientation = "horizontal",
+  appearance,
+  activateOnFocus = false,
+  closeImpact,
+  extraActions,
+  leadingAction,
+  actions,
+  testId,
+  tabTestId,
+  closeLabel,
+  idBase,
+}: TabStripProps) {
   const vertical = orientation === "vertical";
   const preference = useContext(TabLayoutContext);
   const [localLayout, setLocalLayout] = useState<TabLayout>("single");
@@ -402,7 +420,17 @@ export function TabStrip({ label, tabs, activeId, onActivate, onClose, orientati
             {hidden.length}
           </Button>
         ) : null}
-        {!vertical && <IconButton ref={layoutButton} icon={List} label="标签排列" aria-haspopup="menu" aria-expanded={openMenu?.kind === "layout"} onClick={(event) => openPopup({ kind: "layout", trigger: event.currentTarget })} />}
+        {leadingAction}
+        {!vertical && (
+          <IconButton
+            ref={layoutButton}
+            icon={appearance === "workspace" ? ChevronsUpDown : List}
+            label="标签排列"
+            aria-haspopup="menu"
+            aria-expanded={openMenu?.kind === "layout"}
+            onClick={(event) => openPopup({ kind: "layout", trigger: event.currentTarget })}
+          />
+        )}
         {actions}
       </div>
       {popup ? (

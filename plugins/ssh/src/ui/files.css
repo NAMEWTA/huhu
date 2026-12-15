@@ -47,7 +47,7 @@
     inline-size: 16px;
     display: grid;
   }
-  @media (any-pointer: coarse) {
+  @media (pointer: coarse) {
     .ssh-file-table table:has(.ssh-file-col-resizer) {
       min-inline-size: var(--ssh-file-fit-min, 0px);
       border-spacing: 0;

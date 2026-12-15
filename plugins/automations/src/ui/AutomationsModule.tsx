@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import { PlanOccurrenceLinkSchema } from "@huhu/contracts";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import { Button, CrossfadeSwitch, Dialog, Segmented, SlideDrawer, useRetainedValue } from "@huhu/ui";
-import { ArrowUpRight, CalendarClock, CirclePlay, History, List, Workflow } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CirclePlay, History, List } from "lucide-react";
 import { localExitRequest, type ExitParticipant, AUTOMATION_OCCURRENCE_NAVIGATION, readAutomationPlanLink, readAutomationOccurrenceLink, useEngine, writeAutomationOccurrenceLink, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PlanDirectory } from "./PlanDirectory.js";
@@ -120,7 +120,6 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
         </SlideDrawer>
         <aside className="hu-tw-navigation" aria-label={t.title}>
           <div className="hu-tw-nav-title">
-            <Workflow size={16} aria-hidden />
             <strong>{t.title}</strong>
           </div>
           {navigation}

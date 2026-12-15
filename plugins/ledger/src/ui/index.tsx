@@ -475,7 +475,7 @@ export function createLedgerContributions(openRecords: () => void) {
     title: "账本",
     group: "primary",
     order: 55,
-    icon: <BookOpen size={18} aria-hidden />,
+    icon: <Wallet size={18} aria-hidden />,
     component: (props) => <LedgerModule {...props} quick={quick} />,
     nav: "shell",
     sections: ledgerSections,
