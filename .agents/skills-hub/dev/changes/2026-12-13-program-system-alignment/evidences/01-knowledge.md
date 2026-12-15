@@ -11,3 +11,9 @@
 ### Windows 知识整理补验
 
 主树 7350e4b34，构建 2ec8ceabc，tasks/01-knowledge/win-plans-1，knowledge-plans 1/1 通过。版本同步之前的构建，仅计定向结果。
+
+### 混合授权导出 · Windows 2026-12-15
+
+[独立审查](../../../../tools/herdr-core/2026-12-14-alignment-win/t1fj/report01.md)指出部分授权会把未获准项误判为版本冲突。[修复](../../../../tools/herdr-core/2026-12-14-alignment-win/t1fk/report01.md)提交 0366159b6d0deede89ee5a9b2503ffe145e97ec6，预合并树 8c93c285b6063fcbedd843a02d37d11deaf6ff05，在 e8d175104c5dc10dc6e4da60d3524c19cea7336b 合入 main。联合原件 integration/windows-1214/dev-7eaf33526/。仅取同一测试至 7eaf33526 时 red-0 返回 VERSION_CONFLICT，文件未改动。改为主体范围筛选后再登记应核文件。green-0 通过，真实 Engine 下服务器保存与浏览器领取均核 ZIP 正文、文件数和清单。两份来源配置均允许导出，受邀主体只获一份时另一份标题和正文均未出现，补齐权限后两份都出现。导出中撤权、已生成的领取请求和压缩前外改均被拒绝，目录无失败残包。
+
+green-1 到 4 分别为 kernel knowledge-access 5、browser-package 1、knowledge-supplement 2 和 notes knowledge-authorization.engine 4，均通过。Windows 不运行 knowledge-combined 的 XDG Trash，普通回收站操作不替代该断言。

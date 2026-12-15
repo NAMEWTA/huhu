@@ -1,0 +1,8 @@
+# t1fn · task01
+共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，Windows 本机 Core t1fn 。先核对 HC_TERMINAL_ID、topic.md 和 manifest.tsv。
+代码目录 D:\Document\code\huhu\temp\skills-hub\worktree\alignment-ui ，alignment/e2e-recheck 基准 2e43e55686c59757e1fbee9674a26071207466ac，严格只读。规格和旧报告用主树 D:\Document\code\huhu\.agents\skills-hub\dev\changes 下最新版本。遵守主树 AGENTS.md 和 huhu-development-gpt。禁止再派发、合并、推送、清理及改动其他人的文件。Git 用 git -c core.symlinks=false 忽略 Windows 占位链接的类型差异，勿改 .claude。前端先按主树 zh-modern-web-guidance search 与 retrieve。在命令中设置 TEMP 和 TMP 为 D:\huhu-win-1214-1bcfae9 ，NPM_CONFIG_CACHE 为 D:\Document\code\huhu\temp\npm-cache 。
+你是严格只读的疑难顾问，不改代码、测试、文档、工作树，禁止验证、构建、联网、读取真实用户数据或凭据，仅交回 report01.md。请指出最可能根因、依据和下一步建议。实际分析主树 git show 196bc2f31 的测试（你的检出不是最新测试），主树原件 temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214。关注以下三项 Win32：
+1 tests/e2e/agents/homecli-machines.spec.ts:1025 先用 End→ArrowUp→Enter 假设虚拟树等待挂载，freeze-7eaf33526/11-native 却读 scrollTop 0；再加显式滚底 dev-196bc2f31/native2 却在此前 readme 无法聚焦。临时诊断 dev-196bc2f31/diagnosis 及 diag/run.log 加两帧几何读数，此次意外正常。
+2 agents/homecli-terminal-canvas.spec.ts:198 A6。改成等待 PowerShell 后确认 PID，11-native 接回后没有菜单，再显式从预览放入新标签，native2 能打开菜单操作中断却未收到应有提示。diag/run.log 显示旧提示仍在。请重点看 Windows 原因、出错 UI 和 HC 中断 API。
+3 ssh/prototype-workbench.spec.ts:75 P05 临时隔离存储测试，原先高度比例 38% 改成全高后达标 76.74%，freeze-7eaf33526/11-synthetic 窄屏 Escape 返回宽屏点击面板后没有更多，假设未就绪等 dock hidden 再点，dev-196bc2f31/p05 等不到 hidden。推测默认 split 已自动展开。请分析。
+Lead 独占验证额度，不跑任何验证、安装和构建。不提交。交回报告写到 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win\t1fn\report01.md ，按主树 tools-herdr-core 模板记录身份、结果、SHA、文件、剩余缺口、未运行项和待 Lead 验证命令，完整临时文件不覆盖发布，终端回告绝对路径。无须附件。不要编辑业务报告。

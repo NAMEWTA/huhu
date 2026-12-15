@@ -1,5 +1,9 @@
 # Huhu 整体优化与迭代编排
 
+**Windows 第四十轮 · 2026-12-15**　196bc2f31b7bee3560d7eb0b95b671b20c5fc858 的 native2 11/13 通过，SSH 819/820 均复验回焦，HomeCLI 的虚拟树和中断反馈未闭合。p05 宽屏返回等待失败，交 t1fn 只读诊断。t1fm 交回 alignment/e2e-recheck 2e43e55686c59757e1fbee9674a26071207466ac，预合并树 5355b66aef7cc97e1c05cafbc71039895cde2cae，dev-196bc2f31/touch-0 至 2 分别 16、22、85 通过。父 196bc2f31 在 b41358d652406ad54289c879590ac6452b8d8ae2 合入，75bd1e3e5f0c2d74b5453d8605d915fb4538e16e 为横竖屏时滚动定位增加聚焦边距，保留 U16 完整可见要求。下一步按影响复验。
+
+**Windows 第三十九轮 · 2026-12-15**　7eaf33526a990f9eca540f57ae3c1d977303ab72 的 75 条引用与检出核验、01–06、10 通过。完整套件按影响续查见 [V03](../2026-12-13-seven-integrated-verification/evidences/03-acceptance.md)。首批原生复查 74/91，另有凭据依赖，副本不计原生通过。独立复核 t1fj 后，由 t1fk 在 alignment/e2e-recheck 交回 0366159b6d0deede89ee5a9b2503ffe145e97ec6，父 7eaf33526a990f9eca540f57ae3c1d977303ab72 在 e8d175104c5dc10dc6e4da60d3524c19cea7336b 合入。混合权限导出先证实错误，再定向验证 13/13，[证据](evidences/01-knowledge.md)。196bc2f31b7bee3560d7eb0b95b671b20c5fc858 更新 11 个用例文件，F6 构建复查未受知识包改动影响的 UI。下一步核对触控、任务回焦、导出新构建、专项及打包，分支清理待验收后执行。
+
 **Windows 第三十八轮 · 2026-12-15**　整合产品 2a2c62f3e52fe2b79ed6c0a8a159874280c5deda，树 c7429c08ec8a542550ffe88c594123e260568c70。三个临时终端均已验收交回并回收。复用 UI 检出建 alignment/e2e-recheck，每次无提交预合并后按树运行单文件定向测试，核查父子 SHA 和写树再将 main 快进。原件在 win-merge-unit-e5-{ui,legacy,wiki}，共 206 项通过。完整 E2E 首轮记录保留，复查时以完整名称和新旧位置比对。
 
 | 父 | 子 | 双亲提交 | 单测 |

@@ -24,3 +24,7 @@ Vitest 九个条件项逐文件回查。CLI headless-engine 中 Safe 锁定和�
 联合原件前缀为 `temp/skills-hub/dev/2026-12-13-program-system-alignment/integration/windows-1214/`。原始运行保留在各 freeze-目录。f1f70fe928f76a0603feb6bdfea52b790b6ac051 的 01–06 检查通过；领域执行见 f2a8496e3 的 07。首轮 09b73372d 的 08-unit 在 Node 83 项后运行 Vitest，IPC 中断，仅产出 8 份文件结果。按同一列表继续其余 421 个文件，首轮 203 项失败、1 份收集错误，原 43 文件逐项复核详见[第三十五轮及之前](../../2026-12-13-program-system-alignment/program.md)。使用 1–3 worker。F5 的 08-audit/results.json 与 conditional.tsv 以各文件最后一次完整结果为准，429 文件中 4,338 通过、143 条件跳过。原 vendor 配置未继承根并发上限，首轮记录显示有 8 个文件并行，不采该轮为验收依据。修正后在 F5 单独检核并发至多 3，526 文件、9,148 通过、4 跳。
 
 同一构建的 11-all-e2e/report.json 有 1,438 项，641 过、182 失败、615 跳。单 worker 无重试。3 个退出超时均列为独立异常，对应 knowledge/evidence-ingestion、knowledge/vault-purpose 和 workflows/viewers。dev-f1f70fe92/mapping/skipped.tsv 记录每个条件、原名和位置，含两条原报告未带描述、据 engine-lifecycle.spec.ts 确认仅限 Linux 的常驻 Engine 用例。逐名对照须区分真实系统依赖和临时副本。补测不改变本表首轮统计。
+
+### Windows 影响复验 · 2026-12-15
+
+7eaf33526a990f9eca540f57ae3c1d977303ab72 的 01–06、10 均通过，11-list 仍为 1,438 个唯一标题，mapping/renamed.tsv 两个改名，无新增或流失。11-native 91 条中 74 过、17 失败，三个退出超时用例均通过且无全局退出错误。after-first/rows.json 区分原生和临时凭据副本，11-synthetic 8/9 与之前的副本记录重叠，不加总。SFTP 的主机存储仍失败，补验不能签收真实存储。F6 的 08-audit/results.json 含新增 document-layout 及 10 份文件的定向复验，430 文件、4,349 过、140 跳。合入知识导出修复后 dev-196bc2f31/08-audit 增加真实 Engine 知识包用例，431 文件、4,350 过、140 跳。均为按影响合并的文件级结果。
