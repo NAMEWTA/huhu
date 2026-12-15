@@ -568,17 +568,29 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     .catch(() => {
       knowledge.reconcileFailed = true;
     });
+  const directoryHints = new Set<string>();
   api.events.subscribe((event) => {
     if (event.type === "knowledge.policyChanged") recall.invalidateForgotten();
     if (event.type === "plugin.stateChanged" && event.payload && "id" in event.payload && event.payload.id === "automations") {
       void knowledgeReady.then(jobs.wakeDirty).catch(() => undefined);
     }
-    // A page created and deleted within one watcher batch has no previous
-    // file snapshot. The watcher reports its missing path as a directory hint.
+    // A page created and deleted within one batch may leave only its parent
+    // directory in the native event stream. Check the managed tree once per batch.
     if (event.type === "vault.dirChanged") {
       const { path } = event.payload as { path: string };
       if (/\.md$/iu.test(path) && !files.exists(path)) {
         void knowledgeReady.then(() => knowledge.reconcile([path])).catch(() => undefined);
+      } else {
+        const pending = directoryHints.size > 0;
+        directoryHints.add(path);
+        if (!pending)
+          void knowledgeReady
+            .then(() => {
+              const paths = [...directoryHints];
+              directoryHints.clear();
+              return knowledge.reconcile(paths, "documents");
+            })
+            .catch(() => undefined);
       }
       return;
     }

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
@@ -147,6 +147,42 @@ describe("原生监听", () => {
       expect(seen).toHaveLength(1);
     } finally {
       vi.useRealTimers();
+      backend.mockRestore();
+    }
+  });
+
+  test.skipIf(process.platform !== "linux")("补订阅期间新页消失后再次报告父目录", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "huhu-wt-"));
+    dirs.push(root);
+    const page = path.join(root, "Wiki", "nested", "A.md");
+    const backend = vi
+      .spyOn(parcelWatcher, "subscribe")
+      .mockResolvedValueOnce({
+        unsubscribe: async () => {
+          rmSync(page);
+        },
+      })
+      .mockResolvedValue({ unsubscribe: async () => {} });
+    const hints: boolean[] = [];
+    try {
+      const w = new VaultWatcher({
+        root,
+        receipts: new ReceiptLog(),
+        batchMs: 5,
+        onChanges: () => {},
+        onDirChanges: (paths) => {
+          if (paths.includes("Wiki")) hints.push(existsSync(page));
+        },
+      });
+      watchers.push(w);
+      await w.start();
+      mkdirSync(path.dirname(page), { recursive: true });
+      writeFileSync(page, "正文");
+      backend.mock.calls[0]![1](null, [{ path: realpathSync(path.join(root, "Wiki")), type: "create" }]);
+      await until(() => hints.length === 2);
+      expect(hints).toEqual([true, false]);
+      expect(backend).toHaveBeenCalledTimes(2);
+    } finally {
       backend.mockRestore();
     }
   });

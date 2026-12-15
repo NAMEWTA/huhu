@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { WikiFrontmatterSchema, decodeKnowledgeRef, type CapabilityResult, type KnowledgeCapabilityOutput, type KnowledgeScope } from "@huhu/contracts";
-import { parseFrontmatter } from "@huhu/vault";
-import { expect, test } from "vitest";
+import { parseFrontmatter, VaultWatcher } from "@huhu/vault";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { generatedBlocks, type WikiPages } from "../src/shared/wiki.js";
@@ -42,6 +42,7 @@ async function fixture(root: string, reply?: (request: WikiModelRequest) => Prom
   let previous: { intent: string; occurrenceId: string } | undefined;
   return {
     vault,
+    events: engine.events,
     provider,
     invoke,
     call,
@@ -248,9 +249,15 @@ test(
   durableWait(25_000),
 );
 
-test(
-  "external Wiki deletion retires A and its link while authorized readers can follow B through recompilation",
-  async () => {
+test.each(["native", "directory only"])(
+  "external Wiki deletion retires A and its link while authorized readers can follow B through recompilation (%s)",
+  async (notification) => {
+    if (notification === "directory only") {
+      const start = vi.spyOn(VaultWatcher.prototype, "start").mockResolvedValueOnce(undefined);
+      onTestFinished(() => {
+        start.mockRestore();
+      });
+    }
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-wiki-delete-"));
     const f = await fixture(dir.path);
     try {
@@ -290,6 +297,7 @@ test(
       expect(directory()).toContain(a.path);
       expect(await search()).toMatchObject({ ok: true, data: { hits: [{ ref: b.ref }] } });
       rmSync(path.join(f.vault, a.path));
+      if (notification === "directory only") f.events.publish("vault.dirChanged", { path: a.path.split("/")[0]! });
       const visible = await f.web("wiki.pages", { scope });
       expect(visible).toMatchObject({ ok: true, data: { pages: expect.arrayContaining([expect.objectContaining({ ref: b.ref })]) } });
       expect(JSON.stringify(visible)).not.toContain(a.id);

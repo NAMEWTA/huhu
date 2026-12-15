@@ -121,10 +121,11 @@ export class KnowledgeCatalog {
     return view.entries(`${KNOWLEDGE_DIR}/records/sources/`).map((rel) => readKnowledgeRecord(view, rel, KnowledgeSource)!.data);
   }
 
-  reconcile(paths?: readonly string[]): Promise<void> {
+  reconcile(paths?: readonly string[], scope: "all" | "documents" = "all"): Promise<void> {
     if (this.files.readOnly) return Promise.resolve();
     const work = this.reconciling.then(async () => {
       await this.documents.reconcile(paths);
+      if (scope === "documents") return;
       const initial = this.writer.snapshot();
       const purposes = vaultPurposeResolver(initial, this.files);
       const identities = new Map(Object.entries(this.notes.identities()).map(([rel, id]) => [id, rel]));
@@ -189,7 +190,7 @@ export class KnowledgeCatalog {
     });
     this.reconciling = work.then(
       () => {
-        this.reconcileFailed = false;
+        if (scope === "all") this.reconcileFailed = false;
       },
       () => {
         this.reconcileFailed = true;

@@ -1,0 +1,5 @@
+# t1fs · task01
+共享根 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win ，Windows 本机 Core t1fs 。先核对 HC_TERMINAL_ID、topic.md 和 manifest.tsv。
+代码目录 D:\Document\code\huhu ，main 基准 2c42d046a81a98f86bbb59464d567113140fdbf4，严格只读。规格和旧报告用主树 D:\Document\code\huhu\.agents\skills-hub\dev\changes 下最新版本。遵守主树 AGENTS.md 和 huhu-development-gpt。禁止再派发、合并、推送、清理及改动其他人的文件。Git 用 git -c core.symlinks=false 忽略 Windows 占位链接的类型差异，勿改 .claude。前端先按主树 zh-modern-web-guidance search 与 retrieve。在命令中设置 TEMP 和 TMP 为 D:\huhu-win-1214-1bcfae9 ，NPM_CONFIG_CACHE 为 D:\Document\code\huhu\temp\npm-cache 。
+只读顾问。两轮 GitHub CI Ubuntu Linux Release 与 ci 上 plugins/notes/test/knowledge-wiki.engine.test.ts:296，external Wiki deletion rmSync 之后 wiki.pages 不含 A 通过，directory() 10 秒一直含 A.path，Windows 通过。分析 watcher 到 reconcile 的证据、测试和产品修正建议，原场景不弱化。无需再找日志，2分钟内简洁交回。禁止运行 GUI、测试或写任何代码。
+Lead 独占验证额度，不跑任何验证、安装和构建。不提交。交回报告写到 D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-14-alignment-win\t1fs\report01.md ，按主树 tools-herdr-core 模板记录身份、结果、SHA、文件、剩余缺口、未运行项和待 Lead 验证命令，完整临时文件不覆盖发布，终端回告绝对路径。无须附件。不要编辑业务报告。

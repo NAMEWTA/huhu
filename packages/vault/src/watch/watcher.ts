@@ -96,7 +96,7 @@ export class VaultWatcher {
     else this.subscription = subscription;
   }
 
-  private refreshNativeSubscription(): void {
+  private refreshNativeSubscription(roots: string[]): void {
     const old = this.subscription;
     if (!old || this.refreshingSubscription || this.closed) return;
     this.subscription = null;
@@ -105,7 +105,11 @@ export class VaultWatcher {
       .then(async () => {
         if (this.closed || this.mode !== "native") return;
         await this.subscribeNative();
-        if (this.subscription) this.poll();
+        if (this.subscription) {
+          this.poll();
+          // A file removed during re-subscription may never have entered either snapshot.
+          this.o.onDirChanges?.(roots);
+        }
       })
       .catch((error: unknown) => this.degrade(error instanceof Error ? error.message : String(error)))
       .finally(() => {
@@ -148,7 +152,7 @@ export class VaultWatcher {
     this.pending.clear();
     const nativeCreates = this.nativeCreates;
     this.nativeCreates = new Set();
-    let refreshNative = false;
+    const refreshRoots = new Set<string>();
     const now = Date.now();
     const created: { path: string; info: FileInfo }[] = [];
     const deleted: { path: string; info: FileInfo }[] = [];
@@ -173,7 +177,7 @@ export class VaultWatcher {
             for (const child of readdirSync(absolute, { withFileTypes: true })) {
               const rel = `${p}/${child.name}`;
               if (isIgnored(rel)) continue;
-              if (child.isDirectory()) refreshNative = true;
+              if (child.isDirectory()) refreshRoots.add(p);
               else if (child.isFile()) paths.add(rel);
             }
           }
@@ -231,7 +235,7 @@ export class VaultWatcher {
 
     if (changes.length) this.o.onChanges(changes);
     if (dirs.length) this.o.onDirChanges?.(dirs);
-    if (refreshNative) this.refreshNativeSubscription();
+    if (refreshRoots.size) this.refreshNativeSubscription([...refreshRoots]);
   }
 
   private isEcho(rel: string): boolean {
