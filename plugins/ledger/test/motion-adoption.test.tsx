@@ -179,11 +179,16 @@ async function chooseFile(file = new File(["日期,金额\n2026-12-01,12"], "bil
 
 async function toReview() {
   await mountWizard();
+  await previewBill();
+}
+
+async function previewBill() {
   await chooseFile();
   await click(button("预览账单"));
   await act(async () => {
     await vi.waitFor(() => expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.imports.preview", input: { fileName: "bill.csv" } }));
   });
+  await vi.waitFor(() => expect(activePanel()?.getAttribute("data-step")).toBe("review"));
 }
 
 test("导入向导用分步条的四步：选择账单、核对账单、处理账单行、导入结果", async () => {
@@ -230,9 +235,7 @@ test("第 3 步返回核对：已核对的行和勾选保持原样，不重新�
 test("取消导入时撤销暂存的预览，不留半途导入；确认后只提交一次并显示结果", async () => {
   const onClose = vi.fn();
   await mountWizard(onClose);
-  await chooseFile();
-  await click(button("预览账单"));
-  await settle();
+  await previewBill();
   await click(button("取消导入"));
   await settle();
   expect(harness.calls.some(({ capability, input }) => capability === "ledger.imports.cancel" && input["previewId"] === "p1")).toBe(true);
@@ -246,15 +249,13 @@ test("取消导入时撤销暂存的预览，不留半途导入；确认后只�
       </MotionProvider>,
     ),
   );
-  await chooseFile();
-  await click(button("预览账单"));
-  await settle();
+  await previewBill();
+  await vi.waitFor(() => expect(button("确认导入")?.disabled).toBe(false));
   const confirm = button("确认导入")!;
   await click(confirm);
   await click(confirm);
-  await settle();
+  await vi.waitFor(() => expect(activePanel()?.getAttribute("data-step")).toBe("result"));
   expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.confirm")).toHaveLength(1);
-  expect(activePanel()?.getAttribute("data-step")).toBe("result");
   expect(activePanel()?.textContent).toContain("已导入 2 笔流水");
 });
 

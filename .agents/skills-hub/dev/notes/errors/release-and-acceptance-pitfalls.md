@@ -21,6 +21,11 @@
 | 关系图排版的回退用例把超时从 5 秒放宽到 30 秒，标签 CI 仍会卡住 | Worker 超时后才异步加载 ELK。测试把当时已有的计时器跑完后，后加载的包又在假时钟上登记了计时器 | 推进假时钟直到排版 Promise 结束，再核对 Worker 已终止且两条边均保留。`01a96b26` 做了这项修正，发布重跑通过。[回退用例](../../../../../plugins/tasks/test/task-graph-layout.test.ts) · [首次放宽超时的候选](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md) · [发布复验](../../deploy/github/releases/2026-12-05-0.0.3.md) |
 | 全量跑完后多出几个 `hc-serve-*`/`hc-hold-*` 单元 | Playwright worker 关闭超时，失败用例的夹具清理没有执行，私有 Core 留了下来 | 全量结束后比对单元数，按环境变量（`HUHU_VAULT` 在 `/tmp/huhu-e2e-*` 或 `/tmp/huhu-auto-*`）确认是本任务留下的，再按单元名和 PID 停止；默认 Core 不动 |
 
+## 怎样确认补丁已经发布
+
+- 记录产品提交、附注标签解引用值、正式发布和归档提交。核对发行工作流的桌面与服务器作业，另查普通 CI。草稿生成后先比对清单、附件名称和五个摘要，发布后再回读公开状态和最新版。参见[现行手册](../../../ops/projects/huhu/github/runbook.md)。
+- 混合负载的截止时间内成功数为零时，记录业务结果和超时分布，不能计算整机倍率。补测须固定基线、输入与资源上限。[性能验收](../../archive/changes/implemented/refactor_2026-12-08-whole-system-performance/evidence.md)
+
 ## 局部提速以后，如何结算整机收益
 
 先固定已经签收的界面与交互作为基线，在同一工作量下比较两个打包版本。阶段二的 Home CLI 在 2,500 条会话中做四次点查，耗时从 86.1 ms 降至 3.83 ms（速度为原来的 22.5 倍）。同一候选在 2k 夹具上的索引就绪时间从 2,144.1 ms 到 2,163.6 ms。整机启动看用户何时能操作，内存看整个进程树，包体看各平台制品的字节数。关系图和动效都属于基线，效率复测还要重放原有操作。[基线决定](../../archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md) · [同候选结算](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)

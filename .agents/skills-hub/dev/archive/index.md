@@ -6,6 +6,11 @@
 
 | 日期 | 变更 | 验收记录 |
 | --- | --- | --- |
+| 2026-12-13 | [七项合并验证](changes/implemented/process_2026-12-13-seven-integrated-verification/brief.md) | [验收](changes/implemented/process_2026-12-13-seven-integrated-verification/evidence.md) |
+| 2026-12-13 | [系统对齐与联合交付](changes/implemented/process_2026-12-13-program-system-alignment/program.md) | [验收](changes/implemented/process_2026-12-13-program-system-alignment/evidence.md) · [复盘](changes/implemented/process_2026-12-13-program-system-alignment/retrospective.md) |
+| 2026-12-12 | [工作台与全模块交互设计](changes/implemented/feature_2026-12-12-workbench-ui-ux/brief.md) | [验收](changes/implemented/feature_2026-12-12-workbench-ui-ux/evidence.md) |
+| 2026-12-12 | [Markdown Wiki 与长期记忆](changes/implemented/feature_2026-12-12-markdown-wiki-memory/brief.md) | [验收](changes/implemented/feature_2026-12-12-markdown-wiki-memory/evidence.md) |
+| 2026-12-08 | [全系统等资源性能优化](changes/implemented/refactor_2026-12-08-whole-system-performance/brief.md) | [验收](changes/implemented/refactor_2026-12-08-whole-system-performance/evidence.md) |
 | 2026-12-07 | [核心 UI 统一与插件开发边界](changes/implemented/architecture_2026-12-07-core-ui-plugin-contract/brief.md) | [验收](changes/implemented/architecture_2026-12-07-core-ui-plugin-contract/evidence.md) |
 | 2026-12-06 | [全仓用户体验深修与 Apple 级状态变化动效体系](changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/brief.md) | [验收](changes/implemented/feature_2026-12-06-whole-project-ux-and-apple-motion/evidence.md) |
 | 2026-12-06 | [HomeCLI 统一由 Herdr Core 托管终端，移除嵌套 PTY 与终端输出遮蔽](changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/brief.md) | [验收](changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/evidence.md) |

@@ -5,7 +5,7 @@
 - [复核前候选 6b67391ec](https://github.com/NAMEWTA/huhu/commit/6b67391ec0b2f0e5eae0bcd9c9f880b23fbcb10d)。目标分支 `batch/seven-validated-patch`。2026-12-13 用户明确由本人后续决定合入 main 与正式发布。本轮按开发范围归档，版本文件中的 0.0.4 为候选号。
 - [开发认证与六项修复](../process_2026-12-05-program-issues-21-24-25/review-closure.md)。
 - [独立 GPT 6.3 Astra xhigh 开发复核](../../../../../tools/herdr-core/2026-12-12-seven-independent-review/t2rj/report01.md)。分票记录保留当时的过程状态，复核发现及后续结论以本页和批次结果为准。
-- [复杂验证](../../../../changes/2026-12-13-seven-integrated-verification/plan.md)独立安排。Web 1280 动效预算未通过。未做人工手操。A01 第二台实体电脑与 G05 Android Chrome、iPhone Safari 真机证据当版豁免，同机独立网络与 Chromium 仿真均单列。
+- [复杂验证](../process_2026-12-13-seven-integrated-verification/plan.md)独立安排。Web 1280 动效预算未通过。未做人工手操。A01 第二台实体电脑与 G05 Android Chrome、iPhone Safari 真机证据当版豁免，同机独立网络与 Chromium 仿真均单列。
 - 归档到 `refactor_2026-12-06-issue-28-homecli-unified-hc-terminal`。
 
 [批次实测、失败、复验与未运行项](../process_2026-12-05-program-issues-21-24-25/evidence.md)。

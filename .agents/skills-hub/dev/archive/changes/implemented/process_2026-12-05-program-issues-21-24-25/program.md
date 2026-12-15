@@ -1,6 +1,6 @@
 # Huhu 七项 Change 统一编排
 
-> 2026-12-13 用户调整收尾范围。以下保留当时的执行计划。开发成果只归拢至 `batch/seven-validated-patch`，按开发完成关单。未完成的复杂验证转入[后续 Change](../../../../changes/2026-12-13-seven-integrated-verification/plan.md)。用户自行决定合入 main 与发布。以[开发结果](evidence.md)为准。
+> 2026-12-13 用户调整收尾范围。以下保留当时的执行计划。开发成果只归拢至 `batch/seven-validated-patch`，按开发完成关单。未完成的复杂验证转入[后续 Change](../process_2026-12-13-seven-integrated-verification/plan.md)。用户自行决定合入 main 与发布。以[开发结果](evidence.md)为准。
 
 **12 月 10 日 #28 用户定案。** 共享终端只接收普通变量，移除专用凭据启动入口。交互终端和自动化固定命令都不能从凭据库提取变量。已有凭据不复制、不迁移、不删除。普通环境可直接启动、按原程序回显，并在 Engine 重启后按原会话回读。 [决定记录](../refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
 

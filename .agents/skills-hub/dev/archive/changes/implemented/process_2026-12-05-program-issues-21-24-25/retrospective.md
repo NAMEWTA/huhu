@@ -15,4 +15,4 @@
 
 ## 后续
 
-在[独立验证计划](../../../../changes/2026-12-13-seven-integrated-verification/plan.md)中保留 Web 负载、收件箱目标不符、SSH 超时与布局成本。若同一复验没有新增证据，先补采样或改变待验证的假设，避免让其他事项长期等待。
+在[独立验证计划](../process_2026-12-13-seven-integrated-verification/plan.md)中保留 Web 负载、收件箱目标不符、SSH 超时与布局成本。若同一复验没有新增证据，先补采样或改变待验证的假设，避免让其他事项长期等待。

@@ -48,6 +48,8 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 ## 看板与关窗
 
+默认看板保留四张卡，习惯卡需主动添加。在默认布局中它与专注卡并排。自定义布局只有在末行右侧放得下且无碰撞时才补位，避免移动用户的已有卡片。取消自定义不得写入布局。[布局计算](../../../../../packages/workbench/src/home/dashboard-layout.ts) · [实测](../../archive/changes/implemented/feature_2026-12-12-workbench-ui-ux/evidences/17-integration.md)
+
 桌面和 Web 读取同一份 Vault 看板布局 `.huhu/home/widgets.json`。各工作台编辑各自的草稿，提交带基础 revision 和幂等键，收到保存回执后才接受新的布局。旧查询需在发布回执前结算，防止迟到的读取覆盖保存结果。桌面原生关窗结算看板和文档，保存失败或回执未确认时用户可保留窗口重试，也可按提示退出。 [看板能力](../../../../../packages/kernel/src/capabilities/home-dashboard.ts) · [工作台看板](../../../../../packages/workbench/src/home/useDashboard.ts) · [桌面退出](../../../../../apps/desktop/src/main/index.ts)
 
 2026-11-23 同条件四候选对照后采用 `react-grid-layout@2.3.0`：公开传感器、坐标与尺寸约束负责手势，Huhu 保留草稿、提交修订与碰撞让位。键盘和指针共用布局变换；宽窄视图保持同一实例节点。RGL 的格位没有变化时可能跳过活跃卡渲染，公开 onDrag/onResize 回调负责刷新像素反馈；放置预览复用同一 compactor 结果，不能只依赖上游滞后一拍的占位节点。Escape 与 touchcancel 先标记领域回滚，再通过正常 stop 清理手势监听，不能靠重挂载销毁卡片。源码鼠标、触摸取消、单次跨格停住与键盘回归通过。[生产画布](../../../../../packages/workbench/src/home/DashboardGrid.tsx) · [选型及冻结夹具](../../archive/changes/implemented/feature_2026-11-19-issue-10-widget-dashboard/evidences/W01-01-grid-comparison.md)
