@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  ARCHIVE_ROOT,
+  archiveSegments,
   ArchiveDestinationSchema,
   ErrorCodeSchema,
   errors,
@@ -230,8 +232,8 @@ export class InboxService {
       if (!this.d.isTargetEnabled("archive")) throw errors.permissionDenied("档案模块已停用");
     };
     const raw = type.replace(/\/+$/, "");
-    const typePath = (raw.includes("/") ? raw : "Archives/" + raw) + "/";
-    if (!/^Archives\/[^/\\]+\/$/.test(typePath)) throw errors.invalidInput("请核对档案类型");
+    const typePath = (raw.includes("/") ? raw : ARCHIVE_ROOT + "/" + raw) + "/";
+    if (archiveSegments(typePath)?.length !== 1) throw errors.invalidInput("请核对档案类型");
     const path = typePath + name + "/";
     const snapshot = ArchiveDestinationSchema.optional().safeParse(expected);
     if (!snapshot.success || (snapshot.data && snapshot.data.path !== path)) throw errors.invalidInput("档案目录或类型字段已变化，请重新确认。");

@@ -260,9 +260,9 @@ test("任务：新建、改状态为已完成并写入 Vault 文件；杀死 Eng
     await page.getByTestId("task-editor").getByLabel("任务名称").fill("写发布说明");
     await page.getByTestId("task-save").click();
     await expect(page.getByTestId("task-row")).toHaveCount(1);
-    const files = readdirSync(path.join(vault, "Tasks"));
+    const files = readdirSync(path.join(vault, ".huhu/tasks/items"));
     expect(files).toHaveLength(1);
-    const file = () => readFileSync(path.join(vault, "Tasks", readdirSync(path.join(vault, "Tasks"))[0] as string), "utf8");
+    const file = () => readFileSync(path.join(vault, ".huhu/tasks/items", readdirSync(path.join(vault, ".huhu/tasks/items"))[0] as string), "utf8");
     expect(file()).toContain("status: open");
     expect(file()).toContain("type: human");
 
@@ -693,9 +693,9 @@ test("批注：选中正文添加、回复、解决、删除；删除锚定句�
     await composer.getByRole("textbox").click();
     await page.keyboard.type("这里要展开");
     await page.keyboard.press("Enter");
-    // 发表后详情栏自动打开批注页，线程进入同一份真实存储（Comments/ 下的 Markdown 文件）
+    // 发表后详情栏自动打开批注页，线程进入同一份真实存储（.huhu/notes/comments/ 下的 Markdown 文件）
     await expect(page.getByTestId("comment-thread")).toHaveCount(1);
-    const dir = path.join(vault, "Comments");
+    const dir = path.join(vault, ".huhu/notes/comments");
     await expect.poll(() => readdirSync(dir).length).toBe(1);
     expect(readFileSync(path.join(dir, readdirSync(dir)[0] as string), "utf8")).toMatch(/exact: 需要批注的一句话。/);
     // 正文里有 OK 锚点层提供的高亮装饰
@@ -763,9 +763,9 @@ test("收件箱与档案：捕获 → 转为任务；创建类型与档案并建
     await page.getByRole("button", { name: /^转为任务/ }).click();
     await page.getByTestId("convert-dialog").getByRole("button", { name: "创建任务并完成处理" }).click();
     await expect(page.getByText("这个想法已经开始行动")).toBeVisible({ timeout: 5000 });
-    expect(readdirSync(path.join(vault, "Tasks"))).toHaveLength(1);
+    expect(readdirSync(path.join(vault, ".huhu/tasks/items"))).toHaveLength(1);
 
-    // 档案并入笔记模块：Archives/<类型>/<名称>/ 下的文件夹笔记
+    // 档案并入笔记模块：.huhu/notes/archives/<类型>/<名称>/ 下的文件夹笔记
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await page.getByTestId("notes-open-archives").click();
     await expect(page.getByTestId("archives-home")).toBeVisible();
@@ -776,14 +776,14 @@ test("收件箱与档案：捕获 → 转为任务；创建类型与档案并建
     await typeDialog.getByLabel("字段名").fill("负责人");
     await page.getByTestId("archive-category-save").click();
     await expect(page.getByTestId("archive-category-view")).toBeVisible();
-    expect(readFileSync(path.join(vault, "Archives/项目/index.md"), "utf8")).toContain("name: 负责人");
+    expect(readFileSync(path.join(vault, ".huhu/notes/archives/项目/index.md"), "utf8")).toContain("name: 负责人");
     for (const n of ["甲", "乙"]) {
       await page.getByTestId("archive-new").click();
       await page.getByTestId("archive-dialog").getByLabel("档案名称").fill(n);
       await page.getByTestId("archive-save").click();
       await expect(page.getByTestId("archive-dialog")).toBeHidden();
       await expect(page.getByTestId("archive-view").getByRole("heading", { name: n, exact: true })).toBeVisible();
-      await expect.poll(() => existsSync(path.join(vault, "Archives/项目", n, "index.md"))).toBe(true);
+      await expect.poll(() => existsSync(path.join(vault, ".huhu/notes/archives/项目", n, "index.md"))).toBe(true);
       if (n === "甲") await page.getByTestId("archive-category-link").click();
     }
     // 乙的档案视图：就地填字段，失焦后保存到 index.md 的 frontmatter
@@ -792,13 +792,13 @@ test("收件箱与档案：捕获 → 转为任务；创建类型与档案并建
     await expect(owner).toBeFocused();
     await expect(owner).toHaveValue("小王");
     await owner.press("Tab");
-    await expect.poll(() => readFileSync(path.join(vault, "Archives/项目/乙/index.md"), "utf8")).toContain('负责人: "小王"');
+    await expect.poll(() => readFileSync(path.join(vault, ".huhu/notes/archives/项目/乙/index.md"), "utf8")).toContain('负责人: "小王"');
     // 在档案里新建笔记（面包屑可回到档案视图）
     await page.getByTestId("archive-new-note").click();
     await page.getByLabel("笔记名称").fill("跟进记录");
     await page.getByTestId("archive-note-save").click();
     await expect(page.getByTestId("archive-breadcrumb")).toBeVisible();
-    expect(existsSync(path.join(vault, "Archives/项目/乙/跟进记录.md"))).toBe(true);
+    expect(existsSync(path.join(vault, ".huhu/notes/archives/项目/乙/跟进记录.md"))).toBe(true);
     await page.getByTestId("archive-breadcrumb").click();
     await expect(page.getByTestId("archive-view")).toBeVisible();
   } finally {
@@ -1336,8 +1336,8 @@ test("插件中心：停用知识库后 rail 项消失，依赖提示；重启�
 
 test("首页与健康中心：卡片反映真实数据；坏文件出现在健康检查里", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  mkdirSync(path.join(vault, "Tasks"), { recursive: true });
-  writeFileSync(path.join(vault, "Tasks", "broken.md"), "---\na: [1\n---\n"); // 无法解析的任务文件
+  mkdirSync(path.join(vault, ".huhu/tasks/items"), { recursive: true });
+  writeFileSync(path.join(vault, ".huhu/tasks/items", "broken.md"), "---\na: [1\n---\n"); // 无法解析的任务文件
   const app = await launch(vault);
   try {
     const page = await app.firstWindow();

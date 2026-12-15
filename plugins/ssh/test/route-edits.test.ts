@@ -1,6 +1,6 @@
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
@@ -42,36 +42,32 @@ async function setup() {
   function add(name: string, jumpHostId?: string, password?: string, disabled?: boolean) {
     return hosts
       .configure(
-        ConfigureHost.parse({
-          name,
-          host: "127.0.0.1",
-          user: "fixture",
-          port: 2222,
-          tags: ["fixture"],
-          expectedRevision: null,
-          authKind: password ? "password" : "agent",
-          jumpHostIds: jumpHostId ? [jumpHostId] : [],
-          routeDisabled: disabled,
-          credentials: password ? [{ action: "replace", purpose: "password", value: password }] : [],
-        }),
+        {
+          ...ConfigureHost.parse({
+            name,
+            host: "127.0.0.1",
+            user: "fixture",
+            port: 2222,
+            tags: ["fixture"],
+            expectedRevision: null,
+            authKind: password ? "password" : "agent",
+            jumpHostIds: jumpHostId ? [jumpHostId] : [],
+            routeDisabled: disabled,
+            credentials: password ? [{ action: "replace", purpose: "password", value: password }] : [],
+          }),
+          vaultPassphrase: "ssh-fixture-wrap",
+        },
         signal,
       )
       .then(({ hostId, revision }) => ({ hostId, expectedRevision: revision }));
   }
   const read = async () => new Map((await hosts.list()).filter((host): host is ManagedHost => "revision" in host).map((host) => [host.id, host]));
-  const portable = () => {
-    const dir = path.join(vault.root, ".huhu", "module-credentials");
-    return readFileSync(path.join(dir, readdirSync(dir)[0]!));
-  };
-  const localFiles = (ext: string) =>
-    readdirSync(localRoot, { recursive: true, encoding: "utf8" })
-      .filter((name) => name.endsWith(ext))
-      .sort();
-  return { add, hosts, read, portable, localFiles, localRoot, protection, root, vault, configurations };
+  const portable = () => readFileSync(path.join(vault.root, ".huhu/ssh/hosts/index.json"));
+  return { add, hosts, read, portable, protection, root, vault, configurations };
 }
 
-test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保留锁定认证", async () => {
-  const { add, hosts, read, portable, localFiles, protection, vault } = await setup();
+test("批量跳过和覆盖只编辑显式目标，并一次发布整批且不依赖本机凭据服务", async () => {
+  const { add, hosts, read, portable, protection, vault } = await setup();
   const oldJump = await add("原跳板");
   const newJump = await add("新跳板");
   const a = await add("甲", undefined, fixturePassword);
@@ -79,7 +75,6 @@ test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保�
   const c = await add("丙", oldJump.hostId, undefined, true);
   const outside = await add("未选中", oldJump.hostId);
   const before = await read();
-  const ciphertexts = localFiles(".bin");
   const write = vi.spyOn(vault.files, "write");
   const protectionRead = vi.spyOn(protection, "read");
   const create = vi.spyOn(protection, "create");
@@ -90,15 +85,14 @@ test("批量跳过和覆盖只编辑显式目标，并一次发布整批且保�
   expect(protectionRead).not.toHaveBeenCalled();
   expect(create).not.toHaveBeenCalled();
   expect(remove).not.toHaveBeenCalled();
-  expect(localFiles(".bin")).toEqual(ciphertexts);
   expect(portable().includes(fixturePassword)).toBe(false);
   const changed = await read();
   expect(changed.get(a.hostId)).toEqual({
     ...before.get(a.hostId),
     revision: expect.not.stringMatching(a.expectedRevision),
     jumpHostIds: [newJump.hostId],
-    authState: { password: "temporarily-unavailable" },
-    configured: false,
+    authState: { password: "configured" },
+    configured: true,
   });
   expect(changed.get(b.hostId)?.jumpHostIds).toEqual([newJump.hostId]);
   expect(changed.get(c.hostId)).toEqual(before.get(c.hostId));
@@ -172,12 +166,11 @@ test("启停保留实际连接的旧路径和配置边，重复状态不写入",
 });
 
 test("批量路由写入排队后取消，保留原定义和凭据快照", async () => {
-  const { add, hosts, portable, localFiles, vault } = await setup();
+  const { add, hosts, portable, vault } = await setup();
   const a = await add("甲", undefined, fixturePassword);
   const b = await add("乙", undefined, fixturePassword);
   const jump = await add("跳板");
   const before = portable();
-  const snapshots = localFiles(".json");
   const abort = new AbortController();
   const write = vault.files.write.bind(vault.files);
   vi.spyOn(vault.files, "write").mockImplementationOnce(async (file, bytes, options) => {
@@ -190,22 +183,19 @@ test("批量路由写入排队后取消，保留原定义和凭据快照", async
   const edit = { targets: [a, b], change: associate(jump.hostId) };
   await expect(hosts.editRoutes(edit, abort.signal)).rejects.toMatchObject({ code: "SSH_DISCONNECTED" });
   expect(portable()).toEqual(before);
-  expect(localFiles(".json")).toEqual(snapshots);
   await expect(hosts.editRoutes(edit, signal)).resolves.toEqual({ updated: [a.hostId, b.hostId], skipped: [] });
 });
 
-test("CAS 冲突回收暂存，独立服务共享队列并保留并发认证的快照 pin", async () => {
-  const { add, hosts, read, localFiles, localRoot, portable, vault, configurations } = await setup();
+test("并发 CAS 冲突只允许一次提交且保留已开始的认证", async () => {
+  const { add, hosts, read, portable, vault, configurations } = await setup();
   const a = await add("甲", undefined, fixturePassword);
   const b = await add("乙", undefined, fixturePassword);
   const jump = await add("跳板");
   const before = portable();
-  const snapshots = localFiles(".json");
   const spec = { targets: [a, b], change: associate(jump.hostId) };
   const write = vi.spyOn(vault.files, "write").mockRejectedValueOnce(errors.versionConflict("fixture"));
   await expect(hosts.editRoutes(spec, signal)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
   expect(portable()).toEqual(before);
-  expect(localFiles(".json")).toEqual(snapshots);
 
   let markStarted!: () => void;
   const started = new Promise<void>((resolve) => {
@@ -225,35 +215,28 @@ test("CAS 冲突回收暂存，独立服务共享队列并保留并发认证的�
     const results = await Promise.allSettled([hosts.editRoutes(spec, signal), configurations().editRoutes(spec, signal)]);
     expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
     expect(results.find(({ status }) => status === "rejected")).toMatchObject({ reason: { code: "VERSION_CONFLICT" } });
-    expect(write).toHaveBeenCalledTimes(2);
-    const oldSnapshot = snapshots.find((file) => file.endsWith(a.expectedRevision + ".json"))!;
-    expect(existsSync(path.join(localRoot, oldSnapshot))).toBe(true);
+    expect(write.mock.calls.length).toBeGreaterThanOrEqual(2);
   } finally {
     release();
     await auth;
   }
-  expect(localFiles(".json")).toHaveLength(2);
-  expect(localFiles(".json")).not.toEqual(expect.arrayContaining(snapshots));
 });
 
-test("支持已知未在本机绑定的配置，拒绝无法解释的快照缺失或只读 Vault", async () => {
-  const { add, configurations, localFiles, localRoot, portable, root, vault } = await setup();
+test("共享当前副本的解锁状态，拒绝封装缺失或只读 Vault", async () => {
+  const { add, configurations, portable, root, vault } = await setup();
   const a = await add("甲", undefined, fixturePassword);
   const jump = await add("跳板");
   const copied = configurations("copied");
   const edit = { targets: [a], change: associate(jump.hostId) };
   await expect(copied.editRoutes(edit, signal)).resolves.toEqual({ updated: [a.hostId], skipped: [] });
   const changed = (await copied.list()).find((host) => host.id === a.hostId) as ManagedHost;
-  expect(changed.authState).toEqual({ password: "needs-reconfiguration" });
+  expect(changed.authState).toEqual({ password: "configured" });
 
-  const corrupt = await add("本地快照缺失", undefined, fixturePassword);
-  const snapshot = localFiles(".json").find((file) => file.endsWith(corrupt.expectedRevision + ".json"))!;
-  rmSync(path.join(localRoot, snapshot));
+  const corrupt = await add("密钥封装缺失", undefined, fixturePassword);
+  rmSync(path.join(vault.root, ".huhu/ssh/credentials/key.json"));
   const before = portable();
-  const ciphertexts = localFiles(".bin");
   await expect(configurations().editRoutes({ targets: [corrupt], change: associate(jump.hostId) }, signal)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
   expect(portable()).toEqual(before);
-  expect(localFiles(".bin")).toEqual(ciphertexts);
 
   const readOnly = await Vault.open(path.join(root, "vault"), { readOnly: true });
   cleanups.push(() => readOnly.close());
@@ -332,4 +315,27 @@ test("Engine 工作台批量编辑同一主机配置目录，外部入口默认�
   const updatedPreview = await call("ssh.routes.preview", change);
   if (!updatedPreview.ok) throw new Error(updatedPreview.error.code);
   expect(await call(capability, { ...change, previewRevision: (updatedPreview.data as { revision: string }).revision })).toEqual({ ok: true, data: { skipped: [], updated: [left.hostId] } });
+});
+
+test("首次 SSH 主机发布失败时清理新建口令与封装，重试可保存，只读副本拒绝解锁", async () => {
+  const { vault, root, add, hosts, configurations } = await setup();
+  const paths = [".huhu/local/ssh/passphrase", ".huhu/ssh/credentials/key.json", ".huhu/ssh/hosts/index.json"];
+  const withCommit = vault.files.withCommit.bind(vault.files);
+  vi.spyOn(vault.files, "withCommit").mockImplementationOnce((reserved, work) =>
+    withCommit(reserved, (write) =>
+      work((file, bytes, options) => {
+        if (file === paths[2]) throw new Error("synthetic first host write failure");
+        return write(file, bytes, options);
+      }),
+    ),
+  );
+  await expect(add("中断", undefined, fixturePassword)).rejects.toMatchObject({ code: "INTERNAL" });
+  for (const relative of paths) expect(existsSync(path.join(vault.root, relative))).toBe(false);
+  expect(await hosts.list()).toEqual([]);
+  const saved = await add("允许重试", undefined, fixturePassword);
+  const readonly = await Vault.open(path.join(root, "vault"), { readOnly: true });
+  cleanups.push(() => readonly.close());
+  const other = configurations("readonly", readonly);
+  expect(await other.list()).toMatchObject([{ id: saved.hostId, configured: false }]);
+  await expect(other.unlock("ssh-fixture-wrap", signal)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
 });

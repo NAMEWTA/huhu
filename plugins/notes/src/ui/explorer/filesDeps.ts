@@ -77,8 +77,8 @@ export function createFilesDeps(o: FilesDepsOptions) {
       let cursor: string | undefined;
       let truncated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
-        const r = await o.engine.call<VaultListOutput>("vault.list", { dir, includeProtected: true, limit: LIST_PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
-        entries.push(...r.entries.map(toFs));
+        const r = await o.engine.call<VaultListOutput>("vault.list", { dir, includeProtected: false, limit: LIST_PAGE_LIMIT, ...(cursor ? { cursor } : {}) });
+        entries.push(...r.entries.filter((entry) => !entry.protected && (entry.kind !== "dir" || !entry.name.startsWith("."))).map(toFs));
         cursor = r.nextCursor;
         if (!cursor) break;
         if (page === LIST_MAX_PAGES - 1) truncated = true;
@@ -88,7 +88,15 @@ export function createFilesDeps(o: FilesDepsOptions) {
     },
     async listDocumentPaths(): Promise<HostFsEntry[]> {
       const notes = await o.engine.call<{ path: string }[]>("notes.list", { filter: "all" });
-      return notes.map((n) => ({ name: baseOf(n.path), path: n.path, kind: "file" as const }));
+      return notes
+        .filter(
+          (n) =>
+            !n.path
+              .split("/")
+              .slice(0, -1)
+              .some((part) => part.startsWith(".")),
+        )
+        .map((n) => ({ name: baseOf(n.path), path: n.path, kind: "file" as const }));
     },
     hiddenPaths: () => o.getHidden(),
     showHidden: () => o.getShowHidden(),

@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openNoteProperties, treeFolder, treeItem, treeRename } from "../helpers/tree.js";
+import { openNoteProperties, treeFolder, treeItem } from "../helpers/tree.js";
 import { openApp } from "../helpers/launch.js";
 
 /** S6（知识库 OK 对等）：档案首页 / 类型 / 记录是真实标签，侧栏上下文切换，普通目录只浏览，同一 index.md 同一会话（E01–E05）。 */
@@ -77,7 +77,7 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 920));
     const call = await seed(page);
-    const original = "Archives/通讯录/";
+    const original = ".huhu/notes/archives/通讯录/";
     const dir = original + "张三/校样";
     expect((await call("folders.create", { path: dir })).ok).toBe(true);
     expect((await call("notes.create", { folder: dir, name: "跟进", body: "校样备注" })).ok).toBe(true);
@@ -127,7 +127,7 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await expect(field).toHaveValue("手机");
     await expect(typeName).toHaveValue("联系人");
     expect(snapshot()).toEqual(before);
-    expect(existsSync(file("Archives/联系人"))).toBe(false);
+    expect(existsSync(file(".huhu/notes/archives/联系人"))).toBe(false);
     await expect(tab("archive-type", original)).toHaveAttribute("aria-selected", "true");
     await field.fill("工作电话");
     await form.getByTestId("archive-category-save").click();
@@ -141,7 +141,7 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
       await expect(tab("file", type + "张三/校样/跟进.md")).toHaveCount(1);
       await expect(tab("file", type + "index.md")).toHaveCount(0);
     };
-    const renamed = "Archives/联系人/";
+    const renamed = ".huhu/notes/archives/联系人/";
     await checkTabs(renamed);
     await expect(tab("archive-type", renamed)).toHaveAttribute("aria-selected", "true");
     await tab("archive-record", renamed + "张三/index.md").click();
@@ -150,7 +150,7 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await page.getByTestId("archive-record-fields").click();
     await typeName.fill("同事");
     await form.getByTestId("archive-category-save").click();
-    const next = "Archives/同事/";
+    const next = ".huhu/notes/archives/同事/";
     await checkTabs(next);
     await expect(tab("archive-record", next + "张三/index.md")).toHaveAttribute("aria-selected", "true");
     await expect(child("跟进.md")).toHaveAttribute("title", next + "张三/校样/跟进.md");
@@ -163,7 +163,7 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await page.getByRole("menuitem", { name: "改名", exact: true }).click();
     await page.getByRole("dialog").getByLabel("类型名称").fill("通讯簿");
     await page.getByRole("dialog").getByRole("button", { name: "保存", exact: true }).click();
-    const finalType = "Archives/通讯簿/";
+    const finalType = ".huhu/notes/archives/通讯簿/";
     await checkTabs(finalType);
     await tab("file", finalType + "张三/校样/跟进.md").click();
     await expect(page.getByTestId("markdown-editor")).toContainText("校样备注");
@@ -229,28 +229,31 @@ test("E02 活动档案标签 → 档案树；文件标签 → 文件树；展开
   }
 });
 
-test("E03 普通目录点击只浏览；Archives/ 在文件视图里是真实目录（含 index.md 与附件）", async () => {
+async function openFirstRecord(page: Page) {
+  await page.getByTestId("notes-open-archives").click();
+  await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
+  await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
+}
+
+test("E03 档案保存在内部目录，普通 Archives 仍可展开并浏览用户笔记", async () => {
   const { page, vault, close } = await openApp();
   try {
     const call = await seed(page);
-    await call("notes.create", { name: "备注", folder: "Archives/通讯录/张三" });
-    writeFileSync(path.join(vault, "Archives", "通讯录", "张三", "附件.txt"), "附件");
+    expect(existsSync(path.join(vault, "Archives"))).toBe(false);
+    expect((await call("notes.create", { name: "个人文档", folder: "Archives" })).ok).toBe(true);
+    expect((await call("notes.create", { name: "备注", folder: ".huhu/notes/archives/通讯录/张三" })).ok).toBe(true);
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeFolder(page, "资料").first().click();
     await expect(treeItem(page, "说明")).toBeVisible();
-    await expect(page.getByTestId("archives-home")).toHaveCount(0);
-    await expect(page.locator('[data-tab-kind="archives-home"]')).toHaveCount(0);
-    // Archives/ 目录：点击只展开真实子资源，不打开档案页面
     await treeFolder(page, "Archives").first().click();
+    await expect(treeItem(page, "个人文档")).toBeVisible();
     await expect(page.getByTestId("archives-home")).toHaveCount(0);
-    await expect(treeFolder(page, "通讯录")).toBeVisible();
-    await treeFolder(page, "通讯录").click();
-    const tree = page.getByTestId("notes-resource-tree");
-    await expect(tree.locator('[data-item-path="Archives/通讯录/index.md"]')).toBeVisible();
-    await treeFolder(page, "张三").click();
-    await expect(tree.locator('[data-item-path="Archives/通讯录/张三/附件.txt"]')).toBeVisible();
+    await expect(page.getByTestId("notes-resource-tree").locator('[data-item-path^=".huhu/"]')).toHaveCount(0);
+    await expect(treeFolder(page, "通讯录")).toHaveCount(0);
+    await openFirstRecord(page);
+    await expect(page.getByTestId("archive-file").filter({ hasText: "备注" })).toBeVisible();
   } finally {
     await close();
   }
@@ -260,12 +263,9 @@ test("E04 同一 index.md 同一会话：Markdown 标签里的未保存编辑，
   const { page, vault, close } = await openApp();
   try {
     await seed(page);
-    const file = path.join(vault, "Archives", "通讯录", "张三", "index.md");
-    // 文件树点击档案文件夹笔记 → Markdown（不是档案视图）
-    await treeFolder(page, "Archives").first().click();
-    await treeFolder(page, "通讯录").first().click();
-    await treeFolder(page, "张三").first().click();
-    await page.locator('[data-testid="notes-resource-tree"] [data-item-path$="张三/index.md"]').click();
+    const file = path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md");
+    await openFirstRecord(page);
+    await page.getByTestId("archive-open-markdown").click();
     await expect(page.getByTestId("markdown-editor")).toBeVisible();
     await expect(page.getByTestId("archive-view")).toHaveCount(0);
     // 在 Markdown 里追加一行，不等自动保存就切到档案视图改字段
@@ -282,7 +282,7 @@ test("E04 同一 index.md 同一会话：Markdown 标签里的未保存编辑，
     const disk = readFileSync(file, "utf8");
     expect(disk).toContain("来自 Markdown 的修改");
     expect(disk.match(/电话/g)?.length).toBe(1);
-    expect(existsSync(path.join(vault, "Archives", "通讯录", "张三", "index.md"))).toBe(true);
+    expect(existsSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md"))).toBe(true);
     // 切回 Markdown：看到字段与追加行
     await page.getByTestId("archive-open-markdown").click();
     await expect(page.getByTestId("markdown-editor")).toContainText("来自 Markdown 的修改");
@@ -292,30 +292,23 @@ test("E04 同一 index.md 同一会话：Markdown 标签里的未保存编辑，
   }
 });
 
-test("E04：树改名同步两个标签，外部改写和删除更新同一档案文件", async () => {
+test("E04：记录改名同步两个标签，外部改写和删除更新同一档案文件", async () => {
   const { page, vault, close } = await openApp();
   try {
     const call = await seed(page);
-    await treeFolder(page, "Archives").click();
-    await treeFolder(page, "通讯录").click();
-    await treeFolder(page, "张三").click();
-    const root = page.getByTestId("notes-resource-tree");
-    const base = "Archives/通讯录/";
+    await openFirstRecord(page);
+    await page.getByTestId("archive-open-markdown").click();
+    const base = ".huhu/notes/archives/通讯录/";
     const oldPath = `${base}张三/index.md`;
     const newPath = `${base}张 三/index.md`;
-    await root.locator(`[data-item-path="${oldPath}"]`).click();
     await page.getByTestId("archive-open-record-view").click();
     const recordTab = page.locator('[data-tab-kind="archive-record"]').getByTestId("document-tab");
     const markdownTab = page.locator('[data-tab-kind="file"]').getByTestId("document-tab");
     await expect(recordTab).toHaveAttribute("title", oldPath);
-    await page.getByTestId("notes-section-all").click();
-    for (const parent of ["Archives/", base]) {
-      const folder = root.locator(`[data-item-path="${parent}"]`);
-      await expect(folder).toBeVisible();
-      if ((await folder.getAttribute("aria-expanded")) !== "true") await folder.click();
-    }
-    const oldFolder = root.locator(`[data-item-path="${base}张三/"]`);
-    await treeRename(page, oldFolder, "张 三");
+    await page.getByTestId("archive-view").getByRole("button", { name: "更多", exact: true }).click();
+    await page.getByRole("menuitem", { name: "改名" }).click();
+    await page.getByRole("dialog", { name: "改名" }).getByLabel("新名称").fill("张 三");
+    await page.getByTestId("archive-rename-save").click();
     await expect(markdownTab).toHaveAttribute("title", newPath);
     await expect(recordTab).toHaveAttribute("title", newPath);
     expect(readdirSync(path.join(vault, base)).sort()).toEqual(["index.md", "张 三", "李四"]);
@@ -346,14 +339,9 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
   const saveStarted = Promise.withResolvers<void>();
   try {
     await seed(page);
-    const indexPath = "Archives/通讯录/张三/index.md";
+    const indexPath = ".huhu/notes/archives/通讯录/张三/index.md";
     const file = path.join(vault, indexPath);
-    await treeFolder(page, "Archives").first().click();
-    await treeFolder(page, "通讯录").first().click();
-    await treeFolder(page, "张三").first().click();
-    const index = page.locator(`[data-testid="notes-resource-tree"] [data-item-path="${indexPath}"]`);
-    await index.click();
-    await page.getByTestId("archive-open-record-view").click();
+    await openFirstRecord(page);
     await expect(page.getByTestId("archive-fields").getByLabel("电话")).toHaveValue("123");
     await page.getByTestId("archive-open-markdown").click();
     const archiveTab = page.locator('[data-tab-kind="archive-record"]').getByTestId("document-tab");
@@ -394,7 +382,7 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
 
     await page.getByRole("button", { name: "关闭 张三", exact: true }).click();
     await page.getByRole("button", { name: "关闭 index", exact: true }).click();
-    await expect(page.getByTestId("document-tab")).toHaveCount(0);
+    await expect(page.locator('[data-tab-kind="archive-record"], [data-tab-kind="file"]')).toHaveCount(0);
     await page.getByTestId("notes-open-archives").click();
     await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
     await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
@@ -432,7 +420,7 @@ test("E01/E04 档案标签随 Vault 记录：重载后恢复；档案删除后�
       .click();
     await expect(page.getByTestId("archive-category-view")).toBeVisible();
     await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(0);
-    expect((await call("archives.list", { type: "Archives/通讯录/" })).data.length).toBe(1);
+    expect((await call("archives.list", { type: ".huhu/notes/archives/通讯录/" })).data.length).toBe(1);
   } finally {
     await close();
   }
@@ -443,7 +431,7 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
   try {
     const call = await seed(page);
     expect((await call("notes.create", { name: "引用来源" })).ok).toBe(true);
-    const dir = "Archives/通讯录/张三";
+    const dir = ".huhu/notes/archives/通讯录/张三";
     const attachment = `${dir}/可引用.html`;
     writeFileSync(path.join(vault, dir, "展示.html"), "<!doctype html><h1>档案 HTML 附件</h1>");
     writeFileSync(path.join(vault, dir, "密码.pdf"), readFileSync(new URL("../../fixtures/password-protected.pdf", import.meta.url)));
@@ -521,12 +509,12 @@ test("D06 从档案视图重开同一笔记仍读取原评论线程", async () =
     await page.getByTestId("comment-whole-note-input").fill("档案同一线程");
     await page.getByTestId("comment-whole-note-add").click();
     await expect(page.getByTestId("comment-thread")).toContainText("档案同一线程");
-    const comments = path.join(vault, "Comments");
+    const comments = path.join(vault, ".huhu/notes/comments");
     const stored = () => readdirSync(comments);
     const initial = stored();
     expect(initial).toHaveLength(1);
     const thread = path.join(comments, initial[0]!);
-    expect(readFileSync(thread, "utf8")).toContain("documentPath: Archives/通讯录/张三/index.md");
+    expect(readFileSync(thread, "utf8")).toContain("documentPath: .huhu/notes/archives/通讯录/张三/index.md");
 
     await page.getByRole("button", { name: "关闭 index", exact: true }).click();
     await page.locator('[data-tab-kind="archive-record"]').getByTestId("document-tab").click();

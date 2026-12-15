@@ -1752,6 +1752,7 @@ test("受控 Task 经公开入口使用 SSH 和账本，撤权后原运行仍可
           authKind: "password",
           jumpHostIds: [],
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: "fixture-only" }],
         }));
         ({ id: bookId } = await call<{ id: string }>("ledger.books.create", {

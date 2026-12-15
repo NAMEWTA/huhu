@@ -1,3 +1,4 @@
+import { KNOWLEDGE_ROOTS } from "../knowledge.js";
 import type { z } from "zod";
 import { CaptureFrontmatterSchema, CommentFrontmatterSchema } from "./capture.js";
 import type { KindName } from "./common.js";
@@ -24,10 +25,10 @@ export interface KindSpec {
 
 /** 各 kind 的目录、所属插件与模式；data-model.md §4 的唯一实现。 */
 export const KINDS: Readonly<Record<KindName, KindSpec>> = {
-  task: { dir: "Tasks", plugin: "tasks", currentSchema: TASK_SCHEMA_VERSION, schema: TaskFrontmatterSchema, titleField: "title" },
-  "task-run": { dir: "Task Runs", plugin: "automations", currentSchema: 1, schema: TaskRunFrontmatterSchema, titleField: "taskId" },
-  capture: { dir: "Inbox", plugin: "inbox", currentSchema: 1, schema: CaptureFrontmatterSchema, titleField: "title" },
-  comment: { dir: "Comments", plugin: "notes", currentSchema: 1, schema: CommentFrontmatterSchema, titleField: "documentId" },
-  memory: { dir: "Wiki", plugin: "notes", currentSchema: 1, schema: MemoryFrontmatterSchema, titleField: "title", nested: true },
-  wiki: { dir: "Wiki", plugin: "notes", currentSchema: 1, schema: WikiFrontmatterSchema, titleField: "title", nested: true },
+  task: { dir: ".huhu/tasks/items", plugin: "tasks", currentSchema: TASK_SCHEMA_VERSION, schema: TaskFrontmatterSchema, titleField: "title" },
+  "task-run": { dir: ".huhu/automations/task-runs", plugin: "automations", currentSchema: 1, schema: TaskRunFrontmatterSchema, titleField: "taskId" },
+  capture: { dir: ".huhu/inbox/captures", plugin: "inbox", currentSchema: 1, schema: CaptureFrontmatterSchema, titleField: "title" },
+  comment: { dir: ".huhu/notes/comments", plugin: "notes", currentSchema: 1, schema: CommentFrontmatterSchema, titleField: "documentId" },
+  memory: { dir: KNOWLEDGE_ROOTS.wiki, plugin: "notes", currentSchema: 1, schema: MemoryFrontmatterSchema, titleField: "title", nested: true },
+  wiki: { dir: KNOWLEDGE_ROOTS.wiki, plugin: "notes", currentSchema: 1, schema: WikiFrontmatterSchema, titleField: "title", nested: true },
 };

@@ -155,6 +155,7 @@ test("A10 SFTP 逐目录读取，保留权限提示、空目录和原文件表�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();

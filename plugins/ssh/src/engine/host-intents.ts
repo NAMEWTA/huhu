@@ -2,23 +2,10 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { errors, HuhuError, type CapabilityResult } from "@huhu/contracts";
 import type { CapabilityContext, OperationReceipts } from "@huhu/kernel";
 import type { z } from "zod";
-import type { ConfigureHost } from "./auth-profile.js";
 import type { SshCredentialHost } from "./host-configurations.js";
 import { assertSshHosts, assertSshManagement, externalSshOwner } from "./public-resources.js";
 
 const resourceGroup = "ssh.hosts";
-
-/** Uses the same protected storage as SSH credentials so receipt hashes cannot verify password guesses. */
-export function sealCredentialPatches(patches: ConfigureHost["credentials"], host: SshCredentialHost | undefined) {
-  if (!patches.some(({ action }) => action === "replace")) return patches;
-  return withIntentSeal(host, (seal) =>
-    patches.map((patch) => {
-      if (patch.action !== "replace") return patch;
-      const { value, ...metadata } = patch;
-      return { ...metadata, digest: seal([patch.purpose, value]) };
-    }),
-  );
-}
 
 export async function withIntentSeal<T>(host: SshCredentialHost | undefined, run: (seal: (value: unknown) => string) => T): Promise<T> {
   if (!host) throw errors.permissionDenied("SSH 本机凭据保护不可用");

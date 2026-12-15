@@ -1,7 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { errors, type CommentFrontmatter, type EventPayload, type EventType } from "@huhu/contracts";
-import { patchFrontmatter, type Entity, type OperationLog, type SemanticRepository, type VaultFiles } from "@huhu/vault";
-import { requireUtf8 } from "../text-encoding.js";
+import { type Entity, type SemanticRepository, type VaultFiles } from "@huhu/vault";
 import { bestByContext, createAnchor, refind, type Anchor, type Span } from "./anchor.js";
 import { findAllPassages } from "./passage-match.js";
 
@@ -32,7 +30,6 @@ export interface CommentsDeps {
 }
 
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-const legacyAuthor = (body: string): string => /^### \S+ · ([^\r\n]+)$/m.exec(body.replace(/\r\n/g, "\n"))?.[1] ?? "历史批注";
 
 /** 前置 frontmatter 之后的正文起点（批注的引用文字只在正文里找，不匹配 YAML）。 */
 export function bodyStart(text: string): number {
@@ -97,39 +94,14 @@ function toDto(e: Entity): CommentDto {
     state: d.state,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
-    author: d.author ?? legacyAuthor(e.body),
+    author: d.author,
     text: e.body.replace(/^\r?\n/, ""),
   };
 }
 
-/** 批注：`Comments/` 下的语义文件；锚点算法见 anchor.ts（R-24）。 */
+/** 批注：`.huhu/notes/comments/` 下的语义文件；锚点算法见 anchor.ts（R-24）。 */
 export class CommentsService {
   constructor(private readonly d: CommentsDeps) {}
-
-  /** 逐条保留原件，历史正文与所有消息作者、时间和顺序原样保留。 */
-  async migrateLegacy(ops: OperationLog): Promise<void> {
-    if (this.d.files.readOnly) return;
-    for (const item of this.d.repo.list("comment")) {
-      if (item.readOnly || item.data.contentFormat === "single") continue;
-      try {
-        const file = this.d.files.read(item.path);
-        if (!file || file.version !== item.version) continue;
-        const text = patchFrontmatter(requireUtf8(file.bytes), {
-          contentFormat: "single",
-          author: legacyAuthor(item.body),
-          resolved: undefined,
-        });
-        await ops.run(randomUUID(), "comments-migrate-single", [
-          { action: "write", path: `.huhu/comment-migrations/${item.id}-${file.version}.md`, bytes: file.bytes, expectedVersion: null },
-          { action: "write", path: item.path, bytes: Buffer.from(text), expectedVersion: file.version },
-        ]);
-        this.d.repo.onWritten?.([item.path]);
-        this.d.publish("entity.changed", { kind: "comment", id: item.id, op: "updated" });
-      } catch (error) {
-        console.warn("批注转换待重试", item.id, error instanceof Error ? error.name : "unknown");
-      }
-    }
-  }
 
   /** 锚点偏移按编辑器看到的文本计算：CodeMirror 把 CRLF 归一为 LF，这里同样归一，偏移才对得上。 */
   private docText(rel: string, expectedSourceVersion?: string): { text: string; version: string } {
@@ -141,30 +113,12 @@ export class CommentsService {
 
   list(rel?: string): CommentDto[] {
     const id = rel ? this.d.noteId(rel) : null;
-    // 旧评论可能捕获了 YAML。只有源版本仍一致时，才给读取者裁掉不可见的那段上下文。
-    const legacySources = new Map<string, { version: string; bodyOffset: number }>();
     return (
       this.d.repo
         .list("comment")
         .map(toDto)
         // 有稳定 id 就只按 id 匹配（回收站里同路径的旧笔记批注不会贴到同名新笔记上）；没有 id 才按路径
         .filter((c) => !rel || (id !== null ? c.documentId === id : c.documentPath === rel))
-        .map((comment) => {
-          const anchor = comment.anchor;
-          if (!anchor?.prefix.includes("\n---")) return comment;
-          const path = rel ?? comment.documentPath;
-          let source = legacySources.get(path);
-          if (!source) {
-            const file = this.d.files.read(path);
-            if (!file) return comment;
-            source = { version: file.version, bodyOffset: bodyStart(file.bytes.toString("utf8").replace(/\r\n?/g, "\n")) };
-            legacySources.set(path, source);
-          }
-          if (source.version !== anchor.sourceVersion || anchor.start < source.bodyOffset) return comment;
-          const skip = source.bodyOffset - (anchor.start - anchor.prefix.length);
-          if (skip <= 0) return comment;
-          return { ...comment, anchor: { ...anchor, prefix: anchor.prefix.slice(skip) } };
-        })
         .sort((a, b) => (a.anchor?.start ?? -1) - (b.anchor?.start ?? -1) || a.createdAt.localeCompare(b.createdAt))
     );
   }
@@ -212,8 +166,6 @@ export class CommentsService {
   async update(id: string, text: string, expectedVersion: string): Promise<CommentDto> {
     const body = text.trim();
     if (!body) throw errors.invalidInput("批注内容不能为空");
-    const cur = this.d.repo.read("comment", id);
-    if (cur.data.contentFormat !== "single") throw errors.invalidInput("批注尚未完成转换，请在可写知识库重开后重试");
     const e = await this.d.repo.patch("comment", id, { updatedAt: iso(this.d.now()) }, expectedVersion, `\n${body}`);
     this.d.publish("entity.changed", { kind: "comment", id, op: "updated" });
     return toDto(e);

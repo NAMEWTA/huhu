@@ -27,6 +27,7 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.connect", { hostId, background: true });

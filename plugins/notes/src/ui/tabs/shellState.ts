@@ -1,4 +1,4 @@
-import type { DocTab } from "@huhu/contracts";
+import { ARCHIVE_ROOT, archiveSegments, type DocTab } from "@huhu/contracts";
 import { activeTab, createDocTabsState, docTabsReducer, type DocTabsAction, type DocTabsState } from "./docTabs.js";
 import { initialSidebarState, sidebarReducer, type SidebarAction, type SidebarState } from "./sidebarContext.js";
 
@@ -36,27 +36,26 @@ export function shellReducer(state: ShellState, action: ShellAction): ShellState
 }
 
 // ---- 档案标签构造（路径 ↔ 标签）----
-const trim = (p: string): string => p.replace(/\/+$/, "");
 
 export const archivesHomeTab = (vaultId: string): DocTab => ({ kind: "archives-home", vaultId });
-/** 类型路径 `Archives/<类型>/` → 类型标签。 */
+/** 类型路径 `<类型>/` → 类型标签。 */
 export function archiveTypeTab(vaultId: string, typePath: string): DocTab | null {
-  const parts = trim(typePath).split("/");
-  return parts.length === 2 && parts[0] === "Archives" && parts[1] ? { kind: "archive-type", vaultId, type: parts[1] } : null;
+  const parts = archiveSegments(typePath);
+  return parts?.length === 1 && parts[0] ? { kind: "archive-type", vaultId, type: parts[0] } : null;
 }
-/** 档案路径 `Archives/<类型>/<名称>/`（或其 `index.md`）→ 记录标签。 */
+/** 档案路径 `<类型>/<名称>/`（或其 `index.md`）→ 记录标签。 */
 export function archiveRecordTab(vaultId: string, archivePath: string): DocTab | null {
-  const parts = trim(archivePath.replace(/\/index\.md$/i, "")).split("/");
-  return parts.length === 3 && parts[0] === "Archives" && parts[1] && parts[2] ? { kind: "archive-record", vaultId, type: parts[1], name: parts[2] } : null;
+  const parts = archiveSegments(archivePath.replace(/\/index\.md$/i, ""));
+  return parts?.length === 2 && parts[0] && parts[1] ? { kind: "archive-record", vaultId, type: parts[0], name: parts[1] } : null;
 }
 export const fileTab = (vaultId: string, path: string, view: "rich" | "source" | "read" | "viewer" = "rich"): DocTab => ({ kind: "file", vaultId, path, view });
 
-/** 档案标签在侧栏的“选中键”：记录 = `Archives/<类型>/<名称>`，类型 = `Archives/<类型>`，首页 = `Archives`。 */
+/** 档案标签在侧栏的“选中键”：记录 = `<类型>/<名称>`，类型 = `<类型>`，首页 = 档案根。 */
 export function archiveSelectionOf(tab: DocTab | null): string | null {
   if (!tab) return null;
-  if (tab.kind === "archives-home") return "Archives";
-  if (tab.kind === "archive-type") return `Archives/${tab.type}`;
-  if (tab.kind === "archive-record") return `Archives/${tab.type}/${tab.name}`;
+  if (tab.kind === "archives-home") return ARCHIVE_ROOT;
+  if (tab.kind === "archive-type") return `${ARCHIVE_ROOT}/${tab.type}`;
+  if (tab.kind === "archive-record") return `${ARCHIVE_ROOT}/${tab.type}/${tab.name}`;
   return null;
 }
 

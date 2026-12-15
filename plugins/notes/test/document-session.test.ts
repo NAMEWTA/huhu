@@ -369,7 +369,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("档案条件写与新正文使用同一版本队列", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const eng = new FakeEngine({ [path]: "---\n编号: 旧\n---\n\n正文\n" });
     const s = mk(eng, path, { autosave: () => false });
     await s.load();
@@ -397,7 +397,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("排队的档案字段操作不能抢先保存触发后的正文", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const body = (text: string, field = "旧") => `---\n编号: ${field}\n---\n\n${text}\n`;
     const eng = new FakeEngine({ [path]: body("原文") });
     const session = mk(eng, path, { autosave: () => false });
@@ -429,7 +429,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("相邻的档案字段操作各自保留冻结的正文并吸收前一笔字段差异", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const body = (text: string, first = "旧", second = "旧") => `---\n编号: ${first}\n\n地点: ${second}\n---\n\n${text}\n`;
     const eng = new FakeEngine({ [path]: body("原文") });
     const session = mk(eng, path, { autosave: () => false });
@@ -462,7 +462,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("重载期间停在档案预检的旧字段操作不能提交，也不能启动排队的字段操作", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const eng = new FakeEngine({ [path]: "原文" });
     const session = mk(eng, path, { autosave: () => false });
     await session.load();
@@ -490,7 +490,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("迟到的档案回读不能重基重载后的新保存", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const eng = new FakeEngine({ [path]: "编号: 旧\n\n正文" });
     const session = mk(eng, path, { autosave: () => false });
     await session.load();
@@ -518,7 +518,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("档案预检仍可自动刷新，提交后至字段回读接纳前保护缓冲", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const original = "编号: 旧\n\n正文";
     const updated = "编号: 新\n\n正文";
     const eng = new FakeEngine({ [path]: original });
@@ -582,7 +582,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     { label: "干净缓冲", localEdit: false },
     { label: "本地仍在编辑", localEdit: true },
   ])("档案字段回读取样后的外部通知仍须处理：$label", async ({ localEdit }) => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const original = "---\n编号: 旧\n---\n\n正文\n";
     const fieldsOnDisk = original.replace("编号: 旧", "编号: 新");
     const external = fieldsOnDisk.replace("正文", "外部正文");
@@ -625,7 +625,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test.each(["成功回执", "写入后失败"] as const)("已发字段更新跨重载（%s），复读实际磁盘并淘汰旧队列", async (outcome) => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const original = "编号: 旧\n\n正文";
     const written = "编号: 新\n\n正文";
     const local = "编号: 旧\n\n保留本地正文";
@@ -672,7 +672,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("跨重载的字段响应丢失时，相同磁盘读数不解除保护", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const eng = new FakeEngine({ [path]: "原文" });
     const session = mk(eng, path, { autosave: () => false });
     await session.load();
@@ -703,7 +703,7 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
   });
 
   test("同基线的字段响应丢失时，复读未变也不能结算为干净", async () => {
-    const path = "Archives/类型/记录/index.md";
+    const path = ".huhu/notes/archives/类型/记录/index.md";
     const eng = new FakeEngine({ [path]: "原文" });
     const session = mk(eng, path, { autosave: () => false });
     await session.load();

@@ -40,6 +40,27 @@ async function setup(files: Record<string, string> = {}) {
   return { svc, notes, root, put, rebuild: () => index.build(), events, ops, vf, moved };
 }
 const rd = (root: string, p: string) => readFileSync(path.join(root, p), "utf8");
+
+test("档案独立于同名用户目录，重建后仍可打开记录、附件和反链", async () => {
+  const personal = "Archives/通讯录/张三/index.md";
+  const { notes, svc, root, rebuild, put } = await setup({ [personal]: "普通笔记" });
+  expect(svc.types()).toEqual([]);
+  expect(() => svc.read(personal)).toThrow();
+  const type = await svc.saveType({ name: "通讯录", fields: [] });
+  const record = await svc.create({ type: type.path, name: "张三", body: "独立档案" });
+  expect(record.path).toBe(".huhu/notes/archives/通讯录/张三/");
+  await notes.createFolder(record.path + "材料");
+  const child = await notes.create({ folder: record.path + "材料", name: "摘要", body: "附属笔记" });
+  const attachment = await notes.attach({ notePath: child.path, name: "图片.png", bytes: Buffer.from("image") });
+  put("双链示例.md", `[[${record.path}]]`);
+  await rebuild();
+  expect(svc.read(record.path)).toMatchObject({ body: "独立档案", backlinks: [{ path: "双链示例.md" }] });
+  expect(rd(root, attachment.path)).toBe("image");
+  expect(notes.list("all").map(({ path }) => path)).toContain(personal);
+  expect(rd(root, personal)).toBe("普通笔记");
+  await expect(notes.create({ folder: ".huhu/local", name: "禁止写入" })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  await expect(notes.create({ folder: record.path + ".git", name: "禁止写入" })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+});
 const fields = [
   { name: "电话", type: "text" as const },
   { name: "生日", type: "date" as const },
@@ -49,7 +70,7 @@ const fields = [
 
 describe("U06 收件转档案", () => {
   async function conversion() {
-    const source = "Inbox/采访.md";
+    const source = ".huhu/inbox/captures/采访.md";
     const fixture = await setup({ [source]: "原件" });
     const { svc, vf } = fixture;
     const type = await svc.saveType({ name: "通讯录", fields });
@@ -123,12 +144,12 @@ describe("U06 收件转档案", () => {
 });
 
 describe("类型（AR-01 / AR-13）", () => {
-  test("新建类型：磁盘上出现 Archives/<名>/index.md，frontmatter 含 icon 与 fields；分配 noteId；重名追加随机码", async () => {
+  test("新建类型：磁盘上出现 .huhu/notes/archives/<名>/index.md，frontmatter 含 icon 与 fields；分配 noteId；重名追加随机码", async () => {
     const { svc, root } = await setup();
     const t = await svc.saveType({ name: "通讯录", icon: "users", fields });
-    expect(t).toMatchObject({ path: "Archives/通讯录/", name: "通讯录", icon: "users", count: 0 });
+    expect(t).toMatchObject({ path: ".huhu/notes/archives/通讯录/", name: "通讯录", icon: "users", count: 0 });
     expect(t.noteId).toMatch(/^note-/);
-    const text = rd(root, "Archives/通讯录/index.md");
+    const text = rd(root, ".huhu/notes/archives/通讯录/index.md");
     expect(text).toContain("icon: users");
     expect(text).toContain("- name: 电话\n    type: text");
     const dup = await svc.saveType({ name: "通讯录", fields: [] });
@@ -149,9 +170,9 @@ describe("类型（AR-01 / AR-13）", () => {
   });
   test("AR-13 命令行建的目录无需索引：mkdir 出来的类型和档案都能枚举，noteId 为 null", async () => {
     const { svc, root } = await setup();
-    mkdirSync(path.join(root, "Archives/书籍/三体"), { recursive: true });
-    expect(svc.types()).toMatchObject([{ path: "Archives/书籍/", name: "书籍", fields: [], count: 1, noteId: null }]);
-    expect(svc.list()).toMatchObject([{ path: "Archives/书籍/三体/", name: "三体", type: "Archives/书籍/", noteId: null, fields: {} }]);
+    mkdirSync(path.join(root, ".huhu/notes/archives/书籍/三体"), { recursive: true });
+    expect(svc.types()).toMatchObject([{ path: ".huhu/notes/archives/书籍/", name: "书籍", fields: [], count: 1, noteId: null }]);
+    expect(svc.list()).toMatchObject([{ path: ".huhu/notes/archives/书籍/三体/", name: "三体", type: ".huhu/notes/archives/书籍/", noteId: null, fields: {} }]);
   });
 });
 
@@ -160,8 +181,8 @@ describe("档案（AR-02 / AR-03 / AR-05 / AR-19）", () => {
     const { svc, root } = await setup();
     await svc.saveType({ name: "通讯录", fields });
     const a = await svc.create({ type: "通讯录", name: "张三", fields: { 电话: "0123", 年龄: 34, 生日: "1990-05-01", 主页: "https://example.com" } });
-    expect(a).toMatchObject({ path: "Archives/通讯录/张三/", fields: { 电话: "0123", 年龄: 34, 生日: "1990-05-01" }, invalidFields: [], undefinedFields: [] });
-    expect(rd(root, "Archives/通讯录/张三/index.md")).toBe('---\n电话: "0123"\n生日: 1990-05-01\n主页: https://example.com\n年龄: 34\n---\n');
+    expect(a).toMatchObject({ path: ".huhu/notes/archives/通讯录/张三/", fields: { 电话: "0123", 年龄: 34, 生日: "1990-05-01" }, invalidFields: [], undefinedFields: [] });
+    expect(rd(root, ".huhu/notes/archives/通讯录/张三/index.md")).toBe('---\n电话: "0123"\n生日: 1990-05-01\n主页: https://example.com\n年龄: 34\n---\n');
     expect(a.noteId).toMatch(/^note-/);
     const b = await svc.create({ type: "通讯录", name: "张三" });
     expect(b.name).toMatch(/^张三-[a-z0-9]{4}$/);
@@ -179,49 +200,49 @@ describe("档案（AR-02 / AR-03 / AR-05 / AR-19）", () => {
     await expect(svc.create({ type: "通讯录", name: "李四", fields: { 年龄: "abc" } })).rejects.toThrow(/数字/);
     await expect(svc.create({ type: "通讯录", name: "李四", fields: { 不存在: "x" } })).rejects.toThrow(/不是该类型的字段/);
     const a = await svc.create({ type: "通讯录", name: "王五" });
-    writeFileSync(path.join(root, "Archives/通讯录/王五/index.md"), "---\n生日: 1990/5/1\n---\n");
+    writeFileSync(path.join(root, ".huhu/notes/archives/通讯录/王五/index.md"), "---\n生日: 1990/5/1\n---\n");
     await rebuild();
-    expect(svc.read("Archives/通讯录/王五/").invalidFields).toEqual([{ name: "生日", reason: "「生日」日期格式应为 YYYY-MM-DD" }]);
-    expect(a.path).toBe("Archives/通讯录/王五/");
+    expect(svc.read(".huhu/notes/archives/通讯录/王五/").invalidFields).toEqual([{ name: "生日", reason: "「生日」日期格式应为 YYYY-MM-DD" }]);
+    expect(a.path).toBe(".huhu/notes/archives/通讯录/王五/");
   });
   test('AR-19 手写 电话: 0123 读出 "0123"，不是 123', async () => {
-    const { svc, put } = await setup({ "Archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n" });
-    put("Archives/通讯录/张三/index.md", "---\n电话: 0123\n---\n");
-    expect(svc.read("Archives/通讯录/张三/").fields).toEqual({ 电话: "0123" });
+    const { svc, put } = await setup({ ".huhu/notes/archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n" });
+    put(".huhu/notes/archives/通讯录/张三/index.md", "---\n电话: 0123\n---\n");
+    expect(svc.read(".huhu/notes/archives/通讯录/张三/").fields).toEqual({ 电话: "0123" });
   });
   test("AR-05 模板里没有的键列为未定义字段、原样保留；removeKeys 删除；保留键不能删除", async () => {
-    const { svc, root, put } = await setup({ "Archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n" });
-    put("Archives/通讯录/张三/index.md", "---\n电话: '1'\n主页: https://x.com\n备注: 手写\n---\n正文\n");
-    const a = svc.read("Archives/通讯录/张三/");
+    const { svc, root, put } = await setup({ ".huhu/notes/archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n" });
+    put(".huhu/notes/archives/通讯录/张三/index.md", "---\n电话: '1'\n主页: https://x.com\n备注: 手写\n---\n正文\n");
+    const a = svc.read(".huhu/notes/archives/通讯录/张三/");
     expect(a.undefinedFields).toEqual(["主页", "备注"]);
     expect(a.body).toBe("正文\n");
     const u = await svc.update({ path: a.path, expectedVersion: a.version!, removeKeys: ["主页"] });
     expect(u.undefinedFields).toEqual(["备注"]);
-    expect(rd(root, "Archives/通讯录/张三/index.md")).toBe("---\n电话: '1'\n备注: 手写\n---\n正文\n");
+    expect(rd(root, ".huhu/notes/archives/通讯录/张三/index.md")).toBe("---\n电话: '1'\n备注: 手写\n---\n正文\n");
     await expect(svc.update({ path: a.path, removeKeys: ["huhu"] })).rejects.toThrow(/不能删除/);
   });
   test("update：字段与已有值合并、清空字段删除键、版本冲突被拒绝；没有 index.md 的档案第一次保存时创建", async () => {
-    const { svc, root } = await setup({ "Archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n  - {name: 年龄, type: number}\n---\n", "Archives/通讯录/空/资料.md": "# 资料\n" });
-    const e = svc.read("Archives/通讯录/空/");
+    const { svc, root } = await setup({ ".huhu/notes/archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n  - {name: 年龄, type: number}\n---\n", ".huhu/notes/archives/通讯录/空/资料.md": "# 资料\n" });
+    const e = svc.read(".huhu/notes/archives/通讯录/空/");
     expect(e.version).toBeNull();
     const created = await svc.update({ path: e.path, fields: { 电话: "1" } });
     expect(created.noteId).toMatch(/^note-/);
-    expect(rd(root, "Archives/通讯录/空/index.md")).toBe('---\n电话: "1"\n---\n');
+    expect(rd(root, ".huhu/notes/archives/通讯录/空/index.md")).toBe('---\n电话: "1"\n---\n');
     const cur = svc.read(e.path);
     await svc.update({ path: e.path, expectedVersion: cur.version!, fields: { 年龄: 3 } });
-    expect(rd(root, "Archives/通讯录/空/index.md")).toBe('---\n电话: "1"\n年龄: 3\n---\n');
+    expect(rd(root, ".huhu/notes/archives/通讯录/空/index.md")).toBe('---\n电话: "1"\n年龄: 3\n---\n');
     await expect(svc.update({ path: e.path, expectedVersion: cur.version!, fields: { 年龄: 4 } })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     const now = svc.read(e.path);
     await svc.update({ path: e.path, expectedVersion: now.version!, fields: { 年龄: "" }, body: "新正文\n" });
-    expect(rd(root, "Archives/通讯录/空/index.md")).toBe('---\n电话: "1"\n---\n新正文\n');
+    expect(rd(root, ".huhu/notes/archives/通讯录/空/index.md")).toBe('---\n电话: "1"\n---\n新正文\n');
   });
 
   test("带旧版本的档案字段更新被拒绝，外部移走的 index.md 不会重建", async () => {
-    const archivePath = "Archives/通讯录/张三/";
+    const archivePath = ".huhu/notes/archives/通讯录/张三/";
     const indexPath = `${archivePath}index.md`;
     const original = '---\n电话: "0123"\n---\n原正文\n';
     const { svc, root } = await setup({
-      "Archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n",
+      ".huhu/notes/archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n",
       [indexPath]: original,
     });
     const archive = svc.read(archivePath);
@@ -244,12 +265,12 @@ describe("档案（AR-02 / AR-03 / AR-05 / AR-19）", () => {
 describe("字段改名（AR-04 / AR-20）", () => {
   const tpl = "---\nicon: users\nfields:\n  - {name: 电话, type: text}\n  - {name: 生日, type: date}\n---\n";
   test("renames 在一个操作中改所有档案的键，其他键的值与顺序不变；模板同时更新", async () => {
-    const { svc, root, put } = await setup({ "Archives/通讯录/index.md": tpl });
-    put("Archives/通讯录/张三/index.md", "---\n生日: 1990-05-01\n电话: '1'\n---\n正文\n");
-    put("Archives/通讯录/李四/index.md", "---\n电话: '2'\n---\n");
-    put("Archives/通讯录/空白/资料.md", "# 无 index\n");
+    const { svc, root, put } = await setup({ ".huhu/notes/archives/通讯录/index.md": tpl });
+    put(".huhu/notes/archives/通讯录/张三/index.md", "---\n生日: 1990-05-01\n电话: '1'\n---\n正文\n");
+    put(".huhu/notes/archives/通讯录/李四/index.md", "---\n电话: '2'\n---\n");
+    put(".huhu/notes/archives/通讯录/空白/资料.md", "# 无 index\n");
     const t = await svc.saveType({
-      path: "Archives/通讯录/",
+      path: ".huhu/notes/archives/通讯录/",
       name: "通讯录",
       fields: [
         { name: "手机", type: "text" },
@@ -258,19 +279,19 @@ describe("字段改名（AR-04 / AR-20）", () => {
       renames: [{ from: "电话", to: "手机" }],
     });
     expect(t.fields.map((f) => f.name)).toEqual(["手机", "生日"]);
-    expect(rd(root, "Archives/通讯录/张三/index.md")).toBe("---\n生日: 1990-05-01\n手机: '1'\n---\n正文\n");
-    expect(rd(root, "Archives/通讯录/李四/index.md")).toBe("---\n手机: '2'\n---\n");
-    expect(rd(root, "Archives/通讯录/index.md")).toContain("icon: users");
+    expect(rd(root, ".huhu/notes/archives/通讯录/张三/index.md")).toBe("---\n生日: 1990-05-01\n手机: '1'\n---\n正文\n");
+    expect(rd(root, ".huhu/notes/archives/通讯录/李四/index.md")).toBe("---\n手机: '2'\n---\n");
+    expect(rd(root, ".huhu/notes/archives/通讯录/index.md")).toContain("icon: users");
   });
   test("AR-20 某个档案已有目标键或 frontmatter 无法解析 → 整体拒绝并列出文件，所有文件保持原样", async () => {
-    const { svc, root, put } = await setup({ "Archives/通讯录/index.md": tpl });
-    put("Archives/通讯录/张三/index.md", "---\n电话: '1'\n手机: '9'\n---\n");
-    put("Archives/通讯录/李四/index.md", "---\n电话: '2'\n---\n");
-    put("Archives/通讯录/坏/index.md", "---\n电话: [\n---\n");
-    const before = ["index.md", "张三/index.md", "李四/index.md", "坏/index.md"].map((f) => rd(root, `Archives/通讯录/${f}`));
+    const { svc, root, put } = await setup({ ".huhu/notes/archives/通讯录/index.md": tpl });
+    put(".huhu/notes/archives/通讯录/张三/index.md", "---\n电话: '1'\n手机: '9'\n---\n");
+    put(".huhu/notes/archives/通讯录/李四/index.md", "---\n电话: '2'\n---\n");
+    put(".huhu/notes/archives/通讯录/坏/index.md", "---\n电话: [\n---\n");
+    const before = ["index.md", "张三/index.md", "李四/index.md", "坏/index.md"].map((f) => rd(root, `.huhu/notes/archives/通讯录/${f}`));
     const err = await svc
       .saveType({
-        path: "Archives/通讯录/",
+        path: ".huhu/notes/archives/通讯录/",
         name: "通讯录",
         fields: [
           { name: "手机", type: "text" },
@@ -280,127 +301,127 @@ describe("字段改名（AR-04 / AR-20）", () => {
       })
       .catch((e: Error) => e);
     expect(err).toMatchObject({ code: "INVALID_INPUT" });
-    expect((err as Error).message).toContain("Archives/通讯录/张三/index.md");
-    expect((err as Error).message).toContain("Archives/通讯录/坏/index.md");
+    expect((err as Error).message).toContain(".huhu/notes/archives/通讯录/张三/index.md");
+    expect((err as Error).message).toContain(".huhu/notes/archives/通讯录/坏/index.md");
     expect((err as Error).message).not.toContain("李四");
-    expect(["index.md", "张三/index.md", "李四/index.md", "坏/index.md"].map((f) => rd(root, `Archives/通讯录/${f}`))).toEqual(before);
+    expect(["index.md", "张三/index.md", "李四/index.md", "坏/index.md"].map((f) => rd(root, `.huhu/notes/archives/通讯录/${f}`))).toEqual(before);
   });
   test("renames 的目标字段必须在新字段列表里", async () => {
-    const { svc } = await setup({ "Archives/通讯录/index.md": tpl });
-    await expect(svc.saveType({ path: "Archives/通讯录/", name: "通讯录", fields: [{ name: "生日", type: "date" }], renames: [{ from: "电话", to: "手机" }] })).rejects.toThrow(/不在字段列表/);
+    const { svc } = await setup({ ".huhu/notes/archives/通讯录/index.md": tpl });
+    await expect(svc.saveType({ path: ".huhu/notes/archives/通讯录/", name: "通讯录", fields: [{ name: "生日", type: "date" }], renames: [{ from: "电话", to: "手机" }] })).rejects.toThrow(/不在字段列表/);
   });
 });
 
 describe("移动、改名与删除（AR-07 / AR-08 / AR-12 / AR-18）", () => {
   test("改名：双链改写、noteId 不变；移到其他类型：文件夹移动并改写双链，重名加随机码", async () => {
-    const { svc, root, put, rebuild } = await setup({ "Archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n", "Archives/同事/index.md": "" });
+    const { svc, root, put, rebuild } = await setup({ ".huhu/notes/archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n", ".huhu/notes/archives/同事/index.md": "" });
     const a = await svc.create({ type: "通讯录", name: "张三", fields: { 电话: "1" } });
-    put("项目/年度计划.md", "见 [[Archives/通讯录/张三/]] 与 [[Archives/通讯录/张三/index.md]]\n");
+    put("项目/年度计划.md", "见 [[.huhu/notes/archives/通讯录/张三/]] 与 [[.huhu/notes/archives/通讯录/张三/index.md]]\n");
     await rebuild();
     const renamed = await svc.update({ path: a.path, name: "张三丰" });
-    expect(renamed).toMatchObject({ path: "Archives/通讯录/张三丰/", name: "张三丰", noteId: a.noteId });
-    expect(rd(root, "项目/年度计划.md")).toBe("见 [[Archives/通讯录/张三丰/]] 与 [[Archives/通讯录/张三丰/index.md]]\n");
-    mkdirSync(path.join(root, "Archives/同事/张三丰"), { recursive: true });
+    expect(renamed).toMatchObject({ path: ".huhu/notes/archives/通讯录/张三丰/", name: "张三丰", noteId: a.noteId });
+    expect(rd(root, "项目/年度计划.md")).toBe("见 [[.huhu/notes/archives/通讯录/张三丰/]] 与 [[.huhu/notes/archives/通讯录/张三丰/index.md]]\n");
+    mkdirSync(path.join(root, ".huhu/notes/archives/同事/张三丰"), { recursive: true });
     await rebuild();
     const moved = await svc.move({ path: renamed.path, type: "同事" });
-    expect(moved.type).toBe("Archives/同事/");
+    expect(moved.type).toBe(".huhu/notes/archives/同事/");
     expect(moved.name).toMatch(/^张三丰-[a-z0-9]{4}$/);
     expect(moved.noteId).toBe(a.noteId);
-    expect(rd(root, "项目/年度计划.md")).toContain(`[[Archives/同事/${moved.name}/]]`);
-    expect(existsSync(path.join(root, "Archives/通讯录/张三丰"))).toBe(false);
+    expect(rd(root, "项目/年度计划.md")).toContain(`[[.huhu/notes/archives/同事/${moved.name}/]]`);
+    expect(existsSync(path.join(root, ".huhu/notes/archives/通讯录/张三丰"))).toBe(false);
   });
   test("AR-18 被链接只算档案外部的链接：[[index]] 与档案内部文件之间的链接都不算", async () => {
-    const { svc, put, rebuild } = await setup({ "Archives/通讯录/index.md": "" });
+    const { svc, put, rebuild } = await setup({ ".huhu/notes/archives/通讯录/index.md": "" });
     const a = await svc.create({ type: "通讯录", name: "张三" });
-    put("Archives/通讯录/张三/资料.md", "内部 [[Archives/通讯录/张三/]]\n");
-    put("外部.md", "指向 [[Archives/通讯录/张三/]]\n");
-    put("文件.md", "指向内部文件 [[Archives/通讯录/张三/资料.md]]\n");
+    put(".huhu/notes/archives/通讯录/张三/资料.md", "内部 [[.huhu/notes/archives/通讯录/张三/]]\n");
+    put("外部.md", "指向 [[.huhu/notes/archives/通讯录/张三/]]\n");
+    put("文件.md", "指向内部文件 [[.huhu/notes/archives/通讯录/张三/资料.md]]\n");
     put("裸名.md", "[[index]]\n");
     await rebuild();
     const r = svc.read(a.path);
     expect(r.backlinks.map((b) => b.path).sort()).toEqual(["externo".replace("externo", "外部.md"), "文件.md"].sort());
-    expect(r.files).toEqual([{ path: "Archives/通讯录/张三/资料.md", name: "资料.md", kind: "note" }]);
+    expect(r.files).toEqual([{ path: ".huhu/notes/archives/通讯录/张三/资料.md", name: "资料.md", kind: "note" }]);
     expect(r.outgoing).toEqual([]);
   });
   test("E05 附件反链仅匹配档案内真实资源路径", async () => {
-    const { svc, put, rebuild } = await setup({ "Archives/通讯录/index.md": "" });
+    const { svc, put, rebuild } = await setup({ ".huhu/notes/archives/通讯录/index.md": "" });
     const archive = await svc.create({ type: "通讯录", name: "张三" });
-    put("Archives/通讯录/张三/附件.html", "<h1>档案附件</h1>");
+    put(".huhu/notes/archives/通讯录/张三/附件.html", "<h1>档案附件</h1>");
     put("附件.html", "<h1>同名文件</h1>");
-    put("正确.md", "[[Archives/通讯录/张三/附件.html]]\n");
+    put("正确.md", "[[.huhu/notes/archives/通讯录/张三/附件.html]]\n");
     put("别处.md", "[[附件.html]]\n");
-    put("Archives/通讯录/张三/正文.md", "[[Archives/通讯录/张三/附件.html]]\n");
+    put(".huhu/notes/archives/通讯录/张三/正文.md", "[[.huhu/notes/archives/通讯录/张三/附件.html]]\n");
     await rebuild();
     expect(svc.read(archive.path).backlinks.map((link) => link.path)).toEqual(["正确.md"]);
   });
   test("AR-12 删除把整个档案目录交给系统回收站", async () => {
-    const { svc, root, put, rebuild, moved } = await setup({ "Archives/通讯录/index.md": "" });
+    const { svc, root, put, rebuild, moved } = await setup({ ".huhu/notes/archives/通讯录/index.md": "" });
     const archive = await svc.create({ type: "通讯录", name: "张三", body: "正文\n" });
-    put("Archives/通讯录/张三/资料.md", "# 资料\n");
+    put(".huhu/notes/archives/通讯录/张三/资料.md", "# 资料\n");
     await rebuild();
     await expect(svc.delete(archive.path, { owner: "fixture", expectedVersion: archive.deletionRevision! })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(existsSync(moved)).toBe(false);
     const current = svc.read(archive.path);
     expect(await svc.delete(archive.path, { owner: "fixture", expectedVersion: current.deletionRevision! })).toMatchObject({ status: "removed", disposition: "trash" });
-    expect(existsSync(path.join(root, "Archives/通讯录/张三"))).toBe(false);
-    expect(rd(moved, "Archives/通讯录/张三/index.md")).toBe("正文\n");
-    expect(rd(moved, "Archives/通讯录/张三/资料.md")).toBe("# 资料\n");
+    expect(existsSync(path.join(root, ".huhu/notes/archives/通讯录/张三"))).toBe(false);
+    expect(rd(moved, ".huhu/notes/archives/通讯录/张三/index.md")).toBe("正文\n");
+    expect(rd(moved, ".huhu/notes/archives/通讯录/张三/资料.md")).toBe("# 资料\n");
   });
   test("没有 index.md 的同名空档案也不能替代已确认的目录", async () => {
     const { svc, root, moved } = await setup();
-    const original = "Archives/通讯录/张三";
+    const original = ".huhu/notes/archives/通讯录/张三";
     mkdirSync(path.join(root, original), { recursive: true });
     const [shown] = svc.list({ type: "通讯录" });
     expect(shown?.noteId).toBeNull();
-    renameSync(path.join(root, original), path.join(root, "Archives/通讯录/原档案"));
+    renameSync(path.join(root, original), path.join(root, ".huhu/notes/archives/通讯录/原档案"));
     mkdirSync(path.join(root, original));
     await expect(svc.delete(shown!.path, { owner: "fixture", expectedVersion: shown!.deletionRevision! })).rejects.toMatchObject({ code: "VERSION_CONFLICT", message: expect.stringContaining("重新确认") });
     expect(existsSync(path.join(root, original))).toBe(true);
-    expect(existsSync(path.join(root, "Archives/通讯录/原档案"))).toBe(true);
+    expect(existsSync(path.join(root, ".huhu/notes/archives/通讯录/原档案"))).toBe(true);
     expect(existsSync(moved)).toBe(false);
   });
   test("含有受保护子目录的档案仍可查看，但不能移到回收站", async () => {
-    const { svc, root } = await setup({ "Archives/通讯录/张三/index.md": "资料" });
-    mkdirSync(path.join(root, "Archives/通讯录/张三/.git"));
+    const { svc, root } = await setup({ ".huhu/notes/archives/通讯录/张三/index.md": "资料" });
+    mkdirSync(path.join(root, ".huhu/notes/archives/通讯录/张三/.git"));
     expect(svc.list({ type: "通讯录" })).toMatchObject([{ deletionRevision: null }]);
-    expect(svc.read("Archives/通讯录/张三")).toMatchObject({ body: "资料", deletionRevision: null });
+    expect(svc.read(".huhu/notes/archives/通讯录/张三")).toMatchObject({ body: "资料", deletionRevision: null });
   });
   test("删除类型：整个类型文件夹进回收站", async () => {
-    const { svc, root } = await setup({ "Archives/通讯录/index.md": "" });
+    const { svc, root } = await setup({ ".huhu/notes/archives/通讯录/index.md": "" });
     await svc.create({ type: "通讯录", name: "张三" });
-    expect(await svc.deleteType("Archives/通讯录/", { owner: "fixture" })).toMatchObject({ status: "removed", disposition: "trash" });
-    expect(existsSync(path.join(root, "Archives/通讯录"))).toBe(false);
+    expect(await svc.deleteType(".huhu/notes/archives/通讯录/", { owner: "fixture" })).toMatchObject({ status: "removed", disposition: "trash" });
+    expect(existsSync(path.join(root, ".huhu/notes/archives/通讯录"))).toBe(false);
   });
-  test("路径防护：不是两层/三层的 Archives 路径一律 NOT_FOUND", async () => {
-    const { svc } = await setup({ "Archives/通讯录/index.md": "", "其他/x.md": "" });
+  test("路径防护：档案根下的层级不正确时返回 NOT_FOUND", async () => {
+    const { svc } = await setup({ ".huhu/notes/archives/通讯录/index.md": "", "其他/x.md": "" });
     expect(() => svc.read("其他/x")).toThrow(/档案不存在/);
-    expect(() => svc.read("Archives/通讯录/")).toThrow();
+    expect(() => svc.read(".huhu/notes/archives/通讯录/")).toThrow();
     expect(() => svc.read("../外面/")).toThrow();
-    await expect(svc.update({ path: "Archives/不存在/张三/" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(svc.update({ path: ".huhu/notes/archives/不存在/张三/" })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
   test("类型改名：经 notes 移动逻辑，档案与双链随之移动；重名加随机码", async () => {
-    const { svc, root, put, rebuild } = await setup({ "Archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n", "Archives/联系人/占位.md": "x" });
+    const { svc, root, put, rebuild } = await setup({ ".huhu/notes/archives/通讯录/index.md": "---\nfields:\n  - {name: 电话, type: text}\n---\n", ".huhu/notes/archives/联系人/占位.md": "x" });
     await svc.create({ type: "通讯录", name: "张三" });
-    put("笔记.md", "[[Archives/通讯录/张三/]]\n");
+    put("笔记.md", "[[.huhu/notes/archives/通讯录/张三/]]\n");
     await rebuild();
-    const t = await svc.saveType({ path: "Archives/通讯录/", name: "朋友", fields: [{ name: "电话", type: "text" }] });
-    expect(t.path).toBe("Archives/朋友/");
-    expect(rd(root, "笔记.md")).toBe("[[Archives/朋友/张三/]]\n");
-    const again = await svc.saveType({ path: "Archives/朋友/", name: "联系人", fields: [{ name: "电话", type: "text" }] }); // 已有同名类型：加随机码，不报错
+    const t = await svc.saveType({ path: ".huhu/notes/archives/通讯录/", name: "朋友", fields: [{ name: "电话", type: "text" }] });
+    expect(t.path).toBe(".huhu/notes/archives/朋友/");
+    expect(rd(root, "笔记.md")).toBe("[[.huhu/notes/archives/朋友/张三/]]\n");
+    const again = await svc.saveType({ path: ".huhu/notes/archives/朋友/", name: "联系人", fields: [{ name: "电话", type: "text" }] }); // 已有同名类型：加随机码，不报错
     expect(again.name).toMatch(/^联系人-[a-z0-9]{4}$/);
   });
 });
 
 test("旧编码的档案和类型按项降级，批量属性改写保留所有字节", async () => {
-  const normal = "Archives/正常/正常记录/index.md";
-  const legacy = "Archives/正常/旧记录/index.md";
-  const template = "Archives/旧编码/index.md";
+  const normal = ".huhu/notes/archives/正常/正常记录/index.md";
+  const legacy = ".huhu/notes/archives/正常/旧记录/index.md";
+  const template = ".huhu/notes/archives/旧编码/index.md";
   const { svc, root } = await setup({
-    "Archives/正常/index.md": "---\nfields:\n  - name: 电话\n    type: text\n---\n",
+    ".huhu/notes/archives/正常/index.md": "---\nfields:\n  - name: 电话\n    type: text\n---\n",
     [normal]: "---\n电话: '123'\n---\n正常正文",
     [legacy]: "old",
     [template]: "old",
-    "Archives/旧编码/仍可读取/index.md": "正常兄弟项",
+    ".huhu/notes/archives/旧编码/仍可读取/index.md": "正常兄弟项",
   });
   const bytes = Buffer.from([0xc4, 0xe3, 0xba, 0xc3]);
   writeFileSync(path.join(root, legacy), bytes);
@@ -413,7 +434,7 @@ test("旧编码的档案和类型按项降级，批量属性改写保留所有�
       expect.objectContaining({ encodingIssue: { path: legacy, message: expect.stringContaining("UTF-8") } }),
     ]),
   );
-  expect(svc.read("Archives/旧编码/仍可读取").body).toBe("正常兄弟项");
+  expect(svc.read(".huhu/notes/archives/旧编码/仍可读取").body).toBe("正常兄弟项");
   await expect(svc.update({ path: legacy, body: "不可覆盖" })).rejects.toThrow(/旧记录\/index\.md/);
   await expect(svc.saveType({ path: "正常", name: "正常", fields: [{ name: "手机", type: "text" }], renames: [{ from: "电话", to: "手机" }] })).rejects.toThrow(/旧记录\/index\.md/);
   await expect(svc.saveType({ path: "旧编码", name: "旧编码", fields: [] })).rejects.toThrow(/旧编码\/index\.md/);

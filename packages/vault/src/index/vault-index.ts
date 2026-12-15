@@ -18,7 +18,7 @@ function readIndexText(abs: string, expected?: BigIntStats): string | null | und
   const fd = openSync(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const stat = fstatSync(fd, { bigint: true });
-    if (!stat.isFile() || (expected && !sameRevision(expected, stat))) return undefined;
+    if (!stat.isFile() || stat.nlink > 1n || (expected && !sameRevision(expected, stat))) return undefined;
     if (stat.size > MAX_INDEX_BYTES) return null;
 
     // 多读一个字节识别打开后的增长，避免把截断的正文写入索引。

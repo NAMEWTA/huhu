@@ -1,5 +1,5 @@
 import type { Query, QueryClient, QueryFilters } from "@tanstack/react-query";
-import { NoteIndexDeltaSchema, type HuhuEvent, type NoteIndexDelta, type VaultIndexSnapshot } from "@huhu/contracts";
+import { ARCHIVE_ROOT, KINDS, NoteIndexDeltaSchema, type HuhuEvent, type NoteIndexDelta, type VaultIndexSnapshot } from "@huhu/contracts";
 
 /** 查询键 `[vaultId, capability, input]`。 */
 export const queryKey = (vaultId: string, capability: string, input: unknown = {}): readonly unknown[] => [vaultId, capability, input];
@@ -138,11 +138,11 @@ function refreshNoteCommit(qc: QueryClient, vaultId: string, delta: NoteIndexDel
           if (capability === "vault.list") return (parameters?.dir ?? "") === parent;
           if (capability === "notes.list" || capability === "notes.tags") return delta.tagsChanged;
           if (["notes.read", "notes.textEncoding", "notes.previewEncoding", "vault.readFile", "vault.readRange"].includes(capability)) return parameters?.path === path;
-          if (capability.startsWith("tasks.")) return path.startsWith("Tasks/");
+          if (capability.startsWith("tasks.")) return path.startsWith(KINDS.task.dir + "/");
           if (capability.startsWith("automations.")) return path.startsWith("Automations/");
           // A note outside Archives can add or remove a backlink to a record or attachment.
           if (capability === "archives.read" && /\.md$/i.test(path)) return true;
-          if (capability.startsWith("archives.")) return path.startsWith("Archives/");
+          if (capability.startsWith("archives.")) return path.startsWith(ARCHIVE_ROOT + "/");
           return ["notes.backlinks", "vault.search", "home.notes.recent", "home.summary", "health.run"].includes(capability);
         },
       },

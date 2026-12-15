@@ -56,7 +56,7 @@ function buildPdf(pages: string[]): Buffer {
 }
 
 const prose = (page: Page) => page.getByTestId("markdown-editor").locator(".ProseMirror").first();
-const commentsDir = (vault: string) => path.join(vault, "Comments");
+const commentsDir = (vault: string) => path.join(vault, ".huhu/notes/comments");
 const commentFiles = (vault: string) => (existsSync(commentsDir(vault)) ? readdirSync(commentsDir(vault)) : []);
 
 async function selectText(page: Page, text: string): Promise<void> {
@@ -112,7 +112,8 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     for (const name of ["日志", "冷笔记", "说明", "数据", "手册", "页面"]) await expect(treeItem(page, name)).toHaveCount(1);
     await expect(treeFolder(page, "资料")).toHaveCount(1);
 
-    for (const dir of ["Tasks", "Comments", ".obsidian", "空目录"]) await expect(treeFolder(page, dir)).toBeVisible();
+    for (const dir of ["Tasks", "Comments", "空目录"]) await expect(treeFolder(page, dir)).toBeVisible();
+    for (const dir of [".obsidian", ".huhu", ".agents"]) await expect(treeFolder(page, dir)).toHaveCount(0);
     await expect(treeItem(page, "未知")).toBeVisible();
     await treeFolder(page, "常规").click();
     await page.locator('[data-testid="notes-resource-tree"] [data-item-path="常规/Tasks/"]').click();
@@ -234,7 +235,7 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     const phone = page.getByTestId("archive-fields").getByLabel("电话");
     await phone.fill("456");
     await phone.blur();
-    await expect.poll(() => readFileSync(path.join(vault, "Archives", "通讯录", "张三", "index.md"), "utf8")).toContain("456");
+    await expect.poll(() => readFileSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md"), "utf8")).toContain("456");
 
     // ── 11 切回文件继续编辑：侧栏回到文件树，内容仍在，新输入落盘 ──
     await journalTab.click();

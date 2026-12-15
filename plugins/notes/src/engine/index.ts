@@ -1,6 +1,6 @@
 import { dailyNotePath, todayInZone } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
-import { errors, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
+import { archiveSegments, errors, isKnowledgeWikiPath, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, systemDeletionOptions } from "@huhu/kernel";
@@ -448,7 +448,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     );
   const now = opts.now ?? (() => new Date());
   const workbench = (c: CapabilityContext) => isWorkbenchCaller(c.caller);
-  const writePath = (c: CapabilityContext, rel: string) => (workbench(c) ? rel : ordinaryNotePath(files, rel));
+  const workbenchPath = (rel: string) => {
+    const path = normalizeRelPath(rel);
+    if (protectedKindOf(path)) {
+      if (!archiveSegments(path)?.length && !isKnowledgeWikiPath(path)) throw errors.permissionDenied(rel);
+      assertUnlinkedPath(files, path);
+    } else if (files.exists(path)) resolveReadableAsset(files.root, path);
+    else assertUnlinkedPath(files, path);
+    return path;
+  };
+  const writePath = (c: CapabilityContext, rel: string) => (workbench(c) ? workbenchPath(rel) : ordinaryNotePath(files, rel));
   const checkVersion = (c: CapabilityContext, expected: string | null | undefined, actual: string | null) => {
     if (workbench(c) && expected === undefined) return;
     if (expected === undefined) throw errors.invalidInput("必须提供当前版本");
@@ -460,7 +469,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     return current;
   };
   const readPath = (c: CapabilityContext, rel: string) => {
-    if (!workbench(c)) resolveReadableAsset(files.root, rel);
+    if (workbench(c)) return workbenchPath(rel);
+    if (protectedKindOf(normalizeRelPath(rel))) throw errors.permissionDenied(rel);
+    resolveReadableAsset(files.root, rel);
     return rel;
   };
   const draftName = (rel: string) => `note-${createHash("sha1").update(rel).digest("hex").slice(0, 16)}.json`;
@@ -488,7 +499,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     return { draft: { ...draft, path: rel }, version: versionOf(bytes) };
   };
   const ops = new OperationLog(api.vault.files, path.join(api.vault.stateDir, "operations"));
-  const svc = new NotesService({
+  const svc: NotesService = new NotesService({
     files: api.vault.files,
     stateDir: api.vault.stateDir,
     ops,
@@ -496,6 +507,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     deletion: api.vault.deletion,
     now: opts.now ?? (() => new Date()),
     zone: opts.zone ?? (() => Intl.DateTimeFormat().resolvedOptions().timeZone),
+    onMoved: (moved) => comments.moveDocuments(moved),
     draftMoveSteps: (from, to) => {
       let draft: z.infer<typeof StoredDraft> | undefined;
       try {
@@ -598,7 +610,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     const { path, from } = event.payload as { path: string; from?: string };
     void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);
   });
-  const migrated = Promise.resolve().then(() => comments.migrateLegacy(ops));
   const author = (caller: string) => (isWorkbenchCaller(caller) ? "我" : caller);
   const changed = (id: string | null, op: "created" | "updated" | "deleted") => api.events.publish("entity.changed", { kind: "note", id: id ?? "", op });
 
@@ -670,7 +681,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       const r = await svc.save(i.path, i.text, i.expectedVersion, c.assertCapabilityCurrent);
       api.service<{ saved(path: string, bytes: Uint8Array): void }>("versioningHistory")?.saved(i.path, Buffer.from(i.text));
       const source = r.previous.version === i.expectedVersion ? r.previous : undefined;
-      await migrated;
       await comments.refind(i.path, i.text, r.version, source).catch(() => undefined); // 批注重定位失败不应让保存失败
       // Watcher 会过滤本 Engine 的写入回声；其他工作台仍需接收已提交正文的路径通知。
       api.events.publish("vault.fileChanged", {
@@ -687,7 +697,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     bind(noteTools.rename, async (c, i) => {
       writePath(c, i.path);
       const r = await svc.rename(i.path, i.newName);
-      await comments.moveDocuments(r.moved);
       changed(null, "updated");
       return r;
     }),
@@ -697,7 +706,6 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       writePath(c, i.path);
       if (i.targetDir) writePath(c, i.targetDir);
       const r = await svc.move(i.path, i.targetDir);
-      await comments.moveDocuments(r.moved);
       changed(null, "updated");
       return r;
     }),
@@ -705,7 +713,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
   api.defineCapability(
     bind(noteTools.duplicate, async (c, i) => {
       writePath(c, i.path);
-      const r = await svc.duplicate(i.path, workbench(c) ? undefined : (child) => writePath(c, child));
+      const r = await svc.duplicate(i.path, (child) => writePath(c, child));
       changed(r.id || null, "created");
       return r;
     }),
@@ -790,11 +798,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       return { ok: true as const };
     }),
   );
-  api.defineCapability(bind(noteTools.commentsList, async (_c, i) => (await migrated, comments.list(i.path))));
+  api.defineCapability(bind(noteTools.commentsList, (c, i) => comments.list(i.path === undefined ? undefined : readPath(c, i.path))));
   api.defineCapability(
     bind(noteTools.commentsCreate, (c, i) =>
       comments.create({
-        path: i.path,
+        path: readPath(c, i.path),
         target: i.target,
         ...(i.property !== undefined ? { property: i.property } : {}),
         ...(i.start !== undefined ? { start: i.start } : {}),
@@ -808,16 +816,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       }),
     ),
   );
-  api.defineCapability(
-    bind(noteTools.commentsUpdate, async (_c, i) => {
-      await migrated;
-      return comments.update(i.id, i.text, i.expectedVersion);
-    }),
-  );
-  api.defineCapability(
-    bind(noteTools.commentsRelocate, async (_c, i) => (await migrated, comments.relocate(i.id, { start: i.start, end: i.end, quote: i.quote, prefix: i.prefix, suffix: i.suffix, expectedSourceVersion: i.expectedSourceVersion }))),
-  );
-  api.defineCapability(bind(noteTools.commentsDelete, async (_c, i) => (await migrated, await comments.delete(i.id), { ok: true as const })));
+  api.defineCapability(bind(noteTools.commentsUpdate, (_c, i) => comments.update(i.id, i.text, i.expectedVersion)));
+  api.defineCapability(bind(noteTools.commentsRelocate, (_c, i) => comments.relocate(i.id, { start: i.start, end: i.end, quote: i.quote, prefix: i.prefix, suffix: i.suffix, expectedSourceVersion: i.expectedSourceVersion })));
+  api.defineCapability(bind(noteTools.commentsDelete, async (_c, i) => (await comments.delete(i.id), { ok: true as const })));
   // 手动保存模式下离开时保留的草稿：写在 .huhu/drafts/，不改动笔记文件（ACC-KN-04）
   api.defineCapability(
     bind(noteTools.draftGet, (c, i) => {

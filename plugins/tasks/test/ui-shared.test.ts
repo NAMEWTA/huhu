@@ -86,7 +86,7 @@ describe("编辑表单", () => {
   test("任务 ↔ 表单往返不丢字段", () => {
     const task: TaskDto = {
       id: "t",
-      path: "Tasks/t.md",
+      path: ".huhu/tasks/items/t.md",
       version: "v",
       title: "T",
       body: "正文 [[Notes/a.md]]",

@@ -16,6 +16,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -87,6 +88,7 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();

@@ -59,7 +59,7 @@ test("系统拒收后进入永久删除：仍是取消在左、永久删除在�
   expect(document.activeElement?.textContent).toBe("取消");
 });
 
-const entries = [{ path: "Inbox/a.md", title: "想法甲", input: { id: "a", expectedVersion: "1" } }];
+const entries = [{ path: ".huhu/inbox/captures/a.md", title: "想法甲", input: { id: "a", expectedVersion: "1" } }];
 const dialogEl = () => container.querySelector<HTMLDialogElement>("dialog")!;
 const danger = () => container.querySelector<HTMLButtonElement>(".hu-btn-danger")!;
 const cancelButton = () => [...container.querySelectorAll<HTMLButtonElement>(".hu-modal-footer button")][0]!;
@@ -123,8 +123,8 @@ test("忙碌时 Esc、取消、关闭和重复点击都不会重入，回执后�
   danger().dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(onClose).not.toHaveBeenCalled();
   expect(fixture.call).toHaveBeenCalledTimes(1);
-  await act(async () => finish({ status: "removed", path: "Inbox/a.md" }));
-  expect(onRemoved).toHaveBeenCalledWith({ status: "removed", path: "Inbox/a.md" });
+  await act(async () => finish({ status: "removed", path: ".huhu/inbox/captures/a.md" }));
+  expect(onRemoved).toHaveBeenCalledWith({ status: "removed", path: ".huhu/inbox/captures/a.md" });
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
@@ -139,7 +139,7 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
   expect(onRemoved).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(danger().disabled).toBe(false);
-  fixture.call.mockResolvedValueOnce({ status: "removed", path: "Inbox/a.md" });
+  fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/inbox/captures/a.md" });
   await act(async () => danger().click());
   expect(fixture.call).toHaveBeenCalledTimes(2);
   expect(onRemoved).toHaveBeenCalledTimes(1);
@@ -147,7 +147,7 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
 });
 
 test("拒收后二次确认：先不再写入，焦点回到取消；用户确认永久删除才带令牌再次写入", async () => {
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Inbox/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/inbox/captures/a.md", token: "t1", revision: "r1" });
   const onRemoved = vi.fn();
   const onClose = vi.fn();
   await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
@@ -160,9 +160,9 @@ test("拒收后二次确认：先不再写入，焦点回到取消；用户确�
   expect(container.querySelector(".hu-field-error")?.textContent).toBe("回收站不可用。此操作无法撤销。");
   expect(danger().textContent).toBe("永久删除");
   expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
-  expect(targets().querySelector("small")?.textContent).toBe("Inbox/a.md");
+  expect(targets().querySelector("small")?.textContent).toBe(".huhu/inbox/captures/a.md");
 
-  fixture.call.mockResolvedValueOnce({ status: "removed", path: "Inbox/a.md" });
+  fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/inbox/captures/a.md" });
   await act(async () => danger().click());
   expect(fixture.call).toHaveBeenLastCalledWith("inbox.delete", { id: "a", expectedVersion: "1", confirmation: { token: "t1", revision: "r1" } }, { write: true });
   expect(onRemoved).toHaveBeenCalledTimes(1);
@@ -170,7 +170,7 @@ test("拒收后二次确认：先不再写入，焦点回到取消；用户确�
 });
 
 test("拒收后选择取消：记录保留，不回报 removed", async () => {
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Inbox/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/inbox/captures/a.md", token: "t1", revision: "r1" });
   const onRemoved = vi.fn();
   const onClose = vi.fn();
   await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
@@ -197,7 +197,7 @@ test("Esc 取消之后的退出动画里，Enter/点击危险按钮不再发起�
 
 test("拒收后的二次确认同样：取消动画中点「永久删除」不带令牌写入", async () => {
   const animations: FakeAnimation[] = installFakeAnimate();
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Inbox/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/inbox/captures/a.md", token: "t1", revision: "r1" });
   await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={() => undefined} />));
   await act(async () => danger().click());
   expect(danger().textContent).toBe("永久删除");

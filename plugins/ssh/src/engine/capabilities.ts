@@ -80,6 +80,11 @@ const ForwardSaveRequest = SaveForward.options[0].extend({ mode: ForwardMode, ta
 export const ForwardRuleReceipt = z.strictObject({ id: ForwardRevision.shape.id, revision: ForwardRevision.shape.expectedRevision });
 export const WorkspaceTemplateReceipt = z.strictObject({ id: WorkspaceTemplate.shape.id, revision: WorkspaceTemplate.shape.revision });
 export const MonitorPanelReceipt = MonitorPanel.pick({ id: true, revision: true });
+const vaultPassphrase = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((value) => value.trim().length > 0);
 const desktopHost = { ...ssh, desktopOnly: true, scope: "admin", risk: "high" } as const;
 const hostBinding = HostMutationBinding.partial().shape;
 const Size = z.object({ size: z.number() });
@@ -786,6 +791,26 @@ export const sshCapabilityDescriptors = {
     input: z.object({}),
     output: z.array(z.union([ManagedHostView, PublicHostView])),
   }),
+  hostsCredentialStatus: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.hosts.credentialStatus",
+    title: "查询 SSH 凭据状态",
+    description: "检查当前资料库的主机凭据是否需要设置或解锁。",
+    scope: "read",
+    risk: "normal",
+    input: z.strictObject({}),
+    output: z.enum(["new", "locked", "ready", "corrupt"]),
+  }),
+  hostsUnlock: defineCapabilityDescriptor({
+    ...ssh,
+    name: "ssh.hosts.unlock",
+    title: "解锁 SSH 凭据",
+    description: "核验用户提供的加密口令并仅在当前资料库副本保存。",
+    scope: "admin",
+    risk: "high",
+    input: z.strictObject({ vaultPassphrase }),
+    output: z.strictObject({ unlocked: z.literal(true) }),
+  }),
   hostsConfigure: defineCapabilityDescriptor({
     ...desktopHost,
     ...resource,
@@ -793,7 +818,7 @@ export const sshCapabilityDescriptors = {
     name: "ssh.hosts.configure",
     title: "配置 SSH 主机认证",
     description: "外部新建需要 Vault SSH 配置管理授权及意图键，预期版本填 null。编辑需要原主机和路由版本。改端点、认证类型或直接跳板需要管理授权，新增跳板还需提供其路由版本。",
-    input: ConfigureHost.extend({ ...hostBinding, routePreviewRevision: EditHostRoutes.shape.previewRevision, jumpRouteRevision: hostBinding.routeRevision }),
+    input: ConfigureHost.extend({ vaultPassphrase: vaultPassphrase.optional(), ...hostBinding, routePreviewRevision: EditHostRoutes.shape.previewRevision, jumpRouteRevision: hostBinding.routeRevision }),
     output: z.union([HostAuthSummary, PublicHostMutation]),
   }),
   hostsCopy: defineCapabilityDescriptor({

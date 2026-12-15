@@ -6,7 +6,7 @@ import { GeneratedEnd, GeneratedStart } from "../../shared/wiki.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 import { retainedFragment } from "./ingestion-store.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
-import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+import { evidencePrefix, KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import { containsFingerprint, deniesRef, knowledgeIsolated, tombstones, type MemoryTombstone } from "./tombstones.js";
 
 type Purpose = keyof KnowledgeSource["permissions"];
@@ -92,7 +92,7 @@ export function documentPolicy(view: KnowledgeSnapshot, resources: readonly Know
         const target = byId.get(id);
         return !!target && target.revision === revision && page(target);
       }
-      const record = kind === "evidence" && id.startsWith("evd-") ? view.read(KNOWLEDGE_DIR + "/records/evidence/" + id + ".json") : null;
+      const record = kind === "evidence" && id.startsWith("evd-") ? view.read(evidencePrefix + id + ".json") : null;
       const edge = record && KnowledgeEvidence.parse(JSON.parse(record.bytes.toString("utf8")));
       if (edge && (edge.evidenceId !== id || edge.sourceRevision !== revision || edge.fragmentId !== fragmentId)) return false;
       const source = sources.get(edge?.sourceId ?? id);

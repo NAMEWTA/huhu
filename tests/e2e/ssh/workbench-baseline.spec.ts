@@ -15,7 +15,7 @@ test("SSH Engine 从空配置逐跳连接四个隔离夹具并回收连接", asy
     expect(await desktopCall(page, "ssh.hosts.list")).toEqual([]);
     let jumpHostIds: string[] = [];
     for (const [index, node] of topology.nodes.entries()) {
-      const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { ...createHosts[index], port: node.port, jumpHostIds });
+      const { hostId } = await desktopCall<{ hostId: string }>(page, "ssh.hosts.configure", { ...createHosts[index], vaultPassphrase: "ssh-fixture-wrap", port: node.port, jumpHostIds });
       jumpHostIds = [hostId];
     }
     const [hostId] = jumpHostIds;

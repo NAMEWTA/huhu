@@ -1,3 +1,5 @@
+import { archiveSegments } from "@huhu/contracts";
+
 // 附件上传的纯规则（notes.attach 与单测共用）：类型 / 大小限制、文件名清理、去重命名。
 // 类型集合来自上游 OK 的 `core/src/constants/upload.ts`（图片 / 视频 / 音频 / PDF / 常见文档与压缩包）。
 
@@ -84,6 +86,6 @@ export function uniqueName(name: string, taken: (candidate: string) => boolean):
   throw new Error("无法为附件生成不重复的文件名");
 }
 
-/** 受保护目录：附件不能写进这些位置。 */
+/** 只开放合法档案根下的内容，其他受保护目录不允许写入附件。 */
 export const PROTECTED_SEGMENTS: ReadonlySet<string> = new Set([".huhu", ".git", ".agents", "node_modules"]);
-export const hasProtectedSegment = (rel: string): boolean => rel.split("/").some((s) => PROTECTED_SEGMENTS.has(s.toLowerCase()));
+export const hasProtectedSegment = (rel: string): boolean => !archiveSegments(rel)?.length && rel.split("/").some((s) => PROTECTED_SEGMENTS.has(s.toLowerCase()));

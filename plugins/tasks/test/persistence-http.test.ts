@@ -268,11 +268,11 @@ test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来�
       expect.objectContaining({ id: second.data.id, prerequisiteIds: [first.data.id], readiness: "waiting" }),
     ]),
   });
-  expect(readdirSync(path.join(root, "Tasks"))).toHaveLength(2);
+  expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toHaveLength(2);
   await stop(engine);
   engine = await start(root, false, true);
   expect(await call(engine, "tasks.create", input, engine.cliToken, randomUUID(), intentKey)).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
-  expect(readdirSync(path.join(root, "Tasks"))).toHaveLength(2);
+  expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toHaveLength(2);
 });
 
 test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP 入口生效", async () => {
@@ -595,7 +595,7 @@ test("Human、缺配 Agent 和显式已有会话在重启后可读，保存或�
   expect(await call(reopened, "tasks.read", { id: existing.data.id })).toMatchObject({ ok: true, data: { execution: existingConfig } });
   expect(await call(reopened, "tasks.list", { status: ["completed"] })).toMatchObject({ ok: true, data: [{ id: human.data.id, status: "completed" }] });
   expect(await call(reopened, "tasks.runs", { id: agent.data.id })).toMatchObject({ ok: true, data: [] });
-  expect(existsSync(path.join(root, "Task Runs"))).toBe(false);
+  expect(existsSync(path.join(root, ".huhu/automations/task-runs"))).toBe(false);
   expect(spawn).not.toHaveBeenCalled();
 });
 

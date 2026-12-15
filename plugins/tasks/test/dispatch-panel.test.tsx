@@ -43,7 +43,7 @@ vi.mock("../src/ui/compact.js", () => ({ TaskRunMarkdownView: () => null }));
 const at = "2026-11-26T17:00:00Z";
 const task: TaskDto = {
   id: "task-fixture",
-  path: "Tasks/fixture.md",
+  path: ".huhu/tasks/items/fixture.md",
   version: "task-version",
   title: "任务",
   body: "工作内容",

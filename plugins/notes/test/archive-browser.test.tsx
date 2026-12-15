@@ -20,7 +20,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const ok = (data: unknown) => Response.json({ ok: true, data });
 const fail = (message: string, code = "INTERNAL") => Response.json({ ok: false, error: { code, message } });
-const TYPE = "Archives/通讯录/";
+const TYPE = ".huhu/notes/archives/通讯录/";
 const record = (name: string, phone: string) => ({ path: TYPE + name + "/", name, type: TYPE, updatedAt: "2026-01-02T03:04:05Z", fields: { 电话: phone }, invalidFields: [], version: "v1", deletionRevision: `dir-${phone}` });
 const contacts = [record("张三", "123"), record("李四", "456")];
 const type = { path: TYPE, name: "通讯录", icon: "folder", count: 2, fields: [{ name: "电话", type: "text" }] };
@@ -261,11 +261,11 @@ function openArchiveTabs(id: string) {
     archiveRecordTab(id, TYPE + "李四/")!,
     fileTab(id, TYPE + "张三/index.md", "source"),
     fileTab(id, TYPE + "张三/校样/跟进.md"),
-    fileTab(id, "Archives/通讯录副本/张三/index.md"),
+    fileTab(id, ".huhu/notes/archives/通讯录副本/张三/index.md"),
   ])
     shell = shellReducer(shell, { type: "open", tab });
   shell = shellReducer(shell, { type: "open", tab: typeTab });
-  shell = shellReducer(shell, { type: "sidebar", action: { type: "expand", path: "Archives/通讯录", context: "archives", open: true } });
+  shell = shellReducer(shell, { type: "sidebar", action: { type: "expand", path: ".huhu/notes/archives/通讯录", context: "archives", open: true } });
   const navigation: ArchiveNavigation = {
     get shell() {
       return shell;
@@ -300,27 +300,27 @@ test("U04 类型改名按回执重映射全部标签，未保存或写入失败�
   const submit = () => click(dialog()!.querySelector('[data-testid="archive-category-save"]')!);
   await submit();
   await waitFor(() => expect(dialog()?.textContent).toContain("未能保存"));
-  expect(flushPaths).toHaveBeenCalledWith(id, ["Archives/通讯录"]);
+  expect(flushPaths).toHaveBeenCalledWith(id, [".huhu/notes/archives/通讯录"]);
   expect(calls.some(({ capability }) => capability === "archives.types.save")).toBe(false);
   await submit();
   await waitFor(() => expect(dialog()?.textContent).toContain("模板写入失败"));
   expect(name.value).toBe("联系人");
   expect(navigation.shell).toBe(before);
-  handlers["archives.types.save"] = () => ok({ ...type, name: "联系人-1234", path: "Archives/联系人-1234/" });
+  handlers["archives.types.save"] = () => ok({ ...type, name: "联系人-1234", path: ".huhu/notes/archives/联系人-1234/" });
   await submit();
-  await waitFor(() => expect(activeTab(navigation.shell.tabs)).toEqual(archiveTypeTab(id, "Archives/联系人-1234")));
+  await waitFor(() => expect(activeTab(navigation.shell.tabs)).toEqual(archiveTypeTab(id, ".huhu/notes/archives/联系人-1234")));
   expect(hold).toHaveBeenCalledTimes(3);
   expect(opened).not.toHaveBeenCalled();
   expect(navigation.shell.tabs.tabs.map(tabFilePath)).toEqual([
     null,
-    "Archives/联系人-1234/张三/index.md",
-    "Archives/联系人-1234/李四/index.md",
-    "Archives/联系人-1234/张三/index.md",
-    "Archives/联系人-1234/张三/校样/跟进.md",
-    "Archives/通讯录副本/张三/index.md",
+    ".huhu/notes/archives/联系人-1234/张三/index.md",
+    ".huhu/notes/archives/联系人-1234/李四/index.md",
+    ".huhu/notes/archives/联系人-1234/张三/index.md",
+    ".huhu/notes/archives/联系人-1234/张三/校样/跟进.md",
+    ".huhu/notes/archives/通讯录副本/张三/index.md",
   ]);
   expect(navigation.shell.tabs.tabs[3]).toMatchObject({ view: "source" });
-  expect(navigation.shell.sidebar.views.archives.expanded).toEqual(["Archives/联系人-1234"]);
+  expect(navigation.shell.sidebar.views.archives.expanded).toEqual([".huhu/notes/archives/联系人-1234"]);
 });
 
 test("U04 从记录详情改名时不会重开已经关闭的类型标签", () => {
@@ -329,20 +329,20 @@ test("U04 从记录详情改名时不会重开已经关闭的类型标签", () =
   navigation.dispatch({ type: "open", tab: archiveRecordTab(id, TYPE + "张三/")! });
   navigation.dispatch({ type: "close", key: tabKey(archiveTypeTab(id, TYPE)!) });
   const count = navigation.shell.tabs.tabs.length;
-  remapArchiveType(navigation, "Archives/通讯录", "Archives/同事");
+  remapArchiveType(navigation, ".huhu/notes/archives/通讯录", ".huhu/notes/archives/同事");
   expect(navigation.shell.tabs.tabs).toHaveLength(count);
   expect(navigation.shell.tabs.tabs.every((tab) => tabFilePath(tab) !== null)).toBe(true);
-  expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, "Archives/同事/张三"));
+  expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, ".huhu/notes/archives/同事/张三"));
 });
 
 test("U04 类型改名保留当前记录，切库后丢弃迟到回执", () => {
   const id = vault();
   const navigation = openArchiveTabs(id);
   navigation.dispatch({ type: "open", tab: archiveRecordTab(id, TYPE + "李四/")! });
-  remapArchiveType(navigation, "Archives/通讯录", "Archives/同事");
-  expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, "Archives/同事/李四"));
+  remapArchiveType(navigation, ".huhu/notes/archives/通讯录", ".huhu/notes/archives/同事");
+  expect(activeTab(navigation.shell.tabs)).toEqual(archiveRecordTab(id, ".huhu/notes/archives/同事/李四"));
   const before = navigation.shell;
-  remapArchiveType({ ...navigation, vaultRef: { current: vault() } }, "Archives/同事", "Archives/朋友");
+  remapArchiveType({ ...navigation, vaultRef: { current: vault() } }, ".huhu/notes/archives/同事", ".huhu/notes/archives/朋友");
   expect(navigation.shell).toBe(before);
 });
 

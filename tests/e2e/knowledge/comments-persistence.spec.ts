@@ -22,7 +22,7 @@ test("D01 / D06 属性评论取消不落盘，创建后重开与移动均保留"
     const originalPath = path.join(vault, "带批注.md");
     const movedPath = path.join(vault, "目标", "带批注.md");
     writeFileSync(originalPath, "---\ntitle: 可批注\n---\n\n正文\n");
-    const storage = path.join(vault, "Comments");
+    const storage = path.join(vault, ".huhu/notes/comments");
     const files = () => (existsSync(storage) ? readdirSync(storage) : []);
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();

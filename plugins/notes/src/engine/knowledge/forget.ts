@@ -12,7 +12,7 @@ import { DEFAULT_MANAGED_ROOTS, knowledgeRecordStep, readKnowledgeRecord, type K
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { fragmentAt } from "./ingestion-store.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
-import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+import { evidencePrefix, KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 import { TOMBSTONES, MemoryTombstone, containsFingerprint, contentFingerprint, deniesFragment, deniesRef, tombstones } from "./tombstones.js";
 
 type Write = Extract<OpStep, { action: "write" }>;
@@ -38,7 +38,6 @@ const cleanupIntent = cleanupReport.extend({
 type CleanupIntent = z.infer<typeof cleanupIntent>;
 const prefix = KNOWLEDGE_DIR + "/governance/cleanup/";
 const resources = KNOWLEDGE_DIR + "/governance/resources/";
-const evidencePrefix = KNOWLEDGE_DIR + "/records/evidence/";
 const sourceRevisions = KNOWLEDGE_DIR + "/revisions/";
 const memoryPrefix = KNOWLEDGE_DIR + "/records/memory/";
 const rawFragmentPrefix = KNOWLEDGE_DIR + "/ingestion/fragments/";
@@ -270,7 +269,7 @@ export class KnowledgeForget {
     const roots = this.catalog.managedRoots(view);
     const wikiRoot = roots.wiki ?? DEFAULT_MANAGED_ROOTS.wiki;
     for (const rel of affectedPaths) {
-      if ((rel.startsWith((roots.skill ?? "SkillDrafts") + "/") || (rel.startsWith(wikiRoot + "/") && rel.includes("/memories/"))) && !writes.some(({ path }) => path === rel)) removes.add(rel);
+      if ((rel.startsWith((roots.skill ?? DEFAULT_MANAGED_ROOTS.skill) + "/") || (rel.startsWith(wikiRoot + "/") && rel.includes("/memories/"))) && !writes.some(({ path }) => path === rel)) removes.add(rel);
     }
     const deniedCoreIds = new Set([...affectedIds, ...tombstones(view).flatMap(({ entities }) => entities)]);
     const sharedIndexes: string[] = [];
@@ -418,7 +417,7 @@ export class KnowledgeForget {
     }
     this.signal.throwIfAborted();
     try {
-      const retained = new Set([...projections, ...intent.logical.filter((rel) => rel.startsWith(".huhu/drafts/"))]);
+      const retained = new Set([...projections, ...intent.logical.filter((rel) => rel.startsWith(".huhu/drafts/") || rel.startsWith(evidencePrefix))]);
       await this.catalog.writer.purgeVersions(new Set(intent.logical), retained);
     } catch {
       for (const { kind } of intent.cleanup) if (kind !== "index" && kind !== "shadow-history" && kind !== "sync") failed.add(kind);

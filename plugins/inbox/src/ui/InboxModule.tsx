@@ -1,7 +1,7 @@
 import { ContentButton, EntryForm, EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { SystemDeleteDialog } from "@huhu/workbench";
-import type { ArchiveDetailDto, TaskAttention, TaskFolderTree } from "@huhu/contracts";
+import { ARCHIVE_ROOT, type ArchiveDetailDto, type TaskAttention, type TaskFolderTree } from "@huhu/contracts";
 import { CompactMarkdownReader } from "@huhu/editor/reading";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { codeRanges, inCodeRange } from "@huhu/vault/markdown";
@@ -1125,7 +1125,7 @@ function InboxWorkspace({ onNavigate, registerLeaveGuard }: InboxProps) {
                           variant="ghost"
                           icon={ArrowUpRight}
                           onClick={() => {
-                            requestOpenPath("Archives/", true);
+                            requestOpenPath(`${ARCHIVE_ROOT}/`, true);
                             onNavigate("notes");
                           }}
                         >

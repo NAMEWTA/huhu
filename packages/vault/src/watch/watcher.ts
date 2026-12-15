@@ -3,7 +3,7 @@ import path from "node:path";
 import watcher from "@parcel/watcher";
 import type { ReceiptLog } from "../receipts.js";
 import { versionOf } from "../write.js";
-import { infoOf, isIgnored, takeSnapshot, type FileInfo } from "./snapshot.js";
+import { infoOf, isIgnored, moduleAncestor, takeSnapshot, type FileInfo } from "./snapshot.js";
 
 export interface FileChange {
   path: string;
@@ -84,13 +84,13 @@ export class VaultWatcher {
         if (err) return this.degrade(String(err.message ?? err));
         for (const e of events) {
           const rel = path.relative(real, e.path).split(path.sep).join("/");
-          if (!rel || rel.startsWith("..") || isIgnored(rel)) continue;
+          if (!rel || rel.startsWith("..") || (isIgnored(rel) && !moduleAncestor(rel))) continue;
           this.pending.add(rel);
           if (process.platform === "linux" && e.type === "create") this.nativeCreates.add(rel);
         }
         this.schedule();
       },
-      { ignore: [".git", "node_modules", ".huhu", ".agents"].map((d) => path.join(real, d)) },
+      { ignore: [".git", "node_modules", ".huhu/local", ".huhu/runtime", ".huhu/history", ".huhu/cache", ".huhu/knowledge/state", ".agents"].map((d) => path.join(real, d)) },
     );
     if (this.closed || this.mode !== "native") await subscription.unsubscribe();
     else this.subscription = subscription;
@@ -176,7 +176,7 @@ export class VaultWatcher {
           if (entry.isDirectory() && nativeCreates.has(p)) {
             for (const child of readdirSync(absolute, { withFileTypes: true })) {
               const rel = `${p}/${child.name}`;
-              if (isIgnored(rel)) continue;
+              if (isIgnored(rel) && !moduleAncestor(rel)) continue;
               if (child.isDirectory()) refreshRoots.add(p);
               else if (child.isFile()) paths.add(rel);
             }

@@ -40,11 +40,11 @@ describe("docTabs reducer", () => {
       { type: "open", tab: { kind: "archives-home", vaultId: "v1" } },
       { type: "open", tab: { kind: "archive-type", vaultId: "v1", type: "人物" } },
       { type: "open", tab: rec },
-      { type: "open", tab: f("Archives/人物/张三/index.md") },
+      { type: "open", tab: f(".huhu/notes/archives/人物/张三/index.md") },
     );
     expect(s.tabs).toHaveLength(4); // 记录标签与文件标签是两个视图标签，但共享同一文件
-    expect(archiveRecordPath(rec as Extract<DocTab, { kind: "archive-record" }>)).toBe("Archives/人物/张三/index.md");
-    expect(tabFilePath(rec)).toBe(tabFilePath(f("Archives/人物/张三/index.md")));
+    expect(archiveRecordPath(rec as Extract<DocTab, { kind: "archive-record" }>)).toBe(".huhu/notes/archives/人物/张三/index.md");
+    expect(tabFilePath(rec)).toBe(tabFilePath(f(".huhu/notes/archives/人物/张三/index.md")));
     expect(tabFilePath({ kind: "archives-home", vaultId: "v1" })).toBeNull();
   });
 
@@ -73,12 +73,12 @@ describe("docTabs reducer", () => {
   });
 
   test("E04：记录视图与 Markdown 视图按同一 index 路径改名和删除", () => {
-    const original = "Archives/人物/张三/index.md";
-    const renamed = "Archives/人物/张 三/index.md";
+    const original = ".huhu/notes/archives/人物/张三/index.md";
+    const renamed = ".huhu/notes/archives/人物/张 三/index.md";
     const record: DocTab = { kind: "archive-record", vaultId: "v1", type: "人物", name: "张三" };
     const home: DocTab = { kind: "archives-home", vaultId: "v1" };
     let s = run(createDocTabsState("v1"), { type: "open", tab: home }, { type: "open", tab: f(original) }, { type: "open", tab: record });
-    s = run(s, { type: "remap", from: "Archives/人物/张三", to: "Archives/人物/张 三" });
+    s = run(s, { type: "remap", from: ".huhu/notes/archives/人物/张三", to: ".huhu/notes/archives/人物/张 三" });
     expect(s.tabs.map(tabFilePath)).toEqual([null, renamed, renamed]);
     expect(activeTab(s)).toMatchObject({ kind: "archive-record", name: "张 三" });
     expect(run(s, { type: "prune", alive: new Set([renamed]) })).toBe(s);
@@ -122,14 +122,14 @@ describe("sidebarContext reducer（E02）", () => {
     s = sidebarReducer(s, { type: "expand", path: "docs", open: true });
     s = sidebarReducer(s, { type: "select", path: "docs/a.md" });
     s = sidebarReducer(s, { type: "choose", context: "archives" });
-    s = sidebarReducer(s, { type: "expand", path: "Archives/人物", open: true });
-    s = sidebarReducer(s, { type: "select", path: "Archives/人物" });
+    s = sidebarReducer(s, { type: "expand", path: ".huhu/notes/archives/人物", open: true });
+    s = sidebarReducer(s, { type: "select", path: ".huhu/notes/archives/人物" });
     expect(s.views.files).toEqual({ expanded: ["docs"], selected: "docs/a.md" });
-    expect(s.views.archives).toEqual({ expanded: ["Archives/人物"], selected: "Archives/人物" });
+    expect(s.views.archives).toEqual({ expanded: [".huhu/notes/archives/人物"], selected: ".huhu/notes/archives/人物" });
     s = sidebarReducer(s, { type: "choose", context: "files" });
     s = sidebarReducer(s, { type: "expand", path: "docs", open: false });
     expect(s.views.files.expanded).toEqual([]);
-    expect(s.views.archives.expanded).toEqual(["Archives/人物"]);
+    expect(s.views.archives.expanded).toEqual([".huhu/notes/archives/人物"]);
   });
 });
 

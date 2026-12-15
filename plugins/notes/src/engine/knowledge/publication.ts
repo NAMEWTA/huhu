@@ -1,12 +1,28 @@
 import { lstatSync, readdirSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { HuhuError, KnowledgeCollectionVersion, KnowledgeEpochs, KnowledgeHash, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSequence, KnowledgeVaultPath, errors } from "@huhu/contracts";
+import {
+  HuhuError,
+  KNOWLEDGE_BASE,
+  KNOWLEDGE_ROOTS,
+  isKnowledgeWikiPath,
+  KnowledgeCollectionVersion,
+  KnowledgeEpochs,
+  KnowledgeHash,
+  KnowledgePublication,
+  KnowledgePublicationManifest,
+  KnowledgeSequence,
+  KnowledgeVaultPath,
+  errors,
+} from "@huhu/contracts";
 import { versionOf, type OperationLog, type OpStep, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import { assertUnlinkedPath } from "../vault-path.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 
-export const KNOWLEDGE_DIR = ".huhu/knowledge";
+// Only immutable publication state is replaced on restore. User-editable projections
+// live in sibling trees and must retain their actual paths in the manifest.
+export const KNOWLEDGE_DIR = `${KNOWLEDGE_BASE}/state`;
+export const evidencePrefix = KNOWLEDGE_ROOTS.evidence + "/";
 export const PUBLICATION_PATH = `${KNOWLEDGE_DIR}/publication.json`;
 const COMMIT_KIND = "knowledge-publication";
 
@@ -258,7 +274,7 @@ export class KnowledgeWriter {
     };
     for (const { path, contentHash } of request.observed ?? []) {
       const rel = KnowledgeVaultPath.parse(path);
-      if (seen.has(rel) || rel.startsWith(".huhu/")) throw errors.invalidInput("观察路径重复或保留");
+      if (seen.has(rel) || (rel.startsWith(".huhu/") && !isKnowledgeWikiPath(rel))) throw errors.invalidInput("观察路径重复或保留");
       seen.add(rel);
       if (contentHash === null) manifest.delete(rel);
       else manifest.set(rel, { logicalPath: rel, path: rel, contentHash });

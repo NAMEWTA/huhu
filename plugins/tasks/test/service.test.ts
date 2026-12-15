@@ -69,7 +69,7 @@ describe("TasksService（schema 3）", () => {
     const { svc, root } = setup();
     const task = await svc.create(w({ title: "归档材料" }), desktop);
     const folder = (await svc.folders.create({ name: "工作", parentId: null })).folder;
-    const customPath = "Tasks/用户起的文件名.md";
+    const customPath = ".huhu/tasks/items/用户起的文件名.md";
     renameSync(path.join(root, task.path), path.join(root, customPath));
     const link = await svc.create(w({ title: "引用原任务", body: `[[${customPath}]]` }), desktop);
 
@@ -140,8 +140,8 @@ describe("TasksService（schema 3）", () => {
     expect(text).toContain("type: agent");
     expect(text).toMatch(/<task>\n\n需求正文，参考 \[\[Research\/\]\]\n\n<\/task>/);
     expect(text).not.toContain("completed:");
-    expect(readdirSync(path.join(root, "Tasks"))).toHaveLength(1);
-    expect(existsSync(path.join(root, "Task Runs"))).toBe(false);
+    expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toHaveLength(1);
+    expect(existsSync(path.join(root, ".huhu/automations/task-runs"))).toBe(false);
     expect(events).toContainEqual(["entity.changed", { kind: "task", id: t.id, op: "created" }]);
   });
 
@@ -1207,14 +1207,14 @@ describe("TasksService（schema 3）", () => {
     const dup = await svc.duplicate(done.id, desktop);
     expect(dup).toMatchObject({ status: "open", inputRevision: 1, comments: [] });
     expect(dup.id).not.toBe(t.id);
-    mkdirSync(path.join(root, "Task Runs"));
+    mkdirSync(path.join(root, ".huhu/automations/task-runs"), { recursive: true });
     writeFileSync(
-      path.join(root, "Task Runs/r--run-aaa111.md"),
+      path.join(root, ".huhu/automations/task-runs/r--run-aaa111.md"),
       `---\nhuhu: {kind: task-run, id: run-aaa111, schema: 1}\ntaskId: ${t.id}\nruleId: rule-1\nprocessingKey: k\nattempt: 1\nstate: succeeded\nprovider: codex\nspaceId: space-1\ncwd: /x\nmachineId: m\n---\n`,
     );
     await expect(svc.delete(t.id, { owner: "fixture" })).resolves.toMatchObject({ status: "removed", disposition: "trash" });
     expect(() => svc.read(t.id)).toThrow();
-    expect(readdirSync(path.join(root, "Task Runs"))).toHaveLength(1);
+    expect(readdirSync(path.join(root, ".huhu/automations/task-runs"))).toHaveLength(1);
     expect(readdirSync(path.dirname(root))).toContain("os-trash.md");
   });
 });

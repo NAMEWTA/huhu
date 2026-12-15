@@ -120,6 +120,15 @@
     border-bottom: 1px solid var(--line);
   }
   /* 属性和正文各自滚动，长属性表也要为正文保留编辑空间。 */
+  .editor-ok-properties textarea[data-key] {
+    field-sizing: content;
+    height: auto;
+    min-height: var(--control-min);
+    max-height: 36vh;
+    resize: none;
+    align-self: start;
+    overflow-wrap: anywhere;
+  }
   .editor-ok-document > .editor-ok-properties {
     max-block-size: 50%;
     overflow-y: auto;

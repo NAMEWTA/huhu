@@ -38,6 +38,7 @@ function saveHost(page: Page, name: string, port: number, password: string) {
     user: "fixture",
     authKind: "password",
     expectedRevision: null,
+    vaultPassphrase: "ssh-fixture-wrap",
     credentials: [{ action: "replace", purpose: "password", value: password }],
   });
 }

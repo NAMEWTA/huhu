@@ -1,4 +1,4 @@
-import type { ArchiveDto, ArchiveTypeDto } from "@huhu/contracts";
+import { ARCHIVE_ROOT, type ArchiveDto, type ArchiveTypeDto } from "@huhu/contracts";
 import { Button, EmptyState, IconButton } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { Archive, ChevronRight, FileText, Folder } from "lucide-react";
@@ -7,10 +7,10 @@ import { a } from "./i18n.js";
 import { folderName } from "./route.js";
 
 export interface ArchivesSidebarProps {
-  /** 展开的类型：`Archives/<类型>`（无结尾斜杠，与 `ArchivesState.expanded` 同键）。 */
+  /** 展开的类型：`<类型>`（无结尾斜杠，与 `ArchivesState.expanded` 同键）。 */
   expanded: readonly string[];
   query: string;
-  /** 当前选中：`Archives` / `Archives/<类型>` / `Archives/<类型>/<名称>`。 */
+  /** 当前选中：档案根 / `<类型>` / `<类型>/<名称>`。 */
   selected: string | null;
   onToggle(key: string): void;
   onOpenHome(): void;
@@ -45,7 +45,7 @@ export function ArchivesSidebar(p: ArchivesSidebarProps) {
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   const query = p.query.trim().toLowerCase();
   const list = (types.data ?? []).filter((type) => type.name.toLowerCase().includes(query));
-  const selectedRoot = p.selected === "Archives";
+  const selectedRoot = p.selected === ARCHIVE_ROOT;
   return (
     <div data-testid="archives-sidebar">
       <Button variant="ghost" layout="item" controlSize="compact" icon={Archive} aria-current={selectedRoot ? "true" : undefined} data-testid="archives-tree-home" onClick={p.onOpenHome}>

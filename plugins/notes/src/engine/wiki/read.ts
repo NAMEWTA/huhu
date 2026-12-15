@@ -18,7 +18,7 @@ import { readKnowledgeRecord } from "../knowledge/catalog.js";
 import { documentFields, evidenceLines } from "../knowledge/documents.js";
 import { safeKnowledgeText, scopeMatches } from "../knowledge/memory.js";
 import { hashKnowledgeBytes } from "../knowledge/normalize-source.js";
-import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "../knowledge/publication.js";
+import { evidencePrefix, type KnowledgeSnapshot } from "../knowledge/publication.js";
 import { markdownHeadings, readMarkdownSection } from "../knowledge/read-section.js";
 import type { LexicalFields } from "../knowledge/lexical.js";
 import type { SearchDocument } from "../knowledge/search.js";
@@ -384,7 +384,7 @@ export class WikiReader {
   }
 
   assertEvidence(ctx: CapabilityContext, view: KnowledgeSnapshot, target: Target) {
-    const record = readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/evidence/" + target.id + ".json", KnowledgeEvidence)?.data;
+    const record = readKnowledgeRecord(view, evidencePrefix + target.id + ".json", KnowledgeEvidence)?.data;
     if (!record || record.anchor.kind !== "bytes") throw absent();
     const authority = readKnowledgeRecord(view, PREFIX.evidence + target.id + ".json", evidenceAuthority)?.data;
     if (!authority || knowledgeIsolated(view) || tombstones(view).some((row) => deniesFragment(row, record.sourceId, record.fragmentId, record.quoteHash))) throw absent();

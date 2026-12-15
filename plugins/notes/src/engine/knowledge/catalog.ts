@@ -1,16 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { lstatSync, readdirSync } from "node:fs";
-import { HuhuError, KINDS, KnowledgeEvidence, KnowledgeId, KnowledgeRevision, KnowledgeRevisionId, KnowledgeSessionIdentity, KnowledgeSource, KnowledgeSourceLocator, KnowledgeVaultPath, errors, type KnowledgeScope } from "@huhu/contracts";
+import {
+  HuhuError,
+  KINDS,
+  KNOWLEDGE_ROOTS,
+  KnowledgeEvidence,
+  KnowledgeId,
+  KnowledgeRevision,
+  KnowledgeRevisionId,
+  KnowledgeSessionIdentity,
+  KnowledgeSource,
+  KnowledgeSourceLocator,
+  KnowledgeVaultPath,
+  errors,
+  type KnowledgeScope,
+} from "@huhu/contracts";
 import { SemanticRepository, normalizeRelPath, parseFrontmatter, protectedKindOf, takeSnapshot, type OpStep, type OperationLog, type VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { NotesService } from "../service.js";
 import { KnowledgeDocuments } from "./documents.js";
 import { safeEvidenceText } from "./evidence-filter.js";
 import { detectSourceFormat, hashKnowledgeBytes, normalizeVaultSource, type NormalizedSource, type SourceParser } from "./normalize-source.js";
-import { KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter, type KnowledgeWorkIntent } from "./publication.js";
+import { evidencePrefix, KNOWLEDGE_DIR, KnowledgeSnapshot, KnowledgeWriter, type KnowledgeWorkIntent } from "./publication.js";
 import { knowledgeIsolated, redactSource } from "./tombstones.js";
-import { regularVaultPurposeFile, vaultPurposeResolver, withinVaultPurposePath } from "./vault-purpose.js";
-export const DEFAULT_MANAGED_ROOTS = { evidence: "Evidence", wiki: "Wiki", skill: "SkillDrafts" } as const;
+import { eligibleVaultPurposePath, regularVaultPurposeFile, vaultPurposeResolver, withinVaultPurposePath } from "./vault-purpose.js";
+export const DEFAULT_MANAGED_ROOTS = KNOWLEDGE_ROOTS;
 const managedKind = z.enum(["evidence", "wiki", "skill"]);
 type ManagedKind = z.infer<typeof managedKind>;
 const Roots = z.partialRecord(managedKind, KnowledgeVaultPath);
@@ -69,13 +83,13 @@ export class KnowledgeCatalog {
 
   previewRoot(kind: ManagedKind, suggested: string = DEFAULT_MANAGED_ROOTS[kind]) {
     const requested = normalizeRelPath(suggested);
-    if (protectedKindOf(requested)) throw errors.permissionDenied("受保护目录");
+    if (protectedKindOf(requested) && requested !== DEFAULT_MANAGED_ROOTS[kind]) throw errors.permissionDenied("受保护目录");
     let root = "";
     for (const segment of requested.split("/")) {
       const parent = root ? this.files.abs(root) : this.files.root;
       const entries = lstatSync(parent, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(parent) : [];
       const matching = entries.filter((name) => name.normalize("NFC").toLowerCase() === segment.normalize("NFC").toLowerCase());
-      if (matching.length > 1) throw errors.nameConflict(requested);
+      if (matching.length > 1 || (requested === DEFAULT_MANAGED_ROOTS[kind] && matching.length && matching[0] !== segment)) throw errors.nameConflict(requested);
       root = root ? `${root}/${matching[0] ?? segment}` : (matching[0] ?? segment);
       const stat = lstatSync(this.files.abs(root), { throwIfNoEntry: false });
       if (stat && !stat.isDirectory()) throw errors.nameConflict(root);
@@ -222,6 +236,7 @@ export class KnowledgeCatalog {
 
   async observeFile(rel: string, scope: KnowledgeScope = {}, parser?: SourceParser): Promise<KnowledgeSource> {
     const normalized = normalizeRelPath(rel);
+    if (protectedKindOf(normalized) && !eligibleVaultPurposePath(normalized)) throw errors.permissionDenied("受管知识不能作为原始资料登记");
     const format = detectSourceFormat(normalized);
     for (let attempt = 0; attempt < 3; attempt++) {
       const view = this.writer.snapshot();
@@ -382,7 +397,7 @@ export class KnowledgeCatalog {
     } else {
       throw errors.invalidInput("此定位类型需要来源解析器");
     }
-    const step = knowledgeRecordStep(`${KNOWLEDGE_DIR}/records/evidence/${evidence.evidenceId}.json`, evidence, null);
+    const step = knowledgeRecordStep(`${evidencePrefix}${evidence.evidenceId}.json`, evidence, null);
     await this.publish(view, [step], "knowledge-evidence");
   }
 

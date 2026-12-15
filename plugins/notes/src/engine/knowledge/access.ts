@@ -1,5 +1,5 @@
 import { lstatSync } from "node:fs";
-import { KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeAccessResource, KnowledgePolicy, KnowledgeSource, KnowledgePurpose, errors, type KnowledgeAccessResource as AccessResource, type KnowledgeScope } from "@huhu/contracts";
+import { KNOWLEDGE_BASE, KNOWLEDGE_CAPABILITY_CONTRACTS, KnowledgeAccessResource, KnowledgePolicy, KnowledgeSource, KnowledgePurpose, errors, type KnowledgeAccessResource as AccessResource, type KnowledgeScope } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, durableExternal, type CapabilityContext, type HuhuApi, type KnowledgeAccessState, type KnowledgePathRule } from "@huhu/kernel";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
@@ -50,7 +50,7 @@ export function knowledgeAccessState(files: VaultFiles, writer: KnowledgeWriter,
   const pending: KnowledgePathRule[] = writer.pendingPaths().map((path) => ({ path, scope: {}, purposes: [], state: "pending" }));
   if (!view.publication) {
     if (files.exists(`${KNOWLEDGE_DIR}/commits`)) throw errors.notFound("知识发布凭据不可用");
-    return { active: pending.length > 0 || files.exists(KNOWLEDGE_DIR), available: true, roots: [], paths: pending, grants: [], allowUnregistered: (path, linked) => allowOrdinaryFile(view, path, [], false, linked) };
+    return { active: pending.length > 0 || files.exists(KNOWLEDGE_BASE), available: true, roots: [], paths: pending, grants: [], allowUnregistered: (path, linked) => allowOrdinaryFile(view, path, [], false, linked) };
   }
   const forgotten = tombstones(view);
   const isolated = knowledgeIsolated(view);

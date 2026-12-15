@@ -13,7 +13,7 @@ import type { registerKnowledgeModel } from "../knowledge/model-settings.js";
 import { KnowledgeModelError, type KnowledgeModel, type KnowledgeModelBudget } from "../knowledge/model.js";
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "../knowledge/normalize-source.js";
 import { deniesAdmission, knowledgeIsolated } from "../knowledge/tombstones.js";
-import { KNOWLEDGE_DIR } from "../knowledge/publication.js";
+import { evidencePrefix } from "../knowledge/publication.js";
 import { PAGE_TYPES, WIKI_STAGE_VERSION, asEvidence, evidenceRef, extractWikiSource, mergeFacts, organizeWiki, WikiStageError, type WikiExtraction } from "./pipeline.js";
 import { mentionedTopics, reviewTopics, topicBatches } from "./incremental.js";
 import { PREFIX, WikiStore, pageId, wikiBuildSummary, wikiShadow, type WikiBuildSummary, type WikiPublication } from "./store.js";
@@ -510,7 +510,7 @@ export class WikiCompiler {
         audit.push({ pageId: page.id, reason: unchanged ? "完整语料核对后结论与证据未变" : "依据冻结语料重新整理" });
         for (const fact of page.facts) {
           for (const edge of fact.evidence) {
-            const rel = `${KNOWLEDGE_DIR}/records/evidence/${edge.evidenceId}.json`;
+            const rel = `${evidencePrefix}${edge.evidenceId}.json`;
             if (storedEvidence.has(rel)) continue;
             storedEvidence.add(rel);
             if (!view.read(rel)) writes.push(knowledgeRecordStep(rel, asEvidence(edge, checkedAt), null));

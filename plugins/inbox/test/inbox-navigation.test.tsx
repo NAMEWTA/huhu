@@ -76,7 +76,7 @@ let paneWidth = 1000;
 const observers = new Set<(entries: { contentRect: { width: number } }[]) => void>();
 
 const row = (id: string, title: string, status: Row["status"], body = `${title}的正文`): Row => ({
-  path: `Inbox/${id}.md`,
+  path: `.huhu/inbox/captures/${id}.md`,
   id,
   title,
   body,

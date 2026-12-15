@@ -4,7 +4,7 @@ import { readKnowledgeRecord, type KnowledgeCatalog } from "./catalog.js";
 import { configAt, retainedFragment } from "./ingestion-store.js";
 import { safeKnowledgeText, type MemoryRecord } from "./memory.js";
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
-import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
+import { evidencePrefix, type KnowledgeSnapshot } from "./publication.js";
 import { sameScope } from "./maintenance-policy.js";
 
 export interface MaintenanceEvidence {
@@ -19,13 +19,13 @@ export interface MaintenanceEvidence {
 export function maintenanceSourceId(view: KnowledgeSnapshot, ref: KnowledgeRef) {
   const target = decodeKnowledgeRef(ref);
   if (target.kind !== "evidence" || !target.id.startsWith("evd-")) return target.id;
-  return readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/evidence/" + target.id + ".json", KnowledgeEvidence)?.data.sourceId ?? target.id;
+  return readKnowledgeRecord(view, evidencePrefix + target.id + ".json", KnowledgeEvidence)?.data.sourceId ?? target.id;
 }
 
 export async function readMaintenanceEvidence(catalog: KnowledgeCatalog, files: VaultFiles, view: KnowledgeSnapshot, row: Pick<MemoryRecord, "scope">, ref: KnowledgeRef): Promise<MaintenanceEvidence | undefined> {
   const target = decodeKnowledgeRef(ref);
   if (target.kind !== "source" && target.kind !== "evidence") return;
-  const record = target.kind === "evidence" && target.id.startsWith("evd-") ? readKnowledgeRecord(view, KNOWLEDGE_DIR + "/records/evidence/" + target.id + ".json", KnowledgeEvidence)?.data : undefined;
+  const record = target.kind === "evidence" && target.id.startsWith("evd-") ? readKnowledgeRecord(view, evidencePrefix + target.id + ".json", KnowledgeEvidence)?.data : undefined;
   if (record && (target.revision !== record.sourceRevision || target.fragmentId !== record.fragmentId)) return;
   const source = catalog.source(record?.sourceId ?? target.id, view);
   if (!source || !sameScope(source.scope, row.scope) || !source.permissions.evidence || source.admittedHash !== source.contentHash || source.sourceRevision !== target.revision) return;

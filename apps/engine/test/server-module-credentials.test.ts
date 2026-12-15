@@ -51,7 +51,7 @@ async function sshStatus(engine: RunningEngine, attemptId: string) {
   return (await call<ConnectionStatus[]>(engine, "ssh.connections.status")).find((row) => row.attemptId === attemptId);
 }
 
-test.skipIf(process.platform !== "linux")("Mail and SSH authenticate after an Engine restart with the supplied root while Safe remains independent", { timeout: 30_000 }, async () => {
+test.skipIf(process.platform !== "linux")("Mail uses the supplied root and SSH uses its Vault passphrase after restart while Safe remains independent", { timeout: 30_000 }, async () => {
   const fixture = serverCredentialFixture();
   using _directory = fixture.directory;
   const { state, vault: vaultPath, rootFile, protectedDirectory } = fixture;
@@ -143,6 +143,7 @@ test.skipIf(process.platform !== "linux")("Mail and SSH authenticate after an En
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: sshPassword }],
     });
     const { attemptId } = await call<{ attemptId: string }>(initial, "ssh.connect", { hostId, background: true });

@@ -21,7 +21,7 @@ export const credentialLabels: Record<Purpose, string> = {
 const credentialStates: Record<Host["authState"][string], string> = {
   unconfigured: "未配置",
   configured: "已配置",
-  "temporarily-unavailable": "暂不可用",
+  "temporarily-unavailable": "需解锁",
   "needs-reconfiguration": "需要重新配置",
   corrupt: "记录损坏",
 };

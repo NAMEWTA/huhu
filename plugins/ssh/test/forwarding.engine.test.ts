@@ -108,6 +108,7 @@ async function networkFixture() {
         {
           ...profile,
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: password }],
         },
         { write: true },
@@ -495,6 +496,7 @@ test("four auto listeners use the isolated A B C D route, exchange TCP bytes and
           authKind: "password",
           expectedRevision: null,
           jumpHostIds: hostId ? [hostId] : [],
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: node.password }],
         },
         { write: true },

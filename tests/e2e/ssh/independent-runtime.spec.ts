@@ -37,6 +37,7 @@ test("SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态", 
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();

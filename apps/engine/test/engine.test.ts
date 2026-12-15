@@ -348,10 +348,10 @@ describe("Engine 启动与关闭", () => {
     expect(tasks.data.map((t) => t.id)).toContain(toTask.data.result?.id);
     // 档案：先建类型，再转换（档案以文件夹路径标识）
     const type = (await call(e.rendererToken, "archives.types.save", { name: "项目", fields: [] })) as unknown as { data: { path: string } };
-    expect(type.data.path).toBe("Archives/项目/");
+    expect(type.data.path).toBe(".huhu/notes/archives/项目/");
     const second = await call(e.rendererToken, "inbox.capture", { body: "一个项目想法" });
     const toArchive = await call(e.rendererToken, "inbox.convert", { id: second.data.id, target: "archive", fields: { name: "新项目", type: type.data.path } });
-    expect(toArchive.data.result).toMatchObject({ kind: "archive", id: "Archives/项目/新项目/" });
+    expect(toArchive.data.result).toMatchObject({ kind: "archive", id: ".huhu/notes/archives/项目/新项目/" });
     // 外部入口不能调用 inbox.convert
     expect((await call(e.cliToken, "inbox.convert", { id: second.data.id, target: "task", fields: {} })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
     // ACC-AR：archives.list 按用户选择开放。
@@ -384,30 +384,30 @@ describe("Engine 启动与关闭", () => {
       expect((await call(e.rendererToken, "gateway.update", { capability: cap, exposed: true })).ok).toBe(true);
     }
     expect((await call(e.cliToken, "archives.types.list", {})).ok).toBe(true);
-    const created = await call(e.cliToken, "archives.create", { type: "Archives/通讯录/", name: "张三", fields: { 电话: "0123", 生日: "1990-05-01" }, body: "备注\n" });
+    const created = await call(e.cliToken, "archives.create", { type: ".huhu/notes/archives/通讯录/", name: "张三", fields: { 电话: "0123", 生日: "1990-05-01" }, body: "备注\n" });
     expect(created.ok).toBe(true);
-    expect(created.data).toMatchObject({ path: "Archives/通讯录/张三/", name: "张三", fields: { 电话: "0123", 生日: "1990-05-01" }, undefinedFields: [], invalidFields: [] });
-    expect(readFileSync(path.join(dir, "Archives/通讯录/张三/index.md"), "utf8")).toBe('---\n电话: "0123"\n生日: 1990-05-01\n---\n备注\n');
+    expect(created.data).toMatchObject({ path: ".huhu/notes/archives/通讯录/张三/", name: "张三", fields: { 电话: "0123", 生日: "1990-05-01" }, undefinedFields: [], invalidFields: [] });
+    expect(readFileSync(path.join(dir, ".huhu/notes/archives/通讯录/张三/index.md"), "utf8")).toBe('---\n电话: "0123"\n生日: 1990-05-01\n---\n备注\n');
     expect((await call(e.cliToken, "archives.create", { type: "通讯录", name: "李四", fields: { 生日: "1990/5/1" } })).error?.code).toBe("INVALID_INPUT");
     const dup = await call(e.cliToken, "archives.create", { type: "通讯录", name: "张三" });
     expect(dup.data.name).toMatch(/^张三-[a-z0-9]{4}$/);
-    const read = await call(e.cliToken, "archives.read", { path: "Archives/通讯录/张三/" });
+    const read = await call(e.cliToken, "archives.read", { path: ".huhu/notes/archives/通讯录/张三/" });
     expect(read.data).toMatchObject({ body: "备注\n", files: [], backlinks: [] });
     expect(read.data.version).toBeTruthy();
     // 重命名：双链被改写，noteId 不变
     await call(e.rendererToken, "notes.create", { name: "计划" });
     const plan = path.join(dir, "计划.md");
-    writeFileSync(plan, "见 [[Archives/通讯录/张三/]]\n");
-    const upd = await call(e.cliToken, "archives.update", { path: "Archives/通讯录/张三/", expectedVersion: read.data.version, name: "张三丰", fields: { 电话: "999" } });
-    expect(upd.data).toMatchObject({ path: "Archives/通讯录/张三丰/", fields: { 电话: "999" }, noteId: read.data.noteId });
-    expect(readFileSync(plan, "utf8")).toBe("见 [[Archives/通讯录/张三丰/]]\n");
-    const renamedPath = "Archives/通讯录/张三丰";
+    writeFileSync(plan, "见 [[.huhu/notes/archives/通讯录/张三/]]\n");
+    const upd = await call(e.cliToken, "archives.update", { path: ".huhu/notes/archives/通讯录/张三/", expectedVersion: read.data.version, name: "张三丰", fields: { 电话: "999" } });
+    expect(upd.data).toMatchObject({ path: ".huhu/notes/archives/通讯录/张三丰/", fields: { 电话: "999" }, noteId: read.data.noteId });
+    expect(readFileSync(plan, "utf8")).toBe("见 [[.huhu/notes/archives/通讯录/张三丰/]]\n");
+    const renamedPath = ".huhu/notes/archives/通讯录/张三丰";
     const archived = readFileSync(path.join(dir, renamedPath, "index.md"), "utf8");
     const listed = await call(e.cliToken, "archives.list", { type: "通讯录" });
     const shown = listed.data.find((item: { path: string }) => item.path === renamedPath + "/");
     expect(shown.deletionRevision).toEqual(expect.any(String));
     expect(await call(e.cliToken, "archives.delete", { path: shown.path })).toMatchObject({ error: { code: "INVALID_INPUT" } });
-    const relocated = path.join(dir, "Archives/通讯录/原档案");
+    const relocated = path.join(dir, ".huhu/notes/archives/通讯录/原档案");
     renameSync(path.join(dir, renamedPath), relocated);
     mkdirSync(path.join(dir, renamedPath));
     writeFileSync(path.join(dir, renamedPath, "index.md"), archived);
@@ -590,7 +590,7 @@ describe("Engine 启动与关闭", () => {
     expect(replay.data).toMatchObject({ occurrence: { occurrenceId: original.occurrence.occurrenceId } });
     await expect.poll(async () => (await call("tasks.dispatch.list", { taskId: task.id })).data, { timeout: 15_000 }).toMatchObject([{ dispatchId: expect.any(String), runId: expect.any(String) }]);
     expect(PlanHistoryPageSchema.parse((await history()).data).occurrences).toHaveLength(1);
-    expect(existsSync(path.join(dir, "Task Runs"))).toBe(false);
+    expect(existsSync(path.join(dir, ".huhu/automations/task-runs"))).toBe(false);
     expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject({ ok: true, data: [] });
   }, 30_000);
   test("恢复 Engine 时只查询新任务派遣，旧监督记录保留原字节", async () => {
@@ -680,7 +680,7 @@ describe("Engine 启动与关闭", () => {
     expect(rest.error, JSON.stringify(rest.error)).toBeUndefined();
     expect(((await call("notes.read", { path: note.path })).data as { text: string }).text).toContain("第一版");
     {
-      const runPath = "Task Runs/fixture--run-history.md";
+      const runPath = ".huhu/automations/task-runs/fixture--run-history.md";
       const original = Buffer.from("---\nstatus: running\n---\n运行中\n");
       const final = Buffer.from("---\nstatus: succeeded\nterminalReleasePending: true\n---\n核实后的输出\n");
       await e.vault.files.write(runPath, original);
@@ -693,7 +693,7 @@ describe("Engine 启动与关闭", () => {
       expect(await call("history.read", { path: runPath, entryId: entry.id })).toMatchObject({ ok: true, data: { text: original.toString("utf8") } });
     }
   }, 60_000);
-  test("SSH 使用模块凭据，保险箱锁定时仍能确认指纹、连接和执行，审计无密码", async () => {
+  test("SSH 使用资料库加密凭据，保险箱锁定时仍能确认指纹、连接和执行，审计无密码", async () => {
     const { startFakeSsh } = await import("../../../plugins/ssh/test/fake-server.js");
     const srv = await startFakeSsh({ password: "s3cret-PW-marker" });
     const desktopUserData = tmp();
@@ -716,6 +716,7 @@ describe("Engine 启动与关闭", () => {
         user: "u",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "s3cret-PW-marker" }],
         connectTimeoutSec: 5,
       });
@@ -886,8 +887,8 @@ describe("Engine 启动与关闭", () => {
   test("health.run / home.summary：坏文件 → warning；插件失败 → error；对应插件停用时首页卡片为 0 而不是报错", async () => {
     const dir = tmp();
     const { mkdirSync, writeFileSync } = await import("node:fs");
-    mkdirSync(path.join(dir, "Tasks"), { recursive: true });
-    writeFileSync(path.join(dir, "Tasks", "bad.md"), "---\nhuhu: {kind: task, id: task-bad001, schema: 1}\ntitle: 1\n---\n");
+    mkdirSync(path.join(dir, ".huhu/tasks/items"), { recursive: true });
+    writeFileSync(path.join(dir, ".huhu/tasks/items", "bad.md"), "---\nhuhu: {kind: task, id: task-bad001, schema: 1}\ntitle: 1\n---\n");
     let e: RunningEngine;
     vi.stubEnv("HUHU_HOMECLI_HC_BIN", path.join(dir, "missing-herdr-core"));
     try {
@@ -1107,6 +1108,7 @@ describe("Engine 启动与关闭", () => {
         user: "u",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw-shell-1" }],
         connectTimeoutSec: 5,
       });

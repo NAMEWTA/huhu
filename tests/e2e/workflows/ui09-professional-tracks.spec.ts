@@ -259,6 +259,7 @@ async function withSsh(names: string[], run: (page: Page, hostIds: string[]) => 
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       hostIds.push(hostId);

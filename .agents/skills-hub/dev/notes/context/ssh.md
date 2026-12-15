@@ -1,5 +1,7 @@
 # SSH 模块
 
+主机直接保存的登录材料使用独立的资料库口令。定义和绑定密文同写 .huhu/ssh/hosts/index.json，密钥封装在 .huhu/ssh/credentials/key.json。仅本副本的 .huhu/local/ssh/passphrase 受文件权限限制，Huhu 包与同步跳过整棵 local。手工复制整个目录可能同时复制解锁材料。新副本用原口令解锁，错口令或封装损坏均不得重建覆盖。独立密钥与代理沿用原策略。
+
 适用：改 `plugins/ssh`、主机认证、工作区终端、SFTP、转发或监控。2026-12-02 按 main `ff0d8ec3` 核对（含 #20 与 v0.0.1 P05 交付，归档见 [#7](../../archive/changes/implemented/feature_2026-11-19-issue-7-ssh-module/evidence.md) · [#20](../../archive/changes/implemented/feature_2026-11-30-issue-20-ssh-workbench/evidence.md) · [P05](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P05-ssh-files-and-panels-redesign.md)）。
 
 ## 当前结构
@@ -8,7 +10,7 @@
 - **对象与身份**：主机、密钥、四跳路由、转发规则、工作区模板和监控面板用稳定 ID 和 revision 保存；规则保存不拨号，面板保存不采样。Attempt 在请求到达客户端前就可查询；Host 可有多个 Connection，只在兼容身份（用户、端口、认证、路由版本相同）下共享。ForwardRule 与 ForwardRun、MonitorSubscription 与采样分离。
 - **连接工作区、单行文件抽屉与五面板（#20 + P05）**：主机概览与可视化跳板链、两栏主机编辑对话框（递归路由/草稿测试/共用跳板影响预览）与终端分栏共用右侧可收起/调宽的 4 标签抽屉（`文件 | 隧道 | 监控 | 传输`）。文件抽屉采用单行地址栏 + 单行工具栏 + 按需 `FloatingMenu`（支持 Popover 与非 Popover 回退），文件面板通过 `ssh.fileSessions.bindShell` 绑定当前 Shell 并用 `shellId` 守卫并发切换竞态；主机密钥拒绝渲染 `role="alert"`，用户主动取消/Escape 中止底层连接尝试并渲染中性 `role="status"`。 [连接工作区](../../../../../plugins/ssh/src/ui/ConnectionWorkspace.tsx) · [文件工作区](../../../../../plugins/ssh/src/ui/FileWorkspace.tsx) · [浮动菜单](../../../../../plugins/ssh/src/ui/FloatingMenu.tsx) · [主机密钥对话](../../../../../plugins/ssh/src/ui/HostKeyDialog.tsx)
 - **分窗移交（H4.3）**：终端与工作区弹出窗口（`SshTerminalWindow`、`SshWorkspaceWindow`）在原生窗口处于 `show: false` 暂存态时，必须通过 `TerminalView` 的 `attachWhenHidden` 立即连接并发送 `claim-handoff`，收到控制权回执后再显示窗口、重新测量尺寸并聚焦（详见 [Electron E2E 陷阱](../errors/electron-e2e-and-ui-pitfalls.md)）。 [终端弹出窗](../../../../../plugins/ssh/src/ui/SshTerminalWindow.tsx) · [工作区弹出窗](../../../../../plugins/ssh/src/ui/SshWorkspaceWindow.tsx)
-- **凭据与外部入口**：SSH 认证经 `ModuleCredentials` 保存（Linux 固定 Secret Service），不读旧 Safe；存储不可用时 `ssh.hosts.configure` 返回 `SSH_AUTH_FAILED`（`details.reason` 区分 `local-protection-unavailable` 与 `unavailable`）。MCP/CLI 的主机、会话、作业分开，管理授权与使用授权共用策略 CAS；同 token 不同会话不能跨会话读取或取消作业。
+- **凭据与外部入口**：MCP/CLI 的主机、会话、作业分开，管理授权与使用授权共用策略 CAS；同 token 不同会话不能跨会话读取或取消作业。
 - **产品决定**：删除被引用主机须先移除或改绑引用；只保存「目标 → 直接跳板」的路由模型，不迁入旧配置（[2026-11-21 批次决定](../../archive/changes/implemented/feature_2026-11-19-huhu-issues-3-10/decisions-2026-11-21.md)）。
 
 ## 已踩过的坑

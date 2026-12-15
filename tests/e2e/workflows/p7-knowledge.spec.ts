@@ -323,7 +323,7 @@ test("P7 U04 真实知识编译与记忆回读", async ({ desktop: { page } }) =
   }
 });
 
-const directory = "Archives/通讯录/";
+const directory = ".huhu/notes/archives/通讯录/";
 const person = directory + "张三/";
 const contact = { 电子邮箱: "zhang@example.test", 负责事项: "印刷与校对", 下次见面: "2026-12-18" };
 const memo = "印刷校对，周五在工作室碰面。请带上第二版地图。";

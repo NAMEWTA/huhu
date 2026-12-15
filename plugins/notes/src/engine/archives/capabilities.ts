@@ -131,7 +131,7 @@ export const archiveCapabilityDescriptors = {
   }),
 };
 
-/** archives.* 能力：档案是 `Archives/<类型>/<名称>/` 下的文件夹笔记，能力由 notes 插件提供。 */
+/** archives.* 能力：档案是 `<类型>/<名称>/` 下的文件夹笔记，能力由 notes 插件提供。 */
 export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, bind: typeof bindCapability): void {
   const workbench = (c: CapabilityContext) => isWorkbenchCaller(c.caller);
   const requireVersion = (expected: string | null | undefined, actual: string | null) => {

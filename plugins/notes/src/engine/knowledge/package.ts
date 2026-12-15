@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { KnowledgeAccessResource, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSource, errors } from "@huhu/contracts";
+import { archiveSegments, KNOWLEDGE_BASE, KNOWLEDGE_ROOTS, KnowledgeAccessResource, KnowledgePublication, KnowledgePublicationManifest, KnowledgeSource, errors } from "@huhu/contracts";
 import { OperationLog, replaceBody, type VaultFiles } from "@huhu/vault";
 import { GeneratedEnd, GeneratedStart, generatedBlocks } from "../../shared/wiki.js";
-import { DEFAULT_MANAGED_ROOTS, readKnowledgeRecord } from "./catalog.js";
+import { readKnowledgeRecord } from "./catalog.js";
 import { isCoreIndex, pruneCoreReferences } from "./core-navigation.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { allowOrdinaryFile, documentPolicy } from "./document-policy.js";
@@ -50,7 +50,7 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
   const bySourcePath = new Map(pathSources);
   const rootsValue = view.read(rootsPath);
   const managed = rootsValue ? (json(rootsValue.bytes) as Record<string, string>) : {};
-  const roots = Object.values(managed).map(folded);
+  const roots = [...Object.values(managed), ...Object.values(KNOWLEDGE_ROOTS)].map(folded);
   const captured = new Map(view.manifest.files.map(({ path, contentHash }) => [path, contentHash]));
   if (view.publication) {
     captured.set(view.publication.manifest.path, view.publication.manifest.contentHash);
@@ -65,7 +65,8 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
     const key = folded(path);
     if (key === credentials || key.startsWith(operations + "/") || key.startsWith(".huhu/automations/periodic-occurrences/")) return false;
     if (!backup && (key.startsWith(".huhu/drafts/") || (key.startsWith(".huhu/module-credentials/") && !portableDefinitions?.has(path)))) return false;
-    if (matchPath(key, KNOWLEDGE_DIR)) return backup && captured.has(path);
+    if (matchPath(key, KNOWLEDGE_DIR) || matchPath(key, KNOWLEDGE_ROOTS.evidence)) return backup && captured.has(path);
+    if (matchPath(key, KNOWLEDGE_BASE) && !matchPath(key, KNOWLEDGE_ROOTS.wiki)) return false;
     if (key.startsWith(versions)) {
       const id = key.slice(versions.length).split("/")[0]!;
       return backup && authorities.some((row) => row.id === id && row.state === "admitted") && !deleted.some(({ entities }) => entities.includes(id));
@@ -88,7 +89,7 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
     if (!backup && !resource && !source && purposes.covers(path)) return false;
     const shareLink = (target: string) => !byPath.has(folded(target)) && !bySourcePath.has(folded(target)) && !purposes.covers(target) && !roots.some((root) => matchPath(folded(target), root));
     const original = source || deleted.some((item) => item.sourcePaths.some((rel) => samePath(rel, path)));
-    if (!resource && !key.startsWith(".huhu/") && (!backup || !original) && !allowOrdinaryFile(view, path, deleted, !backup, backup ? undefined : shareLink)) return false;
+    if (!resource && (!key.startsWith(".huhu/") || archiveSegments(path)) && (!backup || !original) && !allowOrdinaryFile(view, path, deleted, !backup, backup ? undefined : shareLink)) return false;
     if (!backup && ((source && (source.admittedHash !== source.contentHash || !source.permissions.export)) || deleted.some((row) => row.sourcePaths.some((p) => samePath(path, p)) || (source && row.sourceIds.includes(source.sourceId)))))
       return false;
     if (resource || source) {
@@ -110,7 +111,7 @@ export function knowledgePackageSelection(files: VaultFiles, writer: KnowledgeWr
       }
       if (backup)
         for (const [relative, hash] of captured) {
-          if (relative.startsWith(KNOWLEDGE_DIR + "/") && written.get(relative) !== hash) throw errors.versionConflict(String(view.commitSeq));
+          if ((relative.startsWith(KNOWLEDGE_DIR + "/") || relative.startsWith(KNOWLEDGE_ROOTS.evidence + "/")) && written.get(relative) !== hash) throw errors.versionConflict(String(view.commitSeq));
         }
     },
   };
@@ -135,7 +136,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
   const generation = KNOWLEDGE_DIR + "/generations/" + opId;
   const dir = mkdtempSync(path.join(staged.root, ".knowledge-restore-"));
   const storedRoots = incoming.read(rootsPath);
-  const coreRoot = (storedRoots && (json(storedRoots.bytes) as Record<string, string>)["wiki"]) || DEFAULT_MANAGED_ROOTS.wiki;
+  const coreRoot = (storedRoots && (json(storedRoots.bytes) as Record<string, string>)["wiki"]) || KNOWLEDGE_ROOTS.wiki;
   const deniedCoreIds = new Set(selectors.flatMap(({ entities }) => entities));
   const output = new Map<string, KnowledgePublicationManifest["files"][number]>();
   const add = (logicalPath: string, file: Uint8Array) => {
@@ -210,6 +211,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
     writeStaged(dir, PUBLICATION_PATH, publication);
     writeStaged(dir, `${KNOWLEDGE_DIR}/commits/${commitSeq}.json`, bytes({ commitSeq, opId, publicationHash: hashKnowledgeBytes(publication) }));
     rmSync(staged.abs(KNOWLEDGE_DIR), { recursive: true, force: true });
+    mkdirSync(path.dirname(staged.abs(KNOWLEDGE_DIR)), { recursive: true, mode: 0o700 });
     renameSync(path.join(dir, KNOWLEDGE_DIR), staged.abs(KNOWLEDGE_DIR));
     return {
       state: isolated ? ("isolated" as const) : ("merged" as const),

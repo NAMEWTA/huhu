@@ -91,7 +91,7 @@ vi.mock("@huhu/workbench", () => {
       throw new Error("写入失败，请重试");
     }
     const created: Row = {
-      path: `Inbox/new-${store.captures.length}.md`,
+      path: `.huhu/inbox/captures/new-${store.captures.length}.md`,
       id: `new-${store.captures.length}`,
       title: input.title ?? input.body?.trim().split("\n")[0] ?? "",
       body: input.body ?? "",
@@ -176,7 +176,7 @@ let animations: FakeAnimation[] = [];
 const observers = new Set<(entries: { contentRect: { width: number } }[]) => void>();
 
 const row = (id: string, title: string, source = "quick", status: Row["status"] = "pending"): Row => ({
-  path: `Inbox/${id}.md`,
+  path: `.huhu/inbox/captures/${id}.md`,
   id,
   title,
   body: `${title}的正文`,
@@ -405,7 +405,7 @@ test("every row offers the same delete through its … button, named after the r
   expect(swipeRow.hasAttribute("data-open")).toBe(true);
   expect(record.getAttribute("aria-current")).toBe("true");
   click(byLabel("删除 第三条"));
-  expect(host.querySelector("[data-testid=delete-path]")?.textContent).toBe("Inbox/c3.md");
+  expect(host.querySelector("[data-testid=delete-path]")?.textContent).toBe(".huhu/inbox/captures/c3.md");
 });
 
 test("cancelling the confirmation keeps the row untouched", async () => {
@@ -561,8 +561,8 @@ test("batch archive ignores a repeated submit, invalidates once and undoes only 
 test.each([
   ["task", "任务", "tasks.read", { title: "真实任务名称" }, "真实任务名称", "tasks", null],
   ["note", "笔记", "notes.list", [{ id: "raw-id", path: "资料/真实笔记.md", title: "真实笔记名称" }], "真实笔记名称", "notes", "资料/真实笔记.md"],
-  ["archive", "档案", "archives.read", { name: "真实档案名称", path: "Archives/类型/真实档案名称/", version: "v1" }, "真实档案名称", "notes", "Archives/类型/真实档案名称/index.md"],
-  ["archive", "档案", "archives.read", { name: "仅有目录", path: "Archives/类型/仅有目录/", version: null }, "仅有目录", "notes", "Archives/类型/仅有目录/"],
+  ["archive", "档案", "archives.read", { name: "真实档案名称", path: ".huhu/notes/archives/类型/真实档案名称/", version: "v1" }, "真实档案名称", "notes", ".huhu/notes/archives/类型/真实档案名称/index.md"],
+  ["archive", "档案", "archives.read", { name: "仅有目录", path: ".huhu/notes/archives/类型/仅有目录/", version: null }, "仅有目录", "notes", ".huhu/notes/archives/类型/仅有目录/"],
 ] as const)("shows the actual %s title and opens its destination; undo clears the link directly", async (kind, label, capability, data, title, module, path) => {
   store.links[capability] = data;
   store.rows = [{ ...row("c1", "原始收件条目", "homecli", "processed"), result: { kind, id: "raw-id" } }];
@@ -645,7 +645,7 @@ test("U06 筛选后全选锁定可处理 ID，刷新后保留交集，批删回�
   click(byText("全选"));
   click([...host.querySelectorAll('[aria-label="所选记录"] button')].find((button) => button.textContent === "删除")!);
   const paths = () => [...host.querySelectorAll('[data-testid="delete-path"]')].map((node) => node.textContent);
-  expect(paths()).toEqual(["Inbox/e.md", "Inbox/a.md"]);
+  expect(paths()).toEqual([".huhu/inbox/captures/e.md", ".huhu/inbox/captures/a.md"]);
   await clickAsync(host.querySelector('[data-testid="delete-confirm"]')!);
   typeInto(search, "");
   expect(titles()).toEqual(["未选", "移出筛选"]);
@@ -668,9 +668,9 @@ test("U06 批量还原按关联目标回到两个队列，失败只保留原 ID"
 });
 
 test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不写来源，失败可重试", async () => {
-  const path = "Archives/通讯录/";
+  const path = ".huhu/notes/archives/通讯录/";
   store.links["archives.types.list"] = [
-    { path: "Archives/项目/", name: "项目", fields: [] },
+    { path: ".huhu/notes/archives/项目/", name: "项目", fields: [] },
     {
       path,
       name: "通讯录",
@@ -695,7 +695,7 @@ test("U06 转档案保留分类型草稿，字段无效、重名和撤权都不�
   expect(form.textContent).toContain("需要数字");
   typeInto(field("人数"), "12");
   typeInto(field("电话"), "0123");
-  typeInto(types, "Archives/项目/");
+  typeInto(types, ".huhu/notes/archives/项目/");
   expect(field("电话")).toBeNull();
   typeInto(types, path);
   expect(field("电话").value).toBe("0123");

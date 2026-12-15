@@ -51,7 +51,6 @@
   .automations-run-results,
   .automations-automation-main,
   .automations-view-switch,
-  .automations-inspector-switch,
   .automations-plan-directory {
     display: flex;
     flex: 1 1 0%;
@@ -142,16 +141,9 @@
     min-inline-size: 0;
     min-block-size: 0;
   }
-  .automations-plan-columns .hu-master-detail {
-    flex: 1 1 0%;
-    min-block-size: 0;
-    gap: var(--space-3);
-  }
-  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-master {
-    flex: 1 1 auto;
-  }
-  .automations-plan-columns:not([data-has-detail]) .hu-master-detail[data-layout="split"] > .hu-master-detail-detail {
-    display: none;
+  .automations-plan-list-panel tr[data-plan-id],
+  .automations-plan-history tr[data-occurrence-id] {
+    cursor: pointer;
   }
   .automations-run-list,
   .automations-plan-list-panel,
@@ -242,7 +234,7 @@
     }
   }
   .automations-plan-inspector {
-    padding-inline: var(--space-3);
+    padding: var(--space-3);
   }
   .automations-plan-inspector > * + * {
     margin-block-start: var(--space-2);

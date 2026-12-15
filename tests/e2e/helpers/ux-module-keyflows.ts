@@ -476,6 +476,7 @@ async function ssh({ page, surface, owner, vault, width, press, capture }: Walk)
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "fixture" }],
     });
     await press((await sshSidebar(page)).getByRole("button", { name: /走查回环/ }).first());

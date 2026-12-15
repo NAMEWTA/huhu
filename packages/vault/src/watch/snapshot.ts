@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, lstatSync } from "node:fs";
 import path from "node:path";
 import { filesystemIdentity } from "../identity.js";
-import { CREATION_STAGE_PREFIX } from "../paths.js";
+import { CREATION_STAGE_PREFIX, isModuleDocument, moduleDocumentRoots } from "../paths.js";
 
 export const IGNORED_DIRS = new Set([".git", "node_modules", ".huhu", ".agents"]);
 export const IGNORED_FILES = new Set([".DS_Store", "Thumbs.db"]);
@@ -16,16 +16,18 @@ export interface FileInfo {
   hash: string | null;
 }
 
+export const moduleAncestor = (rel: string) => moduleDocumentRoots.some((root) => root.startsWith(rel + "/"));
+
 export function isIgnored(rel: string): boolean {
   const parts = rel.split("/");
   const last = parts[parts.length - 1] ?? "";
-  return IGNORED_FILES.has(last) || parts.some((p) => IGNORED_DIRS.has(p) || p.startsWith(CREATION_STAGE_PREFIX));
+  return IGNORED_FILES.has(last) || (!isModuleDocument(rel) && !moduleDocumentRoots.includes(rel) && parts.some((p) => IGNORED_DIRS.has(p.toLowerCase()) || p.startsWith(CREATION_STAGE_PREFIX)));
 }
 
 export function infoOf(abs: string, withHash: boolean): FileInfo | null {
   try {
-    const st = statSync(abs, { bigint: true });
-    if (!st.isFile()) return null;
+    const st = lstatSync(abs, { bigint: true });
+    if (!st.isFile() || st.nlink > 1n) return null;
     const size = Number(st.size);
     const hash = withHash && size <= HASH_LIMIT ? createHash("sha256").update(readFileSync(abs)).digest("hex").slice(0, 16) : null;
     return { identity: filesystemIdentity(st), size, mtimeMs: Number(st.mtimeMs), hash };
@@ -42,8 +44,8 @@ export function takeSnapshot(root: string, withHash = true): Map<string, FileInf
       const childRel = rel ? `${rel}/${ent.name}` : ent.name;
       if (ent.name.startsWith(CREATION_STAGE_PREFIX)) continue;
       if (ent.isDirectory()) {
-        if (!IGNORED_DIRS.has(ent.name)) walk(path.join(dir, ent.name), childRel);
-      } else if (ent.isFile() && !IGNORED_FILES.has(ent.name)) {
+        if (!isIgnored(childRel) || moduleAncestor(childRel)) walk(path.join(dir, ent.name), childRel);
+      } else if (ent.isFile() && !isIgnored(childRel)) {
         const info = infoOf(path.join(dir, ent.name), withHash);
         if (info) out.set(childRel, info);
       }

@@ -460,12 +460,12 @@ describe("审计回归", () => {
 describe("任务文件与文件夹链接的改写（任务 spec §3.4）", () => {
   const task = (body: string) =>
     `---\nhuhu: {kind: task, id: task-1, schema: 3}\ntitle: 含 [[设计/旧/]] 的标题不应被改\ntype: human\nstatus: open\ncompletedAt: null\norigin: {kind: desktop}\ncreatedAt: 2026-11-10T12:00:00Z\nupdatedAt: 2026-11-10T12:00:00Z\n---\n\n<task>\n\n${body}\n\n</task>\n\n<comments>\n\n<comment id="c1" at="2026-11-10T12:00:00Z" source="human">\n\n评论里也有 [[设计/旧/a.md]]\n\n</comment>\n\n</comments>\n`;
-  test("文件夹改名：Tasks/ 里 <task> 与评论中的 [[旧/]]、[[旧/a.md]] 同步更新；frontmatter 不动；笔记里的 [[旧/]] 也更新", async () => {
-    const { svc, root, rebuild } = await setup({ "设计/旧/a.md": "# a\n", "Tasks/t--task-1.md": task("参考 [[设计/旧/]] 与 `[[设计/旧/]]`"), "笔记.md": "见 [[设计/旧/]]\n" });
+  test("文件夹改名：.huhu/tasks/items/ 里 <task> 与评论中的 [[旧/]]、[[旧/a.md]] 同步更新；frontmatter 不动；笔记里的 [[旧/]] 也更新", async () => {
+    const { svc, root, rebuild } = await setup({ "设计/旧/a.md": "# a\n", ".huhu/tasks/items/t--task-1.md": task("参考 [[设计/旧/]] 与 `[[设计/旧/]]`"), "笔记.md": "见 [[设计/旧/]]\n" });
     await rebuild();
     const r = await svc.rename("设计/旧", "新");
-    expect(r.rewrittenFiles.sort()).toEqual(["Tasks/t--task-1.md", "笔记.md"]);
-    const text = rd(root, "Tasks/t--task-1.md");
+    expect(r.rewrittenFiles.sort()).toEqual([".huhu/tasks/items/t--task-1.md", "笔记.md"]);
+    const text = rd(root, ".huhu/tasks/items/t--task-1.md");
     expect(text).toContain("参考 [[设计/新/]] 与 `[[设计/旧/]]`");
     expect(text).toContain("评论里也有 [[设计/新/a.md]]");
     expect(text).toContain("title: 含 [[设计/旧/]] 的标题不应被改");

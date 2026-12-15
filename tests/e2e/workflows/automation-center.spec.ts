@@ -71,9 +71,11 @@ async function openOccurrence(page: Page, id: string) {
 }
 async function inspect(page: Page, plan: PlanRef, occurrence: Occurrence) {
   await openPlanDirectory(page);
-  await rowFor(page, plan.planId).getByTestId("rule-row").click();
+  await rowFor(page, plan.planId).locator("td").nth(1).click();
+  await expect(page.getByRole("dialog", { name: "计划详情" })).toHaveAttribute("data-side", "right");
   await page.getByRole("button", { name: "查看触发记录" }).click();
-  await openOccurrence(page, occurrence.occurrenceId);
+  await occurrenceRow(page, occurrence.occurrenceId).locator("time").click();
+  await expect(page.getByRole("dialog", { name: "触发记录详情" })).toHaveAttribute("data-side", "right");
   return page.getByTestId("occurrence-detail");
 }
 
@@ -182,6 +184,7 @@ async function openDomainPlans(
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     const panel = await call<MonitorPanel>(page, "ssh.monitor.panels.save", {
@@ -462,9 +465,10 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(rowFor(page, plan!.planId)).toBeVisible();
     await inspector.getByRole("button", { name: "恢复", exact: true }).click();
     await page.getByRole("dialog", { name: "恢复" }).getByRole("button", { name: "取消" }).click();
-    await expect(page.locator("dialog:modal")).toHaveCount(0);
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
     await expect(inspector).toBeVisible();
     expect(await readPlan(page, plan!.planId)).toMatchObject({ revision: plan!.revision, intent: "paused" });
+    await center.getByRole("button", { name: "关闭详情" }).click();
     await center.getByLabel("搜索计划").fill("没有匹配值");
     await expect(center.getByTestId("rule-detail")).toHaveCount(0);
     await expect(center).toContainText("没有匹配的计划");

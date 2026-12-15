@@ -160,7 +160,7 @@ test("H05 档案正文失焦时保存待结算的完整文本", async () => {
     await expect(prose).toContainText("首笔失焦前末字");
     expect(await source()).not.toContain("失焦前末字");
     await page.getByTestId("archive-view").getByRole("heading", { name: "正文记录" }).click();
-    const read = () => readFileSync(path.join(vault, "Archives", "类型", "正文记录", "index.md"), "utf8");
+    const read = () => readFileSync(path.join(vault, ".huhu/notes/archives", "类型", "正文记录", "index.md"), "utf8");
     await expect.poll(read).toContain("首笔失焦前末字");
     await page.getByRole("button", { name: "关闭 正文记录", exact: true }).click();
     await row.click();

@@ -66,8 +66,8 @@ describe("A09 计数", () => {
     const s = summarizeCounts(
       new Map([
         ["", L([["Archives", "dir"]])],
-        ["Archives", L([["Archives/X", "dir"]])],
-        ["Archives/X", L([["Archives/X/index.md", "file"]])],
+        ["Archives", L([[".huhu/notes/archives/X", "dir"]])],
+        [".huhu/notes/archives/X", L([[".huhu/notes/archives/X/index.md", "file"]])],
       ]),
       [],
     );

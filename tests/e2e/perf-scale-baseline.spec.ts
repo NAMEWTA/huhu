@@ -32,9 +32,9 @@ async function generate() {
   const manifest = inventory(vault);
   const files = new Set(manifest.entries.filter((entry) => entry.sha256).map((entry) => entry.path));
   for (let i = 0; i < 10_000; i++) if (!files.has(`文件夹${i % 50}/笔记${i}.md`)) throw new Error(`Missing note ${i}`);
-  for (let i = 0; i < 1_000; i++) if (!files.has(`Archives/项目/档案 ${i}/index.md`)) throw new Error(`Missing archive ${i}`);
-  expect(files.has("Archives/项目/index.md")).toBe(true);
-  expect([...files].filter((file) => file.startsWith("Tasks/") && file.endsWith(".md"))).toHaveLength(1_000);
+  for (let i = 0; i < 1_000; i++) if (!files.has(`.huhu/notes/archives/项目/档案 ${i}/index.md`)) throw new Error(`Missing archive ${i}`);
+  expect(files.has(".huhu/notes/archives/项目/index.md")).toBe(true);
+  expect([...files].filter((file) => file.startsWith(".huhu/tasks/items/") && file.endsWith(".md"))).toHaveLength(1_000);
   writeFileSync(path.join(seed, "inventory.json"), JSON.stringify({ ...manifest, made, generationMs, inventoryMs: performance.now() - check }), { flag: "wx" });
 }
 
@@ -239,7 +239,7 @@ async function measure() {
     expect(sha256(JSON.stringify(manifest.entries))).toBe(manifest.digest);
     taskPaths = manifest.entries
       .map((entry) => entry.path)
-      .filter((file) => file.startsWith("Tasks/") && file.endsWith(".md"))
+      .filter((file) => file.startsWith(".huhu/tasks/items/") && file.endsWith(".md"))
       .sort();
     expect(manifest.entries.some((entry) => entry.path === hitPath)).toBe(true);
     mkdirSync(profile, { recursive: true });

@@ -21,6 +21,8 @@ import { ConnectionProgress, ConnectionWorkspace, runningConnectionShells, sessi
 import { FileWorkspace } from "./FileWorkspace.js";
 import { ForwardingPanel } from "./ForwardingPanel.js";
 import { HostDirectory, type DirectoryReturnFocus } from "./HostDirectory.js";
+import { UnlockCredentials } from "./UnlockCredentials.js";
+import { routeForHost } from "../shared/route.js";
 import { HostEditorDialog, type HostCreateDraft } from "./HostEditorDialog.js";
 import { HostImportDialog } from "./HostImportDialog.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
@@ -128,6 +130,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const qc = useQueryClient();
   const desktop = Boolean(desktopHost());
   const { fileOpenMode } = useDevicePreferences();
+  const [unlockHostId, setUnlockHostId] = useState<string>();
   const hostQuery = useCapability<Host[]>("ssh.hosts.list", {});
   const hosts = hostQuery.data ?? [];
   const directory = useCapability<z.output<typeof DirectoryView>>("ssh.hosts.directory", {});
@@ -340,6 +343,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     }[String(event.payload.kind)];
     if (capability) void qc.invalidateQueries({ queryKey: [engine.vaultId, capability] });
     if (event.payload.kind === "ssh-host") {
+      void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.credentialStatus"] });
       void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.hosts.directory"] });
       void qc.invalidateQueries({ queryKey: [engine.vaultId, "ssh.outboundProxies.preview"] });
     }
@@ -400,12 +404,24 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
     setError("");
   }
 
-  async function connect(host: Pick<Host, "id">) {
+  async function connect(host: Pick<Host, "id">, justUnlocked = false) {
     const status = byHost.get(host.id);
     if (status?.state === "connected") {
       const target = hosts.find((item) => item.id === host.id);
       if (target) resumeHost(target);
       return;
+    }
+    if (!justUnlocked && hosts.some((row) => row.id === host.id)) {
+      try {
+        const route = routeForHost(new Map(hosts.map((row) => [row.id, row])), host.id);
+        if (route.some((row) => !row.keyId && Object.values(row.authState).includes("temporarily-unavailable"))) {
+          setUnlockHostId(host.id);
+          return;
+        }
+      } catch (cause) {
+        setError(message(cause));
+        return;
+      }
     }
     openTab({ id: host.id, hostId: host.id });
     if (requests.current.has(host.id) || status?.state === "connecting") return;
@@ -1157,6 +1173,16 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
             )
           }
         </DialogPresence>
+      )}
+      {unlockHostId && (
+        <UnlockCredentials
+          onClose={() => setUnlockHostId(undefined)}
+          onUnlocked={() => {
+            setUnlockHostId(undefined);
+            void hostQuery.refetch();
+            void connect({ id: unlockHostId }, true);
+          }}
+        />
       )}
       {reviewAllowed && auth && (
         <DialogPresence key={auth.promptId}>

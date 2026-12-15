@@ -53,7 +53,13 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
 
     // 等待本次修改的实际文件内容，保存状态可能还在显示上一份已保存快照。
     const afterProperty = original.replace("title: 标题甲", "title: 标题乙");
+    const height = () => title.evaluate((el) => el.getBoundingClientRect().height);
+    const first = await height();
+    expect(first).toBeLessThan(60);
+    await title.fill("标题甲\n第二行\n第三行");
+    await expect.poll(height).toBeGreaterThan(first + 15);
     await title.fill("标题乙");
+    await expect.poll(height).toBe(first);
     await title.blur();
     await expect.poll(read, { timeout: 10_000 }).toBe(afterProperty);
     await expect(saveState).toHaveText("已保存");

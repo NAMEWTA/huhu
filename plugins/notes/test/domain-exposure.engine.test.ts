@@ -16,8 +16,8 @@ const work = new Map<string, RunningEngine>();
 const BODY = "private synthetic passage for domain receipts";
 const DATE = "2026-11-16";
 const DAILY = `日记/${DATE} · 每日笔记.md`;
-const ARCHIVE = "Archives/Fixture Library/Fixture Record/";
-const DELETABLE_TYPE = "Archives/Fixture Removable/";
+const ARCHIVE = ".huhu/notes/archives/Fixture Library/Fixture Record/";
+const DELETABLE_TYPE = ".huhu/notes/archives/Fixture Removable/";
 const IdVersion = z.object({ id: z.string(), version: z.string() });
 type Entry = "cli" | "mcp";
 
@@ -178,7 +178,7 @@ async function cases(f: Fixture): Promise<Case[]> {
   await f.callDesktop("archives.types.save", { name: "Fixture Removable", fields: [] });
   await f.callDesktop("archives.create", { type: "Fixture Library", name: "Fixture Record", body: BODY });
   await f.callDesktop("archives.create", { type: "Fixture Removable", name: "Archive To Remove", body: "keep in trash" });
-  f.put("Preflight.md", "Reference to [[Archives/Fixture Removable/Archive To Remove/]]");
+  f.put("Preflight.md", "Reference to [[.huhu/notes/archives/Fixture Removable/Archive To Remove/]]");
   const items = { update: await capture("ToEdit"), convert: await capture("ToConvert"), dismiss: await capture("ToDismiss"), delete: await capture("ToDelete") };
   let hiddenVersion = "";
   let typeVersion = "";
@@ -193,7 +193,7 @@ async function cases(f: Fixture): Promise<Case[]> {
       (data) => {
         const types = z.array(z.object({ path: z.string(), version: z.string(), count: z.number(), affectedArchives: z.array(z.string()), referencedBy: z.array(z.string()) })).parse(data);
         const type = types.find(({ path }) => path === DELETABLE_TYPE)!;
-        expect(type).toMatchObject({ count: 1, affectedArchives: ["Archives/Fixture Removable/Archive To Remove/"], referencedBy: ["Preflight.md"] });
+        expect(type).toMatchObject({ count: 1, affectedArchives: [".huhu/notes/archives/Fixture Removable/Archive To Remove/"], referencedBy: ["Preflight.md"] });
         typeVersion = type.version;
       },
     ),
@@ -201,9 +201,9 @@ async function cases(f: Fixture): Promise<Case[]> {
       "archives.types.save",
       () => ({ name: "Single New Type", fields: [{ name: "Private field name", type: "text" }] }),
       (data) => {
-        expect(data).toMatchObject({ path: "Archives/Single New Type/", version: expect.any(String) });
+        expect(data).toMatchObject({ path: ".huhu/notes/archives/Single New Type/", version: expect.any(String) });
         expect(data).not.toHaveProperty("fields");
-        expect(readdirSync(path.join(f.root, "Archives")).filter((name) => name.startsWith("Single New Type"))).toEqual(["Single New Type"]);
+        expect(readdirSync(path.join(f.root, ".huhu/notes/archives")).filter((name) => name.startsWith("Single New Type"))).toEqual(["Single New Type"]);
       },
     ),
     write(
@@ -643,14 +643,14 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const target = z.object({ result: z.object({ id: z.string(), kind: z.literal("task") }) }).parse(converted.data).result;
     expect(b).toMatchObject({ ok: true, data: { result: target } });
     expect(await f.callDesktop("tasks.read", { id: target.id })).toMatchObject({ body: taskBody, origin: { kind: "inbox" } });
-    expect(readdirSync(path.join(f.root, "Tasks")).filter((name) => name.startsWith("Converted Task"))).toHaveLength(1);
+    expect(readdirSync(path.join(f.root, ".huhu/tasks/items")).filter((name) => name.startsWith("Converted Task"))).toHaveLength(1);
     const archive = await f.invoke(
       "inbox.convert",
       { id: second.id, expectedVersion: second.version, target: "archive", fields: { type: "Conversion Library", name: "Converted Archive", body: archiveBody, fields: { reference: archiveField } } },
       randomUUID(),
     );
-    expect(archive).toMatchObject({ ok: true, data: { result: { kind: "archive", id: "Archives/Conversion Library/Converted Archive/" } } });
-    expect(await f.callDesktop("archives.read", { path: "Archives/Conversion Library/Converted Archive/" })).toMatchObject({ body: expect.stringContaining(archiveBody), fields: { reference: archiveField } });
+    expect(archive).toMatchObject({ ok: true, data: { result: { kind: "archive", id: ".huhu/notes/archives/Conversion Library/Converted Archive/" } } });
+    expect(await f.callDesktop("archives.read", { path: ".huhu/notes/archives/Conversion Library/Converted Archive/" })).toMatchObject({ body: expect.stringContaining(archiveBody), fields: { reference: archiveField } });
     expect(await f.callDesktop("inbox.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: first.id, body: BODY }), expect.objectContaining({ id: second.id, body: BODY })]));
     await f.callDesktop("notes.create", { name: "Conversion Reference" });
     for (const [name, original, override, expected] of [
@@ -737,7 +737,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       { id: "notes.delete", input: { path: "public.md", expectedVersion: "stale" }, code: "VERSION_CONFLICT" },
       { id: "notes.hidden.set", input: { hiddenPaths: [".huhu/vault.json"], expectedVersion: "stale" }, code: "PERMISSION_DENIED" },
       { id: "notes.draft.save", input: { path: "public.md", baseVersion: "stale", expectedDraftVersion: null, text: BODY }, code: "VERSION_CONFLICT" },
-      { id: "archives.types.delete", input: { path: "Archives/unknown/", expectedVersion: "anything" }, code: "INVALID_INPUT" },
+      { id: "archives.types.delete", input: { path: ".huhu/notes/archives/unknown/", expectedVersion: "anything" }, code: "INVALID_INPUT" },
       { id: "archives.addFile", input: { path: "Archive guess.md", expectedVersion: f.version("Archive guess.md"), name: "x.txt", dataBase64: "YQ==" }, code: "NOT_FOUND" },
       { id: "inbox.convert", input: { id: "capture-of-another-vault", expectedVersion: "stale", target: "note", fields: { name: "Must not exist" } }, code: "NOT_FOUND" },
     ];
@@ -774,6 +774,25 @@ test("disabled domain plugins retain static declarations and existing choices", 
     expect(f.engine().registry.getDescriptor(capability)).toBe(declared);
     expect(await f.invoke(capability, input)).toMatchObject({ ok: true });
   }
+});
+
+test("工作台按档案路径读写，改名后批注和草稿跟随记录，其他内部文件仍不可读", async () => {
+  const f = await fixture("cli");
+  await f.callDesktop("archives.types.save", { name: "通讯录", fields: [] });
+  await f.callDesktop("archives.create", { type: "通讯录", name: "张三", body: "简介" });
+  const record = ".huhu/notes/archives/通讯录/张三/";
+  const before = record + "index.md";
+  const after = ".huhu/notes/archives/通讯录/张三丰/index.md";
+  const note = z.object({ text: z.string(), version: z.string() }).parse(await f.callDesktop("notes.read", { path: before }));
+  expect(note.text).toContain("简介");
+  await f.callDesktop("comments.create", { path: before, target: "file", text: "补充电话" });
+  await f.callDesktop("notes.draft.save", { path: before, text: "新草稿", baseVersion: note.version });
+  await f.callDesktop("archives.update", { path: record, name: "张三丰", expectedVersion: note.version });
+  expect(await f.callDesktop("comments.list", { path: after })).toMatchObject([{ documentPath: after }]);
+  expect(await f.callDesktop("notes.draft.get", { path: after })).toMatchObject({ path: after, text: "新草稿" });
+  expect(f.exists(before)).toBe(false);
+  f.put(".huhu/local/内部.md", "不可读");
+  await expect(f.callDesktop("notes.read", { path: ".huhu/local/内部.md" })).rejects.toThrow(/PERMISSION_DENIED/);
 });
 
 test("external drafts track the original stable note identity through rename and path reuse", async () => {

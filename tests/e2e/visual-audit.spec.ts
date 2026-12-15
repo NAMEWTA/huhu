@@ -887,6 +887,7 @@ async function saveSshHost(page: Page, port: number, name = sshHostName, passwor
     expectedRevision: null,
     jumpHostIds,
     connectTimeoutSec: 4,
+    vaultPassphrase: "ssh-fixture-wrap",
     credentials: [{ purpose: "password", action: "replace", value: password }],
   });
 }
@@ -980,13 +981,12 @@ test.describe("#20 SSH", () => {
           const form = page.getByTestId("ssh-host-dialog");
           await confirm(form);
           if (state === "storage") {
-            await form.getByLabel("显示名称").fill("本机存储不可用");
+            await form.getByLabel("显示名称").fill("资料库加密保存");
             await form.getByLabel("主机名或 IP").fill("127.0.0.1");
             await form.getByLabel("用户名").fill("fixture");
             await form.getByLabel("密码", { exact: true }).fill(sshPassword);
-            await form.getByTestId("ssh-host-save").click();
-            await expect(form.getByRole("alert")).toContainText("本机受保护的凭据存储不可用");
-            await confirm(button(form, "改为暂不设置"));
+            await confirm(form.getByLabel("独立加密口令"));
+            await confirm(form.getByLabel("再次输入口令"));
           }
         }
       },

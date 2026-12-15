@@ -1,11 +1,11 @@
 /** 档案视图文案（仅简体中文）。 */
 export const a = {
   homeTitle: "档案",
-  homeHint: "按类型组织的长期资料。每个档案是 Archives/<类型>/<名称>/ 下的一个文件夹。",
+  homeHint: "按类型组织的长期资料。每个档案都有自己的正文、字段和文件。",
   newType: "新建类型",
   newFirstType: "新建第一个类型",
   noTypes: "还没有档案类型",
-  noTypesHint: "新建一个类型（例如“通讯录”），再往里添加档案。也可以直接在 Archives/ 下新建文件夹。",
+  noTypesHint: "新建一个类型（例如“通讯录”），再往里添加档案。",
   archiveCount: (n: number) => `${n} 个档案`,
   refresh: "刷新",
   newTypeTitle: "新建档案类型",

@@ -1,4 +1,4 @@
-import type { DocTab } from "@huhu/contracts";
+import { ARCHIVE_ROOT, type DocTab } from "@huhu/contracts";
 import { FileIcon, IconButton, TabStrip as SharedTabStrip } from "@huhu/ui";
 import { Archive, Folder, Plus } from "lucide-react";
 import { a } from "../archives/i18n.js";
@@ -23,9 +23,9 @@ function tabLabel(tab: DocTab): { label: string; title: string } {
       return { label, title: tab.path };
     }
     case "archives-home":
-      return { label: a.homeTitle, title: "Archives/" };
+      return { label: a.homeTitle, title: `${ARCHIVE_ROOT}/` };
     case "archive-type":
-      return { label: tab.type, title: `Archives/${tab.type}/` };
+      return { label: tab.type, title: `${ARCHIVE_ROOT}/${tab.type}/` };
     case "archive-record":
       return { label: tab.name, title: tabFilePath(tab) ?? tab.name };
   }

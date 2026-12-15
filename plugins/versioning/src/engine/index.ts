@@ -42,7 +42,7 @@ export interface VersioningOptions {
 export function guardRestoredContent(relInput: string, restored: string, current = ""): string {
   const rel = normalizeRelPath(relInput); // 与 restore 内部一致：忽略 "./"、重复斜杠
   // 大小写不敏感的文件系统上同一目录可由不同写法指向。
-  const dir = rel.split("/")[0]?.toLowerCase();
+  const dir = rel.slice(0, rel.lastIndexOf("/")).toLowerCase();
   if (dir === KINDS["task-run"].dir.toLowerCase()) {
     throw errors.invalidInput("运行记录可查看历史，但不能覆盖当前回执或执行结果");
   }

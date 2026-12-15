@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { KnowledgePolicy, KnowledgePurpose, errors, type KnowledgeSource, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
+import { archiveSegments, KnowledgePolicy, KnowledgePurpose, errors, type KnowledgeSource, type KnowledgeVaultPurposeRule } from "@huhu/contracts";
 import { normalizeRelPath, protectedKindOf, resolveReadableAsset, type VaultFiles } from "@huhu/vault";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
@@ -18,7 +18,7 @@ export function withinVaultPurposePath(relative: string, directory: string | nul
 }
 
 export function eligibleVaultPurposePath(relative: string) {
-  return !protectedKindOf(relative) && !relative.split("/").some((segment) => segment.startsWith("."));
+  return archiveSegments(relative) !== null || (!protectedKindOf(relative) && !relative.split("/").some((segment) => segment.startsWith(".")));
 }
 
 function realVaultPath(files: VaultFiles, relative: string) {

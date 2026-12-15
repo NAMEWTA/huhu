@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
@@ -7,11 +7,15 @@ import { openApp } from "../helpers/launch.js";
 import { call, engineReady } from "./session-slow-bridge.js";
 import { waitForWikiBuild } from "./wiki-build.js";
 
-test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async () => {
+test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识生成不占用自建目录", async () => {
   test.setTimeout(90_000);
   const body = "---\ncategory: acceptance\n---\n铜湾目前开放。\n";
   const provider = await wikiModel();
   const desktop = await openApp({}, (vault) => {
+    for (const name of ["Wiki", "Evidence", "SkillDrafts"]) {
+      mkdirSync(path.join(vault, name));
+      writeFileSync(path.join(vault, name, "用户文件.json"), "{}");
+    }
     writeFileSync(path.join(vault, "铜湾.md"), body);
     writeFileSync(path.join(vault, "南港.txt"), "南港目前开放。\n");
     writeFileSync(path.join(vault, "星桥.md"), "星桥目前开放。\n");
@@ -43,6 +47,11 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await wiki.getByRole("button", { name: "立即更新" }).click();
     await expect(wiki.getByRole("heading", { name: "构建状态" })).toBeVisible();
     await waitForWikiBuild(page, 3);
+    for (const name of ["Wiki", "Evidence", "SkillDrafts"]) {
+      expect(readdirSync(path.join(vault, name))).toEqual(["用户文件.json"]);
+      expect(readFileSync(path.join(vault, name, "用户文件.json"), "utf8")).toBe("{}");
+    }
+    expect(readdirSync(path.join(vault, ".huhu", "knowledge", "evidence")).length).toBeGreaterThan(0);
     const directory = wiki.getByRole("navigation", { name: "Wiki 目录" });
     await expect(wiki.getByRole("list", { name: "构建阶段" })).toContainText("Validate / Publish");
     const usage = wiki.getByText(/模型用量 .* tokens/);
@@ -74,6 +83,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿", async (
     await sidebar.getByRole("button", { name: "关闭来源", exact: true }).click();
     await expect(sidebar).toBeHidden();
     const rel = await article.locator("header .notes-wiki-path code").innerText();
+    expect(rel).toMatch(/^\.huhu\/knowledge\/wiki\//u);
     await article.getByRole("button", { name: "打开笔记编辑" }).click();
     const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
     await expect(editor).toBeVisible();

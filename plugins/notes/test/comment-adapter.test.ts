@@ -7,7 +7,7 @@ describe("commentAdapter（S4）", () => {
     expect(docNameOf("a.mdx")).toBe("a");
     expect(pathOfDocName("笔记/一", ["笔记/一.md"])).toBe("笔记/一.md");
     expect(pathOfDocName("页", ["页.mdx"])).toBe("页.mdx");
-    expect(pathOfDocName("Archives/人/甲", ["Archives/人/甲/index.md"])).toBe("Archives/人/甲/index.md");
+    expect(pathOfDocName(".huhu/notes/archives/人/甲", [".huhu/notes/archives/人/甲/index.md"])).toBe(".huhu/notes/archives/人/甲/index.md");
     expect(pathOfDocName("不存在", [])).toBe("不存在.md");
     expect(pathOfDocName("已带后缀.md", [])).toBe("已带后缀.md");
   });

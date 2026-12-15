@@ -65,6 +65,7 @@ test("A11 native server tools keep the original shell and query the actual Docke
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: "pw" }],
         }),
       );
@@ -148,6 +149,7 @@ test("H9.3 原生服务器工具复用原窗口并只取消自身查询", async 
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: "pw" }],
         }),
       );
@@ -238,6 +240,7 @@ test("Workbench monitors a saved panel in the background and controls the active
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -372,6 +375,7 @@ test("A11 独立 Web 查看两个主机的桌面采样，采样控制由桌面�
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       });
     const [first, second] = [await save("监控甲", a.port), await save("监控乙", b.port)];

@@ -11,6 +11,7 @@ async function configure(page: Page, port: number, name: string) {
     user: "fixture",
     authKind: "password",
     expectedRevision: null,
+    vaultPassphrase: "ssh-fixture-wrap",
     credentials: [{ purpose: "password", action: "replace", value: "fixture" }],
   });
 }

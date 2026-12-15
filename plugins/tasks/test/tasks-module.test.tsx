@@ -919,8 +919,8 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
     state: "needs_attention",
     items: [
       { id: task.id, result: { status: "confirm-permanent", path: task.path, revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } },
-      { id: "old", result: { status: "removed", path: "Tasks/old.md", disposition: "trash" } },
-      { id: "conflict", result: { status: "conflict", path: "Tasks/conflict.md", reason: "版本已变化" } },
+      { id: "old", result: { status: "removed", path: ".huhu/tasks/items/old.md", disposition: "trash" } },
+      { id: "conflict", result: { status: "conflict", path: ".huhu/tasks/items/conflict.md", reason: "版本已变化" } },
     ],
   };
   fixture.engine.call.mockImplementation(async (capability: string) => {
@@ -1971,7 +1971,7 @@ test.each(["cancel", "refuse", "error"] as const)("取消、拒收或失败（%s
   fixture.tasks = [makeTask("keep")];
   const failure = entry === "error" ? new Error("磁盘失败") : null;
   if (failure) fixture.engine.call.mockRejectedValueOnce(failure);
-  else fixture.engine.call.mockResolvedValueOnce({ status: "confirm-permanent", path: "Tasks/keep.md", token: "token", revision: "version" });
+  else fixture.engine.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/keep.md", token: "token", revision: "version" });
   render();
   const original = row("keep");
   const shell = original.closest<HTMLElement>("[data-swipe-variant]")!;
@@ -2094,7 +2094,7 @@ test("分类删除首次无缓存，预览到达后冻结版本和计数，刷�
     crossingEdges: [],
     treeVersion: "tree-initial",
     graphVersion: "graph-initial",
-    tasks: [{ id: "a", path: "Tasks/a.md", title: "甲", expectedVersion: "v1" }],
+    tasks: [{ id: "a", path: ".huhu/tasks/items/a.md", title: "甲", expectedVersion: "v1" }],
   };
   const fresh = {
     ...old,
@@ -2103,7 +2103,7 @@ test("分类删除首次无缓存，预览到达后冻结版本和计数，刷�
     taskCount: 2,
     tasks: [
       { ...old.tasks[0]!, expectedVersion: "v2" },
-      { id: "b", path: "Tasks/b.md", title: "乙", expectedVersion: "v1" },
+      { id: "b", path: ".huhu/tasks/items/b.md", title: "乙", expectedVersion: "v1" },
     ],
   };
   fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "版本已变化")).mockResolvedValueOnce(fresh);
@@ -2186,7 +2186,7 @@ test("已清边但分类仍在的删除操作刷新后可打开回执，并重�
       foldersRemoved: [],
       state: "partial",
       folderConflictReason: "分类结构已变化。分类未移除，请重新预览后确认删除。",
-      items: [{ id: "old", result: { status: "removed", path: "Tasks/old.md", disposition: "trash" } }],
+      items: [{ id: "old", result: { status: "removed", path: ".huhu/tasks/items/old.md", disposition: "trash" } }],
     },
   ];
   const preview = { folderIds: ["f"], folderCount: 1, taskCount: 0, crossingEdgeCount: 0, crossingEdges: [], treeVersion: "now", graphVersion: "now-graph", tasks: [] };

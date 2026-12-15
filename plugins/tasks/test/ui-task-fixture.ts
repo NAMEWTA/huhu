@@ -3,7 +3,7 @@ import type { TaskDto } from "@huhu/contracts";
 /** UI 测试共用的任务样例：可做、无截止、根目录的个人待办。 */
 export const baseTask: TaskDto = {
   id: "t1",
-  path: "Tasks/t1.md",
+  path: ".huhu/tasks/items/t1.md",
   version: "v1",
   title: "写发布说明",
   body: "",
@@ -41,7 +41,7 @@ export const baseTask: TaskDto = {
   dispatchBlockers: [],
 };
 
-export const makeTask = (id: string, patch: Partial<TaskDto> = {}): TaskDto => ({ ...baseTask, id, path: `Tasks/${id}.md`, title: patch.title ?? id, ...patch });
+export const makeTask = (id: string, patch: Partial<TaskDto> = {}): TaskDto => ({ ...baseTask, id, path: `.huhu/tasks/items/${id}.md`, title: patch.title ?? id, ...patch });
 
 export function deferred<T>() {
   let resolve!: (value: T) => void;

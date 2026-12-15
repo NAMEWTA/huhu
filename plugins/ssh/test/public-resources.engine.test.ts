@@ -351,7 +351,7 @@ test.each(["cli", "mcp"] as const)("%s edits SSH routes only while the prospecti
       release = resolve;
     });
     const pause = vi.spyOn(files, "write").mockImplementation(async (relative, bytes, options) => {
-      if (relative.startsWith(".huhu/module-credentials/")) {
+      if (relative.startsWith(".huhu/ssh/hosts/")) {
         markEntered();
         await resume;
       }
@@ -543,7 +543,12 @@ async function fixture() {
       const password = `synthetic-${randomUUID()}`;
       const ssh = await server({ ...opts, password: opts.password ?? password });
       const profile = { name, host: "127.0.0.1", port: ssh.port, user: "fixture-login", authKind: "password", jumpHostIds };
-      const saved = await desktop<{ hostId: string; revision: string }>("ssh.hosts.configure", { ...profile, expectedRevision: null, credentials: [{ purpose: "password", action: "replace", value: password }] });
+      const saved = await desktop<{ hostId: string; revision: string }>("ssh.hosts.configure", {
+        ...profile,
+        expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
+        credentials: [{ purpose: "password", action: "replace", value: password }],
+      });
       hosts.push(saved.hostId);
       await chooseHosts(hosts);
       return { server: ssh, password, profile, ...saved };
@@ -837,7 +842,7 @@ test.each(["cli", "mcp"] as const)("%s rejects SSH host changes when their proxy
     const write = files.write.bind(files);
     let held = false;
     const pause = vi.spyOn(files, "write").mockImplementation(async (relative, bytes, options) => {
-      if (!held && relative.startsWith(".huhu/module-credentials/")) {
+      if (!held && relative.startsWith(".huhu/ssh/hosts/")) {
         held = true;
         markHeld();
         await resume;

@@ -53,7 +53,7 @@ test("F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一�
   await withWorkbench(async (desktop, web, vault) => {
     const task = await call<TaskDto>(desktop, "tasks.create", { title: "Commit Original", body: "原正文" });
     const source = path.join(vault, task.path);
-    const moved = path.join(vault, "Tasks", `Commit Renamed--${task.id}.md`);
+    const moved = path.join(vault, ".huhu/tasks/items", `Commit Renamed--${task.id}.md`);
     const newText = readFileSync(source, "utf8").replace("原正文", "桌面已保存");
     const [saved, renamed] = await Promise.all([
       invoke<{ version: string }>(desktop, "notes.save", { path: task.path, text: newText, expectedVersion: task.version }),
@@ -78,7 +78,7 @@ test("F01 桌面保存与独立 Web 改名竞争同一旧版本，只提交一�
 test("F03 桌面与独立 Web 改名均保留异常目标，清除冲突后保留原任务身份", async () => {
   await withWorkbench(async (desktop, web, vault) => {
     const task = await call<TaskDto>(desktop, "tasks.create", { title: "Rename Original", body: "原正文" });
-    const target = `Tasks/Rename Target--${task.id}.md`;
+    const target = `.huhu/tasks/items/Rename Target--${task.id}.md`;
     const source = path.join(vault, task.path);
     const destination = path.join(vault, target);
     const original = readFileSync(source);

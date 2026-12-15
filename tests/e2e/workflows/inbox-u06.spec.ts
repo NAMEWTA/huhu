@@ -113,7 +113,7 @@ test("U06 预检后抢名或改模板均不写来源，重新确认后仅建预�
   const { page, close, vault } = await openApp({}, withPluginChoices({ notes: true, inbox: true }));
   try {
     await engineReady(page);
-    const type = "Archives/采访/";
+    const type = ".huhu/notes/archives/采访/";
     const fields = [{ name: "电话", type: "text" }];
     await call(page, "archives.types.save", { name: "采访", fields });
     const source = await capture(page, "受访人");

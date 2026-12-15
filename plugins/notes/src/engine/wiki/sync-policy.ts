@@ -1,4 +1,4 @@
-import { KnowledgeAccessResource, KnowledgeSource, errors, type KnowledgeScope } from "@huhu/contracts";
+import { KNOWLEDGE_BASE, isKnowledgeWikiPath, KnowledgeAccessResource, KnowledgeSource, errors, type KnowledgeScope } from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { DEFAULT_MANAGED_ROOTS, readKnowledgeRecord } from "../knowledge/catalog.js";
 import { scopeMatches } from "../knowledge/memory.js";
@@ -58,7 +58,10 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
         .filter((rel) => isCoreIndex(rel, coreRoot))
         .map(folded),
     ]);
-    const known = (path: string) => resources.has(folded(path)) || forgottenPaths.has(folded(path)) || privatePaths.has(folded(path));
+    const known = (path: string) => {
+      const key = folded(path);
+      return key.startsWith(KNOWLEDGE_BASE + "/") || resources.has(key) || forgottenPaths.has(key) || privatePaths.has(key);
+    };
     const historical = (id: string, hash: string) =>
       view.entries(PREFIX.revisions + id + "/").some((rel) => {
         if (!rel.endsWith(".json")) return false;
@@ -85,7 +88,7 @@ export function knowledgeSyncPolicy(files: VaultFiles, writer: KnowledgeWriter, 
         const key = folded(path);
         const text = Buffer.from(bytes).toString("utf8");
         const resource = resources.get(key);
-        if (privatePaths.has(key)) return "此本机派生文件没有 Git 导出凭据";
+        if (privatePaths.has(key) || (key.startsWith(KNOWLEDGE_BASE + "/") && (!resource?.wiki || !isKnowledgeWikiPath(path)))) return "此本机派生文件没有 Git 导出凭据";
         if (knowledgeTextPath.test(path) && !safeEvidenceText(path + "\n" + text)) return "文本未通过同步内容核查";
         const marked = knowledgeTextPath.test(path) && unregisteredCopy(path, text, forgotten, (target) => !known(target) && !byPath.has(folded(target)) && !purposes.covers(target));
         if (resource || marked || forgottenPaths.has(key)) {

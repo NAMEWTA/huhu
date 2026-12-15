@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "746a885160b8999e1b12481ba60b8048ef5738f00f541a85b65d394254912491",
+      "sha256": "1052884c0e1a3a9c3b06af0f6c56cd0d2c85e4dd644b6a072c4d1416f6a1d09f",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -865,9 +865,9 @@
       "target": "app/src/components/PropertyWidgets.tsx",
       "upstream": "packages/app/src/components/PropertyWidgets.tsx",
       "blob": "e2c9d6cb6e4e14f130209d4076d452af863b8f6c",
-      "sha256": "1f8c82424725f455ba0fd2fa66d018699c3349e03c2813953c66842a5088a054",
+      "sha256": "892dc272d13453bda78772be5dab1e664b1e67401ba80c4902161801e26da44f",
       "method": "patch",
-      "description": "PATCHES.md:596 - `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。"
+      "description": "PATCHES.md:596 - `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。文本属性按内容和宽度伸缩，输入法组合期间不提交。"
     },
     {
       "target": "app/src/components/ReadonlyPropertyPanel.dom.test.tsx",

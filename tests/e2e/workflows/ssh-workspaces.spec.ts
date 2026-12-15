@@ -65,6 +65,7 @@ async function configureLoopback(page: Page, name: string, port: number, passwor
     authKind: password === undefined ? "agent" : "password",
     expectedRevision: null,
     connectTimeoutSec: 5,
+    vaultPassphrase: "ssh-fixture-wrap",
     credentials: password === undefined ? [] : [{ purpose: "password", action: "replace", value: password }],
   });
   expect(result.ok, result.error?.message).toBe(true);
@@ -883,6 +884,7 @@ test("H4.2 绑定写入失败零拨号，已删除和身份变更有各自分栏
       hostId: change.hostId,
       authKind: "password",
       expectedRevision: change.revision,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     expect(moved.ok, moved.error?.message).toBe(true);

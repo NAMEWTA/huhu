@@ -18,11 +18,11 @@ describe("shellState（标签 + 侧栏组合 reducer）", () => {
     s = shellReducer(s, { type: "open", tab: fileTab(V, "a/b.md") });
     s = shellReducer(s, { type: "sidebar", action: { type: "expand", path: "a", open: true } });
     expect(s.sidebar.context).toBe("files");
-    s = shellReducer(s, { type: "open", tab: archiveTypeTab(V, "Archives/通讯录/")! });
+    s = shellReducer(s, { type: "open", tab: archiveTypeTab(V, ".huhu/notes/archives/通讯录/")! });
     expect(s.sidebar.context).toBe("archives");
-    s = shellReducer(s, { type: "sidebar", action: { type: "expand", path: "Archives/通讯录", open: true } });
+    s = shellReducer(s, { type: "sidebar", action: { type: "expand", path: ".huhu/notes/archives/通讯录", open: true } });
     expect(s.sidebar.views.files.expanded).toEqual(["a"]);
-    expect(s.sidebar.views.archives.expanded).toEqual(["Archives/通讯录"]);
+    expect(s.sidebar.views.archives.expanded).toEqual([".huhu/notes/archives/通讯录"]);
     s = shellReducer(s, { type: "focus", key: tabKey(fileTab(V, "a/b.md")) });
     expect(s.sidebar.context).toBe("files");
     expect(s.sidebar.views.files.expanded).toEqual(["a"]);
@@ -41,7 +41,7 @@ describe("shellState（标签 + 侧栏组合 reducer）", () => {
 
   it("连续手动切换 50 次：状态稳定，无抖动", () => {
     let s = createShellState(V);
-    s = shellReducer(s, { type: "open", tab: archiveRecordTab(V, "Archives/项目/甲/")! });
+    s = shellReducer(s, { type: "open", tab: archiveRecordTab(V, ".huhu/notes/archives/项目/甲/")! });
     for (let i = 0; i < 50; i++) s = shellReducer(s, { type: "sidebar", action: { type: "choose", context: i % 2 ? "archives" : "files" } });
     expect(s.sidebar.context).toBe("archives");
     expect(s.tabs.tabs).toHaveLength(1);
@@ -56,13 +56,15 @@ describe("shellState（标签 + 侧栏组合 reducer）", () => {
   });
 
   it("档案路径 ↔ 标签；index.md 与目录路径得到同一记录标签（同一文件同一会话）", () => {
-    const a = archiveRecordTab(V, "Archives/通讯录/张三/")!;
-    const b = archiveRecordTab(V, "Archives/通讯录/张三/index.md")!;
+    const a = archiveRecordTab(V, ".huhu/notes/archives/通讯录/张三/")!;
+    const b = archiveRecordTab(V, ".huhu/notes/archives/通讯录/张三/index.md")!;
     expect(tabKey(a)).toBe(tabKey(b));
-    expect(archiveRecordTab(V, "Archives/通讯录/")).toBeNull();
-    expect(archiveRecordTab(V, "Notes/x/y/")).toBeNull();
-    expect(archiveTypeTab(V, "Archives/通讯录/张三/")).toBeNull();
-    expect(archiveSelectionOf(a)).toBe("Archives/通讯录/张三");
+    expect(archiveRecordTab(V, ".huhu/notes/archives/通讯录/")).toBeNull();
+    expect(archiveRecordTab(V, "Archives/通讯录/张三/")).toBeNull();
+    expect(archiveRecordTab(V, ".huhu/notes/archives/通讯录/.git/")).toBeNull();
+    expect(archiveRecordTab(V, ".huhu/notes/archives/../local/")).toBeNull();
+    expect(archiveTypeTab(V, ".huhu/notes/archives/通讯录/张三/")).toBeNull();
+    expect(archiveSelectionOf(a)).toBe(".huhu/notes/archives/通讯录/张三");
   });
 
   it("文件改名：文件树展开路径同步，档案标签不变", () => {

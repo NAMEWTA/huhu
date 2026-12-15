@@ -1699,7 +1699,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       expect(await scanReceipts(repeat.occurrence.operationRef)).toMatchObject({ executions: [] });
       expect(await runs()).toMatchObject([{ runId, dispatchId }]);
       expect(responses.requests).toHaveLength(1);
-      expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
+      expect(existsSync(path.join(vault, ".huhu/automations/task-runs"))).toBe(false);
     },
     { requireProvider: true, plugins: { inbox: true } },
   );
@@ -2703,7 +2703,7 @@ test("专注计时：运行中关闭应用，退出前暂停并保存剩余时�
   }
 });
 
-test("AR-06 / AR-10 / AR-09 档案：笔记里的 [[Archives/…/]] 在阅读模式可点击并打开档案视图，被链接出现该笔记；命令面板把档案单独分组；档案里可以添加附件", async () => {
+test("AR-06 / AR-10 / AR-09 档案：笔记里的 [[.huhu/notes/archives/…/]] 在阅读模式可点击并打开档案视图，被链接出现该笔记；命令面板把档案单独分组；档案里可以添加附件", async () => {
   const { page, vault, close } = await openApp();
   try {
     const fs = await import("node:fs");
@@ -2711,19 +2711,19 @@ test("AR-06 / AR-10 / AR-09 档案：笔记里的 [[Archives/…/]] 在阅读模
     const call = await caller(page);
     await call("archives.types.save", { name: "通讯录", fields: [{ name: "电话", type: "text" }] });
     await call("archives.create", { type: "通讯录", name: "张三", fields: { 电话: "123" } });
-    fs.writeFileSync(`${vault}/年度计划.md`, "# 年度计划\n\n联系 [[Archives/通讯录/张三/]]\n");
+    fs.writeFileSync(`${vault}/年度计划.md`, "# 年度计划\n\n联系 [[.huhu/notes/archives/通讯录/张三/]]\n");
     await expect.poll(async () => ((await call("vault.search", { query: "年度计划" })).data as { hits: unknown[] }).hits.length).toBeGreaterThan(0);
     // AR-06：阅读模式点击双链 → 档案视图；被链接里有这篇笔记
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await treeItem(page, "年度计划").first().click();
     await page.getByRole("tab", { name: "阅读" }).click();
-    await page.locator('[data-wiki-link][data-target="Archives/通讯录/张三/"]').click();
+    await page.locator('[data-wiki-link][data-target=".huhu/notes/archives/通讯录/张三/"]').click();
     await expect(page.getByTestId("archive-view")).toContainText("张三");
     await expect(page.getByTestId("archive-backlink").filter({ hasText: "年度计划" })).toBeVisible();
     // AR-09：添加附件（pdf）→ 出现在档案文件列表，磁盘上也有
     await page.getByTestId("archive-file-input").setInputFiles({ name: "合同.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
     await expect(page.getByTestId("archive-file").filter({ hasText: "合同.pdf" })).toBeVisible();
-    expect(fs.existsSync(`${vault}/Archives/通讯录/张三/合同.pdf`)).toBe(true);
+    expect(fs.existsSync(`${vault}/.huhu/notes/archives/通讯录/张三/合同.pdf`)).toBe(true);
     // AR-10：命令面板里档案单独分组，标题是文件夹名而不是 index
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox", { name: "搜索模块、命令和内容" }).fill("张三");
@@ -2767,6 +2767,13 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
     await expect(page.getByTestId("archive-fields").getByLabel("电话")).toHaveValue("13800000000");
     await expect(page.getByTestId("archive-backlink").filter({ hasText: "双链示例" })).toBeVisible();
     await expect(page.getByTestId("archive-file").filter({ hasText: "会议记录" })).toBeVisible();
+    await page.getByTestId("archive-backlink").filter({ hasText: "双链示例" }).click();
+    await page.getByRole("tab", { name: "阅读" }).click();
+    await page.locator('[data-wiki-link][data-target=".huhu/notes/archives/通讯录/张三/"]').click();
+    await page.getByTestId("archive-file").filter({ hasText: "会议记录" }).click();
+    await expect(page.getByTestId("markdown-editor")).toContainText("会议记录");
+    await page.getByTestId("archive-breadcrumb").click();
+    await expect(page.getByTestId("archive-view")).toContainText("张三");
   } finally {
     await close();
   }

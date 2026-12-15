@@ -1,7 +1,7 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { decodeKnowledgeRef, errors, KnowledgePurpose, KnowledgeRef, type KnowledgeScope, type McpSessionIdentity } from "@huhu/contracts";
+import { archiveSegments, decodeKnowledgeRef, KNOWLEDGE_BASE, KNOWLEDGE_ROOTS, isKnowledgeWikiPath, errors, KnowledgePurpose, KnowledgeRef, type KnowledgeScope, type McpSessionIdentity } from "@huhu/contracts";
 import { normalizeRelPath } from "@huhu/vault";
 import { z } from "zod";
 
@@ -64,7 +64,7 @@ export const KnowledgeBindingSchema = z.strictObject({
   stamp: z.string().optional(),
 });
 
-const DEFAULT_ROOTS = ["Evidence", "Wiki", "SkillDrafts"];
+const DEFAULT_ROOTS = Object.values(KNOWLEDGE_ROOTS);
 const PATH_KEYS = ["path", "dir", "folder", "targetDir", "notePath", "documentPath", "templatePath", "from", "to", "rel", "sourcePath", "originalPath"];
 const ID_KEYS = ["id", "noteId", "documentId", "sourceId", "pageId"];
 const VISIBLE_IDS = /^(?:note|src|mem|wiki|evd|clm)-[a-z0-9]+$/;
@@ -211,12 +211,14 @@ export class KnowledgeAccessGate {
         const candidates = aliases(relative, normalized, initial);
         if (!candidates.length) return false;
         const allowed = [...new Set(candidates)].every((candidate) => {
-          if (AT_OR_UNDER(candidate, ".huhu/knowledge")) return false;
+          if (AT_OR_UNDER(candidate, KNOWLEDGE_BASE) && (!isKnowledgeWikiPath(candidate) || !roots.some((root) => AT_OR_UNDER(candidate, root)))) return false;
           if (!state.available) return false;
           const matches = candidate === initial ? logical : matching(candidate, subtree);
           const managed = roots.some((root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)));
           const governed =
-            !owner && !candidate.split("/").some((segment) => segment.startsWith(".")) && sourceDirectories.some((directory) => directory === null || AT_OR_UNDER(candidate, directory) || (subtree && AT_OR_UNDER(directory, candidate)));
+            !owner &&
+            (archiveSegments(candidate) !== null || !candidate.split("/").some((segment) => segment.startsWith("."))) &&
+            sourceDirectories.some((directory) => directory === null || AT_OR_UNDER(candidate, directory) || (subtree && AT_OR_UNDER(directory, candidate)));
           if (subtree && (managed || governed || matches.length)) return false;
           if (managed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;
           if (governed && !matches.length && !rules.some(({ key, rule }) => AT_OR_UNDER(key, candidate) && visibleRule(rule, purpose))) return false;

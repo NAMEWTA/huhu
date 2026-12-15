@@ -703,6 +703,7 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
     port: server.port,
     authKind: "password",
     expectedRevision: null,
+    vaultPassphrase: "ssh-fixture-wrap",
     credentials: [{ purpose: "password", action: "replace", value: password }],
   });
   await rail(page, "远程连接");

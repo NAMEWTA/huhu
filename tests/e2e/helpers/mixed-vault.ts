@@ -29,7 +29,7 @@ export function seedMixedVault(vault: string, save: RecordData) {
     const title = taskTitle(i);
     const header = { title, type: "human", status: "open", completedAt: null, order: i, origin: { kind: "desktop" }, createdAt: stamp, updatedAt: stamp };
     const { step, entity } = repository.prepareCreate("task", header, buildTaskBody("original"), taskId(i));
-    assert.equal(step.path, `Tasks/${title}--${taskId(i)}.md`);
+    assert.equal(step.path, `.huhu/tasks/items/${title}--${taskId(i)}.md`);
     put(step.path, step.bytes);
     return { id: entity.id, path: step.path, version: entity.version, title, body: "original", inputRevision: 1 };
   });
@@ -147,7 +147,7 @@ export async function openSearch(page: Page, tasks: Task[], save: RecordData) {
     assert.deepEqual(all, [...shared, ...hidden, ...subjects.map(scopedPath), ...taskPaths, ...assets].sort());
     for (const subject of subjects) {
       const visible = paths(await clients.get(subject)!.index(phase));
-      const corpus = visible.filter((p) => !p.startsWith("Tasks/") && p.endsWith(".md"));
+      const corpus = visible.filter((p) => !p.startsWith(".huhu/tasks/items/") && p.endsWith(".md"));
       save(phase + "-" + subject, { corpus, paths: visible, total: all.length, visible: visible.length, fraction: visible.length / all.length });
       assert.deepEqual(visible, [...shared, scopedPath(subject), ...taskPaths].sort());
       assert.equal(corpus.length, 5_000);

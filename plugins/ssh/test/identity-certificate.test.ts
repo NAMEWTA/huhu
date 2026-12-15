@@ -114,7 +114,7 @@ async function setup(options: { passphrase?: string; ed25519?: boolean; port?: n
     expectedRevision: null,
     credentials: [{ action: "replace", purpose: "identityFile", value: identity }, ...(passphrase ? [{ action: "replace", purpose: "passphrase", value: passphrase }] : [])],
   });
-  const saved = await hosts.configure(input, new AbortController().signal);
+  const saved = await hosts.configure({ ...input, vaultPassphrase: "ssh-fixture-wrap" }, new AbortController().signal);
   const host = (await hosts.list()).find((entry): entry is ManagedHost => entry.id === saved.hostId && "revision" in entry)!;
   const draft = { ...input, hostId: host.id, expectedRevision: host.revision, credentials: [] };
   return { root, volume, hosts, host, draft, identity, companion, subject, ca, privateKey: pair.private };
@@ -142,7 +142,7 @@ test("已有 Ed25519 身份配对加密私钥，并在下次认证读取续期�
   await hosts.withAuthentication(host, connect);
   expect(connect).toHaveBeenNthCalledWith(3, { privateKey, passphrase, publicKeyCertificate: renewed.line });
 
-  const definitions = path.join(volume, ".huhu", "module-credentials");
+  const definitions = path.join(volume, ".huhu", "ssh", "hosts");
   const portable = readFileSync(path.join(definitions, readdirSync(definitions)[0]!), "utf8");
   for (const output of [portable, JSON.stringify(await hosts.list())]) {
     for (const secret of [identity, passphrase, renewed.line, principal, keyId]) expect(output).not.toContain(secret);

@@ -94,7 +94,7 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     expect(comments.data[0]).toMatchObject({ state: "anchored" });
     expect(comments.data[0].anchor.exact).toBe("发布准备");
     expect(((await call("inbox.list", {})).data as unknown[]).length).toBe(1);
-    expect(existsSync(path.join(vault, "Comments"))).toBe(true);
+    expect(existsSync(path.join(vault, ".huhu/notes/comments"))).toBe(true);
   } finally {
     await app.close();
     rmSync(vault, { recursive: true, force: true });

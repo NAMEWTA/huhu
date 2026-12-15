@@ -46,7 +46,7 @@ export const TASKS: Seed[] = [
 
 export function seedVault(vault: string): void {
   cpSync(path.resolve(import.meta.dirname, "../../apps/desktop/resources/demo-vault"), vault, { recursive: true }); // 随包 demo vault：含“通讯录”档案示例
-  mkdirSync(path.join(vault, "Tasks"), { recursive: true });
+  mkdirSync(path.join(vault, ".huhu/tasks/items"), { recursive: true });
   const tasksState = path.join(vault, ".huhu", "tasks");
   mkdirSync(tasksState, { recursive: true });
   const folders = [
@@ -65,7 +65,7 @@ export function seedVault(vault: string): void {
     updatedAt: T0,
   }));
   writeFileSync(path.join(tasksState, "folder-tree.json"), JSON.stringify({ schema: 1, nextColorSlot: folders.length, folders }));
-  for (const t of TASKS) writeFileSync(path.join(vault, "Tasks", `${t.title}--${t.id}.md`), taskFile(t));
+  for (const t of TASKS) writeFileSync(path.join(vault, ".huhu/tasks/items", `${t.title}--${t.id}.md`), taskFile(t));
   writeFileSync(path.join(vault, "示例笔记.md"), "# 示例笔记\n\n这是一段**固定**的正文，含 [[欢迎]] 链接与 `代码`。\n\n- 列表一\n- 列表二\n\n> 引用\n");
   writeFileSync(path.join(vault, "欢迎.md"), "# 欢迎\n\n回到 [[示例笔记]]。\n");
   fixMtimes(vault);

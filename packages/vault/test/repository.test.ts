@@ -33,7 +33,7 @@ describe("SemanticRepository", () => {
     const { repo } = setup();
     const t = await repo.create("task", taskData("整理研究摘要"), "正文\n");
     expect(t.id).toMatch(/^task-/);
-    expect(t.path).toBe(`Tasks/整理研究摘要--${t.id}.md`);
+    expect(t.path).toBe(`.huhu/tasks/items/整理研究摘要--${t.id}.md`);
     const r = repo.read("task", t.id);
     expect(r.data).toMatchObject({ title: "整理研究摘要", type: "human", status: "open", execution: null, tags: [], inputRevision: 1 });
     expect(r.body).toContain("正文");
@@ -42,7 +42,7 @@ describe("SemanticRepository", () => {
   test("非法数据 → INVALID_INPUT，不写文件", async () => {
     const { repo, root } = setup();
     await expect(repo.create("task", { title: "", type: "human", status: "open", completedAt: null, origin: { kind: "desktop" }, createdAt: now, updatedAt: now })).rejects.toMatchObject({ code: "INVALID_INPUT" });
-    expect(() => readdirSync(path.join(root, "Tasks"))).toThrow();
+    expect(() => readdirSync(path.join(root, ".huhu/tasks/items"))).toThrow();
   });
   test("patch 只改变化的键，保留未知键与注释；版本冲突被拒", async () => {
     const { repo, root } = setup();
@@ -65,15 +65,15 @@ describe("SemanticRepository", () => {
     const { version } = repo.read("task", task.id);
     await expect(repo.patch("task", task.id, { status: "completed", completedAt: now }, version)).rejects.toMatchObject({ code: "INVALID_INPUT", message: expect.stringContaining("UTF-8") });
     await expect(repo.patch("task", task.id, { title: "新名" }, version)).rejects.toMatchObject({ code: "INVALID_INPUT", message: expect.stringContaining("UTF-8") });
-    expect(readdirSync(path.join(root, "Tasks"))).toEqual([path.basename(task.path)]);
+    expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toEqual([path.basename(task.path)]);
     expect(readFileSync(file)).toEqual(bytes);
   });
   test("标题变更 → 文件改名，id 不变", async () => {
     const { repo, root } = setup();
     const t = await repo.create("task", taskData("旧标题"));
     const p = await repo.patch("task", t.id, { title: "新标题" }, t.version);
-    expect(p.path).toBe(`Tasks/新标题--${t.id}.md`);
-    expect(readdirSync(path.join(root, "Tasks"))).toEqual([`新标题--${t.id}.md`]);
+    expect(p.path).toBe(`.huhu/tasks/items/新标题--${t.id}.md`);
+    expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toEqual([`新标题--${t.id}.md`]);
     expect(repo.read("task", t.id).data).toMatchObject({ title: "新标题" });
   });
   test.each([
@@ -83,7 +83,7 @@ describe("SemanticRepository", () => {
   ])("改名遇到占位文件（%s），返回冲突路径并保留双方", async (_label, placeholder) => {
     const { repo, root } = setup();
     const task = await repo.create("task", taskData("原名"), "原正文");
-    const target = `Tasks/${semanticFilename("目标", task.id)}`;
+    const target = `.huhu/tasks/items/${semanticFilename("目标", task.id)}`;
     const original = readFileSync(path.join(root, task.path));
     writeFileSync(path.join(root, target), placeholder);
     await expect(repo.patch("task", task.id, { title: "目标" }, task.version)).rejects.toMatchObject({ code: "NAME_CONFLICT", details: { path: target } });
@@ -94,7 +94,7 @@ describe("SemanticRepository", () => {
   test("排队期间出现字节与拟写内容相同的目标，保留外部条目和源文件", async () => {
     const { files, repo, root } = setup();
     const task = await repo.create("task", taskData("Original"), "body");
-    const target = `Tasks/${semanticFilename("Occupied", task.id)}`;
+    const target = `.huhu/tasks/items/${semanticFilename("Occupied", task.id)}`;
     const original = readFileSync(path.join(root, task.path), "utf8");
     const bytes = original.replace("title: Original", "title: Occupied");
     const external = files.withCommit([target], () => writeFileSync(path.join(root, target), bytes, { flag: "wx" }));
@@ -108,7 +108,7 @@ describe("SemanticRepository", () => {
   test("源在等待提交时被编辑，保留新版本并撤回本次创建的目标", async () => {
     const { files, repo, root } = setup();
     const task = await repo.create("task", taskData("Original"), "body");
-    const target = `Tasks/${semanticFilename("Renamed", task.id)}`;
+    const target = `.huhu/tasks/items/${semanticFilename("Renamed", task.id)}`;
     const source = path.join(root, task.path);
     const external = Buffer.concat([readFileSync(source), Buffer.from("\nexternal edit\n")]);
     const blocker = files.withCommit([task.path], () => writeFileSync(source, external));
@@ -127,15 +127,15 @@ describe("SemanticRepository", () => {
     const { repo, root } = setup();
     const task = await repo.create("task", taskData("Readme"), "原正文");
     const changed = await repo.patch("task", task.id, { title: "README" }, task.version);
-    expect(changed).toMatchObject({ path: `Tasks/README--${task.id}.md`, id: task.id, body: task.body });
-    expect(readdirSync(path.join(root, "Tasks"))).toEqual([path.basename(changed.path)]);
+    expect(changed).toMatchObject({ path: `.huhu/tasks/items/README--${task.id}.md`, id: task.id, body: task.body });
+    expect(readdirSync(path.join(root, ".huhu/tasks/items"))).toEqual([path.basename(changed.path)]);
     expect(repo.read("task", task.id).version).toBe(changed.version);
   });
 
   test("区分大小写的文件系统上，只改大小写仍保留不同目录项的占位文件", async ({ skip }) => {
     const { repo, root } = setup();
     const task = await repo.create("task", taskData("Readme"), "原正文");
-    const target = `Tasks/${semanticFilename("README", task.id)}`;
+    const target = `.huhu/tasks/items/${semanticFilename("README", task.id)}`;
     if (existsSync(path.join(root, target))) skip();
     writeFileSync(path.join(root, target), "unowned bytes", { flag: "wx" });
     await expect(repo.patch("task", task.id, { title: "README" }, task.version)).rejects.toMatchObject({ code: "NAME_CONFLICT", details: { path: target } });
@@ -144,10 +144,10 @@ describe("SemanticRepository", () => {
   });
   test("坏 YAML / 缺 id / 模式不符 进入问题列表且不参与查询", async () => {
     const { repo, root } = setup();
-    mkdirSync(path.join(root, "Tasks"));
-    writeFileSync(path.join(root, "Tasks/bad.md"), "---\na: [1\n---\n");
-    writeFileSync(path.join(root, "Tasks/noid.md"), "---\ntitle: x\n---\n");
-    writeFileSync(path.join(root, "Tasks/schema.md"), "---\nhuhu: {kind: task, id: task-zzzzz1, schema: 1}\ntitle: 1\n---\n");
+    mkdirSync(path.join(root, ".huhu/tasks/items"), { recursive: true });
+    writeFileSync(path.join(root, ".huhu/tasks/items/bad.md"), "---\na: [1\n---\n");
+    writeFileSync(path.join(root, ".huhu/tasks/items/noid.md"), "---\ntitle: x\n---\n");
+    writeFileSync(path.join(root, ".huhu/tasks/items/schema.md"), "---\nhuhu: {kind: task, id: task-zzzzz1, schema: 1}\ntitle: 1\n---\n");
     expect(repo.list("task")).toEqual([]);
     expect(
       repo
@@ -155,19 +155,19 @@ describe("SemanticRepository", () => {
         .map((p) => p.code)
         .sort(),
     ).toEqual(["BAD_YAML", "INVALID_SCHEMA", "MISSING_ID"]);
-    expect(readFileSync(path.join(root, "Tasks/bad.md"), "utf8")).toBe("---\na: [1\n---\n"); // 保持原样
+    expect(readFileSync(path.join(root, ".huhu/tasks/items/bad.md"), "utf8")).toBe("---\na: [1\n---\n"); // 保持原样
   });
   test("id 冲突：两者都不参与查询", async () => {
     const { repo, root } = setup();
     const t = await repo.create("task", taskData("A"));
-    writeFileSync(path.join(root, "Tasks/copy.md"), readFileSync(path.join(root, t.path)));
+    writeFileSync(path.join(root, ".huhu/tasks/items/copy.md"), readFileSync(path.join(root, t.path)));
     expect(repo.list("task")).toEqual([]);
     expect(repo.problemList().filter((p) => p.code === "ID_CONFLICT")).toHaveLength(2);
   });
   test("schema 过新 → 只读，patch 被拒", async () => {
     const { repo, root } = setup();
-    mkdirSync(path.join(root, "Tasks"));
-    writeFileSync(path.join(root, "Tasks/future--task-fut001.md"), "---\nhuhu: {kind: task, id: task-fut001, schema: 9}\nnew: field\n---\n");
+    mkdirSync(path.join(root, ".huhu/tasks/items"), { recursive: true });
+    writeFileSync(path.join(root, ".huhu/tasks/items/future--task-fut001.md"), "---\nhuhu: {kind: task, id: task-fut001, schema: 9}\nnew: field\n---\n");
     const e = repo.read("task", "task-fut001");
     expect(e.readOnly).toBe(true);
     await expect(repo.patch("task", "task-fut001", { title: "x" }, e.version)).rejects.toMatchObject({ code: "INVALID_INPUT" });
@@ -181,18 +181,18 @@ describe("SemanticRepository", () => {
   });
   test("A09：schema 1 的任务文件给出明确的文件级错误，不出现在列表中，文件字节不变", async () => {
     const { repo, root } = setup();
-    mkdirSync(path.join(root, "Tasks"));
+    mkdirSync(path.join(root, ".huhu/tasks/items"), { recursive: true });
     const v1 = "---\nhuhu: {kind: task, id: task-old001, schema: 1}\ntitle: 旧任务\ncompleted: false\ncreatedAt: 2026-11-10T07:15:31Z\nupdatedAt: 2026-11-10T07:15:31Z\n---\n";
-    writeFileSync(path.join(root, "Tasks/旧任务--task-old001.md"), v1);
+    writeFileSync(path.join(root, ".huhu/tasks/items/旧任务--task-old001.md"), v1);
     expect(repo.list("task")).toEqual([]);
     expect(repo.problemList()).toEqual([expect.objectContaining({ code: "INVALID_SCHEMA", message: expect.stringContaining("schema 3") })]);
-    expect(readFileSync(path.join(root, "Tasks/旧任务--task-old001.md"), "utf8")).toBe(v1);
+    expect(readFileSync(path.join(root, ".huhu/tasks/items/旧任务--task-old001.md"), "utf8")).toBe(v1);
   });
   test("A09：缺少 type 或 status 的任务文件是文件错误（没有默认值）", async () => {
     const { repo, root } = setup();
-    mkdirSync(path.join(root, "Tasks"));
+    mkdirSync(path.join(root, ".huhu/tasks/items"), { recursive: true });
     writeFileSync(
-      path.join(root, "Tasks/x--task-no-type.md"),
+      path.join(root, ".huhu/tasks/items/x--task-no-type.md"),
       "---\nhuhu: {kind: task, id: task-no-type, schema: 3}\ntitle: x\nstatus: open\ncompletedAt: null\norigin: {kind: desktop}\ncreatedAt: 2026-11-10T07:15:31Z\nupdatedAt: 2026-11-10T07:15:31Z\n---\n",
     );
     expect(repo.list("task")).toEqual([]);
@@ -200,9 +200,9 @@ describe("SemanticRepository", () => {
   });
   test("YAML 日期自动解析为 Date 时仍通过模式", async () => {
     const { repo, root } = setup();
-    mkdirSync(path.join(root, "Tasks"));
+    mkdirSync(path.join(root, ".huhu/tasks/items"), { recursive: true });
     writeFileSync(
-      path.join(root, "Tasks/d--task-dat001.md"),
+      path.join(root, ".huhu/tasks/items/d--task-dat001.md"),
       "---\nhuhu: {kind: task, id: task-dat001, schema: 3}\ntitle: d\ntype: human\nstatus: open\ncompletedAt: null\norigin: {kind: desktop}\ndue: 2026-11-12\ncreatedAt: 2026-11-10T07:15:31Z\nupdatedAt: 2026-11-10T07:15:31Z\n---\n",
     );
     expect(repo.read("task", "task-dat001").data).toMatchObject({ due: "2026-11-12" });

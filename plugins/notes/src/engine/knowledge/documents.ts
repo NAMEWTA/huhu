@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path/posix";
 import { isDeepStrictEqual } from "node:util";
-import { KnowledgeAccessResource, KnowledgeId, KnowledgeScope, KnowledgeRef, KINDS, MemoryFrontmatterSchema, WikiFrontmatterSchema, errors } from "@huhu/contracts";
+import { isKnowledgeWikiPath, KnowledgeAccessResource, KnowledgeId, KnowledgeScope, KnowledgeRef, KINDS, MemoryFrontmatterSchema, WikiFrontmatterSchema, errors } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import { normalizeRelPath, parseFrontmatter, parseWikiLinks, protectedKindOf, stripCode, versionOf, type VaultFiles } from "@huhu/vault";
 import { generatedBlocks } from "../../shared/wiki.js";
@@ -75,8 +75,11 @@ function checkLinks(files: VaultFiles, relative: string, body: string) {
   for (const link of links) {
     const target = decodeURIComponent(link);
     if (/^[\\/]|[\\:]|(?:^|\/)\.\.(?:\/|$)/u.test(target)) throw errors.invalidInput("知识链接越界");
-    const rel = normalizeRelPath(path.join(path.dirname(relative), target));
-    if (protectedKindOf(rel) || protectedKindOf(target)) throw errors.invalidInput("知识链接指向受保护目录");
+    // Navigation pages use Vault-relative Wiki links. Resolve these once, without
+    // appending a second hidden root inside the current page's directory.
+    const managedTarget = isKnowledgeWikiPath(target);
+    const rel = normalizeRelPath(managedTarget ? target : path.join(path.dirname(relative), target));
+    if ((protectedKindOf(rel) && !isKnowledgeWikiPath(rel)) || (protectedKindOf(target) && !managedTarget)) throw errors.invalidInput("知识链接指向受保护目录");
     assertUnlinkedPath(files, rel);
     assertUnlinkedPath(files, target);
     if (!path.extname(target)) {
@@ -203,7 +206,7 @@ export class KnowledgeDocuments {
   }
 
   validate(relative: string, text: string, kind: "memory" | "wiki", previous?: string) {
-    if (normalizeRelPath(relative) !== relative || protectedKindOf(relative) || Buffer.byteLength(text) > 10 * 1024 * 1024) throw errors.invalidInput("知识页路径或大小无效");
+    if (normalizeRelPath(relative) !== relative || (protectedKindOf(relative) && !isKnowledgeWikiPath(relative)) || Buffer.byteLength(text) > 10 * 1024 * 1024) throw errors.invalidInput("知识页路径或大小无效");
     assertUnlinkedPath(this.files, relative);
     const parsed = parseFrontmatter(text);
     if (parsed.errors.length || !KINDS[kind].schema.safeParse(parsed.data).success || !safeEvidenceText(text)) throw errors.invalidInput("知识页格式或内容不安全");

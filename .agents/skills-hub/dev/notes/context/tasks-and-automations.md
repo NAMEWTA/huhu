@@ -1,10 +1,12 @@
 # 待办任务与自动化
 
+收件箱位于 .huhu/inbox/captures。派遣回执位于 .huhu/automations/task-runs。计划和触发记录在普通单元格单击或按 Enter 时用 SlideDrawer 右侧查看，分别按 planId 和 occurrenceId 读取。行内独立按钮、批选与选中文字不触发查看。运行结果保留原对话框。
+
 2026-12-05 按 `main@631db5a1` 核对任务文件、完成状态、派发准入和提醒。用户把 Task 定义为可交给 Agent 的待办，任务是否完成由显式的完成操作决定。阶段一沿同一任务 ID 验过 CLI 创建、派发、回执和人工完成。[产品决定](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/decisions.md) · [跨入口验收](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/10-integrated-acceptance.md)
 
 ## 待办、执行与提醒各由谁写
 
-- `Tasks/<标题>--<id>.md` 使用 schema 3。个人和 Agent 待办共用 `open`、`completed` 两态，分别对应空的 `completedAt` 和完成时间。列表与详情共用 `TaskCompletion`，带任务版本提交完成或重开。旧格式进入文件问题列表，保留原文件。[文件契约](../../../../../packages/contracts/src/kinds/task.ts) · [完成控件](../../../../../plugins/tasks/src/ui/TaskRows.tsx) · [写入与状态事件](../../../../../plugins/tasks/src/engine/service.ts)
+- `.huhu/tasks/items/<标题>--<id>.md` 使用 schema 3。个人和 Agent 待办共用 `open`、`completed` 两态，分别对应空的 `completedAt` 和完成时间。列表与详情共用 `TaskCompletion`，带任务版本提交完成或重开。旧格式进入文件问题列表，保留原文件。[文件契约](../../../../../packages/contracts/src/kinds/task.ts) · [完成控件](../../../../../plugins/tasks/src/ui/TaskRows.tsx) · [写入与状态事件](../../../../../plugins/tasks/src/engine/service.ts)
 - 每项待办用一个 `folderId` 归入分类树，左栏和行内路径从同一棵树生成，改名或移动分类后仍能用原 ID 定位。普通 `tags` 可有多个，供查找与自动化筛选。正文的 `<task>` 和执行配置决定输入指纹，`<comments>` 保存讨论与系统记录，追加评论时保留区段外的内容。[分类树](../../../../../plugins/tasks/src/engine/folders.ts) · [输入身份](../../../../../plugins/tasks/src/shared/input.ts)
 - 「接下来」按最早可做时间 `startAt`、前置任务和文件问题计算就绪状态。Agent 派发还要核对 `availableAt`、执行配置与占用。预览后的前置可能被重开，因此冻结、受理和首次发送都要读当前资格。用户显式提前派发只能越过 `availableAt`。[就绪计算](../../../../../plugins/tasks/src/shared/task-board.ts) · [扫描与首发回归](../../archive/changes/implemented/feature_2026-12-02-tasks-nexttodo/evidences/07-dispatch-admission.md)
 - 派发受理、等待、失败和结果写入运行记录及相应评论。输入由 `taskId + inputRevision + inputHash` 识别，重交时按原 `dispatchId` 对账。发送结果未知时保留占用。重开有占用的 Agent 待办沿用原运行，空闲时重开才递增输入修订。回答和补充回到绑定的原会话，终止进程有独立操作。[状态写入](../../../../../plugins/tasks/src/engine/service.ts) · [运行记录](../../../../../plugins/tasks/src/engine/dispatch.ts) · [回执](../../../../../plugins/tasks/src/engine/receipt-inbox.ts)

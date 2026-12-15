@@ -36,6 +36,7 @@ test("H10.2 SSH 启动目标和工作区恢复策略在下一次载入时生效"
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: "pw" }],
         });
       const direct = await configure("启动直连夹具", startup.port);
@@ -115,6 +116,7 @@ test("H10.2 非预期断线显示下一次重连并允许取消", async () => {
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       });
       const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
@@ -190,6 +192,7 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       });
       await desktopCall(page, "ssh.shortcuts.save", { expectedRevision: null, shortcuts: [{ id: "completion-fixture", name: "回显建议", text: "completion-fixture" }] });
@@ -315,6 +318,7 @@ test("A12 SSH recording settings apply to the workspace and can be restored", as
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "录制设置工作区", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -369,6 +373,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     const ssh = page.getByRole("button", { name: "远程连接", exact: true }).first();
@@ -564,6 +569,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
       user: "fixture-user",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     const host = await desktopCall(page, resource, { hostId });

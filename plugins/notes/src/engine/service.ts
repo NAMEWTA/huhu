@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import hostPath from "node:path";
 import path from "node:path/posix";
-import { errors, KINDS, managedKnowledgePropertyKeys, newId, type InboxArchiveCommit, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
+import { archiveSegments, errors, isKnowledgeWikiPath, KINDS, managedKnowledgePropertyKeys, newId, type InboxArchiveCommit, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
@@ -26,6 +26,7 @@ import { rewriteLinks } from "../shared/links-rewrite.js";
 import { renderTemplate, validateName, type NoteTemplate } from "../shared/templates.js";
 
 import { HTML_LIMIT, legacyTextEncodings, NO_EXT_TEXT_PROBE_LIMIT, textViewerLimit, unsupportedEncoding, type LegacyTextEncoding } from "../shared/text-encoding.js";
+import { assertUnlinkedPath } from "./vault-path.js";
 import { decodeUtf8, requireUtf8, textEncodingOf } from "./text-encoding.js";
 
 export interface NotesDeps {
@@ -36,6 +37,7 @@ export interface NotesDeps {
   deletion: SystemDeletion;
   now(): Date;
   zone(): string;
+  onMoved?(moved: Record<string, string>): Promise<void>;
   draftMoveSteps?(from: string, to: string): OpStep[];
 }
 
@@ -63,19 +65,13 @@ interface NotesPreferences {
 function withExtension(name: string, ext: string): string {
   return ext && name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
 }
-// Knowledge roots become managed after explicit adoption. An existing directory can remain ordinary.
-const SEMANTIC_DIRS = new Set(
-  Object.entries(KINDS)
-    .filter(([kind]) => kind !== "memory" && kind !== "wiki")
-    .map(([, spec]) => spec.dir),
-);
-/** 笔记 = 普通 Markdown。Tasks/、Task Runs/ 等语义目录里的文件由各自的插件管理，不是笔记。 */
-const isNoteFile = (p: string) => /\.md$/i.test(p) && !SEMANTIC_DIRS.has(p.split("/")[0] ?? "");
+/** 受管路径可能含多个目录段。普通同名用户目录照常作为笔记处理。 */
+const isNoteFile = (p: string) => /\.md$/i.test(p) && (!hasProtectedSegment(p) || isKnowledgeWikiPath(p));
 const TEMPLATE_FOLDER = "模板";
 const isTemplateSource = (rel: string) => isNoteFile(rel.replace(/\.mdx$/i, ".md")) && !hasProtectedSegment(rel);
 const isLocalTemplate = (rel: string) => isTemplateSource(rel) && path.basename(path.dirname(rel)) === TEMPLATE_FOLDER;
 /** 任务文件：改名 / 移动时只改写正文（`<task>`、`<comments>`）里的双链，frontmatter 不动（任务 spec §3.4）。 */
-const isTaskFile = (p: string) => /^Tasks\/.+\.md$/i.test(p);
+const isTaskFile = (p: string) => p.startsWith(KINDS.task.dir + "/") && /\.md$/i.test(p);
 
 /** 改写文本里的双链；任务文件只改写正文部分，frontmatter 原样保留。 */
 function rewriteFile(p: string, text: string, ctx: Parameters<typeof rewriteLinks>[1]): ReturnType<typeof rewriteLinks> {
@@ -209,6 +205,7 @@ export class NotesService {
   }
   private assertUnprotectedDestination(rel: string): void {
     if (hasProtectedSegment(rel)) throw errors.permissionDenied(rel);
+    if (archiveSegments(rel)?.length) return assertUnlinkedPath(this.d.files, rel);
     let probe = rel;
     while (probe !== ".") {
       const absolute = this.d.files.abs(probe);
@@ -371,6 +368,7 @@ export class NotesService {
     if (hasProtectedSegment(dir)) throw errors.invalidInput("不能把附件写进受保护目录");
     const at = (n: string) => (dir ? `${dir}/${n}` : n);
     const wanted = at(name);
+    this.assertUnprotectedDestination(wanted);
     const existing = this.findCaseInsensitive(wanted);
     if (existing && this.d.files.currentVersion(existing) === versionOf(input.bytes)) return { path: existing, size: input.bytes.byteLength, deduped: true };
     const final = uniqueName(name, (n) => this.findCaseInsensitive(at(n)) !== null);
@@ -484,7 +482,9 @@ export class NotesService {
     from = normalizeRelPath(from);
     to = normalizeRelPath(to);
     if (from === to) return { moved: {}, rewrittenFiles: [], ambiguous: [] };
-    const source = resolveReadableAsset(this.d.files.root, from);
+    const fromArchive = archiveSegments(from);
+    if (fromArchive) assertUnlinkedPath(this.d.files, from);
+    const source = fromArchive?.length ? this.d.files.abs(from) : resolveReadableAsset(this.d.files.root, from);
     this.assertUnprotectedDestination(to);
     const isDir = lstatSync(this.d.files.abs(from)).isDirectory();
     if (isDir && (to === from || to.startsWith(`${from}/`))) throw errors.invalidInput("不能把文件夹移入自身或其后代");
@@ -559,7 +559,9 @@ export class NotesService {
     await this.d.ops.run(`mv-${randomUUID()}`, caseOnly ? "rename-case" : isDir ? "move-folder" : "move-file", dedupeWrites(steps));
     const moved = isDir ? this.filesUnder(to, { includeDirectories: false }).map((p) => [from + p.slice(to.length), p] as const) : ([[from, to]] as const);
     this.d.index.refreshPaths([...new Set([...moves.keys(), ...moved.flat(), ...rewritten])]);
-    return { moved: Object.fromEntries(moved.length ? moved : [[from, to]]), rewrittenFiles: rewritten, ambiguous: [...ambiguous] };
+    const remapped = Object.fromEntries(moved.length ? moved : [[from, to]]);
+    await this.d.onMoved?.(remapped);
+    return { moved: remapped, rewrittenFiles: rewritten, ambiguous: [...ambiguous] };
   }
 
   async delete(rel: string, options: DeletionOptions): Promise<SystemDeletionResult> {

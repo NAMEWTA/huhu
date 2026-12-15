@@ -191,7 +191,7 @@ test("停用路由只影响下次拨号，现有连接保留实际跳点", async
   await remember(jump.port, jumpKey);
   await remember(target.port, targetKey);
   const credentials = [{ action: "replace" as const, purpose: "password" as const, value: "pw" }];
-  const jumpHost = await hosts.configure({ ...configuration(jump.port), credentials }, signal);
+  const jumpHost = await hosts.configure({ ...configuration(jump.port), vaultPassphrase: "ssh-fixture-wrap", credentials }, signal);
   await remember(target.port, targetKey, knownHostRouteScope([{ id: jumpHost.hostId, host: "127.0.0.1", port: jump.port }], 1));
   const profile = { ...configuration(target.port), jumpHostIds: [jumpHost.hostId] };
   const host = await hosts.configure({ ...profile, credentials }, signal);
@@ -252,6 +252,7 @@ test("同步可用 OpenSSH 路径重新配置本机身份文件，同时保留�
     {
       ...configuration(2202),
       authKind: "identity-file",
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "identityFile", action: "replace", value: path.join(root, "original-key") }],
     },
     signal,
@@ -264,7 +265,7 @@ test("同步可用 OpenSSH 路径重新配置本机身份文件，同时保留�
     localVaultInstanceId: "fixture-restored",
     protection: new TestProtection(device),
   });
-  expect(await restoredHosts.list()).toMatchObject([{ id: saved.hostId, authState: { identityFile: "needs-reconfiguration" } }]);
+  expect(await restoredHosts.list()).toMatchObject([{ id: saved.hostId, authState: { identityFile: "configured" } }]);
   const file = path.join(root, "config");
   const content = "Host target\n    IdentityFile ~/.ssh/fixture-identity\n    ServerAliveInterval 30\n";
   writeFileSync(file, content);
@@ -273,9 +274,8 @@ test("同步可用 OpenSSH 路径重新配置本机身份文件，同时保留�
   const { rows, ...version } = await sync.preview(source);
   expect(rows).toContainEqual({ field: "ServerAliveInterval", file: "30", huhu: null, change: "unbound" });
   const identity = path.join(homedir(), ".ssh", "fixture-identity");
-  expect(rows).toContainEqual(expect.objectContaining({ field: "IdentityFile", file: identity, huhu: null, huhuToFileUnavailable: expect.any(String) }));
+  expect(rows).toContainEqual(expect.objectContaining({ field: "IdentityFile", file: identity, huhu: path.join(root, "original-key") }));
   const input = { ...source, ...version, field: "IdentityFile" } as const;
-  await expect(sync.apply({ ...input, direction: "huhu-to-file" }, signal)).rejects.toThrow("身份文件需要在本机重新配置");
   const preview = await sync.apply({ ...input, direction: "file-to-huhu" }, signal);
   expect(preview.rows).toContainEqual({ field: "IdentityFile", file: identity, huhu: identity, change: "same" });
   expect(await restoredHosts.list()).toMatchObject([{ id: saved.hostId, authState: { identityFile: "configured" } }]);
@@ -309,7 +309,7 @@ test("辅助代理分享验证远端回环，通过 SSH 测试并清理监听", 
   const server = await startFakeSsh({ hostKey, remoteForwarding: true, onExec: (command) => (command.startsWith("ss ") ? { stdout: bindOutput } : undefined) });
   cleanups.push(server.close);
   await remember(server.port, hostKey);
-  const { hostId } = await hosts.configure({ ...configuration(server.port), credentials: [{ purpose: "password", action: "replace", value: "pw" }] }, signal);
+  const { hostId } = await hosts.configure({ ...configuration(server.port), vaultPassphrase: "ssh-fixture-wrap", credentials: [{ purpose: "password", action: "replace", value: "pw" }] }, signal);
   await manager.connect(hostId, signal);
   const connectionId = manager.connectionStatuses()[0]!.connectionId!;
   const share = new SshProxyShare(manager);
@@ -351,7 +351,7 @@ test("工作区交换和关闭分栏保留原 Shell，拒绝过时或非法布�
     servers.push(server);
     cleanups.push(server.close);
     await remember(server.port, hostKey);
-    hostIds.push((await hosts.configure({ ...configuration(server.port), name, credentials }, signal)).hostId);
+    hostIds.push((await hosts.configure({ ...configuration(server.port), vaultPassphrase: "ssh-fixture-wrap", name, credentials }, signal)).hostId);
   }
   const templates = new WorkspaceTemplates(vault.files, hosts);
   const runs = new WorkspaceRuns(vault.files, hosts, templates, manager, () => undefined);

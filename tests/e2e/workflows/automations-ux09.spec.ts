@@ -307,11 +307,11 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
 
 async function publishedMaintenance(vault: string, occurrenceId: string) {
   const hash = (text: string) => createHash("sha256").update(text).digest("hex");
-  const publication = KnowledgePublication.parse(JSON.parse(await readFile(join(vault, ".huhu/knowledge/publication.json"), "utf8")));
+  const publication = KnowledgePublication.parse(JSON.parse(await readFile(join(vault, ".huhu/knowledge/state/publication.json"), "utf8")));
   const manifest = await readFile(join(vault, publication.manifest.path), "utf8");
   expect(hash(manifest)).toBe(publication.manifest.contentHash);
   const { files } = KnowledgePublicationManifest.parse(JSON.parse(manifest));
-  const entry = files.find(({ logicalPath }) => logicalPath === ".huhu/knowledge/jobs/maintenance/results/" + hash(JSON.stringify(occurrenceId)) + ".json");
+  const entry = files.find(({ logicalPath }) => logicalPath === ".huhu/knowledge/state/jobs/maintenance/results/" + hash(JSON.stringify(occurrenceId)) + ".json");
   if (!entry) throw new Error("本次整理未出现在已发布的清单中");
   const text = await readFile(join(vault, entry.path), "utf8");
   expect(hash(text)).toBe(entry.contentHash);

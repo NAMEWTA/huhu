@@ -295,6 +295,7 @@ test("手机主从与终端控制条", async ({ page }) => {
         authKind: "password",
         expectedRevision: null,
         connectTimeoutSec: 5,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       await page.setViewportSize({ width: 390, height: 844 });

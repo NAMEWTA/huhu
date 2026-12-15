@@ -3,7 +3,7 @@ import { navigationProjection, pruneCoreReferences, type NavigationPage } from "
 
 function entry(n: number): NavigationPage {
   const id = "mem-" + String(n).padStart(8, "0");
-  return { id, path: "Wiki/wiki-" + "a".repeat(24) + "/memories/" + id + ".md", title: "港" + n, category: "memories", summary: "核对决定", core: true };
+  return { id, path: ".huhu/knowledge/wiki/wiki-" + "a".repeat(24) + "/memories/" + id + ".md", title: "港" + n, category: "memories", summary: "核对决定", core: true };
 }
 
 test.each([159, 160, 200, 201])("短导航按包含标题和空行的 %i 行整条取舍", (lines) => {
@@ -32,7 +32,7 @@ test.each([19_999, 20_000, 25_000, 25_001])("UTF-8 预算 %i 字节不截断条�
 });
 
 test("one approved inventory produces a complete directory and the ordered core subset", () => {
-  const wiki: NavigationPage = { id: "wiki-entity", title: "铜湾", category: "entities", path: "Wiki/wiki-" + "a".repeat(24) + "/entities/harbor.md" };
+  const wiki: NavigationPage = { id: "wiki-entity", title: "铜湾", category: "entities", path: ".huhu/knowledge/wiki/wiki-" + "a".repeat(24) + "/entities/harbor.md" };
   const pinned = { ...entry(4), pinned: true };
   const confirmed = { ...entry(3), confirmed: true };
   const used = { ...entry(2), usage: 8 };

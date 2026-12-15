@@ -70,6 +70,7 @@ test("invited Web creates a four-hop SSH route and uses its existing terminal, f
         await web<{ hostId: string; revision: string }>("ssh.hosts.configure", {
           ...original,
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: node.password }],
         }),
       );

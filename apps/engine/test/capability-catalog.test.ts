@@ -222,8 +222,8 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-mcp-plugin-"));
   let engine: RunningEngine | undefined;
   try {
-    seedPluginPreferences(dir, { mcp: true });
     engine = await boot({ vaultPath: dir, create: true });
+    expect(await call(engine, "gateway.get")).toMatchObject({ ok: true, data: { mcp: { enabled: false } } });
     expect((await directory(engine, true)).find(({ name }) => name === "mcp.sources.create")).toMatchObject({
       plugin: "mcp",
       availability: "active",
@@ -250,7 +250,10 @@ test("MCP 来源管理按插件生命周期加载，显式停用关闭唯一 HTT
     expect((await mcpRequest(endpoint, token, mcpRpc("tools/list"), handle)).status).toBe(404);
     expect(await call(engine, "mcp.sources.list")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
     expect((await directory(engine, true)).find(({ name }) => name === "mcp.sources.create")).toMatchObject({ availability: "plugin-disabled", exposed: false });
-    expect(await call(engine, "plugins.setEnabled", { id: "mcp", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
+    await engine.shutdown();
+    engine = await boot({ vaultPath: dir });
+    expect(await call(engine, "mcp.sources.list")).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
+    expect(await call(engine, "plugins.resetToDefault", { id: "mcp" })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
     expect(await call(engine, "gateway.get")).toMatchObject({ ok: true, data: { mcp: { enabled: false } } });
     expect(await call(engine, "mcp.sources.list")).toMatchObject({ ok: true, data: { sources: [{ source: { namespace: "fixture", enabled: false } }] } });
   } finally {

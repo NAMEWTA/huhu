@@ -28,7 +28,7 @@ import { memoryNavigation, memoryTitle, navigationPriority, navigationProjection
 import { memoryUse, memoryUseWrites } from "./memory-use.js";
 import { KnowledgeMemory, memoryRef, safeKnowledgeText, scopeMatches, type MemoryRecord } from "./memory.js";
 import { configAt, fragmentRef, retainedFragment } from "./ingestion-store.js";
-import { vaultPurposeRules, withinVaultPurposePath } from "./vault-purpose.js";
+import { eligibleVaultPurposePath, vaultPurposeRules, withinVaultPurposePath } from "./vault-purpose.js";
 import { hashKnowledgeBytes, knowledgeSourceTags, vaultEvidenceRoot } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
 import { KnowledgeTables, type LexicalFields } from "./lexical.js";
@@ -314,7 +314,7 @@ export class KnowledgeRecall {
     const directories = vaultPurposeRules(view);
     const gate = ctx.currentKnowledge?.();
     return (rel: string) => {
-      if (!/\.(?:md|txt)$/i.test(rel) || rel.split("/").some((part) => part.startsWith(".")) || roots.some((root) => rel === root || rel.startsWith(root + "/"))) return false;
+      if (!/\.(?:md|txt)$/i.test(rel) || !eligibleVaultPurposePath(rel) || roots.some((root) => rel === root || rel.startsWith(root + "/"))) return false;
       if (gate?.allowPath(rel, purpose) === false) return false;
       const source = sources.get(rel);
       const governed = directories.some(({ path }) => withinVaultPurposePath(rel, path));

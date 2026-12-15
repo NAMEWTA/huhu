@@ -650,6 +650,7 @@ async function ssh({ page }: Desktop, save: Checkpoint) {
       authKind: "password",
       expectedRevision: null,
       connectTimeoutSec: 5,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     const started = await call<{ id: string }>(page, "ssh.workspace.runs.start", { name: "矩阵 SSH 工作区", layout: { kind: "tabs" }, panes: [{ hostId }] });

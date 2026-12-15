@@ -100,17 +100,19 @@ describe("A04 / A09：分页与计数输入", () => {
     expect(r.entries).toHaveLength(LIST_MAX_PAGES);
     expect(listed).toEqual([{ dir: "", truncated: true }]);
   });
-  test("受保护目录元信息与越界符号链接被带出（A10）", async () => {
+  test("隐藏点目录和系统目录，保留用户文件与链接（A10）", async () => {
     const { engine } = fakeEngine({
       "vault.list": () => ({
         entries: [
           { name: ".huhu", path: ".huhu", kind: "dir", protected: "internal" },
+          { name: ".config", path: ".config", kind: "dir" },
+          { name: ".env", path: ".env", kind: "file" },
           { name: "out", path: "out", kind: "symlink", linkTarget: { inside: false } },
         ],
       }),
     });
     const r = await createFilesDeps(opts(engine)).list("");
-    expect(r.entries[0]).toMatchObject({ protected: "internal" });
+    expect(r.entries.map((e) => e.name)).toEqual([".env", "out"]);
     expect(r.entries[1]).toMatchObject({ kind: "symlink", linkOutside: true });
     expect(r.truncated).toBe(false);
   });

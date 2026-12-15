@@ -7,7 +7,6 @@ import type { VaultListOutput, VaultReadRangeOutput } from "../../../packages/co
 import type { PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { treeFolder } from "../helpers/tree.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -316,7 +315,7 @@ async function addFile(page: Page, kind: "folder" | "note" | "file", name: strin
 
 test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，Web 从来源读回正文、子目录和附件", async ({ desktop, page: web }) => {
   const { page, vault } = desktop;
-  const type = "Archives/通讯录/";
+  const type = ".huhu/notes/archives/通讯录/";
   const target = type + "周宁/";
   const dir = target + "校样";
   const disk = (file: string) => readFileSync(path.join(vault, file), "utf8");
@@ -411,9 +410,10 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   }
   await web.setViewportSize({ width: 1280, height: 900 });
   await web.getByTestId("notes-section-all").click();
-  for (const folder of ["Archives", "通讯录", source.title, "校样"]) await treeFolder(web, folder).press("ArrowRight");
   const tree = web.getByTestId("notes-resource-tree");
-  for (const leaf of Object.keys(files)) await expect(tree.locator('[data-item-path="' + dir + "/" + leaf + '"]')).toBeVisible();
+  await expect(tree).toBeVisible();
+  await expect(tree.locator('[data-item-path^=".huhu/"]')).toHaveCount(0);
+  await expect(tree.locator('[data-item-path="Archives/"]')).toHaveCount(0);
   await enterInbox(page);
   await expect(button(detail(page, source.id), "打开原档案")).toBeVisible();
   expect(await records(page)).toMatchObject([{ id: source.id, status: "processed", result: { kind: "archive", id: target } }]);

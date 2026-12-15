@@ -198,7 +198,7 @@ describe("EventStream", () => {
   });
 });
 
-const fileChanged = { type: "vault.fileChanged", payload: { path: "Tasks/task.md", change: "modified" } } as const;
+const fileChanged = { type: "vault.fileChanged", payload: { path: ".huhu/tasks/items/task.md", change: "modified" } } as const;
 
 function watchVersion<T>(qc: QueryClient, key: ReturnType<typeof queryKey>, read: () => T, cached = true) {
   const requests: { version: T; signal: AbortSignal; finish(): void; fail(): void }[] = [];
@@ -384,7 +384,7 @@ describe("查询失效", () => {
     try {
       const refreshes = Array.from({ length: 1_000 }, (_, i) => {
         version++;
-        return invalidateForEvent(qc, "vault-a", { type: "vault.fileChanged", payload: { path: `Tasks/${i}.md`, change: "modified" } });
+        return invalidateForEvent(qc, "vault-a", { type: "vault.fileChanged", payload: { path: `.huhu/tasks/items/${i}.md`, change: "modified" } });
       });
       expect(requests).toHaveLength(1);
       expect(requests[0]?.version).toBe(1);
@@ -790,8 +790,8 @@ test("F23 正文保存按修订更新原位元信息，不请求完整路径树"
   const body = queryKey("v", "notes.read", { path: entry.path });
   const unrelated = queryKey("v", "notes.read", { path: "another.md" });
   const tags = queryKey("v", "notes.list", { filter: { tag: "note" } });
-  const archiveDetail = queryKey("v", "archives.read", { path: "Archives/Contacts/A/" });
-  const archiveList = queryKey("v", "archives.list", { type: "Archives/Contacts/" });
+  const archiveDetail = queryKey("v", "archives.read", { path: ".huhu/notes/archives/Contacts/A/" });
+  const archiveList = queryKey("v", "archives.list", { type: ".huhu/notes/archives/Contacts/" });
   for (const k of [body, unrelated, tags, archiveDetail, archiveList]) qc.setQueryData(k, {});
   const commit = (before: number, revision: number, size: number, tagsChanged = false) =>
     invalidateForEvent(qc, "v", {

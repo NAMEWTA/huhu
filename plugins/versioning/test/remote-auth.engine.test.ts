@@ -352,7 +352,7 @@ engineTest(
     expect(JSON.parse(readFileSync(configFile, "utf8"))).toEqual({
       remote: config.remote,
       branch: config.branch,
-      exclude: ["/Wiki/*/memories/", "/Evidence/", "/Wiki/*/MEMORY.md", "/SkillDrafts/"],
+      exclude: ["/.huhu/knowledge/wiki/*/memories/", "/.huhu/knowledge/evidence/", "/.huhu/knowledge/wiki/*/MEMORY.md", "/.huhu/knowledge/skill-drafts/"],
       authReconfigurationRequired: true,
     });
 

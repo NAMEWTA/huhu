@@ -1,7 +1,6 @@
-import type { ArchiveDetailDto, VaultListEntry } from "@huhu/contracts";
+import { archiveSegments, type ArchiveDetailDto, type VaultListEntry } from "@huhu/contracts";
 import { hasProtectedSegment } from "../../shared/attachments.js";
 import { validateName } from "../../shared/templates.js";
-import { archiveFolderRoute } from "./route.js";
 
 export type ArchiveEntry = ArchiveDetailDto["files"][number];
 
@@ -12,7 +11,8 @@ export function validChild(name: string) {
 /** Record roots and child paths are vault-relative. Never resolve ".." against another record. */
 export function archiveTrail(record: string, directory: string): string[] {
   const root = record.replace(/\/+$/, "");
-  if (archiveFolderRoute(root)?.kind !== "archive" || !root.split("/").every(validChild)) return [];
+  const parts = archiveSegments(root);
+  if (parts?.length !== 2 || !parts.every(validChild)) return [];
   const trail = [root];
   if (!directory || directory === root) return trail;
   if (!directory.startsWith(root + "/")) return [];

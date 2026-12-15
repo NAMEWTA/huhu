@@ -5,7 +5,7 @@ import path from "node:path";
 import { openApp, rmTree } from "../helpers/launch.js";
 import { call, engineReady, holdBridgeTimers, waitForVaultSwitch } from "./session-slow-bridge.js";
 
-const index = "Archives/类型/记录/index.md";
+const index = ".huhu/notes/archives/类型/记录/index.md";
 const tail = "结算前末字";
 const body = (page: Page) => page.getByTestId("archive-body").locator(".ProseMirror");
 

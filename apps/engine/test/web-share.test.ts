@@ -173,6 +173,7 @@ test("停用 Agent 且缺少 HC 和原生 PTY 时，SSH 仍可执行并分别释
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ action: "replace", purpose: "password", value: "pw" }],
     });
     const { attemptId } = await call<{ attemptId: string }>("ssh.connect", { hostId, background: true });

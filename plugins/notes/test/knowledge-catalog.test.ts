@@ -6,6 +6,8 @@ import { decodeKnowledgeRef } from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { collectionId, type DocumentChange } from "../src/engine/knowledge/documents.js";
 import { KnowledgeMemory } from "../src/engine/knowledge/memory.js";
+import { knowledgePackageSelection } from "../src/engine/knowledge/package.js";
+import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
 import type { KnowledgeForget } from "../src/engine/knowledge/forget.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { exportPackage } from "@huhu/vault";
@@ -93,7 +95,10 @@ test("previews collisions without disk changes and traverses adopted nested Wiki
   const { put, root, catalog, notes, files, index } = fixture();
   put("wIki/entities/Existing.md", "original");
   await index.build();
-  const canceled = catalog.previewRoot("wiki");
+  expect(catalog.previewRoot("wiki")).toMatchObject({ root: ".huhu/knowledge/wiki", exists: false });
+  expect(() => catalog.previewRoot("wiki", ".huhu/local")).toThrow();
+  expect(() => catalog.previewRoot("wiki", ".huhu/knowledge/skill-drafts")).toThrow();
+  const canceled = catalog.previewRoot("wiki", "Wiki");
   expect(canceled).toMatchObject({ root: "wIki", exists: true, entries: ["entities"] });
   expect(catalog.managedRoots()).toEqual({});
   expect(notes.read("wIki/entities/Existing.md").text).toBe("original");
@@ -121,8 +126,30 @@ test("previews collisions without disk changes and traverses adopted nested Wiki
   expect(exported.files).toContainEqual(expect.objectContaining({ path: prepared.step.path }));
 });
 
+test("unpublished internal files are private while user-created directories keep ordinary package and Git rules", async () => {
+  const { files, catalog, put } = fixture();
+  const sync = knowledgeSyncPolicy(files, catalog.writer, () => true)();
+  const share = knowledgePackageSelection(files, catalog.writer, false);
+  const backup = knowledgePackageSelection(files, catalog.writer, true);
+  for (const rel of ["evidence/unused.json", "wiki/unknown.md", "skill-drafts/example/SKILL.md", "state/unused.json", "extra.json"]) {
+    const file = ".huhu/knowledge/" + rel;
+    put(file, "unpublished");
+    await expect(catalog.observeFile(file)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    expect(share.includeFile(file)).toBe(false);
+    expect(backup.includeFile(file)).toBe(false);
+    expect(sync.inspect(file)).toBe(true);
+    for (const direction of ["outbound", "inbound"] as const) expect(sync.check(file, Buffer.from("unpublished"), direction)).toBeTruthy();
+  }
+  for (const file of ["Wiki/mine.md", "SkillDrafts/mine.md", "Evidence/mine.md"]) {
+    put(file, "my notes");
+    expect(share.includeFile(file)).toBe(true);
+    expect(backup.includeFile(file)).toBe(true);
+    expect(sync.check(file, Buffer.from("my notes"), "outbound")).toBeUndefined();
+  }
+});
+
 test("reports unadmitted fields and malformed/future documents, and verifies only the exact anchored source revision", async () => {
-  const { put, catalog } = fixture();
+  const { put, catalog, files } = fixture();
   const memory = "---\nhuhu: {kind: memory, id: mem-example01, schema: 1}\ntitle: Example\nmemory: {type: decision, scope: {projectId: a}, sources: []}\n---\nbody";
   const admitted = hashKnowledgeBytes(memory);
   expect(catalog.inspectManaged("memory", memory, admitted)).toBe("admitted");
@@ -142,6 +169,9 @@ test("reports unadmitted fields and malformed/future documents, and verifies onl
     observedAt: original.observedAt,
   };
   await catalog.recordEvidence(evidence);
+  const evidencePath = ".huhu/knowledge/evidence/evd-example01.json";
+  expect(JSON.parse(files.read(evidencePath)!.bytes.toString())).toEqual(evidence);
+  expect(catalog.writer.snapshot().read(evidencePath)?.bytes).toEqual(files.read(evidencePath)?.bytes);
   await expect(catalog.recordEvidence({ ...evidence, evidenceId: "evd-example02", anchor: { kind: "bytes", range: { start: 7, end: 12 } } })).rejects.toMatchObject({ details: { reason: "REVISION_UNAVAILABLE" } });
   put("dev.md", "different first exact line");
   const next = await catalog.observeFile("dev.md");
@@ -180,8 +210,8 @@ test("one managed collection per vault and full scope, with isolated pending and
   expect(collectionId("vault-example02", decision.scope)).not.toBe(collection);
   const proposal = await memory.remember(owner(), decision, true);
   const { id, revision } = decodeKnowledgeRef(proposal.ref);
-  const rel = "Wiki/" + collection + "/memories/" + id + ".md";
-  const archive = ".huhu/knowledge/records/memory-versions/" + id + "/";
+  const rel = ".huhu/knowledge/wiki/" + collection + "/memories/" + id + ".md";
+  const archive = ".huhu/knowledge/state/records/memory-versions/" + id + "/";
   const pending = catalog.writer.snapshot();
   expect(files.exists(rel)).toBe(false);
   expect(pending.read(archive + revision + ".md")!.bytes.toString()).toContain(decision.statement);
@@ -189,7 +219,7 @@ test("one managed collection per vault and full scope, with isolated pending and
   const reviewed = await memory.review(owner(), id, { ref: proposal.ref, expectedRevision: revision, action: "accept" });
   const current = decodeKnowledgeRef(reviewed.ref!);
   const view = catalog.writer.snapshot();
-  expect(view.read(".huhu/knowledge/records/memory/" + id + ".json")!.bytes.toString()).not.toContain(decision.statement);
+  expect(view.read(".huhu/knowledge/state/records/memory/" + id + ".json")!.bytes.toString()).not.toContain(decision.statement);
   expect(view.read(archive + revision + ".json")!.bytes.toString()).not.toContain(decision.statement);
   expect(view.read(rel)?.bytes).toEqual(view.read(archive + current.revision + ".md")?.bytes);
   expect(() => catalog.documents.read(owner(false), id, current.revision)).toThrow();
@@ -200,8 +230,8 @@ test("one managed collection per vault and full scope, with isolated pending and
   expect([...catalog.documents.list(owner(false))]).toEqual([]);
   expect(doc.text).toContain("工作日");
   expect(doc.condition).toBe(decision.condition);
-  f.put("Wiki/" + collection + "/topics/topic.md", "---\nhuhu: {kind: wiki, id: wiki-example01, schema: 1}\ntitle: Alpha\nwiki: {category: topic}\n---\n主题");
-  f.put("Wiki/" + collection + "/MEMORY.md", "# 核心记忆");
+  f.put(".huhu/knowledge/wiki/" + collection + "/topics/topic.md", "---\nhuhu: {kind: wiki, id: wiki-example01, schema: 1}\ntitle: Alpha\nwiki: {category: topic}\n---\n主题");
+  f.put(".huhu/knowledge/wiki/" + collection + "/MEMORY.md", "# 核心记忆");
   expect(catalog.semantic.list("memory").map((entry) => entry.id)).toEqual([id]);
   expect(catalog.semantic.list("wiki").map((entry) => entry.id)).toEqual(["wiki-example01"]);
   expect(catalog.semantic.problemList()).toEqual([]);

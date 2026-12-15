@@ -60,7 +60,7 @@ test(
       expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({ ok: true, data: { runtimeState: "inactive" } });
       expect(await request("web:fixture", "vault.readFile", { path: file })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
       expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: true })).toMatchObject({ ok: true, data: { runtimeState: "active" } });
-      f.put(".huhu/knowledge/publication.json", "{");
+      f.put(".huhu/knowledge/state/publication.json", "{");
       expect(await request("web:fixture", "vault.readRange", { path: file, offset: 0, length: 12 })).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
     } finally {
       await engine?.shutdown();

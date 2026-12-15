@@ -1,6 +1,18 @@
 import { z } from "zod";
 
-/** 档案字段类型。判定与存储都只看路径与 frontmatter：`Archives/<类型>/index.md` 是字段模板，`Archives/<类型>/<名称>/index.md` 存字段值。 */
+export const ARCHIVE_ROOT = ".huhu/notes/archives";
+
+/** Returns segments relative to the managed archive root. A namesake user folder is an ordinary folder. */
+export function archiveSegments(path: string): string[] | null {
+  const normalized = path.replace(/\/+$/, "");
+  if (normalized === ARCHIVE_ROOT) return [];
+  if (!normalized.startsWith(ARCHIVE_ROOT + "/")) return null;
+  const parts = normalized.slice(ARCHIVE_ROOT.length + 1).split("/");
+  if (parts.some((part) => !part || part.startsWith(".") || part.toLowerCase() === "node_modules" || /[\\\0]/.test(part))) return null;
+  return parts;
+}
+
+/** 档案根下 `<类型>/index.md` 是字段模板，`<类型>/<名称>/index.md` 存字段值。 */
 export const ARCHIVE_FIELD_TYPES = ["text", "date", "url", "number"] as const;
 export type ArchiveFieldType = (typeof ARCHIVE_FIELD_TYPES)[number];
 
@@ -50,7 +62,7 @@ export function fieldValueProblem(def: ArchiveFieldDef, value: unknown): string 
 const ArchiveEncodingIssueSchema = z.object({ path: z.string(), message: z.string() });
 
 export const ArchiveTypeDtoSchema = z.object({
-  /** `Archives/<类型>/`（结尾带 /）。 */
+  /** 档案根下的类型路径（结尾带 /）。 */
   path: z.string(),
   name: z.string(),
   icon: z.string(),
@@ -66,7 +78,7 @@ export const ArchiveTypeDtoSchema = z.object({
 export type ArchiveTypeDto = z.infer<typeof ArchiveTypeDtoSchema>;
 
 export const ArchiveDtoSchema = z.object({
-  /** `Archives/<类型>/<名称>/`（结尾带 /）。 */
+  /** 档案根下的记录路径（结尾带 /）。 */
   path: z.string(),
   name: z.string(),
   /** 所属类型的路径。 */

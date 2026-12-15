@@ -259,6 +259,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -385,7 +386,7 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
     expect((await call("tasks.read", { id: taskId })).data.status).toBe("open");
     expect((await call("tasks.read", { id: missingId })).data.status).toBe("open");
     expect((await call("homecli.sessions.list", { spaceId })).data).toEqual([]);
-    expect(existsSync(path.join(vault, "Task Runs"))).toBe(false);
+    expect(existsSync(path.join(vault, ".huhu/automations/task-runs"))).toBe(false);
   } finally {
     await stop();
   }

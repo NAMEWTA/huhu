@@ -26,7 +26,7 @@ import {
   Type,
   X,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -72,6 +72,22 @@ export function TextWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetP
   const trimmedValue = value.trim();
   const isPureUrl = !isEditing && trimmedValue.length > 0 && /^https?:\/\/\S+$/i.test(trimmedValue);
   const hasMixedLinks = !isEditing && !isPureUrl && hasInlineLinks(value);
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el || globalThis.CSS?.supports?.('field-sizing', 'content')) return;
+    let width = -1;
+    const measure = () => {
+      if (width === el.clientWidth) return;
+      width = el.clientWidth;
+      el.style.height = 'auto';
+      el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [draft, isPureUrl, hasMixedLinks]);
   if (isPureUrl) {
     return (
       <div data-testid="link-widget" data-key={keyName} className="group flex items-center gap-1">
@@ -156,6 +172,7 @@ export function TextWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetP
         if (draft !== value) onCommit(draft);
       }}
       onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
           e.preventDefault();
           if (draft !== value) onCommit(draft);

@@ -26,7 +26,7 @@ export * from "./event-log.js";
 export * from "./plugins/external.js";
 export * from "./capabilities/external-plugins.js";
 export { ModuleCredentials, type CredentialAction, type CredentialOwner, type CredentialState, type CredentialSummary } from "./credentials/module-credentials.js";
-export { CredentialError, LocalProtectionError, type CredentialErrorCode, type LocalCredentialProtection } from "./credentials/protection.js";
+export { credentialCipher, CredentialError, LocalProtectionError, type CredentialErrorCode, type LocalCredentialProtection } from "./credentials/protection.js";
 export { PublicHostConfigService, type PublicHostOptions, type PublicHostStartMode, type PublicHostStatus } from "./server/public-host-config.js";
 export { registerPublicHostCapabilities } from "./capabilities/public-host.js";
 export { createPublicHostHttpHandler, createPublicMcpHttpHandler, type PublicHostHttpOptions } from "./server/public-host-http.js";

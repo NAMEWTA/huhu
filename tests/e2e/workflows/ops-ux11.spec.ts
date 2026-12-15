@@ -119,6 +119,7 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "fixture" }],
     });
     const { link } = await createWebAccess(desktop, await startLocalHost(desktop), "手机 SSH 验收");

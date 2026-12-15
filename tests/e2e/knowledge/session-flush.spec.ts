@@ -449,7 +449,7 @@ test("C06 档案记录页可以恢复未知草稿，也可以直接丢弃", asyn
   const toDiscard = "待丢弃记录";
   const originalBody = "磁盘档案正文";
   const draftBody = "草稿中的档案正文";
-  const archiveFile = (record: string) => `Archives/${type}/${record}/index.md`;
+  const archiveFile = (record: string) => `.huhu/notes/archives/${type}/${record}/index.md`;
   try {
     await engineReady(page);
     await manualSave(page);

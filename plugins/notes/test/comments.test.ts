@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { OperationLog, patchFrontmatter, SemanticRepository, VaultFiles, VaultIndex, replaceBody, splitDocument } from "@huhu/vault";
+import { OperationLog, SemanticRepository, VaultFiles, VaultIndex } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { createAnchor, refind } from "../src/engine/comments/anchor.js";
 import { CommentsService } from "../src/engine/comments/service.js";
@@ -122,7 +122,7 @@ describe("CommentsService", () => {
     const c = await svc.create({ path: "笔记.md", target: "body", ...at(DOC, "一套能力"), text: "这里要展开", author: "我" });
     expect(c.anchor?.exact).toBe("一套能力");
     expect(c).toMatchObject({ author: "我", text: "这里要展开" });
-    expect(c.path.startsWith("Comments/note-1--")).toBe(true);
+    expect(c.path.startsWith(".huhu/notes/comments/note-1--")).toBe(true);
     expect(readFileSync(path.join(root, c.path), "utf8")).toContain("contentFormat: single");
     expect(svc.list("笔记.md")).toHaveLength(1);
   });
@@ -215,25 +215,6 @@ describe("CommentsService", () => {
     expect(svc.list("笔记.md").map((c) => c.id)).toEqual([fresh.id]);
     expect(svc.list().map((c) => c.id)).toEqual(expect.arrayContaining([old.id, fresh.id]));
   });
-  test("旧回复只转换一次，保留原正文、作者、锚点及完整备份", async () => {
-    const { svc, ops, root } = await setup(DOC);
-    const c = await svc.create({ path: "笔记.md", target: "body", ...at(DOC, "一套能力"), text: "旧内容", author: "我" });
-    const file = path.join(root, c.path);
-    const legacyBody = "\n### 2026-11-11T08:00:00Z · 我\n\n第一行\n第二行\n\n### 2026-11-11T09:00:00Z · cli\n\n回复\n";
-    const original = replaceBody(patchFrontmatter(readFileSync(file, "utf8"), { contentFormat: undefined, author: undefined, resolved: true }), legacyBody);
-    writeFileSync(file, original);
-    await svc.migrateLegacy(ops);
-    const migrated = readFileSync(file, "utf8");
-    expect(splitDocument(migrated).body).toBe(legacyBody);
-    expect(migrated).toContain("contentFormat: single");
-    expect(migrated).not.toContain("resolved:");
-    expect(svc.list()[0]).toMatchObject({ id: c.id, anchor: c.anchor, author: "我", text: legacyBody.slice(1) });
-    await svc.migrateLegacy(ops);
-    const [entry] = ops.list();
-    expect(ops.list()).toHaveLength(1);
-    expect(entry).toMatchObject({ kind: "comments-migrate-single", state: "committed" });
-    expect(readFileSync(path.join(root, entry!.steps[0]!.path), "utf8")).toBe(original);
-  });
 });
 
 describe("引用文字锚点（S4：富文本不使用 PM 坐标，D04 / D05）", () => {
@@ -250,18 +231,6 @@ describe("引用文字锚点（S4：富文本不使用 PM 坐标，D04 / D05）"
     const { svc } = await setup(body);
     const c = await svc.create({ path: "笔记.md", target: "body", quote: "已有锚点", text: "属性之下", author: "我" });
     expect(c.anchor).toMatchObject({ ...at(body, "已有锚点"), prefix: "\n第一处。\n\n", suffix: "。\n" });
-  });
-  test("读取旧评论时为当前源版本去掉 YAML 上下文，磁盘评论保持原样", async () => {
-    const body = "---\nstatus: open\n---\n\n第一处。\n\n已有锚点。\n";
-    const { svc, root } = await setup(body);
-    const c = await svc.create({ path: "笔记.md", target: "body", quote: "已有锚点", text: "旧记录", author: "我" });
-    const legacy = { ...c.anchor!, prefix: body.slice(0, c.anchor!.start) };
-    const file = path.join(root, c.path);
-    const disk = patchFrontmatter(readFileSync(file, "utf8"), { anchor: legacy });
-    writeFileSync(file, disk);
-    expect(svc.list("笔记.md")[0]?.anchor).toEqual(c.anchor);
-    expect(svc.list()[0]?.anchor).toEqual(c.anchor);
-    expect(readFileSync(file, "utf8")).toBe(disk);
   });
   test("重复段落：prefix / suffix 判优；仍并列则报错而不是吸附", async () => {
     const doc = "甲：同一句话。\n\n乙：同一句话。\n";

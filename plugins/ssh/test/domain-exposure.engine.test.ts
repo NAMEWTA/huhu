@@ -93,7 +93,7 @@ test("SSH management grants bind a named MCP credential, enforce owner receipts 
     };
     const hostMutation = z.object({ hostId: z.string(), revision: z.string() });
     const route = z.object({ hostId: z.string(), routeRevision: z.string(), revision: z.string() });
-    const selected = hostMutation.parse(await desktop(configure, { ...profileInput, name: "Selected fixture", expectedRevision: null }));
+    const selected = hostMutation.parse(await desktop(configure, { ...profileInput, name: "Selected fixture", authKind: "password", credentials: create.credentials, vaultPassphrase: "ssh-fixture-wrap", expectedRevision: null }));
     expect(await gateway()).not.toHaveProperty("resources");
     expect(await oldCall(hostGet, { hostId: selected.hostId })).toMatchObject(permission);
     await patch({ "ssh.hosts": [selected.hostId] });
@@ -282,6 +282,8 @@ test.each(["cli", "mcp"] as const)("%s SSH Vault settings are individually autho
     const authorityRemove = "ssh.knownHosts.authorities.remove";
     for (const capability of [
       "ssh.authentication.answer",
+      "ssh.hosts.unlock",
+      "ssh.hosts.credentialStatus",
       "ssh.configSync.apply",
       "ssh.configSync.preview",
       "ssh.fileSessions.scp.upload",

@@ -34,6 +34,8 @@ interface DataTableOptions<T> {
   columns: readonly DataTableColumn<T>[];
   rowKey(row: T): string;
   onOpen?(row: T): void;
+  /** Single click or keyboard activation of a non-interactive part of a row. */
+  onActivate?(row: T): void;
   selectedKey?: string | null;
   onSelect?(row: T): void;
   selection?: DataTableSelection;
@@ -78,6 +80,7 @@ export function DataTable<T>({
   groups,
   rowKey,
   onOpen,
+  onActivate,
   selectedKey = null,
   onSelect,
   selection,
@@ -208,7 +211,10 @@ export function DataTable<T>({
 
   function onKey(event: KeyboardEvent<HTMLTableRowElement>, row: Row<T>, index: number) {
     if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" && onOpen) {
+    if (onActivate && (event.key === "Enter" || (event.key === " " && !selection))) {
+      event.preventDefault();
+      onActivate(row.original);
+    } else if (event.key === "Enter" && onOpen) {
       event.preventDefault();
       onOpen(row.original);
     } else if (event.key === " " && (selection || onSelect)) {
@@ -398,7 +404,14 @@ export function DataTable<T>({
                             if (virtual || event.target === event.currentTarget) setFocusedRow(row.id);
                           }}
                           onKeyDown={(event) => onKey(event, row, index)}
-                          onClick={() => onSelect?.(row.original)}
+                          onClick={(event) => {
+                            if (!onActivate) return onSelect?.(row.original);
+                            if (event.defaultPrevented || event.detail > 1 || (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,summary,[role=button],.hu-data-table-check"))) return;
+                            const text = window.getSelection();
+                            if (text && !text.isCollapsed && text.containsNode(event.currentTarget, true)) return;
+                            event.currentTarget.focus({ preventScroll: true });
+                            onActivate(row.original);
+                          }}
                           onDoubleClick={() => onOpen?.(row.original)}
                         >
                           {selection ? (

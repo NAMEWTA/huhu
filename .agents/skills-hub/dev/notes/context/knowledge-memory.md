@@ -1,5 +1,7 @@
 # 统一知识库与长期记忆
 
+受管资料使用 .huhu/knowledge 下的 evidence、wiki（含 memories）、skill-drafts。目录和发布状态独立保存在 state，恢复状态不能覆盖页面。普通同名目录随用户笔记处理。Git 仅允许授权 Wiki，默认跳过记忆、证据和技能草稿。
+
 适用范围包括原文、Wiki 与长期记忆的读写、授权和检索。2026-12-15 按 v0.0.6 复核。[当前实现与验证](../../archive/changes/implemented/feature_2026-12-12-markdown-wiki-memory/evidence.md) · [早期方案](../../archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/evidence.md)
 
 ## 三层模型与统一读写

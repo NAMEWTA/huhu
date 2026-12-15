@@ -33,7 +33,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
   const scope = { projectId: "TestFixture" };
   const source = await fixture.catalog.observeFile(file, scope);
   const view = fixture.catalog.writer.snapshot();
-  const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
+  const record = `.huhu/knowledge/state/records/sources/${source.sourceId}.json`;
   await fixture.catalog.writer.commit({
     expectedCommitSeq: view.commitSeq,
     intentKey: "fixture-source-grant",
@@ -264,7 +264,7 @@ test("a single eligible original over the extraction material budget reports a r
   fixture.put(file, "A source with repeatable observations.\n".repeat(235));
   const source = await fixture.catalog.observeFile(file, {});
   const view = fixture.catalog.writer.snapshot();
-  const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
+  const record = `.huhu/knowledge/state/records/sources/${source.sourceId}.json`;
   await fixture.catalog.writer.commit({
     expectedCommitSeq: view.commitSeq,
     intentKey: "material-budget-fixture",

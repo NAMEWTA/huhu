@@ -12,7 +12,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 
 const contacts = {
-  path: "Archives/通讯录/",
+  path: ".huhu/notes/archives/通讯录/",
   name: "通讯录",
   icon: "folder",
   count: 0,

@@ -255,6 +255,7 @@ async function transfers(web: Page, desktop: Page, { measure, rpc }: Metrics) {
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await navigate(web, "ssh");

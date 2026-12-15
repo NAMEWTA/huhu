@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { normalizeRelPath, protectedKindOf, type VaultFiles } from "@huhu/vault";
+import { isModuleDocument, normalizeRelPath, protectedKindOf, type VaultFiles } from "@huhu/vault";
 import { ManagedHistory, type ResolveManagedHistory } from "./managed-history.js";
 import { purgeShadowHistory } from "./shadow-cleanup.js";
 import { GitRunner } from "./git.js";
@@ -21,8 +21,7 @@ export interface HistoryEntry {
 
 export const HISTORY_MAX_BYTES = 10 * 1024 * 1024;
 const TEXT = /\.(md|txt|json|ya?ml|csv|ndjson)$/i;
-const SKIP_PREFIX = [".huhu/"];
-const historyPathSupported = (rel: string) => TEXT.test(rel) && !SKIP_PREFIX.some((prefix) => rel.startsWith(prefix));
+const historyPathSupported = (rel: string) => TEXT.test(rel) && (!rel.toLowerCase().startsWith(".huhu/") || isModuleDocument(rel));
 
 /** 文件历史：`.huhu/history/git` shadow 仓库，与用户自己的 Git 互不影响。 */
 export class FileHistory {

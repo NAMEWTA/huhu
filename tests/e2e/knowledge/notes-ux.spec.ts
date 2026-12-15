@@ -13,6 +13,24 @@ const setup = (vault: string) => {
   writeFileSync(path.join(vault, "会议", "原稿.md"), "# 原稿\n\n会议笔记\n");
 };
 
+test("文件树隐藏系统目录并保留用户项目", async () => {
+  const { page, close } = await openApp({}, (root) => {
+    for (const dir of ["Tasks", "Archives", "Wiki", ".custom", "普通/.internal"]) mkdirSync(path.join(root, dir), { recursive: true });
+    writeFileSync(path.join(root, "普通/.笔记.md"), "点文件");
+  });
+  try {
+    await engineReady(page);
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(page);
+    for (const name of ["Tasks", "Archives", "Wiki"]) await expect(treeFolder(page, name)).toBeVisible();
+    await treeFolder(page, "普通").click();
+    await expect(treeItem(page, "普通/.笔记.md")).toBeVisible();
+    for (const name of [".custom", ".huhu", ".agents", ".internal"]) await expect(treeFolder(page, name)).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
 test("Notes 新建、源码撤销、换色保留选区、菜单回焦与关联任务", async () => {
   test.setTimeout(90_000);
   const { page, vault, close } = await openApp({}, setup);

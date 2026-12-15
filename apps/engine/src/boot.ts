@@ -295,6 +295,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
                 const normalized = relative.toLowerCase();
                 if (normalized === homecli.workspacePackagePath) return relative === normalized && workspace !== undefined;
                 if (normalized.startsWith(`${homecli.workspaceSpaceDirectory}/`)) return spaceCatalog.has(relative);
+                if (normalized.startsWith(".huhu/ssh/hosts/") || normalized.startsWith(".huhu/ssh/credentials/")) return portableDefinitions.has(relative);
                 if (normalized.startsWith(".huhu/safe/")) return safeFiles.has(relative);
                 if (ledgerSelection?.includeFile(relative) === false || !knowledgeSelection.includeFile(relative)) return false;
                 return mailSelection.includeFile(relative);
@@ -324,6 +325,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     },
     validateStaging(files, restored) {
       safe.validateSafePackage(files);
+      ssh.validateSshPackage(files);
       mail.validateMailPackage(files, restored);
       ledger.validateLedgerPackage(files, restored);
       homecli.validateWorkspacePackage(files, restored);

@@ -100,15 +100,15 @@ test("each document requires the same subject and purpose on all dependencies, i
       active: true,
       available: true,
       deletionEpoch,
-      roots: ["Wiki"],
+      roots: [".huhu/knowledge/wiki"],
       grants: [
         { subject: "web:a", scope: page, purposes: ["recall", "export"] },
         { subject: "web:a", scope: source, purposes: ["recall"] },
         { subject: "web:b", scope: page, purposes: ["recall"] },
       ],
       paths: [
-        { path: "Wiki/public.md", id: "wiki-public1", revision: "r1", state: "admitted", scope: page, purposes: ["recall"] },
-        { path: "Wiki/bound.md", id: "wiki-bound01", revision: "r2", state: "admitted", scope: page, purposes: ["recall", "export"], permits: (_, allow) => current && allow(source) },
+        { path: ".huhu/knowledge/wiki/public.md", id: "wiki-public1", revision: "r1", state: "admitted", scope: page, purposes: ["recall"] },
+        { path: ".huhu/knowledge/wiki/bound.md", id: "wiki-bound01", revision: "r2", state: "admitted", scope: page, purposes: ["recall", "export"], permits: (_, allow) => current && allow(source) },
       ],
     }),
     () => [page.scopeId!, source.scopeId!],
@@ -118,11 +118,15 @@ test("each document requires the same subject and purpose on all dependencies, i
   expect(a.allowDocument("wiki-bound01", "r2")).toBe(true);
   expect(a.allowDocument("wiki-bound01", "r1")).toBe(false);
   expect(a.allowDocument("wiki-bound01", "r2", "export")).toBe(false);
-  expect(b.allowPath("Wiki/bound.md")).toBe(false);
-  expect(b.allowPath("Wiki/public.md")).toBe(true);
+  expect(b.allowPath(".huhu/knowledge/wiki/bound.md")).toBe(false);
+  expect(b.allowPath(".huhu/knowledge/wiki/public.md")).toBe(true);
+  expect(b.allowPath("Wiki/user.md")).toBe(true);
+  expect(b.allowPath(".huhu/knowledge/wiki/not-registered.md")).toBe(false);
+  expect(b.allowPath(".huhu/knowledge/state/publication.json")).toBe(false);
+  expect(b.allowPath(".huhu/knowledge/evidence/example.json")).toBe(false);
   current = false;
-  expect(a.allowPath("Wiki/bound.md")).toBe(false);
-  expect(() => gate.project(reader, "knowledge.search", undefined, { hits: [{ path: "Wiki/bound.md" }], dropped: 4 })).toThrow();
+  expect(a.allowPath(".huhu/knowledge/wiki/bound.md")).toBe(false);
+  expect(() => gate.project(reader, "knowledge.search", undefined, { hits: [{ path: ".huhu/knowledge/wiki/bound.md" }], dropped: 4 })).toThrow();
   deletionEpoch++;
   expect(gate.guard(reader).stamp).not.toBe(a.stamp);
 });

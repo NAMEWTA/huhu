@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import path from "node:path";
 import { errors, type PermanentDeletionConfirmation, type SystemDeletionResult } from "@huhu/contracts";
-import { normalizeRelPath, protectedKindOf, resolveReadableAsset } from "./paths.js";
+import { normalizeRelPath, protectedKindOf, isModuleDocument, resolveInVault, resolveReadableAsset } from "./paths.js";
 import type { VaultFiles } from "./write.js";
 
 export interface SystemTrashRequest {
@@ -32,7 +32,7 @@ const maximumConfirmations = 256;
 
 export function inspectSystemDeletion(root: string, requestedPath: string): { path: string; absolute: string; revision: string; directory: boolean } {
   const relative = normalizeRelPath(requestedPath);
-  const absolute = resolveReadableAsset(root, relative);
+  const absolute = isModuleDocument(relative) ? realpathSync(resolveInVault(root, relative)) : resolveReadableAsset(root, relative);
   if (absolute !== path.join(realpathSync(root), ...relative.split("/"))) throw errors.permissionDenied(relative);
   const target = lstatSync(absolute, { bigint: true, throwIfNoEntry: false });
   if (!target) throw errors.notFound(relative);
@@ -40,7 +40,7 @@ export function inspectSystemDeletion(root: string, requestedPath: string): { pa
   const pending = [{ relative, absolute }];
   while (pending.length) {
     const entry = pending.pop()!;
-    if (protectedKindOf(entry.relative)) throw errors.permissionDenied(entry.relative);
+    if (protectedKindOf(entry.relative) && !isModuleDocument(entry.relative)) throw errors.permissionDenied(entry.relative);
     const info = lstatSync(entry.absolute, { bigint: true, throwIfNoEntry: false });
     if (!info) throw errors.versionConflict("");
     if (!info.isFile() && !info.isDirectory() && !info.isSymbolicLink()) throw errors.invalidInput(`无法删除特殊文件：${entry.relative}`);

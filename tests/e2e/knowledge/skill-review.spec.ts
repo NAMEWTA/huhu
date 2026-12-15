@@ -39,7 +39,7 @@ test("M10 工作台审核固定技能 hash，修改工作副本与撤证有可�
     await expect(detail.getByText(/批准版本 r/)).toBeVisible();
     const approved = await call<KnowledgeCapabilityOutput<"memory.skills.list">>(page, "memory.skills.list", {});
     const skill = approved.skills[0]!;
-    const file = path.join(vault, "SkillDrafts", skill.skillId, "SKILL.md");
+    const file = path.join(vault, ".huhu/knowledge/skill-drafts", skill.skillId, "SKILL.md");
     writeFileSync(file, readFileSync(file, "utf8").replace("检查工作目录。", "未经审核的改写。"));
     await memory.getByRole("button", { name: "刷新技能" }).click();
     await expect(detail.getByText(/工作副本有未批准的改动/)).toBeVisible();

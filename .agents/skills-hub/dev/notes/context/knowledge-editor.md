@@ -1,5 +1,7 @@
 # 知识库编辑器（Open Knowledge 移植）
 
+属性面板的可编辑文本值由 PropertyWidgets 按实际内容及宽度重测高度，CSS 管理一行下限与可用高度。输入法组合、撤销和 Escape 均要复验，不能把该规则扩散到正文和通用多行表单。
+
 > 移植的规格与历史证据见 [Open Knowledge 移植归档](../../archive/changes/implemented/feature_2026-11-14-knowledge-ok-parity/README.md)。会话与保存条目于 2026-11-23 按 `fc43ceef` 核对，取代初版只描述自动保存和原样写回的说明。
 
 ## 架构（一份文件、一个会话、多种视图）

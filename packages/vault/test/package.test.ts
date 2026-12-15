@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -64,6 +64,24 @@ describe("数据包", () => {
     expect([...readFileSync(path.join(target, "pic.png"))]).toEqual([1, 2, 3]);
     expect(existsSync(path.join(target, ".huhu/runtime"))).toBe(false);
     expect(existsSync(path.join(target, ".huhu/gateways.json"))).toBe(false);
+  });
+  test("整棵本地目录不出库，携带密文并保留同前缀目录", async () => {
+    const root = makeVault();
+    for (const file of [".huhu/local/ssh/passphrase", ".huhu/local/private/nested/backup", ".huhu/localize/shared.json", ".huhu/ssh/credentials/key.json"]) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), "fixture");
+    }
+    linkSync(path.join(root, ".huhu/local/ssh/passphrase"), path.join(root, "alias.md"));
+    const zip = path.join(tmp(), "portable.zip");
+    const files = (await exportPackage(root, zip)).files.map(({ path }) => path);
+    expect(files).not.toContain("alias.md");
+    expect(files).toContain(".huhu/ssh/credentials/key.json");
+    expect(files).toContain(".huhu/localize/shared.json");
+    expect(files.some((item) => item.startsWith(".huhu/local/"))).toBe(false);
+    expect(Object.keys(unzipSync(readFileSync(zip))).some((item) => item.startsWith(".huhu/local/"))).toBe(false);
+    const target = path.join(tmp(), "restore");
+    importPackage(evilZip({ ".huhu/vault.json": VJ, ".huhu/local/nested/file": "omitted" }), target);
+    expect(existsSync(path.join(target, ".huhu/local"))).toBe(false);
   });
   test("不含附件", async () => {
     const m = await exportPackage(makeVault(), path.join(tmp(), "o.zip"), { includeAttachments: false });

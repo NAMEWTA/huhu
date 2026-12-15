@@ -50,6 +50,7 @@ test.skipIf(process.platform !== "linux" || !existsSync("/usr/bin/scp"))("deskto
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       },
       options,

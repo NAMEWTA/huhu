@@ -2,7 +2,7 @@ import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useDiscoveredCapabilities, useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
 import { useCrossfadePaneActive, useTextCopy, Button, Dialog, EmptyState, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
-import type { EventPayload, KnowledgeRef, Settings, VaultIndexSnapshot } from "@huhu/contracts";
+import { ARCHIVE_ROOT, archiveSegments, isKnowledgeWikiPath, type EventPayload, type KnowledgeRef, type Settings, type VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps, type OpenOrigin } from "@huhu/workbench";
 import { BookOpen, Brain, FileText, Folder, Layers, PanelRight, Plus } from "lucide-react";
@@ -82,7 +82,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   activeTabRef.current = tab;
   const archiveTab = tab && tab.kind !== "file" ? tab : null;
   const [directories, setDirectories] = useState<ReadonlyMap<string, string>>(new Map());
-  const recordRoot = archiveTab?.kind === "archive-record" ? `Archives/${archiveTab.type}/${archiveTab.name}/` : "";
+  const recordRoot = archiveTab?.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : "";
   const directory = directories.get(recordRoot) ?? "";
   const rememberDirectory = (record: string, path: string) => {
     setDirectories((previous) => new Map(previous).set(record, path));
@@ -358,12 +358,18 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const fileRefs: NoteRef[] = useMemo(
     () =>
       (indexEntries.data?.entries ?? [])
-        .filter((e) => e.type === "file" && !/\.md$/i.test(e.path) && !e.path.split("/").some((seg) => seg.startsWith(".")))
+        .filter((e) => e.type === "file" && !/\.md$/i.test(e.path) && (archiveSegments(e.path) || !e.path.split("/").some((seg) => seg.startsWith("."))))
         .map((f) => ({ path: f.path, id: null, title: f.path.split("/").at(-1) ?? f.path, file: { size: f.size ?? 0, mtimeMs: f.mtimeMs ?? 0 } })),
     [indexEntries.data],
   );
   const notes = useMemo(() => {
-    const items = section === "all" ? [...(list.data ?? []), ...fileRefs] : (list.data ?? []);
+    const items = (section === "all" ? [...(list.data ?? []), ...fileRefs] : (list.data ?? [])).filter(
+      (item) =>
+        !item.path
+          .split("/")
+          .slice(0, -1)
+          .some((segment) => segment.startsWith(".")),
+    );
     if (searching) {
       if (fullText.error || !fullText.data) return [];
       const paths = new Map(items.map((item) => [item.path, item]));
@@ -372,9 +378,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     return q ? items.filter((item) => [item.title, item.path, ...(item.tags ?? [])].some((part) => part.toLowerCase().includes(q))) : items;
   }, [list.data, fileRefs, section, searching, fullText.data, fullText.error, q]);
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
-  const restrictedFile = tab?.kind === "file" && (tab.view === "viewer" || hasProtectedSegment(tab.path));
+  const restrictedFile = tab?.kind === "file" && (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
   const selectedFile = tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
-  const folderOptions = useMemo(() => ["", ...new Set([...(folders.data ?? []), ...(every.data ?? []).flatMap((x) => (x.path.includes("/") ? [x.path.slice(0, x.path.lastIndexOf("/"))] : []))])].sort(), [folders.data, every.data]);
+  const folderOptions = useMemo(() => {
+    const dirs = [...(folders.data ?? []), ...(every.data ?? []).flatMap((x) => (x.path.includes("/") ? [x.path.slice(0, x.path.lastIndexOf("/"))] : []))];
+    return ["", ...new Set(dirs.filter((dir) => !dir.split("/").some((part) => part.startsWith("."))))].sort();
+  }, [folders.data, every.data]);
   // 知识库界面出现就预载编辑器块（F09：打开第一篇笔记不再等块下载与求值）
   useEffect(() => preloadEditorSurface(), []);
 
@@ -506,9 +515,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     parts.forEach((_, i) => dispatch({ type: "sidebar", action: { type: "expand", path: parts.slice(0, i + 1).join("/"), open: true, context: "files" } }));
   };
   const revealInArchives = (key: string | null) => {
-    if (!key) return;
-    const parts = key.split("/");
-    if (parts.length >= 2) dispatch({ type: "sidebar", action: { type: "expand", path: parts.slice(0, 2).join("/"), open: true, context: "archives" } });
+    const type = key && archiveSegments(key)?.[0];
+    if (type) dispatch({ type: "sidebar", action: { type: "expand", path: `${ARCHIVE_ROOT}/${type}`, open: true, context: "archives" } });
   };
   /** 打开档案首页（唯一的标签，重复点击只聚焦）。 */
   const openArchivesHome = () => {
@@ -553,8 +561,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       }
     })();
   };
-  /** 打开档案首页或类型视图（旧入口名：按路径深度分派）。 */
-  const openArchiveFolder = (dir: string) => (archiveFolderRoute(dir)?.kind === "type" ? openArchiveType(dir) : openArchivesHome());
+  const openArchiveFolder = (dir: string) => {
+    const route = archiveFolderRoute(dir);
+    if (route?.kind === "archive") return openArchive(route.path);
+    if (route?.kind === "type") return openArchiveType(route.path);
+    if (route?.kind === "home") openArchivesHome();
+  };
   /** 双链 / 出链 / 反链的目标：文件夹按文件夹打开，其余在笔记里找；档案的 index.md 打开为档案记录标签。 */
   const openTarget = (target: string): void => {
     if (target.endsWith("/")) {
@@ -573,7 +585,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setKnowledgeView("files");
     pendingArchive.current = null;
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
-    expandTo(path.split("/").slice(0, -1).join("/")); // 展开它所在的文件夹，树里能定位到
+    if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
   };
   const [folderSelection, setFolderSelection] = useState<{ folder: string; tab: typeof tab } | null>(null);
   const currentFolder = folderSelection && folderSelection.tab === tab ? folderSelection.folder : directory || (selected?.includes("/") ? selected.slice(0, selected.lastIndexOf("/")) : "");
@@ -720,7 +732,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       if (!r.folder) return openLinked(r.path);
       const folderNote = (everyRef.current ?? []).find((x) => x.path.toLowerCase() === `${r.path.toLowerCase()}/index.md`);
       if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
-      if (archiveFolderRoute(r.path)?.kind === "archive") return openArchive(r.path); // 还没有 index.md 的档案
       if (archiveFolderRoute(r.path)) return openArchiveFolder(r.path);
       setSection("all");
       expandTo(r.path);
@@ -979,15 +990,15 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         <ArchiveBrowser
                           key={`archive-browser:${archiveTab.type}`}
                           navigation={{ shell, dispatch, vaultRef, holdOpenPaths, remapSelected }}
-                          typePath={`Archives/${archiveTab.type}/`}
-                          activePath={archiveTab.kind === "archive-record" ? `Archives/${archiveTab.type}/${archiveTab.name}/` : null}
+                          typePath={`${ARCHIVE_ROOT}/${archiveTab.type}/`}
+                          activePath={archiveTab.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : null}
                           onOpenArchive={openArchive}
                           onOpenHome={openArchivesHome}
                           onArchiveRemoved={(removed) => {
                             const gone = archiveRecordTab(vaultRef.current, removed);
                             if (gone) dispatch({ type: "close", key: tabKey(gone) });
                           }}
-                          onBack={() => openArchiveType(`Archives/${archiveTab.type}/`)}
+                          onBack={() => openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`)}
                           record={
                             archiveTab.kind === "archive-record" ? (
                               <>
@@ -1020,7 +1031,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                                   }}
                                   onGone={() => {
                                     dispatch({ type: "close", key: tabKey(archiveTab) });
-                                    openArchiveType(`Archives/${archiveTab.type}/`);
+                                    openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`);
                                   }}
                                 />
                               </>

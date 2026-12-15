@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
-import { errors, isWorkbenchCaller } from "@huhu/contracts";
+import { errors, isKnowledgeWikiPath, isWorkbenchCaller } from "@huhu/contracts";
 import { directoryInstance, exportPackage, importPackage, PackageKnowledgeRestore, protectedKindOf, type PreparePackageStaging, type ValidatePackageStaging, type Vault } from "@huhu/vault";
 import { z } from "zod";
 import type { CapabilityContext, CapabilityRegistry } from "./define.js";
@@ -127,7 +127,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
           includeFile: (relative: string) => {
             if (protectedKindOf(relative) && !selection?.externalFiles?.has(relative)) {
               const state = relative.toLowerCase();
-              const shared = state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
+              const shared = isKnowledgeWikiPath(relative) || state === ".huhu/vault.json" || state.startsWith(".huhu/home/") || (!!selection && (state.startsWith(".huhu/safe/") || state.startsWith(".huhu/mail/")));
               if (!shared) return false;
             }
             if (c.knowledge && !c.knowledge.allowPath(relative, "export")) return false;

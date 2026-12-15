@@ -215,6 +215,7 @@ async function fixture(options: FakeSshOptions = {}) {
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     }),
   );

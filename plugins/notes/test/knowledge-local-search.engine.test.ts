@@ -41,7 +41,7 @@ async function start(
     fixture.put(file, body);
     const source = await fixture.catalog.observeFile(file, project);
     const view = fixture.catalog.writer.snapshot();
-    const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
+    const record = `.huhu/knowledge/state/records/sources/${source.sourceId}.json`;
     await fixture.catalog.writer.commit({
       expectedCommitSeq: view.commitSeq,
       intentKey: "fixture-admit:" + source.sourceId,

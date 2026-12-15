@@ -121,6 +121,7 @@ test.skipIf(process.platform !== "linux")("candidate sampler drives a full small
           authKind: "password",
           jumpHostIds: hostId ? [hostId] : [],
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ action: "replace", purpose: "password", value: password }],
         },
         { write: true },

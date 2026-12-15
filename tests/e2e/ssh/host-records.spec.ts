@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { ManagedHostView } from "../../../plugins/ssh/src/engine/auth-profile.js";
 import type { AuthKind } from "../../../plugins/ssh/src/shared/host-auth.js";
@@ -35,6 +35,11 @@ async function openNew(page: Page, name: string, address: string, authKind: Auth
   await form.getByLabel("用户名").fill("fixture");
   await form.getByLabel("认证方式").selectOption(authKind);
   return form;
+}
+
+async function setPassphrase(form: ReturnType<typeof dialog>, phrase: string = randomUUID()) {
+  await form.getByLabel("独立加密口令").fill(phrase);
+  await form.getByLabel("再次输入口令").fill(phrase);
 }
 
 async function save(page: Page) {
@@ -245,6 +250,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     const password = randomUUID();
     const form = await openNew(page, "版本主机", "primary.invalid", "password");
     await form.getByLabel("密码", { exact: true }).fill(password);
+    await setPassphrase(form);
     await form.getByLabel("端口", { exact: true }).fill("2222");
     await form.getByText("高级", { exact: true }).click();
     await form.getByLabel("标签").fill("研发，验收");
@@ -320,7 +326,7 @@ test("SSH 保存版本、保持编辑失败草稿、复制与显式修改认证�
     expect(final).toMatchObject({ id, host: "retarget.invalid", port: 2222, tags: ["研发", "验收"], keepaliveIntervalSec: 0, configured: false });
     expect(final).not.toHaveProperty("keepaliveCountMax");
     expect((await directory(page)).hosts.find((host) => host.hostId === id)?.groupId).toBe(group.groupId);
-    const records = path.join(vault, ".huhu", "module-credentials");
+    const records = path.join(vault, ".huhu", "ssh", "hosts");
     const portable = readdirSync(records)
       .filter((file) => file.endsWith(".json"))
       .map((file) => readFileSync(path.join(records, file), "utf8"))
@@ -349,6 +355,7 @@ test("SSH 粘贴密钥、本机身份文件与 Agent 独立于保险箱状态", 
     const form = await openNew(page, "粘贴密钥主机", "key.invalid", "key");
     await form.getByLabel("私钥", { exact: true }).fill(privateKey);
     await form.getByLabel("私钥口令", { exact: true }).fill(passphrase);
+    await setPassphrase(form);
     await save(page);
     await expect(availability(page)).toContainText("私钥：已配置 · 私钥口令：已配置");
     await edit(page);
@@ -436,5 +443,76 @@ test("SSH 删除前列出引用并进入编辑，解绑后可取消或确认删�
     expect((await directory(page)).hosts.map((host) => host.hostId)).toEqual([target.id]);
   } finally {
     await close();
+  }
+});
+
+test("无系统钥匙串保存主机并在另一副本解锁", async () => {
+  test.setTimeout(90_000);
+  const password = randomUUID(),
+    phrase = randomUUID();
+  const remote = await startFakeSsh({ password });
+  const files = [".huhu/ssh/hosts/index.json", ".huhu/ssh/credentials/key.json"];
+  const portable = new Map<string, Buffer>();
+  try {
+    const original = await openApp({}, withPluginChoices({ ssh: true }));
+    try {
+      const { page, vault } = original;
+      await openSsh(page);
+      const form = await openNew(page, "随库主机", "127.0.0.1", "password");
+      await form.getByLabel("端口", { exact: true }).fill(String(remote.port));
+      await form.getByLabel("密码", { exact: true }).fill(password);
+      await setPassphrase(form, phrase);
+      await form.getByLabel("再次输入口令").fill(randomUUID());
+      await form.getByTestId("ssh-host-save").click();
+      await expect(form.getByRole("alert")).toContainText("相同的加密口令");
+      expect(await list(page)).toEqual([]);
+      await form.getByLabel("再次输入口令").fill(phrase);
+      await save(page);
+      for (const name of files) {
+        const data = readFileSync(path.join(vault, name));
+        expect(data.includes(password) || data.includes(phrase)).toBe(false);
+        portable.set(name, data);
+      }
+    } finally {
+      await original.close();
+    }
+    const copy = await openApp(
+      {},
+      withPluginChoices({ ssh: true }, (vault) => {
+        for (const [name, data] of portable) {
+          const file = path.join(vault, name);
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(file, data);
+        }
+      }),
+    );
+    try {
+      const { page, vault } = copy;
+      await openSsh(page);
+      await selectHost(page, "随库主机");
+      const connect = moduleView(page).getByRole("button", { name: "连接", exact: true });
+      const drawer = page.getByRole("dialog", { name: "解锁 SSH 凭据" });
+      const local = path.join(vault, ".huhu/local/ssh/passphrase");
+      await connect.click();
+      await drawer.getByRole("button", { name: "取消", exact: true }).click();
+      expect(existsSync(local)).toBe(false);
+      await connect.click();
+      await drawer.getByLabel("加密口令", { exact: true }).fill(randomUUID());
+      await drawer.getByRole("button", { name: "解锁", exact: true }).click();
+      await expect(drawer.getByRole("alert")).toContainText("口令不正确");
+      expect(existsSync(local)).toBe(false);
+      expect(remote.conns).toHaveLength(0);
+      await drawer.getByLabel("加密口令", { exact: true }).fill(phrase);
+      await drawer.getByRole("button", { name: "解锁", exact: true }).click();
+      await expect(drawer).toBeHidden();
+      await page.getByTestId("hostkey-dialog").getByRole("button", { name: "仅本次信任", exact: true }).click();
+      await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+      expect(existsSync(local)).toBe(true);
+      for (const [name, data] of portable) expect(readFileSync(path.join(vault, name)).equals(data)).toBe(true);
+    } finally {
+      await copy.close();
+    }
+  } finally {
+    await remote.close();
   }
 });

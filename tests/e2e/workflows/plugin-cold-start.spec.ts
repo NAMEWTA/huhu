@@ -15,8 +15,8 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
 const defaults = ["automations", "notes", "tasks"];
-const disabled = ["homecli", "inbox", "ledger", "mail", "mcp", "safe", "ssh", "versioning"];
-const all = [...defaults, ...disabled].sort();
+const disabled = ["homecli", "inbox", "ledger", "mail", "safe", "ssh", "versioning"];
+const all = [...defaults, "mcp", ...disabled].sort();
 const rail = (page: Page) => page.locator('[data-region="rail"]');
 const moduleButton = (page: Page, id: string) => rail(page).locator(`[data-module-id="${id}"]`);
 const pluginRow = (page: Page, id: string) => page.locator(`[data-testid="plugin-row"][data-plugin="${id}"]`);
@@ -105,7 +105,7 @@ async function firstScreen(page: Page) {
   expect(list.map(({ id }) => id).sort()).toEqual(all);
   await moduleButton(page, "plugins").click();
   for (const id of all) {
-    const active = defaults.includes(id);
+    const active = defaults.includes(id) || id === "mcp";
     expect(list.find((p) => p.id === id)).toMatchObject({
       origin: "builtin",
       selectionSource: "default",
@@ -212,9 +212,8 @@ test("旅程 1 · 全新 Vault 双端首屏、后台调度与 CLI 和公开 MCP 
         id,
       ).toBe(true);
       const read = entries.find(({ exposable, scope }) => exposable && scope === "read");
-      if (read && id !== "mcp") grants.push(read.name);
+      if (read) grants.push(read.name);
     }
-    await set("mcp", true);
     await call(desktop, "gateway.mcp.update", { enabled: true });
     const handle = await openMcpSession(endpoint, key.token);
     const tools = async () => {

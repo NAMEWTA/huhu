@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
-import { CredentialError, ModuleCredentials, type CredentialAction, type CredentialOwner, type CredentialSummary } from "@huhu/kernel";
+import { CredentialError, type CredentialAction, type CredentialOwner, type CredentialSummary } from "@huhu/kernel";
 import ssh2, { type ConnectConfig } from "ssh2";
 import { prepareSshPrivateKey } from "./putty-key.js";
 import type { z } from "zod";
@@ -14,6 +14,7 @@ import { KeyLibrary } from "./key-library.js";
 import { requireOutboundProfile } from "./outbound-proxies.js";
 import { EditHostRoutes, planRouteEdits, type HostRouteEditResult, type HostRouteImpact } from "./route-edits.js";
 import type { AddSshKey, SshKeySummary } from "../shared/key-library.js";
+import { hostPackageFiles, readHostDefinitions, VaultHosts } from "./vault-hosts.js";
 import { routeForHost } from "../shared/route.js";
 
 export type SshCredentialHost = Pick<CredentialOwner<HostDefinition>, "vault" | "localRoot" | "localVaultInstanceId" | "protection">;
@@ -23,11 +24,6 @@ export type ConnectionAuth = Pick<ConnectConfig, "password" | "privateKey" | "pa
 type StoredHost = CredentialSummary & { definition: HostDefinition };
 type RouteReference = { id: string; name: string; revision: string };
 type ImportRow = { index: number; hostId: string; profile: SshHostProfile; group: string[] };
-const hostModule = "ssh";
-
-export function hostPackageFile(files: SshCredentialHost["vault"]["files"]) {
-  return ModuleCredentials.portablePackageFile(files, hostModule, HostDefinition);
-}
 
 function routeCommitGuard(assertCurrent: (() => void) | undefined) {
   if (!assertCurrent) return {};
@@ -49,9 +45,9 @@ function authError(reason: string): HuhuError {
       ? "本机身份文件不可用，请检查路径和文件权限"
       : reason === "invalid-private-key-or-passphrase"
         ? "无法解锁私钥，请检查文件格式和口令"
-        : reason === "protected-storage-unavailable" || reason === "local-protection-unavailable"
-          ? "本机受保护的凭据存储不可用"
-          : "SSH 本机认证不可用，请在主机配置中检查凭据";
+        : reason === "vault-unavailable"
+          ? "资料库不可用"
+          : "SSH 主机认证不可用，请在主机配置中检查凭据";
   return new HuhuError("SSH_AUTH_FAILED", message, { details: { reason } });
 }
 
@@ -68,10 +64,6 @@ function translate(error: unknown): never {
       throw new HuhuError("SSH_DISCONNECTED", "SSH 操作已取消");
     case "storage-failed":
       throw new HuhuError("INTERNAL", "SSH 认证配置写入或读取失败", { details: { reason: "credential-storage-failed" } });
-    case "locked":
-    case "denied":
-    case "unavailable":
-      throw authError("protected-storage-unavailable");
     default:
       throw authError(error.code);
   }
@@ -124,26 +116,38 @@ function asHost(stored: StoredHost, keys?: ReadonlyMap<string, boolean>): Manage
 }
 
 export class HostConfigurations {
-  private readonly owner: ModuleCredentials<HostDefinition> | undefined;
+  private readonly owner: VaultHosts | undefined;
   private readonly keys: KeyLibrary;
   private readonly vaultFiles: SshCredentialHost["vault"]["files"] | undefined;
   private tail: Promise<unknown> = Promise.resolve();
 
-  constructor(host?: SshCredentialHost) {
+  constructor(host?: SshCredentialHost, files = host?.vault.files) {
     this.keys = new KeyLibrary(host);
-    this.vaultFiles = host?.vault.files;
-    if (host) {
-      this.owner = new ModuleCredentials({
-        ...host,
-        pluginId: hostModule,
-        definition: HostDefinition,
-        targets: (definition) => {
-          if (definition.keyId) return {};
-          const target = JSON.stringify([definition.host.toLowerCase(), definition.port, definition.user]);
-          return Object.fromEntries(purposes[definition.authKind].map((purpose) => [purpose, target]));
-        },
-      });
-    }
+    this.vaultFiles = files;
+    if (files) this.owner = new VaultHosts(files);
+  }
+
+  dispose() {
+    this.owner?.dispose();
+  }
+
+  sealCredentialPatches(patches: ConfigureHost["credentials"]) {
+    if (!patches.some(({ action }) => action === "replace")) return patches;
+    return this.credentials().withIntentSeal((seal) =>
+      patches.map((patch) => {
+        if (patch.action !== "replace") return patch;
+        const { value, ...metadata } = patch;
+        return { ...metadata, digest: seal([patch.purpose, value]) };
+      }),
+    );
+  }
+
+  credentialStatus() {
+    return this.credentials().status();
+  }
+
+  unlock(phrase: string, signal: AbortSignal) {
+    return this.mutate(() => this.credentials().unlock(phrase, signal));
   }
 
   private mutate<T>(operation: () => Promise<T>): Promise<T> {
@@ -153,13 +157,13 @@ export class HostConfigurations {
   }
 
   private credentials() {
-    if (!this.owner) throw authError("local-protection-unavailable");
+    if (!this.owner) throw authError("vault-unavailable");
     return this.owner;
   }
 
   async list(): Promise<ManagedHost[]> {
     const managed = (await this.owner?.list().catch(translate)) ?? [];
-    const keys = managed.some(({ definition }) => definition.keyId) ? new Map((await this.keys.list()).map(({ id, available }) => [id, available])) : undefined;
+    const keys = managed.some(({ definition }) => definition.keyId) ? new Map((await this.keys.list().catch(() => [])).map(({ id, available }) => [id, available])) : undefined;
     return managed.map((host) => asHost(host, keys)).sort((left, right) => left.name.localeCompare(right.name));
   }
 
@@ -195,9 +199,9 @@ export class HostConfigurations {
     return host;
   }
 
-  configure(input: ConfigureHost, signal: AbortSignal, assertCurrent?: () => void, verifyPreview?: () => void) {
+  configure(input: ConfigureHost & { vaultPassphrase?: string | undefined }, signal: AbortSignal, assertCurrent?: () => void, verifyPreview?: () => void) {
     return this.mutate(async () => {
-      const { hostId, expectedRevision, authKind, keyId: selectedKey, credentials, routeDisabled, outboundProxy, viaShell, ...profile } = input;
+      const { hostId, expectedRevision, authKind, keyId: selectedKey, credentials, vaultPassphrase, routeDisabled, outboundProxy, viaShell, ...profile } = input;
       if ((hostId === undefined) !== (expectedRevision === null)) throw errors.invalidInput("SSH 主机 ID 和预期版本必须一起提供");
       const owner = this.credentials();
       const existing = await owner.list();
@@ -242,15 +246,15 @@ export class HostConfigurations {
         verifyPreview?.();
       };
       validate();
-      const saved = summary(await owner.save({ entityId: id, expectedRevision, definition, actions: [...actions.values()], signal, ...routeCommitGuard(validate) }), authKind);
+      const saved = summary(await owner.save({ entityId: id, expectedRevision, definition, actions: [...actions.values()], signal, ...(vaultPassphrase && { vaultPassphrase }), ...routeCommitGuard(validate) }), authKind);
       return selected ? { ...saved, configured: selected.available, authState: { privateKey: selected.available ? "configured" : "temporarily-unavailable" } } : saved;
     });
   }
 
   previewRoutes(input: EditHostRoutes, references: (ids: ReadonlySet<string>) => { templates: RouteReference[]; rules: RouteReference[] }): HostRouteImpact {
     const files = this.vaultFiles;
-    if (!files) throw authError("local-protection-unavailable");
-    const entries = ModuleCredentials.readPortableDefinitions(files, hostModule, HostDefinition);
+    if (!files) throw authError("vault-unavailable");
+    const entries = readHostDefinitions(files);
     const graph = new Map(entries.map(({ entityId, definition }) => [entityId, { ...definition, id: entityId }]));
     for (const { hostId, expectedRevision } of input.targets) {
       const current = entries.find(({ entityId }) => entityId === hostId);
@@ -267,7 +271,7 @@ export class HostConfigurations {
     });
     const { templates, rules } = references(new Set(hosts.map(({ id }) => id)));
     const revision = createHash("sha256")
-      .update(JSON.stringify([hostPackageFile(files).sha256, input.targets, input.change, templates, rules]))
+      .update(JSON.stringify([hostPackageFiles(files)[0]!.sha256, input.targets, input.change, templates, rules]))
       .digest("hex");
     return { revision, hosts, templates: templates.map(({ name }) => name), rules: rules.map(({ name }) => name) };
   }

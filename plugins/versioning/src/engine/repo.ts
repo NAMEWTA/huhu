@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
 import { errors } from "@huhu/contracts";
-import { AUTOMATION_DATABASE_FILES, CREATION_STAGE_PREFIX, directoryInstance, isAutomationDatabasePath, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
+import { AUTOMATION_DATABASE_FILES, CREATION_STAGE_PREFIX, directoryInstance, isAutomationDatabasePath, isVaultLocalPath, LOCAL_VAULT_DIR, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
 import { GitRunner } from "./git.js";
 
 export interface GitFileStatus {
@@ -45,8 +45,8 @@ export function assertToolPath(root: string, value: string): string {
   return rel;
 }
 
-export const DEFAULT_GITIGNORE = [".huhu/runtime/", ".huhu/cache/", ".huhu/ui/", ".huhu/history/", ".huhu/diagnostics/", ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`), ""].join("\n");
-const localDatabaseExclusions = AUTOMATION_DATABASE_FILES.map((file) => `:(top,literal,icase,exclude)${file}`);
+export const DEFAULT_GITIGNORE = ["/.huhu/local/", ".huhu/runtime/", ".huhu/cache/", ".huhu/ui/", ".huhu/history/", ".huhu/diagnostics/", ...AUTOMATION_DATABASE_FILES.map((file) => `/${file}`), ""].join("\n");
+const localExclusions = [...AUTOMATION_DATABASE_FILES, LOCAL_VAULT_DIR].map((file) => `:(top,literal,icase,exclude)${file}`);
 // Git for Windows accepts /dev/null but rejects the Windows device path returned by os.devNull.
 const toolReadOptions = { env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: undefined, GIT_CONFIG_PARAMETERS: undefined } };
 
@@ -131,7 +131,7 @@ export class VaultGit {
       if (x === "R" || x === "C") files.push({ path: p, index: x, worktree: y, from: parts[++i] as string });
       else files.push({ path: p, index: x, worktree: y });
     }
-    return { branch, files };
+    return { branch, files: files.filter(({ path, from }) => !isVaultLocalPath(path) && !(from && isVaultLocalPath(from))) };
   }
 
   async history(request: GitHistoryRequest, signal: AbortSignal) {
@@ -163,19 +163,25 @@ export class VaultGit {
     this.assertRepo();
     if (opts.commit !== undefined && !/^[0-9a-f]{40,64}$/.test(opts.commit)) throw errors.invalidInput("提交 id 无效");
     const p = opts.path !== undefined ? normalizeRelPath(opts.path) : undefined;
+    if (p && isVaultLocalPath(p)) throw errors.permissionDenied(p);
     const flags = ["--no-color", ...(opts.tool ? ["--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "--no-renames"] : [])];
     const args = opts.commit ? ["show", "--format=", ...flags, opts.commit] : ["diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
-    return (await this.git.run([...args, ...(p ? ["--", p] : [])], opts.tool ? toolReadOptions : {})).stdout;
+    return (
+      await this.git.run([...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"], {
+        ...(opts.tool ? toolReadOptions : {}),
+        env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
+      })
+    ).stdout;
   }
 
   async stage(paths: string[]): Promise<void> {
     this.assertRepo();
-    const selected = paths.map(normalizeRelPath).filter((relative) => !isAutomationDatabasePath(relative));
+    const selected = paths.map(normalizeRelPath).filter((relative) => !isAutomationDatabasePath(relative) && !isVaultLocalPath(relative));
     // With only exclude pathspecs Git would stage everything else in the repository.
     if (selected.length === 0) return;
     // Git can report an ignored .huhu directory for an unrelated explicit add when an exclusion points inside it.
     const coversLocalDatabase = selected.some((relative) => AUTOMATION_DATABASE_FILES.some((file) => file.startsWith(`${relative.toLowerCase()}/`)));
-    await this.git.run(["add", "-A", "--", ...selected.map((relative) => `:(top,literal)${relative}`), ...(coversLocalDatabase ? localDatabaseExclusions : [])], {
+    await this.git.run(["add", "-A", "--", ...selected.map((relative) => `:(top,literal)${relative}`), ...(coversLocalDatabase ? localExclusions : [])], {
       env: { GIT_LITERAL_PATHSPECS: "0", GIT_GLOB_PATHSPECS: "0", GIT_NOGLOB_PATHSPECS: "0", GIT_ICASE_PATHSPECS: "0" },
     });
   }
@@ -199,6 +205,8 @@ export class VaultGit {
       () => true,
     );
     if (!staged) throw errors.invalidInput("暂存区没有变更");
+    const changes = await this.git.run(["diff", "--cached", "--name-only", "--no-renames", "-z"]);
+    if (changes.stdout.split("\0").some(isVaultLocalPath)) throw errors.permissionDenied(LOCAL_VAULT_DIR);
     // 用 -F - 从 stdin 读说明：说明以 - 开头也不会被当成选项
     await this.git.run(["-c", `user.name=${this.identity.name}`, "-c", `user.email=${this.identity.email}`, "commit", "--quiet", "-F", "-"], { input: message });
     return (await this.log(1))[0] as GitCommit;

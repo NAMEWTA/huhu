@@ -100,7 +100,7 @@ test("skill approval pins exact bytes while source withdrawal and forgetting hid
       data: { revision: approved.revision, contentHash: approved.contentHash, content: expect.stringContaining("执行一次只读检查") },
     });
     expect(await external("read", { skillId, edition: "draft" })).toMatchObject({ ok: false });
-    const file = path.join(tmp.path, "SkillDrafts", skillId, "SKILL.md");
+    const file = path.join(tmp.path, ".huhu/knowledge/skill-drafts", skillId, "SKILL.md");
     const original = readFileSync(file, "utf8");
     expect(original.startsWith("\uFEFF")).toBe(true);
     writeFileSync(file, original.replace("执行一次只读检查", "改用另一流程"));

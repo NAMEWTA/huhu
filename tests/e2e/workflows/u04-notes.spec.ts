@@ -43,14 +43,14 @@ test("U04 快捷操作打开笔记表单，取消归焦、保存一次，标题�
 
 test("U04 档案子目录跨页同名时区分复用、另存和新增，第二页可核对原件", async () => {
   test.setTimeout(120_000);
-  const dir = "Archives/校对/样书/批次";
+  const dir = ".huhu/notes/archives/校对/样书/批次";
   const { page, vault, close } = await openApp(
     {},
     withPluginChoices({ notes: true }, (root) => {
       const folder = path.join(root, dir);
       mkdirSync(folder, { recursive: true });
-      writeFileSync(path.join(root, "Archives/校对/index.md"), "---\nfields: []\n---\n");
-      writeFileSync(path.join(root, "Archives/校对/样书/index.md"), "样书正文");
+      writeFileSync(path.join(root, ".huhu/notes/archives/校对/index.md"), "---\nfields: []\n---\n");
+      writeFileSync(path.join(root, ".huhu/notes/archives/校对/样书/index.md"), "样书正文");
       for (let i = 0; i < 2000; i++) writeFileSync(path.join(folder, i + ".txt"), "占位");
       writeFileSync(path.join(folder, "example.txt"), "原件");
     }),
@@ -106,7 +106,7 @@ test("U04 子目录写入失败保留原稿，附件改名、取消移除和从�
     await stubSystemTrash(app, trash);
     await call(page, "archives.types.save", { name: "项目", fields: [] });
     await call(page, "archives.create", { type: "项目", name: "印刷", body: "保留正文" });
-    const parent = "Archives/项目/印刷/校样";
+    const parent = ".huhu/notes/archives/项目/印刷/校样";
     const dir = parent + "/二审";
     await call(page, "folders.create", { path: parent });
     await call(page, "folders.create", { path: dir });
@@ -257,7 +257,7 @@ test("U04 张三改字段和正文，校样目录四种写入、重名与返回�
     await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
     const record = (name: string) => page.getByTestId("archive-row").filter({ hasText: name });
     await record("张三").click();
-    const dir = path.join(vault, "Archives/通讯录/张三");
+    const dir = path.join(vault, ".huhu/notes/archives/通讯录/张三");
     const readIndex = () => readFileSync(path.join(dir, "index.md"), "utf8");
     const fields = page.getByTestId("archive-category-dialog");
     await page.getByTestId("archive-record-fields").click();

@@ -93,6 +93,7 @@ test("SSH client files use the CLI process file system and MCP bounded blocks", 
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       }),
     );

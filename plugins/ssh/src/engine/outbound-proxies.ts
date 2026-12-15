@@ -5,7 +5,8 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { CredentialError, ModuleCredentials, type CredentialAction, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { ProxyDefinition, ProxyRouting, type OutboundProxySummary, type ProxyProfile, type SaveProxyProfile, type SetDefaultProxy } from "../shared/outbound-proxy.js";
-import { HostDefinition, type SshHostProfile } from "./auth-profile.js";
+import { readHostDefinitions } from "./vault-hosts.js";
+import type { SshHostProfile } from "./auth-profile.js";
 import type { SshCredentialHost } from "./host-configurations.js";
 
 type Files = HuhuApi["vault"]["files"];
@@ -166,7 +167,7 @@ export class OutboundProxies {
   remove(id: string, revision: string, signal: AbortSignal): Promise<void> {
     return this.mutate(async () => {
       const defaultProfile = routing(this.files).defaultProfileId;
-      const hosts = ModuleCredentials.readPortableDefinitions(this.files, "ssh", HostDefinition);
+      const hosts = readHostDefinitions(this.files);
       if (defaultProfile === id || hosts.some(({ definition }) => definition.outboundProxy?.mode === "profile" && definition.outboundProxy.profileId === id)) {
         throw errors.invalidInput("请先移除对此 SSH 出站代理的引用");
       }

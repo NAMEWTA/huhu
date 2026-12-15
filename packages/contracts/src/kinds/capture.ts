@@ -33,8 +33,8 @@ export const CommentFrontmatterSchema = z.object({
   property: z.string().nullable().default(null),
   anchor: z.object({ exact: z.string(), prefix: z.string(), suffix: z.string(), start: z.number().int(), end: z.number().int(), sourceVersion: z.string() }).nullable().default(null),
   state: z.enum(["anchored", "orphaned"]),
-  contentFormat: z.literal("single").optional(),
-  author: z.string().optional(),
+  contentFormat: z.literal("single"),
+  author: z.string(),
   createdAt: dateLike(IsoTime),
   updatedAt: dateLike(IsoTime),
 });

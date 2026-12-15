@@ -46,6 +46,7 @@ async function fixtureHost(page: Page, name: string, port: number, password: str
     jumpHostIds,
     authKind: "password",
     connectTimeoutSec: 5,
+    vaultPassphrase: "ssh-fixture-wrap",
     credentials: [{ purpose: "password", action: "replace", value: password }],
   });
   return saved.hostId;
@@ -67,6 +68,7 @@ test("H3.1 缺失本机身份可重开提示并使用一次性密码，旧回复
         user: "fixture",
         authKind: "identity-file",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "identityFile", action: "replace", value: path.join(vault, "missing-fixture-identity") }],
       });
       const state = () => desktopCall<ConnectionStatus[]>(page, "ssh.connections.status").then((statuses) => statuses.find(({ hostId }) => hostId === saved.hostId));
@@ -135,6 +137,7 @@ test("A01 PuTTY v2, encrypted PuTTY v3 and OpenSSH keys connect after desktop tr
         user: "fixture",
         authKind: "key",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "privateKey", action: "replace", value: key.privateKey }, ...(passphrase ? [{ purpose: "passphrase", action: "replace", value: passphrase }] : [])],
       });
       await selectHost(page, name);
@@ -411,6 +414,7 @@ test("B01 B03 B04 四跳连接分别核对指纹及 C 的两轮回答，断开�
         authKind: "password",
         expectedRevision: null,
         jumpHostIds: jumpHostId ? [jumpHostId] : [],
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       jumpHostId = saved.hostId;

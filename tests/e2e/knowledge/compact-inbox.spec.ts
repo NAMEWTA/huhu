@@ -294,7 +294,7 @@ for (const convert of [false, true]) {
       const dialog = page.getByTestId(convert ? "convert-dialog" : "task-editor");
       const editor = convert ? dialog.getByLabel("内容", { exact: true }) : dialog.getByTestId("task-body").locator(".ProseMirror");
       const save = convert ? dialog.getByRole("button", { name: "创建任务并完成处理" }) : dialog.getByTestId("task-save");
-      const tasks = path.join(vault, "Tasks");
+      const tasks = path.join(vault, ".huhu/tasks/items");
       const read = () =>
         existsSync(tasks)
           ? readdirSync(tasks)
@@ -335,7 +335,7 @@ test("H05 已有任务经 TaskEditor 输入、撤销、再次组合、保存与�
     const dialog = page.getByTestId("task-detail-editor");
     const editor = dialog.getByTestId("task-body").locator(".ProseMirror");
     const save = dialog.getByTestId("detail-save");
-    const folder = path.join(vault, "Tasks");
+    const folder = path.join(vault, ".huhu/tasks/items");
     const filename = readdirSync(folder).find((entry) => entry.endsWith(".md"))!;
     const read = () => readFileSync(path.join(folder, filename), "utf8");
     await expect(editor).toHaveText(initial);

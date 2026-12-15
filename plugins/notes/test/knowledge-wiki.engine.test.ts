@@ -96,6 +96,8 @@ test(
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-first-wiki-"));
     const f = await fixture(dir.path);
     try {
+      const userFiles = ["Wiki/notes.md", "Evidence/notes.md", "SkillDrafts/notes.md"];
+      for (const file of userFiles) f.write(file, "自建笔记");
       f.write("A.md", "---\ncategory: source-test\n---\n铜湾目前开放。\n待核\n");
       f.write("B.txt", "铜湾目前开放。\n记录来自 B。\n");
       f.write("C.md", "南港目前开放。\n");
@@ -119,7 +121,9 @@ test(
           effects: [{ domainRef: { kind: "wiki-run", id: receipt.occurrenceId } }],
         });
       const collection = path.dirname((await f.pages()).find(({ category }) => category === "index")!.path);
-      expect(collection).toMatch(/^Wiki\/wiki-[a-f0-9]{24}$/u);
+      expect(collection).toMatch(/^\.huhu\/knowledge\/wiki\/wiki-[a-f0-9]{24}$/u);
+      for (const file of userFiles) expect(readFileSync(path.join(f.vault, file), "utf8")).toBe("自建笔记");
+      expect(existsSync(path.join(f.vault, ".huhu/knowledge/evidence"))).toBe(true);
       for (const entry of ["_schema.md", "_index.md", "USAGE.md", "entities", "topics", "relations", "metrics", "open_questions"]) {
         expect(existsSync(path.join(f.vault, collection, entry)), entry).toBe(true);
       }
@@ -920,16 +924,16 @@ test(
       const authoredPage = (await f.pages()).find(({ title }) => title === "铜湾")!;
       const independent = (await f.pages()).find(({ title }) => title === "南港")!;
       f.write("Wiki/ordinary.md", "# 普通文件夹内的笔记\n");
-      f.write("Evidence/private.md", "# 本机目录\n");
+      f.write("Evidence/ordinary.md", "# 用户自建目录\n");
       await f.call("sync.update", { remote, branch: "main", mode: "full" });
       const preview = await f.call<{ skipped: Array<{ path: string; reason: string }> }>("sync.preview");
       expect(preview.skipped).toEqual(expect.arrayContaining([{ path: authoredPage.path, reason: expect.stringContaining("缺少当前导出许可") }]));
       await f.call("sync.run", { mode: "push" });
       const remoteFiles = () => git(remote, "ls-tree", "-r", "--name-only", "main").trim().split("\n");
-      expect(remoteFiles()).toEqual(expect.arrayContaining(["Wiki/ordinary.md", independent.path]));
+      expect(remoteFiles()).toEqual(expect.arrayContaining(["Wiki/ordinary.md", "Evidence/ordinary.md", independent.path]));
       expect(remoteFiles()).not.toContain(authoredPage.path);
       expect(remoteFiles()).not.toContain("A.md");
-      expect(remoteFiles()).not.toContain("Evidence/private.md");
+      expect(remoteFiles().some((file) => file.startsWith(".huhu/knowledge/evidence/") || file.startsWith(".huhu/knowledge/state/"))).toBe(false);
       expect(await f.call("knowledge.sources.configure", { sourceId: first.sourceId, expectedRevision: first.configurationRevision, permissions }, randomUUID())).toMatchObject({ sourceId: first.sourceId });
       const config = await f.call<{ exclude: string[] }>("sync.get");
       await f.call("sync.update", { exclude: [...config.exclude, "/" + authoredPage.path] });

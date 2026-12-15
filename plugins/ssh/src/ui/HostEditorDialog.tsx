@@ -21,6 +21,8 @@ import type { ProxyProfile } from "../shared/outbound-proxy.js";
 import { routeForHost, validateConfiguredRoutes } from "../shared/route.js";
 import type { EditHostRoutes, HostRouteImpact } from "../engine/route-edits.js";
 import { hasSharedRouteImpact, RouteImpactDialog } from "./RouteImpactDialog.js";
+import { PassphraseHint } from "./UnlockCredentials.js";
+import type { LockState } from "../engine/vault-key.js";
 import { useDevicePreferences } from "./device-preferences.js";
 
 function EditorField({ label, children }: { label: string; children: (id: string) => ReactNode }) {
@@ -92,6 +94,9 @@ export function HostEditorDialog({
   const [choosingFile, setChoosingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
+  const credentialStatus = useCapability<LockState>("ssh.hosts.credentialStatus", {});
+  const [phrase, setPhrase] = useState("");
+  const [confirmPhrase, setConfirmPhrase] = useState("");
   const [passwordMode, setPasswordMode] = useState<"keep" | "replace" | "clear" | "temporary">(editing ? "keep" : "replace");
   const [confirmation, setConfirmation] = useState<{ impact: Omit<HostRouteImpact, "revision">; previewRevision?: string; input: ConfigureHost; connect: boolean }>();
   const [editingHop, setEditingHop] = useState<{ host: Host; mode: "address" | "parent" | "remove" | "direct" }>();
@@ -114,6 +119,8 @@ export function HostEditorDialog({
   const errorSummary = useRef<HTMLParagraphElement>(null);
   const storedKey = authKind === "key" && keyId !== "";
   const credentialPurposes = storedKey ? [] : purposes[authKind];
+  const replacing = credentialPurposes.some((purpose) => !!values[purpose] && !cleared[purpose] && (purpose !== "password" || passwordMode === "replace"));
+  const needsPhrase = replacing && (credentialStatus.data === "new" || credentialStatus.data === "locked");
   const primaryPurpose = credentialPurposes[0];
   const draftId = editing?.id ?? "draft";
   const routeMap = new Map(hosts.map((host) => [host.id, host]));
@@ -295,6 +302,10 @@ export function HostEditorDialog({
       setError("请输入地址和用户名。");
       return;
     }
+    if (needsPhrase && (!phrase.trim() || (credentialStatus.data === "new" && phrase !== confirmPhrase))) {
+      setError(credentialStatus.data === "new" ? "请填写两次相同的加密口令。" : "请输入当前资料库的 SSH 加密口令。");
+      return;
+    }
     working.current = true;
     clearTest();
     setBusy(true);
@@ -318,7 +329,11 @@ export function HostEditorDialog({
           return;
         }
       }
-      const result = await engine.call<z.output<typeof HostAuthSummary>>("ssh.hosts.configure", { ...input, ...(previewRevision && { routePreviewRevision: previewRevision }) }, { write: true });
+      const result = await engine.call<z.output<typeof HostAuthSummary>>(
+        "ssh.hosts.configure",
+        { ...input, ...(needsPhrase && { vaultPassphrase: phrase }), ...(previewRevision && { routePreviewRevision: previewRevision }) },
+        { write: true },
+      );
       let warning: string | undefined;
       const previousGroup = directory?.hosts.find(({ hostId }) => hostId === result.hostId)?.groupId ?? "";
       if (directory && groupId !== previousGroup) {
@@ -332,7 +347,8 @@ export function HostEditorDialog({
     } catch (e) {
       if (e instanceof CapabilityError) {
         setVersionConflict(e.code === "VERSION_CONFLICT");
-        setStorageUnavailable(["protected-storage-unavailable", "local-protection-unavailable", "credential-storage-failed"].includes(String(e.details?.reason)));
+        setStorageUnavailable(e.details?.reason === "credential-storage-failed");
+        void credentialStatus.refetch();
         setError(e.code === "VERSION_CONFLICT" ? "主机或引用的配置已更新。当前草稿已保留，请重新核对路由及版本。" : e.message);
       } else setError("无法确认保存结果。请核对主机目录。");
     } finally {
@@ -464,7 +480,7 @@ export function HostEditorDialog({
             {(
               [
                 ["keep", editing ? "保留已存密码" : "暂不设置"],
-                ["replace", editing ? "替换为新密码" : "保存密码到受保护存储"],
+                ["replace", editing ? "替换为新密码" : "保存到当前资料库"],
                 ["clear", "清空已存密码"],
                 ["temporary", "仅本次输入"],
               ] as const
@@ -550,6 +566,19 @@ export function HostEditorDialog({
             </EditorField>
           );
         })}
+        {needsPhrase && (
+          <fieldset className="hu-stack">
+            <legend className="hu-field-label">{credentialStatus.data === "new" ? "设置 SSH 加密口令" : "解锁 SSH 凭据"}</legend>
+            <p className="hu-hint-text">{credentialStatus.data === "new" ? "本库主机凭据共用一个加密口令，请另设与登录密码不同的口令。" : "请输入原加密口令以解锁此副本。忘记口令后无法恢复原密码。"}</p>
+            <EditorField label={credentialStatus.data === "new" ? "独立加密口令" : "加密口令"}>
+              {(id) => <input id={id} type="password" autoComplete="off" maxLength={4096} value={phrase} onChange={(event) => setPhrase(event.target.value)} />}
+            </EditorField>
+            {credentialStatus.data === "new" && (
+              <EditorField label="再次输入口令">{(id) => <input id={id} type="password" autoComplete="off" maxLength={4096} value={confirmPhrase} onChange={(event) => setConfirmPhrase(event.target.value)} />}</EditorField>
+            )}
+            <PassphraseHint />
+          </fieldset>
+        )}
         {storageUnavailable && (
           <Button
             onClick={() => {

@@ -30,7 +30,7 @@ async function createHost(page: Page, port: number, password: string) {
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify({
           capability: "ssh.hosts.configure",
-          input: { name, host: "127.0.0.1", port, user: "forwarding-fixture", authKind: "password", expectedRevision: null, credentials: [{ purpose: "password", action: "replace", value: password }] },
+          input: { name, host: "127.0.0.1", port, user: "forwarding-fixture", authKind: "password", expectedRevision: null, vaultPassphrase: "ssh-fixture-wrap", credentials: [{ purpose: "password", action: "replace", value: password }] },
           requestId: crypto.randomUUID(),
           idempotencyKey: crypto.randomUUID(),
         }),

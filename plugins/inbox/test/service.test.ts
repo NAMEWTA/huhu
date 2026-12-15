@@ -67,11 +67,11 @@ describe("来源（ACC-IN-05）", () => {
 });
 
 describe("捕获", () => {
-  test("ACC-IN-01 写入 Inbox/，标题缺省取首行前 40 字，空内容拒绝", async () => {
+  test("ACC-IN-01 写入 .huhu/inbox/captures/，标题缺省取首行前 40 字，空内容拒绝", async () => {
     const { svc, root } = setup();
     const c = await svc.capture({ body: "让 MCP 能力和插件状态保持一致\n第二行", source: "quick" });
     expect(c).toMatchObject({ status: "pending", source: "quick", title: "让 MCP 能力和插件状态保持一致" });
-    expect(readdirSync(path.join(root, "Inbox"))).toHaveLength(1);
+    expect(readdirSync(path.join(root, ".huhu/inbox/captures"))).toHaveLength(1);
     const long = await svc.capture({ body: "一".repeat(60), source: "quick" });
     expect([...long.title]).toHaveLength(40);
     await expect(svc.capture({ body: "  ", source: "quick" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
@@ -154,9 +154,9 @@ describe("转换", () => {
     const capture = await svc.capture({ body: "原始正文" });
     const input = { type: "测试类型", name: "目的" };
     for (const expected of [
-      { path: "Archives/测试类型/别处/", templateVersion: "v1", fields: [] },
-      { path: "Archives/测试类型/目的/", templateVersion: "v0", fields: [] },
-      { path: "Archives/测试类型/目的/", templateVersion: "v1", fields: [{ name: "电话", type: "text" }] },
+      { path: ".huhu/notes/archives/测试类型/别处/", templateVersion: "v1", fields: [] },
+      { path: ".huhu/notes/archives/测试类型/目的/", templateVersion: "v0", fields: [] },
+      { path: ".huhu/notes/archives/测试类型/目的/", templateVersion: "v1", fields: [{ name: "电话", type: "text" }] },
     ]) {
       await expect(svc.convert(capture.id, "archive", { ...input, expected })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     }
@@ -203,7 +203,7 @@ describe("转换", () => {
     expect(created.size).toBe(0);
     mode = "retry";
     const [first, replay] = await Promise.all([convert(), convert()]);
-    expect(first.result).toEqual({ kind: "archive", id: "Archives/测试类型/目的/" });
+    expect(first.result).toEqual({ kind: "archive", id: ".huhu/notes/archives/测试类型/目的/" });
     expect(replay).toEqual(first);
     expect(created.size).toBe(1);
     expect(svc.archiveCommit([...created.keys()][0]!)).toBeUndefined();
@@ -253,7 +253,7 @@ describe("转换", () => {
     const { svc, root } = setup();
     const c = await svc.capture({ body: "x", source: "quick" });
     await expect(svc.delete(c.id, { owner: "fixture" })).resolves.toMatchObject({ status: "removed", disposition: "trash" });
-    expect(readdirSync(path.join(root, "Inbox"))).toEqual([]);
+    expect(readdirSync(path.join(root, ".huhu/inbox/captures"))).toEqual([]);
     expect(readdirSync(path.dirname(root))).toContain("os-trash.md");
   });
 });

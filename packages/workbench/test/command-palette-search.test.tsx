@@ -263,7 +263,7 @@ test("选中命中项交给 onOpenResult，并随之收起", async () => {
   await modK();
   await type("观察");
   await debounce();
-  const result: PaletteSearchHit = { path: "Tasks/renamed.md", kind: "task", id: "task-by-identity", title: "蜻蜓观察" };
+  const result: PaletteSearchHit = { path: ".huhu/tasks/items/renamed.md", kind: "task", id: "task-by-identity", title: "蜻蜓观察" };
   await act(async () => pending[0]!.resolve([result]));
   const hit = [...host.querySelectorAll<HTMLElement>('[data-testid="palette-item"]')].find((item) => item.textContent?.includes("蜻蜓观察"))!;
   await act(() => hit.focus());

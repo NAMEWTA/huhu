@@ -26,6 +26,10 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
       await form.getByLabel("端口", { exact: true }).fill(String(node.port));
       await form.getByLabel("用户名").fill(node.user);
       await form.getByLabel("密码", { exact: true }).fill(node.password);
+      if (index === 0) {
+        await form.getByLabel("独立加密口令").fill("ssh-fixture-wrap");
+        await form.getByLabel("再次输入口令").fill("ssh-fixture-wrap");
+      }
       await expect(form.getByRole("button", { name: "仅内存临时连接" })).toHaveCount(0);
       if (index > 0) {
         await form.getByRole("radio", { name: "经跳板" }).check();

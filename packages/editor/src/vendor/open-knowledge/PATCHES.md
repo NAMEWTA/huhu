@@ -593,7 +593,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `app/src/components/PropertyPanel.tsx`：按存在的 YAML 键渲染，包括宿主指定的只读属性。新增按钮接受宿主标签，无属性时显示独立的新增按钮。
 - `app/src/components/PropertyPanel.test.tsx`：覆盖没有 tags 行、显式数组和标量标签、默认新增按钮名称及工作台空态。
-- `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。
+- `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。文本属性按内容和宽度伸缩，输入法组合期间不提交。
 - `core/src/frontmatter/tags.ts`：从 YAML 的标量或列表读取字符串标签。
 - `app/src/editor/extensions/shared.ts`、`app/src/editor/extensions/suggestion-atomicity.dom.test.tsx`、`app/src/editor/slash-command/component-items.tsx`、`app/src/globals.css`：删除正文标签的编辑插件注册、建议触发、命令和样式。
 - `core/src/comments/leaf-text.ts`、`core/src/extensions/shared.ts`、`core/src/extensions/marked-inline-leaf-schema.test.ts`、`core/src/schema-snapshot.json`：正文结构和批注文本投影移除旧标签节点。

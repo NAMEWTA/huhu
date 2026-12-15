@@ -15,7 +15,7 @@ async function gotoNotes(page: Page): Promise<void> {
   await expect(page.getByTestId("notes-module")).toBeVisible();
 }
 const prose = (page: Page) => page.getByTestId("markdown-editor").locator(".ProseMirror").first();
-const commentsDir = (vault: string) => path.join(vault, "Comments");
+const commentsDir = (vault: string) => path.join(vault, ".huhu/notes/comments");
 const commentFiles = (vault: string) => (existsSync(commentsDir(vault)) ? readdirSync(commentsDir(vault)) : []);
 const readAll = (vault: string) =>
   commentFiles(vault)

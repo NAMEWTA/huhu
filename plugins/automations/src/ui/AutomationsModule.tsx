@@ -47,6 +47,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
     setHistoryPlan(page === "activations" && scoped ? planId : null);
     setView(page === "activations" || page === "runs" ? page : "plans");
   });
+  const returnToHistory = useRef(false);
   const openPlan = (id: string) => {
     setPlan(id);
     setRequestedPlan({ id });
@@ -147,7 +148,12 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
                     beforeLeave={beforeLeave}
                     requestedPlan={requestedPlan}
                     onPlanRequestHandled={clearPlanRequest}
+                    onPlanClosed={() => {
+                      if (returnToHistory.current) setView("activations");
+                      returnToHistory.current = false;
+                    }}
                     onOpenRuns={(id) => {
+                      returnToHistory.current = false;
                       setHistoryPlan(id);
                       setView("activations");
                     }}
@@ -162,7 +168,10 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
                     active={view === "activations"}
                     planId={historyPlan}
                     showAll={() => setHistoryPlan(null)}
-                    openPlan={openPlan}
+                    openPlan={(id) => {
+                      returnToHistory.current = true;
+                      openPlan(id);
+                    }}
                     back={() => (historyPlan ? openPlan(historyPlan) : setView("plans"))}
                     onNavigate={onNavigate}
                   />

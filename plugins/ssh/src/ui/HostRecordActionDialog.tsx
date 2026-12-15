@@ -99,7 +99,7 @@ export function HostRecordActionDialog({
             void apply();
           }}
         >
-          <p>复制「{host.name}」的连接配置。副本的本机凭据须单独配置。</p>
+          <p>复制「{host.name}」的连接配置。新主机的登录凭据须单独配置。</p>
           <div className="hu-field">
             <label className="hu-field-label" htmlFor={`${formId}-name`}>
               {t.hostName}

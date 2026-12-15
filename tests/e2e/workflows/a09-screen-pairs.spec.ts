@@ -107,6 +107,7 @@ test("A09 #21 手机 SSH 已连接并送达输入", async ({ desktop, browser, p
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       const access = await createWebAccess(owner, await startLocalHost(owner), "手机工作台");

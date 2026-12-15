@@ -126,7 +126,7 @@ test(
             changes: [expect.objectContaining({ kind: "replacement" })],
           },
         });
-      const directory = path.join(vaultPath, "Wiki", collectionId(engine.vault.id, scope), "_index.md");
+      const directory = path.join(vaultPath, ".huhu/knowledge/wiki", collectionId(engine.vault.id, scope), "_index.md");
       const navigation = readFileSync(directory, "utf8");
       expect(navigation).toContain("/memories/" + initial.id + ".md|");
       expect(navigation).not.toContain(second.id);

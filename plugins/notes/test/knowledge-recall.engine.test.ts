@@ -53,7 +53,7 @@ test("offline raw recall, managed Markdown, candidate review and snapshot invali
     const duplicated = success(await call("memory.remember", input));
     expect(duplicated.ref).toBe(saved.ref);
     const memory = success(await call("knowledge.read", { ref: saved.ref }));
-    expect(memory.path).toMatch(/^Wiki\/wiki-[0-9a-f]{24}\/memories\/mem-[a-z0-9]+\.md$/u);
+    expect(memory.path).toMatch(/^\.huhu\/knowledge\/wiki\/wiki-[0-9a-f]{24}\/memories\/mem-[a-z0-9]+\.md$/u);
     const folder = path.dirname(path.join(directory.path, memory.path!));
     expect(readdirSync(folder)).toEqual([path.basename(memory.path!)]);
     const page = readFileSync(path.join(directory.path, memory.path!), "utf8");

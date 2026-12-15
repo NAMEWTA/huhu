@@ -117,6 +117,7 @@ test("T3 SSH 同排工具、主机概览和左右断点导航", async () => {
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "t3-fixture" }],
       });
       await page.getByRole("button", { name: "远程连接", exact: true }).first().click();

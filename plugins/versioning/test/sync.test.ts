@@ -71,8 +71,8 @@ updatedAt: 2026-12-02T00:00:00Z
 
 test.each(["cycle", "orphan"] as const)("两份有效离线任务图合出 %s 时，阻止发布并按整文件解决冲突", async (issue) => {
   const { a, b, remote } = await twoVaults(true);
-  const first = "Tasks/A.md";
-  const second = "Tasks/B.md";
+  const first = ".huhu/tasks/items/A.md";
+  const second = ".huhu/tasks/items/B.md";
   put(a.root, first, taskMarkdown("task-a"));
   put(a.root, second, taskMarkdown("task-b"));
   await a.sync.run("sync");
@@ -116,7 +116,7 @@ test.each(["cycle", "orphan"] as const)("两份有效离线任务图合出 %s �
 
 test("拉取不改变任务图的提交，允许保留本地未提交的任务编辑", async () => {
   const { a, b } = await twoVaults(true);
-  const localPath = "Tasks/A.md";
+  const localPath = ".huhu/tasks/items/A.md";
   put(a.root, localPath, taskMarkdown("task-a"));
   await a.sync.run("sync");
   await b.sync.run("pull");
@@ -130,8 +130,19 @@ test("拉取不改变任务图的提交，允许保留本地未提交的任务�
 });
 
 describe("纳入范围（ACC-VS-06）", () => {
+  test("同步只携带主机配置和密文，不携带本地目录中的任意文件", async () => {
+    const { a, b } = await twoVaults();
+    const shared = [".huhu/ssh/credentials/key.json", ".huhu/ssh/hosts/index.json"];
+    const local = [".huhu/local/ssh/passphrase", ".huhu/local/deep/backup.dat"];
+    for (const rel of [...shared, ...local]) put(a.root, rel, "fixture");
+    await a.sync.run("sync");
+    await b.sync.run("sync");
+    for (const rel of shared) expect(existsSync(path.join(b.root, rel))).toBe(true);
+    for (const rel of local) expect(existsSync(path.join(b.root, rel))).toBe(false);
+    expect(classify(".HUHU/Local/other", []).include).toBe(false);
+  });
   test("default sync exclusions keep private managed knowledge local and retain ordinary Wiki paths", () => {
-    for (const file of ["Wiki/wiki-example01/memories/a.md", "Evidence/a.md", "Wiki/wiki-example01/MEMORY.md", "SkillDrafts/id/SKILL.md"]) {
+    for (const file of [".huhu/knowledge/wiki/wiki-example01/memories/a.md", ".huhu/knowledge/evidence/a.md", ".huhu/knowledge/wiki/wiki-example01/MEMORY.md", ".huhu/knowledge/skill-drafts/id/SKILL.md"]) {
       expect(classify(file, DEFAULT_SYNC.exclude).include, file).toBe(false);
     }
     expect(classify("Wiki/page.md", DEFAULT_SYNC.exclude).include).toBe(true);

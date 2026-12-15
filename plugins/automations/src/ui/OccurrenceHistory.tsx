@@ -1,5 +1,5 @@
 import type { AutomationPlanSummarySchema, Occurrence, PlanHistoryPageSchema } from "@huhu/contracts";
-import { Button, DataTable, Dialog, SearchBox, Select, useRetainedValue } from "@huhu/ui";
+import { Button, DataTable, Dialog, SearchBox, Select, SlideDrawer, useRetainedValue } from "@huhu/ui";
 import { useCapability, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
@@ -39,6 +39,18 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
   );
   if (order === "earliest") matched.reverse();
 
+  const detail = shown && (
+    <OccurrenceDetail
+      key={shown.occurrenceId}
+      id={shown.occurrenceId}
+      expectedPlanId={shown.plan.planId}
+      onNavigate={onNavigate}
+      onOpenPlan={() => {
+        setSelected(null);
+        openPlan(shown.plan.planId);
+      }}
+    />
+  );
   return (
     <section className="automations-plan-history" data-testid="automation-occurrence-history">
       <header className="automations-plan-heading" data-control-toolbar>
@@ -84,11 +96,12 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
           <Button onClick={() => void page.refetch()}>重新读取</Button>
         </p>
       )}
-      <DataTable
+      <DataTable<Occurrence>
         label={title}
         rowKey={(row) => row.occurrenceId}
         rowAttrs={(row) => ({ "data-occurrence-id": row.occurrenceId })}
         rows={matched}
+        {...(!runs && { onActivate: setSelected })}
         loading={page.isPending}
         empty={
           page.error ? (
@@ -145,19 +158,14 @@ export function OccurrenceHistory({ active, planId, showAll, openPlan, back, onN
           下一页
         </Button>
       </nav>
-      {shown && (
-        <Dialog open={selected !== null && active} wide title={runs ? "运行结果" : "触发记录详情"} onClose={() => setSelected(null)} onClosed={() => setSelected(null)}>
-          <OccurrenceDetail
-            key={shown.occurrenceId}
-            id={shown.occurrenceId}
-            expectedPlanId={shown.plan.planId}
-            onNavigate={onNavigate}
-            onOpenPlan={() => {
-              setSelected(null);
-              openPlan(shown.plan.planId);
-            }}
-          />
+      {runs ? (
+        <Dialog open={selected !== null && active} wide title="运行结果" onClose={() => setSelected(null)}>
+          {detail}
         </Dialog>
+      ) : (
+        <SlideDrawer variant="panel" side="right" panelWidth={520} title="触发记录详情" open={selected !== null && active} onClose={() => setSelected(null)}>
+          <section className="automations-plan-inspector">{detail}</section>
+        </SlideDrawer>
       )}
     </section>
   );

@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import path from "node:path";
-import { errors, newVaultId } from "@huhu/contracts";
+import { ARCHIVE_ROOT, errors, newVaultId } from "@huhu/contracts";
 import { Zip, ZipDeflate, unzipSync } from "fflate";
 import { z } from "zod";
-import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, normalizeRelPath } from "../paths.js";
+import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, isVaultLocalPath, normalizeRelPath } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
 import { HUHU_DIR, VaultJsonSchema } from "../vault.js";
 import { VaultFiles } from "../write.js";
@@ -35,6 +35,7 @@ const HOMECLI_LOCAL_STATE = new Set(["sessions", "launch-requests", "dispatches"
 const IGNORED_ROOT = new Set([".git", "node_modules", ".agents"]);
 
 function localState(relative: string): boolean {
+  if (isVaultLocalPath(relative)) return true;
   const [root, directory, detail] = relative.toLowerCase().split("/");
   if (root !== HUHU_DIR) return false;
   // Skip the retired namespace without opening files that can contain machine paths or credentials.
@@ -59,7 +60,8 @@ function collect(root: string, includeAttachments: boolean, includeFile?: (relat
         walk(childRel);
       } else if (ent.isFile()) {
         if (ent.name === ".DS_Store" || ent.name === "Thumbs.db" || childRel === `${HUHU_DIR}/writer.lock`) continue;
-        const isText = /\.(md|txt|json|ndjson|yaml|yml)$/i.test(ent.name) || childRel.startsWith(`${HUHU_DIR}/`);
+        if (lstatSync(path.join(root, childRel)).nlink > 1) continue;
+        const isText = /\.(md|txt|json|ndjson|yaml|yml)$/i.test(ent.name) || (childRel.startsWith(`${HUHU_DIR}/`) && !childRel.startsWith(`${ARCHIVE_ROOT}/`));
         if (!isText && !includeAttachments) continue;
         if (includeFile && !includeFile(childRel)) continue;
         out.push(childRel);

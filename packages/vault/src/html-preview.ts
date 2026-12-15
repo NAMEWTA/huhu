@@ -1,3 +1,4 @@
+import { archiveSegments } from "@huhu/contracts";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -55,7 +56,7 @@ export function previewCsp({ resourceSource, frameAncestors, sandbox = false }: 
 
 export type PreviewResolution = { ok: true; abs: string; rel: string; requested: string } | { ok: false; status: 400 | 403 | 404; reason: string };
 
-const hasProtectedSegment = (segments: readonly string[]): boolean => segments.some((s) => PROTECTED_SEGMENTS.has(s.toLowerCase()));
+const hasProtectedSegment = (segments: readonly string[]): boolean => (archiveSegments(segments.join("/"))?.length ?? 0) < 3 && segments.some((s) => PROTECTED_SEGMENTS.has(s.toLowerCase()));
 
 /** 把 URL 路径解析为 Vault 内的真实文件；越界 / 符号链接逃逸 / 受保护目录 / 非文件都拒绝。 */
 export function resolvePreviewPath(vaultRoot: string, urlPathname: string): PreviewResolution {
@@ -86,7 +87,7 @@ export function resolvePreviewPath(vaultRoot: string, urlPathname: string): Prev
   }
   const rel = path.relative(root, real);
   if (rel.startsWith("..") || path.isAbsolute(rel)) return { ok: false, status: 403, reason: "符号链接指向 Vault 之外" };
-  if (hasProtectedSegment(rel.split(path.sep))) return { ok: false, status: 403, reason: "符号链接指向受保护目录" };
+  if (hasProtectedSegment(rel.split(path.sep)) || (archiveSegments(rel.split(path.sep).join("/")) && real !== candidate)) return { ok: false, status: 403, reason: "符号链接指向受保护目录" };
   let st;
   try {
     st = statSync(real);

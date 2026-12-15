@@ -39,6 +39,7 @@ test("bound SFTP properties, mutations, conflict and denial stay on the original
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       },
       write,

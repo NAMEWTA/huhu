@@ -1,12 +1,13 @@
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { errors, type VaultListEntry, type VaultListOutput, VAULT_LIST_DEFAULT_LIMIT } from "@huhu/contracts";
-import { normalizeRelPath, protectedKindOf, resolveInVault } from "./paths.js";
+import { archiveSegments, errors, type VaultListEntry, type VaultListOutput, VAULT_LIST_DEFAULT_LIMIT } from "@huhu/contracts";
+import { isVaultLocalPath, normalizeRelPath, protectedKindOf, resolveInVault } from "./paths.js";
 
 export interface ListDirOptions {
   cursor?: string | undefined;
   limit?: number | undefined;
   includeProtected?: boolean | undefined;
+  archive?: boolean;
   allow?: (path: string) => boolean;
 }
 
@@ -43,7 +44,10 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
     ancestors.add(real);
     previousReal = real;
   }
-  const dirProtected = protectedKindOf(rel) ?? protectedKindOf(path.relative(root, realDir).split(path.sep).join("/"));
+  const targetDir = path.relative(root, realDir).split(path.sep).join("/");
+  if (isVaultLocalPath(rel) || isVaultLocalPath(targetDir)) throw errors.permissionDenied(rel);
+  const archive = opts.archive && rel === targetDir && (archiveSegments(rel)?.length ?? 0) >= 2;
+  const dirProtected = archive ? undefined : (protectedKindOf(rel) ?? protectedKindOf(targetDir));
   if (dirProtected && !includeProtected) throw errors.invalidInput(`受保护目录：${rel}`);
 
   const children = readdirSync(abs, { withFileTypes: true });
@@ -51,7 +55,8 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   const collect = (ent: (typeof children)[number]) => {
     const childRel = rel === "" ? ent.name : `${rel}/${ent.name}`;
     if (opts.allow && !opts.allow(childRel)) return;
-    let prot = dirProtected ?? protectedKindOf(childRel);
+    if (isVaultLocalPath(childRel) || (archive && !archiveSegments(childRel))) return;
+    let prot = archive ? undefined : (dirProtected ?? protectedKindOf(childRel));
     if (prot && !includeProtected) return;
     const p = path.join(abs, ent.name);
     let entry: VaultListEntry;
@@ -67,8 +72,19 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
           const real = realpathSync(p);
           inside = real === root || real.startsWith(rootSep);
           if (inside) {
-            prot ??= protectedKindOf(path.relative(root, real).split(path.sep).join("/"));
+            const target = path.relative(root, real).split(path.sep).join("/");
+            if (
+              archive ||
+              isVaultLocalPath(target) ||
+              target
+                .split("/")
+                .slice(0, -1)
+                .some((s) => s.startsWith("."))
+            )
+              return;
+            prot ??= protectedKindOf(target);
             const s = statSync(real);
+            if (s.isDirectory() && path.basename(target).startsWith(".")) return;
             kind = s.isDirectory() ? "dir" : s.isFile() ? "file" : null;
             cycle = kind === "dir" && (ancestors.has(real) || realDir.startsWith(real + path.sep));
             if (kind === "file") {

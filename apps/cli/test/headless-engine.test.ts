@@ -102,6 +102,7 @@ test.skipIf(!secretService).each([false, true])("CLI 自启动复用桌面 SSH �
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     for (const capability of jobTools) await desktopCall("gateway.update", { capability, exposed: true });

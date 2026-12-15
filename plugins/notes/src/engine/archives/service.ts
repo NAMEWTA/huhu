@@ -2,6 +2,8 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, statSync } from "node:fs";
 import path from "node:path/posix";
 import {
+  ARCHIVE_ROOT as ROOT,
+  archiveSegments,
   errors,
   fieldNameProblem,
   fieldValueProblem,
@@ -24,7 +26,6 @@ import {
   parseFrontmatter,
   parseWikiLinks,
   patchFrontmatter,
-  protectedKindOf,
   publicationIdentity,
   renameFrontmatterKeys,
   replaceBody,
@@ -52,7 +53,6 @@ export interface ArchivesDeps {
   now(): Date;
 }
 
-const ROOT = "Archives";
 const INDEX = "index.md";
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const CODES = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -62,16 +62,16 @@ const isReservedKey = (k: string): boolean => (RESERVED_FIELD_NAMES as readonly 
 type FieldInput = Record<string, unknown>;
 
 /**
- * 档案 = `Archives/<类型>/<名称>/` 下的文件夹笔记（判定只看路径）：
+ * 档案根下的 `<类型>/<名称>/` 下的文件夹笔记（判定只看路径）：
  * 类型文件夹的 `index.md` 是字段模板，档案文件夹的 `index.md` 存字段值与正文。
- * 枚举不依赖索引（空文件夹不进索引快照），直接读磁盘上 `Archives/` 的两层目录。
+ * 枚举不依赖索引（空文件夹不进索引快照），直接读取档案根下两层目录。
  */
 export class ArchivesService {
   constructor(private readonly d: ArchivesDeps) {}
 
   // ---- 路径与磁盘 ----
   private abs(rel: string): string {
-    if (protectedKindOf(rel)) throw errors.permissionDenied(rel);
+    if (!archiveSegments(rel)) throw errors.permissionDenied(rel);
     assertUnlinkedPath(this.d.files, rel);
     return this.d.files.abs(rel);
   }
@@ -82,7 +82,7 @@ export class ArchivesService {
   private dirNames(rel: string): string[] {
     if (!this.isDir(rel)) return [];
     return readdirSync(this.abs(rel), { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+      .filter((e) => e.isDirectory() && archiveSegments(`${rel}/${e.name}`))
       .map((e) => e.name)
       .sort((a, b) => a.localeCompare(b));
   }
@@ -125,15 +125,13 @@ export class ArchivesService {
   private typeDir(input: string): string {
     const norm = normalizeRelPath(input.replace(/\/+$/, ""));
     const rel = norm.includes("/") ? norm : `${ROOT}/${norm}`;
-    const parts = rel.split("/");
-    if (parts.length !== 2 || parts[0] !== ROOT || !this.isDir(rel)) throw errors.notFound(`档案类型不存在：${input}`);
+    if (archiveSegments(rel)?.length !== 1 || !this.isDir(rel)) throw errors.notFound(`档案类型不存在：${input}`);
     return rel;
   }
   private archiveDir(input: string): { dir: string; type: string } {
     const rel = normalizeRelPath(input.replace(/\/+$/, "").replace(/\/index\.md$/i, ""));
-    const parts = rel.split("/");
-    if (parts.length !== 3 || parts[0] !== ROOT || !this.isDir(rel)) throw errors.notFound(`档案不存在：${input}`);
-    return { dir: rel, type: `${parts[0]}/${parts[1]}` };
+    if (archiveSegments(rel)?.length !== 2 || !this.isDir(rel)) throw errors.notFound(`档案不存在：${input}`);
+    return { dir: rel, type: path.dirname(rel) };
   }
   private touch(paths: string[]): void {
     this.d.index.refreshPaths(paths);
@@ -378,7 +376,7 @@ export class ArchivesService {
     const { dir, type } = this.archiveDir(input);
     const a = this.toArchive(dir, type, this.template(type, true).fields);
     const files = readdirSync(this.abs(dir), { withFileTypes: true })
-      .filter((e) => !e.name.startsWith(".") && e.name !== INDEX)
+      .filter((e) => !e.isSymbolicLink() && archiveSegments(`${dir}/${e.name}`) && e.name !== INDEX)
       .map((e) => ({ path: `${dir}/${e.name}`, name: e.name, kind: e.isDirectory() ? ("folder" as const) : /\.md$/i.test(e.name) ? ("note" as const) : ("file" as const) }))
       .sort((x, y) => x.name.localeCompare(y.name));
     const all = new Set(
@@ -388,7 +386,10 @@ export class ArchivesService {
         .map((e) => e.path),
     );
     const exists = (t: string): boolean => {
-      if (t.endsWith("/")) return this.isDir(t.replace(/\/+$/, ""));
+      if (t.endsWith("/")) {
+        const folder = t.replace(/\/+$/, "");
+        return archiveSegments(folder) ? this.isDir(folder) : this.d.index.entry(folder)?.type === "dir";
+      }
       return all.has(t) || all.has(`${t}.md`) || resolveFolderLink(`${t}/`, (p) => all.has(p)) !== null || [...all].some((p) => path.basename(p, path.extname(p)) === t);
     };
     const outgoing = parseWikiLinks(a.body).map((l) => ({ target: l.target, exists: exists(l.target) }));
@@ -575,6 +576,7 @@ export class ArchivesService {
     const ext = path.extname(input.name);
     const stem = this.uniqueName(dir, path.basename(input.name, ext));
     const rel = `${dir}/${stem}${ext}`;
+    this.abs(rel);
     const bytes = Buffer.from(input.dataBase64, "base64");
     if (bytes.length > 50 * 1024 * 1024) throw errors.invalidInput("附件不能超过 50 MB");
     await this.d.files.write(rel, bytes, { expectedVersion: null });

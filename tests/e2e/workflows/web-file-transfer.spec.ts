@@ -58,6 +58,7 @@ test("无保存器大文件与数据包", async () => {
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await call(desktop.page, "ssh.connect", { hostId, background: true });

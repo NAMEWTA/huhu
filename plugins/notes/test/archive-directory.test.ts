@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { archiveSaveMessage, archiveTrail, childName, directoryEntries } from "../src/ui/archives/directory.js";
 
-const record = "Archives/通讯录/张三/";
+const record = ".huhu/notes/archives/通讯录/张三/";
 const dir = record + "校样";
 
 test("U04 逐层路径只允许当前记录内的目录", () => {
-  expect(archiveTrail(record, "")).toEqual(["Archives/通讯录/张三"]);
-  expect(archiveTrail(record, dir + "/修订")).toEqual(["Archives/通讯录/张三", dir, dir + "/修订"]);
-  for (const invalid of ["Archives/通讯录/张三二/校样", "Archives/通讯录/李四", dir + "/../李四", dir + "\\..", dir + "/.git", dir + "//子目录", "D:/校样"]) {
+  expect(archiveTrail(record, "")).toEqual([".huhu/notes/archives/通讯录/张三"]);
+  expect(archiveTrail(record, dir + "/修订")).toEqual([".huhu/notes/archives/通讯录/张三", dir, dir + "/修订"]);
+  for (const invalid of [".huhu/notes/archives/通讯录/张三二/校样", ".huhu/notes/archives/通讯录/李四", dir + "/../李四", dir + "\\..", dir + "/.git", dir + "//子目录", "D:/校样"]) {
     expect(archiveTrail(record, invalid)).toEqual([]);
   }
 });

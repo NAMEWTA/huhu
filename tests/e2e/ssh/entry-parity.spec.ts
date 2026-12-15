@@ -59,6 +59,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
       const original = await desktopCall<{ hostId: string; revision: string }>(page, "ssh.hosts.configure", {
         ...target,
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "synthetic-previous" }],
       });
       const { hostId } = original;
@@ -150,6 +151,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
         name: "入口一致性跳板",
         port: jump.port,
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       const jumpBinding = await desktopCall<ResourceHost>(page, "ssh.resources.host.get", { hostId: jumpId });

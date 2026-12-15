@@ -93,6 +93,7 @@ for (const entry of ["CLI", "HTTP MCP"]) {
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: password }],
         });
       const { hostId } = await saveHost("外部终端回环夹具", server.port);

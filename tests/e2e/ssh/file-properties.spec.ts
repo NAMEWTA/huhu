@@ -48,6 +48,7 @@ test("A09 desktop transfers a single file in both directions when SFTP is unavai
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "SCP 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -108,6 +109,7 @@ test("A09 desktop sudo SFTP edits an actual root-owned file and leaves the shell
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "sudo 文件工作区", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -172,6 +174,7 @@ test("A09 external editor copies text locally and writes back through the origin
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "外部编辑工作区", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -227,6 +230,7 @@ test("A08 Linux desktop creates, lists and extracts a ZIP over the bound SFTP co
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "ZIP 工作区", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -282,6 +286,7 @@ test("H6.2 工作台展示实际属性并在原 SFTP 会话中修改、移动和
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "属性验收", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -348,6 +353,7 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await desktopCall(page, "ssh.workspace.runs.start", { name: "浏览器文件工作区", layout: { kind: "one" }, panes: [{ hostId }] });
@@ -429,6 +435,7 @@ test("A07 从未连接主机打开独立文件管理并单独释放原连接", a
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -481,6 +488,7 @@ test("A07 外置原生文件窗口保留打开时的分栏并在关闭后保留 
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: password }],
         }),
       );

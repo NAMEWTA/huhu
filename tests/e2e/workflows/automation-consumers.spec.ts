@@ -95,6 +95,7 @@ test("固定收支与 SSH 唤醒 · 同一面板复用连接并记录统一采�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     const panel = await call<MonitorPanel>(page, "ssh.monitor.panels.save", { name: "面板采样", note: "", hostIds: [hostId], interval: 2, retention: 15 });

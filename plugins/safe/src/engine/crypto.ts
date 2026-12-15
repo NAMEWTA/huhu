@@ -1,10 +1,11 @@
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { credentialCipher } from "@huhu/kernel";
 
 const MAGIC = Buffer.from("HUHU\x01", "binary");
 const IV_LEN = 12;
 const TAG_LEN = 16;
 
-export const KDF_PARAMS = { name: "scrypt" as const, N: 2 ** 17, r: 8, p: 1 };
+export const KDF_PARAMS = credentialCipher.defaults;
 
 export interface Kdf {
   name: "scrypt";
@@ -16,7 +17,7 @@ export interface Kdf {
 
 /** scrypt 派生 32 字节 KEK；maxmem 256 MiB。 */
 export function deriveKek(password: string, kdf: Kdf): Promise<Buffer> {
-  return new Promise((resolve, reject) => scrypt(password.normalize("NFKC"), Buffer.from(kdf.salt, "base64"), 32, { N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))));
+  return credentialCipher.derive(password, kdf);
 }
 
 export function newKdf(params: { N: number; r: number; p: number } = KDF_PARAMS): Kdf {

@@ -1,4 +1,4 @@
-import type { DocTab } from "@huhu/contracts";
+import { ARCHIVE_ROOT, archiveSegments, type DocTab } from "@huhu/contracts";
 import { archiveNoteRoute } from "../archives/route.js";
 
 /**
@@ -44,7 +44,7 @@ export function tabKey(tab: DocTab): string {
 
 /** 档案记录对应的真实文件（同一文件同一 DocumentSession，E04）。 */
 export function archiveRecordPath(tab: Extract<DocTab, { kind: "archive-record" }>): string {
-  return `Archives/${tab.type}/${tab.name}/index.md`;
+  return `${ARCHIVE_ROOT}/${tab.type}/${tab.name}/index.md`;
 }
 
 /** 标签对应的文件路径（档案首页 / 类型视图没有单个文件）。 */
@@ -64,7 +64,7 @@ function remapTab(t: DocTab, from: string, to: string): DocTab {
   if (t.kind === "file") return { ...t, path };
   const route = archiveNoteRoute(path);
   if (route?.kind === "archive") {
-    const [, type, name] = route.path.split("/");
+    const [type, name] = archiveSegments(route.path) ?? [];
     if (type && name) return { kind: "archive-record", vaultId: t.vaultId, type, name };
   }
   return { kind: "file", vaultId: t.vaultId, path, view: "rich" };

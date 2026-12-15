@@ -7,7 +7,7 @@ import { TasksService } from "../../plugins/tasks/src/engine/service.js";
 
 /**
  * quality.md §1 的 scale-vault 生成器：10,000 篇笔记（约 100 MiB）、1,000 个任务、1,000 个档案。
- * 笔记按 50 个文件夹分布，带标签与双链；任务经服务写入，档案是 Archives/项目/<名称>/index.md（文件夹笔记），格式与真实使用一致。
+ * 笔记按 50 个文件夹分布，带标签与双链；任务经服务写入，档案是 .huhu/notes/archives/项目/<名称>/index.md（文件夹笔记），格式与真实使用一致。
  * 用法：`pnpm exec tsx tests/perf/scale-vault.ts <目录> [笔记数] [任务数] [档案数]`，或在测试里直接调用 createScaleVault。
  */
 const WORDS = ["发布", "计划", "复盘", "架构", "接口", "性能", "索引", "笔记", "任务", "档案", "自动化", "版本", "同步", "终端", "保险箱", "插件", "网关", "编辑器", "批注", "回收站"];
@@ -67,11 +67,11 @@ export async function createScaleVault(root: string, o: ScaleOptions = {}): Prom
       await service.create(input, { kind: "desktop" });
     }
   });
-  // 档案 = Archives/<类型>/<名称>/ 下的文件夹笔记：类型的 index.md 是字段模板，档案的 index.md 存字段值
-  mkdirSync(path.join(root, "Archives/项目"), { recursive: true });
-  writeFileSync(path.join(root, "Archives/项目/index.md"), "---\nicon: folder\nfields:\n  - name: 负责人\n    type: text\n---\n");
+  // 档案 = .huhu/notes/archives/<类型>/<名称>/ 下的文件夹笔记：类型的 index.md 是字段模板，档案的 index.md 存字段值
+  mkdirSync(path.join(root, ".huhu/notes/archives/项目"), { recursive: true });
+  writeFileSync(path.join(root, ".huhu/notes/archives/项目/index.md"), "---\nicon: folder\nfields:\n  - name: 负责人\n    type: text\n---\n");
   for (let i = 0; i < archives; i++) {
-    const dir = path.join(root, `Archives/项目/档案 ${i}`);
+    const dir = path.join(root, `.huhu/notes/archives/项目/档案 ${i}`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "index.md"), `---\n负责人: "负责人${i % 30}"\n---\n档案正文 ${i}\n`);
   }

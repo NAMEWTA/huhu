@@ -139,7 +139,8 @@ test(
       const shared = path.join(tmp.path, "shared-output");
       success(await call("vault.exportPackage", { dest: externalZip, purpose: "share" }));
       importPackage(externalZip, shared);
-      expect(existsSync(path.join(shared, ".huhu", "knowledge"))).toBe(false);
+      expect(existsSync(path.join(shared, ".huhu", "knowledge", "state"))).toBe(false);
+      expect(existsSync(path.join(shared, ".huhu", "knowledge", "evidence"))).toBe(false);
       expect(existsSync(path.join(shared, "Shared.md"))).toBe(false);
       expect(existsSync(path.join(shared, first.path!))).toBe(false);
       expect(readFileSync(path.join(shared, otherMemory.path!), "utf8")).toContain(unrelated);
@@ -288,7 +289,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     const writer = new KnowledgeWriter(files, new OperationLog(files, path.join(vault, ".huhu", "operations")));
     const before = writer.snapshot();
     const index = path.posix.dirname(path.posix.dirname(item.path!)) + "/MEMORY.md";
-    const draft = writeSkillDraft(before, "SkillDrafts", {}, "task-fixture", {
+    const draft = writeSkillDraft(before, ".huhu/knowledge/skill-drafts", {}, "task-fixture", {
       title: "Unreviewed procedure",
       description: "Reusable verification",
       steps: ["Do the synthetic fixture step 64cb7"],
@@ -309,7 +310,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     expect(
       writer
         .snapshot()
-        .entries(".huhu/knowledge/governance/resources/")
+        .entries(".huhu/knowledge/state/governance/resources/")
         .some((rel) => rel.includes("skill-")),
     ).toBe(false);
     expect(await call("history.checkpoint", { path: index, title: "Earlier Core navigation" })).toMatchObject({ ok: false });

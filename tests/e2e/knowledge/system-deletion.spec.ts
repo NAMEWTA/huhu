@@ -201,7 +201,7 @@ test("MO08 档案记录行删除（13 → 07）：行内「…」进入确认，
       await dialog.getByRole("button", { name: "取消" }).click();
       await expect(dialog).toBeHidden();
       await expect(archiveRow(page, "张三")).toHaveCount(1);
-      expect(existsSync(path.join(vault, "Archives", "通讯录", "张三", "index.md"))).toBe(true);
+      expect(existsSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md"))).toBe(true);
 
       await openArchiveRowDelete(page, "张三");
       await page.getByTestId("archive-row-delete-confirm").click();
@@ -210,7 +210,7 @@ test("MO08 档案记录行删除（13 → 07）：行内「…」进入确认，
       await expect(archiveRow(page, "李四")).toBeVisible();
       await expect(archiveRow(page, "王五")).toBeVisible();
       await expect(page.locator(".hu-swipe-row[data-collapsing]")).toHaveCount(0);
-      expect(existsSync(path.join(vault, "Archives", "通讯录", "张三"))).toBe(false);
+      expect(existsSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三"))).toBe(false);
       expect(existsSync(path.join(dataHome, "Trash", "info", "张三.trashinfo"))).toBe(true);
       // 其余行与已打开的记录页不受影响
       await expect(page.getByTestId("archive-view")).toContainText("李四");
@@ -252,7 +252,7 @@ test("MO08 档案记录行删除：系统拒收后仍在确认框内，取消保
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(dialog).toBeHidden();
     await expect(archiveRow(page, "拒收甲")).toHaveCount(1);
-    expect(existsSync(path.join(vault, "Archives", "通讯录", "拒收甲", "index.md"))).toBe(true);
+    expect(existsSync(path.join(vault, ".huhu/notes/archives", "通讯录", "拒收甲", "index.md"))).toBe(true);
 
     await openArchiveRowDelete(page, "拒收甲");
     await page.getByTestId("archive-row-delete-confirm").click();
@@ -261,7 +261,7 @@ test("MO08 档案记录行删除：系统拒收后仍在确认框内，取消保
     await expect(dialog).toBeHidden();
     await expect(archiveRow(page, "拒收甲")).toHaveCount(0);
     await expect(archiveRow(page, "拒收乙")).toBeVisible();
-    expect(existsSync(path.join(vault, "Archives", "通讯录", "拒收甲"))).toBe(false);
+    expect(existsSync(path.join(vault, ".huhu/notes/archives", "通讯录", "拒收甲"))).toBe(false);
   } finally {
     await close();
   }

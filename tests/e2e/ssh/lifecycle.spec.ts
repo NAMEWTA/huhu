@@ -69,6 +69,7 @@ test("H12.1 Engine 异常退出释放转发并留下唯一传输终态，原工�
         user: "fixture",
         authKind: "password",
         expectedRevision: null,
+        vaultPassphrase: "ssh-fixture-wrap",
         credentials: [{ purpose: "password", action: "replace", value: "pw" }],
       });
       const status = await trust(page, hostId, true);
@@ -162,7 +163,7 @@ test("H12.1 旧主机保留原件且不会显示在 SSH 工作台", async () => 
   }
 });
 
-test("H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后可连接", async () => {
+test("H12.1 新格式备份恢复主机和跳板路由，用独立口令一次解锁整条路由", async () => {
   test.setTimeout(60_000);
   const password = randomUUID();
   const jump = await startFakeSsh({ password });
@@ -174,7 +175,7 @@ test("H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后�
     const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
     try {
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-      const configure = (name: string, port: number, jumpHostIds: string[], current?: { id: string; revision: string }) =>
+      const configure = (name: string, port: number, jumpHostIds: string[]) =>
         call<{ hostId: string }>("ssh.hosts.configure", {
           name,
           host: "127.0.0.1",
@@ -182,9 +183,9 @@ test("H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后�
           user: "fixture",
           authKind: "password",
           jumpHostIds,
-          ...(current && { hostId: current.id }),
-          expectedRevision: current?.revision ?? null,
-          credentials: [{ purpose: "password", action: "replace", value: password, ...(current && { reconfigure: true }) }],
+          expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
+          credentials: [{ purpose: "password", action: "replace", value: password }],
         });
       const { hostId: jumpId } = await configure("可恢复跳板", jump.port, []);
       const { hostId } = await configure("可恢复目标", target.port, [jumpId]);
@@ -199,11 +200,10 @@ test("H12.1 新格式备份恢复主机和跳板路由，重配设备凭据后�
       const hosts = await call<Array<{ id: string; revision: string; name: string; jumpHostIds: string[]; authState: { password: string } }>>("ssh.hosts.list");
       const restoredJump = hosts.find(({ id }) => id === jumpId);
       const restoredTarget = hosts.find(({ id }) => id === hostId);
-      expect(restoredJump).toMatchObject({ name: "可恢复跳板", jumpHostIds: [], authState: { password: "needs-reconfiguration" } });
-      expect(restoredTarget).toMatchObject({ name: "可恢复目标", jumpHostIds: [jumpId], authState: { password: "needs-reconfiguration" } });
+      expect(restoredJump).toMatchObject({ name: "可恢复跳板", jumpHostIds: [], authState: { password: "temporarily-unavailable" } });
+      expect(restoredTarget).toMatchObject({ name: "可恢复目标", jumpHostIds: [jumpId], authState: { password: "temporarily-unavailable" } });
       expect(JSON.stringify(hosts)).not.toContain(password);
-      await configure("可恢复跳板", jump.port, [], restoredJump!);
-      await configure("可恢复目标", target.port, [jumpId], restoredTarget!);
+      await call("ssh.hosts.unlock", { vaultPassphrase: "ssh-fixture-wrap" });
       const status = await trust(page, hostId);
       await expect
         .poll(async () => {
@@ -261,6 +261,7 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase: "ssh-fixture-wrap",
           credentials: [{ purpose: "password", action: "replace", value: "pw" }],
         });
       const { hostId: liveId } = await createHost("生命周期活跃主机", server.port);
@@ -357,6 +358,7 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保�
       user: "fixture",
       authKind: "password",
       expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByTestId("workbench-nav-button").click();

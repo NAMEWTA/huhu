@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { gitHistoryEnvironment, historyCounts, readHistoryBlob, type HistoryFileContent } from "@huhu/ui/git-history";
 import { HuhuError, errors } from "@huhu/contracts";
-import { CREATION_STAGE_PREFIX, directoryInstance, readAsset, resolveInVault, versionOf } from "@huhu/vault";
+import { CREATION_STAGE_PREFIX, isVaultLocalPath, directoryInstance, readAsset, resolveInVault, versionOf } from "@huhu/vault";
 import { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
 import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";
@@ -71,11 +71,27 @@ export const DEFAULT_SYNC: SyncConfig = {
   mode: "off",
   pullIntervalSec: 30,
   pushIntervalSec: 60,
-  exclude: ["/Wiki/*/memories/", "/Evidence/", "/Wiki/*/MEMORY.md", "/SkillDrafts/"],
+  exclude: ["/.huhu/knowledge/wiki/*/memories/", "/.huhu/knowledge/evidence/", "/.huhu/knowledge/wiki/*/MEMORY.md", "/.huhu/knowledge/skill-drafts/"],
 };
 
 /** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */
-const HUHU_INCLUDE = ["vault.json", "settings.json", "plugins.json", "notes/", "home/", "homecli/spaces/", "tasks/folder-tree.json", "ssh/hosts/", "ssh/known_hosts", "automations/scripts.json"]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
+const HUHU_INCLUDE = [
+  "vault.json",
+  "settings.json",
+  "plugins.json",
+  "notes/",
+  "home/",
+  "homecli/spaces/",
+  "tasks/folder-tree.json",
+  "ssh/hosts/index.json",
+  "ssh/credentials/key.json",
+  "tasks/items/",
+  "automations/task-runs/",
+  "inbox/captures/",
+  "knowledge/wiki/",
+  "ssh/known_hosts",
+  "automations/scripts.json",
+]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
 
 function globToRegex(pattern: string): RegExp {
   let p = pattern.trim();
@@ -100,6 +116,7 @@ function matchingExclude(rel: string, exclude: readonly string[]): string | unde
 
 /** 判断一个 Vault 相对路径是否纳入同步。 */
 export function classify(rel: string, exclude: readonly string[]): Verdict {
+  if (isVaultLocalPath(rel)) return { include: false, reason: "资料库本地文件" };
   if (isSafePath(rel)) return { include: false, reason: "仅同步保险箱当前整代资料" };
   if (path.posix.basename(rel).startsWith(CREATION_STAGE_PREFIX)) return { include: false, reason: "Vault 写入暂存条目" };
   if (rel.toLowerCase() === ".huhu" || rel.toLowerCase().startsWith(".huhu/")) {
@@ -626,9 +643,13 @@ export class VaultSync {
         skipped.set(file, verdict.reason);
         continue;
       }
-      const location = policy?.inspect(file) ? resolveInVault(this.root, file) : undefined;
-      const stat = location ? lstatSync(location, { throwIfNoEntry: false }) : undefined;
-      const denied = location && stat?.isFile() && (stat.size > 10 * 1024 * 1024 ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
+      const location = resolveInVault(this.root, file);
+      const stat = lstatSync(location, { throwIfNoEntry: false });
+      if (stat?.isFile() && stat.nlink > 1) {
+        skipped.set(file, "跳过硬链接文件");
+        continue;
+      }
+      const denied = policy?.inspect(file) && stat?.isFile() && (stat.size > 10 * 1024 * 1024 ? "文本超过同步治理核查上限" : policy!.check(file, readFileSync(location), "outbound"));
       if (denied) skipped.set(file, denied);
       else files.push(file);
     }

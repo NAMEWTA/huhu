@@ -158,6 +158,18 @@ test.skipIf(process.platform === "win32").each(["CLI", "MCP"] as const)("%s owns
       ...(jump && { jumpRouteRevision: jump.routeRevision }),
       credentials: [{ purpose: "password", action: "replace", value: node.password }],
     });
+    const initialized = use(
+      await desktop<{ hostId: string; revision: string }>("ssh.hosts.configure", {
+        name: "initialization",
+        host: "127.0.0.1",
+        user: "fixture",
+        authKind: "password",
+        expectedRevision: null,
+        credentials: [{ purpose: "password", action: "replace", value: "fixture" }],
+        vaultPassphrase: "ssh-fixture-wrap",
+      }),
+    );
+    use(await desktop("ssh.hosts.remove", { hostId: initialized.hostId, expectedRevision: initialized.revision }));
     expect(await invoke("ssh.hosts.configure", create(topology.nodes[0]!))).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
     await set({ "ssh.management": [{ subject, expiresOn: null }] });
     if (entry === "MCP") expect((await client.listTools()).tools).toEqual(expect.arrayContaining(capabilities.map((name) => expect.objectContaining({ name: tool(name), inputSchema: expect.objectContaining({ type: "object" }) }))));

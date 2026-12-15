@@ -280,7 +280,7 @@ test("外部编辑 Wiki 记忆并重开", async () => {
       const saved = await remember();
       expect((await remember()).ref).toBe(saved.ref);
       original = await call<Read>(first.page, "knowledge.read", { ref: saved.ref });
-      expect(original.path).toMatch(/^Wiki\/wiki-[a-f0-9]{24}\/memories\/mem-[a-z0-9]+\.md$/u);
+      expect(original.path).toMatch(/^\.huhu\/knowledge\/wiki\/wiki-[a-f0-9]{24}\/memories\/mem-[a-z0-9]+\.md$/u);
     } finally {
       await first.close();
       await stopVaultCore(vault);

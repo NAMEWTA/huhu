@@ -34,7 +34,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const task: TaskDto = {
   id: "t",
-  path: "Tasks/t.md",
+  path: ".huhu/tasks/items/t.md",
   version: "original",
   title: "写发布说明",
   body: "",

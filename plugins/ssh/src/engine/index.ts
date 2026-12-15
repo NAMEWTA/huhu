@@ -13,8 +13,9 @@ import { HostDirectory } from "./directory.js";
 import { PublicDirectoryMutation } from "./directory-schema.js";
 import { registerSshDraft } from "./draft-connection.js";
 import { registerHostAuthorities } from "./host-authorities.js";
-import { HostConfigurations, hostPackageFile, type SshCredentialHost } from "./host-configurations.js";
-import { HostIntents, sealCredentialPatches } from "./host-intents.js";
+import { hostPackageFiles } from "./vault-hosts.js";
+import { HostConfigurations, type SshCredentialHost } from "./host-configurations.js";
+import { HostIntents } from "./host-intents.js";
 import { hostImportCapabilities } from "./import/capability.js";
 import { registerSshKeys } from "./key-library-capabilities.js";
 import { keyLibraryPackageFile } from "./key-library.js";
@@ -75,7 +76,11 @@ export function savedSshHostIds(files: HuhuApi["vault"]["files"]): string[] {
 }
 
 export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"]) {
-  return [hostPackageFile(files), keyLibraryPackageFile(files), ...outboundProxyPackageFiles(files)];
+  return [...hostPackageFiles(files), keyLibraryPackageFile(files), ...outboundProxyPackageFiles(files)];
+}
+
+export function validateSshPackage(files: HuhuApi["vault"]["files"]) {
+  hostPackageFiles(files);
 }
 
 export interface SshOptions {
@@ -101,7 +106,7 @@ export function apply(
   const root = path.join(api.vault.stateDir, "ssh");
   const relativeState = path.relative(api.vault.files.root, root);
   const stateInVault = !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
-  const hosts = new HostConfigurations(credentialHost);
+  const hosts = new HostConfigurations(credentialHost, api.vault.files);
   const directory = new HostDirectory(hosts, api.vault.files);
   const visibleHosts = (context: CapabilityContext) => readPortableHosts(api.vault.files, selectedSshHosts(context)).sort((left, right) => left.name.localeCompare(right.name));
   const templates = new WorkspaceTemplates(api.vault.files, hosts);
@@ -239,6 +244,7 @@ export function apply(
     if (event.payload.kind === "automation-plan") monitors.refreshPlans();
   });
   ctx.effect(() => () => {
+    hosts.dispose();
     disposeQuickConnections();
     clientUploads.dispose();
     workbenchDownloads.dispose();
@@ -693,10 +699,31 @@ export function apply(
     }),
   );
   api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.hostsCredentialStatus, (context) => {
+      if (!isWorkbenchCaller(context.caller) || context.delegatedBy) throw errors.permissionDenied("SSH 凭据管理");
+      if (context.caller.startsWith("web:")) requireWebSession(context);
+      return hosts.credentialStatus();
+    }),
+  );
+  api.defineCapability(
+    bindCapability(sshCapabilityDescriptors.hostsUnlock, async (context, { vaultPassphrase }) => {
+      if (!isWorkbenchCaller(context.caller) || context.delegatedBy) throw errors.permissionDenied("SSH 凭据管理");
+      const session = context.caller.startsWith("web:") ? requireWebSession(context) : undefined;
+      await hosts.unlock(vaultPassphrase, session ? AbortSignal.any([context.signal, session.signal]) : context.signal);
+      api.events.publish("entity.changed", { kind: "ssh-host", id: "credentials", op: "updated" });
+      return { unlocked: true as const };
+    }),
+  );
+  api.defineCapability(
     bindCapability(sshCapabilityDescriptors.hostsConfigure, async (context, request) => {
+      let signal = context.signal;
+      if (request.vaultPassphrase !== undefined) {
+        if (!isWorkbenchCaller(context.caller) || context.delegatedBy) throw errors.permissionDenied("SSH 凭据管理");
+        if (context.caller.startsWith("web:")) signal = AbortSignal.any([context.signal, requireWebSession(context).signal]);
+      }
       const { intentKey, routeRevision, jumpRouteRevision, routePreviewRevision, ...input } = request;
       const save = async (assertCurrent?: () => void, verify?: () => void) => {
-        const saved = await hosts.configure(input, context.signal, assertCurrent, verify);
+        const saved = await hosts.configure(input, signal, assertCurrent, verify);
         api.events.publish("entity.changed", { kind: "ssh-host", id: saved.hostId, op: input.hostId ? "updated" : "created" });
         return saved;
       };
@@ -741,7 +768,7 @@ export function apply(
         if (!jumpRouteRevision) throw errors.invalidInput("新启用的 SSH 跳板需要路由版本");
         return [...(original?.ids ?? []), ...readBoundRoute(api.vault.files, context, { hostId: jumpHostId, routeRevision: jumpRouteRevision }).map(({ id }) => id)];
       };
-      const credentials = await sealCredentialPatches(input.credentials, credentialHost);
+      const credentials = await hosts.sealCredentialPatches(input.credentials);
       return hostIntents.run(context, sshCapabilityDescriptors.hostsConfigure.name, {
         hosts: hostId ? [hostId] : [],
         requiresManagement,

@@ -1,5 +1,5 @@
 import { DOMAIN_AUTOMATION_ACTIONS, type ActionDescriptor, type PluginStatus, type PlanListPageSchema, type PlanMutationResultSchema, type PlanOperation } from "@huhu/contracts";
-import { ActionMenu, AnchoredPopover, Badge, Button, CrossfadeSwitch, DataTable, Dialog, DisclosureSummary, Field, IconButton, MasterDetailPane, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { ActionMenu, AnchoredPopover, Badge, Button, DataTable, Dialog, DisclosureSummary, Field, IconButton, SlideDrawer, SearchBox, Select, controlMotion, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
   AutomationPlanFields,
   useAutomationPlanTargetName,
@@ -65,6 +65,7 @@ export function PlanDirectory({
   onOpenRuns,
   requestedPlan,
   onPlanRequestHandled,
+  onPlanClosed,
   registerLeaveGuard,
   beforeLeave,
 }: {
@@ -76,6 +77,7 @@ export function PlanDirectory({
   onOpenRuns(id: string): void;
   requestedPlan: { id: string | null } | null;
   onPlanRequestHandled?(): void;
+  onPlanClosed?(): void;
 }) {
   const engine = useEngine();
   const { zone } = useWorkbenchTimeZone();
@@ -92,7 +94,7 @@ export function PlanDirectory({
   const [creating, setCreating] = useState<"open" | "closing" | null>(null);
   const [filterOpen, setFilterOpen] = useState<"open" | "closing" | null>(null);
   const [operation, setOperation] = useState<OperationRequest | null>(null);
-  const [paneLayout, setPaneLayout] = useState<"split" | "stack">("split");
+  const shownId = useRetainedValue(id);
   const feedback = useWorkbenchFeedback(`automations:${engine.vaultId}`);
   const clearOperation = () => setOperation(null);
   const filterLabels = useId();
@@ -141,6 +143,7 @@ export function PlanDirectory({
     select(value);
     return true;
   };
+  const openRow = (row: Row) => void selectPlan(row.planId);
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
   };
@@ -220,219 +223,198 @@ export function PlanDirectory({
           {catalog.error.message} <Button onClick={() => void catalog.refetch()}>重读动作目录</Button>
         </p>
       )}
-      <div className="automations-plan-columns" data-has-detail={id || undefined}>
+      <div className="automations-plan-columns">
         {sourceError && <p role="alert">{sourceError}</p>}
-        <MasterDetailPane
-          breakpoint={820}
-          masterWidth="min(65%, calc(100% - 20rem))"
-          containerSelector=".automations-center-host"
-          open={!!id}
-          onLayoutChange={setPaneLayout}
-          onBack={async () => {
-            if (!beforeLeave || (await beforeLeave())) select(null);
-          }}
-          backLabel="计划目录"
-          resolveReturnFocus={() => fallback.current}
-          testId="plan-pane"
-          master={
-            <section aria-label="计划目录" className="automations-plan-list-panel">
-              {selecting && writable && selected.length > 0 && (
-                <div className="automations-plan-filters" data-control-toolbar="">
-                  <span role="status">已选择 {selected.length} 项</span>
-                  <PlanBatch rows={selected} clear={() => setSelected([])} beforeLeave={beforeLeave} />
-                </div>
-              )}
-              <DataTable
-                label="计划列表"
-                rows={rows}
-                {...(selecting &&
-                  writable && {
-                    selection: {
-                      keys: new Set(selected.map((row) => row.planId)),
-                      onChange: (keys: ReadonlySet<string>) => setSelected(rows.filter((row) => keys.has(row.planId))),
-                    },
-                  })}
-                rowKey={(p) => p.planId}
-                rowAttrs={(p) => ({ "data-plan-id": p.planId })}
-                selectedKey={id}
-                loading={list.isPending}
-                empty={
-                  list.error ? (
-                    <p role="alert">
-                      {list.error.message} <Button onClick={() => void list.refetch()}>重新读取</Button>
-                    </p>
-                  ) : Object.values(filter).some(Boolean) ? (
-                    "没有匹配的计划"
-                  ) : (
-                    "尚无计划"
-                  )
-                }
-                columns={[
-                  {
-                    id: "title",
-                    header: "计划",
+        <section aria-label="计划目录" className="automations-plan-list-panel">
+          {selecting && writable && selected.length > 0 && (
+            <div className="automations-plan-filters" data-control-toolbar="">
+              <span role="status">已选择 {selected.length} 项</span>
+              <PlanBatch rows={selected} clear={() => setSelected([])} beforeLeave={beforeLeave} />
+            </div>
+          )}
+          <DataTable
+            label="计划列表"
+            rows={rows}
+            {...(selecting &&
+              writable && {
+                selection: {
+                  keys: new Set(selected.map((row) => row.planId)),
+                  onChange: (keys: ReadonlySet<string>) => setSelected(rows.filter((row) => keys.has(row.planId))),
+                },
+              })}
+            rowKey={(p) => p.planId}
+            rowAttrs={(p) => ({ "data-plan-id": p.planId })}
+            selectedKey={id}
+            onActivate={openRow}
+            loading={list.isPending}
+            empty={
+              list.error ? (
+                <p role="alert">
+                  {list.error.message} <Button onClick={() => void list.refetch()}>重新读取</Button>
+                </p>
+              ) : Object.values(filter).some(Boolean) ? (
+                "没有匹配的计划"
+              ) : (
+                "尚无计划"
+              )
+            }
+            columns={[
+              {
+                id: "title",
+                header: "计划",
 
-                    cell: (p) => {
-                      const vaultName = p.target.kind === "vault" ? vault.data?.name : undefined;
-                      const rowTarget = p.planId === detail.data?.planId ? targetName : vaultName;
-                      const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
-                      return (
-                        <>
-                          <Button variant="ghost" layout="item" data-testid="rule-row" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
-                            {title}
-                          </Button>
-                          <small className="automations-directory-source">
-                            {sourceTitle(p.source.plugin)} · {p.managementKind === "builtin" ? "内置计划" : "用户计划"}
-                          </small>
-                        </>
-                      );
-                    },
-                  },
-                  {
-                    id: "schedule",
-                    header: "触发方式与下次时间",
-                    cell: (p) => {
-                      const next = p.nextAt && formatMoment(p.nextAt, zone);
-                      const once = next && p.scheduleSummary === `一次性 · ${next}`;
-                      return (
-                        <div className="automations-directory-schedule">
-                          <span>{once ? "一次性" : p.scheduleSummary}</span>
-                          {p.nextAt && (
-                            <time dateTime={p.nextAt}>
-                              {paused ? "原排期 " : isConsolidation(p) ? "下次检查 " : ""}
-                              {next}
-                            </time>
-                          )}
-                        </div>
-                      );
-                    },
-                  },
-                  {
-                    id: "state",
-                    header: "状态与最近结果",
-                    cell: (p) => (
-                      <>
-                        <span className={controlMotion.fadeIn} key={p.state + String(paused)}>
-                          <Badge tone={p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"}>{paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}</Badge>
-                        </span>
-                        <span>
-                          {" "}
-                          ·{" "}
-                          {p.lastOccurrence ? (
-                            isConsolidation(p) && active ? (
-                              <KnowledgeReceipt compact planId={p.planId} occurrenceId={p.lastOccurrence.occurrenceId} state={p.lastOccurrence.state} />
-                            ) : (
-                              occurrenceStateLabel[p.lastOccurrence.state]
-                            )
-                          ) : (
-                            "尚未运行"
-                          )}
-                        </span>
-                      </>
-                    ),
-                  },
-                ]}
-                rowActionsWidth={52}
-                rowActions={(row) => (
-                  <PlanRowActions
-                    row={row}
-                    writable={writable}
-                    openPlan={() => void selectPlan(row.planId)}
-                    openHistory={async () => {
-                      if (await selectPlan(row.planId)) onOpenRuns(row.planId);
-                    }}
-                    operate={async (request) => {
-                      if (await selectPlan(row.planId)) setOperation(request);
-                    }}
-                  />
-                )}
+                cell: (p) => {
+                  const vaultName = p.target.kind === "vault" ? vault.data?.name : undefined;
+                  const rowTarget = p.planId === detail.data?.planId ? targetName : vaultName;
+                  const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
+                  return (
+                    <>
+                      <Button variant="ghost" layout="item" data-testid="rule-row" aria-haspopup="dialog" aria-label={`打开计划 ${title}`} onClick={() => void selectPlan(p.planId)}>
+                        {title}
+                      </Button>
+                      <small className="automations-directory-source">
+                        {sourceTitle(p.source.plugin)} · {p.managementKind === "builtin" ? "内置计划" : "用户计划"}
+                      </small>
+                    </>
+                  );
+                },
+              },
+              {
+                id: "schedule",
+                header: "触发方式与下次时间",
+                cell: (p) => {
+                  const next = p.nextAt && formatMoment(p.nextAt, zone);
+                  const once = next && p.scheduleSummary === `一次性 · ${next}`;
+                  return (
+                    <div className="automations-directory-schedule">
+                      <span>{once ? "一次性" : p.scheduleSummary}</span>
+                      {p.nextAt && (
+                        <time dateTime={p.nextAt}>
+                          {paused ? "原排期 " : isConsolidation(p) ? "下次检查 " : ""}
+                          {next}
+                        </time>
+                      )}
+                    </div>
+                  );
+                },
+              },
+              {
+                id: "state",
+                header: "状态与最近结果",
+                cell: (p) => (
+                  <>
+                    <span className={controlMotion.fadeIn} key={p.state + String(paused)}>
+                      <Badge tone={p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"}>{paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}</Badge>
+                    </span>
+                    <span>
+                      {" "}
+                      ·{" "}
+                      {p.lastOccurrence ? (
+                        isConsolidation(p) && active ? (
+                          <KnowledgeReceipt compact planId={p.planId} occurrenceId={p.lastOccurrence.occurrenceId} state={p.lastOccurrence.state} />
+                        ) : (
+                          occurrenceStateLabel[p.lastOccurrence.state]
+                        )
+                      ) : (
+                        "尚未运行"
+                      )}
+                    </span>
+                  </>
+                ),
+              },
+            ]}
+            rowActionsWidth={52}
+            rowActions={(row) => (
+              <PlanRowActions
+                row={row}
+                writable={writable}
+                openPlan={() => void selectPlan(row.planId)}
+                openHistory={async () => {
+                  if (await selectPlan(row.planId)) onOpenRuns(row.planId);
+                }}
+                operate={async (request) => {
+                  if (await selectPlan(row.planId)) setOperation(request);
+                }}
               />
-              {(cursors.length > 0 || list.data?.nextCursor) && (
-                <nav className="automations-pagination" data-control-toolbar aria-label="计划分页">
-                  <span role="status">
-                    第 {cursors.length + 1} 页 · 显示 {list.data?.plans.length ?? 0} 条
-                  </span>
-                  <Button
-                    disabled={!cursors.length}
-                    onClick={() => {
-                      setSelected([]);
-                      setCursors(cursors.slice(0, -1));
-                    }}
-                  >
-                    上一页
-                  </Button>
-                  <Button
-                    disabled={!list.data?.nextCursor}
-                    onClick={() => {
-                      if (list.data?.nextCursor) {
-                        setSelected([]);
-                        setCursors([...cursors, list.data.nextCursor]);
-                      }
-                    }}
-                  >
-                    下一页
-                  </Button>
-                </nav>
+            )}
+          />
+          {(cursors.length > 0 || list.data?.nextCursor) && (
+            <nav className="automations-pagination" data-control-toolbar aria-label="计划分页">
+              <span role="status">
+                第 {cursors.length + 1} 页 · 显示 {list.data?.plans.length ?? 0} 条
+              </span>
+              <Button
+                disabled={!cursors.length}
+                onClick={() => {
+                  setSelected([]);
+                  setCursors(cursors.slice(0, -1));
+                }}
+              >
+                上一页
+              </Button>
+              <Button
+                disabled={!list.data?.nextCursor}
+                onClick={() => {
+                  if (list.data?.nextCursor) {
+                    setSelected([]);
+                    setCursors([...cursors, list.data.nextCursor]);
+                  }
+                }}
+              >
+                下一页
+              </Button>
+            </nav>
+          )}
+        </section>
+        <SlideDrawer
+          variant="panel"
+          side="right"
+          panelWidth={520}
+          testId="plan-pane"
+          title="计划详情"
+          closeLabel="关闭详情"
+          open={Boolean(id) && active}
+          onClose={async () => {
+            if (beforeLeave && !(await beforeLeave())) return;
+            select(null);
+            onPlanClosed?.();
+          }}
+          onClosed={() => {
+            if (document.activeElement === document.body) fallback.current?.focus({ preventScroll: true });
+          }}
+        >
+          {shownId && (
+            <section className="automations-plan-inspector" data-testid="rule-detail">
+              {detail.error ? (
+                <p role="alert">
+                  {detail.error.message}
+                  <Button onClick={() => void detail.refetch()}>重新读取</Button>
+                </p>
+              ) : detail.data?.planId === shownId ? (
+                <Inspector
+                  registerLeaveGuard={registerLeaveGuard}
+                  key={shownId}
+                  plan={detail.data}
+                  active={active}
+                  paused={paused}
+                  sourceName={sourceTitle(detail.data.source.plugin)}
+                  targetName={targetName}
+                  writable={writable}
+                  feedback={feedback}
+                  request={operation?.id === id ? operation : null}
+                  handled={clearOperation}
+                  reload={reload}
+                  history={async () => {
+                    if (!beforeLeave || (await beforeLeave())) onOpenRuns(shownId);
+                  }}
+                  source={onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
+                />
+              ) : (
+                <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
               )}
             </section>
-          }
-          detail={
-            <CrossfadeSwitch
-              className="automations-inspector-switch"
-              activeKey={id}
-              mode={paneLayout === "split" ? "peer" : "instant"}
-              panes={
-                id
-                  ? [
-                      {
-                        key: id,
-                        node: (
-                          <section className="automations-plan-inspector" data-testid="rule-detail">
-                            {detail.error ? (
-                              <p role="alert">
-                                {detail.error.message}
-                                <Button onClick={() => void detail.refetch()}>重新读取</Button>
-                              </p>
-                            ) : detail.data?.planId === id ? (
-                              <Inspector
-                                registerLeaveGuard={registerLeaveGuard}
-                                key={id}
-                                plan={detail.data}
-                                active={active}
-                                paused={paused}
-                                close={
-                                  paneLayout === "split"
-                                    ? async () => {
-                                        if (beforeLeave && !(await beforeLeave())) return;
-                                        select(null);
-                                        fallback.current?.focus({ preventScroll: true });
-                                      }
-                                    : undefined
-                                }
-                                sourceName={sourceTitle(detail.data.source.plugin)}
-                                targetName={targetName}
-                                writable={writable}
-                                feedback={feedback}
-                                request={operation?.id === id ? operation : null}
-                                handled={clearOperation}
-                                reload={reload}
-                                history={async () => {
-                                  if (!beforeLeave || (await beforeLeave())) onOpenRuns(id);
-                                }}
-                                source={onNavigate && hasSource(detail.data.source.plugin) ? () => openSource(detail.data!) : undefined}
-                              />
-                            ) : (
-                              <p role="status">{detail.isPending ? "正在读取计划…" : "原计划已移除或不可访问。"}</p>
-                            )}
-                          </section>
-                        ),
-                      },
-                    ]
-                  : []
-              }
-            />
-          }
-        />
+          )}
+        </SlideDrawer>
       </div>
       {creating && (
         <NewPlanDialog
@@ -557,7 +539,6 @@ function Inspector({
   plan,
   active,
   paused,
-  close,
   writable,
   reload,
   source,
@@ -573,7 +554,6 @@ function Inspector({
   plan: AutomationPlanDetail;
   active: boolean;
   paused: boolean;
-  close: (() => void) | undefined;
   writable: boolean;
   reload(): Promise<unknown>;
   source: (() => void) | undefined;
@@ -677,11 +657,6 @@ function Inspector({
           </h2>
           {targetName && targetName !== plan.title && <p> · {targetName}</p>}
         </hgroup>
-        {close && (
-          <Button variant="ghost" onClick={close}>
-            关闭详情
-          </Button>
-        )}
         <Button variant="ghost" onClick={history}>
           查看触发记录
         </Button>

@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "node:crypto";
 
 const MAGIC = Buffer.from("HUHU-CRED\x01", "binary");
 const IV_LENGTH = 12;
@@ -30,6 +30,12 @@ export class CredentialError extends Error {
 }
 
 export const newDataKey = (): Buffer => randomBytes(KEY_LENGTH);
+
+function derive(password: string, kdf: { salt: string; N: number; r: number; p: number }): Promise<Buffer> {
+  return new Promise((resolve, reject) => scrypt(password.normalize("NFKC"), Buffer.from(kdf.salt, "base64"), KEY_LENGTH, { N: kdf.N, r: kdf.r, p: kdf.p, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))));
+}
+
+export const credentialCipher = { newDataKey, seal, open, derive, defaults: { name: "scrypt", N: 2 ** 17, r: 8, p: 1 } } as const;
 
 // Same AES-256-GCM construction as Safe, with an independent envelope and AAD domain.
 export function seal(key: Buffer, value: string, aad: string): Buffer {

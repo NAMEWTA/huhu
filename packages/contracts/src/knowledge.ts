@@ -1,6 +1,22 @@
 import { z } from "zod";
 import { HuhuErrorSchema } from "./errors.js";
 
+/** User-authored notes may use names such as Wiki without joining the managed corpus. */
+export const KNOWLEDGE_BASE = ".huhu/knowledge";
+export const KNOWLEDGE_ROOTS = {
+  evidence: `${KNOWLEDGE_BASE}/evidence`,
+  wiki: `${KNOWLEDGE_BASE}/wiki`,
+  skill: `${KNOWLEDGE_BASE}/skill-drafts`,
+} as const;
+
+export function isKnowledgeWikiPath(relative: string): boolean {
+  if (!relative.startsWith(KNOWLEDGE_ROOTS.wiki + "/")) return false;
+  return relative
+    .slice(KNOWLEDGE_ROOTS.wiki.length + 1)
+    .split("/")
+    .every((part) => !!part && !part.startsWith(".") && part.toLowerCase() !== "node_modules" && !part.includes("\\") && !part.includes("\0"));
+}
+
 const identityPattern = "[a-z]+-[a-z0-9]{5,64}";
 const revisionPattern = "[a-z0-9][a-z0-9_-]{0,127}";
 export const KnowledgeId = z.string().regex(new RegExp(`^${identityPattern}$`));

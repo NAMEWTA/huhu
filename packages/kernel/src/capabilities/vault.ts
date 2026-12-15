@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { lstatSync, readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import { errors, isWorkbenchCaller, KINDS, VaultIndexEntrySchema, VaultIndexSnapshotSchema, VaultListInput, VaultListOutput, VaultReadRangeInput, VaultReadRangeOutput } from "@huhu/contracts";
-import { listDir, machineId, normalizeRelPath, OperationLog, protectedKindOf, readAsset, resolveReadableAsset, VaultIndex, type Vault } from "@huhu/vault";
+import { archiveSegments, errors, isWorkbenchCaller, KINDS, VaultIndexEntrySchema, VaultIndexSnapshotSchema, VaultListInput, VaultListOutput, VaultReadRangeInput, VaultReadRangeOutput } from "@huhu/contracts";
+import { isVaultLocalPath, isModuleDocument, listDir, machineId, normalizeRelPath, OperationLog, protectedKindOf, readAsset, resolveReadableAsset, VaultIndex, type Vault } from "@huhu/vault";
 import { z } from "zod";
 import type { CapabilityRegistry } from "./define.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
@@ -29,8 +29,19 @@ const publicOperationKinds = new Set([
   "archive-template-save",
 ]);
 
+function assertReadableFile(vault: Vault, value: string, workbench: boolean): void {
+  if (!workbench) return assertPublicFile(vault.root, value);
+  const relative = normalizeRelPath(value);
+  const absolute = vault.files.abs(relative);
+  if (isVaultLocalPath(relative)) throw errors.permissionDenied(relative);
+  if (!lstatSync(absolute, { throwIfNoEntry: false })) return;
+  const actual = path.relative(realpathSync(vault.root), realpathSync(absolute)).split(path.sep).join("/");
+  if (isVaultLocalPath(actual) || statSync(absolute).nlink > 1) throw errors.permissionDenied(relative);
+}
+
 function assertPublicFile(root: string, relative: string): void {
   const normalized = normalizeRelPath(relative);
+  if (protectedKindOf(normalized)) throw errors.permissionDenied(normalized);
   resolveReadableAsset(root, normalized);
   let current = root;
   for (const part of normalized.split("/")) {
@@ -42,9 +53,9 @@ function assertPublicFile(root: string, relative: string): void {
 }
 
 function domainOf(rel: string): string {
-  const top = rel.split("/")[0] ?? "";
+  if (archiveSegments(rel)) return "archives";
+  const top = Object.keys(DOMAIN_BY_DIR).find((root) => rel.startsWith(root + "/")) ?? rel.split("/")[0] ?? "";
   if (top === ".huhu") return "config";
-  if (top === "Archives") return "archives"; // 档案是 Archives/ 下的文件夹笔记：按路径前缀归入“档案”域
   return DOMAIN_BY_DIR[top] ?? "notes";
 }
 
@@ -58,6 +69,7 @@ function walkState(root: string, dir: string, out: { path: string; size: number;
   for (const e of names) {
     if (out.length >= MAX_MANAGED) return;
     const rel = `${dir}/${e.name}`;
+    if (isVaultLocalPath(rel) || isModuleDocument(rel) || rel === ".huhu/ssh/credentials" || rel === ".huhu/ssh/hosts") continue;
     if (e.isDirectory()) {
       if (dir === ".huhu" && HIDDEN_STATE_DIRS.has(e.name)) continue;
       if (e.name === "backups") continue;
@@ -178,7 +190,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: (c, i) => {
         if (!isWorkbenchCaller(c.caller) && i.includeProtected) throw errors.invalidInput("外部入口不能列出受保护目录");
-        return listDir(vault.root, i.dir, { cursor: i.cursor, limit: i.limit, includeProtected: i.includeProtected, ...(c.knowledge && { allow: c.knowledge.allowPath }) });
+        return listDir(vault.root, i.dir, { archive: isWorkbenchCaller(c.caller), cursor: i.cursor, limit: i.limit, includeProtected: i.includeProtected, ...(c.knowledge && { allow: c.knowledge.allowPath }) });
       },
     }),
     registerKernelCapability(registry, {
@@ -191,7 +203,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       exposable: true,
       defaultExposed: false,
       handler: ({ caller }, i) => {
-        if (!isWorkbenchCaller(caller)) assertPublicFile(vault.root, i.path);
+        assertReadableFile(vault, i.path, isWorkbenchCaller(caller));
         const { bytes, size, version } = readAsset(vault.root, i.path, i.offset, i.length, i.expectedVersion);
         return { path: i.path, offset: i.offset, length: bytes.length, size, version, base64: bytes.toString("base64"), eof: i.offset + bytes.length >= size };
       },
@@ -250,7 +262,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: (c, i) => {
         const r = index.query(i.query, { limit: i.limit, ...(i.kind ? { kind: i.kind } : {}), ...(c.knowledge?.filterSearch && { allow: c.knowledge.allowPath }) });
-        return { ...r, hits: r.hits.map((h) => ({ ...h, archive: h.path.startsWith("Archives/") })) }; // 档案是普通笔记，另加标记供命令面板分组
+        return { ...r, hits: r.hits.map((h) => ({ ...h, archive: Boolean(archiveSegments(h.path)) })) }; // 档案是普通笔记，另加标记供命令面板分组
       },
     }),
     registerKernelCapability(registry, {
@@ -264,7 +276,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: ({ caller }, i) => {
         const workbench = isWorkbenchCaller(caller);
-        if (!workbench) assertPublicFile(vault.root, i.path);
+        assertReadableFile(vault, i.path, workbench);
         const { bytes, size, version } = readAsset(vault.root, i.path, 0, MAX_READ_BYTES, i.expectedVersion, MAX_READ_BYTES);
         return { path: i.path, base64: bytes.toString("base64"), size, ...(!workbench && { version }) };
       },
@@ -278,7 +290,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       exposable: true,
       defaultExposed: false,
       handler: ({ caller }, i) => {
-        if (!isWorkbenchCaller(caller)) assertPublicFile(vault.root, i.path);
+        assertReadableFile(vault, i.path, isWorkbenchCaller(caller));
         const f = vault.files.read(i.path); // 路径守卫在 abs() 内
         if (!f) throw errors.notFound(`文件不存在：${i.path}`);
         if (f.bytes.length > MAX_READ_BYTES) throw errors.invalidInput("文件超过 10 MiB，不支持读取");

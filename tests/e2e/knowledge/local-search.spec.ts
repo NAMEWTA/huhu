@@ -25,7 +25,7 @@ test("离线检索与无向量设置", async () => {
     fixture.put(document.file, document.text);
     const source = await fixture.catalog.observeFile(document.file, document.scope);
     const snapshot = fixture.catalog.writer.snapshot();
-    const record = `.huhu/knowledge/records/sources/${source.sourceId}.json`;
+    const record = `.huhu/knowledge/state/records/sources/${source.sourceId}.json`;
     const admitted = { ...source, admittedHash: source.contentHash, permissions: { recall: true, model: true } };
     await fixture.catalog.writer.commit({
       expectedCommitSeq: snapshot.commitSeq,

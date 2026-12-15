@@ -17,7 +17,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-const doc = "Wiki/wiki-1234567890abcdef12345678/memories/mem-example01.md";
+const doc = ".huhu/knowledge/wiki/wiki-1234567890abcdef12345678/memories/mem-example01.md";
 const record = `${KNOWLEDGE_DIR}/records/memory/mem-example01.json`;
 const interrupted = "simulated engine interruption";
 function change(f: ReturnType<typeof fixture>, key: string, text: string): KnowledgeCommit {
