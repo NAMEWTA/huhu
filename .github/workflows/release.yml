@@ -128,6 +128,9 @@ jobs:
           }
           check apps/engine/test/capability-catalog.test.ts -t 'MCP 来源管理|全内置模块启动'
           check plugins/notes/test/domain-exposure.engine.test.ts -t '工作台按档案路径|inbox conversion retains'
+          check plugins/automations/test/motion-adoption.test.tsx
+          check packages/workbench/test/palette.test.ts
+          check apps/engine/test/server-module-credentials.test.ts
           check packages/vault/test/repository.test.ts
           check plugins/tasks/test/service.test.ts
           check plugins/notes/test/comments.test.ts

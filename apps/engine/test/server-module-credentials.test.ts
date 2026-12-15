@@ -154,7 +154,8 @@ test.skipIf(process.platform !== "linux")("Mail uses the supplied root and SSH u
     await expect.poll(() => sshStatus(initial, attemptId), { timeout: 5_000 }).toMatchObject({ state: "connected", hostId });
     expect(sshPasswordAttempts).toBeGreaterThan(0);
     const keys = wrappedKeys(protectedDirectory);
-    expect(keys.map(({ mode }) => mode)).toEqual([0o600, 0o600]);
+    expect(keys.map(({ mode }) => mode)).toEqual([0o600]);
+    expect(statSync(path.join(vaultPath, ".huhu/local/ssh/passphrase")).mode & 0o777).toBe(0o600);
     expect(statSync(protectedDirectory).mode & 0o777).toBe(0o700);
 
     await initial.shutdown();

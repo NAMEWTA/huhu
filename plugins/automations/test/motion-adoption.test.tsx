@@ -190,40 +190,41 @@ const mountDirectory = async () => {
   );
   await settle();
 };
-const backButton = () => host.querySelector<HTMLElement>('[data-testid="plan-pane-back"]');
+const planDrawer = () => host.querySelector<HTMLDialogElement>('dialog[open][data-testid="plan-pane"]');
 
-test("宽度足够时目录与详情并排：选中计划后目录仍在、没有返回键", async () => {
-  width = 820;
+test("计划表的名称、时间、结果与单元格留白都从右侧查看，关闭后保留列表", async () => {
+  width = 1000;
   await mountDirectory();
-  const master = host.querySelector(".hu-master-detail-master")!;
-  expect(host.querySelector('[data-testid="plan-pane"]')?.getAttribute("data-layout")).toBe("split");
-  await click(rowOf("晨间提醒"));
-  expect(host.querySelector('[data-testid="rule-detail"]')?.textContent).toContain("晨间提醒");
-  expect(master.hasAttribute("inert")).toBe(false);
-  expect(backButton()).toBeNull();
-  expect(host.querySelector(".hu-master-detail-master")).toBe(master);
+  const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
+  const row = rowOf("晨间提醒").closest("tr")!;
+  expect(planDrawer()).toBeNull();
+  for (const target of [rowOf("晨间提醒"), ...row.querySelectorAll("td:not(.hu-data-table-action-cell)")]) {
+    await click(target);
+    const drawer = planDrawer()!;
+    expect(drawer.getAttribute("data-side")).toBe("right");
+    expect(drawer.querySelector('[data-testid="rule-detail"]')?.textContent).toContain("晨间提醒");
+    await click(drawer.querySelector('[aria-label="关闭详情"]'));
+    await settle();
+    expect(planDrawer()).toBeNull();
+    expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
+  }
+  expect(harness.calls).toEqual([]);
 });
 
-test("变窄后目录与详情单栏推入：返回键把焦点交还给打开详情的那一行，目录节点与滚动位置不变", async () => {
-  width = 819;
+test("窄屏打开计划后关闭抽屉，焦点回到原行，目录滚动位置不变", async () => {
+  width = 390;
   await mountDirectory();
-  const master = host.querySelector<HTMLElement>(".hu-master-detail-master")!;
-  const list = master.querySelector<HTMLElement>(".automations-plan-list-panel")!;
+  const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
   list.scrollTop = 120;
-  const row = rowOf("周报整理");
-  row.focus();
-  await click(row);
-  expect(host.querySelector('[data-testid="plan-pane"]')?.getAttribute("data-layout")).toBe("stack");
-  expect(master.hasAttribute("inert")).toBe(true);
-  expect(backButton()?.textContent).toBe("返回计划目录");
-  expect(host.querySelector('[data-testid="rule-detail"]')?.textContent).toContain("周报整理");
-  await click(backButton());
+  const row = rowOf("周报整理").closest("tr")!;
+  await click(row.querySelector("td"));
+  expect(planDrawer()?.textContent).toContain("周报整理");
+  await click(planDrawer()!.querySelector('[aria-label="关闭详情"]'));
   await settle();
-  expect(master.hasAttribute("inert")).toBe(false);
-  expect(host.querySelector(".hu-master-detail-master")).toBe(master);
+  expect(planDrawer()).toBeNull();
+  expect(document.activeElement).toBe(row);
   expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
   expect(list.scrollTop).toBe(120);
-  expect(document.activeElement).toBe(rowOf("周报整理"));
 });
 
 test("删除确认的初始焦点在取消上，且说明删除的是哪个计划", async () => {
@@ -232,7 +233,7 @@ test("删除确认的初始焦点在取消上，且说明删除的是哪个计�
   await click(rowOf("晨间提醒"));
   const button = (label: string) => Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === label)!;
   await click(button("删除计划"));
-  const dialog = document.querySelector<HTMLDialogElement>("dialog[open]")!;
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[open]:not([data-testid="plan-pane"])')!;
   expect(document.activeElement).toBe(button("取消"));
   expect(dialog.textContent).toContain("删除计划「晨间提醒」");
   const submit = button("确认删除计划");
@@ -470,7 +471,7 @@ test("行操作菜单保留锚点，计划暂停的撤销绑定已获回执的�
   expect(menu).not.toBeNull();
   expect(document.querySelector("dialog[open]")).toBeNull();
   await click([...menu.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === "暂停"));
-  const confirm = document.querySelector("dialog[open]")!;
+  const confirm = document.querySelector('dialog[open]:not([data-testid="plan-pane"])')!;
   expect(confirm.textContent).toContain("晨间提醒");
   await click([...confirm.querySelectorAll("button")].find((item) => item.textContent === "确认暂停"));
   expect(harness.calls.find(({ capability }) => capability === "automations.plans.pause")?.input).toMatchObject({ planId: "plan-1", expectedRevision: "r1" });

@@ -471,8 +471,12 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     await expect(inspector).toBeVisible();
     expect(await readPlan(page, plan!.planId)).toMatchObject({ revision: plan!.revision, intent: "paused" });
     await center.getByRole("button", { name: "关闭详情" }).click();
-    await center.getByLabel("搜索计划").fill("没有匹配值");
-    await expect(center.getByTestId("rule-detail")).toHaveCount(0);
+    // A native modal keeps background controls inert until the exit animation finishes.
+    await expect(inspector).toHaveCount(0);
+    const search = center.getByLabel("搜索计划");
+    await search.click();
+    await search.fill("没有匹配值");
+    await expect(search).toHaveValue("没有匹配值");
     await expect(center).toContainText("没有匹配的计划");
   } finally {
     await close();
