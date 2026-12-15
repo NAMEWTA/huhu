@@ -184,6 +184,9 @@
     gap: var(--space-3);
     min-inline-size: 0;
   }
+  .tasks-inline-editor :focus {
+    scroll-margin-block: var(--space-1);
+  }
   .tasks-inline-editor > fieldset {
     margin: 0;
     padding: 0;
