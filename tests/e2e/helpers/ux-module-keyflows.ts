@@ -30,14 +30,24 @@ const git = (vault: string, ...args: string[]) => execFileSync("git", ["-C", vau
 
 // Only these two tracked files participate in the Git exercise, including after other modules write data.
 const files = ["agenda.md", "follow-up.md"];
+const providerFile = process.platform === "win32" ? "ux12-provider.cmd" : "ux12-provider";
 export function prepareKeyflowVault(vault: string) {
   // Seed before the first detection in either workbench. Only the fixture answers terminal input.
   const directory = path.join(vault, ".huhu", "homecli");
   mkdirSync(directory, { recursive: true });
-  const command = path.join(directory, "ux12-provider");
+  const command = path.join(directory, providerFile);
   writeFileSync(
     command,
-    `#!/bin/sh
+    process.platform === "win32"
+      ? `@echo off
+if "%~1"=="--version" (echo ux12-provider 1.0&exit /b 0)
+if "%~1"=="resume" exit /b 0
+if "%~1"=="app-server" exit /b 0
+if "%~1"=="--help" exit /b 0
+echo UX12_READY
+"${process.execPath}" -e "require('node:readline').createInterface({input:process.stdin}).on('line',s=>console.log('ACK:'+s))"
+`.replaceAll("\n", "\r\n")
+      : `#!/bin/sh
 case "$1" in
   --version) echo "ux12-provider 1.0"; exit 0 ;;
   resume|app-server|--help) exit 0 ;;
@@ -377,7 +387,7 @@ async function safe({ page, surface, owner, press, capture }: Walk) {
 }
 
 export async function prepareHomecli(owner: Page, vault: string) {
-  const command = path.join(vault, ".huhu", "homecli", "ux12-provider");
+  const command = path.join(vault, ".huhu", "homecli", providerFile);
   expect(await call(owner, "homecli.runtime.settings.get", {})).toMatchObject({ settings: { defaultAgent: "codex", agents: { codex: { command } } } });
   const detected = await call<{ id: string; path?: string }[]>(owner, "homecli.runtime.catalog.refresh", {});
   expect(detected.find((entry) => entry.id === "codex")?.path).toBe(command);

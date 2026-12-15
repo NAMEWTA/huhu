@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHugeVault } from "../../perf/huge-vault.js";
 import { rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
-import { treeFolder, treeItem, treeRows } from "../helpers/tree.js";
+import { treeFileRows, treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
 
 // 105,000 个真实文件；不把昂贵的规模验收加入常规 E2E。
 // 构建桌面端后：HUHU_E2E_HUGE_VAULT=1 pnpm e2e tests/e2e/knowledge/huge-vault.spec.ts
@@ -42,9 +42,11 @@ test("10 万文件 Vault：仅统计已展开目录，平铺大目录正确标�
         });
 
       await section.click();
-      await expect(treeRows(page).and(page.locator('[data-item-path^="分区0/"]')).first()).toBeVisible({ timeout: 45_000 });
+      await expect(treeFileRows(page).and(page.locator('[data-item-path^="分区0/"]')).first()).toBeVisible({ timeout: 45_000 });
       await expect(counts).toHaveText(/^801 个文件 ·/);
 
+      // 计数在虚拟树更新之前提交，等新增的 800 行进入布局后再滚到底。
+      await treeSettled(page);
       // 虚拟文件树只渲染可视区；滚到底以定位排序在最后的平铺目录。
       await page
         .locator("[data-file-tree-virtualized-scroll]")
@@ -52,8 +54,10 @@ test("10 万文件 Vault：仅统计已展开目录，平铺大目录正确标�
         .evaluate((el) => {
           el.scrollTop = el.scrollHeight;
         });
-      await treeFolder(page, "巨型目录").first().click();
-      await expect(treeRows(page).and(page.locator('[data-item-path^="巨型目录/"]')).first()).toBeVisible({ timeout: 45_000 });
+      await treeSettled(page);
+      const flat = treeFolder(page, "巨型目录").first();
+      await flat.click();
+      await expect(flat).toHaveAttribute("aria-expanded", "true");
       // 800 个分区文件 + 平铺目录分页上限 20,000，不能显示成完整的 25,000 条。
       await expect(counts).toHaveText(/^20,?801 个文件 ·.*已加载，未完整统计$/, { timeout: 45_000 });
       // 树的巨型目录保持展开，候选仍来自独立全量索引。

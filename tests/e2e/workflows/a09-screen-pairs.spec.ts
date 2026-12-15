@@ -604,7 +604,8 @@ test("A09 UI P3 暗色下回访活动终端和原输出", async ({ desktop, page
   expect(sessionId).toBeTruthy();
   const input = pane.locator(".xterm-helper-textarea");
   const escaped = Array.from(Buffer.from(message), (byte) => "\\" + byte.toString(8).padStart(3, "0")).join("");
-  await input.pressSequentially("printf '" + escaped + "\\n'");
+  const command = process.platform === "win32" ? `[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(message).toString("base64")}'))` : "printf '" + escaped + "\\n'";
+  await input.pressSequentially(command);
   await input.press("Enter");
   await expect(pane.locator(".xterm-rows")).toContainText(message);
   await app.getByTestId("theme-toggle").click();

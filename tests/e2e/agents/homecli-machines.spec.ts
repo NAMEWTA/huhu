@@ -1059,11 +1059,11 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await expect.poll(() => scrollBody.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await page.keyboard.press("ArrowUp");
     await expect(readme).toBeFocused();
+    await expect(readme).toBeInViewport();
     await page.keyboard.press("Enter");
     await expect(readme).toHaveAttribute("aria-selected", "true");
     await expect(files.getByLabel("所选文件")).toContainText("host-box content");
-    // Set a known position after opening the preview has resized the tree.
-    await scrollBody.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
+    // Compare the natural keyboard position after opening the preview.
     const scrollBefore = await scrollBody.evaluate((element) => element.scrollTop);
     expect(scrollBefore).toBeGreaterThan(0);
     const branch = files.getByRole("button", { name: "新建 Git 工作树", exact: true });
