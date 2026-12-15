@@ -76,7 +76,8 @@ jobs:
           "TEMP=$canonical" >> $env:GITHUB_ENV
           "TMP=$canonical" >> $env:GITHUB_ENV
       - if: runner.os == 'Windows'
-        run: pnpm test --maxWorkers=2 --minWorkers=1
+        # Windows runners reported ERR_IPC_CHANNEL_CLOSED with both two and three workers.
+        run: pnpm test --maxWorkers=1 --minWorkers=1
       - if: runner.os != 'Windows'
         run: pnpm test
       - run: pnpm build
