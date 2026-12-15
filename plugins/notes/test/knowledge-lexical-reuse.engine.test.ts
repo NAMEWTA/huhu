@@ -36,7 +36,10 @@ test(
   "W09 hot search still reads and hashes current bytes, skips Markdown parsing and FTS writes, replaces one correction",
   async () => {
     using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-hot-"));
-    const f = await open(dir.path);
+    // These process-wide parser spies must count only searches. Native directory
+    // reconciliation can independently parse both pages during a single correction.
+    const watcher = vi.spyOn(vault.VaultWatcher.prototype, "start").mockResolvedValueOnce(undefined);
+    const f = await open(dir.path).finally(() => watcher.mockRestore());
     const add = vi.spyOn(KnowledgeLexicalIndex.prototype, "add");
     const remove = vi.spyOn(KnowledgeLexicalIndex.prototype, "removePath");
     const read = vi.spyOn(KnowledgeSnapshot.prototype, "read");
