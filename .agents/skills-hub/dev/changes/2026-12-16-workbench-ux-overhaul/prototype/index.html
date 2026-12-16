@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="light" data-theme="claude">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <title>Huhu 工作台 · 体验评审</title>
+  <link rel="icon" href="assets/huhu.svg">
+  <link rel="stylesheet" href="assets/inter.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/terminal.css">
+  <link rel="stylesheet" href="css/layers.css">
+  <script defer src="js/icons.js"></script>
+  <script defer src="js/workbench.js"></script>
+  <script defer src="js/tasks.js"></script>
+  <script defer src="js/terminal.js"></script>
+  <script defer src="js/plans.js"></script>
+  <script defer src="js/review.js"></script>
+</head>
+<body>
+  <div id="review" aria-label="场景评审栏">
+    <button id="fold" aria-expanded="true" aria-controls="tools">评审</button>
+    <div id="tools">
+      <span class="dim">模拟数据</span>
+      <select id="scene" aria-label="场景"></select>
+      <button data-do="sceneAgain" title="重新演示当前场景">重演</button>
+      <i></i>
+      <select id="theme" aria-label="主题"><option value="claude">Claude</option><option value="apple">Apple</option><option value="notion">Notion</option><option value="vercel">Vercel</option></select>
+      <button data-do="mode" id="appearance">深色</button>
+      <select id="width" aria-label="视口宽度"><option value="0">自适应</option><option>1440</option><option>1024</option><option>768</option><option>390</option></select>
+      <select id="fault" aria-label="模拟下一次异常"><option value="">正常流程</option><option value="fail">保存失败</option><option value="conflict">修订冲突</option><option value="unsupported">无法受理</option><option value="unknown">终止待核实</option><option value="remove">删除机器失败</option><option value="readonly">只读资料库</option></select>
+      <button data-do="reset" id="reset">重置数据</button>
+    </div>
+  </div>
+  <div id="frame">
+    <div id="app"></div>
+    <section id="pop" popover="auto" tabindex="-1" hidden></section>
+    <dialog id="drawer" aria-labelledby="drawerTitle"></dialog>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+    <div id="notice" role="status"></div>
+  </div>
+</body>
+</html>

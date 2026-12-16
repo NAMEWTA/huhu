@@ -1,0 +1,63 @@
+.desk,.terminal-col,.terminal,.toolbox{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0}
+.desk-body{position:relative;display:flex;flex:1;min-height:0}
+.cli-nav{width:210px}
+.group{font-size:12px;min-height:32px;padding-inline:7px;gap:6px}
+.subfolder{font-size:12px;padding:4px 7px 4px 18px}
+button.tree{padding-left:30px}
+.agent{width:15px;height:15px;border-radius:3px;background:#242421;padding:2px}
+.path{font-family:var(--font-mono);margin-left:5px}
+.strip b{font-size:13px;font-weight:500}
+.strip{white-space:nowrap}
+.sessionbar{overflow:auto;scrollbar-width:none;background:var(--sidebar);gap:5px;padding-inline:6px;font-size:12px;min-height:34px}
+.session{flex:none;gap:0;border-radius:var(--radius-control);border:1px solid transparent;padding-right:2px}
+.session.on{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow-card)}
+.session button{min-height:24px;height:24px;gap:7px}
+.session button.icon{width:24px;color:var(--muted)}
+.session button.icon svg{width:13px}
+.session button.icon:hover{color:var(--danger)}
+.session .dot{width:5px;height:5px}
+.terminal{background:var(--terminal-surface);color:var(--terminal-ink);overflow:hidden}
+.console{padding:16px 18px;flex:1;white-space:normal;font:14px/1.55 var(--font-mono);overflow-wrap:anywhere}
+.console .low{color:#acb5bd}
+.console .sky{color:#95c6ef}
+.console .gold{color:#edc184}
+.console pre{margin:16px 0;font:inherit}
+.console .banner{font-family:Inter,var(--font-ui);gap:8px}
+.console .banner .agent{width:23px;height:23px;background:#464c53;padding:4px}
+.console .output{white-space:pre-wrap;margin:4px 0;max-width:78ch}
+.command{align-items:baseline;flex-wrap:wrap}
+.command input{border:none;background:transparent;font:inherit;color:inherit;min-width:110px;flex:1;padding:3px 2px}
+.command input:focus-visible{outline:1px solid currentColor;outline-offset:2px}
+.command input::placeholder{color:#9ca4ae}
+.light{background:var(--term-bg);color:var(--term-fg)}
+.light .console .sky{color:var(--info-text)}
+.light .console .low,.light input::placeholder{color:var(--muted)}
+.ask{background:var(--panel);color:var(--text);border-top:1px solid var(--line);padding:9px 14px;font-size:12px}
+.ask form{margin-top:6px}
+.blank{display:grid;flex:1;place-items:center;text-align:center}
+.blank svg{margin:auto}
+.blank h2{margin:12px 0 6px}
+.blank p{font-size:12px;color:var(--muted);margin-bottom:14px}
+.toolbox{width:clamp(220px,var(--width),var(--cap,560px));flex:none;position:relative;background:var(--panel);border-left:1px solid var(--line)}
+.toolbox.overlay{width:min(340px,100%);position:absolute;inset:0 0 0 auto;box-shadow:var(--shadow-dialog);z-index:2}
+.toolbox.full{width:100%;border:none}
+.resize{position:absolute;top:0;left:-4px;bottom:0;width:9px;cursor:ew-resize;touch-action:none}
+.resize:hover,.resize:focus-visible{background:linear-gradient(90deg,transparent 3px,var(--focus) 3px 5px,transparent 5px)}
+.overlay .resize{display:none}
+.tooltabs{padding:2px 6px;min-height:34px;border-bottom:1px solid var(--line);font-size:12px;gap:1px;overflow:auto}
+.tooltabs button{min-height:25px;padding:3px 6px;gap:4px}
+.grouphead{min-height:32px;color:var(--muted);font:500 11px/16px Inter,var(--font-ui);padding:3px 10px}
+.entry{width:calc(100% - 10px);justify-content:flex-start;min-height:26px;margin:0 5px;padding:3px 6px;gap:7px;text-align:left}
+.entry svg{color:var(--muted);width:14px}
+.preview{border-top:1px solid var(--line);margin-top:10px;padding:10px 12px;font-size:12px}
+.preview pre{white-space:pre-wrap;font:12px/20px var(--font-mono);padding-inline:5px}
+.preview .minus{background:var(--danger-bg);color:var(--danger-text)}
+.preview .plus{background:var(--success-bg);color:var(--success-text)}
+.sshbar .host{font-weight:500;padding-inline:2px}
+.ssh .entry{min-height:30px}
+:root[data-view=mini] .sshbar{gap:2px;padding:0 3px}
+:root[data-view=mini] .sshbar .seg button{padding-inline:5px}
+:root[data-view=mini] .sshbar>[data-do=sshInfo].icon{display:none}
+:root[data-view=mini] .cli .strip .sub{font-size:11px;padding-inline:2px}
+:root[data-view=mini] .cli .strip .sub svg{display:none}
+:root[data-view=mini] .console{padding:12px}
