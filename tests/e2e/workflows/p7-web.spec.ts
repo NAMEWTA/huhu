@@ -22,7 +22,7 @@ let core: Awaited<ReturnType<typeof startHcMachineCore>>;
 let link: string;
 test.beforeAll(async () => {
   test.setTimeout(90000);
-  const plugins = Object.fromEntries(["notes", "tasks", "inbox", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"].map((id) => [id, true]));
+  const plugins = Object.fromEntries(["notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"].map((id) => [id, true]));
   const codex = test.info().outputPath("isolated-history");
   const records = path.join(codex, "sessions", "2026", "12", "14");
   mkdirSync(records, { recursive: true });
@@ -133,8 +133,8 @@ test("P7 触屏工作台与导览", async ({ page }) => {
 
 test("P7 触屏快捷操作、通知与卡片参数", async ({ page }) => {
   await connectWebWorkbench(page, link);
-  await page.getByTestId("home-quick").tap();
-  const menu = page.getByRole("menu", { name: "快捷操作" });
+  await page.getByTestId("global-create").tap();
+  const menu = page.getByRole("group", { name: "快捷新建" });
   await expect(menu).toBeVisible();
   await capture(page, "phone-quick");
   await page.keyboard.press("Escape");

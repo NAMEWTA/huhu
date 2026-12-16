@@ -602,22 +602,22 @@ test("F06 浏览器刷新前询问，重登查询原意图并恢复草稿", asyn
 test("P40 保持工具授权后停用插件", async () => {
   test.skip(!browserBinary, "当前环境未安装 Playwright Chromium 或 Microsoft Edge");
   test.setTimeout(100_000);
-  const desktop = await openSharedApp({ identityAttachment: "plugin-gate-identity", prepareVault: withPluginChoices({ inbox: true, mcp: true }) });
+  const desktop = await openSharedApp({ identityAttachment: "plugin-gate-identity", prepareVault: withPluginChoices({ tasks: true, mcp: true }) });
   const page = desktop.page;
   let browser: Browser | undefined;
   let sdk: { close(): Promise<void> } | undefined;
   await withFixtureCleanup(async () => {
     await engineReady(page);
-    const capability = "inbox.capture";
-    const toolName = "inbox_capture";
+    const capability = "tasks.create";
+    const toolName = "tasks_create";
     const inputs = (entry: string) => ({ title: `入口 ${entry}`, body: `回执 ${entry}` });
     const files = () => {
-      const inbox = path.join(desktop.vault, "Inbox");
-      return existsSync(inbox)
-        ? readdirSync(inbox)
+      const tasks = path.join(desktop.vault, ".huhu", "tasks", "items");
+      return existsSync(tasks)
+        ? readdirSync(tasks)
             .filter((file) => file.endsWith(".md"))
             .sort()
-            .map((file) => [file, readFileSync(path.join(inbox, file), "utf8")])
+            .map((file) => [file, readFileSync(path.join(tasks, file), "utf8")])
         : [];
     };
     await call(page, "gateway.update", { capability, exposed: true });
@@ -651,7 +651,7 @@ test("P40 保持工具授权后停用插件", async () => {
     try {
       await expect.poll(() => entered).toBe(true);
       const browserRail = web.getByRole("navigation", { name: "功能图标栏" });
-      await expect(browserRail.getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0);
+      await expect(browserRail.getByRole("button", { name: "任务", exact: true })).toHaveCount(0);
       await browserRail.getByRole("button", { name: "插件中心", exact: true }).click();
       await expect(web.getByTestId("plugin-loading")).toBeVisible();
     } finally {
@@ -688,7 +688,7 @@ test("P40 保持工具授权后停用插件", async () => {
       ["Desktop", page],
       ["Web", web],
     ] as const) {
-      await expect(rail(workbench).getByRole("button", { name: "收件箱", exact: true })).toBeVisible();
+      await expect(rail(workbench).getByRole("button", { name: "任务", exact: true })).toBeVisible();
       expect(await call(workbench, capability, inputs(entry))).toEqual(expect.any(Object));
     }
     await expect.poll(files).toHaveLength(4);
@@ -700,7 +700,7 @@ test("P40 保持工具授权后停用插件", async () => {
     const selection = (workbench: Page) => workbench.getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
     await rail(page).getByRole("button", { name: "插件中心", exact: true }).click();
     for (const workbench of [page, web]) {
-      await workbench.locator('[data-testid="plugin-row"][data-plugin="inbox"]').click();
+      await workbench.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
       await expect(selection(workbench)).toBeChecked();
     }
     await selection(page).click();
@@ -708,7 +708,7 @@ test("P40 保持工具授权后停用插件", async () => {
       await expect(selection(workbench)).not.toBeChecked();
       await expect(workbench.getByTestId("plugin-runtime-reason")).toHaveAttribute("data-reason", "plugin-disabled");
       await expect(call(workbench, capability, inputs("停用后"))).rejects.toThrow("PLUGIN_DISABLED");
-      await expect(rail(workbench).getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0);
+      await expect(rail(workbench).getByRole("button", { name: "任务", exact: true })).toHaveCount(0);
     }
     expect(await invoke("capabilities", "list")).toMatchObject({ ok: true, data: expect.not.arrayContaining([discovery]) });
     expect(await invoke("call", capability, "--input-json", JSON.stringify(inputs("停用 CLI")))).toMatchObject({ ok: false, error: { code: "PLUGIN_DISABLED" } });
@@ -737,7 +737,7 @@ test("P40 保持工具授权后停用插件", async () => {
     expect(next).toBeGreaterThan(1);
     expect(next).not.toBe(previous);
     if (desktop.confirmRestartedEngine) expect((await desktop.confirmRestartedEngine(previous)).pid).toBe(next);
-    expect(await call<PluginStatus[]>(page, "plugins.list", {})).toContainEqual(expect.objectContaining({ id: "inbox", selectionSource: "user", desiredEnabled: false, runtimeState: "inactive" }));
+    expect(await call<PluginStatus[]>(page, "plugins.list", {})).toContainEqual(expect.objectContaining({ id: "tasks", selectionSource: "user", desiredEnabled: false, runtimeState: "inactive" }));
     expect(await key()).toEqual(keyBefore);
     expect(await policy()).toEqual(accessBefore);
     const restarted = await call<HostAccessStatus>(page, "host.status", {});

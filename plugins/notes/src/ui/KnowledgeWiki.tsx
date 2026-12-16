@@ -1,7 +1,7 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
-import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
+import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
+import { useWorkbenchTimeZone, createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
 import { lazy, Suspense, useId, useRef, useState } from "react";
 import { ModelSettings } from "./KnowledgeJobs.js";
@@ -19,11 +19,10 @@ const states = { pending: "等待", running: "构建中", success: "已发布", 
 const freshness = { current: "当前", stale: "待更新", unknown: "待核对", pending: "核对中", missing: "未构建" } as const;
 const category = { entity: "实体", topic: "主题", relation: "关系", metric: "指标", "open-question": "未解问题", index: "首页", schema: "页面规范", usage: "阅读指南" } as const;
 const groups = ["entity", "topic", "relation", "metric", "open-question"] as const;
-const buildColumns: DataTableColumn<BuildRow>[] = [
-  { id: "at", header: "时间", cell: (build) => timestamp(build.at) },
+const buildColumns = (zone: string | null): DataTableColumn<BuildRow>[] => [
+  { id: "at", header: "时间", cell: (build) => formatVaultInstant(build.at, zone) },
   { id: "state", header: "状态", width: 105, cell: (row) => (row.build ? <BuildBadge build={row.build} /> : <Badge>{row.state}</Badge>) },
 ];
-const timestamp = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : "—");
 type Build = NonNullable<Status["latestAttempt"]>;
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.list">["jobs"][number];
 type BuildRow = { id: string; at: string | null; state: string; build?: Build };
@@ -53,6 +52,7 @@ export function KnowledgeWiki({
   open(path: string, locate?: string): void;
   openAutomations?(): void;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const cache = useQueryClient();
   const id = useId();
@@ -167,10 +167,10 @@ export function KnowledgeWiki({
         )}
         {conflicts > 0 && <Badge tone="danger">{conflicts} 冲突</Badge>}
         {gaps > 0 && <Badge>{gaps} 缺口</Badge>}
-        {successful && <span className="notes-kn-meta">最后成功构建 {timestamp(successful.freshness.checkedAt)}</span>}
+        {successful && <span className="notes-kn-meta">最后成功构建 {formatVaultInstant(successful.freshness.checkedAt, zone)}</span>}
         {latest && (
           <span className="notes-kn-meta">
-            最近尝试 <BuildBadge build={latest} /> {timestamp(latest.freshness.checkedAt)}
+            最近尝试 <BuildBadge build={latest} /> {formatVaultInstant(latest.freshness.checkedAt, zone)}
           </span>
         )}
         <div className="notes-kn-toolbar-end">
@@ -241,19 +241,8 @@ export function KnowledgeWiki({
                   <div className="notes-knowledge-memory-actions">
                     <BuildBadge build={latest} />
                   </div>
-                  {latest.coverage.state !== "complete" && <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${timestamp(successful?.freshness.checkedAt)}。`}</Banner>}
+                  {latest.coverage.state !== "complete" && <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${successful ? formatVaultInstant(successful.freshness.checkedAt, zone) : "尚未发布"}。`}</Banner>}
                   <WikiStages build={latest} activity={measured} />
-                  <details>
-                    <summary>技术详情</summary>
-                    <p>
-                      记录编号 <code>{latest.occurrenceId}</code>
-                    </p>
-                    {measured && (
-                      <p>
-                        模型用量 {measured.chargedTokens} tokens · {measured.modelCalls} 次调用
-                      </p>
-                    )}
-                  </details>
                   <dl className="notes-kn-metrics">
                     {[
                       ["期望来源", latest.manifest.expected],
@@ -318,7 +307,7 @@ export function KnowledgeWiki({
               {buildRows.length > 0 && (
                 <section className="notes-kn-card">
                   <h3>构建记录</h3>
-                  <DataTable label="Wiki 构建记录" density="compact" columns={buildColumns} rows={buildRows} rowKey={({ id }) => id} />
+                  <DataTable label="Wiki 构建记录" density="compact" columns={buildColumns(zone)} rows={buildRows} rowKey={({ id }) => id} />
                 </section>
               )}
               <section className="notes-kn-card">
@@ -546,11 +535,12 @@ export function KnowledgeWiki({
 }
 
 function WikiBuildTimes({ successful, latest }: { successful?: Build | null | undefined; latest?: Build | null | undefined }) {
+  const { zone } = useWorkbenchTimeZone();
   return (
     <div className="notes-kn-two-columns">
       <div className="notes-kn-card">
         <span className="notes-kn-meta">最后成功构建</span>
-        <strong>{successful ? timestamp(successful.freshness.checkedAt) : "尚未发布"}</strong>
+        <strong>{successful ? formatVaultInstant(successful.freshness.checkedAt, zone) : "尚未发布"}</strong>
       </div>
       <div className="notes-kn-card">
         <span className="notes-kn-meta">最近尝试</span>
@@ -558,7 +548,7 @@ function WikiBuildTimes({ successful, latest }: { successful?: Build | null | un
           {latest ? (
             <>
               <BuildBadge build={latest} />
-              <strong>{timestamp(latest.freshness.checkedAt)}</strong>
+              <strong>{formatVaultInstant(latest.freshness.checkedAt, zone)}</strong>
             </>
           ) : (
             "等待首次构建"
@@ -616,6 +606,7 @@ function WikiOverride({ page }: { page: Page }) {
 }
 
 function WikiArticle({ page, pages, writable, select, open }: { page: Page; pages: Page[]; writable: boolean; select(id: string | null): void; open(path: string, locate?: string): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const [ref, setRef] = useState<KnowledgeRef | undefined>();
   const engine = useEngine();
   const cache = useQueryClient();
@@ -680,14 +671,11 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           <Badge tone="blue">{category[page.category]}</Badge>
           <Badge tone={page.freshness.state === "current" ? "success" : "warning"}>{freshness[page.freshness.state]}</Badge>
           {article?.coverage.state === "partial" && <Badge tone="warning">编译集合部分覆盖</Badge>}
-          <Badge>{page.revision}</Badge>
         </div>
         <h2>{page.title}</h2>
-        <p className="notes-wiki-path">
-          <code>{page.path}</code> · 生成 {timestamp(page.generatedAt)}
-        </p>
+        <p className="notes-kn-meta">生成于 {formatVaultInstant(page.generatedAt, zone)}</p>
         {page.checkedReason && <p className="notes-kn-meta">{page.checkedReason}</p>}
-        {page.freshness.state !== "current" && <Banner>此页需要核对最新来源。最近检查 {timestamp(page.freshness.checkedAt)}。</Banner>}
+        {page.freshness.state !== "current" && <Banner>此页需要核对最新来源。最近检查 {formatVaultInstant(page.freshness.checkedAt, zone)}。</Banner>}
         {page.override && <Banner>生成区有人工改动，更新预览中可查三方差异。</Banner>}
         <div className="notes-knowledge-memory-actions">
           {historical && !showHistory && <Button onClick={() => setShowHistory(true)}>查看历史修订</Button>}
@@ -707,7 +695,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
                   ?.filter(({ current }) => !current)
                   .map(({ revision, at, reason }) => (
                     <option key={revision} value={revision}>
-                      {timestamp(at)} · {reason}
+                      {formatVaultInstant(at, zone)} · {reason}
                     </option>
                   ))}
               </Select>
@@ -768,7 +756,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
                   <div className="notes-knowledge-memory-actions">
                     {refs.map((reference) => (
                       <Button key={reference} variant="ghost" onClick={() => setRef(reference)}>
-                        打开来源 {sources.indexOf(reference) + 1} · {decodeKnowledgeRef(reference).revision.slice(0, 14)}
+                        打开来源 {sources.indexOf(reference) + 1}
                       </Button>
                     ))}
                   </div>
@@ -789,7 +777,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
           <div className="notes-knowledge-memory-actions">
             {sources.map((reference, index) => (
               <Button key={reference} onClick={() => setRef(reference)}>
-                打开来源 {index + 1} · {decodeKnowledgeRef(reference).revision.slice(0, 14)}
+                打开来源 {index + 1}
               </Button>
             ))}
           </div>

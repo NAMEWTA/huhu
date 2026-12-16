@@ -47,7 +47,7 @@ function capture(id: string, enter: (surface: Surface) => Promise<void>, setup: 
     let page: Page | undefined;
     try {
       mkdirSync(vault);
-      withPluginChoices({ inbox: true, ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, setup.seed)(vault);
+      withPluginChoices({ ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, setup.seed)(vault);
       const fixtureEnv = await setup.env?.(defer);
       // A fresh Chromium profile also isolates saved zoom, module tabs and layout.
       const app = await electron.launch({
@@ -188,7 +188,7 @@ async function openFolder(page: Page, name = siteName) {
 
 async function openTask(page: Page, task: TaskDto) {
   await taskRow(page, task.id).getByTestId("task-open").click();
-  await expect(page.getByTestId("detail-title")).toHaveText(task.title);
+  await expect(page.getByTestId("detail-title")).toHaveValue(task.title);
 }
 
 const withTasks = (id: string, enter: (page: Page, data: Awaited<ReturnType<typeof seedTasks>>) => Promise<void>, width?: number) =>
@@ -228,11 +228,11 @@ withTasks("tasks-detail-1024-longtitle", async (page, { draft }) => {
   await openTask(page, draft);
   const editor = page.getByTestId("task-detail-editor");
   await editor.getByRole("textbox", { name: "任务名称" }).fill(longTitle);
-  await button(editor, "保存任务").click();
-  await expect(editor).toBeHidden();
-  await expect(page.getByTestId("detail-title")).toHaveText(longTitle);
+  await editor.getByRole("textbox", { name: "任务名称" }).blur();
+  await expect(editor.getByTestId("task-save-state")).toHaveText("已保存");
+  await expect(page.getByTestId("detail-title")).toHaveValue(longTitle);
   await expect(taskRow(page, draft.id)).toContainText(longTitle);
-  await expect(page.getByTestId("detail-body")).toContainText(draft.body.split("\n")[0]!);
+  await expect(page.getByTestId("task-body")).toContainText(draft.body.split("\n")[0]!);
   await page.mouse.move(0, 0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -294,8 +294,9 @@ withTasks("tasks-calendar", async (page) => {
 withTasks("tasks-reminder", async (page, { preview }) => {
   await calendar(page);
   await openTask(page, preview);
+  await page.getByTestId("task-reminders").click();
   await button(page.getByTestId("detail-reminders"), "添加提醒").click();
-  const reminder = dialog(page, "添加任务提醒");
+  const reminder = dialog(page, "提醒计划");
   await fillDate(reminder, `${day(1)}T09:30`);
   await expect(button(reminder, "保存提醒")).toBeEnabled();
   await dateSegment(reminder, "year").focus();
@@ -417,10 +418,7 @@ withTasks("tasks-empty", async (page) => {
 
 const coastTitle = "海岸踏查的取景笔记";
 const coastBody = "沿着步道走到岬角，第一处开阔的视野正好能看见整条海岸线。下次整理影像时，先从这张照片开始。";
-const archivedCapture = "保存上一轮采访提纲";
 const imageName = "岬角与海岸线.jpg";
-const inboxPane = (page: Page) => page.getByTestId("inbox-pane");
-const inboxRecord = (page: Page, name = coastTitle) => inboxPane(page).getByRole("tabpanel").getByTestId("capture-item").filter({ hasText: name });
 const seedCoast: Setup = {
   seed(vault) {
     const assets = path.resolve(import.meta.dirname, "../../.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-02-workbench-interaction-motion/prototype/assets");
@@ -431,107 +429,48 @@ const seedCoast: Setup = {
   },
 };
 
-async function seedInbox(page: Page) {
-  for (const [name, body] of [
-    ["整理这周的路线草图", "把沿途停留点标在草图上，留给下一次踏查使用。"],
-    ["周五读书会的三个问题", "带上上次没来得及展开的段落，在会前发给大家。"],
-    ["补记水面的颜色", "下午的水面比上午更清透，适合和岸边那张照片并排看。"],
-    ["下次访谈前，再走一遍导览", "第一次打开 Vault 时，看看哪一步需要停下来想。"],
-    [coastTitle, coastBody + "\n\n![[岬角与海岸线.jpg]]"],
-  ] as const)
-    await call(page, "inbox.capture", { title: name, body });
-  const archived = await call<{ id: string }>(page, "inbox.capture", { title: archivedCapture, body: "保留原始提纲，后续采访可以再回看。" });
-  await call(page, "inbox.dismiss", { id: archived.id });
-}
-
-const withInbox = (id: string, enter: (page: Page) => Promise<void>) =>
+const withMotionTasks = (id: string, enter: (page: Page) => Promise<void>) =>
   capture(
     id,
     async ({ page }) => {
-      await seedInbox(page);
-      await rail(page, "收件箱");
-      await expect(inboxRecord(page)).toBeVisible();
+      await rail(page, "任务");
       await enter(page);
     },
     seedCoast,
   );
 
-async function expectCoastReading(page: Page) {
-  const pane = inboxPane(page);
-  await expect(pane.getByRole("heading", { name: coastTitle, exact: true })).toBeVisible();
-  const photo = button(pane, `打开关联图片 ${imageName}`).locator("img");
-  await expect(photo).toBeInViewport();
-  await expect.poll(() => photo.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-}
-
-async function readInbox(page: Page, layout: "stack" | "split") {
-  if (layout === "stack") await limitModuleWidth(page, "inbox-module", 420);
-  const pane = inboxPane(page);
-  await expect(pane).toHaveAttribute("data-layout", layout);
-  const record = inboxRecord(page);
-  await record.click();
-  if (layout === "stack") await expect(pane).toHaveAttribute("data-detail", "open");
-  else await expect(record).toBeVisible();
-  await expect(pane.getByRole("heading", { name: coastTitle, exact: true })).toBeVisible();
-}
-withInbox("motion-01-inbox-push", (page) => readInbox(page, "stack"));
-withInbox("motion-15-inbox-split", (page) => readInbox(page, "split"));
-withInbox("motion-03-tabs", async (page) => {
-  await readInbox(page, "split");
-  await expect(inboxRecord(page)).toHaveAttribute("aria-current", "true");
+withMotionTasks("motion-03-tabs", async (page) => {
   await rail(page, "工作台");
   await rail(page, "知识库");
-  const tab = page.getByTestId("workbench-tabs").getByRole("tab", { name: "收件箱", exact: true });
+  const tab = page.getByTestId("workbench-tabs").getByRole("tab", { name: "任务", exact: true });
   await tab.click();
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator('.shell-page-surface > [data-layer="leaving"]')).toHaveCount(0);
-  await expect(inboxRecord(page)).toHaveAttribute("aria-current", "true");
-  await expectCoastReading(page);
+  await expect(page.getByTestId("tasks-module")).toBeVisible();
 });
 capture("motion-04-rail", async ({ page }) => {
-  await rail(page, "收件箱");
+  await rail(page, "任务");
   await rail(page, "邮件");
   const card = page.getByTestId("mail-no-accounts").locator(".hu-mail-account-empty-card");
   await expect(card.getByRole("heading", { name: "还没有邮箱账户", exact: true })).toBeVisible();
   await expect.poll(() => card.evaluate((element) => Math.abs(element.getBoundingClientRect().height - 194))).toBeLessThanOrEqual(2);
 });
-withInbox("motion-05-new", async (page) => {
-  await button(page, "展开完整编辑").click();
-  await page.getByTestId("quick-capture-dialog").getByRole("textbox", { name: "标题", exact: true }).fill("补记海岸步道");
+withMotionTasks("motion-05-new", async (page) => {
+  await page.getByTestId("global-create").click();
+  await button(page.getByRole("group", { name: "快捷新建" }), "新建笔记").click();
+  await page.getByTestId("quick-new-note").getByLabel("笔记名称").fill("补记海岸步道");
 });
-withInbox("motion-05-filter", async (page) => {
-  await button(page, "筛选").click();
-  await expect(page.getByTestId("inbox-filter-dialog")).toBeVisible();
-});
-withInbox("motion-06-drawer-dark", async (page) => {
-  await readInbox(page, "split");
+withMotionTasks("motion-06-drawer-dark", async (page) => {
   await page.getByTestId("workbench-nav-button").click();
   const drawer = page.getByTestId("workbench-drawer");
   await expect(drawer).toHaveAttribute("data-side", "left");
-  const current = drawer.getByTestId("drawer-module-inbox");
+  const current = drawer.getByTestId("drawer-module-tasks");
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect(current).toHaveCSS("background-color", "rgb(59, 43, 36)");
   await expect(current).toHaveCSS("color", "rgb(250, 249, 245)");
 });
 
-async function revealDelete(page: Page) {
-  const more = button(inboxPane(page), coastTitle + "的操作");
-  await more.press("Enter");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  const remove = button(inboxPane(page), "删除 " + coastTitle);
-  await expect(remove).toBeFocused();
-  return remove;
-}
-withInbox("motion-07-delete", async (page) => {
-  await (await revealDelete(page)).click();
-  const confirm = page.getByTestId("inbox-delete-dialog");
-  await expect(confirm).toBeVisible();
-  const target = confirm.getByRole("group", { name: "删除对象" });
-  await expect(target.locator("strong")).toHaveText(coastTitle);
-  await expect(target).toHaveText(coastTitle);
-  await expect(button(confirm, "取消")).toBeFocused();
-});
-withInbox("motion-08-search", async (page) => {
+withMotionTasks("motion-08-search", async (page) => {
   await page.getByTestId("search-toggle").click();
   const palette = page.getByTestId("command-palette");
   const input = palette.getByRole("combobox", { name: "搜索模块、命令和内容" });
@@ -543,13 +482,7 @@ withInbox("motion-08-search", async (page) => {
   await expect(first).toHaveCSS("background-color", "rgb(245, 240, 232)");
   await expect(first).toHaveCSS("border-top-color", "rgb(204, 120, 92)");
 });
-withInbox("motion-09-category", async (page) => {
-  const tab = page.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "已归档", exact: true });
-  await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-  await expect(inboxRecord(page, archivedCapture)).toBeVisible();
-});
-withInbox("motion-10-tour", async (page) => {
+withMotionTasks("motion-10-tour", async (page) => {
   await page.getByTestId("workbench-nav-button").click();
   await page.getByTestId("drawer-tour").click();
   const tour = page.getByTestId("workbench-tour");
@@ -559,28 +492,6 @@ withInbox("motion-10-tour", async (page) => {
   await expect(tour.getByTestId("tour-pager")).toHaveCSS("scrollbar-width", "none");
   expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backdropFilter)).toBe("none");
   expect(await tour.evaluate((element) => getComputedStyle(element, "::backdrop").backgroundColor)).toBe("rgba(20, 20, 19, 0.4)");
-});
-withInbox("motion-13-reveal", async (page) => {
-  await readInbox(page, "split");
-  const record = inboxRecord(page);
-  const more = button(inboxPane(page), coastTitle + "的操作");
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(record).toHaveAttribute("aria-current", "true");
-  const remove = button(inboxPane(page), "删除 " + coastTitle);
-  await expect(remove).toBeInViewport({ ratio: 1 });
-  await expect
-    .poll(() =>
-      remove.evaluate((element) => {
-        const action = element.getBoundingClientRect();
-        const scroller = element.parentElement!;
-        const row = scroller.getBoundingClientRect();
-        const face = scroller.querySelector(".hu-swipe-row-face")!.getBoundingClientRect();
-        return Math.max(Math.abs(action.right - row.right), Math.abs(action.top - row.top), Math.abs(action.height - row.height), Math.abs(action.left - face.right));
-      }),
-    )
-    .toBeLessThanOrEqual(1);
-  await expectCoastReading(page);
 });
 
 async function imageDetail(page: Page) {
@@ -708,14 +619,14 @@ capture("motion-ssh-drawer", async ({ page, defer }) => {
   });
   await rail(page, "远程连接");
   const ssh = page.getByTestId("ssh-module");
-  await limitModuleWidth(page, "ssh-module", 840);
+  await limitModuleWidth(page, "ssh-module", 560);
   await button(await sshSidebar(page), /^海岸归档主机(?: |$)/)
     .first()
     .click();
   await button(ssh, /^(连接|重新连接)$/).click();
   await button(page.getByTestId("hostkey-dialog"), "信任并连接").click();
   await expect(ssh.getByTestId("terminal-view").first()).toHaveAttribute("data-state", "open");
-  const panel = button(ssh.locator(".ssh-connection-workspace"), "面板");
+  const panel = button(ssh.locator(".ssh-connection-workspace"), "切换文件面板");
   await expect(panel).toHaveAttribute("aria-expanded", "false");
   await panel.click();
   const drawer = dialog(page, "SSH 面板").and(page.locator("dialog:modal"));

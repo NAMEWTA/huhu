@@ -3,9 +3,8 @@ import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
 import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
-import { contributions as automationsUi, InboxScheduleDialog, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
+import { contributions as automationsUi, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
-import { contributions as inboxUi, requestOpenCapture } from "@huhu/plugin-inbox/ui";
 import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
 import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
@@ -58,7 +57,7 @@ import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Serve
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
-const taskAutomationViews = { InboxScheduleDialog, PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
+const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
 
 /** 与邮件账号栏共用同一个查询。未启动、未授权或任一账号的摘要未知时不推测未读数。 */
 function useMailUnread() {
@@ -122,8 +121,6 @@ function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "re
         });
       if (kind === "task") {
         if (id) void open("tasks", () => requestOpenTask(id));
-      } else if (kind === "capture") {
-        if (id) void open("inbox", () => requestOpenCapture(client, id));
       } else {
         void open("notes", () => requestOpenPath(path, true));
       }
@@ -240,7 +237,6 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });
       }),
     );
-    r.register(inboxUi);
     // 通过当前页的离开检查后，再让账本命令设置新记录标志。取消时不留下待打开的表单。
     const ledger = createLedgerContributions(() => ui.getState().setSection("ledger", "records"));
     r.register({
@@ -437,16 +433,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     <EngineProvider key={client.connectionGeneration} endpoint={client.endpoint} onConnection={handleConnection}>
       <BrowserNavigation.Provider value={navigation}>
         <TaskAutomationViewsContext.Provider value={taskAutomationViews}>
-          <QuickActionsProvider
-            registry={registry}
-            ready={shellState === "ready"}
-            onOpenCapture={(id) =>
-              void ui.getState().openModule("inbox", {
-                isCurrent: () => currentEndpoint.current === endpoint && registry.hasVisiblePlugin("inbox"),
-                onOpen: () => requestOpenCapture(client, id),
-              })
-            }
-          >
+          <QuickActionsProvider registry={registry} ready={shellState === "ready"}>
             {withFilter}
           </QuickActionsProvider>
         </TaskAutomationViewsContext.Provider>

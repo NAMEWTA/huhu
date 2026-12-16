@@ -60,14 +60,6 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
     const settingsValue = await record("Settings", reset, navWidth);
     await enter("邮件");
     const mailValue = await record("Mail", mail.getByRole("button", { name: "邮件设置", exact: true }), mail.getByRole("button", { name: "发件箱", exact: true }));
-    await enter("收件箱");
-    const inbox = page.getByTestId("inbox-module");
-    const capture = inbox.getByRole("textbox", { name: "快速捕获想法", exact: true });
-    const collect = inbox.getByRole("button", { name: "收集", exact: true });
-    await capture.fill("UI09");
-    await expect(collect).toBeEnabled();
-    const inboxValue = await record("InboxInput", capture, collect, "Shift+Tab");
-    await capture.clear();
     await enter("任务");
     if (phase === "原始") await expect(submit).toBeDisabled();
     await title.fill(taskName);
@@ -98,7 +90,7 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
       return { color, backgroundColor };
     });
     expect(contrast(colors.color, colors.backgroundColor)).toBeGreaterThanOrEqual(4.5);
-    return [settingsValue, mailValue, taskValue, inputValue, inboxValue];
+    return [settingsValue, mailValue, taskValue, inputValue];
   }
 
   try {
@@ -137,7 +129,7 @@ async function verifyPropagation(page: Page, info: TestInfo, host: string) {
 
 for (const host of ["Electron", "Chromium Web"] as const) {
   test(`UI09 ${host} 单一焦点宽度在设置、邮件和任务间传播并恢复`, async ({ browserName: _browserName }, info) => {
-    const desktop = await openApp({}, withPluginChoices({ mail: true, inbox: true }));
+    const desktop = await openApp({}, withPluginChoices({ mail: true }));
     let web: Browser | undefined;
     try {
       await engineReady(desktop.page);

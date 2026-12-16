@@ -5,11 +5,9 @@ import { compareTaskOrder } from "./folders.js";
 
 type Readiness = Pick<TaskDependencyProjection, "readiness" | "waitingReasons" | "dependencyProblems">;
 type Due = { effectiveDue: string; effectiveDueSourceId: string };
-export const startTimeWaitingReason = (startAt: string) => `最早可做时间未到（${startAt}）`;
-const startReached = (task: TaskGraphNode, now: number) => task.startAt === null || Date.parse(task.startAt) <= now;
 
 // Adapted from NextTodo apps/web/src/domain/board.ts: forward readiness, reverse effective due, and longest paths.
-export function computeReadiness(index: DependencyIndex, order: readonly string[], now: number): Map<string, Readiness> {
+export function computeReadiness(index: DependencyIndex, order: readonly string[]): Map<string, Readiness> {
   const result = new Map<string, Readiness>();
   const ordered = new Set(order);
   for (const id of [...order, ...[...index.byId.keys()].filter((key) => !ordered.has(key))]) {
@@ -27,7 +25,6 @@ export function computeReadiness(index: DependencyIndex, order: readonly string[
       if (previous.problem || result.get(prerequisite)?.dependencyProblems.length) dependencyProblems.push(`前置任务有依赖或文件问题（${prerequisite}）`);
       if (previous.status !== "completed") waitingReasons.push(`等待前置「${previous.title}」（${prerequisite}）`);
     }
-    if (task.startAt && !startReached(task, now)) waitingReasons.push(startTimeWaitingReason(task.startAt));
     result.set(id, {
       readiness: task.status === "completed" ? "completed" : dependencyProblems.length ? "broken" : waitingReasons.length ? "waiting" : "ready",
       waitingReasons: task.status === "completed" ? [] : waitingReasons,
@@ -53,10 +50,10 @@ export function computeEffectiveDue(index: DependencyIndex, order: readonly stri
   return due;
 }
 
-export function computeUnlocks(index: DependencyIndex, readiness: ReadonlyMap<string, Readiness>, now: number): Map<string, string[]> {
+export function computeUnlocks(index: DependencyIndex, readiness: ReadonlyMap<string, Readiness>): Map<string, string[]> {
   const unlocks = new Map<string, string[]>();
   for (const task of index.byId.values()) {
-    if (task.status !== "open" || readiness.get(task.id)?.readiness !== "waiting" || !startReached(task, now)) continue;
+    if (task.status !== "open" || readiness.get(task.id)?.readiness !== "waiting") continue;
     const unfinished = index.before.get(task.id)!.filter((before) => index.byId.get(before)?.status !== "completed");
     if (unfinished.length !== 1) continue;
     const id = unfinished[0]!;
@@ -104,12 +101,11 @@ export function computeNextGroups<T extends Pick<TaskGraphNode, "folderId" | "or
 export function computeTaskBoard<T extends TaskGraphNode>(tasks: readonly T[], now: Date, zone: string) {
   const index = indexDependencies(tasks);
   const today = todayIn(zone, now);
-  const instant = now.getTime();
   const end = addCalendarDays(today, 7);
   const order = topologicalIds(index);
-  const readiness = computeReadiness(index, order, instant);
+  const readiness = computeReadiness(index, order);
   const due = computeEffectiveDue(index, order);
-  const unlocks = computeUnlocks(index, readiness, instant);
+  const unlocks = computeUnlocks(index, readiness);
   const progress = computeChainProgress(index, order);
   const byId = new Map<string, TaskDependencyProjection>();
   for (const id of index.byId.keys()) {
@@ -125,7 +121,7 @@ export function computeTaskBoard<T extends TaskGraphNode>(tasks: readonly T[], n
       nextGroup: state.readiness === "ready" ? taskNextGroup(effectiveDue, today, end) : null,
     });
   }
-  return { index, byId, unlocks, today, instant };
+  return { index, byId, unlocks, today };
 }
 export type TaskBoardSnapshot<T extends TaskGraphNode = TaskGraphNode> = ReturnType<typeof computeTaskBoard<T>>;
 
@@ -148,7 +144,6 @@ export function reachableDependents(board: TaskBoardSnapshot, id: string): TaskR
       const prerequisite = board.index.byId.get(before);
       if (prerequisite?.status === "open") reasons.push(`另需前置「${prerequisite.title}」（${before}）`);
     }
-    if (task.startAt && !startReached(task, board.instant)) reasons.push(startTimeWaitingReason(task.startAt));
     result.push({
       id: next,
       title: task.title,

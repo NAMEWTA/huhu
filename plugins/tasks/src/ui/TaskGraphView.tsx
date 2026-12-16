@@ -3,7 +3,7 @@ import { ContentButton } from "@huhu/ui/controls";
 // 选节点高亮经过它的整条链并打开同一个详情；「连线」依次选前置与后续；点线或用键盘面板删除前先确认。
 // 本文件、graph-layout.ts 和 task-graph.css 是 @xyflow/react 与 elkjs 唯一的入口，只经 React.lazy 在打开关系图时加载。
 import type { TaskDto } from "@huhu/contracts";
-import { DisclosureSummary, Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, SelectionCheckbox, controlMotion, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
+import { Disclosure, Banner, Button, Dialog, IconButton, MOTION_TOKENS, Select, SelectionCheckbox, controlMotion, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
 import { Background, BackgroundVariant, BaseEdge, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge as FlowEdge, type EdgeProps, type Node, type NodeHandle, type NodeProps, type Viewport } from "@xyflow/react";
 import { Check, CheckCheck, GitBranch, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -389,19 +389,20 @@ function Canvas({ folderIds, index, foldersById, onOpenFolder, includeCompleted,
         </p>
       ) : null}
       {scene.edges.length > 0 ? (
-        <details className="tasks-graph-relations" data-testid="graph-relations">
-          <DisclosureSummary>查看连线（{scene.edges.length}）</DisclosureSummary>
-          <ul>
-            {scene.edges.map(([before, after]) => (
-              <li key={edgeKey([before, after])}>
-                <span>
-                  {title(before)} → {title(after)}
-                </span>
-                {writable && !index.byId.get(after)?.readOnly ? <IconButton icon={X} label={`移除连线 ${title(before)} → ${title(after)}`} disabled={edits.busy} onClick={() => requestUnlink(before, after)} /> : null}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <div className="tasks-graph-relations">
+          <Disclosure label="查看连线" count={scene.edges.length} data-testid="graph-relations">
+            <ul>
+              {scene.edges.map(([before, after]) => (
+                <li key={edgeKey([before, after])}>
+                  <span>
+                    {title(before)} → {title(after)}
+                  </span>
+                  {writable && !index.byId.get(after)?.readOnly ? <IconButton icon={X} label={`移除连线 ${title(before)} → ${title(after)}`} disabled={edits.busy} onClick={() => requestUnlink(before, after)} /> : null}
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        </div>
       ) : null}
       {selected ? <GraphKeys key={selected.id} index={index} selected={selected} candidates={scene.tasks} writable={writable} busy={edits.busy} onLink={(beforeId, afterId) => void link(beforeId, afterId)} onUnlink={requestUnlink} /> : null}
       {unlinking ? (

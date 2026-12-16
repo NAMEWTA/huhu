@@ -12,11 +12,9 @@ body,
   overflow: hidden;
 }
 body {
-  font-family: var(--font-ui);
-  font-size: var(--font-size);
   color: var(--text);
   background: var(--bg);
-  line-height: 1.5;
+  line-height: 1.54;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -90,18 +88,18 @@ p {
 }
 /* The OK editor and its portals supply their own typography. */
 h1:where(:not([class~="ok-root"] *)) {
-  font-size: 20px;
-  letter-spacing: -0.5px;
-  font-weight: 650;
+  font-size: var(--fs-page);
+  font-weight: 600;
   line-height: 1.4;
 }
 h2:where(:not([class~="ok-root"] *)) {
-  font-size: var(--fs-section);
-  line-height: 1.45;
+  font-size: var(--fs-page-title);
+  line-height: 1.54;
   font-weight: 600;
 }
-h3:where(:not([class~="ok-root"] *)) {
-  font-size: var(--fs-body);
+:is(h3, h4):where(:not([class~="ok-root"] *, .markdown *)) {
+  font-size: var(--fs-section);
+  line-height: 1.34;
   font-weight: 600;
 }
 p {
@@ -113,7 +111,7 @@ svg {
 }
 kbd {
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--faint);
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -125,7 +123,7 @@ code,
 pre,
 .mono {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-mono);
 }
 pre {
   overflow: auto;
@@ -143,8 +141,6 @@ pre {
   height: 100%;
 }
 .hu-breadcrumb .hu-badge {
-  font-size: 12px;
-  line-height: 15px;
   padding: 0 5px;
 }
 .hu-badge {
@@ -156,7 +152,7 @@ pre {
   border-radius: var(--radius-badge);
   font-size: var(--fs-meta);
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.45;
   font-variant-numeric: tabular-nums;
   background: var(--muted-bg);
   color: var(--muted);
@@ -181,18 +177,6 @@ pre {
   justify-content: space-between;
   gap: 16px;
   flex-shrink: 0;
-}
-.hu-page-head .hu-eyebrow {
-  font-size: 12px;
-  letter-spacing: 1.9px;
-  color: var(--faint);
-  font-weight: 550;
-  margin-bottom: 9px;
-}
-.hu-page-head p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 6px;
 }
 .hu-page-actions {
   display: flex;
@@ -256,17 +240,6 @@ pre {
 .hu-home-content > .hu-page-head {
   padding-top: 29px;
   padding-bottom: 24px;
-}
-.hu-home-content .hu-page-head h1 {
-  font-size: 22px;
-  letter-spacing: -0.6px;
-}
-.hu-home-content .hu-page-head p {
-  font-size: 12px;
-  margin-top: 8px;
-}
-.hu-focus-card .hu-badge {
-  font-size: 12px;
 }
 .markdown {
   font-size: var(--fs-editor);
@@ -369,24 +342,9 @@ pre {
     padding-right: 21px;
   }
 }
-@media (max-width: 1280px) {
-  .hu-home-content .hu-page-head h1 {
-    font-size: 20px;
-  }
-}
-@media (max-width: 1280px) {
-  .hu-home-content .hu-page-head .hu-eyebrow {
-    font-size: 12px;
-  }
-}
 @media (max-width: 900px) {
   .hu-page-head {
     padding: 20px 18px;
-  }
-}
-@media (max-width: 900px) {
-  .hu-page-head h1 {
-    font-size: 18px;
   }
 }
 @media (max-width: 900px) {
@@ -401,38 +359,13 @@ pre {
   }
 }
 @media (max-width: 900px) {
-  .hu-page-head p {
-    font-size: 12px;
-  }
-}
-@media (max-width: 900px) {
   .hu-breadcrumb > .hu-badge {
     display: none;
-  }
-}
-@media (max-width: 900px) {
-  .hu-home-content .hu-page-head h1 {
-    font-size: 20px;
   }
 }
 @media (max-width: 700px) {
   .hu-page-head {
     padding: 18px 16px;
-  }
-}
-@media (max-width: 520px) {
-  .hu-home-content .hu-page-head .hu-eyebrow {
-    display: none;
-  }
-}
-@media (max-width: 520px) {
-  .hu-home-content .hu-page-head h1 {
-    font-size: 17px;
-  }
-}
-@media (max-width: 520px) {
-  .hu-home-content .hu-page-head p {
-    font-size: 12px;
   }
 }
 .hu-plugin-detail-top .hu-switch {
@@ -446,11 +379,11 @@ pre {
   gap: 20px;
 }
 .hu-settings-section > h2 {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--fs-section);
+  line-height: 1.34;
 }
 .hu-settings-section > p {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   color: var(--muted);
   margin-top: -7px;
 }
@@ -476,13 +409,6 @@ pre {
 }
 .hu-page-head .hu-eyebrow {
   display: none;
-}
-.hu-page-head h1 {
-  font-size: 20px;
-}
-.hu-page-head p {
-  font-size: 12px;
-  max-width: 760px;
 }
 .hu-home-content .hu-page-head {
   padding: 32px 36px 24px;
@@ -580,7 +506,7 @@ pre {
   border-radius: 6px;
   background: var(--text);
   color: var(--bg);
-  font: 500 12px/1.45 var(--font-ui);
+  font: 500 var(--fs-list) / 1.45 var(--font-ui);
   box-shadow: 0 3px 10px color-mix(in srgb, var(--shadow-ink) 7%, transparent);
   pointer-events: none;
   transform-origin: var(--radix-tooltip-content-transform-origin);
@@ -624,12 +550,10 @@ select[aria-invalid="true"]:focus-visible {
   gap: 20px;
 }
 .hu-page-head h1 {
-  font-size: var(--fs-page-title);
-  font-weight: 600;
   overflow-wrap: anywhere;
-  line-height: 1.4;
 }
 .hu-page-head p {
+  max-width: 760px;
   margin-top: 8px;
   font-size: var(--fs-list);
   line-height: 1.7;
@@ -642,10 +566,6 @@ select[aria-invalid="true"]:focus-visible {
 }
 .hu-home-content .hu-page-head {
   padding: 32px 36px 24px;
-}
-.hu-home-content .hu-page-head h1 {
-  font-size: var(--fs-page);
-  line-height: 1.4;
 }
 @media (max-width: 1440px) {
   .hu-home-content .hu-page-head {
@@ -721,7 +641,7 @@ select[aria-invalid="true"]:focus-visible {
   letter-spacing: -0.022em;
 }
 /* The page sections after the head enter in a short stagger. The child-index bound comes first in each compound so
-   that a long sibling list (the 1,000-row inbox) is rejected by index instead of scanning back over every earlier
+   that a long sibling list (a list of 1,000 rows) is rejected by index instead of scanning back over every earlier
    sibling for the head: an unbounded `.hu-page-head ~ *` made each style recalculation quadratic in the list length. */
 .hu-page-head,
 .hu-page-head ~ :nth-child(-n + 20) {
@@ -750,13 +670,6 @@ select[aria-invalid="true"]:focus-visible {
   --term-fg: var(--terminal-ink);
   --term-cursor: var(--terminal-ink);
   --term-selection: var(--terminal-highlight);
-}
-
-.hu-disclosure-summary {
-  display: list-item;
-  min-block-size: var(--control-h);
-  padding-block: 6px;
-  cursor: pointer;
 }
 
 .hu-code-field {

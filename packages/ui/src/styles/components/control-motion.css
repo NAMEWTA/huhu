@@ -63,8 +63,7 @@
   rotate: var(--hu-chevron-closed, 0deg);
   transition: rotate var(--motion-spatial-fast) var(--ease-spring-snappy);
 }
-[aria-expanded="true"] > .hu-motion-chevron,
-details[open] > summary > .hu-motion-chevron {
+[aria-expanded="true"] > .hu-motion-chevron {
   rotate: var(--hu-chevron-open, 90deg);
 }
 
@@ -83,22 +82,6 @@ details[open] > summary > .hu-motion-chevron {
 .hu-motion-reveal > :first-child {
   min-block-size: 0;
   overflow: clip;
-}
-
-@supports (interpolate-size: allow-keywords) and selector(::details-content) {
-  .hu-motion-disclosure {
-    interpolate-size: allow-keywords;
-  }
-  .hu-motion-disclosure::details-content {
-    block-size: 0;
-    overflow: clip;
-    transition:
-      block-size var(--motion-spatial-move) var(--ease-out),
-      content-visibility var(--motion-spatial-move) allow-discrete;
-  }
-  .hu-motion-disclosure[open]::details-content {
-    block-size: auto;
-  }
 }
 
 @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {

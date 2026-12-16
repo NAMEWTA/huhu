@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Authorizations } from "../src/ui/Authorizations.js";
 import { ForwardingPanel } from "../src/ui/ForwardingPanel.js";
 import { MonitorSidebar } from "../src/ui/MonitorSidebar.js";
 import { SshSharedTools } from "../src/ui/SshSharedTools.js";
@@ -18,6 +19,7 @@ const engine = { call, vaultId: "vault" };
 const data = new Map<string, unknown>();
 const queries = { invalidateQueries: async () => undefined };
 vi.mock("@huhu/workbench", () => ({
+  useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
   useEngine: () => engine,
   useEngineEvents: () => undefined,
   useQueryClient: () => queries,
@@ -211,6 +213,15 @@ test("端口转发：监听中的规则开关为开，切换即停止；等待�
   expect(await menuLabels(row)).toContain("改用自动分配端口并启动");
 });
 
+test("配置管理权包含截止日，失效时间按资料库时区跨年显示", async () => {
+  const grant = { subject: "cli", expiresOn: "2026-12-31" };
+  data.set("gateway.get", { mcp: { enabled: false }, toolAccess: { state: "ready", revision: 7, resources: { "ssh.management": [grant] } } });
+  await render(<Authorizations hosts={[]} />);
+  expect(container.textContent).toContain("2027年1月1日 08:00");
+  expect(container.textContent).not.toMatch(/UTC|AM|PM/);
+  expect(grant.expiresOn).toBe("2026-12-31");
+});
+
 test("SSH 共享工具：能力目录、客户端配置、网关活动分段切换，配置示例不含令牌", async () => {
   data.set("gateway.get", { mcp: { enabled: true, url: "http://127.0.0.1:1/mcp" }, toolAccess: { state: "ready", revision: 7 } });
   data.set("capabilities.list", [{ name: "ssh.hosts.list", plugin: "ssh", title: "主机列表", availability: "active", exposable: true, exposed: true }]);
@@ -227,6 +238,7 @@ test("SSH 共享工具：能力目录、客户端配置、网关活动分段切�
   expect(section.querySelector("pre")?.textContent).toContain("Bearer <在能力网关创建的令牌>");
   expect(section.querySelector("pre")?.textContent).toContain("http://127.0.0.1:1/mcp");
   await click(tabs[2]);
+  expect(section.querySelector("time")?.textContent).toContain("12月1日 08:00:00");
   expect(section.querySelector("li")?.textContent).toContain("ssh.hosts.list");
   expect(section.querySelector("li")?.textContent).toContain("ok");
 });

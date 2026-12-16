@@ -1,6 +1,6 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
-import { Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, SearchBox, Segmented, Select, useRetainedValue } from "@huhu/ui";
-import { createRequestId, host, useCapability } from "@huhu/workbench";
+import { formatVaultInstant, Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, SearchBox, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, MessageSquarePlus, Download, MoreHorizontal, PanelRight, Redo2, Save, Search, Star, Undo2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
@@ -64,6 +64,7 @@ function NoteLoading() {
 
 /** 文档区（原型 knowledge-document-area）：面包屑 + 模式切换 + 编辑工具条 → 编辑 / 阅读（含双栏）→ 状态栏。 */
 export function NoteDocument(props: NoteDocumentProps) {
+  const { zone } = useWorkbenchTimeZone();
   const { path } = props;
   const settings = useCapability<{ editor: { fontSize: number; lineHeight: number; autosave: boolean; lineNumbers: boolean; spellcheck: boolean; linkPreviews: boolean; readableWidth: "680" | "760" | "880" | "full" } }>("settings.get", {});
   const ed = settings.data?.editor;
@@ -457,7 +458,7 @@ export function NoteDocument(props: NoteDocumentProps) {
             </>
           }
         >
-          {n.draftFound(draft.savedAt.replace("T", " ").slice(0, 16))}
+          {n.draftFound(formatVaultInstant(draft.savedAt, zone))}
         </Banner>
       ) : null}
       {encodingNotice ??

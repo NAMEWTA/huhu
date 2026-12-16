@@ -294,9 +294,11 @@ test("Web 邮件往来按接受者分组，逐地址显示结果并回到原投�
     await expect(results.getByRole("listitem")).toHaveText([`${to[0]} · 服务端已接受`, `${to[1]} · 明确未投递`, `${to[2]} · 待核实`]);
     await expect(results).not.toContainText(blind);
     await page.getByRole("button", { name: "在发件箱核对投递", exact: true }).click();
-    await page.getByText("技术详情", { exact: true }).click();
-    await expect(page.getByText(messageId, { exact: true })).toBeVisible();
-    await expect(page.getByText("待核实", { exact: true })).toBeVisible();
+    const delivery = page.getByRole("article").filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
+    await expect(delivery).toContainText("尚未确认邮件服务商是否接收");
+    await expect(delivery).not.toContainText(messageId);
+    await expect(delivery.getByRole("list", { name: "收件人投递结果" })).toContainText(to[2]! + " · 待核实");
+    await expect(delivery.getByRole("checkbox", { name: to[2]!, exact: true })).toHaveCount(0);
   } finally {
     await workbench.close();
   }
@@ -442,7 +444,7 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     const otherRecipient = "graph-retry-later@example.test";
     const draftId = randomUUID();
     const subject = "Graph 发信权限变更";
-    const permissionHistory = "该次投递时，Microsoft Graph 凭据缺少 Mail.Send 权限。";
+    const permissionHistory = "此账户缺少发送权限，请重新授权并允许发送邮件。";
     const { revision } = await call<{ revision: string }>("mail.drafts.save", {
       draftId,
       expectedRevision: null,
@@ -481,11 +483,6 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     ]);
     expect(await sourceDraft.json()).toMatchObject({ ok: true, data: { draft: { draftId, accountId } } });
     const detail = page.getByRole("article").filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
-    const showDetails = async () => {
-      const technical = detail.locator("details").filter({ has: page.locator("summary", { hasText: "技术详情" }) });
-      if ((await technical.getAttribute("open")) === null) await technical.locator("summary").click();
-    };
-    await showDetails();
     const hint = detail.getByText(permissionHistory, { exact: true });
     const recipients = detail.getByRole("list", { name: "收件人投递结果" }).getByRole("listitem");
     const choice = detail.getByRole("checkbox", { name: recipient, exact: true });
@@ -502,8 +499,8 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     await choice.check();
     await retry.click();
     await expect(recipients).toHaveText([`${recipient} · 服务端已接受`]);
-    await showDetails();
-    await expect(detail.getByText(`重试自 ${messageId}`, { exact: true })).toBeVisible();
+    await expect(detail).not.toContainText(messageId);
+    await expect(hint).toBeHidden();
     expect(workbench.sentMail).toHaveLength(1);
     const destination = workbench.sentMail[0]?.match(/^To: (.+)$/m)?.[1]?.trim();
     expect(destination).toBe(recipient);
@@ -512,7 +509,6 @@ test("Graph 发件箱在只接收期间停用重试，恢复发信后可重试�
     await expect(detail.getByRole("checkbox", { name: otherRecipient, exact: true })).toBeEnabled();
     await expect(choice).toHaveCount(0);
     expect(workbench.sentMail).toHaveLength(1);
-    await showDetails();
     await call("mail.drafts.discard", { draftId, expectedRevision: revision });
     await detail.getByRole("button", { name: "刷新投递状态", exact: true }).click();
     await expect(detail.getByText("源草稿已丢弃，无法从这条记录创建重试。", { exact: true })).toBeVisible();

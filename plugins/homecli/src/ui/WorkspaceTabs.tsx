@@ -26,6 +26,7 @@ export function useWorkspaceTabs(scope: string, layout: SpaceLayout | undefined,
     },
     gestures: {
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
+        if ((event.target as Element).closest("[data-close-tab]")) return;
         const source = (event.target as Element).closest<HTMLElement>("[data-strip-tab]")?.dataset.stripTab;
         if (!source || !editable || !layout || !event.isPrimary || event.button !== 0) return;
         drag.current = { pointer: event.pointerId, source, x: event.clientX, y: event.clientY, layout, scope };

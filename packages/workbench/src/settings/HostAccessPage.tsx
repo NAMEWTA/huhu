@@ -10,11 +10,12 @@ import {
   type PublicHostStatus,
   type WorkbenchAccessKey,
 } from "@huhu/contracts";
-import { Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, Field, SearchBox, Select, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { Disclosure, formatVaultInstant, Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, Field, SearchBox, Select, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { host } from "./host.js";
 import { useCapability, useEngine, useHasCapability } from "../engine-client/react.js";
+import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 
 const automatic = { enabled: false, bind: "127.0.0.1", port: 0 };
 const keyLabel = (purpose: AccessKeyPurpose) => (purpose === "web" ? "网页访问密钥" : "外部工具访问密钥");
@@ -29,6 +30,15 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
   const [port, setPort] = useState(String(initial.port));
   const configuredOrigin = listener.requested?.publicOrigin ?? "";
   const [origin, setOrigin] = useState(configuredOrigin);
+  const [advanced, setAdvanced] = useState(Boolean(configuredOrigin));
+  const originField = useRef<HTMLInputElement>(null);
+  const focusOrigin = useRef(false);
+  useLayoutEffect(() => {
+    if (advanced && focusOrigin.current) {
+      focusOrigin.current = false;
+      originField.current?.focus();
+    }
+  }, [advanced]);
   const [stopping, setStopping] = useState(false);
   const configuring = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +49,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
     setBind(initial.bind);
     setPort(String(initial.port));
     setOrigin(configuredOrigin);
+    setAdvanced(Boolean(configuredOrigin));
     setError("");
   }
   const active = listener.state === "running" ? listener : undefined;
@@ -79,7 +90,17 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
     if (isBlockedHttpPort(Number(port))) return setError("浏览器限制了此端口。请选择可用的 HTTP 端口。");
     const url = origin.trim();
     const config = PublicHostConfigSchema.safeParse({ enabled, bind: bind.trim(), port: Number(port), ...(url && { publicOrigin: url }) });
-    if (!config.success) return setError("请检查监听地址和外部访问域名。域名地址只能包含主机和可选端口。");
+    if (!config.success) {
+      if (config.error.issues.some((issue) => issue.path[0] === "publicOrigin")) {
+        if (advanced) originField.current?.focus();
+        else {
+          focusOrigin.current = true;
+          setAdvanced(true);
+        }
+        return setError("外部访问域名只能包含 HTTP 或 HTTPS 协议、主机和可选端口。");
+      }
+      return setError("请检查监听地址，输入有效的 IPv4 或 IPv6 地址。");
+    }
     void apply(config.data);
   }
   return (
@@ -120,10 +141,10 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                               <input id="host-port" className="hu-input" type="number" inputMode="numeric" min={0} max={65535} disabled={!canConfigure || busy} value={port} onChange={(e) => setPort(e.target.value)} />
                             </Field>
                           </div>
-                          <details className="shell-host-access-advanced">
-                            <summary className="hu-disclosure-summary">高级选项</summary>
+                          <Disclosure label="高级选项" open={advanced} onOpenChange={setAdvanced}>
                             <Field label="外部访问域名（HTTPS，可选）" htmlFor="host-origin">
                               <input
+                                ref={originField}
                                 id="host-origin"
                                 className="hu-input"
                                 type="url"
@@ -135,7 +156,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
                                 onChange={(e) => setOrigin(e.target.value)}
                               />
                             </Field>
-                          </details>
+                          </Disclosure>
                         </>
                       ),
                     },
@@ -207,6 +228,7 @@ function HostConnectionForm({ info, canConfigure, refresh }: { info: HostAccessS
 }
 
 function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOnly: boolean }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const [search, setSearch] = useState("");
@@ -216,6 +238,7 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
   const [purpose, setPurpose] = useState<AccessKeyPurpose>("web");
   const [created, setCreated] = useState<AccessKeyCreateResult | null>(null);
   const [showCreated, setShowCreated] = useState(false);
+  const [inspecting, setInspecting] = useState<WorkbenchAccessKey | null>(null);
   const [revoking, setRevoking] = useState<WorkbenchAccessKey | null>(null);
   const changing = useRef(false);
   const revokePreview = useRetainedValue(revoking);
@@ -293,16 +316,15 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
                 cell: (key) => (
                   <div>
                     <strong>{key.name}</strong>
-                    <details className="shell-host-key-id">
-                      <summary>技术详情</summary>
-                      <code>{key.id}</code>
-                    </details>
+                    <Button variant="ghost" controlSize="compact" aria-label={`核对指纹 · ${key.name}`} onClick={() => setInspecting(key)}>
+                      核对指纹
+                    </Button>
                   </div>
                 ),
               },
               { id: "purpose", header: "用途", cell: (key) => <Badge>{keyLabel(key.purpose)}</Badge> },
               { id: "sessions", header: "浏览器会话", cell: (key) => (key.purpose === "web" ? key.sessions : "—") },
-              { id: "created", header: "创建日期", cell: (key) => new Date(key.createdAt).toLocaleDateString() },
+              { id: "created", header: "创建时间", cell: (key) => formatVaultInstant(key.createdAt, zone, { includeYear: true }) },
               {
                 id: "revoke",
                 header: "操作",
@@ -326,6 +348,13 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
           <p>未找到符合条件的密钥。</p>
         )}
       </SettingsGroup>
+      <Dialog open={!!inspecting} title="核对密钥指纹" onClose={() => setInspecting(null)}>
+        {inspecting && (
+          <SettingsRow title={inspecting.name} description={<>公开标识 <code>{inspecting.id}</code></>}>
+            <CopyFeedbackButton label="复制密钥标识" value={inspecting.id} />
+          </SettingsRow>
+        )}
+      </Dialog>
       <Dialog
         open={creating}
         title="创建访问密钥"

@@ -6,7 +6,7 @@ import { HomeTaskCardContext, requestOpenTask, useQuickActions, useCapability, u
 import { ArrowRight, Check, ChevronRight, ListTodo, Plus, Square } from "lucide-react";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { inCategory } from "../shared/categories.js";
-import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
+import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
 import { useTaskStatusChanges } from "./useTaskStatusChanges.js";
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
 
@@ -37,7 +37,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   const today = useTaskToday(settings.isError ? null : settings.data?.dateTime.zone);
   const { refetch } = tasks;
   const reread = useCallback(() => void refetch(), [refetch]);
-  useTaskReadinessClock(tasks.data, today, reread);
+  useTaskDayRefresh(today, reread);
   const canComplete = vault.isSuccess && !vault.data.readOnly && capabilities.isSuccess && capabilities.data.some(({ name }) => name === "tasks.setStatus");
   const isCompleting = (task: TaskDto) => {
     const change = changes.get(task.id);
@@ -83,10 +83,9 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
 
   return (
     <div className="tasks-home-widget" data-testid="card-tasks">
-      {earlyCompletion && settings.data?.dateTime.zone ? (
+      {earlyCompletion ? (
         <EarlyTaskCompletionDialog
           task={earlyCompletion}
-          zone={settings.data.dateTime.zone}
           onCancel={cancelEarlyCompletion}
           onConfirm={() => {
             if (canComplete && !changes.has(earlyCompletion.id)) complete(earlyCompletion, true);
@@ -132,7 +131,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
                 icon={isCompleting(task) ? Check : Square}
                 data-checking={isCompleting(task) || undefined}
                 label={`${isCompleting(task) ? "已勾选" : "完成任务"} ${task.title}`}
-                disabled={!canComplete || task.readOnly || changes.has(task.id) || (task.waitingReasons.length > 0 && !settings.data?.dateTime.zone)}
+                disabled={!canComplete || task.readOnly || changes.has(task.id)}
                 aria-description={!canComplete || task.readOnly ? "此任务只读或当前没有完成权限。" : undefined}
                 onClick={() => complete(task)}
               />

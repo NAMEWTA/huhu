@@ -43,7 +43,11 @@ import { registerDispatch } from "./dispatch-capabilities.js";
 import { RemoteTaskDispatch } from "./remote-task-dispatch.js";
 import { InputOwnership } from "./input-ownership.js";
 import { agentById, type AgentId } from "../shared/catalog.js";
-import { CodexDispatch, type CodexDispatchOptions } from "./codex-dispatch.js";
+import { registerControlledProviders, type ControlledProviderDriver } from "./controlled-provider.js";
+import { CodexDispatch, resolveCodexOptions, type CodexDispatchOptions } from "./codex-dispatch.js";
+import { ClaudeDispatch, resolveClaudeOptions, type ClaudeDispatchOptions } from "./claude-dispatch.js";
+import { PiDispatch, resolvePiOptions, type PiDispatchOptions } from "./pi-dispatch.js";
+import { AgyDispatch, resolveAgyOptions, type AgyDispatchOptions } from "./agy-dispatch.js";
 import { ExecutionReceipts, pollExecutionReceipts } from "./execution-receipts.js";
 import { registerAgentEnvironments } from "./launch-environment.js";
 import { createHomecliTerminal } from "./homecli-terminal.js";
@@ -102,8 +106,12 @@ export interface HomecliOptions {
   /** 测试用：缩短订阅的重连间隔。 */
   waitingBackoffMs?: { min: number; max: number };
   /** Engine-owned provider protocols. Omit a provider that cannot prove input acceptance. */
+  controlledProviders?: readonly ControlledProviderDriver[];
   dispatchProviders?: Partial<Record<AgentId, DispatchProvider>>;
   codexDispatch?: CodexDispatchOptions | undefined;
+  claudeDispatch?: ClaudeDispatchOptions | undefined;
+  piDispatch?: PiDispatchOptions | undefined;
+  agyDispatch?: AgyDispatchOptions | undefined;
   receiptCheckMs?: number;
   dispatchBudget?: import("@huhu/vault").DeviceDispatchBudget;
 }
@@ -112,6 +120,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const environmentProfile = registerAgentEnvironments(api);
   const root = api.vault.files.root;
   const spaces = openWorkspaceSpaces(api.vault.files);
+  spaces.setTaskVault(api.vault.vaultId);
   spaces.ensureDefault(root); // 首次进入：默认以 Vault 根为目录的 Space
   registerWorkspaceFiles(api, spaces);
   const externalOwnership = new ExternalSessionOwnership();
@@ -119,9 +128,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   registerWorkspaceWorktrees(api, spaces, refreshExternalOwnership);
   registerWorkbenchChanges(api, spaces);
   const settingsStore = new AgentSettingsStore(path.join(api.vault.stateDir, "homecli", "agents.json"));
-  const codex = opts.codexDispatch && new CodexDispatch(opts.codexDispatch, () => settingsStore.get());
   const detector = new AgentDetector({ settings: () => settingsStore.get() });
   detector.snapshot();
+  const dispatchOptions = resolveCodexOptions(opts.codexDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "codex-dispatch") }, () => detector.locate("codex", settingsStore.get())?.path);
+  const codex = new CodexDispatch(dispatchOptions, () => settingsStore.get());
+  const claude = new ClaudeDispatch(resolveClaudeOptions(opts.claudeDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "claude-dispatch") }, () => detector.locate("claude", settingsStore.get())?.path), () => settingsStore.get());
+  const pi = new PiDispatch(resolvePiOptions(opts.piDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "pi-dispatch") }, () => detector.locate("pi", settingsStore.get())?.path), () => settingsStore.get());
+  const agy = new AgyDispatch(resolveAgyOptions(opts.agyDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "agy-dispatch") }, () => detector.locate("agy", settingsStore.get())?.path), () => settingsStore.get());
+  const injected = new Set((opts.controlledProviders ?? []).map((driver) => driver.provider));
+  const defaults = [codex, claude, pi, agy].filter((driver) => !injected.has(driver.provider));
+  const drivers = registerControlledProviders([...defaults, ...(opts.controlledProviders ?? [])]);
   const codexHistoryRuntime = {
     node: process.env["HUHU_NODE_BIN"] ?? process.execPath,
     helper: process.env["HUHU_CODEX_DISPATCH_HELPER"] ?? path.join(import.meta.dirname, "codex-dispatch-helper.cjs"),
@@ -177,7 +193,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   });
   registerHcMachines(api, machines, new HcMachineUpdates(core, runtime, machines, lifetime.signal));
   registerHostRuntime(api, runtime, core);
-  const targetWorkspaces = new TargetWorkspaces(core, machines, spaces, api.vault.files, vaultId, (id) => readWorkspacePackage(api.vault.files)?.[id]);
+  const targetWorkspaces = new TargetWorkspaces(
+    core,
+    machines,
+    spaces,
+    api.vault.files,
+    vaultId,
+    (id) => readWorkspacePackage(api.vault.files)?.[id],
+    (id, generation, spaceId) => remoteDispatch.workspaceStop(id, generation, spaceId),
+  );
   ctx.effect(() => () => {
     const { code, message, details, recovery } = errors.pluginDisabled("homecli");
     lifetime.abort(new HuhuError(code, message, { ...(details && { details }), ...(recovery && { recovery }), retryable: true }));
@@ -194,9 +218,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     now: () => new Date(),
     signal: lifetime.signal,
     inputOwnership: ownership,
-    codex,
+    drivers,
     codexHistoryRuntime,
     onHistoryIdentityConfirmed: publishSessionChanged,
+    onTaskDirectoryExit: () => api.service<() => void>("collectTaskDirectories")?.(),
     environmentProfile,
     ...(opts.dispatchBudget && { dispatchBudget: opts.dispatchBudget }),
   });
@@ -208,8 +233,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     vaultId,
     signal: lifetime.signal,
   });
-  const nativeProvider: DispatchProvider = { id: "codex-app-server-v1", modes: ["new", "existing", "resume"], transport: "native" };
-  const providers = { ...(codex?.configured && { codex: nativeProvider }), ...opts.dispatchProviders };
+  const providers: Partial<Record<AgentId, DispatchProvider>> = {};
+  for (const driver of drivers.values()) providers[driver.provider] = { id: driver.adapterId, modes: driver.modes, transport: "native" };
+  Object.assign(providers, opts.dispatchProviders);
   const finalAdmission: TaskFinalDispatchAdmission = (key) => {
     const authority = api.service<TaskFinalDispatchAdmission>("taskFinalDispatchAdmission");
     return authority ? authority(key) : "任务派发服务已停用";
@@ -223,17 +249,21 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     ownership,
     store: dispatchStore,
     providers,
+    projectControlled: async (spaceId, sessionId, requestId, signal) => {
+      await workspaceLayout.projectControlled(spaceId, sessionId, requestId, signal);
+      publishSessionChanged(sessionId);
+    },
     resumeTargets,
     launchResume: launchDispatchResume,
     resumeAbandoned,
-    taskMcpAvailable: () => codex?.taskMcpAvailable ?? false,
+    taskMcpAvailable: () => codex.taskMcpAvailable,
     finalAdmission,
     signal: lifetime.signal,
   });
-  const remoteDispatch = new RemoteTaskDispatch({ files: api.vault.files, core, spaces, machines, vaultId, signal: lifetime.signal, finalAdmission, ...(opts.codexDispatch?.helper && { helper: opts.codexDispatch.helper }) });
+  const remoteDispatch = new RemoteTaskDispatch({ files: api.vault.files, core, spaces, machines, vaultId, signal: lifetime.signal, finalAdmission, ...(dispatchOptions.helper && { helper: dispatchOptions.helper }) });
   registerDispatch(api, dispatch, remoteDispatch);
-  if (opts.codexDispatch && !api.vault.files.readOnly) {
-    const receipts = new ExecutionReceipts(path.join(opts.codexDispatch.root, "agent-receipts"), { vaultId, machineId: mid });
+  if (!api.vault.files.readOnly) {
+    const receipts = new ExecutionReceipts(path.join(dispatchOptions.root, "agent-receipts"), { vaultId, machineId: mid });
     ctx.effect(() =>
       pollExecutionReceipts(
         api,
@@ -336,6 +366,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     readRestored: () => readWorkspacePackage(api.vault.files),
     spaces,
     sessions,
+    taskStop(id, generation) {
+      const owner = dispatchStore.owner(id);
+      const execution = owner && dispatchStore.read(owner)?.execution;
+      if (!execution || execution.sessionBinding.sessionId !== id || execution.sessionBinding.processGeneration !== generation) return;
+      const { taskId, dispatchId, runId } = execution;
+      return { taskId, dispatchId, runId, stopId: launchHash([dispatchId, runId, generation]) };
+    },
     readOnly: api.vault.files.readOnly,
     signal: lifetime.signal,
   });
@@ -356,7 +393,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   const sessionView = (c: CapabilityContext, session: SessionRecord) => {
     const view = publicSession(session);
     const generation = sessionGeneration(session);
-    if (!isAgentTool(c.caller)) return { ...view, ...(generation && { generation }) };
+    if (!isAgentTool(c.caller)) return { ...view, ...(generation && { generation }), ...((session.controlled || session.dispatchOwned) && { controlled: true }) };
     const { command: _command, error: _error, waiting: _waiting, reviewComments: _comments, ...safe } = view;
     const name = session.command && safe.name.startsWith("命令：") ? "终端命令" : safe.name;
     return { ...safe, name, ...(generation && { generation }), spaceRevision: spaces.get(session.spaceId).revision, revision: launchHash(session) };
@@ -538,7 +575,21 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     bindCapability(mainAgentDescriptors.sessionsList, (c, i) => {
       if (!isAgentTool(c.caller)) {
         const records = isWorkbenchCaller(c.caller) && !api.vault.files.readOnly ? sessions.listWithHistoryIdentities(i.spaceId) : sessions.list(i.spaceId);
-        return records.map((session) => sessionView(c, session));
+        if (c.caller !== "desktop" || !records.some((session) => session.controlled)) return records.map((session) => sessionView(c, session));
+        // Native questions do not require a Core waiting event. Link only a proven run of this exact process.
+        const runs = new Map<string, { active: boolean; at: string; taskRun: { taskId: string; runId: string } }>();
+        for (const { execution, accepted, acceptedAt, active } of dispatchStore.nativeInputs()) {
+          if (!accepted) continue;
+          const { taskId, runId, sessionBinding: binding } = execution;
+          const key = JSON.stringify([binding.sessionId, binding.provider, binding.processGeneration]);
+          const previous = runs.get(key);
+          if (!previous || (active && !previous.active) || (active === previous.active && acceptedAt > previous.at)) runs.set(key, { active, at: acceptedAt, taskRun: { taskId, runId } });
+        }
+        return records.map((session) => {
+          const generation = session.controlled && sessionGeneration(session);
+          const taskRun = generation ? runs.get(JSON.stringify([session.id, session.provider, generation]))?.taskRun : undefined;
+          return { ...sessionView(c, session), ...(taskRun && { taskRun }) };
+        });
       }
       if (i.spaceId) spaces.get(i.spaceId);
       const known = new Map(
@@ -745,7 +796,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     };
   }
   async function resumeTargets(space: Space, snapshot: boolean) {
-    const profile = codex?.historyProfile;
+    const profile = api.vault.files.readOnly ? undefined : codex.historyProfile;
     if (!profile || !spaceCanLaunch(space)) return [];
     // Selecting a cold dispatch target must see history written since the last browse snapshot.
     const projected = await historyProjection.scan({ roots: [space.root], env: { CODEX_HOME: profile }, providers: ["codex"] }, { fresh: !snapshot });
@@ -765,7 +816,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
             if (historyBusy(entry, records)) reason = "input_owned";
             else if (recentWriterConflict(entry, records)) reason = "history_writer_busy";
           } catch (error) {
-            reason = error instanceof HuhuError && error.code !== "HEADLESS_UNSUPPORTED" ? error.code : "native_resume_evidence_unavailable";
+            reason = error instanceof HuhuError ? String(error.details?.reason ?? error.code) : "native_resume_evidence_unavailable";
           }
         }
         return {
@@ -798,7 +849,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     }
     if (!prepare) return null;
     const sp = spaces.validateForLaunch(target.spaceId, history.spaceRevision);
-    const profile = codex?.historyProfile;
+    const profile = api.vault.files.readOnly ? undefined : codex.historyProfile;
     if (!profile) throw new HuhuError("HEADLESS_UNSUPPORTED", "当前没有受控 Codex 历史资料目录");
     const source = nativeHistoryCandidates("codex", profile)?.get(target.nativeSessionId.toLowerCase());
     const entry = source && isWithin(path.join(profile, "sessions"), source) ? readHistoryEntry("codex", source) : undefined;
@@ -1103,7 +1154,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
       return selected || c.parentOperationId || !i.dryRun ? { sent } : { sent, text };
     }),
   );
-  api.provide("homecli", { spaces, detector, core, dispatchRetained: () => sessions.dispatchRetained() });
+  api.provide("homecli", {
+    spaces, detector, core,
+    dispatchRetained: () => sessions.dispatchRetained(),
+    taskDirectoryLive: (id: string) => sessions.list(id).some(({ state }) => state === "running" || state === "launching" || state === "unknown"),
+  });
   api.provide("terminalBridge:homecli", terminalBridge);
   api.provide("publicTerminalAccess:homecli", publicTerminalAccess);
   return { spaces, detector, sessions, core };

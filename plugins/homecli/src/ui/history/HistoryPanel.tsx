@@ -1,5 +1,5 @@
-import { ActionListItem, Badge, Button, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
-import { useEngine, useEngineEvents } from "@huhu/workbench";
+import { formatVaultInstant, ActionListItem, Badge, Button, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
+import { useWorkbenchTimeZone, useEngine, useEngineEvents } from "@huhu/workbench";
 import { Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
 import { agentById, type AgentId } from "../../shared/catalog.js";
@@ -38,14 +38,14 @@ type Props = Context &
 type Confirmation = { row: Row; action: HistoryAction; plan: LaunchPlan; checked: boolean };
 type Destination = "tab" | "pane" | SplitDirection;
 
-function heading(row: Row, group: Options["group"], sort: Options["sort"]) {
+function heading(row: Row, group: Options["group"], sort: Options["sort"], zone: string | null | undefined) {
   if (row.pinned) return "已固定";
   if (group === "project") return row.owner.space.name;
   if (group === "folder") return row.cwd;
   if (group === "agent") return agentById(row.provider)?.displayName;
   if (group === "none") return "";
   const stamp = sort === "first" ? row.sample?.first : row.updatedAt;
-  return stamp ? new Date(stamp).toLocaleDateString("zh-CN") : "日期未知";
+  return stamp ? formatVaultInstant(stamp, zone).split(" ")[0] : "日期未知";
 }
 
 export function HistoryPanel(props: Props) {
@@ -57,11 +57,11 @@ export function HistoryPanel(props: Props) {
   return <Browser key={scope} {...props} initial={saved ?? { options: defaults, scroll: 0 }} />;
 }
 
-function groupedRows(catalog: Catalog | undefined, filters: Options, category: AgentId | "") {
+function groupedRows(catalog: Catalog | undefined, filters: Options, category: AgentId | "", zone: string | null | undefined) {
   const sorted = ordered(catalog?.rows ?? [], filters, category);
   const groups = new Map<string, Row[]>();
   for (const row of sorted) {
-    const label = heading(row, filters.group, filters.sort);
+    const label = heading(row, filters.group, filters.sort, zone);
     const groupKey = row.pinned ? "pinned" : filters.group === "project" ? row.owner.space.id : (label ?? "");
     const bucket = groups.get(groupKey) ?? [];
     bucket.push(row);
@@ -78,6 +78,7 @@ function detailIdentity(row: Row) {
 function Browser(props: Props & { initial: HistoryMemory }) {
   const { machine = "本机", writable, canLaunch, onLocate, initial, memory, directoryKey, remote } = props;
   const engine = useEngine();
+  const { zone } = useWorkbenchTimeZone();
   const [options, setOptions] = useState(initial.options);
   const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState<Catalog>();
@@ -94,7 +95,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
   const operation = useRef<AbortController | null>(null);
   const { range, provider, hideEmpty, sort, dialogue, query } = options;
   const search = dialogue ? query.trim() : "";
-  const currentRows = groupedRows(catalog, options, provider);
+  const currentRows = groupedRows(catalog, options, provider, zone);
   const entry = chosen ? currentRows.find((row) => detailIdentity(row) === chosen) : undefined;
   const context = useRef<Context>(props);
   const lastScroll = useRef(initial.scroll);
@@ -261,7 +262,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     const data = catalog ?? outgoing?.catalog;
     const pending = !catalog;
     const filters = !active && leaving ? leaving.options : options;
-    const rows = active && catalog ? currentRows : groupedRows(!active && leaving ? leaving.catalog : data, filters, category);
+    const rows = active && catalog ? currentRows : groupedRows(!active && leaving ? leaving.catalog : data, filters, category, zone);
     const visible = rows.slice(0, filters.limit);
     let group: string | undefined;
     return (
@@ -292,7 +293,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
         <ul className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"} aria-busy={pending} inert={pending || !active}>
           {(entry && active ? [entry] : visible).map((row) => {
             const selected = active && row === entry;
-            const title = heading(row, filters.group, filters.sort);
+            const title = heading(row, filters.group, filters.sort, zone);
             const showHeading = title && group !== title;
             group = title;
 
@@ -334,8 +335,8 @@ function Browser(props: Props & { initial: HistoryMemory }) {
                   {row.sample?.match && <small className="homecli-history-sample">{row.sample.match}</small>}
                 </Button>
                 <span className="homecli-history-tail">
-                  <time dateTime={row.updatedAt} title={new Date(row.updatedAt).toLocaleString("zh-CN")}>
-                    {new Date(row.updatedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                  <time dateTime={row.updatedAt} title={formatVaultInstant(row.updatedAt, zone, { includeYear: true, seconds: true })}>
+                    {formatVaultInstant(row.updatedAt, zone)}
                   </time>
                   <IconButton
                     icon={row.pinned ? PinOff : Pin}

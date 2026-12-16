@@ -15,50 +15,6 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const navigate = (page: Page, name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
 
-test("F07：丢失转换响应后重开工作台，三类转换只返回原目标", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
-  type Conversion = { result: { kind: "task" | "note" | "archive"; id: string }; status: string };
-  let lostFor: string | undefined;
-  let first: Conversion | undefined;
-  try {
-    await engineReady(page);
-    await call(page, "archives.types.save", { name: "转换资料", fields: [] });
-    await page.route("**/api/v1/call", async (route) => {
-      const body = route.request().postDataJSON();
-      if (body?.capability !== "inbox.convert" || body.input?.id !== lostFor) return route.continue();
-      lostFor = undefined;
-      const response = await route.fetch();
-      const payload = await response.json();
-      expect(payload).toMatchObject({ ok: true });
-      first = payload.data;
-      await route.abort();
-    });
-    for (const target of ["task", "note", "archive"] as const) {
-      const title = `转换原件-${target}`;
-      const body = "第一段中文。\n\n- 第二段";
-      const capture = await call<{ id: string; version: string }>(page, "inbox.capture", { title, body });
-      const fields = target === "task" ? { title, body } : { name: title, body, ...(target === "archive" ? { type: "转换资料" } : {}) };
-      const input = { id: capture.id, expectedVersion: capture.version, target, fields };
-      lostFor = capture.id;
-      first = undefined;
-      await expect(call(page, "inbox.convert", input)).rejects.toThrow();
-      expect(first).toMatchObject({ status: "processed", result: { kind: target, id: expect.any(String) } });
-      await page.reload();
-      await engineReady(page);
-      const replay = await call<Conversion>(page, "inbox.convert", input);
-      expect(replay.result).toEqual(first!.result);
-      const list = target === "task" ? "tasks.list" : target === "note" ? "notes.list" : "archives.list";
-      const rows = await call<{ title?: string; name?: string }[]>(page, list, target === "task" ? { category: "all" } : {});
-      expect(rows.filter((row) => (row.title ?? row.name) === title)).toHaveLength(1);
-      await call(page, "inbox.dismiss", { id: capture.id });
-      const restored = await call<Conversion>(page, "inbox.restore", { id: capture.id });
-      expect(restored).toMatchObject({ status: "processed", result: replay.result });
-    }
-  } finally {
-    await close();
-  }
-});
-
 test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，保存后可重新打开", async () => {
   const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }));
   const title = "长中文任务标题用于核对窄窗口中名称和正文仍然获得可编辑的空间";
@@ -159,7 +115,7 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
     const pane = page.getByTestId("task-pane");
     const detail = pane.getByTestId("task-detail");
     await expect(pane).toHaveAttribute("data-layout", "stack");
-    await expect(detail.getByTestId("detail-title")).toHaveText(title);
+    await expect(detail.getByTestId("detail-title")).toHaveValue(title);
     await pane.getByRole("button", { name: "返回接下来", exact: true }).click();
     await expect(pane).toHaveAttribute("data-detail", "closed");
     await expect(detail).toHaveCount(0);
@@ -176,98 +132,19 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
   }
 });
 
-test("UX06：快速捕获的斜线菜单在模态框内，保存中文正文、自动标注来源并核实原转换", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
-  const title = "快速捕获，保留来源和正文";
-  try {
-    await engineReady(page);
-    await navigate(page, "收件箱");
-    await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
-    const dialog = page.getByTestId("quick-capture-dialog");
-    await dialog.getByRole("textbox", { name: "标题" }).fill(title);
-    await expect(dialog.getByRole("combobox", { name: "来源" })).toHaveCount(0);
-    const editor = dialog.getByLabel("内容", { exact: true });
-    await editor.click();
-    await page.keyboard.type("/");
-    const heading = dialog.locator('[data-slash-command="heading2"]');
-    await expect(heading).toBeVisible();
-    await expect
-      .poll(() =>
-        heading.evaluate((item) => {
-          const { x, y, width, height } = item.getBoundingClientRect();
-          return item.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-        }),
-      )
-      .toBe(true);
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Escape");
-    await expect(heading).toHaveCount(0);
-    await expect(dialog).toBeVisible();
-    await expect(editor).toBeFocused();
-    await editor.fill("");
-    await page.keyboard.type("/");
-    await heading.click();
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.imeSetComposition", { text: "zhongwen", selectionStart: 8, selectionEnd: 8 });
-    await cdp.send("Input.insertText", { text: "中文标题" });
-    await page.keyboard.press("Enter");
-    await page.keyboard.insertText("保留原始正文及第二段。");
-    await dialog.getByRole("button", { name: "收进收件箱" }).click();
-    await expect(dialog).toBeHidden();
-    const captures = () => call<{ id: string; title: string; body: string; source: string; result: { id: string } | null }[]>(page, "inbox.list", {});
-    const [capture] = await captures();
-    expect(capture).toMatchObject({ title, source: "quick" });
-    expect(capture!.body).toContain("中文标题");
-    expect(capture!.body).toContain("保留原始正文及第二段。");
-
-    let cut = false;
-    await page.route("**/api/v1/call", async (route) => {
-      if (cut || route.request().postDataJSON()?.capability !== "inbox.convert") return route.continue();
-      cut = true;
-      expect(await (await route.fetch()).json()).toMatchObject({ ok: true });
-      await route.abort();
-    });
-    await page.getByRole("button", { name: /^转为笔记/ }).click();
-    const convert = page.getByTestId("convert-dialog");
-    await convert.getByRole("button", { name: "创建笔记并完成处理" }).click();
-    await convert.getByRole("button", { name: "核实原转换" }).click();
-    await expect(convert).toBeHidden();
-    expect(await captures()).toMatchObject([{ id: capture!.id, result: { id: expect.any(String) } }]);
-    const notes = await call<{ title: string }[]>(page, "notes.list", {});
-    expect(notes.filter((note) => note.title === title)).toHaveLength(1);
-  } finally {
-    await close();
-  }
-});
-
-test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原任务和投递", async () => {
+test("UX06 / TW8 AT-A14：任务身份、待处理问题与通知清除保留原任务和投递", async () => {
   test.setTimeout(60_000);
   const notice = "待处理验收通知";
   const { page, vault, close } = await openApp(
     {},
-    withPluginChoices({ homecli: true, inbox: true, mail: true }, (dir) => {
+    withPluginChoices({ homecli: true, mail: true }, (dir) => {
       new NotificationStore(path.join(dir, ".huhu", "notifications.ndjson")).create({ title: notice, module: "tasks" });
     }),
   );
   let browser: Browser | undefined;
   try {
     await engineReady(page);
-    type Capture = { id: string; title: string; status: string; result: { kind: string; id: string } | null };
-    const captureList = (host = page) => call<Capture[]>(host, "inbox.list", {});
-    const capture = await call<Capture>(page, "inbox.capture", { title: "验收源任务", body: "由收件箱转换并保留原始身份。" });
-    await navigate(page, "收件箱");
-    await page.getByTestId("capture-item").filter({ hasText: capture.title }).click();
-    await page.getByRole("button", { name: /^转为任务/ }).click();
-    const convert = page.getByTestId("convert-dialog");
-    await fillDate(convert.getByRole("group", { name: "截止日期", exact: true }), "2026-12-18");
-    await convert.getByRole("button", { name: "创建任务并完成处理" }).click();
-    await expect(convert).toBeHidden();
-    const [processed] = await captureList();
-    expect(processed).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
-    const task = await call<TaskDto>(page, "tasks.read", { id: processed!.result!.id });
-    expect(task).toMatchObject({ title: capture.title, origin: { kind: "inbox", captureId: capture.id }, status: "open", due: "2026-12-18" });
-    await page.getByRole("button", { name: "打开原任务", exact: true }).click();
-    await expect(page.getByTestId("detail-title")).toHaveText(task.title);
+    const task = await call<TaskDto>(page, "tasks.create", { title: "验收源任务", body: "保留任务身份。" });
     const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
     const agentTask = await call<TaskDto>(page, "tasks.create", {
       title: "验收等待问题",
@@ -308,14 +185,6 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     await page.reload();
     await engineReady(page);
     await expect.poll(() => call(page, "tasks.questions.list", { taskId: agentTask.id })).toMatchObject([{ runId, requestId, text: questionText, status: "awaiting" }]);
-    const openAttention = async (host: Page) => {
-      await navigate(host, "收件箱");
-      const pending = host.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "待处理", exact: true });
-      if ((await pending.getAttribute("aria-selected")) !== "true") await pending.click();
-      const details = host.locator(".inbox-attention");
-      if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
-      return details;
-    };
     const access = await createWebAccess(page, await startLocalHost(page), "跨端工作台");
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 1440, height: 930 } });
@@ -323,24 +192,11 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     const initialOutbox = await call(page, "mail.outbox.list", {});
     for (const host of [page, web]) {
-      let detail = await openAttention(host);
-      await detail.getByRole("button", { name: /待处理任务.*验收源任务/ }).click();
-      await expect(host.getByTestId("detail-title")).toHaveText(task.title);
-      await expect(host.getByTestId("task-detail").locator("dd").getByText("收件箱", { exact: true })).toBeVisible();
-      detail = await openAttention(host);
-      await detail.getByRole("button", { name: /等待回答.*验收等待问题/ }).click();
-      await expect(host.getByTestId("task-run-question").filter({ hasText: questionText })).toBeFocused();
-      for (const entry of mail) {
-        detail = await openAttention(host);
-        await detail.getByRole("button", { name: new RegExp(entry.subject) }).click();
-        const outbox = host.getByRole("dialog", { name: "发件箱", exact: true });
-        const technical = outbox.locator("details").filter({ has: host.locator("summary", { hasText: "技术详情" }) });
-        if (!(await technical.evaluate((node: HTMLDetailsElement) => node.open))) await technical.locator("summary").click();
-        await expect(technical.getByText(entry.messageId, { exact: true })).toBeVisible();
-        await host.keyboard.press("Escape");
-        await expect(outbox).toBeHidden();
-      }
-      expect(await captureList(host)).toEqual([processed]);
+      await navigate(host, "任务");
+      await host.getByTestId("task-row").filter({ hasText: task.title }).first().getByTestId("task-open").click();
+      await expect(host.getByTestId("detail-title")).toHaveValue(task.title);
+      expect(await call(host, "tasks.attention", {})).toEqual(expect.arrayContaining([expect.objectContaining({ taskId: task.id }), expect.objectContaining({ taskId: agentTask.id, runId })]));
+      for (const entry of mail) expect(JSON.stringify(await call(host, "mail.outbox.list", {}))).toContain(entry.subject);
     }
     await web.getByTestId("bell").click();
     const notifications = web.getByTestId("notification-panel");
@@ -350,27 +206,13 @@ test("UX06 / TW8 AT-A14：转换身份、待处理跳转与通知清除保留原
     await notifications.getByRole("button", { name: "清除已读", exact: true }).click();
     await expect(notifications.getByText(notice, { exact: true })).toHaveCount(0);
     await notifications.getByRole("button", { name: "关闭通知", exact: true }).click();
-    await navigate(web, "收件箱");
-    await web.getByRole("tablist", { name: "收集状态" }).getByRole("tab", { name: "已整理", exact: true }).click();
-    await web.getByTestId("capture-item").filter({ hasText: capture.title }).click();
-    const record = web
-      .getByTestId("inbox-module")
-      .getByRole("article")
-      .filter({ has: web.getByRole("heading", { name: capture.title, exact: true }) });
-    await record.getByRole("button", { name: "归档记录", exact: true }).click();
-    await expect(record.getByText("已归档", { exact: true })).toBeVisible();
-    await expect(record.getByRole("button", { name: "放回收件箱", exact: true })).toBeVisible();
-    expect(await captureList(web)).toMatchObject([{ id: capture.id, status: "dismissed", result: processed!.result }]);
     expect(await call<TaskDto>(web, "tasks.read", { id: task.id })).toMatchObject({ status: "open", origin: task.origin });
     expect(await call(web, "tasks.questions.list", { taskId: agentTask.id })).toMatchObject([{ runId, requestId, status: "awaiting" }]);
     expect(await call(web, "mail.outbox.list", {})).toEqual(initialOutbox);
-    const remaining = await openAttention(web);
-    await expect(remaining.getByRole("button", { name: /待处理任务.*验收源任务/ })).toBeVisible();
-    await expect(remaining.getByRole("button", { name: /等待回答.*验收等待问题/ })).toBeVisible();
-    await expect(remaining.getByRole("button", { name: /未送达原投递/ })).toBeVisible();
     await call(web, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status: "completed" });
-    await expect(remaining.getByRole("button", { name: /待处理任务.*验收源任务/ })).toHaveCount(0);
-    await expect(remaining.getByRole("button", { name: /等待回答.*验收等待问题/ })).toBeVisible();
+    const remaining = await call(web, "tasks.attention", {});
+    expect(remaining).not.toContainEqual(expect.objectContaining({ taskId: task.id }));
+    expect(remaining).toContainEqual(expect.objectContaining({ taskId: agentTask.id, runId }));
   } finally {
     try {
       await browser?.close();
@@ -499,8 +341,7 @@ test("UX07：邮件设置按需打开，三栏到窄窗继续阅读、回复草�
       await page.getByRole("button", { name: "发件箱", exact: true }).click();
       await page.getByRole("complementary", { name: "投递记录列表" }).getByRole("button", { name: "部分送达的邮件 · 部分接受", exact: true }).click();
       const outbox = page.getByRole("dialog", { name: "发件箱", exact: true });
-      await outbox.locator("summary", { hasText: "技术详情" }).click();
-      await expect(outbox.getByText(messageId, { exact: true })).toBeVisible();
+      await expect(outbox).not.toContainText(messageId);
       const results = page.getByRole("list", { name: "收件人投递结果" });
       await expect(results.getByRole("listitem")).toHaveText(["accepted@example.test · 服务端已接受", "failed@example.test · 明确未投递"]);
     } finally {

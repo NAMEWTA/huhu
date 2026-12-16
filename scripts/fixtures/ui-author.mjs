@@ -95,7 +95,7 @@ export const Toolbar = () => <div role="toolbar" style={{ color: "var(--accent)"
 .hu-btn { color: var(--text); }
 [data-plugin-id="tasks"] .hu-btn { color: var(--accent); }
 .ledger-chart .hu-btn { border-radius: 8px; }
-[aria-label="收件箱"] .hu-btn { transition: opacity 180ms ease-in; }
+[aria-label="知识库"] .hu-btn { transition: opacity 180ms ease-in; }
 }`,
     diagnostics: [
       [3, "plugin-id-in-core", "业务无关的核心变体"],

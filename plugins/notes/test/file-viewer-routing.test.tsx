@@ -68,7 +68,6 @@ const wrap = (node: ReactNode) => (
   <EngineProvider endpoint={{ baseUrl: "http://viewer-routing.test", vaultId: vault, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>{node}</EngineProvider>
 );
 const show = (node: ReactNode) => act(() => root.render(wrap(node)));
-const flush = () => act(() => delay(0));
 const reads = () => calls.filter((call) => call.capability === "vault.readBinary").map((call) => call.input.path);
 async function waitFor(assert: () => void) {
   await vi.waitFor(async () => {
@@ -88,8 +87,10 @@ it("routes an image to the folding image viewer and shows its size in the detail
 });
 
 it("shows an oversized image as an unpreviewable file without reading it", async () => {
-  await show(<FileViewer path="pics/huge.png" size={11 * MIB} mtimeMs={5} ownsCommands />);
-  await flush();
+  handlers["settings.get"] = () => ok({ dateTime: { zone: "America/New_York" } });
+  await show(<FileViewer path="pics/huge.png" size={11 * MIB} mtimeMs={Date.parse("2026-12-17T00:09:00Z")} ownsCommands />);
+  await waitFor(() => expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("12月16日 19:09"));
+  expect(container.querySelector('[data-testid="file-size-footer"]')?.parentElement?.textContent).toContain("12月16日 19:09");
   expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("文件超过 10 MiB");
   expect(container.querySelector(".hu-collapsible-header")).toBeNull();
   expect(reads()).toEqual([]);

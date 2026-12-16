@@ -3,7 +3,15 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CommandPalette, ContributionRegistry, createUiStore, type EngineClient, type ModuleContribution, type PaletteSearchHit } from "../src/index.js";
+import { CommandPalette, ContributionRegistry, QuickActionsProvider, createUiStore, type EngineClient, type ModuleContribution, type PaletteSearchHit } from "../src/index.js";
+
+const permissions = vi.hoisted(() => ({ readOnly: false, create: true, call: vi.fn() }));
+vi.mock("../src/engine-client/react.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/engine-client/react.js")>()),
+  useEngine: () => ({ call: permissions.call }),
+  useCapability: () => ({ data: { readOnly: permissions.readOnly } }),
+  useDiscoveredCapabilities: () => ({ data: permissions.create ? [{ name: "notes.create" }] : [] }),
+}));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -34,14 +42,25 @@ const clientNamed = (name: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  permissions.readOnly = false;
+  permissions.create = true;
+  permissions.call.mockReset();
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const store = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (name: string) => store.get(name) ?? null, setItem: (name: string, value: string) => void store.set(name, value), removeItem: (name: string) => void store.delete(name) });
   pending = [];
   opened = [];
   registry = new ContributionRegistry();
-  registry.register({ modules: [module("inbox", "收件箱"), module("mail", "邮件")] });
-  ui = createUiStore({ activeModule: "inbox", openTabs: ["inbox"] });
+  registry.register({ modules: [module("home", "工作台"), module("mail", "邮件")] });
+  ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
   host = document.body.appendChild(document.createElement("div"));
   host.className = "hu-app";
   root = createRoot(host);
@@ -75,6 +94,92 @@ const type = (value: string) =>
   });
 const debounce = () => act(async () => void vi.advanceTimersByTime(200));
 
+const mountNotes = async () => {
+  const run = vi.fn();
+  registry.register({
+    modules: [{ ...module("notes", "知识库"), plugin: "notes" }],
+    commands: [{ plugin: "notes", id: "notes.new", title: "新建笔记", run }],
+  });
+  registry.setEnabledPlugins(["notes"]);
+  await act(async () => {
+    root.render(
+      <QuickActionsProvider registry={registry} ready>
+        <CommandPalette registry={registry} ui={ui} />
+      </QuickActionsProvider>,
+    );
+  });
+  return run;
+};
+
+const quickNote = () => host.querySelector<HTMLDialogElement>('dialog[open][data-testid="quick-new-note"]');
+const modShiftN = () => key(document.body, { key: "N", ctrlKey: true, shiftKey: true });
+
+test("Mod+Shift+N 与命令面板预选速记收集，取消不创建，停用后移除两项笔记命令", async () => {
+  const run = await mountNotes();
+  await key(document.body, { key: "N", metaKey: true, shiftKey: true, isComposing: true });
+  expect(quickNote()).toBeNull();
+  await modShiftN();
+  expect(quickNote()?.querySelector("select")?.value).toBe("quick-note");
+  expect(document.activeElement).toBe(quickNote()?.querySelector("input"));
+  await act(async () => {
+    quickNote()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  expect(quickNote()).toBeNull();
+  await modK();
+  expect(options()).toEqual(expect.arrayContaining(["新建笔记", "速记收集"]));
+  await type("速记");
+  await key(input(), { key: "Enter" });
+  expect(panel()).toBeNull();
+  expect(quickNote()?.querySelector("select")?.value).toBe("quick-note");
+  await act(async () => {
+    quickNote()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  await modK();
+  await act(async () => registry.setEnabledPlugins([]));
+  expect(options()).not.toContain("速记收集");
+  expect(options()).not.toContain("新建笔记");
+  await modShiftN();
+  expect(quickNote()).toBeNull();
+  expect(ui.getState().paletteOpen).toBe(true);
+  expect(run).not.toHaveBeenCalled();
+  expect(permissions.call).not.toHaveBeenCalled();
+});
+
+test("速记只在提交后调用 notes.create，同名错误保留名称与模板", async () => {
+  await mountNotes();
+  permissions.call.mockRejectedValueOnce(new Error("这个文件夹中已有同名文件"));
+  await key(document.body, { key: "n", metaKey: true, shiftKey: true });
+  const name = quickNote()!.querySelector("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "散步路线");
+    name.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(permissions.call).not.toHaveBeenCalled();
+  await act(async () => {
+    quickNote()!.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(permissions.call).toHaveBeenCalledExactlyOnceWith("notes.create", { name: "散步路线", template: "quick-note" }, { write: true });
+  expect(quickNote()?.querySelector('[role="alert"]')?.textContent).toContain("同名");
+  expect(quickNote()?.querySelector("input")?.value).toBe("散步路线");
+  expect(quickNote()?.querySelector("select")?.value).toBe("quick-note");
+  expect(ui.getState().activeModule).toBe("home");
+});
+
+test.each([
+  { readOnly: true, create: true },
+  { readOnly: false, create: false },
+])("资料库或权限限制 %o 时速记无副作用", async (policy) => {
+  Object.assign(permissions, policy);
+  const run = await mountNotes();
+  await modShiftN();
+  expect(quickNote()).toBeNull();
+  await modK();
+  expect(options()).not.toContain("速记收集");
+  expect(options()).not.toContain("新建笔记");
+  expect(run).not.toHaveBeenCalled();
+  expect(permissions.call).not.toHaveBeenCalled();
+});
+
 test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居中弹窗", async () => {
   await mount();
   expect(panel()).toBeNull();
@@ -85,7 +190,7 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(document.activeElement).toBe(input());
   expect(toggle().getAttribute("aria-expanded")).toBe("true");
   expect(host.querySelector("dialog")).toBeNull();
-  expect(options()).toEqual(["收件箱", "邮件"]);
+  expect(options()).toEqual(["工作台", "邮件"]);
 });
 
 test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索面板移除", async () => {
@@ -155,7 +260,7 @@ test("Esc 收起并恢复放大镜焦点；输入法合成中的 Esc 和 Enter �
   await type("邮");
   await key(input(), { key: "Enter", isComposing: true });
   await key(input(), { key: "Enter", keyCode: 229 });
-  expect(ui.getState().activeModule).toBe("inbox");
+  expect(ui.getState().activeModule).toBe("home");
   await key(input(), { key: "Escape", isComposing: true });
   await key(input(), { key: "Escape", keyCode: 229 });
   expect(panel()).not.toBeNull();
@@ -189,7 +294,7 @@ test("点击外部或焦点离开时干净收起，重新展开没有残留查�
 
   await modK();
   expect(input().value).toBe("");
-  expect(host.querySelector('[role="option"][aria-selected="true"] strong')!.textContent).toBe("收件箱");
+  expect(host.querySelector('[role="option"][aria-selected="true"] strong')!.textContent).toBe("工作台");
 
   await act(async () => {
     outside.focus();

@@ -1,4 +1,5 @@
 import { chromium, expect, test } from "@playwright/test";
+import { loopbackSmtp } from "../../../plugins/mail/test/fixtures/smtp.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
@@ -173,5 +174,84 @@ test("邮件自动识别服务商，自动验证本机邮箱并在手机返回�
     }
   } finally {
     await mailbox.close();
+  }
+});
+
+test("邮件高级设置与失败发送保留输入", async () => {
+  test.setTimeout(120_000);
+  const password = "fixture-loopback-password";
+  const imap = await openImapFixture({ windows: { INBOX: { uidValidity: 42, messages: [] } } });
+  try {
+    const smtp = await loopbackSmtp(password);
+    try {
+      smtp.configure("reject-rcpt");
+      const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
+      try {
+        await engineReady(page);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.getByRole("button", { name: "邮件", exact: true }).first().click();
+        await page.getByRole("button", { name: "添加第一个邮箱" }).click();
+        const setup = page.getByRole("dialog", { name: "添加邮箱", exact: true });
+        await setup.getByLabel("邮箱地址（必填）").fill("fixture@example.test");
+        await setup.locator('input[name="password"]').fill(password);
+        const advanced = setup.getByRole("button", { name: /收发服务器/ });
+        await expect(advanced).toHaveAttribute("aria-expanded", "true");
+        await setup.getByLabel("启用 SMTP 发送").check();
+        for (const [name, port] of [
+          ["IMAP", imap.port],
+          ["SMTP", smtp.port],
+        ] as const) {
+          await setup.getByLabel(name + " 主机").fill("127.0.0.1");
+          await setup.getByLabel(name + " 端口").fill(String(port));
+          await setup.getByLabel(name + " 安全模式").selectOption("none");
+        }
+        await advanced.press("Enter");
+        await expect(advanced).toHaveAttribute("aria-expanded", "false");
+        await advanced.press("Space");
+        await expect(setup.getByLabel("SMTP 端口")).toHaveValue(String(smtp.port));
+        await setup.getByRole("button", { name: "下一步", exact: true }).click();
+        await setup.getByRole("button", { name: "保存邮箱", exact: true }).click();
+        await expect(setup).toBeHidden();
+        await page.getByRole("button", { name: "写信", exact: true }).click();
+        const form = page.getByRole("form", { name: "写信" });
+        const recipient = "refused@example.test",
+          subject = "离线投递核对",
+          body = "失败后仍可找回的正文";
+        const { accounts } = await call<{ accounts: { accountId: string }[] }>(page, "mail.accounts.list", {});
+        await form.getByLabel("发件人").selectOption(accounts[0]!.accountId);
+        const to = form.getByLabel("收件人", { exact: true });
+        await to.fill(recipient);
+        await form.getByLabel("主题", { exact: true }).fill(subject);
+        await form.getByRole("textbox", { name: "正文" }).fill(body);
+        const send = form.getByRole("button", { name: "发送邮件", exact: true });
+        const confirm = page.getByRole("dialog", { name: "发送这封邮件？" }).getByRole("button", { name: "确认发送" });
+        let reject = true;
+        await page.route("**/api/v1/call", async (route) => {
+          if (!reject || route.request().postDataJSON()?.capability !== "mail.outbox.submit") return route.fallback();
+          reject = false;
+          await route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "离线提交失败", retryable: true } } });
+        });
+        await send.click();
+        await confirm.click();
+        await expect(form).toContainText("离线提交失败");
+        await expect(to).toHaveValue(recipient);
+        await expect(form.getByLabel("主题", { exact: true })).toHaveValue(subject);
+        await expect(form.getByRole("textbox", { name: "正文" })).toContainText(body);
+        await send.click();
+        await confirm.click();
+        const outbox = page.getByRole("article").filter({ has: page.getByRole("heading", { name: subject }) });
+        await expect(outbox).toContainText("服务器未接受发件人或收件人");
+        await expect(outbox).not.toContainText(password);
+        await outbox.getByRole("checkbox", { name: recipient, exact: true }).check();
+        await expect(outbox.getByRole("button", { name: "重试所选收件人" })).toBeEnabled();
+        expect(smtp.messages).toHaveLength(0);
+      } finally {
+        await close();
+      }
+    } finally {
+      await smtp.close();
+    }
+  } finally {
+    await imap.close();
   }
 });

@@ -95,6 +95,9 @@ export function HostSidebar({
   settings,
   temporary,
   connected = [],
+  tabs,
+  status,
+  hidden,
   onSelect,
   onConnect,
   onAction,
@@ -111,6 +114,9 @@ export function HostSidebar({
   selected: string | undefined;
   settings: boolean;
   connected?: readonly SessionLink[];
+  hidden?: boolean;
+  tabs?: ReactNode;
+  status?: ReactNode;
   temporary: readonly { id: string; name: string; selected: boolean; activate(): void }[];
   onSelect(host: Host): void;
   onConnect(host: Host): void;
@@ -184,12 +190,13 @@ export function HostSidebar({
     );
   }
   return (
-    <aside className="ssh-sidebar" aria-label="远程连接">
+    <aside className="ssh-sidebar" aria-label="远程连接" hidden={hidden}>
       <div className="ssh-sidebar-head" data-control-toolbar>
         <h2>远程连接</h2>
         <IconButton icon={Zap} label="快速连接" onClick={onQuick} />
         <IconButton icon={Plus} label="新建主机" variant="primary" onClick={() => onAction({ kind: "create" })} />
       </div>
+      {tabs}
       {connected.length > 0 && (
         <nav aria-label="已连接" className="ssh-connected">
           <h3 className="ssh-group-head">已连接 · {connected.length}</h3>
@@ -279,6 +286,7 @@ export function HostSidebar({
           <Command className="hu-control-icon" aria-hidden /> 命令 <kbd>Ctrl K</kbd>
         </ContentButton>
       </div>
+      {status}
     </aside>
   );
 }

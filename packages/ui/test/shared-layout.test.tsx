@@ -4,7 +4,7 @@ import { URL as FileURL } from "node:url";
 import axe from "axe-core";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Button, Card, DataTable, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
+import { Button, Card, DataTable, Disclosure, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
@@ -141,6 +141,39 @@ test("分组标题与空组提示计入 199、200、201 展示行阈值", async 
   }
 });
 
+test("披露保留草稿、关联按钮与面板，受控模式只请求切换", async () => {
+  const changed = vi.fn();
+  await act(() =>
+    root.render(
+      <>
+        <Disclosure label="选项" defaultOpen>
+          <input />
+        </Disclosure>
+        <Disclosure label="记录" count={0} open={false} onOpenChange={changed}>
+          列表
+        </Disclosure>
+      </>,
+    ),
+  );
+  const [first, second] = host.querySelectorAll("button");
+  const panel = document.getElementById(first!.getAttribute("aria-controls")!)!;
+  expect(second!.getAttribute("aria-controls")).not.toBe(panel.id);
+  expect(first!.type).toBe("button");
+  expect(first!.getAttribute("aria-expanded")).toBe("true");
+  const input = panel.querySelector("input")!;
+  input.value = "暂存";
+  await act(() => first!.click());
+  expect(first!.getAttribute("aria-expanded")).toBe("false");
+  expect(panel.hidden).toBe(true);
+  await act(() => first!.click());
+  expect(panel.hidden).toBe(false);
+  expect(panel.querySelector("input")?.value).toBe("暂存");
+  expect(second!.textContent).toBe("记录0");
+  await act(() => second!.click());
+  expect(changed).toHaveBeenCalledWith(true);
+  expect(second!.getAttribute("aria-expanded")).toBe("false");
+});
+
 test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
   const onSubmit = vi.fn((event: { preventDefault(): void }) => event.preventDefault());
   await act(async () =>
@@ -176,7 +209,7 @@ test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
           advanced={
             <label>
               说明
-              <textarea />
+              <textarea required />
             </label>
           }
           actions={(form) => (
@@ -194,7 +227,8 @@ test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
   const dialog = host.querySelector("dialog")!;
   expect(dialog.open).toBe(true);
   expect(dialog.classList.contains("hu-modal-wide")).toBe(true);
-  expect(dialog.querySelector("details")?.open).toBe(false);
+  const advanced = button("高级");
+  expect(advanced.getAttribute("aria-expanded")).toBe("false");
   expect(dialog.querySelector("label[for=entry-name]")?.textContent).toBe("名称");
   expect(dialog.querySelector(".hu-form-aside input:required")).not.toBeNull();
   const save = button("保存");
@@ -202,7 +236,15 @@ test("页面骨架、结构化卡片与示例表单固定底栏", async () => {
   expect(save.form).toBe(dialog.querySelector("form"));
   await act(async () => save.click());
   expect(onSubmit).not.toHaveBeenCalled();
+  expect(advanced.getAttribute("aria-expanded")).toBe("false");
   dialog.querySelector<HTMLInputElement>("#entry-name")!.value = "已填";
+  await act(async () => save.click());
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(advanced.getAttribute("aria-expanded")).toBe("true");
+  const notes = dialog.querySelector("textarea")!;
+  expect(document.activeElement).toBe(notes);
+  notes.value = "已填说明";
+  await act(async () => advanced.click());
   await act(async () => save.click());
   expect(onSubmit).toHaveBeenCalledTimes(1);
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog, DisclosureSummary } from "@huhu/ui";
+import { Button, Dialog, CopyFeedbackButton } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 
 type Status = {
@@ -82,32 +82,12 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
   const phase = status?.phase ?? "idle";
   const missing = !!status && !status.executable;
   const step = phase in progress ? progress[phase as keyof typeof progress] : undefined;
+  const failure = error || status?.reason ? "终端服务" + (phase === "cancelled" ? "已取消" : "暂不可用") + "（" + (step ? wording[phase as keyof typeof wording] : "检测连接") + "）。请重新检测或检查安装。" : null;
   return (
     <section className={compact ? "homecli-hc-preparation" : "hu-settings-section hu-card"} aria-label={compact ? "终端服务准备" : "终端服务"} data-testid={compact ? undefined : "homecli-core-row"}>
       {!compact ? (
         <>
           <h2>终端服务</h2>
-          <details>
-            <DisclosureSummary>技术详情</DisclosureSummary>
-            <dl className="homecli-runtime-details">
-              <dt>宿主</dt>
-              <dd>{status?.host ?? "待检测"}</dd>
-              <dt>连接</dt>
-              <dd>{status?.ownership === "shared" ? "当前用户共享" : status?.ownership === "borrowed" ? "已连接的外部服务" : "此应用专用"}</dd>
-              <dt>可执行文件</dt>
-              <dd>
-                <code>{status?.executable?.path ?? "待检测"}</code>
-              </dd>
-              <dt>二进制版本</dt>
-              <dd>{status?.executable?.version ?? "待检测"}</dd>
-              <dt>服务版本</dt>
-              <dd>{status?.daemon?.version ?? "未连接"}</dd>
-              <dt>协议代次</dt>
-              <dd>{status?.daemon?.generation ?? "未连接"}</dd>
-              <dt>安装来源</dt>
-              <dd>{status?.executable?.manager ?? status?.executable?.source ?? "待检测"}</dd>
-            </dl>
-          </details>
         </>
       ) : null}
       {step !== undefined ? (
@@ -121,7 +101,12 @@ export function HcRuntimeStatus({ desktop, compact = false, onReady }: { desktop
           )}
         </div>
       ) : null}
-      {error || status?.reason ? <p role="alert">{error ?? status?.reason}</p> : null}
+      {failure && (
+        <div role="alert">
+          {failure}
+          <CopyFeedbackButton label="复制脱敏错误" value={failure} errorMessage="复制失败" writeText={host()?.copyText} />
+        </div>
+      )}
       {missing && step === undefined ? <p className="homecli-tools-muted">HomeCLI 需要终端服务来管理本机和远程机器上的会话。安装器会将服务装入当前用户目录。</p> : null}
       {desktop && step === undefined && (!compact || !ready) ? (
         <div className="row">

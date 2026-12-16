@@ -4,7 +4,6 @@ import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, re
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
-import { InboxService } from "@huhu/plugin-inbox/engine";
 import { NotesService } from "@huhu/plugin-notes/engine";
 import { zipSync } from "fflate";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
@@ -79,7 +78,7 @@ describe("外部扩展（W16.2）", () => {
     const ex = await call(e, "plugins.examples");
     expect((ex.data as { id: string }[]).map((x) => x.id).sort()).toEqual(["daily-review", "portable-export", "quick-clip"]);
     const info = await call(e, "plugins.inspect", { source: path.join(EXAMPLES, "quick-clip") });
-    expect(info.data.permissions).toEqual([{ name: "inbox.write", capabilities: ["inbox.capture"] }]);
+    expect(info.data.permissions).toEqual([{ name: "notes.write", capabilities: ["notes.create", "notes.save", "notes.rename", "notes.move", "notes.duplicate", "notes.attach"] }]);
   });
 
   test("发现和目录、zip 检查返回同一份作者预览，且不安装或执行扩展", async () => {
@@ -91,8 +90,8 @@ describe("外部扩展（W16.2）", () => {
       export function activate() {}`;
     const publisher = "测试作者";
     const tags = ["预览"];
-    const permissions = ["inbox.write"];
-    const dependsOn = ["inbox"];
+    const permissions = ["notes.write"];
+    const dependsOn = ["notes"];
     const previewFixture = (id: string, extra: Record<string, unknown> = {}) => fixture(id, permissions, code, { publisher, tags, dependsOn, ...extra }, examplesDir);
     const enabled = previewFixture("preview-enabled", { defaultEnabled: true, activation: "on-demand" });
     const disabled = previewFixture("preview-disabled", { defaultEnabled: false, activation: "vault-open" });
@@ -121,7 +120,7 @@ describe("外部扩展（W16.2）", () => {
     for (const { source, defaultEnabled, activation } of cases) {
       const id = path.basename(source);
       const manifest = { id, title: id, description: "测试扩展", version: "1.0.0", permissions, dependsOn, defaultEnabled, activation };
-      const data = { manifest, publisher, permissions: [{ name: "inbox.write", capabilities: ["inbox.capture"] }] };
+      const data = { manifest, publisher, permissions: [{ name: "notes.write", capabilities: ["notes.create", "notes.save", "notes.rename", "notes.move", "notes.duplicate", "notes.attach"] }] };
       const inspected = await inspect(source);
       expect(inspected.ok).toBe(true);
       expect(inspected.data).toEqual({ ...data, contentDigest: expect.stringMatching(/^1\.0\.0:[0-9a-f]{64}$/) });
@@ -256,14 +255,14 @@ describe("外部扩展（W16.2）", () => {
     expect(readFileSync(keep, "utf8")).toBe("保留");
   });
 
-  test("ACC-PL-03：安装快速剪藏并运行命令 → 收件箱新增 plugin:quick-clip 来源的捕获", async () => {
+  test("ACC-PL-03：安装快速剪藏并运行命令后可读回普通笔记", async () => {
     const vault = tmp();
-    seedPluginPreferences(vault, { inbox: true, "quick-clip": true });
+    seedPluginPreferences(vault, { notes: true, "quick-clip": true });
     const e = await start(vault);
     const src = path.join(EXAMPLES, "quick-clip");
     const bad = await call(e, "plugins.install", { source: src, grants: [] });
     expect(bad.ok).toBe(false); // 授权必须与请求的权限一致
-    const ok = await call(e, "plugins.install", { source: src, grants: ["inbox.write"] });
+    const ok = await call(e, "plugins.install", { source: src, grants: ["notes.write"] });
     expect(ok.ok).toBe(true);
     const list = await call(e, "plugins.list");
     expect(list.data.find((p: { id: string }) => p.id === "quick-clip")).toMatchObject({ origin: "external", runtimeState: "active" });
@@ -271,16 +270,15 @@ describe("外部扩展（W16.2）", () => {
     expect(cmds.data).toEqual([{ pluginId: "quick-clip", id: "clip", title: "快速剪藏：收集一条想法" }]);
     const run = await call(e, "plugins.commands.run", { pluginId: "quick-clip", commandId: "clip", args: { text: "路上的想法" } });
     expect(run.ok, JSON.stringify(run)).toBe(true);
-    const inbox = await call(e, "inbox.list", {});
-    expect(inbox.data).toHaveLength(1);
-    expect(inbox.data[0]).toMatchObject({ source: "plugin:quick-clip", title: "路上的想法" });
+    expect(run.data.result).toMatchObject({ id: expect.any(String), path: "路上的想法.md" });
+    expect((await call(e, "notes.read", { path: run.data.result.path })).data.text).toContain("路上的想法");
   });
 
   test("超出权限的调用得到 PERMISSION_DENIED（notes.save），且不产生副作用", async () => {
     const e = await start(tmp());
     const dir = fixture(
       "probe",
-      ["inbox.write"],
+      ["notes.read"],
       `export function activate(api) {
          api.registerCommand("probe", async (_args, context) => {
            const out = {};
@@ -292,7 +290,7 @@ describe("外部扩展（W16.2）", () => {
        }`,
       declared(command("probe", "probe", { output: objectSchema({ note: textSchema, task: textSchema, safe: textSchema, agent: textSchema }) })),
     );
-    expect((await call(e, "plugins.install", { source: dir, grants: ["inbox.write"] })).ok).toBe(true);
+    expect((await call(e, "plugins.install", { source: dir, grants: ["notes.read"] })).ok).toBe(true);
     const r = await call(e, "plugins.commands.run", { pluginId: "probe", commandId: "probe" });
     expect(r.data.result).toEqual({ note: "PERMISSION_DENIED", task: "PERMISSION_DENIED", safe: "PERMISSION_DENIED", agent: "PERMISSION_DENIED" });
     expect((await call(e, "tasks.list", {})).data).toEqual([]);
@@ -303,7 +301,7 @@ describe("外部扩展（W16.2）", () => {
     seedPluginPreferences(vault, { "quick-clip": true });
     const e = await start(vault);
     const src = path.join(EXAMPLES, "quick-clip");
-    await call(e, "plugins.install", { source: src, grants: ["inbox.write"] });
+    await call(e, "plugins.install", { source: src, grants: ["notes.write"] });
     const data = path.join(vault, ".huhu/plugins/data/quick-clip");
     writeFileSync(path.join(data, "state.json"), "{}");
     expect((await call(e, "plugins.uninstall", { id: "quick-clip" })).ok).toBe(true);
@@ -311,7 +309,7 @@ describe("外部扩展（W16.2）", () => {
     expect(existsSync(path.join(data, "state.json"))).toBe(true);
     expect((await call(e, "plugins.list")).data.some((p: { id: string }) => p.id === "quick-clip")).toBe(false);
     // 重新安装后再卸载并擦除
-    await call(e, "plugins.install", { source: src, grants: ["inbox.write"] });
+    await call(e, "plugins.install", { source: src, grants: ["notes.write"] });
     expect((await call(e, "plugins.uninstall", { id: "quick-clip", eraseData: true })).ok).toBe(true);
     expect(existsSync(data)).toBe(false);
   });
@@ -323,7 +321,7 @@ describe("外部扩展（W16.2）", () => {
       ["tasks", [], "export function activate() {}", {}],
       ["kernel", [], "export function activate() {}", {}],
       ["bad-perm", ["root.all"], "export function activate() {}", {}],
-      ["dup-perm", ["inbox.write", "inbox.write"], "export function activate() {}", {}],
+      ["dup-perm", ["notes.write", "notes.write"], "export function activate() {}", {}],
       ["escape", [], "export function activate() {}", { main: "../x.mjs" }],
       ["nomain", [], "export function activate() {}", { main: "other.mjs" }],
     ];
@@ -359,7 +357,7 @@ describe("外部扩展（W16.2）", () => {
     expect(r.ok).toBe(false);
     expect(existsSync(path.join(vault, ".huhu/plugins/external"))).toBe(false);
 
-    await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["inbox.write"] });
+    await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["notes.write"] });
     await e.shutdown();
     engines.splice(engines.indexOf(e), 1);
     // 同版本、文件被换掉：信任绑定内容哈希，重启后不自动运行
@@ -532,7 +530,7 @@ describe("外部扩展（W16.2）", () => {
     const vault = tmp();
     const e = await start(vault);
     const before = JSON.stringify((await call(e, "plugins.list")).data);
-    for (const id of ["tasks", "notes", "inbox"]) {
+    for (const id of ["tasks", "notes", "automations"]) {
       const r = await call(e, "plugins.uninstall", { id, eraseData: true });
       expect(r.ok, id).toBe(false);
       expect(r.error?.code, id).toBe("NOT_FOUND");
@@ -547,7 +545,7 @@ describe("外部扩展（W16.2）", () => {
     const q = path.join(EXAMPLES, "quick-clip");
     const good = path.join(dir, "quick-clip.zip");
     writeFileSync(good, zipSync({ "huhu-plugin.json": readFileSync(path.join(q, "huhu-plugin.json")), "main.mjs": readFileSync(path.join(q, "main.mjs")) }));
-    expect((await call(e, "plugins.install", { source: good, grants: ["inbox.write"] })).ok).toBe(true);
+    expect((await call(e, "plugins.install", { source: good, grants: ["notes.write"] })).ok).toBe(true);
     const evil = path.join(dir, "evil.zip");
     writeFileSync(evil, zipSync({ "../../evil.txt": new Uint8Array([1]), "huhu-plugin.json": readFileSync(path.join(q, "huhu-plugin.json")) }));
     const r = await call(e, "plugins.inspect", { source: evil });
@@ -570,7 +568,7 @@ describe("外部扩展（W16.2）", () => {
     const vault = tmp();
     seedPluginPreferences(vault, { "quick-clip": true });
     let e = await start(vault);
-    await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["inbox.write"] });
+    await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["notes.write"] });
     await e.shutdown();
     engines.splice(engines.indexOf(e), 1);
     e = await start(vault);
@@ -684,7 +682,7 @@ describe("外部扩展（W16.2）", () => {
     test.skipIf(scratch && (process.platform === "win32" || process.getuid?.() === 0))(`只读 Vault ${scratch ? "回退临时运行目录" : "沿用原运行目录"}时仍列出外部包，拒绝运行和修改`, async () => {
       const vault = tmp();
       const id = "readonly-ext";
-      const grants = ["inbox.write"];
+      const grants = ["notes.write"];
       const source = fixture(
         id,
         grants,
@@ -758,7 +756,7 @@ describe("外部扩展（W16.2）", () => {
 
   test("扩展令牌随停用撤销；其他身份不能调用 plugins.install", async () => {
     const e = await start(tmp());
-    const r = await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["inbox.write"] }, e.cliToken);
+    const r = await call(e, "plugins.install", { source: path.join(EXAMPLES, "quick-clip"), grants: ["notes.write"] }, e.cliToken);
     expect(r.ok).toBe(false);
   });
 });
@@ -778,13 +776,13 @@ test("扩展拒绝整份冲突、超长和不支持的 schema 声明", async () 
 
 test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销、持久步骤和换库", { timeout: 45_000 }, async (entry) => {
   const vault = tmp();
-  seedPluginPreferences(vault, { mcp: true, inbox: true });
+  seedPluginPreferences(vault, { mcp: true, notes: true });
   const e = await start(vault);
   const id = "delegation-fixture";
   const write = `extensions.${id}.write`;
   const peek = `extensions.${id}.peek`;
   const proxy = "plugins.commands.run";
-  const grants = ["inbox.write", "tasks.write"];
+  const grants = ["notes.write", "tasks.write"];
   const set = async (capability: string, exposed = true) => {
     expect(await call(e, "gateway.update", { capability, exposed })).toMatchObject({ ok: true });
   };
@@ -792,14 +790,14 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
     expect(await call(e, "plugins.grants.update", { id, grants: next })).toMatchObject({ ok: true });
   };
   const inputSchema = objectSchema({ text: textSchema, gate: textSchema }, ["text"]);
-  const definitions = [command(id, "write", { scope: "write", retry: "durable-steps", input: inputSchema, output: textSchema, dependencies: ["inbox.capture", "tasks.create"] }), command(id, "peek")];
+  const definitions = [command(id, "write", { scope: "write", retry: "durable-steps", input: inputSchema, output: textSchema, dependencies: ["notes.create", "tasks.create"] }), command(id, "peek")];
   const code = `import { copyFileSync, existsSync, writeFileSync } from "node:fs";
     import path from "node:path";
     export function activate(api) {
       if (api.call !== undefined) throw new Error("lifecycle cannot invoke Engine");
       api.registerCommand("peek", async () => "peek");
       api.registerCommand("write", async ({ text, gate }, context) => {
-        const saved = await context.call("inbox.capture", { title: text, body: text, source: "system" }, "first-capture");
+const saved=await context.call("notes.create",{name:text,body:text},"first-note");
         if (gate) {
           writeFileSync(path.join(api.dataDir, gate + "-ready"), "");
           while (!existsSync(path.join(api.dataDir, gate + "-go"))) await new Promise((resolve) => setTimeout(resolve, 10));
@@ -833,20 +831,25 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
   };
   const via = (name: string, args: unknown, intent?: string) => invoke(proxy, { pluginId: id, commandId: name, args }, intent);
   const expectError = (code: string) => ({ error: { code } });
-  const captures = async () => (await call(e, "inbox.list")).data as { title: string; source: string }[];
+  const notes = async () => (await call(e, "notes.list")).data as { path: string }[];
   const tasks = async () => (await call(e, "tasks.list")).data as { title: string }[];
-  const capture = InboxService.prototype.capture;
-  const observed: NonNullable<Parameters<typeof capture>[1]>[] = [];
-  const handler = vi.spyOn(InboxService.prototype, "capture").mockImplementation(function (this: InboxService, input, context) {
-    if (context?.delegatedBy) observed.push(context);
-    return capture.call(this, input, context);
-  });
+  const get = e.registry.get.bind(e.registry);
+  const createNote = get("notes.create")!;
+  const observed: Parameters<typeof createNote.handler>[0][] = [];
+  const wrapped: typeof createNote = {
+    ...createNote,
+    handler(context, input) {
+      if (context.delegatedBy) observed.push(context);
+      return createNote.handler(context, input);
+    },
+  };
+  const handler = vi.spyOn(e.registry, "get").mockImplementation((name) => (name === "notes.create" && get(name) === createNote ? wrapped : get(name)));
   try {
     expect(await invoke(write, { text: "off" })).toMatchObject(expectError("CAPABILITY_NOT_EXPOSED"));
     expect(await via("write", { text: "off" })).toMatchObject(expectError("CAPABILITY_NOT_EXPOSED"));
     await set(proxy);
     await set(write);
-    await set("inbox.capture");
+    await set("notes.create");
     await set("tasks.create");
     const discovered =
       entry === "http"
@@ -863,7 +866,7 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
     const [direct, forwarded] = await Promise.all([invoke(write, { text: "one" }, intent), via("write", { text: "one" }, intent)]);
     expect(direct).toMatchObject({ data: expect.any(String), opId: expect.any(String) });
     expect(forwarded).toMatchObject({ data: { result: direct.data, operationId: direct.opId } });
-    expect(await captures()).toMatchObject([{ title: "one", source: entry }]);
+    expect(await notes()).toMatchObject([{ path: "one.md" }]);
     expect(await tasks()).toMatchObject([{ title: "one" }]);
     expect(observed).toHaveLength(1);
     expect(observed[0]).toMatchObject({ caller: entry, delegatedBy: { pluginId: id, caller: entry, command: write, vaultInstance: expect.stringContaining(e.vault.id) }, parentOperationId: direct.opId });
@@ -893,7 +896,7 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
     const scenarios = [
       { gate: "command", revoke: () => set(write, false), restore: () => set(write), error: "CAPABILITY_NOT_EXPOSED" },
       { gate: "target", revoke: () => set("tasks.create", false), restore: () => set("tasks.create"), error: "CAPABILITY_NOT_EXPOSED" },
-      { gate: "grant", revoke: () => setGrants(["inbox.write"]), restore: () => setGrants(grants), error: "PERMISSION_DENIED" },
+      { gate: "grant", revoke: () => setGrants(["notes.write"]), restore: () => setGrants(grants), error: "PERMISSION_DENIED" },
       { gate: "proxy", revoke: () => set(proxy, false), restore: () => set(proxy), error: "CAPABILITY_NOT_EXPOSED" },
     ];
     for (const scenario of scenarios) {
@@ -909,7 +912,7 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
       expect((await tasks()).filter(({ title }) => title === gate)).toHaveLength(0);
       await scenario.restore();
       expect(await via("write", args, key)).toMatchObject({ data: { result: expect.any(String), operationId: denied.error?.details?.["operationId"] } });
-      expect((await captures()).filter(({ title }) => title === gate)).toHaveLength(1);
+      expect((await notes()).filter((row) => row.path === gate + ".md")).toHaveLength(1);
       expect((await tasks()).filter(({ title }) => title === gate)).toHaveLength(1);
     }
 
@@ -929,7 +932,7 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
     expect(await invoke(write, args, key)).toMatchObject(expectError("INTERNAL"));
 
     const otherRoot = tmp();
-    seedPluginPreferences(otherRoot, { inbox: true, ...(entry === "http" && { mcp: true }) });
+    seedPluginPreferences(otherRoot, { notes: true, ...(entry === "http" && { mcp: true }) });
     let other = await start(otherRoot);
     expect(await call(other, "plugins.install", { source, grants })).toMatchObject({ ok: true });
     if (entry === "http") {
@@ -945,7 +948,7 @@ test.each(["cli", "http"] as const)("G3.4 %s 原主体、逐项转发、撤销�
     } else {
       expect(await invoke(write, { text: "one" }, intent, other)).toMatchObject(expectError("CAPABILITY_NOT_EXPOSED"));
     }
-    expect(await call(other, "inbox.list")).toMatchObject({ data: [] });
+    expect(await call(other, "notes.list")).toMatchObject({ data: [] });
 
     const nextSchema = objectSchema({ text: textSchema, gate: textSchema, revision: textSchema }, ["text", "revision"]);
     const update = fixture(id, grants, code.replace('api.registerCommand("peek"', 'api.registerCommand("new-tool", () => "new"); api.registerCommand("peek"'), {

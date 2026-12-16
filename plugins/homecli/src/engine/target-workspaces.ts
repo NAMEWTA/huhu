@@ -13,7 +13,7 @@ import { spaceCanLaunch } from "../shared/space.js";
 import { interruptTerminal, launchHash, processBinding, type Terminal } from "./launch-binding.js";
 import { workspaceParkedLabel as parkedLabel, type HcMachines } from "./hc-machines.js";
 import { hasRemoteTerminalControl } from "./terminal-bridge.js";
-import { affectedChildren, childImpact, closeResults, closeSelection, previewHideAll, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
+import { affectedChildren, childImpact, closeResults, closeSelection, checkClose, verifiedLayout, type TaskStop, scopedParent, type CloseEffect, type closeInput, type closePreview, type placementInput } from "./workspace-layout.js";
 import type { SpaceStore } from "./spaces.js";
 import { assertInside, selectTargetMachine, TargetMachine, targetGit, targetRelative, targetPath, type TargetPlatform } from "./target-machine.js";
 
@@ -64,6 +64,7 @@ export class TargetWorkspaces {
     private readonly files: VaultFiles,
     private readonly vaultId: string,
     private readonly restored: (spaceId: string) => SpaceLayout | undefined = () => undefined,
+    private readonly taskStop?: (id: string, generation: string, spaceId: string) => TaskStop | undefined,
   ) {}
 
   list(machineId?: string) {
@@ -337,7 +338,8 @@ export class TargetWorkspaces {
 
   private async workspaceTerminal(space: ReturnType<SpaceStore["remote"]>, id: string, signal?: AbortSignal) {
     const terminal = await this.machines.terminal(id, signal);
-    if (terminal.identity.machineId !== space.machineId || terminal.identity.coreId !== space.coreId) throw errors.permissionDenied("终端与目标工作区的机器绑定不一致");
+    if (terminal.identity.machineId !== space.machineId || terminal.identity.coreId !== space.coreId || (terminal.identity.spaceId && terminal.identity.spaceId !== space.id))
+      throw errors.permissionDenied("终端与目标工作区的机器绑定不一致");
     return terminal;
   }
 
@@ -399,14 +401,17 @@ export class TargetWorkspaces {
     if (input.selection.kind === "session") ids.add(input.selection.id);
     const index = await this.inventory(client, signal);
     const effects = new Map<string, CloseEffect>();
+    const addresses = new Map<string, string>();
     const roots = new Map<string, { terminal: TerminalFacts; children: Terminal[] }>();
     const descendants = new Map<string, Terminal[]>();
     for (const id of ids) {
       const terminal = await this.workspaceTerminal(space, id, signal).catch(() => undefined);
       signal?.throwIfAborted();
       const address = terminal?.view.address ?? id;
+      addresses.set(id, address);
+      if (input.generations?.[id] && input.generations[id] !== terminal?.identity.processGeneration) throw errors.versionConflict("远端进程代次已变化");
       const state = terminal?.state === "live" ? "running" : terminal?.state === "finished" ? "ended" : "unknown";
-      const manual = terminal && !input.observers?.includes(id) && hasRemoteTerminalControl(this.machines, terminal, input.controls?.[id]);
+      const manual = terminal && !input.observers?.includes(id) && hasRemoteTerminalControl(this.machines, terminal, input.controls?.[id], true);
       const ownership = terminal?.identity.controlled ? "task" : manual ? "manual" : "observer";
       const children = state === "running" ? affectedChildren(address, index) : [];
       descendants.set(address, children);
@@ -414,39 +419,42 @@ export class TargetWorkspaces {
         const childId = child.labels?.[terminalIdLabel];
         return !processBinding(child) || !!child.labels?.["huhu.session"] || (!!childId && !ids.has(childId)) || (!!child.labels?.["huhu.vault"] && child.labels["huhu.vault"] !== this.vaultId);
       });
-      const action = state === "ended" ? "closed" : terminal && state === "running" && manual && !blocked && this.verifiedRow(terminal, index.get(terminal.view.address))?.state === "live" ? "terminate" : "hide";
+      const verified = terminal && state === "running" && !blocked && this.verifiedRow(terminal, index.get(address))?.state === "live";
+      const stop = terminal && verified && ownership === "task" ? this.taskStop?.(id, terminal.identity.processGeneration, space.id) : undefined;
+      const action = state === "ended" ? "closed" : stop ? "stop-task" : verified && manual ? "terminate" : "blocked";
       if (action === "terminate" && terminal) roots.set(address, { terminal, children });
       effects.set(address, {
+        sessionId: id,
         address,
         name: terminal?.view.label ?? id,
         state,
         action,
+        ...(stop && { stop }),
         ownership,
         ...(terminal && { generation: terminal.identity.processGeneration }),
       });
     }
     for (const [address, root] of roots) {
       if (root.children.some((child) => child.labels?.[terminalIdLabel] && !roots.has(child.address))) {
-        effects.get(address)!.action = "hide";
+        effects.get(address)!.action = "blocked";
         roots.delete(address);
       }
     }
     const cascaded = new Set<string>();
     for (const [address, children] of descendants) {
       for (const child of children) {
-        const terminate = roots.has(address);
+        const terminate = roots.has(address) || effects.get(address)?.action === "stop-task";
         if (terminate) cascaded.add(child.address);
         const parent = scopedParent(child) ?? address;
         const existing = effects.get(child.address);
         if (existing) {
           existing.parent = parent;
-          if (terminate) existing.action = "terminate";
         } else
           effects.set(child.address, {
             address: child.address,
             name: child.name ?? child.address,
             state: "running",
-            action: terminate ? "terminate" : "hide",
+            action: terminate ? "terminate" : "blocked",
             ownership: child.labels?.["huhu.session"] ? "task" : terminate ? "manual" : "observer",
             parent,
             generation: launchHash(processBinding(child)),
@@ -462,56 +470,57 @@ export class TargetWorkspaces {
       closesTab: selected.layout.tabs.length !== current.layout.tabs.length,
       closesSpace: selected.layout.tabs.length === 0,
     };
-    return { client, space, layout: selected.layout, preview, index, roots: [...roots].filter(([address]) => !cascaded.has(address)) };
+    return { client, space, selected: selected.leaves, addresses, preview, index, roots: [...roots].filter(([address]) => !cascaded.has(address)) };
   }
 
   async previewClose(input: CloseRequest, signal?: AbortSignal) {
     const current = await this.atVersion(input, signal);
-    if (input.selection.kind === "space") {
-      const { target } = await this.target(input, signal, false);
-      return previewHideAll(current, target.binding.machine.name, input.spaceRevision);
-    }
     return (await this.selectedEffects(input, current, signal)).preview;
   }
 
   async close(input: LayoutBasis & z.infer<typeof closeInput>, signal?: AbortSignal) {
     const current = await this.atVersion(input, signal);
-    if (input.selection.kind === "space" && (input.terminate || input.confirmation !== previewHideAll(current, "", input.spaceRevision).confirmation)) throw errors.versionConflict(String(current.version));
-    if (!input.terminate) {
-      const selected = closeSelection(current.layout, input.selection);
-      if (!selected) throw errors.versionConflict(String(current.version));
-      return { ...(await this.publishLayout(input, current.version, selected.layout, signal)), results: [] };
-    }
     const plan = await this.selectedEffects(input, current, signal);
-    if (input.confirmation !== plan.preview.confirmation) throw new HuhuError("VERSION_CONFLICT", "终止影响已变化，请重新预览后确认。");
-    const workspace = await this.publishLayout(input, current.version, plan.layout, signal);
-    for (const [address, root] of plan.roots) {
-      try {
-        const inventory = await this.inventory(plan.client, signal);
-        const children = affectedChildren(address, inventory);
-        const terminal = await this.workspaceTerminal(plan.space, root.terminal.view.id, signal);
-        if (
-          terminal.state !== "live" ||
-          terminal.identity.processGeneration !== root.terminal.identity.processGeneration ||
-          this.verifiedRow(terminal, inventory.get(terminal.view.address))?.state !== "live" ||
-          !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact)) ||
-          !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id])
-        )
-          throw errors.permissionDenied("远端进程或控制权已变化");
-        for (const child of children) {
-          const id = child.labels?.[terminalIdLabel];
-          if (!id) continue;
-          const verified = await this.workspaceTerminal(plan.space, id, signal);
-          if (verified.view.address !== child.address || !hasRemoteTerminalControl(this.machines, verified, input.controls?.[id])) throw errors.permissionDenied("远端子终端的控制权已变化");
+    checkClose(input, plan.preview);
+    if (!input.inspect)
+      for (const [address, root] of plan.roots) {
+        try {
+          const inventory = await this.inventory(plan.client, signal);
+          const children = affectedChildren(address, inventory);
+          const terminal = await this.workspaceTerminal(plan.space, root.terminal.view.id, signal);
+          if (
+            terminal.state !== "live" ||
+            terminal.identity.processGeneration !== root.terminal.identity.processGeneration ||
+            this.verifiedRow(terminal, inventory.get(terminal.view.address))?.state !== "live" ||
+            !isDeepStrictEqual(children.map(childImpact), root.children.map(childImpact)) ||
+            !hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id], true)
+          )
+            throw errors.permissionDenied("远端进程或控制权已变化");
+          for (const child of children) {
+            const id = child.labels?.[terminalIdLabel];
+            if (!id) continue;
+            const verified = await this.workspaceTerminal(plan.space, id, signal);
+            if (verified.view.address !== child.address || !hasRemoteTerminalControl(this.machines, verified, input.controls?.[id], true)) throw errors.permissionDenied("远端子终端的控制权已变化");
+          }
+          if (!hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id], true)) throw errors.permissionDenied("远端控制权已变化");
+          const result = await plan.client.call<Terminal>("terminal.kill", { terminal: address }, signal);
+          if (result.state !== "finished") throw errors.permissionDenied("远端终止结果尚未核实");
+        } catch {
+          break;
         }
-        if (!hasRemoteTerminalControl(this.machines, terminal, input.controls?.[terminal.view.id])) throw errors.permissionDenied("远端控制权已变化");
-        const result = await plan.client.call<Terminal>("terminal.kill", { terminal: address }, signal);
-        if (result.state !== "finished") throw errors.permissionDenied("远端终止结果尚未核实");
-      } catch {
-        break;
+      }
+    const results = await closeResults(plan.client, plan.preview.terminals, plan.index);
+    let latest = current;
+    for (let attempt = 0; ; attempt++) {
+      const next = verifiedLayout(latest.layout, plan.selected, plan.addresses, results);
+      if (next === latest.layout) return { ...latest, results };
+      try {
+        return { ...(await this.publishLayout(input, latest.version, next, signal)), results };
+      } catch (error) {
+        if (!(error instanceof HuhuError && error.code === "VERSION_CONFLICT") || attempt >= 2) throw error;
+        latest = await this.layout(input, signal);
       }
     }
-    return { ...workspace, results: await closeResults(plan.client, plan.preview.terminals, plan.index) };
   }
 
   async paneAction(input: TargetSelection & { sessionId: string; controlId: string; operation: { kind: "interrupt" } | { kind: "rename"; name: string } }, signal?: AbortSignal) {
@@ -544,40 +553,37 @@ export class TargetWorkspaces {
   }
 
   async place(input: LayoutBasis & z.infer<typeof placementInput>, signal?: AbortSignal) {
-    const current = await this.atVersion(input, signal);
+    const current = await this.layout(input, signal);
+    if (!current.writable) throw errors.permissionDenied("目标工作区不可写");
     const { target, space } = await this.target(input, signal, false);
     const { client } = target.binding;
     const terminal = await this.workspaceTerminal(space, input.sessionId, signal);
     const existing = sessionPlacement(current.layout, input.sessionId);
-    const position = input.position;
-    const keep = position.kind === "keep";
+    if (input.generation && terminal.identity.processGeneration !== input.generation) throw errors.versionConflict("远端进程代次已变化");
+    if (existing) return current;
+    if (current.version !== input.baseVersion) throw errors.versionConflict(String(current.version));
+    if (terminal.identity.controlled && !terminal.identity.external) {
+      if (!this.taskStop?.(input.sessionId, terminal.identity.processGeneration, space.id)) throw errors.permissionDenied("无法核实任务进程");
+      return this.attachTerminal(input, input.sessionId, { kind: "tab" }, signal);
+    }
     const document = this.docKey(space);
     const verify = async () => {
       const facts = await this.workspaceTerminal(space, input.sessionId, signal);
       const actual = await client.call<Terminal>("terminal.get", { terminal: facts.view.address }, signal);
       facts.verifyTerminal(actual);
-      if (facts.state !== "live" || facts.identity.processGeneration !== terminal.identity.processGeneration || !hasRemoteTerminalControl(this.machines, facts, input.controlId)) throw errors.permissionDenied("原终端的控制权或进程无法核实");
+      if (facts.state !== "live" || facts.identity.processGeneration !== terminal.identity.processGeneration || !hasRemoteTerminalControl(this.machines, facts, input.controlId, true))
+        throw errors.permissionDenied("原终端的控制权或进程无法核实");
       return actual;
     };
     const actual = await verify();
-    if (keep && actual.labels?.[parkedLabel] !== document) throw errors.permissionDenied("只能放回此工作区收起的终端");
-    const next =
-      position.kind === "keep"
-        ? !existing && placeSession(current.layout, position.target, input.sessionId, position.placementId)?.layout
-        : existing?.tab === position.tab && existing.leaf === position.leaf
-          ? closeSelection(current.layout, { kind: "pane", tab: position.tab, leaf: position.leaf })?.layout
-          : null;
+    const record = this.machines.matchingLaunch(input.sessionId, space.coreId, space.machineId, actual);
+    if (record?.spaceId !== space.id || (actual.labels?.[parkedLabel] && actual.labels[parkedLabel] !== document)) throw errors.permissionDenied("终端属于其他工作区");
+    const next = placeSession(current.layout, { kind: "tab" }, input.sessionId, input.placementId)?.layout;
     if (!next || !SpaceLayoutSchema.safeParse(next).success) throw errors.versionConflict(String(current.version));
-    if (!keep) {
-      await client.call("terminal.label", { terminal: actual.address, labels: { [parkedLabel]: document } }, signal);
-      const marked = await verify();
-      if (marked.labels?.[parkedLabel] !== document) throw errors.versionConflict("终端恢复入口尚未写入");
-    }
-    // Keep the association across subsequent transitions. An attached pane is excluded from parked().
-    const workspace = await this.publishLayout(input, current.version, next, signal, keep ? input.sessionId : undefined);
+    const workspace = await this.publishLayout(input, current.version, next, signal, input.sessionId);
     try {
       const verified = await verify();
-      await client.call("terminal.keep", { terminal: verified.address, keep }, signal);
+      await client.call("terminal.keep", { terminal: verified.address, keep: true }, signal);
     } catch {
       throw new HuhuError("RUN_UNKNOWN", "布局已保存，可从工作区或 Agents 核对原终端的保留状态。");
     }

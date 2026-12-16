@@ -12,16 +12,16 @@
 
 `huhu tasks list --category next --json` 列出当前可做项及其有效截止。其它范围为 `all`、`today`（自身截止是今天）和 `completed`。
 
-`huhu tasks create --title <标题>` 创建未完成的人工待办。可重复指定 `--prerequisite <id>`，用 `--start-at <iso>` 指定含时区偏移或 Z 的最早可做时间。创建可派发任务须使用获授权的 `tasks.agent.create` 并提供可用执行目标。创建来源由网关记录。
+`huhu tasks create --title <标题>` 创建未完成的人工待办。可重复指定 `--prerequisite <id>`。创建可派发任务须使用获授权的 `tasks.agent.create` 并提供可用执行目标。创建来源由网关记录。
 
 关系通过 `tasks.dependencies.graph` 取图版本，再调用 `tasks.dependencies.add` 或 `tasks.dependencies.remove`，参数为 `beforeId`、`afterId`、`expectedGraphVersion`。用 `huhu tasks status <id> completed` 完成，用 `huhu tasks status <id> open` 重开。等待中的任务需用户明确同意后才加 `--confirm-early-completion`。
 
 有权限时用 `huhu call tasks.folders.list --input-json '{}' --json` 获取分类 ID。
-创建或查询时用 `--folder <folderId|root>` 选择已有分类或根目录。查询可用 `--include-descendants` 纳入所选分类的子孙，或用 `--query` 搜索分类路径。通过 MCP 查询时用 `folderId: null` 表示根目录，通过 Inbox 转任务时用 `fields.folderId` 归类。
+创建或查询时用 `--folder <folderId|root>` 选择已有分类或根目录。查询可用 `--include-descendants` 纳入所选分类的子孙，或用 `--query` 搜索分类路径。通过 MCP 查询时用 `folderId: null` 表示根目录。
 
 创建和状态写入可用 `--intent-key <key>` 保留同一意图，状态写入同时固定 `--expected-version` 为第一次读取的任务版本。MCP 中支持持久意图的工具会在目录标明 `huhu.dev/intent-key`，调用时把键放在 `_meta`，重试须沿用原参数及同一个键。HTTP MCP 的持久回执归原会话身份，断线后使用会话恢复入口查原回执。
 
-`huhu inbox capture --title "想法" --json`
+`huhu call notes.create --input-json '{"name":"想法","template":"quick-note"}' --json`
 
 任意公开能力使用统一命令：
 
@@ -67,7 +67,7 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 
 ## 任务、派遣与投递
 
-通过 `tasks.read` 读取原任务的 `id`、`version` 和输入修订。收件项已转换时，`inbox.list` 中的 `result.id` 指向原任务。使用工作台的「打开原任务」直接定位转换结果。
+通过 `tasks.read` 读取原任务的 `id`、`version` 和输入修订。
 
 | 目的 | 在已授权的能力目录中查找 |
 |---|---|
@@ -75,7 +75,7 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 | 回答等待中的请求 | `tasks.questions.list`、`tasks.reply`、`tasks.reply.read` |
 | 查看运行和已关联的外部投递 | `tasks.runs`、`tasks.github.deliveries.read`、`mail.outbox.status` |
 
-回答时使用查询得到的原任务、运行、会话、请求和请求修订。保留本次回答的 `replyId`，确认丢失时用 `tasks.reply.read` 查询同一份回执。原运行结束后，外部渠道的投递仍以原结果回执和渠道身份为准。工作台的「待处理事项」来自任务和发件箱。清除已读通知或归档收件项后，可在原模块继续处理任务或核实投递。
+回答时使用查询得到的原任务、运行、会话、请求和请求修订。保留本次回答的 `replyId`，确认丢失时用 `tasks.reply.read` 查询同一份回执。原运行结束后，外部渠道的投递仍以原结果回执和渠道身份为准。工作台的「待处理事项」来自任务和发件箱。清除已读通知或归档笔记后，可在原模块继续处理任务或核实投递。
 
 使用 `huhu engine status --vault <路径> --json` 核对实际 Engine。需要退出桌面后继续执行计划时，使用 `huhu engine start --vault <路径> --mode resident`。桌面与已认证的独立 Web 连接同一 Vault 的 Engine。用 `huhu engine stop --vault <路径>` 有序停止，离线期间的到期处理遵循各计划的补偿规则。
 

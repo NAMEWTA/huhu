@@ -15,7 +15,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 test.use({ trace: "off", video: "off", screenshot: "off" });
 
 const defaults = ["automations", "notes", "tasks"];
-const disabled = ["homecli", "inbox", "ledger", "mail", "safe", "ssh", "versioning"];
+const disabled = ["homecli", "ledger", "mail", "safe", "ssh", "versioning"];
 const all = [...defaults, "mcp", ...disabled].sort();
 const rail = (page: Page) => page.locator('[data-region="rail"]');
 const moduleButton = (page: Page, id: string) => rail(page).locator(`[data-module-id="${id}"]`);

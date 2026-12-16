@@ -15,7 +15,6 @@ interface Info {
 }
 interface Summary {
   tasksOpen: number;
-  inboxPending: number;
   notes: number;
 }
 
@@ -174,10 +173,6 @@ function VaultForm({
           <div>
             <strong>{summary?.tasksOpen ?? 0}</strong>
             <span>未完成任务</span>
-          </div>
-          <div>
-            <strong>{summary?.inboxPending ?? 0}</strong>
-            <span>待整理收件</span>
           </div>
         </div>
         {info.indexing ? <p className="hu-hint-text">{c.indexing}</p> : null}

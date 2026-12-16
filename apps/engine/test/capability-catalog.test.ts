@@ -270,13 +270,15 @@ test("全内置模块启动与首次写入不占用用户根目录", async () =>
   try {
     mkdirSync(vaultPath);
     mkdirSync(desktopUserData);
-    const custom = ["Tasks", "Archives", "Wiki"];
+    const custom = ["Tasks", "Archives", "Wiki", "Inbox"];
     for (const name of custom) mkdirSync(path.join(vaultPath, name));
-    const ids = ["automations", "notes", "tasks", "mcp", "homecli", "inbox", "ledger", "mail", "safe", "ssh", "versioning"];
+    const ids = ["automations", "notes", "tasks", "mcp", "homecli", "ledger", "mail", "safe", "ssh", "versioning"];
     seedPluginPreferences(vaultPath, Object.fromEntries(ids.map((id) => [id, true])));
     engine = await boot({ vaultPath, desktopUserData, create: true });
     const listed = await call(engine, "plugins.list");
     expect(listed).toMatchObject({ ok: true, data: expect.arrayContaining(ids.map((id) => expect.objectContaining({ id, runtimeState: "active" }))) });
+    if (!listed.ok) throw new Error(listed.error.message);
+    expect(listed.data).toHaveLength(ids.length);
     const checkRoot = () => {
       expect(
         readdirSync(vaultPath)
@@ -288,7 +290,6 @@ test("全内置模块启动与首次写入不占用用户根目录", async () =>
     checkRoot();
     for (const [name, input, dir] of [
       ["tasks.create", { title: "根目录验证" }, ".huhu/tasks/items"],
-      ["inbox.capture", { title: "收集", body: "正文" }, ".huhu/inbox/captures"],
       ["archives.types.save", { name: "测试类型", fields: [] }, ".huhu/notes/archives"],
     ] as const) {
       expect(await call(engine, name, input)).toMatchObject({ ok: true });

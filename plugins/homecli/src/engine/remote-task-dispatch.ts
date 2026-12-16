@@ -139,6 +139,13 @@ export class RemoteTaskDispatch {
     return this.records().some((entry) => entry.key.dispatchId === dispatchId);
   }
 
+  workspaceStop(id: string, generation: string, spaceId: string) {
+    const entry = this.records().findLast((row) => row.worker.id === id && row.worker.spaceId === spaceId && !row.finalDelivered && row.sending && row.execution?.sessionBinding.processGeneration === generation);
+    if (!entry?.execution) return;
+    const { taskId, dispatchId, runId } = entry.execution;
+    return { taskId, dispatchId, runId, stopId: entry.stopId ?? launchHash([dispatchId, runId, generation]) };
+  }
+
   async targets(input: { vaultId: string; machineId: string; spaceId: string; options?: z.infer<typeof LaunchOptions> | undefined; taskMcp?: boolean | undefined }, request: AbortSignal): Promise<TargetInfo[]> {
     this.assertScope(input);
     const signal = AbortSignal.any([request, this.deps.signal]);
@@ -146,11 +153,22 @@ export class RemoteTaskDispatch {
     const found = this.deps.spaces.listRemote().find(({ id }) => id === input.spaceId);
     if (!found) return [];
     let remote: { host: Worker["host"]; machine: TargetMachine; profile: NonNullable<Awaited<ReturnType<typeof remoteCodexProfile>>> } | undefined;
+    let reason = this.deps.files.readOnly
+      ? "read_only_vault"
+      : input.options?.profile === "workspace-write"
+        ? "workspace_write_profile_unsupported"
+        : input.taskMcp
+          ? "remote_mcp_unsupported"
+          : !this.deps.helper
+            ? "controlled_helper_missing"
+            : "remote_directory_unavailable";
     if (this.deps.helper && !this.deps.files.readOnly && input.options?.profile !== "workspace-write" && !input.taskMcp) {
       try {
         const space = this.deps.spaces.remote(found.id, found.revision);
         const host = { machineId: space.machineId, coreId: space.coreId };
+        reason = "remote_offline";
         const machine = await this.connect(host, signal);
+        reason = "remote_bridge_unverified";
         const profile = await remoteCodexProfile(machine, space.root);
         if (profile) remote = { host, machine, profile };
       } catch {
@@ -158,7 +176,7 @@ export class RemoteTaskDispatch {
       }
     }
     const host = remote?.host;
-    const rows: TargetInfo[] = (["codex", "claude", "pi"] as const).map((provider) => {
+    const rows: TargetInfo[] = (["codex", "claude", "pi", "agy"] as const).map((provider) => {
       const available = provider === "codex" && !!remote;
       return {
         mode: "new",
@@ -168,7 +186,7 @@ export class RemoteTaskDispatch {
         binding: null,
         available,
         configurationId: available ? launchHash([host, found.root, found.revision, remote!.profile, modelOptions.parse(input.options ?? {})]) : null,
-        reason: available ? null : "provider_acceptance_unavailable",
+        reason: available ? null : provider === "codex" || this.deps.files.readOnly ? reason : "remote_provider_unsupported",
         ...(host && { host }),
         profile: "read-only",
       };
@@ -201,11 +219,24 @@ export class RemoteTaskDispatch {
   async dispatch(input: DispatchInput, request: AbortSignal): Promise<Response> {
     this.assertScope(input);
     const signal = AbortSignal.any([request, this.deps.signal]);
-    if (!this.deps.helper || this.deps.files.readOnly || input.target.mode === "resume" || !input.target.host || input.mcpAuthorization) return this.info(undefined, "unsupported", "provider_acceptance_unavailable");
     const hash = launchHash(input);
     const previous = this.records().find(({ key }) => key.dispatchId === input.dispatchId);
     if (previous && previous.requestHash !== hash) throw errors.idempotencyMismatch();
     if (previous?.admissionBlocker) return this.blocked(previous);
+    if (!previous?.sending) {
+      const reason = this.deps.files.readOnly
+        ? "read_only_vault"
+        : !this.deps.helper
+          ? "controlled_helper_missing"
+          : input.target.mode === "resume"
+            ? "native_resume_evidence_unavailable"
+            : !input.target.host
+              ? "remote_directory_unavailable"
+              : input.mcpAuthorization
+                ? "remote_mcp_unsupported"
+                : null;
+      if (reason) return this.info(previous, "unsupported", reason);
+    }
     if (this.active.has(input.dispatchId)) return this.info(previous, "unknown", "dispatch_in_progress");
     const result = this.advance(input, previous, hash, signal).finally(() => this.active.delete(input.dispatchId));
     this.active.set(input.dispatchId, result);
@@ -219,10 +250,14 @@ export class RemoteTaskDispatch {
     const space = this.deps.spaces.remote(target.spaceId, target.spaceRevision);
     const host = { machineId: space.machineId, coreId: space.coreId };
     if (!same(host, target.host)) throw errors.permissionDenied("远端派遣目标已变化");
-    if (target.mode === "new" && (target.provider !== "codex" || target.profile === "workspace-write" || (target.cwd && target.cwd !== space.root))) return this.info(previous, "unsupported", "provider_acceptance_unavailable");
+    if (target.mode === "new") {
+      if (target.provider !== "codex") return this.info(previous, "unsupported", "remote_provider_unsupported");
+      if (target.profile === "workspace-write") return this.info(previous, "unsupported", "workspace_write_profile_unsupported");
+      if (target.cwd && target.cwd !== space.root) return this.info(previous, "unsupported", "remote_directory_unavailable");
+    }
     const machine = await this.connect(host, signal);
     const profile = await remoteCodexProfile(machine, space.root);
-    if (!profile) return this.info(previous, "unsupported", "provider_acceptance_unavailable");
+    if (!profile) return this.info(previous, "unsupported", "remote_bridge_unverified");
     const options = target.mode === "new" ? modelOptions.parse({ model: target.model, effort: target.effort, fast: target.fast }) : {};
     const configurationId = launchHash([host, space.root, space.revision, profile, options]);
     if (target.mode === "new" && target.configurationId !== configurationId) throw errors.versionConflict(String(space.revision));

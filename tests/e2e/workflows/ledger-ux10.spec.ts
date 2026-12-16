@@ -1,4 +1,4 @@
-import { chromium, expect, test } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { ledgerBusinessDayRange } from "../../../packages/contracts/src/ledger.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
@@ -6,55 +6,66 @@ import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
+async function seedLedger(page: Page) {
+  await engineReady(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "账本", exact: true }).first().click();
+  await page.getByRole("button", { name: "创建第一个账本", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "新建账本", exact: true });
+  await create.getByLabel("账本名称").fill("交付验收账本");
+  await create.getByLabel("默认币种").selectOption("TWD");
+  await create.getByLabel("首个资金账户").fill("银行");
+  await create.getByRole("button", { name: "创建账本", exact: true }).click();
+  await expect(create).toBeHidden();
+
+  const { activeBookId: bookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
+  const balances = () => call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string; zone: string }>(page, "ledger.accounts.list", { bookId });
+  const first = await balances();
+  for (const [title, amountMinor, type] of [
+    ["项目入账", "2500", "income"],
+    ["零钞支出", "123", "expense"],
+  ] as const) {
+    const { book } = await balances();
+    await call(page, "ledger.records.create", {
+      bookId,
+      expectedRevision: book.revision,
+      intentKey: randomUUID(),
+      title,
+      record: {
+        accountId: first.accounts[0]!.id,
+        currency: "TWD",
+        amountMinor,
+        type,
+        occurredAt: ledgerBusinessDayRange(first.businessDate, first.zone).from,
+        payee: null,
+        memo: null,
+        categoryId: null,
+        tagIds: [],
+        attachmentIds: [],
+      },
+    });
+  }
+  return { bookId, day: first.businessDate };
+}
 test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => {
   test.setTimeout(120_000);
   const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
-    await engineReady(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole("button", { name: "账本", exact: true }).first().click();
-    await page.getByRole("button", { name: "创建第一个账本", exact: true }).click();
-    const create = page.getByRole("dialog", { name: "新建账本", exact: true });
-    await create.getByLabel("账本名称").fill("交付验收账本");
-    await create.getByLabel("默认币种").selectOption("TWD");
-    await create.getByLabel("首个资金账户").fill("银行");
-    await create.getByRole("button", { name: "创建账本", exact: true }).click();
-    await expect(create).toBeHidden();
-
-    const { activeBookId: bookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
-    const balances = () => call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string; zone: string }>(page, "ledger.accounts.list", { bookId });
-    const first = await balances();
-    for (const [title, amountMinor, type] of [
-      ["项目入账", "2500", "income"],
-      ["零钞支出", "123", "expense"],
-    ] as const) {
-      const { book } = await balances();
-      await call(page, "ledger.records.create", {
-        bookId,
-        expectedRevision: book.revision,
-        intentKey: randomUUID(),
-        title,
-        record: {
-          accountId: first.accounts[0]!.id,
-          currency: "TWD",
-          amountMinor,
-          type,
-          occurredAt: ledgerBusinessDayRange(first.businessDate, first.zone).from,
-          payee: null,
-          memo: null,
-          categoryId: null,
-          tagIds: [],
-          attachmentIds: [],
-        },
-      });
-    }
+    const { bookId } = await seedLedger(page);
 
     await page.getByTestId("ledger-nav-records").click();
     const ledger = page.getByTestId("ledger-module");
     const records = ledger.getByRole("table", { name: "流水明细", exact: true });
     await expect(records.getByRole("cell", { name: "零钞支出", exact: true })).toBeVisible();
-    await ledger.getByText("更多筛选", { exact: true }).click();
-    await ledger.getByLabel("最小金额").fill("10");
+    const filters = ledger.getByRole("button", { name: /^更多筛选/ });
+    await filters.click();
+    const panel = page.getByRole("dialog", { name: "更多筛选" });
+    await panel.getByLabel("最小金额").fill("10");
+    await page.keyboard.press("Escape");
+    await expect(filters).toBeFocused();
+    await filters.press("Enter");
+    await expect(panel.getByLabel("最小金额")).toHaveValue("10");
+    await page.keyboard.press("Escape");
     await expect(records.getByRole("cell", { name: "零钞支出", exact: true })).toHaveCount(0);
     await expect(records.getByRole("cell", { name: "项目入账", exact: true })).toBeVisible();
     await ledger.getByLabel("搜索流水", { exact: true }).fill("项目");
@@ -101,6 +112,46 @@ test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => 
     } finally {
       await browser.close();
     }
+  } finally {
+    await close();
+  }
+});
+
+test("报表展开对应数据并保留记账日", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  try {
+    const { day } = await seedLedger(page);
+    await page.getByTestId("ledger-nav-reports").click();
+    const reports = page.getByTestId("ledger-module");
+    for (const [label, caption] of [
+      ["每日收支数据", "有流水的业务日期"],
+      ["收入账户分布数据", "收入账户分布"],
+      ["支出账户分布数据", "支出账户分布"],
+      ["月度趋势数据", "月度趋势数据"],
+      ["分类趋势数据", "分类趋势数据"],
+      ["账户余额曲线数据", "账户余额曲线数据"],
+      ["资产净值曲线数据", "资产净值曲线数据"],
+    ] as const) {
+      const toggle = reports.getByRole("button", { name: new RegExp("^" + label) });
+      const table = reports.getByRole("table", { name: caption, exact: true });
+      await toggle.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      await expect(table).toBeVisible();
+      if (label === "每日收支数据") {
+        const row = table.getByRole("row").filter({ hasText: day });
+        await expect(row).toContainText("25.00");
+        await expect(row).toContainText("1.23");
+      }
+      await toggle.press("Space");
+      await expect(table).toBeHidden();
+    }
+    await call(page, "settings.update", { patch: { dateTime: { zone: "Pacific/Honolulu" } } });
+    await page.reload();
+    await engineReady(page);
+    await page.getByRole("button", { name: "账本", exact: true }).first().click();
+    await page.getByTestId("ledger-nav-records").click();
+    const row = reports.getByRole("row").filter({ hasText: "项目入账" });
+    await expect(row.getByRole("cell", { name: day, exact: true })).toBeVisible();
   } finally {
     await close();
   }

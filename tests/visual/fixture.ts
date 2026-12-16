@@ -40,7 +40,7 @@ export const TASKS: Seed[] = [
   { id: "task-fix000002", title: "回复客户邮件", folderId: "fixture-clients", due: "2026-11-09", tags: ["邮件", "紧急"] },
   { id: "task-fix000003", title: "撰写发布说明", folderId: "fixture-release", status: "open", due: "2026-11-25" },
   { id: "task-fix000004", title: "代码审查：任务模块", type: "agent", folderId: "fixture-release", status: "open" },
-  { id: "task-fix000005", title: "整理收件箱", folderId: "fixture-daily", status: "completed" },
+  { id: "task-fix000005", title: "整理笔记", folderId: "fixture-daily", status: "completed" },
   { id: "task-fix000006", title: "根目录任务" },
 ];
 

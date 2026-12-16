@@ -43,22 +43,25 @@ async function createEvidence(page: Page, vault: string) {
       .map(({ id }) => id)
       .sort(),
   ).toEqual(["automations", "notes", "tasks"]);
-  const quick = page.getByTestId("home-quick");
-  const form = page.getByTestId("new-note-dialog");
+  const quick = page.getByTestId("global-create");
+  const form = page.getByTestId("quick-new-note");
   const open = async () => {
     await quick.click();
-    await page.getByRole("menuitem", { name: "新建笔记" }).click();
-    await form.getByLabel("文件名").fill(path.parse(note).name);
+    await page.getByRole("button", { name: "新建笔记" }).click();
+    await form.getByLabel("笔记名称").fill(path.parse(note).name);
   };
   await open();
   await page.keyboard.press("Escape");
   await expect(quick).toBeFocused();
   expect(existsSync(path.join(vault, note))).toBe(false);
   await open();
-  await form.getByLabel("正文").fill(evidence);
-  await form.getByTestId("new-note-submit").click();
-  await expect(quick).toBeFocused();
-  await page.getByTestId("home-module").getByRole("button", { name: "新建", exact: true }).click();
+  await form.getByRole("button", { name: "创建笔记", exact: true }).click();
+  const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+  await editor.click();
+  await editor.press("ControlOrMeta+End");
+  await editor.press("Enter");
+  await page.keyboard.insertText(evidence);
+  await expect.poll(() => readFileSync(path.join(vault, note), "utf8")).toContain(evidence);
   await expect(form).toBeHidden();
   await expect(page.getByTestId("markdown-editor")).toContainText(evidence);
   expect(readdirSync(vault).filter((file) => file.startsWith(path.parse(note).name))).toEqual([note]);

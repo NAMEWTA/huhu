@@ -1,5 +1,5 @@
-import { Button, controlMotion, CopyFeedbackButton, IconButton } from "@huhu/ui";
-import { host, useEngine } from "@huhu/workbench";
+import { formatVaultInstant, Button, Disclosure, controlMotion, CopyFeedbackButton, IconButton } from "@huhu/ui";
+import { useWorkbenchTimeZone, host, useEngine } from "@huhu/workbench";
 import { ArrowLeft, Pin, PinOff } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { agentById } from "../../shared/catalog.js";
@@ -27,6 +27,7 @@ export function HistoryDetail({
   launch(action: HistoryAction): void;
 }) {
   const engine = useEngine();
+  const { zone } = useWorkbenchTimeZone();
   const [preview, setPreview] = useState<Transcript>();
   const [error, setError] = useState<string>();
   const [expanded, setExpanded] = useState(false);
@@ -101,7 +102,7 @@ export function HistoryDetail({
           expanded || index === first || index >= messages.length - 3 ? (
             <div key={index} data-testid="transcript-message" data-role={role}>
               <strong>{index === first ? "首条可读指令" : role === "user" ? "你" : role === "tool" ? "工具回执" : "助手"}</strong>
-              {at && <time dateTime={at}>{new Date(at).toLocaleString("zh-CN")}</time>}
+              {at && <time dateTime={at}>{formatVaultInstant(at, zone)}</time>}
               <div>{text}</div>
               <CopyFeedbackButton rowAction="always" label={index === first ? "复制首条指令" : "复制消息"} value={text} errorMessage="复制失败" writeText={host()?.copyText} />
             </div>
@@ -114,10 +115,9 @@ export function HistoryDetail({
         </Button>
       )}
       {ready && (
-        <details>
-          <summary>查看原始记录</summary>
+        <Disclosure label="查看原始记录">
           <pre>{JSON.stringify(preview, null, 2)}</pre>
-        </details>
+        </Disclosure>
       )}
       {local?.possiblyActive && <p role="status">可能正在运行，请先核对全部会话。</p>}
       {!local && <p role="status">目标机未提供活动状态，请先核对全部会话。已运行的会话应定位到原终端。</p>}

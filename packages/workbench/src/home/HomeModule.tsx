@@ -1,15 +1,14 @@
-import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition, type Settings } from "@huhu/contracts";
-import { Button, IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
-import { Activity, CheckCircle2, Inbox, LayoutGrid, ListTodo, NotebookPen, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
-import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { useStore } from "zustand";
-import { HomeQuickActions } from "./HomeQuickActions.js";
+import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
+import { Button } from "@huhu/ui/controls";
+import { formatVaultInstant, IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
+import { Activity, CheckCircle2, LayoutGrid, ListTodo, NotebookPen, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
+import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { workbenchSourceName } from "../notifications/NotificationList.js";
-import { useQuickActions } from "../shell/QuickCapture.js";
+import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import type { UiState } from "../state/ui-store.js";
 import { FocusCard } from "./FocusCard.js";
@@ -37,20 +36,18 @@ export function HomeModule(props: HomeProps) {
 
 function HomeVisit(props: HomeProps) {
   const active = useCrossfadePaneActive();
-  const restoreQuick = useRef(false);
   const [visit, setVisit] = useState({ active, generation: 0, editingSession: false });
   const markEditingSession = useCallback(() => setVisit((current) => (current.editingSession ? current : { ...current, editingSession: true })), []);
   if (active !== visit.active) {
     // Keep the approved outgoing view for the fade. Visits that used the editor reopen with fresh controls.
     setVisit(active && visit.editingSession ? { active, generation: visit.generation + 1, editingSession: false } : { ...visit, active });
   }
-  return <HomeDashboard key={visit.generation} {...props} restoreQuick={restoreQuick} onEditingSession={markEditingSession} />;
+  return <HomeDashboard key={visit.generation} {...props} onEditingSession={markEditingSession} />;
 }
 
-const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession, restoreQuick }: HomeProps & { restoreQuick: RefObject<boolean>; onEditingSession(): void }) {
+const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSession }: HomeProps & { onEditingSession(): void }) {
   const { homeWidgets: contributed, modules, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const dashboard = useDashboard(ui, onEditingSession);
-  const focusMode = useStore(ui, (state) => state.focusMode);
   const editing = Boolean(dashboard.draft);
   const customize = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(editing);
@@ -95,7 +92,6 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
   const capabilities = new Set(available.data?.map(({ name }) => name));
   const statuses = new Map(plugins.data?.map((plugin) => [plugin.id, plugin]));
   const pluginTitles = new Map(plugins.data?.map(({ id, title }) => [id, title]));
-  const createNote = useQuickActions().find((action) => action.id === "notes.new");
   const widgets = new Map<string, HomeWidgetContribution>(contributed.map((widget) => [homeWidgetType(widget.plugin, widget.id), widget]));
   const allDefinitions = [...Object.values(kernelHomeWidgets), ...registry.getHomeWidgetCatalog(capabilities).map(({ definition }) => definition)];
   const definitions = new Map<string, HomeWidgetDefinition>(allDefinitions.map((widget) => [homeWidgetType(widget.owner, widget.id), widget]));
@@ -154,7 +150,6 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
                 {recent && <NotebookPen size={16} aria-hidden />}
                 {instance.title || widget.title}
               </h2>
-              {recent && createNote && <IconButton icon={Plus} label="新建笔记" onClick={(e) => createNote.open(e.currentTarget)} />}
             </div>
             <Widget onNavigate={navigate} config={instance.config} />
           </>
@@ -170,14 +165,9 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
           title={editing ? tHome.customize.title : tHome.headline.overview}
           actions={
             !editing && (
-              <>
-                <Button ref={customize} icon={LayoutGrid} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
-                  {tHome.customize.open}
-                </Button>
-                <Button variant="primary" icon={Plus} disabled={!modules.some(({ id }) => id === "notes")} onClick={() => navigate("notes")}>
-                  {tHome.newItem}
-                </Button>
-              </>
+              <Button ref={customize} icon={LayoutGrid} disabled={!dashboard.snapshot.data?.writable || !available.isSuccess || pluginsPending} data-testid="home-customize" onClick={dashboard.start}>
+                {tHome.customize.open}
+              </Button>
             )
           }
         />
@@ -230,7 +220,6 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
             }}
           />
         </div>
-        <HomeQuickActions ui={ui} restore={restoreQuick} hidden={editing || focusMode} />
       </div>
     </div>
   );
@@ -238,20 +227,19 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, onEditingSessi
 
 interface Summary {
   tasksOpen: number;
-  inboxPending: number;
   notes: number;
   plansEnabled: number;
-  enabled: { tasks: boolean; inbox: boolean; notes: boolean; automations: boolean };
+  enabled: { tasks: boolean; notes: boolean; automations: boolean };
 }
 
 function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | undefined; title: Instance["title"]; onNavigate: Navigate }) {
   const summary = useCapability<Summary>("home.summary");
   const data = summary.data;
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
-  if (!Object.values(data.enabled).some(Boolean)) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
+  if (!data.enabled.tasks && !data.enabled.notes && !data.enabled.automations) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (testId: string, icon: LucideIcon, [label, unit]: readonly [string, string], value: number, target: string) => (
     <MetricButton
-      tone={target === "notes" ? "violet" : target === "inbox" ? "success" : target === "automations" ? "info" : "accent"}
+      tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
       icon={icon}
       label={label}
       unit={unit}
@@ -264,7 +252,6 @@ function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | und
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
       {data.enabled.tasks ? metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks") : null}
       {data.enabled.notes ? metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes") : null}
-      {data.enabled.inbox ? metric("card-inbox", Inbox, tHome.metrics.inbox, data.inboxPending, "inbox") : null}
       {data.enabled.automations ? metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations") : null}
     </div>
   );
@@ -280,7 +267,7 @@ interface EventRow {
 
 function ActivityCard({ title }: { title: Instance["title"] }) {
   const [module, setModule] = useState("");
-  const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
+  const { zone } = useWorkbenchTimeZone();
   const events = useCapability<{ events: EventRow[]; modules: string[] }>("health.events", { limit: 100, ...(module ? { module } : {}) });
   const data = events.data;
   return (
@@ -310,7 +297,7 @@ function ActivityCard({ title }: { title: Instance["title"] }) {
               <div className="hu-flex-fill">
                 <strong>{event.message}</strong>
                 <div>
-                  {workbenchSourceName(event.module)} <span>·</span> {new Date(event.time).toLocaleString("zh-CN", { timeZone: settings.data?.dateTime.zone })}
+                  {workbenchSourceName(event.module)} <span>·</span> {formatVaultInstant(event.time, zone, { includeYear: true })}
                 </div>
               </div>
               {event.tone === "success" ? <CheckCircle2 size={14} className="shell-success-text" aria-hidden /> : null}

@@ -1,3 +1,4 @@
+import { formatVaultInstant } from "@huhu/ui/vault-time";
 import { PlanScheduleSchema, type PlanFieldPolicy, type PlanSchedule } from "@huhu/contracts";
 import { intervalMinutes } from "./cron.js";
 
@@ -26,25 +27,12 @@ function scheduleLabel(expression: string): string {
   return `每周${days.map((day) => weekdays[day]).join("、")} ${time}`;
 }
 
-export function describeCron(expression: string, zone?: string | null): string {
-  const label = scheduleLabel(expression);
-  return zone ? `${label}（${zone}）` : label;
+export function describeCron(expression: string, _zone?: string | null): string {
+  return scheduleLabel(expression);
 }
-
-/** 日期时间与偏移量分开格式化再用括号连接，避免 zh-CN 把 `GMT+8` 与时分秒粘成 `GMT+812:05:00`。 */
 export function formatMoment(value: string, zone?: string | null): string {
-  if (!zone) return value;
-  try {
-    const instant = new Date(value);
-    const local = new Intl.DateTimeFormat("zh-CN", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(instant);
-    const offset = new Intl.DateTimeFormat("zh-CN", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(instant).find(({ type }) => type === "timeZoneName")?.value;
-    return offset ? `${local} (${offset})` : local;
-  } catch (failure) {
-    if (!(failure instanceof RangeError)) throw failure;
-    return `${value} · 时区不可用`;
-  }
+  return formatVaultInstant(value, zone);
 }
-
 const kindLabels = { once: "一次性", interval: "间隔", calendar: "日历", cron: "Cron" };
 const units = { seconds: "秒", minutes: "分钟", hours: "小时" };
 const frequencies = { daily: "每日", weekly: "每周", monthly: "每月" };

@@ -18,7 +18,7 @@ import {
   type CrossfadePane,
   type MenuAction,
 } from "@huhu/ui";
-import { AlertCircle, ChevronDown, Compass, Folder, House, Keyboard, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Search, SquarePen } from "lucide-react";
+import { AlertCircle, ChevronDown, Compass, Folder, House, Keyboard, LayoutGrid, LogOut, Maximize2, Minimize2, PanelLeft, PanelLeftClose, PanelLeftOpen, Plus, Search } from "lucide-react";
 import { Component, Fragment, createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode, type Ref, type RefObject } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -27,7 +27,7 @@ import { host, type VaultHostState } from "../settings/host.js";
 import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";
 import { ModuleButton, ModuleRail } from "./ModuleRail.js";
-import { useQuickActions } from "./QuickCapture.js";
+import { HomeQuickActions } from "../home/HomeQuickActions.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
 import { VaultMenu } from "./VaultMenu.js";
@@ -192,19 +192,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const switchChecking = useRef<AbortController | null>(null);
   const narrow = useNarrowNavigation();
   const [tabsExpanded, setTabsExpanded] = useState(false);
-  const capture = useQuickActions().find((action) => action.id === "inbox.capture");
-  const restoreCaptureFocus = useCallback((button: HTMLButtonElement | null) => {
-    if (!button) return;
-    return () => {
-      const doc = button.ownerDocument;
-      if (doc.activeElement !== button) return;
-      queueMicrotask(() => {
-        if (doc.activeElement === doc.body) doc.querySelector<HTMLElement>('[data-testid="capture-trigger"]')?.focus({ preventScroll: true });
-      });
-    };
-  }, []);
-  const captureButton =
-    capture && engineState === "ready" ? <IconButton ref={restoreCaptureFocus} icon={SquarePen} label="快速捕获" aria-haspopup="dialog" data-testid="capture-trigger" onClick={(event) => capture.open(event.currentTarget)} /> : null;
+  const restoreQuickFocus = useRef(false);
   const [nav, setNav] = useState<ShellNavigation | null>(null);
   const navOpen = nav?.kind === "workbench" && nav.narrow === narrow && nav.open;
   const closeNavigation = () => setNav((current) => (current?.open ? { ...current, open: false } : current));
@@ -377,7 +365,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
 
   const findOpenModule = (id: string) => (s.openTabs.includes(id) ? modules.find((module) => module.id === id) : undefined);
   const homePane = useVisitedModulePane(findOpenModule("home"), s.sections.home, ui, navigate);
-  const inboxPane = useVisitedModulePane(findOpenModule("inbox"), s.sections.inbox, ui, navigate, { restoreFocus: true, releaseOnClose: true });
   // Mounting the Tasks list with a large Vault takes longer than one frame, so a visited Tasks tab stays mounted
   // and switching back to it only reveals it.
   const tasksPane = useVisitedModulePane(findOpenModule("tasks"), s.sections.tasks, ui, navigate, { restoreFocus: true, releaseOnClose: true });
@@ -394,7 +381,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   }
   if (engineState === "ready") {
     if (homePane) panes.push(homePane);
-    if (inboxPane) panes.push(inboxPane);
     if (tasksPane) panes.push(tasksPane);
     for (const module of modules) {
       if (!isTerminalTab(module.id) || !s.openTabs.includes(module.id)) continue;
@@ -416,7 +402,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
         ),
       });
     }
-    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== homePane?.key && active.id !== inboxPane?.key && active.id !== tasksPane?.key) {
+    if (Active && active && !showNotes && !isTerminalTab(active.id) && active.id !== homePane?.key && active.id !== tasksPane?.key) {
       panes.push({
         key: active.id,
         node: (
@@ -485,7 +471,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   <>
                     {requestLogout && <IconButton icon={LogOut} label="退出登录" onClick={requestLogout} />}
                     {search}
-                    {!narrow && captureButton}
                   </>
                 }
               />
@@ -611,7 +596,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       if (dirty.length) return `有未保存的更改：${dirty.map((doc) => doc.label).join("、")}。关闭时会尝试保存或保留草稿。`;
                     }}
                     leadingAction={<IconButton icon={Plus} label="打开功能标签" onClick={openPaletteFromButton} />}
-                    actions={<IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />}
                   />
                   <div className="hu-breadcrumb-bar">
                     {shellNav && (
@@ -643,9 +627,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                       {engineState !== "ready" ? <AlertCircle size={13} aria-hidden /> : null}
                       <span>{ENGINE_TEXT[engineState]}</span>
                     </span>
-                    {narrow && captureButton}
+                    <IconButton icon={s.focusMode ? Minimize2 : Maximize2} label={s.focusMode ? "退出专注模式" : "专注模式"} onClick={() => s.setFocusMode(!s.focusMode)} />
+                    <HomeQuickActions ui={ui} hidden={engineState !== "ready"} restore={restoreQuickFocus} />
                     {engineState === "ready" ? statusSlot : null}
-                    <div data-quick-dock="" />
                   </div>
                   <div className="shell-module-row">
                     {!narrow && shellNav && active ? (

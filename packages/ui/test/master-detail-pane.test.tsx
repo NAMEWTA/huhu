@@ -66,7 +66,7 @@ function Harness({ initial = null, onLayout, reduced = false, onBackSpy }: { ini
         breakpoint={820}
         open={selected !== null}
         {...(onLayout && { onLayoutChange: onLayout })}
-        backLabel="收件箱"
+        backLabel="列表"
         onBack={() => {
           onBackSpy?.();
           setSelected(null);
@@ -154,7 +154,7 @@ test("narrow: the detail is pushed in from the right while the master slides 7% 
   expect(masterEl().hasAttribute("inert")).toBe(true);
   expect(masterEl().getAttribute("aria-hidden")).toBe("true");
   expect(detailEl().hasAttribute("inert")).toBe(false);
-  expect(back()?.textContent).toBe("返回收件箱");
+  expect(back()?.textContent).toBe("返回列表");
   // Focus follows once the push is on screen, not inside the press.
   expect(document.activeElement).not.toBe(host.querySelector("[data-testid=title]"));
   await act(async () => undefined);
@@ -395,7 +395,7 @@ const pressEscape = (target: EventTarget) => {
 test("document Esc skips a leaving or hidden pane and goes back once the pane is active again", async () => {
   const onBack = vi.fn();
   const panes = [
-    { key: "inbox", node: <Harness initial="b" onBackSpy={onBack} /> },
+    { key: "items", node: <Harness initial="b" onBackSpy={onBack} /> },
     {
       key: "other",
       node: (
@@ -413,7 +413,7 @@ test("document Esc skips a leaving or hidden pane and goes back once the pane is
         </MotionProvider>,
       ),
     );
-  await show("inbox");
+  await show("items");
   resize(700);
   expect(pane().dataset.detail).toBe("open");
 
@@ -427,7 +427,7 @@ test("document Esc skips a leaving or hidden pane and goes back once the pane is
   expect(onBack).not.toHaveBeenCalled();
   expect(pane().dataset.detail).toBe("open");
 
-  await show("inbox");
+  await show("items");
   expect(pressEscape(document.body)).toBe(true);
   expect(onBack).toHaveBeenCalledOnce();
   expect(pane().dataset.detail).toBe("closed");

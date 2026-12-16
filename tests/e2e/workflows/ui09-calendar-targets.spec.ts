@@ -177,18 +177,10 @@ async function dateFields(page: Page, cdp: CDPSession) {
   await enterMotionModule(page, "任务");
   await page.getByTestId("task-new").click();
   const editor = page.getByTestId("task-editor");
-  const start = editor.getByTestId("task-start-at");
   const due = editor.getByTestId("task-due");
   const popup = editor.locator(".hu-date-popup");
-  await expect(calendarTrigger(start)).toBeEnabled();
-  await targets("最早可做时间的字段和入口", start.locator(`${segments}, button`));
-  await edgeTap(cdp, calendarTrigger(start), "left");
-  await month(cdp, "最早可做时间全月", popup.getByRole("grid"));
-  await targets("时间分段和完成", popup.locator(`${segments}, .hu-date-actions button:enabled`));
-  await page.keyboard.press("Escape");
-  await expect(popup).toBeHidden();
-  await expect(calendarTrigger(start)).toBeFocused();
 
+  await expect(calendarTrigger(due)).toBeEnabled();
   await fillDate(due, "2028-02-10");
   await expectDate(due, "2028-02-10");
   await targets("截止日期的字段、清除和入口", due.locator(`${segments}, button`));

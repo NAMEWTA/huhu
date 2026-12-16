@@ -1,5 +1,5 @@
-import { Button, Dialog } from "@huhu/ui";
-import { ContentButton } from "@huhu/ui/controls";
+import { Dialog } from "@huhu/ui";
+import { Button, ContentButton } from "@huhu/ui/controls";
 import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";
@@ -26,7 +26,7 @@ export function MailSearch({
   onLocate,
 }: {
   open: boolean;
-  zone: string;
+  zone: string | null;
   accounts: MailAccount[];
   sourceRevision: string;
   returnFocusRef: RefObject<HTMLButtonElement | null>;
@@ -199,7 +199,7 @@ export function MailSearch({
                     <MailAvatar name={sender || owner?.definition.settings.email || ""} group={hit.participants.length > 1} />
                     <span className="hu-mail-search-result-label">
                       <span className="hu-mail-contact-heading">
-                        <strong>{highlight(hit.subject || "无主题", match)}</strong>
+                        <strong title={hit.subject || "无主题"}>{highlight(hit.subject || "无主题", match)}</strong>
                         <MailTime date={hit.date} zone={zone} />
                       </span>
                       <span>{owner?.definition.settings.label || owner?.definition.settings.email || hit.target.accountId}</span>

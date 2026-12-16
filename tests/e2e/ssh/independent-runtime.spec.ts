@@ -45,7 +45,7 @@ test("SSH 工作台在 Agent 停用时运行有界 Exec 并显示未知终态", 
     await expect(module.getByRole("button", { name: "本地终端", exact: true })).toHaveCount(0);
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接", exact: true }).click();
-    await expect(module.getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(module.getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     await module.getByRole("button", { name: "会话操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "执行远程命令…", exact: true }).click();
     const run = async (command: string) => {

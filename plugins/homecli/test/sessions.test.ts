@@ -195,7 +195,7 @@ test("受控 Codex 拒绝附加环境，包括已发送请求在 Engine 重启�
     nativeChoiceBridge: false,
   });
   vi.spyOn(codex, "start").mockReturnValue([process.execPath, "fixture-helper"]);
-  const { svc, reopen, space } = setup(core.client, { codex });
+  const { svc, reopen, space } = setup(core.client, { drivers: new Map([["codex", codex]]) });
   const input = { ...req(space), provider: "codex" as const, controlled: "codex" as const };
   const selected = { id: "profile", revision: "revision", approval: "approval" };
   for (const extra of [{ env: {} }, { environment: selected }]) {

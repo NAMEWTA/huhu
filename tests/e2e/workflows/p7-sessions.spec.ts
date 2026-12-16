@@ -10,6 +10,8 @@ import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/
 import { startHcHistoryCore } from "../../../plugins/homecli/test/fixtures/hc-history-core.js";
 import { diagnosticScrollTop, terminalIntersection } from "../../../plugins/homecli/test/fixtures/terminal-visibility.js";
 import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+import { withTaskCodex } from "../helpers/task-codex.js";
+import { leaves, type WorkspaceView } from "../../../plugins/homecli/src/shared/workspace-layout.js";
 import { capture } from "../helpers/p7-capture.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall, sshSidebar } from "../ssh/workbench.js";
@@ -196,12 +198,12 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
         return { hostId, shell, connection };
       }
       const first = await connect(a, station, firstId);
-      await tab(views, "终端").click();
+      await tab(views, "Shell").click();
       await terminal.locator(".xterm-helper-textarea").focus();
       await page.keyboard.insertText("p7-map-draft");
       const draft = terminal.locator(".xterm-rows");
       await expect(draft).toContainText("p7-map-draft");
-      await tab(views, "文件 · SFTP").click();
+      await tab(views, "SFTP").click();
       await button(files, "maps").click();
       await expect(files.getByTestId("files-path")).toHaveText("/home/test/maps");
       const fileSession = await identity(attachment, "data-file-session-id");
@@ -209,11 +211,12 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
       expect(channels).toBeGreaterThan(0);
       await tab(views, "并排").click();
       await scene(page, "ssh-session", files);
-      const transfer = button(session, "传输中心");
-      await transfer.click();
+      const sessionActions = button(session, "会话操作");
+      await sessionActions.click();
+      await page.getByRole("menuitem", { name: "传输中心", exact: true }).click();
       await scene(page, "ssh-transfer", dialog(page, "传输中心"));
       await page.keyboard.press("Escape");
-      await expect(transfer).toBeFocused();
+      await expect(sessionActions).toBeFocused();
 
       const assertFirst = async () => {
         await expect(session).toHaveAttribute("data-connection", first.connection);
@@ -224,7 +227,8 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
         expect(a.conns).toHaveLength(1);
         expect(a.sftpChannels().opened).toBe(channels);
       };
-      await tab(views, "主机概况").click();
+      await button(session, "连接信息").click();
+      await page.getByRole("group", { name: "连接信息" }).getByRole("button", { name: "主机概况" }).click();
       await expect(session.locator(".ssh-host-details")).toContainText(a.fingerprint);
       await button(session, "返回会话文件").click();
       await expect(session).toHaveAttribute("data-view", "files");
@@ -271,7 +275,7 @@ test("P7 U10 组合03 双主机往返保留终端草稿、SFTP 子目录和连�
       await expect(firstLink).toHaveCSS("box-shadow", /inset/);
       await assertFirst();
       await expect(pane).toHaveAttribute("data-focused", "true");
-      await button(session, "断开").click();
+      await button(session, "断开连接").click();
       await button(page.getByTestId("ssh-end-session"), "断开并结束终端").click();
       await expect(connected.getByRole("button")).toHaveCount(1);
       await expect(connected.locator('[data-session-id="' + first.shell + '"]')).toHaveCount(0);
@@ -405,9 +409,53 @@ test("P7 U14 文件版本只保存一次，比较后取消恢复并归焦原条�
   );
 });
 
-type Session = { id: string; terminalId: string; generation?: string; nativeSessionId?: string; cwd: string };
+type Session = { id: string; spaceId: string; state: string; terminalId: string; generation?: string; nativeSessionId?: string; cwd: string };
 const sessions = (page: Page) => desktopCall<Session[]>(page, "homecli.sessions.list");
 const panes = (page: Page) => page.getByTestId("workspace-pane");
+
+test("Codex 受理后定位与任务返回同一会话", async () => {
+  test.setTimeout(120_000);
+  await withTaskCodex(
+    async () => ({
+      tool: "request_user_input",
+      arguments: { questions: [{ id: "shape", header: "Shape", question: "Choose a shape.", options: [{ label: "Circle", description: "Round" }, { label: "Square", description: "Four corners" }] }] },
+    }),
+    async ({ desktop: { page }, call, responses }) => {
+      const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
+      const title = "核对受理后的原会话";
+      const task = await call<{ id: string }>("tasks.create", { title, body: "Choose a shape.", type: "agent", execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } } });
+      await rail(page, "任务").click();
+      const detail = page.getByTestId("task-detail").and(page.getByRole("region", { name: "任务详情 " + title, exact: true }));
+      if (!(await detail.isVisible())) await button(page, "打开任务 " + title).click();
+      await button(detail, "立即派遣").click();
+      const questions = () => call<{ sessionId: string; runId: string; status: string }[]>("tasks.questions.list", { taskId: task.id });
+      await expect.poll(questions, { timeout: 45_000 }).toMatchObject([{ status: "awaiting" }]);
+      const [question] = await questions();
+      await expect(detail).toBeVisible();
+      const layout = () => call<WorkspaceView>("homecli.layout.local.get", { spaceId: space!.id });
+      const original = await layout();
+      const placed = (view: WorkspaceView) => view.layout.tabs.flatMap(({ pane }) => leaves(pane)).filter(({ sessionId }) => sessionId === question!.sessionId);
+      expect(placed(original)).toHaveLength(1);
+      const run = detail.getByTestId("managed-task-run");
+      for (let visit = 0; visit < 2; visit++) {
+        if (await button(run, "展开结果").isVisible()) await button(run, "展开结果").click();
+        await button(run, "定位原会话").click();
+        await expect(panes(page).and(page.locator('[data-session-id="' + question!.sessionId + '"]'))).toBeVisible();
+        await button(page.getByTestId("homecli-module"), "打开原任务").click();
+        await expect(detail).toBeVisible();
+        expect(placed(await layout())).toEqual(placed(original));
+        expect(await questions()).toMatchObject([{ sessionId: question!.sessionId, runId: question!.runId, status: "awaiting" }]);
+      }
+      expect(responses.requests).toHaveLength(1);
+      if (await button(run, "展开结果").isVisible()) await button(run, "展开结果").click();
+      await button(run, "停止本轮").click();
+      await button(page, "确认停止本轮").click();
+      await expect.poll(() => call("tasks.runs", { id: task.id }), { timeout: 30_000 }).toMatchObject([{ id: question!.runId, finishedAt: expect.any(String) }]);
+    },
+  );
+});
+
+
 const spaceRow = (page: Page, id: string) => page.locator('[data-testid="homecli-space-item"][data-space-id="' + id + '"]');
 
 // Observe only the isolated desktop fixture. Never collect input, output text, URLs or control IDs.
@@ -786,10 +834,62 @@ function shellDrafts(page: Page) {
 }
 
 const newShell = async (page: Page) => {
-  await button(page, "新建会话").click();
+  await button(page.locator(".homecli-space-heading"), "新建会话").click();
   await page.getByTestId("launch-shell").click();
   await expect(panes(page).getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
 };
+
+async function openWorkspaceTool(page: Page, name: string) {
+  const toggle = button(page, "工作区工具");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  const item = tab(page.getByRole("tablist", { name: "工作区工具" }), name);
+  if ((await item.getAttribute("aria-selected")) !== "true") await item.click();
+}
+
+test("关闭最后一个会话不被迟到导航选回", async () => {
+  await desktop({ homecli: true, versioning: true }, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await rail(page, "HomeCLI").click();
+    await newShell(page);
+    const pane = panes(page);
+    const sessionId = await identity(pane, "data-session-id");
+    const launched = (await sessions(page)).find((item) => item.id === sessionId)!;
+    expect(launched.generation).toBeTruthy();
+    const layout = () => desktopCall<{ layout: { tabs: unknown[] } }>(page, "homecli.layout.local.get", { spaceId: launched.spaceId });
+    expect((await layout()).layout.tabs).toHaveLength(1);
+    expect((await pane.boundingBox())!.height).toBeGreaterThanOrEqual(680);
+    await expect(pane.locator("header")).toHaveCount(0);
+    await expect(page.locator(".homecli-space-heading code")).toHaveCount(1);
+    const strip = page.getByTestId("homecli-workspace-tabstrip");
+    const gate = Promise.withResolvers<void>();
+    const captured = Promise.withResolvers<void>();
+    let delayed = false;
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request();
+      if (delayed || request.method() !== "POST" || request.postDataJSON()?.capability !== "homecli.sessions.list") return route.continue();
+      delayed = true;
+      const response = await route.fetch();
+      captured.resolve();
+      await gate.promise;
+      await route.fulfill({ response });
+    });
+    try {
+      await captured.promise;
+      await strip.getByRole("button", { name: /^终止并关闭/ }).click();
+      await expect.poll(async () => (await layout()).layout.tabs.length).toBe(0);
+    } finally {
+      gate.resolve();
+    }
+    await expect(page.locator(".homecli-workspace-empty")).toContainText("新建会话");
+    await expect.poll(async () => (await sessions(page)).find((item) => item.id === sessionId)?.state).toBe("exited");
+    await expect.poll(async () => (await desktopCall<{ agents: { address: string; activity: string }[] }>(page, "homecli.sessions.live")).agents.some((row) => row.address === launched.terminalId && row.activity !== "ended")).toBe(false);
+    await rail(page, "版本历史").click();
+    await rail(page, "HomeCLI").click();
+    await expect(panes(page)).toHaveCount(0);
+    await expect(page.locator(".homecli-workspace-empty")).toContainText("新建会话");
+    expect((await layout()).layout.tabs).toEqual([]);
+  });
+});
 
 test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同步返回原对象，不提交或推拉", async () => {
   const base = temp();
@@ -819,7 +919,7 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
         const screen = pane.locator(".xterm-rows");
         const count = observe(page);
         const before = snapshot(workspace);
-        await tab(page, "文件").click();
+        await openWorkspaceTool(page, "文件");
         const files = page.getByRole("complementary", { name: "工作区文件" });
         await scene(page, "homecli-files", files.getByRole("treeitem", { name: /uncommitted\.md/ }));
         await check("展开文件栏");
@@ -832,7 +932,7 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
         await check("切到变更");
         await inspectGraph(page, button(changes, "打开图谱"), "返回工作区变更", work, local, "homecli-commits", check);
         await expect(pending).toHaveAttribute("aria-selected", "true");
-        await tab(page, "审阅").click();
+        await button(changes, "预览与审查").click();
         const review = page.getByTestId("review-panel");
         await treeFile(review, "uncommitted.md").click();
         await expect(review.getByTestId("review-file-title")).toHaveText("uncommitted.md");
@@ -908,7 +1008,7 @@ test("P7 U09 U14 组合03 两个独立仓库的工作区、审阅、Git 与同�
   }
 });
 
-test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关闭取消", async () => {
+test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和退出菜单", async () => {
   const project = temp();
   try {
     repository(project, "沿海步道");
@@ -957,7 +1057,7 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关�
         return target;
       };
       const first = await launch(button(module, "新建会话"), 1, "homecli-terminal");
-      const second = await launch(paneFor(first.session).getByTestId("workspace-split-right"), 2, "homecli-split");
+      const second = await launch(module.getByTestId("workspace-split-right"), 2, "homecli-split");
       const third = await launch(paneFor(second.session).getByTestId("workspace-split-down"), 3, "homecli-panes");
       const opened = [first, second, third];
       const original = await sessions(page);
@@ -984,14 +1084,9 @@ test("P7 U09 Space 操作、新建工作树取消、三分栏放大还原和关�
       await expect(commands).toBeFocused();
       const strip = module.getByTestId("homecli-workspace-tabstrip");
       await strip.getByRole("tab").click({ button: "right" });
-      await page.getByRole("menuitem", { name: "全部关闭", exact: true }).click();
-      const closing = page.getByTestId("workspace-close-dialog");
-      await expect(button(closing, "取消")).toBeFocused();
-      for (const item of original) await expect(closing).toContainText(item.terminalId);
-      await scene(page, "homecli-close", closing);
-      await button(closing, "取消").click();
-      await expect(closing).toBeHidden();
-      await check("取消全部关闭，离开 Space 前");
+      await expect(page.getByRole("menuitem", { name: "全部关闭", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await check("退出标签菜单，离开 Space 前");
       const otherSpace = spaceRow(page, list[0]!.id);
       await otherSpace.click();
       await expect(otherSpace).toHaveAttribute("aria-pressed", "true");
@@ -1085,7 +1180,7 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
         const sidebar = page.getByTestId("homecli-module").getByRole("region", { name: "本机", exact: true });
         const primary = (await desktopCall<{ id: string; root: string }[]>(page, "homecli.workspaces.local.list")).find((item) => item.root !== sibling)!;
         await spaceRow(page, primary.id).click();
-        await tab(page, "历史").click();
+        await openWorkspaceTool(page, "历史");
         const panel = page.getByTestId("homecli-history");
         const rows = panel.getByTestId("history-title");
         const query = panel.getByRole("searchbox", { name: "搜索会话历史" });
@@ -1167,7 +1262,7 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
   }
 });
 
-test("P7 U09 原目录恢复、收起后定位和显式分支保持各自的进程身份", async () => {
+test("P7 U09 原目录恢复、切换标签后定位和显式分支保持各自的进程身份", async () => {
   const base = temp();
   try {
     const pi = piFixture(base);
@@ -1184,7 +1279,7 @@ test("P7 U09 原目录恢复、收起后定位和显式分支保持各自的进�
         const entry = button(history, "查看记录 整理步道导览");
         const launch = page.getByTestId("history-launch");
         const pane = (id: string) => panes(page).and(page.locator('[data-session-id="' + id + '"]'));
-        await tab(page, "历史").click();
+        await openWorkspaceTool(page, "历史");
         await entry.click();
         await history.getByTestId("history-resume").click();
         await expect(launch).toContainText(source);
@@ -1195,9 +1290,9 @@ test("P7 U09 原目录恢复、收起后定位和显式分支保持各自的进�
         const resumed = (await sessions(page)).find((item) => item.nativeSessionId === source)!;
         expect(resumed.cwd).toBe(vault);
         await expect(pane(resumed.id).locator(".xterm-rows")).toContainText("P7 Pi ready");
-        await tabs.last().click({ button: "right" });
-        await page.getByRole("menuitem", { name: "收起标签", exact: true }).click();
-        await expect(tabs).toHaveCount(1);
+        await tabs.first().click();
+        await expect(tabs).toHaveCount(2);
+        await openWorkspaceTool(page, "历史");
         await entry.click();
         const locate = history.getByTestId("history-locate");
         await expect(locate).toBeEnabled();
@@ -1213,7 +1308,7 @@ test("P7 U09 原目录恢复、收起后定位和显式分支保持各自的进�
         await expect(pane(resumed.id)).toHaveAttribute("data-pane-id", data.leaf);
         await expect(pane(resumed.id).locator(".xterm-helper-textarea")).toBeFocused();
         await scene(page, "homecli-live", pane(resumed.id));
-        await tab(page, "历史").click();
+        await openWorkspaceTool(page, "历史");
         const back = button(history, "返回历史");
         if (await back.isVisible()) await back.click();
         await button(history, "查看记录 分支校样").click();
@@ -1269,7 +1364,7 @@ test("P7 U09 组合03 相同目录和原生 ID 的双机历史不串读，取消
           ["box", box],
         ] as const) {
           await spaceRow(page, project.id).click();
-          if (!(await panel.isVisible())) await tab(page, "历史").click();
+          if (!(await panel.isVisible())) await openWorkspaceTool(page, "历史");
           const original = "host-" + name + " 原句";
           await button(panel, "查看记录 " + original).click();
           const detail = panel.getByTestId("history-transcript");

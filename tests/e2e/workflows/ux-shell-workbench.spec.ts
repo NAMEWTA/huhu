@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Page, type Route } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,7 +20,7 @@ async function checkViewport(page: Page) {
 }
 
 test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换", async () => {
-  const desktop = await openApp({}, withPluginChoices({ inbox: true }));
+  const desktop = await openApp({}, withPluginChoices({}));
   const next = await mkdtemp(path.join(tmpdir(), "huhu-shell-switch-"));
   const { app, page } = desktop;
   try {
@@ -39,52 +39,20 @@ test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换
     await expect(rail).toHaveCSS("width", coarse ? "53px" : "37px");
     await expect(page.getByTestId("section-nav-button")).toHaveCount(0);
 
-    const modal = page.getByTestId("quick-capture");
-    const text = modal.getByRole("textbox", { name: "快速捕获内容" });
-    await page.getByTestId("capture-trigger").click();
-    await expect(modal.getByTestId("quick-capture-save")).toBeDisabled();
-    await text.fill("UX04 桌面收集内容");
-    await text.press("Shift+Enter");
-    await expect(text).toHaveValue("UX04 桌面收集内容\n");
-    await text.press("Backspace");
-    await page.keyboard.press("Escape");
-    await expect(modal).toHaveCount(0);
-    await expect(page.getByTestId("capture-trigger")).toBeFocused();
-    await page.keyboard.press("Control+Shift+n");
-    await expect(text).toHaveValue("UX04 桌面收集内容");
-
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    await page.keyboard.press("ControlOrMeta+Shift+n");
+    const modal = page.getByTestId("quick-new-note");
+    const field = modal.getByLabel("笔记名称");
+    await expect(field).toBeFocused();
+    await expect(modal.getByLabel("笔记模板")).toHaveValue("quick-note");
+    await field.fill("桌面速记");
+    const save = modal.getByRole("button", { name: "创建笔记" });
     let writes = 0;
-    const holdCapture = async (route: Route) => {
-      if (route.request().method() === "POST" && route.request().postDataJSON()?.capability === "inbox.capture") {
-        writes += 1;
-        await gate;
-      }
-      await route.continue();
-    };
-    await page.route("**/api/v1/call", holdCapture);
-    try {
-      const save = modal.getByTestId("quick-capture-save");
-      await save.click();
-      await expect.poll(() => writes).toBe(1);
-      await expect(save).toHaveAttribute("aria-busy", "true");
-      await page.keyboard.press("Escape");
-      await expect(modal).toBeVisible();
-      release();
-      await expect(modal).toHaveCount(0);
-      const toast = page.locator("[data-sonner-toast]").filter({ hasText: "已收集到收件箱" });
-      await expect(toast).toHaveCount(1);
-      await toast.getByRole("button", { name: "查看", exact: true }).click();
-      await expect(page.getByTestId("inbox-pane")).toBeVisible();
-      await expect(page.getByText("UX04 桌面收集内容", { exact: true }).first()).toBeVisible();
-      expect(writes).toBe(1);
-    } finally {
-      release();
-      await page.unrouteAll({ behavior: "wait" });
-    }
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "notes.create") writes++;
+    });
+    await save.dblclick();
+    await expect(page.getByTestId("markdown-editor").first()).toContainText("下一步");
+    expect(writes).toBe(1);
 
     await page.evaluate(() => {
       document.documentElement.dataset.ux04Document = "same-document";
@@ -182,9 +150,9 @@ test("UX04 公开 Web 300／320／390 安全布局、导览命中和 819／820�
   }
 });
 
-test("U16 触屏底行加号保持命中，短窗菜单末项可滚动选择并归焦", async () => {
+test("U16 触屏全局新建加号保持命中，短窗菜单末项可滚动选择并归焦", async () => {
   test.setTimeout(90_000);
-  const desktop = await openApp({}, withPluginChoices({ tasks: true, inbox: true, ledger: true }));
+  const desktop = await openApp({}, withPluginChoices({ tasks: true, ledger: true }));
   try {
     await engineReady(desktop.page);
     await call(desktop.page, "ledger.books.create", { name: "短窗", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
@@ -194,14 +162,14 @@ test("U16 触屏底行加号保持命中，短窗菜单末项可滚动选择并�
       const page = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 680 } });
       await page.goto(access.link);
       await engineReady(page);
-      const bar = page.locator(".hu-breadcrumb-bar");
-      const trigger = bar.getByTestId("home-quick");
-      const menu = bar.getByRole("menu", { name: "快捷操作" });
+
+      const trigger = page.getByTestId("global-create");
+      const menu = page.getByRole("group", { name: "快捷新建" });
       for (const width of [320, 390, 768, 820]) {
         await page.setViewportSize({ width, height: 680 });
         await checkViewport(page);
-        for (const id of ["capture-trigger", "theme-toggle", "bell", "home-quick"]) {
-          const control = bar.getByTestId(id);
+        for (const id of ["theme-toggle", "bell", "global-create"]) {
+          const control = page.getByTestId(id);
           await expect(control).toBeInViewport({ ratio: 1 });
           await expect
             .poll(() =>
@@ -213,19 +181,19 @@ test("U16 触屏底行加号保持命中，短窗菜单末项可滚动选择并�
             .toBe(true);
         }
         await trigger.tap();
-        await expect(menu.getByRole("menuitem", { name: "快速捕获" })).toBeFocused();
-        await expect(menu.getByRole("menuitem", { name: "记一笔" })).toBeVisible();
-        expect(await menu.getByRole("menuitem").evaluateAll((items) => items.every((item) => item.getBoundingClientRect().height >= 44))).toBe(true);
+        await expect(menu.getByRole("button", { name: "新建任务" })).toBeFocused();
+        await expect(menu.getByRole("button", { name: "记一笔" })).toBeVisible();
+        expect(await menu.getByRole("button").evaluateAll((items) => items.every((item) => item.getBoundingClientRect().height >= 44))).toBe(true);
         await page.keyboard.press("Escape");
         await expect(trigger).toBeFocused();
-        await expect(menu).toHaveCount(0);
+        await expect(menu).toBeHidden();
         await expect(trigger).toHaveCSS("height", "44px");
       }
-      await page.setViewportSize({ width: 320, height: 210 });
+      await page.setViewportSize({ width: 320, height: 154 });
       await trigger.tap();
       await expect.poll(() => menu.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
       await page.keyboard.press("End");
-      const last = menu.getByRole("menuitem").last();
+      const last = menu.getByRole("button").last();
       await expect(last).toHaveText("记一笔");
       await expect(last).toBeFocused();
       await expect(last).toBeInViewport({ ratio: 1 });

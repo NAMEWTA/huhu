@@ -386,7 +386,7 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保�
     const shells = () => desktopCall<{ id: string }[]>(page, "ssh.shells.list", { hostId });
     const before = (await shells()).map(({ id }) => id);
 
-    const panelButton = ssh.getByRole("button", { name: "面板", exact: true });
+    const panelButton = ssh.getByRole("button", { name: "切换文件面板", exact: true });
     await panelButton.click();
     const panelDialog = ssh.getByRole("dialog", { name: "SSH 面板", exact: true });
     const panel = panelDialog.getByRole("complementary", { name: "SSH 面板", exact: true });

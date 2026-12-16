@@ -75,7 +75,7 @@
     gap: 7px;
     padding: 17px 15px 12px;
     overflow-wrap: anywhere;
-    font-size: 12px;
+    font-size: var(--fs-section);
     font-weight: 600;
   }
   .version-sidebar-title > span {
@@ -114,7 +114,7 @@
     flex: 1;
   }
   .version-diff-heading strong {
-    font-size: 12px;
+    font-size: var(--fs-page-title);
     font-weight: 550;
     overflow-wrap: anywhere;
     max-block-size: 4.5em;
@@ -130,7 +130,7 @@
   .hu-version-v9-manual {
     padding: 12px;
     border-top: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-list);
     flex-shrink: 0;
   }
   .version-sidebar-actions {
@@ -164,7 +164,7 @@
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .hu-version-v9-stats > span {
     border-radius: var(--radius-sm);
@@ -192,7 +192,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--fs-page);
   }
   .version-title strong {
     font-weight: 600;
@@ -217,12 +217,12 @@
     flex-direction: column;
     gap: 7px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-meta);
     padding: 0 12px 10px;
   }
   .version-note {
     padding: 13px 15px;
-    font-size: 11px;
+    font-size: var(--fs-meta);
     line-height: 1.8;
     color: var(--muted);
     border-top: 1px solid var(--line);
@@ -243,7 +243,7 @@
     flex-shrink: 0;
     background: var(--bg);
     padding: 8px 15px;
-    font-size: 11px;
+    font-size: var(--fs-meta);
     color: var(--muted);
     border-bottom: 1px solid var(--line);
   }
@@ -251,7 +251,7 @@
     color: var(--danger-text, var(--accent-strong));
     padding: 8px 18px;
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-list);
     border-bottom: 1px solid var(--line);
   }
   .version-git-filters {

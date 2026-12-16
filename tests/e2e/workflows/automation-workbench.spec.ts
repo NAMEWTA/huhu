@@ -45,9 +45,10 @@ test("窄屏键盘改期返回原行，从中心返回同一任务", async () =>
     await expect(filters).toBeHidden();
     await row.press("Enter");
     await detail.getByRole("button", { name: "打开来源任务" }).press("Enter");
-    const reminder = page.getByTestId("detail-reminders").locator(`[data-plan-id="${plan.planId}"]`);
-    await expect(reminder).toBeVisible();
-    await reminder.getByRole("button", { name: /在中心管理/ }).press("Enter");
+    await page.getByTestId("task-reminders").press("Enter");
+    const reminder = page.getByTestId("detail-reminders");
+    await expect(reminder.locator("[data-plan-id]")).toHaveAttribute("data-plan-id", plan.planId);
+    await reminder.getByRole("button", { name: "在自动化中查看" }).press("Enter");
     await expect(page).toHaveURL(new RegExp("automation-plan=" + plan.planId));
     expect((await call<TaskDto>(page, "tasks.read", { id: task.id })).version).toBe(task.version);
   } finally {

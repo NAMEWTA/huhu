@@ -2,7 +2,7 @@
 
 受管资料使用 .huhu/knowledge 下的 evidence、wiki（含 memories）、skill-drafts。目录和发布状态独立保存在 state，恢复状态不能覆盖页面。普通同名目录随用户笔记处理。Git 仅允许授权 Wiki，默认跳过记忆、证据和技能草稿。
 
-适用范围包括原文、Wiki 与长期记忆的读写、授权和检索。2026-12-15 按 v0.0.6 复核。[当前实现与验证](../../archive/changes/implemented/feature_2026-12-12-markdown-wiki-memory/evidence.md) · [早期方案](../../archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/evidence.md)
+适用范围包括原文、Wiki 与长期记忆的读写、授权和检索。2026-12-15 按 v0.0.6 复核。[v0.0.6 实现与验证](../../archive/changes/implemented/feature_2026-12-12-markdown-wiki-memory/evidence.md) · [早期方案](../../archive/changes/implemented/feature_2026-11-29-issue-18-knowledge-memory/evidence.md)
 
 ## 三层模型与统一读写
 
@@ -18,8 +18,20 @@
 
 - **外部删除**。原生监听可能只报父目录，也可能漏掉紧邻的创建与删除。读取时发现已发布文件缺失，拒读旧版本并在可写库排队复核。先按身份排除改名，再核对原路径。批量删除要在同一轮处理失效链接，保留并发目录草稿。验证时分别等磁盘链接消失和新目录修订可读，确认保留页仍可检索。[目录扫描](../../../../../plugins/notes/src/engine/knowledge/documents.ts) · [目录更新](../../../../../plugins/notes/src/engine/wiki/store.ts) · [用例](../../archive/changes/implemented/feature_2026-12-12-markdown-wiki-memory/evidences/03-wiki-pages.md)
 
-## 工作台入口与验证边界
+## 速记收集
+
+「速记收集」是普通笔记的内置模板 `quick-note`。[renderTemplate](../../../../../plugins/notes/src/shared/templates.ts) 生成标题、「想法」「来源」「下一步」三节和一项未勾选的清单。全局 `Mod+Shift+N` 和命令面板打开已预选模板的新建笔记窗口。确认后通过 [notes.create](../../../../../plugins/notes/src/engine/index.ts) 保存，后续沿用普通笔记的编辑、索引与权限规则。
+
+## 工作台入口与历史记录
 
 顶栏在 `全部资料 | Wiki | 记忆` 之间切换并保留左侧文件树与编辑器会话，右侧汇总整理计划与审核队列；记忆含详情抽屉、审核、检索、来源、核心 L0、Skills、Agent 接入与遗忘报告。 [知识库模块](../../../../../plugins/notes/src/ui/NotesModule.tsx) · [Wiki](../../../../../plugins/notes/src/ui/KnowledgeWiki.tsx) · [记忆](../../../../../plugins/notes/src/ui/KnowledgeMemory.tsx)
 
-早期 Linux 候选覆盖 M0–M11、200 轮 F10、双机同名历史撤权和还原后墓碑拦截。当前版本的检索与删除结论见上方复验。真实远程 HC 摄取和外部模型质量仍需独立环境与输入，不能从本地夹具推断。
+[整理作业](../../../../../plugins/notes/src/ui/KnowledgeJobs.tsx) 直接显示进度、失败原因和重试操作。核心记忆与 Wiki 保留来源、证据及历史入口，列表不再铺陈内部编号或技术折叠面板。需要比对精确修订时打开相应详情。
+
+[KnowledgeLifecycle](../../../../../plugins/notes/src/ui/KnowledgeLifecycle.tsx) 的 `TimeQueryField` 使用 `useWorkbenchTimeZone().zone` 解释查询输入。获知时间、事实有效期、被替代时间与[版本历史](../../../../../plugins/versioning/src/ui/VersioningModule.tsx)都用 `formatVaultInstant` 显示。版本历史从 `settings.get` 读取 `dateTime.zone`，刷新或读取失败时不以设备时区代替。
+
+[冲突视图](../../../../../plugins/versioning/src/ui/conflicts/ConflictView.tsx) 用 `Disclosure` 展示共同祖先，展开与收起不改变冲突选择。OK 编辑器正文仍由 [Accordion](../../../../../packages/editor/src/vendor/open-knowledge/app/src/editor/components/Accordion.tsx) 和 [Callout](../../../../../packages/editor/src/vendor/open-knowledge/app/src/editor/components/Callout.tsx) 处理内容折叠。
+
+## 历史验证范围
+
+早期 Linux 候选覆盖 M0–M11、200 轮 F10、双机同名历史撤权和还原后墓碑拦截。v0.0.6 的检索与删除结论见上方复验。真实远程 HC 摄取和外部模型质量仍需独立环境与输入，不能从本地夹具推断。

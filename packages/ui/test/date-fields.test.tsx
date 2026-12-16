@@ -10,6 +10,7 @@ import { MonthCalendar } from "../src/components/MonthCalendar.js";
 import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime } from "../src/components/date-values.js";
 import { HostDateField } from "../src/components/host-ui.js";
+import { formatVaultInstant, isValidVaultTimeZone } from "../src/vault-time.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -219,7 +220,43 @@ test("先聚焦对话框的日期编辑段，取消时回到打开按钮", async
   expect(document.activeElement).toBe(trigger);
 });
 
-test("更改提醒时区重算分段和摘要，保留原 UTC 时刻", async () => {
+test("同一时刻按库区日界与年界显示，编辑态带年份，午夜使用 00", () => {
+  const now = Date.parse("2025-12-31T16:00:00Z");
+  const instant = "2026-12-16T11:09:07Z";
+  expect(formatVaultInstant(instant, taipei, { now })).toBe("12月16日 19:09");
+  expect(formatVaultInstant(new Date(instant), taipei, { now, includeYear: true, seconds: true })).toBe("2026年12月16日 19:09:07");
+  expect(formatVaultInstant(instant, newYork, { now })).toBe("2026年12月16日 06:09");
+  expect(formatVaultInstant(now, taipei, { now })).toBe("1月1日 00:00");
+  expect(formatVaultInstant("2026-01-01T00:00:00+08:00", newYork, { now })).toBe("12月31日 11:00");
+  expect(formatVaultInstant(0, "UTC", { now })).toBe("1970年1月1日 00:00");
+});
+
+test("未设置、无效库区和不确定时刻有独立文案，不推测设备区或转换纯日期", () => {
+  expect(formatVaultInstant(null, taipei)).toBe("未设置");
+  expect(isValidVaultTimeZone("Invalid/Zone")).toBe(false);
+  for (const zone of [null, undefined, "", "Invalid/Zone"]) {
+    expect(formatVaultInstant("2026-12-16T11:09:00Z", zone)).toBe("时间暂不可用");
+  }
+  for (const value of ["2026-12-16", "2026-12-16T11:09:00", "2026-02-30T11:09:00Z", NaN, new Date(NaN)]) {
+    expect(formatVaultInstant(value, taipei)).toBe("时间暂不可用");
+  }
+});
+
+test("排期缺少有效的库区时不能编辑，损坏的时刻可重新填写", async () => {
+  const changed = vi.fn();
+  await act(() => root.render(<DateTimeField label="排程" field={{ kind: "instant", value: null }} onChange={changed} />));
+  expect(container.textContent).toContain("时间暂不可用");
+  expect(container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.disabled).toBe(true);
+  await act(() => root.render(<ScheduledInstantField label="排程" value={null} timeZone={taipei} onChange={changed} />));
+  expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toBe("未设置");
+  await act(() => root.render(<ScheduledInstantField label="排程" value="bad-date" timeZone={taipei} onChange={changed} />));
+  expect(container.textContent).toContain("时间暂不可用");
+  expect(container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.disabled).toBe(false);
+  expect(changed).not.toHaveBeenCalled();
+});
+
+test("英文设备切换库区时重算分段和唯一摘要，保留原时刻", async () => {
+  document.documentElement.lang = "en-US";
   const instant = "2026-12-18T01:00:00.000Z";
   const changed = vi.fn();
   function Reminder({ zone }: { zone: string | null }) {
@@ -229,16 +266,22 @@ test("更改提醒时区重算分段和摘要，保留原 UTC 时刻", async () 
   await act(() => root.render(<Reminder zone={taipei} />));
   const summary = container.querySelector('[data-testid="schedule-summary"]')!;
   expect(segment("hour").getAttribute("aria-valuenow")).toBe("9");
-  expect(summary.textContent).toContain(taipei);
+  expect(summary.textContent).toBe("一次性 · 2026年12月18日 09:00");
+  expect(container.textContent).not.toMatch(/Asia|UTC|GMT|AM|PM|下次触发/);
 
   await act(() => root.render(<Reminder zone={null} />));
   expect(segment("hour").getAttribute("aria-valuenow")).toBe("9");
   expect(container.querySelector('[data-testid="schedule-summary"]')).toBeNull();
+  expect(container.textContent).toContain("时间暂不可用");
+  await act(() => root.render(<Reminder zone="Invalid/Zone" />));
+  expect(segment("hour").getAttribute("aria-valuenow")).toBe("9");
+  expect(container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.disabled).toBe(true);
 
   await act(() => root.render(<Reminder zone={newYork} />));
   expect(segment("hour").getAttribute("aria-valuenow")).toBe("20");
   expect(segment("day").getAttribute("aria-valuenow")).toBe("17");
-  expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toContain(newYork);
+  expect(container.querySelector('[data-testid="schedule-summary"]')?.textContent).toBe("一次性 · 2026年12月17日 20:00");
+  expect(container.textContent).not.toMatch(/America|UTC|GMT|AM|PM/);
   expect(changed).not.toHaveBeenCalled();
 });
 
@@ -473,7 +516,7 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
   expect(document.activeElement).toBe(internal);
 });
 
-test("重复时刻在弹层提供两个可选择的偏移并写回消歧选项", async () => {
+test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴露偏移", async () => {
   const changed = vi.fn();
   function Picker() {
     const [field, setField] = useState<HostDateTime>({ kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T00:30" } });
@@ -505,8 +548,9 @@ test("重复时刻在弹层提供两个可选择的偏移并写回消歧选项",
   const popup = container.querySelector<HTMLElement>('[role="dialog"]')!;
   const options = [...popup.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
   expect(options).toHaveLength(2);
-  expect(popup.textContent).toContain("UTC-04:00");
-  expect(popup.textContent).toContain("UTC-05:00");
+  expect(popup.textContent).toContain("较早（第一次）");
+  expect(popup.textContent).toContain("较晚（第二次）");
+  expect(container.textContent).not.toMatch(/UTC|GMT|America/);
   await act(() => options[1]!.click());
   expect(changed).toHaveBeenLastCalledWith({ kind: "local-date-time", zone: newYork, value: { local: "2026-11-01T01:30:00", disambiguation: "later" } });
 });

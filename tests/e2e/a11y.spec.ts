@@ -4,7 +4,7 @@ import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 
 /** 主要模块（rail 按钮名称）。每个都跑 axe，serious / critical 不允许出现。 */
-const MODULES = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = ["工作台", "任务", "知识库", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
 
 /** Electron 窗口不支持 @axe-core/playwright（它要新建页面）：直接把 axe-core 注入当前页面运行。 */
 async function violations(page: Page): Promise<string[]> {
@@ -27,7 +27,7 @@ async function violations(page: Page): Promise<string[]> {
 }
 
 test("axe：每个模块主页面没有 serious / critical 违规", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const found: Record<string, string[]> = {};
@@ -45,8 +45,8 @@ test("axe：每个模块主页面没有 serious / critical 违规", async () => 
   }
 });
 
-test("axe：顶栏搜索与快速捕获对话框", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
+test("axe：顶栏搜索与速记对话框", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({}));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.keyboard.press("ControlOrMeta+K");
@@ -54,7 +54,7 @@ test("axe：顶栏搜索与快速捕获对话框", async () => {
     expect(await violations(page)).toEqual([]);
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+Shift+N");
-    await expect(page.getByRole("dialog", { name: "快速捕获" }).getByRole("textbox", { name: "快速捕获内容" })).toBeFocused();
+    await expect(page.getByTestId("quick-new-note").getByLabel("笔记名称")).toBeFocused();
     expect(await violations(page)).toEqual([]);
   } finally {
     await close();

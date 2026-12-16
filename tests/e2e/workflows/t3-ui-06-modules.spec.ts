@@ -13,7 +13,7 @@ async function openModule(page: Page, name: string) {
   await page.getByRole("button", { name, exact: true }).first().click();
 }
 
-test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async () => {
+test("T3 Tasks 和 Mail 的列表操作、空态与窄屏回焦", async () => {
   const subject = "用于窄屏定位和回复的邮件长标题".repeat(3);
   const imap = await openImapFixture({
     message: {
@@ -24,13 +24,10 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
     },
   });
   try {
-    const { page, close } = await openApp({}, withPluginChoices({ inbox: true, mail: true, versioning: true }));
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true, versioning: true }));
     try {
       await engineReady(page);
       const task = await call<{ id: string }>(page, "tasks.create", { title: "窄屏仍应正确打开和回焦的长任务标题".repeat(3) });
-      const capture = { title: "窄屏选中后仍保留列表上下文的长标题".repeat(3), body: "隔离收集记录" };
-      await call(page, "inbox.capture", capture);
-      await call(page, "inbox.capture", { title: "下一条收集记录", body: "用于归档后定位" });
 
       await openModule(page, "任务");
       await page.setViewportSize(narrow);
@@ -73,28 +70,12 @@ test("T3 Tasks、Inbox、Mail 的列表操作、空态与窄屏回焦", async ()
       await page.clock.fastForward(5000);
       await expect.poll(async () => (await call<{ status: string }>(page, "tasks.read", { id: task.id })).status).toBe("completed");
 
-      await openModule(page, "收件箱");
       await page.setViewportSize(narrow);
-      const search = page.getByRole("textbox", { name: "搜索收集内容…" });
-      await search.fill("不会命中的收件箱关键词");
-      await expect(page.getByText("没有匹配的内容", { exact: true })).toBeVisible();
-      await page.locator(".hu-empty-state").getByRole("button", { name: "清空搜索" }).click();
-      const record = page.getByTestId("capture-item").filter({ hasText: capture.title, visible: true });
-      await record.click();
-      const inboxBack = page.getByTestId("inbox-pane-back");
-      await inboxBack.click();
-      await expect(record).toBeFocused();
-      await record.click();
-      await page.getByRole("button", { name: "归档记录" }).click();
-      await expect(page.getByRole("button", { name: "放回收件箱" })).toBeVisible();
-      await inboxBack.click();
-      await expect(page.getByTestId("capture-item").filter({ hasText: "下一条收集记录", visible: true })).toBeFocused();
-
       await openModule(page, "邮件");
       const accountEmpty = page.getByTestId("mail-no-accounts");
       await expect(accountEmpty.getByText("还没有邮箱账户")).toBeVisible();
       await expect(accountEmpty.getByRole("button", { name: "添加第一个邮箱" })).toHaveCount(1);
-      await openModule(page, "收件箱");
+      await openModule(page, "任务");
       const endpoint = { host: "127.0.0.1", port: imap.port, security: "none" };
       const { setupId } = await call<{ setupId: string }>(page, "mail.accounts.testConnection", {
         settings: { provider: "custom_imap", email: "modules@example.test", label: "模块接入邮箱", auth: "password", imap: endpoint, smtpEnabled: false, smtp: endpoint },

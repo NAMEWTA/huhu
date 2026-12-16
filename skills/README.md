@@ -2,12 +2,12 @@
 
 | 技能 | 何时使用 |
 | --- | --- |
-| [Huhu 操作指南](huhu-guide/SKILL.md) | 通过 CLI 或 MCP 使用当前 Vault 已有的功能。例如“使用 $huhu-guide 把这条想法存入收件箱，并核对结果”。 |
+| [Huhu 操作指南](huhu-guide/SKILL.md) | 通过 CLI 或 MCP 使用当前 Vault 已有的功能。例如“使用 $huhu-guide 把这条想法存入知识库，并核对结果”。 |
 | [Huhu 插件开发指南](huhu-dev/SKILL.md) | 为 Huhu 开发可安装的扩展，声明命令与权限，并用附带的示例完成安装和调试。例如“使用 $huhu-dev 编写一个会后跟进插件”。 |
 
 Huhu 随应用打包本目录中的技能。每次新建或打开可写 Vault 时，Huhu 都会将完整技能包安装到 Vault 根目录的 `.agents/skills/<技能名>/`。在该目录打开新的 Codex 会话即可使用。运行 `huhu --skill` 可离线阅读操作指南。
 
-也可以将某个技能目录整包复制到其他开发项目的 `.agents/skills/`。开发指南中的示例在 `assets/meeting-inbox/`，要运行示例，请从 Huhu 插件中心安装该示例目录。
+也可以将某个技能目录整包复制到其他开发项目的 `.agents/skills/`。开发指南中的示例在 `assets/meeting-notes/`，要运行示例，请从 Huhu 插件中心安装该示例目录。
 
 ## 维护技能
 

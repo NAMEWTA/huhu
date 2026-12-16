@@ -37,7 +37,7 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     const session = project.getByTestId("space-session").first();
     await expect(session).toHaveAccessibleName(/^打开会话 .+/u);
     await expect(session.locator("time")).toHaveAttribute("datetime", /\d{4}-\d{2}-\d{2}/u);
-    const filesTab = module.getByRole("tablist", { name: "工作空间工具", exact: true }).getByRole("tab", { name: "文件", exact: true });
+    const filesTab = module.getByRole("button", { name: "工作区工具", exact: true });
     await filesTab.click();
     const groupTitles = module.locator(".homecli-tool-group-head strong");
     await expect(groupTitles).toHaveText(["工作区文件", "Git 变更", "预览与审查"]);

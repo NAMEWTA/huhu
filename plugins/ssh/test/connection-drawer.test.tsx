@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TransferLocation } from "../src/shared/transfers.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
-import { ConnectionWorkspace, connectionCancelled, type ResumeSession } from "../src/ui/ConnectionWorkspace.js";
+import { ConnectionProgress, ConnectionWorkspace, connectionCancelled, type ResumeSession } from "../src/ui/ConnectionWorkspace.js";
 import type { Host } from "../src/ui/host-record.js";
 
 // Reuse the desktop renderer for the component test.
@@ -20,6 +20,7 @@ const data = new Map<string, unknown>();
 const queries = { invalidateQueries: async () => undefined, setQueryData: () => undefined };
 vi.mock("@huhu/workbench", async (original) => ({
   terminalToken: (await original<typeof import("@huhu/workbench")>()).terminalToken,
+  useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
   useEngine: () =>
     hostState.desktop
       ? engine
@@ -35,10 +36,14 @@ vi.mock("@huhu/workbench", async (original) => ({
 }));
 // 终端、文件、监控、传输各有自己的单测；这里只核对抽屉如何挂载并传入它们。
 vi.mock("../src/ui/FileWorkspace.js", async () => {
-  const { createElement } = await import("react");
+  const { createElement, useEffect } = await import("react");
   return {
-    AttachedFiles: (props: { shellId?: string | null; followDirectory?: boolean; compact?: boolean }) =>
-      createElement("div", { "data-testid": "attached-files", "data-shell-id": props.shellId ?? "", "data-follow": String(Boolean(props.followDirectory)), "data-compact": String(Boolean(props.compact)) }),
+    AttachedFiles: function AttachedFiles({ shellId, followDirectory, compact, onSession }: { shellId?: string | null; followDirectory?: boolean; compact?: boolean; onSession(session: unknown): void }) {
+      useEffect(() => {
+        onSession({ state: "ready", connectionId: "connection", fileSessionId: "files" });
+      }, [onSession]);
+      return createElement("div", { "data-testid": "attached-files", "data-shell-id": shellId ?? "", "data-follow": String(Boolean(followDirectory)), "data-compact": String(Boolean(compact)) });
+    },
   };
 });
 vi.mock("../src/ui/MonitorSidebar.js", async () => {
@@ -62,7 +67,6 @@ vi.mock("../src/ui/SshTerminalWindow.js", async () => {
   };
 });
 vi.mock("../src/ui/TerminalRecordings.js", () => ({ RecordTerminal: () => null }));
-vi.mock("../src/ui/FileColumnResize.js", () => ({ FileColumnResize: () => null }));
 vi.mock("../src/ui/HostSidebar.js", async (original) => ({ ...(await original<typeof import("../src/ui/HostSidebar.js")>()), ActionMenu: () => null }));
 vi.mock("../src/ui/HostOverview.js", () => ({ resolveRoute: () => ({ chain: [], error: "" }) }));
 vi.mock("../src/ui/HostKeyDialog.js", () => ({ hostEndpoint: (host: { host: string; port: number }) => `${host.host}:${host.port}` }));
@@ -105,6 +109,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -143,6 +148,59 @@ const choose = (drawer: Element, label: string) =>
       .find((tab) => tabName(tab) === label)!
       .click(),
   );
+
+test("S13 调宽、收起、重新并排不换文件和终端节点", async () => {
+  const drawer = await render();
+  const files = drawer.querySelector('[data-testid="attached-files"]');
+  const terminal = container.querySelector('[data-testid="terminal-stub"]');
+  const separator = () => drawer.querySelector<HTMLElement>('[role="separator"]')!;
+  expect(separator().getAttribute("aria-controls")).toBe(drawer.id);
+  expect(separator().getAttribute("aria-valuenow")).toBe("350");
+  for (const [key, size] of [["ArrowLeft", "366"], ["ArrowRight", "350"], ["Home", "220"], ["End", "560"]] as const) {
+    await act(() => void separator().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+    expect(separator().getAttribute("aria-valuenow")).toBe(size);
+  }
+  await act(() => drawer.querySelector<HTMLButtonElement>('[aria-label="收起面板"]')!.click());
+  expect(drawer.hidden).toBe(true);
+  await act(() => container.querySelector<HTMLButtonElement>('[aria-label="切换文件面板"]')!.click());
+  expect(separator().getAttribute("aria-valuenow")).toBe("560");
+  expect(drawer.querySelector('[data-testid="attached-files"]')).toBe(files);
+  expect(container.querySelector('[data-testid="terminal-stub"]')).toBe(terminal);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("仅剩文件会话时断开仍提示传输风险，取消后保留会话", async () => {
+  const drawer = await render();
+  const files = drawer.querySelector('[data-testid="attached-files"]');
+  data.set("ssh.shells.list", []);
+  await render();
+  call.mockResolvedValueOnce([]);
+  await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="断开连接"]')!.click());
+  const dialog = container.querySelector<HTMLDialogElement>('[data-testid="ssh-end-session"][open]')!;
+  expect(dialog.textContent).toContain("传输可能中断");
+  await act(() => [...dialog.querySelectorAll("button")].find((button) => button.textContent === "继续使用")!.click());
+  expect(drawer.querySelector('[data-testid="attached-files"]')).toBe(files);
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("连接失败时直接展开脱敏日志，按资料库时间显示该跳阶段", async () => {
+  const status: ConnectionStatus = {
+    hostId: host.id,
+    state: "failed",
+    message: "认证失败",
+    attemptId: "attempt-private",
+    route: [{ id: host.id, host: host.host, port: host.port, user: host.user, name: "private-hop", auth: "agent", stage: "failed", timeline: [{ at: "2026-12-16T11:09:01Z", stage: "failed" }] }],
+  };
+  await act(() => root.render(<ConnectionProgress host={host} hosts={[host]} status={status} pending={false} actions={null} />));
+  const log = container.querySelector(".ssh-connection-log")!;
+  expect(log.textContent).toContain("12月16日 19:09:01");
+  expect(log.textContent).toContain("第 1 跳 · 失败");
+  expect(log.textContent).not.toMatch(/private|ubuntu26|wta|AM|PM/);
+  const trigger = container.querySelector<HTMLButtonElement>("[aria-expanded]")!;
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await act(() => trigger.click());
+  expect(log.closest("[hidden]")).not.toBeNull();
+});
 
 test("连接抽屉顶部按确认原型依次是文件、隧道、监控、传输四个页签", async () => {
   const drawer = await render();
@@ -210,11 +268,11 @@ const escape = (target: Element) => {
   return event;
 };
 
-/** 窄窗口：抽屉默认收起，点「面板」后以模态覆盖层展开。 */
+/** 窄窗口：抽屉默认收起，点「切换文件面板」后以模态覆盖层展开。 */
 async function openNarrowDrawer() {
-  container.className = "ssh-workbench";
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(390);
   await render();
-  const toggle = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "面板")!;
+  const toggle = container.querySelector<HTMLButtonElement>('button[aria-label="切换文件面板"]')!;
   const drawer = container.querySelector<HTMLDialogElement>("dialog[data-variant='panel']")!;
   expect(drawer.open).toBe(false);
   await act(async () => toggle.click());
@@ -223,26 +281,31 @@ async function openNarrowDrawer() {
   return { drawer, toggle };
 }
 
-test("U10 从抽屉切到五个会话视图保留终端输入和文件节点，恢复时只接受当前连接的终端", async () => {
+test("S13 从抽屉切到三个会话视图保留终端输入和文件节点，恢复时只接受当前连接的终端", async () => {
   const { drawer, toggle } = await openNarrowDrawer();
   const files = drawer.querySelector("[data-testid='attached-files']");
   expect(files).not.toBeNull();
-  await act(async () => toggle.click());
+  await act(async () => void drawer.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(document.activeElement).toBe(toggle);
   const input = container.querySelector<HTMLInputElement>("[data-testid='terminal-test-input']")!;
   input.value = "未发送的输入";
   const views = [...container.querySelectorAll<HTMLButtonElement>("[aria-label='会话视图'] [role='tab']")];
-  expect(views.map(tabName)).toEqual(["终端", "文件 · SFTP", "并排", "监控", "主机概况"]);
+  expect(views.map(tabName)).toEqual(["Shell", "并排", "SFTP"]);
   for (const view of views) {
     await act(async () => view.click());
     expect(view.getAttribute("aria-selected")).toBe("true");
     expect(container.querySelector("[data-testid='attached-files']")).toBe(files);
     expect(container.querySelector("[data-testid='terminal-test-input']")).toBe(input);
     expect(input.value).toBe("未发送的输入");
+    if (tabName(view) === "并排") {
+      expect(drawer.open).toBe(true);
+      await act(async () => void drawer.dispatchEvent(new Event("cancel", { cancelable: true })));
+    }
   }
   await render({ resume: { connection: "old", view: "terminal", shellId: "shell-1" } });
-  expect(container.querySelector("[data-testid='overview']")).not.toBeNull();
+  expect(container.querySelector(".ssh-terminal-grid")?.hasAttribute("hidden")).toBe(true);
   await render({ resume: { connection: "connection", view: "split", shellId: "shell-1" } });
-  expect(container.querySelector("[data-testid='overview']")).toBeNull();
+  expect(container.querySelector(".ssh-terminal-grid")?.hasAttribute("hidden")).toBe(false);
   expect(container.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("shell-1");
   expect(container.querySelector("[data-testid='attached-files']")).toBe(files);
   expect(files?.getAttribute("data-shell-id")).toBe("shell-1");

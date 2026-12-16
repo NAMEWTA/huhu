@@ -2,38 +2,46 @@ import type { TaskDto } from "@huhu/contracts";
 import { localExitRequest, type EngineClient, type ExitParticipant, type ExitRequest } from "@huhu/workbench";
 import { draftFromTask, draftToWritable, type TaskDraft } from "../shared/draft.js";
 
-// 顺序由任务服务和批量移位共用。新建继续由服务分配，详情仅在用户修改时写入。
-export type DetailDraft = TaskDraft & { order?: number };
-type Writable = ReturnType<typeof draftToWritable> & { order?: number };
-
-export function detailDraftFromTask(task: TaskDto): DetailDraft {
-  return { ...draftFromTask(task), order: task.order };
-}
+type Writable = ReturnType<typeof draftToWritable>;
 
 export function detailValues(task: TaskDto): Writable {
-  return { ...draftToWritable(draftFromTask(task)), order: task.order };
+  return draftToWritable(draftFromTask(task));
 }
 
-export function detailPatch(base: TaskDto, draft: DetailDraft): Partial<Writable> {
+export function detailPatch(base: TaskDto, draft: TaskDraft): Partial<Writable> {
   const before = detailValues(base);
-  const after = { ...draftToWritable(draft), order: draft.order ?? base.order };
+  const after = draftToWritable(draft);
   // The rich editor exposes LF offsets and strips the file BOM. Opening an existing
   // task with a different Markdown envelope must not turn a title edit into a body write.
   const editorBody = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (editorBody(after.body) === editorBody(before.body)) after.body = before.body;
+  if (draft.type === "human") {
+    after.execution = before.execution;
+    after.availableAt = before.availableAt;
+  }
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof Writable])));
 }
 
+/** 三方合并。仅相对原基线发生过变化、且双方值仍不同的字段需要裁决。 */
+export function mergeDetail(base: TaskDto, draft: TaskDraft, latest: TaskDto, acceptRemote = false) {
+  const patch = detailPatch(base, draft);
+  const remote = detailPatch(base, draftFromTask(latest));
+  const conflicts = (Object.keys(patch) as (keyof Writable)[]).filter((key) => Object.hasOwn(remote, key) && JSON.stringify(patch[key]) !== JSON.stringify(remote[key]));
+  if (acceptRemote) for (const key of conflicts) delete patch[key];
+  return { conflicts, draft: draftFromTask({ ...latest, ...patch }) };
+}
 export interface TaskDetailSnapshot {
   taskId: string;
   expectedVersion: string;
   baseEditHash: TaskDto["editHash"];
   patch: Partial<Writable>;
-  inFlight: { capability: "tasks.update"; intentKey: string; operationId?: string } | null;
+  inFlight: { capability: "tasks.update"; intentKey: string; operationId?: string; patch?: Partial<Writable> } | null;
 }
 
 export interface TaskDetailSession {
   leave: ExitParticipant;
+  taskId: string;
+  flush(): Promise<TaskDto | false>;
   freeze(): TaskDetailSnapshot | null;
 }
 
@@ -55,6 +63,11 @@ export function freezeTaskDetailDraft(engine: DetailOwner): TaskDetailSnapshot |
 
 export function checkTaskDetailLeave(engine: DetailOwner, request: ExitRequest) {
   return active.get(engine)?.leave(request) ?? true;
+}
+
+export function flushTaskDetail(engine: DetailOwner, task: TaskDto): TaskDto | Promise<TaskDto | false> {
+  const session = active.get(engine);
+  return session?.taskId === task.id ? session.flush() : task;
 }
 
 export function leaveTaskDetail(engine: DetailOwner, action: () => void) {

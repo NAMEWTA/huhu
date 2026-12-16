@@ -15,32 +15,6 @@ export async function enterMotionModule(page: Page, name: string) {
   else await openModuleFromDrawer(page, name);
 }
 
-export async function sampleH5Inbox(page: Page, evidence: UxMotionEvidence) {
-  await enterMotionModule(page, "收件箱");
-  const pane = page.getByTestId("inbox-pane");
-  const back = pane.getByTestId("inbox-pane-back");
-  const animations = '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
-  const detailTitle = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) [data-layer="active"] .inbox-knowledge-inbox-detail-title';
-  const list = '[data-testid="inbox-pane"][data-detail="closed"] .hu-master-detail-master:not([inert])';
-  await expect(pane).toHaveAttribute("data-layout", "stack");
-  const search = pane.getByPlaceholder("搜索收集内容…");
-  await search.fill("UX12 收件 999");
-  await expect(pane.locator('[data-record-id="cap-uxmotionrr"]').getByTestId("capture-item")).toBeInViewport();
-  await search.clear();
-  const first = pane.locator('[data-record-id="cap-uxmotion0"]').getByTestId("capture-item");
-  await first.scrollIntoViewIfNeeded();
-  await expect(first).toBeInViewport();
-  await evidence.measure(page, "h5-inbox-detail", async (record) => {
-    for (const index of [0, 1, 2]) {
-      const title = `UX12 收件 ${index}`;
-      const row = pane.locator(`[data-record-id="cap-uxmotion${index.toString(36)}"]`).getByTestId("capture-item");
-      await record(clickMotion(page, row, { label: `inbox-open-${index}`, feedback: { selector: detailTitle, text: title }, animations }, "touch"));
-      await record(clickMotion(page, back, { label: `inbox-back-${index}`, feedback: { selector: list }, animations }, "touch"));
-      await expect(row).toBeInViewport();
-    }
-  });
-}
-
 async function enterLedgerRecords(page: Page) {
   await enterMotionModule(page, "账本");
   const records = page.getByTestId("ledger-nav-records");
@@ -232,7 +206,10 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
   await fillDate(period.first(), "2026-02-01");
   await fillDate(period.last(), "2026-03-01");
   const chart = ledger.getByTestId("ledger-chart-monthly-trend");
-  const months = ledger.locator('[data-testid="ledger-chart-monthly-trend"] + details tbody th');
+  const months = ledger
+    .locator("table")
+    .filter({ has: page.locator("caption", { hasText: "月度趋势数据" }) })
+    .locator("tbody th");
   const month = dateSegment(period.first(), "month");
   await expect(months).toHaveText(["2026-02", "2026-03"], { timeout: 20_000 });
   await month.press("ArrowDown");
@@ -463,49 +440,6 @@ export async function sampleTaskCompletion(page: Page, evidence: UxMotionEvidenc
     } finally {
       await watcher.evaluate(({ cancel }) => cancel());
       await watcher.dispose();
-    }
-  });
-}
-
-export async function sampleWidthInterruption(page: Page, evidence: UxMotionEvidence, wide: { width: number; height: number }) {
-  const narrow = { width: 390, height: 844 };
-  await enterMotionModule(page, "收件箱");
-  const pane = page.getByTestId("inbox-pane");
-  const row = (index: number) => pane.locator(`[data-record-id="cap-uxmotion${index}"]`).getByTestId("capture-item");
-  const detail = '[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) [data-layer="active"] .inbox-knowledge-inbox-detail-title';
-  const nextTitle = "UX12 收件 1";
-  const resizes: { resizedAtMs: number; animationInProgress: boolean }[] = [];
-  evidence.observe("inboxWidthInterruptions", resizes);
-  await evidence.measure(page, "inbox-width-interruption", async (record) => {
-    await expect(pane).toHaveAttribute("data-layout", "split");
-    await row(0).click();
-    await expect(page.locator(detail)).toHaveText("UX12 收件 0");
-    const point = await motionPoint(row(1));
-    try {
-      await record(
-        sampleMotion(
-          page,
-          {
-            label: "inbox-open-while-resizing",
-            feedback: { selector: detail, text: nextTitle },
-            settled: { selector: '[data-testid="inbox-pane"][data-layout="stack"] .hu-master-detail-detail:not([inert]) [data-layer="active"] .inbox-knowledge-inbox-detail-title', text: nextTitle },
-            animations: '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)',
-          },
-          async () => {
-            const start = performance.now();
-            await deliverMotionPointer(page, point, "mouse");
-            await delay(Math.max(0, 100 - (performance.now() - start)));
-            const animationInProgress = await pane.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.playState === "running"));
-            const resizedAtMs = performance.now() - start;
-            await page.setViewportSize(narrow);
-            resizes.push({ resizedAtMs, animationInProgress });
-          },
-        ),
-      );
-      await expect(pane).toHaveAttribute("data-layout", "stack");
-      await expect(page.locator(detail)).toHaveText(nextTitle);
-    } finally {
-      await page.setViewportSize(wide);
     }
   });
 }

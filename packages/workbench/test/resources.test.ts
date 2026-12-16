@@ -1,5 +1,76 @@
-import { describe, expect, test } from "vitest";
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, createElement, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from "@tanstack/react-query";
+import { describe, expect, test, vi } from "vitest";
+import { DispatchCapacity } from "../src/health/HealthModule.js";
 import { buildCandidates, formatCounts, searchCandidates, summarizeCounts, type ListedDir } from "../src/resources/index.js";
+
+const capacity = vi.hoisted(() => ({ enabled: false, vaultId: "first", read: vi.fn<(name: string, vaultId: string, signal: AbortSignal) => Promise<unknown>>() }));
+vi.mock("../src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => ({ lastKnownZone: "Asia/Taipei" }) }));
+vi.mock("../src/engine-client/react.js", () => ({
+  useHasCapability: (name: string) => capacity.enabled && name === "tasks.dispatch.resources",
+  useEngineEvents: () => {},
+  useEngine: () => ({
+    vaultId: capacity.vaultId,
+    call: (name: string, _input: unknown, { signal }: { signal: AbortSignal }) => capacity.read(name, capacity.vaultId, signal),
+  }),
+}));
+
+test("健康中心按库读取十项派遣容量，刷新失败保留旧值和时间，停用时中止查询", async () => {
+  const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
+    createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+  };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  notifyManager.setScheduler(queueMicrotask);
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const render = () => act(async () => root.render(createElement(QueryClientProvider, { client: queries }, createElement(DispatchCapacity))));
+  const value = (label: string) => [...container.querySelectorAll("dt")].find((item) => item.textContent === label)?.nextElementSibling?.textContent;
+  capacity.read
+    .mockResolvedValueOnce({
+      device: { active: { occupied: 0, limit: 2 }, retained: { occupied: null, limit: null } },
+      vault: { active: 0, retained: null, pending: 0, oldestPendingAt: null, unknown: 0, oldestUnknownAt: null, waitingNative: 1, oldestNativeWaitAt: "2026-11-26T17:00:00Z" },
+    })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockImplementation(() => new Promise(() => {}));
+  try {
+    await render();
+    expect(capacity.read).not.toHaveBeenCalled();
+    capacity.enabled = true;
+    await render();
+    expect(container.querySelectorAll("dt")).toHaveLength(10);
+    expect(value("本机活动名额")).toBe("0 / 2");
+    expect(value("本机保留名额")).toBe("未配置上限");
+    expect(value("当前库保留进程")).toBe("不可用");
+    expect(value("排队积压")).toBe("0");
+    expect(value("最早排队")).toBe("无记录");
+    expect(value("最早等待原生回答")).toContain("01:00:00");
+    const stamp = container.querySelector<HTMLTimeElement>("p time")?.dateTime;
+    expect(stamp).toBeTruthy();
+    await act(async () => container.querySelector("button")!.click());
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("刷新失败");
+    expect(value("等待原生回答")).toBe("1");
+    expect(container.querySelector<HTMLTimeElement>("p time")?.dateTime).toBe(stamp);
+    capacity.vaultId = "second";
+    await render();
+    expect(container.querySelector("dl")).toBeNull();
+    expect(capacity.read.mock.calls.at(-1)?.[1]).toBe("second");
+    capacity.enabled = false;
+    await render();
+    expect(container.textContent).toBe("");
+    expect(capacity.read.mock.calls.at(-1)?.[2].aborted).toBe(true);
+    expect(capacity.read).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(() => root.unmount());
+    queries.clear();
+    container.remove();
+    notifyManager.setScheduler(defaultScheduler);
+    vi.unstubAllGlobals();
+  }
+});
 
 const L = (entries: [string, "file" | "dir"][], truncated = false): ListedDir => ({ entries: entries.map(([path, kind]) => ({ path, kind })), truncated });
 

@@ -1,7 +1,8 @@
 import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceDeletePreview, type McpSourcesView, type McpSourceView } from "@huhu/contracts";
-import { Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant, Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { host } from "../settings/host.js";
 import type { McpAvailability } from "./tool-directory.js";
 import { ToolPolicyCatalog, type BuiltinToolCatalog } from "./ToolPolicyCatalog.js";
@@ -35,6 +36,7 @@ const ref = (source: McpSource): Subject => ({ sourceId: source.sourceId, expect
 const address = (source: McpSource) => (source.configuration.transport === "stdio" ? source.configuration.command : source.configuration.url);
 
 export function McpSourcesPanel({ kind, service, builtin, resourcePanels }: { kind: McpEntryKind; service: McpAvailability; builtin: BuiltinToolCatalog; resourcePanels?: ReactNode }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const queries = useQueryClient();
   const sources = useCapability<McpSourcesView>("mcp.sources.list");
@@ -397,7 +399,7 @@ export function McpSourcesPanel({ kind, service, builtin, resourcePanels }: { ki
                   const items = catalog.data.entries.filter((item) => item.sourceId === entry.source.sourceId);
                   return (
                     <>
-                      {entry.checkedAt ? new Date(entry.checkedAt).toLocaleString() : "尚未检查"} · {items.filter((item) => item.selected).length}/{items.length} 已选择
+                      {entry.checkedAt ? formatVaultInstant(entry.checkedAt, zone) : "尚未检查"} · {items.filter((item) => item.selected).length}/{items.length} 已选择
                     </>
                   );
                 },

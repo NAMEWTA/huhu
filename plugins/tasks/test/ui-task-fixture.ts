@@ -17,7 +17,6 @@ export const baseTask: TaskDto = {
   folderPath: [],
   folderProblem: null,
   prerequisiteIds: [],
-  startAt: null,
   graphVersion: "graph-v1",
   dependentIds: [],
   readiness: "ready",

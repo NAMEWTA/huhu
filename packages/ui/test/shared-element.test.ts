@@ -259,7 +259,7 @@ test("a target that arrives after the next transition took over keeps only the n
 
 test("an arrival is handed from the module that starts the transition to the one that draws the target, by a shared key", async () => {
   const key = imageArrivalKey("detail", "vault", "附件/a.png");
-  expect(key).not.toBe(imageArrivalKey("record", "vault", "附件/a.png"));
+  expect(key).not.toBe(imageArrivalKey("tile", "vault", "附件/a.png"));
   expect(key).not.toBe(imageArrivalKey("detail", "other", "附件/a.png"));
   expect(announceImageArrival(key, null)).toBe(false);
   const arriving = awaitImageArrival(key);
@@ -271,7 +271,7 @@ test("an arrival is handed from the module that starts the transition to the one
 });
 
 test("an arrival nobody reports ends as no target after the timeout, and a newer wait replaces the older one", async () => {
-  const key = imageArrivalKey("record", "vault", "附件/b.png");
+  const key = imageArrivalKey("tile", "vault", "附件/b.png");
   expect(await awaitImageArrival(key, 5)).toBeNull();
   expect(isImageArrivalPending(key)).toBe(false);
   const older = awaitImageArrival(key, 1000);

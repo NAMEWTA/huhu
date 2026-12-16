@@ -1,7 +1,7 @@
 .hu-tw-source-preview {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: var(--fs-meta);
   line-height: 1.85;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -41,13 +41,6 @@
   border-top: 1px solid var(--line);
   padding-block-start: var(--space-2);
 }
-.hu-form-advanced > summary {
-  cursor: pointer;
-  font-weight: 500;
-}
-.hu-form-advanced[open] > summary {
-  margin-block-end: var(--space-3);
-}
 .hu-schedule-summary {
   display: grid;
   gap: var(--space-2);
@@ -82,7 +75,6 @@
 .hu-form-grid input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"])),
 .hu-form-grid select,
 .hu-form-grid textarea {
-  font-size: 12px;
   width: 100%;
   min-width: 0;
 }

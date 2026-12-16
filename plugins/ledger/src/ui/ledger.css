@@ -71,6 +71,15 @@
   .ledger-content .hu-page-body > .hu-stack {
     min-inline-size: 0;
   }
+  .ledger-advanced-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .ledger-advanced-fields .ledger-option {
+    grid-column: 1 / -1;
+  }
   .ledger-record-filters {
     display: grid;
     gap: var(--space-2);
@@ -201,10 +210,9 @@
   .ledger-summary-grid .ledger-amount {
     display: block;
     text-align: start;
-    font-size: max(20px, var(--fs-body));
+    font-size: var(--fs-page);
     font-weight: 600;
-    line-height: 1.35;
-    letter-spacing: -0.5px;
+    line-height: 1.4;
   }
   .ledger-digits {
     display: inline-block;
@@ -223,7 +231,7 @@
     vertical-align: 0.12em;
   }
   .ledger-fraction {
-    font-size: max(12px, 0.75em);
+    font-size: var(--fs-list);
     white-space: nowrap;
   }
   .ledger-record-amount {
@@ -424,9 +432,6 @@
     .ledger-summary-grid[data-assets] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .ledger-summary-grid .ledger-amount {
-      font-size: max(16px, var(--fs-body));
-    }
     .ledger-overview-grid {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -437,10 +442,6 @@
     }
   }
   @container ledger-page (max-width: 480px) {
-    .ledger-summary-grid .ledger-amount {
-      font-size: max(15px, var(--fs-body));
-      letter-spacing: normal;
-    }
     .ledger-summary-grid > .hu-card {
       padding: 11px;
     }

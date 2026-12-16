@@ -27,6 +27,7 @@ const call = vi.fn(async (capability: string) => {
 });
 const engine = { call };
 vi.mock("@huhu/workbench", () => ({
+  useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
   useEngine: () => engine,
   useCapability: () => ({ data: undefined, isPending: true, refetch: async () => ({}) }),
   useEngineEvents: () => undefined,
@@ -91,6 +92,7 @@ test("抽屉默认态：地址栏与单行操作栏之下就是文件列表，�
   expect(panel.querySelector(".ssh-files-notices")).toBeNull();
   expect([...panel.querySelectorAll("[data-testid='files-open']")].map((node) => node.textContent)).toEqual(["docs", ".hidden", "notes.txt"]);
   expect(panel.querySelector("table")?.closest(".ssh-file-list")).not.toBeNull();
+  expect(panel.querySelector('td[data-file-column="mtime"]')?.textContent).toContain("11月15日 06:13");
 });
 
 test("更多菜单按三组排列，勾选项以 aria-checked 呈现状态；桌面端才有 ZIP 与文件后端", async () => {

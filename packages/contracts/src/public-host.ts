@@ -123,7 +123,6 @@ export const WEB_MODULE_ROUTES = [
   { module: "home", segment: "home" },
   { module: "notes", segment: "notes" },
   { module: "tasks", segment: "tasks" },
-  { module: "inbox", segment: "inbox" },
   { module: "ledger", segment: "ledger" },
   { module: "mail", segment: "mail" },
   { module: "safe", segment: "safe" },

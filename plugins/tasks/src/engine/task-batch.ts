@@ -315,7 +315,7 @@ export class TaskBatch {
           const task = this.service.project(entity, tree, graph);
           const parsed = parseTaskBody(entity.body);
           if (parsed.task === null || parsed.problems.length) throw errors.invalidInput(`无法复制任务 ${task.id} 的正文`);
-          const execution: TaskExecution | null = task.execution ? { ...task.execution, target: { mode: "new" } } : null;
+          const execution: TaskExecution | null = task.execution && !task.execution.spaceId?.startsWith("space-task") ? { ...task.execution, target: { mode: "new" } } : null;
           validateExecution(execution);
           return this.d.repo.prepareCreate(
             "task",
@@ -326,7 +326,6 @@ export class TaskBatch {
               completedAt: null,
               tags: task.tags,
               due: task.due,
-              startAt: task.startAt,
               availableAt: task.availableAt ?? null,
               folderId: mappings.get(task.folderId!)!,
               order: task.order,

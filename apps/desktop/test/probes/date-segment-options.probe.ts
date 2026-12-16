@@ -39,10 +39,7 @@ test("比较首次打开任务时各日期分段读取格式选项的次数和�
       const selector = '[data-testid="task-detail"][data-detail-task-id=' + JSON.stringify(id) + "]";
       const open = await clickMotion(page, row.getByTestId("task-open"), { label: "open", feedback: { selector } });
       const detail = page.locator(selector);
-      for (const [fieldId, count] of [
-        ["task-due", 3],
-        ["task-start-at", 5],
-      ] as const) {
+      for (const [fieldId, count] of [["task-due", 3]] as const) {
         const field = detail.getByTestId(fieldId);
         await expect(field.locator('[data-segment][contenteditable="true"]')).toHaveCount(count);
         await expect(field.locator("[data-date-trigger]")).toHaveCount(1);
@@ -51,7 +48,7 @@ test("比较首次打开任务时各日期分段读取格式选项的次数和�
         const { reads, calls } = window.__dateSegmentOptions!;
         return { reads, calls };
       });
-      expect(reads).toBeGreaterThanOrEqual(8);
+      expect(reads).toBeGreaterThanOrEqual(3);
       expect(calls).toBeGreaterThan(0);
       if (reuse) expect(calls).toBeLessThan(reads);
       else expect(calls).toBe(reads);

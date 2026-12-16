@@ -175,7 +175,6 @@ const DashboardInstanceIdSchema = z
 const renamedWidgetTypes = new Map<string, HomeWidgetType>([
   ["widget:kernel:tasks", "widget:tasks:tasks"],
   ["widget:kernel:notes", "widget:notes:recent"],
-  ["widget:kernel:inbox", "widget:inbox:inbox"],
 ]);
 const DashboardInstanceSchema = z.strictObject({
   instanceId: DashboardInstanceIdSchema,
@@ -264,7 +263,7 @@ function kernelWidget(id: string, title: string, description: string, w: number,
 }
 
 export const kernelHomeWidgets = {
-  metrics: kernelWidget("metrics", "概览", "查看待办、笔记、捕获与已启用计划。", 6, 1, 3, 1),
+  metrics: kernelWidget("metrics", "概览", "查看待办、笔记与已启用计划。", 6, 1, 3, 1),
   focus: kernelWidget("focus", "专注", "开始专注并跟踪计时。", 3, 2),
   habits: kernelWidget("habits", "习惯", "查看和记录今天的习惯。", 3, 2),
   activity: kernelWidget("activity", "最近活动", "查看工作区最近的活动。", 3, 3),

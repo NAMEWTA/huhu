@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fillDate } from "../helpers/date-fields.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -150,6 +151,44 @@ test("切换后的知识工具按开放名单登记，网关与插件授权均�
     const detail = page.locator('[data-pane="plugin:notes"][data-layer="active"]').getByTestId("plugin-capabilities");
     await expect(detail).toContainText("knowledge.search");
     for (const name of removed) await expect(detail).not.toContainText(name);
+  } finally {
+    await close();
+  }
+});
+
+test("授权到期按库时间解释且不延长", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
+  try {
+    await engineReady(page);
+    const openIn = async (zone: string) => {
+      await call(page, "settings.update", { patch: { dateTime: { zone } } });
+      await page.reload();
+      await openGateway(page);
+      await page.getByRole("tab", { name: "MCP", exact: true }).click();
+    };
+    const section = page.getByRole("region", { name: "Vault SSH 配置管理权" });
+    const entry = section.getByRole("listitem").filter({ hasText: "CLI（本机）" });
+    const expiresOn = "2099-12-31";
+    const policy = () => call(page, "gateway.get", {});
+    const stored = { toolAccess: { resources: { "ssh.management": [{ subject: "cli", expiresOn }] } } };
+    await openIn("Asia/Taipei");
+    await section.getByRole("button", { name: "授予管理权" }).click();
+    const dialog = page.getByRole("dialog", { name: "授予 SSH 配置管理权" });
+    await dialog.getByLabel("主体", { exact: true }).selectOption("cli");
+    await fillDate(dialog, expiresOn);
+    const expected = "本库时间 2100年1月1日 08:00 失效";
+    await expect(dialog).toContainText(expected);
+    await dialog.getByRole("button", { name: "保存管理授权" }).click();
+    await expect(entry).toContainText(expected);
+    expect(await policy()).toMatchObject(stored);
+    // 只推进渲染进程时钟，跨过同一个 UTC 边界，另查引擎持久化的到期日。
+    await page.clock.install({ time: new Date("2099-12-31T23:58:00Z") });
+    await openIn("Pacific/Honolulu");
+    await expect(entry).toContainText("本库时间 2099年12月31日 14:00 失效");
+    await expect(entry).toContainText("有效");
+    await page.clock.fastForward(120_000);
+    await expect(entry).toContainText("已到期");
+    expect(await policy()).toMatchObject(stored);
   } finally {
     await close();
   }

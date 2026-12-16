@@ -12,11 +12,11 @@ export async function checkDisclosure(target: Locator) {
       }),
     )
     .toBe(true);
-  const parent = target.locator("..");
-  const open = await parent.evaluate((node) => node.hasAttribute("open"));
+  const open = await target.getAttribute("aria-expanded");
+  expect(["true", "false"]).toContain(open);
   await target.press("Enter");
   await expect(target).toBeFocused();
-  await expect.poll(() => parent.evaluate((node) => node.hasAttribute("open"))).toBe(!open);
+  await expect(target).toHaveAttribute("aria-expanded", String(open !== "true"));
   await target.press("Space");
-  await expect.poll(() => parent.evaluate((node) => node.hasAttribute("open"))).toBe(open);
+  await expect(target).toHaveAttribute("aria-expanded", open!);
 }

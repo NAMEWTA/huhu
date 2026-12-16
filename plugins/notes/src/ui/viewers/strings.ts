@@ -61,7 +61,6 @@ export const v = {
   location: "位置",
   imageDescription: "图片说明",
   imageRelated: "关联记录",
-  backToRecord: "打开来源收集记录",
   // PDF
   zoomIn: "放大",
   zoomOut: "缩小",

@@ -48,8 +48,8 @@ export const fileTreeStyle = {
   "--trees-selected-bg-override": "var(--accent-soft)",
   "--trees-focus-ring-color-override": "var(--accent)",
   "--trees-selected-focused-border-color-override": "var(--accent)",
-  "--trees-font-family-override": "var(--font-sans)",
-  "--trees-font-size-override": "12px",
+  "--trees-font-family-override": "var(--font-ui)",
+  "--trees-font-size-override": "var(--fs-list)",
   "--trees-icon-width-override": "16px",
   "--trees-level-gap-override": "3px",
   "--trees-item-padding-x-override": "3px",
@@ -83,7 +83,7 @@ export const fileTreeRowCSS = `
   }
   [data-item-section="content"] { unicode-bidi: plaintext; }
   [data-item-section="decoration"] { margin-inline-start: auto; }
-  [data-item-section="decoration"] > span { font: 600 11px var(--font-mono); }
+  [data-item-section="decoration"] > span { font: 600 var(--fs-meta) var(--font-mono); }
   @media (forced-colors: active) {
     [data-item-selected="true"] { border-inline-start: 3px solid Highlight; }
     [data-type="item"]:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }

@@ -1,5 +1,5 @@
-import { Button, type TerminalInput } from "@huhu/ui";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { AnchoredPopover, Button, type TerminalInput } from "@huhu/ui";
+import { useId, useLayoutEffect, useState } from "react";
 import { hasShortcutControl, MAX_SHORTCUT_TEXT } from "../shared/shortcuts.js";
 import { ShortcutPicker } from "./ShortcutPanel.js";
 import type { TerminalTarget as Target } from "./terminal-broadcast.js";
@@ -13,7 +13,8 @@ const INPUT_ERRORS = {
 } satisfies Record<Exclude<ReturnType<TerminalInput>, "sent">, string>;
 
 export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targets: Target[]; activeTargetId?: string | undefined; onBroadcast(targets: Target[]): void }) {
-  const details = useRef<HTMLDetailsElement>(null);
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const panelId = useId();
   const textId = useId();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Record<string, string>>({});
@@ -39,6 +40,11 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
     setFeedback("");
   }
 
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) clearPreview();
+  }
+
   function choose(next: Record<string, string>) {
     setSelected(next);
     onBroadcast([]);
@@ -47,7 +53,7 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
   }
 
   function apply(enter: boolean) {
-    if (!details.current?.open || !canApply || !preview) {
+    if (!open || !canApply || !preview) {
       setFeedback("目标已变化，请重新预览。");
       return;
     }
@@ -61,106 +67,113 @@ export function TerminalActions({ targets, activeTargetId, onBroadcast }: { targ
   }
 
   return (
-    <details
-      ref={details}
-      className="hu-card hu-stack"
-      onToggle={(event) => {
-        setOpen(event.currentTarget.open);
-        if (!event.currentTarget.open) clearPreview();
-      }}
-    >
-      <summary
-        onClick={() => {
-          if (details.current?.open) clearPreview();
+    <>
+      <Button
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={(event) => {
+          setAnchor(event.currentTarget);
+          changeOpen(!open);
         }}
       >
         快捷文本与广播
-      </summary>
-      {open && (
-        <ShortcutPicker
-          onSelect={(entry) => {
-            setText(entry.text);
-            setPreview({ text: entry.text, targets: current, fromLibrary: true });
-            setFeedback("");
-          }}
-        />
-      )}
-      <fieldset className="hu-stack">
-        <legend>可见目标</legend>
-        <div className="ssh-workspace-controls">
-          <Button
-            type="button"
-            disabled={!active}
-            onClick={() => {
-              if (active) choose({ [active.id]: active.sessionId });
-            }}
-          >
-            当前分栏
-          </Button>
-          <Button type="button" disabled={!eligible.length} onClick={() => choose(Object.fromEntries(eligible.map(({ id, sessionId }) => [id, sessionId])))}>
-            全部可输入分栏
-          </Button>
-        </div>
-        {targets.length === 0 && <p>当前没有可输入的可见分栏。</p>}
-        {targets.map(({ id, label, sessionId, send }) => (
-          <label className="row" key={id}>
-            <input
-              type="checkbox"
-              checked={Boolean(send && selected[id] === sessionId)}
-              disabled={!send}
-              onChange={(event) => {
-                const checked = event.currentTarget.checked;
-                choose({ ...selected, [id]: checked ? sessionId : "" });
+      </Button>
+      <AnchoredPopover id={panelId} role="group" aria-label="快捷文本与广播" variant="panel" anchor={anchor} returnFocus={anchor} open={open} onOpenChange={changeOpen}>
+        <div className="hu-stack ssh-terminal-actions">
+          {open && (
+            <ShortcutPicker
+              onSelect={(entry) => {
+                setText(entry.text);
+                setPreview({ text: entry.text, targets: current, fromLibrary: true });
+                setFeedback("");
               }}
             />
-            {label}
-            {send ? "" : " · 无输入控制"}
+          )}
+          <fieldset className="hu-stack">
+            <legend>可见目标</legend>
+            <div className="ssh-workspace-controls">
+              <Button
+                type="button"
+                disabled={!active}
+                onClick={() => {
+                  if (active) choose({ [active.id]: active.sessionId });
+                }}
+              >
+                当前分栏
+              </Button>
+              <Button type="button" disabled={!eligible.length} onClick={() => choose(Object.fromEntries(eligible.map(({ id, sessionId }) => [id, sessionId])))}>
+                全部可输入分栏
+              </Button>
+            </div>
+            {targets.length === 0 && <p>当前没有可输入的可见分栏。</p>}
+            {targets.map(({ id, label, sessionId, send }) => (
+              <label className="row" key={id}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(send && selected[id] === sessionId)}
+                  disabled={!send}
+                  onChange={(event) => {
+                    const checked = event.currentTarget.checked;
+                    choose({ ...selected, [id]: checked ? sessionId : "" });
+                  }}
+                />
+                {label}
+                {send ? "" : " · 无输入控制"}
+              </label>
+            ))}
+            <Button
+              type="button"
+              disabled={current.length < 2 || current.some(({ send }) => !send?.sendKeys)}
+              onClick={() => {
+                onBroadcast(current);
+                changeOpen(false);
+              }}
+            >
+              开始键入广播
+            </Button>
+          </fieldset>
+          <label className="hu-field" htmlFor={textId}>
+            快捷文本
+            <textarea
+              id={textId}
+              rows={3}
+              value={text}
+              maxLength={MAX_SHORTCUT_TEXT}
+              onChange={(event) => {
+                setText(event.currentTarget.value);
+                clearPreview();
+              }}
+            />
           </label>
-        ))}
-        <Button type="button" disabled={current.length < 2 || current.some(({ send }) => !send?.sendKeys)} onClick={() => onBroadcast(current)}>
-          开始键入广播
-        </Button>
-      </fieldset>
-      <label className="hu-field" htmlFor={textId}>
-        快捷文本
-        <textarea
-          id={textId}
-          rows={3}
-          value={text}
-          maxLength={MAX_SHORTCUT_TEXT}
-          onChange={(event) => {
-            setText(event.currentTarget.value);
-            clearPreview();
-          }}
-        />
-      </label>
-      <Button
-        type="button"
-        disabled={!text || !current.length}
-        onClick={() => {
-          setPreview({ text, targets: current, fromLibrary: false });
-          setFeedback("");
-        }}
-      >
-        预览
-      </Button>
-      {preview && (
-        <>
-          {preview.targets.length > 0 && <p>{preview.targets.map(({ label }) => label).join("、")}</p>}
-          <pre role="region" aria-label="快捷文本预览" tabIndex={0}>
-            <code>{preview.text}</code>
-          </pre>
-          <div className="ssh-workspace-controls">
-            <Button type="button" disabled={!canApply} onClick={() => apply(false)}>
-              插入
-            </Button>
-            <Button type="button" disabled={!canApply} onClick={() => apply(true)}>
-              发送并回车
-            </Button>
-          </div>
-        </>
-      )}
-      <p role="status">{feedback}</p>
-    </details>
+          <Button
+            type="button"
+            disabled={!text || !current.length}
+            onClick={() => {
+              setPreview({ text, targets: current, fromLibrary: false });
+              setFeedback("");
+            }}
+          >
+            预览
+          </Button>
+          {preview && (
+            <>
+              {preview.targets.length > 0 && <p>{preview.targets.map(({ label }) => label).join("、")}</p>}
+              <pre role="region" aria-label="快捷文本预览" tabIndex={0}>
+                <code>{preview.text}</code>
+              </pre>
+              <div className="ssh-workspace-controls">
+                <Button type="button" disabled={!canApply} onClick={() => apply(false)}>
+                  插入
+                </Button>
+                <Button type="button" disabled={!canApply} onClick={() => apply(true)}>
+                  发送并回车
+                </Button>
+              </div>
+            </>
+          )}
+          <p role="status">{feedback}</p>
+        </div>
+      </AnchoredPopover>
+    </>
   );
 }

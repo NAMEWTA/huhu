@@ -289,7 +289,7 @@ async function taskCalendar(page: Page, cdp: CDPSession, narrow: boolean) {
     await quick.fill("月历详情");
     await quick.press("Enter");
     await touchCenter(cdp, active.getByTestId("calendar-day").getByTestId("task-open"));
-    await expect(workspace.getByTestId("detail-title")).toHaveText("月历详情");
+    await expect(workspace.getByTestId("detail-title")).toHaveValue("月历详情");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "月历详情" })).toHaveCount(0);
   }
   const days = calendar.locator("button[data-date]");
@@ -392,7 +392,7 @@ async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
     await expect(workspace).toHaveAttribute("data-tier", "mid");
     await expect(workspace.getByRole("separator")).toHaveCount(0);
     await expect(workspace.getByTestId("task-pane")).toHaveAttribute("data-layout", "stack");
-    await expect(workspace.getByTestId("detail-title")).toHaveText("月历详情");
+    await expect(workspace.getByTestId("detail-title")).toHaveValue("月历详情");
     await expect(workspace.getByTestId("detail-title")).toBeFocused();
     await page.setViewportSize(viewport);
     await expect(right).toHaveAttribute("aria-valuenow", "388");

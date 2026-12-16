@@ -203,7 +203,10 @@ for (const [entry, caller] of [
       }),
       run.getByRole("button", { name: "定位原会话", exact: true }).click(),
     ]);
-    const terminal = page.getByTestId("workspace-session-preview").getByTestId("terminal-view");
+    const terminal = page
+      .getByTestId("workspace-pane")
+      .and(page.locator('[data-session-id="' + sessionId + '"]'))
+      .getByTestId("terminal-view");
     await expect(terminal).toBeVisible();
     await expect(terminal).toHaveAttribute("data-state", "open");
     await expect.poll(() => replayBytes, { timeout: 20_000 }).toBeGreaterThan(0);

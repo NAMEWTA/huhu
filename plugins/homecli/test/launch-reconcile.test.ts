@@ -4,8 +4,11 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { HuhuError } from "@huhu/contracts";
 import { HerdrError, type HerdrClient } from "@huhu/herdr-client";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { SessionsService, type LaunchInput, type SessionsDeps } from "../src/engine/sessions.js";
+import { CodexDispatch, resolveCodexOptions, supportsCodexVersion } from "../src/engine/codex-dispatch.js";
+import { registerControlledProviders } from "../src/engine/controlled-provider.js";
+import { emptyAgentSettings } from "../src/shared/index.js";
 import { SpaceStore } from "../src/engine/spaces.js";
 import { WorkspaceLayoutService } from "../src/engine/workspace-layout.js";
 
@@ -84,6 +87,72 @@ function fixture() {
   const layout = () => new WorkspaceLayoutService({ documentName: "fixture", spaces, sessions: reopen(), core: deps.core, readOnly: false, signal: new AbortController().signal });
   return { dir, target, terminal, terminals, fake, reopen, spaces, layout };
 }
+
+test.each([
+  ["codex-cli 0.169.99", false],
+  ["codex-cli 0.170.0", true],
+  ["codex-cli 0.178.0\r\n", true],
+  ["codex-cli 1.0.0", true],
+  ["codex-cli 0.178.0-beta", false],
+  ["other 0.178.0", false],
+] as const)("受控新建的最低版本 %s", (version, supported) => {
+  expect(supportsCodexVersion(version)).toBe(supported);
+});
+
+test("按最新检测结果发现可执行文件，仅在受控根下创建私有目录，显式配置优先", async () => {
+  const { dir } = fixture();
+  try {
+    for (const key of ["BIN", "HELPER", "HOME"]) vi.stubEnv("HUHU_CODEX_DISPATCH_" + key, undefined);
+    let command: string | undefined;
+    const options = resolveCodexOptions({ root: dir }, () => command);
+    const codex = new CodexDispatch(options, emptyAgentSettings);
+    await expect(codex.prepare({})).rejects.toMatchObject({ details: { reason: "provider_not_installed" } });
+    command = process.execPath;
+    expect(options.binary).toBe(command);
+    expect(path.basename(options.helper!)).toBe("codex-dispatch-helper.cjs");
+    expect(codex.historyProfile).toBe(realpathSync(path.join(dir, "codex-home")));
+    await expect(codex.prepare({})).rejects.toMatchObject({ details: { reason: "provider_version_unsupported" } });
+    vi.stubEnv("HUHU_CODEX_DISPATCH_BIN", "explicit-bin");
+    vi.stubEnv("HUHU_CODEX_DISPATCH_HELPER", "explicit-helper");
+    vi.stubEnv("HUHU_CODEX_DISPATCH_HOME", dir);
+    expect(resolveCodexOptions({ root: dir }, () => command)).toMatchObject({ binary: "explicit-bin", helper: "explicit-helper", home: dir, privateHome: false });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test("多个受控驱动按提供者路由，投影冲突与重复请求只放置一个标签", async () => {
+  const { dir, target, reopen, layout, fake, terminals } = fixture();
+  const codex = new CodexDispatch({ root: dir }, emptyAgentSettings);
+  const other = new CodexDispatch({ root: dir }, emptyAgentSettings);
+  Object.defineProperties(other, { provider: { value: "pi" }, adapterId: { value: "fixture-pi" } });
+  const drivers = registerControlledProviders([codex, other]);
+  expect(drivers.get("pi")).toBe(other);
+  expect(() => registerControlledProviders([codex, codex])).toThrow(/重复/);
+  const start = vi.spyOn(other, "start").mockReturnValue([process.execPath, "fixture-helper"]);
+  vi.spyOn(other, "prepare").mockResolvedValue({
+    node: process.execPath,
+    helper: "fixture-helper",
+    command: "fixture-pi",
+    args: [],
+    home: dir,
+    fast: false,
+    binaryStamp: "binary",
+    helperStamp: "helper",
+    configStamp: null,
+    nativeChoiceBridge: false,
+  });
+  const request = { ...target, provider: "pi" as const, controlled: "pi" as const, prompt: undefined, requestId: "dispatch-" + "a".repeat(64) };
+  const session = await reopen({ drivers }).launch(request);
+  const view = layout();
+  const signal = new AbortController().signal;
+  fake.conflict = { format: 1, spaces: { [target.spaceId]: { tabs: [] } }, revisions: { [target.spaceId]: 1 } };
+  const place = () => view.projectControlled(target.spaceId, session.id, request.requestId, signal);
+  await Promise.all([place(), place()]);
+  expect((await view.read(target.spaceId)).layout.tabs).toMatchObject([{ id: "tab-" + request.requestId, pane: { sessionId: session.id } }]);
+  expect(start).toHaveBeenCalledTimes(1);
+  expect(terminals).toHaveLength(1);
+});
 
 test("workspace receipts preserve the real checkout across concurrent launch, layout conflict and retry", async () => {
   const { target, fake, layout, terminals } = fixture();

@@ -118,10 +118,10 @@ function relayLost(machine: string): (bytes: Buffer) => boolean {
 }
 
 type RemoteTerminal = Awaited<ReturnType<HcMachines["terminal"]>>;
-const remoteControl = new WeakMap<HcMachines, (terminal: RemoteTerminal, controlId: string | undefined) => boolean>();
+const remoteControl = new WeakMap<HcMachines, (terminal: RemoteTerminal, controlId: string | undefined, allowUnclaimed: boolean) => boolean>();
 
-export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteTerminal, controlId: string | undefined) {
-  return remoteControl.get(machines)?.(terminal, controlId) === true;
+export function hasRemoteTerminalControl(machines: HcMachines, terminal: RemoteTerminal, controlId: string | undefined, allowUnclaimed = false) {
+  return remoteControl.get(machines)?.(terminal, controlId, allowUnclaimed) === true;
 }
 
 /**
@@ -134,8 +134,9 @@ export function createTerminalBridge(d: { sessions: SessionsService; core: Herdr
   /** 每个会话同一时刻只有一个视图可以输入（ACC-AG-09）：后来的视图自动成为观察者，不能输入、不改变终端尺寸。 */
   const controllers = new Map<string, { ws: WebSocket; id: string; remote?: RemoteTerminal }>();
   if (d.machines)
-    remoteControl.set(d.machines, (terminal, controlId) => {
+    remoteControl.set(d.machines, (terminal, controlId, allowUnclaimed) => {
       const lease = controllers.get(terminal.view.id);
+      if (allowUnclaimed && !lease && controlId === undefined) return !d.signal?.aborted && !terminal.identity.controlled && !terminal.identity.external && d.machines!.allowsInput(terminal.view.id);
       return (
         !!lease?.remote &&
         lease.ws.readyState === lease.ws.OPEN &&

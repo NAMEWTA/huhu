@@ -83,7 +83,7 @@ const template = action(actionIds.template, "从任务模板派遣", vaultSelect
   overlap: "coalesce",
   operations: ["update", "pause", "resume", "runNow", "delete"],
 });
-const remind = action(actionIds.reminder, "任务提醒", taskSelector);
+const remind = action(actionIds.reminder, "任务提醒", taskSelector, { triggers: ["once", "calendar"] });
 const followUp = action(actionIds.followUp, "任务跟进派遣", taskSelector);
 
 const defaultScan: BuiltinPlanDefinition = {
@@ -236,7 +236,17 @@ export function registerTaskAutomationPlans(api: HuhuApi, tasks: TasksService, r
   api.useService<AutomationPlanHost>(AUTOMATIONS_HOST_SERVICE, async (host, binding) => {
     host.registerAction(scan, { ...registration.scan, verifyObject: verify });
     host.registerAction(template, { ...registration.template, verifyObject: verify });
-    host.registerAction(remind, { ...registration.reminder, verifyObject: verify });
+    host.registerAction(remind, {
+      ...registration.reminder,
+      verifyObject: verify,
+      validatePlan({ trigger }) {
+        if (trigger.kind !== "calendar") return [];
+        if (trigger.frequency === "monthly") return [{ path: "trigger.frequency", reason: "out-of-range", message: "任务提醒仅支持一次性、每日和每周。" }];
+        if (trigger.frequency === "weekly" && (trigger.weekdays?.length !== 1 || trigger.weekdays[0] !== new Date(trigger.startOn).getUTCDay()))
+          return [{ path: "trigger.weekdays", reason: "out-of-range", message: "每周提醒按开始日期的星期重复。" }];
+        return [];
+      },
+    });
     host.registerAction(followUp, { ...registration.followUp, verifyObject: verify });
     host.registerBuiltin(defaultScan);
     if (!api.vault.files.readOnly) await host.ensureBuiltin(defaultScan.definitionId, { kind: "vault", id: api.vault.vaultId });

@@ -1,6 +1,6 @@
 # Agent 与 homecli
 
-Space、工作树与会话按阶段三合入提交 `6178646a` 核对，验证范围于 2026-12-05 按 `631db5a1` 和 v0.0.3 发布记录更新。其余条目沿用 2026-12-02 的 `ff0d8ec3`。#19 与 v0.0.1 P04 已取代原 `plugins/agent-cli/` 与随包 HC 实现。[持久 Space](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidence.md) · [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)
+宿主运行时与持久布局的历史依据见[持久 Space](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidence.md) · [#19](../../archive/changes/implemented/feature_2026-11-30-issue-19-homecli/evidence.md) · [P04](../../archive/changes/implemented/bug-fix_2026-12-01-v001-ux-repair/evidences/P04-homecli-derived-spaces-live-terminal.md)
 
 ## 运行时与边界
 
@@ -10,7 +10,9 @@ Space、工作树与会话按阶段三合入提交 `6178646a` 核对，验证范
 
 ## 派生 Space、实时终端与会话历史
 
-- **按机器分组的派生 Space 与实时主区（P04）**：侧栏按 `hc` 机器分组展示 Space（含浮动 `⋯` 菜单），Agents 仅显示可操作的活动/可控会话（不再展示已结束死项），旧 `AgentPeek` 只读预览卡与 `pinned`/`read`/`unread` 实时标记已删除。主区直接承载实时可交互 `TerminalView` 与工作区工具（终端画布、文件、变更、worktree），遵守单输入租约与代次校验；从侧栏或 `⋯` 菜单派生 Space 时保留已保存的多窗格 Space 布局，不让未落格/收纳会话覆盖主布局。 [派生 Space](../../../../../plugins/homecli/src/engine/workbench-spaces.ts) · [实时终端](../../../../../plugins/homecli/src/ui/LiveWorkspaceTerminal.tsx) · [画布](../../../../../plugins/homecli/src/ui/WorkspaceCanvas.tsx) · [终端桥](../../../../../plugins/homecli/src/engine/terminal-bridge.ts)
+- 侧栏按机器分组，Space 与活动会话分开定位。[HomecliModule](../../../../../plugins/homecli/src/ui/HomecliModule.tsx) 主区采用 Orca 双行头部。36px Space 栏显示当前目录和工作区操作，34px [标签栏](../../../../../plugins/homecli/src/ui/WorkspaceTabs.tsx)承载标签及单窗格操作。[实时终端](../../../../../plugins/homecli/src/ui/LiveWorkspaceTerminal.tsx)与[分栏画布](../../../../../plugins/homecli/src/ui/WorkspaceCanvas.tsx)共用单写者租约和进程代际校验。
+- 右侧文件、变更和历史工具共用抽屉宽度，默认 310px。拖动或键盘调节时限制在 220 至 560px，并为终端保留至少 320px。主区不足 600px 时改为覆盖显示。[工具栏样式](../../../../../plugins/homecli/src/ui/workbench-tools.css) · [标签样式](../../../../../plugins/homecli/src/ui/homecli.css)
+- 定位原会话时优先聚焦已有窗格。尚未放置时按会话身份加入标签，空布局也能创建首个标签。没有独立的未放置预览条或收纳提示。受控任务的后台放置不改变前台焦点。[布局服务](../../../../../plugins/homecli/src/engine/workspace-layout.ts) · [放置与查重](../../../../../plugins/homecli/src/shared/workspace-layout.ts)
 - **菜单联动与焦点**：通过 `WorkbenchMenu` 的下拉项打开兄弟浮层（如 `LaunchMenu`）时，必须在 `onCloseAutoFocus` 中阻止焦点回退并通过微任务延迟触发后续浮层，否则 Radix Popover 会把刚打开的启动菜单立刻关闭。 [工作台菜单](../../../../../plugins/homecli/src/ui/WorkbenchMenu.tsx) · [启动菜单](../../../../../plugins/homecli/src/ui/LaunchMenu.tsx)
 - **Space 作用域原生历史**：右侧 Orca 风格「会话历史」栏随当前 Space 自动切换，只读解析 `pi`、`codex`、`claude`、`agy` 四个 provider 并支持点击恢复启动；AGY 优先读取 `transcript_full.jsonl` 并在回退紧凑日志时标注降级。Core 会话与原生历史各自保持独立身份，恢复/分支前重新核验原生文件、资料目录与 cwd。 [原生历史扫描](../../../../../plugins/homecli/src/engine/history/scanner.ts) · [目标历史栏](../../../../../plugins/homecli/src/ui/TargetHistory.tsx) · [布局包](../../../../../plugins/homecli/src/engine/workspace-package.ts)
 - **共享终端的启动环境。** 桌面在启动选项中按环境 ID 和修订选择普通变量，交给 HC 启动原程序。程序决定是否回显，Engine 重启后可重连仍存活的原会话并读回输出。已有凭据留在原凭据库。桌面选用普通变量，自动化固定命令按桌面批准的目标和修订启动。[启动环境](../../../../../plugins/homecli/src/engine/launch-environment.ts) · [共享终端](../../../../../plugins/homecli/src/engine/homecli-terminal.ts) · [#28 决定](../../archive/changes/implemented/refactor_2026-12-06-issue-28-homecli-unified-hc-terminal/decisions.md)
@@ -20,11 +22,34 @@ Space、工作树与会话按阶段三合入提交 `6178646a` 核对，验证范
 - **Space 绑定机器并长期保存**：记录为 `format: 3`，按机器、绝对目录保存，带稳定识别色位 `colorSlot`（重名、隐藏、断线、重开都不变）。删除只删配置，不动目录。 [Space 存储](../../../../../plugins/homecli/src/engine/spaces.ts) · [目录匹配](../../../../../plugins/homecli/src/engine/workbench-spaces.ts)
 - **一个 Git 项目收纳全部工作树**：在目标机上用 `git rev-parse --git-common-dir` 识别项目，按规范检出根区分工作树。文件标题栏的分支图标进入既有的 worktree 工具。 [项目与检出](../../../../../plugins/homecli/src/engine/project-worktrees.ts) · [worktree 工具](../../../../../plugins/homecli/src/engine/workspace-worktrees.ts)
 - **外部 HC 会话的归属**：命令行直接 `hc run` 的进程按同机最深目录匹配到 Space 和检出，匹配不到的进入该机的「未归类」。用户可以保存整个目录，也可以只归入单个进程；归入不改变终止权限。 [外部归属](../../../../../plugins/homecli/src/engine/external-session-ownership.ts) · [会话集合](../../../../../plugins/homecli/src/engine/workbench-agents.ts)
-- **收起、中断与终止分开**：窗格「×」只收起视图（受控 Task 也不弹确认），终止走「终止进程」确认框。输入沿用单写者租约：等待中的观察者在控制者离开后先接管；只有任务实际持有输入权时，才拒绝结束会话。 [终端桥](../../../../../plugins/homecli/src/engine/terminal-bridge.ts) · [会话操作](../../../../../plugins/homecli/src/engine/sessions.ts) · [关闭确认](../../../../../plugins/homecli/src/ui/WorkspaceCloseDialog.tsx)
+- **外部终端默认只读**。归入后还需显式选择「接管会话并授权输入和终止」。[homecli.sessions.takeover](../../../../../plugins/homecli/src/engine/workbench-agents.ts) 只接受当前已保存 Space 内可核实的在线外部根进程。接管前后复核机器、Core、目录、进程代际及控制权，不能借接管取得任务终端的输入权。
+- **标签关闭**。点击「×」先核对布局版本、进程代际、控制权和子进程影响。普通受管终端向 Core 请求终止，按核实结果逐窗格移除。外部只读视图可以返回。任务会话通过 `tasks.dispatch.stop` 停止原运行，重查使用 `tasks.dispatch.stop.read`。与任务详情同时停止时按同一次运行和进程代际复用已保存的 `stopId`，不改变待办完成状态。无法证实结束时保留标签，布局冲突时重读并核对。[关闭协调](../../../../../plugins/homecli/src/ui/workspace-close.ts) · [本机会话](../../../../../plugins/homecli/src/engine/sessions.ts) · [目标机布局](../../../../../plugins/homecli/src/engine/target-workspaces.ts) · [终端桥](../../../../../plugins/homecli/src/engine/terminal-bridge.ts)
+- **移除机器**。[HcMachinesDialog](../../../../../plugins/homecli/src/ui/HcMachinesDialog.tsx) 在远端机器行提供「删除机器」，本机行受保护。确认框默认聚焦取消。删除只移除本机连接和侧栏入口，保留远端进程、文件与 SSH 主机配置。核实移除后刷新机器和候选，正在查看该机器时回到本机工作区。
 - **断线与「检测与更新」**：离线时保留最后一屏并撤销旧输入；重连按机器、Core 和进程代次核对。Space 菜单和机器行共用一次针对所选机器的检测，结果分最新、超前和更新三种。 [机器管理](../../../../../plugins/homecli/src/engine/hc-machines.ts) · [检测与更新](../../../../../plugins/homecli/src/engine/hc-machine-updates.ts)
 - **共享文件树与提交图谱**：笔记、Home CLI、SSH 和变更树共用 `@huhu/ui` 的文件树与图标。树是虚拟滚动的，E2E 定位视口外的行需要先滚动。Home CLI 变更和 Vault 同步预览共用 `CommitGraph`；Vault 同步仍留在「版本管理 → 同步」。 [文件树](../../../../../packages/ui/src/components/FileTree.tsx) · [提交图谱](../../../../../packages/ui/src/components/CommitGraph.tsx)
 
-## 验证边界
+## 任务临时目录
+
+桌面通过 [tasks.dispatch.directory](../../../../../plugins/tasks/src/engine/index.ts) 核对目录。真实路径匹配本机已注册 Space 时复用原项。其他目录先在内存预览，保存任务时绑定本库、本机、本任务及真实目录身份。任务只保存临时 Space ID，格式是 `space-task` 紧接 32 位小写十六进制字符，匹配 `^space-task[a-f0-9]{32}$`。[SpaceStore](../../../../../plugins/homecli/src/engine/spaces.ts) 的 `withTaskDirectory` 只在原任务授权范围内提供目录，限只读执行。
+
+已绑定的本机会话在「任务临时目录」单独显示，可从任务详情定位并返回原任务。临时目录不进入常用 Space，浏览器不能据此发起新会话。复制任务不复制授权，解除引用后撤权，存活会话结束后再回收登记，保留用户文件。
+
+## 受控派遣
+
+[ControlledProviderDriver](../../../../../plugins/homecli/src/engine/controlled-provider.ts) 定义受控驱动。[装配入口](../../../../../plugins/homecli/src/engine/index.ts) 的 `registerControlledProviders` 按提供者和适配器 ID 查重，默认内置注册 Codex、Claude、Pi 与 AGY 四项驱动（允许 `HomecliOptions.controlledProviders` 按提供者覆写），桌面与 Linux 服务端打包同步分发四份受控助手脚本。Claude、Pi、AGY 驱动声明 `new` 和 `existing`，仅可续用通过代际及空闲检查的受控会话。下表列出本机驱动的接入条件。实际可派遣项取决于运行中的登记、程序、受控配置和协议探测，按 `tasks.dispatch.targets` 返回的模式与原因显示。仅支持交互式终端（TUI）或缺少受理证据时禁用自动派遣，仍可按手动启动条件另开会话。
+
+| 驱动 | 协议助手 | 普通受控新建的核验条件 |
+| --- | --- | --- |
+| [CodexDispatch](../../../../../plugins/homecli/src/engine/codex-dispatch.ts) | [codex-app-server-v1](../../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs) | 解析 `codex-cli` 三段版本，最低 0.170.0。探测 `app-server` 的 stdio 能力，核实握手、原生线程和本轮受理凭据。 |
+| [ClaudeDispatch](../../../../../plugins/homecli/src/engine/claude-dispatch.ts) | [claude-stream-json-v1](../../../../../plugins/homecli/src/engine/claude-dispatch-helper.cjs) | 核对 Claude Code 版本输出、双向 `stream-json`、会话绑定与消息回放。同一会话的有效助手事件须能通过输入回放或父消息标识关联至本轮。 |
+| [PiDispatch](../../../../../plugins/homecli/src/engine/pi-dispatch.ts) | [pi-rpc-v1](../../../../../plugins/homecli/src/engine/pi-dispatch-helper.cjs) | Pi 1.10.0，要求 RPC、隔离的会话及配置目录和工具控制能力。按 `agent_start`、`turn_start` 和用户消息核对输入摘要。结束还要核对 `agent_settled` 和原会话空闲状态。 |
+| [AgyDispatch](../../../../../plugins/homecli/src/engine/agy-dispatch.ts) | [agy-stream-json-v1](../../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs) | 当前生产环境没有已核验的 AGY 双向控制桥，只能手动启动。生产配置 `verifiedBridge` 要匹配平台、架构、版本、程序及助手摘要，还要通过握手。助手只在收到同轮非回显回复或结构化问题后签发受理凭据。 |
+
+Codex 优先使用显式配置和 `HUHU_CODEX_DISPATCH_BIN`、`HUHU_CODEX_DISPATCH_HELPER`、`HUHU_CODEX_DISPATCH_HOME`。未指定时，程序按最新设置从 [detector.locate](../../../../../plugins/homecli/src/engine/detect.ts) 解析，助手由[桌面监督进程](../../../../../apps/desktop/src/main/engine-supervisor.ts)传入或从模块目录加载。私有资料目录为受控根下的 `codex-home`，与个人 `~/.codex` 及全局 `CODEX_HOME` 隔离。普通只读新建核验程序摘要。`nativeChoiceBridge` 还要匹配 Windows 或 Linux x64 指定构建的 SHA-256。工作区写入仅向通过核验的 Linux x64 构建开放，须复核当前工作区批准记录及实际沙箱。[原生恢复条件](tasks-and-automations.md#派遣目标与原生历史)
+
+[AgentDispatch](../../../../../plugins/homecli/src/engine/dispatch.ts) 先冻结配置和输入身份。新建沿用 `requestId`，在创建回执绑定原进程后通过 `projectControlled` 幂等放置一个标签。驱动先建立通道，首次写入前复核代际、授权与输入租约并保存写入意图。只有执行身份、输入摘要、原生会话和轮次都匹配才确认受理。忙时等待，明确未写才可重新准入，写后未知只查原回执。[派遣存储](../../../../../plugins/homecli/src/engine/dispatch-store.ts) · [回执轮询](../../../../../plugins/homecli/src/engine/execution-receipts.ts) · [远端单独核验](../../../../../plugins/homecli/src/engine/remote-task-dispatch.ts)
+
+## 历史验证边界
 
 阶段三用同一 Linux 主机上的两个独立 Core 验证多机归属、持久布局、单写者与重连。A1–A16 通过。A17 验到所选机器的检测路由，HC 官方发行查询与真实升级仍缺实测。A18 验到分组、断线状态与明暗截图，系统强制颜色与读屏仍缺实测。真实独立服务器、真实 OpenSSH 登录与多窗格跨版性能对照也留待实机核验。[阶段三逐项结果](../../archive/changes/implemented/feature_2026-12-03-homecli-persistent-spaces/evidences/08-integrated-acceptance.md)
 

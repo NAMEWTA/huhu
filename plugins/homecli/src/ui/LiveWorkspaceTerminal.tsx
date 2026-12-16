@@ -1,13 +1,12 @@
 import { createRequestId, host, terminalToken, useEngine } from "@huhu/workbench";
-import { Badge, Button, IconButton, MobileTerminalControls, TerminalView, type TerminalConnectionState, type TerminalControl, type TerminalInput } from "@huhu/ui";
+import { Badge, Button, MobileTerminalControls, TerminalView, type TerminalConnectionState, type TerminalControl, type TerminalInput } from "@huhu/ui";
 import type { EngineEndpoint } from "@huhu/workbench";
-import { ArrowLeft, Folder, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Folder } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { agentActivity, type WorkbenchAgent } from "../shared/workbench-agents.js";
 import { SessionMarker } from "./SessionMarker.js";
 import { AgentIcon } from "./AgentIcon.js";
 import { ActiveResult, useViewedResult } from "./AgentResults.js";
-import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { terminalDisplay, useTerminalPreferences } from "./TerminalPreferences.js";
 
 export type LiveTerminalSelection = {
@@ -77,8 +76,6 @@ export function LiveWorkspaceTerminal({
   onBack,
   onClose,
   onReconnect,
-  onInterrupt,
-  onTerminate,
 }: {
   selection: LiveTerminalSelection;
   visible: boolean;
@@ -94,8 +91,6 @@ export function LiveWorkspaceTerminal({
   onBack?: (() => void) | undefined;
   onClose(): void;
   onReconnect(): void;
-  onInterrupt?: ((controlId: string) => void) | undefined;
-  onTerminate?: ((controlId: string, trigger: HTMLElement) => void) | undefined;
 }) {
   const [state, setState] = useState<TerminalConnectionState>("connecting");
   const [control, setControl] = useState<TerminalControl>();
@@ -106,7 +101,6 @@ export function LiveWorkspaceTerminal({
     setControl(undefined);
     setState("connecting");
   }, [offline, invalid, ended]);
-  const heading = useRef<HTMLElement>(null);
   const preferences = useTerminalPreferences();
   const display = useMemo(() => terminalDisplay(preferences), [preferences]);
   const { agent, owner, sessionId, request, error } = selection;
@@ -146,40 +140,18 @@ export function LiveWorkspaceTerminal({
               保存为常用 Space
             </Button>
           )}
-          <IconButton icon={X} label="关闭视图（仅断开附着）" onClick={onClose} />
+          <Button icon={ArrowLeft} onClick={onClose}>
+            返回
+          </Button>
         </div>
       </header>
       <section className="homecli-live-terminal" aria-label="当前终端" data-testid="homecli-live-terminal">
-        <header ref={heading} className="homecli-live-terminal-heading">
+        <header className="homecli-live-terminal-heading">
           <AgentIcon id={agent.provider} name={agent.title} size={14} />
           <strong>{agent.title}</strong>
           <SessionMarker activity={finished || invalid ? "ended" : disconnected ? "unknown" : (activity ?? agentActivity(agent))} text />
           <span className="homecli-live-address">{currentAddress ?? agent.address}</span>
-          {agent.external && <Badge>外部</Badge>}
-          {state === "open" && !finished && !disconnected && !invalid && control?.canInput && onInterrupt && onTerminate && (
-            <WorkbenchMenu label="分栏更多操作" testId="live-terminal-menu">
-              {(close) => (
-                <>
-                  <Button role="menuitem" tabIndex={-1} variant="ghost" onClick={() => close(() => onInterrupt(control.id))}>
-                    中断当前命令
-                  </Button>
-                  <Button
-                    role="menuitem"
-                    tabIndex={-1}
-                    variant="ghost"
-                    onClick={() => {
-                      const anchor = heading.current?.querySelector<HTMLElement>('[data-testid="live-terminal-menu"]');
-                      close(() => {
-                        if (anchor) onTerminate(control.id, anchor);
-                      });
-                    }}
-                  >
-                    终止进程…
-                  </Button>
-                </>
-              )}
-            </WorkbenchMenu>
-          )}
+          {agent.external && <Badge>外部 · 只读观察</Badge>}
         </header>
         {finished || (disconnected && (!offline || !sessionId)) || invalid ? (
           <div className="homecli-live-notice hu-callout">
@@ -192,6 +164,7 @@ export function LiveWorkspaceTerminal({
         )}
         {sessionId && !invalid && (
           <TerminalView
+            observe={!!agent.external || !!agent.controlled}
             writeClipboard={host()?.copyText}
             baseUrl={endpoint.baseUrl}
             token={terminalToken(endpoint)}

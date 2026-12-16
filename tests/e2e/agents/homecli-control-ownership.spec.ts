@@ -1,3 +1,4 @@
+import { openWorkspaceTool } from "../helpers/homecli-tools.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -77,10 +78,7 @@ async function expectTouchTarget(target: Locator) {
 }
 
 async function checkHistory(page: Page, text: string) {
-  const tab = page.getByRole("tab", { name: "历史", exact: true });
-  await expect(tab).toBeEnabled();
-  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await openWorkspaceTool(page, "历史");
   const history = page.getByTestId("homecli-history");
   const search = history.getByRole("searchbox", { name: "搜索会话历史" });
   const row = history.getByRole("tabpanel").getByTestId("history-item").filter({ hasText: text });
@@ -144,7 +142,7 @@ test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const local = dialog.locator('[data-machine-id="local"]');
     const machine = dialog.locator('[data-machine-id="host-box"]');
-    const summary = local.locator("summary");
+    const summary = local.locator(".homecli-machine-summary button");
     const arrow = summary.locator(":scope > .hu-motion-chevron");
     const details = local.getByText(/服务版本 0\.1\.22/);
     await expect(summary).toContainText("本机终端服务");
@@ -166,9 +164,9 @@ test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机
     await expect(arrow).toHaveCSS("rotate", "0deg");
     await summary.click();
     await expect(details).toBeVisible();
-    const remoteSummary = machine.locator("summary");
+    const remoteSummary = machine.locator(".homecli-machine-summary button");
     await remoteSummary.click();
-    await expect(machine.locator("details")).toHaveJSProperty("open", true);
+    await expect(remoteSummary).toHaveAttribute("aria-expanded", "true");
     await expect(machine.locator(".homecli-machine-details").getByText("/fixture", { exact: true })).toBeVisible();
     await expect(details).toBeHidden();
 
@@ -195,6 +193,7 @@ test.describe("HomeCLI 触屏", () => {
         await page.goto(new URL("/homecli", access.origin).href);
         await engineReady(page);
         expect(await page.evaluate(() => innerWidth)).toBe(width);
+        await page.getByRole("button", { name: "工作区工具", exact: true }).tap();
         await page.getByRole("tab", { name: "历史", exact: true }).tap();
         const item = page.getByTestId("homecli-history").getByRole("tabpanel").getByTestId("history-item").filter({ hasText: title });
         const view = item.getByTestId("history-view");
@@ -217,14 +216,14 @@ test.describe("HomeCLI 触屏", () => {
         await drawer.getByTestId("settings-nav-homecli").tap();
         await expect(drawer).toBeHidden();
         const local = page.getByTestId("homecli-settings").locator('[data-machine-id="local"]');
-        const summary = local.locator("summary");
+        const summary = local.locator(".homecli-machine-summary button");
         await expect(summary).toContainText("本机终端服务");
-        await expect(local.locator("details")).toHaveJSProperty("open", false);
+        await expect(summary).toHaveAttribute("aria-expanded", "false");
         await expectTouchTarget(summary);
         await summary.tap({ position: { x: 2, y: 2 } });
         await expect(local.getByText(/服务版本 0\.1\.22/)).toBeVisible();
         await summary.tap();
-        await expect(local.locator("details")).toHaveJSProperty("open", false);
+        await expect(summary).toHaveAttribute("aria-expanded", "false");
       });
     });
   }

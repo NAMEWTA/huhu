@@ -45,7 +45,7 @@ const baseOf = (p: string): string => p.split("/").at(-1) ?? p;
 const join = (dir: string, name: string): string => (dir ? `${dir}/${name}` : name);
 
 export function noteTemplateInput(template: string) {
-  return ["blank", "meeting", "project", "daily"].includes(template) ? { template } : { templatePath: template };
+  return ["blank", "quick-note", "meeting", "project", "daily"].includes(template) ? { template } : { templatePath: template };
 }
 
 /** 把“先移动、再改名”两步的结果合成 from → to。 */

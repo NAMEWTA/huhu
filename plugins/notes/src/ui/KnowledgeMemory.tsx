@@ -1,5 +1,6 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
 import {
+  formatVaultInstant,
   DialogPresence,
   type DialogPresentation,
   ActionMenu,
@@ -22,7 +23,7 @@ import {
   type DataTableColumn,
   type MasterDetailLayout,
 } from "@huhu/ui";
-import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Brain, Check, Clock3, Cpu, Database, Filter, Layers, MoreHorizontal, Pencil, Plus, Quote, Search, Trash2, X, Zap } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ForgetMemory, ForgottenMemory, MemoryTimeline, TimeQueryField } from "./KnowledgeLifecycle.js";
@@ -37,13 +38,13 @@ type Details = KnowledgeCapabilityOutput<"knowledge.read">;
 type SourceList = KnowledgeCapabilityOutput<"knowledge.sources.list">;
 type Source = SourceList["sources"][number];
 type MemoryType = NonNullable<KnowledgeReadItem["memoryType"]>;
-const date = (value: string | null) => value?.slice(0, 10) ?? "—";
 const utcDay = (value: string | null) => (value ? value + "T00:00:00Z" : null);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 type SourceSelection = NonNullable<KnowledgeCapabilityInput<"memory.remember">["sourceSelection"]>;
 export type RememberDraft = { text: string; sourcePath?: string; sourceRef?: KnowledgeRef; selection?: Omit<SourceSelection, "ref"> };
 
 export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; close(): void; saved(ref: KnowledgeRef): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const id = useId();
   const [statement, setStatement] = useState(draft.text);
@@ -57,9 +58,10 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
   const savedReference = useRef<KnowledgeRef | null>(null);
   const [error, setError] = useState<string | null>(null);
   const invalidDate = !!(start && end && start >= end);
+  const timeUnavailable = !zone && !!(start || end);
 
   async function submit() {
-    if (!open || busy || !statement.trim() || invalidDate) return;
+    if (!open || busy || !statement.trim() || invalidDate || timeUnavailable) return;
     setBusy(true);
     setError(null);
     try {
@@ -115,7 +117,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
           <Button onClick={() => setOpen(false)} disabled={busy}>
             取消
           </Button>
-          <Button variant="primary" form={form} type="submit" loading={busy} disabled={invalidDate}>
+          <Button variant="primary" form={form} type="submit" loading={busy} disabled={invalidDate || timeUnavailable}>
             写入记忆
           </Button>
         </>
@@ -139,10 +141,14 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
               <input id={id + "-project"} className="hu-input" value={project} onChange={(event) => setProject(event.target.value)} />
             </Field>
           </div>
-          <div className="notes-knowledge-fields">
-            <CalendarDateField label="有效起" showLabel value={start} onChange={setStart} />
-            <CalendarDateField label="有效至" showLabel value={end} onChange={setEnd} />
-          </div>
+          {zone ? (
+            <div className="notes-knowledge-fields">
+              <CalendarDateField label="有效起" showLabel timeZone={zone} value={start} onChange={setStart} />
+              <CalendarDateField label="有效至" showLabel timeZone={zone} value={end} onChange={setEnd} />
+            </div>
+          ) : (
+            <p role="status">时间暂不可用，请在全局设置中检查时区。</p>
+          )}
           {invalidDate && (
             <p role="alert" className="hu-field-error">
               结束日期须晚于起始日期。
@@ -173,7 +179,7 @@ export function RememberMemory({ draft, close, saved }: { draft: RememberDraft; 
             )}
             <dt>有效时间</dt>
             <dd>
-              {start ?? "未指定"} 至 {end ?? "未指定"}
+              {start ? formatVaultInstant(utcDay(start), zone, { includeYear: true }) : "未指定"} 至 {end ? formatVaultInstant(utcDay(end), zone, { includeYear: true }) : "未指定"}
             </dd>
           </dl>
           <p>{statement || "输入可独立阅读的事实或决定。"}</p>
@@ -954,6 +960,7 @@ function MemoryDetails({
   skill(id: string): void;
   forgotten(id: string): void;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const api = useEngine();
   const qc = useQueryClient();
   const details = useCapability<Details>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required" });
@@ -1163,10 +1170,10 @@ function MemoryDetails({
                 <dl className="notes-kn-facts">
                   <dt>有效时间</dt>
                   <dd>
-                    {date(value.time.validFrom)} 至 {value.time.validTo ? date(value.time.validTo) : "未设结束"}
+                    {value.time.validFrom ? formatVaultInstant(value.time.validFrom, zone) : "未指定"} 至 {value.time.validTo ? formatVaultInstant(value.time.validTo, zone) : "未设结束"}
                   </dd>
                   <dt>获知时间</dt>
-                  <dd>{formatTime(value.time.recordedAt)}</dd>
+                  <dd>{formatVaultInstant(value.time.recordedAt, zone)}</dd>
                   <dt>独立证据</dt>
                   <dd>{value.rootEvidenceIds.length} 条</dd>
                   <dt>适用范围</dt>
@@ -1209,6 +1216,7 @@ function MemoryDetails({
               error={error}
               onSubmit={(event) => {
                 event.preventDefault();
+                if (!candidate && effective && !zone) return;
                 if (candidate) review(replacement ? (coexist ? "keep" : "replace") : undefined, true);
                 else void write("memory.correct", { statement: draft, reason: reason.trim(), resolution: coexist ? "coexist" : "correct", scope, ...(effective && { validFrom: effective }) });
               }}
@@ -1217,7 +1225,7 @@ function MemoryDetails({
                   <Button disabled={busy} onClick={dismissEdit}>
                     放弃草稿
                   </Button>
-                  <Button variant="primary" form={form} type="submit" loading={busy} disabled={conflict || !draft.trim() || (!candidate && !reason.trim())}>
+                  <Button variant="primary" form={form} type="submit" loading={busy} disabled={conflict || !draft.trim() || (!candidate && (!reason.trim() || (!!effective && !zone)))}>
                     {candidate ? "接纳修改稿" : "保存更正"}
                   </Button>
                 </>
@@ -1260,7 +1268,7 @@ function MemoryDetails({
                   <section className="notes-knowledge-memory-preview">
                     <h3>当前修订 {value.revision}</h3>
                     <p className="notes-knowledge-memory-text">{value.content ?? value.title}</p>
-                    {effective && <p>新版本自 {formatTime(effective)} 生效。</p>}
+                    {effective && <p>新版本自 {formatVaultInstant(effective, zone)} 生效。</p>}
                     {prior.data?.content && candidate && <pre className="notes-knowledge-memory-text">{diff(prior.data.content, draft) || "正文一致。"}</pre>}
                     {conflict && (
                       <Button
@@ -1323,11 +1331,8 @@ function diff(from: string, to: string) {
   }
 }
 
-function formatTime(value: string) {
-  return new Date(value).toLocaleString();
-}
-
 function MemoryEvidence({ reference, open, memoryId, sourceInfo, historical = false }: { reference: KnowledgeRef; historical?: boolean; open(path: string, locate?: string): void; memoryId?: string; sourceInfo?: Source | undefined }) {
+  const { zone } = useWorkbenchTimeZone();
   const [cursor, setCursor] = useState<string>();
   const source = useCapability<Details>("knowledge.read", { ref: reference, freshness: historical ? "allow_stale" : "required", budget: { maxBytes: 6000 } });
   const item = source.error ? undefined : source.data;
@@ -1351,7 +1356,7 @@ function MemoryEvidence({ reference, open, memoryId, sourceInfo, historical = fa
           </div>
           {sourceInfo?.locator.kind === "session" && <p className="notes-kn-meta">会话 {sourceInfo.locator.session.sessionId} · 第三方资料</p>}
           <p className="notes-kn-meta">
-            <code>{item.revision}</code> · {formatTime(item.time.recordedAt)}
+            <code>{item.revision}</code> · {formatVaultInstant(item.time.recordedAt, zone)}
           </p>
           {quote ? <blockquote className="notes-kn-quote notes-knowledge-memory-text">{quote}</blockquote> : <p>默认读取上限内无原句。</p>}
           {item.freshness.state === "stale" && <Badge tone="warning">历史原文</Badge>}

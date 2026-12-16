@@ -62,7 +62,7 @@
   background: var(--danger);
   color: var(--danger-fg);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-list);
   cursor: pointer;
   scroll-snap-align: end;
 }
@@ -93,7 +93,7 @@
   padding: 0 18px;
   background: var(--success);
   color: var(--accent-fg);
-  font-size: 12px;
+  font-size: var(--fs-list);
   font-weight: 600;
 }
 .hu-swipe-row-lead > svg {

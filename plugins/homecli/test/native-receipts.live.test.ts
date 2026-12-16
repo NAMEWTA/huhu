@@ -780,8 +780,8 @@ test.skipIf(!bin)(
     const answer = (input: NativeAnswer, inspect = false, caller: "plugin:tasks" | "desktop" = "plugin:tasks", idempotencyKey = randomUUID()) =>
       engine.dispatcher.call(caller, { ...request(inspect ? "homecli.runs.answer.inspect" : "homecli.runs.answer", input), idempotencyKey });
     const status = (value: NativeAnswerStatus) => ({ ok: true, data: { status: value } });
-    const connectAnswer = CodexDispatch.prototype.connectAnswer;
-    const connectSpy = vi.spyOn(CodexDispatch.prototype, "connectAnswer");
+    const connectAnswer = CodexDispatch.prototype.answer;
+    const connectSpy = vi.spyOn(CodexDispatch.prototype, "answer");
     try {
       signalFixture("native-answer-fixture");
       signalFixture("allow-turn-ack");

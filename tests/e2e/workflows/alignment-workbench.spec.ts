@@ -4,7 +4,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { TaskDto, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import type { VaultListOutput, VaultReadRangeOutput } from "../../../packages/contracts/src/resources.js";
-import type { PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
@@ -12,7 +11,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const test = base.extend<{ desktop: Awaited<ReturnType<typeof openApp>> }>({
   desktop: async ({ browserName: _browserName }, use) => {
-    const desktop = await openApp({}, withPluginChoices({ inbox: true, tasks: true, notes: true }));
+    const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true }));
     try {
       await engineReady(desktop.page);
       await use(desktop);
@@ -26,118 +25,11 @@ test.describe.configure({ timeout: 120_000 });
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, trace: "off", video: "off", screenshot: "off" });
 
 const button = (root: Locator, name: string) => root.getByRole("button", { name, exact: true });
-const inbox = (page: Page) => page.getByTestId("inbox-pane");
-const tab = (page: Page, name: string) => inbox(page).getByRole("tab", { name, exact: true });
-const card = (page: Page, id: string) =>
-  inbox(page)
-    .getByRole("tabpanel")
-    .locator('[data-record-id="' + id + '"]')
-    .getByTestId("capture-item");
-const detail = (page: Page, id: string) => inbox(page).locator('[data-layer="active"] article[data-detail-capture-id="' + id + '"]');
-type Capture = PendingCapture & { status: string; result: { kind: string; id: string } | null };
-const records = (page: Page) => call<Capture[]>(page, "inbox.list", {});
-const enterInbox = (page: Page) => button(page.getByRole("navigation", { name: "功能图标栏" }), "收件箱").click();
-
-async function convert(page: Page, source: PendingCapture, kind: "任务" | "档案") {
-  await card(page, source.id).click();
-  await button(detail(page, source.id), "转为" + kind).click();
-  const form = page.getByTestId("convert-dialog");
-  await expect(form.getByTestId("inbox-convert-source")).toContainText(source.title);
-  return form;
+async function openContact(host: Page) {
+  await host.getByTestId("notes-open-archives").click();
+  await host.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
+  await host.getByTestId("archive-row").filter({ hasText: "周宁" }).click();
 }
-
-async function openProcessed(web: Page, source: PendingCapture, kind: "任务" | "档案", target: string) {
-  await openModuleFromDrawer(web, "收件箱");
-  await expect(tab(web, "待处理").locator(".hu-swipe-count")).toHaveText("0");
-  await expect(tab(web, "已整理").locator(".hu-swipe-count")).toHaveText("1");
-  await tab(web, "已整理").tap();
-  await expect(tab(web, "已整理")).toHaveAttribute("aria-selected", "true");
-  await expect(inbox(web).locator(".hu-swipe-viewport[data-moving]")).toHaveCount(0);
-  await expect(card(web, source.id)).toContainText(source.title);
-  await card(web, source.id).tap();
-  await expect(inbox(web)).toHaveAttribute("data-detail", "open");
-  await expect(detail(web, source.id)).toBeVisible();
-  expect(await records(web)).toMatchObject([
-    {
-      id: source.id,
-      body: source.body,
-      status: "processed",
-      result: { kind: kind === "任务" ? "task" : "archive", id: target },
-    },
-  ]);
-  const open = button(detail(web, source.id), "打开原" + kind);
-  await expect(open).toBeVisible();
-  await open.tap();
-}
-
-async function loseReceipt(page: Page, source: PendingCapture, target: "task" | "archive", fields: object) {
-  const form = page.getByTestId("convert-dialog");
-  // 只丢弃第一次已成功落库的回执。核实请求必须恢复服务端已绑定的目标。
-  const attempts: { fields: object }[] = [];
-  const receipts: Capture[] = [];
-  await page.route("**/api/v1/call", async (route) => {
-    const request = route.request().postDataJSON();
-    if (request?.capability !== "inbox.convert" || request.input?.id !== source.id) return route.continue();
-    attempts.push(request.input);
-    if (attempts.length > 1) return route.continue();
-    const response = await route.fetch();
-    try {
-      const result = await response.json();
-      if (!response.ok() || result.ok !== true) return await route.fulfill({ response });
-      receipts.push(result.data);
-      await route.abort();
-    } finally {
-      await response.dispose();
-    }
-  });
-  await button(form, target === "task" ? "创建任务并完成处理" : "创建档案并完成处理").click();
-  const retry = button(form, "核实原转换");
-  await expect(retry).toBeVisible();
-  expect(receipts).toMatchObject([{ id: source.id, status: "processed", result: { kind: target, id: expect.any(String) } }]);
-  const result = receipts[0]!.result!;
-  return {
-    id: result.id,
-    async resume() {
-      await retry.click();
-      await expect(form).toBeHidden();
-      expect(attempts).toMatchObject([
-        { id: source.id, expectedVersion: source.version, target, fields },
-        { id: source.id, target, resume: true },
-      ]);
-      expect(attempts[1]!.fields).toEqual({});
-      expect(await records(page)).toMatchObject([{ id: source.id, status: "processed", result }]);
-      test.info().annotations.push({ type: "inbox.convert", description: source.id + " → " + target + " " + result.id });
-    },
-  };
-}
-
-async function quickTask(page: Page, folderId: string) {
-  await enterInbox(page);
-  await inbox(page).getByTestId("inbox-quick-capture").click();
-  const draft = page.getByTestId("quick-capture").getByLabel("快速捕获内容");
-  const title = "核对展架尺寸";
-  await draft.fill(title);
-  await draft.press("Enter");
-  await expect(draft).toBeHidden();
-  await expect.poll(() => records(page)).toMatchObject([{ title, status: "pending", result: null }]);
-  const source = (await records(page))[0]!;
-  await expect(tab(page, "待处理").locator(".hu-swipe-count")).toHaveText("1");
-  const form = await convert(page, source, "任务");
-  await form.getByLabel("任务文件夹").selectOption(folderId);
-  const lost = await loseReceipt(page, source, "task", { title, folderId });
-  const tasks = () => call<TaskDto[]>(page, "tasks.list", { category: "all" });
-  const first = await tasks();
-  const origin = { kind: "inbox", captureId: source.id };
-  expect(first).toMatchObject([{ id: lost.id, title, body: source.body, folderId, origin }]);
-  const task = first[0]!;
-  await lost.resume();
-  expect(await tasks()).toMatchObject([{ id: task.id, version: task.version, origin }]);
-  await expect(button(detail(page, source.id), "打开原任务")).toBeVisible();
-  await expect(tab(page, "待处理").locator(".hu-swipe-count")).toHaveText("0");
-  await expect(tab(page, "已整理").locator(".hu-swipe-count")).toHaveText("1");
-  return { task, source };
-}
-
 async function revokeAndExpectDenied(page: Page, web: Page, access: { id: string; origin: string }, request: object) {
   await call(page, "access.keys.revoke", { id: access.id });
   await expect(web.getByRole("alert")).toContainText("浏览器会话已失效", { timeout: 12_000 });
@@ -202,21 +94,21 @@ async function observeEvents(web: Page) {
   };
 }
 
-test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一次并拒绝撤权后的离线写入", async ({ desktop, page: web }) => {
+test("组合 02 新建分类任务后在窄屏编辑原任务，断线回放一次并拒绝撤权后的离线写入", async ({ desktop, page: web }) => {
   const page = desktop.page;
   const folder = async (name: string, parentId: string | null) => (await call<TaskFolderWriteResult>(page, "tasks.folders.create", { name, parentId })).folder;
   const parent = await folder("展览", null);
   const child = await folder("布展", parent.id);
-  const { task, source } = await test.step("快速捕获，丢失成功回执后核实同一任务", () => quickTask(page, child.id));
+  const task = await call<TaskDto>(page, "tasks.create", { title: "布展复核", body: "确认展架尺寸", folderId: child.id });
   const read = () => call<TaskDto>(page, "tasks.read", { id: task.id });
   const access = await createWebAccess(page, await startLocalHost(page), "组合任务");
   const events = await observeEvents(web);
   await connectWebWorkbench(web, access.link);
-  await openProcessed(web, source, "任务", task.id);
+  await openModuleFromDrawer(web, "任务");
+  await web.getByTestId("task-row").filter({ hasText: task.title }).first().getByTestId("task-open").click();
   const view = web.getByTestId("task-detail");
   const editor = view.getByTestId("task-detail-editor");
   const title = editor.getByRole("textbox", { name: "任务名称" });
-  const save = editor.getByTestId("detail-save");
   await expect(view).toHaveAttribute("data-detail-task-id", task.id);
   await expect(title).toHaveValue(task.title);
   await title.tap();
@@ -243,14 +135,14 @@ test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一�
   await expect(title).toHaveValue(edited);
   await expect(title).toBeFocused();
   expect(await read()).toMatchObject({ title: task.title, version: task.version });
-  const [reply] = await Promise.all([web.waitForResponse((response) => taskWrite(response.request())), save.tap()]);
+  const [reply] = await Promise.all([web.waitForResponse((response) => taskWrite(response.request())), title.blur()]);
   const receipt = await reply.json();
   expect(receipt).toMatchObject({ ok: true, data: { id: task.id, title: edited } });
   expect(receipt.data.version).not.toBe(task.version);
   const saved = await read();
   expect(saved).toMatchObject({ id: task.id, title: edited, version: receipt.data.version, folderId: child.id, origin: task.origin });
   expect(readFileSync(path.join(desktop.vault, saved.path), "utf8")).toContain(edited);
-  await expect(view.getByTestId("detail-title")).toHaveText(edited);
+  await expect(view.getByTestId("detail-title")).toHaveValue(edited);
   const back = web.getByRole("button", { name: "返回接下来", exact: true });
   await expectTouchTarget(back);
   await back.tap();
@@ -286,7 +178,7 @@ test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一�
   const offline = "离线草稿不得写回";
   await title.fill(offline);
   await events.interrupt();
-  const [failed] = await Promise.all([web.waitForEvent("requestfailed", taskWrite), save.tap()]);
+  const [failed] = await Promise.all([web.waitForEvent("requestfailed", taskWrite), title.blur()]);
   const pending = failed.postDataJSON();
   expect(pending).toMatchObject({ input: { id: task.id, expectedVersion: saved.version, patch: { title: offline } } });
   await events.restore();
@@ -299,7 +191,7 @@ test("组合 02 收件转换重试后在窄屏返回原任务，断线回放一�
   await expect(view).toBeHidden();
   await call(page, "tasks.create", { title: "撤权后仅桌面可见" });
   const all = await call<TaskDto[]>(page, "tasks.list", { category: "all" });
-  expect(all.filter(({ origin }) => origin.kind === "inbox" && origin.captureId === source.id)).toMatchObject([{ id: task.id, title: edited, version: saved.version }]);
+  expect(all.filter((row) => row.id === task.id)).toMatchObject([{ title: edited, version: saved.version }]);
   expect(events.created).toEqual(expectedEvents);
 });
 
@@ -313,7 +205,7 @@ async function addFile(page: Page, kind: "folder" | "note" | "file", name: strin
   await modal.getByTestId("archive-" + kind + "-save").click();
 }
 
-test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，Web 从来源读回正文、子目录和附件", async ({ desktop, page: web }) => {
+test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读回正文、子目录和附件", async ({ desktop, page: web }) => {
   const { page, vault } = desktop;
   const type = ".huhu/notes/archives/通讯录/";
   const target = type + "周宁/";
@@ -323,28 +215,12 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   await call(page, "archives.types.save", { name: "通讯录", fields: [{ name: "负责事项", type: "text" }] });
   await call(page, "archives.create", { type, name: "林可", body: "保持原文", fields: { 负责事项: "布展" } });
   const existing = disk(type + "林可/index.md");
-  await call(page, "inbox.capture", { title: "周宁", body: "周四带第二版地图。" });
-  const source = (await records(page))[0]!;
-  await enterInbox(page);
-  const form = await convert(page, source, "档案");
-  await form.getByLabel("档案类型", { exact: true }).selectOption(type);
-  const name = form.getByLabel("档案名称", { exact: true });
-  const create = button(form, "创建档案并完成处理");
-  await name.fill("林可");
-  await form.getByLabel("负责事项", { exact: true }).fill("印刷");
-  await create.click();
-  await expect(form).toContainText("已有同名");
-  expect(await records(page)).toMatchObject([{ id: source.id, version: source.version, status: "pending", result: null }]);
+  const source = { title: "周宁", body: "周四带第二版地图。" };
+  await call(page, "archives.create", { type, name: source.title, body: source.body, fields: { 负责事项: "印刷" } });
   expect(disk(type + "林可/index.md")).toBe(existing);
-  await name.fill(source.title);
-  const lost = await loseReceipt(page, source, "archive", { name: source.title, type });
-  expect(lost.id).toBe(target);
-  const initial = disk(target + "index.md");
-  expect(initial).toContain(source.body);
-  await lost.resume();
-  expect(disk(target + "index.md")).toBe(initial);
   expect(await call(page, "archives.list", { type })).toHaveLength(2);
-  await button(detail(page, source.id), "打开原档案").click();
+  await button(page.getByRole("navigation", { name: "功能图标栏" }), "知识库").click();
+  await openContact(page);
   const field = (host: Page) => host.getByTestId("archive-fields").getByLabel("负责事项");
   await expect(field(page)).toHaveValue("印刷");
   const revision = "核对第二版图例";
@@ -384,7 +260,8 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
 
   const access = await createWebAccess(page, await startLocalHost(page), "组合档案");
   await connectWebWorkbench(web, access.link);
-  await openProcessed(web, source, "档案", target);
+  await openModuleFromDrawer(web, "知识库");
+  await openContact(web);
   await expect(web.getByTestId("archive-view").getByRole("heading", { name: source.title, exact: true })).toBeVisible();
   await expect(field(web)).toHaveValue(revision);
   await expect(web.getByTestId("archive-body")).toContainText(source.body);
@@ -414,9 +291,7 @@ test("组合 02 收件转自定义档案，重名不覆盖、重试不重复，W
   await expect(tree).toBeVisible();
   await expect(tree.locator('[data-item-path^=".huhu/"]')).toHaveCount(0);
   await expect(tree.locator('[data-item-path="Archives/"]')).toHaveCount(0);
-  await enterInbox(page);
-  await expect(button(detail(page, source.id), "打开原档案")).toBeVisible();
-  expect(await records(page)).toMatchObject([{ id: source.id, status: "processed", result: { kind: "archive", id: target } }]);
+  expect(await call(page, "archives.list", { type })).toHaveLength(2);
   expect(disk(type + "林可/index.md")).toBe(existing);
   await revokeAndExpectDenied(page, web, access, {
     capability: "vault.readRange",

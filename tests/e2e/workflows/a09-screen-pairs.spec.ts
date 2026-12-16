@@ -165,13 +165,14 @@ for (const host of ["Electron", "Web"] as const) {
       await enter(app, "任务");
       await app.getByTestId("task-nav").locator(`[data-folder-id="${parentId}"]`).getByTestId("task-folder-link").click();
       await button(app, "打开任务 " + title).click();
-      const reminder = app.getByTestId("detail-reminders").locator(`[data-plan-id="${plan.planId}"]`);
-      await expect(reminder.getByRole("button", { name: /在中心管理/ })).toBeVisible();
+      await app.getByTestId("task-reminders").click();
+      const reminder = app.getByTestId("detail-reminders");
+      await button(reminder, "编辑提醒").click();
       const read = () => call(app, "automations.plans.read", { planId: plan.planId });
       await fillDate(reminder, "2099-12-05T16:30");
-      await reminder.getByRole("button", { name: "保存调整" }).click();
+      await button(reminder, "应用更改").click();
       await expect.poll(read).toMatchObject({ nextAt: at });
-      await expectDate(reminder, "2099-12-05T16:30");
+      await expect(reminder.locator('[data-plan-id="' + plan.planId + '"] time')).toHaveAttribute("datetime", at);
       const changed = await call<{ revision: string }>(app, "automations.plans.read", { planId: plan.planId });
       expect(changed.revision).not.toBe(plan.revision);
       const state = { host, taskId: task.id, folderId, planId: plan.planId, revision: changed.revision, at, title };
@@ -179,18 +180,7 @@ for (const host of ["Electron", "Web"] as const) {
       await source.getByText("在自动化中管理", { exact: true }).click();
       await expect(proto).toHaveURL(/#plans\/plan-task-t2$/);
       await expect(proto.locator("#plan-title")).toHaveText(name);
-      const editor = app.getByTestId("task-body").locator(".ProseMirror");
-      const original = await call<{ body: string; version: string }>(app, "tasks.read", { id: task.id });
-      try {
-        await editor.fill("准备离开 T2 的临时草稿");
-        await reminder.getByRole("button", { name: /在中心管理/ }).click();
-        await app.getByRole("dialog", { name: "保留任务草稿？" }).getByRole("button", { name: "放弃改动" }).click();
-      } finally {
-        const discard = app.getByRole("dialog", { name: "保留任务草稿？" }).getByRole("button", { name: "放弃改动" });
-        if (await discard.isVisible()) await discard.click();
-        else if ((await editor.isVisible()) && (await editor.innerText()) === "准备离开 T2 的临时草稿") await editor.fill(original.body);
-      }
-      expect(await call(app, "tasks.read", { id: task.id })).toMatchObject({ body: original.body, version: original.version });
+      await button(reminder, "在自动化中查看").click();
       await expect(app.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
       const inspector = app.getByTestId("rule-detail");
       const row = app.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"]`);
@@ -199,34 +189,18 @@ for (const host of ["Electron", "Web"] as const) {
       const nextTime = row.locator("time");
       await expect(nextTime).toHaveAttribute("datetime", at);
       await expect(nextTime).toContainText("16:30");
-      await expect(inspector.getByText(`来源：任务 · 目标：${title}`, { exact: true })).toBeVisible();
-      const raw = inspector.locator("details").filter({ has: app.getByText("查看技术详情", { exact: true }) });
-      await expect(raw).not.toHaveAttribute("open", "");
+      await expect(button(inspector, "打开来源任务")).toBeVisible();
+      await expect(inspector).toContainText(title);
       const visibleText = await inspector.innerText();
       for (const identity of ["planId", "revision", "managementKind", "createdVia", plan.planId, changed.revision]) expect(visibleText).not.toContain(identity);
-      const geometry = await row.evaluate((element) => {
-        const master = element.closest(".hu-master-detail-master")!.getBoundingClientRect();
-        const detail = element.closest(".hu-master-detail")!.querySelector(".hu-master-detail-detail")!.getBoundingClientRect();
-        const time = element.querySelector("time")!;
-        const range = document.createRange();
-        range.selectNodeContents(time);
-        const text = range.getBoundingClientRect();
-        return { master: master.width, detail: detail.width, lines: range.getClientRects().length, fits: text.right <= time.closest("td")!.getBoundingClientRect().right + 1 };
-      });
-      expect(geometry.master).toBeGreaterThan(geometry.detail);
-      expect(geometry.detail).toBeGreaterThanOrEqual(315);
-      expect(geometry.lines).toBe(1);
-      expect(geometry.fits).toBe(true);
-      await raw.locator("summary").press("Enter");
-      await expect(raw.getByText(changed.revision, { exact: true })).toBeVisible();
-      await raw.locator("summary").press("Enter");
-      // Return the inspector to its first screen before capturing the pair.
-      await inspector.getByRole("heading", { name: plan.title, exact: true }).focus();
+      const drawer = app.getByTestId("plan-pane");
+      await expect(drawer).toBeVisible();
+      expect((await drawer.boundingBox())!.width).toBeLessThanOrEqual(421);
 
       await expect.poll(read).toMatchObject({ nextAt: at, revision: changed.revision });
       await pair(proto, app, "24-center-" + host, state);
       await app.setViewportSize({ width: 390, height: 760 });
-      await app.getByTestId("plan-pane-back").click();
+      await button(drawer, "关闭详情").click();
       await expect(row.getByTestId("rule-row")).toBeVisible();
       await expect(row).toHaveCSS("display", "grid");
       expect(
@@ -291,7 +265,7 @@ test("A09 #27 A 聚合及同页 T2 正文", async ({ desktop, page: proto }) => 
   await group("C");
   const create = (title: string, folderId: string | null, fields: object = {}) => call<{ id: string; version: string; graphVersion: string }>(app, "tasks.create", { title, folderId, ...fields });
   await create("整理发布清单", a, { tags: ["发布"], due: "2026-12-07" });
-  const t2 = await create(name, a1, { tags: ["待审"], body: "核对任务在父分类视图中的归属和普通标签。\n提交确认前补齐宽屏和窄屏走查结果。", due: "2026-12-05", startAt: "2026-12-04T01:00:00.000Z" });
+  const t2 = await create(name, a1, { tags: ["待审"], body: "核对任务在父分类视图中的归属和普通标签。\n提交确认前补齐宽屏和窄屏走查结果。", due: "2026-12-05" });
   const t3 = await create("归档深层任务", deep, { tags: ["待审"], due: "2026-12-05" });
   const t4 = await create("汇总验收结果", a2, { due: "2026-12-08" });
   const t5 = await create("复核交付材料", b1, { tags: ["待审"], due: "2026-12-05" });

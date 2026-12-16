@@ -3,11 +3,11 @@ import type { Settings } from "@huhu/contracts";
 import {
   ActionMenu,
   IconButton,
+  isValidVaultTimeZone,
   useTextCopy,
   type DialogPresentation,
   DialogPresence,
   Banner,
-  Button,
   controlMotion,
   CopyFeedbackButton,
   CrossfadeSwitch,
@@ -21,7 +21,7 @@ import {
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
-import { ContentButton } from "@huhu/ui/controls";
+import { Button, ContentButton } from "@huhu/ui/controls";
 import {
   useHasCapability,
   CapabilityError,
@@ -141,15 +141,16 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const drafts = useCapability<{ drafts: DraftSummary[] }>("mail.drafts.list");
   const deliveries = useCapability<{ operations: DeliverySummary[] }>("mail.outbox.list");
   const settings = useCapability<Settings>("settings.get");
-  const zone = settings.data?.dateTime.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const configuredZone = settings.data?.dateTime?.zone;
+  const zone = isValidVaultTimeZone(configuredZone) ? configuredZone : null;
   const [clock, setClock] = useState(() => new Date());
   const [period, setPeriod] = useState<MailPeriod>("all");
-  const time = useMemo(() => mailDayWindow(period, zone, clock), [period, zone, clock]);
+  const time = useMemo(() => (zone ? mailDayWindow(period, zone, clock) : undefined), [period, zone, clock]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFromPlan, setSettingsFromPlan] = useState(false);
   const [sourceAccount, setSourceAccount] = useState<string>();
-  const syncSummary = useRef<HTMLElement>(null);
+  const syncTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const source = takeAutomationSource(engine.vaultId, "mail")?.source.object;
     if (!source) return;
@@ -818,14 +819,14 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
           open={settingsOpen}
           wide
           title="邮件设置"
-          {...(settingsFromPlan && { initialFocusRef: syncSummary })}
+          {...(settingsFromPlan && { initialFocusRef: syncTrigger })}
           onClose={() => {
             setSettingsOpen(false);
             setSettingsFromPlan(false);
           }}
         >
           <div className="hu-mail-settings">
-            <MailSyncSettings selectedAccount={sourceAccount} readOnly={readOnly} accountNames={accountNames} settings={syncSettings} onNavigate={onNavigate} {...(settingsFromPlan && { openInitially: true, summaryRef: syncSummary })} />
+            <MailSyncSettings selectedAccount={sourceAccount} readOnly={readOnly} accountNames={accountNames} settings={syncSettings} onNavigate={onNavigate} {...(settingsFromPlan && { openInitially: true, triggerRef: syncTrigger })} />
             <MailAiSettings key={engine.endpoint.baseUrl} readOnly={readOnly} desktop={aiSettings} />
             <MailCacheSettings readOnly={readOnly} />
             <MailSubsetSettings readOnly={readOnly} canRestore={accounts.data?.available === true} accounts={accountNames} />
@@ -849,7 +850,20 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
           </Banner>
         )}
         {accounts.isPending && <Banner>正在读取邮箱…</Banner>}
-        {rows.length ? (
+        {!zone && !settings.isPending && (
+          <Banner
+            tone="warning"
+            action={
+              <>
+                <Button onClick={() => void settings.refetch()}>重试</Button>
+                {period !== "all" && <Button onClick={() => setPeriod("all")}>查看全部时间</Button>}
+              </>
+            }
+          >
+            无法读取资料库时区，请检查全局设置。
+          </Banner>
+        )}
+        {rows.length && (zone || period === "all") ? (
           <div ref={accountColumn.attachGrid} className="hu-mail-account-columns" data-accounts-inline={inlineAccounts}>
             {inlineAccounts ? (
               accountSidebar
@@ -898,7 +912,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
               }
             />
           </div>
-        ) : accounts.isSuccess ? (
+        ) : accounts.isSuccess && !rows.length ? (
           <section className="hu-mail-no-accounts" data-testid="mail-no-accounts" aria-labelledby={accountPaneId}>
             <header>
               <h2 id={accountPaneId}>邮箱账户</h2>
@@ -963,6 +977,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 {deliveries.data.operations.map((row) => (
                   <Button layout="choice" key={row.operationId} aria-pressed={row.operationId === activeOperationId} onClick={() => setOperationId(row.operationId)}>
                     {row.retained ? "保留的投递记录" : row.subject || "未填写主题"} · {deliveryLabels[row.state]}
+                    {row.retained && <MailTime date={row.claimedAt} zone={zone} />}
                   </Button>
                 ))}
                 {!activeOperationId && <p>暂无投递记录。</p>}
@@ -971,6 +986,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 <MailOutbox
                   key={activeOperationId}
                   operationId={activeOperationId}
+                  zone={zone}
                   accounts={rows}
                   readOnly={readOnly}
                   onChanged={changed}
@@ -1097,7 +1113,7 @@ export function Mailbox({
   account: MailAccount | undefined;
   folder: string;
   accounts: MailAccount[];
-  zone: string;
+  zone: string | null;
   period: MailPeriod;
   time: MailTimeWindow;
   location: LocatedMessage | null;
@@ -1324,7 +1340,7 @@ export function Mailbox({
                   </h2>
                   <div className="hu-mail-period">
                     <label htmlFor={periodId}>时间</label>
-                    <Select id={periodId} ref={periodControl} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
+                    <Select id={periodId} ref={periodControl} disabled={!zone} value={period} onChange={(event) => onPeriod(event.target.value as MailPeriod)}>
                       <option value="all">全部时间</option>
                       <option value="today">今天</option>
                       <option value="yesterday">昨天</option>
@@ -1500,7 +1516,7 @@ function ConversationTimeline({
   accountId: string | undefined;
   accounts: MailAccount[];
   time: MailTimeWindow;
-  zone: string;
+  zone: string | null;
   location: LocatedMessage | null;
   opened: ConversationMessage | null;
   readOnly: boolean;

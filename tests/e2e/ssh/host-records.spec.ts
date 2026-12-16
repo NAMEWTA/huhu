@@ -200,7 +200,7 @@ test("A02 SSH 草稿测试独立于保存和连接，空密码在首次信任后
     const pending = page.getByRole("dialog", { name: "输入密码", exact: true });
     await pending.getByLabel("本次连接密码").fill(password);
     await pending.getByRole("button", { name: "提交回答", exact: true }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     expect(await list(page)).toMatchObject([{ auth: { kind: "password" }, authState: { password: "unconfigured" } }]);
   } finally {
     await close();
@@ -506,7 +506,7 @@ test("无系统钥匙串保存主机并在另一副本解锁", async () => {
       await drawer.getByRole("button", { name: "解锁", exact: true }).click();
       await expect(drawer).toBeHidden();
       await page.getByTestId("hostkey-dialog").getByRole("button", { name: "仅本次信任", exact: true }).click();
-      await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+      await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
       expect(existsSync(local)).toBe(true);
       for (const [name, data] of portable) expect(readFileSync(path.join(vault, name)).equals(data)).toBe(true);
     } finally {

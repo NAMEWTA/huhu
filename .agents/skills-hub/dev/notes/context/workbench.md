@@ -4,11 +4,9 @@
 
 **验证受管路径**　用全新库同时创建同名普通目录和模块记录，断言两者的磁盘内容及界面入口。对修改过的目录名逐条辨别存储路径、用户可见标题和测试样本。命令面板按标题排序，不能用磁盘路径替换模块标题。Windows 与 Linux 的独占创建方式不同。在 Linux 的 OperationLog 提交前，目标可能仍与临时项共享文件身份。核对临时回执、设备号、inode 与链接数，保持外部别名拒读。回归见 [事务路径校验](../../../../../plugins/notes/src/engine/vault-path.ts) 和 [档案事务](../../../../../plugins/notes/test/archives.test.ts)。
 
-初版架构核对于 2026-11-13（`8283c5c`）。桌面与 Web 入口、首页看板、模块凭据和 Graph 通知于 2026-11-23 按 `fc43ceef` 源码核对；2026-12-02 按 `0.0.2`（`main@ff0d8ec3`）补入工作台第二波与 v0.0.1 实机修复的关键约束。
-
 ## 这部分负责什么
 
-Huhu 是以本地资料库（文档保存在文件中，计划与运行回执由 SQLite 保存）为根的桌面工作台：统一知识库（原文/Wiki/长期记忆）、任务、档案、收件箱、账本、邮件、保险箱、SSH、homecli、自动化、版本与同步，外加 CLI 和 MCP 入口。0.0.1 的完整规格、决定和实施记录归档在
+Huhu 是以本地资料库（文档保存在文件中，计划与运行回执由 SQLite 保存）为根的桌面工作台：统一知识库（原文/Wiki/长期记忆）、任务、档案、账本、邮件、保险箱、SSH、homecli、自动化、版本与同步，外加 CLI 和 MCP 入口。0.0.1 的完整规格、决定和实施记录归档在
 [`feature_2026-11-09-huhu-workbench-definition`](../../archive/changes/implemented/feature_2026-11-09-huhu-workbench-definition/README.md)；
 其中 `decisions.md` 是 D-01…D-43 的完整台账（理由与否决做法），下面只列仍会约束后续开发、且容易踩错的部分。
 
@@ -18,7 +16,7 @@ Huhu 是以本地资料库（文档保存在文件中，计划与运行回执由
 | --- | --- | --- |
 | 业务调用怎么进来 | [Dispatcher](../../../../../packages/kernel/src/dispatcher.ts)、[公开服务](../../../../../apps/engine/src/public-host.ts)、[桌面入口](../../../../../apps/desktop/src/renderer/main.tsx)、[浏览器入口](../../../../../apps/web/src/main.tsx) | 业务走 Engine 能力。桌面通过 `window.huhuHost` preload 调用宿主功能；浏览器入口使用 Web 宿主与已受理的共享会话。CLI/MCP 的工具开放、授权与撤销在引擎中落实。 |
 | 桌面窗口标题栏与窗控（P01） | [window-chrome.ts](../../../../../apps/desktop/src/main/window-chrome.ts) | 桌面 `titleBarOverlay` 底色固定透明（`#00000000`），仅随主题与失焦切换 `symbolColor`，防止原生物理遮挡模态遮罩；若用户实机反馈透明叠加对比度或命中异常，按 R1 决策启用二号方案。 |
-| 工作台单一全局时区（P02） | [settings.ts](../../../../../packages/contracts/src/settings.ts)（`time.zone`）、[boot.ts](../../../../../apps/engine/src/boot.ts) | 全工作台任务、提醒、自动化计划与所有账本业务日动态读取同一 Vault 时区，删除所有分散的规则级/账本级时区设置（仅第三方 CSV 与 HomiBook 导入保留来源时区参数）。 |
+| 工作台单一全局时区（P02） | [settings.ts](../../../../../packages/contracts/src/settings.ts)（`dateTime.zone`）、[boot.ts](../../../../../apps/engine/src/boot.ts) | 全工作台任务、提醒、自动化计划与所有账本业务日动态读取同一 Vault 时区，删除所有分散的规则级/账本级时区设置（仅第三方 CSV 与 HomiBook 导入保留来源时区参数）。 |
 | 知识库/Wiki/长期记忆（#18） | [knowledge-memory.md](knowledge-memory.md) | 原文、Wiki、记忆三层统一经 `knowledge.*`/`memory.*` 提供；仅 YAML `tags` 生效；受管属性只读；删除走系统回收站，遗忘墓碑跨还原持续拦截。 |
 | 插件怎么贡献界面、命令和首页卡片 | `packages/workbench/src/contributions.ts`，各 `plugins/*/src/ui/index.tsx` | `homeWidgets` 卡片 id 形如 `widget:<插件>:<卡片>`；内置卡片仍由首页渲染（D-37）。 |
 | 列表为何不刷新 | `packages/workbench/src/engine-client/query.ts` 的 `ENTITY_CAPS` | 引擎发 `entity.changed`（kind）→ 失效哪些查询前缀由这里映射；新增实体种类必须同时发事件并登记，否则 5 秒 staleTime 内是旧数据 |
@@ -46,9 +44,24 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 ## 插件发现与启停
 
-清单的 `defaultEnabled` 缺省为关闭。新资料库默认启用笔记、任务、自动化和 MCP 管理。资料库内的明确选择优先于缺省值。插件可被发现，不代表其后台、命令或工具应当运行。检查启停问题时分别核对清单、持久选择、依赖、运行时及实际调用方可见的能力。停用后再启用时检查原计划与来源身份，避免重复创建。[偏好](../../../../../packages/kernel/src/plugin-preferences.ts) · [运行态](../../../../../packages/kernel/src/plugin-manager.ts)
+内置插件共 10 项。`plugins/` 下有 9 份 `huhu-plugin.json` 清单，另有内核注册的 [MCP 来源管理](../../../../../packages/kernel/src/mcp-sources/index.ts)。新库默认启用 `notes`、`tasks`、`automations`、`mcp`，默认关闭 `homecli`、`ledger`、`mail`、`safe`、`ssh`、`versioning`。[默认集合断言](../../../../../packages/kernel/test/builtin-plugin-defaults.test.ts)
+
+清单未指定 `defaultEnabled` 时按关闭处理。资料库内的明确选择优先于缺省值。插件可被发现，不代表其后台、命令或工具应当运行。检查启停问题时分别核对清单、持久选择、依赖、运行时及实际调用方可见的能力。停用后再启用时检查原计划与来源身份，避免重复创建。[偏好](../../../../../packages/kernel/src/plugin-preferences.ts) · [运行态](../../../../../packages/kernel/src/plugin-manager.ts)
 
 共享构建选项接受调用者显式传入的仓库根目录。Babel 插件从根工作区解析，PDF.js 从 Notes 插件解析。Vite 与 electron-vite 各自加载入口配置以核对依赖和本地资源。[构建选项](../../../../../scripts/workbench-vite-options.ts)
+
+## 全局新建与派遣资源
+
+[AppShell](../../../../../packages/workbench/src/shell/AppShell.tsx) 在工作台右上角挂载[快捷新建](../../../../../packages/workbench/src/home/HomeQuickActions.tsx)。`+` 通过 `FloatingActionMenu` 向下展开，在各模块都可用。[QuickActions](../../../../../packages/workbench/src/shell/QuickActions.tsx) 按资料库写权限、已启用模块、注册命令及对应能力筛选「新建任务」「新建笔记」「记一笔」。没有可用动作时隐藏入口。菜单中的「新建笔记」默认选中空白模板。打开功能标签的加号仍只负责导航。
+
+[命令面板](../../../../../packages/workbench/src/command-palette/CommandPalette.tsx) 和全局 `Mod+Shift+N` 以 `quick-note` 预选「速记收集」。用户确认后由笔记模块创建普通笔记，正文结构见[知识库模板](knowledge-memory.md#速记收集)。
+
+[健康中心](../../../../../packages/workbench/src/health/HealthModule.tsx) 的 `DispatchCapacity` 在任务能力可用时读取 `tasks.dispatch.resources`。任务执行卡提供跳转，容量数据在健康中心手动刷新。刷新失败时保留上次成功读数并标明错误。
+
+| 范围 | 指标 |
+| --- | --- |
+| 本机与当前库占用 | 本机活动名额、本机保留名额、当前库活动运行、当前库保留进程 |
+| 当前库等待情况 | 排队积压、最早排队、待核实积压、最早待核实、等待原生回答、最早等待原生回答 |
 
 ## 看板与关窗
 
@@ -61,11 +74,11 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 ## 模块凭据与邮件通知
 
 - Safe 保存个人网站与应用账号，由主密码保护。Mail、Git HTTPS、Agent CLI、Automations 分别拥有运行凭据。Safe 锁定不阻断模块正常认证。桌面凭据宿主的本机密文在 Vault 之外，绑定本机 Vault 实例，通过系统凭据后端保护密钥，Linux 使用 Secret Service。Vault 包可恢复新版 Safe 密文和模块配置，模块认证须按所属模块重新配置。旧版从 Safe 引用运行凭据的约定已被替代，旧格式迁入不在本批范围。 [Safe 个人记录](../../../../../plugins/safe/src/engine/personal.ts) · [桌面凭据宿主](../../../../../apps/engine/src/module-credential-host.ts) · [模块装配](../../../../../apps/engine/src/boot.ts)
-- Graph 中旧邮件回到 Inbox 时更新列表，用户不会再次收到新信通知。新信通知需要非首扫增量中的到达证据和未读状态。观察身份、待确认与延后通知随同步状态保存，翻页、缓存窗口替换和重启仍可区分旧信回流与新信到达。独立补列可更新列表，通知判断仍以增量为准。 [Graph 增量](../../../../../plugins/mail/src/engine/graph-mail.ts) · [邮件缓存与通知](../../../../../plugins/mail/src/engine/message-cache.ts)
+- Graph 中旧邮件回到邮件接收文件夹时更新列表，用户不会再次收到新信通知。新信通知需要非首扫增量中的到达证据和未读状态。观察身份、待确认与延后通知随同步状态保存，翻页、缓存窗口替换和重启仍可区分旧信回流与新信到达。独立补列可更新列表，通知判断仍以增量为准。 [Graph 增量](../../../../../plugins/mail/src/engine/graph-mail.ts) · [邮件缓存与通知](../../../../../plugins/mail/src/engine/message-cache.ts)
 - Mail 账号行未读与联系人列表使用相同的邮件副本选择规则；可重建缓存损坏时保留账号定义和管理入口，不能把缓存故障显示成账号消失。账号栏和联系人栏宽度保存在 Vault settings 中，窄屏只改变显示投影。[副本选择](../../../../../plugins/mail/src/engine/mail-copies.ts) · [账号摘要](../../../../../plugins/mail/src/engine/message-cache.ts)
 - 模块只注册一个导航离场守卫，Mail 在其中依次结算草稿和分栏偏好。分栏写入必须等待写权限查询，离场时排空包括等待期间新增的写入；失败保留原目标值供重试。成功回执取消同 Vault 的旧设置读取后再更新缓存，避免重挂载恢复旧宽度。2026-11-23 的延迟与失败桌面回归已验证这条约束，最终发布包仍单独验收。[保存协调](../../../../../plugins/mail/src/ui/useMailPaneWidths.ts) · [模块守卫](../../../../../plugins/mail/src/ui/MailModule.tsx) · 本次证据（本机原件 `temp/skills-hub/dev/feature_2026-11-23-closeout-preview-release/integration/legacy-7984bff4/mail-lifecycle.json`）
 
-## 本轮交付的验证边界
+## 历史验证范围（f6c4e0d5）
 
 应用与驱动固定在 `f6c4e0d5` 的 Linux AppImage 验过关窗、Web、看板、任务、Agent 历史和邮件认证恢复等路径。Graph 通知有真实 Engine 集成证据。真实线上 Gmail/Microsoft/IMAP/SMTP、第二台 LAN 设备、Windows/macOS 安装与系统凭据后端、完整 GNOME 窗口操作、真实 OS 输入法与读屏矩阵仍待实机核验。#7 SSH 暂停，#11 与 #12 超出本次收尾范围。
 

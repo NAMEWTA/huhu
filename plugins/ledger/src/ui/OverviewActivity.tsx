@@ -1,4 +1,5 @@
-import { Button, Card } from "@huhu/ui";
+import { Card, formatVaultInstant } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { Fragment } from "react";
 import type { z } from "zod";
@@ -64,14 +65,6 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
   if (query.isError) return <p role="alert">{query.error.message}</p>;
   const { budgetTotals, recurring, loans } = query.data;
   const next = recurring.nextAt;
-  const nextLabel =
-    next &&
-    zone &&
-    new Intl.DateTimeFormat("zh-CN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: zone,
-    }).format(new Date(next));
 
   return (
     <div className="ledger-activity-cards">
@@ -81,7 +74,7 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
       <Card title="固定收支下一期" actions={<Button onClick={() => openCycles("fixed")}>查看固定收支</Button>}>
         {next ? (
           <p>
-            <time dateTime={next}>{nextLabel || next}</time> <span className="muted">{zone}</span>
+            <time dateTime={next}>{formatVaultInstant(next, zone)}</time>
           </p>
         ) : (
           <p>暂无已排定的下一期。</p>

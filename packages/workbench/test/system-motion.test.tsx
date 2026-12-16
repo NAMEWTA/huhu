@@ -313,7 +313,11 @@ test("Host 设置显示只读原因，可写时沿用本机 CLI 保存的 HTTP �
   expect(fixtures.call).not.toHaveBeenCalled();
   await click(button("允许浏览器访问"));
   expect(container.querySelector<HTMLInputElement>("#host-port")?.value).toBe("0");
-  expect(container.querySelector("details")?.open).toBe(false);
+  expect(button("高级选项").getAttribute("aria-expanded")).toBe("true");
+  expect(container.querySelector<HTMLInputElement>("#host-origin")?.value).toBe(config.publicOrigin);
+  await click(button("高级选项"));
+  expect(button("高级选项").getAttribute("aria-expanded")).toBe("false");
+  await click(button("高级选项"));
   expect(container.querySelector<HTMLInputElement>("#host-origin")?.value).toBe(config.publicOrigin);
   await click(button("允许浏览器访问"));
   expect(container.querySelector("#host-port")).toBeNull();

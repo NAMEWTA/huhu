@@ -446,7 +446,7 @@ test("W05-W06 浏览器卡片退化：撤回写能力后仍可读取且不发写
   expect(removed(), "已过滤真实能力目录中的任务状态写入项").toBe(true);
   await complete.click({ force: true });
   await tasks.getByRole("button", { name: `打开任务 ${title}`, exact: true }).click();
-  await expect(web.getByTestId("detail-title")).toHaveText(title);
+  await expect(web.getByTestId("detail-title")).toHaveValue(title);
   expect(calls).toContain("tasks.list");
   expect(calls).not.toContain(write);
   expect(await call<TaskDto>(desktop.page, "tasks.read", { id })).toMatchObject({ id, status: original.status, version: original.version });

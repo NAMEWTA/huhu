@@ -14,13 +14,13 @@ describe("scoreText", () => {
 });
 
 describe("rankItems", () => {
-  const all = [item("a", "任务"), item("b", "知识库"), item("c", "新建任务", "command"), item("d", "收件箱")];
+  const all = [item("a", "任务"), item("b", "知识库"), item("c", "新建任务", "command"), item("d", "账本")];
   test("有查询时按匹配度；无匹配的被过滤", () => {
     expect(rankItems(all, "任务").map((i) => i.id)).toEqual(["a", "c"]);
     expect(rankItems(all, "zzz")).toEqual([]);
   });
   test("空查询：最近使用置顶，其余按 模块→命令→结果 分组、组内按标题", () => {
-    const en = [item("m1", "Tasks"), item("m2", "Notes"), item("c1", "New task", "command"), item("m3", "Inbox")];
+    const en = [item("m1", "Tasks"), item("m2", "Notes"), item("c1", "New task", "command"), item("m3", "Ledger")];
     expect(rankItems(en, "", ["m3"]).map((i) => i.id)).toEqual(["m3", "m2", "m1", "c1"]);
     expect(rankItems(en, "").map((i) => i.id)).toEqual(["m3", "m2", "m1", "c1"]);
   });

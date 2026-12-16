@@ -195,3 +195,50 @@ export const AGENT_CATALOG: readonly AgentCatalogEntry[] = [
 ];
 
 export const agentById = (id: string): AgentCatalogEntry | undefined => AGENT_CATALOG.find((e) => e.id === id);
+
+// Only these public, path-free diagnostics may cross from dispatch into the task UI.
+const dispatchReasons = new Map<string, string>([
+  ["launch_configuration_changed", "启动程序、参数或受控配置已变化，请重新选择。"],
+  ["layout_unavailable", "工作区无法放置新会话，请检查标签数量和布局。"],
+  ["provider_not_installed", "在执行机器上未找到该 CLI，请检查安装位置。"],
+  ["AGENT_DISABLED", "该 CLI 已停用，请在 Home CLI 设置中启用。"],
+  ["manual_launch_only", "当前仅支持手动启动，尚无受控受理通道。"],
+  ["controlled_configuration_unavailable", "请检查受控运行配置、启动参数和环境。"],
+  ["controlled_helper_missing", "未找到受控启动程序，请检查桌面安装。"],
+  ["controlled_home_unsafe", "受控资料目录不可用，请检查隔离路径和访问权限。"],
+  ["native_executable_required", "请选择原生可执行文件（.exe）。"],
+  ["provider_version_unavailable", "无法读取 CLI 版本，请检查执行权限。"],
+  ["provider_version_unsupported", "受控派遣需要 Codex CLI 0.170.0 或更高版本。"],
+  ["provider_binary_changed", "CLI 或受控启动程序已变化，请重新核对。"],
+  ["app_server_unavailable", "当前 Codex 无法启动 app-server，请检查安装。"],
+  ["app_server_protocol_unsupported", "当前 app-server 不支持所需的标准输入输出协议。"],
+  ["workspace_write_bridge_unverified", "当前平台或程序摘要未通过写入核验，请改用只读。"],
+  ["resume_bridge_unverified", "当前程序未通过原生恢复核验。"],
+  ["workspace_write_approval_required", "尚未批准当前工作区写入。"],
+  ["workspace_write_profile_unsupported", "当前目标不支持工作区写入。"],
+  ["read_only_vault", "资料库只读，无法派遣。"],
+  ["remote_offline", "远端机器未连接，请在 Home CLI 中重新连接。"],
+  ["remote_directory_unavailable", "远端工作目录未授权或已变化。"],
+  ["remote_bridge_unverified", "远端受控配置或协议未通过核验。"],
+  ["remote_provider_unsupported", "远端机器未提供此 CLI 的受控通道。"],
+  ["remote_mcp_unsupported", "远端目标不支持本机任务工具授权。"],
+  ["task_mcp_requires_new_controlled_codex", "任务工具授权仅支持受控 Codex 新建会话。"],
+  ["task_mcp_authorization_inactive", "任务工具授权已失效。"],
+  ["SPACE_INVALID", "工作目录已失效，请在原机器重新选择。"],
+  ["PERMISSION_DENIED", "当前身份没有该目录的执行权限。"],
+  ["NOT_FOUND", "原会话或工作目录已不存在。"],
+  ["session_ended", "所选会话已结束。"],
+  ["input_owned", "会话忙，正在等待释放输入权。"],
+  ["binding_unverified", "正在核实原会话的进程和受理能力。"],
+  ["history_writer_busy", "原生历史正被占用，请稍后重试。"],
+  ["profile_requires_new_thread", "此权限需要新建会话。"],
+  ["native_resume_evidence_unavailable", "当前安装无法核验原生历史恢复。"],
+  ["history_selection_changed", "原生历史已变化，请重新选择。"],
+  ["provider_acceptance_unavailable", "当前 CLI 缺少可核验的受理通道。"],
+  ["provider_generation_unavailable", "原会话无法接收下一轮受控输入。"],
+  ["model_unavailable", "所选模型或推理选项已失效，请重新选择。"],
+]);
+
+export function dispatchTargetReason(reason: string | null | undefined) {
+  return dispatchReasons.get(reason ?? "") ?? "当前目标不可用，请检查机器、目录和 CLI 配置。";
+}

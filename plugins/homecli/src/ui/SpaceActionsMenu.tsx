@@ -1,5 +1,5 @@
 import { Button, ContextMenu, IconButton, identityColor, useCrossfadePaneActive } from "@huhu/ui";
-import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, FolderTree, Monitor, PanelLeftClose, Pencil, Server, Trash2 } from "lucide-react";
+import { ChevronRight, Ellipsis, Eye, Folder, FolderOpen, FolderTree, Monitor, Pencil, Server, Trash2 } from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { Space } from "../shared/space.js";
 import type { WorkbenchAgent } from "../shared/workbench-agents.js";
@@ -21,7 +21,6 @@ export type SpaceActions = {
   select(space: Space): void;
   edit(space: Space, invoker: HTMLElement | null): void;
   visibility(space: Space, hidden: boolean): void;
-  closeAllViews(space: Space, from: HTMLElement | null): void;
   remove(space: Space, invoker: HTMLElement | null): void;
   manage(machine: string, invoker: HTMLElement | null): void;
   worktree(space: Space): void;
@@ -42,7 +41,6 @@ export function SpaceActionsMenu({
   writable,
   canMaintain,
   branch,
-  closeable,
   actions,
   row,
 }: {
@@ -53,7 +51,6 @@ export function SpaceActionsMenu({
   writable: boolean;
   canMaintain?: boolean;
   branch?: string | undefined;
-  closeable?: boolean | undefined;
   actions: SpaceActions;
   row?(bindings: Bindings): ReactNode;
 }) {
@@ -150,9 +147,6 @@ export function SpaceActionsMenu({
             新建 Git 工作树…
           </Button>
         )}
-        <Button role="menuitem" tabIndex={-1} icon={PanelLeftClose} variant="ghost" disabled={!actionable || closeable === false} title={reason} onClick={() => run(() => actions.closeAllViews(space, invoker.current))}>
-          收起全部视图…
-        </Button>
         <Button role="menuitem" tabIndex={-1} icon={Eye} variant="ghost" disabled={!writable} title={writable ? undefined : reason} onClick={() => run(() => actions.visibility(space, true))}>
           从侧栏隐藏
         </Button>

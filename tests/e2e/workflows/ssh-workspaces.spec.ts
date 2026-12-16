@@ -72,6 +72,100 @@ async function configureLoopback(page: Page, name: string, port: number, passwor
   return result.data;
 }
 
+test("一个连接切换三种视图保持目录与输入", async () => {
+  const password = randomUUID();
+  const inputs: string[] = [];
+  const server = await startFakeSsh({ password, onShellInput: (text) => inputs.push(text) });
+  server.fs.dirs.add("/home/test/work");
+  let fixture: Awaited<ReturnType<typeof openApp>> | undefined;
+  await withFixtureCleanup(async () => {
+    fixture = await openApp({}, withPluginChoices({ ssh: true }));
+    const { page, app } = fixture;
+    const resize = (width: number) =>
+      app.evaluate(({ BrowserWindow }, size) => {
+        const window = BrowserWindow.getAllWindows()[0]!;
+        window.setMinimumSize(390, 560);
+        window.setContentSize(size, size === 390 ? 844 : 850);
+      }, width);
+    await resize(1366);
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    const { hostId } = await configureLoopback(page, "三视图回环", server.port, password);
+    await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
+    const module = page.getByTestId("ssh-module");
+    await module.getByRole("button", { name: /^三视图回环 127/ }).first().click();
+    await module.getByRole("button", { name: "连接", exact: true }).click();
+    await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接" }).click();
+    const session = module.locator(".ssh-connection-workspace:visible");
+    const bar = session.locator(".ssh-session-bar");
+    const views = bar.getByRole("tablist", { name: "会话视图" });
+    const mode = (name: string) => views.getByRole("tab", { name, exact: true });
+    const terminal = session.getByTestId("terminal-view");
+    const files = session.getByTestId("files-panel");
+    const attachment = session.locator('[data-panel="files"]');
+    const separator = session.getByRole("separator", { name: "调整面板宽度" });
+    await expect(terminal).toHaveAttribute("data-state", "open");
+    await expect(attachment).toHaveAttribute("data-file-session-id", /.+/);
+    const connection = (await session.getAttribute("data-connection"))!;
+    const shell = (await session.locator(".ssh-terminal-pane").getAttribute("data-session-id"))!;
+    const fileId = (await attachment.getAttribute("data-file-session-id"))!;
+    await expect(views.getByRole("tab")).toHaveText(["Shell", "并排", "SFTP"]);
+    await expect(bar).toHaveCSS("height", "36px");
+    await expect(session.locator(".ssh-terminal-heading")).toHaveCSS("height", "34px");
+    await expect(separator).toHaveAttribute("aria-valuenow", "350");
+    const handle = (await separator.boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 - 32, handle.y + 20, { steps: 4 });
+    await page.mouse.up();
+    await expect(separator).toHaveAttribute("aria-valuenow", "382");
+    await separator.press("Home");
+    await expect(separator).toHaveAttribute("aria-valuenow", "220");
+    await separator.press("End");
+    await expect(separator).toHaveAttribute("aria-valuenow", "560");
+    await separator.press("ArrowRight");
+    await expect(separator).toHaveAttribute("aria-valuenow", "544");
+    await mode("Shell").click();
+    await expect(files).toBeHidden();
+    await terminal.locator(".xterm-helper-textarea").focus();
+    await page.keyboard.insertText("pending-s13");
+    await expect(terminal.locator(".xterm-rows")).toContainText("pending-s13");
+    await mode("SFTP").click();
+    await expect(session.locator(".ssh-terminal-heading")).toBeHidden();
+    await expect(separator).toHaveCount(0);
+    await files.getByTestId("files-open").filter({ hasText: "work" }).click();
+    await expect(files.getByTestId("files-path")).toHaveText("/home/test/work");
+    await mode("并排").click();
+    await expect(separator).toHaveAttribute("aria-valuenow", "544");
+    const panelTabs = session.getByRole("tablist", { name: "右侧面板" });
+    await panelTabs.getByRole("tab", { name: "传输" }).click();
+    await expect(session.getByTestId("ssh-transfer-center")).toBeVisible();
+    await panelTabs.getByRole("tab", { name: "文件" }).click();
+    await resize(390);
+    await expect(mode("Shell")).toHaveAttribute("aria-selected", "true");
+    await mode("并排").click();
+    const drawer = session.getByRole("dialog", { name: "SSH 面板" });
+    await expect(drawer.getByTestId("files-path")).toHaveText("/home/test/work");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await resize(1366);
+    await expect(separator).toHaveAttribute("aria-valuenow", "544");
+    await expect(files.getByTestId("files-path")).toHaveText("/home/test/work");
+    await files.getByTestId("files-up").click();
+    await expect(files.getByTestId("files-path")).toHaveText("/home/test");
+    await expect(terminal.locator(".xterm-rows")).toContainText("pending-s13");
+    await expect(session).toHaveAttribute("data-connection", connection);
+    await expect(session.locator(".ssh-terminal-pane")).toHaveAttribute("data-session-id", shell);
+    await expect(attachment).toHaveAttribute("data-file-session-id", fileId);
+    const current = await sshCall<{ id: string }[]>(page, "ssh.shells.list", { hostId });
+    expect(current.data.map(({ id }) => id)).toEqual([shell]);
+    expect(inputs.join("")).toBe("pending-s13");
+    expect(server.conns).toHaveLength(1);
+  }, [
+    ["关闭桌面", () => fixture?.close()],
+    ["关闭回环服务", () => server.close()],
+  ]);
+});
+
 test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", async () => {
   const release = Promise.withResolvers<void>();
   let fixture: Awaited<ReturnType<typeof openApp>> | undefined;

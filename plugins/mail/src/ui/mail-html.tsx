@@ -1,4 +1,4 @@
-import { DisclosureSummary } from "@huhu/ui";
+import { Disclosure } from "@huhu/ui/controls";
 import { createElement, Fragment, type ReactNode } from "react";
 import { parseFragment } from "parse5";
 import { isMailBodyElement, mailTextBreaks, remoteImageUrl, type MailHtmlNode } from "../mail-html-tree.js";
@@ -83,10 +83,9 @@ export function prepareMailHtml(html: string, link: (href: string, children: Rea
     }
     if (node.tagName === "blockquote") {
       return (
-        <details key={key}>
-          <DisclosureSummary>展开引用</DisclosureSummary>
+        <Disclosure key={key} label="引用">
           <blockquote>{children}</blockquote>
-        </details>
+        </Disclosure>
       );
     }
     if (node.tagName === "br" || node.tagName === "hr") return createElement(node.tagName, { key });

@@ -257,7 +257,7 @@ export function ImportWizard({ presentation, view, onClose }: { view: AccountsVi
               </Select>
             </LedgerField>
             <div className="ledger-import-zone-hint">
-              <small className="muted">仅用于解释外部无时区原始记录</small>
+              <small className="muted">仅用于解释账单中未标时区的时间。账本业务日按资料库时区确定。</small>
               {sourceZone !== null && (
                 <Button type="button" variant="ghost" onClick={() => setSourceZone(null)}>
                   跟随全局

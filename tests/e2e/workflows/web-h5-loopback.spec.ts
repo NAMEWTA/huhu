@@ -242,11 +242,11 @@ for (const [name, width, height, touch] of [
           await expect(title).toHaveValue(updated);
         });
         const saved = await sample("saveToConfirmation", async () => {
-          const [reply] = await Promise.all([saving("tasks.update"), activate(detail.getByTestId("detail-save"))]);
+          const [reply] = await Promise.all([saving("tasks.update"), title.blur()]);
           const result = await saveResult<TaskDto>(reply);
           expect(result).toMatchObject({ id: task.id, title: updated });
           expect(result.version).not.toBe(task.version);
-          await expect(detail.getByTestId("detail-title")).toHaveText(updated);
+          await expect(detail.getByTestId("detail-title")).toHaveValue(updated);
           return result;
         });
         evidence.task = await sample("desktopReadback", async () => {

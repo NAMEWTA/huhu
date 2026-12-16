@@ -62,6 +62,8 @@ test("M07a 暂停的知识整理从知识库运行一次，在中心保留内置
     const row = directory.locator(`tr[data-plan-id="${plan.planId}"]`);
     await expect(row).toHaveAttribute("data-selected", "true");
     await expect(directory.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
+    await directory.getByRole("button", { name: "关闭详情" }).click();
+    await expect(directory.getByTestId("rule-detail")).toBeHidden();
     const menu = `更多操作 ${plan.title}`;
     await row.getByRole("button", { name: menu, exact: true }).click();
     const builtinMenu = page.getByRole("menu", { name: menu, exact: true });

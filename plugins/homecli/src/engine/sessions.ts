@@ -12,7 +12,7 @@ import { hasLaunchLabels, identifyCore, interruptTerminal, launchHash, launchLab
 import type { SpaceStore } from "./spaces.js";
 import { verifyLocalCheckout } from "./project-worktrees.js";
 import type { InputOwnership } from "./input-ownership.js";
-import type { CodexDispatch, TaskMcpDispatch } from "./codex-dispatch.js";
+import type { ControlledPlan, ControlledProviderDriver, TaskMcpDispatch } from "./controlled-provider.js";
 import type { DeviceDispatchBudget } from "@huhu/vault";
 import type { NativeAnswer, NativeAnswerStatus } from "./native-answer.js";
 import type { NativeStop, NativeStopStatus } from "./native-stop.js";
@@ -30,7 +30,7 @@ export interface SessionRecord {
   requestId: string;
   launchReceipt?: LaunchReceipt;
   historyLaunch?: { history: NonNullable<LaunchInput["history"]>; spaceRevision: number; selection: string; cwd: string; checkoutRoot?: string; codex?: CodexHistoryReceipt; dispatch?: { id: string; configurationId: string } };
-  controlled?: "codex";
+  controlled?: AgentId;
   writableDispatch?: true;
   dispatchOwned?: true;
   terminalId: string | null;
@@ -160,7 +160,7 @@ export interface LaunchInput {
   /** 由经过授权的 Engine 调用者解析，在目标子进程启动时使用。 */
   env?: Record<string, string> | undefined;
   expectedConfigurationId?: string;
-  controlled?: "codex";
+  controlled?: AgentId;
   profile?: TaskExecutionProfile | undefined;
   resumeDispatchId?: string;
   environment?: AgentEnvironmentSelection | undefined;
@@ -181,9 +181,10 @@ export interface SessionsDeps {
   resolve(input: ResolveInput): Promise<ResolvedLaunch>;
   codexHistoryRuntime?: { node: string; helper: string };
   onHistoryIdentityConfirmed?(sessionId: string): void;
+  onTaskDirectoryExit?(): void;
   now(): Date;
   inputOwnership?: InputOwnership;
-  codex?: CodexDispatch | undefined;
+  drivers?: ReadonlyMap<AgentId, ControlledProviderDriver>;
   environmentProfile?: ReturnType<typeof registerAgentEnvironments>;
   signal?: AbortSignal;
   dispatchBudget?: DeviceDispatchBudget;
@@ -228,6 +229,7 @@ export class SessionsService {
     const tmp = `${this.file(s.id)}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(s, null, 2), { flush: true });
     renameSync(tmp, this.file(s.id)); // 原子替换：崩溃时不会留下写到一半的记录（“发送中”标记依赖它）
+    if (s.spaceId.startsWith("space-task") && (s.state === "exited" || s.state === "failed")) this.d.onTaskDirectoryExit?.();
   }
 
   private requestFile(requestId: string): string {
@@ -276,7 +278,7 @@ export class SessionsService {
     }
   }
 
-  private recordedLaunch(requestId: string, index = this.readRequestIndex(requestId)): SessionRecord | undefined {
+  recordedLaunch(requestId: string, index = this.readRequestIndex(requestId)): SessionRecord | undefined {
     const unavailable = (id?: string) => this.unknown({ requestId, ...(id ? { id } : {}) }, "launch_receipt_unavailable");
     if (index) {
       const id = index.sessionId;
@@ -402,7 +404,7 @@ export class SessionsService {
     if (previous) this.verifyIntent(previous, intent);
     if (previous?.launchReceipt?.attempt && (input.history || input.workspaceIntent)) return this.doLaunch(input, intent, undefined, undefined, signal);
 
-    const canTrackPi = input.provider === "pi" && !input.environment && !input.history && !input.resumeSessionId && !input.expectedConfigurationId;
+    const canTrackPi = input.provider === "pi" && !input.controlled && !input.environment && !input.history && !input.resumeSessionId && !input.expectedConfigurationId;
     const newPiId = canTrackPi ? `huhu-${launchHash([this.d.vaultId, input.spaceId, input.requestId])}` : undefined;
     const trackPi = !previous || previous.nativeSessionId === newPiId ? newPiId : undefined;
     let prepared: Awaited<ReturnType<SessionsService["prepareLaunch"]>> | undefined;
@@ -427,7 +429,7 @@ export class SessionsService {
     const executionHash = input.environment && previous?.launchReceipt?.attempt ? undefined : prepared && (environmentHash ?? this.configurationId(prepared));
     if (input.expectedConfigurationId && (prepared?.env || input.environment)) this.rejectDispatchEnvironment();
     if (input.expectedConfigurationId && executionHash && input.expectedConfigurationId !== executionHash) {
-      throw new HuhuError("VERSION_CONFLICT", "已冻结的启动配置发生变化");
+      throw new HuhuError("VERSION_CONFLICT", "已冻结的启动配置发生变化", { details: { reason: "launch_configuration_changed" } });
     }
     const running = this.inflight.get(input.requestId);
     if (running) {
@@ -466,6 +468,9 @@ export class SessionsService {
 
   private async prepareLaunch(input: Omit<LaunchInput, "requestId">, newPiId?: string, historyCandidates?: ReadonlyMap<string, string | null>, signal = this.d.signal) {
     const space = this.d.spaces.validateForLaunch(input.spaceId, input.spaceRevision);
+    if (space.id.startsWith("space-task") && (input.profile === "workspace-write" || input.checkoutRoot || (input.cwd && input.cwd !== space.root))) {
+      throw errors.permissionDenied("临时目录仅允许在原目录只读执行");
+    }
     // cmd.exe 把盘符的扩展路径当作 UNC。常规长度的本机路径可用普通盘符形式启动。
     if (!input.history && input.checkoutRoot && input.cwd !== undefined && input.cwd !== input.checkoutRoot) throw errors.invalidInput("启动目录与所选工作树不一致");
     const checkout = input.checkoutRoot ? (await verifyLocalCheckout(space.root, input.checkoutRoot, signal)).root : space.root;
@@ -480,15 +485,18 @@ export class SessionsService {
     let argv: string[] | undefined;
     let env: Record<string, string> | undefined;
     let nativeSessionId: string | undefined;
-    let controlled: Awaited<ReturnType<CodexDispatch["prepare"]>> | undefined;
+    let controlled: ControlledPlan | undefined;
     let codexHistory: ReturnType<typeof prepareCodexHistory> | undefined;
     const history = input.history;
     if (history && !this.currentHistorySource(input, cwd, historyCandidates)) throw errors.notFound("原生会话来源已变化或标识不唯一，请重新选择");
     if (input.profile === "workspace-write" && !input.controlled) throw errors.permissionDenied("当前 Provider 不支持受控工作区写入");
     if (input.controlled) {
+      const driver = this.d.drivers?.get(input.controlled);
       if (
-        !this.d.codex ||
-        input.provider !== "codex" ||
+        !driver ||
+        input.provider !== driver.provider ||
+        !driver.modes.includes(history ? "resume" : "new") ||
+        (input.provider !== "codex" && (input.profile === "workspace-write" || input.taskMcp || history)) ||
         input.prompt !== undefined ||
         input.resumeSessionId !== undefined ||
         input.command !== undefined ||
@@ -496,12 +504,12 @@ export class SessionsService {
         input.environment ||
         (history && (!input.resumeDispatchId || history.mode !== "resume"))
       )
-        throw errors.invalidInput("受控 Codex 启动来源无效");
+        throw errors.invalidInput("受控会话启动来源无效");
       const approval = input.profile === "workspace-write" ? this.d.spaces.dispatchWriteApproval(space) : undefined;
       if (input.profile === "workspace-write" && (!approval || cwd !== approval.root || history)) {
         throw new HuhuError("PERMISSION_DENIED", "当前工作区版本尚未批准 Agent 写入", { details: { reason: "workspace_write_approval_required" } });
       }
-      controlled = await this.d.codex.prepare(input, approval);
+      controlled = await driver.prepare(input, approval);
     } else if (input.template) {
       if (input.provider !== "shell" || input.environment || input.command !== undefined) throw errors.invalidInput("HC 模板的启动方式无效");
       argv = [input.template];
@@ -579,6 +587,7 @@ export class SessionsService {
     const { dispatchId: _dispatchId, ...source } = controlled?.resume ?? {};
     return launchHash({
       machineId: prepared.space.machineId,
+      ...(prepared.space.id.startsWith("space-task") && { taskSpace: [prepared.space.id, prepared.space.revision, "read-only"] }),
       cwd: prepared.cwd,
       argv: prepared.argv,
       controlled: controlled?.resume ? { ...controlled, resume: source } : controlled,
@@ -716,7 +725,7 @@ export class SessionsService {
     }
     const attempt = { id: randomUUID(), core };
     if (controlled) {
-      argv = this.d.codex!.start(controlled, { vaultId: receipt.vaultId, machineId: receipt.machineId, sessionId: session.id, attempt: attempt.id, coreId: core.id }, input.taskMcp);
+      argv = this.d.drivers!.get(input.controlled!)!.start(controlled, { vaultId: receipt.vaultId, machineId: receipt.machineId, sessionId: session.id, attempt: attempt.id, coreId: core.id }, input.taskMcp);
     }
     let codexHistoryStage: ReturnType<typeof stageCodexHistory> | undefined;
     if (codexHistory) {
@@ -832,7 +841,7 @@ export class SessionsService {
 
   resumeWriterBusy(session: SessionRecord): boolean {
     const owner = this.executionOwner(session);
-    return session.state === "exited" && !!session.historyLaunch?.dispatch && !!owner && this.d.codex?.resumeWriterBusy(this.d.vaultId, this.d.spaces.machineId, owner) === true;
+    return session.state === "exited" && !!session.historyLaunch?.dispatch && !!owner && this.d.drivers?.get("codex")?.resumeWriterBusy?.(this.d.vaultId, this.d.spaces.machineId, owner) === true;
   }
 
   async observeHistorySessions(records: SessionRecord[]): Promise<SessionRecord[]> {
@@ -1026,6 +1035,33 @@ export class SessionsService {
     };
   }
 
+  async takeover(client: HerdrClient, session: SessionRecord, signal: AbortSignal) {
+    const binding = session.launchReceipt!.attempt!.binding!;
+    session.cwd = localDrivePath(session.cwd);
+    await client.call("terminal.label", { terminal: binding.address, labels: launchLabels(this.d.vaultId, session) }, signal);
+    const raw = await client.call<Terminal>("terminal.get", { terminal: binding.address }, signal);
+    const actual = this.verifyTerminal(session, raw);
+    if (!actual || !sameProcess(actual, binding) || raw.state !== "live") throw errors.versionConflict("外部进程已变化");
+    this.save(session);
+    return { sessionId: session.id, generation: sessionGeneration(session)! };
+  }
+
+  recordWorkspaceExit(id: string, generation: string, terminal: Terminal) {
+    const record = this.get(id);
+    const binding = record.launchReceipt?.attempt?.binding;
+    if (
+      !binding ||
+      sessionGeneration(record) !== generation ||
+      terminal.address !== binding.address ||
+      terminal.created_ms !== binding.createdMs ||
+      terminal.state !== "finished" ||
+      (terminal.pid != null && terminal.pid !== binding.pid) ||
+      !this.matchesTerminal(record, terminal)
+    )
+      return;
+    if (record.state !== "exited") this.bind(record, terminal, binding);
+  }
+
   /** Read a single live Core snapshot for a workspace close or placement preview. */
   async workspaceTerminalFacts(spaceId: string) {
     const records = this.list(spaceId);
@@ -1036,7 +1072,8 @@ export class SessionsService {
       records.map((record) => {
         const attempt = record.launchReceipt?.attempt;
         const terminal = record.terminalId ? terminals.get(record.terminalId) : undefined;
-        const process = available && terminal && attempt?.binding && sameCore(attempt.core, available.core) && this.verifyTerminal(record, terminal);
+        const process =
+          available && terminal && attempt?.binding && sameCore(attempt.core, available.core) && this.verifyTerminal(record, terminal.state === "finished" && terminal.pid == null ? { ...terminal, pid: attempt.binding.pid } : terminal);
         return [
           record.id,
           {
@@ -1081,6 +1118,13 @@ export class SessionsService {
     return this.get(id).waiting?.active ? "waiting_input" : "running";
   }
 
+  startupFailure(id: string) {
+    const session = this.list().find((item) => item.id === id);
+    if (!session?.controlled || session.provider !== session.controlled) return null;
+    const owner = this.executionOwner(session);
+    return owner ? this.d.drivers?.get(session.controlled)?.startupFailure?.(this.d.vaultId, this.d.spaces.machineId, owner) ?? null : null;
+  }
+
   async executionSession(id: string, observer?: HerdrClient): Promise<{ binding: ExecutionBinding["sessionBinding"]; finished: boolean; spaceId: string; nativeExisting?: boolean } | null> {
     const session = this.list().find((item) => item.id === id);
     if (!session?.terminalId || session.provider === "shell") return null;
@@ -1089,14 +1133,14 @@ export class SessionsService {
     const verified = await this.verifiedTerminal(session, observer).catch(() => null);
     if (!verified) return null;
     const machineId = this.d.spaces.machineId;
-    const thread = session.controlled ? this.d.codex?.thread(this.d.vaultId, machineId, owner) : null;
+    const thread = session.controlled ? this.d.drivers?.get(session.controlled)?.thread(this.d.vaultId, machineId, owner) : null;
     if (session.controlled && !thread) return null;
     const resumed = session.historyLaunch;
     if (resumed?.dispatch && (!thread?.history || thread.history.historyId !== resumed.history.sourceId || thread.history.revision !== resumed.history.revision || thread.threadId !== resumed.history.nativeId)) return null;
     return {
       spaceId: session.spaceId,
       finished: verified.terminal.state === "finished" || verified.terminal.finished_ms != null,
-      ...(thread && { nativeExisting: thread.protocol === 2 && !session.writableDispatch }),
+      ...(thread && { nativeExisting: thread.canContinue && !session.writableDispatch }),
       binding: {
         machineId,
         sessionId: session.id,
@@ -1127,33 +1171,37 @@ export class SessionsService {
 
   private nativeOwner(execution: ExecutionBinding) {
     const session = this.list().find(({ id }) => id === execution.sessionBinding.sessionId);
-    if (!session?.controlled || this.recordedLaunch(session.requestId)?.id !== session.id) return null;
+    if (!session?.controlled || session.controlled !== execution.sessionBinding.provider || session.provider !== session.controlled || this.recordedLaunch(session.requestId)?.id !== session.id) return null;
     const owner = this.executionOwner(session);
     if (!owner || !this.matchesExecution(owner, execution)) return null;
     return owner;
   }
 
+  private driver(execution: ExecutionBinding) {
+    return this.d.drivers?.get(execution.sessionBinding.provider as AgentId);
+  }
+
   nativeEvidence(execution: ExecutionBinding) {
     const owner = this.nativeOwner(execution);
     if (!owner) return null;
-    return this.d.codex?.evidence(execution, owner) ?? null;
+    return this.driver(execution)?.reconcile(execution, owner) ?? null;
   }
 
   nativeReports(execution: ExecutionBinding, inputSha256: string, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null) {
     const owner = this.nativeOwner(execution);
-    return owner && this.d.codex ? this.d.codex.reports(execution, owner, inputSha256, resultMode, stopIntent) : [];
+    return owner ? this.driver(execution)?.readPendingReports(execution, owner, inputSha256, resultMode, stopIntent) ?? [] : [];
   }
 
   async answerNative(input: NativeAnswer, send: boolean, signal: AbortSignal, ownsInput: () => boolean): Promise<NativeAnswerStatus> {
     const { execution } = input;
-    const { codex } = this.d;
-    if (!codex) return "unsupported";
+    const driver = this.driver(execution);
+    if (!driver) return "unsupported";
     const owner = this.nativeOwner(execution);
-    const { answerIntents } = codex;
+    const { answerIntents } = driver;
     const persisted = (): NativeAnswerStatus | null => {
       const intent = answerIntents.lookup(input);
       if (intent === "occupied") return "stale";
-      if (intent === "original") return owner && codex.answerAccepted(input, owner) ? "accepted" : "unknown";
+      if (intent === "original") return owner && driver.answerAccepted(input, owner) ? "accepted" : "unknown";
       return null;
     };
     const prior = persisted();
@@ -1162,7 +1210,7 @@ export class SessionsService {
 
     const { sessionId } = execution.sessionBinding;
     const session = this.list().find(({ id }) => id === sessionId);
-    if (!session || session.state === "exited" || !ownsInput() || codex.evidence(execution, owner)?.finished) return "stale";
+    if (!session || session.state === "exited" || !ownsInput() || driver.reconcile(execution, owner)?.finished) return "stale";
     const verifyOriginal = async () => {
       try {
         const { terminal } = await this.verifiedTerminal(session);
@@ -1173,7 +1221,7 @@ export class SessionsService {
       }
     };
     if (session.state !== "running") return (await verifyOriginal()) === "stale" ? "stale" : "unknown";
-    const inspect = await codex.connectAnswer(input, owner, signal);
+    const inspect = await driver.answer(input, owner, signal);
     if (!inspect) {
       const verification = await verifyOriginal();
       signal.throwIfAborted();
@@ -1193,7 +1241,7 @@ export class SessionsService {
     signal.throwIfAborted();
     if (observed !== "not_sent" || !send) return observed === "accepted" ? "unknown" : observed;
 
-    const submit = await codex.connectAnswer(input, owner, signal);
+    const submit = await driver.answer(input, owner, signal);
     if (!submit) return persisted() ?? "unknown";
     try {
       const verification = await verifyOriginal();
@@ -1202,7 +1250,7 @@ export class SessionsService {
       // There is no await between the Vault intent and the first possible socket write.
       if (!answerIntents.claim(input)) return persisted() ?? "unknown";
       const result = await submit.exchange("submit");
-      if (codex.answerAccepted(input, owner)) return "accepted";
+      if (driver.answerAccepted(input, owner)) return "accepted";
       return result === "stale" || result === "unsupported" ? result : "unknown";
     } finally {
       submit.close();
@@ -1211,11 +1259,11 @@ export class SessionsService {
 
   async stopNative(input: NativeStop, send: boolean, signal: AbortSignal, control: { inputSha256: string; intent(): string | null; ownsInput(): boolean; claim(): boolean }): Promise<NativeStopStatus> {
     const { execution, stopId } = input;
-    const { codex } = this.d;
-    if (!codex) return "unsupported";
+    const driver = this.driver(execution);
+    if (!driver) return "unsupported";
     const owner = this.nativeOwner(execution);
     const original = () => {
-      const evidence = owner && codex.evidence(execution, owner);
+      const evidence = owner && driver.reconcile(execution, owner);
       return evidence?.proof.inputSha256 === control.inputSha256 ? evidence : null;
     };
     const persisted = (): NativeStopStatus | null => {
@@ -1224,7 +1272,7 @@ export class SessionsService {
       if (evidence?.terminalStatus === "completed" || evidence?.terminalStatus === "failed") return "completed";
       if (id !== null && id !== stopId) return "stale";
       if (id === stopId) {
-        if (owner && evidence?.terminalStatus === "interrupted" && evidence.proof.nativeTurnId && codex.stopWritten(input, owner, evidence.proof.nativeTurnId)) return "stopped";
+        if (owner && evidence?.terminalStatus === "interrupted" && evidence.proof.nativeTurnId && driver.stopWritten(input, owner, evidence.proof.nativeTurnId)) return "stopped";
         return "unknown";
       }
       if (evidence?.terminalStatus === "interrupted") return "stale";
@@ -1236,7 +1284,7 @@ export class SessionsService {
     if (!owner || session?.state !== "running" || !control.ownsInput()) return "stale";
     if (!original()) return "unknown";
 
-    const channel = await codex.connectStop(input, owner, signal);
+    const channel = await driver.stop(input, owner, signal);
     try {
       const verified = await this.verifiedTerminal(session).catch((error: unknown) => {
         return error instanceof HuhuError && (error.details?.reason === "core_changed" || error.details?.reason === "binding_lost") ? "stale" : "unknown";
@@ -1263,7 +1311,7 @@ export class SessionsService {
     if (!previous) return "not_sent";
     const priorOwner = this.executionOwner(previous);
     if (!priorOwner || !this.matchesExecution(priorOwner, execution) || !!previous.controlled !== !!binding.nativeSessionId) return "not_sent";
-    const channel = previous.controlled && (await this.d.codex?.connect(execution, priorOwner, signal));
+    const channel = previous.controlled && (await this.driver(execution)?.submit(execution, priorOwner, signal));
     if (previous.controlled && !channel) return "not_sent";
     let nativeSubmitted = false;
     try {
@@ -1275,7 +1323,11 @@ export class SessionsService {
       const owner = this.executionOwner(session);
       if (!owner || !this.matchesExecution(owner, execution)) return "not_sent";
       // Claim and submit in one synchronous turn after verifying the original process.
-      if (session.historyLaunch?.dispatch?.id === execution.dispatchId) this.d.codex!.assertResumeConfiguration(execution, owner);
+      if (session.historyLaunch?.dispatch?.id === execution.dispatchId) {
+        const driver = this.driver(execution);
+        if (!driver?.assertResumeConfiguration) return "not_sent";
+        driver.assertResumeConfiguration(execution, owner);
+      } else if (channel) this.driver(execution)?.assertConfiguration?.(execution, owner);
       if (!claim()) return "busy";
       try {
         if (channel) {

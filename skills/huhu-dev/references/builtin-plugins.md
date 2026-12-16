@@ -1,14 +1,14 @@
 # 随 Huhu 源码交付的内置插件
 
-工作台的侧栏模块、设置页和首页卡片随应用打包，在工作台启动时注册。用户要这类界面时，需要修改 Huhu 源码并交付应用构建。收件箱 `plugins/inbox/` 提供模块、首页卡片和 Engine 能力。设置页的注册方式可参考 `plugins/versioning/src/ui/index.tsx` 中的 `settingsPages`。以下路径均从 **Huhu 源码根目录** 起算。
+工作台的侧栏模块、设置页和首页卡片随应用打包，在工作台启动时注册。用户要这类界面时，需要修改 Huhu 源码并交付应用构建。知识库 `plugins/notes/` 提供模块、首页卡片和 Engine 能力。设置页的注册方式可参考 `plugins/versioning/src/ui/index.tsx` 中的 `settingsPages`。以下路径均从 **Huhu 源码根目录** 起算。
 
 | 接入点 | 可参照的实现 | 编写新插件时要做的事 |
 | --- | --- | --- |
-| 工作区包和清单 | `plugins/inbox/package.json`、`plugins/inbox/huhu-plugin.json` | 在 `plugins/<id>/` 创建工作区包，使用 `@huhu/plugin-<id>` 和 `origin: "builtin"`。按实际用途导出 `./manifest`、`./engine`、`./ui` 和需要共享的 `./shared`。清单的 `contributes` 列出实际提供的模块、设置页、命令、卡片或能力 ID。 |
-| 业务能力 | `plugins/inbox/src/engine/index.ts` | 用 `defineCapabilityDescriptor` 声明能力名、插件归属、作用域、风险、开放策略和 Zod 输入输出。在 `apply(ctx, api)` 中用 `api.defineCapability(bindCapability(描述符, 处理函数))` 绑定同一个描述符。业务逻辑可像 Inbox 一样放在服务中。 |
+| 工作区包和清单 | `plugins/notes/package.json`、`plugins/notes/huhu-plugin.json` | 在 `plugins/<id>/` 创建工作区包，使用 `@huhu/plugin-<id>` 和 `origin: "builtin"`。按实际用途导出 `./manifest`、`./engine`、`./ui` 和需要共享的 `./shared`。清单的 `contributes` 列出实际提供的模块、设置页、命令、卡片或能力 ID。 |
+| 业务能力 | `plugins/notes/src/engine/index.ts` | 用 `defineCapabilityDescriptor` 声明能力名、插件归属、作用域、风险、开放策略和 Zod 输入输出。在 `apply(ctx, api)` 中用 `api.defineCapability(bindCapability(描述符, 处理函数))` 绑定同一个描述符。业务逻辑可像 Notes 一样放在服务中。 |
 | Engine 启动 | `apps/engine/src/boot.ts`、`apps/engine/package.json` | 引入工作区依赖，先用 `registry.declareDescriptors` 登记描述符，再用 `plugins.register` 注册解析后的清单及 `apply`。由传入的 `api` 使用 Vault、事件和插件服务。为插件自建的监听器、定时器等用 `ctx.effect` 返回清理函数。 |
-| 工作台注册 | `plugins/inbox/src/ui/index.tsx`、`packages/workbench-app/src/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。在 `@huhu/workbench-app` 声明插件依赖，并核对 `apps/desktop/electron.vite.config.ts` 的 Engine 源码打包列表。 |
-| 首页卡片（如需） | `plugins/inbox/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。Engine 将共享定义传给 `registerHomeCapabilities`，UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
+| 工作台注册 | `plugins/notes/src/ui/index.tsx`、`packages/workbench-app/src/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。在 `@huhu/workbench-app` 声明插件依赖，并核对 `apps/desktop/electron.vite.config.ts` 的 Engine 源码打包列表。 |
+| 首页卡片（如需） | `plugins/notes/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。Engine 将共享定义传给 `registerHomeCapabilities`，UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
 
 在清单中用 JSON 布尔值声明 `defaultEnabled`。省略或写 `false` 时，跟随默认的 Vault 会关闭该插件。需要开箱即用且无需额外配置的功能才写 `true`，并说明理由。当前 Vault 的手动启停优先于清单，恢复插件默认后才重新随清单取值。
 
@@ -18,28 +18,28 @@
 
 ## 用具名控件添加表单动作
 
-在收件箱的 `plugins/inbox/src/ui/` 下使用这个表单。调用方把 `onCapture` 接到现有 `inbox.capture` 写入流程，把 `pending` 接到写入状态。实际收集和回执处理可参考 `plugins/inbox/src/ui/InboxModule.tsx`。
+以笔记插件为例，调用方可将下列表单的 `onCreate` 接到 `notes.create`，提供笔记名称和正文。用 `pending` 表示写入状态。
 
 ```tsx
 import { Field } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { useId } from "react";
 
-export function CaptureForm({ onCapture, onCancel, pending }: { onCapture(body: string): void; onCancel(): void; pending: boolean }) {
+export function NoteForm({ onCreate, onCancel, pending }: { onCreate(body: string): void; onCancel(): void; pending: boolean }) {
   const bodyId = useId();
   return (
     <form
-      className="inbox-capture-form"
+      className="notes-create-form"
       onSubmit={(event) => {
         event.preventDefault();
         const body = new FormData(event.currentTarget).get("body");
-        if (!pending && typeof body === "string" && body.trim()) onCapture(body.trim());
+        if (!pending && typeof body === "string" && body.trim()) onCreate(body.trim());
       }}
     >
       <Field label="收集内容（必填）" htmlFor={bodyId}>
         <input id={bodyId} name="body" required />
       </Field>
-      <div className="inbox-capture-actions">
+      <div className="notes-create-actions">
         <Button type="button" variant="ghost" onClick={onCancel}>取消</Button>
         <Button type="submit" variant="primary" loading={pending}>收集</Button>
       </div>
@@ -52,12 +52,12 @@ export function CaptureForm({ onCapture, onCancel, pending }: { onCapture(body: 
 
 ```css
 @layer modules {
-  .inbox-capture-form {
+  .notes-create-form {
     display: grid;
     gap: var(--space-3);
   }
 
-  .inbox-capture-actions {
+  .notes-create-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;

@@ -55,8 +55,8 @@ import type { Context } from "@huhu/cordis";
 import { bindCapability, defineCapability, defineCapabilityDescriptor, ExposureStore, systemDeletionOptions, toolSelection, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { machineId, resolveReadableAsset, VaultFiles, versionOf, type DeviceDispatchBudget } from "@huhu/vault";
 import { newId, type TaskRuleDispatch, type TaskScheduleAdmission } from "@huhu/contracts";
-import { AgentDispatchTargetInfoSchema } from "@huhu/plugin-homecli/engine";
-import { agentById, spaceCanLaunch, type Space } from "@huhu/plugin-homecli/shared";
+import { AgentDispatchTargetInfoSchema, type SpaceStore } from "@huhu/plugin-homecli/engine";
+import { agentById, spaceCanLaunch, SpaceSchema } from "@huhu/plugin-homecli/shared";
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { createAgentDispatchExecutor } from "./agent-dispatch-executor.js";
@@ -71,7 +71,7 @@ import { GitHubDeliveries, resultDeliveryDescriptors, TaskMailDeliveries } from 
 import { ResponseActor } from "./response-actor.js";
 import { agentDispatchBlocker, TasksService } from "./service.js";
 
-export { TasksService, readConvertedTaskId } from "./service.js";
+export { TasksService } from "./service.js";
 export { taskSyncValidation } from "./task-sync-validation.js";
 export type { TaskDispatchExecutor } from "./dispatch.js";
 export type { TaskRuleDispatch, TaskScheduleAdmission } from "@huhu/contracts";
@@ -337,13 +337,13 @@ export const taskToolDescriptors = {
     name: "tasks.create",
     plugin: "tasks",
     title: "新建任务",
-    description: "创建未完成的人工待办，可指定分类、直接前置和最早可做时间。外部 Agent 任务通过 tasks.agent.create 创建。",
+    description: "创建未完成的人工待办，可指定分类和直接前置。外部 Agent 任务通过 tasks.agent.create 创建。",
     risk: "normal",
     scope: "write",
     exposable: true,
     defaultExposed: false,
     idempotency: "durable",
-    input: TaskWritableSchema.extend({ inboxConversionId: z.string().min(1).optional(), inboxCaptureId: z.string().min(1).optional() }),
+    input: TaskWritableSchema,
     output: z.union([TaskDtoSchema, Id]),
   }),
   attention: defineCapabilityDescriptor({
@@ -445,13 +445,35 @@ export const taskToolDescriptors = {
     description: "按任务与派遣标识读取派遣状态。",
     risk: "normal",
   }),
+  dispatchDirectory: defineCapabilityDescriptor({
+    name: "tasks.dispatch.directory",
+    plugin: "tasks",
+    scope: "read",
+    exposable: false,
+    defaultExposed: false,
+    desktopOnly: true,
+    risk: "normal",
+    title: "核对任务工作目录",
+    description: "核对本机临时目录，保存任务时才登记授权。",
+    input: z.union([z.strictObject({ root: z.string().min(1), taskId: Id.shape.id.optional() }), z.strictObject({ spaceId: z.string().min(1), taskId: Id.shape.id.optional() })]),
+    output: SpaceSchema,
+  }),
   dispatchTargets: defineCapabilityDescriptor({
     name: "tasks.dispatch.targets",
     plugin: "tasks",
     scope: "read",
     exposable: true,
     defaultExposed: false,
-    input: z.strictObject({ spaceId: z.string().min(1), profile: TaskExecutionProfileSchema.optional(), taskId: Id.shape.id.optional() }),
+    input: z.strictObject({
+      spaceId: z.string().min(1),
+      profile: TaskExecutionProfileSchema.optional(),
+      taskId: Id.shape.id.optional(),
+      provider: z.string().optional(),
+      model: z.string().min(1).optional(),
+      effort: z.string().min(1).optional(),
+      fast: z.boolean().optional(),
+      mode: z.enum(["new", "existing", "resume"]).optional(),
+    }),
     output: z.array(AgentDispatchTargetInfoSchema.pick({ mode: true, provider: true, sessionId: true, nativeSessionId: true, history: true, historyTitle: true, available: true, reason: true, profile: true, capabilities: true })),
     title: "查看派遣目标",
     description: "查看指定 Space 可选的 Agent 与会话目标。",
@@ -691,7 +713,6 @@ export function originOf(caller: string, session?: CapabilityContext["session"])
   if (isWorkbenchCaller(caller)) return { kind: "desktop" };
   if (caller.startsWith("plugin:")) {
     const id = caller.slice("plugin:".length);
-    if (id === "inbox") return { kind: "inbox" };
     if (id === "automations") return { kind: "automation" };
     if (id === "homecli") return { kind: "session" };
     return { kind: "plugin", id };
@@ -751,12 +772,50 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   const files = new VaultFiles(api.vault.stateDir, undefined, api.vault.files.readOnly);
   const publishRun = (runId: string, op: "created" | "updated" = "updated") => api.events.publish("entity.changed", { kind: "task-run", id: runId, op });
   const store = new DispatchStore(files, api.vault.vaultId, machine, ({ runId }, op) => publishRun(runId, op));
-  const executor = opts.dispatchExecutor === undefined ? createAgentDispatchExecutor(api, machine) : opts.dispatchExecutor;
-  const workspace = (spaceId: string | null) =>
-    api
-      .service<{ spaces: { list(includeRemote: boolean): Space[] } }>("homecli")
-      ?.spaces.list(true)
-      .find(({ id }) => id === spaceId);
+  const home = () => api.service<{ spaces: SpaceStore; taskDirectoryLive(id: string): boolean }>("homecli");
+  const localSpaces = () => {
+    const spaces = home()?.spaces;
+    if (!spaces) throw errors.pluginDisabled("homecli");
+    return spaces;
+  };
+  const temporary = (id?: string | null): id is `space-task${string}` => !!id?.startsWith("space-task");
+  const binding = new Set<string>();
+  function collectTaskDirectories() {
+    const cli = home();
+    if (!cli) return;
+    try {
+      let references: Map<string, string | null | undefined> | undefined;
+      cli.spaces.collectTaskDirectories?.((taskId, id) => {
+        if (binding.has(id)) return true;
+        references ??= new Map(
+          api.vault.repo.list("task").map((task) => {
+            const data = task.data as unknown as Pick<TaskDto, "type" | "execution">;
+            return [task.id, data.type === "agent" ? data.execution?.spaceId : null] as const;
+          }),
+        );
+        return references.get(taskId) === id;
+      }, cli.taskDirectoryLive);
+    } catch (error) {
+      opts.onError?.(error);
+    }
+  }
+  api.provide("collectTaskDirectories", collectTaskDirectories);
+  const inDirectory = async <T>(id: string | null, taskId: string, run: () => Promise<T>, preview = false) => {
+    if (!temporary(id)) return run();
+    if (!preview) {
+      // Automatic read-only probes lack a task ID. Only inspect the saved owner of this unique binding.
+      taskId ||= localSpaces().taskDirectoryOwner(id) ?? "";
+      if (!taskId || svc.read(taskId).execution?.spaceId !== id) throw new HuhuError("SPACE_INVALID", "原任务临时目录已被解除");
+    }
+    return localSpaces().withTaskDirectory(id, taskId, preview, run);
+  };
+  const executor = opts.dispatchExecutor === undefined ? createAgentDispatchExecutor(api, machine, inDirectory) : opts.dispatchExecutor;
+  const workspace = (spaceId: string | null, taskId?: string) =>
+    temporary(spaceId)
+      ? home()?.spaces.taskDirectory(spaceId, taskId ?? home()?.spaces.taskDirectoryOwner(spaceId) ?? "")
+      : home()
+          ?.spaces.list(true)
+          .find(({ id }) => id === spaceId);
   const workspaceRevision = (spaceId: string) => workspace(spaceId)?.revision;
   const inbox = new TaskReceiptInbox(files, now, publishRun);
   const replies = new TaskNativeReplies(files, svc, inbox, now, executor ?? undefined, publishRun);
@@ -784,8 +843,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     },
     opts.dispatchBudget,
     (source, taskId) => api.service<TaskScheduleAdmission>("taskScheduleAdmission")?.(source, taskId) ?? false,
-    (execution, target) => {
-      const space = workspace(execution.spaceId);
+    (execution, target, taskId) => {
+      const space = workspace(execution.spaceId, taskId);
+      if (temporary(execution.spaceId) && (!space || execution.profile === "workspace-write" || (target && (target.spaceId !== space.id || target.spaceRevision !== space.revision)))) return "任务临时目录已失效，请在原机器重新选择只读目录";
       if (!space || !spaceCanLaunch(space)) return "执行工作区不存在或需要重新绑定";
       if (target && target.mode !== "resume" && target.host && (space.id !== target.spaceId || space.revision !== target.spaceRevision || space.machineId !== target.host.machineId)) {
         return "远端执行工作区已重新绑定，请重新选择目标";
@@ -878,7 +938,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       if (c.caller !== "desktop" && JSON.stringify(execution) !== JSON.stringify(previous)) throw errors.permissionDenied("需要在本机桌面选择工作区写入 profile");
     }
   };
-  const validateExecutionSelection = async (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null) => {
+  const validateExecutionSelection = async (c: CapabilityContext, execution: TaskExecution | null | undefined, previous?: TaskExecution | null, taskId = "") => {
     validateWorkspaceWriteSelection(c, execution, previous);
     const target = execution?.target;
     if (execution?.spaceId && target?.mode === "existing" && !isWorkbenchCaller(c.caller)) {
@@ -892,14 +952,20 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }
     if (previous?.target?.mode === "resume" && previous.spaceId === execution.spaceId && previous.provider === execution.provider && JSON.stringify(previous.target) === JSON.stringify(target)) return;
     const targets = z.array(AgentDispatchTargetInfoSchema).parse(
-      await api.call(
-        "homecli.workspaces.targets",
-        {
-          vaultId: api.vault.vaultId,
-          machineId: machine,
-          spaceId: execution.spaceId,
-        },
-        { signal: c.signal },
+      await inDirectory(
+        execution.spaceId,
+        taskId,
+        () =>
+          api.call(
+            "homecli.workspaces.targets",
+            {
+              vaultId: api.vault.vaultId,
+              machineId: machine,
+              spaceId: execution.spaceId,
+            },
+            { signal: c.signal },
+          ),
+        true,
       ),
     );
     const selected = targets.filter(
@@ -981,6 +1047,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatch, async (c, i) => {
       if (!isTaskToolCaller(c.caller) || (!isWorkbenchCaller(c.caller) && i.allowEarly === true)) throw errors.permissionDenied("任务派遣或提前派遣");
+      if (c.caller !== "desktop" && temporary(svc.read(i.taskId).execution?.spaceId)) throw errors.permissionDenied("任务临时目录仅在原机器的桌面可派遣");
       const receipt = await dispatch.accept(i, isWorkbenchCaller(c.caller) ? { kind: "desktop" } : { kind: "tool", owner: toolOwner(c)! }, c.signal, () => {
         c.signal.throwIfAborted();
         c.assertCapabilityCurrent?.();
@@ -996,7 +1063,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     }),
   );
   api.defineCapability(
-    bindCapability(taskToolDescriptors.dispatchTargets, async ({ caller, signal }, { spaceId, profile, taskId }) => {
+    bindCapability(taskToolDescriptors.dispatchDirectory, ({ caller }, input) => {
+      if (caller !== "desktop") throw errors.permissionDenied("请在本机桌面选择任务目录");
+      const task = input.taskId ? svc.read(input.taskId) : undefined;
+      const spaces = localSpaces();
+      if ("root" in input) return spaces.previewTaskDirectory(input.root, task?.id ?? null);
+      const space = spaces.taskDirectory(input.spaceId, task?.id ?? "", true);
+      if (!space) throw errors.invalidInput("本机临时目录已撤销、被替换或属于其他机器，请重新选择");
+      return space;
+    }),
+  );
+  api.defineCapability(
+    bindCapability(taskToolDescriptors.dispatchTargets, async ({ caller, signal }, { spaceId, profile, taskId, model, effort, fast }) => {
       if (!isTaskToolCaller(caller)) throw errors.permissionDenied("查看任务的会话目标");
       const task = taskId && isWorkbenchCaller(caller) ? svc.read(taskId) : undefined;
       const input = {
@@ -1004,10 +1082,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
         machineId: machineId(),
         spaceId,
         taskMcp: task?.execution?.spaceId === spaceId && !!task?.mcpAuthorization,
-        ...(profile && { options: { profile } }),
+        ...((profile || model || effort || fast) && { options: { ...(profile && { profile }), ...(model && { model }), ...(effort && { effort }), ...(fast && { fast }) } }),
         ...(!isWorkbenchCaller(caller) && { mode: "snapshot" }),
       };
-      const response = await api.call("homecli.workspaces.targets", input, { signal }).catch((error: unknown) => {
+      if (temporary(spaceId) && caller !== "desktop") throw errors.permissionDenied("临时目录只在原机器的桌面可用");
+      const response = await inDirectory(spaceId, task?.id ?? "", () => api.call("homecli.workspaces.targets", input, { signal }), true).catch((error: unknown) => {
         const code = ErrorCodeSchema.safeParse(error instanceof Error && "code" in error ? error.code : undefined);
         if (code.success && error instanceof Error) throw new HuhuError(code.data, error.message);
         throw error;
@@ -1052,6 +1131,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.dispatchRetry, async ({ caller, signal }, input) => {
       if (!isWorkbenchCaller(caller)) throw errors.permissionDenied("重试原任务输入需要工作台");
+      if (caller !== "desktop" && temporary(svc.read(input.taskId).execution?.spaceId)) throw errors.permissionDenied("任务临时目录仅在原机器的桌面可重试");
       const receipt = await dispatch.retry(input, signal);
       void dispatch.check();
       return receipt;
@@ -1084,12 +1164,14 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.provide("taskResumeClaims", { abandoned: (key: Parameters<TaskDispatch["resumeAbandoned"]>[0]) => dispatch.resumeAbandoned(key) });
   api.events.subscribe((event) => {
     const payload = event.payload as { kind?: string; id?: string; sourcePlugin?: string };
+    if (event.type === "entity.changed" && payload.kind === "task") collectTaskDirectories();
     const taskPlanChanged = event.type === "entity.changed" && payload.sourcePlugin === "tasks" && (payload.kind === "automation-plan" || payload.kind === "automation-occurrence");
     if ((event.type === "plugin.stateChanged" && payload.id === "automations") || taskPlanChanged) dispatch.wakeAfterReceipt();
   });
   ctx.effect(() => {
     let stopped = false;
     const start = () => {
+      collectTaskDirectories();
       if (!stopped) dispatch.startRecovery(opts.dispatchCheckMs ?? 5_000, automationRuns);
     };
     if (opts.schedulingReady) void opts.schedulingReady.then(start);
@@ -1120,6 +1202,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
     context.signal.throwIfAborted();
     context.assertCapabilityCurrent?.();
   };
+  function bindDirectory(c: CapabilityContext, execution: TaskExecution | null | undefined, taskId: string, creating: boolean) {
+    const id = execution?.spaceId;
+    if (!temporary(id)) return;
+    if (c.caller !== "desktop" || execution?.profile === "workspace-write") throw errors.permissionDenied("请在本机桌面选择只读临时目录");
+    localSpaces().bindTaskDirectory(id, taskId, creating);
+    binding.add(id);
+  }
+  function finishDirectory(id?: string | null) {
+    if (id && binding.delete(id)) collectTaskDirectories();
+  }
   const deletionOptions = (context: CapabilityContext) => systemDeletionOptions(context, taskToolDescriptors.delete.name, {});
   api.defineCapability(
     bindCapability(taskToolDescriptors.foldersCopy, (c, input) => {
@@ -1191,21 +1283,21 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   );
   api.defineCapability(
     bindCapability(taskToolDescriptors.create, async (c, i) => {
-      const fromInbox = c.caller === "plugin:inbox" && !c.delegatedBy;
-      const inboxConversion = fromInbox && i.inboxConversionId !== undefined && i.inboxCaptureId !== undefined;
-      if ((i.inboxConversionId || i.inboxCaptureId) && !fromInbox) throw errors.permissionDenied("收件转换标识");
-      if (i.inboxCaptureId && !i.inboxConversionId) throw errors.invalidInput("缺少收件转换标识");
-      if (!isWorkbenchCaller(c.caller) && !inboxConversion && (i.type === "agent" || i.execution)) {
+      if (!isWorkbenchCaller(c.caller) && (i.type === "agent" || i.execution)) {
         throw errors.permissionDenied("外部普通待办不能携带 Agent 配置，请使用 tasks.agent.create");
       }
       if (i.type === "agent") {
-        if (inboxConversion) validateAgentTarget(i.execution);
         await validateExecutionSelection(c, i.execution);
       }
-      const origin: TaskOrigin = i.inboxCaptureId ? { kind: "inbox", captureId: i.inboxCaptureId } : originOf(c.caller, c.session);
-      const task = await svc.create(i, origin, i.inboxConversionId, fence(c));
-      // 受信 Inbox 转换只需要任务 ID：不让下游幂等账本持久化任务正文
-      if (fromInbox) return { id: task.id };
+      const origin = originOf(c.caller, c.session);
+      const local = i.type === "agent" && temporary(i.execution?.spaceId);
+      const reserved = local ? newId("task") : undefined;
+      const task = await svc
+        .create(i, origin, reserved, () => {
+          fence(c)();
+          if (local) bindDirectory(c, i.execution, reserved!, true);
+        })
+        .finally(() => finishDirectory(i.execution?.spaceId));
       return agentWriteResult(c.caller, task);
     }),
   );
@@ -1221,27 +1313,35 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
   api.defineCapability(
     bindCapability(taskToolDescriptors.update, async (c, i) => {
       let includesAgentInput = false;
+      let selected: TaskExecution | null | undefined;
       const check = fence(c);
-      const task = await svc.update(
-        i.id,
-        i.expectedVersion,
-        i.patch,
-        i.baseInputHash,
-        i.baseEditHash,
-        async (current, type, execution) => {
-          if (!isWorkbenchCaller(c.caller) && (current.type === "agent" || type === "agent" || execution)) {
-            authorizeAgentEdit(c);
-            if (current.version !== i.expectedVersion) throw errors.versionConflict(current.version);
-            if (type === "agent") validateAgentTarget(execution);
-            includesAgentInput = true;
-          }
-          if (type === "agent" && (i.patch.execution !== undefined || current.type !== type)) await validateExecutionSelection(c, execution, current.type === "agent" ? current.execution : undefined);
-        },
-        () => {
-          check();
-          if (includesAgentInput) authorizeAgentEdit(c);
-        },
-      );
+      const task = await svc
+        .update(
+          i.id,
+          i.expectedVersion,
+          i.patch,
+          i.baseInputHash,
+          i.baseEditHash,
+          async (current, type, execution) => {
+            if (!isWorkbenchCaller(c.caller) && (current.type === "agent" || type === "agent" || execution)) {
+              authorizeAgentEdit(c);
+              if (current.version !== i.expectedVersion) throw errors.versionConflict(current.version);
+              if (type === "agent") validateAgentTarget(execution);
+              includesAgentInput = true;
+            }
+            if (type === "agent" && (i.patch.execution !== undefined || current.type !== type)) {
+              selected = current.type !== type || current.execution?.spaceId !== execution?.spaceId ? execution : undefined;
+              if (temporary(execution?.spaceId) && (execution?.profile === "workspace-write" || c.caller !== "desktop")) throw errors.permissionDenied("临时目录仅支持本机只读派遣");
+              await validateExecutionSelection(c, execution, current.type === "agent" ? current.execution : undefined, i.id);
+            }
+          },
+          () => {
+            check();
+            if (includesAgentInput) authorizeAgentEdit(c);
+            bindDirectory(c, selected, i.id, false);
+          },
+        )
+        .finally(() => finishDirectory(selected?.spaceId));
       return agentWriteResult(c.caller, task, includesAgentInput);
     }),
   );

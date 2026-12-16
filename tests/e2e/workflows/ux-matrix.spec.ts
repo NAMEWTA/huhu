@@ -330,7 +330,7 @@ async function tasks({ page }: Desktop, save: Checkpoint) {
   await save("F1-S1-personal-task", dialog, submit);
   await submit.press("Enter");
   await expect(dialog).toBeHidden();
-  await expect(pane.getByTestId("detail-title")).toHaveText("矩阵新增个人待办");
+  await expect(pane.getByTestId("detail-title")).toHaveValue("矩阵新增个人待办");
   await returnToList();
   await expect(list.getByTestId("task-row").filter({ hasText: "矩阵新增个人待办" })).toBeVisible();
 
@@ -502,9 +502,7 @@ async function automation({ page, vault }: Desktop, save: Checkpoint) {
   await fillDate(startOn, start);
   await expectTime(time, "09:30");
   await expectDate(startOn, start);
-  const advanced = dialog.locator("details.hu-form-advanced");
-  await expect(advanced).toBeVisible();
-  await expect(advanced).not.toHaveAttribute("open", "");
+  await expect(dialog.getByRole("button", { name: "更多动作选项" })).toHaveAttribute("aria-expanded", "false");
   await noNativeDates(dialog);
 
   const preview = dialog.getByRole("button", { name: "预览计划", exact: true });
@@ -532,16 +530,15 @@ async function automation({ page, vault }: Desktop, save: Checkpoint) {
     "trigger.startOn": { safeValue: start },
     "params.text": { safeValue: text },
   });
-  const detail = directory.getByTestId("rule-detail");
+  const detail = page.getByTestId("rule-detail");
   await expect(detail.getByRole("heading", { name: "通用提醒", exact: true })).toBeVisible();
   await expect(detail).toContainText(`每日 09:30 · ${start} 起`);
 
-  const pane = directory.getByTestId("plan-pane");
-  if ((await pane.getAttribute("data-layout")) === "stack") {
-    const back = pane.getByRole("button", { name: "返回计划目录", exact: true });
-    await reachWithTab(page, back);
-    await back.press("Enter");
-  }
+  await detail.getByRole("button", { name: "查看触发记录" }).click();
+  const back = page.getByRole("button", { name: "返回计划详情", exact: true });
+  await reachWithTab(page, back);
+  await back.press("Enter");
+  await page.getByRole("button", { name: "关闭详情" }).click();
   const row = directory.locator(`[data-plan-id="${plan.planId}"]`);
   await expect(row.getByRole("button", { name: `打开计划 通用提醒 · ${path.basename(vault)}`, exact: true })).toBeVisible();
   await expect(row.locator("time")).toHaveAttribute("datetime", next[0]!);
@@ -551,7 +548,7 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
   await enter(page, "插件中心");
   await page.getByRole("tab", { name: "发现插件", exact: true }).click();
   const card = page.locator('[data-testid="plugin-example"][data-plugin="quick-clip"]');
-  await expect(card.getByRole("group", { name: "权限" }).locator("code")).toContainText("inbox.write");
+  await expect(card.getByRole("group", { name: "权限" }).locator("code")).toContainText("notes.write");
   await expect(card.getByRole("group", { name: "分类" })).toBeVisible();
   const install = card.getByTestId("plugin-example-install");
   await save("X1-extension", card, install);

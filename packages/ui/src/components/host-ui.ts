@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import { z } from "zod";
+import { isValidVaultTimeZone } from "../vault-time.js";
 
 /** Nested modals can join the top layer once their containing dialog is open. */
 export const NativeDialogActive = createContext(true);
@@ -42,14 +43,7 @@ export function dismissChildOnEscape(event: KeyboardEvent, invoker: HTMLElement,
   return true;
 }
 
-const timeZone = z.string().refine((value) => {
-  try {
-    new Intl.DateTimeFormat("en", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-});
+const timeZone = z.string().refine(isValidVaultTimeZone);
 
 /** A cleared field has no value. Clearing a local time keeps the form's selected zone. */
 export const HostDateField = z.discriminatedUnion("kind", [

@@ -1,6 +1,6 @@
 import { PlainTextEditor, diagnoseJson, detectPlainFormat, lineSeparatorFor, type PlainTextEditorHandle } from "@huhu/editor";
-import { Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
-import { host, useCapability } from "@huhu/workbench";
+import { formatVaultInstant, Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
+import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
@@ -52,6 +52,7 @@ export function TextFileView({ path, language, toolbarLead, sidecar }: { path: s
 }
 
 function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string; language: "text" | "json"; toolbarLead?: ReactNode | undefined; sidecar?: ((text: string) => ReactNode) | undefined }) {
+  const { zone } = useWorkbenchTimeZone();
   const settings = useCapability<{ editor: { autosave: boolean } }>("settings.get", {});
   const autosave = settings.data?.editor.autosave !== false;
   const { session, snap } = useDocumentSession(path, autosave);
@@ -160,7 +161,7 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
             </>
           }
         >
-          {v.draftFound(snap.draft.savedAt.replace("T", " ").slice(0, 16))}
+          {v.draftFound(formatVaultInstant(snap.draft.savedAt, zone))}
         </Banner>
       ) : null}
       {snap.flushError ? <Banner tone="danger">{v.saveFailed(snap.flushError)}</Banner> : null}

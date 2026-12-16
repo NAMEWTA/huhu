@@ -134,7 +134,7 @@ describe("ui-store", () => {
         }),
     );
     let current = true;
-    const open = (id: string) => store.getState().openModule("inbox", { onOpen: () => opened.push(id), isCurrent: () => current });
+    const open = (id: string) => store.getState().openModule("tasks", { onOpen: () => opened.push(id), isCurrent: () => current });
     const declined = open("first");
     expect(opened).toEqual([]);
     decide(false);
@@ -151,7 +151,7 @@ describe("ui-store", () => {
     await expect(allowed).resolves.toBe(true);
     expect(open("fourth")).toBe(true);
     expect(opened).toEqual(["third", "fourth"]);
-    expect(store.getState()).toMatchObject({ activeModule: "inbox", sidebarCollapsed: false });
+    expect(store.getState()).toMatchObject({ activeModule: "tasks", sidebarCollapsed: false });
   });
 });
 

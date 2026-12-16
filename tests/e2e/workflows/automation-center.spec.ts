@@ -427,10 +427,12 @@ test("AW2 模板只填草稿，组合筛选保留原计划身份", async () => {
     const dialog = page.getByRole("dialog", { name: "新建计划" });
     async function fillTemplate() {
       await newPlan.click();
-      await dialog.getByText("从模板填入", { exact: true }).click();
-      await dialog.getByRole("button", { name: "收件箱整理提醒" }).click();
-      await expect(dialog.getByLabel("提醒文本")).toHaveValue("整理收件箱里的待处理记录。");
-      await expect(dialog.getByLabel("Cron 表达式")).toHaveValue("0 9 * * *");
+      await dialog.getByRole("button", { name: "从模板填入" }).click();
+      await page.getByRole("dialog", { name: "选择计划模板" }).getByRole("button", { name: "一次性任务提醒" }).click();
+      await expect(dialog.getByRole("combobox", { name: "动作", exact: true })).toHaveValue(tasks.reminder);
+      await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(domain.reminder);
+      await dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "高级 Cron" });
+      await dialog.getByLabel("Cron 表达式").fill("0 9 * * *");
     }
     await fillTemplate();
     await dialog.getByLabel("提醒文本").fill("写周报");
@@ -490,7 +492,7 @@ test("AW3 扫描预览无写入，关闭保护和并发冲突保留原输入", a
     await call(page, "tasks.create", { title: "人工任务 · 仅供预览" });
     await openPlanDirectory(page);
     const dialog = await draftDialog(page, tasks.scan);
-    await dialog.getByText("更多动作选项", { exact: true }).click();
+    await dialog.getByRole("button", { name: "更多动作选项" }).click();
     await dialog.getByRole("combobox", { name: "任务派遣窗口", exact: true }).selectOption({ label: "本周" });
     await dialog.getByLabel("包括已到期任务").check();
     await dialog.getByLabel("同时派遣上限").fill("3");
@@ -591,6 +593,93 @@ test("AW3：独立 Web 窄容器保留编辑内容和返回焦点", async () => 
   }
 });
 
+test("计划改期后核对原触发记录", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    const { plans } = await listPlans(page, { actionId: tasks.scan });
+    const plan = await create(page, {
+      actionId: domain.reminder,
+      target: plans[0]!.target,
+      trigger: interval(3),
+      intent: "enabled",
+      params: { text: "核对改期前的提醒", mode: "notification" },
+    });
+    const completed = async () => (await history(page, plan)).find((row) => row.timing.trigger === "scheduled" && row.state === "completed");
+    await expect.poll(completed, { timeout: 20_000 }).toBeDefined();
+    const original = (await completed())!;
+    if (original.timing.trigger !== "scheduled" || !original.actualAt) throw new Error("缺少原定或实际触发时间");
+    const center = await openPlanDirectory(page);
+    await center.getByLabel("搜索计划").fill(plan.title);
+    const row = rowFor(page, plan.planId).getByTestId("rule-row");
+    await row.click();
+    const detail = page.getByTestId("rule-detail");
+    await detail.getByLabel("运行频率").fill("600");
+    await detail.getByRole("button", { name: "暂停", exact: true }).click();
+    await page.getByRole("button", { name: "继续编辑" }).click();
+    await expect(detail.getByLabel("运行频率")).toHaveValue("600");
+    await detail.getByRole("button", { name: "保存调整" }).click();
+    const read = () => readPlan(page, plan.planId);
+    await expect.poll(read).toMatchObject({ policy: { fieldValues: { "trigger.every": { safeValue: 600 } } } });
+    await expect(detail.getByRole("button", { name: "保存调整" })).toBeDisabled();
+    await detail.getByRole("button", { name: "暂停", exact: true }).click();
+    await page.getByRole("button", { name: "确认暂停" }).click();
+    await expect.poll(read).toMatchObject({ intent: "paused", nextAt: null });
+    await detail.getByRole("button", { name: "删除计划", exact: true }).click();
+    const cancel = page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "取消" });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    await detail.getByRole("button", { name: "查看触发记录" }).click();
+    await openOccurrence(page, original.occurrenceId);
+    const record = page.getByTestId("occurrence-detail");
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
+    await expect(record.locator("time").first()).toHaveAttribute("datetime", original.timing.scheduledFor);
+    await expect(record.locator("time").nth(1)).toHaveAttribute("datetime", original.actualAt);
+    await expect(record).toContainText("通知已送达");
+    await expect(record).not.toContainText(/计划 ID|发生 ID|计划修订|Asia\/Taipei|UTC/);
+    expect((await occurrenceDetail(page, original.occurrenceId)).occurrence).toMatchObject({ timing: original.timing, actualAt: original.actualAt, plan: original.plan });
+    await page.keyboard.press("Escape");
+    await expect(occurrenceTrigger(page, original.occurrenceId)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(detail).toContainText("已暂停");
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
+    await expect(center.getByLabel("搜索计划")).toHaveValue(plan.title);
+  } finally {
+    await close();
+  }
+});
+
+test("自动化中心新建每周任务提醒按资料库日期取星期", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    const task = await call<TaskDto>(page, "tasks.create", { title: "跨日每周提醒", type: "human" });
+    const center = await openPlanDirectory(page);
+    await center.getByRole("button", { name: "新建计划" }).click();
+    const dialog = page.getByRole("dialog", { name: "新建计划" });
+    await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(tasks.reminder);
+    await dialog.getByRole("combobox", { name: "任务", exact: true }).selectOption(task.id);
+    const rule = dialog.getByRole("combobox", { name: "重复规则" });
+    await expect(rule.locator("option")).toHaveText(["一次性", "每日", "每周"]);
+    await rule.selectOption("weekly");
+    await fillDate(dialog, "2099-01-01T00:30");
+    await dialog.getByRole("button", { name: "预览计划" }).click();
+    await dialog.getByRole("button", { name: "保存计划" }).click();
+    await expect(dialog).toBeHidden();
+    const [created] = (await listPlans(page, { reminderTaskId: task.id })).plans;
+    expect(created).toMatchObject({ intent: "paused" });
+    expect(await readPlan(page, created!.planId)).toMatchObject({
+      policy: { fieldValues: { "trigger.frequency": { safeValue: "weekly" }, "trigger.startOn": { safeValue: "2099-01-01" }, "trigger.time": { safeValue: "00:30" }, "trigger.weekdays": { safeValue: [4] } } },
+    });
+  } finally {
+    await close();
+  }
+});
+
 test("AW5：筛选原发生和逐项效果，重新读取不会再次发送通知", async () => {
   const { page, close } = await openApp();
   try {
@@ -673,15 +762,16 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
     }
     const detail = web.getByTestId("rule-detail");
     await detail.getByRole("button", { name: "打开来源任务" }).click();
+    const reminderTrigger = web.getByTestId("task-reminders");
+    await reminderTrigger.click();
     const reminders = web.getByTestId("detail-reminders");
     const sourceRow = reminders.locator(`[data-plan-id="${planId}"]`);
-    await sourceRow.getByRole("button", { name: "启用计划", exact: true }).click();
-    await web.getByRole("button", { name: "确认启用计划" }).click();
+    await sourceRow.getByRole("switch", { name: /启用提醒/ }).click();
     await expect.poll(read).toMatchObject({ planId, intent: "enabled", nextAt: scheduledFor });
     const enabled = await read();
     expect(enabled.revision).not.toBe(reminder.revision);
     await expect(rowFor(desktop, planId).locator("time")).toHaveAttribute("datetime", scheduledFor);
-    await sourceRow.getByRole("button", { name: /在中心管理/ }).click();
+    await reminders.getByRole("button", { name: "在自动化中查看" }).click();
     await expect(rowFor(web, planId).locator("time")).toHaveAttribute("datetime", scheduledFor);
 
     await call(desktop, "plugins.setEnabled", { id: "tasks", enabled: false });
@@ -695,6 +785,7 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
     await call(desktop, "plugins.setEnabled", { id: "tasks", enabled: true });
     await expect(detail.getByRole("button", { name: "打开来源任务" })).toBeVisible();
     await detail.getByRole("button", { name: "打开来源任务" }).click();
+    await reminderTrigger.click();
     await expect(sourceRow).toContainText("已暂停");
     expect(await read()).toMatchObject({ policy: { fieldValues: { "trigger.at": { safeValue: scheduledFor } } } });
   } finally {
@@ -1129,6 +1220,7 @@ test("任务月历选日创建和统一提醒", async () => {
     const source = (await call<TaskDto[]>(page, "tasks.list", { query: title }))[0]!;
     expect(source).toMatchObject({ title, due });
     await taskButton.click();
+    await page.getByTestId("task-reminders").click();
     const reminders = page.getByTestId("detail-reminders");
     const scope = { limit: 10, sourcePlugin: "tasks", sourceObject: { kind: "task", id: source.id }, actionId: tasks.reminder };
     const taskPlans = async () => (await call<{ plans: Summary[] }>(page, "automations.plans.list", scope)).plans;
@@ -1137,10 +1229,10 @@ test("任务月历选日创建和统一提醒", async () => {
     const revised = { wall: "2099-04-15T09:30", instant: "2099-04-15T01:30:00.000Z" };
     for (const { wall } of [initial, second]) {
       await reminders.getByRole("button", { name: "添加提醒", exact: true }).click();
-      const add = page.getByRole("dialog", { name: "添加任务提醒" });
+      const add = page.getByRole("dialog", { name: "提醒计划" });
       await fillDate(add, wall);
       await add.getByRole("button", { name: "保存提醒", exact: true }).click();
-      await expect(add).toBeHidden();
+      await expect(add.getByRole("button", { name: "添加提醒", exact: true })).toBeVisible();
     }
     await expect.poll(async () => (await taskPlans()).length).toBe(2);
     const plans = await taskPlans();
@@ -1148,20 +1240,20 @@ test("任务月历选日创建和统一提醒", async () => {
     const other = plans.find(({ nextAt }) => nextAt === second.instant)!;
     expect(original.planId).not.toBe(other.planId);
     const reminder = reminders.locator(`[data-plan-id="${original.planId}"]`);
-    await fillDate(reminder, revised.wall);
-    await reminder.getByRole("button", { name: "保存调整" }).click();
-    // The date editor also renders a preview. Wait for the persisted schedule in the reminder row.
-    await expect(reminder.locator(":scope > time")).toHaveAttribute("datetime", revised.instant);
+    await reminder.getByRole("button", { name: "编辑提醒" }).click();
+    await fillDate(reminders, revised.wall);
+    await reminders.getByRole("button", { name: "应用更改" }).click();
+    await expect(reminder.locator("time")).toHaveAttribute("datetime", revised.instant);
     const updated = await readPlan(page, original.planId);
     expect(updated?.revision).not.toBe(original.revision);
-    await reminder.getByRole("button", { name: "暂停计划", exact: true }).click();
-    await page.getByRole("button", { name: "确认暂停计划" }).click();
+    await reminder.getByRole("switch", { name: /启用提醒/ }).click();
     await expect(reminder).toContainText("已暂停");
     const paused = await readPlan(page, original.planId);
     expect(paused).toMatchObject({ planId: original.planId, intent: "paused", nextAt: null, policy: { fieldValues: { "trigger.at": { safeValue: revised.instant } } } });
     expect(paused?.revision).not.toBe(updated?.revision);
     expect(await readPlan(page, other.planId)).toMatchObject({ revision: other.revision, nextAt: second.instant });
-    await reminder.getByRole("button", { name: /在中心管理/ }).click();
+    await reminder.getByRole("button", { name: "编辑提醒" }).click();
+    await reminders.getByRole("button", { name: "在自动化中查看" }).click();
     const detail = page.getByTestId("rule-detail");
     await expect(page).toHaveURL(new RegExp("automation-plan=" + original.planId));
     await expect(detail).toContainText("已暂停");

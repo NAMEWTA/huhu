@@ -1,9 +1,9 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { SystemDeleteDialog } from "@huhu/workbench";
+import { useWorkbenchTimeZone, SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { ArchiveDetailDto, ArchiveDto, ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { ActionMenu, Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant, ActionMenu, Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient, useReferenceIndex } from "@huhu/workbench";
 import { ArrowUpRight, FileText, Folder, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
@@ -131,6 +131,7 @@ export function ArchiveTypeView({
   /** A record was moved to the system trash from its row. */
   onArchiveRemoved?(path: string): void;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const call = useArchiveCall();
   const changeType = useTypeChange();
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
@@ -274,7 +275,7 @@ export function ArchiveTypeView({
                   ))}
                 </span>
                 <time className="muted" dateTime={r.updatedAt}>
-                  {r.updatedAt.replace("T", " ").replace("Z", "")}
+                  {formatVaultInstant(r.updatedAt, zone)}
                 </time>
               </span>
             </ContentButton>
@@ -404,6 +405,7 @@ export function ArchiveView({
   snapshot: SessionSnapshot;
   autosave: boolean;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const rawCall = useArchiveCall();
   const changeType = useTypeChange();
@@ -576,7 +578,7 @@ export function ArchiveView({
             </>
           }
         >
-          {n.draftFound(draft.savedAt.replace("T", " ").slice(0, 16))}
+          {n.draftFound(formatVaultInstant(draft.savedAt, zone))}
         </Banner>
       ) : null}
       {error || snapshot.flushError ? (

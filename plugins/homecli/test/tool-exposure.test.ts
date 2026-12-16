@@ -608,18 +608,10 @@ test.each(entries)("%s 核对会话、布局和审查的当前对象代次，同
     return unwrap(one);
   });
   expect(calls("terminal.run")).toBe(2);
-  const close = { ...selection, selection: { kind: "pane", ...attached.placement }, baseVersion: attached.workspace.version, terminate: false };
-  await withTool(
-    "homecli.layout.local.close",
-    close,
-    async (key) => {
-      expect(await tool.call("homecli.layout.local.close", { ...close, terminate: true }, "blocked-termination")).toMatchObject(noExposure);
-      expect(await tool.call("homecli.layout.local.close", close, key)).toMatchObject({ ok: true, data: { version: attached.workspace.version + 1 } });
-      expect(await tool.call("homecli.layout.local.close", close, key)).toMatchObject({ ok: true, data: { version: attached.workspace.version + 1 } });
-      expect(await tool.call("homecli.layout.local.close", close, "stale-layout-close")).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-    },
-    keyFor("homecli.layout.local.close"),
-  );
+  const close = { ...selection, selection: { kind: "pane", ...attached.placement }, baseVersion: attached.workspace.version, confirmation: "untrusted" };
+  await withTool("homecli.layout.local.close", close, async () => {
+    expect(await tool.call("homecli.layout.local.close", close, "blocked-termination")).toMatchObject(noExposure);
+  });
   expect(calls("terminal.kill")).toBe(0);
   for (const retired of ["homecli.sessions.environments.preview", "homecli.sessions.launchProtected"]) {
     expect(agentToolDescriptors.some(({ name }) => name === retired)).toBe(false);

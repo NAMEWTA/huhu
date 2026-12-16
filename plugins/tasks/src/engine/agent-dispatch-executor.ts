@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { TaskExecution } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { AgentDispatchInputSchema, AgentDispatchResponseSchema, AgentDispatchTargetInfoSchema, AgentDispatchTargetSchema, AgentNativeStopStatusSchema } from "@huhu/plugin-homecli/engine";
+import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
 import { z } from "zod";
 import type { TaskDispatchExecutor, TaskDispatchReadiness, TaskDispatchResult, TaskDispatchWork } from "./dispatch.js";
 import { dispatchSnapshotText, fingerprint } from "./dispatch-store.js";
@@ -9,7 +10,21 @@ import { AgentReplyResult } from "./native-replies.js";
 
 const Targets = z.array(AgentDispatchTargetInfoSchema);
 const InputText = AgentDispatchInputSchema.shape.input;
-const Unsupported = new Set(["provider_acceptance_unavailable", "provider_generation_unavailable", "native_resume_evidence_unavailable"]);
+const Unsupported = new Set([
+  "manual_launch_only",
+  "provider_version_unsupported",
+  "app_server_unavailable",
+  "app_server_protocol_unsupported",
+  "workspace_write_profile_unsupported",
+  "workspace_write_bridge_unverified",
+  "resume_bridge_unverified",
+  "remote_provider_unsupported",
+  "remote_bridge_unverified",
+  "native_executable_required",
+  "provider_acceptance_unavailable",
+  "provider_generation_unavailable",
+  "native_resume_evidence_unavailable",
+]);
 const Busy = new Set(["input_owned", "binding_unverified", "history_writer_busy"]);
 const StopResult = z.strictObject({ status: AgentNativeStopStatusSchema });
 type TargetReadiness = { state: Extract<TaskDispatchReadiness, string>; reason?: string; target?: NonNullable<TaskDispatchWork["agentTarget"]> };
@@ -30,7 +45,11 @@ function errorCode(error: unknown): unknown {
   return error && typeof error === "object" && "code" in error ? error.code : undefined;
 }
 
-export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault: Pick<HuhuApi["vault"], "vaultId"> }, machineId: string): TaskDispatchExecutor {
+export function createAgentDispatchExecutor(
+  api: Pick<HuhuApi, "call"> & { vault: Pick<HuhuApi["vault"], "vaultId"> },
+  machineId: string,
+  inDirectory: <T>(spaceId: string | null, taskId: string, run: () => Promise<T>) => Promise<T> = (_id, _task, run) => run(),
+): TaskDispatchExecutor {
   const scope = { vaultId: api.vault.vaultId, machineId };
   const keyOf = ({ snapshot, dispatchId, runId, attempt }: TaskDispatchWork) => ({ ...scope, taskId: snapshot.taskId, dispatchId, runId, attempt });
   const dispatchInput = (work: TaskDispatchWork) =>
@@ -121,6 +140,8 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
     const { spaceId, provider, model, effort, fast, profile } = execution;
     if (preference.mode === "resume") return historyReadiness(execution, text, frozen, signal, list);
     if (!spaceId || !InputText.safeParse(text).success) return { state: "unavailable", reason: "invalid_dispatch_input" };
+    const option = agentById(provider ?? "")?.options.models?.find((item) => item.id === model);
+    if ((model && !option) || (effort && !option?.efforts.includes(effort)) || (fast && !option?.fast)) return { state: "unavailable", reason: "model_unavailable" };
     const options = preference.mode === "new" ? { ...(model != null && { model }), ...(effort != null && { effort }), fast, ...(profile && { profile }) } : undefined;
     let listing: z.infer<typeof Targets>;
     try {
@@ -156,11 +177,18 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
 
   return {
     async ready(work, signal): Promise<TaskDispatchReadiness> {
-      const result = await targetReadiness(work.snapshot.execution, textOf(work), work.agentTarget, signal);
+      const result = await inDirectory(work.snapshot.execution.spaceId, work.snapshot.taskId, () => targetReadiness(work.snapshot.execution, textOf(work), work.agentTarget, signal)).catch((error: unknown): TargetReadiness => {
+        signal.throwIfAborted();
+        if (errorCode(error) === "SPACE_INVALID" || errorCode(error) === "NOT_FOUND") return { state: work.agentTarget ? "busy" : "unavailable", reason: "SPACE_INVALID" };
+        throw error;
+      });
+      if ((result.state === "unsupported" || result.state === "unavailable") && result.reason && work.snapshot.execution.target?.mode !== "resume") {
+        return { state: result.state, detail: dispatchTargetReason(result.reason) };
+      }
       return result.target && (result.state === "ready" || result.state === "busy") ? { state: result.state, target: result.target } : result.state;
     },
 
-    targetEligibility(requests, signal) {
+    targetEligibility(requests, signal, taskId) {
       const historySpaces = new Set(requests.filter(({ execution }) => execution.target?.mode === "resume").map(({ execution }) => execution.spaceId));
       const listings = new Map<string, Promise<Listing>>();
       const list: ListWorkspace = (spaceId) => {
@@ -172,7 +200,11 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       };
       return Promise.all(
         requests.map(async ({ execution, body, instructions }) => {
-          const { state, reason } = await targetReadiness(execution, executionText(body, instructions), undefined, signal, list);
+          const { state, reason } = await inDirectory(execution.spaceId, taskId ?? "", () => targetReadiness(execution, executionText(body, instructions), undefined, signal, list)).catch((error: unknown) => {
+            signal.throwIfAborted();
+            if (errorCode(error) === "SPACE_INVALID" || errorCode(error) === "NOT_FOUND") return { state: "unavailable" as const, reason: "SPACE_INVALID" };
+            throw error;
+          });
           return { state, ...(reason && { reason }) };
         }),
       );
@@ -184,7 +216,7 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       try {
         const { input: body, ...intent } = input.data;
         const inputSha256 = createHash("sha256").update(body).digest("hex");
-        const receipt = AgentDispatchResponseSchema.parse(await api.call("homecli.runs.dispatch", { ...intent, inputSha256 }, { idempotencyKey: work.dispatchId, signal }));
+        const receipt = AgentDispatchResponseSchema.parse(await inDirectory(intent.target.spaceId, work.snapshot.taskId, () => api.call("homecli.runs.dispatch", { ...intent, inputSha256 }, { idempotencyKey: work.dispatchId, signal })));
         signal.throwIfAborted();
         if (receipt.status === "unsupported" && (receipt.reason === "history_selection_changed" || receipt.reason === "AGENT_DISABLED")) return "unavailable";
         if (receipt.status === "unsupported") return "unsupported";
@@ -199,12 +231,12 @@ export function createAgentDispatchExecutor(api: Pick<HuhuApi, "call"> & { vault
       const input = dispatchInput(work);
       if (!input.success) return "unsupported";
       try {
-        const value = await api.call("homecli.runs.dispatch", input.data, { idempotencyKey: work.dispatchId, signal });
+        const value = await inDirectory(input.data.target.spaceId, work.snapshot.taskId, () => api.call("homecli.runs.dispatch", input.data, { idempotencyKey: work.dispatchId, signal }));
         signal.throwIfAborted();
         const receipt = AgentDispatchResponseSchema.parse(value);
         if (definitelyUnsent(receipt)) {
-          if (receipt.status === "unsupported") return "unsupported";
-          if (receipt.status === "busy") return "not_sent";
+          if (receipt.status === "unsupported") return { state: "blocked", reason: "target_unsupported", detail: dispatchTargetReason(receipt.reason) };
+          if (receipt.status === "busy") return "busy";
         }
         return outcome(receipt, work);
       } catch (error) {

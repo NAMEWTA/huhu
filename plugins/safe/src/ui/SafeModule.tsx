@@ -1,8 +1,8 @@
 import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { controlMotion, Badge, Button, DataTable, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
-import { CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant, controlMotion, Badge, Button, DataTable, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
+import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { PersonalWorkspace } from "./PersonalWorkspace.js";
@@ -416,8 +416,8 @@ function UnlockScreen({ onUnlock, error, cooldown, statusTime, refreshStatus }: 
 }
 
 function Audit() {
+  const { zone } = useWorkbenchTimeZone();
   const rows = useCapability<AuditRow[]>("safe.audit.list", { limit: 200 });
-  const fmt = (iso: string) => new Date(iso).toLocaleString("zh-CN");
   return (
     <section className="hu-panel-frame" data-testid="safe-audit">
       <div className="shell-card-head">
@@ -443,7 +443,7 @@ function Audit() {
               format: "mono",
               cell: (a) => (
                 <time className="safe-time" dateTime={a.at}>
-                  {fmt(a.at)}
+                  {formatVaultInstant(a.at, zone, { seconds: true })}
                 </time>
               ),
             },

@@ -1,5 +1,6 @@
 import { ledgerBusinessDate, ledgerDecimalToMinor, PlanMutationResultSchema, type PlanOperationInput } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, CalendarDateField, DataTable, Dialog, Select, SwipeCategoryBar } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
@@ -11,6 +12,31 @@ import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primit
 
 type PlanSummary = NonNullable<RecurringList["rows"][number]["plan"]>;
 type PlanWrite = PlanOperationInput & { operation: "delete" | "pause" | "resume" };
+
+function PeriodReceipts({ periods, busy, onRetry }: { periods: RecurringPeriod[]; busy: boolean; onRetry: ((id: string) => void) | undefined }) {
+  const failed = periods.filter((period) => period.state === "failed");
+  const generated = periods.filter((period) => period.state === "generated");
+  return (
+    <>
+      {failed.map((period) => (
+        <Banner key={period.periodId} tone="danger" action={onRetry && <Button disabled={busy} onClick={() => onRetry(period.periodId)}>重试原期次</Button>}>
+          <time dateTime={period.date}>{period.date}</time> · {period.error || "期次生成失败"}
+        </Banner>
+      ))}
+      {generated.length > 0 && (
+        <Disclosure label="期次与回执" count={generated.length}>
+          <ul>
+            {generated.map((period) => (
+              <li key={period.periodId}>
+                <time dateTime={period.date}>{period.date}</time> · 已生成 {period.recordId && <code>{period.recordId}</code>}
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+    </>
+  );
+}
 
 export function LedgerRecurringPage({
   book,
@@ -156,7 +182,7 @@ export function LedgerRecurringPage({
                 </>
               ),
             },
-            { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${zone ? ledgerBusinessDate(plan.nextAt, zone) : plan.nextAt}` : "暂无下次") },
+            { id: "next", header: "下次日期", cell: ({ plan }) => (plan?.nextAt ? `下次或待补 ${zone ? ledgerBusinessDate(plan.nextAt, zone) : "时间暂不可用"}` : "暂无下次") },
             { id: "state", header: "状态", cell: ({ plan }) => <Badge>{plan?.state === "retired" ? "已删除" : plan?.intent === "enabled" ? "已启用" : plan ? "已暂停" : "计划待核对"}</Badge> },
           ]}
           rowActions={({ rule, plan, periods }) => (
@@ -206,23 +232,7 @@ export function LedgerRecurringPage({
                   </Button>
                 ) : null}
               </div>
-              {periods.length ? (
-                <details>
-                  <summary>期次与回执（{periods.length}）</summary>
-                  <ul>
-                    {periods.map((period) => (
-                      <li key={period.periodId}>
-                        <time dateTime={period.date}>{period.date}</time> · {period.state === "generated" ? "已生成" : "待处理"} {period.recordId ? <code>{period.recordId}</code> : period.error}
-                        {period.state === "failed" && writable && plan?.intent === "enabled" ? (
-                          <Button disabled={action.working} onClick={() => void retry(rule.id, period.periodId)}>
-                            重试原期次
-                          </Button>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : null}
+              <PeriodReceipts periods={periods} busy={action.working} onRetry={writable && plan?.intent === "enabled" ? (id) => void retry(rule.id, id) : undefined} />
             </div>
           )}
         />
@@ -247,7 +257,6 @@ export function LedgerRecurringPage({
           </Button>
         ) : null
       }
-      toolbarEnd={<span className="muted">{zone}</span>}
     >
       <SwipeCategoryBar<CycleTarget>
         label="固定收支与贷款类别"

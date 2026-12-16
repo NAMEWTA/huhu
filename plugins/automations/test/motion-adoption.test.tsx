@@ -8,6 +8,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
   readOnly: false,
+  hasHistory: false,
+  historical: null as "completed" | "failed" | "skipped" | null,
   revision: "r1",
   release: undefined as undefined | (() => void),
   feedback: vi.fn<(text: string, tone?: string, options?: { duration?: number; action?: { label: string; onClick(): void } }) => void>(),
@@ -73,6 +75,18 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useCapability: (name: string, input?: { planId?: string | null }) => {
       switch (name) {
         case "automations.plans.readOccurrence":
+          if (harness.historical) {
+            return result({
+              occurrence: {
+                ...occurrence.occurrence,
+                state: harness.historical,
+                timing: { trigger: "scheduled", scheduledFor: "2098-12-31T16:30:00Z" },
+                actualAt: harness.historical === "skipped" ? null : "2098-12-31T16:31:00Z",
+                reason: harness.historical === "skipped" ? "overlap" : harness.historical === "failed" ? "credentials-unavailable" : null,
+              },
+              effects: [],
+            });
+          }
           return result(occurrence);
         case "automations.plans.history":
           return result({ occurrences: [occurrence.occurrence], nextCursor: null });
@@ -80,7 +94,16 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           return result({ plans, nextCursor: null });
         case "automations.plans.read": {
           const selected = plans.find(({ planId }) => planId === input?.planId);
-          return result(selected ? { ...selected, actionId: "tasks.observe.activity", ...(selected.planId === "plan-2" && { source: { plugin: "kernel", object: { kind: "focus-session", id: "session" } } }) } : null);
+          return result(
+            selected
+              ? {
+                  ...selected,
+                  ...(harness.hasHistory && { lastOccurrence: { occurrenceId: "original-occurrence", at: "2098-12-31T16:30:00Z", state: "unknown" } }),
+                  actionId: "tasks.observe.activity",
+                  ...(selected.planId === "plan-2" && { source: { plugin: "kernel", object: { kind: "focus-session", id: "session" } } }),
+                }
+              : null,
+          );
         }
         case "vault.info":
           return result({ readOnly: harness.readOnly });
@@ -121,8 +144,9 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
       vaultId: "vault-auto",
       call: (capability: string, input: unknown) => {
         harness.calls.push({ capability, input });
+        if (capability === "automations.plans.createUser") return Promise.resolve({ outcome: "not-accepted", error: { kind: "field-validation", fields: [{ path: "params.note", message: "请调整补充说明" }] } });
         if (capability === "automations.plans.pause") return Promise.resolve({ outcome: "completed", plan: { ...plans[0], revision: "pause-r2", intent: "paused" } });
-        return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: plans[0] })));
+        return new Promise((resolve) => (harness.release = () => resolve({ outcome: "completed", plan: capability === "automations.plans.delete" ? { ...plans[0], state: "retired" } : plans[0] })));
       },
     }),
   };
@@ -163,6 +187,8 @@ beforeEach(() => {
   });
   harness.calls = [];
   harness.readOnly = false;
+  harness.hasHistory = false;
+  harness.historical = null;
   harness.revision = "r1";
   harness.release = undefined;
   harness.feedback.mockClear();
@@ -202,6 +228,10 @@ test("计划表的名称、时间、结果与单元格留白都从右侧查看�
     await click(target);
     const drawer = planDrawer()!;
     expect(drawer.getAttribute("data-side")).toBe("right");
+    expect(drawer.style.width).toBe("420px");
+    expect(drawer.textContent).toContain("尚未触发");
+    expect(drawer.textContent).not.toMatch(/计划编号|计划 ID|plan-1|修订/);
+    expect(drawer.querySelector("details")).toBeNull();
     expect(drawer.querySelector('[data-testid="rule-detail"]')?.textContent).toContain("晨间提醒");
     await click(drawer.querySelector('[aria-label="关闭详情"]'));
     await settle();
@@ -227,6 +257,29 @@ test("窄屏打开计划后关闭抽屉，焦点回到原行，目录滚动位�
   expect(list.scrollTop).toBe(120);
 });
 
+test("最近触发复用计划抽屉，返回保留滚动和焦点，只读不可修改", async () => {
+  harness.hasHistory = true;
+  harness.readOnly = true;
+  await mountDirectory();
+  const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
+  list.scrollTop = 83;
+  await click(rowOf("晨间提醒"));
+  const pane = planDrawer()!;
+  expect(pane.textContent).toContain("当前资料库只读");
+  expect(pane.textContent).not.toContain("删除计划");
+  const latest = () => [...pane.querySelectorAll("button")].find((button) => button.textContent?.includes("最近触发"));
+  expect(latest()?.textContent).toContain("2099年1月1日 00:30");
+  await click(latest());
+  expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(planDrawer()).toBe(pane);
+  expect(pane.querySelector('[data-testid="occurrence-detail"]')?.getAttribute("data-occurrence-id")).toBe("original-occurrence");
+  expect(document.activeElement?.textContent).toBe("返回计划详情");
+  await act(() => void pane.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(document.activeElement).toBe(latest());
+  expect(list.scrollTop).toBe(83);
+  expect(harness.calls).toEqual([]);
+});
+
 test("删除确认的初始焦点在取消上，且说明删除的是哪个计划", async () => {
   width = 1000;
   await mountDirectory();
@@ -246,19 +299,30 @@ test("删除确认的初始焦点在取消上，且说明删除的是哪个计�
   await act(async () => harness.release?.());
 });
 
+test.each([
+  ["completed", "已完成"],
+  ["skipped", "上一轮仍在处理"],
+  ["failed", "凭据不可用"],
+] as const)("历史详情使用原发生的时间和结果（%s）", async (state, text) => {
+  harness.historical = state;
+  const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
+  await act(() => root.render(<OccurrenceDetail id="original-occurrence" expectedPlanId="plan-1" onNavigate={undefined} />));
+  expect(host.textContent).toContain(text);
+  expect(host.textContent).toContain("2099年1月1日 00:30");
+  expect(host.textContent).toContain(state === "skipped" ? "暂无开始记录" : "2099年1月1日 00:31");
+  expect(host.textContent).not.toMatch(/每五分钟|Asia|UTC|计划 ID/);
+});
+
 test("核实和重试各自的原效果，已完成效果和只读详情没有写入口", async () => {
   const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
   const show = () => act(() => root.render(<OccurrenceDetail id="original-occurrence" onNavigate={undefined} />));
   await show();
-  const receipt = host.querySelector("details")!;
-  const summary = receipt.querySelector("summary")!;
-  expect(summary.textContent).toBe("运行结果与操作回执");
-  expect(receipt.open).toBe(true);
-  await click(summary);
-  expect(receipt.open).toBe(false);
-  await click(Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "查看运行结果"));
-  expect(receipt.open).toBe(true);
-  expect(document.activeElement).toBe(summary);
+  const receipt = host.querySelector('[aria-label="运行结果与操作回执"]')!;
+  expect(receipt.textContent).toContain("3 条操作回执");
+  expect(host.querySelector("details")).toBeNull();
+  expect(host.textContent).not.toMatch(/original-occurrence|plan-1|计划修订|发生 ID|执行时区/);
+  expect(host.textContent).toContain("1 项操作未完成");
+  expect(receipt.querySelector("article")?.dataset.effectId).toBe("effect-2");
   for (const [id, label] of [
     ["effect-0", "核实该效果"],
     ["effect-2", "重试该效果"],
@@ -386,7 +450,64 @@ test("创建弹窗的动作、目标、排期与领域选择器由可见标签�
   expect(document.getElementById(text.getAttribute("aria-describedby")!)?.textContent).toBe("请填写提醒文本");
 });
 
-test("固定字段只展示策略提供的值和原因，技术编号可展开核对", async () => {
+test("折起的动作选项收到校验错误后自动展开，聚焦并保留原输入", async () => {
+  const { NewPlanDialog } = await import("../src/ui/NewPlanDialog.js");
+  await act(() =>
+    root.render(
+      <NewPlanDialog
+        close={() => {}}
+        saved={() => {}}
+        registerLeaveGuard={undefined}
+        actions={[
+          {
+            actionId: "test.options",
+            pluginId: "tasks",
+            version: "1",
+            title: "校验选项",
+            description: "",
+            triggers: ["cron"],
+            fields: [
+              { path: "trigger.kind", label: "触发方式", kind: "enum", choices: [{ value: "cron", label: "高级 Cron" }], required: true, nullable: false },
+              { path: "trigger.expression", label: "表达式", kind: "text", required: true, nullable: false },
+              { path: "params.note", label: "补充说明", kind: "text", required: false, nullable: false },
+            ],
+            selectors: [{ selectorId: "vault", kind: "vault", label: "资料库" }],
+            targetSelectorId: "vault",
+            missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
+            externalUse: "write",
+            workbenchUse: "desktop",
+            operations: ["update"],
+            userCreationAllowed: true,
+          },
+        ]}
+      />,
+    ),
+  );
+  const dialog = document.querySelector("dialog[open]")!;
+  const button = (label: string) => [...dialog.querySelectorAll("button")].find((item) => item.textContent?.trim() === label)!;
+  const fill = async (path: string, value: string) => {
+    const input = dialog.querySelector<HTMLInputElement>(`[data-plan-field="${path}"] input`)!;
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return input;
+  };
+  await fill("trigger.expression", "0 9 * * *");
+  const toggle = button("更多动作选项");
+  await click(toggle);
+  const note = await fill("params.note", "原输入");
+  await click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await click(button("预览计划"));
+  await click(button("保存计划"));
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(note.value).toBe("原输入");
+  expect(document.activeElement).toBe(note);
+  expect(dialog.textContent).toContain("请调整补充说明");
+});
+
+test("固定字段直接显示执行目标与锁定原因，不披露技术编号", async () => {
   const { AutomationPlanFields } = await import("@huhu/workbench");
   const detail = {
     ...plans[0],
@@ -401,17 +522,10 @@ test("固定字段只展示策略提供的值和原因，技术编号可展开�
     },
   } as unknown as import("@huhu/workbench").AutomationPlanDetail;
   await act(() => root.render(<AutomationPlanFields plan={detail} targetName="核对采购" sourceName="任务" writable={false} reload={async () => {}} />));
-  const [business, technical] = host.querySelectorAll("details");
-  expect(business?.open).toBe(true);
-  expect(business?.textContent).toContain("执行目标核对采购");
-  expect(business?.textContent).toContain("自动化中心");
-  expect(business?.textContent).not.toContain("原目标标识");
-  expect(technical?.open).toBe(false);
-  await click(technical?.querySelector("summary"));
-  expect(technical?.open).toBe(true);
-  expect(technical?.textContent).toContain("原修订标识");
-  expect(technical?.textContent).toContain("原目标标识");
-  expect(technical?.textContent).not.toContain("planId");
+  expect(host.querySelector("details")).toBeNull();
+  expect(host.textContent).toContain("执行目标核对采购");
+  expect(host.textContent).toContain("创建计划时已选定目标");
+  expect(host.textContent).not.toMatch(/原目标标识|原修订标识|planId/);
 });
 
 test.each(["固定", "可编辑"])("采用当前修订后，仅写回本地修改，其他触发方式的必填项不阻止保存（%s触发方式）", async (kindPolicy) => {
@@ -499,11 +613,11 @@ test("工作台保留有范围的触发记录，并在同一运行结果里切�
   await click(rowOf("晨间提醒"));
   await click(visible("查看触发记录"));
   expect(visible("查看全部触发记录")).toBeDefined();
-  await click(visible("返回计划目录"));
+  await click(visible("返回计划详情"));
   const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
   list.scrollTop = 109;
   await click(visible("查看触发记录"));
-  await click(visible("返回计划目录"));
+  await click(visible("返回计划详情"));
   expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
   expect(list.scrollTop).toBe(109);
   expect(host.querySelector('[data-testid="rule-detail"]')?.textContent).toContain("晨间提醒");

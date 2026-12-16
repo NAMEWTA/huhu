@@ -122,7 +122,7 @@ export function runSharedImageTransition({ source, update, reduced }: SharedImag
  * 发起方先 await 登记，新界面提交后用 announceImageArrival 报到；超时则当作没有对应图，源图原地淡出。
  * 双方用同一个 imageArrivalKey 约定「哪个界面里的哪张图」，所以来源和目标不必互相引用。
  */
-export type ImageArrivalScene = "detail" | "tile" | "record";
+export type ImageArrivalScene = "detail" | "tile";
 export const imageArrivalKey = (scene: ImageArrivalScene, vaultId: string, path: string) => `${scene}:${vaultId}\u0000${path}`;
 
 const ARRIVAL_TIMEOUT_MS = 600;

@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, KnowledgeCapabilityOutput, KnowledgeRef, ToolAccessSnapshot } from "@huhu/contracts";
-import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, Select } from "@huhu/ui";
-import { createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant, DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, Select } from "@huhu/ui";
+import { useWorkbenchTimeZone, createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";
 import { KnowledgeReference, SearchStatus, visibleHits } from "./KnowledgeSearch.js";
@@ -11,6 +11,7 @@ type Read = KnowledgeCapabilityOutput<"knowledge.read">;
 type Preview = { revision: number; catalogRevision: string };
 
 export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; openGateway?(): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const api = useEngine();
   const canUpdatePolicy = useHasCapability("gateway.policy.update");
   const cache = useQueryClient();
@@ -160,7 +161,7 @@ export function KnowledgeAgent({ writable, openGateway }: { writable: boolean; o
             {fetchContext && context.error && <p role="alert">{context.error.message}</p>}
             {fetchContext && !context.error && context.data && (
               <p role="status">
-                已取得 {context.data.items.length} 条短导航 · 省略 {context.data.omittedCount} 条 · 有效至 {new Date(context.data.expiresAt).toLocaleString()}
+                已取得 {context.data.items.length} 条短导航 · 省略 {context.data.omittedCount} 条 · 有效至 {formatVaultInstant(context.data.expiresAt, zone, { includeYear: true })}
               </p>
             )}
             {describe.error && diagnose && <p role="alert">{describe.error.message}</p>}

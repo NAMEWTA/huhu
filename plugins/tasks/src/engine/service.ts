@@ -63,15 +63,6 @@ export interface TasksDeps {
   hasDispatchOccupancy?(task: TaskDto): boolean;
 }
 
-export function readConvertedTaskId(repo: SemanticRepository, id: string): string | null {
-  try {
-    return repo.read("task", id).id;
-  } catch (error) {
-    if ((error as { code?: string })?.code === "NOT_FOUND") return null;
-    throw error;
-  }
-}
-
 type TaskData = {
   title: string;
   type: "human" | "agent";
@@ -93,6 +84,7 @@ type TaskData = {
 const refKey = (target: string) => target.replace(/#.*$/, "").trim();
 
 function executionWithDefault(type: TaskDto["type"], execution: TaskDto["execution"]): TaskDto["execution"] {
+  if (type === "human" && execution?.spaceId?.startsWith("space-task")) return null;
   if (type === "human" || execution?.target) return execution;
   return { ...(execution ?? TaskExecutionSchema.parse({})), target: { mode: "new" } };
 }
@@ -192,7 +184,6 @@ function toDto(e: Entity, pathKind: TasksDeps["pathKind"], tree: TaskFolderSnaps
     tags: d.tags ?? [],
     due: d.due ?? null,
     ...(d.availableAt && { availableAt: d.availableAt }),
-    startAt: graph.board.index.byId.get(e.id)?.startAt ?? null,
     prerequisiteIds: graph.board.index.before.get(e.id) ?? [],
     folderId,
     order: d.order ?? 0,
@@ -384,7 +375,6 @@ export class TasksService {
       tags: input.tags,
       due: input.due,
       availableAt: input.availableAt ? new Date(input.availableAt).toISOString() : null,
-      startAt: input.startAt ? new Date(input.startAt).toISOString() : null,
       prerequisiteIds: [...new Set(input.prerequisiteIds)].sort(),
       folderId: input.folderId,
       order: input.order ?? Math.max(0, time.getTime()),
@@ -462,11 +452,9 @@ export class TasksService {
         if (patch.tags !== undefined) changes["tags"] = normalizeTags(patch.tags);
         if (patch.due !== undefined) changes["due"] = patch.due;
         if (patch.availableAt !== undefined) changes["availableAt"] = patch.availableAt === null ? null : new Date(patch.availableAt).toISOString();
-        if (patch.startAt !== undefined) changes["startAt"] = patch.startAt === null ? null : new Date(patch.startAt).toISOString();
         if (patch.folderId !== undefined) {
           this.folders.snapshot().assertFolder(patch.folderId);
           changes["folderId"] = patch.folderId;
-          if (patch.folderId !== cur.folderId && patch.order === undefined) changes["order"] = Math.max(0, this.d.now().getTime());
         }
         if (patch.order !== undefined) changes["order"] = patch.order;
         let nextExec = cur.execution;
@@ -571,10 +559,9 @@ export class TasksService {
         tags: cur.tags,
         due: cur.due,
         availableAt: cur.availableAt ?? null,
-        startAt: cur.startAt,
         prerequisiteIds: [],
         folderId: cur.folderId,
-        execution: cur.execution,
+        execution: cur.execution?.spaceId?.startsWith("space-task") ? null : cur.execution,
       },
       origin,
     );

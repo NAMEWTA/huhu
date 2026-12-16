@@ -122,7 +122,7 @@ export const n = {
   folderLabel: "文件夹",
   folderHint: "留空保存在 资料库根目录",
   template: "内容模板",
-  templates: { blank: "空白", meeting: "会议纪要", project: "项目计划", daily: "每日笔记" },
+  templates: { blank: "空白", "quick-note": "速记收集", meeting: "会议纪要", project: "项目计划", daily: "每日笔记" },
   create: "创建笔记",
   newFolderTitle: "新建文件夹",
   createFolder: "创建文件夹",

@@ -527,16 +527,16 @@ test.skipIf(!coreBinary)(
       expect(replay).toEqual(start);
       expect(await call("homecli.sessions.launchInWorkspace", { ...intended, baseVersion: 2 })).toMatchObject({ ok: false, error: { code: "IDEMPOTENCY_MISMATCH" } });
       const close = { spaceId: space.id, baseVersion: 2, selection: { kind: "pane", ...start.placement } };
-      const parked = await data<WorkspaceView>("homecli.layout.local.close", { ...close, terminate: false });
-      expect(parked).toMatchObject({ version: 3, layout: { tabs: [] } });
-      expect(await call("homecli.layout.local.close", { ...close, terminate: true })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
+      const firstPreview = await data<{ confirmation: string; terminals: { action: string }[] }>("homecli.layout.local.closePreview", close);
+      expect(firstPreview.terminals).toMatchObject([{ action: "terminate" }]);
+      const firstClosed = await data<WorkspaceView>("homecli.layout.local.close", { ...close, confirmation: firstPreview.confirmation });
+      expect(firstClosed).toMatchObject({ version: 3, layout: { tabs: [] } });
+      expect(await call("homecli.layout.local.close", { ...close, confirmation: firstPreview.confirmation })).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
       const afterClose = await data<WorkspaceView>("homecli.layout.local.get", { spaceId: space.id });
       expect(await data<WorkspaceLaunchView>("homecli.sessions.launchInWorkspace", intended)).toEqual({ ...start, workspace: afterClose, placement: null });
-      expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toMatchObject([{ id: start.sessionId, state: "running" }]);
-      const priorTerminal = await data<{ terminalId: string }>("homecli.sessions.recover", { id: start.sessionId });
-      expect(priorTerminal).toMatchObject({ id: start.sessionId, requestId: intended.requestId, state: "running" });
+      const priorTerminal = await data<{ terminalId: string; state: string }>("homecli.sessions.recover", { id: start.sessionId });
+      expect(priorTerminal).toMatchObject({ id: start.sessionId, requestId: intended.requestId, state: "exited" });
       expect(priorTerminal.terminalId).toBeTruthy();
-      expect(await data<unknown[]>("homecli.sessions.list", { spaceId: space.id })).toHaveLength(1);
       const otherDir = path.join(fixture, "second-space");
       mkdirSync(otherDir);
       const other = await data<{ id: string }>("homecli.workspaces.local.save", { name: "第二工作区", root: otherDir });
@@ -565,14 +565,13 @@ test.skipIf(!coreBinary)(
         const target = { spaceId: space.id, baseVersion: 4, selection: { kind: "pane", ...second.placement } };
         const preview = await data<{ confirmation: string; terminals: { action: string }[] }>("homecli.layout.local.closePreview", target);
         expect(preview.terminals).toMatchObject([{ action: "terminate" }]);
-        const closed = await data<WorkspaceView>("homecli.layout.local.close", { ...target, confirmation: preview.confirmation, terminate: true });
+        const closed = await data<WorkspaceView>("homecli.layout.local.close", { ...target, confirmation: preview.confirmation });
         expect(changed).toBe(true);
         expect(closed).toMatchObject({ version: 5, layout: { tabs: [] } });
         expect(await data<WorkspaceView>("homecli.layout.local.get", { spaceId: other.id })).toMatchObject({ version: 1, layout: { tabs: [] } });
       } finally {
         injected.mockRestore();
       }
-      await data("homecli.sessions.kill", { id: start.sessionId });
     } finally {
       await engine?.shutdown();
       await core?.stop();

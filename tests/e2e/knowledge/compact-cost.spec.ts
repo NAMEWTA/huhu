@@ -60,15 +60,6 @@ const editableScenarios: { name: string; plugins?: Record<string, boolean>; navi
     },
     editor: '[data-testid="task-body"] .ProseMirror[contenteditable="true"]',
   },
-  {
-    name: "收件箱想法",
-    plugins: { inbox: true },
-    async navigate(page) {
-      await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-      return page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
-    },
-    editor: '[data-testid="quick-capture-dialog"][open] .ProseMirror[contenteditable="true"]',
-  },
 ];
 
 for (const { name, navigate, editor, plugins } of editableScenarios) {

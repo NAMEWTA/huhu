@@ -10,7 +10,6 @@ import { automationSummaryWidget } from "../shared/home-widget.js";
 import { t } from "./i18n.js";
 
 export { PlanScheduleControls } from "./PlanScheduleControls.js";
-export { InboxScheduleDialog } from "./NewPlanDialog.js";
 export { describeTrigger as describePlanTrigger } from "./plan-presentation.js";
 
 export const contributions = {

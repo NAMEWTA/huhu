@@ -59,7 +59,8 @@
   color: var(--branch);
 }
 .hu-status-branch > strong {
-  font-weight: 550;
+  font-size: var(--fs-list);
+  font-weight: 500;
   line-height: var(--control-icon-h);
 }
 .hu-status-detail {

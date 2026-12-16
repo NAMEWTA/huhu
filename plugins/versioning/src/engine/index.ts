@@ -36,7 +36,7 @@ export interface VersioningOptions {
 /**
  * 恢复后对语义文件的保护：
  * - 任务运行记录只允许查看历史，退出结果和回执由任务运行服务维护；
- * - 任务文件只恢复 `<task>` 内容与普通字段；状态、来源、依赖与开始时间，以及整个 `<comments>` 区段保持不变；
+ * - 任务文件只恢复 `<task>` 内容与普通字段；状态、来源、依赖以及整个 `<comments>` 区段保持不变；
  *   恢复到旧版任务文件会被拒绝（项目不再读取旧格式）。
  */
 export function guardRestoredContent(relInput: string, restored: string, current = ""): string {
@@ -49,6 +49,7 @@ export function guardRestoredContent(relInput: string, restored: string, current
   if (dir === KINDS.task.dir.toLowerCase()) {
     const old = parseFrontmatter(restored).data;
     if ((old["huhu"] as { schema?: number } | undefined)?.schema !== TASK_SCHEMA_VERSION) throw errors.invalidInput(`任务历史版本需要 schema ${TASK_SCHEMA_VERSION} 才能恢复`);
+    if (Object.hasOwn(old, "startAt")) throw errors.invalidInput("无法恢复含已移除时间字段的任务文件");
     if (Object.hasOwn(old, "project")) throw errors.invalidInput("无法恢复含旧分类字段的任务文件");
     if (!current) return Object.hasOwn(old, "prerequisiteIds") ? patchFrontmatter(restored, { prerequisiteIds: [] }) : restored;
     const cur = parseFrontmatter(current).data;
@@ -57,7 +58,6 @@ export function guardRestoredContent(relInput: string, restored: string, current
       completedAt: cur["completedAt"] ?? null,
       origin: cur["origin"],
       prerequisiteIds: cur["prerequisiteIds"] ?? [],
-      startAt: cur["startAt"] ?? null,
     });
     const oldTask = parseTaskBody(splitDocument(restored).body).task;
     const curBody = splitDocument(current).body;

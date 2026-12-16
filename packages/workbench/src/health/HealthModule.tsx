@@ -1,9 +1,12 @@
-import { Badge, Button, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, Select, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { Badge, formatVaultInstant, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, Select, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
+import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { useSettingsPages, type ModuleProps } from "../contributions.js";
-import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { queryKey } from "../engine-client/query.js";
+import { useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import type { OpenNotification } from "../notifications/NotificationBell.js";
 import { NotificationList, workbenchSourceName, type WorkbenchNotice } from "../notifications/NotificationList.js";
@@ -24,6 +27,100 @@ interface EventRow {
 const TITLE = { all: "健康中心", logs: "事件日志", notifications: "通知中心" } as Record<string, string>;
 const EVENT_SETTINGS: Record<string, string> = { 笔记: "editor", 同步: "versioning", 远程: "ssh", 自动化: "automations", 设置: "vault" };
 const EVENT_STATE = { error: "故障", success: "成功", neutral: "记录" } as const;
+
+type Capacity = { limit: number | null; occupied: number | null };
+type DispatchResources = {
+  device: { active: Capacity; retained: Capacity };
+  vault: {
+    active: number;
+    retained: number | null;
+    pending: number;
+    unknown: number;
+    waitingNative: number;
+    oldestPendingAt: string | null;
+    oldestUnknownAt: string | null;
+    oldestNativeWaitAt: string | null;
+  };
+};
+
+export function DispatchCapacity() {
+  const enabled = useHasCapability("tasks.dispatch.resources");
+  const [disabled, setDisabled] = useState(false);
+  useEngineEvents((event) => {
+    if (event.type !== "plugin.stateChanged") return;
+    const change = event.payload as { id: string; state: string };
+    if (change.id === "tasks") setDisabled(change.state !== "active");
+  });
+  return enabled && !disabled ? <CapacityReadout /> : null;
+}
+
+function CapacityReadout() {
+  const { lastKnownZone } = useWorkbenchTimeZone();
+  const engine = useEngine();
+  // Plugin shutdown invalidates tasks.* before discovery updates. This manual snapshot
+  // must not start one last resource request when that invalidation arrives.
+  const { data, dataUpdatedAt, isFetching, error, refetch } = useQuery({
+    queryKey: queryKey(engine.vaultId, "dispatch-capacity", { connection: engine.connectionGeneration }),
+    queryFn: ({ signal }) => engine.call<DispatchResources>("tasks.dispatch.resources", {}, { signal }),
+    retry: false,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
+  });
+  const instant = (at: string | null) => (at ? <time dateTime={at}>{formatVaultInstant(at, lastKnownZone, { seconds: true })}</time> : "无记录");
+  const capacity = ({ limit, occupied }: Capacity) => (limit === null ? "未配置上限" : (occupied ?? "不可用") + " / " + limit);
+  const refreshed = dataUpdatedAt ? new Date(dataUpdatedAt).toISOString() : null;
+  const groups =
+    data &&
+    ([
+      [
+        ["本机活动名额", capacity(data.device.active)],
+        ["本机保留名额", capacity(data.device.retained)],
+        ["当前库活动运行", data.vault.active],
+        ["当前库保留进程", data.vault.retained ?? "不可用"],
+      ],
+      [
+        ["排队积压", data.vault.pending],
+        ["最早排队", instant(data.vault.oldestPendingAt)],
+        ["待核实积压", data.vault.unknown],
+        ["最早待核实", instant(data.vault.oldestUnknownAt)],
+        ["等待原生回答", data.vault.waitingNative],
+        ["最早等待原生回答", instant(data.vault.oldestNativeWaitAt)],
+      ],
+    ] as const);
+  return (
+    <section className="shell-dispatch-capacity" aria-label="本机派遣资源">
+      <header>
+        <h2>本机派遣资源</h2>
+        <Button
+          controlSize="compact"
+          icon={RefreshCw}
+          aria-disabled={isFetching}
+          onClick={() => {
+            if (!isFetching) void refetch();
+          }}
+        >
+          刷新资源
+        </Button>
+      </header>
+      <p role="status">
+        {refreshed ? <>上次刷新 {instant(refreshed)}</> : null}
+        {isFetching ? " 正在读取…" : null}
+      </p>
+      {error ? <p role="alert">{data ? "刷新失败，仍显示上次成功读取的数据。" : "派遣资源暂不可用，请重试。"}</p> : null}
+      {groups?.map((rows, index) => (
+        <dl key={index} aria-label={index ? "当前库等待情况" : "本机与当前库占用"}>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+      {data ? <p>等待回答时释放活动名额，保留原会话以接收回答。待核实时继续保留相关占用。</p> : null}
+    </section>
+  );
+}
 
 /** 健康中心（原型 Health）：系统状态（诊断）/ 事件日志 / 通知中心。 */
 export function HealthModule({ section, ui, onNavigate, onOpenNotification }: ModuleProps & { ui: StoreApi<UiState>; onOpenNotification?: OpenNotification }) {
@@ -65,7 +162,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
   const refresh = (cap: string) => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === cap });
   const call = (cap: string, input: unknown) => engine.call(cap, input, { write: true });
   const { lastKnownZone } = useWorkbenchTimeZone();
-  const fmt = (iso: string) => (lastKnownZone ? new Date(iso).toLocaleString("zh-CN", { timeZone: lastKnownZone }) : "—");
+  const fmt = (iso: string) => formatVaultInstant(iso, lastKnownZone, { seconds: true });
   const noticeRows = (notices.data ?? []).filter(({ id }) => !hidden.has(id));
   const failureText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause)).replaceAll("Herdr Core", "HomeCLI");
   const destination = eventDetail && settingsPages.find((page) => page.id === (EVENT_SETTINGS[eventDetail.module] ?? eventDetail.module));
@@ -395,6 +492,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                     </>
                   ) : (
                     <>
+                      <DispatchCapacity key={engine.vaultId} />
                       <DiagnosticTree
                         diagnosis={diagnosis}
                         confirming={confirmAction}

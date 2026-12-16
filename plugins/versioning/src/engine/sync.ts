@@ -87,7 +87,6 @@ const HUHU_INCLUDE = [
   "ssh/credentials/key.json",
   "tasks/items/",
   "automations/task-runs/",
-  "inbox/captures/",
   "knowledge/wiki/",
   "ssh/known_hosts",
   "automations/scripts.json",

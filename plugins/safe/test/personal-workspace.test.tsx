@@ -82,7 +82,12 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   return {
     ...actual,
     useEngine: () => engine,
-    useCapability: () => ({ data: harness.status, refetch: harness.statusRefetch, dataUpdatedAt: Date.now() }),
+    useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
+    useCapability: (name: string) => ({
+      data: name === "safe.audit.list" ? [{ at: "2026-12-16T16:09:17Z", action: "reveal-account", subject: "桌面", result: "denied" }] : harness.status,
+      refetch: harness.statusRefetch,
+      dataUpdatedAt: Date.now(),
+    }),
     useQueryClient: () => queries,
     useEngineEvents: (listener: typeof harness.listener) => {
       harness.listener = listener;
@@ -204,6 +209,22 @@ async function reveal() {
   await settle();
   expect(host.textContent).toContain(SECRET);
 }
+
+test("凭据访问记录按本库时间跨日显示，保留拒绝结果和原始时刻", async () => {
+  harness.status = { ...SESSION, initialized: true, locked: true, corrupt: false, autoLockMinutes: 5, cooldownSeconds: 0 };
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <SafeModule section="audit" onSection={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
+  const row = host.querySelector('[data-testid="safe-audit-row"]');
+  expect(row?.querySelector("time")?.dateTime).toBe("2026-12-16T16:09:17Z");
+  expect(row?.textContent).toContain("12月17日 00:09:17");
+  expect(row?.textContent).toContain("被拒绝");
+  expect(host.textContent).not.toContain(SECRET);
+});
 
 test("Safe 条目行的「…」揭示删除按钮，确认框初始焦点在取消，拒收时条目与行都保留", async () => {
   await mount();

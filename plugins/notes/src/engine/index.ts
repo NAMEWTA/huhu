@@ -1,3 +1,4 @@
+import { noteTemplates } from "../shared/templates.js";
 import { dailyNotePath, todayInZone } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
 import { archiveSegments, errors, isKnowledgeWikiPath, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
@@ -30,7 +31,7 @@ import { knowledgeModelDescriptors, type KnowledgeModelHost } from "./knowledge/
 import { registerWiki, wikiDescriptors } from "./wiki/capabilities.js";
 import { WikiReader } from "./wiki/read.js";
 
-export { NotesService, readConvertedDocumentId } from "./service.js";
+export { NotesService } from "./service.js";
 export { ArchivesService } from "./archives/service.js";
 export { CommentsService } from "./comments/service.js";
 export { KnowledgeCatalog } from "./knowledge/catalog.js";
@@ -110,16 +111,15 @@ const noteTools = {
   create: descriptor({
     name: "notes.create",
     title: "创建笔记",
-    description: "创建笔记。",
+    description: "创建笔记。选择 quick-note 可使用「速记收集」模板。",
     ...publicTool,
     scope: "write",
     input: z.object({
       name: z.string(),
       folder: z.string().optional(),
-      template: z.enum(["blank", "meeting", "project", "daily"]).optional(),
+      template: z.enum(noteTemplates).optional(),
       templatePath: z.string().optional(),
       body: z.string().optional(),
-      inboxConversionId: z.uuid().optional(),
     }),
     output: z.object({ path: z.string(), id: z.string() }),
   }),
@@ -626,19 +626,15 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     );
   api.defineCapability(
     bind(noteTools.create, async (c, i) => {
-      if (i.inboxConversionId && (c.caller !== "plugin:inbox" || c.delegatedBy)) throw errors.permissionDenied("收件转换标识");
       if (i.templatePath !== undefined && !isWorkbenchCaller(c.caller)) throw errors.permissionDenied("Vault 本地模板（仅工作台可用）");
       if (i.folder) writePath(c, i.folder);
-      const r = await svc.create(
-        {
-          name: i.name,
-          ...(i.folder ? { folder: i.folder } : {}),
-          ...(i.template ? { template: i.template } : {}),
-          ...(i.templatePath !== undefined ? { templatePath: i.templatePath } : {}),
-          ...(i.body !== undefined ? { body: i.body } : {}),
-        },
-        i.inboxConversionId,
-      );
+      const r = await svc.create({
+        name: i.name,
+        ...(i.folder ? { folder: i.folder } : {}),
+        ...(i.template ? { template: i.template } : {}),
+        ...(i.templatePath !== undefined ? { templatePath: i.templatePath } : {}),
+        ...(i.body !== undefined ? { body: i.body } : {}),
+      });
       changed(r.id, "created");
       return r;
     }),

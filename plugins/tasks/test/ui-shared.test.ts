@@ -101,7 +101,6 @@ describe("编辑表单", () => {
       folderPath: ["工作"],
       folderProblem: null,
       prerequisiteIds: [],
-      startAt: null,
       graphVersion: "graph-v1",
       dependentIds: [],
       readiness: "ready",

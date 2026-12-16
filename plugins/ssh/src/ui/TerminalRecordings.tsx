@@ -1,5 +1,5 @@
-import { Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
-import { host as desktopHost, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant, Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
+import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RecordingContent, RecordingSummary } from "../shared/recordings.js";
 import type { VaultPreferencesSnapshot } from "../shared/preferences.js";
@@ -75,6 +75,7 @@ function playbackTime(ms: number) {
 }
 
 function RecordingDetail({ content, refetch }: { content: RecordingContent; refetch(): Promise<unknown> }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const { summary, text, timeline } = content;
   const [query, setQuery] = useState("");
@@ -140,7 +141,7 @@ function RecordingDetail({ content, refetch }: { content: RecordingContent; refe
     <article className="hu-card hu-stack">
       <h3>录制回放</h3>
       <p>
-        {new Date(summary.startedAt).toLocaleString()} – {summary.endedAt ? new Date(summary.endedAt).toLocaleString() : "正在录制"}
+        {formatVaultInstant(summary.startedAt, zone, { seconds: true })} – {summary.endedAt ? formatVaultInstant(summary.endedAt, zone, { seconds: true }) : "正在录制"}
       </p>
       <p>录制前的输出未收集。{summary.truncated ? "已达到 256 KiB 上限，后续输出未收录。" : ""}</p>
       {summary.savePending && (
@@ -213,6 +214,7 @@ function RecordingDetail({ content, refetch }: { content: RecordingContent; refe
 }
 
 export function TerminalRecordingsPanel() {
+  const { zone } = useWorkbenchTimeZone();
   const records = useRecordings();
   const [shellId, setShellId] = useState("");
   const [selected, setSelected] = useState("");
@@ -253,7 +255,7 @@ export function TerminalRecordingsPanel() {
         {entries.map((entry) => (
           <li key={entry.id}>
             <Button aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}>
-              {entry.label} · {new Date(entry.startedAt).toLocaleString()} · {entry.savePending ? "待保存" : entry.endedAt ? "已停止" : "录制中"}
+              {entry.label} · {formatVaultInstant(entry.startedAt, zone, { seconds: true })} · {entry.savePending ? "待保存" : entry.endedAt ? "已停止" : "录制中"}
             </Button>
           </li>
         ))}

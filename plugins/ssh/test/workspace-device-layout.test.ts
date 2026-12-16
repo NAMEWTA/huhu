@@ -2,13 +2,21 @@
 import { afterEach, expect, test } from "vitest";
 import type { ConnectionHop, ConnectionStatus } from "../src/shared/trust.js";
 import { paneCount, resizeSplit, splitPaneAt, workspaceTree, type SplitTree, type WorkspaceRunPane } from "../src/shared/workspace.js";
-import { deviceDefaults, fileColumnDefaults, saveDevicePreferences, saveFileColumnWidth, type DevicePreferences } from "../src/ui/device-preferences.js";
+import { connectionPanelLayout, deviceDefaults, fileColumnDefaults, saveDevicePreferences, saveFileColumnWidth, type DevicePreferences } from "../src/ui/device-preferences.js";
 import { groupWorkspaceTabs } from "../src/ui/workspace-tab-groups.js";
 import { defaultStartupPreferences, readStartupPreferences, restoredRuns, saveStartupPreferences } from "../src/ui/startup-preferences.js";
 import type { WorkspaceRun } from "../src/shared/workspace.js";
 
 const preferenceKey = "huhu.ssh.device-preferences.v1";
 afterEach(() => localStorage.clear());
+
+test("S13 文件栏按可用宽度给终端至少留 320 像素，窄屏切到抽屉", () => {
+  expect(connectionPanelLayout(980)).toEqual({ narrow: false, min: 220, max: 560, width: 350 });
+  expect(connectionPanelLayout(980, 120).width).toBe(220);
+  expect(connectionPanelLayout(980, 600).width).toBe(560);
+  expect(connectionPanelLayout(600, 450)).toEqual({ narrow: false, min: 220, max: 280, width: 280 });
+  expect(connectionPanelLayout(599).narrow).toBe(true);
+});
 
 test("startup settings stay on this device and Vault, restoring eligible runs within the pane limit", () => {
   const host = `host-owned-${"a".repeat(32)}`;

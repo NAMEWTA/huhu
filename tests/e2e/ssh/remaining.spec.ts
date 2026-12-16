@@ -10,7 +10,7 @@ import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js"
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, fileMore, localWebLink, sshSetting, sshSidebar, sshTool } from "./workbench.js";
+import { browserBinary, desktopCall, fileMore, localWebLink, sshSetting, sshSidebar, shortcutPanel, sshTool } from "./workbench.js";
 
 /** 本机布局偏好在对话框里编辑；改完关闭才能继续操作其后的分栏。 */
 async function withPreferences(page: Page, run: Locator, edit: (dialog: Locator) => Promise<void>) {
@@ -315,29 +315,35 @@ test("交换、最大化和关闭 SSH 分栏时，其他分栏保留原会话", 
     const panes = run.getByTestId("ssh-workspace-run-pane");
     await expect(panes.first()).toHaveAttribute("data-session-id", original.panes[0]!.sessionId!);
     await test.step("快捷文本只送到有输入控制的选中分栏，回车由用户单独确认", async () => {
-      const leftTarget = run.getByRole("checkbox", { name: /左侧夹具/ });
-      await run.getByText("快捷文本与广播", { exact: true }).click();
+      const actions = await shortcutPanel(run);
+      const leftTarget = actions.getByRole("checkbox", { name: /左侧夹具/ });
       await leftTarget.check();
-      const shortcut = run.getByRole("textbox", { name: "快捷文本" });
-      const preview = run.getByRole("button", { name: "预览", exact: true });
+      const shortcut = actions.getByRole("textbox", { name: "快捷文本" });
+      const preview = actions.getByRole("button", { name: "预览", exact: true });
       await shortcut.fill("fixture-insert-only");
       await preview.click();
       expect(leftInput.join("")).not.toContain("fixture-insert-only");
-      await run.getByRole("button", { name: "插入", exact: true }).click();
+      await actions.getByRole("button", { name: "插入", exact: true }).click();
       await expect.poll(() => leftInput.join("")).toContain("fixture-insert-only");
       expect(leftInput.join("")).not.toContain("fixture-insert-only\r");
       expect(rightInput.join("")).not.toContain("fixture-insert-only");
 
       await shortcut.fill("fixture-send-enter");
       await preview.click();
-      await run.getByRole("button", { name: "发送并回车", exact: true }).click();
+      await actions.getByRole("button", { name: "发送并回车", exact: true }).click();
       await expect.poll(() => leftInput.join("")).toContain("fixture-send-enter\r");
       expect(rightInput.join("")).not.toContain("fixture-send-enter");
 
+      await page.keyboard.press("Escape");
+      await expect(actions).toBeHidden();
       await panes.first().getByRole("button", { name: "锁定输入", exact: true }).click();
+      await shortcutPanel(run);
       await expect(leftTarget).toBeDisabled();
+      await page.keyboard.press("Escape");
       await panes.first().getByRole("button", { name: "解除输入锁定", exact: true }).click();
+      await shortcutPanel(run);
       await expect(leftTarget).toBeEnabled();
+      await page.keyboard.press("Escape");
     });
     await run.getByRole("button", { name: "分栏操作", exact: true }).click();
     await page.getByRole("menu", { name: "分栏操作", exact: true }).getByRole("menuitem", { name: "与后一分栏交换", exact: true }).click();
@@ -385,14 +391,16 @@ test("H5.3 回放已停止的录制，可暂停并按时间定位，切换 Shell
     const rightShell = (await panes.last().getAttribute("data-session-id"))!;
     const recordings = (shellId: string) => desktopCall<RecordingSummary[]>(page, "ssh.recordings.list", { shellId });
     const read = (id: string) => desktopCall<RecordingContent>(page, "ssh.recordings.read", { id });
-    await run.getByText("快捷文本与广播", { exact: true }).click();
     const send = async (target: string, text: string) => {
-      const destinations = run.getByRole("checkbox", { name: /录制[甲乙]/ });
+      const actions = await shortcutPanel(run);
+      const destinations = actions.getByRole("checkbox", { name: /录制[甲乙]/ });
       for (const destination of await destinations.all()) await destination.uncheck();
-      await run.getByRole("checkbox", { name: new RegExp(target) }).check();
-      await run.getByRole("textbox", { name: "快捷文本" }).fill(text);
-      await run.getByRole("button", { name: "预览", exact: true }).click();
-      await run.getByRole("button", { name: "发送并回车", exact: true }).click();
+      await actions.getByRole("checkbox", { name: new RegExp(target) }).check();
+      await actions.getByRole("textbox", { name: "快捷文本" }).fill(text);
+      await actions.getByRole("button", { name: "预览", exact: true }).click();
+      await actions.getByRole("button", { name: "发送并回车", exact: true }).click();
+      await page.keyboard.press("Escape");
+      await expect(actions).toBeHidden();
     };
 
     await send("录制甲", "录制前");
@@ -754,9 +762,10 @@ test("H5.2 终端工具栏移动与设备偏好不重连，纵向按同目标分
     await expect(firstToolbar).toHaveAttribute("data-size", "small");
     await expect(firstToolbar.getByRole("group").getByRole("button")).toHaveText(["分栏文件", "分栏监控"]);
 
-    await run.getByText("快捷文本与广播", { exact: true }).click();
     await firstPane.getByRole("button", { name: "锁定输入" }).click();
-    await expect(run.getByRole("checkbox", { name: /目标甲.*无输入控制/ })).toBeDisabled();
+    const actions = await shortcutPanel(run);
+    await expect(actions.getByRole("checkbox", { name: /目标甲.*无输入控制/ })).toBeDisabled();
+    await page.keyboard.press("Escape");
     await firstPane.getByRole("button", { name: "解除输入锁定" }).click();
     await firstPane.getByRole("button", { name: "分栏文件" }).click();
     await fileMore(run.getByTestId("files-panel"), "打开独立双栏");

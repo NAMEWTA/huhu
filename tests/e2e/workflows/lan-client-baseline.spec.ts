@@ -25,7 +25,7 @@ const seed = new Map([
   ["图像.png", png],
   ["隔离预览.html", Buffer.from('<h1>隔离正文</h1><img src="./图像.png"><script>document.body.dataset.origin = self.origin;</script>')],
 ]);
-const plugins = Object.fromEntries(["notes", "tasks", "mail", "inbox", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]));
+const plugins = Object.fromEntries(["notes", "tasks", "mail", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]));
 const password = "synthetic LAN safe passphrase";
 const uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const navigate = (page: Page, module: string) => page.locator(`[data-shell-rail-item][data-module-id="${module}"]`).click();
@@ -137,12 +137,13 @@ async function tasks(web: Page, desktop: Page, { measure }: Metrics, events: Awa
   const created = web.getByTestId("task-row").filter({ hasText: "HTTP 创建的任务" });
   const id = (await created.getAttribute("data-task-id"))!;
   await created.getByTestId("task-open").click();
-  const form = web.getByRole("region", { name: "任务详情 HTTP 创建的任务" }).getByRole("form", { name: "编辑任务" });
+  const form = web.getByRole("region", { name: "任务详情 HTTP 创建的任务" }).getByTestId("task-detail-editor");
   const title = "HTTP 修改后的任务";
   await form.getByRole("textbox", { name: "任务名称" }).fill(title);
   await measure("taskEdit", async () => {
-    await form.getByRole("button", { name: "保存任务" }).click();
-    await expect(web.getByTestId("detail-title")).toHaveText(title);
+    await form.getByRole("textbox", { name: "任务名称" }).blur();
+    await expect(web.getByTestId("task-save-state")).toHaveText("已保存");
+    await expect(web.getByTestId("detail-title")).toHaveValue(title);
     await expect(row(id)).toContainText(title);
   });
   const saved = await call<TaskDto>(desktop, "tasks.read", { id });
@@ -163,7 +164,7 @@ async function tasks(web: Page, desktop: Page, { measure }: Metrics, events: Awa
     await expect.poll(replay, { timeout: 15_000 }).toBeDefined();
     await expect(row(id)).toHaveCount(1);
     await expect(row(id)).toContainText(revised.title);
-    await expect(web.getByTestId("detail-title")).toHaveText(revised.title);
+    await expect(web.getByTestId("detail-title")).toHaveValue(revised.title);
   });
   const socket = replay()!;
   expect(socket.epoch).toBe(original.hello);

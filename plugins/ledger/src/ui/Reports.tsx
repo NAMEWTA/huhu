@@ -1,5 +1,6 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { DialogPresence, Banner, Button, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import { DialogPresence, Banner, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useContext, useImperativeHandle, useRef, useState, type Ref } from "react";
@@ -148,12 +149,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
           <ScopeFields scope={scope} setScope={setScope} currencies={currencies} />
         </search>
       }
-      toolbarEnd={
-        <>
-          <span className="muted">业务时区 {zone}</span>
-          <OffsetSwitch scope={scope} setScope={setScope} />
-        </>
-      }
+      toolbarEnd={<OffsetSwitch scope={scope} setScope={setScope} />}
     >
       <DialogPresence>
         {(presentation) => review && <PeriodReview presentation={presentation} book={book} readOnly={readOnly} initial={{ ...dates, ...scope }} currencies={currencies} close={() => setReview(false)} openResource={openResource} />}
@@ -222,8 +218,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                     if (entry) open(`${entry.date} 流水`, { from: entry.date, to: entry.date });
                   }}
                 />
-                <details>
-                  <summary>每日收支数据</summary>
+                <Disclosure label="每日收支数据" count={row.days.length}>
                   <ReportTable title="有流水的业务日期">
                     <thead>
                       <tr>
@@ -246,7 +241,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
                       ))}
                     </tbody>
                   </ReportTable>
-                </details>
+                </Disclosure>
               </Card>
               <div className="ledger-chart-grid">
                 {(["income", "expense"] as const).map((kind) => (

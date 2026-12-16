@@ -7,7 +7,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function expectOneScreen(dialog: Locator, kind: string) {
   await expect(dialog.getByRole("button", { name: "保存计划" })).toBeInViewport();
-  await expect(dialog.locator("details.hu-form-advanced[open]")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "更多动作选项", expanded: true })).toHaveCount(0);
   await expect
     .poll(
       () =>
@@ -131,8 +131,8 @@ test("U07 保存 90 分钟间隔，预览、目录与重开详情保持一致", 
   }
 });
 
-test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实际计划", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true, automations: true }));
+test("U07 任务一次性提醒表单，保存实际计划", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ tasks: true, automations: true }));
   try {
     await engineReady(page);
     await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
@@ -140,26 +140,8 @@ test("U07 收件箱整理提醒和任务一次性提醒共用表单，保存实�
     await engineReady(page);
     const task = await call<{ id: string }>(page, "tasks.create", { title: "一次性提醒关联任务" });
 
-    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-    const invoker = page.getByTestId("inbox-module").getByRole("button", { name: "收件箱更多操作", exact: true });
-    await invoker.click();
-    await page.getByRole("menu", { name: "收件箱更多操作" }).getByRole("menuitem", { name: "安排整理提醒" }).click();
     const editor = page.getByRole("dialog", { name: "新建计划" });
-    await expect(editor.getByLabel("提醒文本")).toHaveValue("整理收件箱里的待处理记录。");
-    await expect(editor.getByLabel("Cron 表达式")).toHaveValue("0 9 * * *");
-    await editor.getByRole("button", { name: "预览计划" }).click();
-    await expect(editor.locator("ol time")).toHaveCount(3);
-    await editor.getByRole("button", { name: "保存计划" }).click();
-    await expect(invoker).toBeFocused();
     const readPlan = async (ref: PlanRef) => PlanDetailSchema.parse(await call(page, "automations.plans.read", { planId: ref.planId }));
-    const inbox = await call<{ plans: PlanRef[] }>(page, "automations.plans.list", { actionId: DOMAIN_AUTOMATION_ACTIONS.reminder, limit: 10 });
-    expect(inbox.plans).toHaveLength(1);
-    expect(await readPlan(inbox.plans[0]!)).toMatchObject({
-      intent: "paused",
-      scheduleSummary: "每天 09:00（Asia/Taipei）",
-      policy: { fieldValues: { "trigger.expression": { safeValue: "0 9 * * *" }, "params.text": { safeValue: "整理收件箱里的待处理记录。" } } },
-    });
-
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     await page.getByRole("button", { name: "新建计划", exact: true }).click();
     await editor.getByText("从模板填入", { exact: true }).click();

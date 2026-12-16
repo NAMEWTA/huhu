@@ -7,6 +7,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MailAccount } from "../src/engine/accounts.js";
 import { MailAccountDialog } from "../src/ui/MailAccountDialog.js";
+import { MailOutbox } from "../src/ui/MailOutbox.js";
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Mail.
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -153,7 +154,7 @@ it("infers QQ and Gmail from addresses and tests a non-OAuth provider automatica
   expect(field<HTMLSelectElement>('select[name="auth"]').value).toBe("oauth2");
   await type(email, "bob@qq.com");
   expect(field<HTMLSelectElement>('select[name="provider"]').value).toBe("qq");
-  expect(field<HTMLDetailsElement>("details").open).toBe(false);
+  expect(button("收发服务器").getAttribute("aria-expanded")).toBe("false");
   await type(field('input[name="password"]'), "synthetic-app-password");
   await click("下一步");
   await waitFor(() => expect(active()).toBe("folders"));
@@ -178,15 +179,72 @@ it("keeps an incomplete step one in place and focuses the first invalid field", 
   expect(document.activeElement).toBe(field('input[name="password"]'));
 });
 
-it("opens the server details when the invalid field lives inside them", async () => {
+it("opens custom servers by default and reveals the first invalid field after collapse", async () => {
   await open();
   await type(field('input[name="email"]'), "person@example.test");
   await type(field('input[name="password"]'), "secret-pass");
-  field<HTMLDetailsElement>("details").open = false;
+  const trigger = button("收发服务器");
+  const servers = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await click("收发服务器");
+  expect(servers.hidden).toBe(true);
   await click("下一步");
   expect(active()).toBe("info");
-  expect(field<HTMLDetailsElement>("details").open).toBe(true);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(servers.hidden).toBe(false);
   expect(document.activeElement).toBe(field('input[name="IMAP-host"]'));
+  expect(field('input[name="password"]').value).toBe("secret-pass");
+  expect(callsOf("mail.accounts.testConnection")).toHaveLength(0);
+});
+
+it("closes the configuration guide on Escape and returns to the populated account form", async () => {
+  await open();
+  await fillInfo();
+  const trigger = button("配置指南");
+  await click("配置指南");
+  const guide = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(guide.getAttribute("role")).toBe("dialog");
+  expect(guide.textContent).toContain("邮箱配置指南");
+  await act(() => {
+    guide.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+  expect(field('input[name="IMAP-host"]').value).toBe("imap.example.test");
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("shows a safe delivery failure and only retries the selected undelivered recipients", async () => {
+  const sender = { ...repairAccount, definition: { ...repairAccount.definition, settings: { ...repairAccount.definition.settings, smtpEnabled: true } } };
+  const address = "recipient@example.test";
+  handlers["mail.outbox.status"] = () =>
+    ok({
+      state: "not-delivered",
+      stage: "auth",
+      draftId: "draft",
+      claimedAt: "2026-12-16T11:09:00Z",
+      messageId: "private-message-id",
+      recipients: [{ address, state: "not-delivered", smtpCode: 535 }],
+      retryableRecipients: [address],
+    });
+  handlers["mail.drafts.get"] = () => ok({ draft: { revision: "saved", accountId: sender.accountId } });
+  handlers["mail.outbox.retry"] = () => ok({ operationId: "retry" });
+  const retried = vi.fn();
+  await act(() =>
+    root.render(
+      <EngineProvider endpoint={endpoint}>
+        <MailOutbox operationId="original" zone="Asia/Taipei" accounts={[sender]} readOnly={false} onChanged={vi.fn()} onRetry={retried} onDeleted={vi.fn()} />
+      </EngineProvider>,
+    ),
+  );
+  await waitFor(() => expect(button("重试所选收件人")?.disabled).toBe(true));
+  expect(container.textContent).toContain("请检查邮箱凭据");
+  expect(container.textContent).toContain("12月16日 19:09");
+  expect(container.textContent).not.toMatch(/技术详情|private-message-id|535/);
+  await act(async () => field('input[type="checkbox"]').click());
+  await click("重试所选收件人");
+  await waitFor(() => expect(retried).toHaveBeenCalledWith("retry"));
+  expect(callsOf("mail.outbox.retry").map(({ input }) => input)).toEqual([{ parentOperationId: "original", expectedRevision: "saved", recipients: [address] }]);
 });
 
 it("verifies the connection, lists folders and saves exactly one account", async () => {

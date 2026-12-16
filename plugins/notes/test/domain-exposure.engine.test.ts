@@ -18,7 +18,6 @@ const DATE = "2026-11-16";
 const DAILY = `日记/${DATE} · 每日笔记.md`;
 const ARCHIVE = ".huhu/notes/archives/Fixture Library/Fixture Record/";
 const DELETABLE_TYPE = ".huhu/notes/archives/Fixture Removable/";
-const IdVersion = z.object({ id: z.string(), version: z.string() });
 type Entry = "cli" | "mcp";
 
 afterEach(async () => {
@@ -41,7 +40,7 @@ async function fixture(entry: Entry, refuseTrash = false) {
     renameSync(path.join(root, relative), retired);
     return true;
   };
-  seedPluginPreferences(root, { mcp: true, inbox: true });
+  seedPluginPreferences(root, { mcp: true });
   let engine = await boot({ vaultPath: root, create: true, moveToSystemTrash });
   work.set(root, engine);
   const callDesktop = async (capability: string, input: unknown = {}) => {
@@ -162,11 +161,6 @@ async function cases(f: Fixture): Promise<Case[]> {
   const write = (id: string, arrange: Case["arrange"], verify: Case["verify"], risk?: "high"): Case => ({ id, mode: "write", arrange, verify, ...(risk && { risk }) });
   const read = (id: string, arrange: Case["arrange"], verify: Case["verify"], risk?: "high"): Case => ({ id, mode: "read", arrange, verify, ...(risk && { risk }) });
   const makeNote = async (name: string) => z.object({ path: z.string(), id: z.string() }).parse(await f.callDesktop("notes.create", { name }));
-  const capture = async (title: string) => IdVersion.parse(await f.callDesktop("inbox.capture", { title, body: BODY }));
-  const captureRead = async (id: string) => {
-    const captures = z.array(z.object({ id: z.string(), version: z.string(), status: z.string(), body: z.string(), result: z.unknown() })).parse(await f.callDesktop("inbox.list"));
-    return captures.find((item) => item.id === id);
-  };
   const note = await makeNote("Favorite-and-attachment");
   const disposable = await makeNote("ToTrash");
   const drafts = await makeNote("DraftSource");
@@ -179,12 +173,9 @@ async function cases(f: Fixture): Promise<Case[]> {
   await f.callDesktop("archives.create", { type: "Fixture Library", name: "Fixture Record", body: BODY });
   await f.callDesktop("archives.create", { type: "Fixture Removable", name: "Archive To Remove", body: "keep in trash" });
   f.put("Preflight.md", "Reference to [[.huhu/notes/archives/Fixture Removable/Archive To Remove/]]");
-  const items = { update: await capture("ToEdit"), convert: await capture("ToConvert"), dismiss: await capture("ToDismiss"), delete: await capture("ToDelete") };
   let hiddenVersion = "";
   let typeVersion = "";
   let draftVersion = "";
-  let dismissedVersion = "";
-  let convertedVersion = "";
 
   return [
     read(
@@ -357,64 +348,6 @@ async function cases(f: Fixture): Promise<Case[]> {
       },
       "high",
     ),
-    write(
-      "inbox.update",
-      () => ({ ...items.update, expectedVersion: items.update.version, body: `${BODY} updated` }),
-      async (data) => {
-        expect(data).toMatchObject({ id: items.update.id });
-        expect(data).not.toHaveProperty("body");
-        expect((await captureRead(items.update.id))?.body).toBe(`${BODY} updated`);
-      },
-    ),
-    write(
-      "inbox.convert",
-      () => ({ id: items.convert.id, expectedVersion: items.convert.version, target: "note", fields: { name: "Only Converted Note" } }),
-      async (data) => {
-        expect(data).toMatchObject({ id: items.convert.id, status: "processed", result: { kind: "note" } });
-        expect(data).not.toHaveProperty("title");
-        convertedVersion = (await captureRead(items.convert.id))!.version;
-        expect((await captureRead(items.convert.id))?.body).toBe(BODY);
-        expect(f.exists("Only Converted Note.md")).toBe(true);
-      },
-    ),
-    write(
-      "inbox.dismiss",
-      () => ({ id: items.dismiss.id, expectedVersion: items.dismiss.version }),
-      async (data) => {
-        expect(data).toMatchObject({ id: items.dismiss.id, status: "dismissed" });
-        dismissedVersion = (await captureRead(items.dismiss.id))!.version;
-      },
-    ),
-    write(
-      "inbox.restore",
-      () => ({ id: items.dismiss.id, expectedVersion: dismissedVersion }),
-      async (data) => {
-        expect(data).toMatchObject({ id: items.dismiss.id, status: "pending" });
-        expect((await captureRead(items.dismiss.id))?.body).toBe(BODY);
-      },
-    ),
-    write(
-      "inbox.undo",
-      () => {
-        f.put("Only Converted Note.md", "# Later edit to the result");
-        return { id: items.convert.id, expectedVersion: convertedVersion };
-      },
-      async (data) => {
-        expect(data).toMatchObject({ id: items.convert.id, status: "pending", result: null });
-        expect((await captureRead(items.convert.id))?.body).toBe(BODY);
-        expect(f.get("Only Converted Note.md")).toBe("# Later edit to the result");
-      },
-      "high",
-    ),
-    write(
-      "inbox.delete",
-      () => ({ id: items.delete.id, expectedVersion: items.delete.version }),
-      async (data) => {
-        expect(data).toMatchObject({ status: "removed", disposition: "trash" });
-        expect(await captureRead(items.delete.id)).toBeUndefined();
-      },
-      "high",
-    ),
   ];
 }
 
@@ -424,7 +357,7 @@ function businessEvents(f: Fixture) {
   f.engine().events.subscribe((event) => {
     if (event.type !== "entity.changed") return;
     const payload = z.object({ kind: z.string(), id: z.string(), op: z.string() }).parse(event.payload);
-    if (["note", "archive", "capture"].includes(payload.kind)) events.push(`${payload.kind}:${payload.op}:${payload.id}`);
+    if (["note", "archive"].includes(payload.kind)) events.push(`${payload.kind}:${payload.op}:${payload.id}`);
   });
   return events;
 }
@@ -437,13 +370,13 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const pending: { id: string; input: unknown; key: string; reply: unknown; opId: string }[] = [];
     const catalog = z.object({ name: z.string(), plugin: z.string(), scope: z.string().nullable(), risk: z.string().optional(), availability: z.string(), exposable: z.boolean(), selected: z.boolean().nullable(), exposed: z.boolean() });
     const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
-    const catalogEntries = entries.filter(({ plugin }) => ["notes", "inbox"].includes(plugin));
+    const catalogEntries = entries.filter(({ plugin }) => plugin === "notes");
     const isKnowledge = ({ name }: { name: string }) => /^(knowledge|memory|wiki)\./.test(name);
     const previewGrant = catalogEntries.find(({ name }) => name === "notes.preview.grant");
     expect(previewGrant).toMatchObject({ availability: "active", exposable: false, exposed: false });
     const shared = catalogEntries.filter((item) => item.name !== "notes.preview.grant" && !isKnowledge(item));
     const knowledge = catalogEntries.filter(isKnowledge);
-    expect(shared).toHaveLength(48);
+    expect(shared).toHaveLength(40);
     expect(knowledge).toHaveLength(46);
     expect(
       knowledge
@@ -530,7 +463,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       expect(f.engine().registry.get(registered.name)?.defaultExposed).toBe(false);
     }
 
-    expect(matrix).toHaveLength(25);
+    expect(matrix).toHaveLength(19);
     for (const row of matrix) {
       const listedName = entry === "mcp" ? row.id.replaceAll(".", "_") : row.id;
       const input = await row.arrange();
@@ -563,7 +496,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       const eventAfter = events.length;
       if (key) {
         expect(after, row.id).not.toEqual(before);
-        if (row.id.startsWith("inbox.") || row.id === "archives.types.save" || row.id === "notes.convertEncoding") expect(eventAfter - eventStart, row.id).toBeGreaterThan(0);
+        if (row.id === "archives.types.save" || row.id === "notes.convertEncoding") expect(eventAfter - eventStart, row.id).toBeGreaterThan(0);
         expect(success.opId, row.id).toEqual(expect.any(String));
         await expect(f.invoke(row.id, input, key), row.id).resolves.toEqual(reply);
         expect(await f.operation(success.opId!), row.id).toMatchObject({ ok: true, data: { operationId: success.opId, state: "completed" } });
@@ -623,65 +556,8 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     expect(ledger).not.toContain(f.gateway.token);
   });
 
-  test("inbox conversion retains source and target bodies without writing them to conversion receipts", { timeout: 45_000 }, async () => {
+  test("direct task creation retains the body", async () => {
     const f = await fixture(entry);
-    const taskBody = "synthetic body written only to the converted task";
-    const archiveBody = "synthetic body written only to the converted archive";
-    const archiveField = "synthetic field written only to the converted archive";
-    const noteBody = "Synthetic note first line.\n\n```js\nconst kept = 42\n```\n\n[[Conversion Reference]]";
-    const editedBody = "Synthetic edited note.\n\n[[Conversion Reference]]";
-    await f.callDesktop("archives.types.save", { name: "Conversion Library", fields: [{ name: "reference", type: "text" }] });
-    const first = IdVersion.parse(await f.callDesktop("inbox.capture", { title: "Source for task", body: BODY }));
-    const second = IdVersion.parse(await f.callDesktop("inbox.capture", { title: "Source for archive", body: BODY }));
-    await f.choose("inbox.convert", true);
-    const taskInput = { id: first.id, expectedVersion: first.version, target: "task", fields: { title: "Converted Task", body: taskBody } };
-    const [a, b] = await Promise.all([f.invoke("inbox.convert", taskInput, randomUUID()), f.invoke("inbox.convert", taskInput, randomUUID())]);
-    const replies = [a, b];
-    expect(replies.map((reply) => (reply?.ok ? "ok" : reply?.error.code))).toEqual(["ok", "ok"]);
-    const converted = replies.find((reply) => reply?.ok);
-    if (!converted?.ok) throw new Error("Fixture could not convert to a task");
-    const target = z.object({ result: z.object({ id: z.string(), kind: z.literal("task") }) }).parse(converted.data).result;
-    expect(b).toMatchObject({ ok: true, data: { result: target } });
-    expect(await f.callDesktop("tasks.read", { id: target.id })).toMatchObject({ body: taskBody, origin: { kind: "inbox" } });
-    expect(readdirSync(path.join(f.root, ".huhu/tasks/items")).filter((name) => name.startsWith("Converted Task"))).toHaveLength(1);
-    const archive = await f.invoke(
-      "inbox.convert",
-      { id: second.id, expectedVersion: second.version, target: "archive", fields: { type: "Conversion Library", name: "Converted Archive", body: archiveBody, fields: { reference: archiveField } } },
-      randomUUID(),
-    );
-    expect(archive).toMatchObject({ ok: true, data: { result: { kind: "archive", id: ".huhu/notes/archives/Conversion Library/Converted Archive/" } } });
-    expect(await f.callDesktop("archives.read", { path: ".huhu/notes/archives/Conversion Library/Converted Archive/" })).toMatchObject({ body: expect.stringContaining(archiveBody), fields: { reference: archiveField } });
-    expect(await f.callDesktop("inbox.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: first.id, body: BODY }), expect.objectContaining({ id: second.id, body: BODY })]));
-    await f.callDesktop("notes.create", { name: "Conversion Reference" });
-    for (const [name, original, override, expected] of [
-      ["Converted Note Default", noteBody, undefined, noteBody],
-      ["Converted Note Edited", noteBody, editedBody, editedBody],
-      ["Converted Note Empty", noteBody, "", ""],
-    ] as const) {
-      const capture = IdVersion.parse(await f.callDesktop("inbox.capture", { title: name, body: original }));
-      const result = await f.invoke("inbox.convert", { id: capture.id, expectedVersion: capture.version, target: "note", fields: { name, ...(override !== undefined && { body: override }) } }, randomUUID());
-      expect(result).toMatchObject({ ok: true, data: { result: { kind: "note", id: expect.any(String) } } });
-      if (!result?.ok) throw new Error("Fixture could not convert to a note");
-      const converted = z.object({ result: z.object({ id: z.string() }) }).parse(result.data).result;
-      expect(readFileSync(path.join(f.root, `${name}.md`), "utf8")).toBe(expected);
-      expect(await f.callDesktop("notes.list")).toEqual(expect.arrayContaining([expect.objectContaining({ path: `${name}.md`, id: converted.id })]));
-      expect(await f.callDesktop("inbox.list")).toEqual(expect.arrayContaining([expect.objectContaining({ id: capture.id, body: original, status: "processed", result: { kind: "note", id: converted.id } })]));
-    }
-    const backlinks = (await f.callDesktop("notes.backlinks", { path: "Conversion Reference.md" })) as { path: string }[];
-    expect(
-      backlinks
-        .filter(({ path: file }) => file.startsWith("Converted Note"))
-        .map(({ path: file }) => file)
-        .sort(),
-    ).toEqual(["Converted Note Default.md", "Converted Note Edited.md"]);
-    for (const name of ["invocation-intents.ndjson", "idempotency.ndjson"]) {
-      const ledger = readFileSync(path.join(f.engine().vault.runtimeDir, name), "utf8")
-        .split("\n")
-        .filter((line) => !line.startsWith('{"k":"desktop|inbox.capture|'))
-        .join("\n");
-      for (const secret of [taskBody, archiveBody, archiveField, noteBody.split("\n")[0]!, editedBody.split("\n")[0]!]) expect(ledger).not.toContain(secret);
-    }
-
     const regular = "direct create keeps its existing response";
     expect(await f.callDesktop("tasks.create", { title: "Direct Desktop", body: regular })).toMatchObject({ body: regular });
     await f.choose("tasks.create", true);
@@ -739,7 +615,6 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       { id: "notes.draft.save", input: { path: "public.md", baseVersion: "stale", expectedDraftVersion: null, text: BODY }, code: "VERSION_CONFLICT" },
       { id: "archives.types.delete", input: { path: ".huhu/notes/archives/unknown/", expectedVersion: "anything" }, code: "INVALID_INPUT" },
       { id: "archives.addFile", input: { path: "Archive guess.md", expectedVersion: f.version("Archive guess.md"), name: "x.txt", dataBase64: "YQ==" }, code: "NOT_FOUND" },
-      { id: "inbox.convert", input: { id: "capture-of-another-vault", expectedVersion: "stale", target: "note", fields: { name: "Must not exist" } }, code: "NOT_FOUND" },
     ];
     for (const row of cases) {
       await f.choose(row.id, true);
@@ -759,10 +634,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
 
 test("disabled domain plugins retain static declarations and existing choices", async () => {
   const f = await fixture("cli");
-  for (const [plugin, capability, input] of [
-    ["notes", "notes.templates.list", {}],
-    ["inbox", "inbox.list", {}],
-  ] as const) {
+  for (const [plugin, capability, input] of [["notes", "notes.templates.list", {}]] as const) {
     await f.choose(capability, true);
     const declared = f.engine().registry.getDescriptor(capability);
     expect(declared).toBeDefined();
@@ -915,16 +787,6 @@ function mismatch(id: string): object {
     case "notes.draft.save":
       return { text: "another draft" };
     case "notes.draft.discard":
-      return { expectedVersion: "other" };
-    case "inbox.update":
-      return { body: "other update" };
-    case "inbox.convert":
-      return { target: "archive" };
-    case "inbox.dismiss":
-    case "inbox.restore":
-    case "inbox.undo":
-      return { expectedVersion: "other" };
-    case "inbox.delete":
       return { expectedVersion: "other" };
     default:
       throw new Error(id);

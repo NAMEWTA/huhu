@@ -73,12 +73,6 @@ async function reverseFive(walk: Walk, component: string, trigger: Locator, sele
   await record(walk, component, { samples });
 }
 
-export async function interruptInbox(walk: Walk) {
-  const { surface } = walk;
-  await reverseFive(walk, "Dialog", surface.getByRole("button", { name: "筛选", exact: true }), 'dialog[data-testid="inbox-filter-dialog"]');
-  await reverseFive(walk, "AnchoredPopover", surface.getByRole("button", { name: "收件箱更多操作" }), '.hu-anchored-surface[role="menu"][aria-label="收件箱更多操作"]');
-}
-
 async function interruptTabs(walk: Walk) {
   const { page, surface } = walk;
   const history = surface.getByTestId("versioning-nav-history");

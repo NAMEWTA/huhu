@@ -31,7 +31,7 @@ function readRuns(directory) {
     const metrics = JSON.parse(readFileSync(path.join(dir, "metrics.json"), "utf8"));
     const { stages, platform, cpu, runtime, fixtures, repetitions, harnessCommit } = metrics;
     const commit = runtime.build?.commit;
-    if (!commit || metrics.failure || repetitions !== uxMotionRepetitions || !["tasks", "inbox", "ledger"].every((key) => fixtures[key] === 1000) || !isDeepStrictEqual(stages.map((stage) => stage.theme).sort(), ["dark", "light"]))
+    if (!commit || metrics.failure || repetitions !== uxMotionRepetitions || !["tasks", "ledger"].every((key) => fixtures[key] === 1000) || !isDeepStrictEqual(stages.map((stage) => stage.theme).sort(), ["dark", "light"]))
       throw new Error(`不完整的测量 ${dir}`);
     commits.add(commit);
     if (metrics.assertionFailures?.length) sourceFailures.push({ dir, assertionFailures: metrics.assertionFailures });

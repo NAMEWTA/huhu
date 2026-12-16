@@ -1,11 +1,13 @@
 import type { Settings } from "@huhu/contracts";
-import { Button } from "@huhu/ui";
+import { Button, isValidVaultTimeZone } from "@huhu/ui";
 import { useCapability } from "../engine-client/react.js";
 
 export function useWorkbenchTimeZone() {
   const query = useCapability<Settings>("settings.get");
-  const lastKnownZone = query.data?.dateTime.zone ?? null;
-  return { zone: query.isError || query.isFetching ? null : lastKnownZone, lastKnownZone, error: query.error, retry: query.refetch };
+  const configured = query.data?.dateTime?.zone;
+  const lastKnownZone = isValidVaultTimeZone(configured) ? configured : null;
+  const error = query.error ?? (query.data && !query.isFetching && !lastKnownZone ? new Error("请在全局设置中选择有效时区。") : null);
+  return { zone: query.isError || query.isFetching ? null : lastKnownZone, lastKnownZone, error, retry: query.refetch };
 }
 
 export function WorkbenchTimeZoneStatus({ status }: { status: ReturnType<typeof useWorkbenchTimeZone> }) {

@@ -1,14 +1,15 @@
 import { DOMAIN_AUTOMATION_ACTIONS, type AutomationPlanSummarySchema, type Effect, type OccurrenceDetailSchema, type TaskDispatchView } from "@huhu/contracts";
-import { Button, DisclosureSummary } from "@huhu/ui";
+import { Button, Badge } from "@huhu/ui";
 import { requestOpenAgentSession, requestOpenMailDelivery, requestOpenTask, createPlanIntentId, useWorkbenchTimeZone, useCapability, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { z } from "zod";
-import { formatMoment } from "../shared/schedule-summary.js";
+import { formatVaultInstant } from "@huhu/ui/vault-time";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { t } from "./i18n.js";
 
 const statusReasons = new Map<string, string>([
   ...Object.entries(t.reasons).map(([key, label]): [string, string] => [key, label]),
+  ["partial-delivery", "部分操作未送达，请核对下方回执。"],
   ["knowledge-cancelled", "知识任务已取消"],
   ["knowledge-unavailable", "知识任务当前不可执行"],
   ["plan-unavailable", "原计划已不可用"],
@@ -26,18 +27,18 @@ const effects = { accepted: "已受理", completed: "已完成", partial: "部�
 
 export function OccurrenceDetail({ id, expectedPlanId, onOpenPlan, onNavigate }: { id: string; expectedPlanId?: string; onOpenPlan?(): void; onNavigate: ModuleProps["onNavigate"] }) {
   const engine = useEngine();
-  const receipt = useRef<HTMLDetailsElement>(null);
   const query = useCapability<z.infer<typeof OccurrenceDetailSchema> | null>("automations.plans.readOccurrence", { occurrenceId: id });
   const data = query.data;
   const { zone } = useWorkbenchTimeZone();
   const matches = data?.occurrence.occurrenceId === id && (!expectedPlanId || data.occurrence.plan.planId === expectedPlanId);
   const planId = matches ? data?.occurrence.plan.planId : undefined;
-  const plan = useCapability<Pick<z.infer<typeof AutomationPlanSummarySchema>, "actionId" | "title" | "planId" | "target"> | null>("automations.plans.read", { planId }, { enabled: !!planId });
+  const plan = useCapability<z.infer<typeof AutomationPlanSummarySchema> | null>("automations.plans.read", { planId }, { enabled: !!planId });
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const granted = useHasCapability("automations.plans.recoverEffect");
   const reminderActions: readonly string[] = [DOMAIN_AUTOMATION_ACTIONS.reminder, DOMAIN_AUTOMATION_ACTIONS.focus, DOMAIN_AUTOMATION_ACTIONS.taskObserve, DOMAIN_AUTOMATION_ACTIONS.homecliObserve];
   const currentPlan = !plan.error && plan.data?.planId === planId ? plan.data : null;
-  const canRecover = granted && vault.data?.readOnly === false && !!currentPlan && reminderActions.includes(currentPlan.actionId);
+  const available = currentPlan && currentPlan.state !== "retired";
+  const canRecover = granted && !vault.error && vault.data?.readOnly === false && available && currentPlan.availability.state === "ready" && reminderActions.includes(currentPlan.actionId);
   if (query.error)
     return (
       <p role="alert">
@@ -49,54 +50,41 @@ export function OccurrenceDetail({ id, expectedPlanId, onOpenPlan, onNavigate }:
   const consolidation = currentPlan && isConsolidation(currentPlan);
   const related = data.effects.filter((effect) => effect.occurrenceId === id);
   const reason = row.reason && statusReasons.get(row.reason);
+  const failed = related.filter(({ state }) => state === "failed" || state === "partial");
+  const unknown = related.filter(({ state }) => state === "unknown");
+  const delivered = related.some(({ state, domainRef }) => state === "completed" && domainRef?.kind === "notification");
+  const summary = failed.length ? `${failed.length} 项操作未完成` : unknown.length ? `${unknown.length} 项操作待核实` : delivered ? "通知已送达" : occurrenceStateLabel[row.state];
   return (
     <section className="automations-occurrence" data-testid="occurrence-detail" data-occurrence-id={row.occurrenceId} data-plan-id={row.plan.planId} data-operation-ref={row.operationRef}>
       <h3>{currentPlan?.title ?? (plan.isPending ? "正在读取计划…" : "原计划不可访问")}</h3>
+      {!available && !plan.isPending && <p>来源计划已移除或不可访问，仍可查看本次记录。</p>}
       <p role="status">
-        {row.timing.trigger === "manual" ? "手动触发 · 立即运行" : "按排期触发"} · {consolidation ? "整理检查" : occurrenceStateLabel[row.state]}
+        {row.timing.trigger === "manual" ? "手动触发 · 立即运行" : "按排期触发"} · <Badge tone={row.state === "failed" || failed.length || unknown.length ? "warning" : row.state === "completed" ? "success" : "neutral"}>{summary}</Badge>
       </p>
       {reason && <p>{reason}</p>}
       {!reason && row.state === "failed" && <p>运行失败，请核对本次操作回执后再处理。</p>}
+      {!reason && row.state === "skipped" && <p>本次未执行，请核对来源与触发条件。</p>}
+      {(row.state === "unknown" || unknown.length > 0) && <p>请先核实本次结果，避免重复执行。</p>}
       <dl className="automations-facts">
-        <dt>计划 ID</dt>
-        <dd>{row.plan.planId}</dd>
-        <dt>发生 ID</dt>
-        <dd>{row.occurrenceId}</dd>
-        <dt>计划修订</dt>
-        <dd>{row.plan.revision}</dd>
         {row.timing.trigger === "scheduled" && (
           <>
             <dt>原定时间</dt>
             <dd>
-              <time dateTime={row.timing.scheduledFor}>{formatMoment(row.timing.scheduledFor, zone)}</time>
+              <time dateTime={row.timing.scheduledFor}>{formatVaultInstant(row.timing.scheduledFor, zone)}</time>
             </dd>
           </>
         )}
         <dt>实际开始</dt>
-        <dd>{row.actualAt ? <time dateTime={row.actualAt}>{formatMoment(row.actualAt, zone)}</time> : "暂无开始记录"}</dd>
-        <dt>执行时区</dt>
-        <dd>{row.effectiveZone}</dd>
+        <dd>{row.actualAt ? <time dateTime={row.actualAt}>{formatVaultInstant(row.actualAt, zone)}</time> : "暂无开始记录"}</dd>
       </dl>
-      <Button
-        variant="ghost"
-        onClick={() => {
-          if (!receipt.current) return;
-          receipt.current.open = true;
-          receipt.current.querySelector("summary")?.focus();
-          receipt.current.scrollIntoView?.({ block: "nearest" });
-        }}
-      >
-        查看运行结果
-      </Button>
-      <details open ref={receipt}>
-        <DisclosureSummary>运行结果与操作回执</DisclosureSummary>
+      <section aria-label="运行结果与操作回执">
+        <h3>运行结果与操作回执</h3>
         {consolidation && <KnowledgeReceipt planId={row.plan.planId} occurrenceId={row.occurrenceId} state={row.state} />}
         <p>
-          {{ claimed: "已登记", dispatched: "已派发", acknowledged: "已收到回执" }[row.phase]}
-          {row.reason && row.state === "failed" && " · 可查看下方回执"}
+          {{ claimed: "已登记", dispatched: "已派发", acknowledged: "已收到回执" }[row.phase]} · {related.length} 条操作回执
         </p>
-        {related.map((effect) => (
-          <article key={effect.effectId} data-effect-id={effect.effectId}>
+        {[...failed, ...unknown, ...related.filter(({ state }) => state === "completed" || state === "accepted")].map((effect) => (
+          <article className="automations-receipt" key={effect.effectId} data-effect-id={effect.effectId}>
             <h4>{consolidation && effect.state === "completed" ? "检查已结束" : effects[effect.state]}</h4>
             <p>{effect.safeSummary}</p>
             {effect.domainRef?.kind === "homecli-session" && onNavigate && <SessionEffect id={effect.domainRef.id} navigate={onNavigate} />}
@@ -126,10 +114,9 @@ export function OccurrenceDetail({ id, expectedPlanId, onOpenPlan, onNavigate }:
             {effect.domainRef?.kind === "task-automation" && <TaskEffect operationRef={effect.domainRef.id} onNavigate={onNavigate} />}
           </article>
         ))}
-        {!related.length && <p>尚无领域回执。</p>}
-      </details>
+      </section>
       <Button onClick={() => void query.refetch()}>重新读取触发记录</Button>
-      {onOpenPlan && <Button onClick={onOpenPlan}>打开原计划</Button>}
+      {available && onOpenPlan && <Button onClick={onOpenPlan}>打开原计划</Button>}
     </section>
   );
 }

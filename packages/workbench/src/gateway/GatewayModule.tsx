@@ -1,11 +1,12 @@
 import { McpLocalPortSchema, publicHostOrigin, type CapabilityCatalogEntry, type GatewayMcpStatus, type HostAccessStatus, type WorkbenchAccessKey, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
-import { Activity, Blocks, Code2, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
+import { Disclosure, formatVaultInstant, Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
+import { Activity, Blocks, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useHasCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
 import { host } from "../settings/host.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
@@ -22,6 +23,15 @@ interface AuditRow {
   code: string;
   ms: number;
 }
+function maskCredentialText(value: string) {
+  return value.replace(/huhu_[\w-]{32}|Bearer\s+[^\s"]+/gi, "已隐藏");
+}
+
+function maskCredentials(key: string, value: unknown) {
+  if (/^(?:password|passphrase|secret|token|(?:access|refresh|id)[_-]?token|authorization|cookie|api[_-]?key|private[_-]?key)$/i.test(key)) return "已隐藏";
+  return typeof value === "string" ? maskCredentialText(value) : value;
+}
+
 type Verdict = { found: boolean; identities: { identity: string; allowed: boolean; reason: string }[] };
 
 type McpTab = "tools" | "resources" | "templates" | "prompts";
@@ -36,6 +46,7 @@ const TITLE: Record<string, string> = { mcp: "HUHU MCP 服务", cli: "CLI 命令
 
 /** 能力网关（原型 Interfaces）：MCP / CLI / 服务端 / 桌面宿主四个分区。不可开放的能力（保险箱明文、Agent/SSH 执行）没有开关。 */
 export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: StoreApi<UiState> }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const desktop = engine.endpoint.host.kind === "desktop";
   function inspectPlugin(plugin: string, capability: string) {
@@ -151,99 +162,98 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
     if (argsError || !bench.trim()) return;
     try {
       const data = await engine.call<unknown>(bench.trim(), JSON.parse(argsText), { write: true });
-      setInvoked({ ok: true, code: "OK", body: JSON.stringify(data, null, 2) ?? "null" });
+      setInvoked({ ok: true, code: "OK", body: JSON.stringify(data, maskCredentials, 2) ?? "null" });
     } catch (e) {
-      setInvoked({ ok: false, code: e instanceof CapabilityError ? e.code : "ERROR", body: e instanceof Error ? e.message : String(e) });
+      setInvoked({ ok: false, code: e instanceof CapabilityError ? e.code : "ERROR", body: maskCredentialText(e instanceof Error ? e.message : String(e)) });
     }
     await refresh();
   }
 
   const tester = desktop ? (
-    <details className="hu-panel-frame shell-capability-tester" aria-label="开发者测试台">
-      <summary>
-        <Code2 size={17} aria-hidden /> 开发者测试台
-      </summary>
-      <p className="hu-hint-text">{g.benchHint}</p>
-      <form
-        className="shell-tester-grid"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void act<Verdict>("gateway.check", { capability: bench.trim() }).then((r) => setVerdict(r));
-        }}
-      >
-        <div className="hu-stack">
-          <Field label="能力">
-            <input
-              aria-label={g.bench}
-              placeholder="tasks.create"
-              value={bench}
-              onChange={(e) => {
-                setBench(e.target.value);
-                setInvoked(null);
-                setVerdict(null);
-              }}
-            />
-          </Field>
-          <Button type="submit" variant="primary" icon={Play} disabled={!bench.trim()}>
-            {g.check}
-          </Button>
-        </div>
-        <div className="shell-tester-output">
-          {verdict ? (
-            verdict.found ? (
-              verdict.identities.map((v) => (
-                <div key={v.identity} className="row" data-testid="bench-row" data-identity={v.identity} data-allowed={v.allowed}>
-                  <strong>{v.identity}</strong>
-                  <Badge tone={v.allowed ? "success" : "danger"}>{v.allowed ? g.allowed : g.denied}</Badge>
-                  <span className="small muted">{v.reason}</span>
-                </div>
-              ))
-            ) : (
-              <p role="status" data-testid="bench-notfound">
-                {g.notFound}
-              </p>
-            )
-          ) : (
-            <div className="shell-tester-empty">
-              <Plug size={27} aria-hidden />
-              <p>
-                选择能力并发起检查
-                <br />
-                这里会显示每个入口是否允许调用
-              </p>
-            </div>
-          )}
-        </div>
-      </form>
-      <form
-        className="tester-invoke"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void invoke();
-        }}
-      >
-        <Field label="参数（JSON）" error={argsError}>
-          <textarea aria-label="调用参数 JSON" rows={5} spellCheck={false} className="mono" value={argsText} onChange={(e) => (setArgsText(e.target.value), setInvoked(null))} />
-        </Field>
-        <div className="row">
-          <Button type="submit" variant="primary" icon={Play} disabled={!bench.trim() || argsError !== null} data-testid="bench-invoke">
-            调用
-          </Button>
-          <span className="small muted">测试台以桌面身份调用，与外部开放状态无关；写入类调用会真实执行。</span>
-        </div>
-        {invoked ? (
-          <div className="shell-tester-output" data-testid="bench-result" data-ok={invoked.ok}>
-            <Badge tone={invoked.ok ? "success" : "danger"}>{invoked.ok ? "成功" : `失败 · ${invoked.code}`}</Badge>
-            <pre className="code-block">{invoked.body}</pre>
+    <div className="hu-panel-frame shell-capability-tester" role="group" aria-label="开发者测试台">
+      <Disclosure label="开发者测试台">
+        <p className="hu-hint-text">{g.benchHint}</p>
+        <form
+          className="shell-tester-grid"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act<Verdict>("gateway.check", { capability: bench.trim() }).then((r) => setVerdict(r));
+          }}
+        >
+          <div className="hu-stack">
+            <Field label="能力">
+              <input
+                aria-label={g.bench}
+                placeholder="tasks.create"
+                value={bench}
+                onChange={(e) => {
+                  setBench(e.target.value);
+                  setInvoked(null);
+                  setVerdict(null);
+                }}
+              />
+            </Field>
+            <Button type="submit" variant="primary" icon={Play} disabled={!bench.trim()}>
+              {g.check}
+            </Button>
           </div>
-        ) : null}
-      </form>
-    </details>
+          <div className="shell-tester-output">
+            {verdict ? (
+              verdict.found ? (
+                verdict.identities.map((v) => (
+                  <div key={v.identity} className="row" data-testid="bench-row" data-identity={v.identity} data-allowed={v.allowed}>
+                    <strong>{v.identity}</strong>
+                    <Badge tone={v.allowed ? "success" : "danger"}>{v.allowed ? g.allowed : g.denied}</Badge>
+                    <span className="small muted">{v.reason}</span>
+                  </div>
+                ))
+              ) : (
+                <p role="status" data-testid="bench-notfound">
+                  {g.notFound}
+                </p>
+              )
+            ) : (
+              <div className="shell-tester-empty">
+                <Plug size={27} aria-hidden />
+                <p>
+                  选择能力并发起检查
+                  <br />
+                  这里会显示每个入口是否允许调用
+                </p>
+              </div>
+            )}
+          </div>
+        </form>
+        <form
+          className="tester-invoke"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void invoke();
+          }}
+        >
+          <Field label="参数（JSON）" error={argsError}>
+            <textarea aria-label="调用参数 JSON" rows={5} spellCheck={false} className="mono" value={argsText} onChange={(e) => (setArgsText(e.target.value), setInvoked(null))} />
+          </Field>
+          <div className="row">
+            <Button type="submit" variant="primary" icon={Play} disabled={!bench.trim() || argsError !== null} data-testid="bench-invoke">
+              调用
+            </Button>
+            <span className="small muted">测试台以桌面身份调用，与外部开放状态无关；写入类调用会真实执行。</span>
+          </div>
+          {invoked ? (
+            <div className="shell-tester-output" data-testid="bench-result" data-ok={invoked.ok}>
+              <Badge tone={invoked.ok ? "success" : "danger"}>{invoked.ok ? "成功" : `失败 · ${invoked.code}`}</Badge>
+              <pre className="code-block">{invoked.body}</pre>
+            </div>
+          ) : null}
+        </form>
+      </Disclosure>
+    </div>
   ) : null;
 
   return (
     <div className="hu-module-layout" data-testid="gateway-module">
-      <div className="hu-view-content interfaces-view">
+      <div className="hu-view-content shell-interfaces-view">
         <PageHead title={TITLE[section] ?? TITLE["mcp"]!} />
         <div className="shell-system-scroll hu-scroll">
           {error && !configOpen && requested === null && !clearingAudit ? (
@@ -325,7 +335,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                             rowKey={(r) => `${r.at}-${r.capability}-${r.entry}-${r.ms}`}
                             rowTestId="audit-row"
                             columns={[
-                              { id: "at", header: "时间", width: 150, cell: (r) => r.at.slice(5, 19).replace("T", " ") },
+                              { id: "at", header: "时间", width: 185, cell: (r) => formatVaultInstant(r.at, zone, { seconds: true }) },
                               { id: "entry", header: "入口", width: 90, cell: (r) => r.entry },
                               { id: "capability", header: "能力", width: 260, cell: (r) => <code>{r.capability}</code> },
                               { id: "code", header: "结果", width: 130, cell: (r) => <Badge tone={r.code === "OK" ? "success" : "danger"}>{r.code}</Badge> },
@@ -534,7 +544,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                           onInspect: inspectPlugin,
                         }}
                         resourcePanels={
-                          <SshHostGrants policy={gw.isError ? undefined : gw.data?.toolAccess} writable={canEditVault && canManagePolicy} desktop={canManagePolicy} tokens={keys.data?.filter((key) => key.purpose === "tool")} />
+                          <SshHostGrants policy={gw.isError ? undefined : gw.data?.toolAccess} writable={canEditVault && canManagePolicy} desktop={canManagePolicy} tokens={keys.isError ? null : keys.data?.filter((key) => key.purpose === "tool")} />
                         }
                       />
                       <div className="hu-callout shell-system-note">

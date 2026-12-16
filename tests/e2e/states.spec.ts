@@ -6,9 +6,9 @@ import path from "node:path";
 import { openApp, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
 import { call } from "./knowledge/session-slow-bridge.js";
 
-const MODULES = ["工作台", "任务", "知识库", "收件箱", "账本", "邮件", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
+const MODULES = ["工作台", "任务", "知识库", "账本", "邮件", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "插件中心", "设置"];
 
-const preparePatrolVault = withPluginChoices({ homecli: true, inbox: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true });
+const preparePatrolVault = withPluginChoices({ homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true });
 
 async function openPatrolModule(page: Page, name: string) {
   const rail = page.getByRole("navigation", { name: "功能图标栏" });
@@ -68,15 +68,15 @@ test("Engine 断开：显示未连接 Banner，可重启恢复", async () => {
 });
 
 test("插件停用：模块入口消失，页面不报错", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "插件中心" }).first().click();
-    await page.locator('[data-plugin="inbox"]').click();
+    await page.locator('[data-plugin="ledger"]').click();
     await page.getByRole("switch", { name: "在此资料库启用", exact: true }).click();
-    await expect(page.getByRole("button", { name: "收件箱", exact: true })).toHaveCount(0, { timeout: 5000 });
-    const inboxPane = page.getByTestId("plugin-center").locator('[data-pane="plugin:inbox"][data-layer="active"]');
-    await expect(inboxPane.getByTestId("plugin-detail")).toContainText("已停用");
+    await expect(page.getByRole("button", { name: "账本", exact: true })).toHaveCount(0, { timeout: 5000 });
+    const ledgerPane = page.getByTestId("plugin-center").locator('[data-pane="plugin:ledger"][data-layer="active"]');
+    await expect(ledgerPane.getByTestId("plugin-detail")).toContainText("已停用");
   } finally {
     await close();
   }

@@ -59,7 +59,6 @@ import {
 } from "@huhu/kernel";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
-import inboxManifest from "@huhu/plugin-inbox/manifest" with { type: "json" };
 import ledgerManifest from "@huhu/plugin-ledger/manifest" with { type: "json" };
 import * as ledger from "@huhu/plugin-ledger/engine";
 import mailManifest from "@huhu/plugin-mail/manifest" with { type: "json" };
@@ -91,13 +90,11 @@ import {
 } from "@huhu/vault";
 import * as homecli from "@huhu/plugin-homecli/engine";
 import * as automations from "@huhu/plugin-automations/engine";
-import * as inbox from "@huhu/plugin-inbox/engine";
 import * as mail from "@huhu/plugin-mail/engine";
 import * as notes from "@huhu/plugin-notes/engine";
 import * as ssh from "@huhu/plugin-ssh/engine";
 import { tasksHomeWidget } from "@huhu/plugin-tasks/home-widget";
 import { recentNotesHomeWidget } from "@huhu/plugin-notes/shared";
-import { inboxHomeWidget } from "@huhu/plugin-inbox/shared";
 import { homecliEntryHomeWidget } from "@huhu/plugin-homecli/shared";
 import { sshHostsWidget } from "@huhu/plugin-ssh/shared";
 import { automationSummaryWidget } from "@huhu/plugin-automations/shared";
@@ -166,7 +163,6 @@ export function readLiveEndpoint(vault: Pick<Vault, "runtimeDir" | "root">): End
 export async function boot(opts: BootOptions): Promise<RunningEngine> {
   const registry = new CapabilityRegistry();
   registry.declareDescriptors("notes", notes.notesCapabilityDescriptors);
-  registry.declareDescriptors("inbox", Object.values(inbox.inboxCapabilityDescriptors));
   registry.declareDescriptors("ledger", ledger.ledgerCapabilityDescriptors);
   registry.declareDescriptors("tasks", Object.values(tasks.taskToolDescriptors));
   registry.declareDescriptors("mail", mail.mailCapabilityDescriptors);
@@ -402,14 +398,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     apply: (ctx, api) => void notes.apply(ctx, api, { zone: settingsZone, preview: publicAccess.previews, ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }) }),
   });
   plugins.register({
-    manifest: PluginManifestSchema.parse(inboxManifest),
-    apply: (ctx, api) =>
-      void inbox.apply(ctx, api, {
-        isPluginEnabled: (id) => plugins.isEnabled(id),
-        readTarget: (kind, id) => (kind === "task" ? tasks.readConvertedTaskId(repo, id) : notes.readConvertedDocumentId(vault.files, id)),
-      }),
-  });
-  plugins.register({
     manifest: PluginManifestSchema.parse(ledgerManifest),
     apply: (ctx, api) => ledger.apply(ctx, api, () => dispatcherRef.current!, settingsZone),
   });
@@ -536,32 +524,29 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
         vault: z.object({ id: z.string(), name: z.string() }),
         tasksToday: z.number(),
         tasksOpen: z.number(),
-        inboxPending: z.number(),
         notes: z.number(),
         plansEnabled: z.number(),
         recentNotes: z.array(RecentNote),
-        enabled: z.object({ tasks: z.boolean(), inbox: z.boolean(), notes: z.boolean(), automations: z.boolean(), homecli: z.boolean() }),
+        enabled: z.object({ tasks: z.boolean(), notes: z.boolean(), automations: z.boolean(), homecli: z.boolean() }),
       }),
       handler: async (hc) => {
         const ask = async <T>(cap: string, input: unknown, fallback: T): Promise<T> => {
-          if (!plugins.isEnabled(cap.split(".")[0] === "inbox" ? "inbox" : (cap.split(".")[0] as string))) return fallback; // 对应插件停用：该卡片为空，不报错
+          if (!plugins.isEnabled(cap.split(".")[0]!)) return fallback; // 对应插件停用：该卡片为空，不报错
           const r = await callHomeDependency(hc, cap, input);
           return r?.ok ? (r.data as T) : fallback;
         };
         const open = await ask<{ id: string }[]>("tasks.list", { status: ["open"] }, []);
         const today = await ask<{ id: string }[]>("tasks.list", { category: "today", status: ["open"] }, []);
-        const inbox = await ask<{ id: string }[]>("inbox.list", { status: "pending" }, []);
         const notesList = await ask<{ path: string; title: string }[]>("notes.list", { filter: "all" }, []);
         const plans = await ask("automations.plans.summary", {}, { enabled: 0 });
         return {
           vault: { id: vault.id, name: vault.info.name },
           tasksToday: today.length,
           tasksOpen: open.length,
-          inboxPending: inbox.length,
           notes: notesList.length,
           plansEnabled: plans.enabled,
           recentNotes: await recentNotes(notesList, async (relative) => (await ask("notes.read", { path: relative }, { text: "" })).text),
-          enabled: { tasks: plugins.isEnabled("tasks"), inbox: plugins.isEnabled("inbox"), notes: plugins.isEnabled("notes"), automations: plugins.isEnabled("automations"), homecli: plugins.isEnabled("homecli") },
+          enabled: { tasks: plugins.isEnabled("tasks"), notes: plugins.isEnabled("notes"), automations: plugins.isEnabled("automations"), homecli: plugins.isEnabled("homecli") },
         };
       },
     }),
@@ -606,7 +591,7 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     deadlineAvailable: () => !vault.readOnly && plugins.isEnabled("automations") && getService<boolean>("focusDeadlines") === true,
     focusChanged: () => events.publish("entity.changed", { kind: "home-focus", id: "focus", op: "updated" }),
   });
-  registerHomeCapabilities(registry, home, vault, [sshHostsWidget, gitHomeWidget, automationSummaryWidget, tasksHomeWidget, recentNotesHomeWidget, inboxHomeWidget, homecliEntryHomeWidget], () => {
+  registerHomeCapabilities(registry, home, vault, [sshHostsWidget, gitHomeWidget, automationSummaryWidget, tasksHomeWidget, recentNotesHomeWidget, homecliEntryHomeWidget], () => {
     events.publish("entity.changed", { kind: "home-dashboard", id: "home", op: "updated" });
   });
   registerSystemCapabilities(

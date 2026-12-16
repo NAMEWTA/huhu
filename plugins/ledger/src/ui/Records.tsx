@@ -8,7 +8,7 @@ import {
   useRetainedValue,
   useWorkbenchFeedback,
   type MenuAction,
-  Button,
+  AnchoredPopover,
   CalendarDateRangeField,
   Card,
   ChoiceSwitch,
@@ -22,6 +22,7 @@ import {
   SortableList,
   type DateRange,
 } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { CircleAlert, ListFilter, MoreHorizontal, Plus, RotateCcw, X } from "lucide-react";
 import { Fragment, memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
@@ -75,7 +76,18 @@ function RecordActions({ row, locked, edit, items }: { row: RecordView; locked: 
   );
 }
 
+export type RecordFilterDraft = {
+  bookId: string;
+  picked: Pick<RecordFilters, "types" | "accountIds">;
+  dates: DateRange | null;
+  offset: boolean | undefined;
+  search: string;
+  formValues: Record<string, string>;
+};
+
 type RecordsSectionProps = {
+  savedFilters?: RecordFilterDraft | undefined;
+  rememberFilters?(draft: RecordFilterDraft): void;
   book: Book;
   readOnly: boolean;
   quickEntry: boolean;
@@ -110,21 +122,28 @@ const RecordsList = memo(function RecordsList({
   view,
   accountError,
   openEditor,
+  savedFilters,
+  rememberFilters,
 }: RecordsSectionProps & { view: AccountsView | undefined; accountError: string | undefined; openEditor(target: Editor): void }) {
   const dialogForm = useId();
   const navigation = useContext(LedgerNavigationContext);
   const initial = navigation?.filters;
-  const [picked, setPicked] = useState<Pick<RecordFilters, "types" | "accountIds">>(() => ({
+  const saved = !initial && savedFilters?.bookId === book.id ? savedFilters : undefined;
+  const [picked, setPicked] = useState<RecordFilterDraft["picked"]>(() => saved?.picked ?? {
     ...(initial?.types && { types: initial.types }),
     ...(initial?.accountIds && { accountIds: initial.accountIds }),
-  }));
+  });
   const { vaultId } = useEngine();
-  const [dates, setDates] = useState<DateRange | null>(() => (initial?.from && initial.to ? { from: initial.from, to: initial.to } : null));
-  const [offset, setOffset] = useState<boolean | undefined>(initial?.offset);
+  const [dates, setDates] = useState<DateRange | null>(() => (initial?.from && initial.to ? { from: initial.from, to: initial.to } : (saved?.dates ?? null)));
+  const [offset, setOffset] = useState<boolean | undefined>(saved?.offset ?? initial?.offset);
   const includeOffset = offset !== false;
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [formValues, setFormValues] = useState<Record<string, string>>(() => ({ ...(initial?.currency && { currency: initial.currency }) }));
+  const [search, setSearch] = useState(saved?.search ?? "");
+  const [query, setQuery] = useState(saved?.search.trim() ?? "");
+  const [formValues, setFormValues] = useState<Record<string, string>>(() => saved?.formValues ?? (initial?.currency ? { currency: initial.currency } : {}));
+  // Overview and account drill-downs are temporary and must not replace the regular list filters.
+  useEffect(() => {
+    if (!initial) rememberFilters?.({ bookId: book.id, picked, dates, offset, search, formValues });
+  }, [initial, rememberFilters, book.id, picked, dates, offset, search, formValues]);
   const bookCurrencies = new Set(view?.accounts.map(({ currency }) => currency) ?? [book.defaultCurrency]);
   const inferredCurrency = bookCurrencies.size === 1 ? bookCurrencies.values().next().value : undefined;
   const chosenCurrency = LedgerCurrency.safeParse(formValues["currency"]).data;
@@ -163,7 +182,14 @@ const RecordsList = memo(function RecordsList({
   const [batch, setBatch] = useState<Batch>();
   const [batchField, setBatchField] = useState("memo");
   const [filterOpen, setFilterOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [moreAnchor, setMoreAnchor] = useState<HTMLButtonElement | null>(null);
+  const moreId = useId();
   const { narrow, attach } = useNarrowContainer(760);
+  useEffect(() => {
+    if (narrow) setMoreOpen(false);
+    else setFilterOpen(false);
+  }, [narrow]);
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
   const feedback = useWorkbenchFeedback("reminders");
@@ -295,8 +321,10 @@ const RecordsList = memo(function RecordsList({
       <RecordFilterPicker label="账户" options={view.accounts.map(({ id, name }) => ({ id, label: name }))} value={picked.accountIds ?? []} onChange={(accountIds) => changePicked("accountIds", accountIds)} />
     </>
   );
+  const advancedCount = Object.values(formValues).filter((value) => value.trim()).length + Number(offset === true);
+  const filterCount = advancedCount + Number(!!dates) + Number(!!search.trim()) + (picked.accountIds?.length ?? 0) + (picked.types?.length ?? 0);
   const advancedFields = (
-    <div className="hu-toolbar">
+    <div className="ledger-advanced-fields">
       <LedgerField label="转入账户">
         <Select name="toAccountId" value={formValues["toAccountId"] ?? ""} onChange={(event) => changeField("toAccountId", event.currentTarget.value)}>
           <option value="">全部</option>
@@ -466,6 +494,7 @@ const RecordsList = memo(function RecordsList({
         <div className="hu-toolbar">
           <Button icon={ListFilter} aria-haspopup="dialog" data-active={filtered ? "" : undefined} onClick={() => setFilterOpen(true)}>
             筛选
+            {filterCount > 0 && <span className="ledger-filter-count">{filterCount}</span>}
           </Button>
           {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
         </div>
@@ -475,15 +504,32 @@ const RecordsList = memo(function RecordsList({
             {searchField}
             {rangeField}
             {pickers}
+            <Button ref={setMoreAnchor} icon={ListFilter} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? moreId : undefined} onClick={() => setMoreOpen(!moreOpen)}>
+              更多筛选
+              {advancedCount > 0 && <span className="ledger-filter-count">{advancedCount}</span>}
+            </Button>
             {filtered && <Button onClick={clearFilters}>清除筛选</Button>}
           </div>
-          <details className="hu-form-advanced">
-            <summary>更多筛选</summary>
+          <AnchoredPopover id={moreId} anchor={moreAnchor} open={moreOpen} onOpenChange={setMoreOpen} returnFocus={moreAnchor} variant="list" role="dialog" aria-label="更多筛选" align="end">
             {advancedFields}
-          </details>
+            {range.error && <Banner tone="danger">{range.error}</Banner>}
+            <div className="ledger-filter-actions">
+              <Button
+                disabled={!advancedCount}
+                onClick={() => {
+                  setFormValues({});
+                  if (offset) setOffset(undefined);
+                }}
+              >
+                清除更多筛选
+              </Button>
+              <Button onClick={() => setMoreOpen(false)}>完成</Button>
+            </div>
+          </AnchoredPopover>
         </form>
       )}
-      {((!narrow && range.error) || (!batchAction && action.error)) && <Banner tone="danger">{(!narrow && range.error) || action.error}</Banner>}
+      {!narrow && !moreOpen && range.error && <Banner tone="danger">{range.error}</Banner>}
+      {!batchAction && action.error && <Banner tone="danger">{action.error}</Banner>}
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>

@@ -39,7 +39,7 @@ async function memoryTab(page: Page) {
 
 const receiptFor = (page: Page, plan: PlanRef, job: Job) => page.getByTestId("rule-detail").locator(`[data-testid="knowledge-receipt"][data-job-plan="${plan.planId}"][data-job-id="${job.jobId}"]`);
 
-test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项，W08 暂停时从两个入口立即整理", async () => {
+test("M7b 桌面显示整理来源和运行结果并保留人工锁定核心项，W08 暂停时从两个入口立即整理", async () => {
   test.setTimeout(90_000);
   const statement = "星港客户端采用 Qt6。";
   const model = await archiveModel();
@@ -83,19 +83,15 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项�
     await historyTrigger.click();
     const history = page.getByRole("dialog", { name: "整理记录", exact: true });
     await expect(history.getByText("整理已完成", { exact: true })).toBeVisible({ timeout: 25_000 });
-    const usage = history.getByText("本次 40 / 4000 tokens · 1 次调用 · 今日 40 / 4000 tokens");
-    await expect(usage).toBeHidden();
-    await history
-      .locator("summary")
-      .filter({ hasText: /^技术详情$/ })
-      .click();
-    await expect(usage).toBeVisible();
+    const first = (await jobs(page))[0]!;
+    await expect(history).toContainText("手动运行");
+    await expect(history).not.toContainText(first.jobId);
+    await expect(history).not.toContainText(/tokens|技术详情/);
     await expect(history.getByText("人工锁定或编辑的记忆已保留")).toBeVisible();
     expect(await call(page, "knowledge.read", { ref: saved.ref })).toMatchObject({ content: statement, ref: saved.ref });
     expect(await call(page, "knowledge.context.get", {})).toMatchObject({ items: [{ ref: saved.ref }] });
     await page.keyboard.press("Escape");
     await expect(history).toBeHidden();
-    const first = (await jobs(page))[0]!;
     expect(first).toMatchObject({ state: "committed", maintenance: { usage: { calls: 1, chargedTokens: 40 } } });
     await verifyJob(page, plan, first, "manual", "completed");
     const published = archiveView(desktop.vault, {});
@@ -113,7 +109,7 @@ test("M7b 桌面显示整理预算和运行结果并保留人工锁定核心项�
     await expect(firstReceipt).toContainText("模型调用 1 次");
     await inspector.getByRole("button", { name: "立即运行", exact: true }).click();
     const confirm = page.getByRole("dialog", { name: "立即运行", exact: true });
-    await expect(confirm).toContainText(plan.planId);
+    await expect(confirm).not.toContainText(plan.planId);
     await expect(confirm).toContainText("本次手动整理不改变启用设置或下次检查时间。");
     await confirm.getByRole("button", { name: "确认立即运行" }).click();
     const repeat = async () => (await jobs(page)).find((job) => job.jobId !== first.jobId);
@@ -265,6 +261,9 @@ test("W08 第二批预算不足时保留页面，中心回执显示可重试时�
     await notes.getByRole("button", { name: "整理记录", exact: true }).click();
     const history = page.getByRole("dialog", { name: "整理记录" });
     await expect(history).toContainText("今日整理预算已用完");
+    await expect(history).toContainText("手动运行");
+    await expect(history.getByText(/下次重试/).locator("time")).toHaveAttribute("datetime", blocked.maintenance!.retryAt!);
+    await expect(history).not.toContainText(blocked.jobId);
     await page.keyboard.press("Escape");
     await expect(history).toBeHidden();
     await notes.getByRole("button", { name: "整理：计划已暂停" }).click();

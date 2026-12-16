@@ -1,5 +1,6 @@
+import { TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import type { HcObservationOption, PluginStatus, PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { DialogPresence, Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
+import { DialogPresence, Button, CalendarDateField, ClockField, Dialog, formatVaultInstant, ScheduledInstantField, Select } from "@huhu/ui";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
@@ -189,11 +190,12 @@ export function focusPlanField(form: HTMLElement | null, path: string) {
   control?.focus();
 }
 
-function displayPlanValue(field: PlanFieldView | undefined, value: unknown): string {
+function displayPlanValue(field: PlanFieldView | undefined, value: unknown, zone?: string | null): string {
   const label = field?.choices?.find((choice) => Object.is(choice.value, value))?.label;
   if (label !== undefined) return label;
   if (value === undefined || value === null || value === "") return "未设置";
   if (typeof value === "boolean") return value ? "是" : "否";
+  if (field?.kind === "instant" && typeof value === "string") return formatVaultInstant(value, zone, { includeYear: true });
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (Array.isArray(value)) {
     if (field?.kind === "weekdays")
@@ -203,7 +205,7 @@ function displayPlanValue(field: PlanFieldView | undefined, value: unknown): str
           .filter(Boolean)
           .join("、") || "未选择"
       );
-    return value.map((item) => displayPlanValue(undefined, item)).join("、") || "未设置";
+    return value.map((item) => displayPlanValue(undefined, item, zone)).join("、") || "未设置";
   }
   if (typeof value === "object" && "title" in value && typeof value.title === "string") return value.title;
   return "已选对象";
@@ -277,6 +279,7 @@ export function AutomationPlanFields({
   reload(): Promise<unknown>;
   onSaved?(): void;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const [draft, setDraft] = useState<{ revision: string; patch: Record<string, unknown> }>();
   const write = usePlanSubmission("update:" + plan.planId);
   const form = useRef<HTMLFormElement>(null);
@@ -294,8 +297,11 @@ export function AutomationPlanFields({
   }
   const kind = valueOf("trigger.kind");
   const frequency = valueOf("trigger.frequency");
+  const reminder = plan.actionId === TASK_AUTOMATION_ACTIONS.reminder;
   const applies = (path: string) => planFieldApplies(path, kind, frequency, Object.hasOwn(plan.policy.fieldValues, path));
-  const fields = plan.policy.editableFields.filter((field) => applies(field.path));
+  const fields = plan.policy.editableFields
+    .filter((field) => applies(field.path) && (!reminder || field.path !== "trigger.weekdays"))
+    .map((field) => (reminder && field.path === "trigger.frequency" && field.choices ? { ...field, choices: field.choices.filter(({ value }) => value === "daily" || value === "weekly") } : field));
   return (
     <>
       {confirmation}
@@ -327,7 +333,12 @@ export function AutomationPlanFields({
                 {...(fieldErrors[f.path] && { error: fieldErrors[f.path] })}
                 change={(value) => {
                   setFieldErrors({});
-                  setDraft({ revision: draft?.revision ?? plan.revision, patch: { ...draft?.patch, [f.path]: value } });
+                  const patch: Record<string, unknown> = { ...draft?.patch, [f.path]: value };
+                  if (reminder) {
+                    const day = f.path === "trigger.startOn" ? value : valueOf("trigger.startOn");
+                    if ((f.path === "trigger.frequency" ? value : frequency) === "weekly" && typeof day === "string" && day) patch["trigger.weekdays"] = [new Date(day).getUTCDay()];
+                  }
+                  setDraft({ revision: draft?.revision ?? plan.revision, patch });
                 }}
               />
             </div>
@@ -346,8 +357,8 @@ export function AutomationPlanFields({
                   return (
                     <div key={path}>
                       <dt>{field?.label ?? "计划字段"}</dt>
-                      <dd>当前值：{displayPlanValue(field, plan.policy.fieldValues[path]?.safeValue)}</dd>
-                      <dd>本次修改：{displayPlanValue(field, value)}</dd>
+                      <dd>当前值：{displayPlanValue(field, plan.policy.fieldValues[path]?.safeValue, zone)}</dd>
+                      <dd>本次修改：{displayPlanValue(field, value, zone)}</dd>
                     </div>
                   );
                 })}
@@ -358,30 +369,16 @@ export function AutomationPlanFields({
           )}
         </form>
       )}
-      {plan.policy.fixedFields.length > 0 && <FixedPlanFields plan={plan} targetName={targetName} sourceName={sourceName} initiallyExpanded={!fields.length} />}
+      {plan.policy.fixedFields.length > 0 && <FixedPlanFields plan={plan} targetName={targetName} sourceName={sourceName} />}
       {write.message && <p role="alert">{write.message}</p>}
     </>
   );
 }
 
-const identityFields: Record<string, string> = {
-  planId: "计划编号",
-  revision: "修订编号",
-  definitionId: "内置定义编号",
-  definitionVersion: "内置定义版本",
-  scopeKey: "实例范围",
-  createdBy: "创建者凭据",
-};
-const entryNames = { centre: "自动化中心", source: "来源模块", "builtin-ensure": "模块自动创建", cli: "命令行", mcp: "MCP 工具", http: "HTTP 接口" };
 const technicalId = z.uuid();
 const fixedReasons: Record<string, string> = {
-  管理类型在创建后固定: "创建后无法更换计划类型。",
   来源由领域模块和创建入口绑定: "创建计划时已绑定来源模块。",
-  动作在创建后固定: "计划创建时已确定执行动作。",
   目标在创建后固定: "创建计划时已选定目标。",
-  执行归属在创建后固定: "计划由创建时指定的资料库、设备或连接执行。",
-  创建入口由宿主记录: "系统自动记录创建位置。",
-  通过暂停或恢复修改启停意图: "可通过计划操作更改启停状态。",
 };
 
 function FixedTargetName({ plan }: { plan: AutomationPlanDetail }) {
@@ -393,25 +390,20 @@ function FixedSourceName({ plugin }: { plugin: string }) {
   return plugin === "kernel" ? "专注" : (plugins.data?.find((item) => item.id === plugin)?.title ?? "来源模块");
 }
 
-function FixedPlanFields({ plan, targetName, sourceName, initiallyExpanded }: { plan: AutomationPlanDetail; targetName: string | undefined; sourceName: string | undefined; initiallyExpanded: boolean }) {
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+function FixedPlanFields({ plan, targetName, sourceName }: { plan: AutomationPlanDetail; targetName: string | undefined; sourceName: string | undefined }) {
+  const { zone } = useWorkbenchTimeZone();
   const business: Record<string, [string, ReactNode]> = {
-    managementKind: ["计划类型", plan.managementKind === "builtin" ? "内置计划" : "用户计划"],
     source: ["来源模块", sourceName ?? <FixedSourceName plugin={plan.source.plugin} />],
     target: ["执行目标", targetName ?? <FixedTargetName plan={plan} />],
-    actionId: ["执行动作", plan.action.title],
-    owner: ["执行范围", { vault: "当前资料库", device: "指定设备", connection: "指定连接" }[plan.owner.scope]],
-    intent: ["启停设置", plan.intent === "enabled" ? "已启用" : "已暂停"],
-    createdVia: ["创建位置", entryNames[plan.createdVia]],
   };
   const fixed = plan.policy.fixedFields;
   const rows = fixed.flatMap(({ path, safeValue, reason }) => {
     const field = plan.action.fields.find((item) => item.path === path);
     const known = business[path];
     if (!known && !field) return [];
-    if (identityFields[path]) return [];
+    if (!known && !path.startsWith("trigger.") && !path.startsWith("params.")) return [];
     const label = path === "params.draftId" ? "关联草稿" : (known?.[0] ?? field?.label ?? "模块字段");
-    let value: ReactNode = displayPlanValue(field, safeValue);
+    let value: ReactNode = displayPlanValue(field, safeValue, zone);
     if (safeValue != null) {
       if (known) value = known[1];
       else if (path === "params.draftId" && safeValue === plan.target.id) value = business["target"]![1];
@@ -427,30 +419,11 @@ function FixedPlanFields({ plan, targetName, sourceName, initiallyExpanded }: { 
       </div>,
     ];
   });
+  if (!rows.length) return null;
   return (
     <section className="shell-fixed-plan-fields">
-      <h3>由模块固定</h3>
-      {rows.length > 0 && (
-        <details className="hu-form-advanced" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-          <summary>查看固定属性与原因</summary>
-          {expanded && <dl>{rows}</dl>}
-        </details>
-      )}
-      <details className="hu-form-advanced">
-        <summary>查看技术详情</summary>
-        <dl>
-          {fixed.map(({ path, safeValue, reason }) => (
-            <div key={path}>
-              <dt>
-                {business[path]?.[0] ?? identityFields[path] ?? plan.action.fields.find((item) => item.path === path)?.label ?? "模块字段"} <code>{path}</code>
-              </dt>
-              <dd>
-                <code>{safeValue == null ? "未提供" : typeof safeValue === "string" ? safeValue : JSON.stringify(safeValue)}</code> · {reason}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      <h3>固定条件</h3>
+      <dl>{rows}</dl>
     </section>
   );
 }

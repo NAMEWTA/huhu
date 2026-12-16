@@ -9,30 +9,32 @@ async function openNotes(page: Page) {
   await expect(page.getByTestId("notes-explorer-tree")).toBeVisible();
 }
 
-test("U04 快捷操作打开笔记表单，取消归焦、保存一次，标题新建只导航", async () => {
+test("U04 快捷操作打开笔记表单，取消归焦、保存一次，保存后进入编辑器", async () => {
   const { page, vault, close } = await openApp({}, withPluginChoices({ notes: true }));
   try {
     await engineReady(page);
-    const trigger = page.getByTestId("home-quick");
-    const command = page.getByRole("menuitem", { name: "新建笔记" });
-    const dialog = page.getByTestId("new-note-dialog");
+    const trigger = page.getByTestId("global-create");
+    const command = page.getByRole("button", { name: "新建笔记" });
+    const dialog = page.getByTestId("quick-new-note");
     const file = path.join(vault, "旅行书单.md");
     await trigger.click();
     await command.click();
-    await expect(dialog.getByLabel("文件名")).toBeFocused();
-    await dialog.getByLabel("文件名").fill("旅行书单");
+    await expect(dialog.getByLabel("笔记名称")).toBeFocused();
+    await dialog.getByLabel("笔记名称").fill("旅行书单");
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
     expect(existsSync(file)).toBe(false);
     await trigger.click();
     await command.click();
-    await dialog.getByLabel("文件名").fill("旅行书单");
-    await dialog.getByLabel("正文").fill("沿海步道和旧码头");
-    await dialog.getByTestId("new-note-submit").click();
-    await expect(trigger).toBeFocused();
-    expect(readFileSync(file, "utf8")).toContain("沿海步道和旧码头");
+    await dialog.getByLabel("笔记名称").fill("旅行书单");
+    await dialog.getByRole("button", { name: "创建笔记", exact: true }).click();
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    await editor.click();
+    await editor.press("ControlOrMeta+End");
+    await editor.press("Enter");
+    await page.keyboard.insertText("沿海步道和旧码头");
+    await expect.poll(() => readFileSync(file, "utf8")).toContain("沿海步道和旧码头");
     expect(readdirSync(vault).filter((name) => name.startsWith("旅行书单"))).toEqual(["旅行书单.md"]);
-    await page.getByTestId("home-module").getByRole("button", { name: "新建", exact: true }).click();
     await expect(page.locator('[data-pane="notes"][data-layer="active"]')).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(page.getByTestId("markdown-editor")).toContainText("沿海步道和旧码头");

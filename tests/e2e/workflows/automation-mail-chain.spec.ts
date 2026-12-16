@@ -139,7 +139,8 @@ test("从邮件草稿往返同一计划，修改发送窗口后保留原草稿�
   const library = page.getByRole("dialog", { name: "草稿", exact: true });
   await expect(library.getByRole("heading", { name: "预约投递" })).toBeVisible();
   await library.getByText("定时发送", { exact: true }).click();
-  await expect(library).toContainText(original.revision);
+  await expect(library).toContainText("已保存草稿 · 发件账户");
+  await expect(library).not.toContainText(original.revision);
   const existing = library.locator(`[data-plan-id="${planId}"]`);
   await existing.getByLabel("有效发送窗口（分钟）").fill("7");
   await existing.getByRole("button", { name: "保存调整" }).click();
@@ -147,6 +148,7 @@ test("从邮件草稿往返同一计划，修改发送窗口后保留原草稿�
   await existing.getByRole("button", { name: "在自动化中心管理计划" }).click();
   await expect(page).toHaveURL(new RegExp("automation-plan=" + planId));
   await expect(page.getByTestId("rule-detail").getByLabel("有效发送窗口（分钟）")).toHaveValue("7");
+  expect(await call("mail.drafts.get", { draftId: original.draftId })).toMatchObject({ draft: { revision: original.revision } });
   expect(smtp.messages).toHaveLength(0);
 });
 

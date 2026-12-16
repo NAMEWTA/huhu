@@ -10,7 +10,7 @@ import { openPosixTestPty } from "../../../plugins/ssh/test/shell-relay-fixture.
 import { call } from "../knowledge/session-slow-bridge.js";
 import { sshSidebar } from "../ssh/workbench.js";
 import { expectHomecliCoreConnected } from "./homecli-tools.js";
-import { interruptInbox, interruptVersioning } from "./ux-module-interruptions.js";
+import { interruptVersioning } from "./ux-module-interruptions.js";
 
 export interface Walk {
   page: Page;
@@ -106,10 +106,10 @@ async function tasks({ page, surface, owner, width, press, capture }: Walk) {
   }
   await press(button(surface, "打开任务 " + title));
   const detail = surface.getByTestId("task-detail");
-  await expect(detail.getByTestId("detail-title")).toHaveText(title);
+  await expect(detail.getByTestId("detail-title")).toHaveValue(title);
   const id = await detail.getAttribute("data-detail-task-id");
   const read = () => call<TaskDto>(owner, "tasks.read", { id });
-  if (width < 820) await checkDisclosure(detail.locator(".tasks-detail-source > summary"));
+  await expect(detail.getByTestId("task-creation-source")).toBeVisible();
   await press(button(detail, "添加后续"));
   const picker = page.getByTestId("detail-dependency-add");
   const combo = picker.getByRole("combobox", { name: "选择任务" });
@@ -142,45 +142,6 @@ async function tasks({ page, surface, owner, width, press, capture }: Walk) {
   const comments = task.comments.filter((entry) => entry.source === "human");
   expect(comments).toMatchObject([{ body: comment }]);
   await capture("搜索并添加后续任务，发表评论并完成，再撤销完成", { id, dependentIds, status: task.status, comments });
-}
-
-async function inbox(walk: Walk) {
-  const { page, surface, owner, width, press, capture } = walk;
-  await interruptInbox(walk);
-  const body = "周会待整理 " + width;
-  const draft = surface.getByRole("textbox", { name: "快速捕获想法" });
-  await draft.fill(body);
-  await draft.press("Enter");
-  const row = surface.getByTestId("capture-item").filter({ hasText: body });
-  await press(row);
-  const current = surface.locator('[data-layer="active"] article[data-detail-capture-id]');
-  await expect(current).toContainText(body);
-  const id = await current.getAttribute("data-detail-capture-id");
-  type Capture = { id: string; status: string; result: { kind: string; id: string } | null };
-  const read = async () => (await call<Capture[]>(owner, "inbox.list", {})).find((entry) => entry.id === id);
-  await press(button(current, "归档记录"));
-  await expect.poll(read).toMatchObject({ status: "dismissed" });
-  await press(button(toast(page, "记录已归档"), "撤销"));
-  await expect.poll(read).toMatchObject({ status: "pending" });
-  await press(button(current, "转为笔记"));
-  const convert = dialog(page, "转为笔记");
-  const title = "周会议程 " + width;
-  await convert.getByRole("textbox", { name: "笔记名称" }).fill(title);
-  await expect(convert.getByTestId("capture-body-input")).toContainText(body);
-  await press(button(convert, "创建笔记并完成处理"));
-  await expect(convert).toBeHidden();
-  const link = button(current, "打开原笔记");
-  await expect(link).toBeVisible();
-  const converted = await read();
-  expect(converted).toMatchObject({ status: "processed", result: { kind: "note", id: expect.any(String) } });
-  await capture("收集、归档、撤销并转为笔记", { id, status: converted?.status, result: converted?.result });
-  await press(link);
-  const notes = page.getByTestId("notes-module");
-  await expect(notes.getByTestId("note-toolbar")).toContainText(title + ".md");
-  await expect(notes.getByTestId("markdown-editor")).toContainText(body);
-  const saved = await call<{ text: string }>(owner, "notes.read", { path: title + ".md" });
-  expect(saved.text.trim()).toBe(body);
-  await capture("打开原笔记并核对正文", { title, text: saved.text });
 }
 
 async function ledger({ page, surface, owner, press, capture }: Walk) {
@@ -260,11 +221,15 @@ async function mail({ page, surface, press, capture, width }: Walk) {
     await email.fill("fixture@qq.com");
     await expect(provider).toHaveValue("qq");
     if (width < 820) {
-      const server = add.getByText("收发服务器", { exact: true });
-      const guide = add.getByText("配置指南", { exact: true });
+      const server = add.getByRole("button", { name: /收发服务器/ });
+      const guide = button(add, "配置指南");
       await checkDisclosure(server);
-      await checkDisclosure(guide);
-      expect(await server.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(await guide.evaluate((node) => node.getBoundingClientRect().top));
+      await press(guide);
+      const guidePanel = dialog(page, "配置指南");
+      await expect(guidePanel).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(guidePanel).toBeHidden();
+      await expect(guide).toBeFocused();
     }
     await capture("域名切换后自动更新提供商", { provider: await provider.inputValue() });
     await email.fill(address);
@@ -279,7 +244,7 @@ async function mail({ page, surface, press, capture, width }: Walk) {
     if (width < 820) {
       await press(button(surface, "邮件设置"));
       const settings = dialog(page, "邮件设置");
-      await checkDisclosure(settings.getByText("邮件同步设置", { exact: true }));
+      await checkDisclosure(settings.getByRole("button", { name: /邮件同步设置/ }));
       await page.keyboard.press("Escape");
       await expect(settings).toBeHidden();
     }
@@ -398,7 +363,7 @@ export async function prepareHomecli(owner: Page, vault: string) {
   await expectHomecliCoreConnected(owner);
 }
 
-async function homecli({ page, surface, width, press, capture }: Walk) {
+async function homecli({ page, surface, press, capture }: Walk) {
   await expectHomecliCoreConnected(page);
   const trigger = button(surface, "新建会话");
   await expect(trigger).toBeEnabled({ timeout: 20_000 });
@@ -416,13 +381,11 @@ async function homecli({ page, surface, width, press, capture }: Walk) {
   expect(session).toBeTruthy();
   const rows = terminal.locator(".xterm-rows");
   await expect(rows).toContainText("UX12_READY");
-  const compact = width < 456;
-  const toolbar = surface.getByRole("tablist", { name: "工作空间工具" });
-  if (compact) await press(toolbar.getByRole("tab", { name: "历史", exact: true }));
-  const tools = compact ? surface.getByRole("tablist", { name: "检查器页签" }) : toolbar;
-  const filesTab = tools.getByRole("tab", { name: compact ? "文件面板" : "文件", exact: true });
-  const changesTab = tools.getByRole("tab", { name: compact ? "变更面板" : "变更", exact: true });
-  await press(filesTab);
+  const toggle = button(surface, "工作区工具");
+  await press(toggle);
+  const tools = surface.getByRole("tablist", { name: "工作区工具" });
+  const filesTab = tools.getByRole("tab", { name: "文件", exact: true });
+  const changesTab = tools.getByRole("tab", { name: "变更", exact: true });
   await expect(filesTab).toHaveAttribute("aria-selected", "true");
   const panel = surface.getByRole("complementary", { name: "工作区文件", exact: true });
   await expect(panel).toBeVisible();
@@ -445,7 +408,7 @@ async function homecli({ page, surface, width, press, capture }: Walk) {
   await capture("从文件切换至变更，分段指示条对齐选中项", { start, end });
   await press(filesTab);
   await expect(panel).toBeVisible();
-  await press(compact ? button(panel, "关闭 工作区文件") : filesTab);
+  await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(pane).toHaveAttribute("data-session-id", session!);
   const input = terminal.locator(".xterm-helper-textarea");
@@ -456,7 +419,7 @@ async function homecli({ page, surface, width, press, capture }: Walk) {
   await capture("切换文件工具后同一会话继续响应", { session, response: await rows.locator("div").filter({ hasText: "ACK:check" }).first().innerText() });
 }
 
-async function ssh({ page, surface, owner, vault, width, press, capture }: Walk) {
+async function ssh({ page, surface, owner, vault, press, capture }: Walk) {
   if (process.platform === "win32") {
     const bash = process.env.HUHU_TEST_BASH;
     if (!bash || !path.isAbsolute(bash) || !existsSync(bash)) throw new Error("Windows SSH 走查需要通过 HUHU_TEST_BASH 指定 Git Bash 绝对路径");
@@ -486,8 +449,8 @@ async function ssh({ page, surface, owner, vault, width, press, capture }: Walk)
     await press(button(review, "信任并连接"));
     const terminals = surface.getByTestId("terminal-view");
     await expect(terminals).toHaveAttribute("data-state", "open");
-    if (width <= 820) {
-      const panel = button(surface, "面板");
+    const panel = button(surface, "切换文件面板");
+    if ((await panel.getAttribute("aria-expanded")) === "false") {
       await press(panel);
       const drawer = dialog(page, "SSH 面板");
       await expect(drawer).toHaveAttribute("data-side", "right");
@@ -496,7 +459,7 @@ async function ssh({ page, surface, owner, vault, width, press, capture }: Walk)
       await expect(drawer).toBeHidden();
       await expect(panel).toBeFocused();
     } else await expect(surface.getByRole("complementary", { name: "SSH 面板" })).toBeVisible();
-    await press(button(surface, "分栏"));
+    await press(button(surface, "会话操作"));
     await press(page.getByRole("menuitem", { name: "向下分栏", exact: true }));
     await expect(terminals).toHaveCount(2);
     await expect(terminals.nth(1)).toHaveAttribute("data-state", "open");
@@ -521,7 +484,7 @@ async function ssh({ page, surface, owner, vault, width, press, capture }: Walk)
     await press(keep);
     await expect(ending).toBeHidden();
     expect(await running()).toEqual(ids);
-    await press(button(surface, "断开"));
+    await press(button(surface, "断开连接"));
     await expect(ending).toContainText("断开 SSH 连接？");
     await press(keep);
     await expect(ending).toBeHidden();
@@ -535,7 +498,7 @@ async function ssh({ page, surface, owner, vault, width, press, capture }: Walk)
     await page.keyboard.press("Enter");
     await expect(terminals.first().locator(".xterm-rows")).toContainText("UX12_SSH");
     await capture("取消断开后两分栏仍运行，原终端可执行输入", { ids: await running() });
-    await press(button(surface, "断开"));
+    await press(button(surface, "断开连接"));
     await press(button(ending, "断开并结束终端"));
     await expect.poll(running).toEqual([]);
   } finally {
@@ -548,8 +511,9 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
   const directory = surface.getByTestId("plan-directory");
   await press(button(directory, "新建计划"));
   const editor = dialog(page, "新建计划");
-  await press(editor.getByText("从模板填入", { exact: true }));
-  await press(button(editor, "收件箱整理提醒"));
+  await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+  await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "高级 Cron" });
+  await editor.getByLabel("Cron 表达式").fill("0 9 * * *");
   const text = "走查提醒 " + width;
   await editor.getByLabel("提醒文本", { exact: true }).fill(text);
   await editor.getByRole("combobox", { name: "保存后", exact: true }).selectOption("enabled");
@@ -568,7 +532,7 @@ async function automations({ page, surface, owner, width, press, capture }: Walk
   const plan = await call<Plan>(owner, "automations.plans.read", { planId });
   expect(plan).toMatchObject({ intent: "enabled", state: "scheduled" });
   expect(plan.policy.fieldValues["params.text"]?.safeValue).toBe(text);
-  await expect(directory.getByTestId("rule-detail")).toContainText(plan.title);
+  await expect(page.getByTestId("rule-detail")).toContainText(plan.title);
   await capture("从模板预览后创建计划，核对通知及启用状态", { planId, title: plan.title, intent: plan.intent, state: plan.state, text, revision: plan.revision });
 }
 
@@ -610,4 +574,4 @@ async function versioning(walk: Walk) {
   await capture("从文件历史编辑当前笔记", { current: await editor.innerText() });
 }
 
-export const keyflows = { notes, tasks, inbox, ledger, mail, safe, homecli, ssh, automations, versioning };
+export const keyflows = { notes, tasks, ledger, mail, safe, homecli, ssh, automations, versioning };

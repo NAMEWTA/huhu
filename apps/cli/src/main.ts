@@ -9,7 +9,7 @@ import path from "node:path";
 import { guideManual, readSkillBundle } from "@huhu/vault/bundled-skills";
 import type { EngineMode } from "@huhu/vault";
 
-export const VERSION = "0.0.7";
+export const VERSION = "0.0.8";
 
 /** 运行 CLI，返回退出码。 */
 export async function run(argv: string[], io: { out: (s: string) => void; err: (s: string) => void } = { out: (s) => process.stdout.write(s + "\n"), err: (s) => process.stderr.write(s + "\n") }): Promise<number> {
@@ -270,7 +270,6 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
       .requiredOption("--title <t>")
       .option("--due <date>", "截止日期，YYYY-MM-DD")
       .option("--folder <folderId|root>", "归入指定分类，默认根目录")
-      .option("--start-at <iso>", "最早可做时间，须含时区偏移或 Z")
       .option("--prerequisite <id...>", "直接前置任务 ID，可重复指定")
       .option("--intent-key <key>", "重试时沿用同一个稳定意图键"),
     "tasks.create",
@@ -278,7 +277,6 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
       title: o["title"],
       ...(o["due"] ? { due: o["due"] } : {}),
       ...(o["folder"] === undefined ? {} : { folderId: folder(o["folder"]) }),
-      ...(o["startAt"] ? { startAt: o["startAt"] } : {}),
       ...(o["prerequisite"] ? { prerequisiteIds: o["prerequisite"] } : {}),
     }),
   );
@@ -300,7 +298,6 @@ export async function run(argv: string[], io: { out: (s: string) => void; err: (
       return callCapability(conn, "tasks.setStatus", { id, status, expectedVersion, ...(o["confirmEarlyCompletion"] === true && { confirmEarlyCompletion: true }) }, intentKey);
     },
   );
-  shortcut(program.command("inbox").description("收件箱").command("capture").requiredOption("--title <t>").option("--body <text>"), "inbox.capture", (o) => ({ title: o["title"], body: (o["body"] as string | undefined) ?? o["title"] }));
 
   try {
     await program.parseAsync(argv, { from: "user" });

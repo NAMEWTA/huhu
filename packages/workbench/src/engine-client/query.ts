@@ -14,7 +14,6 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "homecli-workspace": ["homecli.layout.local.get"],
   note: ["notes.", "vault.", "archives.", "ledger.references."], // 档案的 index.md 就是笔记：笔记变了，档案视图也要刷新
   archive: ["archives.", "notes.", "vault.", "ledger.references."],
-  capture: ["inbox."],
   comment: ["comments."],
   "ssh-host": ["ssh.hosts.", "ssh.outboundProxies.preview"],
   "ssh-known-hosts": ["ssh.knownHosts."],
@@ -175,7 +174,7 @@ export function invalidateForEvent(qc: QueryClient, vaultId: string, e: Pick<Huh
     return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId, "ssh.workspace.runs.list"] }, [signal]), signal);
   }
   if (entityKind === "settings") {
-    const prefixes = p["id"] === "date-time-zone" ? ["settings.get", "ledger.", "automations.", "tasks.", "home.", "notes.", "inbox."] : ["settings.get"];
+    const prefixes = p["id"] === "date-time-zone" ? ["settings.get", "ledger.", "automations.", "tasks.", "home.", "notes."] : ["settings.get"];
     const filters: QueryFilters = {
       predicate: ({ queryKey: [id, capability] }) => id === vaultId && typeof capability === "string" && prefixes.some((prefix) => capability.startsWith(prefix)),
     };

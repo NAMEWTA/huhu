@@ -4,7 +4,7 @@
   overflow: hidden;
   background: var(--bg);
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-list);
 }
 .hu-review-header,
 .hu-review-toolbar,
@@ -27,7 +27,7 @@
   min-width: 0;
 }
 .hu-review-file strong {
-  font-size: 13px;
+  font-size: var(--fs-page-title);
   max-width: 360px;
   white-space: nowrap;
   overflow: hidden;
@@ -46,12 +46,12 @@
   gap: 5px;
   align-items: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 .hu-review-toolbar .hu-btn,
 .hu-review-footer .hu-btn {
   min-height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-list);
   padding: 4px 8px;
 }
 .hu-review-body {
@@ -91,9 +91,7 @@
   border: 0;
   background: transparent;
   color: var(--faint);
-  font:
-    11px/23px "Geist Mono",
-    monospace;
+  font: var(--fs-meta) / 23px var(--font-mono);
   font-variant-numeric: tabular-nums;
   flex: 0 0 40px;
   cursor: pointer;
@@ -108,9 +106,7 @@
 }
 .hu-review-side code,
 .hu-review-unified-row code {
-  font:
-    12px/23px "Geist Mono",
-    monospace;
+  font: var(--fs-mono) / 23px var(--font-mono);
   white-space: pre-wrap;
   word-break: break-word;
   min-width: 0;
@@ -145,7 +141,7 @@
   border-block: 1px solid var(--line);
   background: var(--sidebar);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-list);
   line-height: 28px;
   cursor: pointer;
 }
@@ -171,7 +167,7 @@
   width: 25px;
 }
 .hu-review-unified-row > i {
-  font: 12px/23px monospace;
+  font: var(--fs-mono) / 23px var(--font-mono);
   width: 14px;
   text-align: center;
   font-style: normal;
@@ -180,7 +176,7 @@
   border-top: 1px solid var(--line);
   border-bottom: 0;
   color: var(--faint);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 .hu-review-large {
   padding: 24px;
@@ -237,7 +233,7 @@
 .hu-review-comparison-modes small {
   color: var(--muted);
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 .hu-review-comparison-modes > .hu-segmented-alt {
   padding: 0;
@@ -247,7 +243,7 @@
 .hu-review-comparison-modes > .hu-segmented-alt > button {
   min-block-size: 24px;
   padding: 2px 6px;
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 .hu-review-comparison-modes .hu-segmented-indicator {
   inset-block: 0;
@@ -255,7 +251,7 @@
   box-shadow: inset 0 -2px var(--accent);
 }
 .hu-review-comparison .hu-review-file strong {
-  font-size: 12px;
+  font-size: var(--fs-list);
 }
 .hu-review-comparison .hu-review-body {
   min-block-size: 0;
@@ -266,7 +262,7 @@
 }
 .hu-review-comparison .hu-review-column-labels > span {
   padding: 3px 6px;
-  font-size: 11px;
+  font-size: var(--fs-meta);
 }
 .hu-review-comparison .hu-review-side.added,
 .hu-review-comparison .hu-review-unified-row.add {
@@ -289,12 +285,12 @@
 .hu-review-comparison .hu-review-side code,
 .hu-review-comparison .hu-review-unified-row code {
   padding: 2px 6px 2px 2px;
-  font: 11px/1.55 var(--font-mono);
+  font: var(--fs-mono) / 1.55 var(--font-mono);
 }
 .hu-review-comparison i {
   flex: 0 0 14px;
   padding-block: 2px;
-  font: 11px/1.55 var(--font-mono);
+  font: var(--fs-meta) / 1.55 var(--font-mono);
   text-align: center;
 }
 .hu-review-comparison > p {

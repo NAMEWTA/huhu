@@ -1,5 +1,5 @@
-import { ContentButton } from "@huhu/ui/controls";
-import { AnchoredPopover, Button, useWorkbenchFeedback } from "@huhu/ui";
+import { Button, ContentButton } from "@huhu/ui/controls";
+import { AnchoredPopover, useWorkbenchFeedback } from "@huhu/ui";
 import { Command, FileText, LayoutGrid, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
@@ -10,6 +10,7 @@ import type { UiState } from "../state/ui-store.js";
 import { runExternalCommand, type ExternalCommandRef } from "../plugins/run-command.js";
 import { LatestOnly, rankItems, type PaletteItem } from "./palette-model.js";
 import { browserPlatform, displayKeys } from "../shortcuts.js";
+import { isQuickCommand, useQuickActions } from "../shell/QuickActions.js";
 import { focusOpenedModule } from "../shell/destination-focus.js";
 import { requestKnowledgeSearch } from "../state/open-request.js";
 
@@ -24,14 +25,13 @@ export interface CommandPaletteProps {
   onOpenResult?(r: PaletteSearchHit): void;
 }
 
-/** 搜索结果按来源分组（规格：最近、命令、笔记、任务、档案、收件箱）。 */
+/** 搜索结果按来源分组（规格：最近、命令、笔记、任务、档案）。 */
 const RESULT_GROUPS: { kind: string; label: string }[] = [
   { kind: "note", label: "笔记" },
   { kind: "wiki", label: "Wiki" },
   { kind: "memory", label: "记忆" },
   { kind: "task", label: "任务" },
   { kind: "archive", label: "档案" },
-  { kind: "capture", label: "收件箱" },
 ];
 const groupOf = (kind: string): { label: string; rank: number } => {
   const i = RESULT_GROUPS.findIndex((g) => g.kind === kind);
@@ -53,6 +53,8 @@ const readRecents = (): string[] => {
  */
 export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPaletteProps) {
   const { modules, commands, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
+  const actions = useQuickActions();
+  const newNote = actions.find((action) => action.id === "notes.new");
   const s = useStore(ui);
   const open = s.paletteOpen;
   const setOpen = s.setPaletteOpen;
@@ -115,6 +117,14 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "n") {
+        if (!newNote || e.defaultPrevented || e.repeat || e.isComposing || e.keyCode === 229 || e.altKey || document.querySelector("dialog[open]")) return;
+        e.preventDefault();
+        const fromSearch = ui.getState().paletteOpen;
+        if (fromSearch) close(false);
+        newNote.open(fromSearch ? (buttonRef.current ?? undefined) : undefined, { ui, template: "quick-note" });
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.shiftKey) return;
         if (e.target instanceof Element && e.target.closest('[data-editor-link-shortcut] .ProseMirror[contenteditable="true"]')) return;
@@ -127,7 +137,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close, setOpen, ui]);
+  }, [close, setOpen, ui, newNote]);
   useLayoutEffect(() => {
     if (open) {
       setShowField(true);
@@ -233,7 +243,24 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
           void s.openModule(m.id, { onOpen: () => focusOpenedModule(ui, m.id) });
         },
       })),
-      ...commands.map((c): PaletteItem => ({ id: `cmd:${c.id}`, group: "command", title: c.title, icon: <Command />, run: c.run })),
+      ...commands.flatMap((command): PaletteItem[] => {
+        const item = { id: "cmd:" + command.id, group: "command" as const, title: command.title, icon: <Command />, run: command.run };
+        if (!isQuickCommand(command)) return [item];
+        const action = actions.find(({ id }) => id === command.id);
+        if (!action) return [];
+        const trigger = () => buttonRef.current ?? undefined;
+        if (action.id !== "notes.new") return [{ ...item, run: () => action.open(trigger()) }];
+        return [
+          { ...item, run: () => action.open(trigger(), { ui, template: "blank" }) },
+          {
+            ...item,
+            id: "cmd:notes.quick-note",
+            title: "速记收集",
+            hint: displayKeys("Mod+Shift+N", browserPlatform()),
+            run: () => action.open(trigger(), { ui, template: "quick-note" }),
+          },
+        ];
+      }),
       ...pluginCommands
         .filter((c) => registry.hasVisiblePlugin(c.pluginId))
         .map((c): PaletteItem => ({
@@ -248,7 +275,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
           },
         })),
     ],
-    [modules, commands, pluginCommands, client, registry, s, ui, feedback],
+    [modules, commands, actions, pluginCommands, client, registry, s, ui, feedback],
   );
   const items = useMemo(() => {
     const items = [...rankItems(base, q, recents), ...results];

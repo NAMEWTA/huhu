@@ -70,9 +70,9 @@ test("UX11 桌面保险箱保存保留搜索并显示清除计时，四个主题
     if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await typeCommand(page, process.platform === "win32" ? "'{0}[31mUX11_DESKTOP_{1}{0}[0m' -f [char]27,'OUTPUT'" : "printf '\\033[31m%s%s\\033[0m\\n' UX11_DESKTOP_ OUTPUT");
     await expect(terminal.locator(".xterm-rows")).toContainText("UX11_DESKTOP_OUTPUT");
-    const tools = page.getByRole("tablist", { name: "工作空间工具", exact: true });
-    const files = tools.getByRole("tab", { name: "文件", exact: true });
+    const files = page.getByRole("button", { name: "工作区工具", exact: true });
     await files.click();
+    await expect(files).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("complementary", { name: "工作区文件", exact: true })).toBeVisible();
     await files.click();
     await expect(page.getByRole("complementary", { name: "工作区文件", exact: true })).toBeHidden();
@@ -148,7 +148,7 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       const list = () => call<{ id: string; state: string }[]>(desktop, "ssh.shells.list", { hostId });
       const session = (await list()).find(({ state }) => state === "running")!;
 
-      const panel = ssh.getByRole("button", { name: "面板", exact: true });
+      const panel = ssh.getByRole("button", { name: "切换文件面板", exact: true });
       await panel.tap();
       const drawer = web.getByRole("dialog", { name: "SSH 面板", exact: true });
       await expect(drawer).toHaveAttribute("data-side", "right");
@@ -165,7 +165,7 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       await ending.getByRole("button", { name: "继续使用" }).tap();
       await expect(ending).toBeHidden();
       await expect.poll(() => list().then((rows) => rows.find(({ id }) => id === session.id)?.state)).toBe("running");
-      await ssh.getByRole("button", { name: "断开", exact: true }).tap();
+      await ssh.getByRole("button", { name: "断开连接", exact: true }).tap();
       await expect(ending).toContainText("断开 SSH 连接？");
       await ending.getByRole("button", { name: "继续使用" }).tap();
       await expect(ending).toBeHidden();

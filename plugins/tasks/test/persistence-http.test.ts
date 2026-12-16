@@ -201,12 +201,12 @@ test("分类创建意图跨 Engine 重启重放，版本、权限与旧字段校
   expect(await call(engine, "tasks.folders.move", { id: child.folder.id, expectedVersion: moved.data.folder.version, parentId: null })).toMatchObject({ ok: false, error: { code: "READ_ONLY_VAULT" } });
 });
 
-test("无效的真实日历日期、时区和时刻在写入前被拒绝", async () => {
+test("无效的日期、时区和已移除的时间参数在写入前被拒绝", async () => {
   const engine = await start(tempVault(), true);
   const { data: original } = await call<TaskDto>(engine, "tasks.create", { title: "检查日历", due: "2024-02-29" });
   const file = path.join(engine.vault.root, original.path);
   const bytes = readFileSync(file);
-  for (const patch of [{ due: "2026-99-99" }, { due: "2026-02-30" }, { startAt: "2026-02-30T12:00:00Z" }, { availableAt: "2026-12-02T12:00:00+08:99" }]) {
+  for (const patch of [{ due: "2026-99-99" }, { due: "2026-02-30" }, { startAt: "2026-12-02T12:00:00Z" }, { startAt: null }, { availableAt: "2026-12-02T12:00:00+08:99" }]) {
     expect(await call(engine, "tasks.create", { title: "拒绝写入", ...patch })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
     expect(await call(engine, "tasks.update", { id: original.id, expectedVersion: original.version, patch })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   }
@@ -229,7 +229,7 @@ test("HTTP MCP 普通待办和依赖管理沿原意图重试，拒绝伪造来�
     expect(await call(engine, "gateway.update", { capability, exposed: true })).toMatchObject({ ok: true });
   }
   expect(await mcp.list()).toEqual(expect.arrayContaining(["tasks.list", "tasks.dependencies.graph", "tasks.dependencies.add"]));
-  for (const injected of [{ origin: { kind: "desktop" } }, { status: "completed" }, { receipt: { accepted: true } }]) {
+  for (const injected of [{ startAt: "2099-01-01T00:00:00Z" }, { origin: { kind: "desktop" } }, { status: "completed" }, { receipt: { accepted: true } }]) {
     expect(await mcp.call("tasks.create", { ...input, ...injected }, randomUUID())).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   }
   expect(await mcp.call("tasks.create", { ...input, type: "agent" })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
@@ -279,7 +279,7 @@ test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP
   const root = tempVault();
   let engine = await start(root, true);
   const a = (await call<TaskDto>(engine, "tasks.create", { title: "A" })).data;
-  const b = (await call<TaskDto>(engine, "tasks.create", { title: "B", startAt: "2099-12-02T09:30:00+08:00" })).data;
+  const b = (await call<TaskDto>(engine, "tasks.create", { title: "B" })).data;
   const edges = () => call<{ graphVersion: string; edges: [string, string][] }>(engine, "tasks.dependencies.graph", {});
   const before = (await edges()).data;
   const add = (beforeId: string, afterId: string, expectedGraphVersion: string) => call(engine, "tasks.dependencies.add", { beforeId, afterId, expectedGraphVersion });
@@ -299,7 +299,6 @@ test("依赖能力并发防环、只读、图版本与提前完成确认从 HTTP
   expect(await call(engine, "tasks.setStatus", status)).toMatchObject({ ok: false, error: { details: { reason: "early_completion_required" } } });
   expect(await call(engine, "tasks.setStatus", { ...status, confirmEarlyCompletion: true })).toMatchObject({ ok: true, data: { readiness: "completed", inputRevision: 1 } });
   expect(await call(engine, "tasks.read", { id: beforeId })).toMatchObject({ ok: true, data: { status: "open" } });
-  expect(await call(engine, "tasks.create", { title: "时区缺失", startAt: "2026-12-02T09:30:00" })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
   await stop(engine);
   engine = await start(root, false, true);
   expect((await edges()).data).toEqual(graph);
@@ -704,7 +703,7 @@ test("最早派遣按显式时区保存，只有工作台可以提前派遣当�
   });
 });
 
-test("提前派遣只覆盖 availableAt，已领取后重新读取前置与开始时间", async () => {
+test("提前派遣只覆盖 availableAt，前置完成立即可派，领取后仍复核前置", async () => {
   fixture.now = new Date("2026-11-20T02:00:00Z");
   const fake = executor();
   const ready = vi.fn<TaskDispatchExecutor["ready"]>().mockResolvedValue("busy");
@@ -720,15 +719,12 @@ test("提前派遣只覆盖 availableAt，已领取后重新读取前置与开�
       body: "执行",
       execution: { spaceId: space!.id, provider: "codex" },
       prerequisiteIds: [a.id],
-      startAt: "2026-11-20T03:00:00Z",
       availableAt: "2026-11-21T02:00:00Z",
     })
   ).data;
   const submit = (task: TaskDto) => call<DispatchReceipt>(engine, "tasks.dispatch", { ...intent(task), allowEarly: true });
   expect(await submit(b)).toMatchObject({ ok: false, error: { message: expect.stringContaining("等待前置") } });
   const completed = (await call<TaskDto>(engine, "tasks.setStatus", { id: a.id, expectedVersion: a.version, status: "completed" })).data;
-  expect(await submit(b)).toMatchObject({ ok: false, error: { message: expect.stringContaining("最早可做时间") } });
-  fixture.now = new Date("2026-11-20T03:00:00Z");
   const queued = await submit(b);
   expect(queued).toMatchObject({ ok: true, data: { overriddenAvailableAt: b.availableAt, state: "pending" } });
   await waitDispatch(engine, queued.data, { state: "pending", reason: "waiting_resource" });
@@ -781,7 +777,7 @@ test.each([false, true])("记录发送态后仍在执行器手边复核外部修
   }
 });
 
-test.each([false, true])("已进入执行器准备时，最后一道资格回调可以拒绝新开始时间（重试 %s）", async (retrying) => {
+test.each([false, true])("已进入执行器准备时，最后一道资格回调可以拒绝新增的未完成前置（重试 %s）", async (retrying) => {
   const fake = executor();
   let reached = false;
   let release!: () => void;
@@ -816,9 +812,10 @@ test.each([false, true])("已进入执行器准备时，最后一道资格回调
     }
     await vi.waitFor(() => expect(reached).toBe(true));
     await waitDispatch(engine, sent, { state: "sending" });
-    expect(await call(engine, "tasks.update", { id: task.id, expectedVersion: task.version, patch: { startAt: "2030-02-01T01:00:00Z" } })).toMatchObject({ ok: true });
+    const before = (await call<TaskDto>(engine, "tasks.create", { title: "新增前置" })).data;
+    expect(await call(engine, "tasks.dependencies.add", { beforeId: before.id, afterId: task.id, expectedGraphVersion: before.graphVersion })).toMatchObject({ ok: true });
     release();
-    await waitDispatch(engine, sent, { state: "blocked", detail: expect.stringContaining("最早可做时间") });
+    await waitDispatch(engine, sent, { state: "blocked", detail: expect.stringContaining("等待前置") });
     expect(submit).not.toHaveBeenCalled();
   } finally {
     release();
@@ -1283,7 +1280,7 @@ test("目标预检明确未发送时可用原快照重试，领取前关联当�
   expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ data: { status: "open", body: "保存新的正文" } });
 });
 
-test("明确未发送的重试受理与领取均复核前置和开始时间", async () => {
+test("明确未发送的重试受理与领取均复核前置", async () => {
   fixture.now = new Date("2030-02-01T00:00:00Z");
   const fake = executor();
   vi.mocked(fake.ready).mockResolvedValue("unavailable");
@@ -1299,7 +1296,7 @@ test("明确未发送的重试受理与领取均复核前置和开始时间", as
   const retry = () => call<DispatchReceipt>(engine, "tasks.dispatch.retry", { taskId: task.id, dispatchId: first.dispatchId, retryId: randomUUID() });
   const reopened = (await setStatus(done, "open")).data;
   expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("等待前置") } });
-  expect(await setStatus(reopened, "completed")).toMatchObject({ ok: true });
+  const completed = (await setStatus(reopened, "completed")).data;
   const prerequisitePath = path.join(engine.vault.root, done.path);
   const prerequisiteBytes = readFileSync(prerequisitePath, "utf8");
   writeFileSync(prerequisitePath, prerequisiteBytes.replace("schema: 3", "schema: 999"));
@@ -1310,11 +1307,6 @@ test("明确未发送的重试受理与领取均复核前置和开始时间", as
   writeFileSync(taskPath, patchFrontmatter(taskBytes, { execution: { ...task.execution, spaceId: "no-longer-bound" } }));
   expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("执行工作区不存在") } });
   writeFileSync(taskPath, taskBytes);
-  const changeStart = (item: TaskDto, startAt: string | null) => call<TaskDto>(engine, "tasks.update", { id: item.id, expectedVersion: item.version, patch: { startAt } });
-  const future = "2030-02-01T01:00:00Z";
-  const postponed = (await changeStart(task, future)).data;
-  expect(await retry()).toMatchObject({ ok: false, error: { message: expect.stringContaining("最早可做时间") } });
-  const current = (await changeStart(postponed, null)).data;
   let reached!: () => void;
   const checked = new Promise<void>((resolve) => {
     reached = resolve;
@@ -1332,9 +1324,9 @@ test("明确未发送的重试受理与领取均复核前置和开始时间", as
     const accepted = await retry();
     expect(accepted).toMatchObject({ ok: true, data: { attempt: 2 } });
     await checked;
-    expect(await changeStart(current, future)).toMatchObject({ ok: true });
+    expect(await setStatus(completed, "open")).toMatchObject({ ok: true });
     release();
-    await waitDispatch(engine, accepted.data, { state: "blocked", reason: "task_unavailable", detail: expect.stringContaining("最早可做时间") });
+    await waitDispatch(engine, accepted.data, { state: "blocked", reason: "task_unavailable", detail: expect.stringContaining("等待前置") });
     expect(fake.dispatch).not.toHaveBeenCalled();
   } finally {
     release();
@@ -1511,50 +1503,15 @@ test("持久验收原回执后才 ACK，重开补送原评论一次且不重新�
   }
 });
 
-test("工作台转 Agent 任务保留收件来源，拒绝无效目标和外部代建", async () => {
-  const engine = await start(tempVault({ homecli: true, inbox: true }), true);
-  const title = "整理研究资料";
-  const { data: capture } = await call<{ id: string; version: string }>(engine, "inbox.capture", { title });
-  const {
-    data: [space],
-  } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
-  const execution = { spaceId: space!.id, provider: "codex", target: { mode: "new" } };
-  const conversion = { id: capture.id, expectedVersion: capture.version, target: "task", fields: { title, body: "原收件正文", type: "agent", execution } };
-  expect(await call(engine, "gateway.update", { capability: "inbox.convert", exposed: true })).toMatchObject({ ok: true });
-  expect(await call(engine, "inbox.convert", conversion, engine.cliToken, randomUUID(), randomUUID())).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
-  for (const invalid of [
-    { ...execution, target: { mode: "existing" } },
-    { ...execution, spaceId: "missing" },
-  ]) {
-    expect(await call(engine, "inbox.convert", { ...conversion, fields: { ...conversion.fields, execution: invalid } })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
-  }
-  expect(await call(engine, "tasks.list", {})).toMatchObject({ ok: true, data: [] });
-  expect(await call(engine, "inbox.list", { status: "pending" })).toMatchObject({ ok: true, data: [{ id: capture.id, pendingConversion: null }] });
-
-  const result = await call<{ result: { kind: string; id: string } }>(engine, "inbox.convert", conversion);
-  expect(result).toMatchObject({ ok: true, data: { status: "processed", result: { kind: "task", id: expect.any(String) } } });
-  expect(await call(engine, "inbox.convert", conversion)).toEqual(result);
-  expect(await call(engine, "tasks.read", { id: result.data.result.id })).toMatchObject({
-    ok: true,
-    data: { title, type: "agent", body: "原收件正文", execution, origin: { kind: "inbox", captureId: capture.id } },
-  });
-});
-
-test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投影", async () => {
-  const engine = await start(tempVault({ homecli: true, inbox: true }), true);
+test("工作台直接创建分类任务，待回答问题通过原运行投影", async () => {
+  const engine = await start(tempVault({ homecli: true }), true);
   const title = "待处理源任务";
   const {
     data: { folder },
-  } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { name: "收件任务", parentId: null });
-  const { data: capture } = await call<{ id: string; version: string }>(engine, "inbox.capture", { title });
-  const conversion = { id: capture.id, expectedVersion: capture.version, target: "task", fields: { title, folderId: folder.id } };
-  const { data: processed } = await call<{ result: { kind: string; id: string } }>(engine, "inbox.convert", conversion);
-  expect(processed).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
-  expect(await call(engine, "inbox.convert", conversion)).toMatchObject({ ok: true, data: { result: processed.result } });
-  const { data: sourceTask } = await call<TaskDto>(engine, "tasks.read", { id: processed.result.id });
-  expect(sourceTask).toMatchObject({ type: "human", status: "open", folderId: folder.id, origin: { kind: "inbox", captureId: capture.id } });
+  } = await call<TaskFolderWriteResult>(engine, "tasks.folders.create", { name: "分类任务", parentId: null });
+  const { data: sourceTask } = await call<TaskDto>(engine, "tasks.create", { title, folderId: folder.id });
+  expect(sourceTask).toMatchObject({ type: "human", status: "open", folderId: folder.id, origin: { kind: "desktop" } });
   expect(await call(engine, "tasks.list", { folderId: folder.id })).toMatchObject({ ok: true, data: [{ id: sourceTask.id }] });
-  expect(await call(engine, "tasks.create", { title, inboxCaptureId: capture.id })).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
   const {
     data: [space],
   } = await call<{ id: string }[]>(engine, "homecli.workspaces.local.list", {});
@@ -1567,8 +1524,6 @@ test("UX06 / TW8 转换保留原捕获身份，待回答问题通过原运行投
     data: [expect.objectContaining({ runId, requestId, text, status: "awaiting" })],
   });
   const attention = () => call(engine, "tasks.attention", {});
-  expect(await attention()).toEqual({ ok: true, data: expect.arrayContaining([pending, question]) });
-  expect(await call(engine, "inbox.dismiss", { id: capture.id })).toMatchObject({ ok: true, data: { status: "dismissed", result: processed.result } });
   expect(await attention()).toEqual({ ok: true, data: expect.arrayContaining([pending, question]) });
   expect(await call(engine, "tasks.setStatus", { id: sourceTask.id, expectedVersion: sourceTask.version, status: "completed" })).toMatchObject({ ok: true });
   expect(await attention()).toEqual({ ok: true, data: [question] });
@@ -2181,7 +2136,10 @@ test("外部调用、只读受理及损坏记录都无法开始执行", { timeou
   };
   expect(await mcp("tools/list", {})).toEqual({ tools: [] });
   expect(await call(engine, "gateway.update", { capability: "tasks.list", exposed: true })).toMatchObject({ ok: true });
+  expect(await call(engine, "gateway.update", { capability: "tasks.create", exposed: true })).toMatchObject({ ok: true });
   const { tools } = await mcp("tools/list", {});
+  expect(tools).toContainEqual(expect.objectContaining({ name: "tasks_create" }));
+  expect(JSON.stringify(tools)).not.toMatch(/startAt|最早可做时间/);
   expect(tools).toContainEqual(expect.objectContaining({ name: "tasks_list" }));
   for (const [capability, args] of Object.entries(dispatchCapabilities)) {
     const name = capability.replaceAll(".", "_");

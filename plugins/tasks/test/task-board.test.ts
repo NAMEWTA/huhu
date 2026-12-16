@@ -18,9 +18,8 @@ import {
 interface Fixture {
   name: string;
   today?: string;
-  time?: string;
   folders: { id: string; key: string }[];
-  tasks: { id: string; key: string; folder?: string; done_at?: number; due?: { date: string }; start?: string; start_time?: string }[];
+  tasks: { id: string; key: string; folder?: string; done_at?: number; due?: { date: string } }[];
   deps: DependencyEdge[];
   expect: {
     next?: string[];
@@ -39,7 +38,7 @@ const next = (tasks: TaskGraphNode[], board: ReturnType<typeof computeTaskBoard>
   ).flatMap(({ tasks }) => tasks.map(({ id }) => id));
 
 test.each(fixtures)("NextTodo 样例 $name", (data) => {
-  const now = new Date(`${data.today ?? "2026-11-10"}T${data.time ?? "12:00"}:00+08:00`);
+  const now = new Date(`${data.today ?? "2026-11-10"}T12:00:00+08:00`);
   const tasks = data.tasks.map((row, order): TaskGraphNode => ({
     id: row.id,
     title: row.id,
@@ -48,7 +47,6 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
     status: row.done_at === undefined ? "open" : "completed",
     completedAt: row.done_at === undefined ? null : new Date(row.done_at * 1_000).toISOString(),
     due: row.due?.date ?? null,
-    startAt: row.start ? `${row.start}T${row.start_time ?? "00:00"}:00+08:00` : null,
     prerequisiteIds: data.deps.filter(([, after]) => after === row.id).map(([before]) => before),
   }));
   // Fixture key order is independent of the order in which the tasks were loaded.
@@ -62,7 +60,6 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
     const waiting = status.match(/waiting (\d+)/)?.[1];
     expect(actual.readiness).toBe(status === "done" ? "completed" : status === "ready" ? "ready" : "waiting");
     expect(actual.waitingReasons.filter((reason) => reason.startsWith("等待前置"))).toHaveLength(Number(waiting ?? 0));
-    expect(actual.waitingReasons.some((reason) => reason.startsWith("最早可做时间未到"))).toBe(status.includes("not started"));
   }
   for (const [id, unlocks] of Object.entries(expected.unlocks ?? {})) expect(board.unlocks.get(id) ?? []).toEqual(unlocks);
   for (const [id, step] of Object.entries(expected.steps ?? {})) {
@@ -89,7 +86,18 @@ test.each(fixtures)("NextTodo 样例 $name", (data) => {
   }
 });
 
-const node = (id: string, patch: Partial<TaskGraphNode> = {}): TaskGraphNode => ({ id, title: id, folderId: null, order: 0, status: "open", due: null, startAt: null, prerequisiteIds: [], ...patch });
+const node = (id: string, patch: Partial<TaskGraphNode> = {}): TaskGraphNode => ({ id, title: id, folderId: null, order: 0, status: "open", due: null, prerequisiteIds: [], ...patch });
+
+test("有效截止相同按分类、内部顺序及稳定 ID 决胜", () => {
+  const rows = [node("a", { folderId: "later", order: 0 }), node("b", { order: 5 }), node("d", { order: 2 }), node("c", { order: 2 })];
+  const ranks = new Map<string | null, number>([
+    [null, 0],
+    ["later", 1],
+  ]);
+  for (const tasks of [rows, rows.toReversed()]) {
+    expect(next(tasks, computeTaskBoard(tasks, new Date("2026-11-10T00:00:00Z"), "UTC"), ranks)).toEqual(["c", "d", "b", "a"]);
+  }
+});
 
 test("当地午夜与 T−1/T/T+1/T+7/T+8/无截止五组，跨夹继承后再筛", () => {
   const tasks = [

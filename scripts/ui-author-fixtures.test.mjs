@@ -15,20 +15,20 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const files = uiAuthorFixtures.map(({ file }) => file);
 const expected = uiAuthorFixtures.flatMap(({ file, diagnostics }) => diagnostics.map(([line, boundary, alternative]) => ({ file, line, boundary, alternative })));
 
-test("作者指南的收件箱表单可提交，写错控件或样式时报告原位置和替代入口", (t) => {
+test("作者指南的笔记表单可提交，写错控件或样式时报告原位置和替代入口", (t) => {
   const guide = readFileSync(path.join(root, "skills/huhu-dev/references/builtin-plugins.md"), "utf8");
   const [form, styles] = [...guide.matchAll(/^```(?:tsx|css)\n([\s\S]+?)^```/gm)].map(([, source]) => source);
   assert.ok(form && styles, "指南必须提供可直接使用的 TSX 与 CSS");
 
-  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-inbox-author-")));
+  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-notes-author-")));
   t.after(() => rmSync(sandbox, { recursive: true, force: true }));
   function write(file, source) {
     const destination = path.join(sandbox, file);
     mkdirSync(path.dirname(destination), { recursive: true });
     writeFileSync(destination, source);
   }
-  const formFile = "plugins/inbox/src/ui/CaptureForm.tsx";
-  const styleFile = "plugins/inbox/src/ui/inbox.css";
+  const formFile = "plugins/notes/src/ui/NoteForm.tsx";
+  const styleFile = "plugins/notes/src/ui/notes.css";
   write(formFile, form);
   write(styleFile, styles);
   write("apps/web/src/main.tsx", `import "../../../${formFile}";\nimport "../../../${styleFile}";`);
@@ -70,28 +70,28 @@ Object.assign(globalThis, { window, document: window.document, FormData: window.
 // Use xterm's renderer entries for the controls barrel, as the app's bundler does.
 const rendererEntries = new Map(Object.entries(${JSON.stringify(rendererEntries)}));
 registerHooks({ resolve: (id, context, nextResolve) => nextResolve(rendererEntries.get(id) ?? id, context) });
-const { CaptureForm } = await import("./${formFile}");
+const { NoteForm } = await import("./${formFile}");
 const root = createRoot(document.querySelector("main"));
-const captured = [];
+const saved = [];
 let cancellations = 0;
-const render = (pending) => act(() => root.render(createElement(CaptureForm, { onCapture: (body) => captured.push(body), onCancel: () => cancellations++, pending })));
+const render = (pending) => act(() => root.render(createElement(NoteForm, { onCreate: (body) => saved.push(body), onCancel: () => cancellations++, pending })));
 await render(false);
 const form = document.querySelector("form");
 const input = form.elements.namedItem("body");
 const submit = form.querySelector('button[type="submit"]');
 assert.equal(input.labels[0].textContent, "收集内容（必填）");
 await act(() => submit.click());
-assert.deepEqual(captured, []);
+assert.deepEqual(saved, []);
 input.value = "  会后跟进  ";
 await act(() => form.querySelector('button[type="button"]').click());
 assert.equal(cancellations, 1);
-assert.deepEqual(captured, []);
+assert.deepEqual(saved, []);
 await act(() => submit.click());
-assert.deepEqual(captured, ["会后跟进"]);
+assert.deepEqual(saved, ["会后跟进"]);
 await render(true);
 assert.equal(submit.disabled, true);
 await act(() => form.requestSubmit());
-assert.deepEqual(captured, ["会后跟进"]);
+assert.deepEqual(saved, ["会后跟进"]);
 await act(() => root.unmount());
 window.close();
 `,
@@ -101,7 +101,7 @@ window.close();
   const nativeForm = form.replace('<Button type="submit" variant="primary" loading={pending}>收集</Button>', '<button type="submit">收集</button>');
   const nativeLine = nativeForm.split("\n").findIndex((line) => line.includes("<button "));
   assert.ok(nativeLine >= 0, "反例必须替换正常的提交控件");
-  const override = ".inbox-capture-actions .hu-btn { border-radius: 0; }";
+  const override = ".notes-create-actions .hu-btn { border-radius: 0; }";
   write(formFile, nativeForm);
   write(styleFile, styles + override + "\n");
   assert.deepEqual(node([check], 1).trim().split("\n"), [
@@ -184,7 +184,7 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
   }
   for (const { file, source } of uiAuthorFixtures) write(file, source + "\n");
   for (const pkg of ["plugins/tasks", "plugins/mail", "plugins/ledger", "packages/ui", "packages/workbench-app"]) copy(pkg + "/package.json");
-  for (const plugin of ["tasks", "mail", "ledger", "inbox"]) copy(`plugins/${plugin}/huhu-plugin.json`);
+  for (const plugin of ["tasks", "mail", "ledger", "notes"]) copy(`plugins/${plugin}/huhu-plugin.json`);
   for (const name of ["tokens.css", "themes.generated.css"]) copy(`packages/ui/src/styles/${name}`);
   write("apps/web/src/main.tsx", 'import "@huhu/workbench-app";');
   write("apps/desktop/src/renderer/main.tsx", 'import "@huhu/workbench-app";\nimport "@huhu/plugin-mail/ui";');
@@ -339,7 +339,7 @@ test("UI08 从共享组件别名、业务选择器和输入焦点追踪到真实
       'export const Wrong = () => <Actions.Button {...{ iconClassName: "wrong" }} />;',
       "export const Scale = () => <Choose iconSize={48} />;",
       'export const Good = () => <Actions.Button variant="primary" data-item="row" {...{ disabled:true }} />;',
-      'import { ActionListItem, DisclosureSummary as Trigger } from "@huhu/ui";',
+      'import { ActionListItem, Disclosure as Trigger } from "@huhu/ui";',
       'export const CustomRow = () => <ActionListItem className="local-row">查看</ActionListItem>;',
       'export const CustomTrigger = () => <details><Trigger style={{ cursor: "pointer" }}>查看</Trigger></details>;',
       "export const Sized = () => <details><summary style={{ minBlockSize: 38 }}>查看</summary></details>;",
@@ -397,7 +397,7 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     'export const Preview = () => <li className="preview-row"><Ui.Button layout={"preview"}>查看</Ui.Button><div><Ui.IconButton icon={MoreHorizontal} label="更多" /></div></li>;',
     'export const Machine = () => <details className="machine"><summary className="machine-summary"><span className="machine-name">本机<svg /></span></summary><div className="info">地址</div></details>;',
     'export const Shared = () => <Ui.ActionListItem><Ui.Button layout="history">查看</Ui.Button><span className="tail"><time>10:00</time><Ui.IconButton icon={MoreHorizontal} label="固定" /></span></Ui.ActionListItem>;',
-    'export const Details = () => <details><Ui.DisclosureSummary><span className="fields">名称</span></Ui.DisclosureSummary><div className="info">地址</div></details>;',
+    'export const Details = () => <details><summary><span className="fields">名称</span></summary><div className="info">地址</div></details>;',
   ]);
   const invalid = [
     ".version-path-content:hover { background: var(--muted-bg); }",

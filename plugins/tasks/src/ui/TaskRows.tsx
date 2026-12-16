@@ -2,10 +2,9 @@ import { ContentButton } from "@huhu/ui/controls";
 import type { TaskDispatchSummary, TaskDto, TaskReachableDependent, TaskStatus } from "@huhu/contracts";
 import { ChangingCount, RowCompletionButton, RowLinkButton, SelectionCheckbox, IconButton, SwipeActionRow, controlMotion, VirtualRowGroupRetention } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { Bell, Bot, CalendarClock, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch } from "lucide-react";
+import { Bell, Bot, ChevronDown, ChevronRight, Clock, CornerDownRight, GitBranch } from "lucide-react";
 import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { startTimeWaitingReason } from "../shared/task-board.js";
-import { formatInstant, readableReason, relativeDay } from "./format.js";
+import { readableReason, relativeDay } from "./format.js";
 import { t } from "./i18n.js";
 import { TaskFolderBadge, TaskTagBadges, taskFolderBadgeProps, type TaskFolderBadges } from "./TaskBadges.js";
 import { canOrganize, type TaskSelection } from "./TaskOrganization.js";
@@ -106,19 +105,10 @@ function Piece({ icon: Icon, tone, children, title }: { icon: typeof Clock; tone
 }
 
 /** 次行信息：分类路径（可直达）、截止、等待原因、解锁数、Agent 摘要。 */
-function RowMeta({
-  task,
-  today,
-  zone,
-  summary,
-  showInherited,
-  done,
-  ...folderBadge
-}: { task: TaskDto; today: string; zone: string; summary: TaskDispatchSummary | undefined; showInherited: boolean; done: boolean } & ReturnType<typeof taskFolderBadgeProps>) {
+function RowMeta({ task, today, summary, showInherited, done, ...folderBadge }: { task: TaskDto; today: string; summary: TaskDispatchSummary | undefined; showInherited: boolean; done: boolean } & ReturnType<typeof taskFolderBadgeProps>) {
   const agent = task.type === "agent";
   const inherited = showInherited && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.effectiveDue !== null;
-  const prerequisites = task.waitingReasons.filter((reason) => reason.startsWith("等待前置")).length;
-  const pendingStart = task.startAt && task.waitingReasons.includes(startTimeWaitingReason(task.startAt)) ? task.startAt : null;
+  const prerequisites = task.waitingReasons.length;
   const problem = task.dependencyProblems[0];
   return (
     <div className="tasks-row-meta">
@@ -135,13 +125,8 @@ function RowMeta({
         </Piece>
       ) : null}
       {!done && prerequisites > 0 ? (
-        <Piece icon={GitBranch} title={task.waitingReasons.map((reason) => readableReason(reason, zone)).join("；")}>
+        <Piece icon={GitBranch} title={task.waitingReasons.map(readableReason).join("；")}>
           {t.waitingFor(prerequisites)}
-        </Piece>
-      ) : null}
-      {!done && pendingStart ? (
-        <Piece icon={CalendarClock}>
-          <time dateTime={pendingStart}>{t.availableAt(formatInstant(pendingStart, zone))}</time>
         </Piece>
       ) : null}
       {!done && task.readiness === "ready" && task.unlocksCount > 0 ? (
@@ -193,16 +178,14 @@ function ChainLines({ task, ctx }: { task: TaskDto; ctx: RowContext }) {
           const predecessor = /^另需前置「.*」\uFF08([^（）]+)\uFF09$/.exec(reason)?.[1];
           return predecessor && !reachable.has(predecessor);
         });
-        const startAt = related?.startAt;
-        const waitsForStart = startAt && next.reasons.includes(startTimeWaitingReason(startAt));
-        const status = next.unlocksOnCompletion ? "完成后可做" : outside.length ? `另需 ${outside.length} 项` : waitsForStart ? formatInstant(startAt, ctx.zone) : related?.due ? relativeDay(related.due, ctx.today) : t.waitingGeneric;
+        const status = next.unlocksOnCompletion ? "完成后可做" : outside.length ? `另需 ${outside.length} 项` : related?.due ? relativeDay(related.due, ctx.today) : t.waitingGeneric;
         return (
           <div key={next.id} className={`tasks-chain-line${selectedId === next.id ? " selected" : ""}`}>
             <ContentButton onClick={() => ctx.onOpenTask(next.id)}>
               <CornerDownRight size={13} aria-hidden />
               <span className="tasks-truncate">{next.title}</span>
             </ContentButton>
-            <small className={next.unlocksOnCompletion ? "is-good" : undefined} title={next.reasons.map((reason) => readableReason(reason, ctx.zone)).join("；") || undefined}>
+            <small className={next.unlocksOnCompletion ? "is-good" : undefined} title={next.reasons.map(readableReason).join("；") || undefined}>
               {status}
             </small>
           </div>
@@ -267,7 +250,6 @@ export function TaskRow({
       <TaskRowFace
         task={task}
         today={ctx.today}
-        zone={ctx.zone}
         status={preview ?? task.status}
         previewing={preview === "completed" && task.status !== "completed"}
         pending={ctx.pending(task)}
@@ -300,7 +282,7 @@ export function TaskRow({
   );
 }
 
-type TaskRowFaceProps = Pick<RowContext, "today" | "zone" | "readOnly" | "onStatus" | "onOpen" | "onDelete"> &
+type TaskRowFaceProps = Pick<RowContext, "today" | "readOnly" | "onStatus" | "onOpen" | "onDelete"> &
   ReturnType<typeof taskFolderBadgeProps> & {
     task: TaskDto;
     status: TaskStatus;
@@ -325,7 +307,6 @@ type TaskRowFaceProps = Pick<RowContext, "today" | "zone" | "readOnly" | "onStat
 const TaskRowFace = memo(function TaskRowFace({
   task,
   today,
-  zone,
   status,
   previewing,
   pending,
@@ -378,7 +359,7 @@ const TaskRowFace = memo(function TaskRowFace({
           ) : null}
           {attention > 0 ? <span className="tasks-attention">{t.attention(attention)}</span> : null}
         </ContentButton>
-        <RowMeta task={task} today={today} zone={zone} summary={summary} showInherited={showChain} done={done} {...folderBadge} />
+        <RowMeta task={task} today={today} summary={summary} showInherited={showChain} done={done} {...folderBadge} />
         {calendar ? <small className="tasks-row-note tasks-calendar-marks">{calendar}</small> : null}
         {task.recoveryProblem ? <small className="tasks-row-note">{task.recoveryProblem}</small> : null}
       </div>

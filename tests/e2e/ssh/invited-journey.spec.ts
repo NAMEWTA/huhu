@@ -55,7 +55,7 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
       await expect(review).toContainText(node.server.fingerprint);
       await review.getByRole("button", { name: "信任并连接", exact: true }).click();
     }
-    await expect(ssh.getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(ssh.getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     await expect(ssh.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
     await sshSessionPanel(web, "文件");
     const files = ssh.getByTestId("files-panel");

@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { DateOnly, IsoTime } from "./kinds/common.js";
+import { DateOnly } from "./kinds/common.js";
 
 export const TaskPrerequisiteIdsSchema = z.array(z.string().min(1)).transform((ids) => [...new Set(ids)].sort());
-export const TaskStartAtSchema = IsoTime;
 export const TaskReadinessSchema = z.enum(["ready", "waiting", "completed", "broken"]);
 export const TaskNextGroupSchema = z.enum(["overdue", "today", "week", "later", "none"]);
 export type TaskNextGroup = z.infer<typeof TaskNextGroupSchema>;

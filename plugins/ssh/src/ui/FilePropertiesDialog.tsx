@@ -1,12 +1,11 @@
-import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
+import { formatVaultInstant, type DialogPresentation, Button, Dialog } from "@huhu/ui";
+import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { FileAttributes, type FileProperties, type FileSession } from "../shared/files.js";
 
-const date = (value: number | null) => (value === null ? "服务端未提供" : new Date(value).toLocaleString());
-
 function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; busy: boolean; submit: (value: FileAttributes | { destination: string }) => void }) {
   const mutable = value.type === "file" || value.type === "dir";
+  const { zone } = useWorkbenchTimeZone();
   const [mode, setMode] = useState(value.mode ?? "");
   const [uid, setUid] = useState(value.uid?.toString() ?? "");
   const [gid, setGid] = useState(value.gid?.toString() ?? "");
@@ -27,9 +26,9 @@ function FilePropertiesForm({ value, submit, busy }: { value: FileProperties; bu
           {value.type === "dir" && value.size !== null ? "（目录条目）" : ""}
         </dd>
         <dt>修改时间</dt>
-        <dd>{date(value.mtime)}</dd>
+        <dd>{value.mtime === null ? "服务端未提供" : formatVaultInstant(value.mtime, zone, { includeYear: true, seconds: true })}</dd>
         <dt>访问时间</dt>
-        <dd>{date(value.atime)}</dd>
+        <dd>{value.atime === null ? "服务端未提供" : formatVaultInstant(value.atime, zone, { includeYear: true, seconds: true })}</dd>
         {value.linkTarget !== null && (
           <>
             <dt>链接目标</dt>

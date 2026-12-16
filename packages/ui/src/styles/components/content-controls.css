@@ -41,7 +41,7 @@
 }
 .hu-control-content[data-content-variant="navigation"]:is([aria-current="page"], [aria-current="true"]) {
   background: var(--selection);
-  font-weight: 650;
+  font-weight: 500;
 }
 @media (forced-colors: active) {
   .hu-control-content[data-content-variant="navigation"]:is([aria-current="page"], [aria-current="true"]) {

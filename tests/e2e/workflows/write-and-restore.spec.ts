@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { root, USER_DATA_ARG } from "../helpers/launch.js";
 
-/** 工作流 W-B：写笔记 → 批注 → 外部入口（CLI 令牌）捕获 → 命名版本 → 改动后恢复上一版 → 重开应用结果一致。 */
+/** 工作流 W-B：写笔记 → 批注 → 外部入口（CLI 令牌）创建任务 → 命名版本 → 改动后恢复上一版 → 重开应用结果一致。 */
 type Call = (capability: string, input?: unknown) => Promise<{ ok: boolean; data?: any; error?: { code: string } }>;
 
 async function caller(page: Page): Promise<Call> {
@@ -27,7 +27,7 @@ async function caller(page: Page): Promise<Call> {
 
 test("写作与恢复：批注、版本、恢复，重开后一致", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-wf-"));
-  seedPluginPreferences(vault, { inbox: true, versioning: true });
+  seedPluginPreferences(vault, { versioning: true });
   const launch = () => electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
   let app: ElectronApplication = await launch();
   try {
@@ -48,16 +48,16 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     const c = await call("comments.create", { path: note, target: "body", start, end: start + 4, text: "补充发布清单" });
     expect(c.ok).toBe(true);
 
-    // 外部入口（CLI 令牌）捕获一条想法，来源为 cli
-    expect((await call("gateway.update", { capability: "inbox.capture", exposed: true })).ok).toBe(true);
+    // 经外部 CLI 令牌创建任务，重启后按标题核对
+    expect((await call("gateway.update", { capability: "tasks.create", exposed: true })).ok).toBe(true);
     const runtime = path.join(vault, ".huhu/runtime");
     const desc = JSON.parse(readFileSync(path.join(runtime, readdirSync(runtime)[0] as string, "engine.json"), "utf8")) as { cliToken: string; port: number };
     const cap = await fetch(`http://127.0.0.1:${desc.port}/api/v1/call`, {
       method: "POST",
       headers: { authorization: `Bearer ${desc.cliToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ capability: "inbox.capture", input: { body: "外部捕获的想法" }, requestId: "r1", idempotencyKey: "key-wf-capture-1" }),
-    }).then((r) => r.json() as Promise<{ ok: boolean; data: { source: string } }>);
-    expect(cap.data.source).toBe("cli");
+      body: JSON.stringify({ capability: "tasks.create", input: { title: "外部创建的任务" }, requestId: "r1", idempotencyKey: "key-wf-capture-1" }),
+    }).then((r) => r.json());
+    expect(cap).toMatchObject({ ok: true, data: { title: "外部创建的任务", origin: { kind: "external", caller: "cli" } } });
 
     // 命名版本 → 继续修改 → 恢复到命名版本
     expect((await call("history.checkpoint", { path: note, title: "周报初稿" })).ok).toBe(true);
@@ -82,7 +82,7 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     expect(restored.ok).toBe(true);
     expect(readFileSync(path.join(vault, note), "utf8")).toBe(text1);
 
-    // 重开应用：笔记、批注、捕获都在，批注仍锚定
+    // 重开应用：笔记、批注、任务都在，批注仍锚定
     await app.close();
     app = await launch();
     page = await app.firstWindow();
@@ -93,7 +93,7 @@ test("写作与恢复：批注、版本、恢复，重开后一致", async () =>
     expect(comments.data).toHaveLength(1);
     expect(comments.data[0]).toMatchObject({ state: "anchored" });
     expect(comments.data[0].anchor.exact).toBe("发布准备");
-    expect(((await call("inbox.list", {})).data as unknown[]).length).toBe(1);
+    expect((await call("tasks.list", { category: "all" })).data).toEqual([expect.objectContaining({ title: "外部创建的任务" })]);
     expect(existsSync(path.join(vault, ".huhu/notes/comments"))).toBe(true);
   } finally {
     await app.close();

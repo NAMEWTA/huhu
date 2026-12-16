@@ -98,34 +98,6 @@ try {
       }
       return cpuByAssetMs;
     };
-    let inbox;
-    if (args.includes("--profile-inbox")) {
-      await page.evaluate(() => {
-        document.addEventListener("click", () => performance.mark("trace-inbox-click"), { capture: true, once: true });
-        const markInbox = new MutationObserver(() => {
-          if (!document.querySelector('[data-testid="inbox-module"]')) return;
-          performance.mark("trace-inbox-dom");
-          markInbox.disconnect();
-        });
-        markInbox.observe(document.documentElement, { childList: true, subtree: true });
-      });
-      await cdp.send("Profiler.enable");
-      await cdp.send("Profiler.start");
-      const clickStart = performance.now();
-      await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-      await page.getByTestId("inbox-module").waitFor();
-      const automationMs = performance.now() - clickStart;
-      const cpuByAssetMs = await stopCpuProfile();
-      const { clickMs, domMs } = await page.evaluate(() => ({
-        clickMs: performance.timeOrigin + performance.getEntriesByName("trace-inbox-click")[0].startTime,
-        domMs: performance.timeOrigin + performance.getEntriesByName("trace-inbox-dom")[0].startTime,
-      }));
-      const newAssets = (await readParsed()).filter((name) => !homeAssets.includes(name));
-      const untilClickMs = clickMs - (performance.timeOrigin + clickStart);
-      const clickToDomMs = domMs - clickMs;
-      const afterDomMs = automationMs - untilClickMs - clickToDomMs;
-      inbox = { automationMs, untilClickMs, clickToDomMs, afterDomMs, cpuByAssetMs, newAssets };
-    }
     let reloadCpuByAssetMs;
     if (args.includes("--profile-reload")) {
       // Separate estimation of renderer script CPU. Navigation cache is disabled,
@@ -138,7 +110,7 @@ try {
       await waitForHome();
       reloadCpuByAssetMs = await stopCpuProfile();
     }
-    console.log(JSON.stringify({ desktop, output, ...startup, renderer, assetBytes, inbox, reloadCpuByAssetMs }));
+    console.log(JSON.stringify({ desktop, output, ...startup, renderer, assetBytes, reloadCpuByAssetMs }));
   } finally {
     await app.close();
   }

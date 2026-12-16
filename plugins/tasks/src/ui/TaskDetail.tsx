@@ -1,15 +1,16 @@
-import { ContentButton } from "@huhu/ui/controls";
+import { Button, ContentButton } from "@huhu/ui/controls";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import type { TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
+import { flushTaskDetail } from "./detail-draft.js";
+import type { TaskDispatchSummary, TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
-import { DisclosureSummary, Badge, Button, IconButton, controlMotion, type DateCalendarControl } from "@huhu/ui";
-import { SystemDeleteDialog, useCapability, useDiscoveredCapabilities, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { Bell, CalendarClock, CalendarDays, Copy, Folder, Paperclip, Pencil, Trash2, X } from "lucide-react";
-import { useDeferredValue, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from "react";
+import { AnchoredPopover, Badge, formatVaultInstant, IconButton, controlMotion } from "@huhu/ui";
+import { SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import { Ellipsis, Copy, Paperclip, Trash2, X } from "lucide-react";
+import { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { TaskCompletion } from "./TaskRows.js";
-import { formatInstant, readableReason, relativeDay } from "./format.js";
+import { readableReason, relativeDay } from "./format.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
@@ -22,14 +23,12 @@ interface Space {
   root: string;
 }
 
-const fmt = (v: string | null, zone?: string): string => (v ? new Date(v).toLocaleString(undefined, zone ? { timeZone: zone } : {}) : t.detail.none);
+const fmt = (v: string | null, zone?: string): string => (v ? formatVaultInstant(v, zone) : t.detail.none);
 
 function creationSource(origin: TaskDto["origin"]): string {
   switch (origin.kind) {
     case "desktop":
       return "工作台";
-    case "inbox":
-      return "收件箱";
     case "automation":
       return "自动化";
     case "session":
@@ -41,42 +40,6 @@ function creationSource(origin: TaskDto["origin"]): string {
   }
 }
 
-function Prop({
-  icon: Icon,
-  iconSize = 16,
-  name,
-  value,
-  onClick,
-  disabled,
-  expanded,
-}: {
-  icon: typeof Folder;
-  iconSize?: number;
-  name: string;
-  value: ReactNode;
-  onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
-  disabled?: boolean;
-  expanded?: boolean;
-}) {
-  const content = (
-    <>
-      <Icon size={iconSize} aria-hidden />
-      <span>{name}</span>
-      <span className="tasks-prop-value">{value}</span>
-    </>
-  );
-  return onClick ? (
-    <ContentButton variant="property" disabled={disabled} onClick={onClick} aria-expanded={expanded} aria-haspopup={expanded === undefined ? undefined : "dialog"}>
-      {content}
-    </ContentButton>
-  ) : (
-    <div className="tasks-prop">{content}</div>
-  );
-}
-
-type DateProperty = "startAt" | "due";
-type CalendarAnchor = { anchor: HTMLButtonElement; open: boolean };
-
 function stateLabel(task: TaskDto, previewStatus: TaskStatus | undefined): string {
   if (task.status === "completed") return t.detail.stateDone;
   if (previewStatus === "completed") return t.detail.statePending;
@@ -84,7 +47,7 @@ function stateLabel(task: TaskDto, previewStatus: TaskStatus | undefined): strin
 }
 
 /**
- * 任务详情：顶部完成圆圈与可改名标题、圆角属性区（分类/可做时间/截止/提醒）、
+ * 任务详情：顶部完成圆圈与可改名标题、圆角属性区（分类/截止/提醒）、
  * 正文与引用、前置与后续、提醒、评论、创建来源；只有 Agent 任务才有执行配置、授权、派发摘要与运行历史。
  */
 export function TaskDetail({
@@ -97,6 +60,7 @@ export function TaskDetail({
   pending,
   previewStatus,
   onStatus,
+  onCommentComplete,
   folders,
   onDuplicate,
   onDelete,
@@ -105,6 +69,8 @@ export function TaskDetail({
   onChanged,
   onSaved,
   onReminderSaved,
+  retainEditingTask,
+  keepDraft,
   onOpenFolder,
   onOpenRelated,
   onOpenNotes,
@@ -120,6 +86,7 @@ export function TaskDetail({
   pending: boolean;
   previewStatus?: TaskStatus | undefined;
   onStatus(task: TaskDto, next: TaskStatus, offerUndo?: boolean): void;
+  onCommentComplete(task: TaskDto): void;
   folders: TaskFolderTree["folders"];
   onDuplicate(): void;
   onDelete(): void;
@@ -128,24 +95,36 @@ export function TaskDetail({
   onChanged(): void;
   onSaved(task: TaskDto): void;
   onReminderSaved(): void;
+  retainEditingTask(task: TaskDto | null): void;
+  keepDraft: boolean;
   onOpenFolder(id: string | null): void;
   onOpenRelated(id: string): void;
   onOpenNotes(target: string): void;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
 }) {
-  const [mode, setEditing] = useState<boolean | null>(() => (writable ? true : null));
-  const editing = mode ?? writable;
   const detail = useRef<HTMLElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const wasEditing = useRef(editing);
-  useLayoutEffect(() => {
-    const finished = wasEditing.current && !editing;
-    wasEditing.current = editing;
-    // 保存按钮会先禁用，再随表单卸载。只接回丢失的焦点，保留等待期间用户主动选中的控件。
-    const title = heading.current;
-    if (finished && title && title.ownerDocument.activeElement === title.ownerDocument.body) title.focus();
-  }, [editing]);
+  const engine = useEngine();
+  const [more, setMore] = useState<HTMLButtonElement | null>(null);
+  const [deleting, setDeleting] = useState<TaskDto | null>(null);
+  const summary = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", { inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }] }, { enabled: task.type === "agent" });
+  const occupied = summary.data?.[0]?.occupied;
+  const locked = task.type === "agent" && (!!occupied || summary.isLoading || !!summary.error);
+  const lockReason = occupied ? (
+    <Button
+      variant="ghost"
+      onClick={() => {
+        const target = summary.data?.[0]?.latest?.runId;
+        const run = target ? detail.current?.querySelector<HTMLElement>(`[data-run-id="${CSS.escape(target)}"]`) : null;
+        (run ?? detail.current?.querySelector<HTMLElement>(".tasks-task-run"))?.focus();
+      }}
+    >
+      任务正在运行，查看运行记录
+    </Button>
+  ) : locked ? (
+    <span role="status">{summary.error ? "无法核对运行状态，暂时不能更换目标。" : "正在核对运行状态…"}</span>
+  ) : null;
+
   useLayoutEffect(() => {
     const section = detail.current;
     const pane = section?.closest(".tasks-detail-pane");
@@ -160,78 +139,114 @@ export function TaskDetail({
     observer.observe(pane);
     return () => observer.disconnect();
   }, []);
-  useLayoutEffect(() => {
-    if (mode === null && writable) setEditing(true);
-  }, [mode, writable]);
-  const onEdit = () => setEditing(true);
-  // The heading, body editor and draft guard belong to the first commit. React can
-  // interrupt the lower form fields and timeline when the user picks another row.
   const secondaryReady = useDeferredValue(true, false);
-  const [calendars, setCalendars] = useState<Partial<Record<DateProperty, CalendarAnchor>>>({});
-  function openCalendar(field: DateProperty, anchor: HTMLButtonElement) {
-    setEditing(true);
-    setCalendars((current) => ({ ...current, [field]: { anchor, open: !current[field]?.open } }));
-  }
-  function calendarControl(field: DateProperty): DateCalendarControl | undefined {
-    const calendar = calendars[field];
-    if (!calendar) return undefined;
-    return {
-      ...calendar,
-      open: calendar.open && writable && !task.readOnly,
-      onOpenChange(open) {
-        setCalendars((current) => (current[field]?.anchor === calendar.anchor ? { ...current, [field]: { ...calendar, open } } : current));
-      },
-      onClosed() {
-        setCalendars((current) => {
-          const previous = current[field];
-          if (!previous || previous.anchor !== calendar.anchor || previous.open) return current;
-          const next = { ...current };
-          delete next[field];
-          return next;
-        });
-      },
-    };
-  }
-  const startCalendar = calendarControl("startAt");
-  const dueCalendar = calendarControl("due");
   const problems = task.folderProblem ? [...task.problems, task.folderProblem] : task.problems;
-  const [source, setSource] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const agent = task.type === "agent" ? task.execution : null;
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: task.type === "agent" });
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
-  const file = useCapability<{ text: string }>("vault.readFile", { path: task.path }, { enabled: source });
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
-  const canListReminders = useDiscoveredCapabilities().data?.some(({ name }) => name === "automations.plans.list");
-  const plans = useCapability<{ plans: unknown[]; nextCursor: string | null }>("automations.plans.list", { limit: 20, reminderTaskId: task.id }, { enabled: canListReminders !== false }).data;
-  const reminderCount = plans?.plans.length;
-  const reminders = useRef<HTMLDivElement>(null);
   const openWiki = (target: string) => {
     onOpenNotes(target);
   };
   const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
+  const completion = <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable || task.readOnly} onStatus={onStatus} />;
+  const state = (
+    <span className={task.status === "open" && task.readiness !== "ready" && !previewing ? "tasks-state is-wait" : "tasks-state"} data-testid="detail-state">
+      {stateLabel(task, previewStatus)}
+    </span>
+  );
+  const reminders = <TaskReminderPlans task={task} writable={writable && !task.readOnly} onNavigate={onNavigate} onSaved={onReminderSaved} />;
+  const dependencies = <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />;
+  const actions = (
+    <>
+      <IconButton icon={Ellipsis} label="更多操作" aria-haspopup="dialog" aria-expanded={!!more} onClick={(event) => setMore(more ? null : event.currentTarget)} />
+      <AnchoredPopover
+        variant="panel"
+        role="dialog"
+        aria-label="任务操作"
+        anchor={more}
+        open={!!more}
+        align="end"
+        onOpenChange={(open) => {
+          if (!open) setMore(null);
+        }}
+      >
+        <div className="tasks-more">
+          <Button
+            icon={Copy}
+            disabled={!writable || task.readOnly}
+            onClick={() => {
+              setMore(null);
+              onDuplicate();
+            }}
+          >
+            {t.detail.duplicate}
+          </Button>
+          <Button
+            icon={Trash2}
+            variant="danger"
+            data-testid="detail-delete"
+            disabled={!writable || task.readOnly}
+            onClick={async () => {
+              setMore(null);
+              const saved = await flushTaskDetail(engine, task);
+              if (saved) setDeleting(saved);
+            }}
+          >
+            {t.detail.delete}
+          </Button>
+        </div>
+      </AnchoredPopover>
+      <IconButton icon={X} label={t.detail.close} data-testid="detail-close" onClick={onClose} />
+    </>
+  );
   return (
     <section ref={detail} id={id} className="tasks-task-detail" aria-label={t.detail.label(task.title)} data-testid="task-detail" data-detail-task-id={task.id}>
       <div className="tasks-detail-scroll">
-        <div className="tasks-detail-head">
-          <TaskCompletion task={task} status={previewStatus} previewing={previewing} pending={pending} readOnly={!writable} onStatus={onStatus} />
-          <div className="tasks-detail-name">
-            <h2 ref={heading} className="tasks-detail-heading" data-status={previewStatus ?? task.status} data-testid="detail-title" data-detail-focus tabIndex={-1}>
-              {writable && !editing ? <ContentButton onClick={onEdit}>{task.title}</ContentButton> : task.title}
-            </h2>
-            <div className="tasks-detail-chips">
-              <span className={`tasks-state${task.status === "open" && task.readiness !== "ready" && !previewing ? " is-wait" : ""}`} data-testid="detail-state">
-                {stateLabel(task, previewStatus)}
-              </span>
-              {task.type === "agent" ? <span className="tasks-detail-type">Agent 任务</span> : null}
-            </div>
-          </div>
-          <span className="tasks-detail-close">
-            <IconButton icon={X} label={t.detail.close} data-control-hit-box="" data-testid="detail-close" onClick={onClose} />
-          </span>
-        </div>
         <div className={controlMotion.fadeIn} data-testid="detail-content">
+          {(writable && !task.readOnly) || keepDraft ? (
+            <TaskEditor
+              open
+              task={task}
+              onOpenPath={openWiki}
+              folders={folders}
+              writable={writable && !task.readOnly}
+              onClose={onClose}
+              retainEditingTask={retainEditingTask}
+              onSaved={onSaved}
+              detail={{ locked, lockReason, actions, status: state, completion, reminders, dependencies }}
+            />
+          ) : (
+            <>
+              <div className="tasks-edit-bar">
+                <span>{task.type === "agent" ? "Agent 执行" : "个人待办"}</span>
+                {actions}
+              </div>
+              <div className="tasks-detail-head">
+                {completion}
+                <h2 className="tasks-detail-heading" data-status={task.status} data-testid="detail-title" data-detail-focus tabIndex={-1}>
+                  {task.title}
+                </h2>
+                {state}
+              </div>
+              <div className="tasks-props" data-testid="detail-props">
+                <ContentButton variant="property" onClick={() => onOpenFolder(task.folderId)}>
+                  分类 · {task.folderPath.join(" / ") || t.folderRoot}
+                </ContentButton>
+                <div className="tasks-prop">标签 · {task.tags.join("、") || t.detail.none}</div>
+                <div className="tasks-prop">截止 · {task.due ?? t.detail.dueNone}</div>
+                {reminders}
+              </div>
+              <section className="tasks-detail-section">
+                <h3>描述</h3>
+                <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
+                  <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} onOpen={openWiki} />
+                </div>
+              </section>
+              {dependencies}
+            </>
+          )}
           {problems.length > 0 ? (
             <div role="alert" className="hu-callout danger" data-testid="detail-problems">
               <p>
@@ -245,25 +260,6 @@ export function TaskDetail({
             </div>
           ) : null}
           {task.recoveryProblem ? <p role="status">{task.recoveryProblem}</p> : null}
-          <div className="tasks-props" data-testid="detail-props">
-            <Prop icon={Folder} name={t.detail.folder} value={task.folderProblem ? t.folderMissing : task.folderPath.join(" / ") || t.folderRoot} onClick={task.folderProblem ? undefined : () => onOpenFolder(task.folderId)} />
-            <Prop
-              icon={CalendarClock}
-              iconSize={14}
-              name={t.detail.startAt}
-              value={task.startAt ? <time dateTime={task.startAt}>{zone ? formatInstant(task.startAt, zone) : task.startAt}</time> : t.detail.dueNone}
-              expanded={startCalendar?.open ?? false}
-              onClick={(event) => openCalendar("startAt", event.currentTarget)}
-              disabled={!writable || task.readOnly}
-            />
-            <Prop icon={CalendarDays} name="截止" value={task.due ?? t.detail.dueNone} expanded={dueCalendar?.open ?? false} onClick={(event) => openCalendar("due", event.currentTarget)} disabled={!writable || task.readOnly} />
-            <Prop
-              icon={Bell}
-              name={t.detail.reminders}
-              value={reminderCount === undefined || plans?.nextCursor ? t.detail.reminderManage : reminderCount === 0 ? t.detail.dueNone : `${reminderCount} 个计划`}
-              onClick={() => reminders.current?.scrollIntoView?.({ block: "nearest" })}
-            />
-          </div>
           {task.effectiveDue && task.effectiveDueSourceId !== null && task.effectiveDueSourceId !== task.id && task.status === "open" ? (
             <p className="tasks-effective-due" data-testid="detail-effective-due">
               后续「
@@ -274,43 +270,10 @@ export function TaskDetail({
           {task.type === "human" && reasons.length > 0 ? (
             <ul className="tasks-reasons" data-testid="task-readiness-reasons">
               {reasons.map((reason) => (
-                <li key={reason}>{readableReason(reason, zone ?? "UTC")}</li>
+                <li key={reason}>{readableReason(reason)}</li>
               ))}
             </ul>
           ) : null}
-          {editing ? (
-            <TaskEditor
-              task={task}
-              onOpenPath={openWiki}
-              open
-              folders={folders}
-              writable={writable}
-              showDates={secondaryReady || Boolean(startCalendar?.open || dueCalendar?.open)}
-              startCalendar={startCalendar}
-              dueCalendar={dueCalendar}
-              onClose={() => {
-                setEditing(false);
-                setCalendars({});
-              }}
-              onSaved={(saved) => {
-                setEditing(false);
-                setCalendars({});
-                onSaved(saved);
-              }}
-            />
-          ) : (
-            <section className="tasks-detail-section">
-              <div className="tasks-detail-section-head">
-                <h3>描述</h3>
-                <Button icon={Pencil} variant="ghost" controlSize="compact" aria-label={t.detail.edit} data-testid="detail-edit" disabled={!writable || task.readOnly} onClick={onEdit}>
-                  编辑
-                </Button>
-              </div>
-              <div className="tasks-detail-card tasks-detail-description" data-testid="detail-body">
-                <TaskDescriptionView id={`task-body-${task.id}`} value={task.body.trim() || t.detail.noBody} onOpen={openWiki} />
-              </div>
-            </section>
-          )}
           {task.references.length > 0 ? (
             <section className="tasks-detail-section" data-testid="detail-references">
               <div className="tasks-detail-section-head">
@@ -329,19 +292,6 @@ export function TaskDetail({
               </ul>
             </section>
           ) : null}
-          {task.tags.length ? (
-            <div className="tasks-detail-tags">
-              {task.tags.map((tag) => (
-                <span key={tag} className="tasks-tag" data-testid="detail-tag">
-                  {tag}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          <TaskDependencyPanel task={task} tasks={tasks} writable={writable} onOpen={onOpenRelated} onChanged={onChanged} />
-          <div ref={reminders}>
-            <TaskReminderPlans task={task} writable={writable} onNavigate={onNavigate} onSaved={onReminderSaved} />
-          </div>
           {task.type === "agent" ? (
             <section className="tasks-detail-section" data-testid="detail-agent">
               <div className="tasks-detail-section-head">
@@ -352,7 +302,7 @@ export function TaskDetail({
                 <dl className="tasks-detail-facts">
                   <div>
                     <dt>{t.detail.execution}</dt>
-                    <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
+                    <dd>{t.detail.targetAgent(space ? `${space.name} · ${space.root}` : agent.spaceId?.startsWith("space-task") ? "本机临时目录" : (agent.spaceId ?? t.detail.none), agent.provider ?? t.detail.none)}</dd>
                   </div>
                 </dl>
               ) : null}
@@ -362,7 +312,7 @@ export function TaskDetail({
           {secondaryReady && (
             <>
               <Timeline task={task} zone={zone} onOpen={openWiki} />
-              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} onChanged={onChanged} onMessage={onMessage} onComplete={(updated) => onStatus(updated, "completed", true)} />
+              <CommentComposer writable={writable && !task.readOnly} key={task.id} task={task} onChanged={onChanged} onMessage={onMessage} onComplete={onCommentComplete} />
             </>
           )}
           <section className="hu-tw-detail-section" data-testid="detail-activity">
@@ -381,38 +331,14 @@ export function TaskDetail({
                 </div>
               ) : null}
             </dl>
-            <details className="tasks-detail-source" onToggle={(event) => setSource(event.currentTarget.open)}>
-              <DisclosureSummary>更多信息</DisclosureSummary>
-              <dl className="tasks-detail-facts">
-                <div>
-                  <dt>排序优先级</dt>
-                  <dd>{task.order}</dd>
-                </div>
-                <div>
-                  <dt>{t.detail.path}</dt>
-                  <dd className="tasks-path-text">{task.path}</dd>
-                </div>
-              </dl>
-              <pre className="hu-tw-source-preview" data-testid="detail-source">
-                {file.data?.text ?? ""}
-              </pre>
-            </details>
           </section>
-          <div className="tasks-detail-actions" data-control-toolbar="">
-            <Button icon={Copy} controlSize="compact" disabled={!writable || task.readOnly} onClick={onDuplicate}>
-              {t.detail.duplicate}
-            </Button>
-            <Button variant="danger" icon={Trash2} controlSize="compact" data-testid="detail-delete" disabled={!writable || task.readOnly} onClick={() => setConfirmDelete(true)}>
-              {t.detail.delete}
-            </Button>
-          </div>
         </div>
       </div>
-      {confirmDelete ? (
+      {deleting ? (
         <SystemDeleteDialog
           capability="tasks.delete"
-          entries={[{ path: task.path, input: { id: task.id, expectedVersion: task.version } }]}
-          onClose={() => setConfirmDelete(false)}
+          entries={[{ path: deleting.path, input: { id: deleting.id, expectedVersion: deleting.version } }]}
+          onClose={() => setDeleting(null)}
           onRemoved={onDelete}
           testId="detail-delete-dialog"
           confirmTestId="detail-delete-confirm"
@@ -446,7 +372,7 @@ function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefi
   );
 }
 
-/** 发表评论：追加一条 source=human 的评论；不会启动 Agent、不改变 inputRevision，会进入下一次派发的快照。 */
+/** 发表评论：追加一条 source=human 的评论；只写活动时间线，不改变执行输入。 */
 function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: { writable: boolean; task: TaskDto; onChanged(): void; onMessage(m: string): void; onComplete(task: TaskDto): void }) {
   const engine = useEngine();
   const [text, setText] = useState("");
@@ -468,6 +394,7 @@ function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: {
       await port.flush();
       const body = port.getDraft().trim();
       if (!body || !allowed.current) return;
+      if (close && (!(await flushTaskDetail(engine, task)) || !allowed.current)) return;
       await engine.call("tasks.comments.add", { taskId: task.id, body }, { write: true });
       setText("");
       onChanged();

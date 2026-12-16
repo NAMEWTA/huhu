@@ -1,5 +1,5 @@
 .small {
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 .muted {
   color: var(--muted);
@@ -44,7 +44,8 @@
 .hu-card-head > :is(h2, h3),
 .hu-section > h2 {
   margin: 0;
-  font-size: var(--fs-body);
+  font-size: var(--fs-section);
+  line-height: 1.34;
   font-weight: 600;
 }
 .hu-card-body {
@@ -127,9 +128,7 @@
   min-width: 0;
 }
 .hu-page-toolbar-title {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .hu-page-body {
   flex: 1;

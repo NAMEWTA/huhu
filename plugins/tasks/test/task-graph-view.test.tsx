@@ -368,9 +368,9 @@ test("键盘等价入口：选中节点后用下拉添加前置、后续，逐�
 test("未选中时用折叠列表查看图上的边，只读时不显示写入操作", async () => {
   await mount();
   expect(get("graph-keys")).toBeNull();
-  const relations = get<HTMLDetailsElement>("graph-relations");
-  expect(relations.open).toBe(false);
-  expect(relations.querySelector("summary")!.textContent).toBe("查看连线（3）");
+  const relations = get("graph-relations");
+  expect(relations.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
+  expect(relations.querySelector("button[aria-expanded]")!.textContent).toBe("查看连线3");
   expect([...relations.querySelectorAll("li span")].map((row) => row.textContent)).toContain("乙 → 丙");
   await mount({ selectedId: "b", writable: false });
   expect(get("graph-connect-toggle")).toBeNull();
@@ -380,9 +380,9 @@ test("未选中时用折叠列表查看图上的边，只读时不显示写入�
 
 test("展开连线列表后可以用双方标题核对删除，再走同一个图版本写入", async () => {
   await mount();
-  const relations = get<HTMLDetailsElement>("graph-relations");
-  await click(relations.querySelector("summary")!);
-  expect(relations.open).toBe(true);
+  const relations = get("graph-relations");
+  await click(relations.querySelector("button[aria-expanded]")!);
+  expect(relations.querySelector("button")?.getAttribute("aria-expanded")).toBe("true");
   await click(relations.querySelector('[aria-label="移除连线 甲 → 乙"]')!);
   const dialog = get("graph-unlink-dialog");
   expect(dialog.textContent).toContain("甲");
@@ -543,7 +543,7 @@ test("U05 图节点和工具栏的空格不冒泡至平移快捷键，保留原�
   const pan = vi.fn();
   window.addEventListener("keydown", pan);
   try {
-    for (const target of [node("a"), get("graph-done-toggle"), get("graph-relations").querySelector("summary")!]) {
+    for (const target of [node("a"), get("graph-done-toggle"), get("graph-relations").querySelector("button[aria-expanded]")!]) {
       const key = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
       act(() => void target.dispatchEvent(key));
       expect(key.defaultPrevented).toBe(false);

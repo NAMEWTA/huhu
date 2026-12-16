@@ -35,8 +35,9 @@ dialog.hu-modal[open] {
   border-block-end: 1px solid var(--hairline);
   overflow-wrap: anywhere;
 }
-.hu-modal-head h2 {
-  font: 600 max(16px, var(--font-size) + 2px) / 1.5 var(--font-ui);
+.hu-modal-head > div > h2,
+.hu-slide-drawer-head > div > h2 {
+  font: 600 var(--fs-page-title) / 1.54 var(--font-ui);
 }
 .hu-modal-head p {
   font-size: var(--fs-meta);
@@ -140,13 +141,14 @@ dialog.hu-modal[data-closing] {
   z-index: 2;
 }
 .hu-slide-drawer {
+  --hu-drawer-top: max(env(safe-area-inset-top, 0px), var(--hu-drawer-chrome, 0px), var(--hu-drawer-viewport-top, 0px));
   position: fixed;
-  top: 0;
+  top: var(--hu-drawer-top);
   bottom: 0;
   margin: 0;
-  padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px);
+  padding-block: 0 env(safe-area-inset-bottom, 0px);
   padding-inline: 0;
-  height: 100dvh;
+  height: calc(var(--hu-drawer-viewport-bottom, 100dvh) - var(--hu-drawer-top));
   max-height: none;
   width: min(320px, calc(100vw - 28px));
   touch-action: pan-y pinch-zoom;
@@ -167,7 +169,9 @@ dialog.hu-modal[data-closing] {
 .hu-slide-drawer[data-side="right"] {
   left: auto;
   right: 0;
-  border-radius: 12px 0 0 12px;
+  border-radius: 10px 0 0;
+  border-right: 0;
+  border-bottom: 0;
   padding-right: env(safe-area-inset-right, 0px);
 }
 .hu-slide-drawer[open] {
@@ -187,13 +191,18 @@ dialog.hu-modal[data-closing] {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 16px 12px 20px;
+  padding: 11px 16px;
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--line);
 }
-.hu-slide-drawer-head h2 {
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.5;
+.hu-slide-drawer > :is(.hu-slide-drawer-head, .hu-slide-drawer-footer) {
+  flex: none;
+  max-block-size: 33%;
+  overflow: auto;
+  -webkit-app-region: no-drag;
+}
+.hu-slide-drawer-head > div {
+  min-inline-size: 0;
 }
 .hu-slide-drawer-head p {
   font-size: var(--fs-meta);
@@ -446,9 +455,6 @@ dialog.hu-modal[data-closing] {
 .hu-slide-drawer[data-variant="sidebar"] > .hu-slide-drawer-head {
   padding: 20px 22px 8px;
   border: 0;
-}
-.hu-slide-drawer[data-variant="sidebar"] > .hu-slide-drawer-head h2 {
-  font: var(--title-weight) 23px/1.3 var(--font-display);
 }
 .hu-slide-drawer[data-variant="sidebar"] > .hu-slide-drawer-body {
   padding: 10px 22px 20px;

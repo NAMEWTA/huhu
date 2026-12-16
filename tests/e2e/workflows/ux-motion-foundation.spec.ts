@@ -1,6 +1,5 @@
 import { chromium, expect, test, type Page, type Route } from "@playwright/test";
-import path from "node:path";
-import { openApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
+import { openApp } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -160,54 +159,14 @@ test("UX02 公开 Web 保留减动色值和加载反馈，分段首帧直接落�
   }
 });
 
-test("UX02 用户在退场途中开启减动时收件箱直接落位，任务 Toast 保持 80ms 淡变", async () => {
-  const { app, page, vault, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true }));
+test("UX02 用户开启减动时任务 Toast 保持 80ms 淡变", async () => {
+  const { page, close } = await openApp();
   try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);
-    await stubSystemTrash(app, path.join(vault, ".huhu", "motion-trash"));
-    for (const title of ["保留条目", "动画退场"]) await call(page, "inbox.capture", { title, body: title });
     await call(page, "tasks.create", { title: "检查淡变提示" });
     const rail = page.locator('[data-region="rail"]');
-    await rail.getByRole("button", { name: "收件箱", exact: true }).click();
-    await page.getByRole("button", { name: "动画退场的操作", exact: true }).click();
-    await page.getByRole("button", { name: "删除 动画退场", exact: true }).click();
-
-    // Pause just the actual row animation so the media change can interrupt it deterministically.
-    const probe = await page.evaluateHandle(() => {
-      const animate = Element.prototype.animate;
-      let frames: ComputedKeyframe[] | undefined;
-      Element.prototype.animate = function (keyframes, options) {
-        const animation = animate.call(this, keyframes, options);
-        if (this.matches(".hu-collapsible-row[data-collapse-detached]")) {
-          frames = (animation.effect as KeyframeEffect).getKeyframes();
-          animation.pause();
-          animation.currentTime = 60;
-        }
-        return animation;
-      };
-      return { frames: () => frames, restore: () => (Element.prototype.animate = animate) };
-    });
-    try {
-      await page.getByTestId("inbox-delete-dialog").getByRole("button", { name: "移到系统回收站" }).click();
-      await expect
-        .poll(() => probe.evaluate((animation) => animation.frames()?.map(({ scale, opacity }) => ({ scale: String(scale).split(" ").at(-1), opacity: Number(opacity) }))))
-        .toEqual([
-          { scale: "1", opacity: 1 },
-          { scale: "0", opacity: 0 },
-        ]);
-      const frames = await probe.evaluate((animation) => animation.frames());
-      expect(frames?.every((frame) => !("height" in frame) && !("width" in frame))).toBe(true);
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await expect(page.getByTestId("capture-item").filter({ hasText: "动画退场" })).toHaveCount(0);
-      await expect(page.getByTestId("capture-item").filter({ hasText: "保留条目" })).toBeVisible();
-    } finally {
-      await probe.evaluate((animation) => {
-        animation.restore();
-      });
-      await probe.dispose();
-    }
-
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await rail.getByRole("button", { name: "任务", exact: true }).click();
     const task = page.getByTestId("task-row").filter({ hasText: "检查淡变提示" });
     await task.getByTestId("task-status").click();

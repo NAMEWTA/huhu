@@ -449,9 +449,6 @@ importers:
       '@huhu/plugin-homecli':
         specifier: workspace:*
         version: link:../../plugins/homecli
-      '@huhu/plugin-inbox':
-        specifier: workspace:*
-        version: link:../../plugins/inbox
       '@huhu/plugin-ledger':
         specifier: workspace:*
         version: link:../../plugins/ledger
@@ -1261,9 +1258,6 @@ importers:
       '@huhu/plugin-homecli':
         specifier: workspace:*
         version: link:../../plugins/homecli
-      '@huhu/plugin-inbox':
-        specifier: workspace:*
-        version: link:../../plugins/inbox
       '@huhu/plugin-ledger':
         specifier: workspace:*
         version: link:../../plugins/ledger
@@ -1393,46 +1387,6 @@ importers:
       '@types/ws':
         specifier: ^8.18.2
         version: 8.18.2
-      jsdom:
-        specifier: ^31.0.0
-        version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)
-
-  plugins/inbox:
-    dependencies:
-      '@huhu/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
-      '@huhu/cordis':
-        specifier: workspace:*
-        version: link:../../vendor/cordis
-      '@huhu/editor':
-        specifier: workspace:*
-        version: link:../../packages/editor
-      '@huhu/kernel':
-        specifier: workspace:*
-        version: link:../../packages/kernel
-      '@huhu/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@huhu/vault':
-        specifier: workspace:*
-        version: link:../../packages/vault
-      '@huhu/workbench':
-        specifier: workspace:*
-        version: link:../../packages/workbench
-      lucide-react:
-        specifier: ^1.70.0
-        version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
-    devDependencies:
-      '@types/react':
-        specifier: ^19.3.0
-        version: 19.3.0
       jsdom:
         specifier: ^31.0.0
         version: 31.0.0(@napi-rs/canvas@1.1.1)(@noble/hashes@2.4.0)

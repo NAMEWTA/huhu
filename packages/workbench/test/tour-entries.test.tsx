@@ -121,10 +121,10 @@ const module = (id: string, title: string, order: number): ModuleContribution =>
 function Workbench() {
   const [registry] = useState(() => {
     const created = new ContributionRegistry();
-    created.register({ modules: [module("home", "首页", 1), module("inbox", "收件箱", 2)] });
+    created.register({ modules: [module("home", "首页", 1), module("tasks", "任务", 2)] });
     return created;
   });
-  const [ui] = useState(() => createUiStore({ activeModule: "inbox", openTabs: ["home", "inbox"] }));
+  const [ui] = useState(() => createUiStore({ activeModule: "tasks", openTabs: ["home", "tasks"] }));
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -148,7 +148,7 @@ test("工作台抽屉：点「工作台导览」抽屉收起后打开同一份�
   await click(q("tour-skip"));
   expect(tour()).toBeNull();
   expect(document.activeElement).toBe(nav);
-  // 原任务没有被打断：仍在收件箱
-  expect(q("module-inbox")).not.toBeNull();
-  expect(document.querySelector('[data-testid="drawer-module-inbox"]')).toBeNull();
+  // 原任务没有被打断：仍在任务
+  expect(q("module-tasks")).not.toBeNull();
+  expect(document.querySelector('[data-testid="drawer-module-tasks"]')).toBeNull();
 });

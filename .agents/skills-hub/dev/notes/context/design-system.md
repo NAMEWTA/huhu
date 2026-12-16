@@ -21,14 +21,36 @@
 - `!important` 只允许两种：减少动效、覆盖元素的内联样式 / 第三方样式；必须用 `/* stylelint-disable declaration-no-important -- 原因 */` 说明（`reportDescriptionlessDisables` 开启）。
 
 ### 类名
-- 共享组件 `hu-`；工作台 `shell-`；插件用插件前缀（`notes-`、`tasks-`、`automations-`、`inbox-`、`safe-`、`ssh-`、`version-`、`homecli-`/`agent-`）；编辑器自有 `editor-`；OK vendor 与 Tailwind 工具类不受前缀规则约束但**只能出现在 `.ok-root` 内**；状态类白名单（`active`、`selected`、`is-*` …）；第三方类（`cm-*`、`xterm*`、`katex*`、`mermaid*`、`[data-sonner-*]`）原样放行。
+- 共享组件用 `hu-`，工作台用 `shell-`，编辑器自有类用 `editor-`。[类名检查](../../../../../scripts/check-css-classes.mjs)接受的业务前缀有 `notes-`、`tasks-`、`automations-`、`ledger-`、`safe-`、`ssh-`、`version-`、`homecli-`。状态类、第三方类和逐项登记的历史例外另行核对。OK vendor 与 Tailwind 工具类只允许在 `.ok-root` 内使用。
 - 历史类名中不能安全改名的登记在 `scripts/css-class-exceptions.json`（带原因）；跨包共用却定义在某个包里的类登记在 `scripts/css-ownership-exceptions.json`。新增的违规会让 `pnpm lint` 失败。
 - 现有 `hu-` 类名多沿用历史名字（如 `hu-knowledge-resource-footer`），语义命名是后续工作。
 
-### 桌面窗控与原生 Select（2026-12-02 按 `ff0d8ec3` 核对，P01）
+### Orca 字阶
+
+[字号变量](../../../../../packages/ui/src/styles/tokens.css)随 `--font-size` 缩放。下表按默认 14px 计算。列表和字段标签最小 12px，辅助文字最小 11px。编辑器正文、阅读内容和终端沿用各自的字号规则。
+
+| 文字角色 | 共享变量 | 默认字号 |
+| --- | --- | --- |
+| 页面主标题 | `--fs-page` | 15px |
+| 面板标题 | `--fs-page-title` | 13px |
+| 分组标题 | `--fs-section` | 12px |
+| 正文 | `--fs-body` | 13px |
+| 列表、[字段标签](../../../../../packages/ui/src/styles/components/icon-etc.css) | `--fs-list` | 12px |
+| 辅助信息、[徽标](../../../../../packages/ui/src/styles/components/core.css) | `--fs-meta` | 11px |
+| 等宽文本 | `--fs-mono` | 12px |
+
+### 桌面窗控与原生 Select
 
 - **透明 `titleBarOverlay`**：`apps/desktop/src/main/window-chrome.ts` 将桌面窗控背景设为 `#00000000`，仅按明暗主题与窗口聚焦态调整 `symbolColor`，确保全屏 `Dialog` 遮罩覆盖整个窗口且不出现不透明矩形补丁；浅色主题失焦下对比度与 Windows 原生 DWM 命中纳入用户实机核验，若触发异常按 R1 决策启用二号方案。
 - 可定制 `<select>` 在支持 `appearance: base-select` 的环境使用共享样式及 picker。原生下拉与日期字段各有实际打开路径，在桌面捆绑的 Chromium 与独立 Web 都要核对。 [共享控件](../../../../../packages/ui/src/components/ui.tsx) · [控件样式](../../../../../packages/ui/src/styles/components/btn.css) · [日期字段](../../../../../packages/ui/src/components/DateFields.tsx)
+
+- [SlideDrawer](../../../../../packages/ui/src/components/SlideDrawer.tsx) 在桌面测量标题栏下缘，未测得时读取 `--shell-window-height`，最终回退到 40px。标题栏或可视视口变化后重新计算，避免抽屉标题和关闭按钮落入窗控区。Web 按可视视口与安全区布局。
+
+### 展开内容、快捷新建与时间
+
+- 折叠一段仍需保留状态的内容时使用 [Disclosure](../../../../../packages/ui/src/components/Disclosure.tsx)。按钮以 `aria-expanded`、`aria-controls` 关联常驻面板，支持 `defaultOpen` 或受控的 `open`、`onOpenChange`。折叠字段首次校验失败时展开并移交焦点。菜单和筛选等临时操作使用锚定浮层。
+- 外壳右上角的 [FloatingActionMenu](../../../../../packages/ui/src/components/FloatingActionMenu.tsx) 从触发按钮向下展开。检测到 `HTMLElement.prototype.showPopover` 时使用手动 Popover，否则按相同的开关状态显示或隐藏按钮组。方向键、Home、End 移动焦点，Esc 关闭并回焦。可用动作由[工作台](workbench.md#全局新建与派遣资源)提供。
+- 纯 TypeScript 子路径 `@huhu/ui/vault-time` 导出 [formatVaultInstant](../../../../../packages/ui/src/vault-time.ts)。传入绝对时刻与资料库时区，按中文 24 小时制显示月、日、时、分。跨年自动带年，编辑与授权边界可传 `includeYear: true`，精确核对时可传 `seconds: true`。空值显示「未设置」，缺少有效时区或传入无偏移的时间字符串时显示「时间暂不可用」。纯日期和业务日保留日历语义。
 
 ### 控件、密度与焦点
 
@@ -75,8 +97,8 @@
 - 合并重复选择器时，冲突要按“属性根”判断（`overflow` 简写与 `overflow-y` 长写是同一个根），否则窄屏布局会变；合并后的同块重复属性要删掉被覆盖的那个。
 - `pnpm css:purge`（PurgeCSS）与 `tests/visual/coverage.spec.ts`（Chromium 规则覆盖率，`stopRuleUsageTracking` 只返回“用过”的规则）只产出**线索**：模板片段拼出的类名会被误判，固定 Vault 没走到的界面（启动页、SSH、自动化、评审树等）覆盖率必然为 0。
 
-## 已知债务
-见 `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-11-14-design-system-completion/progress.md`“偏差与未做”：最大的一块顺序耦合规则仍在 `core.css`；小文件多为 `*-etc.css` 混合命名；`card` / `row` / `segmented` / `spin` 与已有 `hu-` 类并存；172 条历史重复选择器已登记；无用规则只有 5 个候选（`.board-card*` 与 `.hu-callout` 的 warning / success / info 变体），未删除；启动页没有进入视觉验证屏幕清单；`pnpm css:purge` 是报告工具，判定“无用”必须再过渲染比对。
+## 历史债务记录
+以下数字仅对应当时的归档。见 `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-11-14-design-system-completion/progress.md`“偏差与未做”：最大的一块顺序耦合规则仍在 `core.css`；小文件多为 `*-etc.css` 混合命名；`card` / `row` / `segmented` / `spin` 与已有 `hu-` 类并存；172 条历史重复选择器已登记；无用规则只有 5 个候选（`.board-card*` 与 `.hu-callout` 的 warning / success / info 变体），未删除；启动页没有进入视觉验证屏幕清单；`pnpm css:purge` 是报告工具，判定“无用”必须再过渲染比对。
 
 ## 真实命中与列表布局
 

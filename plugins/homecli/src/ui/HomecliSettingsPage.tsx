@@ -1,5 +1,5 @@
-import { controlMotion, IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
-import { host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant, controlMotion, IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
+import { useWorkbenchTimeZone, host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ChevronRight, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AGENT_CATALOG, entryOf, isEnabled, renderCommandLine, type AgentCatalogEntry, type AgentSettingsEntry, type AgentSettingsFile } from "../shared/index.js";
@@ -28,10 +28,10 @@ interface Resolved {
 }
 
 const VIA: Record<string, string> = { path: "PATH", installDir: "安装目录", override: "命令覆盖" };
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 
 /** 智能体设置页（homecli 插件）：检测结果、每个智能体的启用 / 默认 / 命令 / 模型 / Effort / 参数 / 环境，以及完整命令行预览。复刻 Orca 的“已安装”区。 */
 export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string, section?: string): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback("homecli-settings");
@@ -111,7 +111,7 @@ export function HomecliSettingsPage({ onNavigate }: { onNavigate?(module: string
           title="已安装智能体"
           description={
             <span data-testid="homecli-detect-summary">
-              {found.length} 个已检测{checkedAt ? ` · 检测于 ${hhmm(checkedAt)}` : ""}
+              {found.length} 个已检测{checkedAt ? ` · 检测于 ${formatVaultInstant(checkedAt, zone)}` : ""}
             </span>
           }
           actions={

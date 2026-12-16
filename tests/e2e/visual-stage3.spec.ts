@@ -24,7 +24,7 @@ const remoteRoot = "/srv/app";
 const zone = "Asia/Taipei";
 const hcRequestId = () => `hc-terminal-${randomUUID()}`;
 const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
-const tool = (page: Page, name: string) => page.getByRole("tablist", { name: "工作空间工具" }).getByRole("tab", { name, exact: true });
+const tool = (page: Page, name: string) => page.getByRole("tablist", { name: "工作区工具" }).getByRole("tab", { name, exact: true });
 const rail = (page: Page, name: string) => button(page.getByRole("navigation", { name: "功能图标栏" }), name).click();
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
 const aside = (page: Page, name: string) => page.getByRole("complementary", { name, exact: true });
@@ -304,6 +304,8 @@ async function scopeMenu(page: Page, owner: Space) {
 }
 
 async function showWorkspaceFiles(page: Page, checkout: string, { preview = false } = {}) {
+  const tools = button(page, "工作区工具");
+  if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
   const files = tool(page, "文件");
   if ((await files.getAttribute("aria-selected")) !== "true") await files.click();
   await expect(files).toHaveAttribute("aria-selected", "true");
@@ -337,6 +339,8 @@ async function changes(surface: Surface) {
   expect(git(vault, "diff", "--name-only", "HEAD", "--", "README.md")).toBe("README.md");
   const { first } = await splitProject(surface);
   await pane(page, first.leaf).locator(".xterm").click();
+  const tools = button(page, "工作区工具");
+  if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
   await tool(page, "变更").click();
   const panel = aside(page, "工作区变更");
   await expect(panel.getByText(vault, { exact: true })).toBeVisible();
@@ -403,9 +407,8 @@ capture("stage3-empty", localCore, async ({ page, vault }) => {
   const heading = page.locator(".homecli-space-heading");
   await expect(heading.getByRole("heading", { name: "发布清单", exact: true })).toBeVisible();
   await expect(heading.locator("code")).toHaveText(release);
-  await expect(page.getByRole("heading", { name: "这个 Space 还没有终端" })).toHaveCSS("font-size", "19px");
-  await expect(button(page, "启动第一个会话")).toHaveCSS("min-height", "36px");
-  await expect(button(page, "启动第一个会话")).toBeEnabled();
+  await expect(page.locator(".homecli-workspace-empty")).toContainText("新建会话");
+  await expect(button(page, "启动会话")).toBeEnabled();
   await expect(button(page, "新建会话")).toBeEnabled();
   await expect.poll(async () => (await call<{ phase: string }>(page, "homecli.runtime.status", {})).phase).toBe("ready");
   await expect(page.getByRole("progressbar", { name: "终端服务准备进度" })).toBeHidden();
@@ -429,28 +432,25 @@ capture("stage3-terminate", localCore, async (surface) => {
   await shell.locator(".xterm").click();
   await showWorkspaceFiles(surface.page, surface.vault);
   await button(shell, "分栏更多操作").click();
-  await surface.page.getByRole("menuitem", { name: "终止进程…", exact: true }).click();
-  await expect(button(dialog(surface.page, "终止进程"), "取消")).toBeFocused();
+  await expect(surface.page.getByRole("menuitem", { name: /^终止并关闭/ })).toBeVisible();
 });
 capture("stage3-close-all", localCore, async (surface) => {
   const { owner } = await splitProject(surface);
   await showWorkspaceFiles(surface.page, surface.checkout);
-  await (await scopeMenu(surface.page, owner)).getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
-  const confirmation = surface.page.getByTestId("workspace-hide-all-dialog");
-  await expect(confirmation).toContainText("1 个标签将收起");
-  await expect(confirmation.locator(".homecli-close-space-context")).toHaveCount(0);
+  await (await scopeMenu(surface.page, owner)).getByRole("menuitem", { name: "删除 Space 配置…" }).click();
+  const confirmation = surface.page.getByTestId("space-delete-dialog");
+  await button(confirmation, "查看停止范围").click();
+  await expect(button(confirmation, "停止后删除配置")).toBeEnabled();
 });
 capture("stage3-parked", localCore, async (surface) => {
-  const { owner } = await splitProject(surface);
+  await splitProject(surface);
   const { page } = surface;
-  await showWorkspaceFiles(page, surface.checkout);
-  await (await scopeMenu(page, owner)).getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
-  await button(page.getByTestId("workspace-hide-all-dialog"), "仅收起视图").click();
-  const parkedHeading = page.getByRole("heading", { name: "视图已收起", exact: true });
-  await expect(parkedHeading).toBeVisible();
-  await expect(button(page, "打开原终端")).toBeVisible();
+  await page.getByTestId("homecli-workspace-tabstrip").getByRole("tab", { selected: true }).press("Shift+F10");
+  await page.getByRole("menuitem", { name: "全部关闭" }).click();
+  const empty = page.locator(".homecli-workspace-empty");
+  await expect(empty).toContainText("新建会话");
   await showWorkspaceFiles(page, surface.vault);
-  await parkedHeading.click();
+  await empty.click();
   const tree = aside(page, "工作区文件").getByRole("tree", { name: "目录内容" });
   await expect(tree.locator('[data-item-path="src/ui/"]')).not.toBeFocused();
   const machineTree = aside(page, "Home CLI 导航").locator(".homecli-tools-sidebar-scroll");
@@ -503,7 +503,7 @@ capture("stage3-machines", remoteCore, async (surface) => {
   core!.machines.get("staging")!.why = "连接超时（测试机）";
   await workbench(surface);
   await button(page, "机器管理").click();
-  await machine(page, "host-staging").locator("summary").click();
+  await machine(page, "host-staging").locator(".homecli-machine-summary button").click();
   await expect(button(machine(page, "host-staging"), "重试连接 staging")).toBeVisible();
   await expect(machine(page, "host-staging")).toContainText("连接超时（测试机）");
 });
@@ -661,7 +661,7 @@ capture("stage3-hc-check", localCore, async (surface) => {
   const { page } = surface;
   await button(page, "机器管理").click();
   const local = machine(page, "local");
-  await local.locator("summary").click();
-  await expect(local.locator("details")).toHaveAttribute("open", "");
+  await local.locator(".homecli-machine-summary button").click();
+  await expect(local.locator(".homecli-machine-summary button")).toHaveAttribute("aria-expanded", "true");
   await expect(button(local, "检测与更新")).toBeEnabled();
 });

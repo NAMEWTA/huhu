@@ -22,7 +22,7 @@
   line-height: 1.5;
 }
 .hu-empty-state[data-variant="page"] h3 {
-  font-size: var(--fs-body);
+  font-size: var(--fs-page-title);
   font-weight: 600;
 }
 .hu-empty-state p {
@@ -76,7 +76,7 @@
   background: var(--muted-bg);
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--fs-list);
   line-height: 1.7;
   align-items: flex-start;
 }
@@ -88,9 +88,6 @@
   border-color: color-mix(in srgb, var(--danger) 25%, var(--line));
   background: var(--danger-bg);
 }
-.hu-health-check .hu-btn {
-  font-size: 12px;
-}
 @media (max-width: 1250px) {
   .hu-health-hero > .hu-badge {
     display: none;
@@ -99,11 +96,6 @@
 @media (max-width: 1000px) {
   .hu-health-check > .hu-btn {
     margin-left: 46px;
-  }
-}
-@media (max-width: 760px) {
-  .hu-health-notification .hu-btn {
-    font-size: 12px;
   }
 }
 @media (max-width: 520px) {

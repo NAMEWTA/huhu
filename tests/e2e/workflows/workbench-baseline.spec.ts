@@ -249,38 +249,7 @@ test("U0 中文笔记编辑与受控保存失败", async ({ browserName }, info)
   );
 });
 
-test("U0 快速捕获对话框的 slash 命中与层次", async ({ browserName }, info) => {
-  void browserName;
-  await runOnHosts(
-    info,
-    async (page, name) => {
-      await openWorkbenchModule(page, "收件箱");
-      await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "完整编辑收集记录" });
-      const editor = dialog.locator(".ProseMirror");
-      await editor.click();
-      await page.keyboard.type("/");
-      const option = dialog.locator('[data-slash-command="heading2"]');
-      await expect(option).toBeVisible();
-      await option.click({ trial: true });
-      const observation = await option.evaluate((element) => {
-        const bounds = element.getBoundingClientRect();
-        const top = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-        return { modal: !!element.closest("dialog:modal"), optionHit: element.contains(top), bounds: bounds.toJSON() };
-      });
-      expect(observation).toMatchObject({ modal: true, optionHit: true });
-      await screenshot(info, page, `${name}-10-slash`);
-      await page.keyboard.press("Escape");
-      await expect(option).toBeHidden();
-      await expect(dialog).toBeVisible();
-      const afterEsc = await dialog.isVisible();
-      await info.attach(`${name}-slash`, { body: JSON.stringify({ ...observation, dialogAfterEsc: afterEsc }), contentType: "application/json" });
-    },
-    withPluginChoices({ inbox: true }),
-  );
-});
-
-test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单行为", async ({ browserName }, info) => {
+test("U1 Task 和 Automation 在真实对话框中共享浮层与表单行为", async ({ browserName }, info) => {
   void browserName;
   await runOnHosts(
     info,
@@ -290,28 +259,6 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
       await page.getByTestId("theme-vercel").click();
       await page.getByRole("tab", { name: "深色" }).click();
       await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
-
-      await openWorkbenchModule(page, "收件箱");
-      const capture = page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true });
-      await capture.click();
-      const inbox = page.getByRole("dialog", { name: "完整编辑收集记录" });
-      const editor = inbox.locator(".ProseMirror");
-      await editor.click();
-      await page.keyboard.type("/");
-      const slash = inbox.locator('[data-slash-command="heading2"]');
-      await expect(slash).toBeVisible();
-      await slash.click({ trial: true });
-      await page.keyboard.press("Escape");
-      await expect(slash).toHaveCount(0);
-      await expect(editor).toBeFocused();
-      await page.keyboard.press("Backspace");
-      await page.keyboard.type("/");
-      await slash.click();
-      await expect(editor.locator("h2")).toHaveCount(1);
-      await expect(editor).toBeFocused();
-      await page.keyboard.press("Escape");
-      await expect(inbox).toBeHidden();
-      await expect(capture).toBeFocused();
 
       if (name === "electron") {
         for (let index = 1; index <= 14; index++) {
@@ -458,7 +405,7 @@ test("U1 Inbox、Task 和 Automation 在真实对话框中共享浮层与表单�
       await expect(plan).toBeHidden();
       await expect(newPlan).toBeFocused();
     },
-    withPluginChoices({ inbox: true }),
+    withPluginChoices({}),
   );
 });
 
@@ -886,10 +833,9 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
       await expect(palette).toBeHidden();
       await expect(opener).toBeFocused();
 
-      await openWorkbenchModule(page, "收件箱");
-      await page.getByTestId("inbox-module").getByRole("button", { name: "展开完整编辑", exact: true }).click();
-      const outer = page.getByRole("dialog", { name: "完整编辑收集记录" });
-      const title = outer.getByRole("textbox", { name: "标题" });
+      await page.keyboard.press("ControlOrMeta+Shift+n");
+      const outer = page.getByTestId("quick-new-note");
+      const title = outer.getByLabel("笔记名称");
       await expect(title).toBeFocused();
       await page.keyboard.press("ControlOrMeta+k");
       await expect(palette).toBeHidden();
@@ -910,7 +856,7 @@ test("F22 顶栏搜索支持非模态键盘导航、输入法保护与焦点恢�
       await expect(destination).toHaveAttribute("aria-selected", "true");
       await expect(destination).toBeFocused();
     },
-    withPluginChoices({ inbox: true }),
+    withPluginChoices({}),
   );
 });
 

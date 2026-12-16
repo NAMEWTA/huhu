@@ -1,3 +1,4 @@
+import { dispatchTargetReason } from "@huhu/plugin-homecli/shared";
 import {
   HuhuError,
   errors,
@@ -75,8 +76,8 @@ export type TaskDispatchWork = Readonly<{
   agentTarget?: NonNullable<DispatchRecord["agentTarget"]>;
 }>;
 
-export type TaskDispatchReadiness = "ready" | "busy" | "unavailable" | "unsupported" | { state: "ready" | "busy"; target: NonNullable<DispatchRecord["agentTarget"]> };
-export type TaskDispatchResult = "accepted" | "not_sent" | "unknown" | "unsupported" | { state: "accepted"; execution: ExecutionBinding } | { state: "blocked"; detail: string };
+export type TaskDispatchReadiness = { state: "unavailable" | "unsupported"; detail: string } | "ready" | "busy" | "unavailable" | "unsupported" | { state: "ready" | "busy"; target: NonNullable<DispatchRecord["agentTarget"]> };
+export type TaskDispatchResult = "busy" | "accepted" | "not_sent" | "unknown" | "unsupported" | { state: "accepted"; execution: ExecutionBinding } | { state: "blocked"; reason?: "target_unsupported"; detail: string };
 type NativeStopInput = z.infer<typeof AgentNativeStopInputSchema>;
 type NativeStopStatus = z.infer<typeof AgentNativeStopStatusSchema>;
 type StopRecord = NonNullable<OwnedRecord["stop"]>;
@@ -164,7 +165,7 @@ function selectedInput(task: TaskDto, text: string | undefined, messageIds: read
 export interface TaskDispatchExecutor {
   /** 只读目标/资源预检。实际输入所有权仍须由执行者在派遣时核验。 */
   ready(work: TaskDispatchWork, signal: AbortSignal): Promise<TaskDispatchReadiness>;
-  targetEligibility?: TaskTargetPreflight;
+  targetEligibility?: (...args: [...Parameters<TaskTargetPreflight>, taskId?: string]) => ReturnType<TaskTargetPreflight>;
   prepareResume?(work: TaskDispatchWork, signal: AbortSignal): Promise<"ready" | "busy" | "unavailable" | "unsupported">;
   /** accepted 表示目标实例已接收本轮输入；仅保存启动意图仍须对账。 */
   dispatch(work: TaskDispatchWork, signal: AbortSignal): Promise<TaskDispatchResult>;
@@ -209,6 +210,18 @@ function executionEnded(record: DispatchRecord, outcomes: ReadonlyMap<string, Ru
   return record.stop?.status === "stopped" || record.stop?.status === "completed" || !!outcomes.get(record.receipt.dispatchId)?.finishedAt;
 }
 
+// The workspace close action uses a generation-bound key. A concurrent desktop
+// stop uses a UI request id. Only these two entrances may share the persisted stop.
+export function sameStop(record: { stop?: Pick<StopRecord, "stopId" | "toolOwner"> | undefined; boundExecution?: DispatchRecord["boundExecution"] }, requested: string, toolOwner?: string) {
+  const stop = record.stop;
+  if (!stop || (toolOwner !== undefined && stop.toolOwner !== toolOwner)) return false;
+  if (stop.stopId === requested) return true;
+  const execution = record.boundExecution;
+  if (toolOwner !== undefined || stop.toolOwner !== undefined || !execution) return false;
+  const key = fingerprint([execution.dispatchId, execution.runId, execution.sessionBinding.processGeneration]);
+  return requested === key || stop.stopId === key;
+}
+
 function stopView({ receipt }: DispatchRecord, stop: StopRecord): StopReceipt {
   const { taskId, dispatchId, runId } = receipt;
   const { toolOwner: _, ...visible } = stop;
@@ -251,7 +264,7 @@ export class TaskDispatch {
     private readonly readArtifact?: (path: string) => { version: string; text: string } | null,
     private readonly budget?: DeviceDispatchBudget,
     private readonly scheduleAdmission?: TaskScheduleAdmission,
-    private readonly configurationIssue?: (execution: TaskExecution, target?: TaskDispatchWork["agentTarget"]) => string | undefined,
+    private readonly configurationIssue?: (execution: TaskExecution, target: TaskDispatchWork["agentTarget"], taskId: string) => string | undefined,
     private readonly workspaceRevision?: (spaceId: string) => number | undefined,
   ) {
     this.store.watch(() => this.wakeAfterReceipt());
@@ -488,7 +501,7 @@ export class TaskDispatch {
       if (record.receipt.runId !== input.runId || !this.visibleDispatch(record, toolOwner)) throw errors.notFound("没有这条任务运行");
       if (record.stop) {
         if (toolOwner !== undefined && record.stop.toolOwner !== toolOwner) throw errors.notFound("没有这条停止记录");
-        if (record.stop.stopId !== input.stopId) throw new HuhuError("VERSION_CONFLICT", "该任务运行已有停止记录");
+        if (!sameStop(record, input.stopId, toolOwner)) throw new HuhuError("VERSION_CONFLICT", "该任务运行已有停止记录");
         return stopView(record, record.stop);
       }
       this.store.assertWritable();
@@ -506,7 +519,8 @@ export class TaskDispatch {
   readStop(input: StopLookup, toolOwner?: string): StopReceipt {
     const { record } = this.lookup(input);
     if (toolOwner !== undefined) this.tasks.read(input.taskId);
-    if (record.receipt.runId !== input.runId || record.stop?.stopId !== input.stopId || !this.visibleDispatch(record, toolOwner) || (toolOwner !== undefined && record.stop.toolOwner !== toolOwner)) throw errors.notFound("没有这条停止记录");
+    if (record.receipt.runId !== input.runId || !record.stop || !sameStop(record, input.stopId, toolOwner) || !this.visibleDispatch(record, toolOwner) || (toolOwner !== undefined && record.stop.toolOwner !== toolOwner))
+      throw errors.notFound("没有这条停止记录");
     return stopView(record, record.stop);
   }
 
@@ -850,8 +864,8 @@ export class TaskDispatch {
             if (current !== identity) rejectDispatch("stale_input", "任务输入或执行目标已变化，请重新读取任务");
             for (const [index] of targets.entries()) {
               const result = evidence[index] ?? { state: "unsupported" };
-              if (result.state === "unavailable") rejectDispatch("target_unavailable", result.reason === "session_ended" ? "所选会话已结束" : "所选会话已失效或无法使用");
-              if (result.state === "unsupported") rejectDispatch("target_unsupported", "所选会话不支持派发任务");
+              if (result.state === "unavailable") rejectDispatch("target_unavailable", dispatchTargetReason(result.reason));
+              if (result.state === "unsupported") rejectDispatch("target_unsupported", dispatchTargetReason(result.reason));
             }
             return true;
           }),
@@ -860,7 +874,7 @@ export class TaskDispatch {
     const first = await attempt();
     if (!Array.isArray(first)) return first;
     // Both graph and task write queues are released during target discovery.
-    evidence = (await this.executor?.targetEligibility?.(first, signal)) ?? [];
+    evidence = (await this.executor?.targetEligibility?.(first, signal, taskId)) ?? [];
     signal.throwIfAborted();
     const second = await attempt();
     if (Array.isArray(second)) throw new Error("会话预检未完成");
@@ -973,7 +987,12 @@ export class TaskDispatch {
 
   private retryTaskIssue(task: TaskDto, original: DispatchRecord, target?: TaskDispatchWork["agentTarget"]): string | undefined {
     if (task.recoveryProblem) return task.recoveryProblem;
-    if (this.definitelyUnsent(original)) return this.firstDispatchBlocker(task) ?? this.configurationIssue?.(original.snapshot.execution, target);
+    if (original.snapshot.execution.spaceId?.startsWith("space-task")) {
+      if (task.execution?.spaceId !== original.snapshot.execution.spaceId) return "原任务临时目录授权已解除";
+      const issue = this.configurationIssue?.(original.snapshot.execution, target, task.id);
+      if (issue) return issue;
+    }
+    if (this.definitelyUnsent(original)) return this.firstDispatchBlocker(task) ?? this.configurationIssue?.(original.snapshot.execution, target, task.id);
     if (!this.retryTaskOpen(task)) return "当前任务无法重试";
   }
 
@@ -1299,7 +1318,7 @@ export class TaskDispatch {
   }
 
   private firstDispatchBlocker(task: TaskDto, target?: TaskDispatchWork["agentTarget"]): string | undefined {
-    return agentDispatchBlocker(task) ?? (task.execution ? this.configurationIssue?.(task.execution, target) : undefined);
+    return agentDispatchBlocker(task) ?? (task.execution ? this.configurationIssue?.(task.execution, target, task.id) : undefined);
   }
 
   private task(taskId: string): TaskDto | null {
@@ -1367,7 +1386,7 @@ export class TaskDispatch {
       }
       const ready = await executor.ready(work, signal);
       if (!(await this.prepare(record, ready))) return;
-      const prepared = !work.agentTarget && typeof ready === "object" ? { ...work, agentTarget: ready.target } : work;
+      const prepared = !work.agentTarget && typeof ready === "object" && "target" in ready ? { ...work, agentTarget: ready.target } : work;
       if (!takeActive(record)) {
         await this.prepare(record, "busy");
         return;
@@ -1454,9 +1473,10 @@ export class TaskDispatch {
           else if (!this.retrySourceSafe(record, original)) next.reason = "awaiting_confirmation";
           else if (continuation === "waiting") next.reason = "waiting_resource";
           else if (receipt.reason === "waiting_schedule" || (validateInput && !maySend(task, receipt, now))) Object.assign(next, { state: "stale_input", reason: "waiting_schedule" });
-          else if (state === "unavailable" || state === "unsupported") Object.assign(next, { state: "blocked", reason: state === "unsupported" ? "target_unsupported" : "target_unavailable" });
+          else if (state === "unavailable" || state === "unsupported")
+            Object.assign(next, { state: "blocked", reason: state === "unsupported" ? "target_unsupported" : "target_unavailable", ...(typeof readiness === "object" && "detail" in readiness && { detail: readiness.detail }) });
           else if (state === "busy" || state === "ready") {
-            if (typeof readiness === "object") agentTarget ??= readiness.target;
+            if (typeof readiness === "object" && "target" in readiness) agentTarget ??= readiness.target;
             if (state === "busy") next.reason = "waiting_resource";
             else {
               next.state = "claimed";
@@ -1582,7 +1602,7 @@ export class TaskDispatch {
       const receipt = { ...record.receipt };
       if (receipt.state !== "sending" && receipt.state !== "unknown") return null;
       if (typeof result === "object" && result.state === "blocked") {
-        return this.store.write({ ...record, receipt: { ...receipt, state: "blocked", reason: "task_unavailable", detail: result.detail }, finishedAt: this.now().toISOString() }, version);
+        return this.store.write({ ...record, receipt: { ...receipt, state: "blocked", reason: result.reason ?? "task_unavailable", detail: result.detail }, finishedAt: this.now().toISOString() }, version);
       }
       const source = record.snapshot.source;
       if (hasParent(source) && (result === "accepted" || (typeof result === "object" && fingerprint(result.execution.sessionBinding) !== fingerprint(source.parent.sessionBinding)))) result = "unknown";
@@ -1592,7 +1612,11 @@ export class TaskDispatch {
         receipt.reason = null;
         return this.store.write({ ...record, receipt, startedAt: now, ...(typeof result === "object" && { boundExecution: result.execution }) }, version);
       }
-      if (result === "unsupported" || (result === "not_sent" && receipt.cancelRequested)) {
+      // A known owner is different from an uncertain write. Only an explicit no-write result can return to admission.
+      if (result === "busy" && receipt.state === "sending" && !receipt.cancelRequested) {
+        return this.store.write({ ...record, receipt: { ...receipt, state: "claimed", reason: "waiting_resource" } }, version);
+      }
+      if (result === "unsupported" || ((result === "not_sent" || (result === "busy" && receipt.state === "sending")) && receipt.cancelRequested)) {
         receipt.state = receipt.cancelRequested ? "cancelled" : "blocked";
         receipt.reason = receipt.cancelRequested ? null : "target_unsupported";
         return this.store.write({ ...record, receipt, finishedAt: now }, version);

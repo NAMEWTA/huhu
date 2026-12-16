@@ -1,4 +1,5 @@
-import { DialogPresence, type DialogPresentation, Card, Button, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Card, Dialog, Select } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { backupModuleLabels, backupModules, maxLedgerArchiveBytes, missingBackupModules, type BackupDecision, type BackupModule, type BackupPreview, type ExportedBackup } from "../shared/backups.js";
@@ -262,8 +263,7 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
             <LedgerField label="本地账本包">
               <input type="file" accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </LedgerField>
-            <details className="hu-form-advanced">
-              <summary>来源时区</summary>
+            <div className="ledger-import-source">
               <LedgerField label="导入数据来源时区">
                 <Select value={zoneValue} onChange={(event) => setZone(event.currentTarget.value)} disabled={busy || !settings.zone}>
                   {!settings.zone && <option value="" />}
@@ -274,12 +274,16 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
                   ))}
                 </Select>
               </LedgerField>
-              <Button type="button" variant="ghost" disabled={zone === undefined} onClick={() => setZone(undefined)}>
-                跟随全局
-              </Button>
-              <p className="muted">仅用于解释外部无时区原始记录</p>
+              <div className="ledger-import-zone-hint">
+                <small className="muted">仅用于解释 HomiBook 未标时区的时间。账本业务日按资料库时区确定。</small>
+                {zone !== undefined && (
+                  <Button type="button" variant="ghost" disabled={busy} onClick={() => setZone(undefined)}>
+                    跟随全局
+                  </Button>
+                )}
+              </div>
               <WorkbenchTimeZoneStatus status={settings} />
-            </details>
+            </div>
           </>
         ) : (
           <>
@@ -322,7 +326,7 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
             <Dependencies modules={modules} />
             <p>
               来源包含 {preview.counts.accounts} 个账户、{preview.counts.records} 条可恢复流水和 {preview.counts.attachments} 份凭证 · {preview.currency}
-              {preview.sourceTimeZone && ` · ${preview.sourceTimeZone}`}
+              {preview.sourceTimeZone && ` · 来源时区 ${preview.sourceTimeZone}`}
             </p>
             {preview.warnings.map((warning) => (
               <p key={warning}>{warning}</p>

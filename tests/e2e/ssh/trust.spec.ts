@@ -22,7 +22,7 @@ const selectHost = async (page: Page, name: string) =>
     .first()
     .click();
 const disconnect = async (page: Page) => {
-  await moduleView(page).getByRole("button", { name: "断开", exact: true }).click();
+  await moduleView(page).getByRole("button", { name: "断开连接", exact: true }).click();
   const reconnect = moduleView(page).getByRole("button", { name: "重新连接", exact: true });
   const confirm = page.getByTestId("ssh-end-session").getByRole("button", { name: "断开并结束终端", exact: true });
   await expect(reconnect.or(confirm).first()).toBeVisible();
@@ -144,7 +144,7 @@ test("A01 PuTTY v2, encrypted PuTTY v3 and OpenSSH keys connect after desktop tr
       await connect(page);
       await expect(dialog(page)).toContainText(server.fingerprint);
       await dialog(page).getByRole("button", { name: "信任并连接" }).click();
-      await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+      await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
       expect(server.conns).toHaveLength(1);
       await disconnect(page);
     }
@@ -175,7 +175,7 @@ test("A01 desktop SSH agent authenticates with its isolated system socket", asyn
     await selectHost(page, "系统 Agent 回环");
     await connect(page);
     await dialog(page).getByRole("button", { name: "信任并连接" }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     expect(server.conns).toHaveLength(1);
   } finally {
     try {
@@ -214,7 +214,7 @@ test("A01 desktop answers a multi-question challenge and a second SSH authentica
     await expect(auth.getByLabel("Second response")).toHaveValue("");
     await auth.getByLabel("Second response").fill(second);
     await auth.getByRole("button", { name: "提交回答" }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
   } finally {
     await fixture.close();
     await server.close();
@@ -502,7 +502,7 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
     expect(once.attemptId).not.toBe(first.attemptId);
     expect(await approveOld(page, first)).toEqual({ applied: false });
     await modal.getByRole("button", { name: "仅本次信任", exact: true }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     expect(authentications).toContain("password");
     expect(existsSync(knownFile)).toBe(false);
     await disconnect(page);
@@ -510,11 +510,11 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
     await connect(page);
     await expect(modal).toBeVisible();
     await modal.getByRole("button", { name: "信任并连接", exact: true }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     expect(await known(page)).toMatchObject([{ port: server.port, fingerprint: server.fingerprint }]);
     await disconnect(page);
     await connect(page);
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     await expect(modal).toBeHidden();
   } finally {
     try {
@@ -548,7 +548,7 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
     expect(second.promptId).not.toBe(first.promptId);
     expect(await approveOld(page, first)).toEqual({ applied: false });
     await modal.getByRole("button", { name: "信任并连接", exact: true }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     const knownFile = path.join(vault, ".huhu", "ssh", "known_hosts");
     const comment = "# test known-hosts annotation\r\n";
     const previous = comment + readFileSync(knownFile, "utf8");
@@ -603,7 +603,7 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
     await expect(modal).toContainText(target.fingerprint);
     expect(await approveOld(page, second)).toEqual({ applied: false });
     await modal.getByRole("button", { name: "信任并连接", exact: true }).click();
-    await expect(moduleView(page).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     expect(targetAuth).toContain("password");
     expect(await known(page)).toMatchObject([{ fingerprint: jump.fingerprint }, { fingerprint: target.fingerprint }]);
   } finally {
@@ -635,7 +635,7 @@ test("SSH 回环 Web 工作台可核对指纹，已知主机管理写入限桌�
     expect((await promptFor(page, hostId)).target.id).toBe(hostId);
     expect(received).toEqual([]);
     await dialog(web).getByRole("button", { name: "信任并连接", exact: true }).click();
-    await expect(moduleView(web).getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(moduleView(web).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     expect(received).toContain("password");
     await sshSetting(web, "已知主机");
     const panel = web.getByTestId("ssh-known-hosts");

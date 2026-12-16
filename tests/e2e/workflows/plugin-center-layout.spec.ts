@@ -95,7 +95,7 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
 
 test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且重新启用后顺序不变", async () => {
   test.setTimeout(90_000);
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true, tasks: true, notes: true, ledger: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ tasks: true, notes: true, ledger: true }));
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1360, height: 840 });
@@ -104,15 +104,15 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     const tasks = page.locator('[data-shell-rail-item][data-module-id="tasks"]');
     await expect(tasks).toBeVisible();
     const initial = await railOrder();
-    const trigger = page.getByTestId("home-quick");
-    const menu = page.getByRole("menu", { name: "快捷操作" });
-    const order = ["快速捕获", "新建任务", "新建笔记", "记一笔"];
+    const trigger = page.getByTestId("global-create");
+    const menu = page.getByRole("group", { name: "快捷新建" });
+    const order = ["新建任务", "新建笔记", "记一笔"];
     await trigger.click();
-    await expect(menu.getByRole("menuitem")).toHaveText(order);
-    const previous = await menu.getByRole("menuitem", { name: "新建任务" }).elementHandle();
+    await expect(menu.getByRole("button")).toHaveText(order);
+    const previous = await menu.getByRole("button", { name: "新建任务" }).elementHandle();
     await call(page, "plugins.setEnabled", { id: "tasks", enabled: false });
     await expect(tasks).toHaveCount(0);
-    await expect(page.locator('.shell-home-quick [data-quick-action^="tasks."]')).toHaveCount(0);
+    await expect(page.locator('.hu-drop-actions [data-quick-action^="tasks."]')).toHaveCount(0);
     expect(await previous.evaluate((node) => node.isConnected)).toBe(false);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "插件中心", exact: true }).first().click();
@@ -129,7 +129,7 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     await expect.poll(railOrder).toEqual(initial);
     await page.locator('[data-shell-rail-item][data-module-id="home"]').click();
     await trigger.click();
-    await expect(menu.getByRole("menuitem")).toHaveText(order);
+    await expect(menu.getByRole("button")).toHaveText(order);
   } finally {
     await close();
   }

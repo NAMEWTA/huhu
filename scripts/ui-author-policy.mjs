@@ -57,7 +57,7 @@ export const sharedControlNames = new Set([
   "CompletionButton",
   "RoundSubmitButton",
   "ActionListItem",
-  "DisclosureSummary",
+  "Disclosure",
   "AdjustableSeparator",
   "Select",
   "Input",

@@ -1,4 +1,4 @@
-import { Button, IconButton, PageHead, type PrepareTerminalHandoff, type TerminalViewProps } from "@huhu/ui";
+import { Button, IconButton, PageHead, type PrepareTerminalHandoff, type TerminalInput, type TerminalViewProps } from "@huhu/ui";
 import { terminalToken, host, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ExternalLink } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -7,10 +7,11 @@ import { SshTerminal } from "./SshTerminal.js";
 
 export const terminalHost = () => host() as (SshTerminalWindowHost & ReturnType<typeof host>) | undefined;
 
-export function MovableSshTerminal({ name, visible = true, disabled = false, toolbar, ...props }: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean; toolbar?: (move: ReactNode) => ReactNode }) {
+export function MovableSshTerminal({ name, visible = true, disabled = false, toolbar, ...props }: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean; toolbar?: (move: ReactNode, input: TerminalInput | undefined) => ReactNode }) {
   const engine = useEngine();
   const open = terminalHost()?.openSshTerminalWindow;
   const [prepare, setPrepare] = useState<PrepareTerminalHandoff>();
+  const [input, setInput] = useState<TerminalInput>();
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,7 +40,7 @@ export function MovableSshTerminal({ name, visible = true, disabled = false, too
   ) : null;
   return (
     <div className="ssh-movable-terminal">
-      {toolbar?.(moveIcon)}
+      {toolbar?.(moveIcon, input)}
       {!toolbar && visible && (
         <div className="ssh-workspace-controls">
           {open ? (
@@ -55,6 +56,12 @@ export function MovableSshTerminal({ name, visible = true, disabled = false, too
       <SshTerminal
         {...props}
         visible={visible}
+        {...(toolbar && {
+          onTerminalInput: (next: TerminalInput | undefined) => {
+            setInput(() => next);
+            props.onTerminalInput?.(next);
+          },
+        })}
         {...(open && {
           onTerminalHandoff: (next) => {
             setPrepare(() => next);

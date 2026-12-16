@@ -1,3 +1,5 @@
+import { calendarTrigger } from "../helpers/date-fields.js";
+import { openApp } from "../helpers/launch.js";
 import { expect, test } from "@playwright/test";
 import type { TaskDto, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
@@ -44,7 +46,7 @@ test("UX06 任务分类悬停、归属与日期就地操作、千条任务内查
     const detail = page.getByTestId("task-detail");
     const id = await detail.getAttribute("data-detail-task-id");
     expect(id).toBeTruthy();
-    const due = detail.getByTestId("detail-props").getByRole("button", { name: /截止/ });
+    const due = calendarTrigger(detail.getByTestId("task-due"));
     await due.click();
     await expect(due).toHaveAttribute("aria-expanded", "true");
     const calendar = page.locator(".hu-date-popover").getByRole("grid");
@@ -65,6 +67,35 @@ test("UX06 任务分类悬停、归属与日期就地操作、千条任务内查
     expect(current.folderId).toBe(folder.id);
     expect(current.prerequisiteIds).toHaveLength(1);
     expect((await call<TaskDto>(page, "tasks.read", { id: current.prerequisiteIds[0] })).title).toBe("任务 998");
+  } finally {
+    await close();
+  }
+});
+
+test("中文输入与依赖变更保留草稿", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const before = await call<TaskDto>(page, "tasks.create", { title: "核对资料" });
+    const task = await call<TaskDto>(page, "tasks.create", { title: "中文草稿" });
+    const read = () => call<TaskDto>(page, "tasks.read", { id: task.id });
+    await enterMotionModule(page, "任务");
+    await page.getByRole("button", { name: "打开任务 中文草稿", exact: true }).click();
+    const title = page.getByTestId("detail-title");
+    await title.focus();
+    await title.dispatchEvent("compositionstart", { data: "" });
+    await title.selectText();
+    await page.keyboard.insertText("核对后的中文草稿");
+    await title.blur();
+    expect((await read()).version).toBe(task.version);
+    await title.dispatchEvent("compositionend", { data: "核对后的中文草稿" });
+    await expect.poll(read).toMatchObject({ title: "核对后的中文草稿" });
+    await page.getByTestId("task-dependencies").getByRole("button", { name: "添加前置" }).click();
+    const dialog = page.getByTestId("detail-dependency-add");
+    await dialog.getByRole("combobox").fill(before.title);
+    await dialog.getByRole("option").filter({ hasText: before.title }).click();
+    await dialog.getByRole("button", { name: "添加", exact: true }).click();
+    await expect.poll(read).toMatchObject({ title: "核对后的中文草稿", prerequisiteIds: [before.id], readiness: "waiting" });
   } finally {
     await close();
   }

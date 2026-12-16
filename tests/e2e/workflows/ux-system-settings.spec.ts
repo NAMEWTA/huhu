@@ -234,19 +234,19 @@ test("J16 新资料库按真实检查结果定位存储，重新运行可立即�
 });
 
 test("J16 日志与通知的来源、空结果和清除筛选，窄窗查找系统与插件设置", async () => {
-  const desktop = await openApp({}, withPluginChoices({ inbox: true, versioning: true }));
+  const desktop = await openApp({}, withPluginChoices({ versioning: true }));
   const { page } = desktop;
   try {
     await engineReady(page);
     await page.setViewportSize({ width: 1280, height: 850 });
-    await call(page, "inbox.capture", { title: "核对通知", body: "事件来源筛选", source: "quick" });
-    await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("收件箱");
+    await call(page, "notes.create", { name: "核对通知", body: "事件来源筛选" });
+    await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("笔记");
     await rail(page).getByRole("button", { name: "健康中心", exact: true }).click();
     await page.getByTestId("health-nav-logs").click();
     const events = page.getByRole("textbox", { name: "搜索事件内容或来源…" });
     const source = page.getByRole("combobox", { name: "事件来源" });
-    await source.selectOption({ label: "收件箱" });
-    await expect(source).toHaveValue("收件箱");
+    await source.selectOption({ label: "笔记" });
+    await expect(source).toHaveValue("笔记");
     await events.fill("不存在的事件-j16");
     await expect(page.getByText("没有匹配的事件", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "清除筛选", exact: true }).click();

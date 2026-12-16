@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { controlMotion, Button, DisclosureSummary, EmptyState, Hint, IconButton } from "@huhu/ui";
-import { host, useCapability } from "@huhu/workbench";
+import { formatVaultInstant, controlMotion, Button, Disclosure, EmptyState, Hint, IconButton } from "@huhu/ui";
+import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import type { MachineStatus } from "../shared/machines.js";
@@ -17,6 +17,7 @@ import type { Worktree } from "../engine/project-worktrees.js";
 type GitSummary = { branch: string };
 function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { rows: AgentBranch[]; selected: string | null; onSelect(agent: WorkbenchAgent): void; sessionStarts: ReadonlyMap<string, string>; nested?: boolean }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const { zone } = useWorkbenchTimeZone();
   const branch = useId();
   if (!rows.length) return null;
   return (
@@ -51,8 +52,8 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
                   <span className="homecli-session-end">
                     {desktopOnly ? <small>仅桌面可附着</small> : origin && <small>{origin}</small>}
                     {started && (
-                      <time dateTime={started} title={new Date(started).toLocaleString("zh-CN")}>
-                        {new Date(started).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}
+                      <time dateTime={started} title={formatVaultInstant(started, zone, { includeYear: true, seconds: true })}>
+                        {formatVaultInstant(started, zone)}
                       </time>
                     )}
                     <SessionMarker activity={activity} decorative />
@@ -426,15 +427,14 @@ export function WorkbenchSpaces({
                   )}
                   {!spaces.length && <EmptyState variant="compact" icon={Inbox} title="暂无 Space" />}
                   {tucked.length ? (
-                    <details className="homecli-hidden-spaces">
-                      <DisclosureSummary>已隐藏 {tucked.length}</DisclosureSummary>
+                    <Disclosure label="已隐藏" count={tucked.length}>
                       {tucked.map((row) => (
                         <Button key={row.id} variant="ghost" disabled={!writable} onClick={() => actions.visibility(row, false)}>
                           <SpaceMark slot={row.colorSlot} />
                           重新显示 {row.name}
                         </Button>
                       ))}
-                    </details>
+                    </Disclosure>
                   ) : null}
                 </>
               ) : null}

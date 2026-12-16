@@ -9,7 +9,8 @@ import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as lifecycle from "../src/ui/KnowledgeLifecycle.js";
 import { KnowledgeJobs } from "../src/ui/KnowledgeJobs.js";
-import { KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
+import { KnowledgeCore, KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
+import { KnowledgeWiki } from "../src/ui/KnowledgeWiki.js";
 import { KnowledgeAgent } from "../src/ui/KnowledgeAgent.js";
 import { SourceMemories } from "../src/ui/SourceMemories.js";
 import { KnowledgeMemoryPanel, usePendingMemories } from "../src/ui/KnowledgeMemory.js";
@@ -102,6 +103,7 @@ beforeEach(() => {
   preference = "full";
   calls = [];
   handlers = {
+    "settings.get": () => ok({ dateTime: { zone: "Asia/Taipei" } }),
     "memory.skills.list": () => ok({ skills: [skill] }),
     "memory.skills.read": () => ok({ ...skill, content: "## 适用场景", diagnostics: [] }),
     "knowledge.search": () => ok({ hits: [memory(REF, "偏好深色主题"), memory(OTHER, "周报用中文")], budget: { budgetExceeded: false }, route: { reason: "explicit_view", used: ["memory"] } }),
@@ -186,6 +188,66 @@ test("整理计划缺少凭据时禁止立即整理，记录给出模型设置�
   await waitFor(() => expect(document.body.textContent).toContain("请检查知识模型设置和凭据"));
 });
 
+test("整理失败显示原因、跨日重试时刻和操作，隐藏内部批次与用量", async () => {
+  const job = {
+    planId: "plan-1",
+    trigger: "manual",
+    state: "retry",
+    updatedAt: "2026-12-16T15:59:00Z",
+    occurrenceId: "private-occurrence",
+    batchId: "private-batch",
+    maintenance: { reason: "schema", retryAt: "2026-12-16T16:09:00Z", changes: [], usage: { chargedTokens: 123 } },
+  };
+  handlers["knowledge.jobs.plan"] = () => ok({ plan: { planId: job.planId, availability: { state: "available" } } });
+  handlers["knowledge.jobs.list"] = ({ stage }) => ok({ jobs: stage === "consolidate" ? [job] : [] });
+  await act(async () => root.render(wrap(<KnowledgeJobs writable />, true)));
+  await waitFor(() => expect(named("重试整理")?.disabled).toBe(false));
+  await click(named("整理记录")!);
+  await waitFor(() => expect(document.body.textContent).toContain("12月17日 00:09"));
+  expect(document.body.textContent).toContain("整理等待重试");
+  expect(document.body.textContent).toContain("模型返回格式无效");
+  expect(document.body.textContent).not.toMatch(/技术详情|private-occurrence|private-batch|tokens/);
+  expect(document.querySelector("details")).toBeNull();
+});
+
+test("历史查询按本库时区显示已存时刻，不改写原值", async () => {
+  const set = vi.fn();
+  await act(async () => root.render(wrap(<lifecycle.TimeQueryField label="当时有效" value="2026-12-16T16:09:00Z" set={set} />)));
+  const part = (name: string) => container.querySelector(`[data-segment="${name}"]`)?.getAttribute("aria-valuenow");
+  await waitFor(() => expect(part("day")).toBe("17"));
+  expect(part("hour")).toBe("0");
+  expect(part("minute")).toBe("9");
+  expect(set).not.toHaveBeenCalled();
+});
+
+test("核心记忆保留证据与省略提示，去掉技术预算面板", async () => {
+  handlers["knowledge.context.get"] = () => ok({ items: [memory(REF, "项目方向")], omittedCount: 2 });
+  await act(async () => root.render(wrap(<KnowledgeCore writable={false} />)));
+  await waitFor(() => expect(named("项目方向")).toBeTruthy());
+  expect(container.textContent).toContain("条独立证据");
+  expect(container.textContent).toContain("2 条在当前预算之外");
+  expect(container.querySelector("details, progress")).toBeNull();
+});
+
+test("Wiki 构建记录保留来源和更新时间，不展示内部编号", async () => {
+  const build = {
+    occurrenceId: "private-wiki-run",
+    state: "success",
+    coverage: { state: "complete", gaps: [] },
+    freshness: { checkedAt: "2026-12-16T16:09:00Z" },
+    manifest: { expected: 3, processed: 3, failed: 0, skipped: 0 },
+  };
+  handlers["wiki.status"] = () => ok({ lastSuccessful: build, latestAttempt: build });
+  handlers["wiki.pages"] = () => ok({ pages: [] });
+  await act(async () => root.render(wrap(<KnowledgeWiki writable={false} selectedFile={null} pageId={null} select={vi.fn()} project="" setProject={vi.fn()} open={vi.fn()} />)));
+  await waitFor(() => expect(container.textContent).toContain("12月17日 00:09"));
+  await click(named("构建状态")!);
+  await waitFor(() => expect(container.textContent).toContain("期望来源"));
+  expect(container.textContent).toContain("构建记录");
+  expect(container.textContent).not.toMatch(/技术详情|private-wiki-run/);
+  expect(container.querySelector("details")).toBeNull();
+});
+
 test("U04 受邀 Web 不出现候选与审核入口，也不读取审核来源", async () => {
   await act(async () => root.render(wrap(<Memory review />)));
   await waitFor(() => expect(rowOf("偏好深色主题")).toBeTruthy());
@@ -206,11 +268,15 @@ test("U04 Wiki 存在缺口时仍能显示记忆修订，不请求原文或展�
   await act(async () => root.render(wrap(<KnowledgeSearch initialQuery="结论" open={vi.fn()} />)));
   await waitFor(() => expect(container.textContent).toContain("已接纳的结论"));
   expect(container.textContent).toContain("Wiki 待更新");
-  expect(container.textContent).toContain("rev-aaaa1");
+  expect(container.textContent).not.toContain("rev-aaaa1");
+  expect(container.textContent).toContain("命中已接纳记忆");
   expect(container.textContent).not.toContain("尚待审核");
   expect(searchInputs()).toEqual([{ query: "结论", view: "auto", freshness: "required" }]);
   expect(container.textContent).toContain("仍有来源待处理");
   expect(calls.some(({ capability }) => capability === "knowledge.read")).toBe(false);
+  await click(named("已接纳的结论")!);
+  await waitFor(() => expect(document.querySelector("dialog[open]")?.textContent).toContain("rev-aaaa1"));
+  expect(reads()).toMatchObject([{ ref: REF }]);
 });
 
 test("技能：宽屏列表与审核详情并排，旧抽屉实现已删除", async () => {

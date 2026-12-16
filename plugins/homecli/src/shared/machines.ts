@@ -48,6 +48,7 @@ export type MachineStatus = z.infer<typeof machineStatus>;
 export type MachineTerminalView = z.infer<typeof machineTerminalView>;
 
 export const targetPaneTerminal = machineTerminalView.extend({
+  controlled: z.boolean().optional(),
   connection: z.enum(["live", "ended", "unknown", "invalid"]),
   attention: z.string().optional(),
   provider: z.string().optional(),

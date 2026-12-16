@@ -30,6 +30,7 @@ import {
   TextContext,
   TimeField as AriaTimeField,
 } from "react-aria-components";
+import { isAbsoluteInstant, isValidVaultTimeZone } from "../vault-time.js";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime, type Occurrence } from "./date-values.js";
 import { AnchoredPopover } from "./AnchoredPopover.js";
 
@@ -76,13 +77,8 @@ function dateLabels(language: string, label: string) {
         today: "Today",
         clear: "Clear",
         time: "Time",
-        overlap: "This time occurs twice",
-        earlier: "Earlier",
-        later: "Later",
-        gap: "This time does not exist in this time zone. Choose another time.",
-        done: "Done",
       }
-    : { open: `选择${label}`, clearField: `清除${label}`, today: "今天", clear: "清除", time: "时刻", overlap: "该时刻出现两次", earlier: "较早", later: "较晚", gap: "此时区没有这个时间（夏令时跳过了该时刻），请另选时间。", done: "完成" };
+    : { open: `选择${label}`, clearField: `清除${label}`, today: "今天", clear: "清除", time: "时刻" };
 }
 
 function Segments({ slot }: { slot?: "start" | "end" }) {
@@ -307,29 +303,39 @@ interface DateTimeFieldProps extends DateControlProps {
 
 export function DateTimeField({ label, showLabel, disabled, readOnly, required, clearable = !required, field, timeZone, onChange, onUnresolvedChange, calendar, ...props }: DateTimeFieldProps) {
   const calendarOpen = useCalendarOpen(calendar);
-  const language = locale();
-  const labels = dateLabels(language, label);
+  const language = "zh-CN";
+  const labels = { ...dateLabels(language, label), overlap: "该时刻出现两次", earlier: "较早", later: "较晚", gap: "此时区没有这个时间（夏令时跳过了该时刻），请另选时间。", done: "完成" };
   const anchor = useRef<HTMLDivElement>(null);
-  const [lastZone, setLastZone] = useState(timeZone ?? null);
-  if (timeZone && timeZone !== lastZone) setLastZone(timeZone);
-  const zone = field.kind === "local-date-time" ? field.zone : timeZone === null ? (lastZone ?? "UTC") : (timeZone ?? getLocalTimeZone());
+  const requestedZone = field.kind === "local-date-time" ? field.zone : timeZone;
+  const zone = isValidVaultTimeZone(requestedZone) ? requestedZone : null;
+  const [lastZone, setLastZone] = useState(zone);
+  if (zone && zone !== lastZone) setLastZone(zone);
+  // A temporary settings refresh must not clear the draft or enable writes in a stale zone.
+  const displayZone = zone ?? lastZone;
   const source = JSON.stringify(field);
   const [draft, setDraft] = useState<{ source: string; wall: CalendarDateTime } | null>(null);
-  const saved = readHostDateTime(field, zone);
+  const invalidInstant = field.kind === "instant" && !!field.value && !isAbsoluteInstant(field.value);
+  const editable = field.kind === "instant" && (invalidInstant || field.value === "") ? { ...field, value: null } : field;
+  const saved = displayZone ? readHostDateTime(editable, displayZone) : null;
   const pending = draft?.source === source ? draft.wall : null;
   if (draft && !pending) setDraft(null);
-  const wall = pending ?? (timeZone === null && !lastZone ? null : saved.wall);
-  const occurrence = pending ? undefined : saved.occurrence;
-  const resolved = wall ? resolveWallTime(wall, zone) : null;
+  const wall = pending ?? saved?.wall ?? null;
+  const occurrence = pending ? undefined : saved?.occurrence;
+  const resolved = wall && zone ? resolveWallTime(wall, zone) : null;
   const overlap = resolved?.kind === "overlap" ? resolved : null;
-  const unresolved = pending !== null;
+  let error: string | undefined;
+  if (resolved?.kind === "gap") error = labels.gap;
+  else if (overlap && !occurrence) error = labels.overlap;
+  else if (pending && resolved) error = "请确认当前时区的时间。";
+  else if (invalidInstant && zone) error = "时间暂不可用，请重新选择时刻。";
+  const unresolved = !zone || !!error;
   useLayoutEffect(() => onUnresolvedChange?.(unresolved), [onUnresolvedChange, unresolved]);
-  const error = resolved?.kind === "gap" ? labels.gap : overlap && !occurrence ? labels.overlap : pending && resolved ? (language.startsWith("en") ? "Confirm the time in the current time zone." : "请确认当前时区的时间。") : undefined;
-  const currentDay = today(zone);
-  const canClear = clearable && !disabled && !readOnly;
+  const currentDay = today(displayZone ?? "UTC");
+  const canClear = clearable && !disabled && !readOnly && !!zone;
 
   function commit(next: CalendarDateTime | null, choice?: Occurrence) {
-    const updated = writeHostDateTime(field, next, zone, choice);
+    if (!zone || disabled || readOnly) return;
+    const updated = writeHostDateTime(editable, next, zone, choice);
     setDraft(next && !updated ? { source, wall: next } : null);
     if (updated && updated !== field) onChange(updated);
   }
@@ -345,9 +351,9 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
         placeholderValue={toCalendarDateTime(currentDay)}
         granularity="minute"
         hourCycle={24}
-        {...(language.startsWith("zh") && { firstDayOfWeek: "mon" as const })}
+        firstDayOfWeek="mon"
         shouldCloseOnSelect={false}
-        isDisabled={disabled || timeZone === null}
+        isDisabled={disabled || !zone}
         isReadOnly={readOnly ?? false}
         isRequired={required ?? false}
         {...(error && { isInvalid: true })}
@@ -362,12 +368,13 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
               {canClear && wall && <ClearDate label={labels.clearField} anchor={anchor} onClear={() => commit(null)} />}
               <CalendarTrigger label={labels.open} />
             </Group>
-            <Text slot="description" className="hu-date-description">
-              {timeZone === null ? (language.startsWith("en") ? "Workbench time zone is unavailable." : "工作台时区不可用。") : zone}
-              {overlap && occurrence ? ` · ${labels.overlap} · ${labels[occurrence]} (${formatOffset(overlap[occurrence].offset)})` : ""}
-            </Text>
+            {(!zone || (overlap && occurrence)) && (
+              <Text slot="description" className="hu-date-description">
+                {!zone ? "时间暂不可用，请在全局设置中检查时区。" : occurrence && `${labels.overlap} · ${labels[occurrence]}`}
+              </Text>
+            )}
             <FieldError className="hu-field-error">{error ? <span role="alert">{error}</span> : undefined}</FieldError>
-            <CalendarPopover anchor={anchor} control={calendar} open={isOpen} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
+            <CalendarPopover anchor={anchor} control={calendar} open={isOpen && !!zone} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
               <Calendar className="hu-date-calendar">
                 <CalendarNavigation language={language} />
                 <MonthGrid currentDay={currentDay} />
@@ -386,12 +393,8 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
               </AriaTimeField>
               {overlap && (
                 <RadioGroup aria-label={labels.overlap} className="hu-date-occurrences" value={occurrence ?? null} onChange={(choice) => commit(wall, choice === "later" ? "later" : "earlier")}>
-                  <Radio value="earlier">
-                    {labels.earlier} · {formatOffset(overlap.earlier.offset)}
-                  </Radio>
-                  <Radio value="later">
-                    {labels.later} · {formatOffset(overlap.later.offset)}
-                  </Radio>
+                  <Radio value="earlier">{labels.earlier}（第一次）</Radio>
+                  <Radio value="later">{labels.later}（第二次）</Radio>
                 </RadioGroup>
               )}
               {resolved?.kind === "gap" && <span className="hu-field-error">{labels.gap}</span>}
@@ -431,19 +434,13 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
   );
 }
 
-function formatOffset(offset: number) {
-  const minutes = Math.abs(offset) / 60_000;
-  const hours = String(Math.floor(minutes / 60)).padStart(2, "0");
-  return `UTC${offset < 0 ? "-" : "+"}${hours}:${String(Math.floor(minutes % 60)).padStart(2, "0")}`;
-}
-
 interface ClockFieldProps extends DateControlProps {
   value: string | null;
   onChange(value: string | null): void;
 }
 
 export function ClockField({ label, disabled, readOnly, required, clearable = !required, showLabel, value, onChange, ...props }: ClockFieldProps) {
-  const language = locale();
+  const language = "zh-CN";
   const anchor = useRef<HTMLDivElement>(null);
   const labels = dateLabels(language, label);
   return (

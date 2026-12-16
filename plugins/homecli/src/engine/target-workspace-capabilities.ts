@@ -94,7 +94,7 @@ export const targetWorkspaceDescriptors = {
     ...write,
     name: "homecli.layout.close",
     title: "关闭目标分栏",
-    description: "以同一个版本保存关闭集合，按确认与当前控制权终止进程。",
+    description: "核对目标进程和控制权，确认终态后仅移除对应分栏。",
     input: closeInput.extend(selection.shape),
     output: workspaceCloseOutput,
   }),
@@ -122,7 +122,7 @@ export const targetWorkspaceDescriptors = {
   place: defineCapabilityDescriptor({
     ...write,
     name: "homecli.layout.place",
-    title: "收起或放回目标终端",
+    title: "打开目标会话标签",
     description: "复用已核验的远端进程和控制权更新布局。",
     input: placementInput.extend({ ...selection.shape, sessionId: machineTerminalId }),
     output: WorkspaceViewSchema,

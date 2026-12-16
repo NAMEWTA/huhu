@@ -23,8 +23,11 @@
     border-radius: 14px;
     margin-block-end: var(--space-4);
   }
+  .safe-content .shell-card-head h2,
   .safe-auth h2 {
-    font-size: var(--fs-page);
+    font-size: var(--fs-page-title);
+  }
+  .safe-auth h2 {
     margin-block-end: var(--space-2);
   }
   .safe-auth > p {

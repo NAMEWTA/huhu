@@ -82,7 +82,13 @@ test("lost native reply reconciles on the stored host once and the verified work
     const port = open();
     const [target] = await port.targets({ ...base, spaceId: box.id }, signal);
     expect(target).toMatchObject({ mode: "new", available: true, host: { machineId: "host-box", coreId: hostId } });
-    expect((await port.targets({ ...base, spaceId: lab.id }, signal)).every(({ available, reason }) => !available && reason === "provider_acceptance_unavailable")).toBe(true);
+    const denied = await port.targets({ ...base, spaceId: lab.id }, signal);
+    expect(denied.filter((row) => row.mode === "new").map(({ provider, available, reason }) => [provider, available, reason])).toEqual([
+      ["codex", false, "remote_bridge_unverified"],
+      ["claude", false, "remote_provider_unsupported"],
+      ["pi", false, "remote_provider_unsupported"],
+      ["agy", false, "remote_provider_unsupported"],
+    ]);
     const first: DispatchInput = {
       ...base,
       taskId: "task-1",

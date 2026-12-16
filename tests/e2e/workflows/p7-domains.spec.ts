@@ -36,6 +36,25 @@ async function panel(page: Page, id: string, label: string, title = label) {
   await expect(button).toBeVisible();
 }
 
+test("任务转到健康中心查看等待资源", async () => {
+  await enter("tasks", async (page) => {
+    const title = "核对当前库派遣容量";
+    await call(page, "tasks.create", { title, type: "agent", body: "查看当前库等待资源" });
+    await page.getByRole("button", { name: "打开任务 " + title, exact: true }).click();
+    const detail = page.getByTestId("task-detail");
+    await expect(detail.getByRole("region", { name: "本机派遣资源" })).toHaveCount(0);
+    await detail.getByRole("button", { name: "在健康中心查看派遣容量" }).click();
+    const card = page.getByTestId("health-module").getByRole("region", { name: "本机派遣资源" });
+    await expect(card.locator("dt")).toHaveCount(10);
+    await expect(card.locator("dl > div").filter({ hasText: "等待原生回答" }).first().locator("dd")).toHaveText("0");
+    await expect(card.getByText("最早等待原生回答", { exact: true })).toBeVisible();
+    await expect(card.locator("p time")).toHaveAttribute("datetime", /T/);
+    await card.getByRole("button", { name: "刷新资源" }).click();
+    await expect(card.getByRole("button", { name: "刷新资源" })).toHaveAttribute("aria-disabled", "false");
+    await capture(page, "tasks-health-capacity");
+  });
+});
+
 test("P7 账本创建、页签、取消与回读", async () => {
   await enter("ledger", async (page) => {
     const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -230,6 +249,7 @@ test("P7 自动化预览、保存与暂停取消", async () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]).toMatchObject({ intent: "enabled", state: "scheduled" });
     await capture(page, "automations-detail");
+    await directory.getByRole("button", { name: "关闭详情" }).click();
     await directory.getByRole("button", { name: /更多操作 通用提醒/ }).click();
     await expect(page.getByRole("menuitem", { name: "打开计划" })).toBeVisible();
     await capture(page, "automations-actions");

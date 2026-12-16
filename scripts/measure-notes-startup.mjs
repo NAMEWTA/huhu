@@ -7,26 +7,22 @@ import { performance } from "node:perf_hooks";
 import { parseArgs } from "node:util";
 
 const { values, positionals } = parseArgs({
-  options: { aa: { type: "boolean" }, pairs: { type: "string" }, "trace-modules": { type: "boolean" }, "nav-only": { type: "boolean" }, "frame-click": { type: "boolean" }, "rich-inbox": { type: "boolean" } },
+  options: { aa: { type: "boolean" }, pairs: { type: "string" }, "trace-modules": { type: "boolean" }, "nav-only": { type: "boolean" }, "frame-click": { type: "boolean" } },
   allowPositionals: true,
 });
 const aa = values.aa;
 const [baselineRoot, count] = aa ? [null, positionals[0]] : positionals;
 if ((!aa && !baselineRoot) || positionals.length > (aa ? 1 : 2) || (count !== undefined && values.pairs !== undefined)) {
-  throw new Error("用法：node scripts/measure-notes-startup.mjs (<rc.4 worktree> | --aa) [每侧次数 | --pairs N] [--trace-modules | --nav-only] [--frame-click] [--rich-inbox]");
+  throw new Error("用法：node scripts/measure-notes-startup.mjs (<rc.4 worktree> | --aa) [每侧次数 | --pairs N] [--trace-modules | --nav-only] [--frame-click]");
 }
 const pairsRequested = Number(values.pairs ?? count ?? 20);
 const traceModules = values["trace-modules"];
 const navOnly = values["nav-only"];
 const frameClick = values["frame-click"];
-// --rich-inbox：收件正文带行内格式，走完整 Markdown 阅读路径；可见文本与普通样本相同。
-const richInbox = values["rich-inbox"];
 if (navOnly && traceModules) throw new Error("--nav-only 不包含编辑器加载场景，不能与 --trace-modules 一起使用");
 if (!Number.isSafeInteger(pairsRequested) || pairsRequested < 1) throw new Error("采样对数必须为正整数");
 const fixtureText = "这是一篇用于测量初次打开时间的笔记";
 const taskTitle = "冷启动任务探针";
-const inboxTitle = "冷启动收件探针";
-const inboxBody = "用于测量收件箱冷启动。";
 const fixtureDate = "2026-01-01T00:00:00Z";
 const readyTimeout = 30_000;
 const bootstrapResamples = 10_000;
@@ -66,39 +62,9 @@ const earlyNavigation = [
     },
     body: "<task>\n\n用于测量任务冷启动。\n\n</task>\n",
   },
-  {
-    id: "inbox",
-    name: "收件箱",
-    selector: '[data-testid="inbox-module"] .inbox-knowledge-inbox-main .inbox-knowledge-inbox-detail > h2',
-    text: new RegExp(`^${inboxTitle}$`),
-    frameMetric: "inboxEarlyNavDataMs",
-    locatorMetric: "inboxEarlyNavDataLocatorMs",
-    fixtureDir: "Inbox",
-    frontmatter: {
-      huhu: { kind: "capture", id: "cap-startupprobe", schema: 1 },
-      title: inboxTitle,
-      source: "quick",
-      status: "pending",
-      createdAt: fixtureDate,
-    },
-    body: richInbox ? "**用于测量**收件箱冷启动。\n" : `${inboxBody}\n`,
-    bodyProbe: {
-      selector: '[data-testid="inbox-module"] .inbox-knowledge-inbox-note',
-      text: new RegExp(`^${inboxBody}$`),
-      frameMetric: "inboxBodyMs",
-      locatorMetric: "inboxBodyLocatorMs",
-    },
-  },
 ];
-const navigationMetrics = earlyNavigation.flatMap(({ id, frameMetric, locatorMetric, bodyProbe }) => [
-  frameMetric,
-  locatorMetric,
-  `${id}RailReadyMs`,
-  `${id}RailClickMs`,
-  `${id}ClickToDataMs`,
-  ...(bodyProbe ? [bodyProbe.frameMetric, bodyProbe.locatorMetric] : []),
-]);
-const metrics = navOnly ? navigationMetrics : ["homeMs", "homeLocatorMs", "inboxMs", "noteMs", homeData.frameMetric, homeData.locatorMetric, ...navigationMetrics];
+const navigationMetrics = earlyNavigation.flatMap(({ id, frameMetric, locatorMetric }) => [frameMetric, locatorMetric, `${id}RailReadyMs`, `${id}RailClickMs`, `${id}ClickToDataMs`]);
+const metrics = navOnly ? navigationMetrics : ["homeMs", "homeLocatorMs", "noteMs", homeData.frameMetric, homeData.locatorMetric, ...navigationMetrics];
 const chunkName = /^(?:rich-|host-fetch-|NoteEditorSurface-|explorer-|ok-globals-|katex-).*\.(js|css)$/;
 const sizeOf = (dir) =>
   readdirSync(dir, { withFileTypes: true, recursive: true })
@@ -231,12 +197,6 @@ async function timeHomeAndNote(build, sample) {
       await cdp.send("Debugger.enable");
     }
     const homeFiles = [...parsed];
-    const inboxMsStart = performance.now();
-    await page.getByRole("button", { name: "收件箱", exact: true }).first().click();
-    await page.getByTestId("inbox-module").waitFor();
-    const inboxMs = performance.now() - inboxMsStart;
-    const inboxFiles = [...parsed];
-
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     const file = build.legacy ? page.getByRole("button", { name: /冷启动探针/ }).first() : page.locator('[data-testid="notes-resource-tree"] [data-item-path="冷启动探针.md"]');
     try {
@@ -267,11 +227,11 @@ async function timeHomeAndNote(build, sample) {
     const noteMs = await handle.jsonValue();
     const noteFiles = [...parsed];
     const editorAt = (files) => files.filter((name) => chunkName.test(name));
-    const byPhase = { home: editorAt(homeFiles), inbox: editorAt(inboxFiles), note: editorAt(noteFiles) };
-    if (traceModules && !build.legacy && (byPhase.home.length || byPhase.inbox.length || !byPhase.note.some((name) => name.startsWith("rich-")))) {
+    const byPhase = { home: editorAt(homeFiles), note: editorAt(noteFiles) };
+    if (traceModules && !build.legacy && (byPhase.home.length || !byPhase.note.some((name) => name.startsWith("rich-")))) {
       throw new Error(`编辑器块加载时机异常：${JSON.stringify(byPhase)}`);
     }
-    return { homeMs, homeLocatorMs, ...homeDataTimes, inboxMs, noteMs, modules: traceModules ? { editor: byPhase, all: { home: homeFiles, inbox: inboxFiles, note: noteFiles } } : undefined };
+    return { homeMs, homeLocatorMs, ...homeDataTimes, noteMs, modules: traceModules ? { editor: byPhase, all: { home: homeFiles, note: noteFiles } } : undefined };
   });
 }
 
@@ -313,18 +273,12 @@ async function timeBuild(build, sample) {
           )
           .then((handle) => handle.jsonValue());
         const click = frameClick ? railReady.then(({ x, y }) => page.mouse.click(x, y)) : button.click({ timeout: readyTimeout });
-        const [dataTimes, { timestamp: readyTimestamp }, , bodyTimes] = await Promise.all([
-          timeVisibleData(page, launchStart, scenario),
-          railReady,
-          click,
-          scenario.bodyProbe ? timeVisibleData(page, launchStart, scenario.bodyProbe) : undefined,
-        ]);
+        const [dataTimes, { timestamp: readyTimestamp }] = await Promise.all([timeVisibleData(page, launchStart, scenario), railReady, click]);
         const clickTimestamp = await page.evaluate(() => performance.timeOrigin + (performance.getEntriesByName("startup-rail-click", "mark")[0]?.startTime ?? NaN));
         if (!Number.isFinite(clickTimestamp)) throw new Error(`${scenario.name} 未捕获到导航点击`);
         const clickMs = clickTimestamp - (performance.timeOrigin + launchStart);
         return {
           ...dataTimes,
-          ...bodyTimes,
           [`${scenario.id}RailReadyMs`]: readyTimestamp - (performance.timeOrigin + launchStart),
           [`${scenario.id}RailClickMs`]: clickMs,
           [`${scenario.id}ClickToDataMs`]: dataTimes[scenario.frameMetric] - clickMs,

@@ -1,13 +1,19 @@
 import { SshManagementGrantSchema, sshManagementGrantActive, type WorkbenchAccessKey, type ToolAccessResources, type GatewayMcpStatus, type SshManagementGrant, type ToolAccessSnapshot } from "@huhu/contracts";
-import { DialogPresence, Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
-import { CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant, DialogPresence, Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
+import { useWorkbenchTimeZone, CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useState } from "react";
 import type { Host } from "./host-record.js";
 import { SshSharedTools } from "./SshSharedTools.js";
 
 type GrantDraft = { kind: "hosts"; revision: number; ids: string[] } | { kind: "manage"; revision: number; subject: string; expiresOn: string | null } | { kind: "revoke"; revision: number; subject: string };
 
+// sshManagementGrantActive 包含所选整日，首个无权时刻是次日零时。只换算显示，回传仍为原日期。
+function grantExpiry(date: string | null, zone: string | null) {
+  return date ? formatVaultInstant(Date.parse(date + "T00:00:00Z") + 86_400_000, zone, { includeYear: true }) : "长期";
+}
+
 export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const query = useQueryClient();
   const desktop = Boolean(desktopHost());
@@ -31,13 +37,14 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
 
   const revision = policy.revision;
   const stale = draft !== undefined && draft.revision !== revision;
+  const missingZone = draft?.kind === "manage" && !zone;
   function open(next: GrantDraft) {
     setError("");
     setDraft(next);
   }
 
   async function save() {
-    if (!draft || !writable || stale || busy || (draft.kind !== "hosts" && !desktop)) return;
+    if (!draft || !writable || stale || missingZone || busy || (draft.kind !== "hosts" && !desktop)) return;
     let resources: ToolAccessResources;
     if (draft.kind === "hosts") {
       resources = { "ssh.hosts": [...draft.ids].sort() };
@@ -105,7 +112,7 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
           empty="没有配置管理授权。"
           columns={[
             { id: "subject", header: "主体", cell: ({ subject }) => subjectName(subject) },
-            { id: "expiry", header: "到期（UTC）", cell: ({ expiresOn }) => expiresOn ?? "长期" },
+            { id: "expiry", header: "失效时间", cell: ({ expiresOn }) => grantExpiry(expiresOn, zone) },
             { id: "state", header: "状态", cell: (grant) => (!sshManagementGrantActive(grant) ? "已到期" : applicable(grant) ? "有效" : tokens.isPending ? "读取凭据中" : "凭据不可用") },
             ...(desktop
               ? [
@@ -155,7 +162,7 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
                   <Button disabled={busy} autoFocus onClick={() => setDraft(undefined)}>
                     取消
                   </Button>
-                  <Button variant={draft.kind === "revoke" ? "danger" : "primary"} loading={busy} disabled={stale || !writable} onClick={() => void save()}>
+                  <Button variant={draft.kind === "revoke" ? "danger" : "primary"} loading={busy} disabled={stale || !writable || missingZone} onClick={() => void save()}>
                     {draft.kind === "revoke" ? "确认撤销" : "保存授权"}
                   </Button>
                 </>
@@ -197,8 +204,15 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
                       ))}
                     </Select>
                   </label>
-                  <CalendarDateField label="到期日（UTC）" timeZone="UTC" value={draft.expiresOn} disabled={busy || stale} onChange={(expiresOn) => setDraft({ ...draft, expiresOn })} showLabel />
-                  <p className="muted">到期日留空表示长期有效。工具开放、主机信任和当前任务委派仍适用。</p>
+                  {zone ? (
+                    <>
+                      <CalendarDateField label="授权截止日" timeZone={zone} value={draft.expiresOn} disabled={busy || stale} onChange={(expiresOn) => setDraft({ ...draft, expiresOn })} showLabel />
+                      {draft.expiresOn && <p role="status">本库失效时间为 {grantExpiry(draft.expiresOn, zone)}</p>}
+                    </>
+                  ) : (
+                    <p role="alert">时间暂不可用，请在全局设置中核对资料库时区。</p>
+                  )}
+                  <p className="muted">截止日留空表示长期有效。请核对实际失效时间。工具开放、主机信任和当前任务委派仍适用。</p>
                 </div>
               )}
               {draft.kind === "revoke" && <p>{subjectName(draft.subject)} 将失去修改 Vault SSH 配置的权限。选定主机的授权继续由主机范围决定。</p>}

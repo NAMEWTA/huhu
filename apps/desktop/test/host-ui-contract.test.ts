@@ -20,7 +20,7 @@ function showWorkbench() {
   return { workbench, dialog, field, editor };
 }
 
-test("Inbox 快速捕获从字段最近的对话框挂载命令，Esc 关闭命令并归还字段焦点", () => {
+test("快速新建弹窗从字段最近的对话框挂载命令，Esc 关闭命令并归还字段焦点", () => {
   const { workbench, dialog, field } = showWorkbench();
   const option = document.createElement("button");
   const parentEscape = vi.fn();

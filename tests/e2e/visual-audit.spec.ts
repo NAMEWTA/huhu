@@ -1,3 +1,4 @@
+import { openWorkspaceTool } from "./helpers/homecli-tools.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -41,7 +42,7 @@ type Setup = {
 async function openAuditApp(temp: string, env: Record<string, string> | undefined, seed: Setup["seed"]): Promise<Desktop> {
   const vault = path.join(temp, "vault");
   mkdirSync(vault);
-  withPluginChoices({ inbox: true, ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, seed)(vault);
+  withPluginChoices({ ledger: true, mail: true, homecli: true, safe: true, ssh: true, versioning: true }, seed)(vault);
   // Module tab layout is stored in Chromium's profile. Two independent Vaults can
   // otherwise inherit each other's device preferences during the same run.
   const app = await electron.launch({
@@ -541,7 +542,7 @@ test.describe("已确认工作台修复", () => {
     capture(
       `ux-tabs-${state}`,
       async ({ page }) => {
-        for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "HomeCLI", "能力网关", "插件中心", "设置", "收件箱", "版本历史", "健康中心", "保险箱"]) {
+        for (const name of ["知识库", "任务", "账本", "邮件", "自动化", "远程连接", "HomeCLI", "能力网关", "插件中心", "设置", "版本历史", "健康中心", "保险箱"]) {
           await enterModule(page, name);
         }
         const strip = page.getByTestId("workbench-tabs");
@@ -578,10 +579,12 @@ test.describe("已确认工作台修复", () => {
     await button(editor, "预览计划").click();
     await button(editor, "保存计划").click();
     await expect(editor).toBeHidden();
-    const pane = planDirectory(page).getByTestId("plan-pane");
+    const pane = page.getByTestId("plan-pane");
     await expect(pane.getByRole("heading", { name: "通用提醒", exact: true })).toBeVisible();
-    if ((await pane.getAttribute("data-layout")) === "stack") await button(pane, "返回计划目录").click();
-    await confirm(button(pane, "打开计划 通用提醒 · vault"));
+    await button(pane, "查看触发记录").click();
+    await button(page, "返回计划详情").click();
+    await button(pane, "关闭详情").click();
+    await confirm(button(planDirectory(page), "打开计划 通用提醒 · vault"));
   });
   capture("ux-automation-new", async ({ page }) => {
     await newAutomation(page);
@@ -790,7 +793,7 @@ test.describe("#19 homecli", () => {
           await button(machines, "添加机器").click();
           await confirm(machines.getByLabel("连接方式"));
         } else {
-          await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator("summary")).toContainText("未连接");
+          await expect(machines.getByTestId("homecli-machine-entry").filter({ hasText: "edge-pi" }).locator(".homecli-machine-summary button")).toContainText("未连接");
         }
       }
     });
@@ -809,7 +812,7 @@ test.describe("#19 homecli", () => {
         await button(home(page), "全部会话").click();
         await confirm(home(page).getByRole("region", { name: "全部会话", exact: true }));
       } else if (state === "history") {
-        await home(page).getByRole("tab", { name: "历史", exact: true }).click();
+        await openWorkspaceTool(page, "历史");
         await confirm(page.getByRole("complementary", { name: "会话历史" }));
       } else if (state === "agent-terminal") {
         await button(spaces(page).getByRole("region", { name: "box", exact: true }), /原 Agent 的子项/).click();
@@ -839,8 +842,7 @@ test.describe("#19 homecli", () => {
         await confirm(dialog(page, "新建会话").getByRole("group", { name: "程序" }));
       } else if (state === "close") {
         await home(page).getByTestId("homecli-workspace-tabstrip").getByRole("tab", { selected: true }).press("Shift+F10");
-        await menuItem(page, "全部关闭").click();
-        await confirm(page.getByTestId("workspace-close-dialog"));
+        await confirm(menuItem(page, "全部关闭"));
       } else if (state === "split") {
         await home(page).getByTestId("workspace-split-right").filter({ visible: true }).first().click();
         await launchShell(page);
@@ -1063,7 +1065,7 @@ test.describe("#20 SSH", () => {
   capture("s20-changed-key", async (audit) => {
     const { page, defer } = audit;
     const first = await connectedSsh(audit);
-    await button(ssh(page), "断开").click();
+    await button(ssh(page), "断开连接").click();
     await page
       .getByRole("dialog", { name: /断开 SSH 连接/ })
       .getByRole("button", { name: "断开并结束终端", exact: true })
@@ -1084,7 +1086,7 @@ test.describe("#20 SSH", () => {
       const { page, defer } = audit;
       const server = await connectedSsh(audit);
       if (state === "split" || state === "split-menu") {
-        await button(ssh(page), "分栏").click();
+        await button(ssh(page), "会话操作").click();
         const right = page.getByRole("menuitem", { name: "向右分栏", exact: true });
         await confirm(right);
         if (state === "split") {
@@ -1464,7 +1466,7 @@ test.describe("#18 知识库", () => {
       await openNotes(page);
       await memoryView(page);
       await button(page, /整理：计划/).click();
-      const inspector = planDirectory(page).getByTestId("rule-detail");
+      const inspector = page.getByTestId("rule-detail");
       await confirm(inspector.getByRole("heading", { name: "处理知识阶段", exact: true }));
       await confirm(button(inspector, "打开来源知识库"));
     },

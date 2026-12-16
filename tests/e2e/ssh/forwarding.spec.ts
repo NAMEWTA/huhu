@@ -109,7 +109,7 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
       .click();
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await page.getByRole("button", { name: "信任并连接" }).click();
-    await expect(module.getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(module.getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
     await sshSetting(page, "跳板路由");
     await page.getByRole("button", { name: "辅助代理分享", exact: true }).click();
     await page.getByLabel("已连接主机").selectOption({ label: "回环转发夹具" });
@@ -136,7 +136,7 @@ test("H3.5 桌面代理分享复制配置并在测试失败和停止后清除成
     await expect(dial(remotePort)).rejects.toMatchObject({ code: "ECONNREFUSED" });
     await page.getByRole("button", { name: "返回跳板路由" }).click();
     await module.getByRole("button", { name: "返回会话", exact: true }).click();
-    await expect(module.getByRole("button", { name: "断开", exact: true })).toBeVisible();
+    await expect(module.getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
   } finally {
     try {
       await app.evaluate(({ clipboard }, previous) => clipboard.writeText(previous), clipboardBefore);

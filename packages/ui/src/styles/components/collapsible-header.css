@@ -3,8 +3,8 @@
 .hu-collapsible-header {
   --hu-cover-h: clamp(205px, 38dvh, 350px);
   --hu-bar-h: 48px;
-  --hu-heading-size: calc(var(--fs-page) * 27 / 24);
-  --hu-tight-heading-scale: calc(2 / 3);
+  --hu-heading-size: var(--fs-page);
+  --hu-tight-heading-scale: calc(13 / 15);
   --hu-fold: 0;
   position: relative;
   flex: 1;

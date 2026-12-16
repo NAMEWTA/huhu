@@ -7,7 +7,7 @@ import path from "node:path";
 import { chromium, expect, test, type Browser, type Locator } from "@playwright/test";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { expectHomecliCoreConnected } from "../helpers/homecli-tools.js";
+import { expectHomecliCoreConnected, openWorkspaceTool } from "../helpers/homecli-tools.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { desktopCall } from "../ssh/workbench.js";
@@ -62,7 +62,7 @@ test("U09 本机目录与项目历史按来源分页，取消跨检出恢复不�
     const sessions = () => desktopCall<{ id: string }[]>(page, "homecli.sessions.list").then((rows) => rows.map(({ id }) => id));
     const initial = await sessions();
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
-    await page.getByRole("tab", { name: "历史", exact: true }).click();
+    await openWorkspaceTool(page, "历史");
     const panel = page.getByTestId("homecli-history");
     const rows = panel.getByTestId("history-title");
     await expect(rows).toHaveCount(12);
@@ -197,7 +197,7 @@ test("U09 从其他项目直达检出时恢复该分栏的输入、目录和变�
     await expect(right.locator(".xterm-rows")).toContainText("draft-u09-linked");
     const sessions = await desktopCall<{ id: string; cwd: string }[]>(page, "homecli.sessions.list");
     expect(sessions.find(({ id }) => id === review.sessionId)?.cwd).toBe(linked);
-    await page.getByRole("tab", { name: "变更", exact: true }).click();
+    await openWorkspaceTool(page, "变更");
     const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
     await expect(changes.locator(".homecli-tools-scope code")).toHaveText(linked);
     await expect(changes.getByRole("treeitem", { name: /review\.md/ })).toBeVisible();
@@ -246,7 +246,7 @@ test("U09 整机范围隔离工作树查询失败的次级项目，刷新后按�
     expect(await desktopCall(page, "homecli.history.local.list", query)).toMatchObject({ entries: [{ cwd }] });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     await page.locator('[data-space-id="' + main!.id + '"]').click();
-    await page.getByRole("tab", { name: "历史", exact: true }).click();
+    await openWorkspaceTool(page, "历史");
     let deny = true;
     const reads: { checkoutRoot?: string }[] = [];
     await page.route("**/api/v1/call", async (route) => {
@@ -319,7 +319,7 @@ test("U09 Web 390 同向嵌套逐层调节并保留终端输入", async () => {
       await expect(divider).not.toHaveAttribute("aria-valuenow", String(initial));
       await expect(divider).toHaveAttribute("aria-disabled", "false");
     }
-    await page.getByRole("tab", { name: "历史", exact: true }).click();
+    await openWorkspaceTool(page, "历史");
     await expect(page.locator(".homecli-space-body")).toHaveAttribute("data-overlay", "true");
     await page.getByRole("button", { name: "关闭 会话历史" }).click();
     expect(await first.evaluate((node, initial) => node === initial, original)).toBe(true);

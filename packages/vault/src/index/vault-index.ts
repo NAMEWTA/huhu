@@ -201,7 +201,7 @@ export class VaultIndex {
     const links = parseWikiLinks(body);
     if (!huhuKind || typedKnowledge) notes.set(rel, { path: rel, title, tags, links });
     else notes.delete(rel);
-    const id = (huhuKind === "task" || huhuKind === "capture" || typedKnowledge) && typeof meta?.id === "string" ? meta.id : undefined;
+    const id = (huhuKind === "task" || typedKnowledge) && typeof meta?.id === "string" ? meta.id : undefined;
     search.upsert({ path: rel, kind: huhuKind ?? "note", title, body, tags: tags.join(" "), ...(id && { id }) });
     return true;
   }

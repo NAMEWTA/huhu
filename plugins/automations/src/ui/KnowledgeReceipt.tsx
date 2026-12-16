@@ -3,7 +3,7 @@ import { Button, controlMotion } from "@huhu/ui";
 import { useCapability, useHasCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { useEffect, useRef } from "react";
 import type { z } from "zod";
-import { formatMoment } from "../shared/schedule-summary.js";
+import { formatVaultInstant } from "@huhu/ui/vault-time";
 
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
 type Summary = z.infer<typeof AutomationPlanSummarySchema>;
@@ -120,19 +120,19 @@ export function KnowledgeReceipt({ planId, occurrenceId, state, compact = false 
           </p>
           {work.retryAt && (job.data?.state === "retry" || job.data?.state === "blocked") && (
             <p>
-              可重试时间 <time dateTime={work.retryAt}>{formatMoment(work.retryAt, zone)}</time>
+              可重试时间 <time dateTime={work.retryAt}>{formatVaultInstant(work.retryAt, zone)}</time>
             </p>
           )}
         </>
       )}
       {committedAt && (
         <p>
-          本次成功时间 <time dateTime={committedAt}>{formatMoment(committedAt, zone)}</time>
+          本次成功时间 <time dateTime={committedAt}>{formatVaultInstant(committedAt, zone)}</time>
         </p>
       )}
       {result.lastSuccessfulAt && result.lastSuccessfulAt !== committedAt && (
         <p>
-          上次完整整理 <time dateTime={result.lastSuccessfulAt}>{formatMoment(result.lastSuccessfulAt, zone)}</time>
+          上次完整整理 <time dateTime={result.lastSuccessfulAt}>{formatVaultInstant(result.lastSuccessfulAt, zone)}</time>
         </p>
       )}
       <Button variant="ghost" controlSize="compact" disabled={job.isFetching} onClick={() => void job.refetch()}>

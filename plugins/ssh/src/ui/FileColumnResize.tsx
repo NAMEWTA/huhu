@@ -5,9 +5,9 @@ import { fileColumnLimits } from "./device-preferences.js";
 type Drag = { pointer: number; x: number; width: number; direction: number };
 const { min, max } = fileColumnLimits;
 
-export function FileColumnResize({ label, width, preview, save, panelSide, panelMin = 280 }: { label: string; width: number; preview(width?: number): void; save(width: number): void; panelSide?: "left" | "right"; panelMin?: number }) {
+export function FileColumnResize({ label, width, preview, save, panelSide }: { label: string; width: number; preview(width?: number): void; save(width: number): void; panelSide?: "left" | "right" }) {
   const drag = useRef<Drag>(undefined);
-  const lower = panelSide ? panelMin : min;
+  const lower = panelSide ? 280 : min;
   const upper = panelSide ? 640 : max;
   const clamp = (value: number) => Math.max(lower, Math.min(upper, Math.round(value)));
   const direction = (element: HTMLElement) => (getComputedStyle(element).direction === "rtl" ? -1 : 1) * (panelSide === "right" ? -1 : 1);

@@ -8,6 +8,14 @@ export const terminalScrollbackChoices = [1000, 5000, 10000] as const;
 export const fileColumnDefaults = { name: 200, size: 88, mtime: 160, mode: 96 };
 export type FileColumn = keyof typeof fileColumnDefaults;
 export const fileColumnLimits = { min: 64, max: 640 };
+export const defaultConnectionPanelWidth = 350;
+
+export function connectionPanelLayout(available: number, preferred = defaultConnectionPanelWidth) {
+  const min = 220;
+  const max = Math.max(min, Math.min(560, available - 320));
+  return { narrow: available < 600, min, max, width: Math.max(min, Math.min(max, preferred)) };
+}
+
 const fileColumn = z.enum(["name", "size", "mtime", "mode"]);
 export const maxHighlightRules = 16;
 const highlightRule = z

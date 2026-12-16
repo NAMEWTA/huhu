@@ -59,7 +59,7 @@ test("系统拒收后进入永久删除：仍是取消在左、永久删除在�
   expect(document.activeElement?.textContent).toBe("取消");
 });
 
-const entries = [{ path: ".huhu/inbox/captures/a.md", title: "想法甲", input: { id: "a", expectedVersion: "1" } }];
+const entries = [{ path: ".huhu/tasks/items/a.md", title: "想法甲", input: { id: "a", expectedVersion: "1" } }];
 const dialogEl = () => container.querySelector<HTMLDialogElement>("dialog")!;
 const danger = () => container.querySelector<HTMLButtonElement>(".hu-btn-danger")!;
 const cancelButton = () => [...container.querySelectorAll<HTMLButtonElement>(".hu-modal-footer button")][0]!;
@@ -67,7 +67,7 @@ const targets = () => container.querySelector('[aria-label="删除对象"]')!;
 
 test("初始焦点固定在取消，加粗显示原始标题", async () => {
   const description = "此前转换生成的笔记、任务或档案会保留。";
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} description={description} onClose={() => undefined} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} description={description} onClose={() => undefined} />));
   expect(document.activeElement).toBe(cancelButton());
   expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
   expect(targets().textContent).toBe("想法甲");
@@ -84,7 +84,7 @@ test("文件没有单独标题时显示完整路径以区分同名文件", async
 
 test("遮罩不会关闭，Esc 与取消保留记录且不写入", async () => {
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} />));
   act(() => void dialogEl().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -5, clientY: -5 })));
   expect(onClose).not.toHaveBeenCalled();
   act(() => void dialogEl().dispatchEvent(new Event("cancel", { cancelable: true })));
@@ -95,7 +95,7 @@ test("遮罩不会关闭，Esc 与取消保留记录且不写入", async () => {
 test("取消同样不写入，并在退出动画结束后才通知调用方", async () => {
   const animations: FakeAnimation[] = installFakeAnimate();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} />));
   expect(animations[0]?.frames).toEqual([
     { opacity: 0.25, transform: "translateY(10px)" },
     { opacity: 1, transform: "none" },
@@ -114,7 +114,7 @@ test("忙碌时 Esc、取消、关闭和重复点击都不会重入，回执后�
   fixture.call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   const onClose = vi.fn();
   const onRemoved = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
   await act(async () => danger().click());
   expect(danger().disabled).toBe(true);
   expect(cancelButton().disabled).toBe(true);
@@ -123,8 +123,8 @@ test("忙碌时 Esc、取消、关闭和重复点击都不会重入，回执后�
   danger().dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(onClose).not.toHaveBeenCalled();
   expect(fixture.call).toHaveBeenCalledTimes(1);
-  await act(async () => finish({ status: "removed", path: ".huhu/inbox/captures/a.md" }));
-  expect(onRemoved).toHaveBeenCalledWith({ status: "removed", path: ".huhu/inbox/captures/a.md" });
+  await act(async () => finish({ status: "removed", path: ".huhu/tasks/items/a.md" }));
+  expect(onRemoved).toHaveBeenCalledWith({ status: "removed", path: ".huhu/tasks/items/a.md" });
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
@@ -132,14 +132,14 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
   fixture.call.mockRejectedValueOnce(new Error("对象版本已变化，请刷新后重试"));
   const onRemoved = vi.fn();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
   await act(async () => danger().click());
   expect(container.querySelector(".hu-field-error")?.textContent).toBe("对象版本已变化，请刷新后重试");
   expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
   expect(onRemoved).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(danger().disabled).toBe(false);
-  fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/inbox/captures/a.md" });
+  fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/tasks/items/a.md" });
   await act(async () => danger().click());
   expect(fixture.call).toHaveBeenCalledTimes(2);
   expect(onRemoved).toHaveBeenCalledTimes(1);
@@ -147,10 +147,10 @@ test("失败保留对象、显示可读错误并可以重试，成功前不回�
 });
 
 test("拒收后二次确认：先不再写入，焦点回到取消；用户确认永久删除才带令牌再次写入", async () => {
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/inbox/captures/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/a.md", token: "t1", revision: "r1" });
   const onRemoved = vi.fn();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
   danger().focus();
   await act(async () => danger().click());
   expect(fixture.call).toHaveBeenCalledTimes(1);
@@ -160,20 +160,20 @@ test("拒收后二次确认：先不再写入，焦点回到取消；用户确�
   expect(container.querySelector(".hu-field-error")?.textContent).toBe("回收站不可用。此操作无法撤销。");
   expect(danger().textContent).toBe("永久删除");
   expect(targets().querySelector("strong")?.textContent).toBe("想法甲");
-  expect(targets().querySelector("small")?.textContent).toBe(".huhu/inbox/captures/a.md");
+  expect(targets().querySelector("small")?.textContent).toBe(".huhu/tasks/items/a.md");
 
-  fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/inbox/captures/a.md" });
+  fixture.call.mockResolvedValueOnce({ status: "removed", path: ".huhu/tasks/items/a.md" });
   await act(async () => danger().click());
-  expect(fixture.call).toHaveBeenLastCalledWith("inbox.delete", { id: "a", expectedVersion: "1", confirmation: { token: "t1", revision: "r1" } }, { write: true });
+  expect(fixture.call).toHaveBeenLastCalledWith("tasks.delete", { id: "a", expectedVersion: "1", confirmation: { token: "t1", revision: "r1" } }, { write: true });
   expect(onRemoved).toHaveBeenCalledTimes(1);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test("拒收后选择取消：记录保留，不回报 removed", async () => {
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/inbox/captures/a.md", token: "t1", revision: "r1" });
+  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/a.md", token: "t1", revision: "r1" });
   const onRemoved = vi.fn();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} onRemoved={onRemoved} />));
   await act(async () => danger().click());
   act(() => cancelButton().click());
   expect(onClose).toHaveBeenCalledTimes(1);
@@ -184,7 +184,7 @@ test("拒收后选择取消：记录保留，不回报 removed", async () => {
 test("Esc 取消之后的退出动画里，Enter/点击危险按钮不再发起任何删除", async () => {
   const animations: FakeAnimation[] = installFakeAnimate();
   const onClose = vi.fn();
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={onClose} />));
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={onClose} />));
   const confirm = danger();
   act(() => void dialogEl().dispatchEvent(new Event("cancel", { cancelable: true })));
   expect(dialogEl().hasAttribute("inert")).toBe(true);
@@ -197,8 +197,8 @@ test("Esc 取消之后的退出动画里，Enter/点击危险按钮不再发起�
 
 test("拒收后的二次确认同样：取消动画中点「永久删除」不带令牌写入", async () => {
   const animations: FakeAnimation[] = installFakeAnimate();
-  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/inbox/captures/a.md", token: "t1", revision: "r1" });
-  await act(() => root.render(<SystemDeleteDialog capability="inbox.delete" entries={entries} onClose={() => undefined} />));
+  fixture.call.mockResolvedValueOnce({ status: "confirm-permanent", path: ".huhu/tasks/items/a.md", token: "t1", revision: "r1" });
+  await act(() => root.render(<SystemDeleteDialog capability="tasks.delete" entries={entries} onClose={() => undefined} />));
   await act(async () => danger().click());
   expect(danger().textContent).toBe("永久删除");
   act(() => void dialogEl().dispatchEvent(new Event("cancel", { cancelable: true })));

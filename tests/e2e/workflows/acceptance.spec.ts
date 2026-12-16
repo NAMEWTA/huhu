@@ -12,7 +12,6 @@ import type { TaskDispatchView } from "../../../plugins/tasks/src/engine/dispatc
 import { openApp, rmTree, root, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { candidateHostHc } from "../helpers/candidate-package.js";
 import { openAgentHistory } from "../helpers/homecli-tools.js";
-import type { PendingCapture } from "../helpers/inbox-task.js";
 import { withTaskCodex } from "../helpers/task-codex.js";
 import { treeFileRows, treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
@@ -198,7 +197,7 @@ test("W05-W06 旧看板任务卡保留独立筛选、时区与布局，冲突后
     expect(delivery?.delivered).not.toContain("tasks.setStatus");
     await completeWest.click({ force: true });
     await openWest.click();
-    await expect(page.getByTestId("detail-title")).toHaveText("西侧日期任务");
+    await expect(page.getByTestId("detail-title")).toHaveValue("西侧日期任务");
     expect(writes).toEqual([]);
     expect(await call("tasks.read", { id: westTask.id })).toMatchObject({ ok: true, data: { version: westTask.version, status: "open" } });
   } finally {
@@ -248,73 +247,13 @@ test("W05-W06 最近笔记定位文件，失效与撤权在单卡内恢复", asy
   }
 });
 
-test("W05-W06 待处理捕获可定位，插件重新启用后恢复旧实例", async () => {
-  const { page, vault, close } = await openApp({}, withPluginChoices({ inbox: true }));
-  try {
-    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    const call = await caller(page);
-    const capture = async (title: string) => {
-      const response = await call("inbox.capture", { title, body: title });
-      expect(response.ok).toBe(true);
-      return response.data.id as string;
-    };
-    const chosen = await capture("要打开的捕获");
-    const remaining = await capture("另一条待处理");
-    const processed = await capture("已处理的捕获");
-    expect((await call("inbox.convert", { id: processed, target: "note", fields: { name: "整理出的笔记" } })).ok).toBe(true);
-    const board = (await call("home.dashboard.get")).data.board;
-    const layout = [...board.layout, { instanceId: "existing-capture", x: 3, y: 5, w: 3, h: 3 }];
-    const instances = [...board.instances, { instanceId: "existing-capture", widgetType: "widget:kernel:inbox", title: "要整理", config: {}, hidden: false }];
-    const saved = await call("home.dashboard.update", { baseRevision: board.revision, instances, layout });
-    expect(saved.data.board.instances.at(-1)).toMatchObject({ instanceId: "existing-capture", widgetType: "widget:inbox:inbox", title: "要整理" });
-    const filename = path.join(vault, ".huhu/home/widgets.json");
-    const before = readFileSync(filename);
-    let inboxReads = 0;
-    await page.route("**/api/v1/call", async (route) => {
-      const request = route.request().postDataJSON();
-      if (request?.capability === "inbox.list" && request.input.status === "pending") inboxReads++;
-      await route.continue();
-    });
-    await page.reload();
-    const card = page.getByTestId("card-inbox-list");
-    await expect(card.getByText("2", { exact: true })).toBeVisible();
-    await expect(card.getByText("已处理的捕获", { exact: true })).toHaveCount(0);
-    const home = page.getByRole("button", { name: "工作台", exact: true }).first();
-    await card.getByRole("button", { name: "打开收件 另一条待处理" }).click();
-    await expect(page.getByTestId("inbox-module").getByRole("heading", { name: "另一条待处理" })).toBeVisible();
-    await home.click();
-    await card.getByRole("button", { name: "打开收件 要打开的捕获" }).click();
-    await expect(page.getByTestId("inbox-module").getByRole("heading", { name: "要打开的捕获" })).toBeVisible();
-    expect((await call("inbox.dismiss", { id: chosen })).ok).toBe(true);
-    await home.click();
-    await expect(card.getByText("1", { exact: true })).toBeVisible();
-    await expect(card.getByText("另一条待处理", { exact: true })).toBeVisible();
-    const readCount = inboxReads;
-    expect((await call("plugins.setEnabled", { id: "inbox", enabled: false })).ok).toBe(true);
-    await page.reload();
-    const tile = page.locator('[data-instance-id="existing-capture"]');
-    await expect(tile).toContainText("卡片所需的插件已停用");
-    await expect(card).toHaveCount(0);
-    expect(inboxReads).toBe(readCount);
-    expect((await call("plugins.setEnabled", { id: "inbox", enabled: true })).ok).toBe(true);
-    await expect(card.getByText("另一条待处理", { exact: true })).toBeVisible();
-    expect(inboxReads).toBeGreaterThan(readCount);
-    expect((await call("inbox.dismiss", { id: remaining })).ok).toBe(true);
-    await expect(card.getByText("收件箱已清空")).toBeVisible();
-    expect(readFileSync(filename)).toEqual(before);
-  } finally {
-    await page.unrouteAll({ behavior: "ignoreErrors" });
-    await close();
-  }
-});
-
 test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true }));
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     expect((await call("notes.create", { name: "活动笔记", folder: "样例" })).ok).toBe(true);
-    expect((await call("inbox.capture", { title: "活动捕获", body: "样例" })).ok).toBe(true);
+    expect((await call("tasks.create", { title: "活动任务" })).ok).toBe(true);
     await page.getByTestId("home-customize").click();
     for (const name of ["HomeCLI", "最近活动"]) {
       await page.getByRole("button", { name: "添加卡片", exact: true }).click();
@@ -323,7 +262,7 @@ test("W05-W06 Agent 入口随插件启停，最近活动在看板内筛选", asy
     await page.getByTestId("home-dashboard-save").click();
     const activity = page.getByTestId("card-activity");
     const events = await call("health.events", { limit: 100 });
-    expect(events.data.modules).toEqual(expect.arrayContaining(["笔记", "收件箱"]));
+    expect(events.data.modules).toEqual(expect.arrayContaining(["笔记", "任务"]));
     const filter = activity.getByRole("combobox", { name: "按来源筛选" });
     await filter.selectOption("笔记");
     await expect(activity.locator(".shell-activity-row")).toHaveCount(events.data.events.filter(({ module }: { module: string }) => module === "笔记").length);
@@ -636,7 +575,7 @@ test("ACC-WB-01 打开含 3 篇 Markdown 的普通文件夹：新增 .huhu/vault
     await page.getByRole("button", { name: "知识库" }).first().click();
     await expect(treeFileRows(page)).toHaveCount(3);
     expect(existsSync(path.join(dir, ".huhu/vault.json"))).toBe(true);
-    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/mcp.md", "huhu-dev/SKILL.md", "huhu-dev/assets/meeting-inbox/main.mjs"]) {
+    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/mcp.md", "huhu-dev/SKILL.md", "huhu-dev/assets/meeting-notes/main.mjs"]) {
       await expect.poll(() => existsSync(path.join(dir, ".agents/skills", rel))).toBe(true);
     }
     await page.waitForTimeout(1500);
@@ -1585,23 +1524,15 @@ test("任务详情的一次性跟进可辨别时钟回拨、改期和取消", as
   }
 });
 
-test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务详情留下同一笔受控派遣", async () => {
+test("工作流 W-A：新建 Agent 任务后，自动化在任务详情留下同一笔受控派遣", async () => {
   test.setTimeout(100_000);
   const title = "整理研究资料";
   const result = "研究资料已由回环夹具整理";
   await withTaskCodex(
     () => ({ result }),
     async ({ desktop: { page, vault }, call, responses }) => {
-      const capture = await call<PendingCapture>("inbox.capture", { title, body: "把本周的研究笔记整理成摘要" });
       const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
-      const converted = await call<{ id: string; status: string; result: { kind: string; id: string } }>("inbox.convert", {
-        id: capture.id,
-        expectedVersion: capture.version,
-        target: "task",
-        fields: { title, body: capture.body, type: "agent", execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } } },
-      });
-      expect(converted).toMatchObject({ id: capture.id, status: "processed", result: { kind: "task", id: expect.any(String) } });
-      const taskId = converted.result.id;
+      const { id: taskId } = await call<{ id: string }>("tasks.create", { title, body: "把本周的研究笔记整理成摘要", type: "agent", execution: { spaceId: space!.id, provider: "codex", target: { mode: "new" } } });
       const runs = () => call<TaskDispatchView[]>("tasks.dispatch.list", { taskId });
 
       const scan = TASK_AUTOMATION_ACTIONS.scan;
@@ -1633,9 +1564,8 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       expect(savedPlans).toHaveLength(1);
       const plan = savedPlans[0]!;
       expect(plan.intent).toBe("enabled");
-      const planRow = center.locator(`[data-plan-id="${plan.planId}"]`).getByTestId("rule-row");
-      await planRow.click();
       const inspector = center.getByTestId("rule-detail");
+      await expect(center.locator('[data-plan-id="' + plan.planId + '"]')).toHaveAttribute("data-selected", "true");
       await expect(inspector.getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
       const running = inspector.getByRole("button", { name: "立即运行", exact: true });
       await expect(running).toBeEnabled();
@@ -1677,7 +1607,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       if (await expand.isVisible()) await expand.click();
       await expect(row.getByTestId("managed-run-result")).toContainText(result);
       const task = await call<TaskDto>("tasks.read", { id: taskId });
-      expect(task).toMatchObject({ status: "open", origin: { kind: "inbox", captureId: capture.id } });
+      expect(task).toMatchObject({ status: "open", origin: { kind: "desktop" } });
       expect(task.comments.filter(({ event }) => event === "result")).toMatchObject([{ run: runId, body: result, session: expect.any(String) }]);
       const sessionId = task.comments.find(({ event }) => event === "result")!.session;
       expect(await call("homecli.sessions.list", { spaceId: space!.id })).toMatchObject([{ id: sessionId }]);
@@ -1701,7 +1631,7 @@ test("工作流 W-A：收件箱想法进入 Agent 任务后，自动化在任务
       expect(responses.requests).toHaveLength(1);
       expect(existsSync(path.join(vault, ".huhu/automations/task-runs"))).toBe(false);
     },
-    { requireProvider: true, plugins: { inbox: true } },
+    { requireProvider: true },
   );
 });
 
@@ -2101,8 +2031,8 @@ test("F31：自动化中心建立、改期、暂停和删除任务观察", async
   }
 });
 
-test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / 收件箱），选中任务结果跳到任务模块", async () => {
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
+test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案），选中任务结果跳到任务模块", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({}));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
@@ -2122,11 +2052,11 @@ test("命令面板：搜索结果按来源分组（笔记 / 任务 / 档案 / �
   }
 });
 
-test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带井号的笔记", async ({ browserName: _browserName }, testInfo) => {
+test("命令面板：桌面和 Web 按命中身份打开任务与带井号的笔记", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(65_000);
-  const { page, close } = await openApp({}, withPluginChoices({ inbox: true }));
+  const { page, close } = await openApp({}, withPluginChoices({}));
   let browser: Browser | undefined;
-  const titles = ["定位任务甲", "定位任务乙", "定位收件甲", "定位收件乙"];
+  const titles = ["定位任务甲", "定位任务乙"];
   const taskIds = new Map<string, string>();
   async function choose(view: Page, title: string, query = title) {
     await view.getByTestId("window-titlebar").getByRole("button", { name: "搜索与命令", exact: true }).click();
@@ -2154,10 +2084,6 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
         throw error;
       }
     }
-    for (const title of titles.slice(2)) {
-      await choose(view, title);
-      await expect(view.getByTestId("inbox-module").getByRole("heading", { name: title, exact: true })).toBeVisible();
-    }
     await choose(view, "带井号#笔记", "带井号");
     await expect(view.getByTestId("markdown-editor")).toContainText("带井号#笔记");
   }
@@ -2169,7 +2095,6 @@ test("命令面板：桌面和 Web 按命中身份打开任务、收件项与带
       expect(result.ok).toBe(true);
       taskIds.set(title, result.data.id);
     }
-    for (const title of titles.slice(2)) expect((await call("inbox.capture", { title, body: title })).ok).toBe(true);
     expect((await call("notes.create", { name: "带井号#笔记" })).ok).toBe(true);
     await verify(page, "desktop");
 

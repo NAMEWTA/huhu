@@ -1,0 +1,425 @@
+"use strict";
+
+const { spawn } = require("node:child_process");
+const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
+const { closeSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } = require("node:fs");
+const { createServer } = require("node:net");
+const { tmpdir } = require("node:os");
+const path = require("node:path");
+
+const validText = (value, limit) => typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
+
+function executableSha256(file) {
+  const handle = openSync(file, "r");
+  try {
+    const hash = createHash("sha256");
+    const bytes = Buffer.allocUnsafe(1024 * 1024);
+    for (let count; (count = readSync(handle, bytes)) > 0;) hash.update(bytes.subarray(0, count));
+    return hash.digest("hex");
+  } finally {
+    closeSync(handle);
+  }
+}
+
+function main(file) {
+  const directory = path.dirname(file);
+  const address = process.env.HC_TERMINAL_ID;
+  const digest = /^[a-f0-9]{64}$/;
+  const validId = (value) => typeof value === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(value);
+  const { secret, plan, attempt, vaultId, machineId, sessionId, coreId, mac } = JSON.parse(readFileSync(file, "utf8"));
+  if (![address, attempt, vaultId, machineId, sessionId, coreId].every(validId) || !digest.test(secret)) throw new Error("Invalid binding");
+  const owner = { address, pid: process.pid, attempt };
+  const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  const key = Buffer.from(secret, "hex");
+  const sign = (purpose, data) =>
+    createHmac("sha256", key)
+      .update(JSON.stringify([purpose, data]))
+      .digest("hex");
+  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  if (!authentic(mac, sign("launch", [vaultId, machineId, sessionId, coreId, attempt, plan]))) throw new Error("Invalid launch");
+  const save = (name, data) => {
+    const target = path.join(directory, name + ".json");
+    const temp = target + ".tmp";
+    writeFileSync(temp, JSON.stringify({ data, mac: sign(name, data) }), { flag: "wx", mode: 0o600, flush: true });
+    renameSync(temp, target);
+  };
+  writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", mode: 0o600, flush: true });
+  const windows = process.platform === "win32";
+  const log = (state) => process.stdout.write("HUHU AGY: " + state + "\n");
+  function unchanged() {
+    const stamp = (filePath) => {
+      const s = statSync(filePath, { bigint: true });
+      return s.isFile() && realpathSync(filePath) === filePath && hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
+    };
+    const home = statSync(plan.home, { bigint: true });
+    return (
+      realpathSync(plan.home) === plan.home &&
+      home.isDirectory() &&
+      (windows || (home.uid === BigInt(process.getuid()) && (home.mode & 0o077n) === 0n)) &&
+      hash([plan.home, String(home.dev), String(home.ino), String(home.birthtimeNs)]) === plan.homeStamp &&
+      stamp(realpathSync(process.execPath)) === plan.nodeStamp &&
+      stamp(plan.command) === plan.binaryStamp &&
+      stamp(realpathSync(__filename)) === plan.helperStamp
+    );
+  }
+  try {
+    if (plan.nativeChoiceBridge !== true || !unchanged() || executableSha256(plan.command) !== plan.binarySha256 || executableSha256(__filename) !== plan.helperSha256 || !unchanged()) throw new Error("changed");
+  } catch {
+    save("startup-refusal", { ...owner, reason: "provider_binary_changed" });
+    process.exitCode = 1;
+    return;
+  }
+  const { home } = plan;
+  const env = { HOME: home, ANTIGRAVITY_CLI_HOME: home, USERPROFILE: home, PATH: process.env.PATH };
+  if (windows) {
+    for (const name of ["SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"]) env[name] = process.env[name];
+    env.APPDATA = env.LOCALAPPDATA = home;
+  }
+  const args = [...plan.args, "--print", "--input-format", "stream-json", "--output-format", "stream-json", "--sandbox", "--disable-slash-commands"];
+  if (plan.model) args.push("--model", plan.model);
+  if (plan.effort) args.push("--effort", plan.effort);
+  const app = spawn(plan.command, args, { cwd: process.cwd(), env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "ignore"] });
+  const sockets = new Set();
+  const seenTurns = new Set();
+  let server, threadId, run, generation;
+  let ready = false,
+    closing = false,
+    lastStep = -1,
+    turnCount = 0;
+  const startup = setTimeout(() => stop("未核验受控通道，只能手动启动"), 4000);
+  function stop(reason) {
+    if (closing) return;
+    closing = true;
+    clearTimeout(startup);
+    try {
+      if (!ready) save("startup-refusal", { ...owner, reason: "provider_acceptance_unavailable" });
+      else {
+        if (run) save(runFile(run.execution, "unconfirmed"), { threadId, turnId: run.turnId, inputSha256: run.inputSha256 });
+        save("closed", owner);
+      }
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      server?.close();
+      app.stdin.destroy();
+      if (app.exitCode === null && app.signalCode === null) {
+        app.kill();
+        const kill = setTimeout(() => app.kill("SIGKILL"), 1500);
+        kill.unref();
+        app.once("exit", () => clearTimeout(kill));
+      }
+      log(reason);
+    }
+  }
+  const send = (frame) => app.stdin.write(JSON.stringify(frame) + "\n");
+  const executionFields = ({ vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b }) => [
+    vaultId,
+    taskId,
+    runId,
+    attempt,
+    dispatchId,
+    b.machineId,
+    b.sessionId,
+    b.coreId,
+    b.coreAddress,
+    b.processGeneration,
+    b.provider,
+    b.nativeSessionId,
+  ];
+  const sameExecution = (e) => run && e?.sessionBinding && hash(executionFields(e)) === hash(executionFields(run.execution));
+  const runFile = (e, name) => "run-" + hash(executionFields(e)) + "-" + name;
+  function submit({ execution, input, resultMode }) {
+    const b = execution?.sessionBinding;
+    if (
+      !ready ||
+      closing ||
+      run ||
+      !validText(input, 64000) ||
+      execution?.vaultId !== vaultId ||
+      b?.provider !== "agy" ||
+      b.machineId !== machineId ||
+      b.sessionId !== sessionId ||
+      b.coreId !== coreId ||
+      b.coreAddress !== address ||
+      b.nativeSessionId !== threadId ||
+      !validId(b.processGeneration) ||
+      (generation && generation !== b.processGeneration) ||
+      ![execution.taskId, execution.runId, execution.dispatchId].every((value) => validText(value, 256)) ||
+      !Number.isSafeInteger(execution.attempt) ||
+      execution.attempt < 1 ||
+      (resultMode !== undefined && resultMode !== "allow_no_update")
+    )
+      return;
+    const intent = runFile(execution, "intent");
+    if (statSync(path.join(directory, intent + ".json"), { throwIfNoEntry: false })) return;
+    if (!unchanged()) return stop("启动配置已变化");
+    generation = b.processGeneration;
+    const inputSha256 = createHash("sha256").update(input).digest("hex");
+    const clientId = sign("message", [executionFields(execution), inputSha256]);
+    save(intent, { execution, inputSha256, clientId, resultMode });
+    save("state", { ...owner, busy: true, generation });
+    run = { execution, inputSha256, input, clientId, resultMode, questions: new Set(), accepted: false };
+    send({ event: "user", client_message_id: clientId, message: { content: input } });
+  }
+  function accept() {
+    if (run.accepted) return;
+    const { turnId, execution, inputSha256 } = run;
+    save(runFile(execution, "receipt"), { id: hash([threadId, turnId]), execution, inputSha256, nativeTurnId: turnId });
+    run.accepted = true;
+    log("已核验本轮受理");
+  }
+  function question(payload) {
+    const { request_id: id, question: text, options } = payload;
+    if (
+      run.question ||
+      run.stop ||
+      run.questions.size >= 32 ||
+      !validId(id) ||
+      run.questions.has(id) ||
+      !validText(text, 8000) ||
+      !Array.isArray(options) ||
+      options.length < 2 ||
+      options.length > 8 ||
+      !options.every((option) => validText(option, 512)) ||
+      new Set(options).size !== options.length
+    )
+      return;
+    const { turnId, execution } = run;
+    accept();
+    run.questions.add(id);
+    const nativeRequestId = "agy-request-" + hash([threadId, turnId, id]);
+    const requestId = "agy-question-" + hash([nativeRequestId, executionFields(execution)]);
+    const receiptId = "agy-" + hash(["question", requestId]);
+    const receipt = { version: 1, kind: "question", execution, receiptId, payload: { mode: "native_deferred", nativeRequestId, requestId, requestVersion: 1, text, options } };
+    save("report-" + receiptId, { threadId, turnId, receipt });
+    run.question = { id, options, nativeRequestId, requestId };
+    log("等待回答");
+  }
+  function nativeAnswer({ execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation }) {
+    if (closing || !sameExecution(execution) || run.stop || !run.question) return "stale";
+    const q = run.question;
+    if (q.requestId !== requestId || requestVersion !== 1 || q.nativeRequestId !== nativeRequestId) return "stale";
+    if (!validText(replyId, 256) || !q.options.includes(answer)) return "unsupported";
+    const fingerprint = hash([...executionFields(execution), requestId, requestVersion, nativeRequestId, replyId, answer]);
+    if (q.fingerprint) return q.fingerprint === fingerprint ? "unknown" : "stale";
+    if (operation === "answer.inspect") return "not_sent";
+    save("answer-write-" + nativeRequestId, { fingerprint });
+    q.fingerprint = fingerprint;
+    q.answer = answer;
+    send({ event: "control_response", response: { conversation_id: threadId, turn_id: run.turnId, request_id: q.id, answer, reply_id: replyId } });
+    q.replyId = replyId;
+    return "unknown";
+  }
+  function nativeStop({ execution, stopId, operation }) {
+    if (closing || !sameExecution(execution)) return "stale";
+    if (!run.accepted) return "unknown";
+    if (!validText(stopId, 256)) return "unsupported";
+    const fingerprint = hash([...executionFields(execution), stopId]);
+    if (run.stop) return run.stop === fingerprint ? "unknown" : "stale";
+    if (operation === "stop.inspect") return "not_sent";
+    save(runFile(execution, "stop-write"), { fingerprint, threadId, turnId: run.turnId });
+    run.stop = fingerprint;
+    send({ event: "control_request", request: { subtype: "interrupt", conversation_id: threadId, turn_id: run.turnId, request_id: fingerprint } });
+    return "unknown";
+  }
+  function authorize(socket) {
+    sockets.add(socket);
+    socket.once("close", () => sockets.delete(socket));
+    socket.on("error", () => socket.destroy());
+    // Only the first frame is needed to authenticate the endpoint. The second frame binds the input to that nonce.
+    socket.setTimeout(10_000, () => socket.destroy());
+    socket.setEncoding("utf8");
+    let nonce,
+      received = false;
+    let buffer = "";
+    socket.on("data", (chunk) => {
+      buffer += chunk;
+      if (buffer.length > 400_000) return socket.destroy();
+      const end = buffer.indexOf("\n");
+      if (end === -1) return;
+      if (end !== buffer.length - 1) return socket.destroy();
+      const frame = buffer.slice(0, end);
+      buffer = "";
+      if (!nonce) {
+        if (!digest.test(frame)) return socket.destroy();
+        nonce = frame;
+        return socket.write(sign("ready", nonce) + "\n");
+      }
+      if (received) return socket.destroy();
+      received = true;
+      let envelope;
+      try {
+        envelope = JSON.parse(frame);
+      } catch {
+        return socket.end();
+      }
+      if (envelope && authentic(envelope.mac, sign("input", [nonce, envelope.data]))) {
+        const operation = envelope.data?.operation;
+        const answerOperation = operation === "answer.submit" || operation === "answer.inspect";
+        const stopOperation = operation === "stop.submit" || operation === "stop.inspect";
+        if (answerOperation || stopOperation) {
+          let status;
+          try {
+            status = answerOperation ? nativeAnswer(envelope.data) : nativeStop(envelope.data);
+          } catch {
+            status = "unknown";
+            if (operation === "answer.submit") stop("无法核验原生回答");
+          }
+          return socket.end(JSON.stringify({ status, mac: sign(answerOperation ? "answer-response" : "stop-response", [nonce, status]) }) + "\n");
+        }
+        try {
+          submit(envelope.data);
+        } catch {
+          stop("本轮受理待核实");
+        }
+      }
+      socket.end();
+    });
+  }
+
+  // Stock AGY only documents init/step_update/result. An independently verified
+  // bridge must add correlated turns, deferred choices and a cancellable turn.
+  // Never infer any of those from a prompt, an echoed user step, or EOF.
+  function conversation(data) {
+    if (!data || typeof data !== "object") return;
+    if (data.conversation_id !== undefined && data.session_id !== undefined && data.conversation_id !== data.session_id) return;
+    return data.conversation_id ?? data.session_id;
+  }
+  function receive(frame) {
+    if (!threadId) {
+      const init = frame.init;
+      const capabilities = init?.capabilities;
+      if (
+        frame.event !== "init" ||
+        !validId(conversation(frame)) ||
+        !capabilities ||
+        capabilities.correlated_turns !== true ||
+        capabilities.deferred_choice !== true ||
+        capabilities.cancel_turn !== true ||
+        capabilities.terminal_result !== true ||
+        init.permission_mode !== "read-only" ||
+        typeof init.cwd !== "string" ||
+        !path.isAbsolute(init.cwd) ||
+        path.relative(realpathSync(init.cwd), realpathSync(process.cwd())) !== ""
+      )
+        return stop("缺少受控协议，只能手动启动");
+      threadId = conversation(frame);
+      listenForControl();
+      return;
+    }
+    if (frame.event === "init") return stop("会话标识已改变");
+    if (!run || !ready || closing) return;
+    const { event } = frame;
+    const p = event === "control_request" ? frame.request : event === "control_response" ? frame.response : event === "result" ? frame.result : event === "step_update" ? frame.step_update : null;
+    if (conversation(p) !== threadId || !validId(p.turn_id) || ((frame.conversation_id !== undefined || frame.session_id !== undefined) && conversation(frame) !== threadId) || (frame.turn_id !== undefined && frame.turn_id !== p.turn_id))
+      return;
+    if (event === "step_update") {
+      if (!Number.isSafeInteger(p.step_index) || p.step_index < 0) return;
+      if (p.step_type === "user_input") {
+        if (run.turnId || p.state !== "DONE" || p.step_index <= lastStep || p.client_message_id !== run.clientId || seenTurns.has(p.turn_id)) return;
+        run.turnId = p.turn_id;
+        seenTurns.add(p.turn_id);
+        run.userStep = lastStep = p.step_index;
+        return;
+      }
+      if (p.turn_id !== run.turnId || p.step_index <= run.userStep || p.step_index < lastStep) return;
+      lastStep = p.step_index;
+      if (p.step_type === "agent_response" && ["ACTIVE", "DONE"].includes(p.state) && !run.accepted) {
+        if (run.responseStep !== p.step_index) {
+          run.responseStep = p.step_index;
+          run.response = "";
+        }
+        if (p.text_delta !== undefined) {
+          if (typeof p.text_delta !== "string" || run.response.length + p.text_delta.length > 64000) return stop("无法核验回复");
+          run.response += p.text_delta;
+        }
+        // A streamed echo may span many deltas. A prefix alone proves nothing.
+        if (validText(run.response, 64000) && !run.input.trim().startsWith(run.response.trim())) accept();
+      }
+      return;
+    }
+    const { turnId, execution } = run;
+    if (p.turn_id !== turnId) return;
+    if (event === "control_request" && p.subtype === "ask_user") return question(p);
+    if (!run.accepted) return;
+    if (event === "control_response") {
+      const q = run.question;
+      if (!q?.fingerprint || p.request_id !== q.id || p.reply_id !== q.replyId || p.status !== "accepted" || p.answer !== q.answer) return;
+      save("answer-ack-" + q.fingerprint, { fingerprint: q.fingerprint, turnId });
+      run.question = undefined;
+      return;
+    }
+    if (event !== "result" || p.num_turns !== turnCount + 1) return;
+    const done = { threadId, turnId };
+    if (p.status === "SUCCESS") {
+      if (run.question) return;
+      done.status = "completed";
+      if (validText(p.response, 64000)) done.message = p.response;
+      else if (p.response === "" && run.resultMode === "allow_no_update") done.noUpdate = true;
+    } else if (p.status === "ERROR") done.status = "failed";
+    else if (p.status === "CANCELLED") {
+      if (run.stop && p.request_id !== run.stop) return;
+      done.status = "interrupted";
+      if (run.stop) done.stop = run.stop;
+    } else return;
+    save(runFile(execution, "completed"), done);
+    save("state", { ...owner, busy: done.status === "interrupted", generation });
+    turnCount++;
+    run = undefined;
+    log("收到本轮终态");
+    if (done.status === "interrupted") stop("执行已中断");
+  }
+
+  function listenForControl() {
+    const socketDir = windows ? undefined : mkdtempSync(path.join(tmpdir(), "huhu-agy-"));
+    const socket = socketDir ? path.join(socketDir, "control.sock") : undefined;
+    if (socket && Buffer.byteLength(socket) > 103) {
+      rmdirSync(socketDir);
+      return stop("控制通道路径过长");
+    }
+    server = createServer(authorize);
+    if (socketDir) server.once("close", () => rmdirSync(socketDir));
+    server.once("error", () => stop("控制通道不可用"));
+    server.listen(socket ?? "\\\\.\\pipe\\huhu-agy-" + sign("socket", 1), () => {
+      if (closing) return server.close();
+      try {
+        save("state", { ...owner, busy: false });
+        save("thread", { ...owner, threadId, ...(socket && { socket }) });
+        clearTimeout(startup);
+        ready = true;
+        log("受控通道就绪");
+      } catch {
+        stop("无法保存会话归属");
+      }
+    });
+  }
+  app.once("error", () => stop("无法启动 AGY"));
+  app.once("close", () => stop("AGY 已退出"));
+  app.stdin.on("error", () => stop("输入通道已关闭"));
+  app.stdout.on("error", () => stop("输出通道已关闭"));
+  let buffer = "";
+  app.stdout.setEncoding("utf8").on("data", (chunk) => {
+    if (closing) return;
+    try {
+      buffer += chunk;
+      let end;
+      while (!closing && (end = buffer.indexOf("\n")) !== -1) {
+        if (end > 1024 * 1024) return stop("协议帧过长");
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        receive(JSON.parse(line));
+      }
+      if (buffer.length > 1024 * 1024) stop("协议帧过长");
+    } catch {
+      stop("无法核验协议事件");
+    }
+  });
+  process.once("SIGINT", () => stop("会话已关闭"));
+  process.once("SIGTERM", () => stop("会话已关闭"));
+  if (!windows) process.once("SIGHUP", () => stop("会话已关闭"));
+}
+try {
+  main(process.argv[2]);
+} catch {
+  process.stderr.write("HUHU AGY: 受控会话不可用\n");
+  process.exitCode = 1;
+}

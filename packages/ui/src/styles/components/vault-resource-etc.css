@@ -4,9 +4,6 @@
   gap: 8px;
   min-width: 0;
 }
-.hu-v9-terminal-heading .hu-badge {
-  font-size: 10px;
-}
 .hu-v9-session-main > .hu-empty-state {
   flex: 1;
 }

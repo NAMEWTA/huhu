@@ -1,6 +1,7 @@
-export { ActionListItem, Badge, Banner, DisclosureSummary, EmptyState, Field, IconButton, PageHead, SearchBox, SecretVisibilityButton, Select, type BadgeTone, type IconButtonProps } from "./components/ui.js";
-export { Button, type ButtonProps, EntryForm, EntryInput } from "./controls.js";
+export { ActionListItem, Badge, Banner, EmptyState, Field, IconButton, PageHead, SearchBox, SecretVisibilityButton, Select, type BadgeTone, type IconButtonProps } from "./components/ui.js";
+export { Button, type ButtonProps, Disclosure, type DisclosureProps, EntryForm, EntryInput } from "./controls.js";
 export * from "./theme.js";
+export { formatVaultInstant, isLaterDstOverlap, isValidVaultTimeZone, type VaultInstantOptions } from "./vault-time.js";
 export { identityColor } from "./themes/identity-palette.js";
 export { THEMES, themeList, THEME_IDS, DEFAULT_THEME, type ThemeId, type ThemeDefinition, themeToCss } from "./themes/index.js";
 export * from "./components/TerminalView.js";

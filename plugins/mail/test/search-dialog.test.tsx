@@ -6,6 +6,7 @@ import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
 import { MailSearch } from "../src/ui/MailSearch.js";
+import { prepareMailHtml } from "../src/ui/mail-html.js";
 
 const fixture = vi.hoisted(() => ({
   engine: { call: vi.fn() },
@@ -36,7 +37,7 @@ beforeEach(() => {
     cachedMessages: 1,
     nextOffset: null,
     total: 1,
-    hits: [{ target: fixture.target, subject: "定位原件", participants: [], senderNames: [], date: null }],
+    hits: [{ target: fixture.target, subject: "定位原件", participants: [], senderNames: [], date: "2026-12-16T11:09:00Z" }],
   });
   animations = installFakeAnimate();
   host = document.body.appendChild(document.createElement("div"));
@@ -49,6 +50,24 @@ afterEach(async () => {
   removeFakeAnimate();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+test("展开、收起 HTML 引用保留原文与引用节点", async () => {
+  const original = "On Dec 16, 2026 at 11:09 AM UTC";
+  const body = prepareMailHtml("<p>你好</p><blockquote>" + original + "</blockquote>", (_, children) => children);
+  await act(() => root.render(<MotionProvider preference="reduced">{body.content}</MotionProvider>));
+  const trigger = host.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+  const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  const quote = panel.querySelector("blockquote");
+  expect(body.text).toContain(original);
+  expect(panel.hidden).toBe(true);
+  await act(() => trigger.click());
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(panel.hidden).toBe(false);
+  expect(quote?.textContent).toBe(original);
+  await act(() => trigger.click());
+  expect(panel.hidden).toBe(true);
+  expect(panel.querySelector("blockquote")).toBe(quote);
 });
 
 test("回车定位搜索结果时，在原生模态关闭并还原焦点后交给原邮件", async () => {
@@ -80,6 +99,10 @@ test("回车定位搜索结果时，在原生模态关闭并还原焦点后交�
   });
   await act(async () => vi.advanceTimersByTime(250));
   expect(host.querySelector('[role="option"]')?.textContent).toContain("定位原件");
+  const time = host.querySelector("time")!;
+  expect(time.textContent).toMatch(/^(2026年)?12月16日 19:09$/);
+  expect(time.title).toBe("2026年12月16日 19:09");
+  expect(time.dateTime).toBe("2026-12-16T11:09:00Z");
   await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
   expect(locate).toHaveBeenCalledWith(fixture.target, expect.any(AbortSignal));
   expect(host.querySelector("dialog[data-closing][open]")).not.toBeNull();

@@ -1,6 +1,6 @@
-import { KNOWLEDGE_LIMITS, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, SearchBox, Segmented, Select } from "@huhu/ui";
-import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
+import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, SearchBox, Segmented, Select } from "@huhu/ui";
+import { useWorkbenchTimeZone, createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Clock3, Filter } from "lucide-react";
 import { useId, useState } from "react";
 import { TimeQueryField } from "./KnowledgeLifecycle.js";
@@ -42,6 +42,7 @@ export function KnowledgeReference({
   close,
   open,
 }: { reference: KnowledgeRef; historical?: boolean | undefined; close(): void; open?: (path: string, locate?: string) => void } & { presentation?: DialogPresentation }) {
+  const { zone } = useWorkbenchTimeZone();
   const [trail, setTrail] = useState<Target[]>([{ ref: reference, historical }]);
   const target = trail.at(-1)!;
   const result = useCapability<Read>("knowledge.read", {
@@ -77,7 +78,7 @@ export function KnowledgeReference({
               <Badge tone="blue">{corpora[item.corpus]}</Badge>
               {readOnly ? <Badge tone="warning">历史修订 · 只读</Badge> : <Badge>{freshness[item.freshness.state]}</Badge>}
               <code>{item.revision}</code>
-              <span className="notes-kn-meta">获知于 {item.time.recordedAt.slice(0, 10)}</span>
+              <span className="notes-kn-meta">获知于 {formatVaultInstant(item.time.recordedAt, zone)}</span>
             </div>
             {item.path && <p className="notes-wiki-path">{item.path}</p>}
             <blockquote className="notes-kn-quote notes-knowledge-memory-text">{item.content ?? "此版本的正文不可用。"}</blockquote>
@@ -166,6 +167,7 @@ export function SearchStatus({ data, count }: { data: Search; count: number }) {
 }
 
 function DocumentResults({ data, view, select }: { data: Search; view: Query["view"]; select(target: Target): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const hits = visibleHits(data, view);
   return (
     <section className="notes-kn-stack" aria-label={(view === "auto" ? "Wiki 与记忆" : corpora[view]) + "检索结果"}>
@@ -181,8 +183,8 @@ function DocumentResults({ data, view, select }: { data: Search; view: Query["vi
                 {hit.corpus === "wiki" && hit.trust.epistemic === "disputed" && <Badge tone="warning">争议</Badge>}
                 <Badge tone={hit.freshness.state === "current" ? "success" : "warning"}>{freshness[hit.freshness.state]}</Badge>
                 <span className="notes-kn-meta">
-                  {hit.time.validFrom?.slice(0, 10) ?? hit.time.recordedAt.slice(0, 10)}
-                  {hit.time.validTo ? " 至 " + hit.time.validTo.slice(0, 10) : ""} · {hit.rootEvidenceIds.length} 条独立证据
+                  {formatVaultInstant(hit.time.validFrom ?? hit.time.recordedAt, zone)}
+                  {hit.time.validTo ? " 至 " + formatVaultInstant(hit.time.validTo, zone) : ""} · {hit.rootEvidenceIds.length} 条独立证据
                 </span>
               </div>
               <h3>
@@ -190,7 +192,6 @@ function DocumentResults({ data, view, select }: { data: Search; view: Query["vi
                   {hit.title}
                 </Button>
               </h3>
-              <code className="notes-kn-meta">{hit.revision}</code>
               {hit.snippet && <blockquote className="notes-kn-quote notes-knowledge-memory-text">{hit.snippet}</blockquote>}
               <div className="notes-knowledge-memory-actions">
                 <span className="notes-kn-meta">命中依据</span>
@@ -214,6 +215,7 @@ function DocumentResults({ data, view, select }: { data: Search; view: Query["vi
 }
 
 export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string | undefined; open(path: string, locate?: string): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const id = useId();
   const [term, setTerm] = useState(initialQuery ?? "");
   const [view, setView] = useState<View>("auto");
@@ -263,7 +265,7 @@ export function KnowledgeSearch({ initialQuery, open }: { initialQuery?: string 
                     {session.session.machine} · {session.session.sessionId}
                   </h3>
                   <p className="notes-kn-meta">
-                    {sessionStatus[session.status]} · {session.updatedAt.slice(0, 10)}
+                    {sessionStatus[session.status]} · {formatVaultInstant(session.updatedAt, zone)}
                   </p>
                   {session.hits.map((hit) => (
                     <Button key={hit.ref} variant="ghost" onClick={() => select({ ref: hit.ref })}>
@@ -474,8 +476,6 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
   const candidates = available.error
     ? []
     : (available.data?.hits.filter((item) => item.trust.status === "active" && item.trust.confirmed && item.trust.epistemic !== "disputed" && item.evidenceStatus === "verified" && !data?.items.some(({ id }) => id === item.id)) ?? []);
-  const bytes = data ? new TextEncoder().encode(data.items.map((item) => JSON.stringify(item)).join("")).length : 0;
-  const tokens = data && ("estimatedTokens" in data.tokens ? "估算 " + data.tokens.estimatedTokens : String(data.tokens.tokenCount));
   return (
     <section aria-label="核心记忆" className="notes-wiki-content">
       <header className="notes-kn-toolbar">
@@ -495,29 +495,6 @@ export function KnowledgeCore({ writable }: { writable: boolean }) {
       <p role="status">{notice}</p>
       {data && (
         <>
-          <details>
-            <summary>技术详情</summary>
-            <div className="notes-kn-budgets">
-              <div className="notes-kn-budget">
-                <div className="notes-kn-budget-head">
-                  <span>Token 预算</span>
-                  <strong>
-                    {tokens} / {KNOWLEDGE_LIMITS.coreTokens}
-                  </strong>
-                </div>
-                <progress value={"estimatedTokens" in data.tokens ? data.tokens.estimatedTokens : data.tokens.tokenCount} max={KNOWLEDGE_LIMITS.coreTokens} aria-label="核心上下文 token 用量" />
-              </div>
-              <div className="notes-kn-budget">
-                <div className="notes-kn-budget-head">
-                  <span>字节预算</span>
-                  <strong>
-                    {bytes} / {KNOWLEDGE_LIMITS.coreBytes}
-                  </strong>
-                </div>
-                <progress value={bytes} max={KNOWLEDGE_LIMITS.coreBytes} aria-label="核心上下文字节用量" />
-              </div>
-            </div>
-          </details>
           <p className="notes-kn-meta">这里仅显示标题和用途。选中条目可读取正文。超出预算时按整条省略。</p>
           <h3>常驻条目</h3>
           {data.omittedCount > 0 && <p>{data.omittedCount} 条在当前预算之外。</p>}

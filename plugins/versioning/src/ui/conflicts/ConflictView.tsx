@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, Dialog, EmptyState } from "@huhu/ui";
+import { Disclosure, Badge, Banner, Button, Dialog, EmptyState } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { useCapability } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -322,10 +322,9 @@ function Block({ seg, n, choice, onChoice }: { seg: Extract<Seg, { kind: "confli
   return (
     <fieldset data-testid="conflict-block" aria-label={label}>
       <legend>{label}</legend>
-      <details>
-        <summary>{t.conflicts.base}</summary>
+      <Disclosure label={t.conflicts.base}>
         <pre data-testid="block-base">{seg.base}</pre>
-      </details>
+      </Disclosure>
       <div className="version-conflict-sides">
         <div>
           <strong>{t.conflicts.ours}</strong>

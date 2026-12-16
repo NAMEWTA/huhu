@@ -139,7 +139,7 @@ test("P7 U02 新用户启动和三页导览，完成与跳过后归焦", async (
     const tour = page.getByTestId("workbench-tour");
     const next = tour.getByTestId("tour-next");
     await expect(tour.getByTestId("tour-pager")).toBeFocused();
-    for (const [i, key] of ["start-tour", "start-tour-inbox", "start-tour-notes"].entries()) {
+    for (const [i, key] of ["start-tour", "start-tour-quick-note", "start-tour-notes"].entries()) {
       const dot = tour.locator(".shell-tour-dot").nth(i);
       await expect(dot).toHaveAttribute("aria-current", "step");
       if (i === 2) await expect(next).toHaveText("完成");
@@ -267,22 +267,132 @@ async function studio(run: (desktop: Desktop) => Promise<void>) {
       await expect(page.getByTestId("card-tasks")).toContainText("核对旅行书单");
       await run(desktop);
     },
-    { inbox: true, tasks: true, notes: true },
+    { tasks: true, notes: true },
   );
 }
 
-test("P7 U03 工作台菜单、捕获草稿、键盘与专注模式可返回", async () => {
+test("全局新建直达任务与速记", async () => {
+  await workbench(
+    async ({ page }) => {
+      const trigger = page.getByTestId("global-create");
+      const group = page.getByRole("group", { name: "快捷新建" });
+      const task = button(group, "新建任务");
+      const note = button(group, "新建笔记");
+      const record = button(group, "记一笔");
+      const book = await call<{ id: string }>(page, "ledger.books.create", { name: "出游", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
+      await expect(page.getByTestId("home-quick")).toHaveCount(0);
+      await expect(page.getByTestId("capture-trigger")).toHaveCount(0);
+      await expect(page.getByTestId("card-inbox")).toHaveCount(0);
+      await expect(trigger).toHaveCount(1);
+      await trigger.press("ArrowDown");
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await expect(group.getByRole("button")).toHaveText(["新建任务", "新建笔记", "记一笔"]);
+      await expect(task).toBeFocused();
+      const anchor = (await trigger.boundingBox())!;
+      expect((await task.boundingBox())!.y).toBeGreaterThanOrEqual(anchor.y + anchor.height);
+      await task.press("ArrowDown");
+      await expect(note).toBeFocused();
+      await note.press("Escape");
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await trigger.press("End");
+      await expect(record).toBeFocused();
+      await record.press("Tab");
+      await expect(group).toBeHidden();
+      await expect(trigger).not.toBeFocused();
+
+      const taskForm = page.getByTestId("task-editor");
+      await trigger.click();
+      await task.click();
+      await button(taskForm, "取消").click();
+      await expect(home(page)).toHaveAttribute("aria-current", "page");
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+      await task.click();
+      await taskForm.getByRole("textbox", { name: "任务名称" }).fill("核对徒步路线");
+      await taskForm.getByTestId("task-save").click();
+      await expect(taskForm).toBeHidden();
+      await expect(page.getByTestId("task-detail").getByTestId("detail-title")).toHaveValue("核对徒步路线");
+
+      const form = page.getByTestId("quick-new-note");
+      const name = form.getByLabel("笔记名称");
+      const template = form.getByLabel("笔记模板");
+      const create = button(form, "创建笔记");
+      const paths = async () => (await call<{ path: string }[]>(page, "notes.list", {})).map((entry) => entry.path);
+      const before = await paths();
+      await trigger.click();
+      await note.click();
+      await expect(template).toHaveValue("blank");
+      await template.selectOption("quick-note");
+      await name.fill("取消的速记");
+      await name.press("Escape");
+      await expect(form).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await expect(page.getByTestId("task-detail")).toBeVisible();
+      expect(await paths()).toEqual(before);
+
+      await page.keyboard.press("Control+Shift+n");
+      await expect(template).toHaveValue("quick-note");
+      await expect(name).toBeFocused();
+      await expect(name).toHaveValue("");
+      await name.fill("山行速记");
+      await create.click();
+      const notes = page.getByTestId("notes-module");
+      const editor = notes.getByRole("tabpanel", { name: "山行速记", exact: true }).getByTestId("markdown-editor").locator(".ProseMirror");
+      await expect(editor).toContainText("下一步");
+      const read = async () => (await call<{ text: string }>(page, "notes.read", { path: "山行速记.md" })).text;
+      const original = await read();
+      expect(original).toMatch(/^# 山行速记[\s\S]*## 想法[\s\S]*## 来源[\s\S]*## 下一步/);
+      await trigger.click();
+      await note.click();
+      await name.fill("山行速记");
+      await create.click();
+      await expect(form.getByRole("alert")).toBeVisible();
+      await expect(name).toHaveValue("山行速记");
+      await expect(template).toHaveValue("blank");
+      expect(await read()).toBe(original);
+      await name.fill("普通笔记");
+      await create.click();
+      await expect(notes.getByTestId("document-tabs").getByRole("tab", { name: "普通笔记", exact: true })).toHaveAttribute("aria-selected", "true");
+      expect((await paths()).filter((path) => !before.includes(path)).sort()).toEqual(["山行速记.md", "普通笔记.md"]);
+
+      await trigger.click();
+      await record.click();
+      const entry = page.getByTestId("ledger-record-form");
+      await entry.getByLabel("事项").fill("车票");
+      await entry.getByLabel("金额", { exact: true }).fill("25.00");
+      await button(entry, "保存流水").click();
+      await expect(entry).toBeHidden();
+      expect(await call(page, "ledger.records.list", { bookId: book.id })).toMatchObject({ total: 1, rows: [{ title: "车票" }] });
+      await page.reload();
+      await engineReady(page);
+      expect(await read()).toBe(original);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+      await trigger.click();
+      await expect(group).toBeVisible();
+      const box = (await group.boundingBox())!;
+      expect(box.y).toBeGreaterThan((await trigger.boundingBox())!.y);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+      expect(box.y + box.height).toBeLessThanOrEqual(844);
+      expect(await group.evaluate((node) => node.getAnimations({ subtree: true }).some((animation) => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((frame) => frame.transform)))).toBe(false);
+      await trigger.click();
+      await expect(group).toBeHidden();
+    },
+    { tasks: true, notes: true, ledger: true },
+  );
+});
+
+test("P7 U03 工作台菜单、键盘与专注模式可返回", async () => {
   await studio(async (desktop) => {
     const { page } = desktop;
-    const quick = page.getByTestId("home-quick");
-    const create = button(page.getByTestId("home-module"), "新建");
+    const quick = page.getByTestId("global-create");
     await scene(desktop, "home", customize(page));
-    await create.hover();
-    await expect.poll(() => create.evaluate((node) => node.matches(":hover"))).toBe(true);
-    await scene(desktop, "home-hover", create);
+    await quick.hover();
+    await expect.poll(() => quick.evaluate((node) => node.matches(":hover"))).toBe(true);
+    await scene(desktop, "home-hover", quick);
     await page.mouse.move(0, 0);
-    await create.press("Shift+Tab");
-    await expect(customize(page)).toBeFocused();
+    await customize(page).focus();
     await scene(desktop, "home-keyboard", customize(page));
 
     async function dismiss(key: string, trigger: Locator, panel: Locator) {
@@ -292,7 +402,7 @@ test("P7 U03 工作台菜单、捕获草稿、键盘与专注模式可返回", a
       await expect(panel).toBeHidden();
       await expect(trigger).toBeFocused();
     }
-    await dismiss("home-quick", quick, page.getByRole("menu", { name: "快捷操作" }));
+    await dismiss("global-create", quick, page.getByRole("group", { name: "快捷新建" }));
     await dismiss("home-switch", button(page, "切换资料库"), page.getByRole("menu", { name: "资料库菜单" }));
     await dismiss("home-notifications", page.getByTestId("bell"), page.getByTestId("notification-panel"));
     const palette = page.getByTestId("command-palette");
@@ -303,27 +413,16 @@ test("P7 U03 工作台菜单、捕获草稿、键盘与专注模式可返回", a
     await expect(palette).toBeHidden();
     await dismiss("home-open-tab", button(page, "打开功能标签"), palette);
 
-    await page.keyboard.press("Control+Shift+n");
-    const text = page.getByRole("textbox", { name: "快速捕获内容" });
-    await expect(text).toBeFocused();
-    await scene(desktop, "home-capture", text);
-    await text.fill("山海工作室草稿");
-    await text.press("Escape");
-    await expect(text).toBeHidden();
-    await page.keyboard.press("Control+Shift+n");
-    await expect(text).toHaveValue("山海工作室草稿");
-    await text.fill("");
-    await text.press("Escape");
-    expect(await call(page, "inbox.list", { status: "pending" })).toEqual([]);
-
     await button(page, "专注模式").click();
     const exit = button(page, "退出专注模式");
     await scene(desktop, "home-focus", exit);
     await exit.click();
     await expect(home(page)).toHaveAttribute("aria-current", "page");
-    await create.click();
-    await scene(desktop, "home-new", page.locator('[data-pane="notes"][data-layer="active"]'));
-    await home(page).click();
+    await quick.click();
+    await button(page.getByRole("group", { name: "快捷新建" }), "新建笔记").click();
+    await scene(desktop, "home-new", page.getByTestId("quick-new-note"));
+    await page.keyboard.press("Escape");
+    await expect(quick).toBeFocused();
     await expect(customize(page)).toBeEnabled();
     await button(page, "关闭欢迎卡片").click();
     await expect(page.locator("#home-welcome-title")).toBeHidden();
@@ -702,8 +801,8 @@ test("P7 U15 健康中心真实诊断、事件与通知筛选恢复并定位存�
   await workbench(
     async (desktop) => {
       const { page } = desktop;
-      await call(page, "inbox.capture", { title: "核实沿海步道", body: "询问南入口开放时间。", source: "quick" });
-      await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("收件箱");
+      await call(page, "notes.create", { name: "核实沿海步道", body: "询问南入口开放时间。" });
+      await expect.poll(async () => (await call<{ modules: string[] }>(page, "health.events", { limit: 10 })).modules).toContain("笔记");
       await button(rail(page), "健康中心").click();
       const run = page.getByTestId("health-run");
       const save = page.getByTestId("health-export");
@@ -742,6 +841,6 @@ test("P7 U15 健康中心真实诊断、事件与通知筛选恢复并定位存�
       await home(page).click();
       await expect(customize(page)).toBeEnabled();
     },
-    { safe: true, homecli: true, inbox: true },
+    { safe: true, homecli: true },
   );
 });

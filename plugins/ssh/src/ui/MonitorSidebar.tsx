@@ -1,6 +1,6 @@
-import { DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
+import { formatVaultInstant, DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
-import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
+import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { SESSION_INTERVALS, SessionInterval, type MonitorHost, type MonitorSession, type MonitorSessionChange } from "../shared/monitoring.js";
 import type { z } from "zod";
@@ -43,9 +43,9 @@ export function useMonitorPoll(enabled: boolean, refresh: () => Promise<unknown>
 }
 
 const size = (value: number) => (value >= 1024 ** 3 ? `${(value / 1024 ** 3).toFixed(1)} GiB` : `${(value / 1024 ** 2).toFixed(1)} MiB`);
-const time = (at: number) => new Date(at).toLocaleString();
-
 export function MonitorMetrics({ host, details = true, status = true }: { host: MonitorHost; details?: boolean; status?: boolean }) {
+  const { zone } = useWorkbenchTimeZone();
+  const time = (at: number) => formatVaultInstant(at, zone, { seconds: true });
   const sample = host.latest?.sample;
   const unknown = "暂无样本";
   return (

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EngineProvider, requestOpenPath, takeOpenRequest, type OpenOrigin } from "@huhu/workbench";
+import { EngineProvider, requestOpenPath, takeOpenRequest } from "@huhu/workbench";
 import { MotionProvider, announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
@@ -406,75 +406,19 @@ it("works the same when the browser has no view transitions", async () => {
   await waitFor(() => expect(detailPane().hidden).toBe(false));
 });
 
-function originView(origin: OpenOrigin | undefined, onLeaveOrigin = vi.fn(), path = "shots/a.png", vault = vaultName) {
-  return (
-    <EngineProvider endpoint={{ baseUrl: "http://notes-image.test", vaultId: vault, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
-      <ImageView key={vault + path} path={path} ext="png" size={100} mtimeMs={7} onOpenFile={opened} origin={origin} onLeaveOrigin={onLeaveOrigin} />
-    </EngineProvider>
-  );
-}
-
-it("carries the origin through the open request, and only for a file, not a folder", () => {
-  const origin: OpenOrigin = { vaultId: "v", backLabel: "返回收集记录", restore: async () => null };
-  requestOpenPath("shots/a.png#frag", false, origin);
-  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots/a.png", folder: false, origin });
+it("distinguishes a file fragment, a literal path and a folder", () => {
+  requestOpenPath("shots/a.png#frag");
+  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots/a.png", folder: false });
   requestOpenPath("shots/");
   expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots", folder: true });
-  requestOpenPath("shots/", false, origin);
-  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots", folder: true });
+  requestOpenPath("shots/a#frag.png", true);
+  expect(takeOpenRequest()).toEqual({ kind: "path", path: "shots/a#frag.png", folder: false });
 });
 
-it("a record that opened the picture is where the back button goes: named after it, through the shared transition, not the catalog", async () => {
-  const started = fakeViewTransitions();
+it("reports the cover to a waiting image transition and takes focus", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
-  const recordImage = document.createElement("img");
-  document.body.append(recordImage);
-  const restore = vi.fn(async () => recordImage);
-  const leave = vi.fn();
-  requestOpenPath("shots/a.png", false, { vaultId: vaultName, backLabel: "返回收集记录", restore });
-  const request = takeOpenRequest();
-  const origin = request && request.kind === "path" ? request.origin : undefined;
-  await show(originView(origin, leave));
-  await waitFor(() => expect(cover()).not.toBeNull());
-  expect(container.querySelector(".hu-collapsible-header button[aria-label='返回收集记录']")).not.toBeNull();
-  expect(container.textContent).not.toContain("返回图片目录");
-  await act(async () => button("返回收集记录").click());
-  await flush();
-  expect(restore).toHaveBeenCalledTimes(1);
-  expect(leave).toHaveBeenCalledTimes(1);
-  expect(started).toHaveLength(1);
-  // It went back to the record, not to the catalog of neighbouring files.
-  expect(calls.some((call) => call.capability === "vault.list")).toBe(false);
-  expect(container.querySelector('[data-testid="image-catalog"]')).toBeNull();
-  recordImage.remove();
-});
-
-it("without a transition API the return still happens once and immediately", async () => {
-  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
-  const restore = vi.fn(async () => null);
-  await show(originView({ vaultId: vaultName, backLabel: "返回收集记录", restore }));
-  await waitFor(() => expect(cover()).not.toBeNull());
-  await act(async () => button("返回收集记录").click());
-  expect(restore).toHaveBeenCalledTimes(1);
-});
-
-it("an origin from another vault is ignored and the catalog return stays", async () => {
-  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
-  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
-  const restore = vi.fn(async () => null);
-  await show(originView({ vaultId: "somewhere-else", backLabel: "返回收集记录", restore }));
-  await waitFor(() => expect(cover()).not.toBeNull());
-  expect(container.textContent).not.toContain("返回收集记录");
-  await act(async () => button("返回图片目录").click());
-  await waitFor(() => expect(tiles()).toHaveLength(1));
-  expect(restore).not.toHaveBeenCalled();
-});
-
-it("a picture opened from another module reports its cover to the waiting transition and takes focus", async () => {
-  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
-  // The source module registers for the arrival before the request is even delivered.
   const arriving = awaitImageArrival(imageArrivalKey("detail", vaultName, "shots/a.png"));
-  await show(originView({ vaultId: vaultName, backLabel: "返回收集记录", restore: async () => null }));
+  await show(view());
   await waitFor(() => expect(cover()).not.toBeNull());
   expect(await arriving).toBe(cover());
   await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));

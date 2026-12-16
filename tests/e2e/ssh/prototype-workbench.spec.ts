@@ -40,12 +40,14 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     const files = panel.getByTestId("files-panel");
     const separator = panel.getByRole("separator", { name: "调整面板宽度" });
     await separator.focus();
+    await expect(module.locator(".ssh-session-bar:visible")).toHaveCSS("height", "36px");
+    await expect(separator).toHaveAttribute("aria-valuenow", "350");
     await separator.press("End");
-    await expect(separator).toHaveAttribute("aria-valuenow", "640");
+    await expect(separator).toHaveAttribute("aria-valuenow", "560");
     await separator.press("Home");
-    await expect(separator).toHaveAttribute("aria-valuenow", "290");
+    await expect(separator).toHaveAttribute("aria-valuenow", "220");
 
-    await module.getByRole("button", { name: "分栏", exact: true }).click();
+    await module.getByRole("button", { name: "会话操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "向右分栏", exact: true }).click();
     await expect(terminal).toHaveCount(2);
     await module
@@ -64,7 +66,7 @@ test("SSH 未连接时只有主机目录，连接后分栏、关闭终端和独�
     await expect(module.getByTestId("ssh-independent-files")).toContainText("原连接在线");
     await module.getByRole("tab", { name: "保真验收", exact: true }).click();
     await expect(files.getByTestId("files-path")).toHaveText("/home/test");
-    await module.getByRole("button", { name: "断开", exact: true }).click();
+    await module.getByRole("button", { name: "断开连接", exact: true }).click();
     await module.getByRole("tab", { name: "文件 · 保真验收", exact: true }).click();
     await expect(module.getByTestId("ssh-independent-files")).toContainText("原连接已断开");
   } finally {
@@ -100,11 +102,11 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
     const files = panel.getByTestId("files-panel");
     await expect(files.getByRole("button", { name: "item-00.txt", exact: true })).toBeVisible();
 
-    // 默认态（搜索关闭、未选择、无提示）：列表可滚动视口高度 ÷ 文件面板可见内容区高度 ≥ 75%，抽屉宽 380–420。
+    // 默认宽度与键盘调宽后，文件列表都应占面板高度的至少 75%。
     const separator = panel.getByRole("separator", { name: "调整面板宽度" });
     const geometry: Record<string, unknown>[] = [];
-    for (const width of [380, 420]) {
-      if (width === 420) await separator.press("Shift+ArrowLeft");
+    for (const width of [350, 366]) {
+      if (width === 366) await separator.press("ArrowLeft");
       await expect(separator).toHaveAttribute("aria-valuenow", String(width));
       const measured = await files.evaluate((element) => {
         const list = element.querySelector(".ssh-file-list")!;
@@ -219,8 +221,8 @@ test("P05 抽屉高度、菜单回焦与独立文件页签", async () => {
       expect(box.y + box.height).toBeLessThanOrEqual(output!.y);
     }
 
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(900, 800));
-    const panelToggle = module.getByRole("button", { name: "面板", exact: true });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(580, 800));
+    const panelToggle = module.getByRole("button", { name: "切换文件面板", exact: true });
     await expect(panelToggle).toHaveAttribute("aria-expanded", "false");
     await panelToggle.click();
     await more.press("ArrowDown");

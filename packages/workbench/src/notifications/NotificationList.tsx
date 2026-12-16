@@ -1,5 +1,5 @@
 import type { PlanOccurrenceLink } from "@huhu/contracts";
-import { Button, CollapsibleRow, EmptyState } from "@huhu/ui";
+import { Button, CollapsibleRow, EmptyState, formatVaultInstant } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -19,7 +19,6 @@ export interface WorkbenchNotice {
 const sources: Readonly<Record<string, string>> = {
   tasks: "任务",
   notes: "知识库",
-  inbox: "收件箱",
   mail: "邮件",
   archives: "档案",
   safe: "保险箱",
@@ -60,7 +59,6 @@ export function NotificationList({
   actions?(notice: WorkbenchNotice): ReactNode;
 }) {
   const { lastKnownZone } = useWorkbenchTimeZone();
-  const formatter = lastKnownZone ? new Intl.DateTimeFormat("zh-CN", { timeZone: lastKnownZone, hour12: false, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
   if (retry)
     return (
       <div role="alert">
@@ -91,7 +89,7 @@ export function NotificationList({
             {notice.body ? <small>{notice.body}</small> : null}
             <small>
               {workbenchSourceName(notice.module)}
-              {formatter && <time dateTime={notice.at}> · {formatter.format(new Date(notice.at))}</time>}
+              <time dateTime={notice.at}> · {formatVaultInstant(notice.at, lastKnownZone)}</time>
             </small>
           </span>
           <ChevronRight size={14} aria-hidden />

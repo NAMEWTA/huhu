@@ -1,3 +1,4 @@
+import { formatVaultInstant } from "@huhu/ui";
 import { Users } from "lucide-react";
 
 export function MailAvatar({ name, group }: { name: string; group?: boolean }) {
@@ -8,12 +9,12 @@ export function MailAvatar({ name, group }: { name: string; group?: boolean }) {
   );
 }
 
-export function MailTime({ date, zone }: { date: string | null; zone: string }) {
-  if (!date) return null;
-  const time = new Date(date);
+export function MailTime({ date, zone }: { date: string | null; zone: string | null }) {
+  const label = formatVaultInstant(date, zone);
+  if (!date || !zone) return <span>{label}</span>;
   return (
-    <time dateTime={date} title={time.toLocaleString(undefined, { timeZone: zone })}>
-      {time.toLocaleDateString(undefined, { month: "numeric", day: "numeric", timeZone: zone })}
+    <time dateTime={date} title={formatVaultInstant(date, zone, { includeYear: true })}>
+      {label}
     </time>
   );
 }

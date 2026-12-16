@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import { HuhuError, errors, type ExecutionBinding, type TaskFinalDispatchAdmission } from "@huhu/contracts";
 import { AGENT_CATALOG, type AgentId } from "../shared/catalog.js";
@@ -57,6 +58,7 @@ export class AgentDispatch {
       ownership: InputOwnership;
       store: AgentDispatchStore;
       providers: Partial<Record<AgentId, DispatchProvider>>;
+      projectControlled?(spaceId: string, sessionId: string, requestId: string, signal: AbortSignal): Promise<void>;
       resumeTargets?(space: Space, snapshot: boolean): Promise<ResumeInfo[]>;
       launchResume?(target: ResumeTarget, requestId: string, dispatchId: string, prepare: boolean, signal: AbortSignal): Promise<string | null>;
       resumeAbandoned?(dispatchId: string): boolean;
@@ -81,7 +83,7 @@ export class AgentDispatch {
     const newTargets = await Promise.all(
       AGENT_CATALOG.map(async ({ id: provider }) => {
         const adapter = this.d.providers[provider];
-        let reason = unavailable ?? (adapter?.modes.includes("new") ? null : "provider_acceptance_unavailable");
+        let reason = unavailable ?? (adapter?.modes.includes("new") ? null : this.d.detector.locate(provider) ? "manual_launch_only" : "provider_not_installed");
         if (write) {
           if (provider !== "codex" || adapter?.transport !== "native" || process.platform !== "linux" || process.arch !== "x64") reason ??= "workspace_write_profile_unsupported";
           else if (!this.d.spaces.dispatchWriteApproval(space)) reason ??= "workspace_write_approval_required";
@@ -90,12 +92,13 @@ export class AgentDispatch {
         if (!reason && snapshot) {
           if (write) reason = "binding_unverified";
           else if (!spaceCanLaunch(space)) reason = "SPACE_INVALID";
-          else if (!this.d.detector.locate(provider)) reason = "configuration_unavailable";
+          else if (!this.d.detector.locate(provider)) reason = "provider_not_installed";
+          else if (adapter?.transport === "native") reason = "binding_unverified";
         } else if (!reason) {
           try {
-            configurationId = await this.d.sessions.freezeLaunch({ ...input.options, spaceId: space.id, spaceRevision: space.revision, provider, ...(adapter?.transport === "native" && { controlled: "codex" as const }) });
+            configurationId = await this.d.sessions.freezeLaunch({ ...input.options, spaceId: space.id, spaceRevision: space.revision, provider, ...(adapter?.transport === "native" && { controlled: provider }) });
           } catch (error) {
-            reason = error instanceof HuhuError ? (error.code === "HEADLESS_UNSUPPORTED" ? "provider_acceptance_unavailable" : String(error.details?.["reason"] ?? error.code)) : "configuration_unavailable";
+            reason = error instanceof HuhuError ? String(error.details?.["reason"] ?? error.code) : "configuration_unavailable";
           }
         }
         return { mode: "new" as const, provider, spaceId: space.id, spaceRevision: space.revision, configurationId, binding: null, available: reason === null, reason };
@@ -161,7 +164,7 @@ export class AgentDispatch {
           structuredReply: feature,
           structuredResult: feature,
           stop: feature,
-          workspaceRead: feature,
+          workspaceRead: provider === "pi" ? unsupported("pi_controlled_readonly_tools_disabled") : feature,
           workspaceWrite: writeFeature,
           command: writeFeature,
           mcp: !input.taskMcp
@@ -232,6 +235,7 @@ export class AgentDispatch {
     if ((send && this.d.readOnly) || this.d.providers[provider as AgentId]?.transport !== "native" || !nativeSessionId) return "unsupported";
     const record = this.lookup({ ...execution, machineId });
     if (!record?.execution || record.transport !== "native" || record.write === "not_sent" || launchHash(record.execution) !== launchHash(execution)) return "stale";
+    if (record.adapterId !== this.d.providers[provider as AgentId]?.id) return "unsupported";
     return this.d.sessions.answerNative(input, send, signal, () => this.d.ownership.hasTask(sessionId, execution.dispatchId) && this.d.ownership.availableForTask(sessionId, execution.dispatchId));
   }
 
@@ -242,7 +246,7 @@ export class AgentDispatch {
     const signal = AbortSignal.any([this.d.signal, requestSignal]);
     signal.throwIfAborted();
     const adapter = this.d.providers[provider as AgentId];
-    if ((send && this.d.readOnly) || provider !== "codex" || adapter?.transport !== "native" || !nativeSessionId) return "unsupported";
+    if ((send && this.d.readOnly) || adapter?.transport !== "native" || !nativeSessionId) return "unsupported";
     const record = this.d.store.read(execution.dispatchId);
     if (!record?.execution || record.transport !== "native" || record.write === "not_sent" || launchHash(record.execution) !== launchHash(execution)) return "stale";
     if (record.adapterId !== adapter.id) return "unsupported";
@@ -304,7 +308,10 @@ export class AgentDispatch {
       return receipt(prior, "unsupported", "native_resume_evidence_unavailable");
     const provider = (target.mode === "existing" ? target.binding.provider : target.provider) as AgentId;
     const adapter = Object.hasOwn(this.d.providers, provider) ? this.d.providers[provider] : undefined;
-    if (!adapter?.modes.includes(target.mode) || (target.mode === "resume" && adapter.transport !== "native")) return receipt(prior, "unsupported", "provider_acceptance_unavailable");
+    if (!adapter?.modes.includes(target.mode) || (target.mode === "resume" && adapter.transport !== "native")) {
+      const reason = target.mode !== "new" ? "provider_generation_unavailable" : this.d.detector.locate(provider) ? "manual_launch_only" : "provider_not_installed";
+      return receipt(prior, "unsupported", reason);
+    }
     if (target.mode === "new" && target.profile === "workspace-write" && adapter.transport !== "native") return receipt(prior, "unsupported", "workspace_write_profile_unsupported");
     if (input.mcpAuthorization) {
       if (provider !== "codex" || adapter.transport !== "native" || target.mode !== "new") return receipt(prior, "unsupported", "task_mcp_requires_new_controlled_codex");
@@ -334,7 +341,8 @@ export class AgentDispatch {
       try {
         id = await this.launchNew(target, record, signal, input.mcpAuthorization);
       } catch (error) {
-        if (error instanceof HuhuError && error.code === "HEADLESS_UNSUPPORTED") return receipt(record, "unsupported", "provider_acceptance_unavailable");
+        if (error instanceof HuhuError && (error.code === "HEADLESS_UNSUPPORTED" || error.code === "AGENT_DISABLED" || error.details?.reason === "launch_configuration_changed"))
+          return receipt(record, "unsupported", String(error.details?.reason ?? error.code));
         if (error instanceof HuhuError && error.details?.["reason"] === "task_mcp_authorization_inactive") return receipt(record, "unsupported", "task_mcp_authorization_inactive");
         if (error instanceof HuhuError && error.details?.["reason"] === "workspace_write_approval_required") return receipt(record, "unsupported", "workspace_write_approval_required");
         throw error;
@@ -359,7 +367,7 @@ export class AgentDispatch {
         }
         if (error.code === "RUN_UNKNOWN" && error.details?.["reason"] === "input_owned") return receipt(record, "busy", "input_owned");
         if (error.code === "AGENT_DISABLED") return receipt(record, "unsupported", error.code);
-        if (error.code === "HEADLESS_UNSUPPORTED") return receipt(record, "unsupported", "native_resume_evidence_unavailable");
+        if (error.code === "HEADLESS_UNSUPPORTED") return receipt(record, "unsupported", String(error.details?.reason ?? "native_resume_evidence_unavailable"));
         if (error.code === "VERSION_CONFLICT" || error.code === "NOT_FOUND" || error.code === "SPACE_INVALID") return receipt(record, "unsupported", "history_selection_changed");
         if (error.code === "RUN_UNKNOWN" || error.code === "HERDR_UNAVAILABLE") return receipt(record, "not_sent", "launch_unverified");
         throw error;
@@ -367,7 +375,16 @@ export class AgentDispatch {
     }
     signal.throwIfAborted();
     if (!id) return receipt(record, "not_sent", "launch_unverified");
-    const current = await this.d.sessions.executionSession(id);
+    let current = await this.d.sessions.executionSession(id);
+    // terminal.run precedes the signed thread handshake. Never launch again to wait for it.
+    if (!current && adapter.transport === "native" && target.mode === "new") {
+      for (let attempt = 0; !current && attempt < 40; attempt++) {
+        const failure = this.d.sessions.startupFailure(id);
+        if (failure) return receipt(record, "unsupported", failure);
+        await delay(150, undefined, { signal });
+        current = await this.d.sessions.executionSession(id);
+      }
+    }
     signal.throwIfAborted();
     if (!current || current.spaceId !== target.spaceId || current.binding.provider !== provider) return receipt(record, "not_sent", "binding_unverified");
     const expectation = record.execution?.sessionBinding ?? (target.mode === "existing" ? target.binding : null);
@@ -408,10 +425,10 @@ export class AgentDispatch {
         sending.resultMode,
       )
       .catch((error: unknown) => {
-        if (target.mode === "resume" && error instanceof HuhuError && (error.code === "AGENT_DISABLED" || error.code === "HEADLESS_UNSUPPORTED")) return error.code;
+        if (error instanceof HuhuError && (error.code === "AGENT_DISABLED" || error.code === "HEADLESS_UNSUPPORTED")) return { refusal: String(error.details?.reason ?? error.code) };
         throw error;
       });
-    if (write === "AGENT_DISABLED" || write === "HEADLESS_UNSUPPORTED") return receipt(record, "unsupported", write);
+    if (typeof write === "object") return receipt(record, "unsupported", write.refusal);
     if (blocked && (write === "busy" || write === "not_sent")) return receipt(record, "not_sent", "task_admission_revoked", blocked);
     if (write === "busy" || write === "not_sent") {
       signal.throwIfAborted();
@@ -428,10 +445,20 @@ export class AgentDispatch {
   private async launchNew(target: Extract<DispatchInput["target"], { mode: "new" }>, record: StoredDispatch, signal: AbortSignal, authorization: DispatchInput["mcpAuthorization"]): Promise<string | null> {
     const { mode: _mode, configurationId, ...launch } = target;
     try {
-      const controlled = record.transport === "native" ? { controlled: "codex" as const } : {};
-      return (
-        await this.d.sessions.launch({ ...launch, ...controlled, ...(authorization && { taskMcp: { key: record.key, authorization } }), expectedConfigurationId: configurationId, requestId: "dispatch-" + launchHash(record.key) }, signal)
-      ).id;
+      const controlled = record.transport === "native" ? { controlled: target.provider } : {};
+      const requestId = "dispatch-" + launchHash(record.key);
+      const session = await this.d.sessions.launch({ ...launch, ...controlled, ...(authorization && { taskMcp: { key: record.key, authorization } }), expectedConfigurationId: configurationId, requestId }, signal);
+      // A projection conflict must never create another process or cause another write.
+      if (record.transport === "native" && this.d.projectControlled) {
+        try {
+          await this.d.projectControlled(target.spaceId, session.id, requestId, signal);
+        } catch (error) {
+          signal.throwIfAborted();
+          if (error instanceof HuhuError && error.code === "INVALID_INPUT") throw new HuhuError("HEADLESS_UNSUPPORTED", "工作区无法放置新标签", { details: { reason: "layout_unavailable" } });
+          return null;
+        }
+      }
+      return session.id;
     } catch (error) {
       if (error instanceof HuhuError && (error.code === "RUN_UNKNOWN" || error.code === "HERDR_UNAVAILABLE")) return null;
       throw error;
@@ -475,7 +502,9 @@ export class AgentDispatch {
   private observeNative(record: StoredDispatch, execution: ExecutionBinding): DispatchResponse {
     let next = record.write === "sending" ? { ...record, write: "unknown" as const } : record;
     const evidence = this.d.sessions.nativeEvidence(execution);
-    if (evidence?.proof.inputSha256 === record.inputSha256) {
+    const proof = ProviderAcceptance.safeParse(evidence?.proof);
+    const adapter = this.d.providers[execution.sessionBinding.provider as AgentId];
+    if (evidence && adapter?.id === record.adapterId && proof.success && proof.data.nativeTurnId && proof.data.inputSha256 === record.inputSha256 && launchHash(proof.data.execution) === launchHash(execution)) {
       const providerAcceptance = next.providerAcceptance ?? evidence.proof;
       const ownerActive = next.ownerActive && !evidence.finished;
       if (providerAcceptance !== next.providerAcceptance || ownerActive !== next.ownerActive) next = { ...next, providerAcceptance, ownerActive };

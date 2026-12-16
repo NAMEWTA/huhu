@@ -1,5 +1,6 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, TaskDto, TaskMcpTool } from "@huhu/contracts";
-import { type DialogPresentation, Button, DataTable, Dialog } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { type DialogPresentation, DataTable, Dialog } from "@huhu/ui";
 import { useHasCapability, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 
@@ -97,6 +98,7 @@ export function TaskMcpAuthorization({ presentation, task, close, refresh }: { t
       >
         <fieldset className="tasks-mcp-tools" disabled={!writable || saving}>
           <legend>允许此任务使用的工具</legend>
+          <p className="tasks-hint">默认不授权。所选工具仅在此任务的受控 Codex 新会话执行期间可用。更换执行配置或撤销授权后，原授权立即失效。</p>
           {loading ? <p role="status">正在读取能力目录…</p> : null}
           {!loading && (caps.isError || catalog.isError || sources.isError) ? <p role="status">部分能力目录无法读取。</p> : null}
           <DataTable

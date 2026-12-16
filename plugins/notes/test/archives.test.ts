@@ -1,12 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { errors, type InboxArchiveCommit } from "@huhu/contracts";
 import { OperationLog, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import { afterEach, describe, expect, test } from "vitest";
 import { ArchivesService } from "../src/engine/archives/service.js";
-import { NotesService, readConvertedDocumentId } from "../src/engine/service.js";
+import { NotesService } from "../src/engine/service.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -67,81 +65,6 @@ const fields = [
   { name: "主页", type: "url" as const },
   { name: "年龄", type: "number" as const },
 ];
-
-describe("U06 收件转档案", () => {
-  async function conversion() {
-    const source = ".huhu/inbox/captures/采访.md";
-    const fixture = await setup({ [source]: "原件" });
-    const { svc, vf } = fixture;
-    const type = await svc.saveType({ name: "通讯录", fields });
-    const input = { type: type.path, name: "Alice", fields: { 电话: "0123" } };
-    const dir = type.path + "Alice/";
-    const commit: InboxArchiveCommit & { id: string } = {
-      id: randomUUID(),
-      path: dir,
-      source: { action: "write", path: source, bytes: Buffer.from("已整理"), entityId: "capture-test", expectedVersion: vf.currentVersion(source)! },
-      assertCurrent() {},
-    };
-    return { ...fixture, input, dir, commit, source };
-  }
-
-  test.each(["目录", "文件", "模板", "来源"] as const)("等候提交时%s变化，拒绝落盘且不自动改名", async (race) => {
-    const { svc, vf, notes, root, put, dir, input, commit, source } = await conversion();
-    const idx = dir + "index.md";
-    const before = notes.identities();
-    let pending!: ReturnType<typeof svc.create>;
-    await vf.withCommit([idx], () => {
-      pending = svc.create(input, commit);
-      if (race === "目录") mkdirSync(vf.abs(input.type + "alice"));
-      if (race === "文件") put(input.type + "ALICE", "其他写者");
-      if (race === "模板") put(input.type + "index.md", rd(root, input.type + "index.md").replace("type: text", "type: number"));
-      if (race === "来源") put(source, "新原件");
-    });
-    const code = race === "模板" ? "INVALID_INPUT" : race === "来源" ? "VERSION_CONFLICT" : "NAME_CONFLICT";
-    await expect(pending).rejects.toMatchObject({ code });
-    expect(rd(root, source)).toBe(race === "来源" ? "新原件" : "原件");
-    expect(svc.list().map((a) => a.name)).toEqual(race === "目录" ? ["alice"] : []);
-    expect(vf.exists(idx)).toBe(false);
-    expect(notes.identities()).toEqual(before);
-    expect(readConvertedDocumentId(vf, commit.id)).toBeNull();
-  });
-
-  test.each(["正文", "来源"] as const)("%s已写后撤权回滚，保留原件并允许同名重试", async (phase) => {
-    const { svc, vf, ops, notes, root, input, dir, commit, source } = await conversion();
-    const before = notes.identities();
-    await expect(
-      svc.create(input, {
-        ...commit,
-        assertCurrent() {
-          const written = phase === "正文" ? vf.exists(dir + "index.md") : rd(root, source) === "已整理";
-          if (written) throw errors.permissionDenied("archives.create");
-        },
-      }),
-    ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
-    expect(rd(root, source)).toBe("原件");
-    expect(vf.exists(dir)).toBe(false);
-    expect(notes.identities()).toEqual(before);
-    expect(readConvertedDocumentId(vf, commit.id)).toBeNull();
-
-    const id = randomUUID();
-    const result = await svc.create(input, { ...commit, id });
-    expect(result).toMatchObject({ path: dir, fields: { 电话: "0123" } });
-    expect(rd(root, source)).toBe("已整理");
-    expect(svc.list().map((a) => a.path)).toEqual([dir]);
-    expect(readConvertedDocumentId(vf, id)).toBe(dir);
-    expect(ops.load("inbox-convert-" + id)).toMatchObject({ state: "committed" });
-    expect(notes.noteId(dir + "index.md")).toBe(result.noteId);
-  });
-
-  test("同一名称并发仅一次成功，普通创建仍追加随机码", async () => {
-    const { svc, input, dir, commit } = await conversion();
-    const first = svc.create(input, commit);
-    await expect(svc.create(input, { ...commit, id: randomUUID() })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
-    await expect(first).resolves.toMatchObject({ path: dir });
-    expect(svc.list()).toHaveLength(1);
-    expect((await svc.create(input)).name).toMatch(/^Alice-[a-z0-9]{4}$/);
-  });
-});
 
 describe("类型（AR-01 / AR-13）", () => {
   test("新建类型：磁盘上出现 .huhu/notes/archives/<名>/index.md，frontmatter 含 icon 与 fields；分配 noteId；重名追加随机码", async () => {

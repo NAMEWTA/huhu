@@ -9,6 +9,17 @@ import { THEMES, THEME_IDS, ThemeDefinition, modeVars, resolveTheme, themeToCss,
 const styles = path.resolve(import.meta.dirname, "../src/styles");
 const MODES: ModeName[] = ["light", "dark"];
 
+test("共享字阶按 14px 基准缩放，页面、列表和辅助文字保留下限，编辑器独立", () => {
+  const css = readFileSync(path.join(styles, "tokens.css"), "utf8");
+  expect(css).toContain("--font-size: 14px;");
+  expect(css).toContain("--fs-page: max(14px, calc(var(--font-size) * 15 / 14));");
+  expect(css).toContain("--fs-list: max(12px, calc(var(--font-size) * 12 / 14));");
+  expect(css).toContain("--fs-meta: max(11px, calc(var(--font-size) * 11 / 14));");
+  for (const [role, size] of Object.entries({ "page-title": 13, section: 12, body: 13, mono: 12, editor: 16 })) {
+    expect(css).toContain(`--fs-${role}: calc(var(--font-size) * ${size} / 14);`);
+  }
+});
+
 describe("主题定义", () => {
   test("DS-03 schema 校验通过；THEME_IDS 与 THEMES 一一对应", () => {
     validateThemes();

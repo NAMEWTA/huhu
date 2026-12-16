@@ -2,7 +2,6 @@ import { cpSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { OperationLog, SemanticRepository, VaultFiles } from "../../../packages/vault/src/index.js";
 import { saveRecord } from "../../../plugins/ledger/src/engine/records.js";
 import { bookPath, indexPath, indexSchema, stateSchema, type BookState } from "../../../plugins/ledger/src/engine/store.js";
 import { seedTaskScrollVault } from "../../perf/scale-vault.js";
@@ -14,18 +13,6 @@ const bookId = "00000000-0000-4000-8000-000000000001";
 const accountId = "00000000-0000-4000-8000-000000000002";
 const fixtureRevision = "00000000-0000-4000-8000-000000000003";
 const fixtureDate = "2026-01-01";
-
-function prepareInbox(vault: string) {
-  const files = new VaultFiles(vault);
-  const repo = new SemanticRepository(files, new OperationLog(files, path.join(vault, ".huhu", "ux12-fixture-ops")));
-  mkdirSync(path.join(vault, "Inbox"), { recursive: true });
-  for (let index = 0; index < uxMotionRecordCount; index++) {
-    const title = `UX12 收件 ${index}`;
-    const createdAt = new Date(Date.UTC(2026, 0, 1, 0, -index)).toISOString();
-    const { step } = repo.prepareCreate("capture", { title, source: "quick", status: "pending", createdAt }, `样本正文 ${index}。`, `cap-uxmotion${index.toString(36)}`);
-    writeFileSync(path.join(vault, step.path), step.bytes);
-  }
-}
 
 function prepareLedger(vault: string) {
   const state: BookState = {
@@ -70,9 +57,8 @@ export async function openUxMotionApp() {
   await seedTaskScrollVault(tasks.path, uxMotionRecordCount);
   const desktop = await openApp(
     {},
-    withPluginChoices({ tasks: true, inbox: true, ledger: true }, (vault) => {
+    withPluginChoices({ tasks: true, ledger: true }, (vault) => {
       cpSync(tasks.path, vault, { recursive: true });
-      prepareInbox(vault);
       prepareLedger(vault);
     }),
     process.env["HUHU_UX12_DESKTOP_APP"],
@@ -114,7 +100,6 @@ export async function openUxMotionApp() {
 
 export async function readUxMotionCounts(page: Page) {
   const tasks = await call<unknown[]>(page, "tasks.list", { status: ["open"] });
-  const inbox = await call<unknown[]>(page, "inbox.list", { status: "pending" });
   const ledger = await call<{ total: number }>(page, "ledger.records.list", { bookId, pageSize: 1 });
-  return { tasks: tasks.length, inbox: inbox.length, ledger: ledger.total };
+  return { tasks: tasks.length, ledger: ledger.total };
 }

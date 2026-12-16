@@ -1,7 +1,7 @@
 .hu-panel-frame[data-card-layout="records"] article > [data-content-variant="link"] {
   min-width: 0;
   color: var(--text);
-  font-size: var(--font-size);
+  font-size: var(--fs-list);
 }
 
 .hu-panel-frame[data-card-layout="records"] .hu-card-footer-link {

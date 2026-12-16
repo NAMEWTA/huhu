@@ -206,7 +206,7 @@ test("打包后：CLI 版本、离线操作手册、Vault 自带技能与 vault.
     const version = run(["--version"]).trim();
     expect(version).toBe(info.version);
     const manual = run(["--skill"]);
-    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/cli.md", "huhu-guide/references/mcp.md", "huhu-dev/agents/openai.yaml", "huhu-dev/assets/meeting-inbox/main.mjs"]) {
+    for (const rel of ["huhu-guide/SKILL.md", "huhu-guide/references/cli.md", "huhu-guide/references/mcp.md", "huhu-dev/agents/openai.yaml", "huhu-dev/assets/meeting-notes/main.mjs"]) {
       const asset = readFileSync(path.join(resources, "skills", rel));
       expect(readFileSync(path.join(s.vault, ".agents/skills", rel))).toEqual(asset);
       if (rel.startsWith("huhu-guide/")) expect(manual).toContain(asset.toString("utf8"));

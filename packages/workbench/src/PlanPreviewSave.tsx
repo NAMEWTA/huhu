@@ -1,9 +1,10 @@
 import type { PlanDraft, PlanFieldError, PlanPreviewSchema } from "@huhu/contracts";
-import { Button } from "@huhu/ui";
+import { Button, formatVaultInstant } from "@huhu/ui";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { useCapability } from "./engine-client/react.js";
 import { usePlanSubmission } from "./AutomationPlanFields.js";
+import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
 
 export function PlanPreviewSave({
   draft,
@@ -29,6 +30,8 @@ export function PlanPreviewSave({
   const [requested, setRequested] = useState<PlanDraft | null>(null);
   const current = draft !== null && JSON.stringify(requested) === JSON.stringify(draft);
   const preview = useCapability<z.infer<typeof PlanPreviewSchema>>("automations.plans.preview", requested, { enabled: current });
+  const { zone } = useWorkbenchTimeZone();
+  const zoneMatches = zone !== null && zone === preview.data?.timeZone;
   const write = usePlanSubmission("create:" + scope);
   useEffect(() => {
     onPending?.(!!write.original);
@@ -52,9 +55,7 @@ export function PlanPreviewSave({
       {current && preview.error && <p role="alert">{preview.error.message}</p>}
       {current && preview.data && (
         <>
-          <p>
-            {preview.data.safeSummary} · {preview.data.timeZone}
-          </p>
+          <p>{preview.data.safeSummary}</p>
           {preview.data.details && (preview.data.details.candidateCount > 0 || preview.data.details.skippedCount > 0) && (
             <section aria-label="候选与跳过">
               <h4>候选任务（{preview.data.details.candidateCount}）</h4>
@@ -76,17 +77,21 @@ export function PlanPreviewSave({
               {preview.data.details.skippedCount > preview.data.details.skipped.length && <p>另有 {preview.data.details.skippedCount - preview.data.details.skipped.length} 项跳过未列出。</p>}
             </section>
           )}
-          <ol>
-            {preview.data.next.map((time) => (
-              <li key={time}>
-                <time dateTime={time}>{new Date(time).toLocaleString(undefined, { timeZone: preview.data!.timeZone })}</time>
-              </li>
-            ))}
-          </ol>
+          {zoneMatches ? (
+            <ol>
+              {preview.data.next.map((time) => (
+                <li key={time}>
+                  <time dateTime={time}>{formatVaultInstant(time, zone, { includeYear: true })}</time>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p role="status">{zone ? "时区已更改，请重新预览计划。" : "时间暂不可用，请检查全局时区设置。"}</p>
+          )}
         </>
       )}
       <Button
-        disabled={!writable || write.busy || (!write.original && (!current || !preview.isSuccess || preview.isFetching))}
+        disabled={!writable || write.busy || (!write.original && (!current || !preview.isSuccess || preview.isFetching || !zoneMatches))}
         onClick={async () => {
           onBusy?.(true);
           const result = await write.submit("automations.plans.createUser", { ...draft });

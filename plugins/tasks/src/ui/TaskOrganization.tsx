@@ -121,7 +121,6 @@ const waitingFor = ({ tasks, status }: StatusCommand): z.infer<typeof Waiting> =
 export function TaskOrganizationDialog({
   operation,
   open,
-  zone,
   folders,
   tasks,
   writable,
@@ -134,7 +133,6 @@ export function TaskOrganizationDialog({
 }: {
   operation: TaskOperation;
   open: boolean;
-  zone: string;
   folders: readonly Folder[];
   tasks: readonly TaskDto[];
   writable: boolean;
@@ -400,7 +398,7 @@ export function TaskOrganizationDialog({
           <ul>
             {waiting.map(({ id, reasons }) => (
               <li key={id}>
-                {titleOf(id)}：{reasons.map((reason) => readableReason(reason, zone)).join("、")}
+                {titleOf(id)}：{reasons.map(readableReason).join("、")}
               </li>
             ))}
           </ul>

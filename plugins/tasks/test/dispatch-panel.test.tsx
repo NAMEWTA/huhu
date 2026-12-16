@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { registerTaskDetailSession } from "../src/ui/detail-draft.js";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
@@ -22,18 +23,21 @@ const fixture = vi.hoisted(() => ({
   call: vi.fn(async (_name: string, _input: unknown) => ({})),
   refetch: vi.fn(),
   queries: { invalidateQueries: vi.fn(async () => {}) },
-  resources: undefined as unknown,
+  read: vi.fn(),
+  navigate: vi.fn(),
   summaryState: "dispatched" as TaskDispatchSummary["state"],
   mcpCatalogs: {} as Record<string, unknown>,
 }));
 
+const engine = vi.hoisted(() => ({ call: fixture.call, vaultId: "fixture", endpoint: { baseUrl: "http://tasks.test", vaultId: "fixture", host: { kind: "desktop", token: "desktop-fixture" } } }));
 vi.mock("@huhu/workbench", () => ({
   CapabilityError: fixture.CapabilityError,
-  useEngine: () => ({ call: fixture.call, vaultId: "fixture", endpoint: { baseUrl: "http://tasks.test", vaultId: "fixture", host: { kind: "desktop", token: "desktop-fixture" } } }),
+  useEngine: () => engine,
   useHasCapability: (name: string) => name === "tasks.mcp.authorize",
   useQueryClient: () => fixture.queries,
   useCapability: (name: string) => ({
-    data: name === "tasks.dispatch.resources" ? fixture.resources : name === "tasks.dispatch.summaries" ? [{ state: fixture.summaryState, occupied: false }] : fixture.mcpCatalogs[name],
+    observed: fixture.read(name),
+    data: name === "tasks.dispatch.summaries" ? [{ state: fixture.summaryState, occupied: false }] : fixture.mcpCatalogs[name],
     refetch: fixture.refetch,
   }),
   createRequestId: () => "intent-fixture",
@@ -58,7 +62,6 @@ const task: TaskDto = {
   folderPath: [],
   folderProblem: null,
   prerequisiteIds: [],
-  startAt: null,
   graphVersion: "graph-v1",
   dependentIds: [],
   readiness: "ready",
@@ -121,7 +124,8 @@ beforeEach(() => {
   fixture.call.mockReset();
   fixture.refetch.mockReset();
   fixture.queries.invalidateQueries.mockClear();
-  fixture.resources = undefined;
+  fixture.read.mockClear();
+  fixture.navigate.mockClear();
   fixture.summaryState = "dispatched";
   fixture.mcpCatalogs = {};
   container = document.createElement("div");
@@ -136,7 +140,7 @@ afterEach(async () => {
 });
 
 function render(runs: TaskRunSummary[] = [run], item = task) {
-  return act(() => root.render(<TaskDispatchPanel task={item} zone="UTC" rows={[receipt]} runs={runs} readError={null} onOpenAgent={() => {}} />));
+  return act(() => root.render(<TaskDispatchPanel task={item} zone="UTC" onNavigate={fixture.navigate} rows={[receipt]} runs={runs} readError={null} onOpenAgent={() => {}} />));
 }
 
 const button = (text: string) => Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
@@ -157,21 +161,42 @@ test("派发卡显示等待资格、禁用派发按钮和一份可读原因", as
   expect(fixture.call).not.toHaveBeenCalled();
 });
 
-test("本机派遣资源沿用只读查询，显示原生等待、积压及最早等待时刻", async () => {
-  fixture.resources = {
-    vault: { active: 0, retained: 1, pending: 2, unknown: 1, waitingNative: 1, oldestPendingAt: at, oldestNativeWaitAt: at, oldestUnknownAt: at },
-    device: { active: { occupied: 1, limit: 2 }, retained: { occupied: 1, limit: 3 } },
-  };
+test.each([true, false])("派发等待正文写入，只有成功时使用新输入（成功 %s）", async (success) => {
+  fixture.summaryState = "unsubmitted";
+  let finish!: (value: TaskDto | false) => void;
+  const writing = new Promise<TaskDto | false>((resolve) => {
+    finish = resolve;
+  });
+  const unregister = registerTaskDetailSession(engine, { taskId: task.id, flush: () => writing, leave: () => true, freeze: () => null });
+  try {
+    await render([]);
+    await act(() => button("立即派遣")!.click());
+    expect(fixture.call).not.toHaveBeenCalled();
+    const latest = { ...task, version: "new", inputHash: "new-hash", inputRevision: 5 };
+    await act(async () => finish(success ? latest : false));
+    if (success) expect(fixture.call).toHaveBeenCalledWith("tasks.dispatch", expect.objectContaining({ expectedVersion: "new", inputHash: "new-hash", inputRevision: 5 }), expect.anything());
+    else expect(fixture.call).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+  }
+});
+test("详情保留自身尝试和健康中心入口，不读取全局派遣资源", async () => {
   await render();
-  expect(value("本机活动名额")?.textContent).toBe("1 / 2");
-  expect(value("本机保留名额")?.textContent).toBe("1 / 3");
-  expect(value("排队积压")?.textContent).toBe("2");
-  expect(value("待核实积压")?.textContent).toBe("1");
-  expect(value("最早等待原生回答")?.querySelector("time")?.dateTime).toBe(at);
-  expect(container.textContent).toContain("保留原会话以接收回答");
-  await act(() => button("刷新资源")!.click());
-  expect(fixture.refetch).toHaveBeenCalledOnce();
+  expect(fixture.read).not.toHaveBeenCalledWith("tasks.dispatch.resources");
+  expect(container.textContent).not.toContain("本机派遣资源");
+  expect(container.querySelector("article time")?.textContent).toContain("17:00");
+  await act(() => button("在健康中心查看派遣容量 ↗")!.click());
+  expect(fixture.navigate).toHaveBeenCalledWith("health", "all");
   expect(fixture.call).not.toHaveBeenCalled();
+});
+
+test("重试被调度只能显示排队，不能宣告 Agent 已受理", async () => {
+  await act(() => root.render(<TaskDispatchPanel task={task} zone="Asia/Taipei" rows={[{ ...receipt, state: "blocked", canRetry: true }]} runs={[]} readError={null} onOpenAgent={() => {}} />));
+  await act(() => button("重试原输入")!.click());
+  expect(fixture.call).toHaveBeenCalledWith("tasks.dispatch.retry", expect.objectContaining({ dispatchId: receipt.dispatchId }), expect.anything());
+  expect(container.textContent).toContain("原输入已排队重试，等待 Agent 确认");
+  expect(container.textContent).not.toContain("Agent 已受理");
+  expect(container.querySelector("article time")?.textContent).toContain("01:00");
 });
 
 test("结束原轮次后显式派遣，仅冻结选中的评论和原产物版本", async () => {

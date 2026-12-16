@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, ToolAccessSnapshot } from "@huhu/contracts";
-import { useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
-import { host, useCapability } from "@huhu/workbench";
+import { formatVaultInstant, useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
+import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { useState } from "react";
 
 type SharedTab = "catalog" | "config" | "gateway";
@@ -61,6 +61,7 @@ function toolStatus(tool: CapabilityCatalogEntry, policy: ToolAccessSnapshot, mc
 }
 
 export function SshSharedTools() {
+  const { zone } = useWorkbenchTimeZone();
   const bridge = host();
   const gateway = useCapability<Gateway>("gateway.get", {});
   const catalog = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
@@ -164,7 +165,7 @@ export function SshSharedTools() {
               {recent.map(({ at, capability, entry, code }, index) => (
                 <li key={`${at}:${capability}:${index}`}>
                   <div>
-                    <time dateTime={at}>{new Date(at).toLocaleString()}</time> · {entry} · <code>{capability}</code>
+                    <time dateTime={at}>{formatVaultInstant(at, zone, { seconds: true })}</time> · {entry} · <code>{capability}</code>
                   </div>
                   <span className="muted">{code}</span>
                 </li>

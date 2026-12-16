@@ -203,6 +203,13 @@ it("successful module departure closes only the saved composer and lets Mail res
   await act(() => button("写信").click());
   await waitFor(() => expect(composer()?.open).toBe(true));
   await editSubject("切换后继续编辑");
+  const schedule = button("定时发送");
+  const schedulePanel = document.getElementById(schedule.getAttribute("aria-controls")!)!;
+  expect(schedulePanel.hidden).toBe(true);
+  await act(() => schedule.click());
+  expect(schedule.getAttribute("aria-expanded")).toBe("true");
+  expect(schedulePanel.hidden).toBe(false);
+  expect(subject()?.value).toBe("切换后继续编辑");
   expect(await go("tasks")).toBe(false);
   expect(composer()?.open).toBe(true);
   expect(subject()?.value).toBe("切换后继续编辑");
@@ -210,6 +217,8 @@ it("successful module departure closes only the saved composer and lets Mail res
   failDraftSave = false;
   await act(async () => expect(await checkExitParticipants({ ...localExitRequest("vault"), reason: "window" })).toBe(true));
   expect(composer()?.open).toBe(true);
+  expect(button("定时发送")).toBe(schedule);
+  expect(schedule.getAttribute("aria-expanded")).toBe("true");
   await editSubject("离开时保存的主题");
   expect(await go("tasks")).toBe(true);
   await mail.render(false);

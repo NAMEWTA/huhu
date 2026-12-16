@@ -1,6 +1,6 @@
 .hu-mini-empty {
   padding: 25px;
-  font-size: 12px;
+  font-size: var(--fs-list);
   color: var(--muted);
   text-align: center;
 }
@@ -19,8 +19,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 15px 16px;
-  font-size: 12px;
-  font-weight: 550;
+  font-size: var(--fs-section);
+  font-weight: 600;
   min-height: 51px;
   flex-shrink: 0;
 }
@@ -37,7 +37,7 @@
   flex: 1;
 }
 .hu-confirm-description {
-  font-size: 13px;
+  font-size: max(12px, var(--fs-body));
   color: var(--muted);
   white-space: pre-line;
 }

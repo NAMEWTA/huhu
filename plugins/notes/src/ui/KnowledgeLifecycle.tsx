@@ -1,6 +1,6 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
-import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
+import { useWorkbenchTimeZone, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 
 type Cleanup = KnowledgeCapabilityOutput<"memory.cleanup.read">;
@@ -225,6 +225,7 @@ export function ForgottenMemory({ selected, select }: { selected: string | undef
 }
 
 export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef; select(ref: KnowledgeRef): void }) {
+  const { zone } = useWorkbenchTimeZone();
   const timeline = useCapability<KnowledgeCapabilityOutput<"memory.timeline">>("memory.timeline", { ref: reference });
   const [effective, setEffective] = useState<string | null>(null);
   const [known, setKnown] = useState<string | null>(null);
@@ -255,28 +256,29 @@ export function MemoryTimeline({ reference, select }: { reference: KnowledgeRef;
         return (
           <section className="notes-kn-card" key={row.ref} data-picture={row.ref === answer?.ref || undefined}>
             <Button variant="ghost" onClick={() => select(row.ref)}>
-              {decodeKnowledgeRef(row.ref).revision} · 获知于 {timestamp(row.recordedAt)}
+              {decodeKnowledgeRef(row.ref).revision} · 获知于 {formatVaultInstant(row.recordedAt, zone)}
             </Button>
             <div className="notes-kn-timeline-range" aria-hidden>
               <span style={{ marginInlineStart: start + "%", inlineSize: Math.max(1, end - start) + "%" }} />
             </div>
             <p className="notes-kn-meta">
-              有效 {row.validFrom ? timestamp(row.validFrom) : "未指定"} 至 {row.validTo ? timestamp(row.validTo) : "未设结束"}
+              有效 {row.validFrom ? formatVaultInstant(row.validFrom, zone) : "未指定"} 至 {row.validTo ? formatVaultInstant(row.validTo, zone) : "未设结束"}
             </p>
-            {row.supersededAt && <p className="notes-kn-meta">被替代于 {timestamp(row.supersededAt)}</p>}
+            {row.supersededAt && <p className="notes-kn-meta">被替代于 {formatVaultInstant(row.supersededAt, zone)}</p>}
           </section>
         );
       })}
     </div>
   );
 }
-const timestamp = (value: string) => new Date(value).toLocaleString();
 
 export function TimeQueryField({ label, value, set }: { label: string; value: string | null; set(value: string | null): void }) {
+  const { zone } = useWorkbenchTimeZone();
   return (
     <DateTimeField
       label={label}
       showLabel
+      timeZone={zone}
       field={{ kind: "instant", value }}
       onChange={(field) => {
         if (field.kind === "instant") set(field.value);

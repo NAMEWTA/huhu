@@ -19,7 +19,11 @@ afterEach(() => {
 });
 
 const catalog = (vaultRoot: string) => path.join(vaultRoot, ".huhu", "homecli", "spaces");
-const store = (vaultRoot: string, machine = "m1", readOnly = false) => new SpaceStore(catalog(vaultRoot), machine, undefined, { vaultRoot, readOnly });
+const store = (vaultRoot: string, machine = "m1", readOnly = false) => {
+  const spaces = new SpaceStore(catalog(vaultRoot), machine, undefined, { vaultRoot, readOnly });
+  spaces.setTaskVault("vault-test");
+  return spaces;
+};
 const rowFile = (vaultRoot: string, id: string) => path.join(catalog(vaultRoot), `${id}.json`);
 const runtime = (vaultRoot: string) => path.join(vaultRoot, ".huhu", "runtime");
 
@@ -39,6 +43,65 @@ function withFile(directory: string, file: string, contents: string) {
   writeFileSync(target, contents);
   return target;
 }
+
+test("任务临时目录按真实路径复用本机 Space，私有授权不进入常用列表和包", async () => {
+  const { base, source, target } = await fixture();
+  const spaces = store(source);
+  const known = spaces.save({ name: "库", root: source });
+  expect(spaces.previewTaskDirectory(path.join(source, "."), null).id).toBe(known.id);
+  const root = path.join(base, "work");
+  const file = withFile(root, "keep.txt", "keep");
+  const preview = spaces.previewTaskDirectory(root, null);
+  expect(spaces.taskDirectory(preview.id, "first")).toBeUndefined();
+  spaces.bindTaskDirectory(preview.id, "first", true);
+  const reopened = store(source);
+  expect(reopened.taskDirectory(preview.id, "first")).toEqual(preview);
+  expect(reopened.list(true).map(({ id }) => id)).toEqual([known.id]);
+  expect([...reopened.packageFiles().keys()].join()).not.toContain(preview.id);
+  expect(reopened.taskDirectory(preview.id, "other")).toBeUndefined();
+  mkdirSync(target);
+  expect(store(target).taskDirectory(preview.id, "first")).toBeUndefined();
+  const changedVault = store(source);
+  changedVault.setTaskVault("vault-other");
+  expect(changedVault.taskDirectory(preview.id, "first")).toBeUndefined();
+  expect(store(source, "m2").taskDirectory(preview.id, "first")).toBeUndefined();
+  const launch = () => reopened.validateForLaunch(preview.id, preview.revision);
+  expect(launch).toThrow();
+  expect(() => reopened.withTaskDirectory(preview.id, "other", false, launch)).toThrow();
+  expect(
+    await reopened.withTaskDirectory(preview.id, "first", false, async () => {
+      await Promise.resolve();
+      return launch();
+    }),
+  ).toEqual(preview);
+  const record = path.join(runtime(source), "m1", "homecli", "space-bindings", preview.id + ".json");
+  reopened.collectTaskDirectories(
+    () => false,
+    () => true,
+  );
+  expect(existsSync(record)).toBe(true);
+  expect(reopened.taskDirectory(preview.id, "first")).toBeUndefined();
+  reopened.collectTaskDirectories(
+    () => false,
+    () => false,
+  );
+  expect(existsSync(record)).toBe(false);
+  expect(readFileSync(file, "utf8")).toBe("keep");
+});
+
+test("同路径替换目录后，原任务授权和未保存的选择均失效", async () => {
+  const { base, source } = await fixture();
+  const root = path.join(base, "work");
+  mkdirSync(root);
+  const spaces = store(source);
+  const original = spaces.previewTaskDirectory(root, "task");
+  spaces.bindTaskDirectory(original.id, "task", false);
+  const next = spaces.previewTaskDirectory(root, "task");
+  renameSync(root, path.join(base, "original"));
+  mkdirSync(root);
+  expect(spaces.taskDirectory(original.id, "task")).toBeUndefined();
+  expect(() => spaces.bindTaskDirectory(next.id, "task", false)).toThrow();
+});
 
 test("ZIP 保留业务 Space、本地重开和原布局，按目的地复原并显式重绑外部目录", async () => {
   const { base, source, target, zip } = await fixture();

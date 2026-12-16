@@ -3,7 +3,7 @@ import type { HuhuApi } from "@huhu/kernel";
 import { expect, test, vi } from "vitest";
 import { createAgentDispatchExecutor } from "../src/engine/agent-dispatch-executor.js";
 import { fingerprint } from "../src/engine/dispatch-store.js";
-import type { TaskDispatchWork } from "../src/engine/dispatch.js";
+import { sameStop, type TaskDispatchWork } from "../src/engine/dispatch.js";
 
 test("the bound input uses the frozen body and requires a matching provider ACK", async () => {
   const call = vi.fn<HuhuApi["call"]>();
@@ -55,6 +55,28 @@ test("the bound input uses the frozen body and requires a matching provider ACK"
   expect(await executor.inspect(work, signal)).toEqual({ state: "accepted", execution });
   expect(call).toHaveBeenLastCalledWith("homecli.runs.inspect", { ...key, machineId: "machine-fixture" }, { signal });
   const revoked = { status: "not_sent", reason: "task_admission_revoked", detail: "工作区已变更", acceptedAt: null, execution: null, ownerActive: false, coreWrite: "not_sent", nativeWrite: "not_sent", providerAcceptance: null };
+  const { agentTarget, ...candidate } = work;
+  const unavailable = { ...agentTarget, mode: "new", binding: null, configurationId: null, available: false, reason: "manual_launch_only" };
+  call.mockResolvedValueOnce([unavailable]);
+  expect(await executor.ready(candidate, signal)).toMatchObject({ state: "unsupported", detail: expect.stringContaining("手动启动") });
+  call.mockResolvedValueOnce([unavailable]);
+  expect(await executor.ready(work, signal)).toBe("busy");
+  call.mockResolvedValueOnce([{ ...unavailable, reason: "provider_not_installed" }]);
+  expect(await executor.ready(candidate, signal)).toMatchObject({ state: "unavailable", detail: expect.stringContaining("未找到") });
+  const close = fingerprint([dispatchId, runId, execution.sessionBinding.processGeneration]);
+  const stored = { boundExecution: execution, stop: { stopId: "desktop-stop" } };
+  expect(sameStop(stored, close)).toBe(true);
+  expect(sameStop({ ...stored, stop: { stopId: close } }, "desktop-stop")).toBe(true);
+  expect(sameStop(stored, fingerprint([dispatchId, runId, "replacement"]))).toBe(false);
+  expect(sameStop(stored, close, "unrelated-tool")).toBe(false);
+  call.mockClear();
+  call.mockResolvedValueOnce({ ...revoked, detail: undefined, reason: "input_owned", status: "busy" });
+  expect(await executor.dispatch(work, signal)).toBe("busy");
+  call.mockResolvedValueOnce({ ...revoked, detail: undefined, reason: "provider_acceptance_pending", status: "unknown", nativeWrite: "unknown" });
+  expect(await executor.inspect(work, signal)).toBe("unknown");
+  expect(call.mock.calls.map(([id]) => id)).toEqual(["homecli.runs.dispatch", "homecli.runs.inspect"]);
+  call.mockResolvedValueOnce({ ...revoked, detail: undefined, status: "unsupported", reason: "provider_version_unsupported" });
+  expect(await executor.dispatch(work, signal)).toMatchObject({ state: "blocked", reason: "target_unsupported", detail: expect.stringContaining("0.170.0") });
   call.mockResolvedValue(revoked);
   expect(await executor.dispatch(work, signal)).toEqual({ state: "blocked", detail: revoked.detail });
   expect(await executor.inspect(work, signal)).toEqual({ state: "blocked", detail: revoked.detail });
@@ -101,7 +123,7 @@ test("an ended bound session is unavailable while an unverified binding remains 
   call.mockResolvedValueOnce([{ ...target, reason: "binding_unverified" }]);
   expect(await executor.ready(work, signal)).toBe("busy");
   call.mockResolvedValueOnce([{ ...target, reason: "session_ended" }]);
-  expect(await executor.ready(work, signal)).toBe("unavailable");
+  expect(await executor.ready(work, signal)).toEqual({ state: "unavailable", detail: "所选会话已结束。" });
   expect(call.mock.calls.map(([capability]) => capability)).toEqual(["homecli.workspaces.targets", "homecli.workspaces.targets"]);
 });
 

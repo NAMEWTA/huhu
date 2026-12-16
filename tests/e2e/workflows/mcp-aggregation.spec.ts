@@ -30,7 +30,9 @@ async function gateway(page: Page) {
 
 async function fromWorkbench<T>(page: Page, name: string, input: object): Promise<T> {
   const bench = page.getByRole("group", { name: "开发者测试台", exact: true });
-  if (!(await bench.evaluate((node: HTMLDetailsElement) => node.open))) await bench.locator("summary").click();
+  const toggle = bench.getByRole("button", { name: "开发者测试台" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await bench.getByRole("textbox", { name: "测试台", exact: true }).fill(name);
   await page.getByRole("textbox", { name: "调用参数 JSON" }).fill(JSON.stringify(input));
   await page.getByTestId("bench-invoke").click();

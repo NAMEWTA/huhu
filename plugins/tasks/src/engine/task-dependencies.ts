@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { errors, HuhuError, TaskPrerequisiteIdsSchema, TaskStartAtSchema, type TaskDependencyEditSchema } from "@huhu/contracts";
+import { errors, HuhuError, TaskPrerequisiteIdsSchema, type TaskDependencyEditSchema } from "@huhu/contracts";
 import { idFromFilename, parseTaskBody, versionOf, type Entity, type SemanticRepository, type TaskRegions } from "@huhu/vault";
 import type { z } from "zod";
 import { wouldCreateCycle, type TaskGraphNode } from "../shared/dependency-index.js";
@@ -21,7 +21,6 @@ export function withTaskGraphWrite<T>(key: string, write: () => Promise<T>): Pro
 function node(entity: Entity, parsedBodies: Map<string, TaskRegions> | undefined): TaskGraphNode {
   const { data, id, readOnly, body } = entity;
   const prerequisites = TaskPrerequisiteIdsSchema.safeParse(data["prerequisiteIds"] ?? []);
-  const start = TaskStartAtSchema.nullable().safeParse(data["startAt"] ?? null);
   const parsed = readOnly ? undefined : parseTaskBody(body);
   if (parsed) parsedBodies?.set(id, parsed);
   const problem = readOnly ? "无法验证更新版本的任务文件" : parsed?.problems.length ? "任务文件的结构有问题" : null;
@@ -31,7 +30,6 @@ function node(entity: Entity, parsedBodies: Map<string, TaskRegions> | undefined
     status: data["status"] === "completed" ? "completed" : "open",
     completedAt: typeof data["completedAt"] === "string" ? data["completedAt"] : null,
     due: typeof data["due"] === "string" ? data["due"] : null,
-    startAt: start.success ? start.data : null,
     folderId: typeof data["folderId"] === "string" ? data["folderId"] : null,
     order: typeof data["order"] === "number" ? data["order"] : 0,
     prerequisiteIds: prerequisites.success ? prerequisites.data : [],
@@ -74,7 +72,7 @@ export class TaskDependencies {
       .map(({ path }) => idFromFilename(path))
       .filter((id): id is string => id !== null)
       .sort();
-    const structure = nodes.map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.startAt, entry.problem ?? null]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+    const structure = nodes.map((entry) => [entry.id, entry.prerequisiteIds, entry.folderId, entry.problem ?? null]).sort(([a], [b]) => String(a).localeCompare(String(b)));
     const graphVersion = versionOf(Buffer.from(JSON.stringify([structure, unavailable])));
     const recovery = this.recovery.frozen();
     const projected = nodes.map((entry) => (recovery.all || recovery.ids.has(entry.id) ? { ...entry, problem: TASK_RECOVERY_PROBLEM } : entry));

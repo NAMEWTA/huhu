@@ -48,6 +48,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
     setView(page === "activations" || page === "runs" ? page : "plans");
   });
   const returnToHistory = useRef(false);
+  const pendingPlan = useRef<string | null>(null);
   const openPlan = (id: string) => {
     setPlan(id);
     setRequestedPlan({ id });
@@ -141,7 +142,7 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
                 key: "plans",
                 node: (
                   <PlanDirectory
-                    active={view === "plans"}
+                    active={view === "plans" && !occurrence}
                     selection={{ id: plan, set: setPlan }}
                     onNavigate={onNavigate}
                     registerLeaveGuard={register}
@@ -195,15 +196,26 @@ function AutomationCenter({ onNavigate, registerLeaveGuard }: { onNavigate: Modu
           />
         </main>
         {shownOccurrence ? (
-          <Dialog open={occurrence !== null} title="通知的原触发记录" wide onClose={closeOccurrence} testId="notification-occurrence">
+          <Dialog
+            open={occurrence !== null}
+            title="通知的原触发记录"
+            wide
+            onClose={closeOccurrence}
+            onClosed={() => {
+              const id = pendingPlan.current;
+              pendingPlan.current = null;
+              if (id) openPlan(id);
+            }}
+            testId="notification-occurrence"
+          >
             <OccurrenceDetail
               key={shownOccurrence.occurrenceId}
               id={shownOccurrence.occurrenceId}
               expectedPlanId={shownOccurrence.planId}
               onNavigate={onNavigate}
               onOpenPlan={() => {
+                pendingPlan.current = shownOccurrence.planId;
                 closeOccurrence();
-                openPlan(shownOccurrence.planId);
               }}
             />
           </Dialog>

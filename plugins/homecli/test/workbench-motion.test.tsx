@@ -13,8 +13,7 @@ import { AgentEnvironmentSettings } from "../src/ui/AgentEnvironmentSettings.js"
 import { HcMachinesDialog } from "../src/ui/HcMachinesDialog.js";
 import { SessionBrowser } from "../src/ui/SessionBrowser.js";
 import { SpaceActionsMenu, type SpaceActions } from "../src/ui/SpaceActionsMenu.js";
-import { WorkspaceCloseDialog, type ClosePreview } from "../src/ui/WorkspaceCloseDialog.js";
-import { ParkedWorkspaceNotice } from "../src/ui/ParkedWorkspaceNotice.js";
+import { closeDestination, closeWorkspace, pendingClose } from "../src/ui/workspace-close.js";
 import type { WorkbenchAgent } from "../src/shared/workbench-agents.js";
 import { LiveWorkspaceTerminal } from "../src/ui/LiveWorkspaceTerminal.js";
 import { HomecliModule } from "../src/ui/HomecliModule.js";
@@ -51,8 +50,10 @@ vi.mock("@huhu/workbench", async (original) => {
     ...actual,
     host: () => (fake.desktop ? {} : undefined),
     useEngine: () => engine,
+    useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
     useEngineEvents: () => undefined,
     useQueryClient: () => fake.qc,
+    useHasCapability: (name: string) => fake.data.get(name) !== false,
     useCapability: (name: string, input?: { spaceId?: string }) => {
       const data = fake.data.get(`${name}:${input?.spaceId}`) ?? fake.data.get(name);
       return { data, isFetching: fake.fetching.has(name), isSuccess: data !== undefined, refetch: fake.refetch };
@@ -73,6 +74,7 @@ beforeEach(() => {
   localStorage.clear();
   fake.desktop = false;
   fake.data.clear();
+  localStorage.clear();
   fake.fetching.clear();
   fake.call.mockReset();
   fake.call.mockImplementation(async (name) => (name === "homecli.history.local.list" ? fake.data.get(name) : name === "homecli.history.local.read" ? { messages: [], truncated: false } : {}));
@@ -112,7 +114,7 @@ function stubNarrowNavigation() {
 
 const mount = (node: ReactNode, preference: MotionPreference = "reduced") => act(async () => root.render(<MotionProvider preference={preference}>{node}</MotionProvider>));
 const button = (label: string) => [...outer.querySelectorAll("button")].find((item) => item.textContent?.trim() === label || item.getAttribute("aria-label") === label)!;
-const toolTab = (label: string) => [...outer.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="工作空间工具"] [role="tab"]')].find((item) => item.textContent?.trim() === label)!;
+const toolTab = (label: string) => [...outer.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="工作区工具"] [role="tab"]')].find((item) => item.textContent?.trim() === label)!;
 const click = (node: HTMLElement) => act(async () => node.click());
 const dialog = () => outer.querySelector<HTMLDialogElement>("dialog[open]")!;
 const dismiss = (kind: "escape" | "backdrop") =>
@@ -263,11 +265,11 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   await mount(<HomecliModule section="" onSection={() => {}} />);
   const pane = (id: string) => outer.querySelector<HTMLElement>(`[data-pane-id="${id}"]`)!;
   const terminalTab = outer.querySelector('[data-testid="homecli-workspace-tabstrip"] [role="tab"]')!;
-  expect(terminalTab.closest(".hu-tabstrip")?.getAttribute("data-appearance")).toBe("framed");
+  expect(terminalTab.closest(".hu-tabstrip")?.getAttribute("data-appearance")).toBe("workspace");
   const focus = (id: string) => act(async () => pane(id).focus());
   const row = (path: string) => outer.querySelector("file-tree-container")?.shadowRoot?.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
   const activeToolCount = () => outer.querySelector('[aria-expanded="true"] > .homecli-tool-group-head .homecli-tool-group-count')?.textContent;
-  await click(toolTab("文件"));
+  await click(button("工作区工具"));
   await vi.waitFor(() => expect(release).toBeDefined());
   expect(terminalTab.getAttribute("aria-label")).toBe("左终端 · 2 栏");
   await focus("right");
@@ -275,7 +277,7 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
   const tabLabel = terminalTab.querySelector(".hu-tabstrip-label")!;
   const tabStatus = terminalTab.querySelector('[data-testid="session-waiting"]')!;
   expect(tabLabel.textContent).toBe("右终端 · 2 栏");
-  expect(tabStatus.textContent).toBe("等待输入");
+  expect(tabStatus.getAttribute("aria-label")).toBe("等待输入");
   expect(tabLabel.nextElementSibling).toBe(tabStatus);
   expect(terminalTab.getAttribute("title")).toBe("右终端 · 2 栏 · t2 · 需要你操作");
   expect(terminalTab.querySelector("[data-provider-icon]")?.getAttribute("data-provider-icon")).toBe("codex");
@@ -425,6 +427,7 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
   expect(row?.querySelector("small")?.textContent).toBe("受控任务");
 
   const press = (node: HTMLElement, key: string) => act(() => void node.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  await click(button("工作区工具"));
   const filesTab = toolTab("文件");
   const tablist = filesTab.closest<HTMLElement>('[role="tablist"]')!;
   expect(tablist.classList.contains("hu-segmented-underline")).toBe(true);
@@ -436,7 +439,6 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
   await act(() => filesTab.focus());
   await press(filesTab, "ArrowRight");
   await act(() => vi.waitFor(() => expect(document.activeElement).toBe(toolTab("变更"))));
-  expect(filesTab.getAttribute("aria-selected")).toBe("false");
   await click(filesTab);
   expect(filesTab.getAttribute("aria-selected")).toBe("true");
   const filesPanel = outer.querySelector('aside[aria-label="工作区文件"]');
@@ -448,8 +450,7 @@ test("工作空间工具可用方向键切换焦点，打开与关闭辅助栏�
   expect(tablist.scrollLeft).toBe(32);
   expect(outer.querySelector('aside[aria-label="会话历史"]')).not.toBeNull();
   expect(outer.querySelector('aside[aria-label="工作区文件"]')).toBeNull();
-  await click(toolTab("历史"));
-  expect(toolTab("历史").getAttribute("aria-selected")).toBe("false");
+  await click(button("工作区工具"));
   expect(outer.querySelector('aside[aria-label="会话历史"]')).toBeNull();
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(terminal);
 });
@@ -613,7 +614,7 @@ test("后台窗格和抽屉后的完成结果保持未读，查看后空闲，�
     return mount(<HomecliModule section="" active={active} onSection={() => {}} />);
   };
   await render(true, agent);
-  const header = () => outer.querySelector(".homecli-workspace-pane-header .homecli-session-status")?.textContent;
+  const header = () => outer.querySelector(".homecli-tabs .homecli-session-status")?.getAttribute("aria-label");
   expect(header()).toBe("未读完成");
   await click(button("会话导航"));
   const terminal = fake.terminalView.mock.lastCall![0];
@@ -849,7 +850,7 @@ test.each(["ended", "running"] as const)("停止回执为 %s 时按原有工作�
   expect(capability("homecli.layout.local.get").at(-1)?.[1]).toEqual({ spaceId: space.id });
   expect(capability("homecli.workspaces.local.delete")).toHaveLength(0);
   await act(async () => button("停止后删除配置").click());
-  expect(capability("homecli.layout.local.close").at(-1)?.[1]).toMatchObject({ selection: { kind: "space" }, confirmation: impact.confirmation, terminate: true });
+  expect(capability("homecli.layout.local.close").at(-1)?.[1]).toMatchObject({ selection: { kind: "space" }, confirmation: impact.confirmation });
   expect(capability("homecli.workspaces.local.delete")).toHaveLength(state === "ended" ? 1 : 0);
   if (state === "running") expect(dialog().textContent).toContain("仍在运行");
 });
@@ -866,8 +867,8 @@ test("Escape 先收起文件面板内的工作树提示或预览，再关闭文�
   rememberSpaceSelection("fixture", space.id);
   const escape = (target: HTMLElement) => act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true, cancelable: true })));
   await mount(<HomecliModule section="" onSection={() => {}} />);
-  await act(() => toolTab("文件").focus());
-  await click(toolTab("文件"));
+  await act(() => button("工作区工具").focus());
+  await click(button("工作区工具"));
   const panel = () => outer.querySelector('aside[aria-label="工作区文件"]');
   expect(panel()?.querySelector('[aria-label="刷新目录"]')).toBeNull();
   const worktree = button("新建 Git 工作树");
@@ -893,7 +894,7 @@ test("Escape 先收起文件面板内的工作树提示或预览，再关闭文�
   expect(shadow?.activeElement).toBe(row());
   await escape(row()!);
   expect(panel()).toBeNull();
-  expect(document.activeElement).toBe(toolTab("文件"));
+  expect(document.activeElement).toBe(button("工作区工具"));
 });
 
 const shellTheme = { id: "shell-theme", revision: "shell-theme-rev", name: "Shell 主题", provider: "shell", ordinary: [{ name: "HUHU_FIXTURE_THEME", value: "fixture-apricot" }] };
@@ -1074,7 +1075,7 @@ test.each([false, true])("后台刷新布局时打开启动表单，关闭后等
   expect(document.activeElement).toBe(focusElsewhere ? anotherTrigger : trigger);
 });
 
-test.each(["placed", "parked", "replaced"])("从历史定位原进程，已移出布局时预览，拒绝代次变化（%s）", async (state) => {
+test.each(["placed", "parked", "replaced"])("从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（%s）", async (state) => {
   fake.desktop = true;
   fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
   fake.data.set("homecli.workspaces.list", []);
@@ -1103,23 +1104,26 @@ test.each(["placed", "parked", "replaced"])("从历史定位原进程，已移�
     if (name === "homecli.history.local.list") return { entries: [entry], nextOffset: null, skipped: 0, limitedProviders: [] };
     if (name === "homecli.history.local.read") return { messages: [], truncated: false };
     if (name === "homecli.history.locate") return location;
+    if (name === "homecli.layout.local.place") {
+      const saved = { spaceId: space.id, writable: true, version: 2, layout: { tabs: [...tabs, { id: "two", pane: original }] } };
+      fake.data.set("homecli.layout.local.get", saved);
+      return saved;
+    }
     return {};
   });
   rememberSpaceSelection("fixture", space.id);
   await mount(<HomecliModule section="" onSection={() => {}} />);
+  await click(button("工作区工具"));
   await click(toolTab("历史"));
   await click(button("查看记录 原会话"));
   await click(button("前往会话"));
   expect(capability("homecli.history.locate")[0]?.[1]).toMatchObject({ spaceId: space.id, historyId: "record", historyRevision: "r1" });
   expect(capability("homecli.history.workspaceLaunch")).toHaveLength(0);
   expect(outer.querySelector('[data-testid="homecli-history"]')).toBeNull();
-  if (state === "parked") {
-    expect(outer.querySelector('[data-testid="workspace-session-preview"]')?.textContent).toContain("source");
-    await click(button("关闭预览"));
-  }
+  expect(capability("homecli.layout.local.place")).toHaveLength(state === "parked" ? 1 : 0);
   if (state === "replaced") expect(outer.textContent).toContain("原会话已变化");
   const active = outer.querySelector('[data-testid="workspace-pane"][data-active="true"]');
-  expect(active?.getAttribute("data-session-id")).toBe(state === "placed" ? "source" : "other");
+  expect(active?.getAttribute("data-session-id")).toBe(state !== "replaced" ? "source" : "other");
   if (state !== "replaced") expect(document.activeElement).toBe(active);
 });
 
@@ -1197,89 +1201,7 @@ test("新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清�
   expect(folder().value).toBe("");
 });
 
-test.each([false, true])("Space 菜单按来源预览并仅收起原 Space 的视图（远端=%s）", async (remote) => {
-  const current = { ...space, machineId: "ab12cd34ef56" };
-  const target = { ...current, id: "target", name: "待收起", machineId: remote ? "host-box" : current.machineId };
-  const prefix = remote ? "homecli.layout" : "homecli.layout.local";
-  const scope = { spaceId: target.id, ...(remote && { spaceRevision: target.revision }) };
-  const request = { spaceId: target.id, spaceRevision: target.revision, baseVersion: 2, selection: { kind: "space" } };
-  const layout = { spaceId: target.id, version: 2, layout: { tabs: [] }, writable: true };
-  const machine = remote ? "box" : "fixture";
-  fake.desktop = true;
-  fake.data.set("homecli.workspaces.local.list", remote ? [current] : [current, target]);
-  fake.data.set("homecli.workspaces.list", remote ? [target] : []);
-  fake.data.set("homecli.layout.local.get", { ...layout, spaceId: space.id });
-  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: remote ? [{ id: target.machineId, name: machine, state: "connected" }] : [] });
-  fake.call.mockImplementation(async (name) => {
-    if (name === `${prefix}.get`) return layout;
-    if (name === `${prefix}.closePreview`) return { machine, tabs: 2, terminals: [], confirmation: "reviewed", closesTab: true, closesSpace: true };
-    if (name === `${prefix}.close`) return { ...layout, version: 3, results: [] };
-    return {};
-  });
-
-  await mount(<HomecliModule section="" onSection={() => {}} />);
-  const row = outer.querySelector<HTMLButtonElement>('[data-testid="homecli-space-item"][data-space-id="target"]')!;
-  const open = async () => {
-    await act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
-    const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-    const item = items.find((entry) => entry.textContent?.trim() === "收起全部视图…")!;
-    expect(item).toMatchObject({ disabled: false, title: "" });
-    expect(items.find((entry) => entry.textContent?.trim() === "删除 Space 配置…")).toMatchObject({ disabled: false, title: "" });
-    await click(item);
-    await act(async () => {
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    });
-    expect(dialog().dataset.testid).toBe("workspace-hide-all-dialog");
-    expect(dialog().textContent).toContain(`${machine} · ${target.root}`);
-  };
-
-  await open();
-  await click(button("取消"));
-  expect(document.activeElement).toBe(row);
-  expect(capability(`${prefix}.close`)).toHaveLength(0);
-  await open();
-  expect(button("仅收起视图").classList.contains("hu-btn-primary")).toBe(true);
-  await click(button("仅收起视图"));
-  expect(capability(`${prefix}.get`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.get`, scope]));
-  expect(capability(`${prefix}.closePreview`)).toEqual(Array.from({ length: 2 }, () => [`${prefix}.closePreview`, request]));
-  expect(capability(`${prefix}.close`)).toEqual([[`${prefix}.close`, { ...request, confirmation: "reviewed", terminate: false }, { write: true }]]);
-  const heading = outer.querySelector(".homecli-space-heading")!;
-  expect(heading.querySelector("h2")?.textContent).toBe(current.name);
-  await click(heading.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
-  const titleMenu = document.querySelector(`[role="menu"][aria-label="${current.name} 的 Space 操作"]`)!;
-  expect([...titleMenu.querySelectorAll("button")].find((item) => item.textContent?.trim() === "删除 Space 配置…")).toMatchObject({ disabled: false, title: "" });
-});
-
-test.each([false, true])("收起当前 Space 时仅在名称相同时补充机器和目录（同名=%s）", async (duplicate) => {
-  const current = { ...space, machineId: "ab12cd34ef56" };
-  const other = { ...current, id: "another", root: "/work/another", name: duplicate ? current.name : "另一个 Space" };
-  const layout = { spaceId: current.id, version: 2, layout: { tabs: [{ id: "tab", pane: { id: "pane", kind: "leaf", sessionId: "session" }, createdAt: current.createdAt }] }, writable: true };
-  fake.desktop = true;
-  fake.data.set("homecli.workspaces.local.list", [current, other]);
-  fake.data.set("homecli.workspaces.list", []);
-  fake.data.set("homecli.machines.list", { engineHost: "fixture", machines: [] });
-  fake.data.set("homecli.layout.local.get", layout);
-  rememberSpaceSelection("fixture", current.id);
-  fake.call.mockImplementation(async (name) => {
-    if (name === "homecli.layout.local.get") return layout;
-    if (name === "homecli.layout.local.closePreview") return { machine: "fixture", tabs: 1, terminals: [], confirmation: "reviewed", closesTab: true, closesSpace: true };
-    return {};
-  });
-
-  await mount(<HomecliModule section="" onSection={() => {}} />);
-  const heading = outer.querySelector(".homecli-space-heading")!;
-  await click(heading.querySelector<HTMLButtonElement>('button[aria-label="开发 的 Space 操作"]')!);
-  const menu = document.querySelector('[role="menu"][aria-label="开发 的 Space 操作"]')!;
-  await click([...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((entry) => entry.textContent?.trim() === "收起全部视图…")!);
-  await act(async () => {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  });
-  expect(dialog()?.dataset.testid).toBe("workspace-hide-all-dialog");
-  expect(dialog().textContent).toContain("开发 的 1 个标签将收起。0 个活跃会话仍可从侧栏打开。");
-  expect(dialog().querySelector(".homecli-close-space-context")?.textContent).toBe(duplicate ? `fixture · ${current.root}` : undefined);
-});
-
-test("未连接远端的 Space 菜单禁用收起和删除并展示连接原因", async () => {
+test("未连接远端的 Space 菜单禁用删除并展示连接原因", async () => {
   const target = { ...space, id: "offline", name: "离线项目", machineId: "host-box" };
   fake.desktop = true;
   fake.data.set("homecli.workspaces.local.list", [space]);
@@ -1291,7 +1213,7 @@ test("未连接远端的 Space 菜单禁用收起和删除并展示连接原因"
   const row = outer.querySelector<HTMLButtonElement>('[data-space-id="offline"]')!;
   await act(() => row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
   const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-  for (const name of ["收起全部视图…", "删除 Space 配置…"]) {
+  for (const name of ["删除 Space 配置…"]) {
     expect(items.find((entry) => entry.textContent?.trim() === name)).toMatchObject({ disabled: true, title: "连接超时" });
   }
 });
@@ -1325,7 +1247,7 @@ test("侧栏仅显示机器状态，Space 离线提示可打开登录入口", as
   await click(manage);
 
   const machineRow = dialog().querySelector('[data-machine-id="host-box"]')!;
-  expect(document.activeElement).toBe(machineRow.querySelector("summary"));
+  expect(document.activeElement).toBe(machineRow.querySelector("button[aria-expanded]"));
   expect(machineRow.querySelector(".homecli-machine-failure")?.textContent).toBe("SSH 凭证过期");
   const login = button("登录");
   expect(login.tabIndex).toBe(0);
@@ -1363,11 +1285,9 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
   expect(sidebar.querySelector("header")?.textContent).toContain("连接失败");
   expect(sidebar.textContent).not.toMatch(/连接超时|在终端中登录|立即重试/);
   const frame = outer.querySelector(".homecli-space-frame")!;
-  const connection = () => frame.querySelector(".homecli-space-connection")!;
-  expect(connection().getAttribute("data-state")).toBe("unreachable");
   const notice = frame.querySelector(".homecli-relay-notice")!;
   expect(notice.previousElementSibling?.classList.contains("homecli-space-heading")).toBe(true);
-  expect(notice.nextElementSibling?.querySelector('[aria-label="工作空间工具"]')).not.toBeNull();
+  expect(frame.querySelector('[aria-label="工作区工具"]')).not.toBeNull();
   const retry = notice.querySelector("button")!;
   expect(notice.querySelector('[role="status"]')?.nextElementSibling).toBe(retry);
   expect(retry.textContent).toBe("重新连接");
@@ -1383,12 +1303,8 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
   const sidebarState = sidebar.querySelector(".homecli-machine-state");
   expect(sidebarState?.textContent).toBe("未连接");
   expect(sidebarState?.childElementCount).toBe(0);
-  expect(connection().textContent).toBe("未连接");
-  expect(connection().getAttribute("data-state")).toBe("disconnected");
-  const dot = () => connection().querySelector('.homecli-machine-dot[aria-hidden="true"]')!;
-  expect(getComputedStyle(dot())).toMatchObject({ backgroundColor: "rgba(0, 0, 0, 0)", borderTopStyle: "solid", borderTopWidth: "1px" });
-  const paneStatus = () => outer.querySelector(".homecli-workspace-pane-header .homecli-session-status")!;
-  expect(paneStatus().textContent).toBe("待核对");
+  const paneStatus = () => outer.querySelector(".homecli-tabs .homecli-session-status")!;
+  expect(paneStatus().getAttribute("aria-label")).toBe("待核对");
   expect(paneStatus().querySelector('.homecli-session-marker[data-state="unknown"]')).not.toBeNull();
   const renderer = outer.querySelector('[data-testid="homecli-pty"]');
 
@@ -1396,9 +1312,7 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
   fake.data.set("homecli.machines.list", { machines: [{ id: target.machineId, name: "box", state: "connected" }] });
   await render();
   expect(frame.querySelector(".homecli-relay-notice")).toBeNull();
-  expect(connection().textContent).toBe("已连接");
-  expect(getComputedStyle(dot()).backgroundColor).toBe("rgb(0, 136, 0)");
-  expect(paneStatus().textContent).toBe("未读完成");
+  expect(paneStatus().getAttribute("aria-label")).toBe("未读完成");
   expect(outer.querySelector('[data-testid="homecli-pty"]')).toBe(renderer);
 
   fake.data.set("homecli.sessions.live", {
@@ -1407,7 +1321,7 @@ test("远端未连接显示空心点和离线提示，同代接回采用实际�
     agents: [{ id: "agent", sessionId: terminal.id, parentId: null, address: terminal.address, provider: "shell", title: terminal.label, activity: "running", machineId: target.machineId, spaceId: target.id }],
   });
   await render();
-  expect(paneStatus().textContent).toBe("运行中");
+  expect(paneStatus().getAttribute("aria-label")).toBe("运行中");
 });
 
 test("归入 Space 对话框为目标选择器提供原型文案与关联标签", async () => {
@@ -1533,7 +1447,7 @@ test("未归类标明外部发现和程序，行末箭头与原终端共用入�
 test("缺少机器绑定的远端 Space 不会出现本机更新入口", async () => {
   const noop = () => undefined;
   const manage = vi.fn();
-  const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, closeAllViews: noop, remove: noop, manage, worktree: noop, checkout: noop, session: noop };
+  const actions: SpaceActions = { select: noop, edit: noop, visibility: noop, remove: noop, manage, worktree: noop, checkout: noop, session: noop };
   const render = (remote: boolean) => mount(<SpaceActionsMenu space={{ ...space, machineId: "ab12cd34ef56" }} remote={remote} localHcVersion="0.1.22" actions={actions} writable canMaintain />);
   await render(true);
   await click(button("开发 的 Space 操作"));
@@ -1620,8 +1534,9 @@ test("机器管理在收起的本机行提供检测图标", async () => {
   expect(manage.querySelector("svg.lucide-server")).not.toBeNull();
   await click(manage);
   const row = dialog().querySelector('[data-machine-id="local"]')!;
-  expect(row.querySelector("details")?.open).toBe(false);
-  const summary = row.querySelector("details > summary")!;
+  expect(row.querySelector("details")).toBeNull();
+  expect(row.textContent).not.toContain("删除机器");
+  const summary = row.querySelector('button[aria-expanded="false"]')!;
   expect(summary.textContent).toContain("本机终端服务");
   expect(summary.getAttribute("data-button-layout")).toBe("disclosure");
   expect(summary.querySelector(':scope > .hu-motion-chevron[aria-hidden="true"]')).not.toBeNull();
@@ -1631,7 +1546,7 @@ test("机器管理在收起的本机行提供检测图标", async () => {
   expect(check.textContent).toBe("");
   await click(check);
   expect(capability("homecli.machines.checkUpdate")).toEqual([["homecli.machines.checkUpdate", {}, { write: true }]]);
-  expect(row.querySelector("details")?.open).toBe(false);
+  expect(summary.getAttribute("aria-expanded")).toBe("false");
   const add = button("添加机器");
   const form = dialog().querySelector<HTMLFormElement>('form[aria-label="添加机器"]')!;
   expect(form.closest("[hidden]")).not.toBeNull();
@@ -1652,12 +1567,12 @@ test("机器管理区分连接失败、未连接、正在连接与登录，并�
   }));
   fake.desktop = true;
   fake.call.mockImplementation(async (name) => (name === "homecli.machines.list" ? { core: { version: "0.1.22" }, machines, recent: [], engineHost: "fixture" } : {}));
-  await mount(<HcMachinesDialog desktop requestedMachine={{ id: "host-unreachable", request: "open" }} />);
+  await mount(<HcMachinesDialog desktop requestedMachine={{ id: "local", request: "open" }} />);
   const row = (state: string) => dialog().querySelector(`[data-machine-id="host-${state}"]`)!;
-  expect(row("unreachable").querySelector("summary")?.textContent).toContain("连接失败");
+  expect(row("unreachable").querySelector("button[aria-expanded]")?.textContent).toContain("连接失败");
   expect(row("unreachable").textContent).toContain("SSH 连接超时");
   expect(row("unreachable").querySelector('[aria-label="重试连接 unreachable"]')).not.toBeNull();
-  expect(row("disconnected").querySelector("summary")?.textContent).toContain("未连接");
+  expect(row("disconnected").querySelector("button[aria-expanded]")?.textContent).toContain("未连接");
   expect(row("disconnected").querySelector('[aria-label="连接 disconnected"]')).not.toBeNull();
   expect(row("connecting").querySelector<HTMLButtonElement>('[aria-label="连接 connecting"]')?.disabled).toBe(true);
   expect(row("needs_login").querySelector('[aria-label="连接 needs_login"]')).toBeNull();
@@ -1671,50 +1586,153 @@ test("机器管理区分连接失败、未连接、正在连接与登录，并�
   expect(row("unreachable").textContent).toContain("检测与更新");
 });
 
-test("终止确认只提供两个操作，受保护终端可以收起视图", async () => {
-  const cancel = vi.fn();
-  const confirm = vi.fn();
-  const render = (action: ClosePreview["terminals"][number]["action"]) =>
-    mount(
-      <WorkspaceCloseDialog
-        kind="pane"
-        preview={{
-          machine: "box",
-          confirmation: "reviewed",
-          tabs: 0,
-          closesTab: false,
-          closesSpace: false,
-          terminals: [{ name: "Shell", address: "box/t1", state: "running", action, ownership: action === "terminate" ? "manual" : "task" }],
-        }}
-        trigger={{ current: null }}
-        busy={false}
-        onCancel={cancel}
-        onConfirm={confirm}
-      />,
-    );
-  const actions = () => [...dialog().querySelectorAll(".hu-modal-footer button")].map(({ textContent }) => textContent);
-  await render("terminate");
-  expect(actions()).toEqual(["取消", "终止列出的进程"]);
-  expect(document.activeElement).toBe(button("取消"));
-  expect(button("终止列出的进程").classList.contains("hu-btn-danger")).toBe(true);
-  await click(button("终止列出的进程"));
-  await render("hide");
-  expect(actions()).toEqual(["返回", "仅收起视图"]);
-  await click(button("仅收起视图"));
-  expect(confirm.mock.calls).toEqual([[true], [false]]);
+const failedMachine = { id: "host-ubuntu26", name: "ubuntu26", state: "unreachable", target: "fixture", why: "连接超时" };
+const inventory = { core: { id: "fixture-core", version: "0.1.23" }, engineHost: "fixture", machines: [failedMachine], recent: [{ id: "session", address: "t1", label: "登录" }] };
+
+test("连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位", async () => {
+  const changed = vi.fn();
+  let removed = false;
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.machines.list") return removed ? { ...inventory, machines: [] } : inventory;
+    if (name === "homecli.machines.change") removed = true;
+    return { ok: true };
+  });
+  await mount(<HcMachinesDialog desktop requestedMachine={{ id: "local", request: "open" }} onChanged={changed} />);
+  const row = dialog().querySelector('[data-machine-id="host-ubuntu26"]')!;
+  const trigger = button("删除机器 ubuntu26");
+  expect(row.contains(trigger)).toBe(true);
+  expect(trigger.closest("details, [hidden]")).toBeNull();
+  expect(trigger.querySelector("svg")).not.toBeNull();
+  expect(row.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("false");
+  const recent = button("近期终端");
+  const list = document.getElementById(recent.getAttribute("aria-controls")!)!;
+  expect(list.hidden).toBe(true);
+  await click(recent);
+  expect(recent.getAttribute("aria-expanded")).toBe("true");
+  expect(list.hidden).toBe(false);
+  for (const cancel of ["取消", "Esc"]) {
+    await click(trigger);
+    const confirmation = button("确认删除").closest("dialog")!;
+    expect(confirmation.textContent).toContain("删除机器「ubuntu26」");
+    expect(confirmation.textContent).toContain("远端文件和 SSH 主机配置均保留");
+    expect(document.activeElement).toBe(button("取消"));
+    if (cancel === "取消") await click(button("取消"));
+    else
+      await act(async () => {
+        confirmation.dispatchEvent(new Event("cancel", { cancelable: true }));
+      });
+    expect(document.activeElement).toBe(trigger);
+    expect(capability("homecli.machines.change")).toHaveLength(0);
+  }
+  rememberSpaceSelection("fixture", "remote");
+  fake.qc.getQueryData.mockReturnValueOnce([{ ...space, id: "remote", machineId: failedMachine.id }]).mockReturnValueOnce([{ ...space, hidden: true, id: "hidden" }, { ...space, root: "", id: "missing" }, space]);
+  await click(trigger);
+  const confirm = button("确认删除");
+  await act(async () => {
+    confirm.click();
+    confirm.click();
+  });
+  expect(capability("homecli.machines.change")).toEqual([["homecli.machines.change", { action: "remove", target: { id: failedMachine.id, name: failedMachine.name } }, { write: true }]]);
+  expect(row.isConnected).toBe(false);
+  expect(document.activeElement).toBe(dialog().querySelector('[data-machine-id="local"] button[aria-expanded]'));
+  expect(readSpaceSelection("fixture")).toBe(space.id);
+  expect(changed).toHaveBeenCalledWith(failedMachine.id);
+  expect(fake.qc.setQueryData).toHaveBeenCalledWith(["fixture", "homecli.machines.list", {}], expect.objectContaining({ machines: [] }));
 });
 
-test("收起提示从图标文字入口重新打开原视图", async () => {
-  const open = vi.fn();
-  await mount(<ParkedWorkspaceNotice count={2} onOpen={open} />);
-  expect(outer.textContent).toContain("这里有 2 个活跃会话，可重新接入原进程。");
-  const reopen = button("打开原终端");
-  expect(reopen.classList.contains("hu-btn-ghost")).toBe(true);
-  expect(reopen.querySelector("svg")).not.toBeNull();
-  await click(reopen);
-  expect(open).toHaveBeenCalledOnce();
-  await mount(<ParkedWorkspaceNotice count={2} onOpen={open} disabled />);
-  expect(button("打开原终端").disabled).toBe(true);
+test.each([true, false])("删除报错后重查，在册状态为 %s 时按实际列表恢复入口", async (registered) => {
+  let attempted = false;
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.machines.list") return attempted && !registered ? { ...inventory, machines: [] } : inventory;
+    if (name === "homecli.machines.change") {
+      attempted = true;
+      throw new Error("删除响应丢失");
+    }
+    return {};
+  });
+  await mount(<HcMachinesDialog desktop requestedMachine={{ id: "local", request: "open" }} />);
+  await click(button("删除机器 ubuntu26"));
+  await click(button("确认删除"));
+  expect(dialog().textContent).toContain("删除响应丢失");
+  expect(capability("homecli.machines.list")).toHaveLength(2);
+  expect(capability("homecli.machines.change")).toHaveLength(1);
+  expect(Boolean(button("删除机器 ubuntu26"))).toBe(registered);
+  if (registered) expect(button("删除机器 ubuntu26").disabled).toBe(false);
+});
+
+test.each([
+  { desktop: true, readOnly: true, allowed: true, reason: "资料库只读" },
+  { desktop: false, readOnly: false, allowed: false, reason: "桌面应用" },
+  { desktop: true, readOnly: false, allowed: false, reason: "没有机器管理权限" },
+])("限制管理时说明 $reason 并隐藏删除操作", async ({ desktop, readOnly, allowed, reason }) => {
+  fake.data.set("vault.info", { readOnly });
+  fake.data.set("homecli.machines.change", allowed);
+  fake.call.mockImplementation(async () => inventory);
+  await mount(<HcMachinesDialog desktop={desktop} />);
+  await click(button("机器管理"));
+  expect(dialog().textContent).toContain("ubuntu26");
+  expect(dialog().textContent).toContain(reason);
+  expect(dialog().querySelector('[aria-label^="删除机器"]')).toBeNull();
+  expect(capability("homecli.machines.open")).toHaveLength(0);
+});
+
+test("关闭时保留同标签邻叶，依次选择右邻、左邻与空态", () => {
+  const tabs = ["a", "b", "c"].map((id) => ({ id, pane: { kind: "leaf" as const, id, sessionId: id } }));
+  const before = { tabs };
+  expect(closeDestination(before, { tabs: [tabs[0]!, tabs[2]!] }, "b", "b")?.tab).toBe("c");
+  expect(closeDestination(before, { tabs: [tabs[0]!] }, "b", "b")?.tab).toBe("a");
+  expect(closeDestination(before, { tabs: [] }, "b", "b")).toBeNull();
+});
+
+test("关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话", async () => {
+  const key = "test-lost-close";
+  let sessionId = "original";
+  const call = vi.fn(async (name: string) => {
+    if (name.endsWith("Preview")) return { confirmation: "verified", terminals: [{ action: "terminate", sessionId, generation: "g1" }] };
+    throw new Error("连接已断开");
+  });
+  const engine = { call } as unknown as Parameters<typeof closeWorkspace>[0];
+  const input = { spaceId: "demo", baseVersion: 1, selection: { kind: "tabs" as const, ids: ["tab"] }, controls: { original: "secret" } };
+  await expect(closeWorkspace(engine, false, input, key)).rejects.toThrow("连接已断开");
+  const intent = pendingClose(key)!;
+  expect(intent.generations).toEqual({ original: "g1" });
+  expect(intent.controls).toBeUndefined();
+  sessionId = "replacement";
+  await expect(closeWorkspace(engine, false, intent, key, true)).rejects.toThrow("原标签的会话已变化");
+  expect(call.mock.calls.filter(([name]) => name.endsWith(".close"))).toHaveLength(1);
+  expect(pendingClose(key)).toBeUndefined();
+});
+
+test("任务停止复用原运行，不发完成请求，重查不重复停止", async () => {
+  const stop = { taskId: "task", runId: "run", dispatchId: "dispatch", stopId: "stop" };
+  const call = vi.fn(async (name: string) => (name.endsWith("Preview") ? { confirmation: "verified", terminals: [{ action: "stop-task", stop }] } : { results: [{ state: "running" }] }));
+  const engine = { call } as unknown as Parameters<typeof closeWorkspace>[0];
+  const input = { spaceId: "demo", baseVersion: 1, selection: { kind: "space" as const }, generations: { session: "original" } };
+  await closeWorkspace(engine, false, input, "test-close");
+  await closeWorkspace(engine, false, input, "test-close", true);
+  expect(call.mock.calls.map(([name]) => name).filter((name) => name.startsWith("tasks."))).toEqual(["tasks.dispatch.stop", "tasks.dispatch.stop.read"]);
+  expect(call).toHaveBeenLastCalledWith("homecli.layout.local.close", expect.objectContaining({ inspect: true }), { write: true });
+});
+
+test("首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试", async () => {
+  const stop = { taskId: "task", runId: "run", dispatchId: "dispatch", stopId: "stop-unsent" };
+  const key = "test-close-unsent";
+  let dropped = true;
+  const call = vi.fn(async (name: string) => {
+    if (name.endsWith("Preview")) return { confirmation: "verified", terminals: [{ sessionId: "session", generation: "g1", action: "stop-task", stop }] };
+    if (name === "tasks.dispatch.stop" && dropped) {
+      dropped = false;
+      throw new Error("连接断开");
+    }
+    if (name === "tasks.dispatch.stop.read") throw new CapabilityError("NOT_FOUND", "未找到停止记录");
+    return { results: [{ state: "ended" }] };
+  });
+  const engine = { call } as unknown as Parameters<typeof closeWorkspace>[0];
+  const input = { spaceId: "demo", baseVersion: 1, selection: { kind: "tabs" as const, ids: ["tab-a"] }, generations: { session: "g1" } };
+  await expect(closeWorkspace(engine, false, input, key)).rejects.toThrow("连接断开");
+  expect(pendingClose(key)).toBeDefined();
+  await expect(closeWorkspace(engine, false, pendingClose(key)!, key, true)).rejects.toThrow("原停止请求未送达服务");
+  expect(pendingClose(key)).toBeUndefined();
 });
 
 test("临时附着断线后保留原终端画面，重新连接等待新的控制租约", async () => {
@@ -1750,7 +1768,7 @@ test("临时附着断线后保留原终端画面，重新连接等待新的控�
   expect(outer.textContent).not.toContain("已附着 · 可交互输入");
 });
 
-test("接回的终端中断后，只在工作台底栏播报一次", async () => {
+test("外部终端只读观察，返回不结束进程", async () => {
   fake.desktop = true;
   fake.call.mockImplementation(async (name) => (name === "homecli.sessions.attach" ? { sessionId: "session" } : { ok: true }));
   fake.data.set("homecli.workspaces.local.list", [space]);
@@ -1758,32 +1776,16 @@ test("接回的终端中断后，只在工作台底栏播报一次", async () =>
   fake.data.set("homecli.sessions.live", {
     coreId: "fixture-core",
     spaces: [],
-    agents: [{ id: "agent", sessionId: "session", parentId: null, address: "t1", provider: "shell", title: "原终端", spaceId: space.id, activity: "running" }],
+    agents: [{ id: "agent", sessionId: null, external: true, parentId: null, address: "t1", provider: "shell", title: "原终端", spaceId: space.id, activity: "running" }],
   });
-  const message = "已向原进程发送中断。";
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await click(button("展开 开发 项目"));
   await click(outer.querySelector<HTMLButtonElement>('[data-testid="space-session"]')!);
   expect([...outer.querySelectorAll("h2")].filter((element) => element.textContent === space.name)).toHaveLength(1);
-  const footerStatus = outer.querySelector('[data-testid="core-status"] [role="status"]');
-  expect(footerStatus?.textContent).toBe("");
-  expect(fake.terminalView).toHaveBeenCalled();
-  const terminal = fake.terminalView.mock.lastCall![0];
-  await act(() => {
-    terminal.onConnectionStateChange?.("open");
-    terminal.onTerminalControl?.({ id: "lease", canInput: true });
-  });
-  await click(button("分栏更多操作"));
-  const interrupt = [...document.body.querySelectorAll("button")].find((item) => item.textContent === "中断当前命令")!;
-  await click(interrupt);
-  await act(async () => {
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  });
-
-  await vi.waitFor(() => expect(capability("homecli.sessions.interrupt")).toEqual([["homecli.sessions.interrupt", { id: "session", controlId: "lease" }, { write: true }]]));
-  const notices = [...outer.querySelectorAll('[role="status"]')].filter(({ textContent }) => textContent === message);
-  expect(notices).toHaveLength(1);
-  expect(notices[0]).toBe(footerStatus);
+  expect(fake.terminalView.mock.lastCall?.[0].observe).toBe(true);
+  expect(outer.querySelector("[data-close-tab]")).toBeNull();
+  await click(button("返回"));
+  expect(capability("homecli.layout.local.close")).toHaveLength(0);
 });
 
 test("仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端", async () => {
@@ -1809,6 +1811,36 @@ test("仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保
   }
 });
 
+test("关闭最后一个会话不被迟到导航选回", async () => {
+  const session = { id: "shell", spaceId: space.id, name: "原终端", cwd: space.root, provider: "shell", terminalId: "t1", state: "running", generation: "g1" };
+  const before = { spaceId: space.id, writable: true, version: 1, layout: { tabs: [{ id: "main", pane: { kind: "leaf", id: "pane", sessionId: session.id } }] } };
+  const after = { ...before, version: 2, layout: { tabs: [] } };
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", before);
+  fake.data.set("homecli.sessions.list", [session]);
+  rememberSpaceSelection("fixture", space.id);
+  rememberSpaceFocus("fixture", space.id, { tab: "main", leaf: "pane", sessionId: session.id });
+  fake.call.mockImplementation(async (name) => {
+    if (name === "homecli.layout.local.closePreview") return { confirmation: "verified", terminals: [{ action: "terminate", address: "t1", generation: "g1" }] };
+    if (name === "homecli.layout.local.close") {
+      fake.data.set("homecli.layout.local.get", after);
+      return { ...after, results: [{ address: "t1", name: session.name, state: "ended" }] };
+    }
+    return fake.data.get(name) ?? {};
+  });
+  const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await render();
+  await click(outer.querySelector<HTMLButtonElement>('[data-close-tab="main"]')!);
+  expect(capability("homecli.layout.local.close")).toHaveLength(1);
+  expect(capability("homecli.layout.local.close")[0]?.[1]).toMatchObject({ confirmation: "verified", generations: { shell: "g1" } });
+  await mount(<div />);
+  fake.data.set("homecli.sessions.list", [{ ...session }]);
+  await render();
+  expect(outer.querySelector(".homecli-workspace-empty")?.textContent).toContain("新建会话");
+  expect(outer.querySelector("[data-close-tab]")).toBeNull();
+  expect(capability("homecli.layout.local.place")).toHaveLength(0);
+});
+
 test("本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开", async () => {
   const first = { id: "one", spaceId: space.id, name: "第一终端", provider: "shell", terminalId: "t1", state: "running" };
   const second = { ...first, id: "two", name: "第二终端", terminalId: "t2" };
@@ -1819,19 +1851,19 @@ test("本机进程退出后原标签显示已结束，另一标签仍显示运�
   const render = () => mount(<HomecliModule section="" onSection={() => {}} />);
   await render();
   const tab = (name: string) => outer.querySelector<HTMLButtonElement>(`[data-testid="workspace-tab"][aria-label="${name}"]`)!;
-  expect(tab(first.name).querySelector(".homecli-session-status")?.textContent).toBe("运行中");
+  expect(tab(first.name).querySelector(".homecli-session-status")?.getAttribute("aria-label")).toBe("运行中");
   const firstPane = outer.querySelector('[data-pane-id="pane-one"]')!;
   expect(firstPane.querySelector('[data-testid="homecli-pty"]')).not.toBeNull();
 
   fake.data.set("homecli.sessions.list", [{ ...first, state: "exited", exitCode: 7, waiting: { active: true, kind: "permission", msg: null } }, second]);
   await render();
-  expect(tab(first.name).querySelector(".homecli-session-status")?.textContent).toBe("已结束");
+  expect(tab(first.name).querySelector(".homecli-session-status")?.getAttribute("aria-label")).toBe("已结束");
   expect(tab(first.name).title).toContain("已结束");
   expect(tab(first.name).querySelector('[data-testid="session-waiting"]')).toBeNull();
   expect(firstPane.textContent).toContain("这个会话已经结束（退出码 7）");
   expect(firstPane.querySelector('[data-testid="homecli-pty"]')).toBeNull();
 
-  expect(tab(second.name).querySelector(".homecli-session-status")?.textContent).toBe("运行中");
+  expect(tab(second.name).querySelector(".homecli-session-status")?.getAttribute("aria-label")).toBe("运行中");
   await click(tab(second.name));
   expect(outer.querySelector('[data-pane-id="pane-two"] [data-testid="homecli-pty"]')).not.toBeNull();
 });
@@ -2002,11 +2034,11 @@ test.each([false, true])("Space 选择空关联检出后更新标题并提供单
   await mount(<HomecliModule section="" onSection={() => {}} />);
   await click(button("展开 开发 项目"));
   const header = outer.querySelector(".homecli-space-heading")!;
-  expect(header.querySelector(".homecli-space-crumb")?.textContent).toContain(machine);
+  expect(header.getAttribute("data-machine")).toBe(machine);
   expect(header.querySelector("code")?.textContent).toBe(space.root);
   await click(outer.querySelector<HTMLElement>('[data-checkout-root="/work/review"]')!);
   expect(header.querySelector("code")?.textContent).toBe(checkout.root);
-  expect(header.querySelector(".homecli-space-meta")?.textContent).toContain("feat/review");
+  expect(header.getAttribute("data-branch")).toContain("feat/review");
   expect(header.querySelector("h2")?.textContent).toBe("开发");
   expect(header.querySelector('[aria-label="开发 的 Space 操作"]')).not.toBeNull();
   const launchButtons = [...outer.querySelectorAll("button")].filter(({ textContent }) => /^(启动第一个会话|在此工作树启动)$/u.test(textContent?.trim() ?? ""));

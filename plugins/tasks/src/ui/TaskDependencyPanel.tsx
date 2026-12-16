@@ -58,15 +58,31 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
 
   const add = dialog?.kind === "add" ? dialog : null;
   const remove = dialog?.kind === "remove" ? dialog : null;
-  const choices = add ? dependencyChoices(tasks, new Set([task.id, ...relatedIds[add.direction]])) : [];
+  const choices = useMemo(() => {
+    if (!add) return [];
+    const excluded = new Set([task.id, ...relatedIds[add.direction]]);
+    const seen = new Set<string>();
+    const pending = [task.id];
+    // 前置不能是本任务的后代，后续不能是本任务的祖先。
+    const index = new Map(tasks.map((row) => [row.id, row]));
+    while (pending.length) {
+      const id = pending.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      excluded.add(id);
+      const current = index.get(id);
+      if (current) pending.push(...(add.direction === "before" ? current.dependentIds : current.prerequisiteIds));
+    }
+    return dependencyChoices(tasks, excluded);
+  }, [add?.direction, tasks, task]);
   const chosen = add && choices.some((row) => row.value === add.otherId);
   const stale = Boolean(remove && remove.graphVersion !== task.graphVersion);
   const canWrite = canEdit && !edits.busy;
-  const empty = !relatedIds.before.length && !relatedIds.after.length;
+
   const addButton = (direction: Direction) => (
     <span className="tasks-relation-add" key={direction}>
-      <Button ref={direction === "before" ? addBefore : addAfter} controlSize="compact" variant="ghost" icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
-        添加{t.graph[direction]}
+      <Button ref={direction === "before" ? addBefore : addAfter} controlSize="compact" variant="ghost" aria-label={`添加${t.graph[direction]}`} icon={Plus} disabled={!canWrite} onClick={() => openAdd(direction)}>
+        添加
       </Button>
     </span>
   );
@@ -87,17 +103,16 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
 
   return (
     <div data-testid="task-dependencies">
-      {empty ? (
-        <div className="tasks-dependency-add" role="group" aria-label="添加前后置关系">
-          {directions.map(addButton)}
-        </div>
-      ) : (
-        directions.map((direction) => (
-          <section key={direction} className="tasks-detail-section">
+      <h3>依赖关系</h3>
+      <div className="tasks-props">
+        {directions.map((direction) => (
+          <section key={direction} className="tasks-relation-row">
             <div className="tasks-detail-section-head">
-              <h3>{t.graph[direction]}</h3>
+              <strong>
+                {t.graph[direction]} · {relatedIds[direction].length}
+              </strong>
             </div>
-            <div className="tasks-detail-card tasks-detail-relations">
+            <div className="tasks-detail-relations">
               {relatedIds[direction].length ? (
                 <ul>
                   {relatedIds[direction].map((id) => {
@@ -110,6 +125,7 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
                           <CornerDownRight size={14} aria-hidden />
                           <span>{title}</span>
                         </ContentButton>
+                        <small>{!related ? "不可用" : { completed: "已完成", ready: "可做", broken: "异常", waiting: "等待中" }[related.readiness]}</small>
                         {removable ? <IconButton icon={X} label={`移除关联 ${title}`} disabled={!canWrite} onClick={() => openRemove(direction, id, title)} /> : null}
                       </li>
                     );
@@ -119,8 +135,8 @@ export function TaskDependencyPanel({ task, tasks, writable, onOpen, onChanged }
               {addButton(direction)}
             </div>
           </section>
-        ))
-      )}
+        ))}
+      </div>
       {add ? (
         <Dialog
           open={add.open}

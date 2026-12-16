@@ -12,6 +12,7 @@ import { HostImportDialog } from "../src/ui/HostImportDialog.js";
 import { MonitorDashboard } from "../src/ui/MonitorDashboard.js";
 import { ShortcutPanel } from "../src/ui/ShortcutPanel.js";
 import { SshModule } from "../src/ui/SshModule.js";
+import { TerminalActions } from "../src/ui/TerminalActions.js";
 import { TerminalHighlightSettings } from "../src/ui/TerminalHighlightSettings.js";
 import { WorkspaceLibrary } from "../src/ui/WorkspaceLibrary.js";
 import { WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
@@ -27,6 +28,7 @@ vi.mock("@huhu/workbench", async (original) => {
   const qc = { invalidateQueries: refetch };
   return {
     ...(await original<typeof import("@huhu/workbench")>()),
+    useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
     host: () => ({}),
     useEngine: () => engine,
     useEngineEvents: () => undefined,
@@ -122,6 +124,22 @@ async function render(node: ReactNode) {
 const order = () => [...container.querySelectorAll<HTMLElement>("[data-sortable-id]")].map((item) => item.dataset["sortableId"]);
 const handle = () => container.querySelector<HTMLButtonElement>('[data-sortable-id="a"] [data-sortable-handle]')!;
 
+test("快捷文本与广播关闭时回焦，保留草稿并撤销上次预览", async () => {
+  fixtures.data.set("ssh.shortcuts.list", { revision: "v1", shortcuts: [{ id: "a", name: "示例", text: "pwd" }] });
+  await render(<TerminalActions targets={[]} onBroadcast={noop} />);
+  const trigger = button("快捷文本与广播");
+  await click(trigger);
+  const panel = () => document.querySelector<HTMLElement>('[role="group"][aria-label="快捷文本与广播"]')!;
+  await click(button("选择 示例", panel()));
+  expect(panel().querySelector("pre")?.textContent).toBe("pwd");
+  await act(() => void panel().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  await click(trigger);
+  expect(panel().querySelector("textarea")?.value).toBe("pwd");
+  expect(panel().querySelector("pre")).toBeNull();
+});
+
 test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", async () => {
   const media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", (query: string) => (query === "(max-width: 820px)" ? media : Object.assign(new EventTarget(), { matches: false })));
@@ -134,6 +152,11 @@ test("SSH 主机目录跨共享断点恢复桌面并保留已连接的终端", a
   await render(<SshModule />);
   const terminal = container.querySelector('[data-testid="ssh-pty"]');
   expect(terminal).not.toBeNull();
+  await click(button("收起主机目录"));
+  expect(container.querySelector(".ssh-sidebar")?.hasAttribute("hidden")).toBe(true);
+  await click(button("展开主机目录"));
+  expect(container.querySelector(".ssh-sidebar")?.hasAttribute("hidden")).toBe(false);
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
   const changeWidth = (narrow: boolean) =>
     act(() => {
       media.matches = narrow;
@@ -177,17 +200,23 @@ test("U10 已连接按终端恢复工作视图，隔离模板、外部终端及�
   const session = container.querySelector(".ssh-connection-workspace")!;
   const terminal = session.querySelector("[data-testid='ssh-pty']");
   expect(terminal).not.toBeNull();
-  await click(button("文件 · SFTP", session));
-  await click(button("主机概况", session));
+  const bar = session.querySelector(".ssh-session-bar")!;
+  expect([...bar.querySelectorAll('[role="tab"]')].map((item) => item.textContent?.trim())).toEqual(["Shell", "并排", "SFTP"]);
+  await click(button("SFTP", bar));
+  await click(button("连接信息", bar));
+  const info = document.querySelector('[role="group"][aria-label="连接信息"]')!;
+  expect(info.textContent).toContain("fixture@a.test:22");
+  await click(button("主机概况", info));
+  expect(session.getAttribute("data-view")).toBe("overview");
   await render(<SshModule active={false} />);
   await render(<SshModule />);
   await click(links()[1]!);
-  await click(button("终端", session));
+  await click(button("Shell", session));
   await click(links()[0]!);
   expect(session.getAttribute("data-view")).toBe("files");
   expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("first");
   expect(links().filter((link) => link.getAttribute("aria-current") === "true")).toEqual([links()[0]]);
-  expect(links()[1]!.textContent).toContain("返回终端");
+  expect(links()[1]!.textContent).toContain("返回 Shell");
   await click(links()[1]!);
   expect(session.getAttribute("data-view")).toBe("terminal");
   expect(session.querySelector("[data-focused='true']")?.getAttribute("data-session-id")).toBe("second");
@@ -241,7 +270,7 @@ test("SSH 分栏关闭和主动断开核对运行中的终端，取消时保留�
   expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
   expect(fixtures.call.mock.calls.some(([name]) => name === "ssh.shells.close" || name === "ssh.disconnect")).toBe(false);
   fixtures.call.mockResolvedValueOnce([shell]);
-  await act(async () => button("断开").click());
+  await act(async () => button("断开连接").click());
   expect(confirmation().textContent).toContain("断开 SSH 连接？");
   await act(async () => button("断开并结束终端", confirmation()).click());
   expect(fixtures.call).toHaveBeenCalledWith("ssh.disconnect", { hostId: "a", expected: { connection: "connection", ids: ["shell"] } }, { write: true });

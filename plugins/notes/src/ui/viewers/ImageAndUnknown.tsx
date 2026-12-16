@@ -1,6 +1,19 @@
-import { Button, CollapsibleHeader, Dialog, FileIcon, announceImageArrival, awaitImageArrival, imageArrivalKey, isImageArrivalPending, runSharedImageTransition, skipSharedImageTransition, useMotionPolicy } from "@huhu/ui";
+import {
+  formatVaultInstant,
+  Button,
+  CollapsibleHeader,
+  Dialog,
+  FileIcon,
+  announceImageArrival,
+  awaitImageArrival,
+  imageArrivalKey,
+  isImageArrivalPending,
+  runSharedImageTransition,
+  skipSharedImageTransition,
+  useMotionPolicy,
+} from "@huhu/ui";
 import { splitDocument } from "@huhu/vault/markdown";
-import { host, useCapability, useEngine, type OpenOrigin } from "@huhu/workbench";
+import { useWorkbenchTimeZone, host, useCapability, useEngine } from "@huhu/workbench";
 import { FolderOpen, Image as ImageIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IMAGE_MIME, humanSize, limitLabel, type UnknownReason } from "./dispatch.js";
@@ -46,27 +59,7 @@ const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.last
  * 图片（含 SVG：作为 <img> 显示，里面的脚本不会执行）。
  * 详情用折叠头图；返回到「同目录图片」目录，入口里的那张缩略图与头图之间是同一张图的共享过渡。
  */
-export function ImageView({
-  path,
-  ext,
-  size,
-  mtimeMs,
-  onOpenFile,
-  origin,
-  onLeaveOrigin,
-  active = true,
-}: {
-  path: string;
-  ext: string;
-  size: number;
-  mtimeMs: number;
-  onOpenFile?: (path: string) => void;
-  /** 这张图是从别的模块（例如收集记录）点进来的：返回按钮回到那里，而不是同目录图片目录。 */
-  origin?: OpenOrigin | undefined;
-  /** 已经按来源返回，来源不再有效。 */
-  onLeaveOrigin?: () => void;
-  active?: boolean;
-}) {
+export function ImageView({ path, ext, size, mtimeMs, onOpenFile, active = true }: { path: string; ext: string; size: number; mtimeMs: number; onOpenFile?: (path: string) => void; active?: boolean }) {
   const { reduced } = useMotionPolicy();
   const name = path.split("/").at(-1) ?? path;
   const heading = name.replace(/\.[^.]+$/, "") || name;
@@ -84,7 +77,6 @@ export function ImageView({
   const catalog = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const originalTrigger = useRef<HTMLButtonElement>(null);
-  const from = origin?.vaultId === vaultId ? origin : undefined;
 
   useEffect(() => {
     if (reduced) skipSharedImageTransition();
@@ -118,12 +110,6 @@ export function ImageView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, path, vaultId, src, error, decodeFailed]);
 
-  const goBack = () => {
-    if (!from) return showCatalog();
-    // 来源界面由另一个模块提交：登记等它报到，把详情头图与来源里的同一张图接成一次过渡，再把焦点交还给那个位置。
-    runSharedImageTransition({ source: cover(), reduced, update: () => from.restore() });
-    onLeaveOrigin?.();
-  };
   const showCatalog = () => {
     setCatalogMounted(true);
     setFocusTile(path);
@@ -169,8 +155,8 @@ export function ImageView({
       <div ref={detail} className="notes-image-pane" data-notes-image-detail="" hidden={mode !== "detail"}>
         <CollapsibleHeader
           ariaLabel={v.imageDetail(name)}
-          backLabel={from?.backLabel ?? v.backToCatalog}
-          onBack={goBack}
+          backLabel={v.backToCatalog}
+          onBack={showCatalog}
           titleRef={title}
           title={heading}
           cover={
@@ -204,7 +190,7 @@ export function ImageView({
             </Button>
           }
         >
-          <ImageDetails path={path} name={name} dir={dir} size={size} mtimeMs={mtimeMs} dimensions={dimensions?.src === src && !decodeFailed ? dimensions : undefined} onOpenFile={onOpenFile} onOpenRecord={from ? goBack : undefined} />
+          <ImageDetails path={path} name={name} dir={dir} size={size} mtimeMs={mtimeMs} dimensions={dimensions?.src === src && !decodeFailed ? dimensions : undefined} onOpenFile={onOpenFile} />
         </CollapsibleHeader>
       </div>
       {catalogMounted ? (
@@ -229,7 +215,6 @@ function ImageDetails({
   mtimeMs,
   dimensions,
   onOpenFile,
-  onOpenRecord,
 }: {
   path: string;
   name: string;
@@ -238,8 +223,8 @@ function ImageDetails({
   mtimeMs: number;
   dimensions: { width: number; height: number } | undefined;
   onOpenFile: ((path: string) => void) | undefined;
-  onOpenRecord: (() => void) | undefined;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
   const links = backlinks.data ?? [];
   const reference = links[0]?.path;
@@ -280,20 +265,13 @@ function ImageDetails({
           <dt>{v.location}</dt>
           <dd>{path}</dd>
           <dt>{v.modified}</dt>
-          <dd>{new Date(mtimeMs).toLocaleString("zh-CN", { hour12: false })}</dd>
+          <dd>{formatVaultInstant(mtimeMs, zone)}</dd>
         </dl>
       </section>
-      {links.length > 0 || onOpenRecord ? (
+      {links.length > 0 ? (
         <section>
           <h2>{v.imageRelated}</h2>
           <ul className="notes-image-references">
-            {onOpenRecord ? (
-              <li>
-                <Button variant="ghost" onClick={onOpenRecord}>
-                  {v.backToRecord}
-                </Button>
-              </li>
-            ) : null}
             {links.map((link) => (
               <li key={link.path}>
                 {onOpenFile ? (
@@ -320,6 +298,7 @@ function ImageDetails({
 
 /** 未知 / 超限 / 二进制：只有元信息与适用操作，不伪装成功渲染。 */
 export function UnknownView({ path, size, mtimeMs, reason, ext }: { path: string; size: number; mtimeMs: number; reason: UnknownReason; ext: string }) {
+  const { zone } = useWorkbenchTimeZone();
   const name = path.split("/").at(-1) ?? path;
   return (
     <>
@@ -338,7 +317,7 @@ export function UnknownView({ path, size, mtimeMs, reason, ext }: { path: string
           </div>
           <div>
             <dt>{v.modified}</dt>
-            <dd>{new Date(mtimeMs).toLocaleString("zh-CN", { hour12: false })}</dd>
+            <dd>{formatVaultInstant(mtimeMs, zone)}</dd>
           </div>
         </dl>
         <p className="hu-hint-text">{reason === "too-large" ? v.tooLarge(limitLabel(ext)) : v.noPreview}</p>

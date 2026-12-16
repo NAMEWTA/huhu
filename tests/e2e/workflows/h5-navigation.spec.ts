@@ -13,7 +13,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 const note = "项目/资料/中文笔记.md";
 
 async function withHost(page: Page, run: (desktop: Page, link: URL) => Promise<void>) {
-  const plugins = Object.fromEntries(["notes", "tasks", "mail", "inbox", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]));
+  const plugins = Object.fromEntries(["notes", "tasks", "mail", "safe", "homecli", "ssh", "automations", "versioning", "ledger"].map((id) => [id, true]));
   const desktop = await openApp(
     {},
     withPluginChoices(plugins, (vault) => {
@@ -169,7 +169,7 @@ test("手机主从在 320、390、819、820 与 821 像素的导航断点", asyn
       await page.getByRole("button", { name: "返回接下来", exact: true }).click();
       await expect(page).toHaveURL(new URL("/tasks", link.origin).href);
       await page.goBack();
-      await expect(page.getByTestId("detail-title")).toHaveText(task.title);
+      await expect(page.getByTestId("detail-title")).toHaveValue(task.title);
       await page.goForward();
       await expect(page.getByTestId("detail-title")).toBeHidden();
       await page.goBack();
@@ -223,9 +223,9 @@ test("U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从�
     await page.keyboard.insertText("并保存");
     const saved = draft + "并保存";
     await expect(title).toHaveValue(saved);
-    await editor.getByTestId("detail-save").click();
+    await title.blur();
     await expect.poll(read).toMatchObject({ id: task.id, title: saved });
-    await expect(page.getByTestId("detail-title")).toHaveText(saved);
+    await expect(page.getByTestId("detail-title")).toHaveValue(saved);
     await page.getByRole("button", { name: "返回接下来", exact: true }).click();
     await expect(row).toContainText(saved);
     await desktop.locator('[data-shell-rail-item][data-module-id="tasks"]').click();

@@ -1,7 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
-import type { Settings } from "@huhu/contracts";
-import { Button, EmptyState } from "@huhu/ui";
-import { requestOpenPath, useCapability, useEngine, useQuickActions, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
+import { formatVaultInstant, Button, EmptyState } from "@huhu/ui";
+import { useWorkbenchTimeZone, requestOpenPath, useCapability, useEngine, useQuickActions, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
 import { ArrowRight, FileText, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 
@@ -14,10 +13,10 @@ interface RecentNote {
 }
 
 export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetContribution["component"]>) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const create = useQuickActions().find((action) => action.id === "notes.new");
   const recent = useCapability<RecentNote[]>("home.notes.recent");
-  const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
   const opening = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +85,7 @@ export function RecentNotesHomeWidget({ onNavigate }: ComponentProps<HomeWidgetC
               <p>{note.snippet}</p>
               <div className="row">
                 <span title={note.path}>{note.folder || note.path}</span>
-                <time dateTime={note.updatedAt}>{new Date(note.updatedAt).toLocaleDateString("zh-CN", { timeZone: settings.data?.dateTime.zone })}</time>
+                <time dateTime={note.updatedAt}>{formatVaultInstant(note.updatedAt, zone)}</time>
               </div>
             </article>
           ))}

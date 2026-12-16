@@ -1927,14 +1927,14 @@ test("UX10 新建账本在正常及减动模式从入场中反向取消，退出
 });
 
 test("U07 快捷记账校验与取消，摘要、流水、账户和报表按同一笔核对", async () => {
-  const { page, app, close } = await openApp({}, withPluginChoices({ tasks: true, inbox: true, ledger: true, notes: false }));
+  const { page, app, close } = await openApp({}, withPluginChoices({ tasks: true, ledger: true, notes: false }));
   try {
     await engineReady(page);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800));
     const book = await call<{ id: string }>(page, "ledger.books.create", { name: "日常核对", defaultCurrency: "CNY", firstAccount: { name: "现金" } });
-    const trigger = page.getByTestId("home-quick");
+    const trigger = page.getByTestId("global-create");
     await trigger.press("End");
-    await page.getByRole("menuitem", { name: "记一笔" }).press("Enter");
+    await page.getByRole("group", { name: "快捷新建" }).getByRole("button", { name: "记一笔" }).press("Enter");
     const form = page.getByTestId("ledger-record-form");
     await expect(form).toContainText("日常核对 · CNY");
     await expect(form.getByLabel("交易类型")).toHaveValue("expense");
@@ -2062,7 +2062,7 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
         }, wide),
       )
       .toBe(true);
-    await ledger.locator("summary").filter({ hasText: "月度趋势数据" }).click();
+    await ledger.getByRole("button", { name: /^月度趋势数据/ }).press("Enter");
     const trend = ledger.getByRole("table", { name: "月度趋势数据" });
     await expect(trend.getByRole("row").filter({ hasText: previous })).toContainText("CNY 6.23");
     await page.setViewportSize({ width: 1440, height: 900 });

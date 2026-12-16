@@ -1,4 +1,8 @@
 @layer shell {
+  .shell-interfaces-view :is(.hu-gateway-overview, .shell-card-head) h2 {
+    font-size: var(--fs-page-title);
+  }
+
   .hu-gateway-overview.hu-mcp-overview {
     min-inline-size: 0;
     padding: var(--space-3) var(--space-4);

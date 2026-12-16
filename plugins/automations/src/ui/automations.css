@@ -175,9 +175,8 @@
   .automations-directory-schedule time,
   .automations-plan-history time,
   .automations-run-list time,
-  .automations-latest small,
-  .automations-batch small {
-    font-size: max(12px, var(--fs-meta));
+  .automations-latest time {
+    font-size: var(--fs-meta);
   }
   .automations-directory-source {
     display: block;
@@ -234,14 +233,47 @@
     }
   }
   .automations-plan-inspector {
-    padding: var(--space-3);
+    padding: var(--space-4) var(--space-4) 0;
+    scroll-padding-block-end: 5rem;
   }
   .automations-plan-inspector > * + * {
-    margin-block-start: var(--space-2);
+    margin-block-start: var(--space-3);
   }
-  .automations-plan-inspector .row {
+  .automations-plan-inspector > :last-child {
+    margin-block-end: var(--space-3);
+  }
+  .automations-plan-actions {
+    position: sticky;
+    inset-block-end: 0;
+    display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-2);
+    border-block-start: 1px solid var(--line);
+    background: var(--panel);
+    padding-block: var(--space-3);
+  }
+  .automations-template-options,
+  .automations-schedule,
+  .automations-schedule form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .automations-schedule {
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+  }
+  .automations-schedule h3,
+  .automations-occurrence :is(h3, h4) {
+    margin: 0;
+    font-size: var(--fs-section);
+  }
+  .automations-latest > button {
+    justify-self: start;
+    white-space: normal;
+    text-align: start;
   }
   .automations-plan-history {
     padding: 22px clamp(12px, 3%, 36px) 16px;
@@ -250,9 +282,7 @@
     margin-block-start: var(--space-3);
   }
   .automations-scope,
-  .automations-facts dt,
-  .automations-batch small,
-  .automations-latest small {
+  .automations-facts dt {
     color: var(--muted);
   }
   .automations-facts,
@@ -281,8 +311,7 @@
   .automations-receipt > button {
     justify-self: start;
   }
-  .automations-occurrence,
-  .automations-plan-confirm {
+  .automations-occurrence {
     overflow-wrap: anywhere;
   }
   .automations-occurrence > * + *,

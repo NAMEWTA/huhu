@@ -559,14 +559,4 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  .shell-home-quick {
-    position: absolute;
-    z-index: var(--z-popover);
-    right: 10px;
-    bottom: max(15px, env(safe-area-inset-bottom));
-  }
-  [data-quick-dock] > .shell-home-quick {
-    position: relative;
-    inset: auto;
-  }
 }

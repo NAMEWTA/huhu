@@ -1,4 +1,5 @@
-import { DisclosureSummary, Button, Select } from "@huhu/ui";
+import { Select } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailAiSettings as Settings } from "../engine/ai-settings.js";
@@ -72,12 +73,12 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
   }
 
   return (
-    <details
-      onToggle={(event) => {
-        if (event.currentTarget.open) void settings.refetch();
+    <Disclosure
+      label="邮件 AI 设置"
+      onOpenChange={(open) => {
+        if (open) void settings.refetch();
       }}
     >
-      <DisclosureSummary>邮件 AI 设置</DisclosureSummary>
       {saved && (
         <p className="hu-mail-help">
           已保存 · {saved.enabled ? "启用" : "关闭"} · Key {keyStates[saved.keyState]}
@@ -158,6 +159,6 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
         </form>
       )}
       <p role="status">{changedElsewhere ? "已保存设置发生变化。请载入最新设置后编辑。" : settings.isError ? "无法读取邮件 AI 设置。" : feedback}</p>
-    </details>
+    </Disclosure>
   );
 }

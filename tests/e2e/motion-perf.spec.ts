@@ -3,7 +3,6 @@ import { chromium, expect, test, type Locator, type Page } from "@playwright/tes
 import { execFileSync } from "node:child_process";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { OperationLog, SemanticRepository, VaultFiles } from "../../packages/vault/src/index.js";
 import { openApp, withPluginChoices } from "./helpers/launch.js";
 import { sampleMotion, traceMotion } from "./helpers/motion-perf.js";
 import { openModuleFromDrawer } from "./helpers/workbench-navigation.js";
@@ -21,28 +20,20 @@ const motionBudgets = { firstFeedbackP95Ms: 100, slowFrameMs: 33.4, slowFramesPc
 
 function prepareMotionVault(vault: string, recordCount: number) {
   writeFileSync(path.join(vault, motionImage), motionPng);
-  mkdirSync(path.join(vault, "Inbox"), { recursive: true });
-  const files = new VaultFiles(vault);
-  const repo = new SemanticRepository(files, new OperationLog(files, path.join(vault, ".huhu", "mo11-fixture-ops")));
-  for (let index = 0; index < recordCount; index++) {
-    const fields = { title: `动效采样收集 ${index}`, source: "quick", status: "pending", createdAt: new Date(Date.UTC(2026, 0, 1, 0, -index)).toISOString() };
-    const { step } = repo.prepareCreate("capture", fields, `样本正文 ${index}，用于打开原记录并检查终态。`, `cap-motion${index.toString(36)}`);
-    writeFileSync(path.join(vault, step.path), step.bytes);
-  }
+  const folder = path.join(vault, "采样笔记");
+  mkdirSync(folder, { recursive: true });
+  for (let i = 0; i < recordCount; i++) writeFileSync(path.join(folder, "样本" + i + ".md"), "# 样本" + i + "\n");
 }
 
 type MotionSample = Awaited<ReturnType<typeof sampleMotion>>;
 type MotionAction = Parameters<typeof sampleMotion>[1];
 type MotionJourney = ReturnType<typeof motionJourneys>[number];
 
-function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (width: number) => Promise<void>, recordCount: number) {
+function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: number) => Promise<void>) {
   const rail = page.getByRole("navigation", { name: "功能图标栏" });
   const enter = (name: string) => rail.getByRole("button", { name, exact: true }).click();
   const tabs = page.getByTestId("workbench-tabs");
   const tab = (name: string) => tabs.getByRole("tab", { name, exact: true });
-  const inbox = page.getByTestId("inbox-pane");
-  const inboxBody = '[data-layer="active"] > article[data-detail-capture-id] .inbox-knowledge-inbox-detail-title';
-  const inboxAnimations = '[data-testid="inbox-pane"] > :is(.hu-master-detail-master, .hu-master-detail-detail)';
   const catalogTile = page.locator(`[data-image-tile][data-image-path="${motionImage}"]`);
   const image = page.getByTestId("file-image").and(page.locator(`[data-image-path="${motionImage}"]`));
   const backToImages = page.getByRole("button", { name: "返回图片目录", exact: true });
@@ -65,53 +56,8 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
     return sampleMotion(page, probe, () => page.mouse.click(point.x, point.y));
   };
   const absent = (selector: string) => ({ selector, absent: true });
-  const heading = (text: string) => ({ selector: `[data-testid="inbox-pane"] .hu-master-detail-detail:not([inert]) ${inboxBody}`, text });
 
   return [
-    {
-      name: "inbox-three-records",
-      references: ["02", "16"],
-      setup: async () => {
-        await resize(inboxLayout === "split" ? 1100 : 640);
-        if (inboxLayout === "split") await enter("收件箱");
-        else await openModuleFromDrawer(page, "收件箱");
-        await expect(inbox).toHaveAttribute("data-layout", inboxLayout);
-        await expect(inbox.getByRole("tab", { name: /待处理/ })).toHaveText(`待处理${recordCount}`);
-        await expect(inbox.getByRole("tabpanel").getByTestId("capture-item").first()).toBeVisible();
-        if (inboxLayout === "split") {
-          const first = inbox.locator('[data-record-id="cap-motion0"] [data-testid="capture-item"]');
-          if ((await inbox.locator(inboxBody).textContent())?.trim() !== "动效采样收集 0") await first.click();
-          await expect(inbox.locator(inboxBody)).toHaveText("动效采样收集 0");
-        } else {
-          if ((await inbox.getAttribute("data-detail")) === "open") await inbox.getByTestId("inbox-pane-back").click();
-          // The list displays the oldest record first. Reveal its pinned last
-          // row before sampling so the virtual window mounts records 1 and 2.
-          const last = inbox.getByRole("tabpanel").locator('[data-record-id="cap-motion0"]').getByTestId("capture-item");
-          await last.scrollIntoViewIfNeeded();
-          await expect(last).toBeInViewport();
-        }
-      },
-      run: async () => {
-        const steps: MotionSample[] = [];
-        for (const index of [1, 2, 0]) {
-          const title = `动效采样收集 ${index}`;
-          const record = inbox
-            .getByTestId("capture-item")
-            .filter({ hasText: title })
-            .and(inbox.locator(`[data-record-id="cap-motion${index}"] [data-testid="capture-item"]`));
-          const feedback = inboxLayout === "stack" ? { selector: '[data-testid="inbox-pane"][data-detail="open"] .hu-master-detail-back' } : heading(title);
-          steps.push(await click({ label: `inbox-open-${index}`, feedback, settled: heading(title), animations: inboxAnimations }, record));
-          await expect(inbox.locator(inboxBody)).toHaveText(title);
-          if (inboxLayout === "stack") {
-            const list = { selector: '[data-testid="inbox-pane"][data-detail="closed"] .hu-master-detail-master:not([inert])' };
-            steps.push(await click({ label: `inbox-back-${index}`, feedback: list, animations: inboxAnimations }, inbox.getByTestId("inbox-pane-back")));
-            await expect(record).toBeFocused();
-          }
-        }
-        return steps;
-      },
-      terminal: () => inbox.getAttribute("data-detail").then((detail) => ({ layout: inboxLayout, detail, ...(inboxLayout === "split" && { selectedTitle: "动效采样收集 0" }) })),
-    },
     {
       name: "shared-image-roundtrip",
       references: ["02", "16"],
@@ -121,7 +67,7 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
         const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
         // On the Web, route hydration opens the list or restores the image.
         // Wait for that result before interacting with either destination.
-        if (inboxLayout === "stack") await expect.poll(async () => (await drawer.isVisible()) || (await image.isVisible())).toBe(true);
+        if (layout === "stack") await expect.poll(async () => (await drawer.isVisible()) || (await image.isVisible())).toBe(true);
         else if (!(await image.isVisible()) && !(await drawer.isVisible())) {
           await page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true }).click();
           await expect(drawer).toBeVisible();
@@ -151,14 +97,14 @@ function motionJourneys(page: Page, inboxLayout: "split" | "stack", resize: (wid
       references: ["03"],
       setup: async () => {
         await resize(1000);
-        for (const name of ["任务", "收件箱", "工作台"]) await enter(name);
+        for (const name of ["任务", "知识库", "工作台"]) await enter(name);
         await expect(tab("工作台")).toHaveAttribute("aria-selected", "true");
       },
       run: async () => {
         const steps: MotionSample[] = [];
         for (const [name, id] of [
           ["任务", "tasks"],
-          ["收件箱", "inbox"],
+          ["知识库", "notes"],
           ["工作台", "home"],
         ] as const) {
           const destination = tab(name);
@@ -399,7 +345,7 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
     ] as const) {
       const desktop = await openApp(
         {},
-        withPluginChoices({ inbox: true }, (vault) => prepareMotionVault(vault, recordCount)),
+        withPluginChoices({}, (vault) => prepareMotionVault(vault, recordCount)),
       );
       try {
         const { app, page } = desktop;
@@ -417,14 +363,14 @@ test("mo11 交互动效首反馈 P95、慢帧占比与长任务预算", async ({
             win.setMinimumSize(640, 720);
             win.setContentSize(value, 900);
           }, width);
-        await sampleHost(page, motionJourneys(page, "split", desktopResize, recordCount), { fixture, recordCount, host: "electron", platform: process.platform, ...versions, journeys: [] });
+        await sampleHost(page, motionJourneys(page, "split", desktopResize), { fixture, recordCount, host: "electron", platform: process.platform, ...versions, journeys: [] });
 
         const browser = await chromium.launch();
         try {
           const web = await browser.newPage({ viewport: { width: 640, height: 900 } });
           await connectWebWorkbench(web, access.link);
           const webResize = (width: number) => web.setViewportSize({ width, height: 900 });
-          await sampleHost(web, motionJourneys(web, "stack", webResize, recordCount), { fixture, recordCount, host: "web", platform: process.platform, electron: null, chromium: browser.version(), zoom: 1, journeys: [] });
+          await sampleHost(web, motionJourneys(web, "stack", webResize), { fixture, recordCount, host: "web", platform: process.platform, electron: null, chromium: browser.version(), zoom: 1, journeys: [] });
         } finally {
           await browser.close();
         }

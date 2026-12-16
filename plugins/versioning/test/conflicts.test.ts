@@ -82,7 +82,11 @@ describe("同步冲突解决", () => {
     const view = await v.b.sync.conflictFile("n.md");
     expect(view.kind).toBe("blocks");
     if (view.kind !== "blocks") return;
-    expect(view.segments.filter((s) => s.kind === "conflict")).toHaveLength(2);
+    expect(view.segments.filter((s) => s.kind === "conflict")).toMatchObject([
+      { index: 0, base: "行1\n", ours: "L1\n", theirs: "R1\n" },
+      { index: 1, base: "行15\n", ours: "L15\n", theirs: "R15\n" },
+    ]);
+    expect(v.b.sync.status()).toMatchObject({ name: "conflict" });
     const r = await v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["theirs", { custom: "手工合并\n" }] }]);
     expect(r.pushed).toBe(true);
     expect(read(v.b.root, "n.md")).toBe(lines(20, { 1: "R1", 15: "手工合并" }));

@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { NativeDialogActive } from "./host-ui.js";
+import { NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 import { MOTION_TOKENS, springEasing, useHorizontalSwipe, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
@@ -60,7 +60,38 @@ function subscribeToNavigationWidth(onChange: () => void) {
   return () => media?.removeEventListener("change", onChange);
 }
 
-const offscreen = (side: "left" | "right") => `translateX(${side === "left" ? "-100%" : "100%"})`;
+function observeDrawerBounds(dialog: HTMLDialogElement) {
+  const doc = dialog.ownerDocument;
+  const win = doc.defaultView;
+  const viewport = win?.visualViewport;
+  // Only the desktop host marks its title bar with a platform. Its height
+  // includes the native overlay and may grow with density or window zoom.
+  const titlebar = (dialog.closest(".hu-app") ?? doc).querySelector<HTMLElement>(".hu-app > header[data-platform]");
+  const measure = () => {
+    if (titlebar) {
+      const bottom = titlebar.getBoundingClientRect().bottom;
+      const height = bottom > 0 ? `${Math.ceil(bottom)}px` : getComputedStyle(titlebar).getPropertyValue("--shell-window-height").trim() || "40px";
+      dialog.style.setProperty("--hu-drawer-chrome", height);
+    }
+    if (viewport) {
+      dialog.style.setProperty("--hu-drawer-viewport-top", `${viewport.offsetTop}px`);
+      dialog.style.setProperty("--hu-drawer-viewport-bottom", `${viewport.offsetTop + viewport.height}px`);
+    }
+  };
+  measure();
+  const observer = titlebar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+  if (titlebar) observer?.observe(titlebar, { box: "border-box" });
+  win?.addEventListener("resize", measure);
+  viewport?.addEventListener("resize", measure);
+  viewport?.addEventListener("scroll", measure);
+  return () => {
+    observer?.disconnect();
+    win?.removeEventListener("resize", measure);
+    viewport?.removeEventListener("resize", measure);
+    viewport?.removeEventListener("scroll", measure);
+  };
+}
+
 const isUnfocused = (active: Element | null, within: HTMLElement) => !active || active === document.body || active === document.documentElement || within.contains(active);
 const tabStops = 'button, a[href], input:not([type="hidden"]), select, textarea, [tabindex], [contenteditable="true"]';
 
@@ -96,6 +127,10 @@ export function SlideDrawer({
   const titleId = useId();
   const descriptionId = useId();
   const [present, setPresent] = useState(false);
+  const visible = (open && active) || present;
+  useLayoutEffect(() => {
+    if (visible && dialogRef.current) return observeDrawerBounds(dialogRef.current);
+  }, [visible]);
 
   const latest = useRef({ onClose, onClosed, busy, side, reduced, initialFocusRef, returnFocusRef, variant });
   useLayoutEffect(() => {
@@ -132,7 +167,11 @@ export function SlideDrawer({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const token = ++run.current;
-    const interrupted = dragged.current || animation.current?.playState === "running" ? getComputedStyle(dialog).transform : null;
+    const right = latest.current.side === "right";
+    const edge = right ? { transform: "translateX(20px)", opacity: 0 } : { transform: "translateX(-100%)" };
+    const rest = right ? { transform: "none", opacity: 1 } : { transform: "none" };
+    const sampled = dragged.current || animation.current?.playState === "running" ? getComputedStyle(dialog) : null;
+    const interrupted = sampled ? { transform: sampled.transform, opacity: sampled.opacity } : null;
     dragged.current = false;
     dialog.style.removeProperty("transform");
     dialog.removeAttribute("data-dragging");
@@ -161,17 +200,17 @@ export function SlideDrawer({
       for (const other of others) other.closeNow();
       if (!dialog.open) {
         const focused = dialog.ownerDocument.activeElement;
-        invoker.current ??= latest.current.returnFocusRef?.current ?? (focused instanceof HTMLElement ? focused : null);
+        invoker.current ??= focused instanceof HTMLElement ? focused : null;
         dialog.showModal();
         nativeOpen.add(handle.current);
       }
       setPresent(true);
       const target = latest.current.initialFocusRef?.current ?? dialog.querySelector<HTMLElement>("[data-autofocus]");
-      if (target && dialog.contains(target)) {
+      if (target && dialog.contains(target) && !target.closest("[hidden], [inert], :disabled")) {
         target.focus({ preventScroll: true });
         target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }
-      play([{ transform: interrupted || offscreen(latest.current.side) }, { transform: "none" }], {
+      play([interrupted ?? edge, rest], {
         duration: latest.current.variant === "navigation" ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
         easing: springEasing("smooth"),
       });
@@ -196,7 +235,7 @@ export function SlideDrawer({
       dialog.removeAttribute("inert");
       setPresent(false);
       const target = latest.current.returnFocusRef?.current ?? invoker.current;
-      if (restoreFocus && target?.isConnected && !target.closest("[inert]")) target.focus({ preventScroll: true });
+      if (restoreFocus) restoreOverlayFocus(target, () => invoker.current);
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -209,7 +248,7 @@ export function SlideDrawer({
     }
     dialog.setAttribute("data-closing", "");
     dialog.setAttribute("inert", "");
-    const exit = play([{ transform: interrupted || "none" }, { transform: offscreen(latest.current.side) }], {
+    const exit = play([interrupted ?? rest, edge], {
       duration: latest.current.variant === "navigation" ? MOTION_TOKENS.peer : MOTION_TOKENS.exit,
       easing: MOTION_TOKENS.easeExit,
       fill: "forwards",

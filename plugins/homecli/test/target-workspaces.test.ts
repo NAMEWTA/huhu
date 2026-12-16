@@ -391,7 +391,7 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
   const fixture = await workspaceFixture();
   const sockets: SocketView[] = [];
   try {
-    const { workspaces, core, machines, box, fake, spaces, vault, root } = fixture;
+    const { workspaces, core, machines, box, fake } = fixture;
     const input = scope(box);
     const bridge = createTerminalBridge({ core, machines, sessions: { list: () => [] } as never });
     async function attach(id: string, observe = false) {
@@ -418,75 +418,56 @@ test("远端分栏按原进程保留，观察者无法借用控制证明，批�
     const proof = firstWs.control();
     expect(proof).toEqual(expect.any(String));
     expect(observer.control()).toBeUndefined();
-    const beforePark = await machines.terminal(first.terminal.id);
-    expect(hasRemoteTerminalControl(machines, beforePark, proof)).toBe(true);
-    expect(hasRemoteTerminalControl(machines, { ...beforePark, identity: { ...beforePark.identity, processGeneration: "replaced" } }, proof)).toBe(false);
-    const park = { ...input, baseVersion: third.workspace.version, sessionId: first.terminal.id, position: { kind: "park", ...location } as const };
-    await expect(workspaces.place(park)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
-    const cancellation = new AbortController();
-    const client = await core.ensure();
-    const originalCall = client.call.bind(client);
-    const interrupted = vi.spyOn(client, "call").mockImplementation(async (method, params, signal) => {
-      const reply = await originalCall(method, params, signal);
-      if (method === "doc.set") cancellation.abort();
-      return reply;
-    });
-    try {
-      await expect(workspaces.place({ ...park, controlId: proof }, cancellation.signal)).rejects.toThrow();
-    } finally {
-      interrupted.mockRestore();
-    }
-    const parked = await workspaces.layout(input);
-
-    expect(sessionPlacement(parked.layout, first.terminal.id)).toBeNull();
-    expect(await workspaces.parked(input)).toEqual([expect.objectContaining({ ...first.terminal, generation: first.receipt.processGeneration })]);
-    const { api, capabilities } = capabilityFixture(vault.files, root, vault.id);
-    registerWorkbenchAgents(api, {} as never, spaces, core, machines, workspaces);
-    const agents = await capabilities.get("homecli.sessions.agents")!.handler({ signal: new AbortController().signal } as never, input);
-    expect(agents).toEqual(expect.arrayContaining([expect.objectContaining({ sessionId: first.terminal.id, address: first.terminal.address, activity: "running" })]));
-    expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live" });
-    const kept = await workspaces.place({
-      ...input,
-      baseVersion: parked.version,
-      sessionId: first.terminal.id,
-      controlId: proof,
-      position: { kind: "keep", target: { kind: "tab" }, placementId: "keep-original" },
-    });
-    expect(sessionPlacement(kept.layout, first.terminal.id)).not.toBeNull();
-    expect(await workspaces.parked(input)).toEqual([]);
-    expect(fake.terminals.get(first.terminal.address)).toMatchObject({ state: "live", keep: true, pid: beforePark.identity.pid });
-    expect(await machines.terminal(first.terminal.id)).toMatchObject({ identity: { processGeneration: beforePark.identity.processGeneration } });
+    const original = await machines.terminal(first.terminal.id);
+    expect(hasRemoteTerminalControl(machines, original, proof)).toBe(true);
+    expect(hasRemoteTerminalControl(machines, { ...original, identity: { ...original.identity, processGeneration: "replaced" } }, proof)).toBe(false);
+    const existing = { ...input, baseVersion: third.workspace.version, sessionId: first.terminal.id, placementId: "same-generation", generation: first.receipt.processGeneration };
+    await expect(workspaces.place({ ...existing, generation: "replaced" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    const kept = await workspaces.place(existing);
+    expect(kept.layout).toEqual(third.workspace.layout);
 
     const secondWs = await attach(second.terminal.id);
     const thirdWs = await attach(third.terminal.id, true);
     expect(thirdWs.control()).toBeUndefined();
-    const request = { ...input, baseVersion: kept.version, selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) }, controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! } };
+    const request = {
+      ...input,
+      baseVersion: kept.version,
+      selection: { kind: "tabs" as const, ids: kept.layout.tabs.map(({ id }) => id) },
+      observers: [third.terminal.id],
+      controls: { [first.terminal.id]: proof!, [second.terminal.id]: secondWs.control()! },
+    };
     const foreignChild = "box/t9";
     fake.terminals.set(foreignChild, { ...row, address: foreignChild, pid: 4344, labels: { "huhu.vault": "external-vault" }, parent: second.terminal.address, die_with_parent: true });
     expect((await workspaces.previewClose(request)).terminals).toEqual(
-      expect.arrayContaining([expect.objectContaining({ address: second.terminal.address, action: "hide" }), expect.objectContaining({ address: foreignChild, action: "hide", parent: second.terminal.address })]),
+      expect.arrayContaining([expect.objectContaining({ address: second.terminal.address, action: "blocked" }), expect.objectContaining({ address: foreignChild, action: "blocked", parent: second.terminal.address })]),
     );
     fake.terminals.delete(foreignChild);
     const initialPreview = await workspaces.previewClose(request);
-    expect(initialPreview.terminals.map(({ action }) => action)).toEqual(["terminate", "terminate", "hide"]);
+    expect(initialPreview.terminals.map(({ action }) => action)).toEqual(["terminate", "terminate", "blocked"]);
     firstWs.close();
-    expect(hasRemoteTerminalControl(machines, beforePark, proof)).toBe(false);
+    expect(hasRemoteTerminalControl(machines, original, proof)).toBe(false);
     const baseline = fake.calls.length;
-    await expect(workspaces.close({ ...request, confirmation: initialPreview.confirmation, terminate: true })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(workspaces.close({ ...request, confirmation: initialPreview.confirmation })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
     expect(fake.calls.slice(baseline).filter(({ method }) => method === "doc.set" || method === "terminal.kill")).toEqual([]);
     const currentPreview = await workspaces.previewClose(request);
-    expect(currentPreview.terminals.map(({ action }) => action)).toEqual(["hide", "terminate", "hide"]);
+    expect(currentPreview.terminals.map(({ action }) => action)).toEqual(["blocked", "terminate", "blocked"]);
     const point = fake.calls.length;
-    const closed = await workspaces.close({ ...request, confirmation: currentPreview.confirmation, terminate: true });
-    expect(closed).toMatchObject({ version: kept.version + 1, layout: { tabs: [] }, results: [{ address: second.terminal.address, state: "ended" }] });
+    await expect(workspaces.close({ ...request, confirmation: currentPreview.confirmation })).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    expect(fake.calls.slice(point).filter(({ method }) => ["doc.set", "terminal.kill"].includes(method))).toEqual([]);
+    const one = { ...request, selection: { kind: "session" as const, id: second.terminal.id } };
+    const impact = await workspaces.previewClose(one);
+    const closed = await workspaces.close({ ...one, confirmation: impact.confirmation });
+    expect(closed).toMatchObject({ version: kept.version + 1, results: [{ address: second.terminal.address, state: "ended" }] });
+    expect(sessionPlacement(closed.layout, first.terminal.id)).not.toBeNull();
+    expect(sessionPlacement(closed.layout, second.terminal.id)).toBeNull();
     expect(
       fake.calls
         .slice(point)
         .filter(({ method }) => method === "doc.set" || method === "terminal.kill")
         .map(({ method, params }) => [method, params.terminal]),
     ).toEqual([
-      ["doc.set", undefined],
       ["terminal.kill", second.terminal.address],
+      ["doc.set", undefined],
     ]);
     expect([...fake.terminals.values()].map(({ state }) => state)).toEqual(["live", "finished", "live"]);
     expect(fake.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(3);
@@ -849,7 +830,7 @@ test("同一代次内改为其他 Vault 的远端进程在缺失复核后立即�
   }
 });
 
-test("discovered attachment verifies Core, machine, generation and scope before giving the original process input", async () => {
+test("外部终端只读观察不取得控制权也不改变进程", async () => {
   const f = await workspaceFixture();
   try {
     const { workspaces, spaces, core, machines, fake, vault } = f;
@@ -884,15 +865,14 @@ test("discovered attachment verifies Core, machine, generation and scope before 
     const opts = { cols: 80, rows: 25, observe: false };
     await bridge(sessionId, a as never, opts);
     await bridge(sessionId, b as never, opts);
-    expect(a.control()).toEqual(expect.any(String));
+    expect(a.control()).toBeUndefined();
     expect(b.messages).toContainEqual({ type: "mode", mode: "observe" });
     expect(hasRemoteTerminalControl(machines, await machines.terminal(sessionId), a.control())).toBe(false);
     a.emit("message", Buffer.from("fixture-input"), true);
     b.emit("message", Buffer.from("not-controller"), true);
-    await vi.waitFor(() => expect(fake.input.map(String)).toEqual(["fixture-input"]));
-    await vi.waitFor(() => expect(Buffer.concat(a.output).toString()).toContain("fixture-input"));
     a.close();
-    expect(b.messages).toContainEqual({ type: "mode", mode: "control-free" });
+    expect(fake.input.map(String)).not.toContain("fixture-input");
+    expect(b.control()).toBeUndefined();
     b.close();
     expect(fake.terminals.get("box/t23z")?.state).toBe("live");
     fake.terminals.get("box/t23z")!.pid++;
@@ -901,6 +881,29 @@ test("discovered attachment verifies Core, machine, generation and scope before 
     // 进程代次变化后的列表核对会回收旧的外部附着记录，旧会话 ID 不再能被桥接复用，必须重新附着。
     await expect(machines.terminal(sessionId)).rejects.toMatchObject({ code: "RUN_UNKNOWN" });
     expect(fake.calls.some(({ method }) => ["terminal.run", "terminal.kill", "terminal.label", "terminal.keep"].includes(method))).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+test("仅允许在原机器和原 Space 显式接管外部根进程", async () => {
+  const f = await workspaceFixture();
+  try {
+    const { vault, root, spaces, core, machines, workspaces, box, lab, fake } = f;
+    const { api, capabilities } = capabilityFixture(vault.files, root, vault.id);
+    registerWorkbenchAgents(api, { list: () => [] } as never, spaces, core, machines, workspaces);
+    const address = "box/t23z";
+    fake.terminals.set(address, { address, pid: 7120, created_ms: 1_796_024_000_000, state: "live", labels: {}, finished_ms: null, exit_code: null, cwd: "/srv/app", argv: ["bash"] });
+    const caller = { caller: "desktop", signal: new AbortController().signal } as never;
+    const live = (await capabilities.get("homecli.sessions.live")!.handler(caller, {})) as LiveTerminals;
+    const agent = live.agents.find((row) => row.address === address)!;
+    expect(agent).toMatchObject({ external: true, spaceId: box.id });
+    const take = (space: typeof box) => capabilities.get("homecli.sessions.takeover")!.handler(caller, { agentId: agent.id, spaceId: space.id, spaceRevision: space.revision }) as Promise<{ sessionId: string; generation: string }>;
+    await expect(take(lab)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    const result = await take(box);
+    expect(await machines.terminal(result.sessionId)).toMatchObject({ view: { address }, identity: { external: false, spaceId: box.id, processGeneration: result.generation } });
+    expect(fake.calls.filter((row) => row.method === "terminal.label")).toHaveLength(1);
+    expect(fake.calls.some((row) => row.method === "terminal.run" || row.method === "terminal.kill")).toBe(false);
   } finally {
     await f.close();
   }
@@ -923,9 +926,9 @@ test("目标 Space 重复创建打开原配置，编辑目录保留已生成的�
     expect(fake.terminals.get(launched.terminal.address)?.cwd).toBe("/srv/app");
     await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
     const current = await workspaces.layout(scope(edited));
-    const hide = { ...scope(edited), baseVersion: current.version, selection: { kind: "space" as const } };
-    const { confirmation } = await workspaces.previewClose(hide);
-    await expect(workspaces.close({ ...hide, confirmation, terminate: false })).resolves.toMatchObject({ layout: { tabs: [] }, results: [] });
+    const inspect = { ...scope(edited), baseVersion: current.version, selection: { kind: "space" as const } };
+    const { confirmation } = await workspaces.previewClose(inspect);
+    await expect(workspaces.close({ ...inspect, confirmation, inspect: true })).resolves.toMatchObject({ layout: current.layout });
     await expect(workspaces.delete(scope(edited))).rejects.toThrow("还有运行中或待核实的会话");
     fake.machines.get("box")!.state = "unreachable";
     await expect(workspaces.delete(scope(edited))).rejects.toMatchObject({ code: "HERDR_UNAVAILABLE" });

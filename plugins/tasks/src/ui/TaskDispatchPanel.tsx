@@ -1,17 +1,18 @@
-import { ContentButton } from "@huhu/ui/controls";
+import { useExecutionTargets } from "./execution-targets.js";
+import { flushTaskDetail } from "./detail-draft.js";
+import { Button, ContentButton } from "@huhu/ui/controls";
 import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
-import { DialogPresence, Badge, Button, Dialog, Field } from "@huhu/ui";
+import { DialogPresence, Badge, formatVaultInstant, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, host, requestOpenAgentSession, requestOpenMailDelivery, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
 import { Bot, CalendarClock, Info, Send } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { z } from "zod";
 import type { DispatchInput, DispatchReceipt, RetryDispatch, StopReceipt, TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
-import type { taskToolDescriptors } from "../engine/index.js";
 import type { TaskReplyView, TaskSupplementView } from "../engine/native-replies.js";
 import type { TaskQuestionView } from "../engine/receipt-inbox.js";
 import type { resultDeliveryDescriptors } from "../engine/result-delivery.js";
 import { TaskRunMarkdownView } from "./compact.js";
-import { formatInstant, readableReason } from "./format.js";
+import { readableReason } from "./format.js";
 import { t } from "./i18n.js";
 import { TaskMcpAuthorization } from "./TaskMcpAuthorization.js";
 import { NewTaskRoundDialog } from "./NewTaskRoundDialog.js";
@@ -22,10 +23,9 @@ type Question = z.infer<typeof TaskQuestionView> & { reply?: Reply };
 type Supplement = z.infer<typeof TaskSupplementView>;
 type GitHubDelivery = z.output<typeof resultDeliveryDescriptors.githubReadDelivery.output>;
 type MailDelivery = z.output<typeof resultDeliveryDescriptors.readMailDelivery.output>;
-type DispatchResources = z.output<typeof taskToolDescriptors.dispatchResources.output>;
 
 const receiptState: Record<DispatchReceipt["state"], string> = {
-  pending: "已受理",
+  pending: "等待调度",
   claimed: "派遣排队",
   sending: "正在确认发送",
   running: "执行已开始",
@@ -36,7 +36,7 @@ const receiptState: Record<DispatchReceipt["state"], string> = {
   blocked: "无法派遣",
 };
 const receiptReason: Record<NonNullable<DispatchReceipt["reason"]>, string> = {
-  waiting_resource: "等原会话可用。",
+  waiting_resource: "等待派遣名额或原会话可用。",
   waiting_schedule: "等最早派遣时间。",
   task_occupied: "此任务已有活动运行。",
   task_closed: "任务已完成。",
@@ -67,6 +67,7 @@ const stopStates: Record<StopReceipt["status"], string> = {
 };
 
 export function taskRunLabel(row: TaskDispatchView, run: TaskRunSummary | null | undefined) {
+  if (row.stop?.status === "stopped") return "本轮已停止";
   if (run?.state === "unknown" && run.finishedAt) return "执行已结束，结果待核实";
   return row.superseded ? "已失败" : ((run ? t.detail.runState[run.state] : undefined) ?? receiptState[row.state]);
 }
@@ -122,7 +123,8 @@ export function TaskDispatchPanel({
   const finishedRuns = new Set(runs.filter(({ finishedAt }) => finishedAt).map(({ id }) => id));
   const busyTask = summary?.occupied ?? false;
   const firstDispatch = summary?.state === "unsubmitted" || summary?.state === "not_delivered";
-  const ready = task.type === "agent" && !task.readOnly && summary !== undefined && !summaryError && !busyTask && !retry && rows !== undefined && !readError && task.dispatchBlockers.length === 0;
+  const targets = useExecutionTargets(task.id, task.execution, !task.readOnly && task.status === "open" && !busyTask);
+  const ready = !targets.issue && !targets.isLoading && task.type === "agent" && !task.readOnly && summary !== undefined && !summaryError && !busyTask && !retry && rows !== undefined && !readError && task.dispatchBlockers.length === 0;
   const canDispatch = ready && task.status === "open" && firstDispatch;
   const hasEndedRound = rows?.some(
     ({ superseded, state, reason, stop, runId }) => !superseded && state === "running" && reason !== "foreign_machine" && (stop?.status === "stopped" || stop?.status === "completed" || finishedRuns.has(runId)),
@@ -131,14 +133,14 @@ export function TaskDispatchPanel({
   const canStartRound = showNewRound && ready && !request && !submitting;
   const early = !isTaskAvailable(task.availableAt, new Date());
   const readinessReasons = new Set([...task.dependencyProblems, ...task.waitingReasons]);
-  const blockers = [...new Set([...readinessReasons, ...task.dispatchBlockers].map((reason) => (readinessReasons.has(reason) ? readableReason(reason, zone ?? "UTC") : reason)))];
+  const blockers = [...new Set([...readinessReasons, ...task.dispatchBlockers].map((reason) => (readinessReasons.has(reason) ? readableReason(reason) : reason)))];
+  if (targets.issue && !blockers.includes(targets.issue)) blockers.push(targets.issue);
   const mark = summary ? TASK_DISPATCH_LABEL[summary.state] : "—";
   let eligibility = "正在读取";
   if (task.status === "completed") eligibility = "任务已完成";
   else if (task.readOnly) eligibility = "只读任务";
   else if (task.dependencyProblems.length) eligibility = "前置关系有问题";
-  else if (task.waitingReasons.some((reason) => reason.startsWith("等待前置"))) eligibility = "等待前置";
-  else if (task.waitingReasons.length) eligibility = "未到可做时间";
+  else if (task.waitingReasons.length) eligibility = "等待前置";
   else if (blockers.length) eligibility = "暂不可派发";
   else if (summary?.occupiedByOtherInput) eligibility = "上一版输入仍占用任务";
   else if (summaryError || readError) eligibility = "读取失败";
@@ -150,7 +152,7 @@ export function TaskDispatchPanel({
     if (!busyTask) return;
     const timer = setInterval(() => {
       void qc.invalidateQueries({
-        predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.dispatch.resources", "tasks.questions.list", "tasks.runs"].includes(String(capability)),
+        predicate: ({ queryKey: [vault, capability] }) => vault === engine.vaultId && ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.questions.list", "tasks.runs"].includes(String(capability)),
       });
     }, 1_500);
     return () => clearInterval(timer);
@@ -165,8 +167,20 @@ export function TaskDispatchPanel({
     setSubmitting(true);
     setNote("");
     setError("");
-    setRequest(intent);
     try {
+      const latest = await flushTaskDetail(engine, task);
+      if (!latest || latest.type !== "agent" || latest.dispatchBlockers.length) {
+        setError("请先处理任务编辑或派遣条件。");
+        return;
+      }
+      if (!request) {
+        if (!intent.allowEarly && !isTaskAvailable(latest.availableAt, new Date())) {
+          setEarlyDialog(true);
+          return;
+        }
+        intent = { ...intent, expectedVersion: latest.version, inputRevision: latest.inputRevision, inputHash: latest.inputHash };
+      }
+      setRequest(intent);
       await engine.call("tasks.dispatch", intent, { write: true, idempotencyKey: intent.dispatchId });
       setRequest(null);
       setNote(intent.newRound ? "新轮次已受理。" : "派遣已受理。");
@@ -183,14 +197,21 @@ export function TaskDispatchPanel({
   }
 
   async function submitRetry(intent: RetryDispatch) {
-    setRetry(intent);
     setSubmitting(true);
     setNote("");
     setError("");
     try {
+      if (!retry) {
+        const latest = await flushTaskDetail(engine, task);
+        if (!latest || latest.inputHash !== task.inputHash || latest.inputRevision !== task.inputRevision || latest.type !== "agent") {
+          setError("任务输入已变化，请核对后按最新内容派遣。");
+          return;
+        }
+      }
+      setRetry(intent);
       await engine.call("tasks.dispatch.retry", intent, { write: true, idempotencyKey: intent.retryId });
       setRetry(null);
-      setNote("原输入重试已受理。");
+      setNote("原输入已排队重试，等待 Agent 确认。");
       await refresh();
     } catch (failure) {
       if (failure instanceof CapabilityError && failure.code !== "INTERNAL" && failure.code !== "UNAUTHENTICATED") {
@@ -209,7 +230,7 @@ export function TaskDispatchPanel({
         <dl>
           {[
             { icon: Bot, label: "派发标记", value: mark },
-            { icon: CalendarClock, label: "最早派发", value: task.availableAt ? <time dateTime={task.availableAt}>{formatInstant(task.availableAt, zone ?? "UTC")}</time> : "未设置" },
+            { icon: CalendarClock, label: "最早派发", value: task.availableAt ? <time dateTime={task.availableAt}>{formatVaultInstant(task.availableAt, zone)}</time> : "未设置" },
             { icon: Info, label: "执行资格", value: eligibility },
           ].map(({ icon: Icon, label, value }) => (
             <div className="tasks-prop" key={label}>
@@ -242,7 +263,11 @@ export function TaskDispatchPanel({
           </ul>
         ) : null}
       </div>
-      <TaskResources zone={zone} />
+      {onNavigate ? (
+        <Button variant="ghost" controlSize="compact" onClick={() => onNavigate("health", "all")}>
+          在健康中心查看派遣容量 ↗
+        </Button>
+      ) : null}
       {task.mcpAuthorization || (task.execution?.provider === "codex" && (task.execution.target?.mode ?? "new") === "new") ? (
         <div className="row">
           <Button onClick={() => setMcpOpen(true)}>任务 MCP 授权</Button>
@@ -281,8 +306,8 @@ export function TaskDispatchPanel({
           <article key={row.dispatchId} tabIndex={-1} className="tasks-task-run" data-testid="managed-task-run" data-run-id={row.runId}>
             <header>
               <Badge tone={row.state === "unknown" ? "warning" : "neutral"}>{taskRunLabel(row, run)}</Badge>
-              {row.attempt > 1 || row.superseded ? <span>第 {row.attempt} 次尝试</span> : null}
-              <time dateTime={row.acceptedAt}>{new Date(row.acceptedAt).toLocaleString(undefined, zone ? { timeZone: zone } : {})}</time>
+              <span>第 {row.attempt} 次尝试</span>
+              <time dateTime={row.acceptedAt}>{formatVaultInstant(row.acceptedAt, zone)}</time>
               {!row.superseded ? (
                 <ContentButton aria-expanded={expanded} onClick={() => setOpened(expanded ? null : row.dispatchId)}>
                   {expanded ? t.detail.collapse : t.detail.expand}
@@ -291,7 +316,7 @@ export function TaskDispatchPanel({
             </header>
             {row.reason ? <p role="status">{receiptReason[row.reason]}</p> : null}
             {row.canRetry && !retry ? (
-              <Button disabled={submitting || !!request} onClick={() => void submitRetry({ taskId: task.id, dispatchId: row.dispatchId, retryId: createRequestId() })}>
+              <Button disabled={submitting || !!request || !!targets.issue || targets.isLoading} onClick={() => void submitRetry({ taskId: task.id, dispatchId: row.dispatchId, retryId: createRequestId() })}>
                 重试原输入
               </Button>
             ) : null}
@@ -313,7 +338,7 @@ export function TaskDispatchPanel({
           </>
         }
       >
-        <p>最早派遣时间为 {task.availableAt ? new Date(task.availableAt).toLocaleString(undefined, zone ? { timeZone: zone } : {}) : "未设置"}。确认后仅对此次派遣提前。</p>
+        <p>最早派遣时间为 {task.availableAt ? formatVaultInstant(task.availableAt, zone) : "未设置"}。确认后仅对此次派遣提前。</p>
       </Dialog>
       <DialogPresence>
         {(presentation) =>
@@ -332,82 +357,6 @@ export function TaskDispatchPanel({
           ) : null
         }
       </DialogPresence>
-    </section>
-  );
-}
-
-const capacityLabel = ({ limit, occupied }: DispatchResources["device"]["active"]) => (limit === null ? "未配置上限" : `${occupied ?? "未知"} / ${limit}`);
-
-function TaskResources({ zone }: { zone: string | undefined }) {
-  const { data, error, isFetching, refetch } = useCapability<DispatchResources>("tasks.dispatch.resources");
-  const { vault, device } = data ?? {};
-  const waitingSince = (at: string | null) => (at ? <time dateTime={at}>{new Date(at).toLocaleString(undefined, { timeZone: zone })}</time> : "—");
-
-  return (
-    <section className="tasks-resources" aria-label="本机派遣资源">
-      <div className="row">
-        <h4>本机派遣资源</h4>
-        <Button
-          variant="ghost"
-          aria-disabled={isFetching}
-          onClick={() => {
-            if (!isFetching) void refetch();
-          }}
-        >
-          刷新资源
-        </Button>
-      </div>
-      {error ? <p role="status">暂时无法读取派遣资源。</p> : null}
-      {!data && !error ? <p role="status">正在读取派遣资源…</p> : null}
-      {vault && device ? (
-        <>
-          <dl className="tasks-resource-counts">
-            <div>
-              <dt>本机活动名额</dt>
-              <dd>{capacityLabel(device.active)}</dd>
-            </div>
-            <div>
-              <dt>本机保留名额</dt>
-              <dd>{capacityLabel(device.retained)}</dd>
-            </div>
-            <div>
-              <dt>当前库活动运行</dt>
-              <dd>{vault.active}</dd>
-            </div>
-            <div>
-              <dt>当前库保留进程</dt>
-              <dd>{vault.retained ?? "不可用"}</dd>
-            </div>
-            <div>
-              <dt>排队积压</dt>
-              <dd>{vault.pending}</dd>
-            </div>
-            <div>
-              <dt>最早排队</dt>
-              <dd>{waitingSince(vault.oldestPendingAt)}</dd>
-            </div>
-            <div>
-              <dt>待核实积压</dt>
-              <dd>{vault.unknown}</dd>
-            </div>
-            <div>
-              <dt>最早待核实</dt>
-              <dd>{waitingSince(vault.oldestUnknownAt)}</dd>
-            </div>
-            <div>
-              <dt>等待原生回答</dt>
-              <dd>{vault.waitingNative}</dd>
-            </div>
-            <div>
-              <dt>最早等待原生回答</dt>
-              <dd>{waitingSince(vault.oldestNativeWaitAt)}</dd>
-            </div>
-          </dl>
-          {vault.waitingNative > 0 ? <p>等待原生回答时释放活动名额，保留原会话以接收回答。</p> : null}
-          {vault.unknown > 0 ? <p>执行结果待核实时继续保留相关活动占用。</p> : null}
-          {vault.retained ? <p>仍在启动、运行或状态待核实的受控会话占用保留名额。</p> : null}
-        </>
-      ) : null}
     </section>
   );
 }

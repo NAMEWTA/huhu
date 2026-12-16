@@ -4,7 +4,7 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function withWorkbench(run: (page: Page) => Promise<void>) {
-  const desktop = await openApp({}, withPluginChoices({ notes: true, tasks: true, inbox: true, ledger: true, mail: true }));
+  const desktop = await openApp({}, withPluginChoices({ notes: true, tasks: true, ledger: true, mail: true }));
   try {
     await engineReady(desktop.page);
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "U02 外壳");

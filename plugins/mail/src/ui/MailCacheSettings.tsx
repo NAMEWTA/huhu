@@ -1,4 +1,5 @@
-import { DisclosureSummary, Button, Dialog } from "@huhu/ui";
+import { Dialog } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useLayoutEffect, useRef, useState } from "react";
 import { mailSize } from "./MailPresentation.js";
@@ -39,12 +40,12 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
   }
   const used = usage.data;
   return (
-    <details
-      onToggle={(event) => {
-        if (event.currentTarget.open) void usage.refetch();
+    <Disclosure
+      label="邮件缓存"
+      onOpenChange={(open) => {
+        if (open) void usage.refetch();
       }}
     >
-      <DisclosureSummary>邮件缓存</DisclosureSummary>
       {used && (
         <p>
           邮件副本 · {number.format(used.files)} 份 · {mailSize(used.bytes)}
@@ -87,6 +88,6 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
       >
         <p>草稿、受管附件、已读覆盖、发件记录和本机认证将保留。同步目录可重新下载邮件。</p>
       </Dialog>
-    </details>
+    </Disclosure>
   );
 }

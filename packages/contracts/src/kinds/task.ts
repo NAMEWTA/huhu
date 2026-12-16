@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DateOnly, IsoTime, dateLike } from "./common.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
 import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
-import { TaskPrerequisiteIdsSchema, TaskStartAtSchema } from "../task-dependencies.js";
+import { TaskPrerequisiteIdsSchema } from "../task-dependencies.js";
 import { normalizeTags } from "../tags.js";
 
 export const TASK_SCHEMA_VERSION = 3;
@@ -51,7 +51,6 @@ export type TaskExecution = z.infer<typeof TaskExecutionSchema>;
 /** 创建来源：种类由网关根据受信的 caller 推导，明细 ID 取自内置插件调用时的 onBehalfOf，创建后不可修改。 */
 export const TaskOriginSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("desktop") }),
-  z.object({ kind: z.literal("inbox"), captureId: z.string().optional() }),
   z.object({ kind: z.literal("automation"), ruleId: z.string().optional(), activationId: z.string().optional() }),
   z.object({ kind: z.literal("session"), sessionId: z.string().optional() }),
   z.object({ kind: z.literal("plugin"), id: z.string() }),
@@ -94,7 +93,6 @@ export const TaskFrontmatterSchema = z
     folderId: TaskFolderIdSchema.nullable().default(null),
     order: TaskOrderSchema.default(0),
     prerequisiteIds: TaskPrerequisiteIdsSchema.default([]),
-    startAt: TaskStartAtSchema.nullable().default(null),
     origin: TaskOriginSchema,
     execution: TaskExecutionSchema.nullable().default(null),
     mcpAuthorization: TaskMcpAuthorizationSchema.nullable().optional(),
@@ -103,6 +101,7 @@ export const TaskFrontmatterSchema = z
     updatedAt: dateLike(IsoTime),
   })
   .refine(taskCompletionMatches, taskCompletionIssue)
+  .refine((data) => !Object.hasOwn(data, "startAt"), { path: ["startAt"], message: "任务文件包含已移除的时间字段" })
   .refine((data) => !Object.hasOwn(data, "project"), { path: ["project"], message: "任务文件包含已移除的分类字段 project" })
   .refine((data) => !Object.hasOwn(data, "reminders"), { path: ["reminders"], message: "任务文件包含已移除的提醒字段 reminders" });
 export type TaskFrontmatter = z.infer<typeof TaskFrontmatterSchema>;

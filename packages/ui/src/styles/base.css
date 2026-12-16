@@ -6,7 +6,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 400 var(--font-size) / var(--body-leading) var(--font-ui);
+  font: 400 max(12px, var(--fs-body)) / var(--body-leading) var(--font-ui);
 }
 :is(h1, h2, h3):where(:not(.ok-root *)) {
   font-family: var(--font-display);

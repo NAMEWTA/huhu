@@ -1,21 +1,21 @@
 {
   "id": "quick-clip",
   "title": "快速剪藏",
-  "description": "一键把想法或剪贴内容收集到收件箱，来源标记为 plugin:quick-clip。",
+  "description": "将想法或剪贴内容保存为普通笔记。",
   "version": "1.0.0",
   "origin": "external",
   "main": "main.mjs",
   "publisher": "HUHU 示例",
-  "tags": ["收集", "收件箱"],
+  "tags": ["收集", "笔记"],
   "dependsOn": [],
-  "permissions": ["inbox.write"],
+  "permissions": ["notes.write"],
   "contributes": {
     "commandDescriptors": [
       {
         "owner": "quick-clip",
         "commandId": "clip",
         "title": "快速剪藏：收集一条想法",
-        "description": "将指定内容保存到收件箱",
+        "description": "使用首行作为笔记标题，将完整内容写入正文。",
         "scope": "write",
         "risk": "normal",
         "retry": "durable-steps",
@@ -32,17 +32,17 @@
         "output": {
           "type": "object",
           "properties": {
-            "captured": {
+            "id": {
               "type": "string"
             },
-            "title": {
+            "path": {
               "type": "string"
             }
           },
-          "required": ["captured", "title"],
+          "required": ["id", "path"],
           "additionalProperties": false
         },
-        "dependencies": ["inbox.capture"]
+        "dependencies": ["notes.create"]
       }
     ]
   }

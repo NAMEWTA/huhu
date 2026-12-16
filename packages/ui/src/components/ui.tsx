@@ -1,4 +1,4 @@
-import { ChevronRight, Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import type { AriaAttributes, ComponentProps, ReactNode } from "react";
 import { controlMotion } from "./control-motion.js";
 
@@ -115,16 +115,6 @@ export function ActionListItem({ children, "data-testid": testId }: { children: 
   );
 }
 
-/** First child of a native details element. The browser owns toggling and keyboard activation. */
-export function DisclosureSummary({ children, ref, title }: Pick<ComponentProps<"summary">, "children" | "ref" | "title">) {
-  return (
-    <summary ref={ref} className="hu-btn hu-btn-ghost" data-button-layout="disclosure" title={title}>
-      <ChevronRight className={`hu-control-icon ${controlMotion.chevron}`} aria-hidden />
-      {children}
-    </summary>
-  );
-}
-
 export interface IconButtonProps extends ActionProps {
   icon: LucideIcon;
   /** 无障碍名称，同时作为悬停提示。 */
@@ -167,9 +157,9 @@ export function IconButton({ icon: Icon, label, variant, active, disclosure, con
   );
 }
 
-export function Field({ label, htmlFor, description, error, children, divided }: { label: string; htmlFor?: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode; divided?: boolean }) {
+export function Field({ label, htmlFor, description, error, children, divided, layout }: { label: string; htmlFor?: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode; divided?: boolean; layout?: "inline" | undefined }) {
   return (
-    <div className="hu-field" data-divided={divided || undefined}>
+    <div className="hu-field" data-divided={divided || undefined} data-layout={layout}>
       {htmlFor ? (
         <label className="hu-field-label" htmlFor={htmlFor}>
           {label}

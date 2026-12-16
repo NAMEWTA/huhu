@@ -1,5 +1,6 @@
 import { mailSize } from "./MailPresentation.js";
-import { DisclosureSummary, type DialogPresentation, DialogPresence, Banner, Button, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
+import { type DialogPresentation, DialogPresence, Banner, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import type { CapabilityResult } from "@huhu/contracts";
 import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -86,6 +87,7 @@ export function MailComposer({
   const engine = useEngine();
   const titleId = useId();
   const recipientsId = useId();
+  const addressId = useId();
   const copiesId = useId();
   const form = useRef<HTMLFormElement>(null);
   const attachmentsId = useId();
@@ -130,6 +132,14 @@ export function MailComposer({
   const [copiesOpen, setCopiesOpen] = useState(false);
   const copiesLocked = Boolean(addresses.cc || addresses.bcc);
   const copiesVisible = copiesOpen || copiesLocked;
+  const [addressesOpen, setAddressesOpen] = useState(!reply || copiesLocked);
+  const compactAddresses = inline && !readOnly && !copiesLocked;
+  const addressesVisible = !compactAddresses || addressesOpen;
+  useLayoutEffect(() => {
+    if (!fieldError || busy) return;
+    const field = form.current?.elements.namedItem(fieldError.name);
+    if (field instanceof HTMLInputElement) field.focus();
+  }, [fieldError, busy]);
   const setEdited = () => {
     dirtyRef.current = true;
     setDirty(true);
@@ -201,7 +211,10 @@ export function MailComposer({
         .filter((address) => {
           if (seen.has(address)) return false;
           if (!emailAddress.safeParse(address).success) {
-            throw new Error(`请检查${addressFields.find((field) => field.key === key)?.label ?? ""}的邮箱地址。`);
+            const message = `请检查${addressFields.find((field) => field.key === key)?.label ?? ""}的邮箱地址。`;
+            setAddressesOpen(true);
+            setFieldError({ name: key, message });
+            throw new Error(message);
           }
           seen.add(address);
           return true;
@@ -393,13 +406,8 @@ export function MailComposer({
           ? ({ name: "subject", message: "请填写主题。" } as const)
           : null;
     if (problem) {
+      setAddressesOpen(true);
       setFieldError(problem);
-      const field = form.current?.elements.namedItem(problem.name);
-      if (field instanceof HTMLInputElement) {
-        const disclosure = field.closest("details");
-        if (disclosure) disclosure.open = true;
-        field.focus();
-      }
       return;
     }
     setConfirmSend(true);
@@ -515,8 +523,19 @@ export function MailComposer({
         <div className="hu-mail-compose-content">
           <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
             <legend className="hu-mail-visually-hidden">邮件内容</legend>
-            <details className="hu-mail-compose-addresses" open={inline ? undefined : true}>
-              <DisclosureSummary>发件人、收件人和主题</DisclosureSummary>
+            {compactAddresses && (
+              <div className="hu-mail-row">
+                <Button variant="ghost" icon={addressesVisible ? ChevronDown : ChevronRight} aria-expanded={addressesVisible} aria-controls={addressId} onClick={() => setAddressesOpen(!addressesOpen)}>
+                  发件人、收件人和主题
+                </Button>
+                {!addressesVisible && (
+                  <span className="hu-mail-help">
+                    {sender?.definition.settings.email || "未选发件人"} → {addresses.to || "未填收件人"} · {subject || "未填写主题"}
+                  </span>
+                )}
+              </div>
+            )}
+            <div id={addressId} hidden={!addressesVisible}>
               <div className="hu-mail-address-fields">
                 <MailField
                   label="发件人"
@@ -579,7 +598,7 @@ export function MailComposer({
                   )}
                 />
               </div>
-            </details>
+            </div>
             <div className="hu-mail-row" aria-label="正文格式" role="group">
               <Button disabled={editorError || !editor} onClick={() => editor?.chain().focus().toggleBold().run()}>
                 粗体
@@ -678,7 +697,7 @@ export function MailComposer({
           </Button>
         </footer>
       </form>
-      <MailDraftPlans key={revision ?? draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy} onNavigate={onNavigate} />
+      <MailDraftPlans key={draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy} onNavigate={onNavigate} />
     </>
   );
   return (

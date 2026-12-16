@@ -47,7 +47,7 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, `笔记${i}.md`), `# 笔记${i}\n\n${"这是一段用来撑大索引的正文，包含发布、计划、复盘等词。".repeat(20)}\n`);
   }
-  seedPluginPreferences(vault, { inbox: true });
+  seedPluginPreferences(vault, { ledger: true });
   const t0 = Date.now();
   const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
   let diagnostics: ReturnType<typeof observePluginPerformance> | undefined;
@@ -79,12 +79,12 @@ test("冷启动到工作台可交互 ≤ 3 s；插件停用/启用 ≤ 300 ms；
     diagnostics?.mark("index-ready");
     const t1 = Date.now();
     diagnostics?.mark("disable-start", t1);
-    expect(((await call("plugins.setEnabled", { id: "inbox", enabled: false })) as any).ok).toBe(true);
+    expect(((await call("plugins.setEnabled", { id: "ledger", enabled: false })) as any).ok).toBe(true);
     const off = Date.now() - t1;
     diagnostics?.mark("disable-end", t1 + off);
     const t2 = Date.now();
     diagnostics?.mark("enable-start", t2);
-    expect(((await call("plugins.setEnabled", { id: "inbox", enabled: true })) as any).ok).toBe(true);
+    expect(((await call("plugins.setEnabled", { id: "ledger", enabled: true })) as any).ok).toBe(true);
     const on = Date.now() - t2;
     diagnostics?.mark("enable-end", t2 + on);
     note("插件停用 / 启用", `${off} ms / ${on} ms（目标 ≤ 300）`);

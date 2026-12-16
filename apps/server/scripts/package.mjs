@@ -47,6 +47,9 @@ try {
   copy(path.join(server, "deploy"), "deploy");
   copy(path.join(root, "docs/linux-server.md"), "README.md");
   copy(path.join(root, "plugins/homecli/src/engine/codex-dispatch-helper.cjs"), "lib/codex-dispatch-helper.cjs");
+  copy(path.join(root, "plugins/homecli/src/engine/claude-dispatch-helper.cjs"), "lib/claude-dispatch-helper.cjs");
+  copy(path.join(root, "plugins/homecli/src/engine/pi-dispatch-helper.cjs"), "lib/pi-dispatch-helper.cjs");
+  copy(path.join(root, "plugins/homecli/src/engine/agy-dispatch-helper.cjs"), "lib/agy-dispatch-helper.cjs");
   copy(path.join(root, "LICENSE"), "LICENSE");
   copy(path.join(root, "THIRD_PARTY_NOTICES.md"), "THIRD_PARTY_NOTICES.md");
   const node = realpathSync(process.execPath);

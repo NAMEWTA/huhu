@@ -62,7 +62,7 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
   }
 });
 
-test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起视图", async () => {
+test("#19 08 标签菜单取消保留会话，批量关闭后真实退出", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { strip, tabs, spaceId, read } = await createTabs(page);
@@ -77,25 +77,19 @@ test("#19 08 批量关闭只弹一次，安全焦点和取消返回后可收起�
     await page.getByText("单行（放不下的标签收起）").click();
     await expect(strip).toHaveAttribute("data-layout", "single");
 
-    const openConfirmation = async () => {
-      await tabs.last().click({ button: "right" });
-      await page.getByRole("menuitem", { name: "全部关闭" }).click();
-      const dialog = page.getByTestId("workspace-close-dialog");
-      await expect(dialog).toHaveCount(1);
-      await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
-      for (const terminal of original) await expect(dialog).toContainText(terminal.terminalId);
-      return dialog;
-    };
-    await openConfirmation();
+    await tabs.last().press("Shift+F10");
+    const closeAll = page.getByRole("menuitem", { name: "全部关闭", exact: true });
+    await expect(closeAll).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(tabs.last()).toBeFocused();
     expect(await read()).toEqual(before);
-
-    const dialog = await openConfirmation();
-    await dialog.getByRole("button", { name: "仅收起视图" }).click();
-    await expect(tabs).toHaveCount(0);
     expect(await sessions()).toEqual(original);
+    await tabs.last().press("Shift+F10");
+    await closeAll.click();
+    await expect(tabs).toHaveCount(0);
+    await expect.poll(sessions).toMatchObject(original.map(({ id, terminalId }) => ({ id, terminalId, state: "exited" })));
     expect((await read()).version).toBe(before.version + 1);
+    await expect(page.locator(".homecli-workspace-empty")).toContainText("新建会话");
   } finally {
     await close();
   }
@@ -160,7 +154,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
     }
     const prior = await read();
     await page.setViewportSize({ width: 650, height: 620 });
-    await page.getByRole("tab", { name: "文件", exact: true }).click();
+    await page.getByRole("button", { name: "工作区工具", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "工作区文件" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("complementary", { name: "工作区文件" })).toBeHidden();
@@ -195,7 +189,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
   }
 });
 
-test("A6 收起接回原 Shell，中断前台后单独确认终止", async () => {
+test("A6 定位原 Shell 复用标签，中断前台后终止并关闭", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { spaceId, tabs } = await createTabs(page, 1);
@@ -208,19 +202,15 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     await shellLine(page, terminal, windows ? '"BEFORE-$PID"' : `printf 'BEFORE-%d\\n' "$$"`);
     await expect(rows).toContainText(/BEFORE-\d+/);
     const pid = (await rows.textContent())!.match(/BEFORE-(\d+)/)![1];
-    await page.getByTestId("workspace-pane-close").click();
-    await expect(tabs).toHaveCount(0);
-    await expect(page.getByTestId("workspace-pane-close-dialog")).toHaveCount(0);
     const project = page.getByRole("listitem").filter({
       has: page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`)),
     });
-    await project.getByRole("button", { name: /^展开 .+ 项目$/ }).click();
+    const expand = project.getByRole("button", { name: /^展开 .+ 项目$/ });
+    if (await expand.isVisible()) await expand.click();
     await project
       .getByTestId("space-session")
       .and(page.locator(`[data-session-id="${original!.id}"]`))
       .click();
-    const preview = page.getByTestId("workspace-session-preview");
-    await preview.getByRole("button", { name: "放入新标签", exact: true }).click();
     await expect(tabs).toHaveCount(1);
     await expect(page.getByTestId("workspace-pane")).toHaveAttribute("data-session-id", original!.id);
     await expect(terminal).toHaveAttribute("data-state", "open");
@@ -236,20 +226,9 @@ test("A6 收起接回原 Shell，中断前台后单独确认终止", async () =>
     await expect(rows).toContainText(`AFTER-${pid}`);
     expect(await sessions()).toMatchObject([{ id: original!.id, terminalId: original!.terminalId, state: "running" }]);
 
-    const openConfirmation = async () => {
-      await menu.click();
-      await page.getByRole("menuitem", { name: "终止进程…" }).click();
-      const dialog = page.getByRole("dialog", { name: "终止进程" });
-      await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
-      await expect(dialog).toContainText(original!.terminalId);
-      return dialog;
-    };
-    const first = await openConfirmation();
-    await first.getByRole("button", { name: "取消" }).click();
-    await expect(menu).toBeFocused();
-    expect(await sessions()).toMatchObject([{ id: original!.id, state: "running" }]);
-    const second = await openConfirmation();
-    await second.getByRole("button", { name: "终止列出的进程" }).click();
+    await menu.click();
+    await page.getByRole("menuitem", { name: /^终止并关闭/ }).click();
+    await expect(tabs).toHaveCount(0);
     await expect.poll(sessions).toMatchObject([{ id: original!.id, terminalId: original!.terminalId, state: "exited" }]);
     await expect(page.getByTestId("homecli-space-item").and(page.locator(`[data-space-id="${spaceId}"]`))).toBeVisible();
   } finally {
@@ -265,10 +244,6 @@ test("A6 批量终止显示原 Shell 的逐项退出结果", async () => {
     const original = await sessions();
     await tabs.last().click({ button: "right" });
     await page.getByRole("menuitem", { name: "全部关闭" }).click();
-    const dialog = page.getByTestId("workspace-close-dialog");
-    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
-    for (const { terminalId } of original) await expect(dialog).toContainText(terminalId);
-    await dialog.getByRole("button", { name: "终止并关闭" }).click();
     await expect(tabs).toHaveCount(0);
     await expect.poll(sessions).toMatchObject(original.map(({ terminalId }) => ({ terminalId, state: "exited" })));
     const state = page.getByRole("status").filter({ hasText: "已退出" });
@@ -278,7 +253,7 @@ test("A6 批量终止显示原 Shell 的逐项退出结果", async () => {
   }
 });
 
-test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程和当前工作位置", async () => {
+test("A16 从非当前 Space 预览停止范围后取消，保留两个 Space 的原进程和当前工作位置", async () => {
   const { page, close, vault } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     const { spaceId, read } = await createTabs(page, 2);
@@ -305,25 +280,18 @@ test("A16 从非当前 Space 收起全部视图保留两个 Space 的原进程�
     const original = await sessions();
     expect(original).toHaveLength(3);
 
-    const openConfirmation = async () => {
-      await source.click({ button: "right" });
-      const menu = page.getByRole("menu", { name: `${sourceSpace.name} 的 Space 操作`, exact: true });
-      await menu.getByRole("menuitem", { name: "收起全部视图…", exact: true }).click();
-      const dialog = page.getByTestId("workspace-hide-all-dialog");
-      await expect(dialog).toContainText(`${sourceSpace.name} 的 2 个标签将收起`);
-      await expect(dialog).toContainText(sourceSpace.root);
-      await expect(dialog.getByRole("button", { name: /终止/ })).toHaveCount(0);
-      await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
-      return dialog;
-    };
-    await (await openConfirmation()).getByRole("button", { name: "取消" }).click();
+    await source.click({ button: "right" });
+    const menu = page.getByRole("menu", { name: sourceSpace.name + " 的 Space 操作", exact: true });
+    await menu.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
+    const dialog = page.getByTestId("space-delete-dialog");
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    await expect(dialog).toContainText(sourceSpace.root);
+    await dialog.getByRole("button", { name: "查看停止范围" }).click();
+    await expect(dialog).toContainText("将结束");
+    await expect(dialog.getByRole("button", { name: "停止后删除配置" })).toBeEnabled();
+    await dialog.getByRole("button", { name: "取消" }).click();
     await expect(source).toBeFocused();
     expect(await read()).toEqual(before);
-    const dialog = await openConfirmation();
-    const closeRequest = page.waitForRequest((request) => request.url().endsWith("/api/v1/call") && request.method() === "POST" && request.postDataJSON()?.capability === "homecli.layout.local.close");
-    await dialog.getByRole("button", { name: "仅收起视图" }).click();
-    expect((await closeRequest).postDataJSON().input).toMatchObject({ spaceId, selection: { kind: "space" }, terminate: false });
-    await expect.poll(async () => (await read()).layout.tabs).toEqual([]);
     await expect(currentRow).toHaveAttribute("aria-pressed", "true");
     expect(await currentPane.evaluate((element, previous) => element === previous, initial)).toBe(true);
     expect(await sessions()).toEqual(original);

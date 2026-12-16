@@ -79,8 +79,8 @@ test.skipIf(!bin)(
     let engine!: RunningEngine;
     let stopCore: (() => void) | undefined;
     const gate = createFixtureGate();
-    const open = CodexDispatch.prototype.connectStop;
-    const connectSpy = vi.spyOn(CodexDispatch.prototype, "connectStop");
+    const open = CodexDispatch.prototype.stop;
+    const connectSpy = vi.spyOn(CodexDispatch.prototype, "stop");
     const rpc = HerdrClient.prototype.call;
     const ptyWrites: string[] = [];
     const coreSpy = vi.spyOn(HerdrClient.prototype, "call").mockImplementation(async function <T>(this: HerdrClient, method: string, params?: unknown) {

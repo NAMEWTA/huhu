@@ -1,5 +1,5 @@
 import { EntryInput } from "@huhu/ui/controls";
-import { type DialogPresentation, Button, DisclosureSummary, FormDialog, RadioChoice, Select, requestDialogClose } from "@huhu/ui";
+import { type DialogPresentation, Button, Disclosure, FormDialog, RadioChoice, Select, requestDialogClose } from "@huhu/ui";
 import { host, scoreText, useCapability } from "@huhu/workbench";
 import { BookOpen, Search } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -286,8 +286,7 @@ export function LaunchMenu({
                 ))}
             </Select>
           </label>
-          <details className="hu-form-advanced" open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
-            <DisclosureSummary>启动选项</DisclosureSummary>
+          <Disclosure label="启动选项" open={advanced} onOpenChange={setAdvanced}>
             {provider === "shell" && <p className="hu-hint-text">使用目标机的默认 Shell。</p>}
             {entry && (
               <div key={entry.id} className="homecli-launch-config" data-testid="launch-submenu">
@@ -344,7 +343,7 @@ export function LaunchMenu({
                 智能体设置…
               </Button>
             </div>
-          </details>
+          </Disclosure>
         </>
       }
     />

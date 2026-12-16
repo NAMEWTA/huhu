@@ -59,9 +59,9 @@ export async function sshSessionPanel(page: Page, name: "文件" | "隧道" | "�
   const module = page.getByTestId("ssh-module");
   const workspace = module.locator(".ssh-connection-workspace:visible");
   await expect(workspace).toBeVisible();
-  const button = workspace.getByRole("button", { name: "面板", exact: true });
-  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
-  await workspace.getByRole("tab", { name, exact: true }).click();
+  const tabs = workspace.getByRole("tablist", { name: /^(右侧面板|面板页签)$/u });
+  if (!(await tabs.isVisible())) await workspace.getByRole("tablist", { name: "会话视图" }).getByRole("tab", { name: "并排" }).click();
+  await tabs.getByRole("tab", { name, exact: true }).click();
   return workspace;
 }
 
@@ -108,4 +108,14 @@ export async function transferAction(row: Locator, name: string) {
   await trigger.click();
   const menu = await controlledMenu(trigger);
   await menu.getByRole("menuitem", { name, exact: true }).click();
+}
+
+export async function shortcutPanel(run: Locator) {
+  const trigger = run.getByRole("button", { name: "快捷文本与广播", exact: true });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const panel = run.page().getByRole("group", { name: "快捷文本与广播", exact: true });
+  await expect(panel).toBeVisible();
+  await expect(trigger).toHaveAttribute("aria-controls", (await panel.getAttribute("id"))!);
+  return panel;
 }

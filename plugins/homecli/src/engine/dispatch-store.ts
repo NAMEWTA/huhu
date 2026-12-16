@@ -9,7 +9,7 @@ import { NativeStopIntent, type NativeStop } from "./native-stop.js";
 
 const Id = z.string().trim().min(1).max(256);
 const Fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
-const provider = z.enum(["claude", "codex", "pi"]);
+const provider = z.enum(["claude", "codex", "pi", "agy"]);
 export const DispatchLookup = z.strictObject({
   vaultId: Id,
   machineId: Id,
@@ -88,7 +88,7 @@ const StoredDispatch = z
     const { machineId, ...expected } = key;
     const { sessionBinding, ...actual } = execution;
     if (sessionBinding.machineId !== machineId || launchHash(expected) !== launchHash(actual)) return false;
-    if (transport === "native" && (sessionBinding.provider !== "codex" || !sessionBinding.nativeSessionId || (providerAcceptance && !providerAcceptance.nativeTurnId))) return false;
+    if (transport === "native" && (!provider.safeParse(sessionBinding.provider).success || !sessionBinding.nativeSessionId || (providerAcceptance && !providerAcceptance.nativeTurnId))) return false;
     if (write === "not_sent" && (ownerActive || providerAcceptance)) return false;
     return !providerAcceptance || (providerAcceptance.inputSha256 === inputSha256 && launchHash(providerAcceptance.execution) === launchHash(execution));
   }, "The dispatch facts must refer to the same execution");
@@ -207,7 +207,7 @@ export class AgentDispatchStore {
         const entry = this.readFile(file);
         if (!this.local(entry.key) || entry.transport !== "native" || entry.write === "not_sent") continue;
         const record = this.read(entry.key.dispatchId);
-        if (record?.execution) yield { execution: record.execution, inputSha256: record.inputSha256, resultMode: record.resultMode };
+        if (record?.execution) yield { execution: record.execution, inputSha256: record.inputSha256, resultMode: record.resultMode, accepted: !!record.providerAcceptance, acceptedAt: record.acceptedAt, active: record.ownerActive };
       } catch {
         // Unverified input records cannot authorize reports.
       }

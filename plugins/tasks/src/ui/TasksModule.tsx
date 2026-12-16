@@ -1,7 +1,7 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import { Banner, Button, CrossfadeSwitch, MasterDetailPane, MOTION_TOKENS, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
-import { checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
+import { flushTaskDetail, checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
 import {
   requestOpenPath,
   registerExitParticipant,
@@ -23,7 +23,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { indexDependencies } from "../shared/dependency-index.js";
 import { reminderWrite } from "./TaskReminderPlans.js";
 import { taskFolderScope } from "../shared/folders.js";
-import { useTaskReadinessClock, useTaskToday } from "./useTaskToday.js";
+import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
 import { COLUMN_WIDTHS, MID_SIDEBAR, observeWidth, resolveColumns, tierOf, useColumnWidths, useElementWidth } from "./columns.js";
 import { ColumnSeparator } from "./ColumnSeparator.js";
 import { useStoredCollapsed, useStoredFilter, useStoredSidebarHidden } from "./device-prefs.js";
@@ -134,7 +134,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const list = useCapability<TaskDto[]>("tasks.list", SCOPE_ALL);
   const { data, isLoading, error, refetch } = list;
   const reread = useCallback(() => void refetch(), [refetch]);
-  useTaskReadinessClock(data, today, reread);
+  useTaskDayRefresh(today, reread);
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   const folderQuery = useCapability<TaskFolderTree>("tasks.folders.list");
   const tree = folderQuery.data;
@@ -175,7 +175,15 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [completions, setCompletions] = useState<ReadonlyMap<string, RowCompletion>>(() => new Map());
   const [failure, setFailure] = useState<string | null>(null);
   const [reminderFailure, setReminderFailure] = useState<{ id: string; message: string } | null>(null);
-  const { changes, changeStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, departureFailure, dismissDepartureFailure, retryStatusReads } = useTaskStatusChanges(collapseCompletion);
+  const { changes, changeStatus: applyStatus, earlyCompletion, cancelEarlyCompletion, confirmEarlyCompletion, departureFailure, dismissDepartureFailure, retryStatusReads } = useTaskStatusChanges(collapseCompletion);
+  function changeStatus(task: TaskDto, next: TaskDto["status"], offerUndo = false) {
+    const saved = flushTaskDetail(engine, task);
+    if (saved instanceof Promise)
+      void saved.then((latest) => {
+        if (latest) applyStatus(latest, next, offerUndo);
+      });
+    else applyStatus(saved, next, offerUndo);
+  }
   useWebSelection(
     "tasks",
     selectedId,
@@ -216,7 +224,10 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   // An indexed hit can precede the list refresh. Resolve that identity without waiting on the list cache.
   const requestedId = selectedId === taskRequest?.taskId && !listedTask ? selectedId : null;
   const requested = useCapability<TaskDto>("tasks.read", { id: requestedId }, { enabled: requestedId !== null });
-  const selected = listedTask ?? (requestedId && !requested.error ? requested.data : undefined) ?? null;
+  const [dirtyTask, retainDraft] = useState<{ vault: string; task: TaskDto } | null>(null);
+  const retainEditingTask = useCallback((task: TaskDto | null) => retainDraft(task ? { vault: engine.vaultId, task } : null), [engine.vaultId]);
+  const editingTask = dirtyTask?.vault === engine.vaultId && dirtyTask.task.id === selectedId ? dirtyTask.task : null;
+  const selected = listedTask ?? (requestedId && !requested.error ? requested.data : undefined) ?? (editingTask ? { ...editingTask, readOnly: true } : null);
   const columns = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: selected !== null, chosen });
   const detailWidth = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: true, chosen }).detail;
   const narrow = tier === "narrow";
@@ -1037,16 +1048,19 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             detail={
               selected ? (
                 <TaskDetail
-                  key={`detail:${selected.id}`}
+                  key={`detail:${engine.vaultId}:${selected.id}`}
                   id={detailId}
                   task={selected}
                   tasks={tasks}
                   today={today}
                   writable={writable && canOrganize(selected)}
+                  retainEditingTask={retainEditingTask}
+                  keepDraft={!!editingTask}
                   destination={taskRequest?.taskId === selected.id ? taskRequest.destination : undefined}
                   pending={pending.has(selected.id)}
                   previewStatus={previewOf(selected)}
                   onStatus={changeStatus}
+                  onCommentComplete={(fresh) => applyStatus(fresh, "completed", true)}
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
@@ -1081,7 +1095,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           />
         </main>
       </div>
-      <EarlyTaskCompletionDialog task={earlyCompletion} zone={zone} onCancel={cancelEarlyCompletion} onConfirm={confirmEarlyCompletion} />
+      <EarlyTaskCompletionDialog task={earlyCompletion} onCancel={cancelEarlyCompletion} onConfirm={confirmEarlyCompletion} />
       {filtering ? (
         <TaskFilterDialog
           open={filtering === "open"}
@@ -1156,7 +1170,6 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           operation={organization.operation}
           open={organization.next === undefined}
           resolveReturnFocus={() => folderReturnFocus(organization.origin, organization.removed)}
-          zone={zone}
           folders={folders}
           tasks={tasks}
           writable={writable}

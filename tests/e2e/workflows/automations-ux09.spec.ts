@@ -51,8 +51,9 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await enterMotionModule(page, "自动化");
     await plans(page).getByRole("button", { name: "新建计划", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "新建计划", exact: true });
-    await editor.getByText("从模板填入", { exact: true }).click();
-    await editor.getByRole("button", { name: "收件箱整理提醒", exact: true }).click();
+    await editor.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
+    await editor.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "高级 Cron" });
+    await editor.getByLabel("Cron 表达式").fill("0 9 * * *");
     const body = editor.getByLabel("提醒文本", { exact: true });
     await body.clear();
     await editor.getByRole("button", { name: "预览计划", exact: true }).click();
@@ -72,7 +73,7 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect(toast(page, "计划已创建")).toBeVisible();
     const [plan] = (await created()).plans;
     expect(plan?.intent).toBe("enabled");
-
+    await page.getByRole("button", { name: "关闭详情" }).click();
     const menuTrigger = row(page, plan!.planId).getByRole("button", { name: `更多操作 ${plan!.title}`, exact: true });
     await menuTrigger.focus();
     await menuTrigger.press("Enter");
@@ -92,7 +93,8 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await toast(page, "计划已暂停").getByRole("button", { name: "撤销", exact: true }).click();
     await expect.poll(() => persisted(page, plan!.planId)).toMatchObject({ planId: plan!.planId, intent: "enabled" });
 
-    const inspector = plans(page).getByTestId("rule-detail");
+    const inspector = page.getByTestId("rule-detail");
+    await row(page, plan!.planId).getByTestId("rule-row").click();
     // Sonner pauses its dismissal timer while the pointer remains over Undo.
     await inspector.getByRole("heading", { level: 2 }).hover();
     await expect(toast(page, "已撤销，计划已启用")).toBeHidden({ timeout: 10_000 });
@@ -119,11 +121,16 @@ test("UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行
     await expect(trigger).toBeFocused();
     await trigger.press("Enter");
     await expect(detail).toHaveAttribute("data-plan-id", plan!.planId);
-    await detail.getByRole("button", { name: "查看运行结果" }).click();
-    await expect(detail.locator("summary")).toBeFocused();
+    await expect(detail.getByRole("region", { name: "运行结果与操作回执" })).toContainText("已完成");
+    await expect(detail).not.toContainText(first!.occurrenceId);
     await detail.getByRole("button", { name: "打开原计划" }).click();
     await expect(row(page, plan!.planId)).toHaveAttribute("data-selected", "true");
-    await expect(inspector).toContainText(first!.occurrenceId);
+    await expect(inspector).not.toContainText(first!.occurrenceId);
+    const latest = inspector.getByRole("button", { name: /^最近触发/ });
+    await latest.click();
+    await expect(detail).toHaveAttribute("data-occurrence-id", first!.occurrenceId);
+    await page.getByRole("button", { name: "返回计划详情" }).click();
+    await expect(latest).toBeFocused();
     expect((await call<{ title: string }[]>(page, "notifications.list", {})).filter(({ title }) => title === text)).toHaveLength(1);
   } finally {
     // A failed assertion can leave the isolated fixture's real form dirty.
@@ -176,11 +183,10 @@ test("UX09 公开 Web 小屏计划目录与结果筛选保持，详情返焦和�
         expect(geometry.pageScroll).toBeLessThanOrEqual(1);
       }
       await page.setViewportSize({ width: 390, height: 760 });
-      const inspector = directory.getByTestId("plan-pane");
-      await expect(inspector).toHaveAttribute("data-layout", "stack");
       await target.focus();
       await target.press("Enter");
-      await expect(directory.getByRole("heading", { name: plan.title, exact: true })).toBeFocused();
+      const inspector = page.getByRole("dialog", { name: "计划详情", exact: true });
+      await expect(inspector.getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(target).toBeFocused();
 
@@ -264,7 +270,11 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
     const pause = directory.getByRole("button", { name: "批量暂停", exact: true });
     await pause.click();
     const prompt = page.getByRole("dialog", { name: "批量暂停" });
-    for (const item of selected) await expect(prompt).toContainText(item.planId);
+    await expect(prompt.getByRole("listitem")).toHaveCount(selected.length);
+    for (const item of selected) {
+      await expect(prompt).toContainText(item.title);
+      await expect(prompt).not.toContainText(item.planId);
+    }
     await prompt.getByRole("button", { name: "取消", exact: true }).click();
     await expect(prompt).toBeHidden();
     for (const item of selected) expect(await persisted(page, item.planId)).toMatchObject({ intent: "enabled", revision: item.revision });
@@ -287,18 +297,16 @@ test("U11 全局取消和批量取消均不写入，筛选排序后按所选计�
       }
     }
     await row(page, second.planId).getByTestId("rule-row").click();
-    await expect(directory.getByTestId("rule-detail")).toContainText("已安排");
-    const identifiers = directory.getByTestId("rule-detail").getByText("计划编号与修订", { exact: true });
-    const planId = directory.getByText("计划 ID " + second.planId, { exact: true });
-    await identifiers.press("Enter");
-    await expect(planId).toBeVisible();
-    await identifiers.press("Space");
-    await expect(planId).toBeHidden();
-    await expect(identifiers).toBeFocused();
-    await directory.getByRole("button", { name: "查看触发记录" }).click();
-    await expect(page.getByTestId("automation-occurrence-history").filter({ hasText: second.planId })).toContainText("本页暂无触发记录");
-    await page.getByRole("button", { name: "返回计划目录" }).click();
-    await expect(row(page, second.planId)).toHaveAttribute("data-selected", "true");
+    const inspector = page.getByTestId("rule-detail");
+    await expect(inspector).toContainText("已安排");
+    await expect(inspector).not.toContainText(second.planId);
+    await inspector.getByRole("button", { name: "查看触发记录" }).click();
+    const history = page.getByTestId("automation-occurrence-history");
+    await expect(history).toContainText(second.title);
+    await expect(history).toContainText("本页暂无触发记录");
+    await history.getByRole("button", { name: "返回计划详情" }).click();
+    await expect(inspector).toContainText(second.title);
+    await page.getByRole("button", { name: "关闭详情" }).click();
     await expect(sort).toHaveValue("title");
   } finally {
     await close();
@@ -366,12 +374,13 @@ test("U11 知识库与自动化各手动整理一次，按发生核对空材料�
     const first = await finished(1);
     await page.getByRole("button", { name: "整理记录", exact: true }).click();
     const wiki = page.getByRole("dialog", { name: "整理记录" });
-    await wiki.getByText("技术详情").click();
-    await expect(wiki).toContainText(first);
-    await expect(wiki).toContainText("0 次调用");
+    await expect(wiki).toContainText("整理完成，记忆无需改动");
+    await expect(wiki).toContainText("手动运行");
+    await expect(wiki).not.toContainText(first);
+    await expect(wiki).not.toContainText(/tokens|技术详情/);
     await page.keyboard.press("Escape");
     await link.click();
-    const inspector = plans(page).getByTestId("rule-detail");
+    const inspector = page.getByTestId("rule-detail");
     const latest = inspector.getByTestId("knowledge-receipt");
     await expect(latest).toHaveAttribute("data-job-plan", planId);
     await expect(latest).toHaveAttribute("data-job-id", first);

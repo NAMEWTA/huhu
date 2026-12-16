@@ -4,7 +4,7 @@ import path from "node:path";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { root } from "../helpers/launch.js";
 import { clickMotion, uxMotionEvidence, type MotionPointer, type UxMotionEvidence } from "../helpers/ux-motion-evidence.js";
-import { enterMotionModule, sampleDrawerInterruption, sampleH5Inbox, sampleLedgerChart, sampleLedgerOverlays, samplePalette, sampleTaskCompletion, sampleWidthInterruption } from "../helpers/ux-motion-journeys.js";
+import { enterMotionModule, sampleDrawerInterruption, sampleLedgerChart, sampleLedgerOverlays, samplePalette, sampleTaskCompletion } from "../helpers/ux-motion-journeys.js";
 import { openUxMotionApp, readUxMotionCounts, uxMotionRecordCount } from "../helpers/ux-motion-vault.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -24,7 +24,7 @@ async function prepareDesktop(desktop: Awaited<ReturnType<typeof openUxMotionApp
   await engineReady(page);
   const counts = await readUxMotionCounts(page);
   evidence.metrics.fixtures = counts;
-  expect(counts).toEqual({ tasks: uxMotionRecordCount, inbox: uxMotionRecordCount, ledger: uxMotionRecordCount });
+  expect(counts).toEqual({ tasks: uxMotionRecordCount, ledger: uxMotionRecordCount });
 }
 
 async function prepareTheme(desktop: Page, page: Page, mode: (typeof themes)[number], viewport: typeof desktopViewport, pointer: MotionPointer = "mouse", reduced = false) {
@@ -178,10 +178,8 @@ for (const { title, viewport, pointer } of [
             const observed = await prepareTheme(desktop.page, page, mode, viewport, pointer);
             evidence.metrics.runtime[mode] = observed;
             expect(observed).toMatchObject({ coarsePointer: touch, hover: !touch });
-            if (touch) await sampleH5Inbox(page, evidence);
-            else await sampleTaskDetails(page, evidence);
+            if (!touch) await sampleTaskDetails(page, evidence);
             await sampleLedgerOverlays(page, evidence, pointer);
-            if (!touch) await sampleWidthInterruption(page, evidence, viewport);
           }
         } catch (error) {
           // Retain the original journey failure even if a later close times out.

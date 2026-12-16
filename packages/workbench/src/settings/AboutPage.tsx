@@ -1,7 +1,8 @@
-import { SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
+import { Disclosure, formatVaultInstant, SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCapability } from "../engine-client/react.js";
+import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrandMark } from "../shell/BrandMark.js";
 import { host } from "./host.js";
@@ -10,6 +11,7 @@ type AppInfo = Awaited<ReturnType<NonNullable<ReturnType<typeof host>>["appInfo"
 
 /** 设置 → 关于与来源：版本与运行环境；开源声明（随应用打包的 THIRD_PARTY_NOTICES.md）。 */
 export function AboutPage() {
+  const { zone } = useWorkbenchTimeZone();
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [notices, setNotices] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -35,7 +37,7 @@ export function AboutPage() {
       <section className="hu-card shell-about-hero">
         <BrandMark className="shell-about-mark" />
         <div>
-          <h1>HUHU Workbench</h1>
+          <h2>HUHU Workbench</h2>
           <p>围绕 Vault 的本地工作台。</p>
           <div className="row">
             <Badge>{info ? `V${info.version}` : "桌面应用"}</Badge>
@@ -52,7 +54,7 @@ export function AboutPage() {
         ) : (
           <>
             {row(c.app, `${info.name} ${info.version}`, "about-version")}
-            {info.commit ? row("构建", `${info.commit}${info.builtAt ? ` · ${info.builtAt.slice(0, 10)}` : ""}`, "about-build") : null}
+            {info.commit ? row("构建", `${info.commit}${info.builtAt ? ` · ${formatVaultInstant(info.builtAt, zone, { includeYear: true })}` : ""}`, "about-build") : null}
             {row(c.platform, `${info.platform} / ${info.arch}`, "about-platform")}
             {row("Electron", info.electron, "about-electron")}
             {row("Chromium", info.chrome, "about-chrome")}
@@ -82,10 +84,9 @@ export function AboutPage() {
         ) : notices === "" ? (
           <p className="hu-hint-text">{c.noNotices}</p>
         ) : (
-          <details data-testid="about-notices">
-            <summary>{c.showNotices}</summary>
-            <pre className="hu-tw-source-preview">{notices}</pre>
-          </details>
+          <Disclosure label={c.showNotices} data-testid="about-notices">
+            <pre className="hu-tw-source-preview" tabIndex={0} aria-label={c.notices} role="region">{notices}</pre>
+          </Disclosure>
         )}
       </SettingsGroup>
     </div>

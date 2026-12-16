@@ -64,7 +64,7 @@ export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): 
           if (result.outcome === "completed" && result.plan.planId === planId && result.plan.intent === intents[action]) {
             status(action === "pause" ? "已暂停" : "已启用");
           } else if (result.outcome === "not-accepted") {
-            status(result.error.kind === "revision-conflict" ? "修订已变化，未执行" : "未受理，请核对计划");
+            status(result.error.kind === "revision-conflict" ? "计划已变化，未执行" : "未受理，请核对计划");
           } else {
             status("结果待核实");
             break;
@@ -127,7 +127,6 @@ export function PlanBatch({ rows, clear, beforeLeave }: { rows: Row[]; clear(): 
                 <span>
                   {row.intent === "paused" ? "已设为暂停" : "已设为启用"} · {row.scheduleSummary}
                 </span>
-                <small>计划 ID {row.planId}</small>
                 <span>{results.get(row.planId) ?? (finished ? "未执行" : "等待确认")}</span>
               </li>
             ))}

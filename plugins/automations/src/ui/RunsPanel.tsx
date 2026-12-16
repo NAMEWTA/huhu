@@ -6,13 +6,13 @@ import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
-import { formatMoment } from "../shared/schedule-summary.js";
+import { formatVaultInstant } from "@huhu/ui/vault-time";
 
 type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string; planId: string };
 type Navigate = ((module: string) => void) | undefined;
 
 /** 运行时间一律按工作台全局时区显示；时区未取得前不退回浏览器时区。 */
-const fmt = (v: string | null, zone: string | null): string => (v && zone ? formatMoment(v, zone) : "—");
+const fmt = (v: string | null, zone: string | null): string => (v ? formatVaultInstant(v, zone) : "—");
 const disabled = (error: Error | null) => error instanceof CapabilityError && error.code === "PLUGIN_DISABLED";
 
 const runTone: Record<string, BadgeTone> = {
@@ -31,6 +31,7 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
   const timeZone = useWorkbenchTimeZone();
   const [selection, setSelection] = useState<Selection | null>(null);
   const shown = useRetainedValue(selection);
+  const pendingPlan = useRef<string | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const tasksDisabled = disabled(tasks.error);
@@ -151,7 +152,19 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
           </Button>
         )}
       />
-      <Dialog open={selection !== null && active} title={selected?.title ?? t.runs.detail} wide testId="run-detail" onClose={() => setSelection(null)} onClosed={() => setSelection(null)}>
+      <Dialog
+        open={selection !== null && active}
+        title={selected?.title ?? t.runs.detail}
+        wide
+        testId="run-detail"
+        onClose={() => setSelection(null)}
+        onClosed={() => {
+          const id = pendingPlan.current;
+          pendingPlan.current = null;
+          setSelection(null);
+          if (active && id) openPlan?.(id);
+        }}
+      >
         {shown?.kind === "task" && task ? <ManagedRun key={shown.id} row={task} onNavigate={onNavigate} /> : null}
         {shown?.kind === "terminal" ? (
           <OccurrenceDetail
@@ -161,8 +174,8 @@ export function RunsPanel({ active = true, onNavigate, onCreatePlan, openPlan }:
             onNavigate={onNavigate}
             {...(openPlan && {
               onOpenPlan: () => {
+                pendingPlan.current = shown.planId;
                 setSelection(null);
-                openPlan(shown.planId);
               },
             })}
           />

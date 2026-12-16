@@ -1,5 +1,5 @@
 import { Button, Dialog, IconButton, useMotionPolicy } from "@huhu/ui";
-import { BookOpen, Circle, CircleDot, FolderOpen, Inbox, type LucideIcon } from "lucide-react";
+import { BookOpen, Circle, CircleDot, FolderOpen, NotebookPen, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 interface TourPage {
@@ -10,7 +10,7 @@ interface TourPage {
 
 const PAGES: readonly TourPage[] = [
   { icon: FolderOpen, title: "从一个资料库开始", body: "一个文件夹承载笔记、附件和工作台设置。工作台可以在桌面打开，也可以通过邀请在浏览器使用。" },
-  { icon: Inbox, title: "先记到收件箱", body: "把临时想法记下来。按来源筛选，再打开记录查看原文与关联文件。" },
+  { icon: NotebookPen, title: "用速记收集想法", body: "按 Mod+Shift+N 打开速记收集模板，保存后可在知识库继续编辑。" },
   { icon: BookOpen, title: "从记录回到资料", body: "在知识库继续阅读。需要找回一张照片或一条记录时，打开顶部搜索即可。" },
 ];
 const LAST = PAGES.length - 1;

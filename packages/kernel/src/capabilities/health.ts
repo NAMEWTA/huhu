@@ -29,7 +29,7 @@ export interface HealthCheck {
 
 const CheckDto = z.object({ id: z.string(), title: z.string(), status: z.enum(["ok", "warning", "error"]), detail: z.string(), action: z.object({ label: z.string(), target: z.string(), capability: z.string().optional() }).optional() });
 
-const diagnosticModules = new Set(["任务", "笔记", "档案", "收件箱", "自动化", "插件", "同步", "远程"]);
+const diagnosticModules = new Set(["任务", "笔记", "档案", "自动化", "插件", "同步", "远程"]);
 const eventStatuses = { success: "操作完成", error: "操作出错", neutral: "状态已更新" };
 const checkStatuses = { ok: "正常", warning: "需要检查", error: "检查失败" };
 

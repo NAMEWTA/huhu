@@ -831,16 +831,10 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @babel/generator | 7.29.14 | MIT | https://babel.dev/docs/en/next/babel-generator |
 | @babel/helper-annotate-as-pure | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-annotate-as-pure |
 | @babel/helper-compilation-targets | 7.29.13 | MIT |  |
-| @babel/helper-create-class-features-plugin | 7.29.13 | MIT |  |
 | @babel/helper-globals | 7.29.7 | MIT |  |
-| @babel/helper-member-expression-to-functions | 7.29.14 | MIT | https://babel.dev/docs/en/next/babel-helper-member-expression-to-functions |
 | @babel/helper-module-imports | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-module-imports |
-| @babel/helper-module-transforms | 7.29.13 | MIT | https://babel.dev/docs/en/next/babel-helper-module-transforms |
-| @babel/helper-module-transforms | 7.29.14 | MIT | https://babel.dev/docs/en/next/babel-helper-module-transforms |
 | @babel/helper-optimise-call-expression | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-optimise-call-expression |
 | @babel/helper-plugin-utils | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-plugin-utils |
-| @babel/helper-replace-supers | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-replace-supers |
-| @babel/helper-skip-transparent-expression-wrappers | 7.29.13 | MIT |  |
 | @babel/helper-string-parser | 7.29.13 | MIT | https://babel.dev/docs/en/next/babel-helper-string-parser |
 | @babel/helper-string-parser | 7.29.14 | MIT | https://babel.dev/docs/en/next/babel-helper-string-parser |
 | @babel/helper-validator-identifier | 7.29.7 | MIT |  |
@@ -848,12 +842,8 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @babel/helpers | 7.29.13 | MIT | https://babel.dev/docs/en/next/babel-helpers |
 | @babel/parser | 7.29.13 | MIT | https://babel.dev/docs/en/next/babel-parser |
 | @babel/parser | 7.29.14 | MIT | https://babel.dev/docs/en/next/babel-parser |
-| @babel/plugin-syntax-jsx | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-plugin-syntax-jsx |
-| @babel/plugin-syntax-typescript | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-plugin-syntax-typescript |
-| @babel/plugin-transform-arrow-functions | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-plugin-transform-arrow-functions |
-| @babel/plugin-transform-modules-commonjs | 7.29.14 | MIT | https://babel.dev/docs/en/next/babel-plugin-transform-modules-commonjs |
-| @babel/plugin-transform-typescript | 7.29.9 | MIT | https://babel.dev/docs/en/next/babel-plugin-transform-typescript |
-| @babel/preset-typescript | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-preset-typescript |
+| @babel/plugin-syntax-jsx | 7. | MIT | https://babel.dev/docs/en/next/babel-plugin-syntax-jsx |
+| @babel/preset-typescript | 7. | MIT | https://babel.dev/docs/en/next/babel-preset-typescript |
 | @babel/runtime | 7.29.13 | MIT | https://babel.dev/docs/en/next/babel-runtime |
 | @babel/template | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-template |
 | @babel/traverse | 7.29.13 | MIT | https://babel.dev/docs/en/next/babel-traverse |
@@ -889,11 +879,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @codemirror/streamparser | 6.0.0 | MIT |  |
 | @codemirror/view | 6.43.15 | MIT |  |
 | @colors/colors | 1.5.0 | MIT | https://github.com/DABH/colors.js |
-| @csstools/css-parser-algorithms | 3.0.5 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/css-parser-algorithms#readme |
-| @csstools/css-syntax-patches-for-csstree | 1.1.16 | MIT-0 | https://github.com/csstools/postcss-plugins/tree/main/packages/css-syntax-patches-for-csstree#readme |
 | @csstools/css-tokenizer | 3.0.4 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/css-tokenizer#readme |
-| @csstools/media-query-list-parser | 4.0.3 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/media-query-list-parser#readme |
-| @csstools/selector-specificity | 5.0.0 | MIT-0 | https://github.com/csstools/postcss-plugins/tree/main/packages/selector-specificity#readme |
 | @date-fns/tz | 1.5.0 | MIT | https://github.com/date-fns/date-fns#readme |
 | @dnd-kit/accessibility | 3.1.1 | MIT |  |
 | @dnd-kit/core | 6.3.1 | MIT |  |
@@ -911,10 +897,11 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @electron/osx-sign | 1.3.3 | BSD-2-Clause | https://github.com/electron/osx-sign |
 | @electron/rebuild | 4.2.1 | MIT | https://github.com/electron/rebuild |
 | @electron/universal | 2.0.3 | MIT |  |
-| @esbuild/linux-x64 | 0.28.2 | MIT |  |
+| @electron/windows-sign | 1.2.2 | BSD-2-Clause | https://github.com/electron/windows-sign |
+| @esbuild/win32-x64 | 0.28.2 | MIT |  |
 | @excalidraw/common | 0.18.0-abeeaeb | MIT |  |
 | @excalidraw/element | 0.18.0-abeeaeb | MIT |  |
-| @excalidraw/excalidraw | 0.18.0-abeeaeb | MIT | https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw |
+| @excalidraw/excalidraw | 0.18 | MIT | https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw |
 | @excalidraw/fractional-indexing | 0.18.0-abeeaeb | CC0-1.0 | https://github.com/rocicorp/fractional-indexing#readme |
 | @excalidraw/laser-pointer | 1.3.1 | MIT |  |
 | @excalidraw/markdown-to-text | 0.1.2 | MIT | https://github.com/danestves/markdown-to-text.git |
@@ -924,7 +911,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @exodus/bytes | 1.16.0 | MIT | https://github.com/ExodusOSS/bytes |
 | @floating-ui/core | 1.8.0 | MIT | https://floating-ui.com |
 | @floating-ui/dom | 1.8.0 | MIT | https://floating-ui.com |
-| @floating-ui/react-dom | 2.1.9 | MIT | https://floating-ui.com/docs/react-dom |
+| @floating-ui/react-dom | 2.1. | MIT | https://floating-ui.com/docs/react-dom |
 | @floating-ui/utils | 0.2.12 | MIT | https://floating-ui.com |
 | @fontsource-variable/geist | 5.3.0 | OFL-1.1 | https://fontsource.org/fonts/geist |
 | @fontsource-variable/geist-mono | 5.3.0 | OFL-1.1 | https://fontsource.org/fonts/geist-mono |
@@ -933,10 +920,9 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @fontsource-variable/jetbrains-mono | 5.2.8 | OFL-1.1 | https://fontsource.org/fonts/jetbrains-mono |
 | @fontsource-variable/jetbrains-mono | 5.3.0 | OFL-1.1 | https://fontsource.org/fonts/jetbrains-mono |
 | @fontsource-variable/newsreader | 5.3.0 | OFL-1.1 | https://fontsource.org/fonts/newsreader |
-| @handlewithcare/remark-prosemirror | 0.1.5 | MIT |  |
 | @hocuspocus/common | 4.8.0 | MIT | https://hocuspocus.dev |
-| @hocuspocus/provider | 4.0.0-rc.1 | MIT | https://hocuspocus.dev |
-| @hocuspocus/server | 4.0.0-rc.1 | MIT | https://hocuspocus.dev |
+| @hocuspocus/provider | 4.0.0- | MIT | https://hocuspocus.dev |
+| @hocuspocus/server | 4.0.0-rc | MIT | https://hocuspocus.dev |
 | @hono/node-server | 2.1.6 | MIT | https://github.com/honojs/node-server |
 | @iconify/types | 2.0.0 | MIT | https://github.com/iconify/iconify |
 | @iconify/utils | 3.1.7 | MIT | https://iconify.design/docs/libraries/utils/ |
@@ -953,7 +939,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @jridgewell/trace-mapping | 0.3.31 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping |
 | @keyv/bigmap | 1.3.1 | MIT | https://github.com/jaredwray/keyv |
 | @keyv/serialize | 1.1.1 | MIT | https://github.com/jaredwray/keyv |
-| @koromix/koffi-linux-x64 | 3.3.8 | MIT | https://koffi.dev/ |
+| @koromix/koffi-win32-x64 | 3.3.8 | MIT | https://koffi.dev/ |
 | @lezer/common | 1.5.5 | MIT |  |
 | @lezer/css | 1.3.9 | MIT |  |
 | @lezer/highlight | 1.2.5 | MIT |  |
@@ -967,7 +953,6 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @lezer/yaml | 1.0.4 | MIT |  |
 | @lifeomic/attempt | 3.1.0 | MIT | https://github.com/lifeomic/attempt#readme |
 | @lingui/babel-plugin-extract-messages | 6.12.0 | MIT | https://lingui.dev |
-| @lingui/babel-plugin-lingui-macro | 6.12.0 | MIT | https://lingui.dev |
 | @lingui/babel-plugin-lingui-macro | 6.5.0 | MIT | https://lingui.dev |
 | @lingui/cli | 6.12.0 | MIT | https://lingui.dev |
 | @lingui/conf | 6.12.0 | MIT | https://lingui.dev |
@@ -978,7 +963,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @lingui/message-utils | 6.12.0 | MIT | https://lingui.dev |
 | @lingui/message-utils | 6.5.0 | MIT | https://lingui.dev |
 | @lingui/native-tools | 0.2.0 | MIT |  |
-| @lingui/native-tools-linux-x64-gnu | 0.2.0 | MIT |  |
+| @lingui/native-tools-win32-x64-msvc | 0.2.0 | MIT |  |
 | @lingui/react | 6.5.0 | MIT | https://lingui.dev |
 | @lingui/vite-plugin | 6.12.0 | MIT | https://lingui.dev |
 | @malept/cross-spawn-promise | 2.0.0 | Apache-2.0 |  |
@@ -987,11 +972,11 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @mermaid-js/parser | 0.6.3 | MIT | https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/parser/#readme |
 | @messageformat/date-skeleton | 1.1.0 | MIT | http://messageformat.github.io/messageformat/api/date-skeleton/ |
 | @messageformat/parser | 5.2.0 | MIT | http://messageformat.github.io/messageformat/api/parser/ |
-| @modelcontextprotocol/sdk | 1.32.2 | MIT | https://modelcontextprotocol.io |
+| @modelcontextprotocol/sdk | 1 | MIT | https://modelcontextprotocol.io |
 | @napi-rs/canvas | 1.1.1 | MIT |  |
-| @napi-rs/canvas-linux-x64-gnu | 1.1.1 | MIT |  |
+| @napi-rs/canvas-win32-x64-msvc | 1.1.1 | MIT |  |
 | @napi-rs/keyring | 2.1.2 | MIT |  |
-| @napi-rs/keyring-linux-x64-gnu | 2.1.2 | MIT |  |
+| @napi-rs/keyring-win32-x64-msvc | 2.1.2 | MIT |  |
 | @noble/hashes | 1.8.0 | MIT | https://paulmillr.com/noble/ |
 | @noble/hashes | 2.4.0 | MIT | https://paulmillr.com/noble/ |
 | @nodelib/fs.scandir | 2.1.5 | MIT |  |
@@ -999,14 +984,14 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @nodelib/fs.walk | 1.2.8 | MIT |  |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-js/tree/main/api |
 | @orama/orama | 3.1.18 | Apache-2.0 |  |
-| @oxc-parser/binding-linux-x64-gnu | 0.156.0 | MIT | https://oxc.rs/docs/guide/usage/parser |
+| @oxc-parser/binding-win32-x64-msvc | 0.156.0 | MIT | https://oxc.rs/docs/guide/usage/parser |
 | @oxc-project/types | 0.156.0 | MIT | https://oxc.rs |
-| @oxc-resolver/binding-linux-x64-gnu | 11.24.2 | MIT | https://oxc.rs |
-| @oxfmt/binding-linux-x64-gnu | 0.78.0 | MIT | https://oxc.rs/docs/guide/usage/formatter |
-| @oxlint/binding-linux-x64-gnu | 1.93.0 | MIT | https://oxc.rs/docs/guide/usage/linter |
+| @oxc-resolver/binding-win32-x64-msvc | 11.24.2 | MIT | https://oxc.rs |
+| @oxfmt/binding-win32-x64-msvc | 0.78.0 | MIT | https://oxc.rs/docs/guide/usage/formatter |
+| @oxlint/binding-win32-x64-msvc | 1.93.0 | MIT | https://oxc.rs/docs/guide/usage/linter |
 | @panzoom/panzoom | 4.6.2 | MIT |  |
 | @parcel/watcher | 2.6.0 | MIT |  |
-| @parcel/watcher-linux-x64-glibc | 2.6.0 | MIT |  |
+| @parcel/watcher-win32-x64 | 2.6.0 | MIT |  |
 | @peculiar/asn1-schema | 2.11.1 | MIT | https://github.com/PeculiarVentures/asn1-schema/tree/master/packages/schema#readme |
 | @peculiar/json-schema | 1.1.12 | MIT | https://github.com/PeculiarVentures/json-schema#readme |
 | @peculiar/utils | 2.0.3 | MIT | https://github.com/PeculiarVentures/pvtsutils#readme |
@@ -1017,97 +1002,50 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @radix-ui/number | 1.1.1 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/primitive | 1.1.3 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/primitive | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-accessible-icon | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-accordion | 1.2.12 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-alert-dialog | 1.1.15 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-arrow | 1.1.15 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-accordion | 1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-arrow | 1.1.1 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-arrow | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-aspect-ratio | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-avatar | 1.1.10 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-checkbox | 1.3.3 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-collapsible | 1.1.12 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-collection | 1.1.15 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-collection | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-compose-refs | 1.1.2 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-compose-refs | 1.1.5 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-context | 1.1.2 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-context | 1.2.2 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-context-menu | 2.2.16 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-dialog | 1.1.15 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-dialog | 1.1.23 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-direction | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-direction | 1.1.4 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-dismissable-layer | 1.1.11 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-dismissable-layer | 1.1.19 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-dropdown-menu | 2.1.16 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-focus-guards | 1.1.3 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-focus-guards | 1.1.6 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-focus-scope | 1.1.16 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-focus-scope | 1.1.7 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-avatar | 1.1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-checkbox | 1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-context | 1.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-context | 1.2 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-dialog | 1.1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-direction | 1 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-form | 0.1.8 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-hover-card | 1.1.15 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-id | 1.1.1 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-id | 1.1.4 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-label | 2.1.7 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-menu | 2.1.16 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-menubar | 1.1.16 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-navigation-menu | 1.2.14 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-one-time-password-field | 0.1.8 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-password-toggle-field | 0.1.3 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-popover | 1.1.15 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-popover | 1.1.23 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-popper | 1.2.8 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-popper | 1.3.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-portal | 1.1.17 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-portal | 1.1.9 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-presence | 1.1.10 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-presence | 1.1.5 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-primitive | 2.1.10 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-primitive | 2.1.3 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-progress | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-radio-group | 1.3.8 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-roving-focus | 1.1.11 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-roving-focus | 1.1.19 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-scroll-area | 1.2.10 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-select | 2.2.6 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-separator | 1.1.7 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-slider | 1.3.6 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-menubar | 1.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-popover | 1.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-popper | 1.2. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-popper | 1.3. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-portal | 1.1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-presence | 1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-primitive | 2 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-progress | 1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-select | 2.2. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-separator | 1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-slider | 1.3. | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-slot | 1.2.3 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-slot | 1.3.3 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-switch | 1.2.6 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-switch | 1.3.7 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-switch | 1.2. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-switch | 1.3. | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-tabs | 1.1.13 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-toast | 1.2.15 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-toggle | 1.1.10 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-toggle-group | 1.1.11 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-toolbar | 1.1.11 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-tooltip | 1.2.16 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-tooltip | 1.2.8 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-callback-ref | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-callback-ref | 1.1.4 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-controllable-state | 1.2.2 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-controllable-state | 1.2.6 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-effect-event | 0.0.2 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-effect-event | 0.0.5 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-escape-keydown | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-is-hydrated | 0.1.0 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-is-hydrated | 0.1.3 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-layout-effect | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-layout-effect | 1.1.4 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-previous | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-rect | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-rect | 1.1.4 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-size | 1.1.1 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-use-size | 1.1.4 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-visually-hidden | 1.2.11 | MIT | https://radix-ui.com/primitives |
-| @radix-ui/react-visually-hidden | 1.2.3 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-toast | 1.2.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-toggle | 1.1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-toolbar | 1.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-tooltip | 1.2 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-rect | 1. | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-size | 1. | MIT | https://radix-ui.com/primitives |
 | @radix-ui/rect | 1.1.1 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/rect | 1.1.3 | MIT | https://radix-ui.com/primitives |
 | @react-types/shared | 3.37.0 | Apache-2.0 |  |
-| @rolldown/binding-linux-x64-gnu | 1.2.18 | MIT | https://rolldown.rs/ |
-| @rolldown/plugin-babel | 0.2.4 | MIT | https://github.com/rolldown/plugins/tree/main/packages/babel#readme |
+| @rolldown/binding-win32-x64-msvc | 1.2.18 | MIT | https://rolldown.rs/ |
+| @rolldown/plugin-babel | 0.2. | MIT | https://github.com/rolldown/plugins/tree/main/packages/babel#readme |
 | @rolldown/pluginutils | 1.1.0 | MIT | https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme |
-| @rollup/rollup-linux-x64-gnu | 4.68.1 | MIT | https://rollupjs.org/ |
+| @rollup/rollup-win32-x64-gnu | 4.68.1 | MIT | https://rollupjs.org/ |
+| @rollup/rollup-win32-x64-msvc | 4.68.1 | MIT | https://rollupjs.org/ |
 | @sec-ant/readable-stream | 0.4.1 | MIT | https://github.com/Sec-ant/readable-stream |
 | @sinclair/typebox | 0.27.12 | MIT |  |
 | @sindresorhus/df | 1.0.1 | MIT |  |
@@ -1124,53 +1062,30 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @tabby_ai/hijri-converter | 1.0.5 | MIT |  |
 | @tailwindcss/node | 4.3.5 | MIT | https://tailwindcss.com |
 | @tailwindcss/oxide | 4.3.5 | MIT |  |
-| @tailwindcss/oxide-linux-x64-gnu | 4.3.5 | MIT |  |
 | @tailwindcss/oxide-wasm32-wasi | 4.3.5 | MIT |  |
+| @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | MIT |  |
 | @tailwindcss/vite | 4.3.5 | MIT | https://tailwindcss.com |
 | @tanstack/query-core | 5.101.2 | MIT | https://tanstack.com/query |
 | @tanstack/query-core | 5.107.1 | MIT | https://tanstack.com/query |
 | @tanstack/react-query | 5.101.2 | MIT | https://tanstack.com/query |
-| @tanstack/react-query | 5.107.1 | MIT | https://tanstack.com/query |
-| @tanstack/react-table | 8.21.3 | MIT | https://tanstack.com/table |
-| @tanstack/react-virtual | 3.13.12 | MIT | https://tanstack.com/virtual |
+| @tanstack/react-query | 5.107 | MIT | https://tanstack.com/query |
+| @tanstack/react-table | 8.21. | MIT | https://tanstack.com/table |
+| @tanstack/react-virtual | 3.1 | MIT | https://tanstack.com/virtual |
 | @tanstack/table-core | 8.21.3 | MIT | https://tanstack.com/table |
 | @tanstack/virtual-core | 3.13.12 | MIT | https://tanstack.com/virtual |
 | @testing-library/dom | 10.4.2 | MIT | https://github.com/testing-library/dom-testing-library#readme |
-| @testing-library/react | 16.3.3 | MIT | https://github.com/testing-library/react-testing-library#readme |
-| @testing-library/user-event | 14.6.12 | MIT | https://github.com/testing-library/user-event#readme |
+| @testing-library/react | 16.3 | MIT | https://github.com/testing-library/react-testing-library#readme |
 | @tiptap/core | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-blockquote | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-bold | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-bubble-menu | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-bullet-list | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-code | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-code-block | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-collaboration | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-document | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-drag-handle | 3.22.3 | MIT | https://tiptap.dev/docs/editor/extensions/functionality/drag-handle |
-| @tiptap/extension-dropcursor | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-file-handler | 3.22.3 | MIT | https://tiptap.dev/docs/editor/extensions/functionality/filehandler |
-| @tiptap/extension-floating-menu | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-gapcursor | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-hard-break | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-heading | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-highlight | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-horizontal-rule | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-image | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-italic | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-link | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-list | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-list-item | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-list-keymap | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-node-range | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-ordered-list | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-paragraph | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-placeholder | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-strike | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-table | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-text | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-text-style | 3.22.3 | MIT | https://tiptap.dev |
-| @tiptap/extension-underline | 3.22.3 | MIT | https://tiptap.dev |
+| @tiptap/extension-bold | 3.22 | MIT | https://tiptap.dev |
+| @tiptap/extension-code | 3.22 | MIT | https://tiptap.dev |
+| @tiptap/extension-heading | 3 | MIT | https://tiptap.dev |
+| @tiptap/extension-image | 3.2 | MIT | https://tiptap.dev |
+| @tiptap/extension-italic | 3. | MIT | https://tiptap.dev |
+| @tiptap/extension-link | 3.22 | MIT | https://tiptap.dev |
+| @tiptap/extension-list | 3.22 | MIT | https://tiptap.dev |
+| @tiptap/extension-strike | 3. | MIT | https://tiptap.dev |
+| @tiptap/extension-table | 3.2 | MIT | https://tiptap.dev |
+| @tiptap/extension-text | 3.22 | MIT | https://tiptap.dev |
 | @tiptap/extensions | 3.22.3 | MIT | https://tiptap.dev |
 | @tiptap/pm | 3.22.4 | MIT | https://tiptap.dev |
 | @tiptap/react | 3.22.3 | MIT | https://tiptap.dev |
@@ -1387,6 +1302,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | commander | 5.1.0 | MIT |  |
 | commander | 7.2.0 | MIT |  |
 | commander | 8.3.0 | MIT |  |
+| commander | 9.5.0 | MIT |  |
 | compare-version | 0.1.2 | MIT |  |
 | concat-map | 0.0.1 | MIT |  |
 | conf | 10.2.0 | MIT |  |
@@ -1405,6 +1321,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | crc-32 | 0.3.0 | Apache-2.0 |  |
 | crelt | 1.0.7 | MIT | https://code.haverbeke.berlin/marijn/crelt |
 | croner | 11.0.0 | MIT | https://croner.56k.guru |
+| cross-dirname | 0.1.0 | MIT |  |
 | cross-env | 7.0.3 | MIT | https://github.com/kentcdodds/cross-env#readme |
 | cross-spawn | 7.0.6 | MIT | https://github.com/moxystudio/node-cross-spawn |
 | crossws | 0.4.17 | MIT | https://crossws.h3.dev |
@@ -1501,7 +1418,6 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | ejs | 3.1.10 | Apache-2.0 | https://github.com/mde/ejs |
 | electron | 44.9.1 | MIT |  |
 | electron-builder | 26.18.0 | MIT | https://github.com/electron-userland/electron-builder |
-| electron-builder-squirrel-windows | 26.18.0 | MIT | https://github.com/electron-userland/electron-builder |
 | electron-publish | 26.18.0 | MIT | https://github.com/electron-userland/electron-builder |
 | electron-to-chromium | 1.5.478 | ISC |  |
 | electron-vite | 6.0.0 | MIT | https://electron-vite.org |
@@ -1748,7 +1664,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | libmime | 5.6.5 | MIT | https://github.com/nodemailer/libmime |
 | libqp | 3.0.2 | MIT | https://github.com/nodemailer/libqp |
 | lightningcss | 1.33.0 | MPL-2.0 |  |
-| lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 |  |
+| lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 |  |
 | lilconfig | 3.1.5 | MIT |  |
 | lines-and-columns | 1.2.4 | MIT | https://github.com/eventualbuddha/lines-and-columns#readme |
 | linkifyjs | 4.3.3 | MIT | https://linkify.js.org |
@@ -1970,6 +1886,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | postcss-safe-parser | 7.1.0 | MIT |  |
 | postcss-selector-parser | 7.2.1 | MIT | https://github.com/postcss/postcss-selector-parser |
 | postcss-value-parser | 4.2.0 | MIT | https://github.com/TrySound/postcss-value-parser |
+| postject | 1.0.0-alpha.6 | MIT | https://github.com/nodejs/postject#readme |
 | powershell-utils | 0.1.0 | MIT |  |
 | powershell-utils | 0.2.1 | MIT |  |
 | preact | 11.0.0-beta.0 | MIT | https://preactjs.com |
@@ -2019,7 +1936,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | raw-body | 3.0.2 | MIT |  |
 | react | 19.3.1 | MIT | https://react.dev/ |
 | react-aria | 3.53.1 | Apache-2.0 |  |
-| react-aria-components | 1.22.1 | Apache-2.0 |  |
+| react-aria-components | 1.22. | Apache-2.0 |  |
 | react-day-picker | 9.14.0 | MIT | https://daypicker.dev |
 | react-dom | 19.3.1 | MIT | https://react.dev/ |
 | react-draggable | 4.7.2 | MIT | https://github.com/react-grid-layout/react-draggable |
@@ -2030,10 +1947,10 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | react-is | 17.0.2 | MIT | https://reactjs.org/ |
 | react-is | 18.3.1 | MIT | https://reactjs.org/ |
 | react-kapsule | 2.6.0 | MIT | https://github.com/vasturiano/react-kapsule |
-| react-lite-youtube-embed | 3.5.1 | MIT | https://github.com/ibrahimcesar/react-lite-youtube-embed |
-| react-medium-image-zoom | 5.4.3 | BSD-3-Clause | https://github.com/rpearce/react-medium-image-zoom |
+| react-lite-youtube-embed | 3. | MIT | https://github.com/ibrahimcesar/react-lite-youtube-embed |
+| react-medium-image-zoom | 5.4 | BSD-3-Clause | https://github.com/rpearce/react-medium-image-zoom |
 | react-remove-scroll | 2.7.2 | MIT |  |
-| react-remove-scroll-bar | 2.3.8 | MIT |  |
+| react-remove-scroll-bar | 2.3 | MIT |  |
 | react-resizable | 3.2.0 | MIT | https://github.com/react-grid-layout/react-resizable |
 | react-stately | 3.51.0 | Apache-2.0 |  |
 | react-style-singleton | 2.2.3 | MIT | https://github.com/theKashey/react-style-singleton#readme |

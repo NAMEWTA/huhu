@@ -1,0 +1,48 @@
+{
+  "id": "meeting-notes",
+  "title": "会后跟进",
+  "description": "将会议行动项保存为当前 Vault 中的笔记。",
+  "version": "1.0.0",
+  "origin": "external",
+  "defaultEnabled": false,
+  "main": "main.mjs",
+  "dependsOn": ["notes"],
+  "permissions": ["notes.write"],
+  "contributes": {
+    "commandDescriptors": [
+      {
+        "owner": "meeting-notes",
+        "commandId": "create",
+        "title": "收集会后行动项",
+        "description": "把会议行动项写入笔记。省略文字时，记录整理行动项的提示。",
+        "scope": "write",
+        "risk": "normal",
+        "retry": "durable-steps",
+        "dependencies": ["notes.create"],
+        "input": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": ["id", "path"],
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}

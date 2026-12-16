@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openApp } from "../helpers/launch.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
-import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const navigate = (page: Page, name: string) => page.locator('[data-region="rail"]').getByRole("button", { name, exact: true }).click();
@@ -219,42 +218,6 @@ test("UX04：常驻月历按时区与语言显示，键盘选日且空日仅创�
     await page.getByRole("button", { name: "Today", exact: true }).click();
     await expect(dialog).toBeHidden();
     expect(files()).toEqual([existing, created]);
-  } finally {
-    await close();
-  }
-});
-
-test("MO02：窄屏转为笔记后详情可干净退出，焦点落到同组相邻行，处理结果出现在「已整理」", async () => {
-  const { app, page, close } = await openApp({}, withPluginChoices({ inbox: true }));
-  try {
-    await engineReady(page);
-    for (const title of ["流程甲", "流程乙", "流程丙"]) await call(page, "inbox.capture", { title, body: `${title}的正文` });
-    await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]!;
-      win.setMinimumSize(760, 600);
-      win.setContentSize(760, 860);
-    });
-    await openModuleFromDrawer(page, "收件箱");
-    const pane = page.getByTestId("inbox-pane");
-    await expect(pane).toHaveAttribute("data-layout", "stack");
-    const row = (title: string) => page.getByTestId("capture-item").filter({ has: page.getByText(title, { exact: true }) });
-
-    await row("流程乙").click();
-    await expect(pane).toHaveAttribute("data-detail", "open");
-    await page.getByRole("button", { name: /转为笔记/ }).click();
-    const dialog = page.getByTestId("convert-dialog");
-    await dialog.getByRole("button", { name: "创建笔记并完成处理" }).click();
-    await expect(dialog).toBeHidden();
-    // 详情停在已处理的记录上，可以直接返回
-    await expect(page.locator("h2.inbox-knowledge-inbox-detail-title")).toHaveText("流程乙");
-    await page.getByRole("button", { name: "返回收件箱" }).click();
-    await expect(pane).toHaveAttribute("data-detail", "closed");
-    await expect(page.getByTestId("capture-item")).toHaveCount(2);
-    await expect(page.getByTestId("capture-item").and(page.locator(":focus"))).toHaveCount(1);
-
-    await page.getByRole("tab", { name: /已整理/ }).click();
-    await expect(row("流程乙")).toBeVisible();
-    await expect(pane).toHaveAttribute("data-detail", "closed");
   } finally {
     await close();
   }

@@ -6,6 +6,9 @@ test("SSH 网关按 MCP 凭据授予到期管理权、拒绝过期草稿并支�
   const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await desktopCall(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+    await page.reload();
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const { id } = await desktopCall<{ id: string }>(page, "access.keys.create", { purpose: "tool", name: "管理授权测试" });
     await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
     await page.getByRole("tab", { name: "MCP" }).click();
@@ -28,7 +31,8 @@ test("SSH 网关按 MCP 凭据授予到期管理权、拒绝过期草稿并支�
     await today.click();
     await save.click();
     const entry = section.getByRole("list", { name: "Vault SSH 配置管理权" }).getByRole("listitem").filter({ hasText: "管理授权测试" });
-    await expect(entry).toContainText(date!);
+    const end = new Date(Date.parse(date! + "T00:00:00Z") + 86_400_000);
+    await expect(entry).toContainText("本库时间 " + end.getUTCFullYear() + "年" + (end.getUTCMonth() + 1) + "月" + end.getUTCDate() + "日 08:00 失效");
     await expect(entry).toContainText("有效");
     expect(await desktopCall(page, "gateway.get")).toMatchObject({ toolAccess: { resources: { "ssh.management": [{ subject: `mcp:${id}`, expiresOn: date }] } } });
 

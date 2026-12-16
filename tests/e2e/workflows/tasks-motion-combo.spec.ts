@@ -2,7 +2,6 @@ import { expect, test, type Locator } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
-import { convertCaptureToFolder, type PendingCapture } from "../helpers/inbox-task.js";
 import { openApp, stubSystemTrash, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -19,9 +18,9 @@ async function expectCentered(dialog: Locator) {
     .toBe(true);
 }
 
-test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbox 即时入列", async ({ browserName: _browserName }, testInfo) => {
+test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与新建待办即时入列", async ({ browserName: _browserName }, testInfo) => {
   test.setTimeout(120_000);
-  const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true, inbox: true }));
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await engineReady(page);
@@ -97,7 +96,7 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbo
     await expect(pane).toHaveAttribute("data-layout", "stack");
     await expect(pane).toHaveAttribute("data-detail", "open");
     await expect(pane.locator(".hu-master-detail-master")).toHaveAttribute("inert", "");
-    await expect(pane.getByTestId("detail-title")).toHaveText(agent.title);
+    await expect(pane.getByTestId("detail-title")).toHaveValue(agent.title);
     await expect(pane.getByTestId("detail-agent")).toBeVisible();
     await pane.getByTestId("task-pane-back").click();
     await expect(pane).toHaveAttribute("data-detail", "closed");
@@ -168,17 +167,14 @@ test("阶段一组合：Tasks 窄屏转场、筛选、跨夹删除收行与 Inbo
     await go("next");
     await expect(row(dependent.id)).toBeVisible();
 
-    const capture = await call<PendingCapture>(page, "inbox.capture", { title: "收件转为交付待办", body: "保留分类、正文与原收件身份。" });
-    await enter("收件箱");
-    await expect(page.getByTestId("capture-item").filter({ hasText: capture.title })).toBeVisible();
+    const title = "补充交付待办",
+      body = "保留分类与正文。";
     await enter("任务");
-    await expect(active.getByTestId("task-page-title")).toHaveText("接下来");
-    await expect(list.getByText(capture.title, { exact: true })).toHaveCount(0);
-    const taskId = await convertCaptureToFolder(page, capture, keep.id);
-    await expect(row(taskId)).toContainText(capture.title);
+    const { id: taskId } = await call<{ id: string }>(page, "tasks.create", { title, body, folderId: keep.id });
+    await expect(row(taskId)).toContainText(title);
     await expect(row(taskId).getByTestId("task-path")).toHaveText(keep.name);
-    expect(await read(taskId)).toMatchObject({ id: taskId, folderId: keep.id, body: capture.body, origin: { kind: "inbox", captureId: capture.id } });
-    await testInfo.attach("stage1-combo-identities", { body: JSON.stringify({ operationId, removedTaskId: doomed.id, dependentTaskId: dependent.id, captureId: capture.id, taskId }), contentType: "application/json" });
+    expect(await read(taskId)).toMatchObject({ id: taskId, folderId: keep.id, body, origin: { kind: "desktop" } });
+    await testInfo.attach("stage1-combo-identities", { body: JSON.stringify({ operationId, removedTaskId: doomed.id, dependentTaskId: dependent.id, taskId }), contentType: "application/json" });
   } finally {
     await close();
   }

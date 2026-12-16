@@ -10,7 +10,6 @@ export const controlMotion = {
   highlightIn: "hu-motion-highlight-in",
   highlight: "hu-motion-highlight",
   chevron: "hu-motion-chevron",
-  disclosure: "hu-motion-disclosure",
   reveal: "hu-motion-reveal",
   compactGroup: "hu-motion-compact-group",
 } as const;

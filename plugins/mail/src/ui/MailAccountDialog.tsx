@@ -1,4 +1,5 @@
-import { DisclosureSummary, type DialogPresentation, CopyFeedbackButton, Button, Dialog, Field, Select, StepFlow } from "@huhu/ui";
+import { AnchoredPopover, type DialogPresentation, CopyFeedbackButton, Dialog, Field, Select, StepFlow } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import type { MailAccountSettings, MailFolder } from "../engine/account-definition.js";
@@ -96,7 +97,9 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
   const credentialInput = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const infoPanel = useRef<HTMLDivElement>(null);
-  const serverDetails = useRef<HTMLDetailsElement>(null);
+  const guideId = useId();
+  const [guideAnchor, setGuideAnchor] = useState<HTMLButtonElement | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const testing = useRef<AbortController | null>(null);
   const providerChosen = useRef(false);
   const session = useRef<string | null>(null);
@@ -164,10 +167,10 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
     const controls = infoPanel.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select") ?? [];
     for (const control of controls) {
       if (control.checkValidity()) continue;
-      const details = control.closest("details");
-      if (details) details.open = true;
-      control.focus();
-      control.reportValidity();
+      if (!control.closest("[hidden]")) {
+        control.focus();
+        control.reportValidity();
+      }
       return false;
     }
     return true;
@@ -176,7 +179,6 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
   async function testConnection() {
     if (form.auth === "oauth2" || !formRef.current || testing.current || saving.current) return;
     if (repair) {
-      if (serverDetails.current?.querySelector(":invalid")) serverDetails.current.open = true;
       if (!formRef.current.reportValidity()) return;
     } else if (!validateInfo()) {
       setStep(0);
@@ -445,10 +447,6 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
           e.preventDefault();
           forward();
         }}
-        onInvalidCapture={(e) => {
-          const details = (e.target as HTMLElement).closest("details");
-          if (details) details.open = true;
-        }}
       >
         <fieldset className="hu-mail-fields" disabled={busy === "save"}>
           <legend className="hu-mail-visually-hidden">邮箱配置</legend>
@@ -501,8 +499,7 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                   <div className="hu-mail-step-connection">
                     {credentialField}
                     {form.auth !== "oauth2" && (
-                      <details ref={serverDetails} open={form.provider === "custom_imap"}>
-                        <DisclosureSummary>收发服务器</DisclosureSummary>
+                      <Disclosure key={form.provider} label="收发服务器" defaultOpen={form.provider === "custom_imap"}>
                         <div className="hu-mail-step-server-settings">
                           <ServerFields label="IMAP" endpoint={form.imap} onChange={(imap) => change({ ...form, imap })} />
                           <label className="hu-mail-check">
@@ -511,7 +508,7 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                           </label>
                           <ServerFields label="SMTP" endpoint={form.smtp} disabled={!form.smtpEnabled} onChange={(smtp) => change({ ...form, smtp })} />
                         </div>
-                      </details>
+                      </Disclosure>
                     )}
                     {oauthProvider && (
                       <label className="hu-mail-check">
@@ -519,10 +516,14 @@ export function MailAccountDialog({ presentation, repair, onClose, onSaved }: { 
                         授权包含发送权限时启用发送
                       </label>
                     )}
-                    <details>
-                      <DisclosureSummary>配置指南</DisclosureSummary>
-                      {guide}
-                    </details>
+                    <div>
+                      <Button ref={setGuideAnchor} variant="ghost" aria-expanded={guideOpen} aria-controls={guideOpen ? guideId : undefined} aria-haspopup="dialog" onClick={() => setGuideOpen(!guideOpen)}>
+                        配置指南
+                      </Button>
+                      <AnchoredPopover id={guideId} variant="panel" role="dialog" aria-label="配置指南" anchor={guideAnchor} open={guideOpen} onOpenChange={setGuideOpen} returnFocus={guideAnchor}>
+                        {guide}
+                      </AnchoredPopover>
+                    </div>
                   </div>
                 </div>
               ) : current.id === "verify" ? (

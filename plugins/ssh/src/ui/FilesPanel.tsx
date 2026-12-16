@@ -33,6 +33,7 @@ interface HostBridge {
 }
 const bridge = (): HostBridge => (globalThis as { huhuHost?: HostBridge }).huhuHost ?? {};
 
+const byteCount = new Intl.NumberFormat("zh-CN");
 const join = (dir: string, name: string) => (dir.endsWith("/") ? `${dir}${name}` : `${dir}/${name}`);
 
 /** SSH → 文件（SFTP）：浏览、文本预览、上传、下载、新建文件夹、重命名、删除；覆盖与删除都要先确认。 */
@@ -665,7 +666,7 @@ export function FilesPanel({
                   {(state === "downloading" || state === "saving" || state === "cancelling") && <progress aria-label={`${name} 下载进度`} max={Math.max(1, size)} value={size === 0 && state === "saving" ? 1 : bytes} />}
                   {state === "downloading" && (
                     <span>
-                      {bytes.toLocaleString()} / {size.toLocaleString()} B
+                      {byteCount.format(bytes)} / {byteCount.format(size)} B
                     </span>
                   )}
                   {state === "selecting" && <span role="status">等待选择保存位置</span>}

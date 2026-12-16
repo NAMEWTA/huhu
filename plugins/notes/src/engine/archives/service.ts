@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path/posix";
 import {
   ARCHIVE_ROOT as ROOT,
@@ -11,7 +11,6 @@ import {
   isHuhuError,
   normalizeFieldName,
   RESERVED_FIELD_NAMES,
-  type InboxArchiveCommit,
   type ArchiveDetailDto,
   type ArchiveDto,
   type ArchiveFieldDef,
@@ -26,12 +25,10 @@ import {
   parseFrontmatter,
   parseWikiLinks,
   patchFrontmatter,
-  publicationIdentity,
   renameFrontmatterKeys,
   replaceBody,
   resolveFolderLink,
   sanitizeTitle,
-  versionOf,
   type DeletionOptions,
   type OperationLog,
   type OpStep,
@@ -142,7 +139,7 @@ export class ArchivesService {
   }
 
   // ---- 类型 ----
-  private template(typeDir: string, allowEncodingIssue = false, strict = false): Pick<ArchiveTypeDto, "icon" | "fields" | "templateVersion" | "encodingIssue"> {
+  private template(typeDir: string, allowEncodingIssue = false): Pick<ArchiveTypeDto, "icon" | "fields" | "templateVersion" | "encodingIssue"> {
     const rel = `${typeDir}/${INDEX}`;
     const f = allowEncodingIssue ? this.readText(rel) : this.text(rel);
     if (!f) return { icon: "folder", fields: [], templateVersion: null };
@@ -154,12 +151,6 @@ export class ArchivesService {
       const o = x as { name?: unknown; type?: unknown };
       return typeof o?.name === "string" && (o.type === "text" || o.type === "date" || o.type === "url" || o.type === "number") ? [{ name: o.name, type: o.type }] : [];
     });
-    if (strict) {
-      if (fm.errors.length || (fm.data["fields"] !== undefined && !Array.isArray(fm.data["fields"])) || fields.length !== raw.length) {
-        throw errors.invalidInput("档案类型模板无法解析，请检查类型字段。");
-      }
-      this.checkFields(fields);
-    }
     return { icon, fields, templateVersion: f.version };
   }
 
@@ -416,91 +407,21 @@ export class ArchivesService {
     return changes;
   }
 
-  async create(input: { type: string; name: string; fields?: FieldInput | undefined; body?: string | undefined }, conversion?: InboxArchiveCommit & { id: string }): Promise<ArchiveDto> {
+  async create(input: { type: string; name: string; fields?: FieldInput | undefined; body?: string | undefined }): Promise<ArchiveDto> {
     const typeDir = this.typeDir(input.type);
-    const template = this.template(typeDir, false, !!conversion);
-    const defs = template.fields;
-    conversion?.assertCurrent(template);
+    const defs = this.defsOf(typeDir);
     const changes = this.fieldChanges(defs, input.fields ?? {});
-    const name = conversion ? input.name : this.uniqueName(typeDir, input.name);
-    if (conversion && (sanitizeTitle(name, "") !== name || validateName(name) || conversion.path !== typeDir + "/" + name + "/")) {
-      throw errors.invalidInput("档案目录与收件转换预期不符");
-    }
+    const name = this.uniqueName(typeDir, input.name);
     const dir = `${typeDir}/${name}`;
     const idx = `${dir}/${INDEX}`;
     const head = patchFrontmatter("", changes, { quoted: defs.filter((x) => x.type === "text").map((x) => x.name) });
     const bytes = Buffer.from(head + (input.body ?? ""));
-    if (conversion) {
-      await this.createFromInbox(typeDir, name, bytes, template.templateVersion, conversion);
-    } else {
-      mkdirSync(this.abs(dir), { recursive: true });
-      await this.d.files.write(idx, bytes, { expectedVersion: null });
-      await this.d.notes.ensureId(idx);
-    }
+    mkdirSync(this.abs(dir), { recursive: true });
+    await this.d.files.write(idx, bytes, { expectedVersion: null });
+    await this.d.notes.ensureId(idx);
     this.touch([idx]);
     this.emit(dir, "created");
     return this.read(dir);
-  }
-
-  /** Reserve the directory exclusively, then recheck both callers and the template at each publication. */
-  private async createFromInbox(type: string, name: string, bytes: Buffer, templateVersion: string | null, commit: InboxArchiveCommit & { id: string }) {
-    const dir = type + "/" + name;
-    const idx = dir + "/" + INDEX;
-    const identity = (rel: string) => {
-      const info = lstatSync(this.abs(rel), { bigint: true, throwIfNoEntry: false });
-      return info?.isDirectory() ? publicationIdentity(info) : null;
-    };
-    const parent = identity(type);
-    const key = name.normalize().toLowerCase();
-    const targetVersion = versionOf(bytes);
-    const updatedVersion = versionOf(commit.source.bytes);
-    let owned: string | null = null;
-    const check = (phase: "reserved" | "document" | "source") => {
-      const live = this.template(type, false, true);
-      commit.assertCurrent(live);
-      assertUnlinkedPath(this.d.files, commit.source.path);
-      if (!parent || identity(type) !== parent || live.templateVersion !== templateVersion || !this.dirNames(ROOT).includes(path.basename(type))) {
-        throw errors.invalidInput("档案类型或字段已变化，请重新读取类型并确认字段。");
-      }
-      const matches = readdirSync(this.abs(type)).filter((entry) => entry.normalize().toLowerCase() === key);
-      if (owned === null ? matches.length > 0 : matches.length !== 1 || identity(dir) !== owned) throw errors.nameConflict(dir);
-      this.abs(idx);
-      if (phase !== "reserved" && this.d.files.currentVersion(idx) !== targetVersion) throw errors.nameConflict(dir);
-      const current = this.d.files.currentVersion(commit.source.path);
-      if (current !== (phase === "source" ? updatedVersion : commit.source.expectedVersion)) throw errors.versionConflict(current ?? "");
-    };
-    check("reserved");
-    try {
-      await this.d.notes.createConversionDocument(idx, bytes, commit.id, {
-        commit,
-        hooks: {
-          beforeCommit: () => check("reserved"),
-          afterPrepare: () => {
-            try {
-              mkdirSync(this.abs(dir));
-            } catch (error) {
-              if ((error as NodeJS.ErrnoException).code === "EEXIST") throw errors.nameConflict(dir);
-              throw error;
-            }
-            owned = identity(dir);
-            if (!owned) throw errors.invalidInput("无法确认新建档案目录的身份");
-          },
-          beforePublish: (index) => check(index === 0 ? "reserved" : "document"),
-          beforeFinalize: () => check("source"),
-        },
-      });
-    } catch (error) {
-      // OperationLog rolls back files. Only release our own still-empty directory, never another writer's content.
-      const operation = this.d.ops.load("inbox-convert-" + commit.id);
-      if (owned && operation?.state === "rolled_back") {
-        try {
-          if (identity(dir) === owned) rmdirSync(this.abs(dir));
-        } catch {
-          // Keep the original operation ID and recovery instructions if the directory changed.
-        }
-      }
-      throw error;
-    }
   }
 
   /**

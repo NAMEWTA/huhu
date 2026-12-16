@@ -1,6 +1,6 @@
 import { PluginDiagnosticReasonCodeSchema, PluginManifestSchema, PluginReasonCodeSchema, desiredEnabled, type PluginSelection, type PluginStatus } from "@huhu/contracts";
 import { describe, expect, test } from "vitest";
-import meetingInboxManifest from "../../../skills/huhu-dev/assets/meeting-inbox/huhu-plugin.json";
+import meetingNotesManifest from "../../../skills/huhu-dev/assets/meeting-notes/huhu-plugin.json";
 
 const manifestFields = { id: "test-plugin", title: "Test plugin", description: "", version: "1.0.0" };
 
@@ -40,11 +40,11 @@ describe.each(["builtin", "external"] as const)("%s plugin manifest parsing", (o
 });
 
 test("the author guide example parses as an external command with an explicit off default", () => {
-  const manifest = PluginManifestSchema.parse(meetingInboxManifest);
+  const manifest = PluginManifestSchema.parse(meetingNotesManifest);
   expect(manifest.origin).toBe("external");
   expect(manifest.defaultEnabled).toBe(false);
-  expect(manifest.dependsOn).toEqual(["inbox"]);
-  expect(manifest.contributes.commandDescriptors).toEqual([expect.objectContaining({ commandId: "capture", owner: manifest.id, dependencies: ["inbox.capture"] })]);
+  expect(manifest.dependsOn).toEqual(["notes"]);
+  expect(manifest.contributes.commandDescriptors).toEqual([expect.objectContaining({ commandId: "create", owner: manifest.id, dependencies: ["notes.create"] })]);
   expect(desiredEnabled(manifest, { source: "default" })).toBe(false);
   expect(desiredEnabled(manifest, { source: "user", enabled: true })).toBe(true);
 });

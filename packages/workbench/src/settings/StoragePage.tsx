@@ -1,9 +1,10 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { CopyFeedbackButton, SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, CrossfadeSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented, Select } from "@huhu/ui";
+import { formatVaultInstant, CopyFeedbackButton, SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, CrossfadeSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented, Select } from "@huhu/ui";
 import { Braces, CheckCircle2, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
 import { useMemo, useRef, useState } from "react";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrowserPackages } from "./BrowserPackages.js";
 import { host } from "./host.js";
@@ -28,7 +29,7 @@ interface ManagedFile {
   mtimeMs: number;
 }
 type StorageTab = "files" | "index" | "export" | "rules";
-const DOMAIN_NAMES: Record<string, string> = { notes: "笔记", tasks: "任务", archives: "档案", inbox: "收件箱", automations: "自动化", runs: "运行记录", comments: "批注", config: "配置" };
+const DOMAIN_NAMES: Record<string, string> = { notes: "笔记", tasks: "任务", archives: "档案", automations: "自动化", runs: "运行记录", comments: "批注", config: "配置" };
 const RULES: [string, string, string, string][] = [
   ["文件", "笔记、档案、附件", "资料库内", "需保留"],
   ["记录", "任务、收件项、自动化计划、运行结果、批注", "对应的资料库目录", "需保留"],
@@ -51,6 +52,7 @@ const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 
 
 /** 设置 → 数据与存储：索引重建（可取消，取消后旧索引继续使用）、导出受管数据包、导入数据包到新目录。 */
 export function StoragePage() {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const qc = useQueryClient();
   const info = useCapability<Info & { name: string }>("vault.info", {});
@@ -285,7 +287,7 @@ export function StoragePage() {
                         <ul>
                           {(pending.data ?? []).map((o) => (
                             <li key={o.opId} data-testid="storage-pending-op">
-                              <code>{o.kind}</code> · {o.state === "needs_attention" ? "需要人工处理" : "写入中断"} · {new Date(o.createdAt).toLocaleString("zh-CN")}
+                              <code>{o.kind}</code> · {o.state === "needs_attention" ? "需要人工处理" : "写入中断"} · {formatVaultInstant(o.createdAt, zone)}
                               {o.attention.length > 0 ? <small className="hu-hint-text">（{o.attention.join("、")}）</small> : null}
                             </li>
                           ))}
@@ -324,7 +326,7 @@ export function StoragePage() {
                           <div>
                             <CheckCircle2 size={19} aria-hidden />
                             <strong>包含</strong>
-                            <p>笔记、任务、档案、收件箱、批注、设置与插件配置、内置指南，以及可选的附件。</p>
+                            <p>笔记、任务、档案、批注、设置与插件配置、内置指南，以及可选的附件。</p>
                           </div>
                           <div>
                             <Folder size={19} aria-hidden />

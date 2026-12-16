@@ -1,9 +1,11 @@
 import { futureReminderTime, TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { agentById } from "@huhu/plugin-homecli/shared";
+import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
-import { DialogPresence, Button, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select, type DateCalendarControl } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { useExecutionTargets, waitingTarget } from "./execution-targets.js";
+import { Segmented, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select } from "@huhu/ui";
 import {
   browserDraftStorage,
   browserSessionLifetime,
@@ -14,15 +16,14 @@ import {
   useCapability,
   useDiscoveredCapabilities,
   useEngine,
-  useQueryClient,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
   type ExitRequest,
 } from "@huhu/workbench";
-import { FolderOpen, X } from "lucide-react";
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
-import { detailDraftFromTask, detailValues, type DetailDraft, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
+import { Bot, User, FolderOpen, X } from "lucide-react";
+import { type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
+import { mergeDetail, detailValues, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
 import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
@@ -32,22 +33,26 @@ interface Space {
   id: string;
   name: string;
   root: string;
+  machineId: string;
+  binding?: { status: string };
 }
-interface Detected {
-  id: string;
-  displayName: string;
-  installed: boolean;
-  headless: boolean;
-}
-
-type DispatchTarget = { mode: "new" | "existing" | "resume"; provider: string; sessionId?: string; nativeSessionId?: string; history?: TaskHistorySelection; historyTitle?: string; available: boolean; reason: string | null };
-
 function historyOption(nativeId: string, selection: TaskHistorySelection | undefined): string {
   return JSON.stringify(["resume", nativeId, selection?.historyId, selection?.historyRevision, selection?.machineId, selection?.spaceId, selection?.spaceRevision]);
 }
 
-function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { field: string; spaceId: string; target: TaskDraft["target"]; error: string | null; onChange(target: TaskDraft["target"], provider?: string): void }) {
-  const query = useCapability<DispatchTarget[]>("tasks.dispatch.targets", { spaceId });
+function DispatchTargetSelect({
+  field,
+  query,
+  target,
+  error,
+  onChange,
+}: {
+  field: string;
+  query: ReturnType<typeof useExecutionTargets>;
+  target: TaskDraft["target"];
+  error: string | null;
+  onChange(target: TaskDraft["target"], provider?: string): void;
+}) {
   const entries = (query.data ?? []).flatMap((entry) => {
     if (entry.mode === "existing" && entry.sessionId) return [{ ...entry, value: `session:${entry.sessionId}`, label: entry.sessionId }];
     if (entry.mode === "resume" && entry.nativeSessionId && entry.history)
@@ -58,12 +63,12 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
   const savedHistory = target?.mode === "resume";
   const value = picked ? `session:${picked}` : savedHistory ? historyOption(target.nativeSessionId, target.history) : "new";
   const missing = value !== "new" && !entries.some((entry) => entry.value === value);
-  const message = error ?? (savedHistory && missing && query.isSuccess ? "原生历史已变化或不可用，请重新选择。" : null);
+  const message = error ?? query.issue;
   const renderOption = ({ value, label, provider, available, reason }: (typeof entries)[number]) => {
-    const waiting = reason === "input_owned" || reason === "binding_unverified" || reason === "history_writer_busy";
+    const waiting = waitingTarget(reason);
     return (
       <option key={value} value={value} disabled={!available && !waiting}>
-        {agentById(provider)?.displayName ?? provider} · {label} · {available ? "可用" : waiting ? "等待会话可用" : "当前不可用"}
+        {agentById(provider)?.displayName ?? provider} · {label} · {available ? "可用" : dispatchTargetReason(reason)}
       </option>
     );
   };
@@ -85,27 +90,41 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
           const next = e.target.value;
           if (next === "new") return onChange({ mode: "new" });
           const selected = entries.find((entry) => entry.value === next);
-          if (selected?.mode === "existing" && selected.sessionId) onChange({ mode: "existing", sessionId: selected.sessionId });
+          if (selected?.mode === "existing" && selected.sessionId) onChange({ mode: "existing", sessionId: selected.sessionId }, selected.provider);
           if (selected?.mode === "resume" && selected.nativeSessionId && selected.history) onChange({ mode: "resume", nativeSessionId: selected.nativeSessionId, history: selected.history }, selected.provider);
         }}
       >
-        <option value="new">新建会话</option>
+        <option value="new" disabled={!query.newTargets.some((row) => row.available)}>
+          新建会话{query.selected?.mode === "new" ? (query.selected.available ? " · 可用" : " · " + dispatchTargetReason(query.selected.reason)) : ""}
+        </option>
         {missing ? (
           <option value={value} disabled>
             {savedHistory ? `原生历史 · ${target.nativeSessionId.slice(0, 8)}` : "原会话"} · 当前不可用
           </option>
         ) : null}
-        {live.length > 0 ? <optgroup label="现有会话">{live.map(renderOption)}</optgroup> : null}
+        <optgroup label="现有会话">
+          {live.length ? (
+            live.map(renderOption)
+          ) : (
+            <option value="no-session" disabled>
+              没有可用的现有会话
+            </option>
+          )}
+        </optgroup>
         {history.length > 0 || unsupported.length > 0 ? (
           <optgroup label="原生历史">
             {history.map(renderOption)}
-            {unsupported.map(({ provider }) => (
+            {unsupported.map(({ provider, reason }) => (
               <option key={provider} value={`history-unavailable:${provider}`} disabled>
-                {agentById(provider)?.displayName ?? provider} · {provider === "codex" ? "没有符合条件的受控历史" : "暂不支持受控历史派遣"}
+                {agentById(provider)?.displayName ?? provider} · {dispatchTargetReason(reason)}
               </option>
             ))}
           </optgroup>
-        ) : null}
+        ) : (
+          <option value="no-history" disabled>
+            暂无可恢复的原生历史
+          </option>
+        )}
       </Select>
       {message ? (
         <p id={`${field}-error`} className="hu-field-error">
@@ -121,7 +140,7 @@ function DispatchTargetSelect({ field, spaceId, target, error, onChange }: { fie
   );
 }
 
-export type EditorDraft = DetailDraft & { prerequisiteId?: string; reminderAt?: string | null };
+export type EditorDraft = TaskDraft & { prerequisiteId?: string; reminderAt?: string | null };
 
 /** 新建与编辑共用表单，Agent 执行配置排在通用字段之后。 */
 export function TaskEditor({
@@ -134,9 +153,8 @@ export function TaskEditor({
   onClosed,
   onCreate,
   onOpenPath,
-  startCalendar,
-  dueCalendar,
-  showDates = true,
+  detail,
+  retainEditingTask,
   writable = true,
   onSaved,
 }: {
@@ -148,21 +166,45 @@ export function TaskEditor({
   onClose(draft?: EditorDraft): void;
   onClosed?(): void;
   onOpenPath?(path: string): void;
-  showDates?: boolean;
-  startCalendar?: DateCalendarControl | undefined;
-  dueCalendar?: DateCalendarControl | undefined;
+  retainEditingTask?(task: TaskDto | null): void;
+  detail?: { locked: boolean; lockReason: ReactNode; actions: ReactNode; status: ReactNode; completion: ReactNode; reminders: ReactNode; dependencies: ReactNode };
   writable?: boolean;
   onCreate?(input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] }, reminderAt?: string | null): Promise<TaskDto>;
   onSaved(saved: TaskDto): void;
 }) {
   const engine = useEngine();
-  const qc = useQueryClient();
   const [start, setStart] = useState(task);
   const storage = useMemo(() => (task && engine.endpoint?.host?.kind === "browser" ? browserDraftStorage(engine.endpoint, "tasks/" + task.id) : undefined), [engine, task?.id]);
   const [recovery, setRecovery] = useState(() => storage?.read() ?? null);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
-  const [comparison, setComparison] = useState<{ latest: TaskDto; draft: DetailDraft } | null>(null);
-  const [draft, setDraft] = useState<EditorDraft>(() => (start ? detailDraftFromTask(start) : emptyDraft(initial)));
+  const [comparison, setComparison] = useState<{ latest: TaskDto; draft: TaskDraft } | null>(null);
+  const [draft, renderDraft] = useState<EditorDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
+  const currentDraft = useRef(draft);
+  const base = useRef(start);
+  const composing = useRef(false);
+  const afterComposition = useRef(false);
+  const selection = useRef(false);
+  const savingTask = useRef<Promise<boolean> | null>(null);
+  const latest = useRef<() => Promise<boolean>>(async () => false);
+  const queued = useRef(false);
+  const [dirty, setDirty] = useState(false);
+  const unsaved = dirty || !!recovery;
+  useLayoutEffect(() => {
+    if (!start || !retainEditingTask || !unsaved) return;
+    retainEditingTask(start);
+    return () => retainEditingTask(null);
+  }, [start, retainEditingTask, unsaved]);
+  function replaceDraft(next: EditorDraft) {
+    currentDraft.current = next;
+    renderDraft(next);
+  }
+  function setDraft(update: (d: EditorDraft) => EditorDraft, immediate = true) {
+    replaceDraft(update(currentDraft.current));
+    if (start) {
+      setDirty(true);
+      if (immediate) selection.current = true;
+    }
+  }
   const [planning, setPlanning] = useState(Boolean(initial?.prerequisiteId || initial?.reminderAt));
   const [reminderUnresolved, setReminderUnresolved] = useState(false);
   const planId = useId();
@@ -170,22 +212,33 @@ export function TaskEditor({
   const prerequisites = useMemo(() => (planning && candidates ? dependencyChoices(candidates, new Set()) : []), [planning, candidates]);
   const agentFields = draft.type === "agent";
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: agentFields });
-  const remoteSpaces = useCapability<(Space & { machineId: string; binding?: { status: string } })[]>("homecli.workspaces.list", {}, { enabled: agentFields && Boolean(host()) });
+  const desktop = !!host()?.pickOpenPath;
+  const remoteSpaces = useCapability<Space[]>("homecli.workspaces.list", {}, { enabled: agentFields && desktop });
+  const machines = useCapability<{ machines: { id: string; name?: string }[] }>("homecli.machines.list", {}, { enabled: agentFields && desktop });
+  const registered = (spaces.data ?? []).filter((space) => space.binding?.status !== "needs-binding");
+  const remote = (remoteSpaces.data ?? []).filter((space) => space.binding?.status !== "needs-binding" && machines.data?.machines.some(({ id }) => id === space.machineId));
+  const isTemporary = draft.spaceId?.startsWith("space-task") === true;
+  const temporary = useCapability<Space>("tasks.dispatch.directory", { spaceId: draft.spaceId, taskId: task?.id }, { enabled: agentFields && desktop && isTemporary });
+  const [choosing, setChoosing] = useState(false);
+  const [pickerError, setPickerError] = useState("");
+  const pickerGeneration = useRef(0);
+  useLayoutEffect(
+    () => () => {
+      pickerGeneration.current++;
+    },
+    [engine, open, task?.id],
+  );
   const [tagInput, setTagInput] = useState("");
   const composingTag = useRef(false);
   const composingTitle = useRef(false);
   const titleId = useId();
-  const orderId = useId();
   const folderFieldId = useId();
   const typeId = useId();
   const tagId = useId();
   const spaceId = useId();
   const providerId = useId();
   const targetId = useId();
-  const executionId = useId();
-  const [showExecution, setShowExecution] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
-  const providers = useCapability<Detected[]>("homecli.runtime.catalog.detect", {}, { enabled: agentFields });
   const initialDraft = useRef(draft);
   const observedVersion = useRef(task?.version);
   const [problems, setProblems] = useState<string[]>([]);
@@ -197,15 +250,10 @@ export function TaskEditor({
   }, []);
   const [failure, setFailure] = useState<string | null>(null);
   const [conflict, setConflict] = useState<TaskDto | null>(null);
-  const [choosing, setChoosing] = useState(false);
-  const decision = useRef<((allow: boolean) => void) | null>(null);
   const operation = useRef<TaskDetailSnapshot["inFlight"]>(null);
-  const [checkConflict, setCheckConflict] = useState(false);
-  const [startUnresolved, setStartUnresolved] = useState(false);
   const [dispatchUnresolved, setDispatchUnresolved] = useState(false);
-  const unresolved = reminderUnresolved || startUnresolved || (draft.type === "agent" && dispatchUnresolved);
+  const unresolved = reminderUnresolved || (draft.type === "agent" && dispatchUnresolved);
   const frozen = useRef(false);
-  const released = useRef(false);
   const writeAllowed = useRef(writable);
   useLayoutEffect(() => {
     writeAllowed.current = writable;
@@ -222,33 +270,44 @@ export function TaskEditor({
     }
   }, [zone]);
   const set = <K extends keyof EditorDraft>(k: K, v: EditorDraft[K]) => {
-    setDraft((d) => ({ ...d, [k]: v }));
+    setDraft((d) => ({ ...d, [k]: v }), k !== "title" && k !== "body");
     if (k === "title" || k === "type") setProblems((previous) => previous.filter((problem) => (k === "title" ? problem !== "title" : problem === "title")));
   };
-  const remoteSpace = remoteSpaces.data?.find(({ id }) => id === draft.spaceId);
-  const remoteProviders = useCapability<DispatchTarget[]>("tasks.dispatch.targets", { spaceId: draft.spaceId }, { enabled: Boolean(remoteSpace && draft.type === "agent") });
-  const usable = useMemo(() => {
-    if (!remoteSpace) return (providers.data ?? []).filter((provider) => provider.headless && provider.installed);
-    return (remoteProviders.data ?? []).filter(({ mode, available }) => mode === "new" && available).map(({ provider }) => ({ id: provider, displayName: agentById(provider)?.displayName ?? provider, installed: true, headless: true }));
-  }, [providers.data, remoteSpace, remoteProviders.data]);
-  const missingCli = Boolean(providers.data && !usable.length && !draft.provider && !draft.target && !remoteSpaces.data?.length);
-  const executionInvalid = problems.some((problem) => problem === "space" || problem === "target" || problem === "provider");
-  const executionVisible = !missingCli || showExecution || executionInvalid;
+  const remoteSpace = remote.find(({ id }) => id === draft.spaceId);
+  const isRegistered = registered.some(({ id }) => id === draft.spaceId);
+  const missingSpace = draft.spaceId && !isTemporary && !isRegistered && !remoteSpace;
+  const directoryIssue = isTemporary
+    ? !desktop
+      ? "临时目录仅可在原机器的桌面端使用。"
+      : temporary.error
+        ? "临时目录被替换、撤销或属于其他机器，请重新选择。"
+        : null
+    : missingSpace && spaces.data && (!desktop || (!remoteSpaces.isLoading && !machines.isLoading))
+      ? "工作目录不可用或远端机器已删除，请重新选择。"
+      : null;
+  const targets = useExecutionTargets(task?.id, draft, agentFields && !directoryIssue && !missingSpace);
+  const usable = targets.newTargets;
   const models = agentById(draft.provider ?? "")?.options.models ?? [];
   const model = models.find((m) => m.id === draft.model);
   const canFast = model?.fast === true;
+  // 合并远端正文后，下一次队列写入可能早于富文本端口接收新值。
+  const awaitingBody = useRef(false);
+  useLayoutEffect(() => {
+    awaitingBody.current = false;
+  }, [draft]);
+  const editorValue = () => (awaitingBody.current ? currentDraft.current.body : (bodyPort.current?.getDraft() ?? currentDraft.current.body));
   const readDraft = async (): Promise<EditorDraft> => {
     const port = bodyPort.current;
-    if (!port) return draft;
+    if (!port || awaitingBody.current) return currentDraft.current;
     await port.flush();
-    return { ...draft, body: port.getDraft() };
+    return { ...currentDraft.current, body: editorValue() };
   };
   const requestClose = async () => {
     if (!open || savingRef.current) return;
     try {
       const current = await readDraft();
       const next = includeTag(current);
-      const original = start ? detailDraftFromTask(start) : initialDraft.current;
+      const original = start ? draftFromTask(start) : initialDraft.current;
       onClose(JSON.stringify(next) === JSON.stringify(original) ? undefined : next);
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -260,27 +319,42 @@ export function TaskEditor({
     if (tag && !draft.tags.includes(tag) && draft.tags.length < 20) set("tags", [...draft.tags, tag]);
     setTagInput("");
   };
-  /** 选择一个本地目录作为工作目录：复用路径相同的 Space，没有就通过 homecli.workspaces.local.save 新建，不另外保存目录数据。 */
   async function chooseLocalDir() {
-    const picked = await host()?.pickOpenPath("directory");
-    if (!picked || frozen.current || !writeAllowed.current) return;
+    const generation = ++pickerGeneration.current;
+    const active = () => generation === pickerGeneration.current && !frozen.current && writeAllowed.current && currentDraft.current.type === "agent";
+    setChoosing(true);
+    setPickerError("");
     try {
-      const same = (spaces.data ?? []).find((s) => s.root === picked);
-      const sp = same ?? (await engine.call<Space>("homecli.workspaces.local.save", { name: picked.split(/[\\/]/).filter(Boolean).at(-1) ?? picked, root: picked }, { write: true }));
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli.workspaces.local.") });
-      chooseSpace(sp.id);
+      const root = await host()?.pickOpenPath("directory");
+      if (!root || !active()) return;
+      const space = await engine.call<Space>("tasks.dispatch.directory", { root, taskId: task?.id });
+      if (!active()) return;
+      if (!space.id.startsWith("space-task")) void spaces.refetch();
+      chooseSpace(space.id);
     } catch (e) {
-      setFailure(e instanceof Error ? e.message : String(e));
+      if (active()) setPickerError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (generation === pickerGeneration.current) setChoosing(false);
     }
   }
 
   function chooseSpace(spaceId: string | null) {
+    setPickerError("");
     setProblems((previous) => previous.filter((problem) => problem !== "space" && problem !== "target"));
-    setDraft((current) => ({
-      ...current,
-      spaceId,
-      target: current.spaceId === spaceId || current.target?.mode === "new" ? current.target : current.target?.mode === "resume" ? { mode: "resume", nativeSessionId: current.target.nativeSessionId } : null,
-    }));
+    setDraft((current) =>
+      current.spaceId === spaceId
+        ? current
+        : {
+            ...current,
+            spaceId,
+            target: { mode: "new" },
+            profile: undefined,
+            provider: (current.target && current.target.mode !== "new") || remote.some((item) => item.id === spaceId || item.id === current.spaceId) ? null : current.provider,
+            model: null,
+            effort: null,
+            fast: false,
+          },
+    );
   }
 
   function includeTag(current: EditorDraft) {
@@ -289,51 +363,68 @@ export function TaskEditor({
   }
 
   function liveDraft() {
-    return includeTag({ ...draft, body: bodyPort.current?.getDraft() ?? draft.body });
+    return includeTag({ ...currentDraft.current, body: editorValue() });
   }
-
+  function inComposition() {
+    return composing.current || composingTag.current || composingTitle.current || bodyPort.current?.isComposing();
+  }
+  function rebase(next: TaskDto, value: EditorDraft) {
+    if (currentDraft.current.body !== value.body) awaitingBody.current = true;
+    base.current = next;
+    setStart(next);
+    replaceDraft(value);
+    setDirty(!!Object.keys(detailPatch(next, value)).length);
+  }
   useLayoutEffect(() => {
     if (!task || observedVersion.current === task.version) return;
     observedVersion.current = task.version;
-    if (!start || start.id !== task.id || start.version === task.version) return;
-    if (frozen.current || savingRef.current || operation.current || recovery || decision.current || conflict || unresolved) return;
-    if (composingTitle.current || composingTag.current || bodyPort.current?.isComposing() || tagInput) return;
-    if (Object.keys(detailPatch(start, liveDraft())).length) return;
-    setStart(task);
-    setDraft(detailDraftFromTask(task));
+    if (!base.current || base.current.id !== task.id || base.current.version === task.version || frozen.current || savingRef.current || operation.current || recovery || conflict || unresolved || inComposition() || tagInput) return;
+    if (!Object.keys(detailPatch(base.current, liveDraft())).length) rebase(task, draftFromTask(task));
   });
-
-  function finishLeave(allow: boolean) {
-    if (allow) released.current = true;
-    decision.current?.(allow);
-    decision.current = null;
-    setChoosing(false);
+  function queueSave() {
+    if (!start || frozen.current || recovery || conflict || (operation.current && !savingRef.current)) return;
+    if (inComposition()) {
+      afterComposition.current = true;
+      return;
+    }
+    if (!savingRef.current && !unresolved && !Object.keys(detailPatch(base.current ?? start, liveDraft())).length) {
+      setDirty(false);
+      setFailure(null);
+      return;
+    }
+    void save();
   }
-
+  useLayoutEffect(() => {
+    latest.current = writeOnce;
+    if (selection.current) {
+      selection.current = false;
+      if (!conflict && !recovery && !operation.current && !savingRef.current) void save();
+      else if (savingRef.current) queued.current = true;
+    }
+  });
   useLayoutEffect(() => {
     if (!start) return;
     function snapshot(): TaskDetailSnapshot | null {
-      if (!start) return null;
-      const patch = detailPatch(start, liveDraft());
-      return Object.keys(patch).length || operation.current ? { taskId: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch, inFlight: operation.current } : null;
+      const original = base.current;
+      if (!original) return null;
+      const patch = detailPatch(original, liveDraft());
+      return Object.keys(patch).length || operation.current ? { taskId: original.id, expectedVersion: original.version, baseEditHash: original.editHash, patch, inFlight: operation.current } : null;
     }
     const session: TaskDetailSession = {
+      taskId: start.id,
+      async flush() {
+        if (frozen.current || inComposition() || conflict || recovery || failure || !writeAllowed.current) return false;
+        if (savingTask.current && !(await savingTask.current)) return false;
+        if ((snapshot() || unresolved) && !(await save())) return false;
+        return (!frozen.current && !snapshot() && base.current) || false;
+      },
       leave(request: ExitRequest) {
-        if (released.current) return true;
-        if (savingRef.current || frozen.current || decision.current || request.signal.aborted) return false;
-        if (composingTitle.current || composingTag.current || bodyPort.current?.isComposing()) return false;
-        if (!unresolved && !operation.current && !Object.keys(detailPatch(start, liveDraft())).length) return true;
-        const choice = new Promise<boolean>((resolve) => {
-          decision.current = resolve;
-        });
-        const abort = () => finishLeave(false);
-        request.signal.addEventListener("abort", abort, { once: true });
-        setChoosing(true);
-        return request.waitForUser(choice).finally(() => request.signal.removeEventListener("abort", abort));
+        if (frozen.current || request.signal.aborted || inComposition()) return false;
+        if (!snapshot() && !unresolved && !savingRef.current) return true;
+        return session.flush().then((result) => !!result && !request.signal.aborted);
       },
       freeze() {
         frozen.current = true;
-        finishLeave(false);
         return snapshot();
       },
     };
@@ -355,7 +446,6 @@ export function TaskEditor({
     frozen.current = false;
     return () => {
       frozen.current = true;
-      decision.current?.(false);
     };
   }, []);
 
@@ -371,18 +461,22 @@ export function TaskEditor({
         const receipt = await engine.readOperation<{ state: string; operationId: string }>({ capability: "tasks.update", intentKey: saved.inFlight.intentKey });
         if (saved.inFlight.operationId && saved.inFlight.operationId !== receipt.operationId) throw new Error("操作标识不匹配");
         if (receipt.state === "completed") {
-          const latest = await engine.call<TaskDto>("tasks.read", { id: start.id });
-          if (frozen.current) return;
-          storage.remove();
-          setRecovery(null);
-          onSaved(latest);
-          return;
-        }
-        if (receipt.state !== "failed") throw new Error("原操作结果尚未确认，请稍后重新核对。");
+          const sent = saved.inFlight.patch;
+          if (sent && JSON.stringify(sent) === JSON.stringify(patch)) {
+            const latest = await engine.call<TaskDto>("tasks.read", { id: start.id });
+            if (frozen.current) return;
+            storage.remove();
+            setRecovery(null);
+            rebase(latest, draftFromTask(latest));
+            setFailure(null);
+            onSaved(latest);
+            return;
+          }
+        } else if (receipt.state !== "failed") throw new Error("原操作结果尚未确认，请稍后重新核对。");
       }
       const latest = await engine.call<TaskDto>("tasks.read", { id: start.id });
       if (frozen.current) return;
-      const recovered = detailDraftFromTask(TaskDtoSchema.parse({ ...latest, ...patch }));
+      const recovered = draftFromTask(TaskDtoSchema.parse({ ...latest, ...patch }));
       setComparison({ latest, draft: recovered });
       setFailure(latest.version !== saved.expectedVersion || latest.editHash !== saved.baseEditHash ? "任务版本已变化，请对照最新内容后决定是否恢复。" : null);
     } catch (error) {
@@ -392,22 +486,62 @@ export function TaskEditor({
     }
   }
 
-  async function readConflict() {
-    if (!start || frozen.current) return;
-    setCheckConflict(true);
-    try {
-      setConflict(await engine.call<TaskDto>("tasks.read", { id: start.id }));
-    } catch (error) {
-      setFailure(String(error));
+  function save(): Promise<boolean> {
+    if (inComposition()) {
+      afterComposition.current = true;
+      return Promise.resolve(false);
     }
-  }
-
-  async function save() {
-    if (recovery || !open || !writeAllowed.current || frozen.current || checkConflict || savingRef.current || composingTag.current || composingTitle.current || bodyPort.current?.isComposing()) return false;
+    if (savingTask.current) {
+      queued.current = true;
+      return savingTask.current;
+    }
     savingRef.current = true;
     setSaving(true);
+    const run = async () => {
+      try {
+        do {
+          queued.current = false;
+          if (!(await latest.current())) return false;
+        } while (queued.current && !frozen.current);
+        return !frozen.current;
+      } finally {
+        savingTask.current = null;
+        savingRef.current = false;
+        if (!frozen.current) setSaving(false);
+      }
+    };
+    savingTask.current = run();
+    return savingTask.current;
+  }
+  async function writeOnce(): Promise<boolean> {
+    if (recovery || !open || !writeAllowed.current || frozen.current || conflict || inComposition()) return false;
     setFailure(null);
     try {
+      const original = base.current;
+      if (original && operation.current) {
+        const pending = operation.current;
+        const receipt = await engine.readOperation<{ state: string; operationId: string }>({ capability: pending.capability, intentKey: pending.intentKey });
+        if (pending.operationId && receipt.operationId !== pending.operationId) throw new Error("原操作标识不匹配");
+        if (receipt.state === "completed") {
+          const fresh = await engine.call<TaskDto>("tasks.read", { id: original.id });
+          if (frozen.current) return false;
+          const sent = { ...original, ...pending.patch };
+          const remaining = detailPatch(sent, liveDraft());
+          operation.current = null;
+          const merged = mergeDetail(sent, liveDraft(), fresh);
+          if (merged.conflicts.length) {
+            rebase(sent, liveDraft());
+            setConflict(fresh);
+            return false;
+          }
+          rebase(fresh, merged.draft);
+          onSaved(fresh);
+          queued.current = !!Object.keys(remaining).length;
+          return true;
+        }
+        if (receipt.state !== "failed") throw new Error("原操作结果尚未确认，请稍后重试核对。");
+        operation.current = null;
+      }
       if (unresolved) {
         if (reminderUnresolved) setPlanning(true);
         setFailure("请确认日期字段中的时间。");
@@ -415,72 +549,99 @@ export function TaskEditor({
       }
       const current = includeTag(await readDraft());
       if (frozen.current || !writeAllowed.current) return false;
-      if (current.order !== undefined && (!Number.isSafeInteger(current.order) || current.order < 0)) {
-        setFailure("排序优先级须为非负整数。");
+      if (inComposition()) {
+        afterComposition.current = true;
         return false;
       }
-      const patch = start ? detailPatch(start, current) : undefined;
-      if ((current.startAt !== (start?.startAt ?? null) || current.availableAt !== (start?.availableAt ?? null)) && !timeZone.zone) {
+      const patch = original ? detailPatch(original, current) : undefined;
+      if (current.type === "agent" && current.availableAt !== (original?.availableAt ?? null) && !timeZone.zone) {
         setFailure("请在工作台时区读取成功后再保存时间");
         return false;
       }
       const bad = validateDraft(current).filter((field) => field === "title" || !patch || "execution" in patch || "type" in patch);
+      if (current.type === "agent" && (!patch || "execution" in patch || "type" in patch)) {
+        if (directoryIssue) bad.push("space");
+        if (targets.issue) bad.push(current.target && current.target.mode !== "new" ? "target" : "provider");
+      }
       setProblems(bad);
       if (bad.length > 0) {
-        const fields: Record<string, string> = { title: titleId, space: spaceId, provider: providerId, target: targetId };
-        const first = fields[bad[0]!];
-        if (first) requestAnimationFrame(() => document.getElementById(first)?.focus());
+        if (!original) {
+          const fields: Record<string, string> = { title: titleId, space: spaceId, provider: providerId, target: targetId };
+          const first = fields[bad[0]!];
+          if (first) requestAnimationFrame(() => document.getElementById(first)?.focus());
+        }
         return false;
       }
-      let saved: TaskDto;
-      if (start && patch) {
+      if (original && patch) {
         if (!Object.keys(patch).length) {
-          finishLeave(true);
-          onClose();
+          setDirty(false);
           return true;
         }
-        operation.current ??= { capability: "tasks.update", intentKey: createRequestId() };
-        saved = await engine.call<TaskDto>("tasks.update", { id: start.id, expectedVersion: start.version, baseEditHash: start.editHash, patch }, { write: true, intentKey: operation.current.intentKey });
+        if (detail?.locked && ("type" in patch || "execution" in patch)) throw new Error("任务正在运行，暂时无法更换执行目标。");
+        const intentKey = createRequestId();
+        operation.current = { capability: "tasks.update", intentKey, patch };
+        let saved: TaskDto;
+        try {
+          saved = await engine.call<TaskDto>("tasks.update", { id: original.id, expectedVersion: original.version, baseEditHash: original.editHash, patch }, { write: true, intentKey });
+        } catch (error) {
+          if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT") {
+            operation.current = null;
+            const fresh = await engine.call<TaskDto>("tasks.read", { id: original.id });
+            if (frozen.current) return false;
+            const merged = mergeDetail(original, liveDraft(), fresh);
+            if (merged.conflicts.length || fresh.version === original.version) {
+              setConflict(fresh);
+              return false;
+            }
+            rebase(fresh, merged.draft);
+            queued.current = true;
+            return true;
+          }
+          if (error instanceof CapabilityError) {
+            if (error.details?.["outcome"] === "not-accepted" || (["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "NOT_FOUND", "CAPABILITY_NOT_EXPOSED"].includes(error.code) && error.details?.["outcome"] !== "unknown"))
+              operation.current = null;
+            else if (typeof error.details?.["operationId"] === "string") operation.current = { capability: "tasks.update", intentKey, patch, operationId: error.details["operationId"] };
+          }
+          throw error;
+        }
         operation.current = null;
-      } else {
-        if (!onCreate) return false;
-        const { prerequisiteId, reminderAt } = current;
-        if (prerequisiteId && !candidates?.some((row) => row.id === prerequisiteId && !row.readOnly && !row.recoveryProblem)) {
-          setPlanning(true);
-          setFailure("前置任务已不可用，请重新选择或清除。");
-          return false;
+        if (frozen.current) return false;
+        const value = liveDraft();
+        const next = draftFromTask(saved);
+        for (const key of Object.keys(next) as (keyof TaskDraft)[]) {
+          if (JSON.stringify(value[key]) !== JSON.stringify(current[key])) Object.assign(next, { [key]: value[key] });
         }
-        if (reminderAt && (!timeZone.zone || !canRemind || !futureReminderTime(reminderAt))) {
-          setPlanning(true);
-          setFailure(!canRemind || !timeZone.zone ? "当前无法创建提醒，请清除提醒或恢复权限和时区后再保存。" : "请选择未来的提醒时间。");
-          return false;
-        }
-        saved = await onCreate({ ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) }, reminderAt);
+        rebase(saved, next);
+        storage?.remove();
+        onSaved(saved);
+        return true;
       }
+
+      if (!onCreate) return false;
+      const { prerequisiteId, reminderAt } = current;
+      if (prerequisiteId && !candidates?.some((row) => row.id === prerequisiteId && !row.readOnly && !row.recoveryProblem)) {
+        setPlanning(true);
+        setFailure("前置任务已不可用，请重新选择或清除。");
+        return false;
+      }
+      if (reminderAt && (!timeZone.zone || !canRemind || !futureReminderTime(reminderAt))) {
+        setPlanning(true);
+        setFailure(!canRemind || !timeZone.zone ? "当前无法创建提醒，请清除提醒或恢复权限和时区后再保存。" : "请选择未来的提醒时间。");
+        return false;
+      }
+      const saved = await onCreate({ ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) }, reminderAt);
       if (frozen.current) return false;
       storage?.remove();
-      finishLeave(true);
       onSaved(saved);
       return true;
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
-      if (e instanceof CapabilityError) {
-        if (operation.current && e.details?.["outcome"] !== "not-accepted" && (e.details?.["outcome"] === "unknown" || e.code === "UNAUTHENTICATED")) {
-          const operationId = e.details?.["operationId"];
-          if (typeof operationId === "string") operation.current = { ...operation.current, operationId };
-        } else operation.current = null;
-        if (e.code === "VERSION_CONFLICT") await readConflict();
-      }
       return false;
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
     }
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
   const fieldNames = {
-    order: "排序优先级",
     title: t.editor.name,
     body: t.editor.body,
     folderId: t.editor.folder,
@@ -488,7 +649,6 @@ export function TaskEditor({
     tags: t.editor.tags,
     due: t.editor.due,
     availableAt: "最早派遣时间",
-    startAt: "最早可做时间",
     execution: "Agent 执行目标",
   };
   const newSession = !draft.target || draft.target.mode === "new";
@@ -500,6 +660,7 @@ export function TaskEditor({
         aria-required="true"
         aria-invalid={problems.includes("title")}
         aria-describedby={err("title") ? `${titleId}-error` : undefined}
+        {...(start && { className: "hu-input-heading", "data-testid": "detail-title", "data-detail-focus": true })}
         value={draft.title}
         maxLength={200}
         onChange={(event) => set("title", event.target.value)}
@@ -510,14 +671,20 @@ export function TaskEditor({
           composingTitle.current = false;
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (composingTitle.current || confirmsComposition(event))) event.preventDefault();
+          if (event.key === "Enter") {
+            if (composingTitle.current || confirmsComposition(event)) event.preventDefault();
+            else if (start) {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }
         }}
         placeholder={t.editor.namePlaceholder}
       />
     </Field>
   );
   const folderField = (
-    <Field label={t.editor.folder} htmlFor={folderFieldId}>
+    <Field label={t.editor.folder} htmlFor={folderFieldId} layout={start ? "inline" : undefined}>
       <Select id={folderFieldId} value={draft.folderId ?? ""} onChange={(event) => set("folderId", event.currentTarget.value || null)} data-testid="task-folder">
         {draft.folderId && !folders.some(({ id }) => id === draft.folderId) ? (
           <option value={draft.folderId} disabled>
@@ -537,7 +704,7 @@ export function TaskEditor({
     </Field>
   );
   const tagsField = (
-    <Field label={t.editor.tags} htmlFor={tagId}>
+    <Field label={t.editor.tags} htmlFor={tagId} layout={start ? "inline" : undefined}>
       <div className="tasks-tag-field" data-testid="task-tags">
         {draft.tags.map((tag) => (
           <span key={tag} className="tasks-tag">
@@ -569,7 +736,10 @@ export function TaskEditor({
           onChange={(e) => {
             const next = e.target.value;
             if (!composingTag.current && /[,，]$/.test(next)) addTag(next.slice(0, -1));
-            else setTagInput(next);
+            else {
+              setTagInput(next);
+              if (start) setDirty(true);
+            }
           }}
           onKeyDown={(e) => {
             if (composingTag.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
@@ -588,22 +758,7 @@ export function TaskEditor({
   const dates = (
     <>
       <WorkbenchTimeZoneStatus status={timeZone} />
-      <DateTimeField
-        label="最早可做时间"
-        name="startAt"
-        onUnresolvedChange={setStartUnresolved}
-        showLabel
-        field={{ kind: "instant", value: draft.startAt }}
-        timeZone={scheduleZone}
-        disabled={!timeZone.zone || !scheduleZone}
-        data-testid="task-start-at"
-        data-task-start-time=""
-        calendar={startCalendar}
-        onChange={(next) => {
-          if (next.kind === "instant") set("startAt", next.value);
-        }}
-      />
-      <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" calendar={dueCalendar} />
+      <CalendarDateField label={t.editor.due} showLabel value={draft.due} onChange={(value) => set("due", value)} data-testid="task-due" />
     </>
   );
   const bodyField = (
@@ -616,35 +771,17 @@ export function TaskEditor({
   );
   const fields = (
     <>
-      {titleField}
-      {bodyField}
-      {folderField}
-      {tagsField}
-      {showDates && dates}
-      {start && showDates ? (
-        <Field label={fieldNames.order} htmlFor={orderId}>
-          <input
-            id={orderId}
-            type="number"
-            min={0}
-            max={Number.MAX_SAFE_INTEGER}
-            step={1}
-            inputMode="numeric"
-            data-testid="task-order"
-            aria-describedby={`${orderId}-hint`}
-            placeholder={String(start.order)}
-            value={draft.order ?? ""}
-            onChange={({ currentTarget }) => {
-              const order = currentTarget.valueAsNumber;
-              setDraft(({ order: _previous, ...rest }) => (Number.isNaN(order) ? rest : { ...rest, order }));
-            }}
-          />
-          <p className="tasks-hint" id={`${orderId}-hint`}>
-            同一分类、有效截止日期相同时，数值越小越靠前。留空保留原顺序。
-          </p>
-        </Field>
-      ) : null}
-      {typeField}
+      {" "}
+      {!start && (
+        <>
+          {titleField}
+          {bodyField}
+          {folderField}
+          {tagsField}
+          {dates}
+          {typeField}
+        </>
+      )}
       {!start && candidates ? (
         <>
           <Button variant="ghost" aria-expanded={planning} aria-controls={planId} disabled={reminderUnresolved} onClick={() => setPlanning(!planning)} data-testid="task-planning">
@@ -687,56 +824,16 @@ export function TaskEditor({
           </section>
         </>
       ) : null}
-      {agentFields && missingCli && !executionInvalid ? (
-        <Button variant="ghost" aria-expanded={executionVisible} aria-controls={executionId} onClick={() => setShowExecution(!executionVisible)}>
-          {executionVisible ? "收起 Agent 执行目标" : "展开 Agent 执行目标"} · {t.editor.cliEmpty}
-        </Button>
-      ) : null}
       {draft.type === "agent" ? (
-        <fieldset id={executionId} hidden={!executionVisible} className="tasks-execution-fields" data-testid="task-agent-fields">
+        <fieldset disabled={detail?.locked} className="tasks-execution-fields" data-testid="task-agent-fields">
           <legend className="hu-field-label">Agent 执行目标</legend>
-          <Field label={t.editor.space} htmlFor={spaceId} error={err("space")}>
-            <Select
-              id={spaceId}
-              aria-required="true"
-              aria-invalid={Boolean(err("space"))}
-              aria-describedby={err("space") ? `${spaceId}-error` : undefined}
-              value={draft.spaceId ?? ""}
-              onChange={(event) => chooseSpace(event.target.value || null)}
-            >
-              <option value="">{spaces.data?.length === 0 && !remoteSpaces.data?.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
-              {(spaces.data ?? []).map((space) => (
-                <option key={space.id} value={space.id}>
-                  {space.name} · {space.root}
-                </option>
-              ))}
-              {remoteSpaces.data
-                ?.filter((space) => space.binding?.status !== "needs-binding")
-                .map((space) => (
-                  <option key={space.id} value={space.id}>
-                    {space.name} · {space.machineId} · {space.root}
-                  </option>
-                ))}
-            </Select>
-          </Field>
-          {draft.spaceId ? (
-            <DispatchTargetSelect
-              field={targetId}
-              spaceId={draft.spaceId}
-              target={draft.target}
-              error={err("target")}
-              onChange={(target, provider) => {
-                setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
-                setDraft((current) => (provider ? { ...current, target, provider, model: null, effort: null, fast: false } : { ...current, target }));
-              }}
-            />
-          ) : null}
           {newSession ? (
-            <>
+            <div className="tasks-execution-pair">
               <Field label={t.editor.cli} htmlFor={providerId} error={err("provider")}>
                 <Select
                   id={providerId}
                   aria-label={t.editor.cliLabel}
+                  disabled={!draft.spaceId || targets.isFetching || !!targets.error || !!directoryIssue || !!missingSpace}
                   value={draft.provider ?? ""}
                   aria-required="true"
                   aria-invalid={Boolean(err("provider"))}
@@ -744,20 +841,35 @@ export function TaskEditor({
                   onChange={(event) => {
                     const provider = event.target.value || null;
                     setProblems((previous) => previous.filter((problem) => problem !== "provider"));
-                    setDraft((current) => ({ ...current, provider, model: null, effort: null, fast: false }));
+                    setDraft((current) => ({ ...current, provider, profile: undefined, target: { mode: "new" }, model: null, effort: null, fast: false }));
                   }}
                 >
-                  <option value="">{providers.data && !usable.length ? t.editor.cliEmpty : t.editor.cliNone}</option>
-                  {usable.map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.displayName}
+                  <option value="">{!draft.spaceId ? "先选择工作目录" : targets.isFetching ? "正在核对受理能力…" : usable.length ? t.editor.cliNone : t.editor.cliEmpty}</option>
+                  {draft.provider && !usable.some(({ provider }) => provider === draft.provider) ? (
+                    <option value={draft.provider} disabled>
+                      {draft.provider} · 不可用
+                    </option>
+                  ) : null}
+                  {usable.map(({ provider, available, reason }) => (
+                    <option key={provider} value={provider} disabled={!available}>
+                      {agentById(provider)?.displayName ?? provider}{available ? "" : " · " + dispatchTargetReason(reason)}
                     </option>
                   ))}
                 </Select>
               </Field>
               <Field label={t.editor.model}>
-                <Select aria-label={t.editor.model} value={draft.model ?? ""} disabled={!models.length} onChange={(event) => setDraft((current) => ({ ...current, model: event.target.value || null, effort: null, fast: false }))}>
+                <Select
+                  aria-label={t.editor.model}
+                  value={draft.model ?? ""}
+                  disabled={!models.length && !draft.model}
+                  onChange={(event) => setDraft((current) => ({ ...current, model: event.target.value || null, effort: null, fast: false }))}
+                >
                   <option value="">{t.editor.modelDefault}</option>
+                  {draft.model && !model ? (
+                    <option value={draft.model} disabled>
+                      {draft.model} · 已失效
+                    </option>
+                  ) : null}
                   {models.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.label}
@@ -765,28 +877,96 @@ export function TaskEditor({
                   ))}
                 </Select>
               </Field>
-            </>
+            </div>
           ) : null}
-          <DateTimeField
-            label="最早派遣时间"
-            name="availableAt"
-            onUnresolvedChange={setDispatchUnresolved}
-            showLabel
-            field={{ kind: "instant", value: draft.availableAt }}
-            timeZone={scheduleZone}
-            disabled={!timeZone.zone || !scheduleZone}
-            data-testid="task-available-at"
-            onChange={(next) => {
-              if (next.kind === "instant") set("availableAt", next.value);
-            }}
-          />
-          {host()?.pickOpenPath ? (
-            <span className="tasks-pick-directory">
-              <Button icon={FolderOpen} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
-                {t.editor.pickDir}
-              </Button>
-            </span>
-          ) : null}
+          <div className="hu-field tasks-directory">
+            <label className="hu-field-label" htmlFor={spaceId}>
+              {t.editor.space}
+            </label>
+            <div className="tasks-directory-row">
+              <Select
+                id={spaceId}
+                aria-required="true"
+                aria-invalid={Boolean(err("space") || directoryIssue)}
+                aria-describedby={spaceId + "-hint"}
+                value={draft.spaceId ?? ""}
+                disabled={choosing}
+                onChange={(event) => chooseSpace(event.target.value || null)}
+              >
+                <option value="">{!registered.length && !remote.length ? t.editor.spaceEmpty : t.editor.spaceNone}</option>
+                {isTemporary ? (
+                  <option value={draft.spaceId!} disabled={!!directoryIssue}>
+                    临时目录 · 本机 · {temporary.data?.root ?? (directoryIssue ? "授权不可用" : "核对中…")}
+                  </option>
+                ) : missingSpace ? (
+                  <option value={draft.spaceId!} disabled>
+                    原工作目录 · 不可用
+                  </option>
+                ) : null}
+                {registered.length ? (
+                  <optgroup label="已登记 Space · 本机">
+                    {registered.map((space) => (
+                      <option key={space.id} value={space.id}>
+                        {space.name} · 本机 · {space.root}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+                {remote.length ? (
+                  <optgroup label="已登记 Space · 远端">
+                    {remote.map((space) => (
+                      <option key={space.id} value={space.id}>
+                        {space.name} · {space.machineId} · {space.root}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+              </Select>
+              {desktop ? (
+                <Button icon={FolderOpen} controlSize="compact" loading={choosing} data-testid="task-pick-dir" onClick={() => void chooseLocalDir()}>
+                  {t.editor.pickDir}
+                </Button>
+              ) : null}
+            </div>
+            <div id={spaceId + "-hint"}>
+              <p className="tasks-hint">
+                {isTemporary ? "临时目录仅本任务在本机只读使用，不加入常用空间。" : "已登记 Space 可在 Home CLI 复用。其他本机目录仅供本任务临时使用，不加入常用空间。"}
+                {!desktop && "浏览器无法选择本机目录，请使用桌面端。"}
+              </p>
+              {pickerError || directoryIssue || err("space") ? (
+                <p className="hu-field-error" role="alert">
+                  {pickerError || directoryIssue || err("space")}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="tasks-execution-pair">
+            {draft.spaceId && !directoryIssue ? (
+              <DispatchTargetSelect
+                field={targetId}
+                query={targets}
+                target={draft.target}
+                error={targets.issue ?? err("target")}
+                onChange={(target, provider) => {
+                  setProblems((current) => current.filter((problem) => problem !== "target" && problem !== "provider"));
+                  setDraft((current) => ({ ...current, target, provider: provider ?? current.provider, profile: undefined, model: null, effort: null, fast: false }));
+                }}
+              />
+            ) : null}
+            <DateTimeField
+              label="最早派遣时间"
+              name="availableAt"
+              onUnresolvedChange={setDispatchUnresolved}
+              showLabel
+              field={{ kind: "instant", value: draft.availableAt }}
+              timeZone={scheduleZone}
+              disabled={!timeZone.zone || !scheduleZone}
+              data-testid="task-available-at"
+              onChange={(next) => {
+                if (next.kind === "instant") set("availableAt", next.value);
+              }}
+            />
+          </div>
           {newSession && model && model.efforts.length > 0 ? (
             <Field label={t.editor.effort}>
               <Select aria-label={t.editor.effort} value={draft.effort ?? ""} onChange={(event) => set("effort", event.target.value || null)}>
@@ -809,146 +989,170 @@ export function TaskEditor({
       ) : null}
     </>
   );
-  if (start) {
+
+  if (start && detail) {
+    const blocked = !writable || !!recovery;
+    const conflicts = conflict ? mergeDetail(start, draft, conflict).conflicts : [];
+    const resolveConflict = (acceptRemote: boolean) => {
+      if (!conflict) return;
+      rebase(conflict, mergeDetail(start, liveDraft(), conflict, acceptRemote).draft);
+      setTagInput("");
+      setConflict(null);
+      setFailure(null);
+      selection.current = true;
+    };
+    const blur = (event: React.FocusEvent<HTMLElement>) => {
+      const next = event.relatedTarget;
+      if (next instanceof Element && (event.currentTarget.contains(next) || next.closest(".hu-date-popover,.hu-combobox-list,[data-mention-list],.hu-action-menu,[role=toolbar]"))) return;
+      queueSave();
+    };
     return (
-      <>
-        <form
-          className="tasks-editor tasks-inline-editor"
-          data-testid="task-detail-editor"
-          aria-label={t.editor.editTitle}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          {recovery && (
-            <section aria-label="本机任务草稿">
-              <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>
-                核对草稿与原操作
-              </Button>
-              {comparison && (
-                <>
-                  {Object.entries(detailPatch(comparison.latest, comparison.draft)).map(([name, mine]) => {
-                    const key = name as keyof typeof fieldNames;
-                    return (
-                      <div key={key}>
-                        <strong>{fieldNames[key]}</strong>
-                        <p>最新值 {JSON.stringify(detailValues(comparison.latest)[key])}</p>
-                        <p>我的改动 {JSON.stringify(mine)}</p>
-                      </div>
-                    );
-                  })}
-                  <Button
-                    onClick={() => {
-                      setStart(comparison.latest);
-                      setDraft(comparison.draft);
-                      setRecovery(null);
-                      setComparison(null);
-                      setFailure(null);
-                    }}
-                  >
-                    恢复到编辑器
-                  </Button>
-                </>
-              )}
-              <Button
-                disabled={checkingRecovery}
-                onClick={() => {
-                  storage?.remove();
-                  setRecovery(null);
-                  setComparison(null);
-                  setFailure(null);
-                }}
-              >
-                删除本机草稿
-              </Button>
-            </section>
-          )}
-          <fieldset disabled={saving || !writable || !!recovery || frozen.current || !!operation.current} inert={saving || !writable || !!recovery || frozen.current || !!operation.current}>
-            {fields}
-          </fieldset>
-          {failure && <p role="alert">{failure}</p>}
-          {checkConflict && !conflict && <Button onClick={() => void readConflict()}>重新读取最新版本</Button>}
-          {conflict && (
-            <section aria-label="版本冲突">
-              <h3>核对最新版本</h3>
-              {Object.entries(detailPatch(start, liveDraft())).map(([name, mine]) => {
-                const key = name as keyof typeof fieldNames;
-                const latest = detailValues(conflict)[key];
-                return (
-                  <div key={key}>
-                    <strong>{fieldNames[key]}</strong>
-                    <p>最新值 {JSON.stringify(latest)}</p>
-                    <p>我的改动 {JSON.stringify(mine)}</p>
-                  </div>
-                );
-              })}
-              <Button
-                onClick={() => {
-                  setDraft(detailDraftFromTask({ ...conflict, ...detailPatch(start, liveDraft()) }));
-                  setTagInput("");
-                  setStart(conflict);
-                  setConflict(null);
-                  setCheckConflict(false);
-                  setFailure(null);
-                }}
-              >
-                基于最新版继续编辑
-              </Button>
-            </section>
-          )}
-          <div className="row">
+      <div
+        className="tasks-editor tasks-inline-editor"
+        data-testid="task-detail-editor"
+        role="group"
+        aria-label={t.editor.editTitle}
+        onCompositionStartCapture={() => {
+          composing.current = true;
+        }}
+        onCompositionEndCapture={() => {
+          composing.current = false;
+          if (afterComposition.current) {
+            afterComposition.current = false;
+            void Promise.resolve().then(queueSave);
+          }
+        }}
+      >
+        <div className="tasks-edit-bar">
+          <div inert={blocked || detail.locked} aria-disabled={blocked || detail.locked}>
+            <Segmented<TaskDraft["type"]>
+              label="执行方式"
+              testId="task-mode"
+              value={draft.type}
+              options={[
+                { value: "human", label: "个人待办", icon: User },
+                { value: "agent", label: "Agent 执行", icon: Bot },
+              ]}
+              onChange={(mode) => {
+                if (!blocked && !detail.locked) set("type", mode);
+              }}
+            />
+          </div>
+          <span role="status" data-testid="task-save-state">
+            {saving ? "保存中…" : failure || conflict || recovery || problems.length || unresolved ? "待处理" : dirty ? "编辑中" : "已保存"}
+          </span>
+          {detail.actions}
+        </div>
+        {detail.lockReason}
+        {!writable && (
+          <div role="alert">
+            任务已删除或变为只读。请复制未保存的内容。
+            <textarea readOnly aria-label="未保存的任务内容" value={[draft.title, draft.body, ...draft.tags].join("\n")} />
             <Button
-              disabled={saving || checkingRecovery}
+              disabled={saving}
               onClick={() => {
-                if (!recovery) storage?.remove();
-                onClose();
+                operation.current = null;
+                rebase(start, draftFromTask(start));
+                setRecovery(null);
+                setTagInput("");
+                setFailure(null);
+                setConflict(null);
               }}
             >
-              取消
-            </Button>
-            <Button type="submit" variant="primary" data-testid="detail-save" disabled={saving || !writable || !!recovery || checkConflict}>
-              {failure && !conflict ? "重试保存" : t.editor.save}
+              放弃本地修改
             </Button>
           </div>
-        </form>
-        <DialogPresence>
-          {(presentation) =>
-            choosing && (
-              <FormDialog
-                {...presentation}
-                title="保留任务草稿？"
-                onClose={() => finishLeave(false)}
-                main={<p>当前任务有未保存的改动。</p>}
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void save().then(finishLeave);
-                }}
-                actions={(id) => (
-                  <>
-                    <Button onClick={() => finishLeave(false)}>继续编辑</Button>
-                    <Button
-                      disabled={saving}
-                      onClick={() => {
-                        storage?.remove();
-                        finishLeave(true);
-                        onClose();
-                      }}
-                    >
-                      放弃改动
-                    </Button>
-                    <Button type="submit" form={id} disabled={saving || !writable || checkConflict}>
-                      保存并离开
-                    </Button>
-                  </>
-                )}
-              />
-            )
-          }
-        </DialogPresence>
-      </>
+        )}
+        {recovery && (
+          <section aria-label="本机任务草稿">
+            <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>
+              核对草稿与原操作
+            </Button>
+            {comparison && (
+              <>
+                {Object.entries(detailPatch(comparison.latest, comparison.draft)).map(([name, mine]) => {
+                  const key = name as keyof typeof fieldNames;
+                  return (
+                    <div key={key}>
+                      <strong>{fieldNames[key]}</strong>
+                      <p>最新值 {JSON.stringify(detailValues(comparison.latest)[key])}</p>
+                      <p>我的改动 {JSON.stringify(mine)}</p>
+                    </div>
+                  );
+                })}
+                <Button
+                  onClick={() => {
+                    rebase(comparison.latest, comparison.draft);
+                    setRecovery(null);
+                    setComparison(null);
+                    setFailure(null);
+                  }}
+                >
+                  恢复到编辑器
+                </Button>
+              </>
+            )}
+            <Button
+              disabled={checkingRecovery}
+              onClick={() => {
+                storage?.remove();
+                setRecovery(null);
+                setComparison(null);
+                setFailure(null);
+              }}
+            >
+              删除本机草稿
+            </Button>
+          </section>
+        )}
+        {failure && (
+          <div role="alert">
+            {failure}
+            {!recovery && (
+              <Button disabled={saving || !writable} onClick={() => void save()}>
+                重试
+              </Button>
+            )}
+          </div>
+        )}
+        {conflict && (
+          <section aria-label="版本冲突">
+            <h3>核对最新版本</h3>
+            {conflicts.map((key) => (
+              <div key={key}>
+                <strong>{fieldNames[key]}</strong>
+                <p>最新值 {JSON.stringify(detailValues(conflict)[key])}</p>
+                <p>我的改动 {JSON.stringify(detailPatch(start, draft)[key])}</p>
+              </div>
+            ))}
+            <Button onClick={() => resolveConflict(true)}>采用新版</Button>
+            <Button onClick={() => resolveConflict(false)}>保留我的修改</Button>
+          </section>
+        )}
+        <div className="tasks-detail-head">
+          {detail.completion}
+          <div className="tasks-detail-name" onBlur={blur}>
+            <fieldset disabled={blocked}>{titleField}</fieldset>
+          </div>
+          {detail.status}
+        </div>
+        <div className="tasks-props" data-testid="detail-props">
+          <fieldset disabled={blocked}>{folderField}</fieldset>
+          <fieldset disabled={blocked} onBlur={blur}>
+            {tagsField}
+          </fieldset>
+          <fieldset disabled={blocked}>{dates}</fieldset>
+          {detail.reminders}
+        </div>
+        <fieldset disabled={blocked} onBlur={blur}>
+          {bodyField}
+        </fieldset>
+        {detail.dependencies}
+        <fieldset disabled={blocked}>{fields}</fieldset>
+      </div>
     );
   }
+
   return (
     <FormDialog
       open={open}

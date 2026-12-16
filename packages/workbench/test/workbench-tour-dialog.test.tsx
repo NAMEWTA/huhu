@@ -157,7 +157,7 @@ test("while scrolling the dots follow the candidate, the semantic page changes o
   await scrollEnd();
   expect(current()).toBe(1);
   expect(lit()).toBe(1);
-  expect(live()).toBe("第 2 页，共 3 页：先记到收件箱");
+  expect(live()).toBe("第 2 页，共 3 页：用速记收集想法");
   expect(pages().map((page) => page.hasAttribute("inert"))).toEqual([true, false, true]);
   expect((q("tour-prev") as HTMLButtonElement).disabled).toBe(false);
 });
@@ -173,7 +173,7 @@ test("without scrollend the landing is read shortly after the last scroll event"
   expect(current()).toBe(0);
   await act(async () => void vi.advanceTimersByTime(2));
   expect(current()).toBe(1);
-  expect(live()).toBe("第 2 页，共 3 页：先记到收件箱");
+  expect(live()).toBe("第 2 页，共 3 页：用速记收集想法");
 });
 
 test("a swipe that returns to the same page settles on it", async () => {
@@ -289,7 +289,7 @@ test("reduced motion jumps instantly and settles at once", async () => {
   await click(q("tour-next"));
   expect(scrollCalls).toEqual([{ left: WIDTH, behavior: "instant" }]);
   expect(current()).toBe(1);
-  expect(live()).toBe("第 2 页，共 3 页：先记到收件箱");
+  expect(live()).toBe("第 2 页，共 3 页：用速记收集想法");
   await click(dots()[2]!);
   expect(scrollCalls.at(-1)).toEqual({ left: WIDTH * 2, behavior: "instant" });
   expect(current()).toBe(2);

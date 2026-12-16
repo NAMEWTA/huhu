@@ -33,13 +33,13 @@ function fixture() {
   let rejectCas = false;
   let otherController = false;
   let unavailable: string | undefined;
-  let afterSave: (() => void) | undefined;
   const client = {
     async call(method: string, params: { value?: typeof document; version?: number; terminal?: string; keep?: boolean }) {
       if (method === "doc.get") return { version, value: document };
       if (method === "doc.set") {
         events.push([method, params.version!]);
         if (rejectCas) {
+          rejectCas = false;
           version++;
           document = { ...document, revisions: { ...document.revisions, demo: version } };
           throw new Error("version conflict");
@@ -47,7 +47,6 @@ function fixture() {
         expect(params.version).toBe(version);
         version++;
         document = params.value!;
-        afterSave?.();
         return { version };
       }
       if (method === "terminal.get") return terminals.get(params.terminal!);
@@ -74,6 +73,7 @@ function fixture() {
       list: () => [{ id: "first-shell" }],
       workspaceControl: (id: string) => (id === "session-two" && otherController ? "observer" : "manual"),
       workspaceChildControlled: () => false,
+      recordWorkspaceExit: () => {},
       async workspaceTerminalFacts() {
         return {
           client,
@@ -104,9 +104,6 @@ function fixture() {
     loseReply: (address: string) => {
       unavailable = address;
     },
-    afterSave: (change: () => void) => {
-      afterSave = change;
-    },
   };
 }
 
@@ -128,7 +125,7 @@ test("新 Space 没有占位视图，首个标签只放入实际会话", async (
   expect(await service.previewClose({ spaceId: "new-space", baseVersion: saved.version, selection }, true)).toMatchObject({ tabs: 1 });
 });
 
-test("one layout CAS fences a batch close and its dependent terminal, preserving an observed process", async () => {
+test("任一成员只读时整组拒绝，不写布局也不结束子进程", async () => {
   const { service, events, makeObserver, terminals } = fixture();
   makeObserver();
   const preview = await service.previewClose(input, true);
@@ -139,26 +136,22 @@ test("one layout CAS fences a batch close and its dependent terminal, preserving
     terminals: [
       { address: "box/t1", action: "terminate", ownership: "manual" },
       { address: "box/t2", action: "terminate", parent: "box/t1" },
-      { address: "box/t3", action: "hide", ownership: "observer" },
+      { address: "box/t3", action: "blocked", ownership: "observer" },
     ],
   });
-  await expect(service.close({ ...input, terminate: true, confirmation: preview.confirmation }, never)).resolves.toMatchObject({ layout: { tabs: [] }, version: 2 });
-  expect(events).toEqual([
-    ["doc.set", 1],
-    ["terminal.kill", "box/t1"],
-  ]);
+  await expect(service.close({ ...input, confirmation: preview.confirmation }, never)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+  expect(events).toEqual([]);
   expect(terminals.get("box/t3")?.state).toBe("live");
 });
 
-test("a replaced process, new child or rejected CAS prevents a confirmed terminate from issuing a kill", async () => {
-  for (const change of ["process", "child", "layout"] as const) {
-    const { service, events, changeProcess, conflict, terminals } = fixture();
+test("代际或受影响子进程变化时不执行终止", async () => {
+  for (const change of ["process", "child"] as const) {
+    const { service, events, changeProcess, terminals } = fixture();
     const { confirmation } = await service.previewClose(input, true);
     if (change === "process") changeProcess();
     if (change === "child") terminals.set("box/t4", live("box/t4", 4, "t1"));
-    if (change === "layout") conflict();
-    await expect(service.close({ ...input, terminate: true, confirmation }, never)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
-    expect(events).toEqual(change === "layout" ? [["doc.set", 1]] : []);
+    await expect(service.close({ ...input, confirmation }, never)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(events).toEqual([]);
   }
 });
 
@@ -166,7 +159,8 @@ test("reports verified root and child exits when another requested terminal rema
   const { service, loseReply } = fixture();
   const { confirmation } = await service.previewClose(input, true);
   loseReply("box/t3");
-  const result = await service.close({ ...input, terminate: true, confirmation }, never);
+  const result = await service.close({ ...input, confirmation }, never);
+  expect(result.layout.tabs).toEqual([layout.tabs[1]]);
   expect(result).toMatchObject({
     results: [
       { address: "box/t1", state: "ended" },
@@ -176,38 +170,41 @@ test("reports verified root and child exits when another requested terminal rema
   });
 });
 
-test("a child transferred to another Vault after layout save fences the remaining kills", async () => {
-  const { service, events, terminals, afterSave } = fixture();
+test("终态提交冲突仅重读布局，关闭最后一项后重进为空", async () => {
+  const { service, events, conflict } = fixture();
   const { confirmation } = await service.previewClose(input, true);
-  afterSave(() => terminals.set("box/t2", { ...terminals.get("box/t2")!, labels: { "huhu.vault": "another-vault" } }));
-  const result = await service.close({ ...input, terminate: true, confirmation }, never);
-  expect(events).toEqual([["doc.set", 1]]);
-  expect(result.results.map(({ state }) => state)).toEqual(["running", "running", "running"]);
+  conflict();
+  const result = await service.close({ ...input, confirmation }, never);
+  expect(events).toEqual([
+    ["terminal.kill", "box/t1"],
+    ["terminal.kill", "box/t3"],
+    ["doc.set", 1],
+    ["doc.set", 2],
+  ]);
+  expect(result.layout.tabs).toEqual([]);
+  expect((await service.read("demo")).layout.tabs).toEqual([]);
+  expect((await service.read("other")).layout).toEqual(layout);
 });
 
-test("closing all views only changes the chosen layout and does not inspect or control processes", async () => {
+test("重进只对账已结束的原进程，不重发终止", async () => {
   const { service, events, terminals } = fixture();
-  const other = await service.read("other");
-  const { confirmation, tabs } = await service.previewClose({ spaceId: "demo", baseVersion: 1, selection: { kind: "space" } }, true);
-  expect(tabs).toBe(2);
-  expect(events).toEqual([]);
-  await expect(service.close({ spaceId: "demo", baseVersion: 1, selection: { kind: "space" }, confirmation, terminate: false }, never)).resolves.toMatchObject({ layout: { tabs: [] } });
+  terminals.set("box/t3", { ...terminals.get("box/t3")!, state: "finished" });
+  const { confirmation } = await service.previewClose(input, true);
+  const result = await service.close({ ...input, confirmation, inspect: true }, never);
   expect(events).toEqual([["doc.set", 1]]);
-  expect(await service.read("other")).toEqual(other);
-  expect([...terminals.values()].map(({ state }) => state)).toEqual(["live", "live", "live"]);
+  expect(result.layout.tabs).toEqual([layout.tabs[0]]);
 });
 
-test("a detached session previews and stops the same process without launching or placing it again", async () => {
+test("会话关闭同时取证原进程与子进程", async () => {
   const { service, events, terminals } = fixture();
-  await service.close({ spaceId: "demo", baseVersion: 1, selection: { kind: "pane", tab: "one", leaf: "pane-one" }, terminate: false }, never);
-  const request = { spaceId: "demo", baseVersion: 2, selection: { kind: "session" as const, id: "session-one" } };
+  const request = { spaceId: "demo", baseVersion: 1, selection: { kind: "session" as const, id: "session-one" } };
   const preview = await service.previewClose(request, true);
   expect(preview.terminals.map(({ address, action }) => [address, action])).toEqual([
     ["box/t1", "terminate"],
     ["box/t2", "terminate"],
   ]);
-  expect(events).toEqual([["doc.set", 1]]);
-  const result = await service.close({ ...request, confirmation: preview.confirmation, terminate: true }, never);
+  expect(events).toEqual([]);
+  const result = await service.close({ ...request, confirmation: preview.confirmation }, never);
   expect(result.layout.tabs).toEqual([layout.tabs[1]]);
   expect(result.results.map(({ address, state }) => [address, state])).toEqual([
     ["box/t1", "ended"],
@@ -216,16 +213,16 @@ test("a detached session previews and stops the same process without launching o
   expect(terminals.get("box/t3")?.state).toBe("live");
 });
 
-test("park and keep change only the verified terminal flag while keeping its process identity", async () => {
+test("空布局直接插入首个真实标签，同代重复打开不重写，拒绝替换代次", async () => {
   const { service, events } = fixture();
-  const parked = await service.place({ spaceId: "demo", baseVersion: 1, sessionId: "session-one", position: { kind: "park", tab: "one", leaf: "pane-one" } }, never);
-  expect(parked.layout.tabs.map(({ id }) => id)).toEqual(["two"]);
-  const placed = await service.place({ spaceId: "demo", baseVersion: 2, sessionId: "session-one", position: { kind: "keep", target: { kind: "tab" }, placementId: "parked" } }, never);
-  expect(placed.layout.tabs[1]?.pane).toMatchObject({ sessionId: "session-one" });
+  const open = { spaceId: "new-space", baseVersion: 0, sessionId: "session-one", generation: "original", placementId: "assigned" };
+  const first = await service.place(open, never);
+  expect(first.layout.tabs).toHaveLength(1);
+  expect(first.layout.tabs[0]?.pane).toMatchObject({ sessionId: open.sessionId });
+  expect(await service.place(open, never)).toEqual(first);
+  await expect(service.place({ ...open, generation: "stale" }, never)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
   expect(events).toEqual([
     ["doc.set", 1],
-    ["terminal.keep", false],
-    ["doc.set", 2],
     ["terminal.keep", true],
   ]);
 });

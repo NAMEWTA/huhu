@@ -40,7 +40,7 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 
 ### 查询同一任务和原操作
 
-用 `tasks_list` 的 `category` 查询 `all`、`next`、`today` 或 `completed`。省略 `folderId` 查全树，传 `null` 选择根目录，可加 `includeDescendants` 纳入子分类。用 `tasks_create` 新建人工待办，可提供 `folderId`、`prerequisiteIds` 和 `startAt`。依赖增删先通过 `tasks_dependencies_graph` 读取 `graphVersion`，再把它作为 `expectedGraphVersion` 交给 `tasks_dependencies_add` 或 `tasks_dependencies_remove`。
+用 `tasks_list` 的 `category` 查询 `all`、`next`、`today` 或 `completed`。省略 `folderId` 查全树，传 `null` 选择根目录，可加 `includeDescendants` 纳入子分类。用 `tasks_create` 新建人工待办，可提供 `folderId` 和 `prerequisiteIds`。依赖增删先通过 `tasks_dependencies_graph` 读取 `graphVersion`，再把它作为 `expectedGraphVersion` 交给 `tasks_dependencies_add` 或 `tasks_dependencies_remove`。
 
 例如在 `tools/list` 确认开放后，用 `tasks_read` 读取任务，再用 `tasks_questions_list` 查看原请求。参见 [CLI 手册的任务章节](cli.md#任务派遣与投递)，沿用同一 Vault 的任务、运行、请求和结果身份。
 

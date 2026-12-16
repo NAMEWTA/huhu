@@ -153,6 +153,7 @@
   }
 
   .ssh-files-compact {
+    container: ssh-files / inline-size;
     flex: 1 1 0;
   }
 
@@ -374,13 +375,30 @@
   }
 
   /* 抽屉紧凑版：表格占满宽度，操作列只有一个行末菜单，选中行与悬停行统一。 */
-  .ssh-files-compact .ssh-file-table {
-    overflow-x: hidden;
+  .ssh-files-compact > :is(.ssh-address, .ssh-toolbar) {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ssh-files-compact :is(.ssh-crumbs, .ssh-address-edit) {
+    min-inline-size: 5rem;
+  }
+
+  @container ssh-files (inline-size < 375px) {
+    .ssh-file-table [data-file-column="size"] {
+      display: none;
+    }
+  }
+
+  @container ssh-files (inline-size < 290px) {
+    .ssh-file-table [data-file-column="mtime"] {
+      display: none;
+    }
   }
 
   .ssh-files-compact .ssh-file-table table {
     inline-size: 100%;
-    font-size: var(--fs-meta);
+    font-size: var(--fs-list);
   }
 
   .ssh-files-compact .ssh-file-table :is(td, th) {
@@ -388,7 +406,11 @@
     border-block-end: 1px solid var(--line);
   }
 
-  /* 文件名保留紧凑行高；菜单按钮随共享控件密度。 */
+  .ssh-files-compact td[data-file-column="mtime"] {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    white-space: normal;
+  }
 
   .ssh-files-compact .ssh-file-table th {
     position: sticky;

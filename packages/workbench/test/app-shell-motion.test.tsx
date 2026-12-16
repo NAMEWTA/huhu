@@ -93,7 +93,7 @@ beforeEach(() => {
     },
   });
   registry = new ContributionRegistry();
-  registry.register({ modules: [module("home", "首页", 1), module("inbox", "收件箱", 2), module("mail", "邮件", 3), module("notes", "知识库", 4), module("settings", "设置", 9, "system")] });
+  registry.register({ modules: [module("home", "首页", 1), module("tasks", "任务", 2), module("mail", "邮件", 3), module("notes", "知识库", 4), module("settings", "设置", 9, "system")] });
   ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
@@ -129,7 +129,7 @@ const rail = (title: string) => host.querySelector<HTMLButtonElement>(`[data-she
 const tab = (title: string) => [...host.querySelectorAll<HTMLElement>('[data-testid="workbench-tabs"] [role="tab"]')].find((element) => element.textContent?.includes(title))!;
 const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
-const inboxInput = () => host.querySelector<HTMLInputElement>('input[aria-label="inbox 输入"]');
+const tasksInput = () => host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]');
 const box = (element: Element, rect: { left: number; top: number; width: number; height: number }) => {
   element.getBoundingClientRect = () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON: () => ({}) });
 };
@@ -155,11 +155,11 @@ test("功能栏相邻项移动底片，跨组在目标处出现，减少动效�
   try {
     await act(() => appearance.set({ ...original, motion: "standard" }));
     await mount();
-    for (const title of ["首页", "收件箱", "设置"]) {
+    for (const title of ["首页", "任务", "设置"]) {
       Object.defineProperty(rail(title), "offsetHeight", { value: 28 });
     }
     const marks = () => animations.filter(({ target }) => target.classList.contains("shell-rail-mark"));
-    await click(rail("收件箱"));
+    await click(rail("任务"));
     expect(marks().map(({ options }) => options.duration)).toEqual([MOTION_TOKENS.move]);
     await click(rail("设置"));
     expect(marks()[0]?.state).toBe("cancelled");
@@ -203,14 +203,14 @@ test("工作台动效设置即时更新根属性和真实模块转场", async ()
 
     await act(() => appearance.set({ ...original, motion: "reduced" }));
     expect(document.documentElement.dataset.motion).toBe("reduced");
-    await click(rail("收件箱"));
-    expect(panes()).toEqual({ home: "hidden", inbox: "active" });
+    await click(rail("任务"));
+    expect(panes()).toEqual({ home: "hidden", tasks: "active" });
     expect(animations).toEqual([]);
 
     await act(() => appearance.set({ ...original, motion: "standard" }));
     expect(document.documentElement.dataset.motion).toBe("full");
     await click(tab("首页"));
-    expect(panes()).toEqual({ home: "active", inbox: "leaving" });
+    expect(panes()).toEqual({ home: "active", tasks: "leaving" });
     expect(animations.map((animation) => animation.options.duration)).toEqual([200, 200]);
     await settle();
   } finally {
@@ -220,45 +220,45 @@ test("工作台动效设置即时更新根属性和真实模块转场", async ()
 
 test("03 顶部标签切换：同级交叉渐变采用共享缓动，离场视图 inert 且不截留焦点", async () => {
   await mount();
-  await click(rail("收件箱"));
+  await click(rail("任务"));
   await settle();
-  expect(panes()).toEqual({ home: "hidden", inbox: "active" });
+  expect(panes()).toEqual({ home: "hidden", tasks: "active" });
   animations.length = 0;
 
-  host.querySelector<HTMLInputElement>('input[aria-label="inbox 输入"]')!.focus();
+  host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]')!.focus();
   await click(tab("首页"));
   expect(ui.getState()).toMatchObject({ activeModule: "home", navigationOrigin: null });
   expect(surface().dataset.transition).toBe("peer");
-  expect(panes()).toEqual({ home: "active", inbox: "leaving" });
+  expect(panes()).toEqual({ home: "active", tasks: "leaving" });
   expect(animations.map((animation) => [(animation.target as HTMLElement).dataset.pane, animation.options.duration, animation.options.easing])).toEqual([
-    ["inbox", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
+    ["tasks", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
     ["home", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
   ]);
-  expect(surface().querySelector('[data-pane="inbox"]')!.hasAttribute("inert")).toBe(true);
+  expect(surface().querySelector('[data-pane="tasks"]')!.hasAttribute("inert")).toBe(true);
   expect(host.querySelector('[data-testid="workbench-tabs"]')).not.toBeNull();
   expect(host.querySelector('[data-testid="window-titlebar"]')).not.toBeNull();
   await settle();
-  expect(panes()).toEqual({ home: "active", inbox: "hidden" });
-  expect(surface().querySelector('[data-pane="inbox"][hidden][inert]')).not.toBeNull();
+  expect(panes()).toEqual({ home: "active", tasks: "hidden" });
+  expect(surface().querySelector('[data-pane="tasks"][hidden][inert]')).not.toBeNull();
 });
 
 test("连续切三次：只有最终目标可见、可获得焦点，旧动画被取消", async () => {
   await mount();
-  await click(rail("收件箱"));
+  await click(rail("任务"));
   await click(rail("邮件"));
   await settle();
-  await click(tab("收件箱"));
+  await click(tab("任务"));
   await click(tab("首页"));
   await click(tab("邮件"));
   expect(ui.getState().activeModule).toBe("mail");
   expect(Object.entries(panes()).filter(([, layer]) => layer === "active")).toEqual([["mail", "active"]]);
   expect(animations.filter((animation) => animation.state === "cancelled").length).toBeGreaterThan(0);
   await settle();
-  expect(panes()).toEqual({ home: "hidden", mail: "active", inbox: "hidden" });
+  expect(panes()).toEqual({ home: "hidden", mail: "active", tasks: "hidden" });
   await act(async () => host.querySelector<HTMLInputElement>('input[aria-label="mail 输入"]')!.focus());
   expect(document.activeElement).toBe(host.querySelector('input[aria-label="mail 输入"]'));
   expect(surface().querySelectorAll("[inert]")).toHaveLength(2);
-  expect(surface().querySelector('[data-pane="inbox"][hidden][inert]')).not.toBeNull();
+  expect(surface().querySelector('[data-pane="tasks"][hidden][inert]')).not.toBeNull();
 });
 
 test("工作台首次访问才挂载，切回复用，关闭标签与切换 Vault 释放", async () => {
@@ -305,13 +305,13 @@ test("工作台首次访问才挂载，切回复用，关闭标签与切换 Vaul
   expect(home()).toBeNull();
 });
 
-test("收件箱仅在首次访问时挂载，切回保留组件状态、选择范围、滚动位置和焦点", async () => {
-  ui = createUiStore({ activeModule: "home", openTabs: ["home", "inbox"] });
+test("任务仅在首次访问时挂载，切回保留组件状态、选择范围、滚动位置和焦点", async () => {
+  ui = createUiStore({ activeModule: "home", openTabs: ["home", "tasks"] });
   await mount();
-  expect(inboxInput()).toBeNull();
-  await click(tab("收件箱"));
+  expect(tasksInput()).toBeNull();
+  await click(tab("任务"));
   await settle();
-  const input = inboxInput()!;
+  const input = tasksInput()!;
   const list = input.closest<HTMLElement>("section")!;
   const count = list.querySelector("button")!;
   await click(count);
@@ -323,14 +323,14 @@ test("收件箱仅在首次访问时挂载，切回保留组件状态、选择�
   await act(async () => void ui.getState().openModule("mail"));
   await settle();
   expect(input.closest("[data-pane]")?.matches('[data-layer="hidden"][hidden][inert]')).toBe(true);
-  expect(inboxInput()).toBe(input);
+  expect(tasksInput()).toBe(input);
 
   // JSDOM does not implement native tab exclusion or blur for inert elements.
   await act(() => input.blur());
   const focus = vi.spyOn(input, "focus");
-  await act(async () => void ui.getState().openModule("inbox"));
+  await act(async () => void ui.getState().openModule("tasks"));
   await settle();
-  expect(inboxInput()).toBe(input);
+  expect(tasksInput()).toBe(input);
   expect(count.textContent).toBe("1");
   expect(input.value).toBe("查找收件");
   expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
@@ -340,13 +340,12 @@ test("收件箱仅在首次访问时挂载，切回保留组件状态、选择�
 
   await click(tab("首页"));
   await settle();
-  await click(tab("收件箱"));
+  await click(tab("任务"));
   await settle();
-  expect(document.activeElement).toBe(tab("收件箱"));
+  expect(document.activeElement).toBe(tab("任务"));
 });
 
 test("任务首次访问后保持挂载，切回只显示原组件，关闭标签才释放", async () => {
-  registry.register({ modules: [module("tasks", "任务", 5)] });
   ui = createUiStore({ activeModule: "home", openTabs: ["home", "tasks"] });
   await mount();
   const tasksInput = () => host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]');
@@ -371,30 +370,30 @@ test("任务首次访问后保持挂载，切回只显示原组件，关闭标�
   expect(tasksInput()).toBeNull();
 });
 
-test.each([false, true])("关闭收件箱立即释放组件（动画尚未结束：%s）", async (closeWhileLeaving) => {
+test.each([false, true])("关闭任务立即释放组件（动画尚未结束：%s）", async (closeWhileLeaving) => {
   await mount();
-  await click(rail("收件箱"));
+  await click(rail("任务"));
   await settle();
-  const original = inboxInput()!;
+  const original = tasksInput()!;
   original.value = "draft";
   await click(tab("首页"));
   if (!closeWhileLeaving) await settle();
-  expect(panes().inbox).toBe(closeWhileLeaving ? "leaving" : "hidden");
+  expect(panes().tasks).toBe(closeWhileLeaving ? "leaving" : "hidden");
 
-  await click(host.querySelector('button[aria-label="关闭收件箱标签"]')!);
-  expect(ui.getState().openTabs).not.toContain("inbox");
-  expect(inboxInput()).toBeNull();
+  await click(host.querySelector('button[aria-label="关闭任务标签"]')!);
+  expect(ui.getState().openTabs).not.toContain("tasks");
+  expect(tasksInput()).toBeNull();
   expect(original.isConnected).toBe(false);
   await settle();
-  expect(panes().inbox).toBeUndefined();
+  expect(panes().tasks).toBeUndefined();
 
-  await click(rail("收件箱"));
+  await click(rail("任务"));
   await settle();
-  expect(inboxInput()).not.toBe(original);
-  expect(inboxInput()?.value).toBe("");
+  expect(tasksInput()).not.toBe(original);
+  expect(tasksInput()?.value).toBe("");
 });
 
-test("切换 Vault 或引擎离开就绪状态立即释放已保留的收件箱", async () => {
+test("切换 Vault 或引擎离开就绪状态立即释放已保留的任务", async () => {
   vi.stubGlobal(
     "WebSocket",
     class {
@@ -402,25 +401,25 @@ test("切换 Vault 或引擎离开就绪状态立即释放已保留的收件箱"
     },
   );
   await mount({ vaultId: "old-vault" });
-  await click(rail("收件箱"));
+  await click(rail("任务"));
   await settle();
-  const original = inboxInput()!;
+  const original = tasksInput()!;
   original.value = "old-vault";
   await click(tab("首页"));
   await settle();
 
   await mount({ vaultId: "new-vault" });
   expect(original.isConnected).toBe(false);
-  expect(inboxInput()).toBeNull();
+  expect(tasksInput()).toBeNull();
   expect(surface().dataset.transition).toBeUndefined();
 
-  await click(tab("收件箱"));
+  await click(tab("任务"));
   await settle();
-  const current = inboxInput()!;
+  const current = tasksInput()!;
   expect(current.value).toBe("");
   await mount({ vaultId: "new-vault", engineState: "stopped" });
   expect(current.isConnected).toBe(false);
-  expect(inboxInput()).toBeNull();
+  expect(tasksInput()).toBeNull();
 });
 
 test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存", async () => {
@@ -497,14 +496,14 @@ test("04 功能栏图标：以按钮实际中心相对工作区的坐标展开�
   expect(animations.map((animation) => animation.options.duration)).toEqual([MOTION_TOKENS.move, MOTION_TOKENS.move]);
   await settle();
 
-  box(rail("收件箱"), { left: 10, top: 200, width: 36, height: 36 });
-  await click(rail("收件箱"));
-  expect(surface().querySelector<HTMLElement>('[data-pane="inbox"]')!.style.transformOrigin).toBe("-28px 138px");
+  box(rail("任务"), { left: 10, top: 200, width: 36, height: 36 });
+  await click(rail("任务"));
+  expect(surface().querySelector<HTMLElement>('[data-pane="tasks"]')!.style.transformOrigin).toBe("-28px 138px");
   await settle();
 
   const collapsed = ui.getState().sidebarCollapsed;
   animations.length = 0;
-  await click(rail("收件箱"));
+  await click(rail("任务"));
   expect(ui.getState().sidebarCollapsed).toBe(!collapsed);
   expect(animations).toHaveLength(0);
 });
@@ -522,7 +521,7 @@ test("04 键盘激活同样取按钮中心；命令面板或深链没有来源�
   await settle();
 
   const opened = vi.fn();
-  await act(async () => void ui.getState().openModule("inbox", { onOpen: opened }));
+  await act(async () => void ui.getState().openModule("tasks", { onOpen: opened }));
   expect(opened).toHaveBeenCalledTimes(1);
   expect(surface().dataset.transition).toBe("peer");
   expect(ui.getState().navigationOrigin).toBeNull();
@@ -646,7 +645,7 @@ test("06 工作台导航：左缘抽屉列出全部模块并标记当前页，Es
   expect(drawer()!.hasAttribute("open")).toBe(true);
   expect(drawer()!.dataset.side).toBe("left");
   const items = [...drawer()!.querySelectorAll<HTMLButtonElement>('nav[aria-label="工作台导航"] > button')];
-  expect(items.map((item) => item.textContent)).toEqual(["首页", "收件箱", "邮件", "知识库", "设置"]);
+  expect(items.map((item) => item.textContent)).toEqual(["首页", "任务", "邮件", "知识库", "设置"]);
   expect(items.filter((item) => item.getAttribute("aria-current") === "page").map((item) => item.textContent)).toEqual(["首页"]);
   expect(document.activeElement).toBe(items[0]);
   expect(drawer()!.querySelector('[data-testid="drawer-tour"]')).toBeNull();
@@ -722,11 +721,11 @@ test("工作台抽屉退出时跨过断点，已选动作只执行一次，取�
   expect(tour).toHaveBeenCalledTimes(1);
   expect(ui.getState().activeModule).toBe("home");
   await click(trigger);
-  await click(drawer()!.querySelector('[data-testid="drawer-module-inbox"]')!);
+  await click(drawer()!.querySelector('[data-testid="drawer-module-tasks"]')!);
   await resize(true);
   await settle();
   expect(drawer()).toBeNull();
-  expect(ui.getState().activeModule).toBe("inbox");
+  expect(ui.getState().activeModule).toBe("tasks");
   expect(document.activeElement).toBe(trigger);
 });
 

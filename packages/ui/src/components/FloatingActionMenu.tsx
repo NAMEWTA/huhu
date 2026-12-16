@@ -1,7 +1,7 @@
 import { Plus, type LucideIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useMotionPolicy } from "./motion.js";
-import { Button } from "./ui.js";
+import { Button, IconButton } from "./ui.js";
 
 interface FloatingActionMenuProps {
   label: string;
@@ -9,6 +9,8 @@ interface FloatingActionMenuProps {
   "data-testid"?: string;
   items: readonly { id: string; label: string; icon: LucideIcon; run(trigger: HTMLButtonElement): void }[];
 }
+
+const supportsPopover = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
 
 /** Keep the trigger and menu items stationary. Only the decorative layers travel. */
 export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-testid": testId }: FloatingActionMenuProps) {
@@ -21,16 +23,41 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
   useLayoutEffect(() => {
     if (!open) return;
     const panel = menu.current!;
+    const button = trigger.current!;
+    const visual = window.visualViewport;
+    const position = () => {
+      const anchor = button.getBoundingClientRect();
+      const left = visual?.offsetLeft ?? 0;
+      const top = visual?.offsetTop ?? 0;
+      const width = visual?.width ?? document.documentElement.clientWidth;
+      const height = visual?.height ?? document.documentElement.clientHeight;
+      const y = Math.max(top + 8, anchor.bottom + 6);
+      const space = Math.max(0, top + height - y - 8);
+      panel.style.setProperty("--drop-width", Math.max(0, width - 16) + "px");
+      panel.style.setProperty("--drop-height", space + "px");
+      const size = panel.getBoundingClientRect();
+      const x = Math.max(left + 8, Math.min(anchor.right, left + width - 8) - size.width);
+      panel.style.setProperty("--drop-left", x + "px");
+      panel.style.setProperty("--drop-top", y + "px");
+      panel.toggleAttribute("data-scroll", panel.scrollHeight > space);
+      panel.toggleAttribute("data-anchor", Math.abs(x + size.width - anchor.right) < 1 && y === anchor.bottom + 6 && panel.scrollHeight <= space);
+    };
+    panel.showPopover?.();
+    panel.scrollTop = 0;
+    position();
     panel.querySelectorAll("button")[selection.current]?.focus();
     const dismiss = (event: Event) => {
       if (root.current?.contains(event.target as Node)) return;
-      if (event.type === "pointerdown" && panel.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
       setOpen(false);
     };
-    const blur = () => {
-      setOpen(false);
-      trigger.current?.focus({ preventScroll: true });
-    };
+    const blur = () => setOpen(false);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(position);
+    observer?.observe(button);
+    observer?.observe(panel);
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    visual?.addEventListener("resize", position);
+    visual?.addEventListener("scroll", position);
     document.addEventListener("pointerdown", dismiss, true);
     document.addEventListener("focusin", dismiss, true);
     window.addEventListener("blur", blur);
@@ -38,6 +65,12 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
       document.removeEventListener("pointerdown", dismiss, true);
       document.removeEventListener("focusin", dismiss, true);
       window.removeEventListener("blur", blur);
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      visual?.removeEventListener("resize", position);
+      visual?.removeEventListener("scroll", position);
+      observer?.disconnect();
+      panel.hidePopover?.();
     };
   }, [open, trigger]);
 
@@ -51,15 +84,13 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
   return (
     <div
       ref={root}
-      className="hu-floating-actions"
+      className="hu-drop-actions"
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         const key = event.key;
-        if (open && (key === "Escape" || key === "Tab")) {
-          if (key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-          }
+        if (open && key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
           close();
           return;
         }
@@ -75,12 +106,11 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
         else buttons[selection.current]?.focus();
       }}
     >
-      <Button
+      <IconButton
         ref={trigger}
-        variant="primary"
+        icon={Plus}
+        label={label}
         data-testid={testId}
-        aria-label={label}
-        aria-haspopup="menu"
         aria-controls={menuId}
         aria-expanded={open}
         onClick={() => {
@@ -88,15 +118,11 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
           if (open) close();
           else setOpen(true);
         }}
-      >
-        <Plus size={21} aria-hidden />
-      </Button>
-      <div id={menuId} role="menu" ref={menu} aria-label={label} inert={!open} aria-hidden={!open}>
+      />
+      <div id={menuId} role="group" popover={supportsPopover ? "manual" : undefined} ref={menu} aria-label={label} hidden={!open}>
         {items.map(({ id, label: itemLabel, icon: Icon, run }) => (
           <Button
             key={id}
-            role="menuitem"
-            tabIndex={-1}
             variant="ghost"
             data-quick-action={id}
             onPointerMove={(event) => {
@@ -121,7 +147,7 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
   );
 }
 
-// Every layer shares the whole timeline, including the holds before and after its own flight.
+// Measure the real button centers before animating either decorative layer.
 function flights(trigger: HTMLElement, panel: HTMLElement) {
   const origin = trigger.getBoundingClientRect();
   const items = Array.from(panel.querySelectorAll("button"), (item) => ({ item, rect: item.getBoundingClientRect() }));
@@ -129,40 +155,36 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
   const token = (name: string) => style.getPropertyValue(name).trim();
   const gap = parseFloat(token("--motion-drop-gap"));
   const flight = parseFloat(token("--motion-drop"));
-  const duration = flight + gap * (items.length - 1);
-  if (!Number.isFinite(duration) || duration <= 0 || items.some(({ rect }) => !rect.width || !rect.height)) return [];
+  if (!Number.isFinite(flight + gap) || flight <= 0 || items.some(({ rect }) => !rect.width || !rect.height)) return [];
 
   return items.flatMap(({ item, rect }, index) => {
     const dx = origin.left + origin.width / 2 - rect.left - rect.width / 2;
     const dy = origin.top + origin.height / 2 - rect.top - rect.height / 2;
     const x = 15 / rect.width;
     const y = 15 / rect.height;
-    const offset = (progress: number) => (index * gap + flight * progress) / duration;
+    const delay = index * gap;
     const drop = { borderRadius: "50%", backgroundColor: "var(--accent-strong)" };
     const start = { ...drop, transform: `translate(${dx}px,${dy}px) scale(${x},${y})`, opacity: 0 };
     const end = { borderRadius: "999px", transform: "none", backgroundColor: "var(--drop-color)", opacity: 1 };
-    const label = { transform: "none", opacity: 1 };
     return [
-      item.querySelector(".hu-floating-action-shape")!.animate(
-        [
-          { ...start, offset: 0 },
-          { ...start, offset: offset(0) },
-          { ...drop, transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`, opacity: 1, offset: offset(0.18), easing: token("--ease-drop-rise") },
-          { ...drop, transform: `translate(${dx * 0.9}px,-3px) scale(${x * 1.28},${y * 1.12})`, offset: offset(0.48), easing: token("--ease-drop-expand") },
-          { ...end, transform: "translate(0,1px) scale(1.025,1)", offset: offset(0.84) },
-          { ...end, offset: offset(1) },
-          { ...end, offset: 1 },
-        ],
-        duration,
-      ),
+      item
+        .querySelector(".hu-floating-action-shape")!
+        .animate(
+          [
+            start,
+            { ...drop, transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`, opacity: 1, offset: 0.18, easing: token("--ease-drop-rise") },
+            { ...drop, transform: `translate(${dx * 0.9}px,3px) scale(${x * 1.28},${y * 1.12})`, offset: 0.48, easing: token("--ease-drop-expand") },
+            { ...end, transform: "translate(0,-1px) scale(1.025,1)", offset: 0.84 },
+            end,
+          ],
+          { duration: flight, delay, fill: "backwards" },
+        ),
       item.querySelector(".hu-floating-action-label")!.animate(
         [
-          { opacity: 0, offset: 0 },
-          { transform: "translateY(3px)", opacity: 0, offset: offset(0.65), easing: token("--ease-out") },
-          { ...label, offset: offset(1) },
-          { ...label, offset: 1 },
+          { transform: "translateY(-3px)", opacity: 0 },
+          { transform: "none", opacity: 1 },
         ],
-        duration,
+        { duration: flight * 0.35, delay: delay + flight * 0.65, fill: "backwards", easing: token("--ease-out") },
       ),
     ];
   });
@@ -170,58 +192,25 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
 
 function useDropMotion(trigger: RefObject<HTMLButtonElement | null>, menu: RefObject<HTMLDivElement | null>, open: boolean) {
   const { reduced } = useMotionPolicy();
-  const running = useRef<Animation[]>([]);
-  const previous = useRef(false);
-
   useLayoutEffect(() => {
     const panel = menu.current!;
-    function settle() {
-      for (const effect of running.current) effect.cancel();
-      running.current = [];
-      panel.removeAttribute("data-returning");
-    }
+    if (!open || reduced || typeof panel.animate !== "function" || panel.hasAttribute("data-scroll")) return;
+    const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (preference?.matches) return;
+    const effects = flights(trigger.current!, panel);
+    const settle = () => {
+      for (const effect of effects) effect.cancel();
+    };
+    preference?.addEventListener("change", settle);
     window.addEventListener("resize", settle);
+    window.visualViewport?.addEventListener("resize", settle);
     panel.addEventListener("scroll", settle);
     return () => {
+      preference?.removeEventListener("change", settle);
       window.removeEventListener("resize", settle);
+      window.visualViewport?.removeEventListener("resize", settle);
       panel.removeEventListener("scroll", settle);
       settle();
-    };
-  }, [menu, reduced]);
-
-  useLayoutEffect(() => {
-    const panel = menu.current!;
-    if (previous.current === open) return;
-    previous.current = open;
-    if (reduced || typeof panel.animate !== "function") return;
-    panel.toggleAttribute("data-returning", !open);
-    const group = running.current;
-    if (!group.length) {
-      running.current = flights(trigger.current!, panel);
-      // A settled menu can have moved or scrolled since it was opened.
-      if (!open) for (const effect of running.current) effect.finish();
-    }
-    const effects = running.current;
-    // play() at the destination would rewind to the opposite edge on a same-frame toggle.
-    if (effects.every((effect) => (open ? Number(effect.currentTime) >= Number(effect.effect?.getComputedTiming().endTime) : !effect.currentTime))) {
-      for (const effect of effects) effect.cancel();
-      running.current = [];
-      panel.removeAttribute("data-returning");
-      return;
-    }
-    const rate = open ? 1 : -parseFloat(getComputedStyle(panel).getPropertyValue("--motion-return-rate"));
-    for (const effect of effects) {
-      effect.playbackRate = rate;
-      effect.play();
-    }
-    let current = true;
-    void Promise.allSettled(effects.map((effect) => effect.finished)).then(() => {
-      if (!current || running.current !== effects) return;
-      running.current = [];
-      panel.removeAttribute("data-returning");
-    });
-    return () => {
-      current = false;
     };
   }, [open, reduced, trigger, menu]);
 }

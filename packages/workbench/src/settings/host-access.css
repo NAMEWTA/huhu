@@ -17,20 +17,9 @@
     inline-size: 100%;
     min-inline-size: 0;
   }
-  .shell-host-access-advanced {
-    grid-column: 1 / -1;
-  }
-  .shell-host-access-advanced[open] > summary {
-    margin-block-end: var(--space-3, 12px);
-  }
   .shell-host-access-actions {
     display: flex;
     justify-content: flex-end;
     padding: var(--space-3, 12px);
-  }
-  .shell-host-key-id {
-    display: block;
-    color: var(--muted);
-    overflow-wrap: anywhere;
   }
 }

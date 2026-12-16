@@ -84,10 +84,10 @@ function touch(cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd" | 
 
 test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
   test.setTimeout(90_000);
-  const desktop = await openApp({}, withPluginChoices({ inbox: true }));
+  const desktop = await openApp({}, withPluginChoices({}));
   try {
     await engineReady(desktop.page);
-    await call(desktop.page, "inbox.capture", { title: "手势验收条目", body: "从左缘返回收件箱" });
+    await call(desktop.page, "tasks.create", { title: "手势验收条目", body: "从左缘返回任务" });
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "H5 浮层手势");
     const browser = await chromium.launch();
     try {
@@ -115,10 +115,10 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
         await expect(drawer).toHaveCount(0);
         await expect(nav).toBeFocused();
 
-        await openModuleFromDrawer(page, "收件箱");
-        const row = page.getByTestId("capture-item").filter({ hasText: "手势验收条目" });
+        await openModuleFromDrawer(page, "任务");
+        const row = page.getByTestId("task-row").filter({ hasText: "手势验收条目" });
         await row.click();
-        const pane = page.getByTestId("inbox-pane");
+        const pane = page.getByTestId("task-pane");
         const detail = pane.locator(".hu-master-detail-detail");
         await expect(pane).toHaveAttribute("data-layout", "stack");
         await expect(pane).toHaveAttribute("data-detail", "open");

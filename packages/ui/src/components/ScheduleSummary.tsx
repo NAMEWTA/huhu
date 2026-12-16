@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { formatVaultInstant, isValidVaultTimeZone } from "../vault-time.js";
 import { DateTimeField } from "./DateFields.js";
 
 export function ScheduleSummary({ summary }: { summary: string }) {
@@ -9,19 +10,6 @@ export function ScheduleSummary({ summary }: { summary: string }) {
       </p>
     </div>
   );
-}
-
-export function describeScheduledInstant(value: string | null, timeZone: string): string {
-  if (!value) return "请选择触发时刻";
-  const instant = new Date(value);
-  if (Number.isNaN(instant.getTime())) return "时刻无效";
-  try {
-    const formatted = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short", timeZone }).format(instant);
-    return `一次性 · ${formatted}（${timeZone}）`;
-  } catch (failure) {
-    if (!(failure instanceof RangeError)) throw failure;
-    return "请填写有效时区";
-  }
 }
 
 interface ScheduledInstantFieldProps {
@@ -43,7 +31,7 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, disabl
         label={label}
         showLabel
         required={required}
-        disabled={disabled || !timeZone}
+        disabled={disabled}
         field={{ kind: "instant", value }}
         timeZone={timeZone}
         onUnresolvedChange={setUnresolved}
@@ -57,16 +45,7 @@ export function ScheduledInstantField({ label, value, timeZone, onChange, disabl
           {error}
         </p>
       ) : null}
-      {timeZone && !unresolved ? (
-        <>
-          <ScheduleSummary summary={describeScheduledInstant(value, timeZone)} />
-          {value ? (
-            <p className="muted">
-              下次触发 · <time dateTime={value}>{new Intl.DateTimeFormat("zh-CN", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" }).format(new Date(value))} UTC</time>
-            </p>
-          ) : null}
-        </>
-      ) : null}
+      {isValidVaultTimeZone(timeZone) && !unresolved && <ScheduleSummary summary={value ? `一次性 · ${formatVaultInstant(value, timeZone, { includeYear: true })}` : "未设置"} />}
     </>
   );
 }

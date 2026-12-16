@@ -6,7 +6,7 @@ import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js"
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { call } from "../knowledge/session-slow-bridge.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
-import { browserBinary, desktopCall, localWebLink, sshSetting, sshTool } from "./workbench.js";
+import { browserBinary, desktopCall, localWebLink, sshSetting, shortcutPanel, sshTool } from "./workbench.js";
 
 async function openSsh(page: Page) {
   await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -96,18 +96,18 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
     await page.getByRole("button", { name: /快捷文本验收/ }).click();
     const run = page.getByTestId("ssh-workspace-run");
     await expect(run).toHaveAttribute("data-run-id", started.id);
-    await run.getByText("快捷文本与广播", { exact: true }).click();
-    const leftTarget = run.getByRole("checkbox", { name: /左侧夹具/ });
-    const rightTarget = run.getByRole("checkbox", { name: /右侧夹具/ });
-    const thirdTarget = run.getByRole("checkbox", { name: /未选夹具/ });
+    const actions = await shortcutPanel(run);
+    const leftTarget = actions.getByRole("checkbox", { name: /左侧夹具/ });
+    const rightTarget = actions.getByRole("checkbox", { name: /右侧夹具/ });
+    const thirdTarget = actions.getByRole("checkbox", { name: /未选夹具/ });
     await expect(leftTarget).toBeEnabled();
     await expect(rightTarget).toBeEnabled();
     await expect(thirdTarget).toBeEnabled();
-    const fields = run.getByRole("textbox", { name: "快捷文本", exact: true });
-    const preview = run.getByRole("region", { name: "快捷文本预览" });
-    const insert = run.getByRole("button", { name: "插入", exact: true });
-    const send = run.getByRole("button", { name: "发送并回车", exact: true });
-    const pick = (name: string) => run.getByRole("button", { name: `选择 ${name}`, exact: true }).click();
+    const fields = actions.getByRole("textbox", { name: "快捷文本", exact: true });
+    const preview = actions.getByRole("region", { name: "快捷文本预览" });
+    const insert = actions.getByRole("button", { name: "插入", exact: true });
+    const send = actions.getByRole("button", { name: "发送并回车", exact: true });
+    const pick = (name: string) => actions.getByRole("button", { name: `选择 ${name}`, exact: true }).click();
 
     await pick("多行示例");
     await expect(fields).toHaveValue(multiline);
@@ -116,7 +116,7 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
     expect([leftInput, rightInput]).toEqual([[], []]);
 
     // WorkspaceRunView supplies the active pane ID. Picking new text replaces the previous preview.
-    await run.getByRole("button", { name: "当前分栏", exact: true }).click();
+    await actions.getByRole("button", { name: "当前分栏", exact: true }).click();
     await expect(leftTarget).toBeChecked();
     await expect(rightTarget).not.toBeChecked();
     await pick("单行示例");
@@ -129,10 +129,10 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
     await rightTarget.check();
     await expect(rightTarget).toBeChecked();
     await insert.click();
-    await expect(run.getByText(/当前终端需要单行文本/)).toBeVisible();
+    await expect(actions.getByText(/当前终端需要单行文本/)).toBeVisible();
     expect([leftInput.join(""), rightInput.join("")]).toEqual([line, ""]);
     await pick("多行示例");
-    await run.getByRole("button", { name: "全部可输入分栏", exact: true }).click();
+    await actions.getByRole("button", { name: "全部可输入分栏", exact: true }).click();
     await expect(thirdTarget).toBeChecked();
     await thirdTarget.uncheck();
     await send.click();
@@ -141,16 +141,22 @@ test("快捷文本排序持久化，预览仅向显式选定的可输入分栏�
 
     const leftPane = run.getByTestId("ssh-workspace-run-pane").first();
     await pick("单行示例");
+    await page.keyboard.press("Escape");
+    await expect(actions).toBeHidden();
+    await expect(run.getByRole("button", { name: "快捷文本与广播" })).toBeFocused();
     await leftPane.getByRole("button", { name: "锁定输入", exact: true }).click();
     await expect(preview).toBeHidden();
     await leftPane.getByRole("button", { name: "解除输入锁定", exact: true }).click();
+    await shortcutPanel(run);
     await expect(leftTarget).toBeEnabled();
     await expect(send).toBeHidden();
     await pick("单行示例");
+    await page.keyboard.press("Escape");
     await run.getByRole("button", { name: "最大化活动分栏", exact: true }).click();
     await expect(rightTarget).toBeHidden();
     await expect(preview).toBeHidden();
     await run.getByRole("button", { name: "还原分栏", exact: true }).click();
+    await shortcutPanel(run);
     await expect(rightTarget).toBeEnabled();
     await expect(send).toBeHidden();
 
@@ -212,20 +218,22 @@ for (const entry of ["桌面", "独立 Web"] as const) {
         return target.getByTestId("ssh-workspace-run");
       }
       const run = await openRun(view);
-      await run.getByText("快捷文本与广播", { exact: true }).click();
-      const checkbox = (label: string) => run.getByRole("checkbox", { name: new RegExp(label) });
+      const actions = await shortcutPanel(run);
+      const checkbox = (label: string) => actions.getByRole("checkbox", { name: new RegExp(label) });
       await checkbox("键入甲").check();
       await checkbox("键入乙").check();
       await expect(checkbox("键入丙")).not.toBeChecked();
       if (entry === "独立 Web") {
         const observer = await openRun(page);
         await expect(observer.getByTestId("terminal-observer")).toHaveCount(3);
-        await observer.getByText("快捷文本与广播", { exact: true }).click();
-        await expect(observer.getByRole("checkbox", { name: /键入乙/ })).toBeDisabled();
+        const observed = await shortcutPanel(observer);
+        await expect(observed.getByRole("checkbox", { name: /键入乙/ })).toBeDisabled();
+        await page.keyboard.press("Escape");
       }
-      const start = run.getByRole("button", { name: "开始键入广播", exact: true });
+      const start = actions.getByRole("button", { name: "开始键入广播", exact: true });
       const stop = run.getByRole("button", { name: "停止键入广播", exact: true });
       await start.click();
+      await expect(actions).toBeHidden();
       await expect(run.getByText("键入广播中 · 键入甲、键入乙")).toBeVisible();
       const terminal = run.getByRole("article", { name: "键入甲", exact: true }).locator(".xterm-helper-textarea");
       await terminal.focus();
@@ -237,10 +245,13 @@ for (const entry of ["桌面", "独立 Web"] as const) {
       await terminal.focus();
       await view.keyboard.type("c");
       await expect.poll(() => input.slice()).toEqual(["ab\u007f\rc", "ab\u007f\r", ""]);
+      await shortcutPanel(run);
       await start.click();
       await run.getByRole("article", { name: "键入乙", exact: true }).getByRole("button", { name: "锁定输入", exact: true }).click();
       await expect(stop).toHaveCount(0);
+      await shortcutPanel(run);
       await expect(checkbox("键入乙")).toBeDisabled();
+      await view.keyboard.press("Escape");
       await terminal.focus();
       await view.keyboard.type("d");
       await expect.poll(() => input.slice()).toEqual(["ab\u007f\rcd", "ab\u007f\r", ""]);

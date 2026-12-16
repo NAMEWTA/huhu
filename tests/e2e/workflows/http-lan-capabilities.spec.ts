@@ -157,10 +157,11 @@ test("非安全上下文的 UUID 与复制", async () => {
         const id = await row.getAttribute("data-task-id");
         await row.getByTestId("task-open").click();
         const detail = web.getByRole("region", { name: "任务详情 HTTP 创建的任务" });
-        const form = detail.getByRole("form", { name: "编辑任务" });
+        const form = detail.getByTestId("task-detail-editor");
         await form.getByRole("textbox", { name: "任务名称" }).fill("HTTP 修改后的任务");
-        await form.getByRole("button", { name: "保存任务" }).click();
-        await expect(web.getByTestId("detail-title")).toHaveText("HTTP 修改后的任务");
+        await form.getByRole("textbox", { name: "任务名称" }).blur();
+        await expect(web.getByTestId("task-save-state")).toHaveText("已保存");
+        await expect(web.getByTestId("detail-title")).toHaveValue("HTTP 修改后的任务");
         await expect.poll(() => call<{ title: string }>(desktop.page, "tasks.read", { id })).toMatchObject({ title: "HTTP 修改后的任务" });
       });
 

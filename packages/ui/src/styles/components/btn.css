@@ -94,7 +94,7 @@
   opacity: 0.48;
   cursor: not-allowed;
 }
-:is(summary.hu-btn, select.hu-select, .hu-search-box > button, .hu-control-action-row > button):focus-visible {
+:is(.hu-btn[data-button-layout="disclosure"], select.hu-select, .hu-search-box > button, .hu-control-action-row > button):focus-visible {
   outline-offset: -2px;
 }
 :is(h1, h2, h3, h4, h5, h6):where(:not([class~="ok-root"] *))[tabindex="-1"]:focus {
@@ -149,16 +149,6 @@
 .hu-control-action-row:is(:focus-within, :has(> [aria-expanded="true"])) {
   background: var(--muted-bg);
 }
-summary.hu-btn {
-  display: flex;
-  cursor: pointer;
-  list-style: none;
-  padding-inline: var(--space-1);
-}
-summary.hu-btn::-webkit-details-marker {
-  display: none;
-}
-
 /* Row content is supplied by the caller. */
 .hu-btn:is([data-button-layout="item"], [data-button-layout="history"], [data-button-layout="disclosure"], [data-button-layout="preview"], [data-button-layout="choice"]) {
   inline-size: 100%;
@@ -171,6 +161,16 @@ summary.hu-btn::-webkit-details-marker {
 .hu-btn[data-button-layout="item"] {
   flex: 1 1 auto;
   padding-inline: var(--space-2);
+}
+.hu-disclosure {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.hu-disclosure > .hu-btn[aria-expanded="true"] {
+  margin-block-end: var(--space-2);
+}
+.hu-disclosure > .hu-btn > .hu-badge {
+  margin-inline-start: auto;
 }
 .hu-btn[data-button-layout="item"] > :is(strong, span:not(.hu-badge)) {
   min-inline-size: 0;
@@ -249,7 +249,6 @@ summary.hu-btn::-webkit-details-marker {
 .hu-btn[data-button-layout="pill"] {
   border-radius: 999px;
 }
-details[open] > summary.hu-btn,
 .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-current="location"], [aria-pressed="true"], [aria-expanded="true"]),
 :is(.hu-btn, .hu-icon-btn)[data-highlighted] {
   background: var(--selection);
@@ -262,7 +261,6 @@ details[open] > summary.hu-btn,
   text-decoration: underline;
 }
 @media (forced-colors: active) {
-  details[open] > summary.hu-btn,
   .hu-btn[data-button-layout]:is([aria-current="true"], [aria-current="page"], [aria-pressed="true"]) {
     border-color: Highlight;
   }

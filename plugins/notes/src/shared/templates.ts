@@ -1,10 +1,13 @@
-export type NoteTemplate = "blank" | "meeting" | "project" | "daily";
+export const noteTemplates = ["blank", "quick-note", "meeting", "project", "daily"] as const;
+export type NoteTemplate = (typeof noteTemplates)[number];
 
 /** 模板正文，取自原型 knowledge.jsx。 */
 export function renderTemplate(template: NoteTemplate, title: string): string {
   switch (template) {
     case "blank":
       return `# ${title}\n\n`;
+    case "quick-note":
+      return `# ${title}\n\n## 想法\n\n## 来源\n\n## 下一步\n\n- [ ] \n`;
     case "meeting":
       return `# ${title}\n\n## 参会者\n\n## 讨论记录\n\n## 行动项\n\n- [ ] \n`;
     case "project":

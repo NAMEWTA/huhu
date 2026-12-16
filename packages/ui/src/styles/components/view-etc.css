@@ -32,11 +32,6 @@
     padding: 0 6px;
   }
 }
-@media (max-width: 520px) {
-  .hu-system-pane-search .hu-search-box input {
-    font-size: 12px;
-  }
-}
 .hu-view-content,
 .hu-module-layout {
   min-width: 0;
@@ -328,7 +323,7 @@
   table-layout: fixed;
 }
 .hu-month-calendar th {
-  font-size: 11px;
+  font-size: var(--fs-meta);
   font-weight: 500;
   color: var(--muted);
 }
@@ -476,7 +471,7 @@
   }
 }
 .hu-hint-text {
-  font-size: 12px;
+  font-size: var(--fs-meta);
   line-height: 1.6;
   color: var(--muted);
   margin: 0;
@@ -518,7 +513,7 @@
 .hu-combobox-list li small,
 .hu-combobox-empty {
   color: var(--faint);
-  font-size: 12px;
+  font-size: var(--fs-meta);
 }
 .hu-combobox-empty {
   padding: 8px 9px;

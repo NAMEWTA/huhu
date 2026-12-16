@@ -1,7 +1,9 @@
-import { DisclosureSummary, DialogPresence, Banner, Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Banner, Dialog } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { Delivery, DeliverySummary, Draft, MailAccount } from "./mail-types.js";
+import { MailTime } from "./MailPresentation.js";
 
 export const deliveryLabels = {
   sending: "正在投递",
@@ -11,16 +13,33 @@ export const deliveryLabels = {
   "partially-accepted": "部分接受",
 } satisfies Record<DeliverySummary["state"], string>;
 
+const failureByStage = {
+  prepare: "无法准备邮件，请检查正文和附件。",
+  credential: "发件账户不可用，请检查账户设置并重新授权。",
+  connect: "无法连接发件服务器，请检查网络和服务器设置。",
+  auth: "发件服务器未通过身份验证，请检查邮箱凭据。",
+  envelope: "服务器未接受发件人或收件人，请核对邮箱地址。",
+  data: "邮件服务商拒绝接收邮件，请核对邮件内容和发送限制。",
+};
+
+function deliveryFailure(row: Delivery) {
+  if (row.state === "unknown") return "尚未确认邮件服务商是否接收。请核对已发送邮件，避免重复发送。";
+  if (row.state === "partially-accepted") return "部分收件人未收到邮件，请核对下方投递结果。";
+  if (row.state !== "not-delivered" || !("stage" in row)) return null;
+  if (row.reason === "graph-send-permission") return "此账户缺少发送权限，请重新授权并允许发送邮件。";
+  if (row.graphStatus === 403) return "Microsoft 拒绝发送，请核对账户的发送权限。";
+  return failureByStage[row.stage];
+}
+
 const missingDraftMessage = "源草稿已丢弃，无法从这条记录创建重试。";
 
 export function RecipientDeliveryList({ recipients }: { recipients: Extract<Delivery, { recipients: unknown }>["recipients"] }) {
   if (!recipients.length) return null;
   return (
     <ul aria-label="收件人投递结果">
-      {recipients.map(({ address, state, smtpCode }) => (
+      {recipients.map(({ address, state }) => (
         <li key={address}>
           <span>{address}</span> · {deliveryLabels[state]}
-          {smtpCode && ` · SMTP ${smtpCode}`}
         </li>
       ))}
     </ul>
@@ -29,6 +48,7 @@ export function RecipientDeliveryList({ recipients }: { recipients: Extract<Deli
 
 export function MailOutbox({
   operationId,
+  zone,
   accounts,
   readOnly,
   onChanged,
@@ -36,6 +56,7 @@ export function MailOutbox({
   onDeleted,
 }: {
   operationId: string;
+  zone: string | null;
   accounts: MailAccount[];
   readOnly: boolean;
   onChanged(message: string): void;
@@ -74,6 +95,7 @@ export function MailOutbox({
     );
 
   const delivery = row;
+  const failure = deliveryFailure(row);
   const sender = accounts.find(({ accountId }) => accountId === draft.data?.draft?.accountId);
   const canRetry = sender?.definition.settings.smtpEnabled && sender.authState["account-password"] === "configured";
   const retryable = canRetry ? row.retryableRecipients : [];
@@ -120,28 +142,18 @@ export function MailOutbox({
   return (
     <article className="hu-mail-detail" aria-busy={draftId ? draft.isPending || draft.isFetching : undefined}>
       <h2>{row.retained ? "保留的投递记录" : row.subject || "未填写主题"}</h2>
-      <p role="status">{deliveryLabels[row.state]}</p>
+      <p role="status">
+        {deliveryLabels[row.state]} · <MailTime date={row.claimedAt} zone={zone} />
+      </p>
       {row.retained && <p className="hu-mail-help">来源邮箱已移除。可用下方记录核对投递。</p>}
-      {row.state === "unknown" && <Banner>邮件服务商是否接收尚未确认。可使用技术详情中的投递编号核对。</Banner>}
+      {failure && <Banner tone="warning">{failure}</Banner>}
       {recheck && <p role="status">本机记录仍待核实。请与邮件服务商核对这次投递。</p>}
-      <details>
-        <DisclosureSummary>技术详情</DisclosureSummary>
-        {row.retry && (
-          <p className="hu-mail-help">
-            重试自 <code>{row.retry.parentMessageId}</code>
-          </p>
-        )}
-        {"graphStatus" in row && row.graphStatus && (
-          <p>
-            {row.graphStatus === 403 ? "Microsoft Graph 拒绝发送（HTTP 403）" : `Microsoft Graph HTTP ${row.graphStatus}`}
-            {row.graphErrorCode && ` · ${row.graphErrorCode}`}
-          </p>
-        )}
-        {"reason" in row && row.reason === "graph-send-permission" && !("graphStatus" in row && row.graphStatus) && <Banner>该次投递时，Microsoft Graph 凭据缺少 Mail.Send 权限。</Banner>}
-        <p className="hu-mail-help">
-          Message-ID <code>{row.messageId}</code>
-        </p>
-      </details>
+      {draftId && draft.isError && (
+        <Banner tone="danger" action={<Button onClick={() => void draft.refetch()}>重新读取草稿</Button>}>
+          暂时无法读取源草稿。
+        </Banner>
+      )}
+      {draft.data?.draft && !canRetry && <Banner>请先在邮箱账户中恢复发信权限，再重试。</Banner>}
       <RecipientDeliveryList recipients={recipients} />
       {!!retryable.length && (
         <fieldset className="hu-mail-group" disabled={busy || readOnly}>

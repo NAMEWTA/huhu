@@ -1,6 +1,6 @@
 import type { EventPayload, KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, AnchoredPopover, Button, Dialog, Field } from "@huhu/ui";
-import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
+import { DialogPresence, type DialogPresentation, AnchoredPopover, Button, Dialog, Field, formatVaultInstant } from "@huhu/ui";
+import { createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, useWorkbenchTimeZone, writeAutomationPlanLink } from "@huhu/workbench";
 import { ArrowUpRight, History, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
@@ -42,6 +42,16 @@ const jobStates: Record<Jobs["jobs"][number]["state"], string> = {
   cancelled: "已取消整理",
 };
 const jobReasons: Record<string, string> = {
+  ...errors,
+  SOURCE_CHANGED: "来源已变更，请核对最新内容后重试",
+  SOURCE_PENDING_RECONCILIATION: "来源正在同步，请稍后重试",
+  REVISION_UNAVAILABLE: "无法读取所需版本，请检查来源",
+  SNAPSHOT_INVALIDATED: "整理期间内容发生变化，请重试",
+  INDEX_NOT_READY: "知识索引尚未就绪，请稍后重试",
+  MODEL_UNAVAILABLE: "知识模型不可用，请检查模型设置",
+  MATERIAL_BUDGET: "来源超出材料预算，请缩短原文或提高预算后重试",
+  WIKI_STALE: "Wiki 需要更新",
+  COVERAGE_INCOMPLETE: "部分来源尚未处理",
   "waiting-time": "距离开始整理或上次完成还未满 24 小时",
   "waiting-sessions": "同一范围内已完成提取的新会话还不足 5 个",
   "waiting-retry": "等待上一批材料继续处理",
@@ -60,9 +70,10 @@ const jobReasons: Record<string, string> = {
 };
 
 export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(): void; writable: boolean }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const plan = useCapability<Plan>("knowledge.jobs.plan", { stage: "consolidate" });
-  const active = plan.data?.plan;
+  const active = plan.error ? undefined : plan.data?.plan;
   const jobs = useCapability<Jobs>("knowledge.jobs.list", { stage: "consolidate", planId: active?.planId, limit: 1 }, { enabled: !!active });
   const extraction = useCapability<Jobs>("knowledge.jobs.list", { stage: "extract", limit: 1 });
   const qc = useQueryClient();
@@ -76,11 +87,12 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const pending = useRef<string | null>(null);
-  const latest = jobs.data?.jobs.find((job) => job.planId === active?.planId);
+  const latest = jobs.error ? undefined : jobs.data?.jobs.find((job) => job.planId === active?.planId);
   const lastSuccess = latest?.lastSuccessfulAt ?? active?.lastSuccessfulAt;
-  const usage = latest?.maintenance?.usage;
-  const reason = latest?.maintenance?.reason;
-  const noteworthy = latest?.maintenance?.changes.find(({ reason }) => jobReasons[reason]);
+  const reason = latest?.maintenance?.reason ?? latest?.reason;
+  const failure = latest?.state === "dead-letter" || latest?.state === "blocked" || latest?.state === "retry";
+  const explanation = (reason && jobReasons[reason]) || (failure ? "请检查模型设置和来源权限后重试" : null);
+  const noteworthy = latest?.maintenance?.changes.find((change) => change.reason !== reason && jobReasons[change.reason]);
 
   async function run() {
     if (busy) return;
@@ -89,7 +101,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
     pending.current ??= createPlanIntentId();
     try {
       const result = await engine.call<JobRun>("knowledge.jobs.run", { stage: "consolidate" }, { write: true, intentKey: pending.current });
-      setStatus(result.state === "blocked" ? (errors[result.reason] ?? result.reason) : "已安排一次知识整理。");
+      setStatus(result.state === "blocked" ? (errors[result.reason] ?? "暂时无法整理，请检查整理计划。") : "已安排一次知识整理。");
       pending.current = null;
       void refresh();
     } catch (error) {
@@ -114,67 +126,54 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
           {active.availability.state === "blocked" ? "整理：计划受阻" : active.intent === "paused" ? "整理：计划已暂停" : "整理：计划运行中"}
         </Button>
       ) : (
-        <span className="notes-kn-plan">{plan.isLoading ? "读取整理计划…" : plan.data?.schedulerAvailable ? "未配置整理计划" : "自动化中心不可用"}</span>
+        <span className="notes-kn-plan">{active ? "知识整理" : plan.isLoading ? "读取整理计划…" : plan.error ? "无法读取整理计划" : plan.data?.schedulerAvailable ? "未配置整理计划" : "自动化中心不可用"}</span>
       )}
       {writable && (
         <>
           <Button layout="pill" controlSize="compact" icon={RefreshCw} loading={busy} disabled={!active || active.availability.state === "blocked"} onClick={() => void run()}>
-            立即整理
+            {failure ? "重试整理" : "立即整理"}
           </Button>
           <Button layout="pill" controlSize="compact" icon={Settings2} onClick={() => setEdit(true)}>
             模型设置
           </Button>
         </>
       )}
-      {(status || latest || active || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
+      {(active || extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET") && (
         <>
           <Button ref={setHistoryAnchor} icon={History} aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)}>
             整理记录
           </Button>
           <AnchoredPopover anchor={historyAnchor} open={historyOpen} onOpenChange={setHistoryOpen} returnFocus={historyAnchor} variant="list" align="end" role="dialog" aria-label="整理记录">
             {active?.availability.state === "blocked" && <p>{planBlocks[active.availability.reason]}</p>}
-            {latest && <p>{reason && jobReasons[reason] ? jobReasons[reason] : jobStates[latest.state]}</p>}
+            {jobs.error && <p role="alert">无法读取整理记录，请稍后重试。</p>}
+            {latest && <p>{jobStates[latest.state]}</p>}
+            {explanation && <p>{explanation}</p>}
             {latest && (
               <p>
-                {latest.trigger === "manual" ? "手动运行" : "定时检查"} · <time dateTime={latest.actualAt ?? latest.updatedAt}>{new Date(latest.actualAt ?? latest.updatedAt).toLocaleString()}</time>
+                {latest.trigger === "manual" ? "手动运行" : "定时检查"} · <time dateTime={latest.actualAt ?? latest.updatedAt}>{formatVaultInstant(latest.actualAt ?? latest.updatedAt, zone)}</time>
               </p>
             )}
             {active?.intent === "enabled" && active.nextAt && (
               <p>
-                下次检查 <time dateTime={active.nextAt}>{new Date(active.nextAt).toLocaleString()}</time>
+                下次检查 <time dateTime={active.nextAt}>{formatVaultInstant(active.nextAt, zone)}</time>
               </p>
             )}
             {lastSuccess && (
               <p>
-                上次完整整理 <time dateTime={lastSuccess}>{new Date(lastSuccess).toLocaleString()}</time>
+                上次完整整理 <time dateTime={lastSuccess}>{formatVaultInstant(lastSuccess, zone)}</time>
               </p>
             )}
             {latest?.maintenance?.retryAt && (
               <p>
-                下次重试 <time dateTime={latest.maintenance.retryAt}>{new Date(latest.maintenance.retryAt).toLocaleString()}</time>
+                下次重试 <time dateTime={latest.maintenance.retryAt}>{formatVaultInstant(latest.maintenance.retryAt, zone)}</time>
               </p>
             )}
-            {usage && (
-              <details>
-                <summary>技术详情</summary>
-                {latest?.occurrenceId && <p>发生记录 {latest.occurrenceId}</p>}
-                {latest?.batchId && <p>批次 {latest.batchId}</p>}
-                <p>
-                  本次 {usage.chargedTokens} / {usage.maxTokens} tokens · {usage.calls} 次调用 · 今日 {usage.dayTokens} / {usage.dailyLimit} tokens
-                </p>
-              </details>
-            )}
-            {reason && !jobReasons[reason] && <p>{reason}</p>}
             {extraction.data?.jobs[0]?.reason === "MATERIAL_BUDGET" && <p>提取受阻。来源超出本次材料预算，可缩短原文或提高材料预算后重试。</p>}
             {noteworthy && <p>{jobReasons[noteworthy.reason]}</p>}
           </AnchoredPopover>
         </>
       )}
-      {status && (
-        <span role="status" className="notes-kn-visually-hidden">
-          {status}
-        </span>
-      )}
+      {status && <span role="status">{status}</span>}
       <DialogPresence>{(presentation) => edit && <ModelSettings presentation={presentation} close={() => setEdit(false)} />}</DialogPresence>
     </div>
   );

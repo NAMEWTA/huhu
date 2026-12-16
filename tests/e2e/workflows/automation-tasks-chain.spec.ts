@@ -1,3 +1,5 @@
+import { fillDate } from "../helpers/date-fields.js";
+import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { TASK_AUTOMATION_ACTIONS, type Occurrence, type PlanDraft, type PlanMutationResultSchema, type PlanRef, type TaskDto } from "../../../packages/contracts/src/index.js";
@@ -117,4 +119,40 @@ test("跟进从原受理回读", async () => {
       expect((await call<TaskDto[]>("tasks.list")).map(({ id }) => id)).toEqual([task.id]);
     },
   );
+});
+
+test("任务提醒改期与中心同步", async () => {
+  const desktop = await openApp();
+  try {
+    const { page } = desktop;
+    await engineReady(page);
+    const call = caller(page);
+    const task = await call<TaskDto>("tasks.create", { title: "核对提醒计划", type: "human" });
+    const plan = saved(await createPlan(call, draft(actions.reminder, taskTarget(task), "2099-03-20T01:30:00.000Z")));
+    await enterMotionModule(page, "任务");
+    await page.getByRole("button", { name: "打开任务 核对提醒计划", exact: true }).click();
+    const trigger = page.getByTestId("task-reminders");
+    await expect(trigger).toContainText("1 个计划");
+    await trigger.click();
+    const popover = page.getByTestId("detail-reminders");
+    const row = popover.locator(`[data-plan-id="${plan.planId}"]`);
+    await row.getByRole("button", { name: "编辑提醒" }).click();
+    await fillDate(popover, "2099-03-22T14:35");
+    await popover.getByRole("combobox", { name: "重复规则" }).selectOption("weekly");
+    await popover.getByRole("button", { name: "应用更改" }).click();
+    await expect(row).toContainText("每周");
+    await expect(row).toContainText("14:35");
+    await expect(row).not.toHaveAttribute("data-plan-revision", plan.revision);
+    const current = await call<{ revision: string; scheduleSummary: string }>("automations.plans.read", { planId: plan.planId });
+    expect(current.scheduleSummary).toContain("每周");
+    expect(current.scheduleSummary).toContain("14:35");
+    await expect(row).toHaveAttribute("data-plan-revision", current.revision);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await popover.getByRole("button", { name: "在自动化中查看" }).click();
+    await expect(page.getByTestId("rule-detail")).toContainText("14:35");
+  } finally {
+    await desktop.close();
+  }
 });

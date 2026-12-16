@@ -132,8 +132,8 @@ for (const autosave of [false, true]) {
 }
 
 test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", async () => {
-  const titles = ["工作台", "任务", "知识库", "收件箱", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "设置"];
-  const first = await openApp({}, withPluginChoices({ homecli: true, inbox: true, safe: true, ssh: true, versioning: true }));
+  const titles = ["工作台", "任务", "知识库", "账本", "保险箱", "自动化", "版本历史", "远程连接", "HomeCLI", "健康中心", "能力网关", "设置"];
+  const first = await openApp({}, withPluginChoices({ homecli: true, ledger: true, safe: true, ssh: true, versioning: true }));
   try {
     const { app, page } = first;
     await engineReady(page);
@@ -194,7 +194,7 @@ test("U01 工作台 12 个标签单行溢出、多行稳定与重开保留", asy
     await first.close();
   }
 
-  const second = await openApp({}, withPluginChoices({ homecli: true, inbox: true, safe: true, ssh: true, versioning: true }));
+  const second = await openApp({}, withPluginChoices({ homecli: true, ledger: true, safe: true, ssh: true, versioning: true }));
   try {
     await engineReady(second.page);
     const strip = second.page.getByTestId("workbench-tabs");

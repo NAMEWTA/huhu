@@ -99,7 +99,7 @@
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-list);
   cursor: pointer;
 }
 .hu-master-detail-back:hover {

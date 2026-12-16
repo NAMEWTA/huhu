@@ -20,6 +20,7 @@
 
 .hu-settings-group-heading h2 {
   font-size: var(--fs-section);
+  line-height: 1.34;
   font-weight: 600;
   margin: 0;
 }
@@ -71,7 +72,7 @@
 }
 
 .hu-settings-row-copy > strong {
-  font-size: var(--fs-body);
+  font-size: var(--fs-list);
   font-weight: 500;
 }
 

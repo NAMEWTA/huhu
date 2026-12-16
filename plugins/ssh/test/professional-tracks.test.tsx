@@ -7,6 +7,8 @@ import { FileColumnResize } from "../src/ui/FileColumnResize.js";
 import { FileTable } from "../src/ui/FileTable.js";
 import { WorkspaceCanvas } from "../src/ui/WorkspaceCanvas.js";
 
+vi.mock("@huhu/workbench", () => ({ useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }) }));
+
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };

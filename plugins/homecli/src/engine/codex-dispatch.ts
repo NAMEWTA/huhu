@@ -5,15 +5,16 @@ import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { errors, ExecutionReceiptAckSchema, ExecutionReceiptSchema, HuhuError, type ExecutionBinding, type ExecutionReceipt, type ExecutionReceiptAck, type TaskMcpAuthorization } from "@huhu/contracts";
+import { errors, ExecutionReceiptAckSchema, ExecutionReceiptSchema, HuhuError, type ExecutionBinding, type ExecutionReceipt, type ExecutionReceiptAck } from "@huhu/contracts";
 import { executionReceiptIdentity, validateExecutionReceiptAck } from "@huhu/contracts/execution-receipt/engine";
 import { z } from "zod";
 import { entryOf, type AgentSettingsFile } from "../shared/settings.js";
 import { launchHash } from "./launch-binding.js";
-import { ProviderAcceptance, type DispatchLookup } from "./dispatch-store.js";
+import { ProviderAcceptance } from "./dispatch-store.js";
 import { putReceiptFile } from "./execution-receipts.js";
 import { answerFingerprint, NativeAnswerIntents, NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
 import { NativeStopStatus, stopFingerprint, type NativeStop } from "./native-stop.js";
+import { overlapsGlobalAgentConfig, type BoundSession, type ControlledCapabilities, type ControlledInput, type ControlledProviderDriver, type PendingReport, type TaskMcpDispatch } from "./controlled-provider.js";
 import type { LaunchInput } from "./sessions.js";
 
 const Version = "codex-cli 0.171.0";
@@ -25,6 +26,12 @@ const Digest = z.string().regex(/^[a-f0-9]{64}$/);
 const HistoryProof = z.strictObject({ historyId: Digest, revision: Digest, source: Digest });
 export const CodexNativeThread = z.strictObject({ attempt: Id, threadId: Id, address: Id, pid: z.number().int().positive(), protocol: z.literal(2).optional(), socket: z.string().max(103).optional(), history: HistoryProof.optional() });
 const Resume = HistoryProof.extend({ threadId: z.uuid(), file: z.string().min(1), cwd: z.string().min(1), physical: z.string().min(1), dispatchId: z.string().min(1) });
+const StartupRefusal = z.strictObject({
+  attempt: Id,
+  address: Id,
+  pid: z.int().positive(),
+  reason: z.enum(["app_server_unavailable", "app_server_protocol_unsupported", "provider_binary_changed", "launch_configuration_changed", "controlled_configuration_unavailable"]),
+});
 const ResumeRefusal = z.strictObject({ attempt: Id, source: Digest, address: Id, pid: z.number().int().positive(), reason: z.literal("history_writer_busy") });
 const LaunchConfiguration = z.object({
   node: z.string(),
@@ -62,17 +69,13 @@ const NativeReport = z.strictObject({
 });
 const exec = promisify(execFile);
 
-export interface TaskMcpDispatch {
-  key: DispatchLookup;
-  authorization: TaskMcpAuthorization;
-}
-
 export interface CodexDispatchOptions {
   taskMcp?: {
     available(): boolean;
     issue(dispatch: TaskMcpDispatch, runtime: { live(): boolean; submitted(): boolean; cleanup(): void }): { url: string; token: string } | undefined;
   };
   root: string;
+  privateHome?: boolean;
   helper?: string | undefined;
   nodeBin?: string | undefined;
   binary?: string | undefined;
@@ -94,15 +97,13 @@ type CodexPlan = {
   helperStamp: string;
   configStamp: string | null;
   nativeChoiceBridge: boolean;
+  binarySha256?: string;
   workspace?: { root: string; rootIdentity: string; files: { path: string; stamp: string }[] };
   resume?: z.infer<typeof Resume>;
 };
 type Identity = Pick<z.infer<typeof Launch>, "vaultId" | "machineId" | "sessionId" | "coreId" | "attempt">;
 type Control = z.infer<typeof Launch> & { directory: string };
-type BoundSession = { id: string; coreId: string; attempt: string; address: string; pid: number };
-type PendingReport = { receipt: ExecutionReceipt; acknowledge(ack: ExecutionReceiptAck): void };
-
-const unavailable = () => new HuhuError("HEADLESS_UNSUPPORTED", "当前配置无法验证 Codex 受控派遣");
+const unavailable = (reason = "controlled_configuration_unavailable") => new HuhuError("HEADLESS_UNSUPPORTED", "当前配置无法验证 Codex 受控派遣", { details: { reason } });
 const signature = (key: string, purpose: string, data: unknown) =>
   createHmac("sha256", Buffer.from(key, "hex"))
     .update(JSON.stringify([purpose, data]))
@@ -176,8 +177,58 @@ function rolloutConfirmsAnswer(resume: z.infer<typeof Resume>, { turnId, itemId,
   }
 }
 
-export class CodexDispatch {
-  private versionCheck?: { stamp: string; result: Promise<{ nativeChoiceBridge: boolean } | null> };
+export function supportsCodexVersion(version: string) {
+  const match = /^codex-cli (0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version.trim());
+  return !!match && match.slice(1).every((part) => Number.isSafeInteger(Number(part))) && (Number(match[1]) > 0 || Number(match[2]) >= 170);
+}
+
+// Resolve the existing parent as well, before creating anything in a previously absent profile.
+function canonicalPath(candidate: string): string {
+  let cursor = path.resolve(candidate);
+  while (!statSync(cursor, { throwIfNoEntry: false })) {
+    const parent = path.dirname(cursor);
+    if (parent === cursor) throw unavailable("controlled_home_unsafe");
+    cursor = parent;
+  }
+  const absolute = path.resolve(realpathSync(cursor), path.relative(cursor, path.resolve(candidate)));
+  return process.platform === "linux" ? absolute : absolute.toLowerCase();
+}
+
+function isolated(directory: string) {
+  if (overlapsGlobalAgentConfig(directory)) return false;
+  const local = canonicalPath(directory);
+  return [path.join(homedir(), ".codex"), process.env["CODEX_HOME"]].every((global) => {
+    if (!global) return true;
+    const key = canonicalPath(global);
+    return !isNested(key, local) && !isNested(local, key);
+  });
+}
+
+function isNested(parent: string, child: string) {
+  const relative = path.relative(parent, child);
+  return !path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep);
+}
+
+export function resolveCodexOptions(options: CodexDispatchOptions, locate: () => string | undefined): CodexDispatchOptions {
+  const binary = options.binary ?? process.env["HUHU_CODEX_DISPATCH_BIN"];
+  const home = options.home ?? process.env["HUHU_CODEX_DISPATCH_HOME"];
+  return {
+    ...options,
+    helper: options.helper ?? process.env["HUHU_CODEX_DISPATCH_HELPER"] ?? path.join(import.meta.dirname, "codex-dispatch-helper.cjs"),
+    nodeBin: options.nodeBin ?? process.env["HUHU_NODE_BIN"],
+    get binary() {
+      return binary ?? locate();
+    },
+    home: home ?? path.join(options.root, "codex-home"),
+    privateHome: home === undefined,
+  };
+}
+
+export class CodexDispatch implements ControlledProviderDriver {
+  readonly provider = "codex";
+  readonly adapterId = "codex-app-server-v1";
+  readonly modes = ["new", "existing", "resume"] as const;
+  private versionCheck?: { stamp: string; until: number; result: Promise<ControlledCapabilities> };
   readonly answerIntents: NativeAnswerIntents;
 
   constructor(
@@ -200,24 +251,17 @@ export class CodexDispatch {
     const directory = this.options.home;
     if (!this.configured || !directory || !path.isAbsolute(directory)) return undefined;
     try {
+      if (!isolated(directory) || !isolated(this.options.root)) return undefined;
+      if (this.options.privateHome) {
+        if (!path.isAbsolute(this.options.root) || path.dirname(directory) !== this.options.root) return undefined;
+        mkdirSync(this.options.root, { recursive: true, mode: 0o700 });
+        if (canonicalPath(directory) !== path.join(canonicalPath(this.options.root), "codex-home")) return undefined;
+        mkdirSync(directory, { recursive: true, mode: 0o700 });
+      }
       const home = realpathSync(directory);
-      const linuxNative = process.platform === "linux" && !this.options.fixtureArgs?.length;
-      const defaultHome = path.join(homedir(), ".codex");
-      const globalHome = process.env["CODEX_HOME"];
-      // Windows and default macOS volumes are usually case-insensitive.
-      const fold = (value: string) => (process.platform === "linux" ? value : value.toLowerCase());
-      const canonical = (candidate: string) => fold(statSync(candidate, { throwIfNoEntry: false }) ? realpathSync(candidate) : path.resolve(candidate));
-      const homeKey = fold(home);
-      const homeStat = statSync(home);
-      if (
-        !homeStat.isDirectory() ||
-        (linuxNative && (homeStat.uid !== process.getuid?.() || (homeStat.mode & 0o077) !== 0)) ||
-        [defaultHome, ...(globalHome ? [globalHome] : [])].some((candidate) => {
-          const globalKey = canonical(candidate);
-          return homeKey === globalKey || homeKey.startsWith(globalKey + path.sep) || globalKey.startsWith(homeKey + path.sep);
-        })
-      )
-        return undefined;
+      const stat = statSync(home);
+      const privateRequired = process.platform !== "win32" && (this.options.privateHome || (process.platform === "linux" && !this.options.fixtureArgs?.length));
+      if (!isolated(home) || !stat.isDirectory() || (privateRequired && (stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0))) return undefined;
       return home;
     } catch {
       return undefined;
@@ -227,6 +271,8 @@ export class CodexDispatch {
   private configuration(input: Pick<LaunchInput, "model" | "effort" | "fast">): Omit<CodexPlan, "resume" | "nativeChoiceBridge"> {
     const settingsEntry = entryOf(this.settings(), "codex");
     if (settingsEntry.enabled === false) throw new HuhuError("AGENT_DISABLED", "Codex 已停用");
+    if (!this.options.binary) throw unavailable("provider_not_installed");
+    if (!this.options.helper) throw unavailable("controlled_helper_missing");
     if (!this.configured || settingsEntry.args?.length) throw unavailable();
     const model = input.model ?? settingsEntry.model;
     const effort = input.effort ?? settingsEntry.effort;
@@ -235,17 +281,19 @@ export class CodexDispatch {
     const { binary, helper: file, fixtureArgs = [], nodeBin = process.execPath } = this.options;
     try {
       if (![binary!, file!, nodeBin, this.options.root].every(path.isAbsolute)) throw unavailable();
+      if (!statSync(file!, { throwIfNoEntry: false })?.isFile()) throw unavailable("controlled_helper_missing");
+      if (!statSync(binary!, { throwIfNoEntry: false })?.isFile()) throw unavailable("provider_not_installed");
       const command = realpathSync(binary!);
       const helper = realpathSync(file!);
       const node = realpathSync(nodeBin);
       const home = this.historyProfile;
-      if (!home) throw unavailable();
+      if (!home) throw unavailable("controlled_home_unsafe");
       // The interactive settings can point at this same isolated history profile. The helper still supplies its own environment.
       for (const [key, value] of Object.entries(settingsEntry.env ?? {})) {
         if (key !== "CODEX_HOME" || !path.isAbsolute(value) || path.relative(realpathSync(value), home) !== "") throw unavailable();
       }
       if (process.platform === "win32") {
-        if ([binary!, command].some((candidate) => path.extname(candidate).toLowerCase() !== ".exe")) throw unavailable();
+        if ([binary!, command].some((candidate) => path.extname(candidate).toLowerCase() !== ".exe")) throw unavailable("native_executable_required");
       } else {
         accessSync(command, constants.X_OK);
       }
@@ -254,41 +302,65 @@ export class CodexDispatch {
       const config = path.join(home, "config.toml");
       const configStamp = statSync(config, { throwIfNoEntry: false }) ? stamp(config) : null;
       return { node, helper, command, args: fixtureArgs, home, ...(model && { model }), ...(effort && { effort }), fast, binaryStamp, helperStamp, configStamp };
-    } catch {
+    } catch (error) {
+      if (error instanceof HuhuError) throw error;
       throw unavailable();
+    }
+  }
+
+  async checkCapabilities(input: ControlledInput, configuration = this.configuration(input)): Promise<ControlledCapabilities> {
+    const { command, args, home, binaryStamp, helperStamp, configStamp } = configuration;
+    const key = launchHash([binaryStamp, helperStamp, home, configStamp, args]);
+    const now = Date.now();
+    if (this.versionCheck?.stamp === key && now < this.versionCheck.until) return this.versionCheck.result;
+    const result = (async () => {
+      const env: NodeJS.ProcessEnv = { HOME: home, CODEX_HOME: home, PATH: process.env["PATH"] };
+      if (process.platform === "win32") {
+        for (const name of ["SystemRoot", "WINDIR", "TEMP", "TMP", "PATHEXT", "COMSPEC"]) env[name] = process.env[name];
+        env["USERPROFILE"] = home;
+      }
+      const run = (flags: string[]) => exec(command, [...args, ...flags], { cwd: home, env, windowsHide: true, timeout: 4000, maxBuffer: 128 * 1024 });
+      const { stdout } = await run(["--version"]).catch(() => {
+        throw unavailable("provider_version_unavailable");
+      });
+      if (!supportsCodexVersion(stdout)) throw unavailable("provider_version_unsupported");
+      // The injected fixture speaks stdio directly. It has no CLI help or privileged bridge.
+      if (args.length) return { nativeChoiceBridge: false };
+      const { stdout: help } = await run(["app-server", "--help"]).catch(() => {
+        throw unavailable("app_server_unavailable");
+      });
+      if (!/--listen\b/.test(help) || !/stdio:\/\//.test(help)) throw unavailable("app_server_protocol_unsupported");
+      const hash = createHash("sha256");
+      for await (const chunk of createReadStream(command)) hash.update(chunk);
+      const binarySha256 = hash.digest("hex");
+      if (stamp(command) !== binaryStamp || stamp(configuration.helper) !== helperStamp) throw unavailable("provider_binary_changed");
+      const nativeChoiceBridge =
+        process.arch === "x64" &&
+        ((process.platform === "linux" && stdout.trim() === LinuxVersion && binarySha256 === LinuxNativeChoiceSha256) || (process.platform === "win32" && stdout.trim() === Version && binarySha256 === WindowsNativeChoiceSha256));
+      return { nativeChoiceBridge, binarySha256 };
+    })();
+    this.versionCheck = { stamp: key, result, until: now + 30_000 };
+    try {
+      return await result;
+    } catch (error) {
+      if (this.versionCheck?.result === result) this.versionCheck.until = 0;
+      throw error;
     }
   }
 
   async prepare(input: Pick<LaunchInput, "model" | "effort" | "fast" | "history" | "resumeDispatchId">, workspace?: CodexPlan["workspace"]): Promise<CodexPlan> {
     const configuration = this.configuration(input);
-    const { command, args: fixtureArgs, home, binaryStamp } = configuration;
+    const { args: fixtureArgs, home } = configuration;
     const linuxNative = process.platform === "linux" && fixtureArgs.length === 0;
     try {
-      if (this.versionCheck?.stamp !== binaryStamp) {
-        const env = process.platform === "win32" ? undefined : { HOME: home, CODEX_HOME: home, PATH: process.env["PATH"] };
-        const result = (async () => {
-          const expected = process.arch === "x64" && fixtureArgs.length === 0 ? (linuxNative ? LinuxNativeChoiceSha256 : process.platform === "win32" ? WindowsNativeChoiceSha256 : undefined) : undefined;
-          let verified = false;
-          if (expected) {
-            const hash = createHash("sha256");
-            for await (const chunk of createReadStream(command)) hash.update(chunk);
-            verified = hash.digest("hex") === expected && stamp(command) === binaryStamp;
-          }
-          // Only launch an installation that matches the tested Linux build.
-          if (linuxNative && !verified) return null;
-          const { stdout } = await exec(command, [...fixtureArgs, "--version"], { env, windowsHide: true, timeout: 4_000, maxBuffer: 4096 });
-          return stdout.trim() === (linuxNative ? LinuxVersion : Version) ? { nativeChoiceBridge: verified } : null;
-        })().catch(() => null);
-        this.versionCheck = { stamp: binaryStamp, result };
-      }
-      const version = await this.versionCheck.result;
-      if (!version) throw unavailable();
-      if (workspace && (!linuxNative || !version.nativeChoiceBridge || input.history)) throw unavailable();
+      const version = await this.checkCapabilities(input, configuration);
+      if (workspace && (!linuxNative || !version.nativeChoiceBridge || input.history)) throw unavailable("workspace_write_bridge_unverified");
       let resume: CodexPlan["resume"];
       const history = input.history;
       if (history) {
         const verifiedResume = linuxNative && version.nativeChoiceBridge;
-        if ((!verifiedResume && !fixtureArgs.length) || history.mode !== "resume" || history.profile !== home || !history.file || !history.sourceCwd || !history.revision || !input.resumeDispatchId) throw unavailable();
+        if (!verifiedResume && !fixtureArgs.length) throw unavailable("resume_bridge_unverified");
+        if (history.mode !== "resume" || history.profile !== home || !history.file || !history.sourceCwd || !history.revision || !input.resumeDispatchId) throw unavailable();
         const { file, sourceId: historyId, revision, sourceCwd: cwd, nativeId: threadId } = history;
         accessSync(file, constants.R_OK | constants.W_OK);
         accessSync(path.dirname(file), constants.W_OK);
@@ -299,8 +371,9 @@ export class CodexDispatch {
         if (actual !== revision) throw unavailable();
         resume = Resume.parse({ threadId, file, cwd, physical, historyId, revision, dispatchId: input.resumeDispatchId, source: launchHash([home, file, cwd, threadId, physical]) });
       }
-      return { ...configuration, nativeChoiceBridge: version.nativeChoiceBridge, ...(resume && { resume }), ...(workspace && { workspace }) };
-    } catch {
+      return { ...configuration, ...version, ...(resume && { resume }), ...(workspace && { workspace }) };
+    } catch (error) {
+      if (error instanceof HuhuError) throw error;
       throw unavailable();
     }
   }
@@ -366,8 +439,24 @@ export class CodexDispatch {
     return { control, thread };
   }
 
+  startupFailure(vaultId: string, machineId: string, session: BoundSession) {
+    const control = this.control({ vaultId, machineId, sessionId: session.id, coreId: session.coreId, attempt: session.attempt });
+    const refusal = control && signedFile(control, "startup-refusal", StartupRefusal);
+    return refusal && refusal.attempt === session.attempt && refusal.address === session.address && refusal.pid === session.pid ? refusal.reason : null;
+  }
+
   thread(vaultId: string, machineId: string, session: BoundSession) {
-    return this.forSession(vaultId, machineId, session)?.thread ?? null;
+    const thread = this.forSession(vaultId, machineId, session)?.thread;
+    return thread ? { threadId: thread.threadId, canContinue: thread.protocol === 2, history: thread.history } : null;
+  }
+
+  assertConfiguration(execution: ExecutionBinding, session: BoundSession): void {
+    const bound = this.forSession(execution.vaultId, execution.sessionBinding.machineId, session);
+    const saved = LaunchConfiguration.safeParse(bound?.control);
+    if (!saved.success || bound?.thread.threadId !== execution.sessionBinding.nativeSessionId) throw unavailable("binding_unverified");
+    const { model, effort, fast } = saved.data;
+    const current = this.configuration({ ...(model && { model }), ...(effort && { effort }), fast });
+    if (launchHash(saved.data) !== launchHash(current)) throw unavailable("provider_binary_changed");
   }
 
   assertResumeConfiguration(execution: ExecutionBinding, session: BoundSession): void {
@@ -393,7 +482,7 @@ export class CodexDispatch {
     return !!refusal && refusal.attempt === control.attempt && refusal.source === control.resume.source && refusal.pid === session.pid && refusal.address === session.address;
   }
 
-  evidence(execution: ExecutionBinding, session: BoundSession) {
+  reconcile(execution: ExecutionBinding, session: BoundSession) {
     const { sessionBinding } = execution;
     const bound = this.forSession(execution.vaultId, sessionBinding.machineId, session);
     if (!bound || bound.thread.threadId !== sessionBinding.nativeSessionId) return null;
@@ -404,7 +493,7 @@ export class CodexDispatch {
     return { proof, finished, terminalStatus: finished ? completed.status : undefined };
   }
 
-  *reports(execution: ExecutionBinding, session: BoundSession, inputSha256: string, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): Iterable<PendingReport> {
+  *readPendingReports(execution: ExecutionBinding, session: BoundSession, inputSha256: string, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null): Iterable<PendingReport> {
     const bound = this.forSession(execution.vaultId, execution.sessionBinding.machineId, session);
     if (!bound || bound.thread.threadId !== execution.sessionBinding.nativeSessionId) return;
     const { control } = bound;
@@ -478,11 +567,11 @@ export class CodexDispatch {
     return write?.threadId === bound.thread.threadId && write.turnId === turnId && write.fingerprint === stopFingerprint(input);
   }
 
-  connectAnswer(input: NativeAnswer, session: BoundSession, signal: AbortSignal) {
+  answer(input: NativeAnswer, session: BoundSession, signal: AbortSignal) {
     return this.connectControl("answer", NativeAnswerStatus, input, session, signal);
   }
 
-  connectStop(input: NativeStop, session: BoundSession, signal: AbortSignal) {
+  stop(input: NativeStop, session: BoundSession, signal: AbortSignal) {
     return this.connectControl("stop", NativeStopStatus, input, session, signal);
   }
 
@@ -500,6 +589,11 @@ export class CodexDispatch {
       },
       close: () => socket.destroy(),
     };
+  }
+
+  async submit(execution: ExecutionBinding, session: BoundSession, signal: AbortSignal) {
+    if (execution.sessionBinding.provider !== this.provider) return null;
+    return this.connect(execution, session, signal);
   }
 
   async connect(execution: ExecutionBinding, session: BoundSession, signal: AbortSignal): Promise<{ submit(input: string, resultMode?: "allow_no_update"): void; close(): void } | null> {

@@ -1,7 +1,28 @@
 import type { PlanSummary } from "@huhu/contracts";
 import { expect, test } from "vitest";
+import { nextTriggerText, reminderSchedule } from "../src/ui/plan-presentation.js";
 import { filterPlanPage } from "../src/shared/plan-directory.js";
 import { historyPage, type HistoryRow } from "../src/shared/occurrence-history.js";
+
+test("下次触发使用资料库时区，跨年补年份，停止或受阻时不展示过期排期", () => {
+  const scheduled = { state: "scheduled", nextAt: "2098-12-31T16:30:00.000Z" } as const;
+  expect(nextTriggerText(scheduled, "Asia/Taipei")).toBe("2099年1月1日 00:30");
+  expect(nextTriggerText(scheduled, null)).toBe("时间暂不可用");
+  expect(nextTriggerText({ ...scheduled, nextAt: null }, "UTC")).toBe("暂无下次触发");
+  expect(nextTriggerText({ ...scheduled, state: "paused" }, "UTC")).toContain("已暂停");
+  expect(nextTriggerText({ ...scheduled, state: "finished" }, "UTC")).toContain("已结束");
+  expect(nextTriggerText({ ...scheduled, state: "blocked" }, "UTC")).toContain("受阻");
+  expect(nextTriggerText({ ...scheduled, state: "retired" }, "UTC")).toContain("已移除");
+});
+
+test("中心新建提醒保留一次性时刻，日历提醒按资料库当地日期和分钟生成", () => {
+  const at = "2098-12-31T16:30:00.000Z";
+  const daily = { kind: "calendar", startOn: "2099-01-01", time: "00:30", frequency: "daily" };
+  expect(reminderSchedule(at, "once", "Asia/Taipei")).toEqual({ kind: "once", at });
+  expect(reminderSchedule(at, "daily", "Asia/Taipei")).toEqual(daily);
+  expect(reminderSchedule(at, "weekly", "Asia/Taipei")).toEqual({ ...daily, frequency: "weekly", weekdays: [4] });
+  expect(reminderSchedule(at, "weekly", "America/New_York")).toEqual({ kind: "calendar", startOn: "2098-12-31", time: "11:30", frequency: "weekly", weekdays: [3] });
+});
 
 function plan(planId: string, fields: Partial<PlanSummary> = {}): PlanSummary {
   const object = { kind: "task", id: `task-${planId}` };

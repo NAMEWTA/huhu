@@ -35,7 +35,7 @@
   }
 
   .notes-image-pane .hu-collapsible-header-body h2 {
-    font-size: calc(var(--fs-page) * 20 / 24);
+    font-size: var(--fs-page-title);
     line-height: 1.55;
   }
 

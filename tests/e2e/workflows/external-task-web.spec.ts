@@ -112,7 +112,7 @@ test("CLI 与 MCP 创建的待办即时进入 Tasks", async ({ browserName }, te
     for (const surface of [page, web]) {
       await expect(row(surface)).toHaveCount(1);
       await expect(row(surface)).toContainText(editedTitle);
-      await expect(surface.getByTestId("detail-title")).toHaveText(editedTitle);
+      await expect(surface.getByTestId("detail-title")).toHaveValue(editedTitle);
       await expect(surface.getByTestId("task-detail")).toContainText(editedBody);
     }
     await expect.poll(() => Boolean(eventSocket)).toBe(true);

@@ -7,6 +7,7 @@ import { OperationLog, patchFrontmatter, SemanticRepository, SystemDeletion, Vau
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TASK_FOLDERS_PATH, TaskFolders } from "../src/engine/folders.js";
 import { agentDispatchBlocker, TasksService, type TasksDeps } from "../src/engine/service.js";
+import { taskSyncValidation } from "../src/engine/task-sync-validation.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -84,11 +85,11 @@ describe("TasksService（schema 3）", () => {
     { due: "2026-02-30" },
     { status: "completed", completedAt: "2026-99-99T12:00" },
     { status: "completed", completedAt: "2026-02-30T12:00:00Z" },
-    { startAt: "2026-02-30T12:00:00+08:00" },
+    { startAt: "2026-12-02T12:00:00+08:00" },
     { availableAt: "2026-12-02T25:00:00Z" },
-  ])("无效日期或时刻 %j 进入文件问题并保留原字节", async (patch) => {
+  ])("无效日期或已移除的时间字段 %j 进入文件问题并保留原字节", async (patch) => {
     const { svc, root, repo } = setup();
-    const task = await svc.create(w({ due: "2024-02-29", startAt: "2026-12-02T12:00:00+08:00" }), desktop);
+    const task = await svc.create(w({ due: "2024-02-29" }), desktop);
     expect(TaskDtoSchema.parse(task).due).toBe("2024-02-29");
     expect(TaskDtoSchema.safeParse({ ...task, ...patch }).success).toBe(false);
     const file = path.join(root, task.path);
@@ -97,6 +98,15 @@ describe("TasksService（schema 3）", () => {
     expect(svc.list()).toEqual([]);
     expect(repo.problemList()).toMatchObject([{ path: task.path, code: "INVALID_SCHEMA" }]);
     expect(readFileSync(file)).toEqual(invalid);
+  });
+
+  test("同步独立任务时也拒绝已移除的时间字段", async () => {
+    const { svc, root } = setup();
+    const task = await svc.create(w({ availableAt: "2099-01-01T00:00:00Z" }), desktop);
+    const original = readFileSync(path.join(root, task.path), "utf8");
+    const validate = (text: string) => taskSyncValidation(root).validate([{ path: task.path, read: async () => Buffer.from(text) }]);
+    expect(await validate(original)).toBeUndefined();
+    expect(await validate(patchFrontmatter(original, { startAt: null }))).toMatchObject({ paths: [task.path], reason: expect.stringContaining("已移除") });
   });
 
   test("schema 3 拒绝已退役的 reminders，保留用户原文件", async () => {
@@ -474,14 +484,30 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(afterId)).toMatchObject({ readiness: "ready", prerequisiteIds: [], inputRevision: dependent.inputRevision, inputHash: dependent.inputHash });
   });
 
-  test("跨夹全图投影、提前完成、时间到达和重开保持派发输入与已完成后续", async () => {
-    const { svc, setNow } = setup();
+  test("未显式调整顺序时改分类和截止日保留原排序，重读后仍按依赖解锁", async () => {
+    const { svc, deps, root } = setup();
+    const { folder } = await svc.folders.create({ parentId: null, name: "交付" });
+    const before = await svc.create(w({ title: "准备" }), desktop);
+    const task = await svc.create(w({ title: "交付", order: 41, prerequisiteIds: [before.id], availableAt: "2099-01-01T00:00:00Z" }), desktop);
+    const edited = await svc.update(task.id, task.version, { folderId: folder.id, due: "2026-11-10" });
+    expect(edited).toMatchObject({ order: 41, readiness: "waiting" });
+    expect(readFileSync(path.join(root, task.path), "utf8")).not.toContain("startAt");
+    const done = await svc.setStatus(before.id, "completed", before.version);
+    const reopened = new TasksService(deps);
+    expect(reopened.list({ category: "next", folderId: folder.id })).toMatchObject([{ id: task.id, order: 41, readiness: "ready" }]);
+    await reopened.setStatus(before.id, "open", done.version);
+    expect(reopened.list({ category: "next", folderId: folder.id })).toEqual([]);
+    expect(reopened.read(task.id)).toMatchObject({ order: 41, readiness: "waiting", waitingReasons: [expect.stringContaining(before.id)] });
+  });
+
+  test("跨夹前置完成立即解锁，重开恢复等待且不改变已完成后续", async () => {
+    const { svc } = setup();
     const { folder: first } = await svc.folders.create({ parentId: null, name: "准备" });
     const { folder: second } = await svc.folders.create({ parentId: null, name: "交付" });
     const a = await svc.create(w({ title: "A", folderId: first.id, body: "普通 [[关联]]" }), desktop);
     const b = await svc.create(w({ title: "B", folderId: second.id, prerequisiteIds: [a.id, a.id] }), desktop);
     const c = await svc.create(w({ title: "C", due: "2026-11-10", prerequisiteIds: [b.id] }), desktop);
-    const d = await svc.create(w({ title: "D", prerequisiteIds: [b.id], startAt: "2026-11-10T21:00:00+08:00", availableAt: "2026-11-11T00:00:00Z" }), desktop);
+    const d = await svc.create(w({ title: "D", prerequisiteIds: [b.id], availableAt: "2026-11-11T00:00:00Z" }), desktop);
     expect(svc.list({ category: "next", folderId: first.id })).toMatchObject([{ id: a.id, effectiveDue: "2026-11-10", effectiveDueSourceId: c.id, unlocksCount: 1, nextGroup: "today", prerequisiteIds: [] }]);
     expect(svc.list({ category: "today" }).map(({ id }) => id)).toEqual([c.id]);
     expect(b.prerequisiteIds).toEqual([a.id]);
@@ -492,14 +518,11 @@ describe("TasksService（schema 3）", () => {
     expect(svc.read(a.id)).toMatchObject({ status: "open", effectiveDue: null });
     expect(svc.read(c.id).readiness).toBe("ready");
     const closed = await svc.setStatus(c.id, "completed", c.version);
-    expect(svc.read(d.id)).toMatchObject({ readiness: "waiting", startAt: "2026-11-10T13:00:00.000Z", availableAt: "2026-11-11T00:00:00.000Z" });
-    setNow("2026-11-10T13:00:00Z");
-    expect(svc.read(d.id).readiness).toBe("ready");
+    expect(svc.read(d.id)).toMatchObject({ readiness: "ready", nextGroup: "none", availableAt: "2026-11-11T00:00:00.000Z" });
     await svc.setStatus(b.id, "open", done.version);
     expect(svc.read(d.id).readiness).toBe("waiting");
     expect(svc.read(c.id)).toMatchObject({ status: "completed", completedAt: closed.completedAt });
-    const timed = await svc.update(b.id, svc.read(b.id).version, { startAt: "2026-11-11T00:00:00Z" });
-    expect(timed).toMatchObject({ inputRevision: b.inputRevision, inputHash: b.inputHash, waitingReasons: [expect.stringContaining(a.id), expect.stringContaining("最早可做时间")] });
+    expect(svc.read(b.id)).toMatchObject({ inputRevision: b.inputRevision, inputHash: b.inputHash, waitingReasons: [expect.stringContaining(a.id)] });
   });
 
   test("三节点环、自环和无法读取的前置返回原因", async () => {
@@ -529,10 +552,7 @@ describe("TasksService（schema 3）", () => {
     const { folder: inner } = await svc.folders.create({ parentId: folder.id, name: "交付" });
     const outside = await svc.create(w({ title: "外部前置" }), desktop);
     const first = await svc.create(w({ title: "准备", order: 7, body: "原稿", folderId: folder.id, prerequisiteIds: [outside.id] }), desktop);
-    const second = await svc.create(
-      w({ title: "执行", order: 8, folderId: inner.id, type: "agent", body: "执行正文", tags: ["试运行"], due: "2026-11-10", startAt: "2026-11-10T11:00:00Z", execution: agentExec, prerequisiteIds: [first.id] }),
-      desktop,
-    );
+    const second = await svc.create(w({ title: "执行", order: 8, folderId: inner.id, type: "agent", body: "执行正文", tags: ["试运行"], due: "2026-11-10", execution: agentExec, prerequisiteIds: [first.id] }), desktop);
     const following = await svc.create(w({ title: "外部后续", prerequisiteIds: [second.id] }), desktop);
     await svc.setStatus(first.id, "completed", first.version, true);
     await svc.authorizeMcp(second.id, second.version, [{ sourceId: "builtin", upstreamIdentity: "tasks.read", sourceRevision: null }], new AbortController().signal);
@@ -563,7 +583,6 @@ describe("TasksService（schema 3）", () => {
       body: "执行正文",
       tags: ["试运行"],
       due: "2026-11-10",
-      startAt: "2026-11-10T11:00:00.000Z",
       folderPath: ["流程 副本", "交付"],
       prerequisiteIds: [a!.id],
       dependentIds: [],
@@ -613,7 +632,8 @@ describe("TasksService（schema 3）", () => {
     const { svc, repo } = setup();
     const predecessor = await svc.create(w({ title: "外部前置" }), desktop);
     const done = await svc.setStatus(predecessor.id, "completed", predecessor.version);
-    const a = await svc.create(w({ title: "预约", startAt: "2026-11-11T00:00:00Z" }), desktop);
+    const pending = await svc.create(w({ title: "待确认" }), desktop);
+    const a = await svc.create(w({ title: "审核", prerequisiteIds: [pending.id] }), desktop);
     const b = await svc.create(w({ title: "原本可做", prerequisiteIds: [predecessor.id] }), desktop);
     expect(b.readiness).toBe("ready");
     await svc.setStatus(predecessor.id, "open", done.version);
@@ -624,7 +644,7 @@ describe("TasksService（schema 3）", () => {
       details: {
         reason: "early_completion_required",
         waiting: [
-          { id: a.id, reasons: ["最早可做时间未到（2026-11-11T00:00:00.000Z）"] },
+          { id: a.id, reasons: [expect.stringContaining(pending.id)] },
           { id: b.id, reasons: [expect.stringContaining("外部前置")] },
         ],
       },
@@ -635,18 +655,20 @@ describe("TasksService（schema 3）", () => {
     await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [a, b].map(({ id }) => ({ id, reasons: svc.read(id).waitingReasons })) })).resolves.toMatchObject({ changedIds: [a.id, b.id] });
   });
 
-  test("同一预约任务新增前置等待原因时整组拒绝，重新披露后原因顺序不影响确认", async () => {
+  test("同一任务新增前置等待原因时整组拒绝，重新披露后原因顺序不影响确认", async () => {
     const { svc, repo } = setup();
     const before = await svc.create(w({ title: "外部前置" }), desktop);
     const done = await svc.setStatus(before.id, "completed", before.version);
-    const scheduled = await svc.create(w({ title: "预约", startAt: "2026-11-11T00:00:00Z", prerequisiteIds: [before.id] }), desktop);
+    const pending = await svc.create(w({ title: "待确认" }), desktop);
+    const scheduled = await svc.create(w({ title: "审核", prerequisiteIds: [before.id, pending.id] }), desktop);
     const other = await svc.create(w({ title: "另一项" }), desktop);
     const input = { tasks: [scheduled, other].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed" as const };
-    expect(scheduled.waitingReasons).toEqual(["最早可做时间未到（2026-11-11T00:00:00.000Z）"]);
+    expect(scheduled.waitingReasons).toEqual([expect.stringContaining(pending.id)]);
     await svc.setStatus(before.id, "open", done.version);
     const current = svc.read(scheduled.id);
     expect(current.version).toBe(scheduled.version);
-    expect(current.waitingReasons).toEqual([expect.stringContaining(before.id), ...scheduled.waitingReasons]);
+    expect(current.waitingReasons).toHaveLength(2);
+    expect(current.waitingReasons).toEqual(expect.arrayContaining([expect.stringContaining(before.id), ...scheduled.waitingReasons]));
     await expect(svc.batch.setStatus({ ...input, confirmedEarlyTasks: [{ id: scheduled.id, reasons: scheduled.waitingReasons }] })).rejects.toMatchObject({
       details: { reason: "early_completion_required", waiting: [{ id: scheduled.id, reasons: current.waitingReasons }] },
     });

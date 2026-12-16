@@ -143,7 +143,6 @@ test("混合 v1 业务卡备份保留实例 ID、布局与配置，恢复为现�
   const migrated = [
     ["tasks", "widget:kernel:tasks", "widget:tasks:tasks", { filter: "today" }],
     ["notes", "widget:kernel:notes", "widget:notes:recent", {}],
-    ["inbox", "widget:kernel:inbox", "widget:inbox:inbox", {}],
     ["homecli", "widget:homecli:entry", "widget:homecli:entry", {}],
   ] as const;
   const legacy = {

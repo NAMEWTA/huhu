@@ -36,6 +36,7 @@
     container: homecli-tabs / inline-size;
     flex: none;
     min-inline-size: 0;
+    block-size: 34px;
   }
   .homecli-target-canvas {
     display: flex;
@@ -44,18 +45,11 @@
     min-inline-size: 0;
     min-block-size: 0;
   }
-  .homecli-target-terminal {
-    block-size: clamp(250px, 48vh, 540px);
-    min-inline-size: 0;
-  }
   .homecli-workspace-panel {
     display: flex;
     flex: 1;
     min-block-size: 0;
     min-inline-size: 0;
-  }
-  .homecli-hidden-spaces {
-    padding: 6px;
   }
   .homecli-close-impacts {
     display: grid;
@@ -65,17 +59,6 @@
   .homecli-close-impacts li span {
     display: block;
     color: var(--muted);
-  }
-  .homecli-close-summary {
-    margin: 4px 0;
-  }
-  .homecli-close-space-context {
-    display: block;
-    overflow-wrap: anywhere;
-    color: var(--muted);
-  }
-  .homecli-close-impact-list {
-    margin: 8px 0 0;
   }
   .homecli-workspace-canvas {
     flex: 1 1 auto;
@@ -145,11 +128,16 @@
   .homecli-workspace-leaf[data-drop-edge="center"]::after {
     inset: 25%;
   }
-  .homecli-workspace-preview {
+  .homecli-inline-actions,
+  .homecli-pane-actions {
     display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-block-size: 0;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  @container homecli-tabs (max-width: 455px) {
+    .homecli-inline-actions > [data-testid^="workspace-split-"] {
+      display: none;
+    }
   }
   .homecli-panel-heading {
     display: flex;
@@ -214,6 +202,30 @@
     min-block-size: 0;
     min-inline-size: 0;
     overflow: hidden;
+  }
+  .homecli-machine-entry > * {
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+  }
+  .homecli-machine-overview {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .homecli-machine-summary {
+    container: machine-entry / inline-size;
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .homecli-machine-overview .homecli-machine-failure {
+    margin-inline-start: var(--space-4);
+    font-size: var(--fs-meta);
+  }
+  .homecli-machine-entry > .homecli-machine-detail-actions {
+    align-items: center;
+    margin-inline-start: var(--space-4);
+    overflow-wrap: anywhere;
   }
   .homecli-hc-machine-form {
     display: grid;
@@ -501,23 +513,11 @@
 
 @layer modules {
   .homecli-tabs .hu-tabstrip {
-    min-block-size: 36px;
-  }
-  .homecli-tabs .hu-tabstrip-list {
-    gap: 3px;
-  }
-  .homecli-tabs .hu-tabstrip-item {
-    max-inline-size: 205px;
-    border-radius: 7px;
+    block-size: 34px;
+    min-block-size: 0;
   }
   .homecli-tabs [data-strip-tab] {
     touch-action: pan-y pinch-zoom;
-    padding: 3px 9px;
-  }
-  @container homecli-tabs (max-width: 455px) {
-    .homecli-tabs .hu-tabstrip-item {
-      max-inline-size: 165px;
-    }
   }
   .homecli-workspace-surface > [data-divider]::before {
     content: "";

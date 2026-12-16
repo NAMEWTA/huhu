@@ -251,7 +251,7 @@ function collectRenderedClasses(source, classes, controls) {
       const tag = ts.isJsxElement(node) ? node.openingElement : node;
       const name = tag.tagName.getText();
       const shared = localNames.get(name);
-      const summary = name === "summary" || shared === "DisclosureSummary";
+      const summary = name === "summary";
       const direct = shared || nativeFormTags.has(name);
       collectClass(tag, summary ? controls?.summaries : direct ? controls?.direct : inside ? controls?.contents : undefined);
       if (controls && summary) {

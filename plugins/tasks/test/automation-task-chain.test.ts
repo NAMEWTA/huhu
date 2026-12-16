@@ -31,6 +31,7 @@ const minute = 60_000;
 const actions = TASK_AUTOMATION_ACTIONS;
 const fixture = {
   now: time,
+  zone: "UTC",
   runtime: undefined as PlanScheduler | undefined,
   ready: vi.fn<TaskDispatchExecutor["ready"]>(),
   dispatch: vi.fn<TaskDispatchExecutor["dispatch"]>(),
@@ -49,7 +50,7 @@ vi.mock("../../automations/src/engine/index.js", async (original) => {
         ...options,
         now,
         schedule: false,
-        zone: () => "UTC",
+        zone: () => fixture.zone,
         spaceState: () => ({ state: "ok" }),
         cliAvailable: () => true,
       });
@@ -74,6 +75,7 @@ vi.mock("@huhu/plugin-tasks/engine", async (original) => {
 
 beforeEach(() => {
   fixture.now = time;
+  fixture.zone = "UTC";
   fixture.runtime = undefined;
   fixture.ready.mockReset().mockResolvedValue("ready");
   fixture.dispatch.mockReset().mockResolvedValue("accepted");
@@ -168,6 +170,32 @@ test("默认扫描反复启动只登记一条，限制覆盖并能保持暂停�
   expect(reopened.registry.get("automations.plans.createTaskReminder")).toBeUndefined();
 });
 
+test("任务提醒接受每日与每周，按资料库时区推进，完成后跳过且重开不补发", async () => {
+  fixture.zone = "Asia/Taipei";
+  const engine = await open();
+  const task = await call<TaskDto>(engine, "tasks.create", { title: "日程" });
+  const target = taskTarget(task);
+  const calendar = { kind: "calendar", startOn: "2030-02-01", time: "09:01" } as const;
+  const weekly = { ...calendar, frequency: "weekly" as const, weekdays: [5] };
+  const daily = { ...calendar, frequency: "daily" as const };
+  for (const input of [draft(actions.reminder, target, { ...calendar, frequency: "monthly", dayOfMonth: 1 }), draft(actions.reminder, target, { ...weekly, weekdays: [3] }), draft(actions.followUp, target, daily)]) {
+    expect(await mutation(engine, "createUser", { ...input, intentId: randomUUID() })).toMatchObject({ outcome: "not-accepted" });
+  }
+  const week = await create(engine, draft(actions.reminder, target, weekly));
+  const day = await create(engine, draft(actions.reminder, target, daily));
+  fixture.now = time + minute;
+  await tick();
+  await tick();
+  for (const plan of [week, day]) expect(await history(engine, plan)).toMatchObject([{ timing: { scheduledFor: new Date(fixture.now).toISOString() } }]);
+  expect(await call(engine, "notifications.list", {})).toHaveLength(2);
+  const done = await call<TaskDto>(engine, "tasks.setStatus", { id: task.id, status: "completed", expectedVersion: task.version });
+  fixture.now += 24 * 60 * minute;
+  await tick();
+  expect(await history(engine, day)).toContainEqual(expect.objectContaining({ state: "skipped", reason: "task-completed" }));
+  await call(engine, "tasks.setStatus", { id: task.id, status: "open", expectedVersion: done.version });
+  await tick();
+  expect(await call(engine, "notifications.list", {})).toHaveLength(2);
+});
 test("完成与删除记不同跳过原因，丢失通知确认只保留同一个原通知", async () => {
   const engine = await open();
   const complete = await call<TaskDto>(engine, "tasks.create", { title: "已完成", type: "human" });

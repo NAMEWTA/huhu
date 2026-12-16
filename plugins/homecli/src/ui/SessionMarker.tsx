@@ -5,7 +5,7 @@ export function SessionMarker({ activity, text = false, decorative = false, labe
   if (decorative) return icon;
   if (!text)
     return (
-      <span className="homecli-session-status" role="img" aria-label={label}>
+      <span className="homecli-session-status" role="img" aria-label={label} data-testid={testId}>
         {icon}
       </span>
     );

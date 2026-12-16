@@ -1,6 +1,6 @@
 ---
 name: huhu-guide
-description: 在 Huhu Vault 中使用 CLI 或 MCP 查询笔记和任务、捕获收件项、派遣任务、核对写入回执或排查接入问题时使用。指导用户和 Agent 操作已经安装的 Huhu 功能，按当前 Vault 的能力目录和授权执行。
+description: 在 Huhu Vault 中使用 CLI 或 MCP 查询笔记和任务、速记想法、派遣任务、核对写入回执或排查接入问题时使用。指导用户和 Agent 操作已经安装的 Huhu 功能，按当前 Vault 的能力目录和授权执行。
 ---
 
 # HUHU Vault 操作指南

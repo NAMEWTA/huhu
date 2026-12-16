@@ -142,6 +142,41 @@ test("工作目录复制仅在宿主写入成功后反馈，旧会话回执不�
   expect(feedback().dataset.status).toBe("idle");
 });
 
+test("单窗格操作移入标签栏，分屏关闭仅触发一次且不拖动", async () => {
+  const onClose = vi.fn(),
+    onMoveStart = vi.fn();
+  const render = (pane: ComponentProps<typeof WorkspaceCanvas>["pane"]) =>
+    act(() =>
+      root.render(
+        <WorkspaceCanvas
+          {...props}
+          renderFrame={(actions, canvas) => (
+            <>
+              <div data-actions>{actions}</div>
+              {canvas}
+            </>
+          )}
+          pane={pane}
+          active={original.id}
+          onMoveStart={onMoveStart}
+          onClose={onClose}
+        />,
+      ),
+    );
+  await render(original);
+  expect(leaf().querySelector("header")).toBeNull();
+  expect(outer.querySelector('[data-testid="workspace-split-right"]')).not.toBeNull();
+  await render(split("columns"));
+  const close = leaf().querySelector<HTMLButtonElement>('[aria-label="终止并关闭原终端"]')!;
+  await act(() => {
+    close.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    close.click();
+  });
+  expect(onMoveStart).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledWith(original.id, close);
+});
+
 test("远端窗格待核对时保留原终端，原进程失效后移除", async () => {
   const renderState = (state: string) =>
     act(() => root.render(<WorkspaceCanvas {...props} pane={original} active={original.id} remote sessions={[{ ...props.sessions[0]!, state }]} status={() => <span data-testid="pane-status">待核对</span>} />));

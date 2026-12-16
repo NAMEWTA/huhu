@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
+import { randomUUID } from "node:crypto";
 import { HerdrError, type HerdrCore } from "@huhu/herdr-client";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { LiveTerminalsSchema, WorkbenchAgentSchema, type DerivedSpace, type Live
 import { agentById } from "../shared/catalog.js";
 import { leaves } from "../shared/workspace-layout.js";
 import type { HcMachines } from "./hc-machines.js";
-import { hasLaunchLabels, launchHash, launchLabels, processBinding, sameProcess, type Terminal } from "./launch-binding.js";
+import { hasLaunchLabels, identifyCore, launchHash, launchLabels, processBinding, sameProcess, type Terminal } from "./launch-binding.js";
 import type { SessionsService } from "./sessions.js";
 import type { SpaceStore } from "./spaces.js";
 import { scopedParent } from "./workspace-layout.js";
@@ -24,6 +25,17 @@ const scope = z.strictObject({ spaceId: z.string().min(1).max(128), spaceRevisio
 const liveSelection = z.strictObject({ agentId: z.string().regex(/^[a-f0-9]{64}$/u) });
 const base = { plugin: "homecli", exposable: false, defaultExposed: false, scope: "read", risk: "normal" } as const;
 export const workbenchAgentDescriptors = {
+  takeover: defineCapabilityDescriptor({
+    ...base,
+    desktopOnly: true,
+    scope: "execute",
+    risk: "high",
+    name: "homecli.sessions.takeover",
+    title: "接管外部终端",
+    description: "重新核实当前机器、进程代际和 Space 后授权输入与终止。",
+    input: liveSelection.extend(scope.shape),
+    output: z.strictObject({ sessionId: z.string(), generation: z.string() }),
+  }),
   tree: defineCapabilityDescriptor({ ...base, name: "homecli.sessions.agents", title: "工作区 Agent 树", description: "核对所选工作区的 Agent 和子终端。", input: scope, output: z.array(WorkbenchAgentSchema) }),
   live: defineCapabilityDescriptor({
     ...base,
@@ -483,6 +495,47 @@ export function registerWorkbenchAgents(api: HuhuApi, sessions: SessionsService,
 
   api.defineCapability(bindCapability(workbenchAgentDescriptors.tree, async ({ signal }, input) => (await facts(input, signal)).map(({ agent }) => agent)));
   api.defineCapability(bindCapability(workbenchAgentDescriptors.live, async ({ signal }) => (await liveFacts(signal)).snapshot));
+  api.defineCapability(
+    bindCapability(workbenchAgentDescriptors.takeover, async ({ caller, delegatedBy, signal }, { agentId, spaceId, spaceRevision }) => {
+      if (caller !== "desktop" || delegatedBy) throw errors.permissionDenied("仅桌面工作台可接管外部终端");
+      api.vault.files.assertWritable();
+      const { rows, snapshot } = await liveFacts(signal);
+      const row = rows.find((item) => item.agent.id === agentId);
+      const agent = row?.agent;
+      const original = row && processBinding(row.terminal);
+      const client = core.connected;
+      if (!client || !snapshot.coreId || !original || !agent?.external || agent.offline || agent.controlled || agent.spaceId !== spaceId || agent.parentId) throw errors.permissionDenied("仅能接管当前 Space 内已核实的外部根终端");
+      const identity = await identifyCore(client);
+      const terminal = await client.call<Terminal>("terminal.get", { terminal: original.address }, signal);
+      const current = processBinding(terminal);
+      if (
+        core.connected !== client ||
+        identity.id !== snapshot.coreId ||
+        !current ||
+        !sameProcess(original, current) ||
+        terminal.state !== "live" ||
+        !terminal.cwd ||
+        terminal.parent ||
+        Object.keys(terminal.labels ?? {}).some((key) => key.startsWith("huhu."))
+      )
+        throw errors.versionConflict("进程身份或所有权已变化");
+      signal.throwIfAborted();
+      const label = agent.title;
+      if (agent.machineId) {
+        const space = spaces.remote(spaceId, spaceRevision);
+        if (space.hidden || space.machineId !== agent.machineId || space.coreId !== identity.id) throw errors.permissionDenied("目标工作区已变化");
+        return machines.takeover(client, identity.id, space.machineId, space.id, label, current, signal);
+      }
+      const space = spaces.validateForLaunch(spaceId, spaceRevision);
+      const id = "sess-" + randomUUID();
+      const receipt = { vaultId: api.vault.vaultId, machineId: space.machineId, intentHash: agentId, executionHash: agentId, argvHash: null, attempt: { id: randomUUID(), core: identity, binding: current } };
+      return sessions.takeover(
+        client,
+        { id, name: label, spaceId, provider: "shell", model: null, state: "running", requestId: randomUUID(), terminalId: current.address, launchReceipt: receipt, cwd: terminal.cwd, createdAt: new Date(current.createdMs).toISOString() },
+        signal,
+      );
+    }),
+  );
   api.defineCapability(
     bindCapability(workbenchAgentDescriptors.attach, async ({ signal }, { agentId }) => {
       const { snapshot, rows } = await liveFacts(signal);

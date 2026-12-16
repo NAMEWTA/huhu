@@ -69,9 +69,27 @@ function main(file) {
       .update(JSON.stringify([filePath, stat.ino.toString(), stat.size.toString(), stat.mtimeNs.toString()]))
       .digest("hex");
   };
-  if (stamp(config.command) !== config.binaryStamp || stamp(config.helper) !== config.helperStamp) throw new Error("Launch configuration changed");
+  // A recovered shell or a second process with the same argv cannot start another App Server.
+  writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", flush: true });
+  const key = Buffer.from(config.secret, "hex");
+  const sign = (purpose, data) =>
+    createHmac("sha256", key)
+      .update(JSON.stringify([purpose, data]))
+      .digest("hex");
+  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  const save = (name, data) => {
+    const target = path.join(directory, name + ".json");
+    const temp = target + ".tmp";
+    writeFileSync(temp, JSON.stringify({ data, mac: sign(name, data) }), { flag: "wx", flush: true });
+    renameSync(temp, target);
+  };
+  function refuse(reason) {
+    save("startup-refusal", { attempt: config.attempt, address, pid: process.pid, reason });
+    throw new Error(reason);
+  }
+  if (stamp(config.command) !== config.binaryStamp || stamp(config.helper) !== config.helperStamp) refuse("provider_binary_changed");
   const userConfig = path.join(config.home, "config.toml");
-  if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp) throw new Error("Provider configuration changed");
+  if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp) refuse("launch_configuration_changed");
   const nativeChoiceBridge = config.nativeChoiceBridge === true;
   const resume = config.resume;
   const workspace = config.workspace;
@@ -101,32 +119,22 @@ function main(file) {
     return createHash("sha256").update([physical, stat.size, stat.mtimeNs, stat.ctimeNs].join(":")).digest("hex");
   }
   if (resume && resumeStamp() !== resume.revision) throw new Error("Resume selection changed");
-  const linuxNative = process.platform === "linux" && config.args.length === 0;
+  if (workspace && !nativeChoiceBridge) throw new Error("Workspace write bridge unverified");
+  if (resume && !config.args.length && (!nativeChoiceBridge || process.platform !== "linux")) throw new Error("Resume bridge unverified");
   const expectedDigest = process.platform === "win32" ? "cefea4ffee1fff04983a99c0dda99944d8b380e891e740a28b32f4b815a6e0b7" : "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971";
-  if ((nativeChoiceBridge || linuxNative) && (executableSha256(config.command) !== expectedDigest || stamp(config.command) !== config.binaryStamp)) {
-    throw new Error("Provider fingerprint changed before native questions could be enabled");
+  if (nativeChoiceBridge && (process.arch !== "x64" || !["linux", "win32"].includes(process.platform))) throw new Error("Unsupported native bridge");
+  const requiredDigest = nativeChoiceBridge ? expectedDigest : config.binarySha256;
+  if (!config.args.length && (!requiredDigest || executableSha256(config.command) !== requiredDigest || stamp(config.command) !== config.binaryStamp)) {
+    refuse("provider_binary_changed");
   }
 
-  // A recovered shell or a second process with the same argv cannot start another App Server.
-  writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", flush: true });
-  const key = Buffer.from(config.secret, "hex");
-  const sign = (purpose, data) =>
-    createHmac("sha256", key)
-      .update(JSON.stringify([purpose, data]))
-      .digest("hex");
-  const authentic = (actual, expected) => typeof actual === "string" && digest.test(actual) && timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
-  const save = (name, data) => {
-    const target = path.join(directory, name + ".json");
-    const temp = target + ".tmp";
-    writeFileSync(temp, JSON.stringify({ data, mac: sign(name, data) }), { flag: "wx", flush: true });
-    renameSync(temp, target);
-  };
   const log = (state) => process.stdout.write("HUHU Codex: " + state + "\n");
   const windows = process.platform === "win32";
   const systemKeys = new Set(windows ? ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATH", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "USERNAME", "SYSTEMDRIVE", "PROGRAMDATA"] : ["PATH", "LANG", "LC_ALL", "LC_CTYPE"]);
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => systemKeys.has(windows ? name.toUpperCase() : name)));
   env.CODEX_HOME = config.home;
-  if (!windows) env.HOME = config.home;
+  if (windows) env.USERPROFILE = config.home;
+  else env.HOME = config.home;
 
   // Codex merges tables across layers, so an empty CLI MCP table alone does not clear profile entries.
   const isolatedMcpArgs = config.args.length
@@ -141,10 +149,10 @@ function main(file) {
       maxBuffer: 512 * 1024,
       windowsHide: true,
     });
-    if (inventory.status !== 0) throw new Error("Controlled MCP configuration could not be verified");
+    if (inventory.status !== 0) refuse("controlled_configuration_unavailable");
     const entries = JSON.parse(inventory.stdout);
     if (!Array.isArray(entries) || entries.length) throw new Error("Controlled Codex profile contains existing MCP entries");
-    if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp) throw new Error("Provider configuration changed");
+    if ((statSync(userConfig, { throwIfNoEntry: false }) ? stamp(userConfig) : null) !== config.configStamp) refuse("launch_configuration_changed");
   }
 
   const nativeChoiceFeature = "default_mode_request_user_input";
@@ -208,6 +216,14 @@ function main(file) {
   function stop(state) {
     if (closing) return;
     closing = true;
+    if (!threadId && !resume) {
+      const reason = state === "App Server unavailable" || state === "App Server ended" ? "app_server_unavailable" : "app_server_protocol_unsupported";
+      try {
+        save("startup-refusal", { attempt: config.attempt, address, pid: process.pid, reason });
+      } catch {
+        /* No verified refusal: the engine keeps the original request pending. */
+      }
+    }
     endTaskMcp();
     clearTimeout(startup);
     clearInterval(approvalWatch);
@@ -278,6 +294,8 @@ function main(file) {
     const withoutFinal = status === "completed" && !final ? (final === undefined && resultMode === "allow_no_update" ? "allowed" : "unconfirmed") : undefined;
     save(runFile(executionBinding, "completed"), { threadId, turnId, status, error, withoutFinal });
     log("original turn ended");
+    // Finish the original helper only after its signed terminal evidence is durable.
+    if (stopRequest && status === "interrupted") return stop("task stopped");
     submitted = false;
     turnId = undefined;
     executionBinding = undefined;

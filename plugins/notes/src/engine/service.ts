@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import hostPath from "node:path";
 import path from "node:path/posix";
-import { archiveSegments, errors, isKnowledgeWikiPath, KINDS, managedKnowledgePropertyKeys, newId, type InboxArchiveCommit, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
+import { archiveSegments, errors, isKnowledgeWikiPath, KINDS, managedKnowledgePropertyKeys, newId, type NoteIndexDelta, type SystemDeletionResult } from "@huhu/contracts";
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
@@ -44,19 +44,6 @@ export interface NotesDeps {
 const IDENTITIES = ".huhu/notes/identities.json";
 const FOLDERS = ".huhu/notes/folders.json";
 const FAVORITES = ".huhu/notes/favorites.json";
-const documentReceipt = z.object({ id: z.string(), path: z.string() });
-const conversionIdSchema = z.uuid();
-
-function inboxDocumentReceiptPath(id: string): string {
-  if (!conversionIdSchema.safeParse(id).success) throw errors.invalidInput("无效的收件转换标识");
-  return `.huhu/inbox-conversions/${id}.json`;
-}
-
-export function readConvertedDocumentId(files: VaultFiles, id: string): string | null {
-  const receipt = files.read(inboxDocumentReceiptPath(id));
-  return receipt ? documentReceipt.parse(JSON.parse(receipt.bytes.toString("utf8"))).id : null;
-}
-
 /** 仅文件树视图隐藏的路径规则（目录规则作用于整棵子树）；搜索、`@`、双链、已打开标签不使用（OP-D11）。 */
 interface NotesPreferences {
   hiddenPaths: string[];
@@ -304,7 +291,7 @@ export class NotesService {
     return { path: rel };
   }
 
-  async create(input: { name: string; folder?: string; template?: NoteTemplate; templatePath?: string; body?: string }, conversionId?: string): Promise<{ path: string; id: string }> {
+  async create(input: { name: string; folder?: string; template?: NoteTemplate; templatePath?: string; body?: string }): Promise<{ path: string; id: string }> {
     const nameErr = validateName(input.name.replace(/\.md$/i, ""));
     if (nameErr) throw errors.invalidInput(nameErr);
     const base = input.name.replace(/\.md$/i, "").trim();
@@ -320,33 +307,8 @@ export class NotesService {
     let bytes = templatePath === undefined ? Buffer.from(renderTemplate(template, base)) : this.readTemplateSource(templatePath);
     if (input.body !== undefined && templatePath === undefined && template === "blank") bytes = Buffer.from(input.body);
     else if (input.body) bytes = Buffer.concat([bytes, Buffer.from(`\n\n${input.body}`)]);
-    if (conversionId !== undefined) return { path: rel, id: await this.createConversionDocument(rel, bytes, conversionId) };
     await this.writeNewNote(rel, bytes);
     return { path: rel, id: await this.ensureId(rel) };
-  }
-
-  /** 来源转换的正文、稳定 ID 和目标凭据共同提交。 */
-  async createConversionDocument(rel: string, bytes: Uint8Array, conversionId: string, archive?: { commit: InboxArchiveCommit; hooks: NonNullable<Parameters<OperationLog["run"]>[3]> }): Promise<string> {
-    if (this.creationPathTaken(rel)) throw errors.nameConflict("这个文件夹中已有同名文件");
-    const key = rel.toLowerCase();
-    this.pendingCreations.add(key);
-    try {
-      const before = this.d.files.read(IDENTITIES);
-      const identities = before ? (JSON.parse(before.bytes.toString("utf8")) as Record<string, string>) : {};
-      const id = newId("note");
-      identities[rel] = id;
-      const steps: OpStep[] = [
-        { action: "write", path: rel, bytes, expectedVersion: null },
-        { action: "write", path: IDENTITIES, bytes: Buffer.from(JSON.stringify(identities, null, 2)), expectedVersion: before?.version ?? null },
-        { action: "write", path: inboxDocumentReceiptPath(conversionId), bytes: Buffer.from(JSON.stringify({ id: archive?.commit.path ?? id, path: rel })), expectedVersion: null },
-      ];
-      if (archive) steps.push(archive.commit.source);
-      await this.d.ops.run(`inbox-convert-${conversionId}`, "inbox-document", steps, archive?.hooks);
-      this.d.index.refreshPaths(archive ? [rel, archive.commit.source.path] : [rel]);
-      return id;
-    } finally {
-      this.pendingCreations.delete(key);
-    }
   }
 
   /**

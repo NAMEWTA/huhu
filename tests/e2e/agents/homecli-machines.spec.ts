@@ -68,6 +68,30 @@ async function launch(coreEndpoint: string, previousVault?: string, plugins: Rea
   }
 }
 
+test("删除已登记的测试机器并保护本机", async () => {
+  const core = await startHcMachineCore();
+  let app: Awaited<ReturnType<typeof openApp>> | undefined;
+  try {
+    app = await launch(core.endpoint);
+    const { page } = app;
+    await desktopCall(page, "homecli.machines.add", { id: id(), target: { kind: "via", name: "box", command: "/fixture" }, interactive: false });
+    await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
+    await page.getByRole("button", { name: "机器管理", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "机器管理" });
+    await expect(dialog.locator('[data-machine-id="local"]')).toBeVisible();
+    await expect(dialog.locator('[data-machine-id="local"]').getByRole("button", { name: /删除机器/ })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "删除机器 box" }).click();
+    await page.getByRole("button", { name: "确认删除" }).click();
+    await expect(dialog.locator('[data-machine-id="host-box"]')).toHaveCount(0);
+    await expect(dialog.locator('[data-machine-id="local"]')).toBeVisible();
+    expect(core.calls.filter((row) => row.method === "machine.rm")).toHaveLength(1);
+    expect((await desktopCall<{ machines: MachineStatus[] }>(page, "homecli.machines.list")).machines).toEqual([]);
+  } finally {
+    await app?.close();
+    await core.close();
+  }
+});
+
 test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", async () => {
   const core = await startHcMachineCore();
   let app: Awaited<ReturnType<typeof openApp>> | undefined;
@@ -80,7 +104,7 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const local = dialog.locator('[data-machine-id="local"]');
-    const localSummary = local.locator("summary");
+    const localSummary = local.locator(".homecli-machine-summary button");
     await expect(localSummary).toContainText("本机");
     await localSummary.click();
     await expect(local.getByText(/服务版本 0\.1\.22/)).toBeVisible();
@@ -91,10 +115,9 @@ test("homecli 停用 SSH 后添加 HC machine 并在断线后重挂原终端", a
     await dialog.getByLabel("机器名称").fill("box");
     await dialog.getByRole("button", { name: "添加", exact: true }).click();
     const machineRow = dialog.locator('[data-machine-id="host-box"]');
-    await machineRow.locator("summary").click();
+    await machineRow.locator(".homecli-machine-summary button").click();
     await expect(machineRow).toContainText("已连接");
     expect(core.calls.filter(({ method }) => method === "machine.add").at(-1)?.params).toMatchObject({ name: "box", via });
-    await machineRow.getByRole("button", { name: "维护操作", exact: true }).click();
     await machineRow.getByRole("button", { name: "打开 Shell" }).click();
     await dialog.getByLabel("目标机目录").fill("/srv/app");
     await dialog.getByRole("button", { name: "确认" }).click();
@@ -136,13 +159,13 @@ test("homecli 区分机器协议重连和可见的官方登录终端", async () 
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const machineRow = dialog.locator('[data-machine-id="host-box"]');
-    await machineRow.locator("summary").click();
+    await machineRow.locator(".homecli-machine-summary button").click();
     await expect(machineRow).toContainText("未连接");
     await machineRow.getByRole("button", { name: "连接 box", exact: true }).click();
     await expect.poll(() => core.calls.filter(({ method }) => method === "machine.connect").at(-1)?.params).toEqual({ machine: status.name });
-    await expect(machineRow.locator("summary")).toContainText("已连接");
+    await expect(machineRow.locator(".homecli-machine-summary button")).toContainText("已连接");
     core.machines.get("box")!.state = "needs_login";
-    await expect(machineRow.locator("summary")).toContainText("需要登录");
+    await expect(machineRow.locator(".homecli-machine-summary button")).toContainText("需要登录");
     await expect(machineRow.getByRole("button", { name: "连接 box", exact: true })).toHaveCount(0);
     await machineRow.getByRole("button", { name: "登录", exact: true }).click();
     await expect(dialog.getByText(/^登录 box · t/)).toBeVisible();
@@ -182,19 +205,23 @@ test("homecli 同路径双机各自预览、探测 CLI、启动和提交，移�
       await page.getByLabel("工作空间名称", { exact: true }).fill(name);
       await page.getByLabel("工作目录", { exact: true }).fill("/srv/app");
       await page.getByTestId("space-save").click();
-      const workspace = workbench.getByRole("region", { name, exact: true }).filter({ has: page.getByRole("tab", { name: "文件", exact: true }) });
+      const workspace = workbench.getByRole("region", { name, exact: true }).filter({ has: page.locator(".homecli-space-heading") });
       await workspace.getByRole("button", { name: "新建会话" }).click();
       await expect(page.getByTestId("launch-agent").and(page.locator(`[data-agent="${name === "box" ? "codex" : "claude"}"]`))).toBeEnabled();
       await page.getByTestId("launch-shell").click();
-      await expect(workspace.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel")).toContainText(`${name}/t3`);
-      await workspace.getByRole("tab", { name: "文件", exact: true }).click();
+      await expect(workspace.getByTestId("workspace-pane")).toHaveAttribute("data-terminal-address", name + "/t3");
+      await workspace.getByRole("button", { name: "工作区工具", exact: true }).click();
       const files = page.getByRole("complementary", { name: "工作区文件" });
       await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
       await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
       await files.getByRole("button", { name: "关闭 工作区文件" }).click();
     }
     await workbench.getByTestId("homecli-space-item").filter({ hasText: "box" }).click();
-    await workbench.getByRole("tab", { name: "变更", exact: true }).click();
+    {
+      const toggle = workbench.getByRole("button", { name: "工作区工具", exact: true });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      await workbench.getByRole("tab", { name: "变更", exact: true }).click();
+    }
     const changes = page.getByRole("complementary", { name: "工作区变更" });
     await changes.getByRole("button", { name: "提交…" }).click();
     const commit = page.getByRole("dialog", { name: "确认提交文件" });
@@ -252,7 +279,11 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
       await expect(actions).toBeVisible();
       await expect(actions.getByRole("menuitem", { name: "新建 Git 工作树…" })).toHaveCount(0);
       await page.keyboard.press("Escape");
-      if (name === "box") await workbench.getByRole("tab", { name: "历史", exact: true }).click();
+      if (name === "box") {
+        const toggle = workbench.getByRole("button", { name: "工作区工具", exact: true });
+        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+        await workbench.getByRole("tab", { name: "历史", exact: true }).click();
+      }
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
       await expect(history.getByRole("tablist", { name: "历史提供方" }).getByRole("tab")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
       const row = history.getByTestId("history-item").filter({ hasText: `host-${name} 原句` });
@@ -299,7 +330,11 @@ test("U09 目标机历史拖至中心预选标签，拖至左缘确认后在原�
     const canvas = workbench.getByRole("region", { name: "目标终端画布" });
     const panes = canvas.getByTestId("workspace-pane");
     await expect(panes).toHaveCount(1);
-    await workbench.getByRole("tab", { name: "历史", exact: true }).click();
+    {
+      const toggle = workbench.getByRole("button", { name: "工作区工具", exact: true });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      await workbench.getByRole("tab", { name: "历史", exact: true }).click();
+    }
     const row = workbench.getByRole("region", { name: "目标机会话历史" }).getByTestId("history-view").filter({ hasText: "host-lab 原句" });
     await expect(row).toHaveAttribute("draggable", "true");
     const confirm = page.getByTestId("history-launch");
@@ -446,7 +481,7 @@ test("#19 09 工作台在同路径双机查看文件，从 Space 树与搜索定
         .getByTestId("homecli-space-item")
         .filter({ hasText: `项目 ${name}` })
         .click();
-      await page.getByRole("tab", { name: "文件", exact: true }).click();
+      await page.getByRole("button", { name: "工作区工具", exact: true }).click();
       const files = page.getByRole("complementary", { name: "工作区文件", exact: true });
       await files.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
       await expect(files.getByLabel("所选文件")).toContainText(`host-${name} content`);
@@ -461,7 +496,7 @@ test("#19 09 工作台在同路径双机查看文件，从 Space 树与搜索定
       await expect(terminal).toContainText(`${name}/t9`);
       await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
       await expect.poll(() => core.attached.at(-1)).toBe(`${name}/t9`);
-      await page.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
+      await page.getByRole("button", { name: "返回", exact: true }).click();
       await expect(terminal).toHaveCount(0);
       await page.getByRole("button", { name: "转到工作区或 Agent（Ctrl+K）" }).press("Control+k");
       const search = page.getByRole("dialog", { name: "转到工作区或 Agent" });
@@ -471,7 +506,7 @@ test("#19 09 工作台在同路径双机查看文件，从 Space 树与搜索定
     }
     await page.setViewportSize({ width: 800, height: 600 });
     const active = page.getByRole("region", { name: "项目 lab", exact: true });
-    await active.getByRole("tab", { name: "文件", exact: true }).click();
+    await active.getByRole("button", { name: "工作区工具", exact: true }).click();
     await page.getByRole("button", { name: "关闭 工作区文件" }).click();
     await expect(active.getByRole("region", { name: "目标终端画布" }).getByRole("tabpanel").getByRole("application")).toBeVisible();
   } finally {
@@ -509,7 +544,7 @@ test("P04 接入宿主模式的测试端点，关闭视图和窗口保留共享 
     await inbox.getByRole("button", { name: /外部 Pi/ }).click();
     await expect(workbench.getByTestId("homecli-live-terminal")).toContainText("ubuntu26/t23z");
     await expect.poll(() => core.attached.at(-1)).toBe("ubuntu26/t23z");
-    await workbench.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
+    await workbench.getByRole("button", { name: "返回", exact: true }).click();
     await expect(workbench.getByTestId("homecli-live-terminal")).toHaveCount(0);
 
     await app.close();
@@ -595,16 +630,16 @@ test("P04 外部终端交互、租约和代次重连", async () => {
     const terminal = page.getByTestId("homecli-live-terminal");
     await openSession(/本机终端/);
     await expect(terminal).toContainText("t8");
-    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    await expect(terminal).toContainText("只读观察");
     await page.keyboard.type("local-echo");
-    await expect.poll(() => Buffer.concat(core.input).toString()).toContain("local-echo");
+    expect(Buffer.concat(core.input).toString()).not.toContain("local-echo");
 
     await openSession(/原终端/);
     await expect(terminal).toContainText(address);
-    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    await expect(terminal).toContainText("只读观察");
     await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
     await page.keyboard.type("remote-echo");
-    await expect.poll(() => Buffer.concat(core.input).toString()).toContain("remote-echo");
+    expect(Buffer.concat(core.input).toString()).not.toContain("remote-echo");
     const { agents: liveAgents } = await desktopCall<{ agents: { id: string; address: string }[] }>(page, "homecli.sessions.live", {});
     const { sessionId } = await desktopCall<{ sessionId: string }>(page, "homecli.sessions.attach", { agentId: liveAgents.find((agent) => agent.address === address)!.id });
     const second = await page.evaluateHandle(async (id) => {
@@ -621,25 +656,22 @@ test("P04 外部终端交互、租约和代次重连", async () => {
           socket.addEventListener("error", () => reject(new Error("second terminal socket failed")), { once: true });
         });
       await waitMode("observe");
-      return { socket, released: waitMode("control-free") };
+      return { socket };
     }, sessionId);
     await second.evaluate(({ socket }) => socket.send(new TextEncoder().encode("blocked-observer")));
-    await page.getByRole("button", { name: "关闭视图（仅断开附着）" }).click();
-    await second.evaluate(async ({ released, socket }) => {
-      await released;
-      socket.close();
-    });
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await second.evaluate(({ socket }) => socket.close());
     await second.dispose();
     expect(Buffer.concat(core.input).toString()).not.toContain("blocked-observer");
     expect(core.terminals.get(address)?.state).toBe("live");
 
     await openSession(/原终端/);
-    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    await expect(page.getByText("外部 · 只读观察", { exact: true })).toBeVisible();
     core.dropRelay("box");
     const reconnect = terminal.getByRole("button", { name: "重新附着" });
     await expect(reconnect).toBeVisible();
     await reconnect.click();
-    await expect(page.getByText("已附着 · 可交互输入", { exact: true })).toBeVisible();
+    await expect(page.getByText("外部 · 只读观察", { exact: true })).toBeVisible();
 
     core.dropRelay("box");
     await expect(reconnect).toBeVisible();
@@ -669,7 +701,9 @@ test("homecli Codex 启动菜单在 1280 和 1440 宽度保留完整顶栏和原
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 800 });
       const launch = workbench.getByRole("button", { name: "新建会话", exact: true });
-      const tools = workbench.getByRole("tablist", { name: "工作空间工具" });
+      const toggle = workbench.getByRole("button", { name: "工作区工具", exact: true });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      const tools = workbench.getByRole("tablist", { name: "工作区工具" });
       for (const control of [launch, ...["文件", "变更", "历史"].map((name) => tools.getByRole("tab", { name, exact: true }))]) {
         await expect(control).toBeVisible();
         const bounds = await control.boundingBox();
@@ -747,7 +781,7 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     const local = await desktopCall<Space[]>(page, "homecli.workspaces.local.list", {});
     expect(local.find(({ root }) => root === project)).toMatchObject({ root: project, name: "本机项目" });
     let heading = module.locator(".homecli-space-heading");
-    await expect(heading.locator(".homecli-space-crumb")).toContainText("lab");
+    await expect(heading).toHaveAttribute("data-machine", "lab");
     await expect(heading.locator("code")).toHaveText(targetRoot);
     await app.app.close();
     app = await launch(core.endpoint, vault);
@@ -756,7 +790,7 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     module = page.getByTestId("homecli-module");
     form = page.getByTestId("space-dialog");
     heading = module.locator(".homecli-space-heading");
-    await expect(heading.locator(".homecli-space-crumb")).toContainText("lab");
+    await expect(heading).toHaveAttribute("data-machine", "lab");
     await expect(heading.locator("code")).toHaveText(targetRoot);
     await expect(heading.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(lab.colorSlot));
     expect(await desktopCall<Space[]>(page, "homecli.workspaces.list", {})).toEqual(saved);
@@ -775,8 +809,8 @@ test("hc01 A1 A7 A12 同路径按机器保存，重开恢复上次选择与颜�
     const restore = boxRow.getByRole("button", { name: "重新显示 同名项目" });
     await expect(restore.locator("[data-color-slot]")).toHaveAttribute("data-color-slot", String(box.colorSlot));
     await restore.click();
-    await expect(heading.locator(".homecli-space-crumb").getByText("box", { exact: true })).toBeVisible();
-    const directory = heading.locator(".homecli-space-meta code");
+    await expect(heading).toHaveAttribute("data-machine", "box");
+    const directory = heading.locator("code");
     await expect(directory).toHaveText(targetRoot);
     await expect(directory).toBeVisible();
 
@@ -845,10 +879,10 @@ test("hc01 A14 窄窗的机器行展开完整 SSH 目标与原因，键盘重试
     }
     await page.setViewportSize({ width: 520, height: 640 });
     const row = dialog.locator('[data-machine-id="host-box"]');
-    const summary = row.locator("summary");
+    const summary = row.locator(".homecli-machine-summary button");
     await expect(summary).toContainText(address);
     await expect(summary).toContainText("连接失败");
-    await expect(dialog.locator('[data-machine-id="host-alias"] summary')).toContainText("dev-server");
+    await expect(dialog.locator('[data-machine-id="host-alias"] .homecli-machine-summary')).toContainText("dev-server");
     await summary.focus();
     await page.keyboard.press("Enter");
     await expect(row.locator(".homecli-machine-details")).toContainText(address);
@@ -914,25 +948,19 @@ test("hc01 A16 同名远端菜单的键盘、右键、标题与取消焦点都�
     await editor.getByLabel("工作空间名称").fill("放弃的修改");
     await editor.getByRole("button", { name: "取消" }).click();
     await expect(navigationToggle).toBeFocused();
-    await expect(module.locator(".homecli-space-heading")).toContainText("本机");
+    await expect(module.locator(".homecli-space-heading")).toHaveAttribute("data-machine", "本机");
     await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
 
     await navigationToggle.click();
     await expect(narrowRow).toContainText("同名");
     await narrowRow.press("Shift+F10");
-    await menu.getByRole("menuitem", { name: "收起全部视图…" }).click();
-    const close = page.getByTestId("workspace-hide-all-dialog");
-    await expect(close).toContainText("box");
-    await expect(close.getByRole("button", { name: "取消" })).toBeFocused();
-    await close.getByRole("button", { name: "取消" }).click();
-    await expect(navigationToggle).toBeFocused();
+    await expect(menu.getByRole("menuitem", { name: "删除 Space 配置…" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(localPane).toHaveAttribute("data-pane-id", paneId!);
-
-    await navigationToggle.click();
     await narrowRemotes.getByRole("button", { name: "同名 的 Space 操作" }).click();
     await menu.getByRole("menuitem", { name: "管理机器 box" }).click();
     const management = page.getByRole("dialog", { name: "机器管理" });
-    await expect(management.locator('[data-machine-id="host-box"] details')).toHaveAttribute("open", "");
+    await expect(management.locator('[data-machine-id="host-box"] .homecli-machine-summary button')).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
     await expect(navigationToggle).toBeFocused();
     await module.locator(".homecli-space-heading").getByRole("button", { name: "同名 的 Space 操作" }).click();
@@ -980,7 +1008,7 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     const heading = module.locator(".homecli-space-heading");
     await expect(heading.getByRole("heading", { name: "App", exact: true })).toBeVisible();
     await expect(heading.locator("code")).toHaveText("/srv/box-review");
-    await expect(heading.getByText("feat/review", { exact: true })).toBeVisible();
+    await expect(heading).toHaveAttribute("data-branch", "feat/review");
     await save("box", "重复 App", "/srv/app");
     await save("box", "Atlas", "/srv/atlas");
     await save("lab", "App", "/srv/box-review");
@@ -997,11 +1025,11 @@ test("hc02 同机独立项目保留同名检出，添加关联目录定位原 Sp
     await atlasReview.click();
     await expect(heading.getByRole("heading", { name: "Atlas", exact: true })).toBeVisible();
     await expect(heading.locator("code")).toHaveText("/srv/atlas-review");
-    await expect(heading.getByText("feat/review", { exact: true })).toBeVisible();
+    await expect(heading).toHaveAttribute("data-branch", "feat/review");
     const start = module.getByRole("button", { name: "在此工作树启动", exact: true });
     await expect(start).toHaveCount(1);
     await expect(start).toBeEnabled();
-    await expect(module.getByRole("button", { name: "启动第一个会话", exact: true })).toHaveCount(0);
+    await expect(module.locator(".homecli-workspace-empty")).toHaveCount(0);
     expect(core.runGit("host-box", ["worktree", "list", "--porcelain", "-z"])).toBe(listBefore);
     expect(core.terminals.size).toBe(initialRuns);
     const saved = await desktopCall<Space[]>(page, "homecli.workspaces.list", {});
@@ -1039,10 +1067,10 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await module.getByRole("button", { name: "新建会话", exact: true }).click();
     await page.getByTestId("launch-shell").click();
     await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
-    const pane = module.getByTestId("workspace-pane").filter({ hasText: "box/t3" });
+    const pane = module.locator('[data-testid="workspace-pane"][data-terminal-address="box/t3"]');
     await expect(pane).toHaveAttribute("data-active", "true");
     await expect(pane.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-    await module.getByRole("tab", { name: "文件", exact: true }).click();
+    await module.getByRole("button", { name: "工作区工具", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     const tree = files.getByRole("tree", { name: "目录内容" });
     const scrollBody = tree.locator("[data-file-tree-virtualized-scroll]");
@@ -1092,7 +1120,7 @@ test("hc02 文件标题工作树入口保留所在检出和文件，创建、取
     await tools.getByLabel("目标绝对目录").fill("/srv/review");
     await tools.getByRole("button", { name: "建立 worktree" }).click();
     await expect(module.locator(".homecli-space-heading code")).toHaveText("/srv/review");
-    await expect(module.locator(".homecli-space-heading").getByText("feat/review", { exact: true })).toBeVisible();
+    await expect(module.locator(".homecli-space-heading")).toHaveAttribute("data-branch", "feat/review");
     await expect(region.getByTestId("homecli-space-item")).toHaveCount(1);
     expect(core.terminals.size).toBe(1);
     core.write("host-box", "review/readme.txt", "review only");
@@ -1164,12 +1192,12 @@ test("hc02 本机关联工作树添加后只保存主 Space，分离 HEAD 可直
     const heading = module.locator(".homecli-space-heading");
     await expect(heading.getByRole("heading", { name: "本机项目", exact: true })).toBeVisible();
     await expect(heading.locator("code")).toHaveText(linked);
-    await expect(heading.getByText(`分离 HEAD · ${shortHead}`, { exact: true })).toBeVisible();
+    await expect(heading).toHaveAttribute("data-branch", `分离 HEAD · ${shortHead}`);
     await sidebar.getByRole("button", { name: "展开 本机项目 项目", exact: true }).click();
     const checkout = sidebar.getByTestId("homecli-checkout").and(page.locator(`[data-checkout-root=${JSON.stringify(linked)}]`));
     await expect(checkout).toContainText(`分离 HEAD · ${shortHead}`);
     await expect(checkout).toHaveAttribute("aria-pressed", "true");
-    await module.getByRole("tab", { name: "文件", exact: true }).click();
+    await module.getByRole("button", { name: "工作区工具", exact: true }).click();
     const files = page.getByRole("complementary", { name: "工作区文件" });
     await files.getByRole("treeitem", { name: "README.md", exact: true }).click();
     await expect(files.getByLabel("所选文件")).toContainText("detached checkout");
@@ -1202,7 +1230,7 @@ test("hc03 A2 主树 Shell 与关联检出 Agent 在原 Space 分别落位", asy
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     await module.getByRole("region", { name: "box", exact: true }).getByTestId("homecli-space-item").click();
-    await module.getByRole("button", { name: "启动第一个会话", exact: true }).click();
+    await module.getByRole("button", { name: "启动会话", exact: true }).click();
     const form = page.getByRole("dialog", { name: "新建会话" });
     await expect(form).toContainText("box / 启动目标");
     await expect(form).toContainText("/srv/app");
@@ -1252,7 +1280,7 @@ test("hc03 A7 超时与布局冲突核对原终端，切回 Space 和重新落�
     const runCount = () => core.calls.filter(({ method }) => method === "terminal.run").length;
     core.faults.loseRunReply = true;
     core.faults.terminalUnavailable = true;
-    await module.getByRole("button", { name: "启动第一个会话", exact: true }).click();
+    await module.getByRole("button", { name: "启动会话", exact: true }).click();
     await page.getByRole("dialog", { name: "新建会话" }).getByRole("button", { name: "启动会话", exact: true }).click();
     const recovery = module.getByTestId("workspace-launch-recovery");
     await expect(recovery).toContainText("待核对");
@@ -1271,7 +1299,7 @@ test("hc03 A7 超时与布局冲突核对原终端，切回 Space 和重新落�
     const keep = module.getByRole("button", { name: "保留到工作区" });
     await expect(keep).toBeEnabled();
     await keep.click();
-    await expect(module.getByTestId("workspace-pane").filter({ hasText: "box/t3" })).toBeVisible();
+    await expect(module.locator('[data-testid="workspace-pane"][data-terminal-address="box/t3"]')).toBeVisible();
     expect(runCount()).toBe(1);
     expect(core.terminals.size).toBe(1);
   } finally {
@@ -1297,7 +1325,7 @@ test("hc03 A8 本机模板回到发起 Space，取消普通环境启动保持 HC
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
     const module = page.getByTestId("homecli-module");
     await module.getByRole("region", { name: "本机", exact: true }).getByTestId("homecli-space-item").filter({ hasText: "模板项目" }).click();
-    const start = module.getByRole("button", { name: "启动第一个会话", exact: true });
+    const start = module.getByRole("button", { name: "启动会话", exact: true });
     await start.click();
     const form = page.getByRole("dialog", { name: "新建会话" });
     await expect(form).toContainText("本机 / 模板项目");
@@ -1314,7 +1342,7 @@ test("hc03 A8 本机模板回到发起 Space，取消普通环境启动保持 HC
     await form.getByRole("radio", { name: "会话模板", exact: true }).check();
     await expect(form.getByLabel("目标机模板")).toHaveValue("fixture-review");
     await form.getByRole("button", { name: "启动会话", exact: true }).click();
-    await expect(module.getByTestId("workspace-pane").filter({ hasText: "fixture-review" })).toBeVisible();
+    await expect(module.getByRole("tab", { name: /fixture-review/ })).toBeVisible();
     expect([...core.terminals.values()]).toMatchObject([{ address: "t1", cwd: project, labels: { "huhu.space": space.id } }]);
     expect(core.calls.filter(({ method }) => method === "terminal.run")).toHaveLength(1);
   } finally {
@@ -1380,9 +1408,10 @@ test("hc04 独立 HC 启动匹配同机检出，单独归入与保存目录均�
     await expect(assign).toBeHidden();
     await expect(terminal).toContainText(single);
     await expect(terminal).toContainText("外部");
+    await expect(terminal).toContainText("只读观察");
     await terminal.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("same-after-assignment");
-    await expect.poll(() => Buffer.concat(core.input).toString()).toContain("same-after-assignment");
+    expect(Buffer.concat(core.input).toString()).not.toContain("same-after-assignment");
 
     await openInbox();
     await expect(inbox.getByRole("button", { name: /仅归入这一项/ })).toHaveCount(0);
@@ -1516,7 +1545,7 @@ test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和
     core.dropRelay("box");
     await expect(workspace.getByText("显示上次布局，终端状态待核对。", { exact: false })).toBeVisible();
     await expect(pane).toHaveAttribute("data-pane-id", paneId!);
-    await expect(pane.getByText("待核对", { exact: true }).first()).toBeVisible();
+    await expect(workspace.locator(".homecli-tabs .homecli-session-status")).toHaveAttribute("aria-label", "待核对");
     await expect(terminal).toHaveAttribute("data-state", "paused");
     await expect(terminal).toHaveAttribute("inert", "");
     await expect(viewport).toContainText("fixture-ready");
@@ -1525,10 +1554,10 @@ test("hc07 A5 A7 断线保留布局并撤销旧输入，同代重连、改名和
     await workspace.getByRole("button", { name: "重新连接", exact: true }).click();
     await expect(terminal).toHaveAttribute("data-state", "open");
     expect(await terminal.locator(".hu-terminal").evaluate((element, previous) => element === previous, renderer)).toBe(true);
-    await expect(pane.locator('.homecli-pane-drag-handle .homecli-session-marker[data-state="waiting"]')).toBeVisible();
+    await expect(workspace.locator('.homecli-tabs [aria-selected="true"] .homecli-session-marker[data-state="waiting"]')).toBeVisible();
     await expect.poll(() => core.attached.length).toBeGreaterThan(before);
     await expect.poll(() => core.attached.at(-1)).toBe(terminalAddress);
-    await pane.getByRole("button", { name: "分栏更多操作", exact: true }).click();
+    await workspace.getByRole("button", { name: "分栏更多操作", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: "中断当前命令", exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     await terminal.locator(".xterm-helper-textarea").focus();
@@ -1573,14 +1602,14 @@ test("hc07 A14 机器管理保持当前行，展示失败原因并重试到已�
     await page.getByRole("button", { name: "机器管理", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "机器管理" });
     const row = dialog.locator('[data-machine-id="host-box"]');
-    await row.locator("summary").click();
+    await row.locator(".homecli-machine-summary button").click();
     await row.getByRole("button", { name: "连接 box", exact: true }).press("Enter");
     await expect(row.getByText("目标机连接超时，测试夹具拒绝此次重试", { exact: true })).toBeVisible();
-    await expect(row.locator("details")).toHaveAttribute("open", "");
+    await expect(row.locator(".homecli-machine-summary button")).toHaveAttribute("aria-expanded", "true");
     core.faults.connectFailure = false;
     await row.getByRole("button", { name: "重试连接 box", exact: true }).press("Enter");
-    await expect(row.locator("summary")).toContainText("已连接");
-    await expect(row.locator("details")).toHaveAttribute("open", "");
+    await expect(row.locator(".homecli-machine-summary button")).toContainText("已连接");
+    await expect(row.locator(".homecli-machine-summary button")).toHaveAttribute("aria-expanded", "true");
     await expect(dialog).toBeVisible();
     expect(core.calls.filter(({ method }) => method === "machine.connect")).toHaveLength(2);
     core.machines.get("box")!.state = "needs_login";

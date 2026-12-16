@@ -54,7 +54,9 @@ test("U10 窄屏菜单、拒绝与重新核对、编辑取消和分栏回焦", a
       const session = module.locator(".ssh-connection-workspace:visible");
       await expect(session.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
       const views = session.getByRole("tablist", { name: "会话视图" });
-      await views.getByRole("tab", { name: "主机概况" }).click();
+      await expect(views.getByRole("tab")).toHaveText(["Shell", "并排", "SFTP"]);
+      await session.getByRole("button", { name: "连接信息" }).click();
+      await page.getByRole("group", { name: "连接信息" }).getByRole("button", { name: "主机概况" }).click();
       await expect(session.locator(".ssh-host-details")).toContainText(server.fingerprint);
       await session.getByTestId("ssh-host-edit").click();
       const editor = page.getByTestId("ssh-host-dialog");
@@ -66,15 +68,10 @@ test("U10 窄屏菜单、拒绝与重新核对、编辑取消和分栏回焦", a
       await expect(session.locator(".ssh-host-details")).toContainText("fixture");
       await session.getByRole("button", { name: "返回会话文件" }).click();
       await expect(session).toHaveAttribute("data-view", "files");
-      await views.getByRole("tab", { name: "并排" }).click();
-      const terminal = session.locator(".ssh-terminal-grid");
-      const panel = session.getByRole("complementary", { name: "SSH 面板" });
-      await expect(panel.getByTestId("files-path")).toHaveText("/home/test");
-      const top = (await terminal.boundingBox())!;
-      expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
-      await views.getByRole("tab", { name: "终端", exact: true }).click();
-      const toggle = session.getByRole("button", { name: "面板", exact: true });
+      const toggle = views.getByRole("tab", { name: "并排" });
       await toggle.click();
+      const panel = session.getByRole("dialog", { name: "SSH 面板" });
+      await expect(panel.getByTestId("files-path")).toHaveText("/home/test");
       await expect(session.getByRole("dialog", { name: "SSH 面板" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(toggle).toBeFocused();
@@ -125,11 +122,11 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       const connected = sidebar.getByRole("navigation", { name: "已连接" });
       const link = connected.getByRole("button").first();
       await expect(link).toHaveAttribute("data-session-id", shell);
-      await views.getByRole("tab", { name: "终端", exact: true }).click();
+      await views.getByRole("tab", { name: "Shell", exact: true }).click();
       await terminal.locator(".xterm-helper-textarea").focus();
       await page.keyboard.insertText("pending-u10");
       await expect(terminal.locator(".xterm-rows")).toContainText("pending-u10");
-      await views.getByRole("tab", { name: "文件 · SFTP" }).click();
+      await views.getByRole("tab", { name: "SFTP" }).click();
       const files = session.getByTestId("files-panel");
       await files.getByRole("button", { name: "work", exact: true }).click();
       await expect(files.getByTestId("files-path")).toHaveText("/home/test/work");
@@ -140,14 +137,15 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       await views.getByRole("tab", { name: "并排" }).click();
       const separator = session.getByRole("separator", { name: "调整面板宽度" });
       await separator.press("Home");
-      await expect(separator).toHaveAttribute("aria-valuenow", "290");
-      await views.getByRole("tab", { name: "监控" }).click();
+      await expect(separator).toHaveAttribute("aria-valuenow", "220");
+      await session.getByRole("tablist", { name: "右侧面板" }).getByRole("tab", { name: "监控" }).click();
       await expect(session.getByTestId("ssh-monitor-sidebar")).toBeVisible();
       await sidebar.getByRole("button", { name: "设置", exact: true }).click();
       await module.getByRole("button", { name: "返回会话" }).click();
       await expect(session).toHaveAttribute("data-view", "split");
-      const transfers = session.getByRole("button", { name: "传输中心", exact: true });
+      const transfers = session.getByRole("button", { name: "会话操作", exact: true });
       await transfers.click();
+      await page.getByRole("menuitem", { name: "传输中心", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "传输中心" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(transfers).toBeFocused();
@@ -169,12 +167,12 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
       expect(server.conns).toHaveLength(1);
       expect(server.sftpChannels().opened).toBe(channels);
 
-      await session.getByRole("button", { name: "分栏", exact: true }).press("ArrowDown");
+      await session.getByRole("button", { name: "会话操作", exact: true }).press("ArrowDown");
       await page.getByRole("menuitem", { name: "向右分栏" }).click();
       await expect(connected.getByRole("button")).toHaveCount(2);
       await connected.locator('[data-session-id="' + shell + '"]').click();
       await expect(session.locator('[data-focused="true"]')).toHaveAttribute("data-session-id", shell);
-      await views.getByRole("tab", { name: "终端", exact: true }).click();
+      await views.getByRole("tab", { name: "Shell", exact: true }).click();
       const second = (await session.locator(".ssh-terminal-pane").last().getAttribute("data-session-id"))!;
       expect(second).not.toBe(shell);
       await connected.locator('[data-session-id="' + second + '"]').click();
@@ -228,7 +226,7 @@ test("U10 从已连接恢复终端、文件目录和传输入口，同机分栏�
           .sort(),
       ).toEqual([shell, added.id].sort());
       await expect(session).toHaveAttribute("data-connection", connection);
-      await session.getByRole("button", { name: "断开", exact: true }).click();
+      await session.getByRole("button", { name: "断开连接", exact: true }).click();
       await page.getByTestId("ssh-end-session").getByRole("button", { name: "断开并结束终端" }).click();
       await expect(connected.getByRole("button")).toHaveCount(1);
       await expect(session.getByTestId("terminal-view")).toHaveCount(0);

@@ -74,7 +74,59 @@ test("06 打开：左缘滑入 180ms ease-out，初始焦点由调用方指定",
   await settle();
   await render({ open: true, side: "right", initialFocusRef: initial });
   expect(dialog()!.dataset.side).toBe("right");
-  expect(animations.at(-1)!.frames[0]).toEqual({ transform: "translateX(100%)" });
+  expect(animations.at(-1)!.frames[0]).toEqual({ transform: "translateX(20px)", opacity: 0 });
+});
+
+test("桌面抽屉按实际标题栏下缘避让，缩放和软键盘变化重新测量，关闭后停止监听", async () => {
+  host.className = "hu-app";
+  const titlebar = host.appendChild(document.createElement("header"));
+  titlebar.dataset.platform = "win32";
+  rect(titlebar, { left: 0, right: 1000, top: 2, bottom: 46.5 });
+  let resize!: () => void;
+  const disconnect = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect = disconnect;
+    },
+  );
+  const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 850 });
+  vi.stubGlobal("visualViewport", viewport);
+  await render({ open: true, side: "right", variant: "panel" }, "reduced");
+  const drawer = dialog()!;
+  const chrome = () => drawer.style.getPropertyValue("--hu-drawer-chrome");
+  expect(chrome()).toBe("47px");
+  rect(titlebar, { left: 0, right: 0, top: 0, bottom: 0 });
+  resize();
+  expect(chrome()).toBe("40px");
+  titlebar.style.setProperty("--shell-window-height", "44px");
+  resize();
+  expect(chrome()).toBe("44px");
+  rect(titlebar, { left: 0, right: 640, top: 0, bottom: 56 });
+  resize();
+  expect(chrome()).toBe("56px");
+  viewport.height = 390;
+  viewport.offsetTop = 60;
+  viewport.dispatchEvent(new Event("resize"));
+  expect(drawer.style.getPropertyValue("--hu-drawer-viewport-top")).toBe("60px");
+  expect(drawer.style.getPropertyValue("--hu-drawer-viewport-bottom")).toBe("450px");
+  await render({ open: false }, "reduced");
+  expect(disconnect).toHaveBeenCalled();
+  viewport.height = 500;
+  viewport.dispatchEvent(new Event("resize"));
+  expect(drawer.style.getPropertyValue("--hu-drawer-viewport-bottom")).toBe("450px");
+});
+
+test("Web 标题栏无桌面平台标记，抽屉不额外占用窗控高度", async () => {
+  host.className = "hu-app";
+  const titlebar = host.appendChild(document.createElement("header"));
+  rect(titlebar, { left: 0, right: 390, top: 0, bottom: 40 });
+  await render({ open: true, side: "right" }, "reduced");
+  expect(dialog()!.style.getPropertyValue("--hu-drawer-chrome")).toBe("");
 });
 
 test("初始焦点引用生效", async () => {

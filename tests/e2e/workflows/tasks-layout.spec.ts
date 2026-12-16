@@ -17,6 +17,32 @@ type GraphWorkerAttempt = { url: string; failures: string[]; layouts: string[][]
 type GraphProbeWindow = Window & { tasksGraphWorkers: GraphWorkerAttempt[] };
 type GraphAssetProbe = { readGraphAssets(): { requested: string[]; loaded: string[] } };
 
+test("完成前置立即进入接下来，重开前置恢复等待", async () => {
+  const { page, close } = await openApp();
+  try {
+    await engineReady(page);
+    const before = await call<TaskDto>(page, "tasks.create", { title: "准备材料" });
+    const after = await call<TaskDto>(page, "tasks.create", {
+      title: "提交材料",
+      prerequisiteIds: [before.id],
+      availableAt: "2099-01-01T00:00:00Z",
+    });
+    await openTasks(page);
+    await expect(page.getByTestId("task-nav-next")).toHaveAttribute("aria-current", "page");
+    const row = (task: TaskDto) => activeList(page).locator(`[data-task-id="${task.id}"]`);
+    await expect(row(before)).toBeVisible();
+    await expect(row(after)).toHaveCount(0);
+    const done = await call<TaskDto>(page, "tasks.setStatus", { id: before.id, expectedVersion: before.version, status: "completed" });
+    await expect(row(after)).toBeVisible();
+    await expect(row(before)).toHaveCount(0);
+    await call(page, "tasks.setStatus", { id: done.id, expectedVersion: done.version, status: "open" });
+    await expect(row(before)).toBeVisible();
+    await expect(row(after)).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
 test("接下来、快速收集与完成历史", async () => {
   const { app, page, close } = await openApp();
   try {
@@ -171,13 +197,13 @@ test("U05 中文长标题、独立完成命中、撤销计数和日历定位", a
     const open = rows.getByTestId("task-open");
     await open.press("Enter");
     const detail = page.getByTestId("task-detail");
-    await expect(detail.getByTestId("detail-title")).toHaveText(title);
+    await expect(detail.getByTestId("detail-title")).toHaveValue(title);
     await fillDate(detail.getByTestId("task-due"), "2099-01-31");
-    await detail.getByTestId("task-order").fill("2");
-    await detail.getByTestId("detail-save").click();
-    await expect.poll(read).toMatchObject({ due: "2099-01-31", order: 2 });
+    await expect(detail.getByTestId("task-order")).toHaveCount(0);
+    await expect.poll(read).toMatchObject({ due: "2099-01-31", order: original.order });
     await expect(rows.locator('time[datetime="2099-01-31"]')).toBeVisible();
-    await expect(detail.getByTestId("detail-title")).toBeFocused();
+    await expect(detail.getByTestId("task-save-state")).toHaveText("已保存");
+    await detail.getByTestId("detail-title").focus();
     await page.keyboard.press("Escape");
     await expect(detail).toBeHidden();
     await expect(open).toBeFocused();
@@ -222,13 +248,17 @@ test("U05 详细新建带前置和提醒，提醒结果不明只核对原提醒"
     await editor.getByTestId("task-save").click();
     await expect(editor).toBeHidden();
     const detail = page.getByTestId("task-detail");
-    await expect(detail.getByTestId("detail-title")).toHaveText(title);
-    await expect(page.getByText(/提醒结果待核对/)).toBeVisible();
-    await detail.getByRole("button", { name: "核对原提醒" }).click();
-    const confirmation = page.getByRole("dialog", { name: "添加任务提醒" });
-    await confirmation.getByRole("button", { name: "核对原提醒" }).click();
+    await expect(detail.getByTestId("detail-title")).toHaveValue(title);
+    await detail.getByTestId("task-reminders").click();
+    const confirmation = page.getByRole("dialog", { name: "提醒计划" });
+    const checkReminder = confirmation.getByRole("button", { name: "核对原提醒" });
+    await checkReminder.click();
+    await expect(confirmation).toContainText("提醒保存结果尚待核对");
+    await checkReminder.click();
+    await expect(confirmation.locator("[data-plan-id]")).toHaveCount(1);
+    await expect(checkReminder).toHaveCount(0);
+    await confirmation.getByRole("button", { name: "关闭提醒" }).click();
     await expect(confirmation).toBeHidden();
-    await expect(page.getByText(/提醒结果待核对/)).toHaveCount(0);
     expect(reminders).toHaveLength(2);
     expect(reminders[0]).toBeTruthy();
     expect(reminders[1]).toBe(reminders[0]);
@@ -386,8 +416,8 @@ test("分类轨道与关系图共用依赖", async () => {
     await expect(graph.locator(".react-flow__edge")).toHaveCount(2); // 冗余边在图上隐去
     const node = (task: TaskDto) => graph.locator(`[data-testid="graph-node"][data-task-id="${task.id}"]`);
     const relations = graph.getByTestId("graph-relations");
-    const relationSummary = relations.locator("summary");
-    await expect(relationSummary).toHaveText("查看连线（2）");
+    const relationSummary = relations.getByRole("button", { name: /查看连线/ });
+    await expect(relationSummary).toContainText("2");
     const touchSession = await page.context().newCDPSession(page);
     try {
       await touchSession.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
@@ -396,7 +426,7 @@ test("分类轨道与关系图共用依赖", async () => {
       await touchSession.send("Emulation.setTouchEmulationEnabled", { enabled: false });
       await touchSession.detach();
     }
-    await expect(relations).not.toHaveAttribute("open", "");
+    await expect(relationSummary).toHaveAttribute("aria-expanded", "false");
     await relationSummary.press("Space");
     await expect(relations.getByRole("listitem")).toHaveCount(2);
     await expect(relations.getByText("写文案 → 评审文案", { exact: true })).toBeVisible();
@@ -575,7 +605,7 @@ for (const zoom of [1, 1.25]) {
       await name.press("Enter");
       await expect(editor).toHaveCount(0);
       const pane = page.getByTestId("task-pane");
-      await expect(pane.getByTestId("detail-title")).toHaveText("键盘个人待办");
+      await expect(pane.getByTestId("detail-title")).toHaveValue("键盘个人待办");
       if (zoom === 1.25) {
         await expect(pane).toHaveAttribute("data-layout", "stack");
         await pane.getByTestId("task-pane-back").press("Enter");
@@ -1075,11 +1105,10 @@ test("多级分类与任务移动", async () => {
 
     await row.getByRole("button", { name: "打开任务 核对网站预览" }).click();
     await page.getByTestId("task-folder").selectOption({ label: "工作 / 网站 / 草稿" });
-    await page.getByTestId("detail-save").click();
     await expect.poll(read).toMatchObject({ id: task.id, path: task.path, folderId: draft.id, inputRevision: task.inputRevision, inputHash: task.inputHash });
     await expect(row.getByRole("button", { name: "定位分类 工作 / 网站 / 草稿", exact: true })).toBeVisible();
     const detail = page.getByTestId("task-detail");
-    await expect(detail.getByRole("button", { name: "工作 / 网站 / 草稿" })).toBeVisible();
+    await expect(detail.getByTestId("task-folder")).toHaveValue(draft.id);
     await detail.getByRole("button", { name: "关闭任务详情" }).click();
 
     // 文件夹菜单：改名与外观（调用 tasks.folders.update）。
@@ -1140,7 +1169,7 @@ test("多级分类与任务移动", async () => {
   }
 });
 
-test("T2 详情正文草稿跨来源改期保留，进入中心先处理草稿", async () => {
+test("T2 详情正文失焦自动保存，改期进入中心后保持已保存版本", async () => {
   const { page, close } = await openApp();
   try {
     await engineReady(page);
@@ -1160,27 +1189,28 @@ test("T2 详情正文草稿跨来源改期保留，进入中心先处理草稿",
     await page.getByRole("button", { name: "打开任务 T2 核对交付" }).click();
     const detail = page.getByTestId("task-detail");
     const body = detail.getByTestId("task-body").locator(".ProseMirror");
-    await body.fill("未保存的 T2 正文");
-    const reminder = detail.getByTestId("detail-reminders").locator(`[data-plan-id="${plan.planId}"]`);
+    const updated = "改期前更新的 T2 正文";
+    await body.fill(updated);
+    await body.blur();
+    const readBody = () => call<TaskDto>(page, "tasks.read", { id: task.id });
+    await expect.poll(readBody).toMatchObject({ body: updated });
+    const saved = await readBody();
+    expect(saved.version).not.toBe(task.version);
+    await detail.getByTestId("task-reminders").click();
+    const reminder = page.getByTestId("detail-reminders");
+    await reminder.getByRole("button", { name: "编辑提醒" }).click();
     await fillDate(reminder, "2099-12-17T09:30");
-    await reminder.getByRole("button", { name: "保存调整" }).click();
+    await reminder.getByRole("button", { name: "应用更改" }).click();
     const read = () => call<{ revision: string; nextAt: string | null }>(page, "automations.plans.read", { planId: plan.planId });
     await expect.poll(read).toMatchObject({ nextAt: "2099-12-17T09:30:00.000Z" });
     const changed = await read();
     expect(changed.revision).not.toBe(plan.revision);
-    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ version: task.version, body: "原正文" });
-    await expect(body).toHaveText("未保存的 T2 正文");
-    const center = reminder.getByRole("button", { name: /在中心管理/ });
-    await center.click();
-    const leave = page.getByRole("dialog", { name: "保留任务草稿？" });
-    await leave.getByRole("button", { name: "继续编辑" }).click();
-    await expect(body).toHaveText("未保存的 T2 正文");
-    await center.click();
-    await leave.getByRole("button", { name: "放弃改动" }).click();
+    await expect(body).toHaveText(updated);
+    await reminder.getByRole("button", { name: "在自动化中查看" }).click();
     await expect(page.getByTestId("rule-detail").getByRole("heading", { name: plan.title, exact: true })).toBeVisible();
     await expect(page.getByTestId("plan-directory").locator(`[data-plan-id="${plan.planId}"] time`)).toHaveAttribute("datetime", changed.nextAt!);
     expect(await read()).toMatchObject({ revision: changed.revision, nextAt: changed.nextAt });
-    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ version: task.version, body: "原正文" });
+    expect(await readBody()).toMatchObject({ version: saved.version, body: updated });
   } finally {
     await close();
   }

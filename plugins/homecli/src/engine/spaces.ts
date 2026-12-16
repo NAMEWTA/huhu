@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -26,6 +27,17 @@ const directorySchema = z.discriminatedUnion("kind", [
 ]);
 const portableRecord = z.strictObject({ format: z.literal(3), ...metadata, directory: directorySchema });
 const localBinding = z.strictObject({ vault: z.string(), vaultStamp: z.string(), spaceId: metadata.id, root: z.string(), rootStamp: z.string() });
+const taskSpaceId = /^space-task[a-f0-9]{32}$/;
+const taskBinding = localBinding.extend({
+  vaultId: z.string().min(1),
+  taskId: z.string().min(1),
+  machineId: z.string(),
+  revision: metadata.revision,
+  createdAt: metadata.createdAt,
+  profile: z.literal("read-only"),
+  released: z.boolean(),
+});
+type TaskBinding = z.infer<typeof taskBinding>;
 const remoteBinding = z.strictObject({
   vault: z.string(),
   vaultStamp: z.string(),
@@ -124,7 +136,7 @@ export class SpaceStore {
       if (!entry.isFile() || !entry.name.endsWith(".json")) return [];
       try {
         const parsed = portableRecord.safeParse(JSON.parse(readFileSync(path.join(this.dir, entry.name), "utf8")));
-        if (parsed.success && entry.name === `${parsed.data.id}.json`) return [parsed.data];
+        if (parsed.success && !taskSpaceId.test(parsed.data.id) && entry.name === `${parsed.data.id}.json`) return [parsed.data];
       } catch {
         // An unreadable or unsupported row cannot be used for launch.
       }
@@ -291,6 +303,12 @@ export class SpaceStore {
   }
 
   get(id: string): Space {
+    if (taskSpaceId.test(id)) {
+      const scope = this.taskScope.getStore();
+      const space = scope?.id === id && this.taskDirectory(id, scope.taskId, scope.preview);
+      if (!space) throw new HuhuError("SPACE_INVALID", "任务临时目录授权已失效");
+      return space;
+    }
     const record = this.record(id);
     if (this.isRemote(record)) throw errors.notFound(`本机工作区 ${id} 不存在`);
     return this.view(record);
@@ -337,6 +355,105 @@ export class SpaceStore {
     }
     if (target !== null && relativeUnder(anchor.root, root) === null) throw errors.pathOutsideVault(directory);
     return root;
+  }
+
+  // A picker preview has no launch authority and never enters portable Space metadata.
+  private taskVaultId: string | undefined;
+  setTaskVault(vaultId: string) {
+    this.previews.clear();
+    this.taskVaultId = vaultId;
+  }
+
+  private readonly previews = new Map<string, TaskBinding>();
+  private readonly taskScope = new AsyncLocalStorage<{ id: string; taskId: string; preview: boolean }>();
+
+  previewTaskDirectory(directory: string, taskId: string | null): Space {
+    if (this.anchor.readOnly) throw errors.readOnlyVault();
+    const root = this.localDirectory(directory);
+    const registered = this.list().find((space) => space.machineId === this.machineId && spaceCanLaunch(space) && path.relative(space.root, root) === "");
+    if (registered) return registered;
+    const member = this.withinVault(root, this.anchor);
+    if (member?.kind === "relative" && protectedKindOf(member.path)) throw errors.pathOutsideVault(directory);
+    if (!this.taskVaultId) throw errors.permissionDenied("请重新打开任务所在的库");
+    const spaceId = "space-task" + randomUUID().replaceAll("-", "");
+    const binding: TaskBinding = {
+      spaceId,
+      vaultId: this.taskVaultId,
+      taskId: taskId ?? "",
+      machineId: this.machineId,
+      root,
+      rootStamp: directoryStamp(root),
+      vault: this.anchor.root,
+      vaultStamp: this.anchor.stamp,
+      revision: 1,
+      createdAt: this.now().toISOString(),
+      profile: "read-only",
+      released: false,
+    };
+    // Bound memory for abandoned, unsaved dialogs.
+    if (this.previews.size >= 64) this.previews.delete(this.previews.keys().next().value!);
+    this.previews.set(spaceId, binding);
+    return this.taskView(binding);
+  }
+
+  private taskView(binding: TaskBinding): Space {
+    const { spaceId: id, root, machineId, createdAt, revision } = binding;
+    return { id, name: path.basename(root) || root, root, machineId, createdAt, revision, hidden: false, colorSlot: 0, binding: { status: "bound" } };
+  }
+
+  private readTaskBinding(id: string): TaskBinding | undefined {
+    if (!taskSpaceId.test(id) || !this.safeDirectory(this.anchor.bindings)) return;
+    try {
+      const file = path.join(this.anchor.bindings, id + ".json");
+      if (!lstatSync(file).isFile()) return;
+      const row = taskBinding.parse(JSON.parse(readFileSync(file, "utf8")));
+      if (row.spaceId === id && row.vaultId === this.taskVaultId && row.machineId === this.machineId && row.vault === this.anchor.root && row.vaultStamp === this.anchor.stamp) return row;
+    } catch {
+      // Missing, replaced or unreadable bindings never grant access.
+    }
+  }
+
+  taskDirectoryOwner(id: string): string | undefined {
+    const row = this.readTaskBinding(id);
+    return row && !row.released ? row.taskId : undefined;
+  }
+
+  taskDirectory(id: string, taskId: string, preview = false): Space | undefined {
+    if (this.anchor.readOnly) return;
+    const row = (preview && this.previews.get(id)) || this.readTaskBinding(id);
+    if (!row || row.taskId !== taskId || row.released || !this.anchorIsCurrent(this.anchor)) return;
+    try {
+      if (this.localDirectory(row.root) === row.root && directoryStamp(row.root) === row.rootStamp) return this.taskView(row);
+    } catch {
+      return;
+    }
+  }
+
+  bindTaskDirectory(id: string, taskId: string, creating: boolean) {
+    const row = this.previews.get(id);
+    if (!row || !this.taskDirectory(id, creating ? "" : taskId, true)) throw errors.invalidInput("临时目录已失效，请在本机重新选择");
+    this.write(path.join(this.anchor.bindings, id + ".json"), JSON.stringify(taskBinding.parse({ ...row, taskId })));
+    this.previews.delete(id);
+  }
+
+  withTaskDirectory<T>(id: string, taskId: string, preview: boolean, run: () => T): T {
+    if (!taskSpaceId.test(id)) return run();
+    if (!this.taskDirectory(id, taskId, preview)) throw new HuhuError("SPACE_INVALID", "临时目录已失效，请在原机器重新选择");
+    return this.taskScope.run({ id, taskId, preview }, run);
+  }
+
+  // Mark detached records unusable immediately. Keep only the identity needed by a living session.
+  collectTaskDirectories(referenced: (taskId: string, id: string) => boolean, live: (id: string) => boolean) {
+    const dir = this.anchor.bindings;
+    if (this.anchor.readOnly || !this.safeDirectory(dir) || !existsSync(dir)) return;
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".json")) continue;
+      const id = name.slice(0, -5);
+      const row = this.readTaskBinding(id);
+      if (!row || (!row.released && referenced(row.taskId, id))) continue;
+      if (!live(id)) this.dropBinding(id);
+      else if (!row.released) this.write(path.join(dir, name), JSON.stringify({ ...row, released: true }));
+    }
   }
 
   save(input: SaveInput, reuseBinding = false): Space {
@@ -415,7 +532,7 @@ export class SpaceStore {
   }
 
   validateForLaunch(id: string, revision: number): Space {
-    const space = this.list().find((row) => row.id === id);
+    const space = taskSpaceId.test(id) ? this.get(id) : this.list().find((row) => row.id === id);
     if (!space) throw new HuhuError("SPACE_INVALID", "Space 不存在");
     if (space.revision !== revision) throw new HuhuError("SPACE_INVALID", "Space 已变化，请重新选择", { details: { currentRevision: space.revision } });
     if (!spaceCanLaunch(space)) throw new HuhuError("SPACE_INVALID", "Space 目录待绑定，请重新选择工作目录", { details: { binding: space.binding } });
@@ -428,6 +545,7 @@ export class SpaceStore {
   }
 
   approveDispatchWrite(id: string, revision: number, allowed: boolean): void {
+    if (taskSpaceId.test(id)) throw errors.permissionDenied("任务临时目录仅限只读派遣");
     const space = this.validateForLaunch(id, revision);
     const anchor = this.anchor;
     if (anchor.readOnly) throw errors.readOnlyVault();

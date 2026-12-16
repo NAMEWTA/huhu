@@ -30,7 +30,6 @@ export interface Problem {
 const ID_PREFIX: Record<KindName, IdPrefix> = {
   task: "task",
   "task-run": "run",
-  capture: "cap",
   comment: "cmt",
   memory: "mem",
   wiki: "wiki",

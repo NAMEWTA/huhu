@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
+import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
@@ -144,7 +145,7 @@ export function Dialog({
             if (mark) target.removeAttribute("autofocus");
           }
         }
-        if (!explicit && target && d.ownerDocument.activeElement !== target) target.focus();
+        if (!explicit && canRestoreOverlayFocus(target) && d.ownerDocument.activeElement !== target) target.focus();
       }
       setPresent(true);
       play([bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], [backdropStart ?? { opacity: 0 }, { opacity: 1 }], {
@@ -319,10 +320,9 @@ export function FormDialog({ main, aside, advanced, actions, onChange, onSubmit,
           {aside ? <div className="hu-form-aside">{aside}</div> : null}
         </div>
         {advanced ? (
-          <details className="hu-form-advanced">
-            <summary>高级</summary>
-            {advanced}
-          </details>
+          <div className="hu-form-advanced">
+            <Disclosure label="高级">{advanced}</Disclosure>
+          </div>
         ) : null}
       </form>
     </Dialog>

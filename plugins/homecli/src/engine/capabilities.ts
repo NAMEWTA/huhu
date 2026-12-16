@@ -81,6 +81,8 @@ const Session = z.object({
   command: z.string().optional(),
   revision: z.string().optional(),
   generation: z.string().optional(),
+  controlled: z.boolean().optional(),
+  taskRun: z.strictObject({ taskId: z.string(), runId: z.string() }).optional(),
   spaceRevision: z.number().optional(),
   waiting: z
     .object({

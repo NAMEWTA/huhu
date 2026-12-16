@@ -329,31 +329,21 @@ describe("Engine 启动与关闭", () => {
     expect((await call("notes.openDaily", { date: "2026-11-10" })).data.path).toBe("日记/2026-11-10 · 每日笔记.md");
     expect((await call("notes.read", { path: "../x" }, "key-bad-path-1")).error?.code).toBe("PATH_OUTSIDE_VAULT");
   });
-  test("inbox/archives：外部来源由身份决定；转换为任务/档案经插件权限调用；停用目标插件后拒绝", async () => {
+  test("档案列表按授权开放，已删除的插件能力不可调用", async () => {
     const pluginVault = tmp();
-    seedPluginPreferences(pluginVault, { inbox: true });
+    const previous = path.join(pluginVault, ".huhu", "inbox", "captures", "user.md");
+    mkdirSync(path.dirname(previous), { recursive: true });
+    writeFileSync(previous, "原始内容\n");
     const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
-    type R = { ok: boolean; data: { id: string; source: string; status: string; result: { kind: string; id: string } | null; type: string }; error?: { code: string } };
-    const call = (token: string, capability: string, input: unknown, key = `key-${capability}-${Math.random().toString(36).slice(2)}`) => post(e, token, { capability, input, requestId: "r", idempotencyKey: key }) as unknown as Promise<R>;
-    await allowTools(e, "inbox.capture", "archives.list");
-    // ACC-IN-05：CLI 提交带 source: quick，文件中仍是 cli。
-    const viaCli = await call(e.cliToken, "inbox.capture", { body: "来自 CLI", source: "quick" });
-    expect(viaCli.data.source).toBe("cli");
-    // ACC-IN-02：转为任务
-    const toTask = await call(e.rendererToken, "inbox.convert", { id: viaCli.data.id, target: "task", fields: { title: "来自 CLI" } });
-    expect(toTask.ok).toBe(true);
-    expect(toTask.data).toMatchObject({ status: "processed", result: { kind: "task" } });
-    const tasks = (await post(e, e.rendererToken, { capability: "tasks.list", input: {}, requestId: "r" })) as unknown as { data: { id: string; title: string }[] };
-    expect(tasks.data.map((t) => t.id)).toContain(toTask.data.result?.id);
-    // 档案：先建类型，再转换（档案以文件夹路径标识）
-    const type = (await call(e.rendererToken, "archives.types.save", { name: "项目", fields: [] })) as unknown as { data: { path: string } };
-    expect(type.data.path).toBe(".huhu/notes/archives/项目/");
-    const second = await call(e.rendererToken, "inbox.capture", { body: "一个项目想法" });
-    const toArchive = await call(e.rendererToken, "inbox.convert", { id: second.data.id, target: "archive", fields: { name: "新项目", type: type.data.path } });
-    expect(toArchive.data.result).toMatchObject({ kind: "archive", id: ".huhu/notes/archives/项目/新项目/" });
-    // 外部入口不能调用 inbox.convert
-    expect((await call(e.cliToken, "inbox.convert", { id: second.data.id, target: "task", fields: {} })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
+    await allowTools(e, "archives.list", "tasks.create");
+    const create = (token: string, capability: string, input: object) => post(e, token, { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    expect(await create(e.cliToken, "tasks.create", { title: "来自 CLI" })).toMatchObject({ ok: true, data: { title: "来自 CLI", origin: { kind: "external", caller: "cli" } } });
+    const type = ".huhu/notes/archives/项目/";
+    expect(await create(e.rendererToken, "archives.types.save", { name: "项目", fields: [] })).toMatchObject({ ok: true, data: { path: type } });
+    expect(await create(e.rendererToken, "archives.create", { type, name: "新项目", body: "一个项目想法" })).toMatchObject({ ok: true, data: { path: type + "新项目/" } });
+    expect(await post(e, e.rendererToken, { capability: "inbox.capture", input: { body: "旧调用" }, requestId: "retired" })).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_FOUND" } });
+    expect(readFileSync(previous, "utf8")).toBe("原始内容\n");
     // ACC-AR：archives.list 按用户选择开放。
     expect(((await post(e, e.cliToken, { capability: "archives.list", input: {}, requestId: "r" })) as unknown as { ok: boolean }).ok).toBe(true);
   });
@@ -1233,7 +1223,7 @@ describe("Engine 启动与关闭", () => {
   }, 30_000);
   test("MCP over HTTP：默认关闭(404)；开启后网关令牌可用，桌面/CLI 令牌 403；工具列表遵守开放规则；经 Dispatcher 授权", async () => {
     const pluginVault = tmp();
-    seedPluginPreferences(pluginVault, { mcp: true, inbox: true });
+    seedPluginPreferences(pluginVault, { mcp: true });
     const e = await boot({ vaultPath: pluginVault, create: true });
     engines.push(e);
     const endpoint = `http://127.0.0.1:${e.port}/mcp`;
@@ -1254,7 +1244,7 @@ describe("Engine 启动与关闭", () => {
     const session = await openMcpSession(endpoint, mcpToken);
     const rpc = (body: unknown) => mcpRequest(endpoint, mcpToken, body, session);
     expect(await (await rpc(listRequest)).json()).toMatchObject({ result: { tools: [] } });
-    await allowTools(e, "vault.info", "tasks.list", "inbox.capture");
+    await allowTools(e, "vault.info", "tasks.list", "notes.create");
     const list = (await (await rpc(listRequest)).json()) as { result: { tools: { name: string }[] } };
     const names = list.result.tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(["vault_info", "tasks_list"]));
@@ -1265,8 +1255,11 @@ describe("Engine 启动与关闭", () => {
     expect(info.isError).toBeUndefined();
     expect(JSON.parse(info.content[0]?.text ?? "{}")).toMatchObject({ id: e.vault.id });
     expect((await callTool("tasks_create", { title: "x" })).isError).toBe(true);
-    const cap = await callTool("inbox_capture", { body: "来自 MCP HTTP", source: "quick" });
-    expect(JSON.parse(cap.content[0]?.text ?? "{}").source).toBe("http");
+    expect(names.some((name) => name.startsWith("inbox_"))).toBe(false);
+    expect(names).toContain("notes_create");
+    const created = await callTool("notes_create", { name: "来自 MCP HTTP", body: "可重读的笔记" });
+    expect(created.isError).toBeUndefined();
+    expect(JSON.parse(created.content[0]?.text ?? "{}")).toMatchObject({ path: "来自 MCP HTTP.md", id: expect.any(String) });
     // 另一网关令牌也可初始化。关闭 MCP 后立即 404。
     const tok = ((await call("access.keys.create", { purpose: "tool", name: "mcp 客户端" })).data as { token: string }).token;
     const independent = await openMcpSession(endpoint, tok);

@@ -1,3 +1,4 @@
+import type { Settings } from "@huhu/contracts";
 import { EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import {
@@ -16,6 +17,7 @@ import {
   ReviewPatch,
   Segmented,
   buildDiffRows,
+  formatVaultInstant,
   useCrossfadePaneActive,
   useNarrowNavigation,
   useWorkbenchFeedback,
@@ -182,11 +184,10 @@ function useAct() {
 
 type VersionSelection = { writable: boolean; pathTarget: string | null; onTarget(path: string): void };
 
-function entryName(entry: Entry) {
-  return entry.title ?? new Date(entry.at).toLocaleString("zh-CN");
-}
-
 function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSelection & { onNavigate?: ModuleProps["onNavigate"] }) {
+  const settings = useCapability<Settings>("settings.get");
+  const zone = settings.isError || settings.isFetching ? null : settings.data?.dateTime?.zone;
+  const entryName = (entry: Entry) => entry.title || formatVaultInstant(entry.at, zone);
   const { act, error, pending, clearError } = useAct();
   const active = useCrossfadePaneActive();
   const narrow = useNarrowNavigation();
@@ -346,7 +347,8 @@ function FileHistory({ writable, onNavigate, pathTarget, onTarget }: VersionSele
                 >
                   <strong title={entryName(e)}>{entryName(e)}</strong>
                   <small>
-                    {new Date(e.at).toLocaleString("zh-CN")} · {(t.source as Record<string, string>)[e.source] ?? e.source}
+                    {e.title && `${formatVaultInstant(e.at, zone)} · `}
+                    {(t.source as Record<string, string>)[e.source] ?? e.source}
                   </small>
                 </Button>
               ))}

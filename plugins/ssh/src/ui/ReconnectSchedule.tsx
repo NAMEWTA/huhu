@@ -1,11 +1,14 @@
+import { useWorkbenchTimeZone } from "@huhu/workbench";
+import { formatVaultInstant } from "@huhu/ui";
 import type { ReconnectProgress } from "../shared/preferences.js";
 
 export function ReconnectSchedule({ progress }: { progress: ReconnectProgress }) {
+  const { zone } = useWorkbenchTimeZone();
   return (
     <span role="status">
       {progress.nextAt ? (
         <>
-          第 {progress.attempt} / {progress.total} 次重试安排在 <time dateTime={progress.nextAt}>{new Date(progress.nextAt).toLocaleTimeString()}</time>
+          第 {progress.attempt} / {progress.total} 次重试安排在 <time dateTime={progress.nextAt}>{formatVaultInstant(progress.nextAt, zone, { seconds: true })}</time>
         </>
       ) : (
         <>

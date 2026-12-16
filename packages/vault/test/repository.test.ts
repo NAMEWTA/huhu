@@ -79,7 +79,7 @@ describe("SemanticRepository", () => {
   test.each([
     ["坏 YAML", "---\nfield: [\n---\n外部内容"],
     ["缺 ID", "---\nhuhu: { kind: task, schema: 3 }\n---\n外部内容"],
-    ["错误 kind", "---\nhuhu: { kind: capture, id: cap-zzzzz1, schema: 3 }\n---\n外部内容"],
+    ["错误 kind", "---\nhuhu: { kind: comment, id: comment-zzzzz1, schema: 3 }\n---\n外部内容"],
   ])("改名遇到占位文件（%s），返回冲突路径并保留双方", async (_label, placeholder) => {
     const { repo, root } = setup();
     const task = await repo.create("task", taskData("原名"), "原正文");

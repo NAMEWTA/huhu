@@ -36,14 +36,14 @@
 }
 
 [data-sonner-toast].huhu-toast [data-title] {
-  font-size: 13px;
+  font-size: max(12px, var(--fs-body));
   font-weight: 500;
   line-height: 1.5;
 }
 
 [data-sonner-toast].huhu-toast [data-description] {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-list);
 }
 
 [data-sonner-toast].huhu-toast [data-close-button] {

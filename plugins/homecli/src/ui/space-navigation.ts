@@ -49,6 +49,6 @@ export function readSpaceFocus(vault: string, id: string): SpaceFocus | undefine
   }
 }
 
-export function rememberSpaceFocus(vault: string, id: string, focus: SpaceFocus) {
+export function rememberSpaceFocus(vault: string, id: string, focus: SpaceFocus | null) {
   write(vault, id, focus);
 }

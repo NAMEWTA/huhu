@@ -32,7 +32,7 @@ async function runOnDesktop(evidence: UxMotionEvidence, journey: (page: Page, ev
       await engineReady(page);
       const count = uxMotionRecordCount;
       evidence.metrics.fixtures = await readUxMotionCounts(page);
-      expect(evidence.metrics.fixtures).toEqual({ tasks: count, inbox: count, ledger: count });
+      expect(evidence.metrics.fixtures).toEqual({ tasks: count, ledger: count });
       const native = await app.browserWindow(page);
       await native.evaluate((window, size) => window.setContentSize(size.width, size.height), viewport);
       evidence.metrics.runtime["display"] = await app.evaluate(({ BrowserWindow, screen }) => {
@@ -69,11 +69,11 @@ test("UX12 Electron · 三模块连续切换打断交叉渐变", async () => {
     const running: boolean[][] = [];
     evidence.observe("interruptedTransitions", running);
     // Mount the three destinations before sampling the navigation transitions.
-    for (const module of ["任务", "收件箱", "账本", "工作台"]) {
+    for (const module of ["任务", "知识库", "账本", "工作台"]) {
       await enterMotionModule(page, module);
       await expect(leaving).toHaveCount(0);
     }
-    const points = await Promise.all(["任务", "收件箱", "账本"].map((name) => motionPoint(rail.getByRole("button", { name, exact: true }))));
+    const points = await Promise.all(["任务", "知识库", "账本"].map((name) => motionPoint(rail.getByRole("button", { name, exact: true }))));
     await evidence.measure(page, "module-crossfade-interruption", async (record) => {
       const interruptions: boolean[] = [];
       await record(

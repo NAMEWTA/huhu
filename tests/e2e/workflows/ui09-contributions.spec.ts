@@ -9,7 +9,7 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 test.use({ trace: "off" });
 
 const defaults = ["automations", "notes", "tasks"];
-const optional = ["inbox", "ledger", "mail", "safe", "versioning", "ssh", "homecli"];
+const optional = ["ledger", "mail", "safe", "versioning", "ssh", "homecli"];
 const settings = {
   automations: "automatic-run-control",
   safe: "safe-settings",
@@ -21,7 +21,6 @@ const cards = [
   ["tasks", "tasks", "我的任务"],
   ["notes", "recent", "最近笔记"],
   ["automations", "summary", "自动化摘要"],
-  ["inbox", "inbox", "收件箱"],
   ["versioning", "git", "版本与同步"],
   ["ssh", "hosts", "SSH 主机"],
   ["homecli", "entry", "HomeCLI"],

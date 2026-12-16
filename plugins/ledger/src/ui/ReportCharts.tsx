@@ -1,4 +1,5 @@
-import { Button, Card } from "@huhu/ui";
+import { Card } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import type { RecordFilters } from "../shared/entries.js";
 import type { ReportView } from "../shared/reports.js";
 import { LedgerChart, ReportTable } from "./LedgerChart.js";
@@ -50,9 +51,8 @@ export function DistributionChart<T extends { label: string; amountMinor: string
               if (entry) open(entry);
             }}
           />
-          <details>
-            <summary>{title}数据</summary>
-            <ReportTable title={title}>
+          <Disclosure label={title + "数据"} count={entries.length}>
+            <ReportTable hideCaption title={title}>
               <thead>
                 <tr>
                   <th scope="col">项目</th>
@@ -72,7 +72,7 @@ export function DistributionChart<T extends { label: string; amountMinor: string
                 ))}
               </tbody>
             </ReportTable>
-          </details>
+          </Disclosure>
         </div>
       ) : (
         <p className="ledger-card-empty">暂无分类数据。</p>
@@ -102,9 +102,8 @@ export function CategoryTrend({ id, currency, categories, periods, open }: { id:
           if (category && period && indexed[dataIndex]?.has(category.id)) open(category, period);
         }}
       />
-      <details>
-        <summary>分类趋势数据</summary>
-        <ReportTable title="分类趋势数据">
+      <Disclosure label="分类趋势数据" count={periods.reduce((sum, period) => sum + period.categories.length, 0)}>
+        <ReportTable hideCaption title="分类趋势数据">
           <thead>
             <tr>
               <th scope="col">期间</th>
@@ -128,7 +127,7 @@ export function CategoryTrend({ id, currency, categories, periods, open }: { id:
             )}
           </tbody>
         </ReportTable>
-      </details>
+      </Disclosure>
     </Card>
   );
 }
@@ -160,9 +159,8 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
   return (
     <div className="ledger-chart-section">
       <LedgerChart id={id} compact={compact} build={build} onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)} />
-      <details>
-        <summary>月度趋势数据</summary>
-        <ReportTable title="月度趋势数据">
+      <Disclosure label="月度趋势数据" count={months.length}>
+        <ReportTable hideCaption title="月度趋势数据">
           <thead>
             <tr>
               <th scope="col">月份</th>
@@ -188,7 +186,7 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
             ))}
           </tbody>
         </ReportTable>
-      </details>
+      </Disclosure>
     </div>
   );
 }
@@ -217,9 +215,8 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
           }
           onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)}
         />
-        <details>
-          <summary>账户余额曲线数据</summary>
-          <ReportTable title="账户余额曲线数据">
+        <Disclosure label="账户余额曲线数据" count={dates.length}>
+          <ReportTable hideCaption title="账户余额曲线数据">
             <thead>
               <tr>
                 <th scope="col">时点</th>
@@ -245,7 +242,7 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
               ))}
             </tbody>
           </ReportTable>
-        </details>
+        </Disclosure>
       </Card>
       <Card title="资产净值趋势">
         <LedgerChart
@@ -253,9 +250,8 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
           build={(theme) => cartesianOption(theme, currency, dates, [{ name: "资产净值", amounts: charts.netWorth.map(({ amountMinor }) => amountMinor), color: theme.accent, area: true }], "line")}
           onSelect={({ dataIndex }) => drill(dataIndex)}
         />
-        <details>
-          <summary>资产净值曲线数据</summary>
-          <ReportTable title="资产净值曲线数据">
+        <Disclosure label="资产净值曲线数据" count={dates.length}>
+          <ReportTable hideCaption title="资产净值曲线数据">
             <thead>
               <tr>
                 <th scope="col">时点</th>
@@ -279,7 +275,7 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
               ))}
             </tbody>
           </ReportTable>
-        </details>
+        </Disclosure>
       </Card>
     </div>
   );
@@ -291,9 +287,8 @@ export function HealthChart({ id, title, metrics }: { id: string; title: string;
     <Card title={title}>
       {available === 0 && <p>数据不足</p>}
       {available >= 3 && <LedgerChart id={id} build={(theme) => radarOption(theme, metrics)} />}
-      <details open={available > 0}>
-        <summary>{title}评分依据</summary>
-        <ReportTable title={title}>
+      <Disclosure label={title + "评分依据"} count={metrics.length} defaultOpen={available > 0}>
+        <ReportTable hideCaption title={title}>
           <thead>
             <tr>
               <th scope="col">指标</th>
@@ -311,7 +306,7 @@ export function HealthChart({ id, title, metrics }: { id: string; title: string;
             ))}
           </tbody>
         </ReportTable>
-      </details>
+      </Disclosure>
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { openWorkspaceTool } from "../helpers/homecli-tools.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -230,7 +231,7 @@ test("hc08 A3 A6 A9 归入目录外的远端 Shell 后，文件等待明确检�
   await expect(workingDirectory).toHaveAttribute("title", external);
   await expect(terminal.getByRole("button", { name: "分栏更多操作", exact: true })).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "文件", exact: true }).click();
+  await openWorkspaceTool(page, "文件");
   const files = page.getByRole("tabpanel", { name: "文件", exact: true });
   await expect(files.getByRole("status")).toContainText("请选择有效工作树");
   await expect(files.getByRole("treeitem", { name: "scope.txt", exact: true })).toHaveCount(0);
@@ -320,7 +321,7 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await openWorkbench(page);
   await spaceRow(page, localSpace).click();
   const workspace = page.getByRole("region", { name, exact: true });
-  await expect(workspace.getByRole("heading", { name: "这个 Space 还没有终端", exact: true })).toBeVisible();
+  await expect(workspace.locator(".homecli-workspace-empty")).toContainText("新建会话");
   await workspace.getByRole("button", { name: "新建会话", exact: true }).click();
   await page.getByTestId("launch-shell").click();
   const panes = page.getByTestId("workspace-pane");
@@ -361,14 +362,13 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await expect(row).toBeFocused();
 
   await row.press("Shift+F10");
-  await menu.getByRole("menuitem", { name: "收起全部视图…" }).click();
-  const close = page.getByTestId("workspace-hide-all-dialog");
+  await menu.getByRole("menuitem", { name: "删除 Space 配置…" }).click();
+  const close = page.getByTestId("space-delete-dialog");
   await expect(close).toContainText(remoteRoot);
   await close.getByRole("button", { name: "取消", exact: true }).click();
   await expect(row).toBeFocused();
   await expect(spaceRow(page, localSpace)).toHaveAttribute("aria-pressed", "true");
-  const tools = workspace.getByRole("tablist", { name: "工作空间工具", exact: true });
-  await expect(tools.locator('[aria-selected="true"]')).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "工作区工具", exact: true })).toHaveAttribute("aria-expanded", "false");
   expect(await panes.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-pane-id")))).toEqual(paneIds);
   expect([await localLayout(), await remoteLayout()]).toEqual(layouts);
 

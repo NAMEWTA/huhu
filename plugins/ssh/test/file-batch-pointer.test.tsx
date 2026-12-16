@@ -12,7 +12,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const call = vi.fn(async () => ({}));
-vi.mock("@huhu/workbench", () => ({ useEngine: () => ({ call }) }));
+vi.mock("@huhu/workbench", () => ({ useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }), useEngine: () => ({ call }) }));
 
 const session: FileSession = {
   fileSessionId: "file-session",

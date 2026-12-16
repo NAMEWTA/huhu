@@ -4,6 +4,8 @@ import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
 import { LedgerMoneySummary, RecordAmount, ledgerMonthRange } from "../src/ui/presentation.js";
 import { LedgerCalendar, useRecordDrill } from "../src/ui/Reports.js";
+import { HealthChart, MonthlyTrend } from "../src/ui/ReportCharts.js";
+import type { RecordFilterDraft } from "../src/ui/Records.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -207,6 +209,8 @@ test("导入向导用分步条的四步：选择账单、核对账单、处理�
   expect(activePanel()?.textContent).not.toContain("bill.csv");
   await chooseFile();
   expect(activePanel()?.textContent?.match(/bill\.csv/g)).toEqual(["bill.csv"]);
+  expect(activePanel()?.textContent).toContain("账本业务日按资料库时区确定");
+  expect(activePanel()?.querySelector<HTMLSelectElement>('select[name="zone"]')?.value).toBe("UTC");
   await click(button("预览账单"));
   await vi.waitFor(() => expect(activePanel()?.getAttribute("data-step")).toBe("review"));
   expect(document.activeElement?.textContent).toBe("核对账单");
@@ -287,6 +291,62 @@ test("固定收支与贷款用滑动分类：点击与方向键走同一条选�
   expect(document.querySelector('[role="tabpanel"]')?.textContent).toContain("贷款面板");
   await act(async () => void tabs()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })));
   expect(tabs()[0]?.getAttribute("aria-selected")).toBe("true");
+});
+
+test("折叠已生成回执不隐藏失败业务日与重试操作", async () => {
+  harness.recurring = [
+    {
+      rule: { id: "rent", planId: "plan", title: "房租", amountMinor: "1250", currency: "CNY", startOn: "2026-12-02", frequency: "monthly" },
+      plan: { planId: "plan", intent: "enabled", state: "scheduled" },
+      periods: [
+        { periodId: "one", date: "2026-12-02", state: "generated", recordId: "paid" },
+        { periodId: "two", date: "2027-01-02", state: "failed", error: "账户已停用" },
+      ],
+    },
+  ];
+  await act(() => root.render(cycleHost()));
+  const trigger = [...host.querySelectorAll("button")].find((item) => item.textContent?.includes("期次与回执"))!;
+  const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(panel.hidden).toBe(true);
+  await click(trigger);
+  expect(panel.textContent).toContain("2026-12-02");
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await click(trigger);
+  const retry = button("重试原期次")!;
+  expect(retry.closest("[hidden]")).toBeNull();
+  expect(retry.closest('[role="alert"]')?.textContent).toContain("2027-01-02 · 账户已停用");
+  await click(retry);
+  expect(harness.calls.at(-1)).toMatchObject({ capability: "ledger.recurring.retry", input: { ruleId: "rent", periodId: "two" } });
+});
+
+test("报表披露关联可聚焦的具名数据表，保留精确结余、期间和评分规则", async () => {
+  const drill = vi.fn();
+  const period = { from: "2026-12-01", to: "2026-12-31" };
+  const render = () =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <MonthlyTrend id="months" currency="CNY" months={[{ ...period, count: 1, incomeMinor: "0", expenseMinor: "9007199254740993", transferInMinor: "0", transferOutMinor: "0" }]} open={drill} />
+          <HealthChart id="score" title="财务健康" metrics={[{ label: "储蓄", score: 50, rule: "按储蓄率计分" }]} />
+        </MotionProvider>,
+      ),
+    );
+  await render();
+  const [trend, score] = host.querySelectorAll<HTMLButtonElement>("button[aria-controls][aria-expanded]");
+  expect(trend!.getAttribute("aria-expanded")).toBe("false");
+  expect(score!.getAttribute("aria-expanded")).toBe("true");
+  expect(document.getElementById(score!.getAttribute("aria-controls")!)?.textContent).toContain("按储蓄率计分");
+  await click(trend);
+  const panel = document.getElementById(trend!.getAttribute("aria-controls")!)!;
+  const region = panel.querySelector<HTMLElement>('[role="region"]')!;
+  expect(document.getElementById(region.getAttribute("aria-labelledby")!)?.textContent).toBe("月度趋势数据");
+  expect(region.tabIndex).toBe(0);
+  region.focus();
+  await render();
+  expect(document.activeElement).toBe(region);
+  expect(panel.hidden).toBe(false);
+  await click(button("CNY -90071992547409.93"));
+  expect(drill).toHaveBeenCalledWith("2026-12 结余明细", period);
 });
 
 test("从固定收支条目保存日历时携带原条目和当前计划修订", async () => {
@@ -486,6 +546,52 @@ test("保存映射并重建核对结果后保留已核对行与手动勾选", as
   expect(activePanel()?.textContent).toContain("跳过");
   expect(boxes().map((checkbox) => checkbox.checked)).toEqual([false, true, false]);
   expect(harness.calls.filter(({ capability }) => capability === "ledger.imports.cancel")).toHaveLength(0);
+});
+
+test("更多筛选回显已填项，关闭、返回流水后仍使用相同的最小单位金额", async () => {
+  let saved: RecordFilterDraft | undefined;
+  const render = () =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <RecordsSection
+            book={(view as { book: never }).book}
+            savedFilters={saved}
+            rememberFilters={(draft) => {
+              saved = draft;
+            }}
+            readOnly={false}
+            quickEntry={false}
+            consumeQuickEntry={() => undefined}
+            linkedRecordId={undefined}
+            openLinkedRecord={() => undefined}
+            closeLinkedRecord={() => undefined}
+            openResource={() => undefined}
+          />
+        </MotionProvider>,
+      ),
+    );
+  await render();
+  const trigger = button("更多筛选")!;
+  await click(trigger);
+  const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(panel.getAttribute("role")).toBe("dialog");
+  const min = panel.querySelector<HTMLInputElement>('input[name="min"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(min, "12.50");
+    min.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(trigger.querySelector(".ledger-filter-count")?.textContent).toBe("1");
+  await click([...panel.querySelectorAll("button")].find((item) => item.textContent === "完成"));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+  await act(() => root.render(null));
+  await render();
+  expect(harness.recordQueries.at(-1)).toMatchObject({ filters: { currency: "CNY", minMinor: "1250" } });
+  await click(host.querySelector(".ledger-filter-count")!.closest("button"));
+  expect(document.querySelector<HTMLInputElement>('[role="dialog"] input[name="min"]')?.value).toBe("12.50");
+  await click(button("清除更多筛选"));
+  expect(harness.recordQueries.at(-1)).toMatchObject({ filters: {} });
 });
 
 test("窄屏改变类型和金额立即筛选，并用账本唯一币种解释金额", async () => {

@@ -1,8 +1,8 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { DisclosureSummary, DialogPresence, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
+import { formatVaultInstant, DialogPresence, IconButton, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
-import { createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import { useWorkbenchTimeZone, createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { ConfigureHost } from "../engine/auth-profile.js";
@@ -98,24 +98,28 @@ function message(error: unknown) {
 }
 
 function SessionsAudit({ entries, hosts }: { entries: readonly SshAuditEntry[]; hosts: readonly Host[] }) {
+  const { zone } = useWorkbenchTimeZone();
   const [dates, setDates] = useState<DateRange | null>(null);
+  const calendar = dates && zone ? new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }) : null;
   const rows = entries
     .map((entry, i) => ({ ...entry, key: i }))
     .filter(({ at }) => {
-      const time = Date.parse(at);
-      return !dates || (time >= Date.parse(`${dates.from}T00:00:00`) && time <= Date.parse(`${dates.to}T23:59:59.999`));
+      if (!dates) return true;
+      if (!calendar || !Number.isFinite(Date.parse(at))) return false;
+      const day = calendar.format(Date.parse(at));
+      return day >= dates.from && day <= dates.to;
     });
   return (
     <section className="hu-stack" data-testid="ssh-audit">
       <h2>连接审计</h2>
-      <CalendarDateRangeField label="会话日期" value={dates} onChange={setDates} showLabel />
+      {zone ? <CalendarDateRangeField label="会话日期" timeZone={zone} value={dates} onChange={setDates} showLabel /> : <p role="status">时间暂不可用，请核对资料库时区。</p>}
       <DataTable
         label="连接审计"
         rows={rows}
         rowKey={({ key }) => String(key)}
         rowTestId="ssh-audit-row"
         columns={[
-          { id: "at", header: "时间", width: 170, format: "mono", cell: ({ at }) => new Date(at).toLocaleString("zh-CN") },
+          { id: "at", header: "时间", width: 170, format: "mono", cell: ({ at }) => formatVaultInstant(at, zone, { seconds: true }) },
           { id: "action", header: "动作", width: 140, cell: ({ action }) => action },
           { id: "host", header: "主机", width: 180, cell: ({ hostId }) => hosts.find(({ id }) => id === hostId)?.name ?? "—" },
           { id: "result", header: "结果", width: 220, cell: ({ result, detail }) => [result, detail].filter(Boolean).join(" · ") },
@@ -147,6 +151,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const [drawer, setDrawer] = useState<"open" | "closing" | null>(null);
   const afterDirectoryClose = useRef<(() => void) | null>(null);
   const narrow = useNarrowNavigation();
+  const [collapsed, setCollapsed] = useState(false);
   const [directoryHost, setDirectoryHost] = useState<string>();
   const directoryRef = useRef<HTMLElement>(null);
   const directoryReturnFocus = useRef<DirectoryReturnFocus>(null);
@@ -730,14 +735,33 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       />
     );
 
-  function workspaceTab(tab: WorkspaceTab) {
+  function connectionState(tab: WorkspaceTab) {
     const host = hosts.find(({ id }) => id === tab.hostId);
     const status = byHost.get(tab.hostId);
     const busy = pending.has(tab.hostId) || status?.state === "connecting" || status?.state === "waiting" || status?.state === "auth-waiting" || Boolean(status?.reconnect);
-    const shown = !settings && tab.id === activeTab;
-    const connection = status?.connectionId ?? status?.attemptId;
     const mismatched = host && status?.state === "connected" && !!status.route?.length && !connectionTarget(status, host);
     const isReady = status?.state === "connected" || (ready.has(tab.hostId) && !busy && status?.state !== "key-changed" && status?.state !== "failed");
+    return { host, status, busy, mismatched, isReady };
+  }
+
+  const currentSession = currentTab && connectionState(currentTab);
+  const sessionVisible = !settings && currentTab && !currentTab.quick && !currentTab.file && currentSession?.host && currentSession.isReady && !currentSession.mismatched;
+  const sidebarHidden = Boolean(sessionVisible && collapsed);
+  const sidebarToggle = (
+    <IconButton
+      ref={drawerButton}
+      icon={PanelLeft}
+      label={narrow ? "主机目录" : sidebarHidden ? "展开主机目录" : "收起主机目录"}
+      aria-expanded={narrow ? drawer === "open" : !sidebarHidden}
+      aria-haspopup={narrow ? "dialog" : undefined}
+      onClick={() => (narrow ? setDrawer("open") : setCollapsed(!collapsed))}
+    />
+  );
+
+  function workspaceTab(tab: WorkspaceTab) {
+    const { host, status, busy, mismatched, isReady } = connectionState(tab);
+    const shown = !settings && tab.id === activeTab;
+    const connection = status?.connectionId ?? status?.attemptId;
     return (
       <div key={tab.id} className="ssh-tab-pane" hidden={!shown} role="tabpanel" aria-labelledby={stripTabId(tabsId, tab.id)}>
         {tab.quick ? (
@@ -769,13 +793,14 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                   status={status}
                   resume={tab.resume}
                   overview={hostOverview(host)}
+                  sidebarToggle={shown && sessionVisible ? sidebarToggle : null}
                   onPosition={(current, shellId) => {
                     if (!connection) return;
                     setTabs((items) =>
                       items.map((item) => {
                         if (item.id !== tab.id) return item;
                         const previous = item.position?.connection === connection ? item.position : undefined;
-                        const view = current === "monitor" || current === "overview" ? lastView(previous, shellId, narrow) : current;
+                        const view = current === "overview" ? lastView(previous, shellId, narrow) : current;
                         const views = new Map(previous?.views);
                         if (shellId) views.set(shellId, view);
                         return { ...item, position: { connection, current, view, views, ...(shellId && { shellId }) } };
@@ -851,6 +876,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           host && connections.data?.some(({ source, hostId }) => source === "external" && hostId === host.id) ? (
             <section className="hu-card ssh-host-card ssh-host-wide">
               <h2>外部工具连接</h2>
+              <p className="muted">外部工具正在使用此主机。断开连接会中断相关任务，如需阻止再次连接，请在设置中检查工具授权。</p>
               {connections.data
                 .filter(({ source, hostId, state }) => source === "external" && hostId === host.id && (state === "connected" || state === "connecting"))
                 .map(({ attemptId, state }, index) => (
@@ -861,10 +887,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                     <Button aria-label={`断开连接 ${index + 1}`} onClick={() => void disconnect(host.id, attemptId).catch((cause) => setError(message(cause)))}>
                       断开
                     </Button>
-                    <details>
-                      <DisclosureSummary>技术详情</DisclosureSummary>
-                      <code>{attemptId}</code>
-                    </details>
                   </div>
                 ))}
               {shells.data
@@ -885,10 +907,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
                     >
                       结束外部终端
                     </Button>
-                    <details>
-                      <DisclosureSummary>技术详情</DisclosureSummary>
-                      <code>{id}</code>
-                    </details>
                   </div>
                 ))}
             </section>
@@ -921,7 +939,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       linked.push({
         id: shell?.id ?? connection,
         name: host.name,
-        detail: `${shell?.name ?? hostEndpoint(host)} · ${position && position.shellId === shell?.id && position.current !== view ? sessionLabels[position.current] + " · " : ""}返回${sessionLabels[view]}`,
+        detail: `${shell?.name ?? hostEndpoint(host)} · ${position && position.shellId === shell?.id && position.current !== view ? sessionLabels[position.current] + " · " : ""}返回 ${sessionLabels[view]}`,
         selected: !settings && activeTab === host.id && (!shell || position?.shellId === shell.id),
         activate: () => fromDirectory(() => resumeHost(host, shell?.id)),
       });
@@ -935,6 +953,58 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
   const sidebar = (
     <HostSidebar
       connected={linked}
+      hidden={!narrow && sidebarHidden}
+      tabs={
+        tabs.length > 0 && (
+          <TabStrip
+            label="已打开的连接"
+            idBase={tabsId}
+            tabTestId="ssh-session-tab"
+            tabs={tabs.map((tab) => {
+              const status = byHost.get(tab.hostId);
+              return {
+                id: tab.id,
+                label: tab.quick ? `临时 · ${tab.quick.endpoint}` : tab.file ? `文件 · ${tab.file.name}` : (hosts.find(({ id }) => id === tab.hostId)?.name ?? tab.hostId),
+                icon: tab.file ? <Folder size={13} aria-hidden /> : <ConnectionDot tone={pending.has(tab.id) ? "busy" : connectionTone(status?.state)} />,
+                running: !tab.quick && !tab.file && Boolean(shells.data?.some(({ hostId, source, state }) => hostId === tab.hostId && source !== "external" && state === "running")),
+              };
+            })}
+            activeId={settings ? null : activeTab}
+            onActivate={(id) => {
+              const tab = tabs.find((item) => item.id === id);
+              if (tab) fromDirectory(() => openTab(tab));
+            }}
+            onClose={closeTabs}
+            closeImpact={async (stripTab) => {
+              const tab = tabs.find(({ id }) => id === stripTab.id);
+              if (tab?.quick) {
+                const quick = await engine.call<QuickStatus>("ssh.quickConnections.status", { id: tab.quick.id });
+                return quick?.shellId ? "结束临时终端并释放临时口令。" : undefined;
+              }
+              if (!tab || tab.file) return undefined;
+              const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId: tab.hostId });
+              const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
+              const ids = runningConnectionShells(currentShells, workspaceShellIds(runs)).map(({ id }) => id);
+              const status = byHost.get(tab.hostId);
+              closeScopes.current.set(tab.id, { connection: status?.connectionId ?? status?.attemptId ?? null, ids });
+              const impact = ids.length ? `断开连接并结束 ${ids.length} 个运行中的终端。` : "";
+              const attached = status?.state === "connected" && fileSessions.data?.some((file) => file.connectionId === status.connectionId && file.state === "ready");
+              return attached ? impact + "正在进行的文件传输可能中断。" : impact || undefined;
+            }}
+          />
+        )
+      }
+      status={
+        <footer className="ssh-module-status">
+          <ConnectionDot tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
+          <span>{connections.isError ? "引擎不可用" : connections.isPending ? "正在读取引擎" : "引擎就绪"}</span>
+          <span>{connectedCount} 个连接</span>
+          <Button variant="ghost" controlSize="compact" onClick={() => fromDirectory(() => showTransfers(true))}>
+            传输中心
+          </Button>
+          <span className="ssh-status-hosts">{hosts.length} 台主机</span>
+        </footer>
+      }
       temporary={tabs.flatMap((tab) => (tab.quick ? [{ id: tab.id, name: tab.quick.endpoint, selected: !settings && activeTab === tab.id, activate: () => fromDirectory(() => openTab(tab)) }] : []))}
       hosts={hosts}
       directory={directory.data}
@@ -955,53 +1025,11 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
 
   const reviewAllowed = active && !drawer && !transfers && !palette && !execHost && !settings && !hostAction && !importOpen && quickTarget === undefined && Boolean(openingFiles || (currentTab && !currentTab.quick && !currentTab.file));
   return (
-    <div ref={root} className="ssh-workbench" data-testid="ssh-module" data-narrow={narrow}>
+    <div ref={root} className="ssh-workbench" data-testid="ssh-module" data-narrow={narrow} data-collapsed={sidebarHidden}>
       <div className="ssh-workbench-grid">
         {!narrow && sidebar}
         <main className="ssh-workbench-main">
-          {narrow && (
-            <div className="ssh-sidebar-toggle" data-control-toolbar>
-              <Button ref={drawerButton} icon={PanelLeft} aria-expanded={drawer === "open"} aria-haspopup="dialog" onClick={() => setDrawer("open")}>
-                主机目录
-              </Button>
-            </div>
-          )}
-          {tabs.length > 0 && (
-            <TabStrip
-              label="已打开的连接"
-              idBase={tabsId}
-              tabTestId="ssh-session-tab"
-              tabs={tabs.map((tab) => {
-                const status = byHost.get(tab.hostId);
-                return {
-                  id: tab.id,
-                  label: tab.quick ? `临时 · ${tab.quick.endpoint}` : tab.file ? `文件 · ${tab.file.name}` : (hosts.find(({ id }) => id === tab.hostId)?.name ?? tab.hostId),
-                  icon: tab.file ? <Folder size={13} aria-hidden /> : <ConnectionDot tone={pending.has(tab.id) ? "busy" : connectionTone(status?.state)} />,
-                  running: !tab.quick && !tab.file && Boolean(shells.data?.some(({ hostId, source, state }) => hostId === tab.hostId && source !== "external" && state === "running")),
-                };
-              })}
-              activeId={settings ? null : activeTab}
-              onActivate={(id) => {
-                const tab = tabs.find((item) => item.id === id);
-                if (tab) openTab(tab);
-              }}
-              onClose={closeTabs}
-              closeImpact={async (stripTab) => {
-                const tab = tabs.find(({ id }) => id === stripTab.id);
-                if (tab?.quick) {
-                  const quick = await engine.call<QuickStatus>("ssh.quickConnections.status", { id: tab.quick.id });
-                  return quick?.shellId ? "结束临时终端并释放临时口令。" : undefined;
-                }
-                if (!tab || tab.file) return undefined;
-                const currentShells = await engine.call<Shell[]>("ssh.shells.list", { hostId: tab.hostId });
-                const runs = await engine.call<WorkspaceRun[]>("ssh.workspace.runs.list", {});
-                const ids = runningConnectionShells(currentShells, workspaceShellIds(runs)).map(({ id }) => id);
-                const status = byHost.get(tab.hostId);
-                closeScopes.current.set(tab.id, { connection: status?.connectionId ?? status?.attemptId ?? null, ids });
-                return ids.length ? `断开连接并结束 ${ids.length} 个运行中的终端。` : undefined;
-              }}
-            />
-          )}
+          {narrow && !sessionVisible && <div className="ssh-sidebar-toggle" data-control-toolbar>{sidebarToggle}</div>}
           {hostQuery.error && (
             <p className="hu-callout danger" role="alert">
               {hostQuery.error.message}
@@ -1076,15 +1104,6 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
           {sidebar}
         </SlideDrawer>
       )}
-      <footer className="ssh-module-status">
-        <ConnectionDot tone={connections.isError ? "off" : connections.isPending ? "busy" : "on"} />
-        <span>{connections.isError ? "引擎不可用" : connections.isPending ? "正在读取引擎" : "引擎就绪"}</span>
-        <span>{connectedCount} 个连接</span>
-        <Button variant="ghost" controlSize="compact" onClick={() => showTransfers(true)}>
-          传输中心
-        </Button>
-        <span className="ssh-status-hosts">{hosts.length} 台主机</span>
-      </footer>
       <DialogPresence>
         {(presentation) =>
           palette && (

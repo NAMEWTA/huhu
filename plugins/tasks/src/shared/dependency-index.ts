@@ -8,7 +8,6 @@ export interface TaskGraphNode {
   status: TaskStatus;
   completedAt?: string | null;
   due: string | null;
-  startAt: string | null;
   folderId: string | null;
   order: number;
   prerequisiteIds: readonly string[];

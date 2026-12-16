@@ -1,5 +1,6 @@
 import { TASK_AUTOMATION_ACTIONS, type PlanListPageSchema, type TaskDto } from "@huhu/contracts";
-import { DialogPresence, Button, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
+import { DialogPresence, formatVaultInstant, Dialog, FormDialog, ScheduledInstantField } from "@huhu/ui";
 import { useDraftDismissal, useCapability, useHasCapability, usePlanSubmission, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type AutomationPlanDetail, type ModuleProps } from "@huhu/workbench";
 import { useState, type FormEvent } from "react";
 import { TaskPlanLink } from "./TaskPlanLink.js";
@@ -95,7 +96,7 @@ function FollowUpRow({ plan, task, onNavigate, changed, notify }: Props & { noti
   return (
     <div data-plan-id={plan.planId}>
       <p>
-        {typeof current === "string" && <time dateTime={current}>{settings.zone ? new Date(current).toLocaleString(undefined, { timeZone: settings.zone }) : current}</time>} · {rowStates[plan.state]}
+        {typeof current === "string" && <time dateTime={current}>{formatVaultInstant(current, settings.lastKnownZone)}</time>} · {rowStates[plan.state]}
       </p>
       {detail.error && <p role="alert">{detail.error.message}</p>}
       {notice && <p role="status">{notice}</p>}

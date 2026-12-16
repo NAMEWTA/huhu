@@ -3,7 +3,7 @@ import { Button, Dialog, useRetainedValue } from "@huhu/ui";
 import { useRef } from "react";
 import { readableReason } from "./format.js";
 
-export function EarlyTaskCompletionDialog({ task, zone, onCancel, onConfirm }: { task: TaskDto | null; zone: string; onCancel(): void; onConfirm(): void }) {
+export function EarlyTaskCompletionDialog({ task, onCancel, onConfirm }: { task: TaskDto | null; onCancel(): void; onConfirm(): void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   const content = useRetainedValue(task);
   if (!content) return null;
@@ -27,7 +27,7 @@ export function EarlyTaskCompletionDialog({ task, zone, onCancel, onConfirm }: {
     >
       <ul>
         {content.waitingReasons.map((reason) => (
-          <li key={reason}>{readableReason(reason, zone)}</li>
+          <li key={reason}>{readableReason(reason)}</li>
         ))}
       </ul>
     </Dialog>

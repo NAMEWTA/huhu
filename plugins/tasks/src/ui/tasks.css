@@ -63,21 +63,6 @@
     font-size: 12px;
     font-weight: 550;
   }
-  .tasks-resources h4 {
-    margin: 0;
-    font-size: inherit;
-  }
-  .tasks-resource-counts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-    gap: 8px 12px;
-  }
-  .tasks-resource-counts dt {
-    color: var(--muted);
-  }
-  .tasks-resource-counts dd {
-    margin: 0;
-  }
   .tasks-round-options {
     min-inline-size: 0;
     margin: 0;
@@ -116,12 +101,14 @@
   }
   .tasks-task-run header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 7px;
     margin-bottom: 9px;
   }
-  .tasks-task-run small {
-    font-size: 10px;
+  .tasks-task-run small,
+  .tasks-task-run time {
+    font-size: var(--fs-meta);
     color: var(--muted);
   }
   .tasks-task-run .markdown {
@@ -147,8 +134,31 @@
   .tasks-execution-fields[hidden] {
     display: none;
   }
-  .tasks-pick-directory {
-    justify-self: start;
+  .tasks-execution-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--space-2);
+  }
+  .tasks-execution-pair > *,
+  .tasks-directory,
+  .tasks-execution-fields select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .tasks-directory-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .tasks-directory-row > :first-child {
+    flex: 1 1 13rem;
+    min-inline-size: 0;
+  }
+  .tasks-directory .tasks-hint {
+    font-size: var(--fs-meta);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
   }
   .tasks-hint {
     font-size: 11px;
@@ -182,26 +192,9 @@
     min-inline-size: 0;
   }
   .tasks-inline-editor :focus {
-    scroll-margin-block: var(--space-1);
+    scroll-margin-block: 64px var(--space-1);
   }
-  .tasks-inline-editor > fieldset {
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-  .tasks-editor [data-task-start-time] {
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: baseline;
-  }
-  .tasks-editor [data-task-start-time] > .hu-date-description {
-    grid-area: 1 / 2;
-  }
-  .tasks-editor [data-task-start-time]:not([data-disabled], [data-invalid]):has([data-segment="year"][data-placeholder]) > .hu-date-description {
-    display: none;
-  }
-  .tasks-editor [data-task-start-time] > :is(.hu-date-box, .hu-field-error) {
-    grid-column: 1 / -1;
-  }
+
   .tasks-editor .tasks-tag {
     max-inline-size: 100%;
     overflow-wrap: anywhere;
@@ -227,39 +220,60 @@
   .tasks-time-zone-status {
     padding: var(--space-2) var(--space-4);
   }
-  .tasks-reminder-read {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 9px;
-    font-size: 11px;
-  }
-  .tasks-reminder-read time,
-  .tasks-reminder-read small {
-    font-size: 10px;
-    color: var(--muted);
-  }
-  .tasks-reminder-time {
+
+  .tasks-more,
+  .tasks-reminder-panel,
+  .tasks-reminder-form {
     display: grid;
     gap: var(--space-2);
+    min-inline-size: 0;
   }
-  .tasks-reminder-time .hu-date-control {
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: baseline;
+  .tasks-reminder-panel {
+    inline-size: min(360px, calc(100vw - 48px));
+    max-block-size: min(520px, calc(100dvh - 64px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2);
   }
-  .tasks-reminder-time .hu-date-control > .hu-date-description {
-    grid-area: 1 / 2;
+  .tasks-reminder-panel > header,
+  .tasks-reminder-read,
+  .tasks-edit-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
   }
-  .tasks-reminder-time .hu-date-control > :is(.hu-date-box, .hu-field-error) {
-    grid-column: 1 / -1;
+  .tasks-reminder-panel > header > strong,
+  .tasks-edit-bar > :first-child {
+    margin-inline-end: auto;
   }
-  .tasks-reminder-time > p {
-    margin: 0;
+  .tasks-reminder-list {
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
   }
-  .tasks-reminder-time[data-has-time="false"] > .hu-schedule-summary {
-    display: none;
+  .tasks-reminder-read {
+    padding-block: var(--space-2);
+    border-block-start: 1px solid var(--line);
   }
+  .tasks-reminder-read > div {
+    flex: 1;
+    min-inline-size: 0;
+    display: grid;
+    gap: var(--space-1);
+    font-size: var(--fs-body);
+  }
+  .tasks-reminder-read time {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .tasks-reminder-read small,
+  .tasks-edit-bar > [role="status"],
+  .tasks-detail-relations small {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+
   .tasks-calendar {
     margin-block: 10px;
     border: 1px solid var(--line);
@@ -791,19 +805,12 @@
     color: var(--muted);
     font-size: var(--fs-meta);
   }
-  .tasks-chain-progress,
-  .tasks-detail-type {
+  .tasks-chain-progress {
     color: var(--muted);
     font-size: var(--fs-meta);
   }
   .tasks-chain {
     padding-block-end: var(--space-1);
-  }
-  .tasks-dependency-add {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-block: var(--space-3);
   }
   .tasks-dependency-picker {
     min-inline-size: 0;
@@ -949,15 +956,46 @@
     padding-block-start: 16px;
     overflow: visible;
   }
-  .tasks-pane[data-layout="stack"] .tasks-detail-head {
+  .tasks-pane[data-layout="stack"] .tasks-edit-bar {
     padding-inline-end: calc(var(--tasks-stack-back-size) + 4px);
-  }
-  .tasks-pane[data-layout="stack"] .tasks-detail-head > .tasks-detail-close {
-    display: none;
   }
   .tasks-pane[data-layout="stack"] .tasks-detail-section {
     margin-block-start: var(--space-3);
   }
+
+  .tasks-edit-bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    flex-wrap: wrap;
+    background: var(--sidebar);
+    padding-block: var(--space-2);
+  }
+  .tasks-inline-editor fieldset:not(.tasks-execution-fields) {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .tasks-inline-editor .tasks-props > fieldset {
+    padding: var(--space-2) var(--space-3);
+  }
+  .tasks-relation-row,
+  .tasks-detail-relations {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-inline-size: 0;
+    flex-wrap: wrap;
+  }
+  .tasks-relation-row {
+    padding: var(--space-2);
+  }
+  .tasks-detail-relations {
+    flex: 1;
+    justify-content: end;
+  }
+
   .tasks-detail-head {
     display: flex;
     align-items: flex-start;
@@ -976,13 +1014,6 @@
     font-size: var(--fs-section);
     line-height: 1.35;
     overflow-wrap: anywhere;
-  }
-  .tasks-detail-chips {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    margin-block-start: 5px;
   }
   .tasks-state {
     padding: 2px 7px;
@@ -1071,6 +1102,8 @@
     padding-inline: 4px;
   }
   .tasks-detail-relations > ul {
+    flex: 1;
+    min-inline-size: 0;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -1087,6 +1120,16 @@
   }
   .tasks-dispatch-card > dl {
     margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+  .tasks-dispatch-card .tasks-prop {
+    padding: 0;
+    inline-size: auto;
+    flex-wrap: wrap;
+    font-size: var(--fs-meta);
   }
   .tasks-dispatch-card dt {
     display: flex;
@@ -1094,31 +1137,14 @@
     gap: 7px;
   }
   .tasks-dispatch-card dd {
-    margin-block: 0;
-    margin-inline-end: 0;
+    margin: 0;
   }
   .tasks-dispatch-card > .tasks-dispatch-submit {
     display: grid;
-    margin: var(--space-3) 12px;
+    margin: 0 var(--space-3) var(--space-3);
   }
   .tasks-dispatch-card > .tasks-reasons {
     margin: 0 12px var(--space-3);
-  }
-  .tasks-detail-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-1);
-    margin-block-start: var(--space-3);
-  }
-  .tasks-detail-tags .tasks-tag {
-    background: var(--muted-bg);
-    color: var(--muted);
-  }
-  .tasks-detail-tags .tasks-tag::before {
-    content: "#";
-  }
-  .tasks-detail-source {
-    margin-block-start: var(--space-3);
   }
   .tasks-reasons {
     padding-inline-start: var(--space-4);
@@ -1143,15 +1169,6 @@
     margin: 0;
     line-height: 1.7;
     overflow-wrap: anywhere;
-  }
-  .tasks-path-text {
-    font-family: var(--font-mono);
-  }
-  .tasks-detail-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-block-start: 23px;
   }
 
   /* 窄容器：添加栏收紧，行内触控目标放大 */

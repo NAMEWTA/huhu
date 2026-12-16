@@ -225,6 +225,10 @@ describe("CLI", () => {
     const h = capture();
     expect(await run(["--help"], h.io)).toBe(0);
     expect(h.out.join("")).toContain("call");
+    expect(h.out.join("")).not.toMatch(/\binbox\b/i);
+    const removed = capture();
+    expect(await run(["inbox", "capture"], removed.io)).toBe(2);
+    expect(removed.err.join(" ")).toContain("unknown command");
   });
   test("找不到 Vault → 退出码 3", async () => {
     const c = capture();
@@ -426,9 +430,8 @@ describe("CLI", () => {
     while (existsSync(desc) && Date.now() < deadline) await new Promise((r2) => setTimeout(r2, 200));
     expect(existsSync(desc)).toBe(false);
   }, 60000);
-  test("便捷命令：tasks create/status/list、plugins list、capabilities list、inbox capture", async () => {
+  test("便捷命令：tasks create/status/list、plugins list、capabilities list", async () => {
     const dir = tmp();
-    seedPluginPreferences(dir, { inbox: true });
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
     const run1 = async (...args: string[]) => {
@@ -441,7 +444,7 @@ describe("CLI", () => {
     expect((created.out as unknown as { error: { code: string } }).error.code).toBe("CAPABILITY_NOT_EXPOSED");
     expect(await run1("capabilities", "list")).toEqual({ code: 0, out: { ok: true, data: [] } });
     expect((await run1("call", "capabilities.list")).code).toBe(1);
-    await allowTools(e, "tasks.create", "tasks.read", "tasks.setStatus", "tasks.list", "plugins.list", "inbox.capture", "notes.list");
+    await allowTools(e, "tasks.create", "tasks.read", "tasks.setStatus", "tasks.list", "plugins.list", "notes.list");
     const create = ["tasks", "create", "--title", "写周报", "--folder", "root", "--intent-key", randomUUID()];
     const created2 = await run1(...create);
     expect(created2.code).toBe(0);
@@ -471,8 +474,10 @@ describe("CLI", () => {
     expect(await run1("tasks", "list", "--folder", parent)).toMatchObject({ code: 0, out: { data: [] } });
     expect(await run1("tasks", "list", "--folder", parent, "--include-descendants", "--query", "工作 部署")).toMatchObject({ code: 0, out: { data: [{ title: "部署清单" }] } });
     expect(await run1("tasks", "list", "--folder", "root")).toMatchObject({ code: 0, out: { data: [{ id, folderId: null }] } });
-    const waiting = await run1("tasks", "create", "--title", "待发布", "--prerequisite", id, "--prerequisite", deployId, "--start-at", "2099-12-02T09:00:00+08:00");
-    expect(waiting).toMatchObject({ code: 0, out: { data: { readiness: "waiting", prerequisiteIds: [id, deployId].sort(), startAt: "2099-12-02T01:00:00.000Z" } } });
+    expect(await run(["tasks", "create", "--title", "旧参数", "--start-at", "2099-12-02T09:00:00+08:00", "--vault", dir], capture().io)).toBe(2);
+    const waiting = await run1("tasks", "create", "--title", "待发布", "--prerequisite", id, "--prerequisite", deployId);
+    expect(waiting.out.data).not.toHaveProperty("startAt");
+    expect(waiting).toMatchObject({ code: 0, out: { data: { readiness: "waiting", prerequisiteIds: [id, deployId].sort() } } });
     const waitingId = (waiting.out.data as { id: string }).id;
     expect(await run1("tasks", "list", "--category", "next", "--query", "待发布")).toMatchObject({ code: 0, out: { data: [] } });
     expect((await run1("tasks", "status", waitingId, "completed")).code).toBe(1);
@@ -486,19 +491,18 @@ describe("CLI", () => {
     expect(((await bad.json()) as { ok: boolean; error: { code: string } }).error.code).toBe("INVALID_INPUT");
     const plugins = await run1("plugins", "list");
     expect(plugins.code).toBe(0);
-    expect((plugins.out.data as { id: string }[]).map((p) => p.id)).toEqual(expect.arrayContaining(["tasks", "notes", "inbox", "safe"]));
+    expect((plugins.out.data as { id: string }[]).map((p) => p.id)).toEqual(expect.arrayContaining(["tasks", "notes", "safe"]));
     const caps = await run1("capabilities", "list");
     expect((caps.out.data as { name: string }[]).map((c) => c.name)).not.toContain("safe.accounts.reveal");
     // Agent 指南：打开 Vault 时自动安装两个自带技能；`huhu --skill` 不需要 Vault
     await vi.waitFor(() => expect(existsSync(path.join(dir, ".agents/skills/huhu-guide/references/mcp.md"))).toBe(true));
-    expect(existsSync(path.join(dir, ".agents/skills/huhu-dev/assets/meeting-inbox/main.mjs"))).toBe(true);
+    expect(existsSync(path.join(dir, ".agents/skills/huhu-dev/assets/meeting-notes/main.mjs"))).toBe(true);
     const lines: string[] = [];
     expect(await run(["--skill"], { out: (l) => lines.push(l), err: () => undefined })).toBe(0);
     expect(lines.join("\n")).toContain("HUHU Vault 操作指南");
-    for (const flag of ["--folder <folderId|root>", "--prerequisite <id>", "--start-at <iso>", "--confirm-early-completion", "huhu.dev/intent-key"]) expect(lines.join("\n")).toContain(flag);
-    const cap = await run1("inbox", "capture", "--title", "来自命令行");
-    expect(cap.code).toBe(0);
-    expect((cap.out.data as { source: string }).source).toBe("cli");
+    expect(lines.join("\n")).not.toContain("--start-at");
+    for (const flag of ["--folder <folderId|root>", "--prerequisite <id>", "--confirm-early-completion", "huhu.dev/intent-key"]) expect(lines.join("\n")).toContain(flag);
+    expect((caps.out.data as { name: string }[]).some((c) => c.name.startsWith("inbox."))).toBe(false);
     expect((await run1("tasks", "list", "--status", "open", "--tag", "周报")).code).toBe(0);
     expect((await run1("notes", "list")).code).toBe(0);
   });
@@ -532,17 +536,17 @@ describe("CLI", () => {
     "ACC-PL-06 MCP：只列出对外开放的能力；调用经 Dispatcher 授权；safe 能力不出现；资源可读",
     async () => {
       const dir = tmp();
-      seedPluginPreferences(dir, { mcp: true, inbox: true, safe: true });
+      seedPluginPreferences(dir, { mcp: true, safe: true });
       const e = await boot({ vaultPath: dir, create: true });
       engines.push(e);
-      await allowTools(e, "vault.info", "tasks.list", "inbox.capture", "vault.indexEntries", "notes.list", "notes.read");
+      await allowTools(e, "vault.info", "tasks.list", "vault.indexEntries", "notes.list", "notes.read", "notes.create");
       await setMcp(e, true);
       const endpoint = `http://127.0.0.1:${e.port}/mcp`;
       const token = await issueMcpCredential(e);
       const client = new Client({ name: "t", version: "1" });
       await client.connect(new StreamableHTTPClientTransport(new URL(endpoint), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
       const tools = (await client.listTools()).tools.map((t) => t.name);
-      expect(tools).toEqual(expect.arrayContaining(["vault_info", "tasks_list", "inbox_capture"]));
+      expect(tools).toEqual(expect.arrayContaining(["vault_info", "tasks_list"]));
       expect(tools).not.toContain("safe_items_reveal");
       expect(tools).not.toContain("tasks_create"); // 默认不对外
       const info = await client.callTool({ name: "vault_info", arguments: {} });
@@ -553,8 +557,9 @@ describe("CLI", () => {
       expect(array.structuredContent).toEqual({ data: [] });
       const denied = await client.callTool({ name: "tasks_create", arguments: { title: "x" } });
       expect(denied.isError).toBe(true);
-      const cap = await client.callTool({ name: "inbox_capture", arguments: { body: "来自 MCP", source: "quick" } });
-      expect(JSON.parse((cap.content as { text: string }[])[0]?.text ?? "{}").source).toBe("http"); // 身份来自令牌，输入里的 source 被忽略
+      expect(tools.some((name) => name.startsWith("inbox_"))).toBe(false);
+      expect(tools).toContain("notes_create");
+      expect(await client.callTool({ name: "notes_create", arguments: { name: "来自 MCP" } })).toMatchObject({ structuredContent: { data: { path: "来自 MCP.md", id: expect.any(String) } } });
       const res = await client.readResource({ uri: "huhu://vault/summary" });
       expect(JSON.parse((res.contents[0] as { text: string }).text)).toMatchObject({ id: e.vault.id });
       // 最近笔记、笔记模板与提示词（ACC-PL-05：资源/模板/提示词都经同一授权）

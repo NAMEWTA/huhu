@@ -1,4 +1,4 @@
-import { DisclosureSummary, Button } from "@huhu/ui";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { AutomationPlanLink, SourcePlanFields, type AutomationPlanDetail, type useCapability, type ModuleProps } from "@huhu/workbench";
 import type { Ref } from "react";
 
@@ -14,7 +14,7 @@ export function MailSyncSettings({
   settings,
   onNavigate,
   openInitially,
-  summaryRef,
+  triggerRef,
   selectedAccount,
 }: {
   readOnly: boolean;
@@ -22,12 +22,11 @@ export function MailSyncSettings({
   settings: ReturnType<typeof useCapability<SyncState>>;
   onNavigate: ModuleProps["onNavigate"];
   openInitially?: boolean;
-  summaryRef?: Ref<HTMLElement>;
+  triggerRef?: Ref<HTMLButtonElement>;
   selectedAccount?: string | undefined;
 }) {
   return (
-    <details open={openInitially}>
-      <DisclosureSummary ref={summaryRef}>邮件同步设置</DisclosureSummary>
+    <Disclosure label="邮件同步设置" defaultOpen={!!openInitially} {...(triggerRef && { triggerRef })}>
       {settings.error && (
         <p role="alert">
           {settings.error.message} <Button onClick={() => void settings.refetch()}>重新读取</Button>
@@ -39,16 +38,13 @@ export function MailSyncSettings({
       {selectedAccount && settings.data && !settings.data.accounts.some((a) => a.accountId === selectedAccount) && <p role="status">原账户计划已不可用。</p>}
       {settings.data?.accounts.map(({ accountId, plan, phase, minutes }) => (
         <section key={accountId} data-plan-id={plan.planId}>
-          <details open={selectedAccount === accountId || undefined}>
-            <DisclosureSummary>
-              {accountNames.get(accountId) ?? accountId} · 每 {minutes} 分钟 · {phases[phase]}
-            </DisclosureSummary>
+          <Disclosure defaultOpen={selectedAccount === accountId} label={(accountNames.get(accountId) ?? "邮箱账户") + " · 每 " + minutes + " 分钟 · " + phases[phase]}>
             <p>{plan.intent === "paused" ? "已暂停" : plan.scheduleSummary}</p>
             <SourcePlanFields planId={plan.planId} writable={!readOnly} changed={settings.refetch} />
             <AutomationPlanLink planId={plan.planId} onNavigate={onNavigate} />
-          </details>
+          </Disclosure>
         </section>
       ))}
-    </details>
+    </Disclosure>
   );
 }

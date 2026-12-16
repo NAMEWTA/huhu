@@ -34,6 +34,7 @@ vi.mock("@huhu/workbench", async (original) => {
   };
   return {
     ...workbench,
+    useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
     host: () => undefined,
     useEngine: () => engine,
     useQueryClient: () => fake.queryClient,

@@ -1,6 +1,6 @@
 import type { DialogPresentation } from "@huhu/ui";
-import { Button, Dialog, Select } from "@huhu/ui";
-import { useEngine } from "@huhu/workbench";
+import { formatVaultInstant, Button, Dialog, Select } from "@huhu/ui";
+import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshAuthenticationPrompt } from "../shared/trust.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
@@ -18,6 +18,7 @@ export function AuthenticationDialog({
   onAnswered(): void | Promise<unknown>;
   round?: number | undefined;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const formId = useId();
   const inFlight = useRef(false);
@@ -117,7 +118,7 @@ export function AuthenticationDialog({
           <p className="ssh-auth-time">
             <span aria-hidden="true">{expired ? "认证提示已过期" : `剩余 ${remaining} 秒`}</span>
             <time dateTime={prompt.expiresAt} className="ssh-auth-deadline">
-              {new Date(prompt.expiresAt).toLocaleTimeString()} 截止
+              {formatVaultInstant(prompt.expiresAt, zone, { includeYear: true, seconds: true })} 截止
             </time>
           </p>
         )}

@@ -40,6 +40,7 @@ async function prepare(ssh = true, respond?: Parameters<typeof startHcMachineCor
     root,
     fake,
     core,
+    scope,
     machines: new HcMachines(core, scope, env),
     reopen: () => new HcMachines(core, scope, env),
     close: async () => {
@@ -231,6 +232,116 @@ test("丢失连接后按原地址重新附着，复用启动收据并拒绝进�
   }
 });
 
+test("拒绝删除本机、只读机器或同名替换的机器", async () => {
+  const f = await prepare();
+  try {
+    const target = { id: "host-box", name: "box" };
+    await f.machines.add({ kind: "via", name: "box", command: via }, requestId(1), false);
+    await expect(f.machines.change("remove", { id: "local", name: "box" })).rejects.toThrow("本机");
+    await expect(f.machines.change("remove", { id: "fixture-engine-core", name: "box" })).rejects.toThrow("本机");
+    const readOnly = new HcMachines(f.core, { ...f.scope, readOnly: true });
+    await expect(readOnly.change("remove", target)).rejects.toThrow("可写");
+    f.fake.machines.get("box")!.id = "replacement";
+    await expect(f.machines.change("remove", target)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(f.machines.change("remove", { id: "replacement", name: "old" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(f.fake.calls.some(({ method }) => method === "machine.rm")).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+test("中继撤销失败先重查，在册时可重新附着，重试删除只发送一次且保留远端终端", async () => {
+  const f = await prepare();
+  try {
+    const target = { id: "host-box", name: "box" };
+    await f.machines.add({ kind: "via", name: "box", command: via }, requestId(1), false);
+    const shell = await f.machines.shell(target, "/work", requestId(2));
+    const close = vi.fn().mockImplementationOnce(() => {
+      throw new Error("撤销中继失败");
+    });
+    (await f.machines.terminal(shell.id)).watchRelay(close);
+    await expect(f.machines.change("remove", target)).rejects.toThrow("撤销中继失败");
+    expect(f.fake.calls.at(-1)?.method).toBe("machine.list");
+    expect(f.fake.calls.some(({ method }) => method === "machine.rm")).toBe(false);
+    const reattached = vi.fn();
+    (await f.machines.terminal(shell.id)).watchRelay(reattached);
+    expect(reattached).not.toHaveBeenCalled();
+    const removing = f.machines.change("remove", target);
+    await expect(f.machines.change("remove", target)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(removing).resolves.toEqual({ ok: true });
+    expect(reattached).toHaveBeenCalledOnce();
+    expect(f.fake.calls.filter(({ method }) => method === "machine.rm")).toHaveLength(1);
+    expect(f.fake.terminals.get(shell.address)?.state).toBe("live");
+    expect(await f.machines.list(false)).toMatchObject({ machines: [], recent: [] });
+    expect(await f.machines.observationTargets()).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("移除响应丢失按真实登记判断，仍在册时不能报告成功", async () => {
+  let removed = false;
+  const f = await prepare(true, ({ method }) => {
+    if (method !== "machine.rm") return;
+    if (removed) f.fake.machines.delete("box");
+    return { error: { kind: "unavailable", message: "移除响应丢失" } };
+  });
+  try {
+    const target = { id: "host-box", name: "box" };
+    await f.machines.add({ kind: "via", name: "box", command: via }, requestId(1), false);
+    f.fake.machines.get("box")!.state = "failed";
+    await expect(f.machines.change("remove", target)).rejects.toThrow("移除响应丢失");
+    expect(f.fake.calls.at(-1)?.method).toBe("machine.list");
+    removed = true;
+    await expect(f.machines.change("remove", target)).resolves.toEqual({ ok: true });
+    expect(f.fake.calls.at(-1)?.method).toBe("machine.list");
+    await expect(f.machines.change("remove", target)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(f.fake.calls.filter(({ method }) => method === "machine.rm")).toHaveLength(2);
+  } finally {
+    await f.close();
+  }
+});
+
+test("移除后 Core 暂时无法重查，恢复时按登记补清理且不重发删除", async () => {
+  let unavailable = false;
+  const f = await prepare(true, ({ method }) => {
+    if (method === "machine.rm") unavailable = true;
+    if (method === "machine.list" && unavailable) return { error: { kind: "unavailable", message: "无法核对登记" } };
+    return;
+  });
+  try {
+    const target = { id: "host-box", name: "box" };
+    await f.machines.add({ kind: "via", name: "box", command: via }, requestId(1), false);
+    await expect(f.machines.change("remove", target)).rejects.toThrow("无法核对登记");
+    unavailable = false;
+    expect((await f.machines.list(false)).machines).toEqual([]);
+    await expect(f.machines.change("remove", target)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(f.fake.calls.filter(({ method }) => method === "machine.rm")).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("移除后的平台清理中断，下次读取只补清理", async () => {
+  const f = await prepare();
+  try {
+    const target = { id: "host-box", name: "box" };
+    await f.machines.add({ kind: "via", name: "box", command: via }, requestId(1), false);
+    const platforms = f.machines["platforms"];
+    const key = "fixture-engine-core:host-box";
+    platforms.set(key, { os: "linux", arch: "x64" });
+    vi.spyOn(platforms, "delete").mockImplementationOnce(() => {
+      throw new Error("平台清理中断");
+    });
+    await expect(f.machines.change("remove", target)).rejects.toThrow("平台清理中断");
+    expect((await f.machines.list(false)).machines).toEqual([]);
+    expect(platforms.has(key)).toBe(false);
+    expect(f.fake.calls.filter(({ method }) => method === "machine.rm")).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
 test("缺少宿主 OpenSSH 时保留自定义传输入口", async () => {
   const f = await prepare(false);
   try {
@@ -348,7 +459,7 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
         await expect(borrowedMachines.attachDiscovered("other-core", target!.id, externalBinding, "外部 Shell")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
         await expect(borrowedMachines.attachDiscovered(binding.coreId, null, externalBinding, "外部 Shell")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
         const discovered = await borrowedMachines.attachDiscovered(binding.coreId, target!.id, externalBinding, "外部 Shell");
-        expect(borrowedMachines.allowsInput(discovered.id)).toBe(true);
+        expect(borrowedMachines.allowsInput(discovered.id)).toBe(false);
         const verified = await borrowedMachines.terminal(discovered.id);
         const terminal = await attachTerminal(borrowed.endpoint, { terminal: address, cols: 0, rows: 0, verify: verified.verify, verifyTerminal: verified.verifyTerminal });
         try {

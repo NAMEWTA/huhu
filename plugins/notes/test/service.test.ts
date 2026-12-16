@@ -110,6 +110,20 @@ describe("新建与校验", () => {
     expect(rd(root, r.path)).toContain("## 参会者");
     expect(svc.noteId(r.path)).toBe(r.id);
   });
+  test("速记收集创建普通笔记，同名不会覆盖，编辑后重新索引仍能读回", async () => {
+    const { svc, root, rebuild } = await setup();
+    const note = await svc.create({ name: "山行准备", template: "quick-note" });
+    expect(note.path).toBe("山行准备.md");
+    const original = svc.read(note.path);
+    expect(original.text).toBe("# 山行准备\n\n## 想法\n\n## 来源\n\n## 下一步\n\n- [ ] \n");
+    await expect(svc.create({ name: "山行准备.md", template: "quick-note" })).rejects.toMatchObject({ code: "NAME_CONFLICT" });
+    expect(rd(root, note.path)).toBe(original.text);
+    const edited = original.text.replace("## 想法", "## 想法\n查阅 [[路线]]");
+    await svc.save(note.path, edited, original.version);
+    await rebuild();
+    expect(svc.read(note.path).text).toBe(edited);
+    expect(svc.noteId(note.path)).toBe(note.id);
+  });
   test("非法名称与大小写不敏感同名", async () => {
     const { svc, rebuild } = await setup({ "Readme.md": "x" });
     await rebuild();

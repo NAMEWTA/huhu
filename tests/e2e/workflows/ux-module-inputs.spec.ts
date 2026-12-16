@@ -6,7 +6,7 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { keyflows, prepareHomecli, prepareKeyflowVault } from "../helpers/ux-module-keyflows.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
-const modules = ["notes", "tasks", "inbox", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"] as const;
+const modules = ["notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning"] as const;
 const environments = [
   ["electron", 1280],
   ["web", 820],

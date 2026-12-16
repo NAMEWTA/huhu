@@ -1,3 +1,4 @@
+import { openWorkspaceTool } from "../helpers/homecli-tools.js";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -156,7 +157,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
       .and(page.locator(`[data-session-id="${left.sessionId}"]`))
       .click();
     await expect(pane(left.sessionId)).toHaveAttribute("data-active", "true");
-    await page.getByRole("tab", { name: "文件", exact: true }).click();
+    await openWorkspaceTool(page, "文件");
     await file.getByRole("treeitem", { name: "src", exact: true }).press("ArrowRight");
     await file.getByRole("treeitem", { name: "same.md", exact: true }).press("Enter");
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
@@ -173,7 +174,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await expect(file.getByRole("region", { name: "所选文件" })).toContainText("左栏未提交");
     await focus(right);
 
-    await page.getByRole("tab", { name: "变更", exact: true }).click();
+    await openWorkspaceTool(page, "变更");
     const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
     await changes.getByRole("treeitem", { name: /same\.md/ }).press("Enter");
     await expect(changes.getByRole("region", { name: "差异 src/same.md" })).toContainText("右栏未提交");
@@ -229,7 +230,7 @@ test("hc05 同标签跨检出切换时文件、变更、图谱和下一次启动
     await page.keyboard.press("Escape");
     if (process.platform !== "win32") {
       git(vault, "worktree", "move", review, review + "-moved");
-      await page.getByRole("tab", { name: "文件", exact: true }).click();
+      await openWorkspaceTool(page, "文件");
       await expect(file.getByRole("status")).toHaveText("原工作树目录不可用。请选择有效工作树。");
       await expect(file.locator("code")).toHaveText(review);
       await expect(file.getByRole("button", { name: "选择工作树" })).toBeEnabled();
@@ -306,7 +307,7 @@ test("hc05 从所选工作树恢复原生历史并按新进程定位原分栏", 
         const call = request.postDataJSON();
         return call?.capability === "homecli.history.local.list" && call.input?.spaceId === space.id;
       }),
-      page.getByRole("tab", { name: "历史", exact: true }).click(),
+      openWorkspaceTool(page, "历史"),
     ]);
     expect(reply.request().postDataJSON().input.checkoutRoot).toBe(review);
     expect(await reply.json()).toMatchObject({
@@ -399,7 +400,7 @@ test("hc05 Home CLI 与 Vault 同步对比来回切换，分别恢复差异文�
     if (process.platform === "win32") await expect(terminal.locator(".xterm-rows")).toContainText(/PS .*?>/u, { timeout: 20_000 });
     await terminal.locator(".xterm-helper-textarea").pressSequentially("draft-hc05-sync");
     await expect(terminal.locator(".xterm-rows")).toContainText("draft-hc05-sync");
-    await page.getByRole("tab", { name: "变更", exact: true }).click();
+    await openWorkspaceTool(page, "变更");
     const changes = page.getByRole("complementary", { name: "工作区变更", exact: true });
     await changes.getByRole("treeitem", { name: /local\.md/ }).press("Enter");
     const localDiff = changes.getByRole("region", { name: "差异 local.md", exact: true });

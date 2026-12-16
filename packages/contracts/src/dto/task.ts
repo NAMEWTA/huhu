@@ -3,7 +3,7 @@ import { DateOnly, IsoTime } from "../kinds/common.js";
 import { TaskAvailableAtSchema, taskCompletionIssue, taskCompletionMatches, TaskExecutionSchema, TaskOriginSchema, TaskStatusSchema, TaskTypeSchema } from "../kinds/task.js";
 import { TaskMcpAuthorizationSchema } from "../mcp-routing.js";
 import { TaskFolderIdSchema, TaskOrderSchema } from "../task-folder.js";
-import { TaskDependencyProjectionSchema, TaskPrerequisiteIdsSchema, TaskStartAtSchema } from "../task-dependencies.js";
+import { TaskDependencyProjectionSchema, TaskPrerequisiteIdsSchema } from "../task-dependencies.js";
 import { normalizeTags } from "../tags.js";
 
 export const TaskCategorySchema = z.enum(["all", "next", "today", "completed"]);
@@ -35,7 +35,7 @@ export const TaskReferenceSchema = z.object({
 export type TaskReference = z.infer<typeof TaskReferenceSchema>;
 
 export const TaskDtoSchema = z
-  .object({
+  .strictObject({
     ...TaskDependencyProjectionSchema.shape,
     id: z.string(),
     path: z.string(),
@@ -54,7 +54,6 @@ export const TaskDtoSchema = z
     folderPath: z.array(z.string()),
     folderProblem: z.string().nullable(),
     prerequisiteIds: z.array(z.string()),
-    startAt: TaskStartAtSchema.nullable(),
     graphVersion: z.string(),
     recoveryProblem: z.string().optional(),
     origin: TaskOriginSchema,
@@ -88,7 +87,6 @@ const TaskFields = z.strictObject({
   availableAt: TaskAvailableAtSchema.nullable().optional(),
   folderId: TaskFolderIdSchema.nullable(),
   order: TaskOrderSchema.optional(),
-  startAt: TaskStartAtSchema.nullable().optional(),
   execution: TaskExecutionSchema.nullable(),
 });
 

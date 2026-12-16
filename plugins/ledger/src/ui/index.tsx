@@ -1,12 +1,13 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { DialogPresence, Banner, Button, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
+import { DialogPresence, Banner, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
 import { ArrowLeft, BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
-import { Overview, RecordsSection } from "./Records.js";
+import { Overview, RecordsSection, type RecordFilterDraft } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";
 import { RecordEditor } from "./RecordEditor.js";
@@ -52,6 +53,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const [linkedRecord, setLinkedRecord] = useState<{ bookId: string; recordId: string }>();
   const [entryBook, setEntryBook] = useState<Book>();
   const [period, setPeriod] = useState<{ bookId: string; month: string }>();
+  const [savedFilters, rememberFilters] = useState<RecordFilterDraft>();
   const [drill, setDrill] = useState<{ bookId: string; filters: RecordFilters; origin: "accounts" | "overview" }>();
   const moduleRoot = useRef<HTMLDivElement>(null);
   const focusPage = useRef(false);
@@ -325,6 +327,8 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
         ) : section === "records" ? (
           <RecordsSection
             key={JSON.stringify([current.id, navigation.filters])}
+            savedFilters={savedFilters}
+            rememberFilters={rememberFilters}
             book={current}
             readOnly={readOnly}
             openResource={openResource}

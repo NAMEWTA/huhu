@@ -1,4 +1,5 @@
-import { Badge, Button, EmptyState, PageHead, SearchBox, Select } from "@huhu/ui";
+import { useWorkbenchTimeZone } from "@huhu/workbench";
+import { formatVaultInstant, Badge, Button, EmptyState, PageHead, SearchBox, Select } from "@huhu/ui";
 import { Clock, FolderOpen, Globe, Pencil, Play, Plus, Server } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";
@@ -101,6 +102,7 @@ export function HostOverview({
   onSessionFiles(host: Host): void;
   onImport?: ((trigger: HTMLButtonElement) => void) | undefined;
 }) {
+  const { zone } = useWorkbenchTimeZone();
   const [query, setQuery] = useState("");
   if (!host)
     return (
@@ -256,7 +258,7 @@ export function HostOverview({
             <ul className="ssh-connection-log">
               {recent.map((entry, i) => (
                 <li key={`${entry.at}:${i}`}>
-                  <time dateTime={entry.at}>{new Date(entry.at).toLocaleString("zh-CN")}</time> {entry.action === "connect" ? "连接" : "断开"} · {entry.result === "ok" ? "成功" : entry.result} {entry.detail}
+                  <time dateTime={entry.at}>{formatVaultInstant(entry.at, zone, { seconds: true })}</time> {entry.action === "connect" ? "连接" : "断开"} · {entry.result === "ok" ? "成功" : entry.result} {entry.detail}
                 </li>
               ))}
             </ul>
