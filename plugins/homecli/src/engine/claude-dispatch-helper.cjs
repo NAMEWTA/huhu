@@ -2,9 +2,8 @@
 
 const { spawn } = require("node:child_process");
 const { createHash, createHmac, randomUUID, timingSafeEqual } = require("node:crypto");
-const { closeSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, lstatSync, writeFileSync } = require("node:fs");
+const { chmodSync, closeSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, lstatSync, writeFileSync } = require("node:fs");
 const { createServer } = require("node:net");
-const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 
@@ -25,9 +24,9 @@ function executableSha256(file) {
 const digest = /^[0-9a-f]{64}$/;
 const validId = (id) => typeof id === "string" && /^[\w.:-]{1,256}$/.test(id);
 const hash = (values) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
-const fileStamp = (file) => {
+const fileStamp = (file, program = false) => {
   const s = lstatSync(file, { bigint: true });
-  if (!s.isFile() || realpathSync(file) !== file) throw Error("file changed");
+  if (!s.isFile() || realpathSync(file) !== file || (program && process.platform !== "win32" && (s.mode & 0o002n) !== 0n)) throw Error("file changed");
   return hash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 };
 const privatePath = (file, directory = false) => {
@@ -71,7 +70,7 @@ function main(file) {
     renameSync(temp, artifact(name));
   };
   function unchanged() {
-    return hash([root, home, config, runs].map((p) => privatePath(p, true))) === plan.directories && fileStamp(command) === plan.binaryStamp && fileStamp(helper) === plan.helperStamp && fileStamp(node) === plan.nodeStamp;
+    return hash([root, home, config, runs].map((p) => privatePath(p, true))) === plan.directories && fileStamp(command, true) === plan.binaryStamp && fileStamp(helper, true) === plan.helperStamp && fileStamp(node, true) === plan.nodeStamp;
   }
   const windows = process.platform === "win32";
   const sockets = new Set();
@@ -104,12 +103,10 @@ function main(file) {
     app.stdin.write(JSON.stringify(packet) + "\n");
   };
   function listen() {
-    const dir = windows ? undefined : mkdtempSync(path.join(tmpdir(), "huhu-claude-"));
-    const socket = dir && path.join(dir, "agent.sock");
-    if (socket && Buffer.byteLength(socket) > 103) {
-      rmdirSync(dir);
-      return stop("claude_socket_path_invalid");
-    }
+    // Long launch paths (including macOS TMPDIR) need a short, private directory for sun_path.
+    const local = path.join(directory, "agent.sock");
+    const dir = !windows && Buffer.byteLength(local) > 103 ? mkdtempSync("/tmp/huhu-claude-") : undefined;
+    const socket = windows ? undefined : path.join(dir ?? directory, "agent.sock");
     server = createServer(authorize);
     if (dir)
       server.once("close", () => {
@@ -123,6 +120,7 @@ function main(file) {
     server.listen(socket ?? "\\\\.\\pipe\\huhu-claude-" + sign("socket", 1), () => {
       if (closing) return;
       try {
+        if (socket) chmodSync(socket, 0o600);
         save("thread", { ...owner, threadId, ...(socket && { socket }) });
         ready = true;
         clearTimeout(startup);

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
@@ -133,13 +133,31 @@ function setup(mode: string) {
     const events = () => (existsSync(trace) ? readFileSync(trace, "utf8").trim().split("\n") : []);
     return { driver, session, thread, execution, send, reports, signal, failure, events, dir: path.dirname(file!) };
   }
-  return { root, driver, launch };
+  return { root, options, driver, launch };
 }
 async function ready(mode: string) {
   const context = await setup(mode).launch();
   await vi.waitFor(() => expect(context.thread()).toEqual({ threadId: "conversation-1", canContinue: true }), wait);
   return context;
 }
+test.skipIf(process.platform === "win32")("生产入口链接允许组写但无桥接证明仍只能手动启动，拒绝其他用户可写的目标", async () => {
+  const { root, options } = setup("stock");
+  const binary = path.join(root, "agy");
+  const target = path.join(root, "agy-cli");
+  const helper = path.join(root, "helper.cjs");
+  writeFileSync(target, '#!/usr/bin/env node\nconsole.log("--print\\n--input-format stream-json\\n--output-format stream-json");\n');
+  symlinkSync(target, binary);
+  copyFileSync(options.helper!, helper);
+  chmodSync(helper, 0o664);
+  chmodSync(target, 0o775);
+  const driver = new AgyDispatch({ ...options, binary, helper, fixtureArgs: [] }, emptyAgentSettings);
+  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "manual_launch_only" } });
+  chmodSync(target, 0o777);
+  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_configuration_unavailable" } });
+  chmodSync(target, 0o775);
+  chmodSync(root, 0o770);
+  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
+});
 test.each([
   ["tui", "manual_launch_only"],
   ["stock", "provider_acceptance_unavailable"],
@@ -169,7 +187,16 @@ test("启动时协议退化只记录拒绝，不绑定线程", async () => {
   expect(thread()).toBeNull();
 });
 test("新建、原生问答单次确认、回执去重，同一进程可继续下一轮", async () => {
-  const { driver, session, execution, send, reports, signal, events, thread } = await ready("choice");
+  const { driver, session, execution, send, reports, signal, events, thread, dir } = await ready("choice");
+  if (process.platform !== "win32") {
+    const { data } = JSON.parse(readFileSync(path.join(dir, "thread.json"), "utf8"));
+    expect(path.isAbsolute(data.socket)).toBe(true);
+    expect(Buffer.byteLength(data.socket)).toBeLessThanOrEqual(103);
+    const socket = lstatSync(data.socket);
+    expect(socket.isSocket()).toBe(true);
+    expect(socket.mode & 0o777).toBe(0o600);
+    expect(lstatSync(path.dirname(data.socket)).mode & 0o077).toBe(0);
+  }
   const first = execution(1);
   await send(first);
   await vi.waitFor(() => expect(reports(first)[0]?.receipt.kind).toBe("question"), wait);

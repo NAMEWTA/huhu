@@ -37,7 +37,6 @@ const fixture = vi.hoisted(() => ({
   tree: undefined as TaskFolderTree | undefined,
   deletions: [] as unknown[],
   deletionPreview: undefined as unknown,
-  noAgentCli: false,
   picker: undefined as undefined | (() => Promise<string | null>),
   targets: {} as Record<string, unknown>,
   refetch: vi.fn(),
@@ -109,9 +108,7 @@ vi.mock("@huhu/workbench", async () => ({
                   ? fixture.deletions
                   : capability === "tasks.folders.deletePreview"
                     ? fixture.deletionPreview
-                    : capability === "homecli.runtime.catalog.detect" && fixture.noAgentCli
-                      ? []
-                      : fixture.targets[capability],
+                    : fixture.targets[capability],
     isLoading: false,
     error: capability === "tasks.list" ? fixture.listError : null,
     refetch: fixture.refetch,
@@ -233,7 +230,6 @@ beforeEach(() => {
   fixture.tree = undefined;
   fixture.deletions = [];
   fixture.deletionPreview = undefined;
-  fixture.noAgentCli = false;
   fixture.picker = undefined;
   fixture.targets = {};
   fixture.flush.mockReset().mockResolvedValue(undefined);
@@ -1364,7 +1360,6 @@ test("任务目录取消不写入，过滤已删除机器，更换目录清除�
       { id: "remote", machineId: "active", name: "远程", root: "/a" },
       { id: "gone", machineId: "deleted", name: "已删除", root: "/b" },
     ],
-    "homecli.runtime.catalog.detect": [{ id: "codex", displayName: "Codex", installed: true, headless: true }],
     "tasks.dispatch.targets": [
       { provider: "codex", mode: "new", available: true },
       { provider: "codex", mode: "existing", sessionId: "first", available: true },
@@ -1398,18 +1393,26 @@ test("任务目录取消不写入，过滤已删除机器，更换目录清除�
   expect(directory.querySelector<HTMLOptionElement>("option:checked")?.disabled).toBe(true);
 });
 
-test("未检测到 CLI 时，Agent 执行字段默认折叠且仍可展开", async () => {
-  fixture.noAgentCli = true;
+test("未安装 CLI 时，切到 Agent 仍显示执行目标，选目录后说明不可用原因", async () => {
+  fixture.targets = {
+    "homecli.workspaces.local.list": [{ id: "local", name: "项目", root: "/work" }],
+    "tasks.dispatch.targets": [{ provider: "codex", mode: "new", available: false, reason: "provider_not_installed" }],
+  };
   render();
   await click(get("task-new"));
+  expect(get("task-agent-fields")).toBeNull();
   change(get<HTMLSelectElement>("task-type"), "agent");
   const fields = get<HTMLFieldSetElement>("task-agent-fields");
-  expect(fields.hidden).toBe(true);
-  const open = get("task-editor").querySelector<HTMLButtonElement>(`button[aria-controls="${fields.id}"]`)!;
-  expect(open.getAttribute("aria-expanded")).toBe("false");
-  await click(open);
   expect(fields.hidden).toBe(false);
-  expect(open.getAttribute("aria-expanded")).toBe("true");
+  const cli = fields.querySelector<HTMLSelectElement>('select[aria-label="任务 CLI"]')!;
+  expect(cli.disabled).toBe(true);
+  expect(cli.textContent).toContain("先选择工作目录");
+  change(fields.querySelector<HTMLSelectElement>(".tasks-directory select")!, "local");
+  const codex = cli.querySelector<HTMLOptionElement>('option[value="codex"]')!;
+  expect(codex.disabled).toBe(true);
+  expect(codex.textContent).toContain("在执行机器上未找到该 CLI");
+  expect(fields.querySelector<HTMLSelectElement>('select[aria-label="模型"]')!.disabled).toBe(true);
+  expect(fields.querySelector<HTMLOptionElement>('select[name="executionTarget"] option[value="new"]')!.disabled).toBe(true);
 });
 
 test("tasks.new 经导航确认后打开详细新建，首次加载期间重复请求只开一次", async () => {

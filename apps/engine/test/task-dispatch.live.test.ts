@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { CapabilityResult, TaskDto, TaskExecution } from "@huhu/contracts";
+import { PlanListPageSchema, PlanMutationResultSchema, type CapabilityResult, type TaskDto, type TaskExecution } from "@huhu/contracts";
 import { AgentDetector, HerdrCore } from "@huhu/plugin-homecli/engine";
 import { machineId } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
@@ -69,15 +69,24 @@ async function useSandbox(run: (root: string) => Promise<void>) {
   fixture.sandbox = root;
   const detect = vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([]);
   try {
+    // Let the drivers resolve the sandbox's command overrides, even on a live-test host.
+    for (const provider of ["CODEX", "CLAUDE", "PI", "AGY"]) vi.stubEnv(`HUHU_${provider}_DISPATCH_BIN`, undefined);
+    vi.stubEnv("HUHU_AGY_DISPATCH_HOME", undefined);
     await run(root);
   } finally {
+    vi.unstubAllEnvs();
     fixture.adapter = undefined;
     detect.mockRestore();
     if (path.dirname(root) === realpathSync(tmpdir()) && path.basename(root).startsWith("huhu-t21-")) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 
-test("Tasks production dispatch keeps providers without acceptance evidence unsupported", async () => {
+function expectNoProviderDispatch(engine: RunningEngine, dispatchId: string) {
+  const file = createHash("sha256").update(JSON.stringify(dispatchId)).digest("hex") + ".json";
+  expect(readFixtureJson(path.join(engine.vault.stateDir, "homecli", "dispatches", file))).toBeNull();
+}
+
+test("Tasks production dispatch distinguishes missing CLIs from a manual-only AGY installation", async () => {
   await useSandbox(async (root) => {
     seedPluginPreferences(root, { mcp: true, homecli: true });
     const engine = await boot({ vaultPath: root, create: true });
@@ -85,9 +94,12 @@ test("Tasks production dispatch keeps providers without acceptance evidence unsu
       await active(engine, "automations", false);
       const [space] = await call<Space[]>(engine, "homecli.workspaces.local.list", {});
       const scope = { vaultId: engine.vault.id, machineId: machineId(), spaceId: space!.id };
+      const missing = { command: path.join(root, "missing-cli") };
+      const agents = { codex: missing, claude: missing, pi: missing, agy: missing };
+      await call(engine, "homecli.runtime.settings.update", { expectedRevision: 0, defaultAgent: null, agents });
       expect(await engine.dispatcher.call("plugin:tasks", request("homecli.workspaces.targets", scope))).toMatchObject({
         ok: true,
-        data: expect.arrayContaining([expect.objectContaining({ mode: "new", available: false, reason: "provider_acceptance_unavailable" })]),
+        data: expect.arrayContaining(Object.keys(agents).map((provider) => expect.objectContaining({ provider, mode: "new", available: false, reason: "provider_not_installed" }))),
       });
       expect(await engine.dispatcher.call("plugin:automations", request("homecli.workspaces.targets", scope))).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
       expect(await post(engine, "homecli.workspaces.targets", scope)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
@@ -98,10 +110,22 @@ test("Tasks production dispatch keeps providers without acceptance evidence unsu
       expect(await mcp.call("homecli.workspaces.targets", scope)).toMatchObject(denied);
       const task = await create(engine, "new", space!.id, { mode: "new" });
       const receipt = await call<DispatchReceipt>(engine, "tasks.dispatch", intent(task, "new"));
-      await pollReceipt(engine, receipt, { state: "blocked", reason: "target_unsupported" });
+      await pollReceipt(engine, receipt, { state: "blocked", reason: "target_unavailable" });
       expect(await call(engine, "tasks.read", { id: task.id })).toMatchObject({ status: "open", comments: [] });
       expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
-      expect(readFixtureJson(path.join(engine.vault.stateDir, "homecli", "dispatches", createHash("sha256").update(JSON.stringify("new")).digest("hex") + ".json"))).toBeNull();
+      expectNoProviderDispatch(engine, receipt.dispatchId);
+
+      await call(engine, "homecli.runtime.settings.update", { expectedRevision: 1, defaultAgent: null, agents: { ...agents, agy: { command: process.execPath } } });
+      expect(await engine.dispatcher.call("plugin:tasks", request("homecli.workspaces.targets", scope))).toMatchObject({
+        ok: true,
+        data: expect.arrayContaining([expect.objectContaining({ provider: "agy", mode: "new", available: false, reason: "manual_launch_only" })]),
+      });
+      const agy = await call<TaskDto>(engine, "tasks.create", { title: "AGY", body: body("agy"), type: "agent", execution: { spaceId: space!.id, provider: "agy", target: { mode: "new" } } });
+      const manual = await call<DispatchReceipt>(engine, "tasks.dispatch", intent(agy, "agy"));
+      await pollReceipt(engine, manual, { state: "blocked", reason: "target_unsupported" });
+      expect(await call(engine, "tasks.read", { id: agy.id })).toMatchObject({ status: "open", comments: [] });
+      expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
+      expectNoProviderDispatch(engine, manual.dispatchId);
       await expect(create(engine, "resume", space!.id, { mode: "resume", nativeSessionId: "old-history" })).rejects.toThrow("INVALID_INPUT");
       const legacy = await call<TaskDto>(engine, "tasks.create", {
         title: "Legacy source",
@@ -121,6 +145,56 @@ test("Tasks production dispatch keeps providers without acceptance evidence unsu
           dispatchBlockers: ["请重新选择原生历史会话"],
         });
       expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
+    } finally {
+      await engine.shutdown();
+    }
+  });
+}, 30_000);
+
+test("Tasks scan blocks custom Codex arguments as unsupported before launching a session", async () => {
+  await useSandbox(async (root) => {
+    seedPluginPreferences(root, { homecli: true, automations: true, tasks: true });
+    const engine = await boot({ vaultPath: root, create: true });
+    try {
+      const [space] = await call<Space[]>(engine, "homecli.workspaces.local.list", {});
+      const spaceId = space!.id;
+      await call(engine, "homecli.runtime.settings.update", {
+        expectedRevision: 0,
+        defaultAgent: null,
+        agents: { codex: { command: process.execPath, args: ["--help"] }, claude: { enabled: false }, pi: { enabled: false }, agy: { enabled: false } },
+      });
+      const scope = { vaultId: engine.vault.id, machineId: machineId(), spaceId };
+      expect(await engine.dispatcher.call("plugin:tasks", request("homecli.workspaces.targets", scope))).toMatchObject({
+        ok: true,
+        data: expect.arrayContaining([expect.objectContaining({ provider: "codex", mode: "new", available: false, reason: "controlled_arguments_unsupported" })]),
+      });
+      const task = await call<TaskDto>(engine, "tasks.agent.create", { title: "Codex", body: body("codex"), execution: { spaceId, provider: "codex", target: { mode: "new" } } });
+      const missing = await call<TaskDto>(engine, "tasks.agent.create", { title: "Missing session", body: body("missing"), execution: { spaceId, target: { mode: "existing", sessionId: "missing-packaged-test-session" } } });
+      const actionId = "tasks.dispatch.scan";
+      const directory = PlanListPageSchema.parse(await call(engine, "automations.plans.list", { actionId, limit: 1 }));
+      const saved = PlanMutationResultSchema.parse(
+        await call(engine, "automations.plans.createUser", {
+          actionId,
+          target: directory.plans[0]!.target,
+          intent: "enabled",
+          trigger: { kind: "cron", expression: "0 0 1 1 *" },
+          params: { includeUnscheduled: true, maxConcurrent: 1 },
+          intentId: randomUUID(),
+        }),
+      );
+      if (saved.outcome !== "completed") throw new Error("Scan plan was not created");
+      const run = PlanMutationResultSchema.parse(await call(engine, "automations.plans.runNow", { planId: saved.plan.planId, expectedRevision: saved.plan.revision, intentId: randomUUID() }));
+      if (run.outcome !== "admitted") throw new Error("Scan was not admitted");
+      const list = (taskId: string) => call<DispatchReceipt[]>(engine, "tasks.dispatch.list", { taskId });
+      await expect.poll(() => list(task.id), { timeout: 8_000 }).toMatchObject([{ dispatchId: expect.stringMatching(/^scan-/), state: "blocked", reason: "target_unsupported" }]);
+      const [receipt] = await list(task.id);
+      expect(await list(missing.id)).toEqual([]);
+      expect(await call(engine, "tasks.automation.receipt", { operationRef: run.occurrence.operationRef })).toMatchObject({
+        skipped: [{ taskId: missing.id, reason: "session-unavailable" }],
+        executions: [{ receipt: { taskId: task.id, runId: receipt!.runId } }],
+      });
+      expect(await call(engine, "homecli.sessions.list", {})).toEqual([]);
+      expectNoProviderDispatch(engine, receipt!.dispatchId);
     } finally {
       await engine.shutdown();
     }

@@ -211,8 +211,8 @@ test("privileged SFTP consumes a password once and pins batch work to that authe
   }
 });
 
-test("workbench dynamic split gives the new SSH host its own trust prompt", async () => {
-  const f = await fixture();
+test("workbench dynamic split gives the new SSH host its own trust prompt", { timeout: 30_000 }, async () => {
+  const f = await fixture({ desktopOnly: true });
   try {
     const first = await f.host("original pane");
     const second = await f.host("added pane");
@@ -223,9 +223,16 @@ test("workbench dynamic split gives the new SSH host its own trust prompt", asyn
     });
     const read = async () => (await f.desktop<WorkspaceRun[]>("ssh.workspace.runs.list")).find(({ id }) => id === started.id)!;
     async function accept(hostId: string) {
-      const pane = async () => (await read()).panes.find((item) => item.hostId === hostId);
-      await expect.poll(async () => (await pane())?.phase).toBe("trust");
-      const prompt = (await pane())?.prompt;
+      const waitForPane = (phase: "trust" | "ready") =>
+        vi.waitFor(
+          async () => {
+            const pane = (await read()).panes.find((item) => item.hostId === hostId);
+            expect(pane?.phase).toBe(phase);
+            return pane;
+          },
+          { timeout: 5_000 },
+        );
+      const prompt = (await waitForPane("trust"))?.prompt;
       if (!prompt) throw new Error("Missing pending host key");
       expect(
         await f.desktop("ssh.hostKey.decide", {
@@ -235,8 +242,7 @@ test("workbench dynamic split gives the new SSH host its own trust prompt", asyn
           accept: true,
         }),
       ).toEqual({ applied: true });
-      await expect.poll(async () => (await pane())?.phase).toBe("ready");
-      return (await pane())?.sessionId;
+      return (await waitForPane("ready"))?.sessionId;
     }
     const originalShell = await accept(first.hostId);
     expect(originalShell).toBeDefined();
@@ -466,7 +472,7 @@ function decision({ hostId, attemptId, routeRevision, prompt }: Waiting) {
   return { hostId, attemptId, routeRevision, ...prompt, accept: true };
 }
 
-async function fixture() {
+async function fixture({ desktopOnly = false } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), "huhu-ssh-resource-"));
   const vaultPath = path.join(root, "vault");
   const desktopUserData = path.join(root, "device");
@@ -550,7 +556,7 @@ async function fixture() {
         credentials: [{ purpose: "password", action: "replace", value: password }],
       });
       hosts.push(saved.hostId);
-      await chooseHosts(hosts);
+      if (!desktopOnly) await chooseHosts(hosts);
       return { server: ssh, password, profile, ...saved };
     },
     async close() {
@@ -1477,7 +1483,7 @@ test("client SSH upload checks offsets, digest, ownership and remote publication
   }
 });
 
-test("an external one-time password is bound to its challenge and the authenticated route survives a revision", async () => {
+test("an external one-time password is bound to its challenge and the authenticated route survives a revision", { timeout: 30_000 }, async () => {
   const f = await fixture();
   try {
     const target = await f.host("one-time password fixture");

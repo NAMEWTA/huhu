@@ -2,9 +2,8 @@
 
 const { spawn } = require("node:child_process");
 const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
-const { closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, writeFileSync } = require("node:fs");
+const { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, writeFileSync } = require("node:fs");
 const { createServer } = require("node:net");
-const { tmpdir } = require("node:os");
 const { stripVTControlCharacters } = require("node:util");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
@@ -162,7 +161,7 @@ function main(file) {
       plan.files.every(([name, expected]) => {
         const stat = lstatSync(name, { bigint: true, throwIfNoEntry: false });
         if (!stat) return expected === null;
-        return stat.isFile() && hash([name, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)]) === expected;
+        return stat.isFile() && realpathSync(name) === name && (windows || (stat.mode & 0o002n) === 0n) && hash([name, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)]) === expected;
       }) &&
       executableSha256(plan.executable) === plan.binarySha256 &&
       executableSha256(__filename) === plan.helperSha256
@@ -465,18 +464,25 @@ function main(file) {
   }
 
   function listenForControl() {
-    const socketDir = windows ? undefined : mkdtempSync(path.join(tmpdir(), "huhu-pi-"));
-    const socket = socketDir ? path.join(socketDir, "control.sock") : undefined;
-    if (socket && Buffer.byteLength(socket) > 103) {
-      rmdirSync(socketDir);
-      throw new Error("Control socket path is too long");
-    }
+    // Long launch paths (including macOS TMPDIR) need a short, private directory for sun_path.
+    const local = path.join(directory, "control.sock");
+    const socketDir = !windows && Buffer.byteLength(local) > 103 ? mkdtempSync("/tmp/huhu-pi-") : undefined;
+    const socket = windows ? undefined : path.join(socketDir ?? directory, "control.sock");
     server = createServer(authorize);
-    if (socketDir) server.once("close", () => rmdirSync(socketDir));
+    if (socketDir) {
+      server.once("close", () => {
+        try {
+          rmdirSync(socketDir);
+        } catch (error) {
+          if (error?.code !== "ENOENT") throw error;
+        }
+      });
+    }
     server.once("error", () => disconnected());
     server.listen(socket ?? "\\\\.\\pipe\\huhu-pi-" + sign("socket", 1), () => {
       try {
         if (closing) return;
+        if (socket) chmodSync(socket, 0o600);
         save("thread", { ...owner, threadId, ...(socket && { socket }) });
         listening = true;
         project("已连接，等待任务");

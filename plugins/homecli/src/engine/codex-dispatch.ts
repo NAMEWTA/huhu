@@ -247,22 +247,49 @@ export class CodexDispatch implements ControlledProviderDriver {
     return ["win32", "linux", "darwin"].includes(process.platform) && !!(binary && helper && home);
   }
 
-  get historyProfile(): string | undefined {
+  private resolveHistoryProfile(strict: true): string;
+  private resolveHistoryProfile(strict?: false): string | undefined;
+  private resolveHistoryProfile(strict = false): string | undefined {
     const directory = this.options.home;
-    if (!this.configured || !directory || !path.isAbsolute(directory)) return undefined;
+    if (!this.configured || !directory || !path.isAbsolute(directory)) {
+      if (strict) throw unavailable("controlled_home_unsafe");
+      return undefined;
+    }
     try {
-      if (!isolated(directory) || !isolated(this.options.root)) return undefined;
+      if (!isolated(directory) || !isolated(this.options.root)) {
+        if (strict) throw unavailable("controlled_home_unsafe");
+        return undefined;
+      }
       if (this.options.privateHome) {
-        if (!path.isAbsolute(this.options.root) || path.dirname(directory) !== this.options.root) return undefined;
+        if (!path.isAbsolute(this.options.root) || path.dirname(directory) !== this.options.root) {
+          if (strict) throw unavailable("controlled_home_unsafe");
+          return undefined;
+        }
         mkdirSync(this.options.root, { recursive: true, mode: 0o700 });
-        if (canonicalPath(directory) !== path.join(canonicalPath(this.options.root), "codex-home")) return undefined;
+        if (canonicalPath(directory) !== path.join(canonicalPath(this.options.root), "codex-home")) {
+          if (strict) throw unavailable("controlled_home_unsafe");
+          return undefined;
+        }
         mkdirSync(directory, { recursive: true, mode: 0o700 });
       }
       const home = realpathSync(directory);
       const stat = statSync(home);
       const privateRequired = process.platform !== "win32" && (this.options.privateHome || (process.platform === "linux" && !this.options.fixtureArgs?.length));
-      if (!isolated(home) || !stat.isDirectory() || (privateRequired && (stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0))) return undefined;
+      if (!isolated(home) || !stat.isDirectory() || (privateRequired && (stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0))) {
+        if (strict) throw unavailable("controlled_home_unsafe");
+        return undefined;
+      }
       return home;
+    } catch (error) {
+      if (error instanceof HuhuError) throw error;
+      if (strict) throw unavailable();
+      return undefined;
+    }
+  }
+
+  get historyProfile(): string | undefined {
+    try {
+      return this.resolveHistoryProfile(false);
     } catch {
       return undefined;
     }
@@ -273,7 +300,8 @@ export class CodexDispatch implements ControlledProviderDriver {
     if (settingsEntry.enabled === false) throw new HuhuError("AGENT_DISABLED", "Codex 已停用");
     if (!this.options.binary) throw unavailable("provider_not_installed");
     if (!this.options.helper) throw unavailable("controlled_helper_missing");
-    if (!this.configured || settingsEntry.args?.length) throw unavailable();
+    if (!this.configured) throw unavailable();
+    if (settingsEntry.args?.length) throw unavailable("controlled_arguments_unsupported");
     const model = input.model ?? settingsEntry.model;
     const effort = input.effort ?? settingsEntry.effort;
     const fast = input.fast ?? settingsEntry.fast ?? false;
@@ -286,11 +314,10 @@ export class CodexDispatch implements ControlledProviderDriver {
       const command = realpathSync(binary!);
       const helper = realpathSync(file!);
       const node = realpathSync(nodeBin);
-      const home = this.historyProfile;
-      if (!home) throw unavailable("controlled_home_unsafe");
+      const home = this.resolveHistoryProfile(true);
       // The interactive settings can point at this same isolated history profile. The helper still supplies its own environment.
       for (const [key, value] of Object.entries(settingsEntry.env ?? {})) {
-        if (key !== "CODEX_HOME" || !path.isAbsolute(value) || path.relative(realpathSync(value), home) !== "") throw unavailable();
+        if (key !== "CODEX_HOME" || !path.isAbsolute(value) || path.relative(realpathSync(value), home) !== "") throw unavailable("dispatch_environment_unavailable");
       }
       if (process.platform === "win32") {
         if ([binary!, command].some((candidate) => path.extname(candidate).toLowerCase() !== ".exe")) throw unavailable("native_executable_required");

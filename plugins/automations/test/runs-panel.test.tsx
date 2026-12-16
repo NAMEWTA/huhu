@@ -57,24 +57,27 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 const rowTime = () => container.querySelector('[data-testid="run-row"] time')?.textContent;
 
 test("运行列表按工作台全局时区显示开始时间，不用浏览器时区", () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-16T00:00:00Z"));
   mocks.zone = "Asia/Taipei";
   act(() => root.render(<RunsPanel />));
-  expect(rowTime()).toBe("2026/12/1 12:05:00 (GMT+8)");
+  expect(rowTime()).toBe("12月1日 12:05");
   mocks.zone = "America/New_York";
-  act(() => root.render(<RunsPanel key="other" />));
-  expect(rowTime()).toBe("2026/11/30 23:05:00 (GMT-5)");
+  act(() => root.render(<RunsPanel />));
+  expect(rowTime()).toBe("11月30日 23:05");
 });
 
 test("全局时区未取得时不显示任何本地换算的时间", () => {
   mocks.zone = null;
   act(() => root.render(<RunsPanel />));
-  expect(rowTime()).toBe("—");
+  expect(rowTime()).toBe("时间暂不可用");
+  expect(container.querySelector('[data-testid="run-row"]')?.textContent).not.toMatch(/\d/);
 });
 
 test("加载、失败重试、原始空和恢复正常使用各自的表格状态", () => {

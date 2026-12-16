@@ -41,7 +41,7 @@ const Configuration = z.strictObject({
 const Plan = Configuration.extend({ binarySha256: Digest, nativeChoiceBridge: z.literal(true) });
 const Launch = z.strictObject({ identity: Identity, plan: Plan, threadId: z.uuid() });
 const Owner = z.strictObject({ attempt: Id, address: Id, pid: z.int().positive() });
-const Thread = Owner.extend({ threadId: z.uuid(), socket: z.string().max(103).optional() });
+const Thread = Owner.extend({ threadId: z.uuid(), socket: z.string().refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103).optional() });
 const Refusal = Owner.extend({ reason: Id });
 const Completion = z.strictObject({ threadId: z.uuid(), turnId: Id, status: z.enum(["completed", "failed", "interrupted"]), message: z.string().max(64000).optional(), allowEmpty: z.boolean() });
 const Question = z.strictObject({ threadId: z.uuid(), turnId: Id, receipt: ExecutionReceiptSchema });
@@ -125,7 +125,7 @@ function directories(options: ClaudeDispatchOptions) {
 
 function stamp(file: string) {
   const s = lstatSync(file, { bigint: true });
-  if (!s.isFile() || (process.platform !== "win32" && (s.mode & 0o022n) !== 0n)) throw unavailable("provider_binary_unsafe");
+  if (!s.isFile() || (process.platform !== "win32" && (s.mode & 0o002n) !== 0n)) throw unavailable("provider_binary_unsafe");
   return launchHash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 }
 
@@ -291,7 +291,7 @@ export class ClaudeDispatch implements ControlledProviderDriver {
 
   private control(vaultId: string, machineId: string, session: BoundSession): Control | null {
     try {
-      const directory = path.join(this.options.root, "runs", launchHash([vaultId, machineId, session.attempt]));
+      const directory = path.join(realpathSync(this.options.root), "runs", launchHash([vaultId, machineId, session.attempt]));
       const key = path.join(directory, "key");
       if (!lstatSync(directory).isDirectory() || !lstatSync(key).isFile()) return null;
       const secret = Digest.parse(readFileSync(key, "utf8"));
@@ -467,7 +467,7 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     if (!bound) return null;
     const { secret } = bound.control;
     const endpoint = process.platform === "win32" ? pipe(secret) : bound.thread.socket;
-    if (!endpoint || (process.platform !== "win32" && !path.isAbsolute(endpoint))) return null;
+    if (!endpoint) return null;
     const nonce = randomBytes(32).toString("hex");
     const socket = createConnection(endpoint);
     const abort = () => socket.destroy();

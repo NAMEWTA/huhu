@@ -41,7 +41,7 @@
       "ignoreBinaries": ["icacls.exe"]
     },
     "plugins/homecli": {
-      "entry": ["src/engine/codex-dispatch-helper.cjs"],
+      "entry": ["src/engine/codex-dispatch-helper.cjs", "src/engine/claude-dispatch-helper.cjs", "src/engine/pi-dispatch-helper.cjs", "src/engine/agy-dispatch-helper.cjs"],
       "ignoreBinaries": ["taskkill.exe"]
     },
     "plugins/ssh": {

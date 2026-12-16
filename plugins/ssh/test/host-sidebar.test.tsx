@@ -160,7 +160,11 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
       node.focus();
       node.click();
     });
-  const byText = (label: string) => [...container.querySelectorAll("button")].find((node) => node.textContent?.trim() === label)!;
+  const byName = (name: string) => {
+    const button = [...container.querySelectorAll("button")].find((node) => (node.getAttribute("aria-label") ?? node.textContent)?.trim() === name);
+    if (!button) throw new Error(`找不到按钮「${name}」`);
+    return button;
+  };
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
@@ -169,9 +173,12 @@ test.each([false, true])("SSH 窄屏返回保留目录节点与同组焦点，�
       this.removeAttribute("open");
     },
   });
-  await click(byText("主机目录"));
-  await click(byText("设置"));
-  await click(byText("分组管理"));
+  const toggle = byName("主机目录");
+  expect(toggle.getAttribute("aria-label")).toBe("主机目录");
+  await click(toggle);
+  expect(container.querySelector('[data-testid="ssh-sidebar-drawer"][open]')).not.toBeNull();
+  await click(byName("设置"));
+  await click(byName("分组管理"));
   const detail = container.querySelector<HTMLElement>('[data-testid="ssh-directory-detail"]')!;
   const master = detail.querySelector<HTMLElement>('[aria-label="SSH 主机目录"]')!;
   const row = master.querySelector<HTMLElement>('[aria-label="打开主机详情 生产"]')!;

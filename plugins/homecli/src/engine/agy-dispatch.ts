@@ -22,7 +22,7 @@ const Digest = z.string().regex(/^[a-f0-9]{64}$/);
 const Identity = z.strictObject({ vaultId: Id, machineId: Id, sessionId: Id, coreId: Id, attempt: Id });
 const Owner = z.strictObject({ attempt: Id, address: Id, pid: z.int().positive() });
 const State = Owner.extend({ busy: z.boolean(), generation: Id.optional() });
-const Thread = Owner.extend({ threadId: Id, socket: z.string().max(103).optional() });
+const Thread = Owner.extend({ threadId: Id, socket: z.string().refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103).optional() });
 const Refusal = Owner.extend({ reason: z.enum(["provider_binary_changed", "provider_acceptance_unavailable", "controlled_configuration_unavailable"]) });
 const StopWrite = z.strictObject({ fingerprint: Digest, threadId: Id, turnId: Id });
 const AnswerAck = z.strictObject({ fingerprint: Digest, turnId: Id });
@@ -123,8 +123,8 @@ function privateDirectory(directory: string) {
   return realpathSync(directory);
 }
 function stamp(file: string) {
-  const s = statSync(file, { bigint: true });
-  if (!s.isFile() || (process.platform !== "win32" && (s.mode & 0o022n) !== 0n)) throw unavailable();
+  const s = lstatSync(file, { bigint: true });
+  if (!s.isFile() || (process.platform !== "win32" && (s.mode & 0o002n) !== 0n)) throw unavailable();
   return launchHash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 }
 async function checksum(file: string) {
@@ -263,7 +263,7 @@ export class AgyDispatch implements ControlledProviderDriver {
     return plan;
   }
   private directory(vaultId: string, machineId: string, attempt: string) {
-    return path.join(this.options.root, "agy-" + launchHash([vaultId, machineId, attempt]));
+    return path.join(realpathSync(this.options.root), "agy-" + launchHash([vaultId, machineId, attempt]));
   }
   start(input: ControlledPlan, identity: ControlledIdentity, taskMcp?: TaskMcpDispatch): string[] {
     if (taskMcp) throw unavailable("task_mcp_unsupported");
@@ -290,8 +290,8 @@ export class AgyDispatch implements ControlledProviderDriver {
       throw unavailable("provider_binary_changed");
   }
   private control(vaultId: string, machineId: string, session: BoundSession): Control | null {
-    const directory = this.directory(vaultId, machineId, session.attempt);
     try {
+      const directory = this.directory(vaultId, machineId, session.attempt);
       const data = Launch.parse(JSON.parse(readFileSync(path.join(directory, "launch.json"), "utf8")));
       if (!authentic(data.mac, launchMac(data.secret, data, data.plan))) return null;
       if (data.vaultId !== vaultId || data.machineId !== machineId || data.attempt !== session.attempt || data.sessionId !== session.id || data.coreId !== session.coreId) return null;
@@ -458,7 +458,7 @@ export class AgyDispatch implements ControlledProviderDriver {
     if (!bound) return null;
     const { secret } = bound.control;
     const endpoint = process.platform === "win32" ? pipe(secret) : bound.thread.socket;
-    if (!endpoint || (process.platform !== "win32" && !path.isAbsolute(endpoint))) return null;
+    if (!endpoint) return null;
     const nonce = randomBytes(32).toString("hex");
     const socket = createConnection(endpoint);
     const abort = () => socket.destroy();

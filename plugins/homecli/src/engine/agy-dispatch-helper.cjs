@@ -2,9 +2,8 @@
 
 const { spawn } = require("node:child_process");
 const { createHash, createHmac, timingSafeEqual } = require("node:crypto");
-const { closeSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } = require("node:fs");
+const { chmodSync, closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, statSync, writeFileSync } = require("node:fs");
 const { createServer } = require("node:net");
-const { tmpdir } = require("node:os");
 const path = require("node:path");
 
 const validText = (value, limit) => typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
@@ -48,11 +47,15 @@ function main(file) {
   const log = (state) => process.stdout.write("HUHU AGY: " + state + "\n");
   function unchanged() {
     const stamp = (filePath) => {
-      const s = statSync(filePath, { bigint: true });
-      return s.isFile() && realpathSync(filePath) === filePath && hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
+      const s = lstatSync(filePath, { bigint: true });
+      return s.isFile() && realpathSync(filePath) === filePath && (windows || (s.mode & 0o002n) === 0n) && hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
     };
-    const home = statSync(plan.home, { bigint: true });
+    const home = lstatSync(plan.home, { bigint: true });
+    const control = lstatSync(directory);
     return (
+      control.isDirectory() &&
+      realpathSync(directory) === directory &&
+      (windows || (control.uid === process.getuid() && !(control.mode & 0o077))) &&
       realpathSync(plan.home) === plan.home &&
       home.isDirectory() &&
       (windows || (home.uid === BigInt(process.getuid()) && (home.mode & 0o077n) === 0n)) &&
@@ -370,18 +373,25 @@ function main(file) {
   }
 
   function listenForControl() {
-    const socketDir = windows ? undefined : mkdtempSync(path.join(tmpdir(), "huhu-agy-"));
-    const socket = socketDir ? path.join(socketDir, "control.sock") : undefined;
-    if (socket && Buffer.byteLength(socket) > 103) {
-      rmdirSync(socketDir);
-      return stop("控制通道路径过长");
-    }
+    // Long launch paths (including macOS TMPDIR) need a short, private directory for sun_path.
+    const local = path.join(directory, "control.sock");
+    const socketDir = !windows && Buffer.byteLength(local) > 103 ? mkdtempSync("/tmp/huhu-agy-") : undefined;
+    const socket = windows ? undefined : path.join(socketDir ?? directory, "control.sock");
     server = createServer(authorize);
-    if (socketDir) server.once("close", () => rmdirSync(socketDir));
+    if (socketDir) {
+      server.once("close", () => {
+        try {
+          rmdirSync(socketDir);
+        } catch (error) {
+          if (error?.code !== "ENOENT") throw error;
+        }
+      });
+    }
     server.once("error", () => stop("控制通道不可用"));
     server.listen(socket ?? "\\\\.\\pipe\\huhu-agy-" + sign("socket", 1), () => {
       if (closing) return server.close();
       try {
+        if (socket) chmodSync(socket, 0o600);
         save("state", { ...owner, busy: false });
         save("thread", { ...owner, threadId, ...(socket && { socket }) });
         clearTimeout(startup);

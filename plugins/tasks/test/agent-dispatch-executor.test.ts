@@ -82,6 +82,30 @@ test("the bound input uses the frozen body and requires a matching provider ACK"
   expect(await executor.inspect(work, signal)).toEqual({ state: "blocked", detail: revoked.detail });
 });
 
+test.each([
+  ["codex", "HEADLESS_UNSUPPORTED", "unsupported"],
+  ["codex", "controlled_arguments_unsupported", "unsupported"],
+  ["codex", "controlled_configuration_unavailable", "unavailable"],
+  ["claude", "controlled_arguments_unsupported", "unsupported"],
+  ["claude", "dispatch_environment_unavailable", "unsupported"],
+  ["claude", "claude_bidirectional_stream_required", "unsupported"],
+  ["claude", "claude_control_protocol_unsupported", "unsupported"],
+  ["claude", "provider_binary_unsafe", "unsupported"],
+  ["pi", "controlled_home_unsafe", "unsupported"],
+  ["pi", "pi_rpc_protocol_unsupported", "unsupported"],
+  ["agy", "provider_option_unsupported", "unsupported"],
+  ["codex", "controlled_helper_missing", "unavailable"],
+  ["claude", "provider_binary_changed", "unavailable"],
+  ["claude", "claude_help_unavailable", "unavailable"],
+  ["pi", "pi_rpc_unavailable", "unavailable"],
+] as const)("new %s target with %s is %s at preflight", async (provider, reason, state) => {
+  const call = vi.fn<HuhuApi["call"]>();
+  const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault-fixture" }, call }, "machine-fixture");
+  const execution = { provider, spaceId: "original-space", model: null, effort: null, fast: false };
+  call.mockResolvedValueOnce([{ mode: "new", provider, spaceId: execution.spaceId, spaceRevision: 1, configurationId: null, binding: null, available: false, reason }]);
+  expect(await executor.targetEligibility!([{ execution, body: "Run task" }], new AbortController().signal)).toEqual([{ state, reason }]);
+});
+
 test("an ended bound session is unavailable while an unverified binding remains pending", async () => {
   const call = vi.fn<HuhuApi["call"]>();
   const executor = createAgentDispatchExecutor({ vault: { vaultId: "vault-fixture" }, call }, "machine-fixture");

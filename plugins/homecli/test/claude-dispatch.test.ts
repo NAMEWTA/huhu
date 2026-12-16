@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import type { ExecutionBinding } from "@huhu/contracts";
@@ -112,7 +112,13 @@ afterEach(async () => {
 
 function setup(mode = "ok") {
   directory = realpathSync(mkdtempSync(path.join(tmpdir(), "claude-protocol-")));
-  const root = path.join(directory, "private");
+  const workspace = mode === "alias" ? path.join(directory, "alias") : directory;
+  if (mode === "alias") {
+    const target = path.join(directory, "physical");
+    mkdirSync(target);
+    symlinkSync(target, workspace, process.platform === "win32" ? "junction" : "dir");
+  }
+  const root = path.join(workspace, "private");
   const fixture = path.join(directory, "provider.cjs");
   const trace = path.join(directory, "trace");
   writeFileSync(fixture, script);
@@ -129,7 +135,14 @@ async function start(mode = "ok") {
   const plan = await driver.prepare({ model: "sonnet", effort: "high" });
   const [node, ...args] = driver.start(plan, identity);
   const address = "t1g99";
-  const child = spawn(node!, args, { cwd: directory, windowsHide: true, env: { ...process.env, HC_TERMINAL_ID: address, ANTHROPIC_API_KEY: "do-not-forward" }, stdio: "ignore" });
+  const cwd = realpathSync(path.dirname(state.options.root));
+  const env: NodeJS.ProcessEnv = { ...process.env, HC_TERMINAL_ID: address, ANTHROPIC_API_KEY: "do-not-forward" };
+  if (mode === "alias" && process.platform !== "win32") {
+    const temp = path.join(directory, "长".repeat(32));
+    mkdirSync(temp, { mode: 0o700 });
+    env["TMPDIR"] = temp;
+  }
+  const child = spawn(node!, args, { cwd, windowsHide: true, env, stdio: "ignore" });
   processHandle = child;
   const session = { id: identity.sessionId, coreId: identity.coreId, attempt: identity.attempt, pid: child.pid!, address, generation: "generation" };
   const thread = () => driver.thread(identity.vaultId, identity.machineId, session);
@@ -172,6 +185,38 @@ async function launch() {
 }
 
 describe("Claude Code 双向受控派发", () => {
+  it("通过父目录别名启动后仍能读取真实目录的签名线程", async () => {
+    const { thread, runDir } = await start("alias");
+    expect(thread()?.canContinue).toBe(true);
+    if (process.platform === "win32") return;
+    const { data } = JSON.parse(readFileSync(path.join(runDir, "thread.json"), "utf8"));
+    expect(path.isAbsolute(data.socket)).toBe(true);
+    expect(Buffer.byteLength(data.socket)).toBeLessThanOrEqual(103);
+    const socket = lstatSync(data.socket);
+    expect(socket.isSocket()).toBe(true);
+    expect(socket.mode & 0o777).toBe(0o600);
+    expect(lstatSync(path.dirname(data.socket)).mode & 0o077).toBe(0);
+  });
+  it.skipIf(process.platform === "win32")("解析程序和助手链接，允许组写，拒绝其他用户可写的目标和非私有目录", async () => {
+    const { options } = setup();
+    const binary = path.join(directory, "claude");
+    const helper = path.join(directory, "helper");
+    const target = path.join(directory, "helper.cjs");
+    symlinkSync(process.execPath, binary);
+    copyFileSync(options.helper, target);
+    symlinkSync(target, helper);
+    const driver = new ClaudeDispatch({ ...options, binary, helper }, emptyAgentSettings);
+    chmodSync(target, 0o664);
+    const plan = await driver.prepare({});
+    expect(plan).toMatchObject({ command: realpathSync(binary), helper: target });
+    chmodSync(target, 0o666);
+    expect(() => driver.start(plan, identity)).toThrow();
+    await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "provider_binary_unsafe" } });
+    chmodSync(target, 0o775);
+    await expect(driver.prepare({})).resolves.toMatchObject({ helper: target });
+    chmodSync(options.home, 0o770);
+    await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
+  });
   it("单向安装在创建运行目录前拒绝，不继承历史、MCP 和写入审批", async () => {
     const { driver, options } = setup("one-way");
     expect(driver.modes).toEqual(["new", "existing"]);

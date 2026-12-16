@@ -10,11 +10,24 @@ import { AgentReplyResult } from "./native-replies.js";
 
 const Targets = z.array(AgentDispatchTargetInfoSchema);
 const InputText = AgentDispatchInputSchema.shape.input;
+// These targets cannot accept controlled input with the selected configuration.
+// Missing installations, changed binaries and transient probe failures stay unavailable.
 const Unsupported = new Set([
   "manual_launch_only",
+  "HEADLESS_UNSUPPORTED",
+  "controlled_arguments_unsupported",
+  "dispatch_environment_unavailable",
+  "controlled_home_unsafe",
+  "provider_binary_unsafe",
+  "provider_option_unsupported",
   "provider_version_unsupported",
   "app_server_unavailable",
   "app_server_protocol_unsupported",
+  "claude_mode_unsupported",
+  "claude_model_unsupported",
+  "claude_bidirectional_stream_required",
+  "claude_control_protocol_unsupported",
+  "pi_rpc_protocol_unsupported",
   "workspace_write_profile_unsupported",
   "workspace_write_bridge_unverified",
   "resume_bridge_unverified",

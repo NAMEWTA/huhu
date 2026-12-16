@@ -40,7 +40,7 @@ type PiPlan = z.infer<typeof Plan>;
 const Launch = Identity.extend({ plan: Plan, secret: Digest, sessionDir: z.string() });
 type Control = z.infer<typeof Launch> & { directory: string };
 const Owner = z.strictObject({ attempt: Id, address: Id, pid: z.int().positive() });
-const Thread = Owner.extend({ threadId: Id, socket: z.string().optional() });
+const Thread = Owner.extend({ threadId: Id, socket: z.string().refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103).optional() });
 const Refusal = Owner.extend({
   reason: z.enum(["pi_rpc_unavailable", "pi_rpc_protocol_unsupported", "provider_binary_changed", "launch_configuration_changed", "controlled_home_unsafe", "pi_model_unavailable", "pi_choice_bridge_unavailable"]),
 });
@@ -107,7 +107,8 @@ function privateDirectory(directory: string) {
     if (path.dirname(base) === base) throw unsafe();
     base = path.dirname(base);
   }
-  if (lstatSync(base).isSymbolicLink()) throw unsafe();
+  // A system alias such as /tmp may be the nearest existing ancestor, never the private directory itself.
+  if (!missing.length && lstatSync(base).isSymbolicLink()) throw unsafe();
   const physical = path.join(realpathSync(base), ...missing);
   if (overlapsGlobalAgentConfig(physical)) throw unsafe();
   for (const profile of [path.join(homedir(), ".pi"), process.env["PI_CODING_AGENT_DIR"], process.env["PI_CODING_AGENT_SESSION_DIR"]]) {
@@ -125,7 +126,7 @@ function privateDirectory(directory: string) {
 function stamp(file: string): string | null {
   const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   if (!info) return null;
-  if (!info.isFile() || (process.platform !== "win32" && (info.mode & 0o022n) !== 0n)) throw unavailable("provider_binary_changed");
+  if (!info.isFile() || (process.platform !== "win32" && (info.mode & 0o002n) !== 0n)) throw unavailable("provider_binary_changed");
   return launchHash([file, String(info.dev), String(info.ino), String(info.size), String(info.mtimeNs), String(info.ctimeNs)]);
 }
 
@@ -142,11 +143,11 @@ function resolveEntry(binary: string, tracked: Set<string>) {
     const current = path.join(install, "current-version");
     const version = readFileSync(current, "utf8").trim();
     if (!/^\d+\.\d+\.\d+$/.test(version)) throw unavailable("provider_version_unsupported");
-    tracked.add(managed);
-    tracked.add(current);
+    tracked.add(realpathSync(managed));
+    tracked.add(realpathSync(current));
     const pkg = path.join(install, "releases", version, "node_modules", "@earendil-works", "pi-coding-agent");
     const manifest = path.join(pkg, "package.json");
-    tracked.add(manifest);
+    tracked.add(realpathSync(manifest));
     const info = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; version: string; bin: string | { pi: string } };
     const entry = realpathSync(path.resolve(pkg, typeof info.bin === "string" ? info.bin : info.bin.pi));
     if (info.name !== "@earendil-works/pi-coding-agent" || info.version !== version || !nested(realpathSync(pkg), entry)) throw unavailable();
@@ -284,8 +285,9 @@ export class PiDispatch implements ControlledProviderDriver {
     if (launchHash(current) !== launchHash(plan)) throw unavailable("provider_binary_changed", "Pi 程序或配置已变化，请重新选择");
   }
 
-  private directory({ vaultId, machineId, attempt }: ControlledIdentity) {
-    return path.join(this.options.root, "pi-controls", launchHash([vaultId, machineId, attempt]));
+  private directory({ vaultId, machineId, attempt }: ControlledIdentity, base?: string) {
+    const resolvedBase = base ?? realpathSync(this.options.root);
+    return path.join(resolvedBase, "pi-controls", launchHash([vaultId, machineId, attempt]));
   }
 
   start(prepared: ControlledPlan, identity: ControlledIdentity, taskMcp?: TaskMcpDispatch) {
@@ -295,7 +297,7 @@ export class PiDispatch implements ControlledProviderDriver {
     const plan = Plan.parse(prepared);
     this.verify(plan);
     Identity.parse(identity);
-    const directory = this.directory(identity);
+    const directory = this.directory(identity, path.dirname(plan.sessions));
     const sessionDir = path.join(plan.sessions, path.basename(directory));
     mkdirSync(directory, { mode: 0o700 });
     mkdirSync(sessionDir, { mode: 0o700 });
@@ -307,10 +309,11 @@ export class PiDispatch implements ControlledProviderDriver {
 
   private control(vaultId: string, machineId: string, session: BoundSession): Control | null {
     const identity = { vaultId, machineId, sessionId: session.id, attempt: session.attempt, coreId: session.coreId };
-    const directory = this.directory(identity);
     try {
+      const directory = this.directory(identity);
       const saved = Launch.parse(JSON.parse(readFileSync(path.join(directory, "launch.json"), "utf8")));
       if (Object.entries(identity).some(([key, value]) => saved[key as keyof ControlledIdentity] !== value)) return null;
+      if (path.dirname(path.dirname(directory)) !== path.dirname(saved.plan.sessions)) return null;
       return { ...saved, directory };
     } catch {
       return null;
@@ -487,7 +490,7 @@ export class PiDispatch implements ControlledProviderDriver {
     if (!bound || signedFile(bound.control, "closed", Owner)) return null;
     const { secret } = bound.control;
     const endpoint = process.platform === "win32" ? pipe(secret) : bound.thread.socket;
-    if (!endpoint || (process.platform !== "win32" && !path.isAbsolute(endpoint))) return null;
+    if (!endpoint) return null;
     const nonce = randomBytes(32).toString("hex");
     const socket = createConnection(endpoint);
     const abort = () => socket.destroy();

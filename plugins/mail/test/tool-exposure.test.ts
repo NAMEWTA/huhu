@@ -3,12 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import path from "node:path";
-import type { CapabilityCatalogEntry, CapabilityResult } from "@huhu/contracts";
+import { EVENT_PAYLOADS, type CapabilityCatalogEntry, type CapabilityResult } from "@huhu/contracts";
 import { exportPackage, importPackage } from "@huhu/vault";
 import { assert, expect, test, vi } from "vitest";
 import { run } from "../../../apps/cli/src/main.js";
 import { mcpRequest, mcpRpc, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { HerdrCore } from "../../homecli/src/engine/index.js";
+import { startFakeSsh } from "../../ssh/test/fake-server.js";
 import { createMailOAuth, mailCapabilityDescriptors, openMailAccounts, type MailDraftAttachments } from "../src/engine/index.js";
 import type { MailAiReview } from "../src/engine/ai-settings.js";
 import type { MailLocationTarget } from "../src/engine/conversations.js";
@@ -163,6 +164,9 @@ test.each(entries)(
     const message = { uidValidity: 31, uid: 9, subject: "备份夹具", source: "From: sender@example.invalid\r\nSubject: backup fixture\r\n\r\nBody" };
     const imap = await openImapFixture({ windows: { INBOX: { uidValidity: 31, messages: [message] } }, acceptPassword: (value) => value === password });
     const smtp = await loopbackSmtp(password);
+    const sshSecret = `ssh-${randomUUID()}`;
+    const vaultPassphrase = randomUUID();
+    const ssh = await startFakeSsh({ username: "fixture", password: sshSecret });
     const engines: RunningEngine[] = [];
     const start = async (vaultPath: string, create = false) => {
       const engine = await boot({ vaultPath, desktopUserData, create });
@@ -186,14 +190,15 @@ test.each(entries)(
       const { accountId } = unwrap(await desktop<{ accountId: string }>("mail.accounts.save", { setupId, folders: ["INBOX"] }));
       type AccountList = { accounts: { accountId: string; revision: string; authState: Record<string, string> }[] };
       const { revision } = unwrap(await desktop<AccountList>("mail.accounts.list")).accounts[0]!;
-      const sshSecret = `ssh-${randomUUID()}`;
       const { hostId } = unwrap(
         await desktop<{ hostId: string }>("ssh.hosts.configure", {
           name: "备份测试主机",
           host: "127.0.0.1",
+          port: ssh.port,
           user: "fixture",
           authKind: "password",
           expectedRevision: null,
+          vaultPassphrase,
           credentials: [{ purpose: "password", action: "replace", value: sshSecret }],
         }),
       );
@@ -257,13 +262,35 @@ test.each(entries)(
       expect(existsSync(path.join(restore.targetDir, ".huhu/runtime"))).toBe(false);
       expect(existsSync(path.join(restore.targetDir, extraDefinition))).toBe(false);
       const exported = readText(restore.targetDir, () => true);
-      for (const secret of [password, sshSecret, safePassword, ...safeSecrets]) expect(exported).not.toContain(secret);
+      for (const secret of [password, sshSecret, vaultPassphrase, safePassword, ...safeSecrets]) expect(exported).not.toContain(secret);
+      const localPhrase = path.join(restore.targetDir, ".huhu/local/ssh/passphrase");
+      expect(existsSync(localPhrase)).toBe(false);
 
       seedPluginPreferences(restore.targetDir, { mail: true, safe: true, ssh: true });
-      const reopened = asWorkbench(await start(restore.targetDir));
+      const restored = await start(restore.targetDir);
+      const reopened = asWorkbench(restored);
       expect(unwrap(await reopened<AccountList>("mail.accounts.list")).accounts).toMatchObject([{ accountId, authState: { "account-password": "needs-reconfiguration" } }]);
       expect(unwrap(await reopened("mail.drafts.get", { draftId }))).toMatchObject({ draft: { accountId, attachments: [{ digest: attachmentDigest }] } });
-      expect(unwrap(await reopened("ssh.hosts.list"))).toMatchObject([{ id: hostId, configured: false }]);
+      expect(unwrap(await reopened("ssh.hosts.list"))).toMatchObject([{ id: hostId, configured: false, authState: { password: "temporarily-unavailable" } }]);
+      expect(await reopened("ssh.connect", { hostId })).toMatchObject({ ok: false, error: { code: "SSH_AUTH_FAILED" } });
+      expect(ssh.conns).toHaveLength(0);
+      expect(await reopened("ssh.hosts.unlock", { vaultPassphrase: safePassword })).toMatchObject({ ok: false, error: { code: "SSH_AUTH_FAILED", details: { reason: "vault-phrase-invalid" } } });
+      expect(existsSync(localPhrase)).toBe(false);
+      unwrap(await reopened("ssh.hosts.unlock", { vaultPassphrase }));
+      expect(unwrap(await reopened("ssh.hosts.list"))).toMatchObject([{ id: hostId, configured: true, authState: { password: "configured" } }]);
+      const unsubscribe = restored.events.subscribe((event) => {
+        if (event.type !== "ssh.hostKeyPrompt") return;
+        const prompt = EVENT_PAYLOADS["ssh.hostKeyPrompt"].parse(event.payload);
+        if (prompt.hostId === hostId) void reopened("ssh.hostKey.decide", { attemptId: prompt.attemptId, hop: prompt.hop, accept: prompt.reason === "first" && prompt.fingerprint === ssh.fingerprint });
+      });
+      try {
+        unwrap(await reopened("ssh.connect", { hostId }));
+        expect(ssh.conns).toHaveLength(1);
+        unwrap(await reopened("ssh.disconnect", { hostId }));
+      } finally {
+        unsubscribe();
+      }
+      expect(unwrap(await reopened("safe.status"))).toMatchObject({ locked: true });
       unwrap(await reopened("safe.unlock", { password: safePassword }));
       const restoredSession = unwrap(await reopened("safe.status"));
       expect(unwrap(await reopened("safe.entries.get", { session: restoredSession, entryId }))).toMatchObject({ tagIds: [tagId], accounts: accounts.map(({ account }) => ({ account })) });
@@ -302,6 +329,7 @@ test.each(entries)(
     } finally {
       await Promise.all(engines.map((engine) => engine.shutdown()));
       services.clear();
+      await ssh.close();
       await imap.close();
       await smtp.close();
       rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ExecutionBinding } from "@huhu/contracts";
@@ -17,7 +17,7 @@ const fixture = String.raw`
 const fs=require("node:fs");
 const [scenario,log,...args]=process.argv.slice(2);
 const arg=name=>args[args.indexOf(name)+1];
-if(args.includes("--help")){
+if(process.argv.includes("--help")){
   console.log(scenario==="unsupported" ? "--mode text" : "--mode <mode> text, json, or rpc --agent-dir --session-dir --no-extensions --no-mcp --no-builtin-tools --tools --extension --no-context-files --no-skills --no-prompt-templates --no-themes");
   process.exit(0);
 }
@@ -199,6 +199,34 @@ async function begin(scenario: string, root?: string) {
   return { ...base, ...live, execution, send, evidence, reports, question };
 }
 
+it("允许经父目录别名新建私有根，拒绝根本身是链接", async () => {
+  const { root, options } = setup("ok");
+  const alias = path.join(root, "alias");
+  const target = path.join(root, "physical");
+  mkdirSync(target, { mode: 0o700 });
+  symlinkSync(target, alias, process.platform === "win32" ? "junction" : "dir");
+  const prepare = (base: string) => new PiDispatch({ ...options, root: base, home: path.join(base, "private") }, emptyAgentSettings).prepare({});
+  await expect(prepare(path.join(alias, "new"))).resolves.toMatchObject({ home: path.join(realpathSync(target), "new", "private") });
+  await expect(prepare(alias)).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
+});
+
+it.skipIf(process.platform === "win32")("接受组写的 npm 入口并锁定真实路径，拒绝其他用户可写的入口", async () => {
+  const { root, options, script, identity } = setup("ok");
+  const binary = path.join(root, "pi");
+  symlinkSync(script, binary);
+  const driver = new PiDispatch({ ...options, binary, fixtureArgs: [] }, emptyAgentSettings);
+  chmodSync(script, 0o775);
+  const plan = await driver.prepare({});
+  expect(plan).toMatchObject({ executable: realpathSync(script), args: [realpathSync(script)] });
+  chmodSync(script, 0o777);
+  expect(() => driver.start(plan, identity)).toThrow();
+  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "provider_binary_changed" } });
+  chmodSync(script, 0o664);
+  await expect(driver.prepare({})).resolves.toMatchObject({ executable: realpathSync(script) });
+  chmodSync(root, 0o770);
+  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
+});
+
 it("拒绝缺失 RPC、历史恢复、写审批、MCP 和重叠目录，启动前复核程序", async () => {
   const unsupported = setup("unsupported");
   await expect(unsupported.driver.checkCapabilities({})).rejects.toMatchObject({ details: { reason: "pi_rpc_protocol_unsupported" } });
@@ -227,6 +255,15 @@ it("工具未激活时仅返回绑定到启动进程的拒绝原因", async () =
 
 it("首次受理、签名回执确认、同一线程续轮与防重投", async () => {
   const h = await begin("ok");
+  if (process.platform !== "win32") {
+    const { data } = JSON.parse(readFileSync(path.join(h.directory, "thread.json"), "utf8"));
+    expect(path.isAbsolute(data.socket)).toBe(true);
+    expect(Buffer.byteLength(data.socket)).toBeLessThanOrEqual(103);
+    const socket = lstatSync(data.socket);
+    expect(socket.isSocket()).toBe(true);
+    expect(socket.mode & 0o777).toBe(0o600);
+    expect(lstatSync(path.dirname(data.socket)).mode & 0o077).toBe(0);
+  }
   await h.send();
   await expect.poll(() => h.evidence()?.finished, poll).toBe(true);
   const proof = h.evidence()!.proof;

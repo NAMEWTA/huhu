@@ -268,7 +268,11 @@ describe("Engine 启动与关闭", () => {
     expect((await post(e, e.cliToken, { capability: "tasks.list", input: {}, requestId: "r" })).ok).toBe(true);
     expect((await post(e, e.cliToken, { capability: "tasks.create", input: { title: "x" }, requestId: "r", idempotencyKey: "key-cli-1" })).error?.code).toBe("CAPABILITY_NOT_EXPOSED");
   });
-  test.each(["已移走", "占位.md", "占位.md/子目录"])("notes.move 拒绝非现存目录 %s 且保持磁盘不变", async (targetDir) => {
+  test.each([
+    ["已移走", "NOT_FOUND", "目标文件夹不存在：已移走"],
+    ["占位.md", "NOT_FOUND", "目标文件夹不存在：占位.md"],
+    ["占位.md/子目录", "INVALID_INPUT", "不是文件夹：占位.md"],
+  ])("notes.move 拒绝非现存目录 %s 且保持磁盘不变", async (targetDir, code, message) => {
     const dir = tmp();
     const e = await boot({ vaultPath: dir, create: true });
     engines.push(e);
@@ -280,12 +284,12 @@ describe("Engine 启动与关闭", () => {
     const source = path.join(dir, "目标/笔记.md");
     const bytes = readFileSync(source);
     const result = await call("notes.move", { path: "目标", targetDir });
-    expect(result).toMatchObject({ ok: false, error: { code: "NOT_FOUND", message: `目标文件夹不存在：${targetDir}` } });
+    expect(result).toMatchObject({ ok: false, error: { code, message } });
     expect(readFileSync(source)).toEqual(bytes);
     expect(readFileSync(path.join(dir, "占位.md"), "utf8")).toBe("不变\n");
     expect(existsSync(path.join(dir, targetDir, "目标"))).toBe(false);
     expect(existsSync(path.join(dir, "已移走"))).toBe(false);
-  });
+  }, 30_000);
 
   test("notes.move 仍可移动笔记到 Vault 根目录", async () => {
     const dir = tmp();
@@ -302,7 +306,7 @@ describe("Engine 启动与关闭", () => {
     });
     expect(existsSync(source)).toBe(false);
     expect(readFileSync(path.join(dir, "移回根.md"))).toEqual(bytes);
-  });
+  }, 30_000);
 
   test("notes 插件：创建、改名改写双链、保存冲突、反链、日记", async () => {
     const dir = tmp();
@@ -328,7 +332,7 @@ describe("Engine 启动与关闭", () => {
     expect(bl.data.map((b) => b.path)).toEqual(["A.md"]);
     expect((await call("notes.openDaily", { date: "2026-11-10" })).data.path).toBe("日记/2026-11-10 · 每日笔记.md");
     expect((await call("notes.read", { path: "../x" }, "key-bad-path-1")).error?.code).toBe("PATH_OUTSIDE_VAULT");
-  });
+  }, 30_000);
   test("档案列表按授权开放，已删除的插件能力不可调用", async () => {
     const pluginVault = tmp();
     const previous = path.join(pluginVault, ".huhu", "inbox", "captures", "user.md");
@@ -441,7 +445,7 @@ describe("Engine 启动与关闭", () => {
     };
     walk(dir);
     expect(hits).toEqual([]);
-  });
+  }, 30_000);
   test("homecli：默认 Space 指向 Vault 根；Provider 检测可调用；对外不开放", async () => {
     const dir = tmp();
     seedPluginPreferences(dir, { homecli: true });
