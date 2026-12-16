@@ -10,7 +10,7 @@
 - 当前任务 — `task01.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task01.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report01.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/13-machines.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/13-machines.md`
 - Lead 回告方式 — 外部 Lead，发布 `report01.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 首次派发（基线 `93ad02760`）
@@ -19,10 +19,10 @@
 
 完整实施票据 `tasks/13-machines.md`（对应截图 S17）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/13-machines.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§M）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（S17 与 `HcMachinesDialog.tsx:299,586`）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/terminal.js`（`machineList`、`removeMachine`）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/13-machines.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§M）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（S17 与 `HcMachinesDialog.tsx:299,586`）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/terminal.js`（`machineList`、`removeMachine`）
    - `AGENTS.md`（零兼容、样式规范、`@huhu/ui/controls` 受限控件规范）
 2. 核心交付内容：
    - **行级直接展示「删除机器」入口（`plugins/homecli/src/ui/HcMachinesDialog.tsx`）**：

@@ -10,7 +10,7 @@
 - 当前任务 — `task03.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task03.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report03.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/04-task-edit.md` 与 `tasks/05-reminders.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/04-task-edit.md` 与 `tasks/05-reminders.md`
 - Lead 回告方式 — 外部 Lead，发布 `report03.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01（`Disclosure`、`formatVaultInstant`、Orca 字阶）与票 03（已清除 `startAt` 与 `order` UI）均已完成
@@ -19,11 +19,11 @@
 
 完整实施票据 `tasks/04-task-edit.md`（S03、S04、S05）与 `tasks/05-reminders.md`（S00、S01、Q4 已确认）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/04-task-edit.md` & `tasks/05-reminders.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§E、§R）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§03、§05）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D02、D03、Q4）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/{tasks,plans}.js` & `prototype/css/{pages,layers}.css`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/04-task-edit.md` & `tasks/05-reminders.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§E、§R）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§03、§05）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D02、D03、Q4）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/{tasks,plans}.js` & `prototype/css/{pages,layers}.css`
    - `AGENTS.md`（零兼容、样式层/类名/无裸色/`@huhu/ui/controls` 作者策略）
 2. 核心交付内容：
    - **任务详情执行方式置顶 + 失焦自动保存 + 依赖卡 + 清理活动区（票 04，S03/S04/S05）**：

@@ -5,8 +5,8 @@
 - task — task01.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\task01.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\report01.md
-- 业务票据 — D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\tasks\14-ssh.md
-- 业务验收报告 — D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\evidences\14-ssh.md（待 Lead 登记）
+- 业务票据 — D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\tasks\14-ssh.md
+- 业务验收报告 — D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\evidences\14-ssh.md（待 Lead 登记）
 - 执行结果 — done，待 Lead 验收
 
 ## 成果与运行指针

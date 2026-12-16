@@ -10,7 +10,7 @@
 - 当前任务 — `task02.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g5\task02.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g5\report02.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/15-automation.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/15-automation.md`
 - Lead 回告方式 — 外部 Lead，发布 `report02.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01（`SlideDrawer` 窗控安全区、`Disclosure`、`formatVaultInstant`）与票 05（`AutomationPlanFields.tsx` 清理、`schedule-summary.ts` 接入 `@huhu/ui/vault-time`、提醒支持 `daily`/`weekly`）均已验收通过
@@ -19,11 +19,11 @@
 
 完整实施票据 `tasks/15-automation.md`（S14）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/15-automation.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§P）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§04、§05）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D02、D09）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/{plans,review}.js` & `prototype/css/{pages,layers}.css`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/15-automation.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§P）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§04、§05）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D02、D09）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/{plans,review}.js` & `prototype/css/{pages,layers}.css`
    - `AGENTS.md`（零兼容、样式层/类名/无裸色/`@huhu/ui/controls`、先查 `zh-modern-web-guidance`）
 2. 核心交付内容：
    - **清除 `plugins/automations/src/ui/` 内全部 4 处原生 `<details>`（核对审计表）**：

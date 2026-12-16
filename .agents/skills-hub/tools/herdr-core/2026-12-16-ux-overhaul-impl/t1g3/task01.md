@@ -10,7 +10,7 @@
 - 当前任务 — `task01.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\task01.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\report01.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/14-ssh.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/14-ssh.md`
 - Lead 回告方式 — 外部 Lead，发布 `report01.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01 已交付 `@huhu/ui` 导出的 `Disclosure`、`formatVaultInstant` 与 Orca 共享字阶
@@ -19,11 +19,11 @@
 
 完整实施票据 `tasks/14-ssh.md`（对应截图 S13）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/14-ssh.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§S）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§01、§02、§04）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（S13 与 4 处 SSH `<details>` 及时间调用点）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/terminal.js`（`sshPage`、`rightPanel`）与 `prototype/css/terminal.css`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/14-ssh.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§S）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§01、§02、§04）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（S13 与 4 处 SSH `<details>` 及时间调用点）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/terminal.js`（`sshPage`、`rightPanel`）与 `prototype/css/terminal.css`
    - `.agents/skills-hub/dev/notes/context/ssh.md` 与 `AGENTS.md`（SSH 与 Home CLI 严格独立、CSS 层/类名 `ssh-`/无裸色/UI 作者策略）
 2. 核心交付内容：
    - **极简合一控制栏与最大化主操作区（S13）**：

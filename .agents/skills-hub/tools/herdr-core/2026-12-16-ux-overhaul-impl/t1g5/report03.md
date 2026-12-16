@@ -5,7 +5,7 @@
 - task — `task03.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g5\task03.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g5\report03.md`
-- 业务验收报告 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/11-pi.md`，由 Lead 登记
+- 业务验收报告 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/11-pi.md`，由 Lead 登记
 - 执行结果 — done（限定范围实施交回，待 Lead 验收）
 
 ## 成果与运行指针

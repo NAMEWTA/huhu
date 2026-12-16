@@ -10,7 +10,7 @@
 - 当前任务 — `task01.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\task01.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\report01.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/01-surface.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/01-surface.md`
 - Lead 回告方式 — 外部 Lead，发布 `report01.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 首次派发（基线 `93ad02760`）
@@ -19,10 +19,10 @@
 
 完整实施票据 `tasks/01-surface.md`：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/01-surface.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§V）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§01、§02、§05）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/01-surface.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§V）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§01、§02、§05）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`
    - `.agents/skills-hub/dev/notes/context/design-system.md`
    - `AGENTS.md`（未发布阶段零兼容直接替换、样式层/类名/颜色/作者守护约束）
 2. 核心交付内容：

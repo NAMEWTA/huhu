@@ -10,7 +10,7 @@
 - 当前任务 — `task03.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\task03.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\report03.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/02-create.md`（B 部分：全仓删除 Inbox 域 + 全仓 51 处 `<details>` 清零后清理 `DisclosureSummary`）
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/02-create.md`（B 部分：全仓删除 Inbox 域 + 全仓 51 处 `<details>` 清零后清理 `DisclosureSummary`）
 - Lead 回告方式 — 外部 Lead，发布 `report03.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 02 A 部分（全局 `+` 向下菜单 + 笔记「速记收集」模板 + Q5 快捷键）以及全部其他业务模块的 51 处原生 `<details>` 迁移均已完成并通过定向单测验收！
@@ -19,9 +19,9 @@
 
 按 `AGENTS.md`「未发布阶段：不做任何兼容」与审计表 `audit.md` §S15，一次性彻底删除 `plugins/inbox` 功能域及其在全仓的全部残余引用，并同步清理已被全部替换的 `DisclosureSummary`：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/02-create.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（§S15 全七层表格、同名排除与 §全仓披露处置表）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§I、§G）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/02-create.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（§S15 全七层表格、同名排除与 §全仓披露处置表）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§I、§G）
    - `t1g3/report02.md`（A 部分交接的 `workbench-app`、`AppShell`、`dashboard-quick.test.tsx` 等清理清单）
    - `AGENTS.md`（严禁保留旧格式读取器、迁移器、兼容别名、过渡开关；**不得删除任何用户项目文件或外部程序数据**）
 2. 核心交付内容（全仓扫描确认无遗漏）：

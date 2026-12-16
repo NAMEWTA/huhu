@@ -10,7 +10,7 @@
 - 当前任务 — `task02.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task02.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report02.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/03-readiness.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/03-readiness.md`
 - Lead 回告方式 — 外部 Lead，发布 `report02.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — `t1g2/report01.md`（票 13 已由 Lead 验收并记录后续跨票衔接至票 06/08）
@@ -19,9 +19,9 @@
 
 完整实施票据 `tasks/03-readiness.md`（对应截图 S02）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/03-readiness.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§T）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（§S02 就绪、排序与日期）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/03-readiness.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§T）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（§S02 就绪、排序与日期）
    - `AGENTS.md`（未发布阶段零兼容直接替换，不留旧格式读取、迁移或兼容别名）
 2. 核心交付内容：
    - **彻底删除 `startAt`（「最早可做时间」/ 顶部「可做时间」）全链**：

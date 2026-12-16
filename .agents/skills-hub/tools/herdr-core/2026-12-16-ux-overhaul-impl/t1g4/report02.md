@@ -5,7 +5,7 @@
 - task — task02.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\task02.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\report02.md
-- 业务票 — [06 执行目标](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/06-target.md)、[07 派遣资源](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/07-health.md)
+- 业务票 — [06 执行目标](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/06-target.md)、[07 派遣资源](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/07-health.md)
 - 业务验收报告 — 由 Lead 在对应 Change 的 evidences/06-target.md、evidences/07-health.md 登记。
 - 执行结果 — done（范围内实施完成，待 Lead 验收）
 

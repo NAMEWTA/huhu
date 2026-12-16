@@ -5,7 +5,7 @@
 - task — task03.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\task03.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\report03.md
-- 业务票 — [10 Claude Code 新建、问答与结果回链](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/10-claude.md)
+- 业务票 — [10 Claude Code 新建、问答与结果回链](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/10-claude.md)
 - 业务验收报告 — 由 Lead 在对应 Change 的 evidences/10-claude.md 登记。
 - 执行结果 — done（本轮指定文件已交付，待 Lead 验收）
 

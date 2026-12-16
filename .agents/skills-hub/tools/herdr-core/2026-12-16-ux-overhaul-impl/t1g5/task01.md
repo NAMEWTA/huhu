@@ -10,7 +10,7 @@
 - 当前任务 — `task01.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g5\task01.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g5\report01.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/18-permissions.md` 与 `tasks/19-knowledge.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/18-permissions.md` 与 `tasks/19-knowledge.md`
 - Lead 回告方式 — 外部 Lead，发布 `report01.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01 已交付 `@huhu/ui` 导出的 `Disclosure`、`formatVaultInstant` 与 Orca 共享字阶（并特别提示 `plugins/notes/src/ui/KnowledgeLifecycle.tsx` 的 `TimeQueryField` 需接入 `useWorkbenchTimeZone().zone`）
@@ -19,9 +19,9 @@
 
 完整实施票据 `tasks/18-permissions.md` 与 `tasks/19-knowledge.md`：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/18-permissions.md` & `tasks/19-knowledge.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（全仓 53 处披露表及时间清单）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§V）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/18-permissions.md` & `tasks/19-knowledge.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（全仓 53 处披露表及时间清单）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§V）
    - `AGENTS.md`（零兼容、CSS 层/类名/颜色/作者策略）
 2. 核心交付内容：
    - **票 18：网关、主机访问、关于/存储设置与保险箱（5 处披露全清理 + 统一时间）**：

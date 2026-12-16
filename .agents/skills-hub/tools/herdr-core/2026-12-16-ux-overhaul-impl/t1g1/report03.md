@@ -5,7 +5,7 @@
 - task — task03.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\task03.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\report03.md
-- 业务验收报告 — D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\tasks\02-create.md（B 部分，由 Lead 登记）
+- 业务验收报告 — D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\tasks\02-create.md（B 部分，由 Lead 登记）
 - 执行结果 — done（限派发写入范围，尚待 Lead 收口和验收）
 
 ## 成果与运行指针
@@ -651,14 +651,14 @@
 | skills-hub/dev/archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/orca-parity.md | 30 | ???? |
 | skills-hub/dev/archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/tasks/01-bot-home-and-identity.md | 7 | ???? |
 | skills-hub/dev/archive/changes/rejected/feature_2026-12-07-issue-29-personal-bot-pi-native/tools.md | 16 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md | 24, 54, 58, 61, 62, 63, 64, 66, 99 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/brief.md | 32 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md | 18 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/plan.md | 18, 62, 100 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/source/feedback-index.md | 27 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md | 24, 43 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/02-create.md | 3, 12, 16, 23 | ???? |
-| skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/16-mail.md | 23 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md | 24, 54, 58, 61, 62, 63, 64, 66, 99 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/brief.md | 32 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md | 18 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/plan.md | 18, 62, 100 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/source/feedback-index.md | 27 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md | 24, 43 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/02-create.md | 3, 12, 16, 23 | ???? |
+| skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/16-mail.md | 23 | ???? |
 | skills-hub/dev/notes/context/design-system.md | 24 | ??????? |
 | skills-hub/dev/notes/context/tasks-and-automations.md | 14 | ???? |
 | skills-hub/dev/notes/context/tasks-and-automations.md | 3 | ??????? |

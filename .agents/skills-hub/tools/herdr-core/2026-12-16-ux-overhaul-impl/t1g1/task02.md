@@ -10,7 +10,7 @@
 - 当前任务 — `task02.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\task02.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\report02.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/08-sessions.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/08-sessions.md`
 - Lead 回告方式 — 外部 Lead，发布 `report02.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — `t1g1/report01.md`（票 01 已交付 `Disclosure` 与 `formatVaultInstant`）；同时承接 `t1g2/report01.md`（票 13 留给 `HomecliModule.tsx` 与 `workbench-tools.css` 的两项衔接）
@@ -19,11 +19,11 @@
 
 完整实施票据 `tasks/08-sessions.md`（对应截图 S09、S10、S11、S12、S16，及 Q2/Q3 已确认方案）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/08-sessions.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§H、§C）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§01、§02、§04）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（S09–S12、S16）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/terminal.js` & `prototype/css/terminal.css`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/08-sessions.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§H、§C）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§01、§02、§04）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（S09–S12、S16）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/terminal.js` & `prototype/css/terminal.css`
    - `t1g2/report01.md`（消费 `HcMachinesDialog` 的 `onChanged(removedMachineId)` 并清理 `workbench-tools.css` 旧样式）
    - `AGENTS.md`（零兼容、样式层/类名/颜色/作者策略、`scripts/check-homecli-terminal-boundary.mjs`）
 2. 核心交付内容：

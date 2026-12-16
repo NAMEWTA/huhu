@@ -10,7 +10,7 @@
 - 当前任务 — `task04.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task04.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report04.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/12-agy.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/12-agy.md`
 - Lead 回告方式 — 外部 Lead，发布 `report04.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 09 已交付 `plugins/homecli/src/engine/controlled-provider.ts`（`ControlledProviderDriver`）、`dispatch-store.ts` 已纳入 `"agy"` 枚举、`codex-dispatch.ts` / `codex-dispatch-helper.cjs` 为完整参考实现！本机已实测 `agy --help` 支持 `--print --input-format stream-json --output-format stream-json`（每行一个 NDJSON 消息触发一轮）以及 `agy acp`。
@@ -19,9 +19,9 @@
 
 实现 AGY 的真实受控派发驱动与协议助手（严格遵守 Q6：绝不伪造受理；若某平台安装仅支持 TUI 或缺少可核验的结构化受理/取消/终态关联，则明确拒绝并呈现「只能手动启动」而不占用幽灵会话；独立新增文件，与并行中的 `t1g4` Claude / `t1g5` Pi 100% 互斥；Lead 在验收后统一于 `index.ts` 与打包配置中注册全部三个驱动）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/12-agy.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§D1–D4）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D05、Q6）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/12-agy.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§D1–D4）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D05、Q6）
    - `plugins/homecli/src/engine/controlled-provider.ts`（严格实现 `ControlledProviderDriver` 接口！）
    - `plugins/homecli/src/engine/codex-dispatch.ts` & `plugins/homecli/src/engine/codex-dispatch-helper.cjs`（完整参照 HMAC 签名控制文件、IPC 通道、NativeAnswerIntents、NativeStop、ExecutionReceipt 产出与安全边界！）
 2. 核心交付内容：

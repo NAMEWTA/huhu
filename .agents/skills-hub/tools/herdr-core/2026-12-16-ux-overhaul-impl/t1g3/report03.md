@@ -5,7 +5,7 @@
 - task — task03.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\task03.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\report03.md
-- 业务票据 — .agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/09-codex.md
+- 业务票据 — .agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/09-codex.md
 - 业务验收报告 — 尚无，由外部 Lead 在整合验证后登记。
 - 执行结果 — done，实施交回，待 Lead 验收
 

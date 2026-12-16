@@ -10,7 +10,7 @@
 
 ## 成果与运行指针
 
-工作目录 D:\Document\code\huhu。已核对 topic.md、manifest.tsv、HC_TERMINAL_ID 与 hc get t1g6。基线 HEAD 93ad02760，含暂存、未暂存及未跟踪文件。交回前 git diff HEAD --shortstat 为 495 个已跟踪文件，10995 行新增、16761 行删除。审查中统计有变化，行号取阅读时工作树。按全仓路径和符号扫描、重点文件逐段阅读及跨模块调用链核对，未逐行人工核验所有差异。以下路径均相对项目根，规格位于 .agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/。
+工作目录 D:\Document\code\huhu。已核对 topic.md、manifest.tsv、HC_TERMINAL_ID 与 hc get t1g6。基线 HEAD 93ad02760，含暂存、未暂存及未跟踪文件。交回前 git diff HEAD --shortstat 为 495 个已跟踪文件，10995 行新增、16761 行删除。审查中统计有变化，行号取阅读时工作树。按全仓路径和符号扫描、重点文件逐段阅读及跨模块调用链核对，未逐行人工核验所有差异。以下路径均相对项目根，规格位于 .agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/。
 
 ## 规格轴 · 已证实 Blocking
 

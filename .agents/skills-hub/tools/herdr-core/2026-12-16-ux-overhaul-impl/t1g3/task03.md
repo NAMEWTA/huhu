@@ -10,7 +10,7 @@
 - 当前任务 — `task03.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\task03.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\report03.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/09-codex.md`（并为紧接的票 10 Claude / 票 11 Pi / 票 12 AGY 铺设统一的多提供者受控驱动接口）
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/09-codex.md`（并为紧接的票 10 Claude / 票 11 Pi / 票 12 AGY 铺设统一的多提供者受控驱动接口）
 - Lead 回告方式 — 外部 Lead，发布 `report03.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 06（Q1 任务临时目录 `space-task-<32hex>` 与 `execution-targets.ts`）、票 07（任务执行卡与健康中心十项容量）与票 08（Home CLI 唯一标签放置、代际关闭与导航）均已验收通过！
@@ -19,10 +19,10 @@
 
 彻底修复 S08「Agent CLI 派发失败、无法正确到达 Home CLI 插件模块」的六段断裂，落地票 09 的共用契约与 Codex 生产路径，同时暴露清晰的多提供者受控驱动接口供票 10/11/12 接入：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/09-codex.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（§S08 的失败链 1–6）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§D1–D4、§C、§A）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D05、D07、Q1–Q3、Q6）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/09-codex.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（§S08 的失败链 1–6）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§D1–D4、§C、§A）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D05、D07、Q1–Q3、Q6）
    - `t1g4/report02.md`（Q1 `space-task-<32hex>` 临时目录授权与 `execution-targets.ts` 交接说明）
    - `AGENTS.md`（零兼容、安全边界、不得触碰用户 `~/.codex` 或全局 `CODEX_HOME`）
 2. 核心交付内容：

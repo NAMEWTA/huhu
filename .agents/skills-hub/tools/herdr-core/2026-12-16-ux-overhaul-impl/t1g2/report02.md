@@ -5,13 +5,13 @@
 - task — `task02.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task02.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report02.md`
-- 业务验收报告 — [03-readiness.md](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/evidences/03-readiness.md)（待 Lead 登记）
+- 业务验收报告 — [03-readiness.md](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/evidences/03-readiness.md)（待 Lead 登记）
 - 执行结果 — blocked（派发范围内改动已交回。公共契约导出、桌面探针、指定 E2E 路径和领域说明超出可写清单，待 Lead 接续。）
 
 ## 成果与运行指针
 
 - Windows 工作目录 `D:\Document\code\huhu`，`main` 基线 `93ad02760`，未提交。Windows 全局 hc 0.1.23 的 `hc get t1g2`、本地 `HC_TERMINAL_ID=t1g2`、topic 和 manifest 的 `task02.md active` 指针已核对。结果从终端交回，无独立运行附件。
-- [票 03](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/03-readiness.md)的任务输入和 DTO、任务图、普通与批量写入、复制、同步、历史恢复、CLI、MCP 描述和两份指南均已移除开始门槛。任务文件允许自定义元数据，故文件解析、同步候选和历史恢复仅检测旧键并拒绝，不读取其值、不回填。DTO 改用严格对象校验，未知字段会报错。
+- [票 03](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/03-readiness.md)的任务输入和 DTO、任务图、普通与批量写入、复制、同步、历史恢复、CLI、MCP 描述和两份指南均已移除开始门槛。任务文件允许自定义元数据，故文件解析、同步候选和历史恢复仅检测旧键并拒绝，不读取其值、不回填。DTO 改用严格对象校验，未知字段会报错。
 - `plugins/tasks/src/shared/task-board.ts` 保留拓扑、异常前置、有效截止和排序逻辑。引擎沿用 Agent 的 `availableAt` 与派遣前复核。单项更新不显式指定排序时，跨分类也保留原 `order`。批量移位和重排保留原语义。
 - `plugins/tasks/src/ui/` 清除开始时间与数字排序编辑、详情回填、列表原因和计时唤醒。保留截止日、工作台时区的跨日重读与 Agent 最早派遣时间。按 Modern Web Guidance 检索并核对表单、键盘和焦点行为。
 - 已补充或调整任务图、跨日、跨分类重读、前置完成及重开、派遣重试、旧字段拒绝、表单差量保存和 E2E 用例。范围内共 42 个改动文件。38 个 TS/TSX 文件经仓库 oxfmt 格式化，TypeScript `createSourceFile` 解析无语法诊断，JSON 样例可解析（9 组），范围内 `git diff --check` 无输出。上述检查不覆盖类型与运行行为。

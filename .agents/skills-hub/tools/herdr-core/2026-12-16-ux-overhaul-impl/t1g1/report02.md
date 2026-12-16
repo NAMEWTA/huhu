@@ -5,7 +5,7 @@
 - task — task02.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\task02.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g1\report02.md
-- 业务验收报告 — D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\tasks\08-sessions.md（Lead 登记）
+- 业务验收报告 — D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\tasks\08-sessions.md（Lead 登记）
 - 执行结果 — done（派发写入范围内已交付，待 Lead 串行验证与业务验收）
 
 ## 成果与运行指针

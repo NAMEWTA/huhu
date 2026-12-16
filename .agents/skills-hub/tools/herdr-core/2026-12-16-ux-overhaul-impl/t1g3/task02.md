@@ -10,7 +10,7 @@
 - 当前任务 — `task02.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\task02.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g3\report02.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/02-create.md`（本轮完成全局 `+` 与速记模板；全仓 `plugins/inbox` 包/契约整删由下一波 B 部分独享收口）
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/02-create.md`（本轮完成全局 `+` 与速记模板；全仓 `plugins/inbox` 包/契约整删由下一波 B 部分独享收口）
 - Lead 回告方式 — 外部 Lead，发布 `report02.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01 与票 18/19 均已验收通过（注意勿回退 `shell.css` 刚清理的 `.shell-about-hero h1`）
@@ -19,11 +19,11 @@
 
 完成票 02 的前半部分（S18 全局快捷新建 + S15 速记收集模板 + Q5 快捷键，严格保持现有 `plugins/inbox` 尚未删除时的编译完整，具体删包留给下一波 B 部分）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/02-create.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§G、§I 中关于全局新建、速记模板与快捷键的条款）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§02、§04、§05）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D10、D12、Q5）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/workbench.js` & `prototype/css/{pages,layers,shell}.css`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/02-create.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§G、§I 中关于全局新建、速记模板与快捷键的条款）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§02、§04、§05）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D10、D12、Q5）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/workbench.js` & `prototype/css/{pages,layers,shell}.css`
    - `AGENTS.md`（零兼容、样式层、无裸色、`@huhu/ui/controls`、先查 `zh-modern-web-guidance`）
 2. 核心交付内容：
    - **全局右上角向下展开 `+` 快捷新建（S18、规格 G2）**：

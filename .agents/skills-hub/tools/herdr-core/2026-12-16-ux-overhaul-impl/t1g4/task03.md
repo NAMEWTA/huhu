@@ -10,7 +10,7 @@
 - 当前任务 — `task03.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\task03.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\report03.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/10-claude.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/10-claude.md`
 - Lead 回告方式 — 外部 Lead，发布 `report03.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 09 已交付 `plugins/homecli/src/engine/controlled-provider.ts`（`ControlledProviderDriver`）与 `codex-dispatch.ts` / `codex-dispatch-helper.cjs` 完整参考实现！
@@ -19,9 +19,9 @@
 
 实现 Claude Code 的真实受控派发驱动与协议助手（独立新增文件，与并行中的 `t1g5` Pi / `t1g2` AGY 100% 互斥；Lead 在验收后统一于 `index.ts` 与打包配置中注册全部三个驱动）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/10-claude.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§D1–D4）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D05、Q6）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/10-claude.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§D1–D4）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D05、Q6）
    - `plugins/homecli/src/engine/controlled-provider.ts`（严格实现 `ControlledProviderDriver` 接口！）
    - `plugins/homecli/src/engine/codex-dispatch.ts` & `plugins/homecli/src/engine/codex-dispatch-helper.cjs`（完整参照 HMAC 签名控制文件、IPC 通道、NativeAnswerIntents、NativeStop、ExecutionReceipt 产出与安全边界！）
 2. 核心交付内容：

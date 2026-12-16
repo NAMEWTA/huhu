@@ -10,7 +10,7 @@
 - 当前任务 — `task01.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\task01.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\report01.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/16-mail.md` 与 `tasks/17-ledger.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/16-mail.md` 与 `tasks/17-ledger.md`
 - Lead 回告方式 — 外部 Lead，发布 `report01.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01 已交付 `@huhu/ui` 导出的 `Disclosure`、`formatVaultInstant` 与 Orca 共享字阶
@@ -19,10 +19,10 @@
 
 完整实施票据 `tasks/16-mail.md`（12 处披露 + 压缩排版 + 统一时间）与 `tasks/17-ledger.md`（10 处披露 + 保留业务日/来源时区 + 统一字阶）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/16-mail.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/17-ledger.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/audit.md`（全仓 53 处披露表中的 12 处邮件与 10 处账本，以及时间/标题清单）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§01、§04、§05）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/16-mail.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/17-ledger.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/audit.md`（全仓 53 处披露表中的 12 处邮件与 10 处账本，以及时间/标题清单）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§01、§04、§05）
    - `AGENTS.md`（CSS 层/类名/颜色/作者策略，所有按钮控件从 `@huhu/ui/controls` 导入）
 2. 核心交付内容：
    - **邮件（`plugins/mail/**`，12 处披露全清理 + 紧凑排版 + 统一时间）**：

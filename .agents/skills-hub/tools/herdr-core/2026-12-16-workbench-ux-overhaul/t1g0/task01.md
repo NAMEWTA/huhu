@@ -19,15 +19,15 @@ Lead 发布前已核对本机路径可达，发布后保留原文件。worker �
 
 ## 目标与输入
 
-你需要针对用户 2026-12-16 提交的 **19 张实机带批注截图**，为 Huhu 工作台完成新建 Change `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/` 的**全套文档、架构/修复方案、视觉交互规范、行为规格、实施计划/票据与高保真可交互 HTML 原型**。
+你需要针对用户 2026-12-16 提交的 **19 张实机带批注截图**，为 Huhu 工作台完成新建 Change `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/` 的**全套文档、架构/修复方案、视觉交互规范、行为规格、实施计划/票据与高保真可交互 HTML 原型**。
 
 > **铁律：本次「先不开发」！** 绝对不要修改任何生产源码、配置文件或测试代码；只调研代码、参考 Orca 源码、撰写 Change 文档并构建可独立运行的本地 HTML 原型。
 
 ### 必读输入材料
 
 1. **19 张实机反馈截图与逐字台账**：
-   - 索引：`D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\source\feedback-index.md`
-   - 原图目录：`D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\source\screenshots\`（`00-*.png` 至 `18-*.jpg` 共 19 张，请务必直接查看截图细节，不要只看文字摘要！）
+   - 索引：`D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\source\feedback-index.md`
+   - 原图目录：`D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\source\screenshots\`（`00-*.png` 至 `18-*.jpg` 共 19 张，请务必直接查看截图细节，不要只看文字摘要！）
 2. **项目规则与工作方式**：
    - `D:\Document\code\huhu\AGENTS.md`（未发布阶段零兼容直接替换、复刻优先不受许可证限制、资源硬限制、Modern Web Guidance）
    - `D:\Document\code\huhu\.agents\skills\dev-huhu-mode\SKILL.md`
@@ -99,11 +99,11 @@ Lead 发布前已核对本机路径可达，发布后保留原文件。worker �
 
 - 可读范围 — 仓库全部文件、`temp/sources/orca`、`source/screenshots/` 与 `source/feedback-index.md`
 - 可写业务范围 — **仅限以下两个目录**：
-  1. `D:\Document\code\huhu\.agents\skills-hub\dev\changes\2026-12-16-workbench-ux-overhaul\`（除已有 `source/` 原图与 `source/feedback-index.md` 保持原样不删改外，新增并完善全部 Change 文件）
+  1. `D:\Document\code\huhu\.agents\skills-hub\dev\archive\changes\implemented\feature_2026-12-16-workbench-ux-overhaul\`（除已有 `source/` 原图与 `source/feedback-index.md` 保持原样不删改外，新增并完善全部 Change 文件）
   2. `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-workbench-ux-overhaul\t1g0\report01.md`（及发布前的同目录临时稿）
   3. 如需保存原型浏览器走查临时截图，可写入 `D:\Document\code\huhu\temp\skills-hub\dev\2026-12-16-workbench-ux-overhaul\`（被 `.gitignore` 忽略）
 - 禁止改动 — **严禁修改** `packages/`、`plugins/`、`apps/`、`scripts/`、`tests/`、`skills/`、`package.json` 等任何业务源码、构建配置或既有归档 Change。
-- 预期产物（全部位于 `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/`）：
+- 预期产物（全部位于 `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/`）：
   1. `brief.md` — 需求简报与评审导航（链接 `source/feedback-index.md`、`prototype/index.html` 与各文档）
   2. `audit.md` — 19 张截图代码定位 + Agent 派发失败深度根因 + Inbox 删除影响面 + 全仓 `<details>`/时区/头部臃肿/开发者噪音系统性巡检 + Orca 源码字号与抽屉对照（附固定提交 URL）
   3. `decisions.md` — 完整决策台账（明确取代的旧决定、零兼容原则、以及仍需用户确认的开放产品取舍）
@@ -126,7 +126,7 @@ Lead 发布前已核对本机路径可达，发布后保留原文件。worker �
 ## 验收与验证
 
 1. 核对全部 19 张截图（S00–S18）在 `brief.md`、`audit.md`、`spec.md`、`plan.md`、`prototype-review.md` 中 100% 闭环映射。
-2. 校验原型目录指纹：`node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype`，把精确 SHA-256 写入 `prototype-review.md`（切勿把输出重定向进 `prototype/` 内部）。
+2. 校验原型目录指纹：`node .agents/skills/dev-prototype/scripts/fingerprint.mjs .agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype`，把精确 SHA-256 写入 `prototype-review.md`（切勿把输出重定向进 `prototype/` 内部）。
 3. 核对原型中 JS 语法无误、无控制台报错、离线 `file://` 可直接打开（无外部 CDN 请求、无 ES module `file://` CORS 阻塞——请使用经典 `<script defer>` 或自包含方式确保双击 `file://` 零报错加载！）。如本机 Playwright/Chromium 可用，做一次无头页面加载与核心交互冒烟检查并如实记录结果与限制（勿并行重负载、勿改动测试文件）。
 4. 运行 `git status -s` 核实未改动任何业务源码文件。
 5. - 运行附件 — 无强制附件；如有浏览器自检截图可存 `D:\Document\code\huhu\temp\skills-hub\dev\2026-12-16-workbench-ux-overhaul\` 并在回执注明路径（不提交进 Git）。

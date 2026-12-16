@@ -5,7 +5,7 @@
 - task — `task04.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task04.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report04.md`
-- 业务验收报告 — [12-agy.md](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/evidences/12-agy.md)（待 Lead 登记）
+- 业务验收报告 — [12-agy.md](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/evidences/12-agy.md)（待 Lead 登记）
 - 执行结果 — blocked（Q6。已交回驱动、助手和夹具，当前安装无法核实受控问答与取消，生产派发保持禁用。）
 
 ## 成果与运行指针
@@ -38,7 +38,7 @@ const drivers = registerControlledProviders([codex, agy, ...(opts.controlledProv
 
 ## 阻碍与接续
 
-- [票 12](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/12-agy.md) 与 Q6 要求实际受理、回答、取消及终态可关联。[Google 官方 Headless mode 说明](https://antigravity.google/docs/cli/headless/) 的 Unsupported messages 明确列出控制请求和控制响应会导致错误退出。公开流示例的会话标识、步骤序号、累计轮数不能单独证明同轮控制能力。仅有帮助参数时在预留会话前返回 HEADLESS_UNSUPPORTED。
+- [票 12](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/12-agy.md) 与 Q6 要求实际受理、回答、取消及终态可关联。[Google 官方 Headless mode 说明](https://antigravity.google/docs/cli/headless/) 的 Unsupported messages 明确列出控制请求和控制响应会导致错误退出。公开流示例的会话标识、步骤序号、累计轮数不能单独证明同轮控制能力。仅有帮助参数时在预留会话前返回 HEADLESS_UNSUPPORTED。
 - 夹具用扩展握手、client_message_id、turn_id、选择回答确认和带请求标识的中断终态演示所需证据。这些扩展没有在官方 AGY 上验证。生产未配置任何可信组合，默认阻塞。若取得支持该契约的真实桥接程序，须先独立核对只读隔离和协议样本，再由宿主提供 `verifiedBridge` 的 platform、arch、version、binarySha256、helperSha256，且无输入握手与启动握手都须通过。不能仅将本机摘要填入以放行。ACP 属于另一协议，本票没有切换或宣称支持。
 - index.ts、打包配置、E2E、领域说明和导航均超出本次写范围。由 Lead 接续注册、打包、原因映射与业务验收。Windows、macOS、Linux 三格真实受理均未验收。
 

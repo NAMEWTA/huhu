@@ -10,7 +10,7 @@
 - 当前任务 — `task02.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\task02.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\report02.md`
-- 业务票据和验收 — `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/06-target.md` 与 `tasks/07-health.md`
+- 业务票据和验收 — `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/06-target.md` 与 `tasks/07-health.md`
 - Lead 回告方式 — 外部 Lead，发布 `report02.md` 后在终端输出绝对路径与简要摘要并停止等待
 - 工作目录 — `D:\Document\code\huhu`
 - 接续依据 — 票 01/03/04/05/08/13 均已验收通过（任务详情已接入 `detail-draft.ts` 自动保存与 `flushTaskDetail`；Home CLI 机器删除已交付，但 TaskEditor 仍需过滤已删除机器候选）
@@ -19,11 +19,11 @@
 
 完整实施票据 `tasks/06-target.md`（S06、Q1 已确认）与 `tasks/07-health.md`（S07、A3–A4）：
 1. 必读：
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/tasks/06-target.md` & `tasks/07-health.md`
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/spec.md`（§A1–A4）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/design.md`（§03、§04）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/decisions.md`（D04、Q1）
-   - `.agents/skills-hub/dev/changes/2026-12-16-workbench-ux-overhaul/prototype/js/{tasks,plans,terminal}.js` & `prototype/css/pages.css`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/06-target.md` & `tasks/07-health.md`
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/spec.md`（§A1–A4）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/design.md`（§03、§04）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/decisions.md`（D04、Q1）
+   - `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/prototype/js/{tasks,plans,terminal}.js` & `prototype/css/pages.css`
    - `AGENTS.md`（零兼容、样式层、无裸色、`@huhu/ui/controls`、先查 `zh-modern-web-guidance`）
 2. 核心交付内容：
    - **票 06（S06 + Q1：Agent 目标排布与任务临时目录授权）**：

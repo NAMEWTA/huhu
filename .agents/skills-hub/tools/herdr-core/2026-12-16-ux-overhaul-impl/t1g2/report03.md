@@ -5,16 +5,16 @@
 - task — `task03.md`
 - 任务文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\task03.md`
 - 回执文件 — `D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g2\report03.md`
-- 业务验收报告 — [04-task-edit.md](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/evidences/04-task-edit.md) 和 [05-reminders.md](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/evidences/05-reminders.md)（待 Lead 登记）
+- 业务验收报告 — [04-task-edit.md](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/evidences/04-task-edit.md) 和 [05-reminders.md](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/evidences/05-reminders.md)（待 Lead 登记）
 - 执行结果 — done（派发范围内实施和用例已交回，运行验收与范围外接续项见下文）
 
 ## 成果与运行指针
 
 - Windows 工作目录 `D:\Document\code\huhu`，main 基线 `93ad02760`。核对了 Windows 全局 hc 0.1.23、`hc get t1g2`、`HC_TERMINAL_ID=t1g2`、topic 与 manifest 的任务指针。修改在共享工作区，未提交。工作区还包含前票改动，不把全部差异计为本票。
-- [票 04](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/04-task-edit.md) — `plugins/tasks/src/ui/TaskEditor.tsx`、`TaskDetail.tsx`、`detail-draft.ts`、`TasksModule.tsx` 将执行方式、保存态与操作菜单置顶，分类、标签、截止只编辑一处。删除详情整页保存、取消和源文件读取入口。新建仍显式创建，运行中锁定执行方式。已完成列表沿用只给标题加删除线的规则。
+- [票 04](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/04-task-edit.md) — `plugins/tasks/src/ui/TaskEditor.tsx`、`TaskDetail.tsx`、`detail-draft.ts`、`TasksModule.tsx` 将执行方式、保存态与操作菜单置顶，分类、标签、截止只编辑一处。删除详情整页保存、取消和源文件读取入口。新建仍显式创建，运行中锁定执行方式。已完成列表沿用只给标题加删除线的规则。
 - 逻辑字段失焦和选项变更串行保存，组合输入延后处理。写入冻结版本、编辑哈希与意图，结果未知先查原操作。保留在途新输入，合并无冲突字段，同字段可选采用新版或保留修改。外部删除或转只读时保留草稿供复制。切换、完成、派遣先等保存，评论后完成使用评论写入后重读的版本。`TaskDispatchPanel.tsx` 只接入派遣前保存，未做票 07 资源迁移。
 - `TaskDependencyPanel.tsx` 将依赖卡放在描述下方，前置与后续按行显示数量、名称、就绪状态、解除和添加入口。候选排除自身、重复和成环，写入携带 graphVersion。图视图改用 Disclosure。
-- [票 05](../../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/05-reminders.md) — `TaskReminderPlans.tsx` 用顶部属性锚定浮层替代底部编辑器，按任务读完游标并按计划 ID 去重，暂停项计入总数。新增、编辑、启停与删除确认在浮层内进行，提供中心入口。沿用原意图核对与计划修订控制。列表缺少结构化详情时按中文排期摘要识别规则，未知规则禁止直接改写，待联验。
+- [票 05](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/05-reminders.md) — `TaskReminderPlans.tsx` 用顶部属性锚定浮层替代底部编辑器，按任务读完游标并按计划 ID 去重，暂停项计入总数。新增、编辑、启停与删除确认在浮层内进行，提供中心入口。沿用原意图核对与计划修订控制。列表缺少结构化详情时按中文排期摘要识别规则，未知规则禁止直接改写，待联验。
 - `plugins/tasks/src/engine/automation-plans.ts` 为提醒开放一次性、每日和每周，按资料库墙钟排期，限制每周为起始日期对应的星期，跟进仍一次。复用调度器、任务状态检查与通知去重。`packages/workbench/src/AutomationPlanFields.tsx` 同步中心编辑范围，锁定来源，只展示影响操作的固定原因。`plugins/automations/src/shared/schedule-summary.ts` 复用 formatVaultInstant，移除显式时区后缀。
 - 已做静态检查。授权范围内工作区差异的 TS/TSX 用 TypeScript createSourceFile 解析，无语法诊断。oxfmt --check 检查这些文件与 tasks.css、task-graph.css 通过。git diff --check 通过。已核对详情旧控件和源文件读取入口。上述检查不验证类型或运行行为。
 

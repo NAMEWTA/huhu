@@ -5,7 +5,7 @@
 - task — task01.md
 - 任务文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\task01.md
 - 回执文件 — D:\Document\code\huhu\.agents\skills-hub\tools\herdr-core\2026-12-16-ux-overhaul-impl\t1g4\report01.md
-- 业务票 — [16 邮件](../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/16-mail.md)、[17 账本](../../../dev/changes/2026-12-16-workbench-ux-overhaul/tasks/17-ledger.md)
+- 业务票 — [16 邮件](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/16-mail.md)、[17 账本](../../../../dev/archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/tasks/17-ledger.md)
 - 业务验收报告 — 由 Lead 在对应 Change 的 evidences/16-mail.md 和 evidences/17-ledger.md 登记。
 - 执行结果 — done（限定写入范围内已完成，待 Lead 验收）
 

@@ -29,6 +29,13 @@
 - 记录产品提交、附注标签解引用值、正式发布和归档提交。核对发行工作流的桌面与服务器作业，另查普通 CI。草稿生成后先比对清单、附件名称和五个摘要，发布后再回读公开状态和最新版。参见[现行手册](../../../ops/projects/huhu/github/runbook.md)。
 - 混合负载的截止时间内成功数为零时，记录业务结果和超时分布，不能计算整机倍率。补测须固定基线、输入与资源上限。[性能验收](../../archive/changes/implemented/refactor_2026-12-08-whole-system-performance/evidence.md)
 
+<a id="dispatch-checks"></a>
+## 受控派遣在 CI 和本机结果不同时
+
+- 先对照同一提供者、可执行文件、启动参数和运行目录。按程序身份、配置隔离、协议探测和本轮受理的顺序定位首次拒绝。若夹具要验证 RPC，但先收到 `provider_binary_changed`，先核对实际解析的程序和摘要。该次运行没有证明 RPC 能力。
+- 自动化扫描已产生 `blocked` 时，再核对 `reason` 和任务、运行抽屉的提示。[包内用例](../../../../../tests/e2e/packaged/packaged.spec.ts)用 `process.execPath` 和 `--help` 模拟带自定义参数的 Codex。对照[目标查询](../../../../../plugins/homecli/src/engine/dispatch.ts)与[派遣落库](../../../../../plugins/tasks/src/engine/dispatch.ts)区分 `target_unavailable` 和 `target_unsupported`。轮询已读到稳定的不同原因码时，延长等待无法验证预期分支。
+- 新增通过路径启动的助手时，核对桌面和服务端的分发清单、运行时查找路径及 Knip 的工作区入口。[工作台改造复盘](../../archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/retrospective.md)记录了三个助手的实际引用。
+
 ## 局部提速以后，如何结算整机收益
 
 先固定已经签收的界面与交互作为基线，在同一工作量下比较两个打包版本。阶段二的 Home CLI 在 2,500 条会话中做四次点查，耗时从 86.1 ms 降至 3.83 ms（速度为原来的 22.5 倍）。同一候选在 2k 夹具上的索引就绪时间从 2,144.1 ms 到 2,163.6 ms。整机启动看用户何时能操作，内存看整个进程树，包体看各平台制品的字节数。关系图和动效都属于基线，效率复测还要重放原有操作。[基线决定](../../archive/changes/implemented/process_2026-12-02-tasks-motion-efficiency-program/decisions.md) · [同候选结算](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md)
