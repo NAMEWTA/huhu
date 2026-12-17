@@ -243,7 +243,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     signal: lifetime.signal,
   });
   const providers: Partial<Record<AgentId, DispatchProvider>> = {};
-  for (const driver of drivers.values()) providers[driver.provider] = { id: driver.adapterId, modes: driver.modes, transport: "native" };
+  for (const driver of drivers.values()) providers[driver.provider] = { id: driver.adapterId, modes: driver.modes, transport: "native", ...(driver === agy && agy.usesAcp && { acp: true }) };
   Object.assign(providers, opts.dispatchProviders);
   const finalAdmission: TaskFinalDispatchAdmission = (key) => {
     const authority = api.service<TaskFinalDispatchAdmission>("taskFinalDispatchAdmission");

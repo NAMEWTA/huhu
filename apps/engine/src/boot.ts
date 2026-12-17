@@ -437,6 +437,9 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           },
         }),
         ...(moduleCredentialHost && {
+          ...(process.platform === "darwin" && {
+            agyDispatch: { root: path.join(path.dirname(moduleCredentialHost.localRoot), "homecli", "agy-dispatch", moduleCredentialHost.localVaultInstanceId) },
+          }),
           codexDispatch: {
             root: path.join(path.dirname(moduleCredentialHost.localRoot), "homecli", "codex-dispatch", moduleCredentialHost.localVaultInstanceId),
             helper: process.env["HUHU_CODEX_DISPATCH_HELPER"],

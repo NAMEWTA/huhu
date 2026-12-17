@@ -29,7 +29,7 @@ export interface DetectInfo {
  * 所有智能体共用一份表；顺序：版本管理器 → 用户级目录 → 系统目录。
  * 来源：Orca src/shared/node-cli-command-resolution.ts（MIT, Copyright 2026 Lovecast Inc.）。
  */
-export function installDirs(home: string = homedir(), platform: NodeJS.Platform = process.platform): string[] {
+export function installDirs(home: string = homedir(), platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): string[] {
   const dirs: string[] = [];
   try {
     const nvm = path.join(home, ".nvm", "versions", "node");
@@ -37,7 +37,8 @@ export function installDirs(home: string = homedir(), platform: NodeJS.Platform 
   } catch {
     /* 没装 nvm */
   }
-  dirs.push(path.join(home, ".volta", "bin"), path.join(home, ".asdf", "shims"), path.join(home, ".local", "share", "mise", "shims"), path.join(home, ".local", "bin"));
+  const volta = env["VOLTA_HOME"];
+  dirs.push(path.join(volta && path.isAbsolute(volta) ? volta : path.join(home, ".volta"), "bin"), path.join(home, ".asdf", "shims"), path.join(home, ".local", "share", "mise", "shims"), path.join(home, ".local", "bin"));
   if (platform === "win32") {
     dirs.push(path.join(home, "AppData", "Roaming", "npm"), path.join(home, "AppData", "Local", "pnpm"), path.join(home, "AppData", "Local", "Yarn", "bin"));
   } else {
@@ -165,7 +166,7 @@ export class AgentDetector {
     }
     const onPath = findOnPath(entry.detect.command, env, platform);
     if (onPath) return { path: onPath, via: "path" };
-    const inDir = findInDirs(entry.detect.command, installDirs(this.d.home, platform), env, platform);
+    const inDir = findInDirs(entry.detect.command, installDirs(this.d.home, platform, env), env, platform);
     return inDir ? { path: inDir, via: "installDir" } : null;
   }
 

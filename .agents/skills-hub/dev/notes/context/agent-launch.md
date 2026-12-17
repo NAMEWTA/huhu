@@ -43,7 +43,13 @@
 | [CodexDispatch](../../../../../plugins/homecli/src/engine/codex-dispatch.ts) | [codex-app-server-v1](../../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs) | 解析 `codex-cli` 三段版本，最低 0.170.0。探测 `app-server` 的 stdio 能力，核实握手、原生线程和本轮受理凭据。 |
 | [ClaudeDispatch](../../../../../plugins/homecli/src/engine/claude-dispatch.ts) | [claude-stream-json-v1](../../../../../plugins/homecli/src/engine/claude-dispatch-helper.cjs) | 核对 Claude Code 版本输出、双向 `stream-json`、会话绑定与消息回放。同一会话的有效助手事件须能通过输入回放或父消息标识关联至本轮。 |
 | [PiDispatch](../../../../../plugins/homecli/src/engine/pi-dispatch.ts) | [pi-rpc-v1](../../../../../plugins/homecli/src/engine/pi-dispatch-helper.cjs) | Pi 1.10.0，要求 RPC、隔离的会话及配置目录和工具控制能力。按 `agent_start`、`turn_start` 和用户消息核对输入摘要。结束还要核对 `agent_settled` 和原会话空闲状态。 |
-| [AgyDispatch](../../../../../plugins/homecli/src/engine/agy-dispatch.ts) | [agy-stream-json-v1](../../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs) | 当前生产环境没有已核验的 AGY 双向控制桥，只能手动启动。生产配置 `verifiedBridge` 要匹配平台、架构、版本、程序及助手摘要，还要通过握手。助手只在收到同轮非回显回复或结构化问题后签发受理凭据。 |
+| [AgyDispatch](../../../../../plugins/homecli/src/engine/agy-dispatch.ts) | [agy-controlled-v2](../../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs) | macOS 普通安装经 `agy acp --sandbox` 建立只读会话。每轮独占一个请求，按会话收集文本，以原请求 ID 的终态确认受理和结果。无回问、中断、工作区写入或独立推理强度选项。支持双向 stream-json 的专用安装仍须核验 `verifiedBridge` 和握手。 |
+
+### CLI 识别和派发约定（2026-12-17）
+
+- 复用记录：对照 Orca [命令发现](https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/preflight/agent-command-detection.ts) 和 [Shell 搜索路径](https://github.com/stablyai/orca/blob/b26ef56709c76065ede3aa27da2d14c14906baaa/src/main/ipc/command-path/agent-detection-shell-path.ts)。沿用 Huhu 显式配置、PATH、安装目录的查找顺序。交互终端保留命令名。隔离派发在切换 HOME 前通过 [controlledEntry](../../../../../plugins/homecli/src/engine/controlled-entry.ts) 核验 Volta 包归属，绑定 Codex 原生程序及 Pi 的 Node 入口，避免直接运行共享的 volta-shim。
+- AGY 桌面端使用独立目录 `<userData>/homecli/agy-dispatch/<localVaultInstanceId>/agy-home`，可用 `HUHU_AGY_DISPATCH_HOME` 指定私有目录。首次派发前将 `HOME` 和 `ANTIGRAVITY_CLI_HOME` 同时设为该目录并用绝对路径运行 `agy login`。不读取个人会话凭证。macOS 沙箱只允许写入私有目录和 /dev/null，拒绝启动其他程序，拒绝 ACP 授权请求。未登录时返回 `agy_login_required`，不发送任务。其他平台无已核验控制桥时只能手动启动。
+
 
 Codex 优先使用显式配置和 `HUHU_CODEX_DISPATCH_BIN`、`HUHU_CODEX_DISPATCH_HELPER`、`HUHU_CODEX_DISPATCH_HOME`。未指定时，程序按最新设置从 [detector.locate](../../../../../plugins/homecli/src/engine/detect.ts) 解析，助手由[桌面监督进程](../../../../../apps/desktop/src/main/engine-supervisor.ts)传入或从模块目录加载。私有资料目录为受控根下的 `codex-home`，与个人 `~/.codex` 及全局 `CODEX_HOME` 隔离。普通只读新建核验程序摘要。`nativeChoiceBridge` 还要匹配 Windows 或 Linux x64 指定构建的 SHA-256。工作区写入仅向通过核验的 Linux x64 构建开放，须复核当前工作区批准记录及实际沙箱。[原生恢复条件](tasks-and-automations.md#派遣目标与原生历史)
 

@@ -23,7 +23,7 @@ import {
 import { Bot, User, FolderOpen, X } from "lucide-react";
 import { type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
-import { mergeDetail, detailValues, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
+import { taskDetailDrafts, type PendingAgentEdit, mergeDetail, detailValues, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
 import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
@@ -173,12 +173,15 @@ export function TaskEditor({
   onSaved(saved: TaskDto): void;
 }) {
   const engine = useEngine();
-  const [start, setStart] = useState(task);
+  const { edits } = taskDetailDrafts(engine);
+  const [pending] = useState(() => task && edits.get(task.id));
+  const [start, setStart] = useState(pending?.base ?? task);
+  const invalidAgent = useRef<PendingAgentEdit | null>(null);
   const storage = useMemo(() => (task && engine.endpoint?.host?.kind === "browser" ? browserDraftStorage(engine.endpoint, "tasks/" + task.id) : undefined), [engine, task?.id]);
   const [recovery, setRecovery] = useState(() => storage?.read() ?? null);
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   const [comparison, setComparison] = useState<{ latest: TaskDto; draft: TaskDraft } | null>(null);
-  const [draft, renderDraft] = useState<EditorDraft>(() => (start ? draftFromTask(start) : emptyDraft(initial)));
+  const [draft, renderDraft] = useState<EditorDraft>(() => pending?.draft ?? (start ? draftFromTask(start) : emptyDraft(initial)));
   const currentDraft = useRef(draft);
   const base = useRef(start);
   const composing = useRef(false);
@@ -187,7 +190,10 @@ export function TaskEditor({
   const savingTask = useRef<Promise<boolean> | null>(null);
   const latest = useRef<() => Promise<boolean>>(async () => false);
   const queued = useRef(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!pending);
+  useLayoutEffect(() => {
+    if (task && !dirty) edits.delete(task.id);
+  }, [edits, task?.id, dirty]);
   const unsaved = dirty || !!recovery;
   useLayoutEffect(() => {
     if (!start || !retainEditingTask || !unsaved) return;
@@ -241,7 +247,7 @@ export function TaskEditor({
   const titleInput = useRef<HTMLInputElement>(null);
   const initialDraft = useRef(draft);
   const observedVersion = useRef(task?.version);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<string[]>(pending?.problems ?? []);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const bodyPort = useRef<RichEditorPort | null>(null);
@@ -421,7 +427,15 @@ export function TaskEditor({
       leave(request: ExitRequest) {
         if (frozen.current || request.signal.aborted || inComposition()) return false;
         if (!snapshot() && !unresolved && !savingRef.current) return true;
-        return session.flush().then((result) => !!result && !request.signal.aborted);
+        return session.flush().then((result) => {
+          if (request.signal.aborted || frozen.current || inComposition()) return false;
+          if (result) return true;
+          const edit = invalidAgent.current;
+          if (request.reason !== "navigation" || !edit || operation.current || conflict || recovery || failure || unresolved || !writeAllowed.current) return false;
+          if (edit.base !== base.current || JSON.stringify(edit.draft) !== JSON.stringify(liveDraft())) return false;
+          edits.set(edit.base.id, edit);
+          return true;
+        });
       },
       freeze() {
         frozen.current = true;
@@ -514,6 +528,7 @@ export function TaskEditor({
     return savingTask.current;
   }
   async function writeOnce(): Promise<boolean> {
+    invalidAgent.current = null;
     if (recovery || !open || !writeAllowed.current || frozen.current || conflict || inComposition()) return false;
     setFailure(null);
     try {
@@ -565,6 +580,7 @@ export function TaskEditor({
       }
       setProblems(bad);
       if (bad.length > 0) {
+        if (original && current.type === "agent" && bad.some((field) => field !== "title")) invalidAgent.current = { base: original, draft: current, problems: bad };
         if (!original) {
           const fields: Record<string, string> = { title: titleId, space: spaceId, provider: providerId, target: targetId };
           const first = fields[bad[0]!];

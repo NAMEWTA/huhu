@@ -49,6 +49,21 @@ export interface TaskDetailSession {
 type DetailOwner = Pick<EngineClient, "vaultId">;
 const active = new WeakMap<DetailOwner, TaskDetailSession>();
 
+// Never serialize incomplete targets as executable tasks. Keep the original
+// revision for conflict checks when reopening in the same authenticated client.
+export type PendingAgentEdit = { base: TaskDto; draft: TaskDraft; problems: string[] };
+type DetailDrafts = { edits: Map<string, PendingAgentEdit>; comments: Map<string, string> };
+const drafts = new WeakMap<DetailOwner, DetailDrafts>();
+
+export function taskDetailDrafts(engine: DetailOwner): DetailDrafts {
+  let current = drafts.get(engine);
+  if (!current) {
+    current = { edits: new Map(), comments: new Map() };
+    drafts.set(engine, current);
+  }
+  return current;
+}
+
 export function registerTaskDetailSession(engine: DetailOwner, session: TaskDetailSession) {
   active.set(engine, session);
   return () => {

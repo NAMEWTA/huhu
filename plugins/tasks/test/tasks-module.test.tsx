@@ -1887,6 +1887,34 @@ test.each([
   expect(fixture.engine.call.mock.calls[0]?.[1].patch).toEqual({ folderId });
 });
 
+test("Agent 未选 CLI 时允许切页和点击空白收起，重新打开恢复草稿，不提交无效配置", async () => {
+  const { localExitRequest } = await import("../../../packages/workbench/src/state/exit-participants.js");
+  const original = makeTask("agent-incomplete");
+  fixture.tasks = [original];
+  render();
+  await click(get("task-open"));
+  await click(button("Agent 执行", get("task-mode")));
+  expect(get("task-agent-fields")).not.toBeNull();
+  typeInput(get("task-body").querySelector("textarea")!, "尚未选 CLI 的正文");
+  typeInput(get("comment-input").querySelector("textarea")!, "未发表的评论");
+  const guard = fixture.registerLeaveGuard.mock.calls.at(-1)![0];
+  await act(async () => {
+    expect(await guard(localExitRequest("vault"))).toBe(false);
+    expect(await guard(localExitRequest("navigation"))).toBe(true);
+  });
+  await click(get("task-list"));
+  await settle();
+  expect(get("task-workspace").dataset["detail"]).toBe("closed");
+  await click(get("task-open"));
+  expect(get("task-agent-fields")).not.toBeNull();
+  expect(get("task-body").querySelector("textarea")!.value).toBe("尚未选 CLI 的正文");
+  expect(get("comment-input").querySelector("textarea")!.value).toBe("未发表的评论");
+  await click(get("detail-close"));
+  await settle();
+  expect(get("task-workspace").dataset["detail"]).toBe("closed");
+  expect(fixture.engine.call.mock.calls.some(([name]) => name === "tasks.update")).toBe(false);
+});
+
 test("切换任务先处理原正文，失败保留草稿，重试保存后才导航", async () => {
   const task = makeTask("T2");
   fixture.tasks = [task, makeTask("T1")];

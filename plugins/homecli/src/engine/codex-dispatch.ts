@@ -1,3 +1,4 @@
+import { controlledEntry } from "./controlled-entry.js";
 import { execFile } from "node:child_process";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { accessSync, closeSync, constants, createReadStream, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -311,7 +312,7 @@ export class CodexDispatch implements ControlledProviderDriver {
       if (![binary!, file!, nodeBin, this.options.root].every(path.isAbsolute)) throw unavailable();
       if (!statSync(file!, { throwIfNoEntry: false })?.isFile()) throw unavailable("controlled_helper_missing");
       if (!statSync(binary!, { throwIfNoEntry: false })?.isFile()) throw unavailable("provider_not_installed");
-      const command = realpathSync(binary!);
+      const command = controlledEntry(binary!, "codex");
       const helper = realpathSync(file!);
       const node = realpathSync(nodeBin);
       const home = this.resolveHistoryProfile(true);

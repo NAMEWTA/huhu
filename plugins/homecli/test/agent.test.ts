@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { realpathSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, test } from "vitest";
 import { AgentDetector, findOnPath, probeHistory, probeVersion } from "../src/engine/detect.js";
+import { controlledEntry } from "../src/engine/controlled-entry.js";
 import { resolveAgentLaunch } from "../src/engine/launch.js";
 import { AGENT_CATALOG, emptyAgentSettings, type AgentCatalogEntry, type AgentSettingsFile } from "../src/shared/index.js";
 import { SpaceStore } from "../src/engine/spaces.js";
@@ -32,6 +33,29 @@ const { historyInvocation } = createRequire(import.meta.url)("../src/engine/code
 };
 
 describe("智能体检测", () => {
+  test.skipIf(process.platform === "win32")("GUI 缺少 PATH 时保留 Volta 交互入口，隔离派发绑定不同的真实程序", () => {
+    const home = realpathSync(tmp());
+    const volta = path.join(home, "Volta Tools");
+    const bin = path.join(volta, "bin");
+    const metadata = path.join(volta, "tools/user/bins");
+    for (const dir of [bin, metadata]) mkdirSync(dir, { recursive: true });
+    fakeBin(bin, "volta-shim", "exit 126");
+    const detector = new AgentDetector({ settings: () => settingsWith(), env: { PATH: tmp(), VOLTA_HOME: volta }, home });
+    for (const id of ["codex", "pi"] as const) {
+      const pkg = id === "codex" ? "@openai/codex" : "@earendil-works/pi-coding-agent";
+      const entry = path.join(volta, "tools/image/packages", pkg, "bin");
+      mkdirSync(entry, { recursive: true });
+      fakeBin(entry, id, "exit 0");
+      symlinkSync("volta-shim", path.join(bin, id));
+      const file = path.join(metadata, id + ".json");
+      writeFileSync(file, JSON.stringify({ name: id, package: pkg }));
+      const command = detector.locate(id)!.path;
+      expect(command).toBe(path.join(bin, id));
+      expect(controlledEntry(command, id)).toBe(path.join(entry, id));
+      writeFileSync(file, JSON.stringify({ name: id, package: "../other" }));
+      expect(() => controlledEntry(command, id)).toThrow();
+    }
+  });
   test("历史 helper 通过 cmd 传递批处理路径和独立参数，原生 exe 不走 cmd", () => {
     const env = { ComSpec: "C:\\Windows\\System32\\cmd.exe", CODEX_HOME: "C:\\资料 目录" };
     const command = "C:\\Users\\A & %path% B\\pnpm\\codex.CmD";

@@ -2,7 +2,8 @@ import { checkDisclosure } from "../helpers/disclosure-target.js";
 import { randomUUID } from "node:crypto";
 import { fillDate } from "../helpers/date-fields.js";
 import { expect, test, type Page } from "@playwright/test";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
@@ -551,6 +552,92 @@ test("U04 任务状态写入失败恢复原行，Agent 可手动完成", async (
     expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ status: "open", version: task.version });
   } finally {
     await close();
+  }
+});
+
+test("Agent 未选 CLI 时点击空白收起详情，切换工作台后可继续编辑", async () => {
+  const { app, page, close } = await openApp({}, withPluginChoices({ homecli: true }));
+  try {
+    await engineReady(page);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+    const task = await call<TaskDto>(page, "tasks.create", { title: "待配置的任务" });
+    await openTasks(page);
+    const open = () => activeList(page).locator(`[data-task-id="${task.id}"]`).getByTestId("task-open").click();
+    await open();
+    await page.getByTestId("task-mode").getByText("Agent 执行").click();
+    const detail = page.getByTestId("task-detail");
+    await expect(detail).toContainText("Agent 执行需要选择 CLI");
+    const list = activeList(page);
+    await list.click({ position: { x: 20, y: await list.evaluate((node) => node.clientHeight - 20) } });
+    await expect(detail).toBeHidden();
+    await open();
+    await expect(detail.getByTestId("task-agent-fields")).toBeVisible();
+    await page.getByRole("button", { name: "工作台", exact: true }).first().click();
+    await expect(page.getByTestId("task-workspace")).toBeHidden();
+    await openTasks(page);
+    await expect(page.getByTestId("task-workspace")).toHaveAttribute("data-detail", "closed");
+    await open();
+    await expect(detail.getByTestId("task-agent-fields")).toBeVisible();
+    await expect(detail).toContainText("Agent 执行需要选择 CLI");
+    expect(await call<TaskDto>(page, "tasks.read", { id: task.id })).toMatchObject({ type: "human", version: task.version });
+  } finally {
+    await close();
+  }
+});
+
+test("macOS 任务 CLI 可选 Volta Codex、Pi 和原生 AGY ACP", async () => {
+  test.skip(process.platform !== "darwin");
+  const root = mkdtempSync(join(tmpdir(), "huhu-volta-"));
+  try {
+    const bin = join(root, "bin");
+    const metadata = join(root, "tools/user/bins");
+    mkdirSync(bin);
+    mkdirSync(metadata, { recursive: true });
+    const script = (file: string, text: string) => writeFileSync(file, "#!/bin/sh\n" + text, { mode: 0o700 });
+    script(join(bin, "volta-shim"), "exit 126");
+    for (const [name, pkg] of [
+      ["codex", "@openai/codex"],
+      ["pi", "@earendil-works/pi-coding-agent"],
+    ] as const) {
+      const dir = join(root, "tools/image/packages", pkg, "bin");
+      mkdirSync(dir, { recursive: true });
+      symlinkSync("volta-shim", join(bin, name));
+      writeFileSync(join(metadata, name + ".json"), JSON.stringify({ name, package: pkg }));
+      script(
+        join(dir, name),
+        name === "codex"
+          ? 'if [ "$1" = --version ]; then echo "codex-cli 0.178.0"; else echo "--listen stdio://"; fi'
+          : 'echo "--mode rpc --session-dir --agent-dir --no-extensions --no-mcp --no-builtin-tools --tools --extension --no-context-files --no-skills --no-prompt-templates --no-themes"',
+      );
+    }
+    script(join(bin, "agy"), 'echo "  acp  Agent Client Protocol" >&2; echo "  --sandbox" >&2');
+    const { page, close } = await openApp(
+      {
+        HUHU_CODEX_DISPATCH_BIN: join(bin, "codex"),
+        HUHU_PI_DISPATCH_BIN: join(bin, "pi"),
+        HUHU_AGY_DISPATCH_BIN: join(bin, "agy"),
+      },
+      withPluginChoices({ homecli: true }),
+    );
+    try {
+      await engineReady(page);
+      const [space] = await call<{ id: string }[]>(page, "homecli.workspaces.local.list", {});
+      await openTasks(page);
+      await page.getByTestId("task-new").click();
+      const editor = page.getByTestId("task-editor");
+      await editor.getByTestId("task-type").selectOption("agent");
+      await editor.getByRole("combobox", { name: "工作目录（Space）" }).selectOption(space!.id);
+      const cli = editor.getByRole("combobox", { name: "任务 CLI", exact: true });
+      for (const provider of ["codex", "pi", "agy"]) {
+        await expect(cli.locator(`option[value="${provider}"]`)).toBeEnabled();
+        await cli.selectOption(provider);
+        await expect(cli).toHaveValue(provider);
+      }
+    } finally {
+      await close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

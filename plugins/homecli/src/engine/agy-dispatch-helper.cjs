@@ -66,7 +66,7 @@ function main(file) {
     );
   }
   try {
-    if (plan.nativeChoiceBridge !== true || !unchanged() || executableSha256(plan.command) !== plan.binarySha256 || executableSha256(__filename) !== plan.helperSha256 || !unchanged()) throw new Error("changed");
+    if (typeof plan.nativeChoiceBridge !== "boolean" || !unchanged() || executableSha256(plan.command) !== plan.binarySha256 || executableSha256(__filename) !== plan.helperSha256 || !unchanged()) throw new Error("changed");
   } catch {
     save("startup-refusal", { ...owner, reason: "provider_binary_changed" });
     process.exitCode = 1;
@@ -78,10 +78,23 @@ function main(file) {
     for (const name of ["SystemRoot", "WINDIR", "COMSPEC", "PATHEXT"]) env[name] = process.env[name];
     env.APPDATA = env.LOCALAPPDATA = home;
   }
-  const args = [...plan.args, "--print", "--input-format", "stream-json", "--output-format", "stream-json", "--sandbox", "--disable-slash-commands"];
-  if (plan.model) args.push("--model", plan.model);
-  if (plan.effort) args.push("--effort", plan.effort);
-  const app = spawn(plan.command, args, { cwd: process.cwd(), env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "ignore"] });
+  const args = [];
+  const acp = !plan.nativeChoiceBridge;
+  let command = plan.command;
+  if (acp) {
+    if (process.platform !== "darwin" || (plan.args.length && plan.command !== plan.node) || plan.effort) throw new Error("Invalid ACP launch");
+    // ACP permissions alone cannot enforce a read-only workspace. Restrict the
+    // process tree to writes in the private profile, without granting shell access.
+    command = "/usr/bin/sandbox-exec";
+    env.TMPDIR = home;
+    const policy = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath (param "HOME")) (literal "/dev/null"))(deny process-exec* (require-not (literal (param "AGY"))))';
+    args.push("-D", "HOME=" + home, "-D", "AGY=" + plan.command, "-p", policy, plan.command, ...plan.args, "acp", "--sandbox");
+  } else {
+    args.push(...plan.args, "--print", "--input-format", "stream-json", "--output-format", "stream-json", "--sandbox", "--disable-slash-commands");
+    if (plan.model) args.push("--model", plan.model);
+    if (plan.effort) args.push("--effort", plan.effort);
+  }
+  const app = spawn(command, args, { cwd: process.cwd(), env, windowsHide: true, shell: false, stdio: ["pipe", "pipe", "ignore"] });
   const sockets = new Set();
   const seenTurns = new Set();
   let server, threadId, run, generation;
@@ -89,13 +102,13 @@ function main(file) {
     closing = false,
     lastStep = -1,
     turnCount = 0;
-  const startup = setTimeout(() => stop("未核验受控通道，只能手动启动"), 4000);
-  function stop(reason) {
+  const startup = setTimeout(() => stop("未核验受控通道，只能手动启动"), acp ? 15000 : 4000);
+  function stop(reason, refusal = "provider_acceptance_unavailable") {
     if (closing) return;
     closing = true;
     clearTimeout(startup);
     try {
-      if (!ready) save("startup-refusal", { ...owner, reason: "provider_acceptance_unavailable" });
+      if (!ready) save("startup-refusal", { ...owner, reason: refusal });
       else {
         if (run) save(runFile(run.execution, "unconfirmed"), { threadId, turnId: run.turnId, inputSha256: run.inputSha256 });
         save("closed", owner);
@@ -161,6 +174,10 @@ function main(file) {
     save(intent, { execution, inputSha256, clientId, resultMode });
     save("state", { ...owner, busy: true, generation });
     run = { execution, inputSha256, input, clientId, resultMode, questions: new Set(), accepted: false };
+    if (acp) {
+      run.response = "";
+      return rpc(clientId, "session/prompt", { sessionId: threadId, prompt: [{ type: "text", text: input }] });
+    }
     send({ event: "user", client_message_id: clientId, message: { content: input } });
   }
   function accept() {
@@ -287,7 +304,65 @@ function main(file) {
     if (data.conversation_id !== undefined && data.session_id !== undefined && data.conversation_id !== data.session_id) return;
     return data.conversation_id ?? data.session_id;
   }
+  const rpc = (id, method, params) => send({ jsonrpc: "2.0", id, method, params });
+  let pending = "initialize";
+  function receiveAcp(frame) {
+    if (frame?.jsonrpc !== "2.0") return stop("ACP 协议错误");
+    const { id, method, params, result, error } = frame;
+    if (method !== undefined) {
+      // No filesystem, terminal or permission capability was granted to the agent.
+      if (id !== undefined) {
+        if (method === "session/request_permission") return send({ jsonrpc: "2.0", id, result: { outcome: { outcome: "cancelled" } } });
+        return send({ jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } });
+      }
+      if (method !== "session/update" || !run || params?.sessionId !== threadId || params.update?.sessionUpdate !== "agent_message_chunk") return;
+      const chunk = params.update.content;
+      if (chunk?.type !== "text" || typeof chunk.text !== "string" || run.response.length + chunk.text.length > 64000) return stop("无法核验 ACP 回复");
+      run.response += chunk.text;
+      return;
+    }
+    if (pending) {
+      if (id !== pending) return stop("ACP 握手不匹配");
+      if (error?.code === -32000) return stop("AGY 独立账户未登录", "agy_login_required");
+      if (error || !result) return stop("ACP 会话不可用");
+      if (pending === "initialize") {
+        if (result.protocolVersion !== 1 || !result.agentCapabilities) return stop("ACP 版本不匹配");
+        pending = "new";
+        return rpc(pending, "session/new", { cwd: realpathSync(process.cwd()), mcpServers: [] });
+      }
+      if (pending === "new") {
+        if (!validId(result.sessionId)) return stop("ACP 会话标识无效");
+        threadId = result.sessionId;
+        if (plan.model && result.models?.currentModelId !== plan.model) {
+          if (!result.models?.availableModels?.some((m) => m.modelId === plan.model)) return stop("AGY 模型不可用");
+          pending = "model";
+          return rpc(pending, "session/set_model", { sessionId: threadId, modelId: plan.model });
+        }
+      }
+      pending = null;
+      return listenForControl();
+    }
+    // Exactly one prompt in flight. Only its correlated RPC result proves the
+    // turn, never an update, local write, echoed prompt or process exit.
+    if (!run || id !== run.clientId) return;
+    if (error || !["end_turn", "max_tokens", "max_turn_requests", "refusal", "cancelled"].includes(result?.stopReason)) return stop("ACP 回合未确认");
+    if (result.sessionId !== undefined && result.sessionId !== threadId) return stop("ACP 会话不匹配");
+    if (run.response.trim() === run.input.trim()) return stop("ACP 仅回显输入");
+    if (result.stopReason === "end_turn" && !validText(run.response, 64000) && run.resultMode !== "allow_no_update") return stop("ACP 未返回有效内容");
+    run.turnId = id;
+    accept();
+    const done = { threadId, turnId: id, status: result.stopReason === "end_turn" ? "completed" : result.stopReason === "cancelled" ? "interrupted" : "failed" };
+    if (done.status === "completed") {
+      if (validText(run.response, 64000)) done.message = run.response;
+      else done.noUpdate = true;
+    }
+    save(runFile(run.execution, "completed"), done);
+    save("state", { ...owner, busy: false, generation });
+    run = undefined;
+    log("收到 ACP 本轮终态");
+  }
   function receive(frame) {
+    if (acp) return receiveAcp(frame);
     if (!threadId) {
       const init = frame.init;
       const capabilities = init?.capabilities;
@@ -423,6 +498,7 @@ function main(file) {
       stop("无法核验协议事件");
     }
   });
+  if (acp) rpc("initialize", "initialize", { protocolVersion: 1, clientCapabilities: {} });
   process.once("SIGINT", () => stop("会话已关闭"));
   process.once("SIGTERM", () => stop("会话已关闭"));
   if (!windows) process.once("SIGHUP", () => stop("会话已关闭"));

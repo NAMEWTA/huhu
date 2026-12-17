@@ -23,7 +23,7 @@ type ProviderIdentity = {
 export type DispatchProvider = ProviderIdentity &
   (
     | { transport?: "pty"; ready(binding: ExecutionBinding["sessionBinding"], signal: AbortSignal): Promise<boolean>; acceptance(execution: ExecutionBinding, inputSha256: string, signal: AbortSignal): Promise<ProviderAcceptance | null> }
-    | { transport: "native" }
+    | { transport: "native"; acp?: boolean }
   );
 
 type Status = "accepted" | "busy" | "unsupported" | "unknown" | "not_sent";
@@ -161,9 +161,9 @@ export class AgentDispatch {
           dispatch,
           liveSession: target.mode === "existing" ? dispatch : runtime("requires_live_binding"),
           coldResume: target.mode === "resume" ? dispatch : runtime("requires_qualified_persistent_history"),
-          structuredReply: feature,
+          structuredReply: adapter?.transport === "native" && adapter.acp ? unsupported("agy_acp_no_controls") : feature,
           structuredResult: feature,
-          stop: feature,
+          stop: adapter?.transport === "native" && adapter.acp ? unsupported("agy_acp_no_controls") : feature,
           workspaceRead: provider === "pi" ? unsupported("pi_controlled_readonly_tools_disabled") : feature,
           workspaceWrite: writeFeature,
           command: writeFeature,
@@ -378,7 +378,7 @@ export class AgentDispatch {
     let current = await this.d.sessions.executionSession(id);
     // terminal.run precedes the signed thread handshake. Never launch again to wait for it.
     if (!current && adapter.transport === "native" && target.mode === "new") {
-      for (let attempt = 0; !current && attempt < 40; attempt++) {
+      for (let attempt = 0; !current && attempt < (adapter.acp ? 110 : 40); attempt++) {
         const failure = this.d.sessions.startupFailure(id);
         if (failure) return receipt(record, "unsupported", failure);
         await delay(150, undefined, { signal });

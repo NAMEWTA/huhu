@@ -40,7 +40,7 @@ const Thread = Owner.extend({
     .refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103)
     .optional(),
 });
-const Refusal = Owner.extend({ reason: z.enum(["provider_binary_changed", "provider_acceptance_unavailable", "controlled_configuration_unavailable"]) });
+const Refusal = Owner.extend({ reason: z.enum(["agy_login_required", "provider_binary_changed", "provider_acceptance_unavailable", "controlled_configuration_unavailable"]) });
 const StopWrite = z.strictObject({ fingerprint: Digest, threadId: Id, turnId: Id });
 const AnswerAck = z.strictObject({ fingerprint: Digest, turnId: Id });
 const Source = z.strictObject({ threadId: Id, turnId: Id });
@@ -78,13 +78,13 @@ const Config = z.strictObject({
 function streamArgs({ model, effort }: z.infer<typeof Config>) {
   return ["--print", "--input-format", "stream-json", "--output-format", "stream-json", "--sandbox", "--disable-slash-commands", ...(model ? ["--model", model] : []), ...(effort ? ["--effort", effort] : [])];
 }
-const Plan = Config.extend({ binarySha256: Digest, helperSha256: Digest, nativeChoiceBridge: z.literal(true) });
+const Plan = Config.extend({ binarySha256: Digest, helperSha256: Digest, nativeChoiceBridge: z.boolean() });
 const Launch = Identity.extend({ secret: Digest, plan: Plan, mac: Digest });
 function launchMac(secret: string, identity: ControlledIdentity, plan: z.infer<typeof Plan>) {
   return signature(secret, "launch", [identity.vaultId, identity.machineId, identity.sessionId, identity.coreId, identity.attempt, plan]);
 }
 type Control = z.infer<typeof Launch> & { directory: string };
-const unavailable = (reason = "controlled_configuration_unavailable") => new HuhuError("HEADLESS_UNSUPPORTED", "当前 AGY 安装仅支持手动启动，无法核验受控派发", { details: { reason } });
+const unavailable = (reason = "controlled_configuration_unavailable") => new HuhuError("HEADLESS_UNSUPPORTED", "无法核验 AGY 受控派发，请检查配置或手动启动", { details: { reason } });
 const exec = promisify(execFile);
 
 export interface AgyDispatchOptions {
@@ -166,7 +166,10 @@ function signedFile<T>(control: Control, name: string, schema: z.ZodType<T>): T 
 
 export class AgyDispatch implements ControlledProviderDriver {
   readonly provider = "agy";
-  readonly adapterId = "agy-stream-json-v1";
+  readonly adapterId = "agy-controlled-v2";
+  get usesAcp() {
+    return process.platform === "darwin" && !this.options.verifiedBridge && !this.options.fixtureArgs?.length;
+  }
   readonly modes = ["new", "existing"] as const;
   readonly answerIntents: NativeAnswerIntents;
   private readonly prepared = new WeakMap<ControlledPlan, string>();
@@ -237,10 +240,20 @@ export class AgyDispatch implements ControlledProviderDriver {
       const probe = exec(command, [...args, ...flags], { cwd: home, env, windowsHide: true, timeout: 4000, maxBuffer: 128 * 1024, killSignal: "SIGKILL" });
       probe.child.stdin?.end();
       const { stdout, stderr } = await probe;
-      return (flags[0] === "--help" ? stdout + "\n" + stderr : stdout).trim();
+      return (flags.includes("--help") ? stdout + "\n" + stderr : stdout).trim();
     };
     try {
       const help = await run("--help");
+      if (this.usesAcp && /^\s*acp\s/m.test(help)) {
+        if (config.effort) throw unavailable("provider_option_unsupported");
+        accessSync("/usr/bin/sandbox-exec", constants.X_OK);
+        const acp = await run("acp", "--help");
+        if (!/Agent Client Protocol/.test(acp) || !/^\s*--sandbox\b/m.test(acp)) throw unavailable("provider_acceptance_unavailable");
+        const binarySha256 = await checksum(command);
+        const helperSha256 = await checksum(helper);
+        if (stamp(command) !== config.binaryStamp || stamp(helper) !== config.helperStamp) throw unavailable("provider_binary_changed");
+        return { nativeChoiceBridge: false as const, binarySha256, helperSha256 };
+      }
       const option = (name: string) => new RegExp("^\\s*--" + name + "(?=\\s|=|$)(.*)$", "m").exec(help)?.[1];
       if (option("print") === undefined || !["input-format", "output-format"].every((flag) => /\bstream-json\b/.test(option(flag) ?? ""))) throw unavailable("manual_launch_only");
       if ((config.model && option("model") === undefined) || (config.effort && option("effort") === undefined)) throw unavailable("provider_option_unsupported");
@@ -303,7 +316,8 @@ export class AgyDispatch implements ControlledProviderDriver {
     const { binarySha256, helperSha256 } = plan;
     const config = Config.strip().parse(plan);
     const pin = this.options.verifiedBridge;
-    if (launchHash(now) !== launchHash(config) || (!plan.args.length && (pin?.platform !== process.platform || pin?.arch !== process.arch || pin?.binarySha256 !== binarySha256 || pin?.helperSha256 !== helperSha256)))
+    if (launchHash(now) !== launchHash(config) || plan.nativeChoiceBridge === this.usesAcp) throw unavailable("provider_binary_changed");
+    if (plan.nativeChoiceBridge && !plan.args.length && (pin?.platform !== process.platform || pin?.arch !== process.arch || pin?.binarySha256 !== binarySha256 || pin?.helperSha256 !== helperSha256))
       throw unavailable("provider_binary_changed");
   }
   private control(vaultId: string, machineId: string, session: BoundSession): Control | null {

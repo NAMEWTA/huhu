@@ -1,3 +1,4 @@
+import { controlledEntry } from "./controlled-entry.js";
 import { execFile } from "node:child_process";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { accessSync, constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
@@ -221,7 +222,7 @@ export class PiDispatch implements ControlledProviderDriver {
       const node = realpathSync(nodeBin);
       const helper = realpathSync(file);
       const tracked = new Set([node, helper]);
-      let executable = resolveEntry(realpathSync(binary), tracked);
+      let executable = resolveEntry(controlledEntry(binary, "pi"), tracked);
       tracked.add(executable);
       const script = /\.[cm]?js$/i.test(executable);
       const command = script ? node : executable;

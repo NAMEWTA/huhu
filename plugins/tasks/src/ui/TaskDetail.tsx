@@ -1,6 +1,6 @@
 import { Button, ContentButton } from "@huhu/ui/controls";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { flushTaskDetail } from "./detail-draft.js";
+import { flushTaskDetail, taskDetailDrafts } from "./detail-draft.js";
 import type { TaskDispatchSummary, TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
 import { AnchoredPopover, Badge, formatVaultInstant, IconButton, controlMotion } from "@huhu/ui";
@@ -375,7 +375,13 @@ function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefi
 /** 发表评论：追加一条 source=human 的评论；只写活动时间线，不改变执行输入。 */
 function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: { writable: boolean; task: TaskDto; onChanged(): void; onMessage(m: string): void; onComplete(task: TaskDto): void }) {
   const engine = useEngine();
-  const [text, setText] = useState("");
+  const { comments } = taskDetailDrafts(engine);
+  const [text, setText] = useState(() => comments.get(task.id) ?? "");
+  function editComment(value: string) {
+    if (value) comments.set(task.id, value);
+    else comments.delete(task.id);
+    setText(value);
+  }
   const [port, setPort] = useState<RichEditorPort | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -396,7 +402,7 @@ function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: {
       if (!body || !allowed.current) return;
       if (close && (!(await flushTaskDetail(engine, task)) || !allowed.current)) return;
       await engine.call("tasks.comments.add", { taskId: task.id, body }, { write: true });
-      setText("");
+      if (comments.get(task.id)?.trim() === body) editComment("");
       onChanged();
       if (close && allowed.current) {
         // 评论会推进同一个任务文件版本。关闭使用追加评论后的版本做 CAS。
@@ -424,7 +430,7 @@ function CommentComposer({ writable, task, onChanged, onMessage, onComplete }: {
     >
       <h3>{t.detail.addComment}</h3>
       <div className="tasks-composer-editor" data-testid="comment-input">
-        <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={setText} onPort={setPort} placeholder={t.detail.addComment} />
+        <TaskMarkdownInput id={`comment-input-${task.id}`} value={text} onChange={editComment} onPort={setPort} placeholder={t.detail.addComment} />
       </div>
       <div className="row">
         <Button variant="primary" loading={busy} disabled={!port || !text.trim() || busy} data-testid="comment-submit" onClick={() => void submit(false)}>

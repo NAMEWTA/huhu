@@ -70,6 +70,37 @@ require("node:readline").createInterface({input:process.stdin}).on("line",line=>
  if(["exit","missing","other","bad-result","wrong-intent"].includes(mode))process.stdin.destroy();
 });
 `;
+const acpFixture = String.raw`
+const [mode, trace, ...args] = process.argv.slice(2);
+if (args.includes("--help")) {
+  console.error(args.includes("acp") ? "Agent Client Protocol\n  --sandbox" : "  acp  Start ACP");
+  process.exit(0);
+}
+if (args.join(" ") !== "acp --sandbox") process.exit(1);
+const emit = frame => console.log(JSON.stringify({ jsonrpc: "2.0", ...frame }));
+require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
+  const { id, method, params } = JSON.parse(line);
+  if (method === "initialize") return emit({ id, result: { protocolVersion: 1, agentCapabilities: {} } });
+  const sessionId = "conversation-1";
+  if (method === "session/new") {
+    if (mode === "acp-login") return emit({ id, error: { code: -32000, message: "Authentication required" } });
+    return emit({ id, result: { sessionId } });
+  }
+  if (method !== "session/prompt" || params.sessionId !== sessionId || params.prompt[0].text !== "分析本次变更") process.exit(1);
+  try { require("node:fs").writeFileSync(trace, "write"); process.exit(1); } catch (error) { if (error.code !== "EPERM") process.exit(2); }
+  const chunk = (s, text) => emit({method:"session/update",params:{sessionId:s,update:{sessionUpdate:"agent_message_chunk",content:{type:"text",text}}}});
+  chunk("foreign", "错误会话");
+  chunk(sessionId, "只读完成");
+  emit({id:"wrong",result:{stopReason:"end_turn"}});
+  if (mode === "acp") emit({ id, result: { stopReason: "end_turn" } });
+  else process.exit(0);
+});
+`;
+class AcpFixtureDriver extends AgyDispatch {
+  override get usesAcp() {
+    return true;
+  }
+}
 const identity = { vaultId: "vault", machineId: "machine", sessionId: "session", coreId: "core", attempt: "attempt" };
 const input = { model: "model-1", effort: "high" };
 const text = "分析本次变更";
@@ -93,15 +124,16 @@ function setup(mode: string) {
   cleanup.push(job);
   const script = path.join(root, "stub.cjs"),
     trace = path.join(root, "trace");
-  writeFileSync(script, fixture);
+  const acp = mode.startsWith("acp");
+  writeFileSync(script, acp ? acpFixture : fixture);
   const options = resolveAgyOptions(
     { root, nodeBin: process.execPath, binary: process.execPath, home: path.join(root, "profile"), helper: path.resolve(import.meta.dirname, "../src/engine/agy-dispatch-helper.cjs"), fixtureArgs: [script, mode, trace] },
     () => undefined,
   );
-  const driver = new AgyDispatch(options, emptyAgentSettings);
+  const driver = new (acp ? AcpFixtureDriver : AgyDispatch)(options, emptyAgentSettings);
   const signal = new AbortController().signal;
   async function launch() {
-    const plan = await driver.prepare(input);
+    const plan = await driver.prepare(acp ? {} : input);
     const [node, helper, file] = driver.start(plan, identity);
     job.proc = spawn(node!, [helper!, file!], { cwd: root, windowsHide: true, env: { ...process.env, HC_TERMINAL_ID: "t1g1", HUHU_TASK_MCP_TOKEN: "must-not-leak" }, stdio: "ignore" });
     const session = { id: identity.sessionId, coreId: identity.coreId, attempt: identity.attempt, address: "t1g1", pid: job.proc.pid!, generation: "generation1" };
@@ -170,7 +202,7 @@ test("不继承写入、恢复和任务 MCP，且拒绝可变配置", async () =
   const { driver } = setup("choice");
   expect(registerControlledProviders([driver]).get("agy")).toBe(driver);
   expect(driver.modes).toEqual(["new", "existing"]);
-  expect(driver.adapterId).toBe("agy-stream-json-v1");
+  expect(driver.adapterId).toBe("agy-controlled-v2");
   await expect(driver.prepare(input, { root: "x", rootIdentity: "x", files: [] })).rejects.toMatchObject({ details: { reason: "workspace_write_bridge_unverified" } });
   await expect(driver.prepare({ ...input, resumeDispatchId: "prior" })).rejects.toMatchObject({ details: { reason: "resume_bridge_unverified" } });
   const plan = await driver.prepare(input);
@@ -292,3 +324,51 @@ test("另一轮回答确认不能解锁原问题，写后未知不能改答", as
   expect(driver.reconcile(e, session)?.finished).toBe(false);
   expect(driver.answerIntents.lookup(answer)).toBe("original");
 }, 15000);
+
+test.skipIf(process.platform !== "darwin")("AGY 原生 ACP 允许新建只读派发，拒绝未核验的推理强度和写入", async () => {
+  const { root, options } = setup("stock");
+  const binary = path.join(root, "agy");
+  writeFileSync(
+    binary,
+    `#!/bin/sh
+if [ "$1" = acp ]; then
+  printf 'Agent Client Protocol\\n  --sandbox\\n' >&2
+else
+  printf '  acp  Start ACP\\n' >&2
+fi
+`,
+    { mode: 0o700 },
+  );
+  const driver = new AgyDispatch({ ...options, binary, fixtureArgs: [] }, emptyAgentSettings);
+  await expect(driver.prepare({})).resolves.toMatchObject({ nativeChoiceBridge: false });
+  await expect(driver.prepare({ effort: "high" })).rejects.toMatchObject({ details: { reason: "provider_option_unsupported" } });
+  await expect(driver.prepare({}, { root, rootIdentity: "workspace", files: [] })).rejects.toMatchObject({ details: { reason: "workspace_write_bridge_unverified" } });
+});
+
+test.skipIf(process.platform !== "darwin")(
+  "ACP 限制工作区写入，仅接受同会话回复及匹配请求的终态",
+  async () => {
+    const c = await ready("acp");
+    const e = c.execution(1);
+    await c.send(e);
+    await vi.waitFor(() => expect(c.driver.reconcile(e, c.session)).toMatchObject({ proof: { inputSha256: sha }, finished: true, terminalStatus: "completed" }), wait);
+    expect(c.reports(e)[0]?.receipt).toMatchObject({ kind: "result", payload: { message: "只读完成" } });
+    expect(c.events()).toEqual([]);
+  },
+  15000,
+);
+
+test.skipIf(process.platform !== "darwin")(
+  "ACP 登录失败和不匹配的响应不能签发回执",
+  async () => {
+    const login = await setup("acp-login").launch();
+    await vi.waitFor(() => expect(login.failure()).toBe("agy_login_required"), wait);
+    expect(login.thread()).toBeNull();
+    const c = await ready("acp-wrong");
+    const e = c.execution(1);
+    await c.send(e);
+    await vi.waitFor(() => expect(existsSync(path.join(c.dir, "closed.json"))).toBe(true), wait);
+    expect(c.driver.reconcile(e, c.session)).toBeNull();
+  },
+  15000,
+);
