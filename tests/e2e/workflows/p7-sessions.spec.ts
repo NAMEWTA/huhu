@@ -418,7 +418,19 @@ test("Codex 受理后定位与任务返回同一会话", async () => {
   await withTaskCodex(
     async () => ({
       tool: "request_user_input",
-      arguments: { questions: [{ id: "shape", header: "Shape", question: "Choose a shape.", options: [{ label: "Circle", description: "Round" }, { label: "Square", description: "Four corners" }] }] },
+      arguments: {
+        questions: [
+          {
+            id: "shape",
+            header: "Shape",
+            question: "Choose a shape.",
+            options: [
+              { label: "Circle", description: "Round" },
+              { label: "Square", description: "Four corners" },
+            ],
+          },
+        ],
+      },
     }),
     async ({ desktop: { page }, call, responses }) => {
       const [space] = await call<{ id: string }[]>("homecli.workspaces.local.list");
@@ -454,7 +466,6 @@ test("Codex 受理后定位与任务返回同一会话", async () => {
     },
   );
 });
-
 
 const spaceRow = (page: Page, id: string) => page.locator('[data-testid="homecli-space-item"][data-space-id="' + id + '"]');
 

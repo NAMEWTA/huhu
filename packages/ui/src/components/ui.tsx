@@ -157,7 +157,23 @@ export function IconButton({ icon: Icon, label, variant, active, disclosure, con
   );
 }
 
-export function Field({ label, htmlFor, description, error, children, divided, layout }: { label: string; htmlFor?: string; description?: string | undefined; error?: string | null | undefined; children: ReactNode; divided?: boolean; layout?: "inline" | undefined }) {
+export function Field({
+  label,
+  htmlFor,
+  description,
+  error,
+  children,
+  divided,
+  layout,
+}: {
+  label: string;
+  htmlFor?: string;
+  description?: string | undefined;
+  error?: string | null | undefined;
+  children: ReactNode;
+  divided?: boolean;
+  layout?: "inline" | undefined;
+}) {
   return (
     <div className="hu-field" data-divided={divided || undefined} data-layout={layout}>
       {htmlFor ? (

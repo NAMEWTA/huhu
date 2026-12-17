@@ -237,13 +237,21 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   // Task directories are session locations, not registered launch targets.
   const temporary = useMemo(() => {
     const result = new Map<string, Space>();
-    if (desktop) for (const session of sessions.data ?? []) {
-      if (!/^space-task[a-f0-9]{32}$/.test(session.spaceId) || !session.controlled || !session.cwd || !session.generation || !session.terminalId || result.has(session.spaceId)) continue;
-      result.set(session.spaceId, {
-        id: session.spaceId, name: session.cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? session.cwd, root: session.cwd, machineId: spaces.data?.[0]?.machineId ?? "",
-        createdAt: session.createdAt ?? "", hidden: false, revision: 1, colorSlot: 0, binding: { status: "bound" },
-      });
-    }
+    if (desktop)
+      for (const session of sessions.data ?? []) {
+        if (!/^space-task[a-f0-9]{32}$/.test(session.spaceId) || !session.controlled || !session.cwd || !session.generation || !session.terminalId || result.has(session.spaceId)) continue;
+        result.set(session.spaceId, {
+          id: session.spaceId,
+          name: session.cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? session.cwd,
+          root: session.cwd,
+          machineId: spaces.data?.[0]?.machineId ?? "",
+          createdAt: session.createdAt ?? "",
+          hidden: false,
+          revision: 1,
+          colorSlot: 0,
+          binding: { status: "bound" },
+        });
+      }
     return result;
   }, [desktop, sessions.data, spaces.data]);
   const taskSpace = spaceId && desktop ? temporary.get(spaceId) : undefined;
@@ -253,7 +261,9 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   // its panes publishes an explicit locator before a sidebar selection ever occurs.
   const routedSpace = browserNavigation && browserTarget ? parseWorkspaceLocation(browserTarget)?.spaceId : undefined;
   const space =
-    restoring || spaceId === "" || (browserNavigation && browserTarget === undefined) ? null : (taskSpace ?? visibleSpaces.find((s) => s.id === (routedSpace ?? spaceId)) ?? ((browserNavigation && browserTarget) || spaceId?.startsWith("space-task") ? null : (visibleSpaces[0] ?? null)));
+    restoring || spaceId === "" || (browserNavigation && browserTarget === undefined)
+      ? null
+      : (taskSpace ?? visibleSpaces.find((s) => s.id === (routedSpace ?? spaceId)) ?? ((browserNavigation && browserTarget) || spaceId?.startsWith("space-task") ? null : (visibleSpaces[0] ?? null)));
   const boundSpace = !taskSpace && spaceCanLaunch(space);
   const workspace = useCapability<WorkspaceView>("homecli.layout.local.get", { spaceId: space?.id }, { enabled: Boolean(space) });
   const detected = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
@@ -286,7 +296,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const toolSpace = remoteId ? (remote ?? null) : space;
   const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
   useEffect(() => {
-    if (requestedSession) { setRestoring(false); return; }
+    if (requestedSession) {
+      setRestoring(false);
+      return;
+    }
     if (!restoring || browserLocationRestored.current || !spaces.isSuccess || (desktop && ((!remoteSpaces.isSuccess && !remoteSpaces.isError) || (!hosts.isSuccess && !hosts.isError)))) return;
     const saved = readSpaceSelection(engine.vaultId);
     const local = restoreSpaceSelection(saved, spaces.data);
@@ -665,7 +678,22 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       } else openUnplaced(session);
     }
     setRequestedSession(null);
-  }, [requestedSession, temporary, sessions.isLoading, spaces.data, spaces.isFetching, space?.id, sessions.data, sessions.isSuccess, sessions.isFetching, sessions.isError, view, workspace.isSuccess, workspace.isFetching, workspace.isError]);
+  }, [
+    requestedSession,
+    temporary,
+    sessions.isLoading,
+    spaces.data,
+    spaces.isFetching,
+    space?.id,
+    sessions.data,
+    sessions.isSuccess,
+    sessions.isFetching,
+    sessions.isError,
+    view,
+    workspace.isSuccess,
+    workspace.isFetching,
+    workspace.isError,
+  ]);
 
   function beginWrite() {
     let settle!: (confirmed: boolean) => void;

@@ -190,10 +190,16 @@ export class EngineSupervisor {
         HUHU_WEB_ASSETS_DIR: app.isPackaged ? path.join(process.resourcesPath, "web") : path.resolve(app.getAppPath(), "../web/dist"),
         HUHU_DESKTOP_USER_DATA: app.getPath("userData"),
         HUHU_NODE_BIN: process.execPath /* 主程序可执行文件：Engine 里启动监督进程要用它（utilityProcess 的 execPath 在 macOS 可能是 Helper） */,
-        HUHU_CODEX_DISPATCH_HELPER: process.env["HUHU_CODEX_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "codex-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs")),
-        HUHU_CLAUDE_DISPATCH_HELPER: process.env["HUHU_CLAUDE_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "claude-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/claude-dispatch-helper.cjs")),
-        HUHU_PI_DISPATCH_HELPER: process.env["HUHU_PI_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "pi-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/pi-dispatch-helper.cjs")),
-        HUHU_AGY_DISPATCH_HELPER: process.env["HUHU_AGY_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "agy-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs")),
+        HUHU_CODEX_DISPATCH_HELPER:
+          process.env["HUHU_CODEX_DISPATCH_HELPER"] ??
+          (app.isPackaged ? path.join(process.resourcesPath, "codex-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/codex-dispatch-helper.cjs")),
+        HUHU_CLAUDE_DISPATCH_HELPER:
+          process.env["HUHU_CLAUDE_DISPATCH_HELPER"] ??
+          (app.isPackaged ? path.join(process.resourcesPath, "claude-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/claude-dispatch-helper.cjs")),
+        HUHU_PI_DISPATCH_HELPER:
+          process.env["HUHU_PI_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "pi-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/pi-dispatch-helper.cjs")),
+        HUHU_AGY_DISPATCH_HELPER:
+          process.env["HUHU_AGY_DISPATCH_HELPER"] ?? (app.isPackaged ? path.join(process.resourcesPath, "agy-dispatch", "helper.cjs") : path.resolve(import.meta.dirname, "../../../../plugins/homecli/src/engine/agy-dispatch-helper.cjs")),
       },
     });
     this.child = child;

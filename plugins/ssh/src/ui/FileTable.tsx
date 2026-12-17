@@ -180,7 +180,11 @@ export function FileTable({
                       entry.name
                     )}
                   </td>
-                  {!hiddenFileColumns.includes("size") && <td className="ssh-file-value" data-file-column="size">{entry.type === "dir" ? "—" : fmtSize(entry.size)}</td>}
+                  {!hiddenFileColumns.includes("size") && (
+                    <td className="ssh-file-value" data-file-column="size">
+                      {entry.type === "dir" ? "—" : fmtSize(entry.size)}
+                    </td>
+                  )}
                   {!hiddenFileColumns.includes("mtime") && (
                     <td className="ssh-file-value" data-file-column="mtime" title={modified}>
                       {modified}

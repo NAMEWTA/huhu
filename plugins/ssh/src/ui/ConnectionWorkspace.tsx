@@ -473,7 +473,9 @@ export function ConnectionWorkspace({
         <ConnectionDot tone={connected ? "on" : "off"} label={connected ? "已连接" : "已断开"} />
         <div className="ssh-session-identity" title={host.name + " · " + address}>
           <strong>{host.name}</strong>
-          <code>{host.user} · {host.port}</code>
+          <code>
+            {host.user} · {host.port}
+          </code>
           <span>{connected ? "已连接" : "已断开"}</span>
         </div>
         {connected && (
@@ -504,7 +506,9 @@ export function ConnectionWorkspace({
         />
         <AnchoredPopover id={infoId} role="group" aria-label="连接信息" variant="panel" align="end" anchor={infoAnchor} returnFocus={infoAnchor} open={active && infoOpen} onOpenChange={showInfo}>
           <div className="hu-stack ssh-session-info">
-            <strong>{host.name} · {connected ? "已连接" : "已断开"}</strong>
+            <strong>
+              {host.name} · {connected ? "已连接" : "已断开"}
+            </strong>
             <div className="ssh-workspace-controls">
               <code>{address}</code>
               <CopyFeedbackButton label="复制连接地址" value={address} writeText={desktopHost()?.copyText} />
@@ -641,10 +645,7 @@ export function ConnectionWorkspace({
         open={active && !!ending}
         title={ending?.shellId ? "关闭正在运行的终端？" : "断开 SSH 连接？"}
         {...(ending && {
-          description: [
-            ending.ids.length ? `此操作会结束 ${ending.ids.length} 个正在运行的终端。` : "",
-            !ending.shellId && files?.state === "ready" ? "断开会关闭本连接的文件会话，正在进行的传输可能中断。" : "",
-          ].join(""),
+          description: [ending.ids.length ? `此操作会结束 ${ending.ids.length} 个正在运行的终端。` : "", !ending.shellId && files?.state === "ready" ? "断开会关闭本连接的文件会话，正在进行的传输可能中断。" : ""].join(""),
         })}
         testId="ssh-end-session"
         initialFocusRef={keepTerminal}

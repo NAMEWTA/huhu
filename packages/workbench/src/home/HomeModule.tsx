@@ -238,15 +238,7 @@ function MetricsCard({ title, onNavigate, tasksOpen }: { tasksOpen: number | und
   if (!data || summary.isError) return <WidgetReadStatus title={title || kernelHomeWidgets.metrics.title} failed={summary.isError} retry={() => void summary.refetch()} />;
   if (!data.enabled.tasks && !data.enabled.notes && !data.enabled.automations) return <div className="hu-card hu-mini-empty">暂无可用的概览指标。</div>;
   const metric = (testId: string, icon: LucideIcon, [label, unit]: readonly [string, string], value: number, target: string) => (
-    <MetricButton
-      tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"}
-      icon={icon}
-      label={label}
-      unit={unit}
-      value={value}
-      data-testid={testId}
-      onClick={() => onNavigate(target)}
-    />
+    <MetricButton tone={target === "notes" ? "violet" : target === "automations" ? "info" : "accent"} icon={icon} label={label} unit={unit} value={value} data-testid={testId} onClick={() => onNavigate(target)} />
   );
   return (
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>

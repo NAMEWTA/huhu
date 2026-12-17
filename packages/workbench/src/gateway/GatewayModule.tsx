@@ -544,7 +544,12 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                           onInspect: inspectPlugin,
                         }}
                         resourcePanels={
-                          <SshHostGrants policy={gw.isError ? undefined : gw.data?.toolAccess} writable={canEditVault && canManagePolicy} desktop={canManagePolicy} tokens={keys.isError ? null : keys.data?.filter((key) => key.purpose === "tool")} />
+                          <SshHostGrants
+                            policy={gw.isError ? undefined : gw.data?.toolAccess}
+                            writable={canEditVault && canManagePolicy}
+                            desktop={canManagePolicy}
+                            tokens={keys.isError ? null : keys.data?.filter((key) => key.purpose === "tool")}
+                          />
                         }
                       />
                       <div className="hu-callout shell-system-note">

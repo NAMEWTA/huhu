@@ -19,7 +19,17 @@ function PeriodReceipts({ periods, busy, onRetry }: { periods: RecurringPeriod[]
   return (
     <>
       {failed.map((period) => (
-        <Banner key={period.periodId} tone="danger" action={onRetry && <Button disabled={busy} onClick={() => onRetry(period.periodId)}>重试原期次</Button>}>
+        <Banner
+          key={period.periodId}
+          tone="danger"
+          action={
+            onRetry && (
+              <Button disabled={busy} onClick={() => onRetry(period.periodId)}>
+                重试原期次
+              </Button>
+            )
+          }
+        >
           <time dateTime={period.date}>{period.date}</time> · {period.error || "期次生成失败"}
         </Banner>
       ))}

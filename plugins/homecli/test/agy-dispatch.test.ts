@@ -140,7 +140,7 @@ async function ready(mode: string) {
   await vi.waitFor(() => expect(context.thread()).toEqual({ threadId: "conversation-1", canContinue: true }), wait);
   return context;
 }
-test.skipIf(process.platform === "win32")("生产入口链接允许组写但无桥接证明仍只能手动启动，拒绝其他用户可写的目标", async () => {
+test.skipIf(process.platform === "win32")("生产入口链接允许组写但无桥接证明仍只能手动启动，拒绝非私有目录", async () => {
   const { root, options } = setup("stock");
   const binary = path.join(root, "agy");
   const target = path.join(root, "agy-cli");
@@ -152,9 +152,6 @@ test.skipIf(process.platform === "win32")("生产入口链接允许组写但无�
   chmodSync(target, 0o775);
   const driver = new AgyDispatch({ ...options, binary, helper, fixtureArgs: [] }, emptyAgentSettings);
   await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "manual_launch_only" } });
-  chmodSync(target, 0o777);
-  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_configuration_unavailable" } });
-  chmodSync(target, 0o775);
   chmodSync(root, 0o770);
   await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
 });

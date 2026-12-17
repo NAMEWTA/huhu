@@ -48,7 +48,7 @@ function main(file) {
   function unchanged() {
     const stamp = (filePath) => {
       const s = lstatSync(filePath, { bigint: true });
-      return s.isFile() && realpathSync(filePath) === filePath && (windows || (s.mode & 0o002n) === 0n) && hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
+      return s.isFile() && realpathSync(filePath) === filePath && hash([filePath, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
     };
     const home = lstatSync(plan.home, { bigint: true });
     const control = lstatSync(directory);

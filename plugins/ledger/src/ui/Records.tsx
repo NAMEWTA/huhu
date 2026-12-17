@@ -129,10 +129,13 @@ const RecordsList = memo(function RecordsList({
   const navigation = useContext(LedgerNavigationContext);
   const initial = navigation?.filters;
   const saved = !initial && savedFilters?.bookId === book.id ? savedFilters : undefined;
-  const [picked, setPicked] = useState<RecordFilterDraft["picked"]>(() => saved?.picked ?? {
-    ...(initial?.types && { types: initial.types }),
-    ...(initial?.accountIds && { accountIds: initial.accountIds }),
-  });
+  const [picked, setPicked] = useState<RecordFilterDraft["picked"]>(
+    () =>
+      saved?.picked ?? {
+        ...(initial?.types && { types: initial.types }),
+        ...(initial?.accountIds && { accountIds: initial.accountIds }),
+      },
+  );
   const { vaultId } = useEngine();
   const [dates, setDates] = useState<DateRange | null>(() => (initial?.from && initial.to ? { from: initial.from, to: initial.to } : (saved?.dates ?? null)));
   const [offset, setOffset] = useState<boolean | undefined>(saved?.offset ?? initial?.offset);

@@ -210,7 +210,7 @@ it("允许经父目录别名新建私有根，拒绝根本身是链接", async (
   await expect(prepare(alias)).rejects.toMatchObject({ details: { reason: "controlled_home_unsafe" } });
 });
 
-it.skipIf(process.platform === "win32")("接受组写的 npm 入口并锁定真实路径，拒绝其他用户可写的入口", async () => {
+it.skipIf(process.platform === "win32")("接受组写的 npm 入口并锁定真实路径，复核变更并拒绝非私有目录", async () => {
   const { root, options, script, identity } = setup("ok");
   const binary = path.join(root, "pi");
   symlinkSync(script, binary);
@@ -218,9 +218,8 @@ it.skipIf(process.platform === "win32")("接受组写的 npm 入口并锁定真�
   chmodSync(script, 0o775);
   const plan = await driver.prepare({});
   expect(plan).toMatchObject({ executable: realpathSync(script), args: [realpathSync(script)] });
-  chmodSync(script, 0o777);
+  writeFileSync(script, readFileSync(script, "utf8") + "\n// changed\n");
   expect(() => driver.start(plan, identity)).toThrow();
-  await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "provider_binary_changed" } });
   chmodSync(script, 0o664);
   await expect(driver.prepare({})).resolves.toMatchObject({ executable: realpathSync(script) });
   chmodSync(root, 0o770);

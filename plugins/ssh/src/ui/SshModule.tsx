@@ -2,7 +2,20 @@ import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { formatVaultInstant, DialogPresence, IconButton, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
-import { useWorkbenchTimeZone, createRequestId, host as desktopHost, queryKey, randomUuidV4, takeAutomationSource, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
+import {
+  useWorkbenchTimeZone,
+  createRequestId,
+  host as desktopHost,
+  queryKey,
+  randomUuidV4,
+  takeAutomationSource,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  writeAutomationPlanLink,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { ConfigureHost } from "../engine/auth-profile.js";
@@ -1029,7 +1042,11 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
       <div className="ssh-workbench-grid">
         {!narrow && sidebar}
         <main className="ssh-workbench-main">
-          {narrow && !sessionVisible && <div className="ssh-sidebar-toggle" data-control-toolbar>{sidebarToggle}</div>}
+          {narrow && !sessionVisible && (
+            <div className="ssh-sidebar-toggle" data-control-toolbar>
+              {sidebarToggle}
+            </div>
+          )}
           {hostQuery.error && (
             <p className="hu-callout danger" role="alert">
               {hostQuery.error.message}

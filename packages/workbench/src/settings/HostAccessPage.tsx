@@ -350,7 +350,14 @@ function AccessKeys({ listener, readOnly }: { listener: PublicHostStatus; readOn
       </SettingsGroup>
       <Dialog open={!!inspecting} title="核对密钥指纹" onClose={() => setInspecting(null)}>
         {inspecting && (
-          <SettingsRow title={inspecting.name} description={<>公开标识 <code>{inspecting.id}</code></>}>
+          <SettingsRow
+            title={inspecting.name}
+            description={
+              <>
+                公开标识 <code>{inspecting.id}</code>
+              </>
+            }
+          >
             <CopyFeedbackButton label="复制密钥标识" value={inspecting.id} />
           </SettingsRow>
         )}

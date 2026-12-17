@@ -24,9 +24,9 @@ function executableSha256(file) {
 const digest = /^[0-9a-f]{64}$/;
 const validId = (id) => typeof id === "string" && /^[\w.:-]{1,256}$/.test(id);
 const hash = (values) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
-const fileStamp = (file, program = false) => {
+const fileStamp = (file) => {
   const s = lstatSync(file, { bigint: true });
-  if (!s.isFile() || realpathSync(file) !== file || (program && process.platform !== "win32" && (s.mode & 0o002n) !== 0n)) throw Error("file changed");
+  if (!s.isFile() || realpathSync(file) !== file) throw Error("file changed");
   return hash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 };
 const privatePath = (file, directory = false) => {

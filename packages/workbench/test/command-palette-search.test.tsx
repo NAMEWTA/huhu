@@ -156,7 +156,9 @@ test("速记只在提交后调用 notes.create，同名错误保留名称与模�
   });
   expect(permissions.call).not.toHaveBeenCalled();
   await act(async () => {
-    quickNote()!.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    quickNote()!
+      .querySelector("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(permissions.call).toHaveBeenCalledExactlyOnceWith("notes.create", { name: "散步路线", template: "quick-note" }, { write: true });
   expect(quickNote()?.querySelector('[role="alert"]')?.textContent).toContain("同名");

@@ -197,7 +197,7 @@ describe("Claude Code 双向受控派发", () => {
     expect(socket.mode & 0o777).toBe(0o600);
     expect(lstatSync(path.dirname(data.socket)).mode & 0o077).toBe(0);
   });
-  it.skipIf(process.platform === "win32")("解析程序和助手链接，允许组写，拒绝其他用户可写的目标和非私有目录", async () => {
+  it.skipIf(process.platform === "win32")("解析程序和助手链接，允许组写，复核变更并拒绝非私有目录", async () => {
     const { options } = setup();
     const binary = path.join(directory, "claude");
     const helper = path.join(directory, "helper");
@@ -209,9 +209,8 @@ describe("Claude Code 双向受控派发", () => {
     chmodSync(target, 0o664);
     const plan = await driver.prepare({});
     expect(plan).toMatchObject({ command: realpathSync(binary), helper: target });
-    chmodSync(target, 0o666);
+    writeFileSync(target, readFileSync(target, "utf8") + "\n// changed\n");
     expect(() => driver.start(plan, identity)).toThrow();
-    await expect(driver.prepare({})).rejects.toMatchObject({ details: { reason: "provider_binary_unsafe" } });
     chmodSync(target, 0o775);
     await expect(driver.prepare({})).resolves.toMatchObject({ helper: target });
     chmodSync(options.home, 0o770);

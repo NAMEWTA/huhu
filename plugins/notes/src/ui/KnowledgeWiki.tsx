@@ -241,7 +241,9 @@ export function KnowledgeWiki({
                   <div className="notes-knowledge-memory-actions">
                     <BuildBadge build={latest} />
                   </div>
-                  {latest.coverage.state !== "complete" && <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${successful ? formatVaultInstant(successful.freshness.checkedAt, zone) : "尚未发布"}。`}</Banner>}
+                  {latest.coverage.state !== "complete" && (
+                    <Banner>{latest.reason === "MODEL_UNAVAILABLE" ? "尚未配置知识模型" : `本次构建${states[latest.state]}。最后成功构建 ${successful ? formatVaultInstant(successful.freshness.checkedAt, zone) : "尚未发布"}。`}</Banner>
+                  )}
                   <WikiStages build={latest} activity={measured} />
                   <dl className="notes-kn-metrics">
                     {[

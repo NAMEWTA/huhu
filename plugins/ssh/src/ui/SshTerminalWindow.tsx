@@ -7,7 +7,13 @@ import { SshTerminal } from "./SshTerminal.js";
 
 export const terminalHost = () => host() as (SshTerminalWindowHost & ReturnType<typeof host>) | undefined;
 
-export function MovableSshTerminal({ name, visible = true, disabled = false, toolbar, ...props }: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean; toolbar?: (move: ReactNode, input: TerminalInput | undefined) => ReactNode }) {
+export function MovableSshTerminal({
+  name,
+  visible = true,
+  disabled = false,
+  toolbar,
+  ...props
+}: TerminalViewProps & { name: string; visible?: boolean; disabled?: boolean; toolbar?: (move: ReactNode, input: TerminalInput | undefined) => ReactNode }) {
   const engine = useEngine();
   const open = terminalHost()?.openSshTerminalWindow;
   const [prepare, setPrepare] = useState<PrepareTerminalHandoff>();

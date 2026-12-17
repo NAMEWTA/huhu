@@ -852,7 +852,8 @@ export function TaskEditor({
                   ) : null}
                   {usable.map(({ provider, available, reason }) => (
                     <option key={provider} value={provider} disabled={!available}>
-                      {agentById(provider)?.displayName ?? provider}{available ? "" : " · " + dispatchTargetReason(reason)}
+                      {agentById(provider)?.displayName ?? provider}
+                      {available ? "" : " · " + dispatchTargetReason(reason)}
                     </option>
                   ))}
                 </Select>

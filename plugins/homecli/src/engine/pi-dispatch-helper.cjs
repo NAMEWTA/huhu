@@ -161,7 +161,7 @@ function main(file) {
       plan.files.every(([name, expected]) => {
         const stat = lstatSync(name, { bigint: true, throwIfNoEntry: false });
         if (!stat) return expected === null;
-        return stat.isFile() && realpathSync(name) === name && (windows || (stat.mode & 0o002n) === 0n) && hash([name, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)]) === expected;
+        return stat.isFile() && realpathSync(name) === name && hash([name, String(stat.dev), String(stat.ino), String(stat.size), String(stat.mtimeNs), String(stat.ctimeNs)]) === expected;
       }) &&
       executableSha256(plan.executable) === plan.binarySha256 &&
       executableSha256(__filename) === plan.helperSha256

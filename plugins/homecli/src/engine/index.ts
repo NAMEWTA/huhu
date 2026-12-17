@@ -132,9 +132,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
   detector.snapshot();
   const dispatchOptions = resolveCodexOptions(opts.codexDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "codex-dispatch") }, () => detector.locate("codex", settingsStore.get())?.path);
   const codex = new CodexDispatch(dispatchOptions, () => settingsStore.get());
-  const claude = new ClaudeDispatch(resolveClaudeOptions(opts.claudeDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "claude-dispatch") }, () => detector.locate("claude", settingsStore.get())?.path), () => settingsStore.get());
-  const pi = new PiDispatch(resolvePiOptions(opts.piDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "pi-dispatch") }, () => detector.locate("pi", settingsStore.get())?.path), () => settingsStore.get());
-  const agy = new AgyDispatch(resolveAgyOptions(opts.agyDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "agy-dispatch") }, () => detector.locate("agy", settingsStore.get())?.path), () => settingsStore.get());
+  const claude = new ClaudeDispatch(
+    resolveClaudeOptions(opts.claudeDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "claude-dispatch") }, () => detector.locate("claude", settingsStore.get())?.path),
+    () => settingsStore.get(),
+  );
+  const pi = new PiDispatch(
+    resolvePiOptions(opts.piDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "pi-dispatch") }, () => detector.locate("pi", settingsStore.get())?.path),
+    () => settingsStore.get(),
+  );
+  const agy = new AgyDispatch(
+    resolveAgyOptions(opts.agyDispatch ?? { root: path.join(api.vault.stateDir, "homecli", "agy-dispatch") }, () => detector.locate("agy", settingsStore.get())?.path),
+    () => settingsStore.get(),
+  );
   const injected = new Set((opts.controlledProviders ?? []).map((driver) => driver.provider));
   const defaults = [codex, claude, pi, agy].filter((driver) => !injected.has(driver.provider));
   const drivers = registerControlledProviders([...defaults, ...(opts.controlledProviders ?? [])]);
@@ -1155,7 +1164,9 @@ export function apply(ctx: Context, api: HuhuApi, opts: HomecliOptions = {}): { 
     }),
   );
   api.provide("homecli", {
-    spaces, detector, core,
+    spaces,
+    detector,
+    core,
     dispatchRetained: () => sessions.dispatchRetained(),
     taskDirectoryLive: (id: string) => sessions.list(id).some(({ state }) => state === "running" || state === "launching" || state === "unknown"),
   });

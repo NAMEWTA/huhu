@@ -85,7 +85,9 @@ export function AboutPage() {
           <p className="hu-hint-text">{c.noNotices}</p>
         ) : (
           <Disclosure label={c.showNotices} data-testid="about-notices">
-            <pre className="hu-tw-source-preview" tabIndex={0} aria-label={c.notices} role="region">{notices}</pre>
+            <pre className="hu-tw-source-preview" tabIndex={0} aria-label={c.notices} role="region">
+              {notices}
+            </pre>
           </Disclosure>
         )}
       </SettingsGroup>

@@ -1122,7 +1122,7 @@ export class SessionsService {
     const session = this.list().find((item) => item.id === id);
     if (!session?.controlled || session.provider !== session.controlled) return null;
     const owner = this.executionOwner(session);
-    return owner ? this.d.drivers?.get(session.controlled)?.startupFailure?.(this.d.vaultId, this.d.spaces.machineId, owner) ?? null : null;
+    return owner ? (this.d.drivers?.get(session.controlled)?.startupFailure?.(this.d.vaultId, this.d.spaces.machineId, owner) ?? null) : null;
   }
 
   async executionSession(id: string, observer?: HerdrClient): Promise<{ binding: ExecutionBinding["sessionBinding"]; finished: boolean; spaceId: string; nativeExisting?: boolean } | null> {
@@ -1189,7 +1189,7 @@ export class SessionsService {
 
   nativeReports(execution: ExecutionBinding, inputSha256: string, resultMode: "allow_no_update" | undefined, stopIntent: () => string | null) {
     const owner = this.nativeOwner(execution);
-    return owner ? this.driver(execution)?.readPendingReports(execution, owner, inputSha256, resultMode, stopIntent) ?? [] : [];
+    return owner ? (this.driver(execution)?.readPendingReports(execution, owner, inputSha256, resultMode, stopIntent) ?? []) : [];
   }
 
   async answerNative(input: NativeAnswer, send: boolean, signal: AbortSignal, ownsInput: () => boolean): Promise<NativeAnswerStatus> {

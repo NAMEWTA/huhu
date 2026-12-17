@@ -14,7 +14,18 @@ import { ProviderAcceptance } from "./dispatch-store.js";
 import { putReceiptFile } from "./execution-receipts.js";
 import { answerFingerprint, NativeAnswerIntents, NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
 import { NativeStopStatus, stopFingerprint, type NativeStop } from "./native-stop.js";
-import { overlapsGlobalAgentConfig, type BoundSession, type ControlledCapabilities, type ControlledIdentity, type ControlledInput, type ControlledPlan, type ControlledProviderDriver, type PendingReport, type TaskMcpDispatch, type WriteApproval } from "./controlled-provider.js";
+import {
+  overlapsGlobalAgentConfig,
+  type BoundSession,
+  type ControlledCapabilities,
+  type ControlledIdentity,
+  type ControlledInput,
+  type ControlledPlan,
+  type ControlledProviderDriver,
+  type PendingReport,
+  type TaskMcpDispatch,
+  type WriteApproval,
+} from "./controlled-provider.js";
 import { nativeTerminalCodes, runArtifact } from "./codex-dispatch.js";
 
 const exec = promisify(execFile);
@@ -40,7 +51,13 @@ type PiPlan = z.infer<typeof Plan>;
 const Launch = Identity.extend({ plan: Plan, secret: Digest, sessionDir: z.string() });
 type Control = z.infer<typeof Launch> & { directory: string };
 const Owner = z.strictObject({ attempt: Id, address: Id, pid: z.int().positive() });
-const Thread = Owner.extend({ threadId: Id, socket: z.string().refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103).optional() });
+const Thread = Owner.extend({
+  threadId: Id,
+  socket: z
+    .string()
+    .refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103)
+    .optional(),
+});
 const Refusal = Owner.extend({
   reason: z.enum(["pi_rpc_unavailable", "pi_rpc_protocol_unsupported", "provider_binary_changed", "launch_configuration_changed", "controlled_home_unsafe", "pi_model_unavailable", "pi_choice_bridge_unavailable"]),
 });
@@ -126,7 +143,7 @@ function privateDirectory(directory: string) {
 function stamp(file: string): string | null {
   const info = lstatSync(file, { bigint: true, throwIfNoEntry: false });
   if (!info) return null;
-  if (!info.isFile() || (process.platform !== "win32" && (info.mode & 0o002n) !== 0n)) throw unavailable("provider_binary_changed");
+  if (!info.isFile()) throw unavailable("provider_binary_changed");
   return launchHash([file, String(info.dev), String(info.ino), String(info.size), String(info.mtimeNs), String(info.ctimeNs)]);
 }
 

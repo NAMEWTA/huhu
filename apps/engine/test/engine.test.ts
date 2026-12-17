@@ -272,24 +272,28 @@ describe("Engine 启动与关闭", () => {
     ["已移走", "NOT_FOUND", "目标文件夹不存在：已移走"],
     ["占位.md", "NOT_FOUND", "目标文件夹不存在：占位.md"],
     ["占位.md/子目录", "INVALID_INPUT", "不是文件夹：占位.md"],
-  ])("notes.move 拒绝非现存目录 %s 且保持磁盘不变", async (targetDir, code, message) => {
-    const dir = tmp();
-    const e = await boot({ vaultPath: dir, create: true });
-    engines.push(e);
-    const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: capability, idempotencyKey: capability });
-    await call("folders.create", { path: "目标" });
-    const created = await call("notes.create", { name: "笔记", folder: "目标" });
-    expect(created).toMatchObject({ ok: true, data: { path: "目标/笔记.md" } });
-    writeFileSync(path.join(dir, "占位.md"), "不变\n");
-    const source = path.join(dir, "目标/笔记.md");
-    const bytes = readFileSync(source);
-    const result = await call("notes.move", { path: "目标", targetDir });
-    expect(result).toMatchObject({ ok: false, error: { code, message } });
-    expect(readFileSync(source)).toEqual(bytes);
-    expect(readFileSync(path.join(dir, "占位.md"), "utf8")).toBe("不变\n");
-    expect(existsSync(path.join(dir, targetDir, "目标"))).toBe(false);
-    expect(existsSync(path.join(dir, "已移走"))).toBe(false);
-  }, 30_000);
+  ])(
+    "notes.move 拒绝非现存目录 %s 且保持磁盘不变",
+    async (targetDir, code, message) => {
+      const dir = tmp();
+      const e = await boot({ vaultPath: dir, create: true });
+      engines.push(e);
+      const call = (capability: string, input: unknown) => post(e, e.rendererToken, { capability, input, requestId: capability, idempotencyKey: capability });
+      await call("folders.create", { path: "目标" });
+      const created = await call("notes.create", { name: "笔记", folder: "目标" });
+      expect(created).toMatchObject({ ok: true, data: { path: "目标/笔记.md" } });
+      writeFileSync(path.join(dir, "占位.md"), "不变\n");
+      const source = path.join(dir, "目标/笔记.md");
+      const bytes = readFileSync(source);
+      const result = await call("notes.move", { path: "目标", targetDir });
+      expect(result).toMatchObject({ ok: false, error: { code, message } });
+      expect(readFileSync(source)).toEqual(bytes);
+      expect(readFileSync(path.join(dir, "占位.md"), "utf8")).toBe("不变\n");
+      expect(existsSync(path.join(dir, targetDir, "目标"))).toBe(false);
+      expect(existsSync(path.join(dir, "已移走"))).toBe(false);
+    },
+    30_000,
+  );
 
   test("notes.move 仍可移动笔记到 Vault 根目录", async () => {
     const dir = tmp();

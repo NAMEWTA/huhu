@@ -15,14 +15,31 @@ import { putReceiptFile } from "./execution-receipts.js";
 import { answerFingerprint, NativeAnswerIntents, NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
 import { NativeStopStatus, stopFingerprint, type NativeStop } from "./native-stop.js";
 import { nativeTerminalCodes, runArtifact } from "./codex-dispatch.js";
-import { overlapsGlobalAgentConfig, type BoundSession, type ControlledCapabilities, type ControlledIdentity, type ControlledInput, type ControlledPlan, type ControlledProviderDriver, type PendingReport, type TaskMcpDispatch, type WriteApproval } from "./controlled-provider.js";
+import {
+  overlapsGlobalAgentConfig,
+  type BoundSession,
+  type ControlledCapabilities,
+  type ControlledIdentity,
+  type ControlledInput,
+  type ControlledPlan,
+  type ControlledProviderDriver,
+  type PendingReport,
+  type TaskMcpDispatch,
+  type WriteApproval,
+} from "./controlled-provider.js";
 
 const Id = z.string().regex(/^[A-Za-z0-9._-]{1,128}$/);
 const Digest = z.string().regex(/^[a-f0-9]{64}$/);
 const Identity = z.strictObject({ vaultId: Id, machineId: Id, sessionId: Id, coreId: Id, attempt: Id });
 const Owner = z.strictObject({ attempt: Id, address: Id, pid: z.int().positive() });
 const State = Owner.extend({ busy: z.boolean(), generation: Id.optional() });
-const Thread = Owner.extend({ threadId: Id, socket: z.string().refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103).optional() });
+const Thread = Owner.extend({
+  threadId: Id,
+  socket: z
+    .string()
+    .refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103)
+    .optional(),
+});
 const Refusal = Owner.extend({ reason: z.enum(["provider_binary_changed", "provider_acceptance_unavailable", "controlled_configuration_unavailable"]) });
 const StopWrite = z.strictObject({ fingerprint: Digest, threadId: Id, turnId: Id });
 const AnswerAck = z.strictObject({ fingerprint: Digest, turnId: Id });
@@ -124,7 +141,7 @@ function privateDirectory(directory: string) {
 }
 function stamp(file: string) {
   const s = lstatSync(file, { bigint: true });
-  if (!s.isFile() || (process.platform !== "win32" && (s.mode & 0o002n) !== 0n)) throw unavailable();
+  if (!s.isFile()) throw unavailable();
   return launchHash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 }
 async function checksum(file: string) {

@@ -92,7 +92,10 @@ test("一个连接切换三种视图保持目录与输入", async () => {
     const { hostId } = await configureLoopback(page, "三视图回环", server.port, password);
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
     const module = page.getByTestId("ssh-module");
-    await module.getByRole("button", { name: /^三视图回环 127/ }).first().click();
+    await module
+      .getByRole("button", { name: /^三视图回环 127/ })
+      .first()
+      .click();
     await module.getByRole("button", { name: "连接", exact: true }).click();
     await page.getByTestId("hostkey-dialog").getByRole("button", { name: "信任并连接" }).click();
     const session = module.locator(".ssh-connection-workspace:visible");

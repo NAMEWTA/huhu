@@ -156,7 +156,12 @@ test("S13 调宽、收起、重新并排不换文件和终端节点", async () =
   const separator = () => drawer.querySelector<HTMLElement>('[role="separator"]')!;
   expect(separator().getAttribute("aria-controls")).toBe(drawer.id);
   expect(separator().getAttribute("aria-valuenow")).toBe("350");
-  for (const [key, size] of [["ArrowLeft", "366"], ["ArrowRight", "350"], ["Home", "220"], ["End", "560"]] as const) {
+  for (const [key, size] of [
+    ["ArrowLeft", "366"],
+    ["ArrowRight", "350"],
+    ["Home", "220"],
+    ["End", "560"],
+  ] as const) {
     await act(() => void separator().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
     expect(separator().getAttribute("aria-valuenow")).toBe(size);
   }

@@ -560,7 +560,12 @@ export const agentWorkspaceLayoutDescriptors = {
 export function registerWorkspaceLayout(api: HuhuApi, deps: WorkspaceDeps) {
   const service = new WorkspaceLayoutService(deps);
   const exposure = new ExposureStore(api.vault.files);
-  api.defineCapability(bindCapability(agentWorkspaceLayoutDescriptors.workspaceGet, ({ caller }, { spaceId }) => { checkLayoutAccess(spaceId, caller); return service.read(spaceId, isWorkbenchCaller(caller)); }));
+  api.defineCapability(
+    bindCapability(agentWorkspaceLayoutDescriptors.workspaceGet, ({ caller }, { spaceId }) => {
+      checkLayoutAccess(spaceId, caller);
+      return service.read(spaceId, isWorkbenchCaller(caller));
+    }),
+  );
   api.defineCapability(
     bindCapability(agentWorkspaceLayoutDescriptors.workspaceSave, ({ caller, signal }, { spaceId, baseVersion, layout, spaceRevision }) => {
       if (taskDirectory(spaceId)) throw errors.permissionDenied("任务临时会话不能更改工作区布局");

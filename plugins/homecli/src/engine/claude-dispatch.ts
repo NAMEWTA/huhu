@@ -15,7 +15,18 @@ import { nativeTerminalCodes, runArtifact } from "./codex-dispatch.js";
 import { putReceiptFile } from "./execution-receipts.js";
 import { answerFingerprint, NativeAnswerIntents, NativeAnswerStatus, type NativeAnswer } from "./native-answer.js";
 import { NativeStopStatus, stopFingerprint, type NativeStop } from "./native-stop.js";
-import { overlapsGlobalAgentConfig, type BoundSession, type ControlledCapabilities, type ControlledIdentity, type ControlledInput, type ControlledPlan, type ControlledProviderDriver, type PendingReport, type TaskMcpDispatch, type WriteApproval } from "./controlled-provider.js";
+import {
+  overlapsGlobalAgentConfig,
+  type BoundSession,
+  type ControlledCapabilities,
+  type ControlledIdentity,
+  type ControlledInput,
+  type ControlledPlan,
+  type ControlledProviderDriver,
+  type PendingReport,
+  type TaskMcpDispatch,
+  type WriteApproval,
+} from "./controlled-provider.js";
 
 const exec = promisify(execFile);
 const Id = z.string().regex(/^[\w.:-]{1,256}$/);
@@ -41,7 +52,13 @@ const Configuration = z.strictObject({
 const Plan = Configuration.extend({ binarySha256: Digest, nativeChoiceBridge: z.literal(true) });
 const Launch = z.strictObject({ identity: Identity, plan: Plan, threadId: z.uuid() });
 const Owner = z.strictObject({ attempt: Id, address: Id, pid: z.int().positive() });
-const Thread = Owner.extend({ threadId: z.uuid(), socket: z.string().refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103).optional() });
+const Thread = Owner.extend({
+  threadId: z.uuid(),
+  socket: z
+    .string()
+    .refine((file) => path.isAbsolute(file) && Buffer.byteLength(file) <= 103)
+    .optional(),
+});
 const Refusal = Owner.extend({ reason: Id });
 const Completion = z.strictObject({ threadId: z.uuid(), turnId: Id, status: z.enum(["completed", "failed", "interrupted"]), message: z.string().max(64000).optional(), allowEmpty: z.boolean() });
 const Question = z.strictObject({ threadId: z.uuid(), turnId: Id, receipt: ExecutionReceiptSchema });
@@ -125,7 +142,7 @@ function directories(options: ClaudeDispatchOptions) {
 
 function stamp(file: string) {
   const s = lstatSync(file, { bigint: true });
-  if (!s.isFile() || (process.platform !== "win32" && (s.mode & 0o002n) !== 0n)) throw unavailable("provider_binary_unsafe");
+  if (!s.isFile()) throw unavailable("provider_binary_unsafe");
   return launchHash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 }
 
