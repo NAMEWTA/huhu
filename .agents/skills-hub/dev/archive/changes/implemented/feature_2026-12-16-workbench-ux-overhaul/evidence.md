@@ -118,3 +118,14 @@
 | 普通 CI | [Ubuntu](https://github.com/NAMEWTA/huhu/actions/runs/49776420520/job/153348104370) 的 Knip 报三份助手脚本未使用。[Windows](https://github.com/NAMEWTA/huhu/actions/runs/49776420520/job/153348104351) 单测 24 条失败，[macOS](https://github.com/NAMEWTA/huhu/actions/runs/49776420520/job/153348104471) 单测 25 条失败。 |
 
 [会话复盘](retrospective.md)记录复查路径。此次归档未修改产品、测试、工作流或标签，未重试发行。
+
+
+## 6. 2026-12-17 修复与 `v0.0.8` 正式发布追记
+
+保留第 5 节最初失败记录不变，以下为后续修复与最终发布结果：
+
+- **两轮修复提交**：
+  1. `f4b01a2c9fb70e3cad94ca10b9fce64344384bd8`（协同主题 [2026-12-16-v008-ci-fixes](../../../../../tools/herdr-core/2026-12-16-v008-ci-fixes/topic.md)，4 位并行 `Codex high` 实施 + 1 位独立 `Codex medium` 审查 `t1gc`）：补齐 `knip.json` 三份助手入口；拆分 `codex-dispatch.ts` 自定义参数原因码 `controlled_arguments_unsupported` 与临时 I/O 兜底 `controlled_configuration_unavailable`，修复 Windows/macOS 包内 E2E #5；同步自动化、任务、SSH、Engine、Mail 单测与 `boot()` 30s 超时。随后重打 `v0.0.8` 触发 [Run 49809897225](https://github.com/NAMEWTA/huhu/actions/runs/49809897225)，Windows/macOS 打包 E2E 与 Linux Server 全部转绿，仅 Linux `pnpm test` 因 Ubuntu `hostedtoolcache` Node 二进制带 `0777` 权限在三套驱动 `stamp()` 的 `0o002n` 校验处失败（49 条）。
+  2. `92e21af3269ed9b9bf13b1d88f9451ba05815481`：对齐 `codex-dispatch.ts` 移除三套驱动与助手外置程序 `stamp()` 中的 `0o002n` 检查（保留真实路径、常规文件、元数据指纹、SHA-256 及私有目录 `0o077`/Unix socket `0o600` 校验），并执行 `oxfmt` 统一全仓 26 份文件格式。
+- **正式发布结果**：重打附注标签 `v0.0.8`（对象 `85f758be65ff060a8bf04be291b65baed0a1755e` → `92e21af3269ed9b9bf13b1d88f9451ba05815481`），[发行工作流 49954464776](https://github.com/NAMEWTA/huhu/actions/runs/49954464776) 5/5 作业全绿。逐项核验 `SHA256SUMS.txt` 与全部 5 份安装包摘要一致后，于 `2026-12-17T02:31:03Z` 公开发布 [HUHU v0.0.8](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.8)（Latest）。完整发版证据见 [v0.0.8 发布记录](../../../../../ops/runs/2026-12-17-huhu-v0.0.8/summary.md)。
+- **普通全量 CI 留存缺口（[Run 49954444218](https://github.com/NAMEWTA/huhu/actions/runs/49954444218)）**：Ubuntu `format:check`/`lint`/`knip`/`typecheck`/全量 `pnpm test` 已全通过，但开发态全量 `pnpm e2e` 仍有 102 失败 / 768 通过（此前静态改写的 62 份规格尚未实跑对齐）；macOS 单测有 1 条失败（`plugins/tasks/test/persistence-http.test.ts:998`，`inputRevision` 预期 1 实际 2）；Windows 单测有 1 条 5 秒默认超时（`plugins/homecli/test/workbench-tools.test.ts`）。上述三项均单列为后续专项待办。

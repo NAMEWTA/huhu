@@ -1,6 +1,6 @@
 # Agent 编排的重复陷阱
 
-核对：2026-11-29（[2026-11-29 会话复盘](../../archive/changes/implemented/process_2026-11-29-session-reflection/evidence.md)），2026-12-02 补入工作台第二波与 v0.0.1 视觉验收/配额交接经验（[2026-12-02 会话复盘](../../archive/changes/implemented/process_2026-12-02-session-reflection/evidence.md)）。资源上限、测试分工见根 `AGENTS.md`，派发命令见 `.agents/skills/tools-herdr-core/SKILL.md`。
+核对：2026-11-29（[2026-11-29 会话复盘](../../archive/changes/implemented/process_2026-11-29-session-reflection/evidence.md)），2026-12-02 补入工作台第二波与 v0.0.1 视觉验收/配额交接经验（[2026-12-02 会话复盘](../../archive/changes/implemented/process_2026-12-02-session-reflection/evidence.md)），2026-12-17 补入 Windows `hc send` 投递 Codex TUI 未提交与 `v0.0.8` 编排核对经验。资源上限、测试分工见根 `AGENTS.md`，派发命令见 `.agents/skills/tools-herdr-core/SKILL.md`。
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
@@ -16,6 +16,7 @@
 | 全量单测、E2E 与 144 格溢出矩阵全绿，实机仍暴露严重原型偏离 | 自动化断言只测 DOM 存在与不溢出，不校验与已确认 HTML 原型的视觉与交互保真度（2026-12-01 `eb1258bb` step 415/1653 两次返工） | 有确认原型的界面改动在宣布完成前必须拍 Linux 实机截图并逐页与确认原型做并排视觉终审（`pi` `openai-magpie/gpt-6.2-sol --thinking low`），不能仅凭 E2E 绿灯结项 |
 | 用 `pi` 批量看原始 PNG 截图触发代理 503 或 64 MiB 上限 | 多轮会话累积原始 PNG 让单次请求体积飙升（约 17 MiB/轮），>2 并发会话时触顶 `openai-magpie` 64 MiB 代理限制（2026-12-01 `cf2005e3`） | 用 `convert +append -resize 1600x -quality 85` 将原型与实机拼成约 69 KiB 的并排 JPEG；启动 `pi --no-session`，每批 ≤12 张、每轮并行读 4–5 张，最多 4 个并发 `pi` 评审 |
 | Claude worker 在修改到 80–95% 时触及 5 小时额度上限 | 长波次并发前端修复耗尽 5h 配额，但改动已留在 worktree（2026-12-02 `cf2005e3` `t25f`/`t25h`） | 先检查该 worktree 的 `git status` / `git diff`，按 `huhu-development-gpt.md` 在**同一 worktree** 派发 Codex `gpt-6.2-sol` 接手收尾与复测，严禁丢弃现场从头重做 |
+| Windows 上 `hc send` 给 Codex worker 返回 `{"started":false,"status":"idle","turn":0}`，长时间无产出 | Codex TUI 括号粘贴吞掉了随附回车，指令停在输入栏未提交（2026-12-16 `2026-12-16-v008-ci-fixes` `t1g7`/`t1g8`/`t1g9`/`t1gb`） | 投递后立即用 `hc get <id>` 复核；若仍为 `idle` 且 `hc read <id>` 见输入栏已有待发指令，补发 `hc keys <id> enter` 并确认切入 `status.state === "working"` 后再调用 `hc wait` |
 
 ## Pi 报出视觉差异后如何复核
 

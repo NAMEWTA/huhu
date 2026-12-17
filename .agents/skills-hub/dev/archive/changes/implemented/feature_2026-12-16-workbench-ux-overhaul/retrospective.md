@@ -35,3 +35,26 @@
 | 实施 t1g4 | `01a27dac-b5bd` | 460、1067、1414 |
 | 实施 t1g5 | `01a27dba-1580` | 467、1020、1537 |
 | 独立审查 t1g6 | `01a27e55-4463` | 211 |
+
+
+## 2026-12-17 修复、正式发布与二次复盘追记
+
+在 `f4b01a2c9` 与 `92e21af32` 两轮收敛后，[发行工作流 49954464776](https://github.com/NAMEWTA/huhu/actions/runs/49954464776) 5/5 作业通过并正式公开 [HUHU v0.0.8](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.8)（[发版记录](../../../../../ops/runs/2026-12-17-huhu-v0.0.8/summary.md)）。本轮额外沉淀以下长期经验：
+
+### 已落实（Accepted）
+1. **外置程序与私有目录权限检查解耦**：Ubuntu `umask 0002` 与 GitHub Actions `hostedtoolcache` 的 `0777` Node 二进制暴露出对外部二进制检查 `0o022n`/`0o002n` 会在 Windows/macOS 静默通过却在 Linux CI 集体失败。已写入[发布与验收陷阱](../../../../notes/errors/release-and-acceptance-pitfalls.md#dispatch-checks)及[Agent 与 homecli 背景](../../../../notes/context/agent-launch.md)。
+2. **受控拒绝码与临时 I/O 兜底解耦**：`t1gc` 独立审查（[report01.md](../../../../../tools/herdr-core/2026-12-16-v008-ci-fixes/t1gc/report01.md)）指出将通用 `controlled_configuration_unavailable` 列入 `Unsupported` 会把 `ENOENT`/`EMFILE` 误报为永久不支持；拆出 `controlled_arguments_unsupported` / `dispatch_environment_unavailable` 后已记入[发布与验收陷阱](../../../../notes/errors/release-and-acceptance-pitfalls.md#dispatch-checks)。
+3. **推前快速静态门禁与重型 `boot()` 用例超时预算**：将 `pnpm format:check` + `pnpm knip`（<3 秒）、`[skip ci]` 跨插件消费者复测与 `boot()` 集成用例 30 秒超时经验记入[发布与验收陷阱](../../../../notes/errors/release-and-acceptance-pitfalls.md)。
+4. **Windows `hc send` 投递 Codex TUI 吞回车**：将 `hc send` 返回 `started: false` 时用 `hc get`/`hc read` 核对并补发 `hc keys <id> enter` 确认 `working` 的做法记入[Agent 编排陷阱](../../../../notes/errors/agent-orchestration-pitfalls.md)。
+5. **补齐 `v0.0.8` 正式发版记录**：按 `ops-run-v1` / `ops-summary-v1` 建立 [2026-12-17-huhu-v0.0.8](../../../../../ops/runs/2026-12-17-huhu-v0.0.8/summary.md) 并更新 [ops/runs/INDEX.md](../../../../../ops/runs/INDEX.md)。
+
+### 未采纳（Rejected）
+- **不在 `runbook.md` 重复追加“监听发行草稿与校验摘要”规则**：[runbook.md](../../../../../ops/projects/huhu/github/runbook.md) 第 3–5 步已写清；首轮推标签即停属于执行缺口而非文档缺失。
+- **不将本机 pnpm 哈希路径写进仓内规则**：`D:\.pnpm-store\...\552f2f89...` 随 pnpm 版本漂移，不具半年耐久性。
+- **不因单次发布绕路修改通用 `.agents/skills/` 技能正文**：本轮教训均属 Huhu 项目特定事实与陷阱，按 `dev-reflect` 归属 `.agents/skills-hub/dev/notes/` 与 `ops/runs/`。
+
+### 后续待办（Backlog）
+1. **清理普通 CI 开发态全量 E2E 回归（`49954444218`，102 失败 / 768 通过）**：集中修复此前静态同步 62 份 E2E 规格遗留的选择器与新交互断言（`u03-home`、`tasks-layout`、`task-journey`、`ledger`、`automations-ux09`、`p7-sessions`、`ssh-workspaces`、`t3-ui-*` 等）。
+2. **定位 macOS `persistence-http.test.ts:998` 与 Windows `workbench-tools.test.ts`**：macOS 在 `49809513661` 与 `49954444218` 两次稳定复现 `inputRevision` 预期 1 实际 2（需专项 `dev-debug`）；Windows `workbench-tools.test.ts` 撞默认 5 秒超时（可评估显式超时与慢点）。
+3. **机械防护候选（`dev-guardrails`）**：增加静态校验测试确保 `plugins/homecli/src/engine/*-dispatch-helper.cjs` 与 `knip.json`、`electron-builder.yml`、`apps/server/scripts/package.mjs`、`engine-supervisor.ts` 四处同步，且每个受控拒绝原因码在 `agent-dispatch-executor.ts` 与 `catalog.ts` 有明确归类与文案。
+4. **保留原待办**：实机 12 格受控派发矩阵、`t1g6` Blocking #1 规格对齐及真机视觉/输入法/读屏核验。

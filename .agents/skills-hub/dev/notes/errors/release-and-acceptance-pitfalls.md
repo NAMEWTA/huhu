@@ -20,6 +20,8 @@
 | 本机全量单测通过，标签工作流的 Linux `pnpm test` 却报派遣候选为空（`cli-missing`） | 用例经 Engine 真实探测 Agent CLI，开发机装有 codex/claude，CI 运行器没有 | 需要「已安装 CLI」的单测在 PATH 最前放假可执行文件（`apps/engine/test/engine.test.ts` 的 `withFakeCodex`，`01a96b26`）；本机可用 `env -i PATH=<仅 node>:/usr/bin:/bin HOME=<空目录>` 模拟运行器复验 |
 | 关系图排版的回退用例把超时从 5 秒放宽到 30 秒，标签 CI 仍会卡住 | Worker 超时后才异步加载 ELK。测试把当时已有的计时器跑完后，后加载的包又在假时钟上登记了计时器 | 推进假时钟直到排版 Promise 结束，再核对 Worker 已终止且两条边均保留。`01a96b26` 做了这项修正，发布重跑通过。[回退用例](../../../../../plugins/tasks/test/task-graph-layout.test.ts) · [首次放宽超时的候选](../../archive/changes/implemented/refactor_2026-12-01-whole-project-efficiency/evidences/21-integration.md) · [发布复验](../../deploy/github/releases/2026-12-05-0.0.3.md) |
 | 全量跑完后多出几个 `hc-serve-*`/`hc-hold-*` 单元 | Playwright worker 关闭超时，失败用例的夹具清理没有执行，私有 Core 留了下来 | 全量结束后比对单元数，按环境变量（`HUHU_VAULT` 在 `/tmp/huhu-e2e-*` 或 `/tmp/huhu-auto-*`）确认是本任务留下的，再按单元名和 PID 停止；默认 Core 不动 |
+| 推标签前跑了 `lint`/`typecheck`/`build`，普通 CI 仍在 1 分钟内挂在 `knip` 或 `format:check` | 新增按路径分发的 CJS 助手未登记到 `knip.json`，或局部编辑后漏跑 `oxfmt`（`49776420520`、`49809513661`） | 即便用户放宽了全量单测与 E2E，推送前仍须补跑耗时不足 3 秒的 `pnpm format:check` 和 `pnpm knip`；新增通过路径启动的助手同步核对 `knip.json` 与桌面/服务端打包清单 |
+| 跨模块单测在远端发行 CI 失败，此前本地只跑了改动包单测 | 前序 `[skip ci]` 提交改动了共享路径校验或 SSH 随库加密契约，未同步跨插件消费者测试（`apps/engine/test/engine.test.ts`、`plugins/mail/test/tool-exposure.test.ts`，`49776432636`）；另有多处启动完整 Engine 的集成用例未设显式超时，在 CI 负载下撞 5 秒默认值（`public-resources.engine.test.ts`、`engine.test.ts`、`workbench-tools.test.ts`） | 改动共享安全校验、路径规范或凭据加密契约时，跨插件检索 `apps/engine/test/` 与其他插件集成测试并同步复测；每个调用 `boot()` 的集成用例显式设置合理超时（通常 `30_000` ms），不要依赖 Vitest 默认 5 秒 |
 
 ## 怎样确认补丁已经发布
 
@@ -32,9 +34,10 @@
 <a id="dispatch-checks"></a>
 ## 受控派遣在 CI 和本机结果不同时
 
-- 先对照同一提供者、可执行文件、启动参数和运行目录。按程序身份、配置隔离、协议探测和本轮受理的顺序定位首次拒绝。若夹具要验证 RPC，但先收到 `provider_binary_changed`，先核对实际解析的程序和摘要。该次运行没有证明 RPC 能力。
-- 自动化扫描已产生 `blocked` 时，再核对 `reason` 和任务、运行抽屉的提示。[包内用例](../../../../../tests/e2e/packaged/packaged.spec.ts)用 `process.execPath` 和 `--help` 模拟带自定义参数的 Codex。对照[目标查询](../../../../../plugins/homecli/src/engine/dispatch.ts)与[派遣落库](../../../../../plugins/tasks/src/engine/dispatch.ts)区分 `target_unavailable` 和 `target_unsupported`。轮询已读到稳定的不同原因码时，延长等待无法验证预期分支。
-- 新增通过路径启动的助手时，核对桌面和服务端的分发清单、运行时查找路径及 Knip 的工作区入口。[工作台改造复盘](../../archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/retrospective.md)记录了三个助手的实际引用。
+- 先对照同一提供者、可执行文件、启动参数和运行目录。按程序身份、配置隔离、协议探测和本轮受理的顺序定位首次拒绝。若夹具要验证 RPC，但先收到 `provider_binary_changed` 或 `provider_binary_unsafe`，先核对实际解析的程序、权限与摘要。该次运行没有证明 RPC 能力。
+- **不要对外置程序或 Node 二进制做 POSIX 写权限位（`0o022n` / `0o002n`）一刀切拒绝。** Ubuntu 默认 `umask 0002` 会产出 `0664`/`0775` 文件（组写位 `0o020`），且 GitHub Actions `ubuntu-22.04` 的 `actions/setup-node` 会以 `0777`（`0o002`）解压 `/opt/hostedtoolcache/node/.../bin/node`；同一代码在 Windows（跳过 POSIX 位检查）和 macOS（`umask 0022`）全绿，却在 Ubuntu 发行 CI 导致三套驱动全挂（`49776432636`、`49809897225`）。对齐 [CodexDispatch](../../../../../plugins/homecli/src/engine/codex-dispatch.ts)：外置程序与助手校验 `realpathSync`、`isFile()`、`dev/ino/size/mtimeNs/ctimeNs` 指纹与 SHA-256；仅对 Huhu 自行创建的私有控制/配置/会话目录、`auth.json` 和 Unix socket 强制检查属主及 `0o077`/`0o600`（`92e21af32`）。
+- 自动化扫描已产生 `blocked` 时，再核对 `reason` 和任务、运行抽屉的提示。[包内用例](../../../../../tests/e2e/packaged/packaged.spec.ts)用 `process.execPath` 和 `--help` 模拟带自定义参数的 Codex。对照[目标查询](../../../../../plugins/homecli/src/engine/dispatch.ts)、[执行器分类](../../../../../plugins/tasks/src/engine/agent-dispatch-executor.ts)与[派遣落库](../../../../../plugins/tasks/src/engine/dispatch.ts)区分 `target_unavailable` 和 `target_unsupported`：永久配置拒绝使用专用原因码（如 `controlled_arguments_unsupported`、`dispatch_environment_unavailable`）并列入 `Unsupported`，承载 `ENOENT`/`EMFILE` 等临时 I/O 兜底的通用 `controlled_configuration_unavailable` 保持 `unavailable`（`f4b01a2c9`）。轮询已读到稳定的不同原因码时，延长等待无法验证预期分支。
+- 新增通过路径启动的助手时，核对桌面和服务端的分发清单、运行时查找路径及 [knip.json](../../../../../knip.json) 的工作区入口。[工作台改造复盘](../../archive/changes/implemented/feature_2026-12-16-workbench-ux-overhaul/retrospective.md)记录了三个助手的实际引用。
 
 ## 局部提速以后，如何结算整机收益
 
