@@ -19,7 +19,7 @@ import {
   type TaskDestination,
 } from "@huhu/workbench";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
 import { reminderWrite } from "./TaskReminderPlans.js";
 import { taskFolderScope } from "../shared/folders.js";
@@ -924,20 +924,26 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
     );
   }
 
-  const dismissDetail = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (!selected || tier !== "wide" || event.defaultPrevented || !(event.target instanceof Element)) return;
-    const target = event.target;
-    if (!event.currentTarget.contains(target) || target.closest("[data-task-id], .tasks-detail-pane, [role=separator], dialog")) return;
-    // Let rows, view switches, popovers and resize handles own their clicks.
-    if (!target.closest(".tasks-master, .tasks-sidebar") && !target.matches(".tasks-main")) return;
-    if (!target.closest('.tasks-search, [data-testid="task-quick-title"]') && target.closest("button, input, textarea, select, a, label, [role=button], [role=tab], [contenteditable], svg")) return;
+  useEffect(() => {
+    const container = workspace.current;
+    if (!container || !paneActive || !selected || tier !== "wide") return;
     const id = selected.id;
-    depart(() => {
-      if (lastSeenSelection.current !== id) return;
-      setSelectedId(null);
-      setTaskRequest(null);
-    });
-  };
+    const dismissDetail = (event: MouseEvent) => {
+      if (event.defaultPrevented || !(event.target instanceof Element)) return;
+      const target = event.target;
+      if (target.closest("[data-task-id], .tasks-detail-pane, [role=separator], dialog")) return;
+      // Let rows, view switches, popovers and resize handles own their clicks.
+      if (!target.closest(".tasks-master, .tasks-sidebar") && !target.matches(".tasks-main")) return;
+      if (!target.closest('.tasks-search, [data-testid="task-quick-title"]') && target.closest("button, input, textarea, select, a, label, [role=button], [role=tab], [contenteditable], svg")) return;
+      depart(() => {
+        if (lastSeenSelection.current !== id) return;
+        setSelectedId(null);
+        setTaskRequest(null);
+      });
+    };
+    container.addEventListener("click", dismissDetail);
+    return () => container.removeEventListener("click", dismissDetail);
+  }, [paneActive, selected, tier, depart]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || isOpenSelect(event.target)) return;
@@ -992,7 +998,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   );
   return (
     <div className="hu-module-layout tasks-module" data-testid="tasks-module" onKeyDown={onKeyDown}>
-      <div ref={workspace} className="tasks-workspace" data-tier={tier} data-sidebar={showSidebar ? "open" : "closed"} data-detail={selected ? "open" : "closed"} style={style} data-testid="task-workspace" onClick={dismissDetail}>
+      <div ref={workspace} className="tasks-workspace" data-tier={tier} data-sidebar={showSidebar ? "open" : "closed"} data-detail={selected ? "open" : "closed"} style={style} data-testid="task-workspace">
         {narrow ? (
           <SlideDrawer open={navOpen} onClose={closeNav} onClosed={focusTitle} title={t.title} closeLabel={t.nav.close} variant="navigation" testId="task-nav-drawer" keepMounted>
             {navigation}
