@@ -1,11 +1,11 @@
 # 在 Linux amd64 运行 HUHU 工作台
 
-服务发行包包含 Node、Engine、CLI、Web 工作台和 Linux x86-64 原生库。用拥有 Vault 的普通用户运行。先从同一 GitHub Release 下载 `HUHU-<版本>-server-linux-amd64.tar.gz` 和 `SHA256SUMS.txt`。以下命令在下载目录执行，`version` 填入所下载的版本号。
+服务发行包包含 Node、Engine、CLI、Web 工作台和 Linux x86-64 原生库。用拥有 Vault 的普通用户运行。先从[同一版本的发布页](https://github.com/NAMEWTA/huhu/releases/latest)下载 `HUHU-<版本>-server-linux-amd64.tar.gz` 和 `SHA256SUMS.txt`。以下命令在下载目录执行，`version` 填入所下载的版本号。
 
 随包 Node 需要系统的 `libatomic.so.1`。在最小 Debian 系统上，该库由 `libatomic1` 提供。随包 Dockerfile 会安装它，并在构建时以服务用户运行 CLI 检查版本。
 
 ```sh
-version=0.0.4
+version=0.0.12
 archive="HUHU-$version-server-linux-amd64.tar.gz"
 awk -v file="$archive" '$2 == file { print; found = 1 } END { exit !found }' SHA256SUMS.txt > server.sha256
 sha256sum -c server.sha256 &&
@@ -35,7 +35,7 @@ vault="$HOME/HuhuVault"
 
 在可信局域网把监听切换到实际网卡，例如运行 `"$huhu" host configure --vault "$vault" --listen 0.0.0.0:8080 --enable`。手机连接同一网络，在「设置 → 网页与远程访问」复制实际网卡地址或新建网页访问密钥链接。Windows 桌面在同一处设置监听，在 Windows Defender 防火墙的专用网络中给 HUHU 的该 TCP 端口放行，作用域限定本地子网。HTTP 局域网流量是明文，公网请使用 HTTPS。手机可以从当前设备选择文件，浏览器下载保存到该设备。Vault、远程 SSH 和运行任务使用 Engine 侧配置。
 
-新 Vault 的 MCP 默认关闭。在工作台的插件中心启用 MCP，再到能力网关打开 MCP 服务。只有已在当前 Vault 工具开放策略中选择的能力才对外部工具访问密钥可见。在受信本机桌面的能力网关选择并确认要开放的工具，例如只读的 `vault.info`。无桌面部署可随初始化资料提供同一份由所有者确认的 `.huhu/gateway/tool-access.json`。如已启动服务，先停止它，备份现行策略，再放入已审阅的策略文件，保留原文件属主。另一物理目录中的知识范围、SSH 资源和其他本机绑定需重新核对。
+新 Vault 默认启用「MCP 管理」插件，MCP 服务默认关闭。确认插件状态后，在 **能力网关 → MCP** 开启服务。只有已在当前 Vault 工具开放策略中选择的能力才对外部工具访问密钥可见。在受信本机桌面的能力网关选择并确认要开放的工具，例如只读的 `vault.info`。无桌面部署可随初始化资料提供同一份由所有者确认的 `.huhu/gateway/tool-access.json`。如已启动服务，先停止它，备份现行策略，再放入已审阅的策略文件，保留原文件属主。另一物理目录中的知识范围、SSH 资源和其他本机绑定需重新核对。
 
 使用创建时的外部工具访问密钥向公开根地址发送获准调用。交互式 Bash 可以按以下方式从终端读取密钥。MCP 客户端使用同一地址的 `/mcp`、Streamable HTTP 与 Bearer，先握手，再执行 `tools/list` 及已开放的 `vault_info`。客户端 SDK 和调用示例见 [MCP 接入指南](https://github.com/NAMEWTA/huhu/blob/main/docs/mcp.md)。
 

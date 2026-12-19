@@ -3,9 +3,9 @@ import { useWorkbenchTimeZone, SystemDeleteDialog } from "@huhu/workbench";
 import { replaceBody, splitDocument } from "@huhu/vault/markdown";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import type { ArchiveDetailDto, ArchiveDto, ArchiveFieldDef, ArchiveTypeDto } from "@huhu/contracts";
-import { formatVaultInstant, ActionMenu, Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant, ActionMenu, RowActions, Badge, Banner, Button, Dialog, EmptyState, Field, IconButton, SearchBox, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient, useReferenceIndex } from "@huhu/workbench";
-import { ArrowUpRight, FileText, Folder, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowUpRight, FileText, Folder, ChevronDown, FolderInput, Pencil, Plus, Trash2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentSession, SessionSnapshot } from "../documents/DocumentSession.js";
 import { n, t } from "../i18n.js";
@@ -194,19 +194,14 @@ export function ArchiveTypeView({
         <div className="row">
           <Icon size={22} aria-hidden />
           <div>
-            <h2>{type?.name ?? folderName(path)}</h2>
+            <h2 title={type?.name ?? folderName(path)}>{type?.name ?? folderName(path)}</h2>
             <p className="small muted">{a.archiveCount(type?.count ?? 0)}</p>
           </div>
         </div>
-        <div className="row">
-          <SearchBox value={query} onChange={setQuery} placeholder={a.search} />
-          <Button icon={Pencil} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("fields")} data-testid="archive-edit-fields">
-            {a.editFields}
-          </Button>
-          <Button variant="primary" icon={Plus} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("new")} data-testid="archive-new">
-            {a.newArchive}
-          </Button>
-          <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label={a.more} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
+        <div className="notes-archive-actions" role="group" aria-label="档案类型操作">
+          <IconButton icon={Plus} active label={a.newArchive} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("new")} data-testid="archive-new" />
+          <IconButton icon={Pencil} label={a.editFields} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("fields")} data-testid="archive-edit-fields" />
+          <IconButton ref={setMenuAnchor} icon={ChevronDown} label={a.more} aria-haspopup="menu" aria-expanded={menu} active={menu} onClick={() => setMenu(!menu)} />
           <ActionMenu
             anchor={menuAnchor}
             align="end"
@@ -217,15 +212,17 @@ export function ArchiveTypeView({
               {
                 id: "rename",
                 label: a.renameType,
+                icon: Pencil,
                 run: () => {
                   setName(type?.name ?? "");
                   setDialog("rename");
                 },
               },
-              { id: "delete", label: a.deleteType, tone: "danger", run: () => setDialog("delete") },
+              { id: "delete", label: a.deleteType, icon: Trash2, tone: "danger", run: () => setDialog("delete") },
             ]}
           />
         </div>
+        <SearchBox value={query} onChange={setQuery} placeholder={a.search} />
       </header>
       {type?.encodingIssue ? (
         <div>
@@ -250,6 +247,8 @@ export function ArchiveTypeView({
             key={r.path}
             role="listitem"
             variant="divided"
+            moreAction="delete"
+            selected={r.path === activePath}
             label={r.name}
             inert={snapshot?.row === r}
             disabled={!r.deletionRevision || snapshot !== null}
@@ -425,8 +424,6 @@ export function ArchiveView({
   const [name, setName] = useState("");
   const [target, setTarget] = useState("");
   const shownDialog = useRetainedValue(dialog);
-  const [menu, setMenu] = useState(false);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
   const close = () => setDialog(null);
   const resetDialog = () => {
     setError(null);
@@ -453,7 +450,7 @@ export function ArchiveView({
         <ContentButton variant="link" onClick={() => onOpenType(d.type)}>
           {folderName(d.type)}
         </ContentButton>
-        <h2>{d.name}</h2>
+        <h2 title={d.name}>{d.name}</h2>
         <p>{d.encodingIssue.path}</p>
         <EncodingConversion
           path={d.encodingIssue.path}
@@ -506,19 +503,17 @@ export function ArchiveView({
             {folderName(d.type)}
           </ContentButton>
           <h2>{d.name}</h2>
-          <small className="muted">{d.path}</small>
+          <small className="muted" title={d.path}>
+            {d.path}
+          </small>
         </div>
-        <IconButton ref={setMenuAnchor} icon={MoreHorizontal} label={a.more} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)} />
-        <ActionMenu
-          anchor={menuAnchor}
-          align="end"
-          open={menu}
-          onOpenChange={setMenu}
+        <RowActions
           label={a.more}
           items={[
             {
               id: "rename",
               label: a.rename,
+              icon: Pencil,
               run: () => {
                 setName(d.name);
                 setDialog("rename");
@@ -527,6 +522,7 @@ export function ArchiveView({
             {
               id: "move",
               label: a.moveToType,
+              icon: FolderInput,
               run: () => {
                 setTarget((types.data ?? []).find((t) => t.path !== d.type)?.path ?? "");
                 setDialog("move");
@@ -535,6 +531,7 @@ export function ArchiveView({
             {
               id: "delete",
               label: a.deleteArchive,
+              icon: Trash2,
               tone: "danger",
               disabled: !d.deletionRevision,
               run: () => {

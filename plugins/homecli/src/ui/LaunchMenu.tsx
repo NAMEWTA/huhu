@@ -98,8 +98,9 @@ export function LaunchMenu({
   );
   const installed = new Set(remoteScope ? targetCli.data?.filter(({ path }) => !!path).map(({ provider }) => provider) : detected?.filter(({ installed }) => installed).map(({ id }) => id));
   const recommended = settings.defaultAgent;
-  const provider = chosenProvider ?? (recommended && installed.has(recommended) && isEnabled(settings, recommended) ? recommended : "shell");
-  const orderedAgents = recommended ? [...launchAgents.filter(({ id }) => id === recommended), ...launchAgents.filter(({ id }) => id !== recommended)] : launchAgents;
+  const availableAgents = launchAgents.filter(({ id }) => installed.has(id) && isEnabled(settings, id));
+  const provider = chosenProvider === "template" || chosenProvider === "shell" || availableAgents.some(({ id }) => id === chosenProvider) ? chosenProvider! : (availableAgents.find(({ id }) => id === recommended)?.id ?? "shell");
+  const orderedAgents = recommended ? [...availableAgents.filter(({ id }) => id === recommended), ...availableAgents.filter(({ id }) => id !== recommended)] : availableAgents;
   const canChooseEnvironment = Boolean(host()) && !remoteScope && provider !== "template";
   const environmentQuery = useCapability<{ profiles: Pick<AgentEnvironmentProfile, "id" | "revision" | "name" | "provider">[] }>("homecli.sessions.environments.list", {}, { enabled: canChooseEnvironment });
   const profiles = canChooseEnvironment ? (environmentQuery.data?.profiles ?? []) : [];
@@ -219,6 +220,7 @@ export function LaunchMenu({
               </Select>
             </label>
           )}
+          {remoteScope && targetCli.isPending && !unavailable && <p role="status">正在检查可用程序…</p>}
           {unavailable && (
             <p role="status" className="hu-hint-text">
               {unavailable}
@@ -229,7 +231,6 @@ export function LaunchMenu({
               <legend>程序</legend>
               <div className="homecli-launch-programs">
                 {orderedAgents.map((agent) => {
-                  const reason = !isEnabled(settings, agent.id) ? "已停用" : !installed.has(agent.id) ? (remoteScope && targetCli.isPending ? "探测中" : unavailable ? "无法探测" : "未安装") : "";
                   return (
                     <RadioChoice
                       key={agent.id}
@@ -239,15 +240,11 @@ export function LaunchMenu({
                       name="provider"
                       value={agent.id}
                       selected={provider}
-                      disabled={!!reason}
                       onSelect={chooseProgram}
                       label={
                         <>
                           <AgentIcon id={agent.id} />
-                          <span>
-                            {agent.id === "agy" ? "Antigravity CLI" : agent.displayName}
-                            {reason && <small>{reason}</small>}
-                          </span>
+                          <span>{agent.id === "agy" ? "Antigravity CLI" : agent.displayName}</span>
                         </>
                       }
                     />
@@ -292,7 +289,7 @@ export function LaunchMenu({
                       query={modelQuery}
                       onQuery={setModelQuery}
                       settings={settings}
-                      programs={orderedAgents.filter((agent) => installed.has(agent.id) && isEnabled(settings, agent.id))}
+                      programs={orderedAgents}
                       onChange={(id, draft) => {
                         if (id !== provider) chooseProgram(id);
                         setDrafts((all) => ({ ...all, [id]: draft }));

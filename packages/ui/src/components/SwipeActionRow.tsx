@@ -18,7 +18,7 @@ export interface SwipeActionRowProps extends React.AriaAttributes {
   variant?: "list" | "marked" | "divided" | "translucent" | "plain";
   selected?: boolean;
   returnFocus?: "delete" | "trigger";
-  moreAction?: "always" | "on-interaction" | "inset";
+  moreAction?: "always" | "on-interaction" | "inset" | "delete";
   className?: never;
   style?: never;
   /** The row face. Put the primary control here; it is what the swipe slides away. */
@@ -301,9 +301,23 @@ export function SwipeActionRow({
         ) : null}
         <div className="hu-swipe-row-face" onClickCapture={guardClick}>
           <div className="hu-swipe-row-content">{children}</div>
-          <button ref={moreRef} type="button" className="hu-swipe-row-more hu-icon-btn" aria-label={`${label}的操作`} title={`${label}的操作`} aria-expanded={open} onClick={toggle}>
-            <MoreHorizontal size={16} aria-hidden />
-          </button>
+          {moreAction === "delete" && !open ? (
+            <button
+              ref={moreRef}
+              type="button"
+              className="hu-swipe-row-more hu-icon-btn"
+              aria-label={`删除 ${label}`}
+              title={disabled ? disabledReason : `删除 ${label}`}
+              disabled={disabled}
+              onClick={(event) => onDelete(event.currentTarget)}
+            >
+              <Trash2 size={16} aria-hidden />
+            </button>
+          ) : (
+            <button ref={moreRef} type="button" className="hu-swipe-row-more hu-icon-btn" aria-label={`${label}的操作`} title={`${label}的操作`} aria-expanded={open} onClick={toggle}>
+              <MoreHorizontal size={16} aria-hidden />
+            </button>
+          )}
         </div>
         <button
           ref={trailRef}

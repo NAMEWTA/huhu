@@ -62,7 +62,7 @@ export function HcUpdateControl({
   }
 
   const result = (
-    <small role="status" className="homecli-hc-check-status" data-failed={current?.phase === "failed" || undefined}>
+    <small role="status" title={note} className="homecli-hc-check-status" data-failed={current?.phase === "failed" || undefined}>
       {note}
     </small>
   );

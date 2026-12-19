@@ -28,6 +28,27 @@ function fakeBin(dir: string, name: string, script: string) {
 
 const settingsWith = (agents: AgentSettingsFile["agents"] = {}, defaultAgent: AgentSettingsFile["defaultAgent"] = null): AgentSettingsFile => ({ ...emptyAgentSettings(), defaultAgent, agents });
 
+test("Windows 自动探测跳过脚本关联，旧 npm 包装器不遮挡原生 Claude，手工指定的路径优先", () => {
+  const home = tmp();
+  const bin = tmp();
+  const native = path.join(home, ".local", "bin", "claude.exe");
+  const shim = path.join(bin, "claude.cmd");
+  let settings = settingsWith();
+  const detector = new AgentDetector({ settings: () => settings, home, platform: "win32", env: { PATH: bin, PATHEXT: ".JS;.CMD;.EXE" } });
+  writeFileSync(path.join(bin, "claude.js"), "");
+  expect(detector.locate("claude")).toBeNull();
+  writeFileSync(shim, "");
+  expect(detector.locate("claude")?.path).toBe(shim);
+  mkdirSync(path.dirname(native), { recursive: true });
+  writeFileSync(native, "");
+  expect(detector.locate("claude")).toEqual({ path: native, via: "installDir" });
+  const onPath = path.join(bin, "claude.exe");
+  writeFileSync(onPath, "");
+  expect(detector.locate("claude")?.path).toBe(onPath);
+  settings = settingsWith({ claude: { command: shim } });
+  expect(detector.locate("claude")).toEqual({ path: shim, via: "override" });
+});
+
 const { historyInvocation } = createRequire(import.meta.url)("../src/engine/codex-dispatch-helper.cjs") as {
   historyInvocation(command: string, argv: string[], env: NodeJS.ProcessEnv, platform: NodeJS.Platform): { command: string; argv: string[]; env: NodeJS.ProcessEnv; windowsVerbatimArguments: boolean };
 };

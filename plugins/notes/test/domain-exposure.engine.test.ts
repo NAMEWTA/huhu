@@ -657,7 +657,7 @@ test("工作台按档案路径读写，改名后批注和草稿跟随记录，�
   const after = ".huhu/notes/archives/通讯录/张三丰/index.md";
   const note = z.object({ text: z.string(), version: z.string() }).parse(await f.callDesktop("notes.read", { path: before }));
   expect(note.text).toContain("简介");
-  await f.callDesktop("comments.create", { path: before, target: "file", text: "补充电话" });
+  await f.callDesktop("comments.create", { path: before, target: "property", property: "电话", text: "补充电话" });
   await f.callDesktop("notes.draft.save", { path: before, text: "新草稿", baseVersion: note.version });
   await f.callDesktop("archives.update", { path: record, name: "张三丰", expectedVersion: note.version });
   expect(await f.callDesktop("comments.list", { path: after })).toMatchObject([{ documentPath: after }]);

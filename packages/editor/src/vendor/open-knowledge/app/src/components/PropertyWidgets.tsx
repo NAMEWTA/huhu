@@ -15,7 +15,8 @@ import { localIsoDate } from '@inkeep/open-knowledge-core/utils/local-iso-date';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { format, parse, parseISO } from 'date-fns';
+import { addDays, format, parse, parseISO } from 'date-fns';
+import { zhCN } from 'date-fns/locale/zh-CN';
 import {
   Braces,
   Calendar as CalendarIcon,
@@ -265,7 +266,9 @@ const Calendar = lazy(() =>
 );
 
 export function DateWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetProps<string>) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
+  const chinese = i18n.locale.startsWith('zh');
+  const [quick, setQuick] = useState('');
   const date = parseDate(value);
   const [inputValue, setInputValue] = useState(formatDateForInput(date));
   const [month, setMonth] = useState<Date | undefined>(date);
@@ -293,6 +296,14 @@ export function DateWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetP
     setInputValue(formatDateForInput(date));
     setMonth(date);
     return undefined;
+  }
+
+  function showPicker(next: boolean) {
+    if (next) {
+      setMonth(new Date());
+      setQuick('');
+    }
+    setOpen(next);
   }
 
   function handleCalendarSelect(selected: Date | undefined) {
@@ -343,12 +354,12 @@ export function DateWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetP
             (e.currentTarget as HTMLInputElement).blur();
           } else if (e.key === 'ArrowDown') {
             e.preventDefault();
-            setOpen(true);
+            showPicker(true);
           }
         }}
         className="h-7 border-transparent bg-transparent dark:bg-transparent pr-7 pl-2 text-sm shadow-none placeholder:text-muted-foreground/60 focus-visible:border-transparent focus-visible:bg-muted focus-visible:ring-0 rounded-sm dark:focus-visible:bg-muted"
       />
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={showPicker}>
         <PopoverTrigger asChild>
           <Button
             type="button"
@@ -360,10 +371,45 @@ export function DateWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetP
             <CalendarIcon className="size-3.5" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto overflow-hidden p-0" align="end">
+        <PopoverContent className="editor-property-date w-auto p-0" align="end">
+          <div className="editor-property-date-quick">
+            <Input
+              aria-label={chinese ? '输入日期' : 'Enter date'}
+              value={quick}
+              placeholder="YYYY-MM-DD"
+              maxLength={32}
+              onChange={(event) => {
+                const text = event.currentTarget.value;
+                setQuick(text);
+                const next = parseFromInput(text);
+                if (next) setMonth(next);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                event.stopPropagation();
+                handleCalendarSelect(parseFromInput(quick));
+              }}
+            />
+            <Button type="button" size="sm" disabled={!parseFromInput(quick)}
+              onClick={() => handleCalendarSelect(parseFromInput(quick))}>
+              {chinese ? '确定' : 'Apply'}
+            </Button>
+          </div>
+          <div className="editor-property-date-shortcuts">
+            {[-1, 0, 1].map((offset) => (
+              <Button key={offset} type="button" variant="ghost" size="sm" onClick={() => handleCalendarSelect(addDays(new Date(), offset))}>
+                {(chinese ? ['昨天', '今天', '明天'] : ['Yesterday', 'Today', 'Tomorrow'])[offset + 1]}
+              </Button>
+            ))}
+            {date && <Button type="button" variant="ghost" size="sm" onClick={() => setMonth(date)}>{chinese ? '已选' : 'Selected'}</Button>}
+          </div>
           <Suspense fallback={<div className="h-[19rem] w-[17rem]" />}>
             <Calendar
               mode="single"
+              locale={chinese ? zhCN : undefined}
+              startMonth={new Date(Math.min(1900, date?.getFullYear() ?? 1900, month?.getFullYear() ?? 1900), 0)}
+              endMonth={new Date(Math.max(new Date().getFullYear() + 100, date?.getFullYear() ?? 0, month?.getFullYear() ?? 0), 11)}
               selected={date}
               month={month}
               onMonthChange={setMonth}
@@ -377,7 +423,7 @@ export function DateWidget({ keyName, value, onCommit, onSubmit }: CommonWidgetP
   );
 }
 
-const INPUT_DATE_FORMAT = 'MMM d, yyyy';
+const INPUT_DATE_FORMAT = 'yyyy-MM-dd';
 
 function parseDate(value: string): Date | undefined {
   if (!value) return undefined;
@@ -393,6 +439,9 @@ const INPUT_PARSE_FORMATS = [
   'MMM d, yyyy',
   'MMMM d, yyyy',
   'yyyy-MM-dd',
+  'yyyyMMdd',
+  'yyyy/M/d',
+  'yyyy年M月d日',
   'M/d/yyyy',
   'MM/dd/yyyy',
 ] as const;
@@ -402,6 +451,8 @@ export function parseFromInput(input: string): Date | undefined {
   if (!trimmed) return undefined;
   const reference = new Date();
   for (const fmt of INPUT_PARSE_FORMATS) {
+    if (fmt === 'yyyyMMdd' && !/^\d{8}$/.test(trimmed)) continue;
+    if (fmt.startsWith('yyyy') && !/^\d{4}/.test(trimmed)) continue;
     const d = parse(trimmed, fmt, reference);
     if (!Number.isNaN(d.getTime())) return d;
   }

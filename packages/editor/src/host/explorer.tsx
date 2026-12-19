@@ -26,6 +26,7 @@ import { filesRoutes, type FilesRouteDeps } from "./routes/files";
 export type { FilesRouteDeps } from "./routes/files";
 
 export interface OkExplorerProps {
+  treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
   deps: FilesRouteDeps;
   visibleFilePaths: ReadonlySet<string> | null;
   folderCount(path: string): { text: string; description: string } | undefined;
@@ -57,7 +58,7 @@ export function notifyExplorerChanged(): void {
   emitDocumentsChanged(["files"]);
 }
 
-export function OkExplorer({ deps, visibleFilePaths, folderCount, onOpen, onDelete, onHide, locale = "en", refreshToken = 0, mode = "light", activePath = null, menuItems }: OkExplorerProps) {
+export function OkExplorer({ treeCommand, deps, visibleFilePaths, folderCount, onOpen, onDelete, onHide, locale = "en", refreshToken = 0, mode = "light", activePath = null, menuItems }: OkExplorerProps) {
   const [ready, setReady] = useState(false);
   const known = useRef(new Set<string>());
   const restricted = useRef(new Set<string>());
@@ -136,7 +137,7 @@ export function OkExplorer({ deps, visibleFilePaths, folderCount, onOpen, onDele
                     <ExternalHandoffGateProvider>
                       <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
                         <div className="ok-root ok-explorer-root" lang={locale} data-testid="ok-explorer" style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}>
-                          <FileTree visibleFilePaths={visibleFilePaths} requestSystemDelete={onDelete} folderCount={folderCount} />
+                          <FileTree treeCommand={treeCommand} visibleFilePaths={visibleFilePaths} requestSystemDelete={onDelete} folderCount={folderCount} />
                         </div>
                       </SidebarProvider>
                     </ExternalHandoffGateProvider>

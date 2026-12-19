@@ -715,7 +715,6 @@ test("批注：选中正文添加、回复、解决、删除；删除锚定句�
     await expect(page.getByTestId("comment-orphaned")).toBeVisible();
 
     await page.getByTestId("thread-delete").click({ force: true });
-    await page.getByTestId("comment-delete-confirm").click();
     await expect.poll(() => readdirSync(dir).length).toBe(0);
   } finally {
     await app.close();

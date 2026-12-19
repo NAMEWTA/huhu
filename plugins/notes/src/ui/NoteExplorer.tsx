@@ -1,7 +1,7 @@
 import { Badge, Button, CompactTabs, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
-import { FilePlus2, FileText, FolderPlus, Hash, ListFilter, MoreHorizontal, Search, Star, Upload } from "lucide-react";
-import { memo, useMemo, useRef } from "react";
+import { FoldVertical, UnfoldVertical, LocateFixed, FilePlus2, FileText, FolderPlus, Hash, ListFilter, MoreHorizontal, Search, Star, Upload } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
 
@@ -41,7 +41,8 @@ export interface ExplorerProps {
   onOpenArchives?(): void;
   /** 活动标签属于档案时侧栏切到档案上下文（S6，E02）：分区条高亮“档案”，树区域换成 `archivesPanel`。 */
   archivesActive?: boolean;
-  archivesPanel?: React.ReactNode;
+  archivesPanel?: (command: ResourceTreeProps["treeCommand"]) => React.ReactNode;
+  archiveSelected?: boolean;
   canCreate: boolean;
   onNewFromTemplate(): void;
   onNewNote(folder?: string): void;
@@ -65,10 +66,28 @@ export interface ExplorerProps {
   calendarAvailableDates: ReadonlySet<string>;
 }
 
-/** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 日记选择 → 底部标签筛选和导入。 */
+/** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（树操作 / 搜索 / 分类）→ 文件树 / 日记选择 → 底部标签筛选和导入。 */
 export function NoteExplorer(p: ExplorerProps) {
   const sections: (Section | "archives")[] = p.onOpenArchives ? [...SECTIONS, "archives"] : SECTIONS;
   const fileInput = useRef<HTMLInputElement>(null);
+  const [treeCommand, setTreeCommand] = useState<ResourceTreeProps["treeCommand"]>();
+  const [archiveCommand, setArchiveCommand] = useState<ResourceTreeProps["treeCommand"]>();
+  const command = p.archivesActive ? setArchiveCommand : setTreeCommand;
+  const inTree = !p.archivesActive && p.section === "all" && !p.query.trim();
+  useEffect(() => {
+    if (!inTree) setTreeCommand(undefined);
+    if (!p.archivesActive) setArchiveCommand(undefined);
+  }, [inTree, p.archivesActive]);
+  const locate = () => {
+    if (p.archivesActive) {
+      p.onQuery("");
+      setArchiveCommand({ kind: "locate" });
+      return;
+    }
+    if (!inTree) p.onSection("all");
+    else if (p.tag && !visibleFilePaths?.has(p.selected ?? "")) p.onTag(null);
+    setTreeCommand({ kind: "locate" });
+  };
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
   const visibleFilePaths = useMemo(() => (p.section === "all" && p.tag ? new Set(p.notes.map((note) => note.path)) : null), [p.notes, p.section, p.tag]);
@@ -119,9 +138,9 @@ export function NoteExplorer(p: ExplorerProps) {
       <div className="notes-explorer-head">
         <div className="row">
           <strong className="hu-flex-fill">{n.explorer}</strong>
-          <IconButton icon={FilePlus2} label={n.newNote} disabled={!p.canCreate} onClick={() => p.onNewNote()} />
-          <IconButton icon={FileText} label="从模板新建" disabled={!p.canCreate} onClick={p.onNewFromTemplate} />
-          <IconButton icon={FolderPlus} label={n.newFolder} onClick={() => p.onNewFolder()} />
+          <IconButton icon={FoldVertical} label="全部收起" disabled={!inTree && !p.archivesActive} onClick={() => command({ kind: "collapse" })} />
+          <IconButton icon={UnfoldVertical} label="全部展开" disabled={!inTree && !p.archivesActive} onClick={() => command({ kind: "expand" })} />
+          <IconButton icon={LocateFixed} label={p.archivesActive ? "定位当前档案" : "定位当前文件"} disabled={p.archivesActive ? !p.archiveSelected : !p.selected} onClick={locate} />
         </div>
         <search className="notes-path-filter" aria-label="资料筛选">
           <SearchBox label={p.archivesActive ? "搜索档案类型" : "筛选资料"} value={p.query} onChange={p.onQuery} placeholder={p.archivesActive ? "搜索档案类型" : n.searchPlaceholder} />
@@ -136,7 +155,7 @@ export function NoteExplorer(p: ExplorerProps) {
       </div>
       {p.archivesActive ? (
         <div className="hu-resource-list notes-explorer-tree" data-testid="notes-archives-tree">
-          {p.archivesPanel}
+          {p.archivesPanel?.(archiveCommand)}
         </div>
       ) : null}
       {!p.archivesActive && p.section === "daily" ? (
@@ -157,6 +176,7 @@ export function NoteExplorer(p: ExplorerProps) {
           )}
           {p.section === "all" && !p.query.trim() ? (
             <ResourceTree
+              treeCommand={treeCommand}
               indexEntries={p.indexEntries}
               visibleFilePaths={visibleFilePaths}
               selected={p.selected}
@@ -200,7 +220,12 @@ export function NoteExplorer(p: ExplorerProps) {
             e.target.value = "";
           }}
         />
-        <IconButton icon={Upload} controlSize="compact" label={n.import} disabled={!p.canCreate} onClick={() => fileInput.current?.click()} />
+        <div className="notes-create-actions" role="group" aria-label="新建与导入">
+          <IconButton icon={FilePlus2} controlSize="compact" label={n.newNote} disabled={!p.canCreate} onClick={() => p.onNewNote()} />
+          <IconButton icon={FileText} controlSize="compact" label="从模板新建" disabled={!p.canCreate} onClick={p.onNewFromTemplate} />
+          <IconButton icon={FolderPlus} controlSize="compact" label={n.newFolder} onClick={() => p.onNewFolder()} />
+          <IconButton icon={Upload} controlSize="compact" label={n.import} disabled={!p.canCreate} onClick={() => fileInput.current?.click()} />
+        </div>
         <span>{n.fileCount(p.allCount)}</span>
       </div>
     </aside>

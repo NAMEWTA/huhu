@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getVisibleEditorForDoc } from '@/editor/active-editor';
 import { createPortal } from 'react-dom';
+import { getOkPortalContainer } from '@/lib/ok-portal';
 import { Button } from '@/components/ui/button';
 import {
   ComposerMentionInput,
@@ -260,6 +261,6 @@ export function CommentSelectionAffordance({
         </Button>
       </div>
     </div>,
-    document.body,
+    getOkPortalContainer() ?? document.body,
   );
 }

@@ -1,23 +1,9 @@
 // 评论宿主入口（S4）：把 vendor 的 OK 评论 UI（面板、线程卡；选区入口 / 高亮 / 边距轨已在 TiptapEditor 内）接到 Huhu 的 `comments.*`。
 // 能力经 CommentsPort 注入（packages/editor 不依赖业务模块）；路由见 host/routes/comments.ts。
-import { type ReactNode, useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { CommentExternalLinkContext } from "@/comments/CommentMarkdown";
 import { CommentsPanel } from "@/comments/CommentsPanel";
-import {
-  createFileThread,
-  emitOpenThread,
-  emitStartComment,
-  getOpenThread,
-  invalidateCommentNavigation,
-  invalidateCommentScope,
-  registerCommentSelectionSource,
-  setCommentsReadOnly,
-  subscribeCommentPosted,
-  subscribeOpenThread,
-  useCommentSurface,
-} from "@/comments/store";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { emitOpenThread, emitStartComment, getOpenThread, invalidateCommentNavigation, invalidateCommentScope, registerCommentSelectionSource, setCommentsReadOnly, subscribeCommentPosted, subscribeOpenThread } from "@/comments/store";
 import { emitDocumentsChanged } from "@/lib/documents-events";
 import { OkRoot } from "./OkRoot";
 import type { HostRoutes } from "../host/host-fetch";
@@ -69,31 +55,6 @@ export function useCommentsReadOnlySync(readOnly: boolean): void {
   }, [readOnly]);
 }
 
-function WholeNoteComposer({ docName, label, placeholder, submit }: { docName: string; label: string; placeholder: string; submit: string }): ReactNode {
-  const [text, setText] = useState("");
-  const surface = useCommentSurface();
-  const send = () => {
-    const body = text.trim();
-    if (!body) return;
-    createFileThread({ docName, body }, surface);
-    setText("");
-  };
-  return (
-    <form
-      className="editor-comments-composer"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send();
-      }}
-    >
-      <Textarea aria-label={label} placeholder={placeholder} data-testid="comment-whole-note-input" value={text} onChange={(e) => setText(e.target.value)} rows={2} />
-      <Button type="submit" size="sm" disabled={text.trim().length === 0} data-testid="comment-whole-note-add" className="editor-comments-submit">
-        {submit}
-      </Button>
-    </form>
-  );
-}
-
 export interface CommentsPanelHostProps {
   docName: string;
   commentScope?: string;
@@ -103,11 +64,9 @@ export interface CommentsPanelHostProps {
   readOnly?: boolean;
   /** 只读时显示在面板底部的原因 */
   readOnlyReason?: string;
-  labels: { wholeNote: string; wholeNotePlaceholder: string; add: string };
 }
 
-/** 详情栏“批注”页：OK 的评论列表 + 整篇笔记批注输入（Huhu 的 `target:"file"`）。 */
-export function CommentsPanelHost({ docName, commentScope, routes, openExternal, locale, readOnly = false, readOnlyReason, labels }: CommentsPanelHostProps) {
+export function CommentsPanelHost({ docName, commentScope, routes, openExternal, locale, readOnly = false, readOnlyReason }: CommentsPanelHostProps) {
   return (
     <OkRoot routes={routes} {...(commentScope !== undefined ? { commentScope } : {})} {...(locale ? { locale } : {})} style={{ height: "100%" }}>
       <CommentsReadOnly readOnly={readOnly} />
@@ -117,12 +76,10 @@ export function CommentsPanelHost({ docName, commentScope, routes, openExternal,
             <CommentsPanel docName={docName} />
           </CommentExternalLinkContext.Provider>
         </div>
-        {readOnly ? (
+        {readOnly && (
           <p className="editor-comments-readonly" data-testid="comments-readonly-reason">
             {readOnlyReason}
           </p>
-        ) : (
-          <WholeNoteComposer docName={docName} label={labels.wholeNote} placeholder={labels.wholeNotePlaceholder} submit={labels.add} />
         )}
       </div>
     </OkRoot>

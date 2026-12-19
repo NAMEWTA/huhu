@@ -748,10 +748,32 @@
   }
   .homecli-machine-entry {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content max-content;
-    align-items: start;
-    column-gap: var(--space-1);
+    grid-template-columns: minmax(0, 1fr);
     padding-block: var(--space-1);
+  }
+  .homecli-machine-entry > * {
+    min-inline-size: 0;
+  }
+  .homecli-machine-overview {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .homecli-machine-summary {
+    container: machine-entry / inline-size;
+    flex: 1 0 min(8.5rem, 43%);
+    min-inline-size: 0;
+  }
+  .homecli-machine-overview .homecli-machine-failure {
+    margin-inline-start: var(--space-4);
+    font-size: var(--fs-meta);
+  }
+  .homecli-machine-detail-actions .homecli-hc-check-status {
+    max-inline-size: 12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .homecli-machine-entry + .homecli-machine-entry {
     border-block-start: 1px solid var(--line);
@@ -836,8 +858,13 @@
     overflow-wrap: anywhere;
     user-select: text;
   }
-  .homecli-machine-details .row,
   .homecli-machine-detail-actions {
+    display: flex;
+    min-inline-size: 0;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .homecli-machine-details .row {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;

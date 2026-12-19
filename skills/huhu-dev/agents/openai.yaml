@@ -1,4 +1,4 @@
 interface:
-  display_name: "Huhu 插件开发"
-  short_description: "从可运行的示例编写 Huhu 插件，声明命令和权限，在测试 Vault 验证安装与运行"
-  default_prompt: "使用 $huhu-dev 帮我做一个会后跟进插件，把行动项写入 Huhu 知识库。"
+  display_name: "HUHU 插件开发"
+  short_description: "从会后跟进示例开发命令，核对依赖、授权和重试结果，按需接入内置界面"
+  default_prompt: "使用 $huhu-dev 开发一个把会后行动项保存到知识库的扩展，在测试资料库验证安装和重复提交。"

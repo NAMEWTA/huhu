@@ -17,9 +17,9 @@
 - 批注输入浮层随可见区域限制高度，保留提交按钮访问。
 
 - P-S4-01 `core/src/schemas/api/comments.ts`、P-S4-02 `app/src/comments/types.ts`：Huhu 批注携带所属范围与编辑版本。
-- P-S4-03 `app/src/comments/store.ts`、`app/src/comments/comments-client.ts`：提交批注编辑时带上开始编辑的版本，写入失败保留编辑内容；保留整篇笔记批注入口。
+- P-S4-03 `app/src/comments/store.ts`、`app/src/comments/comments-client.ts`：提交批注编辑时带上开始编辑的版本，写入失败保留编辑内容。
 - P-S4-04 `app/src/comments/CommentListPanel.tsx`：不渲染 AI 派发发送栏。
-- P-S4-05 `app/src/comments/ThreadCard.tsx`：Huhu 显示单条可编辑批注、定位和删除两步确认。
+- P-S4-05 `app/src/comments/ThreadCard.tsx`：Huhu 显示可编辑的选区或属性批注。直接删除线程，写入失败保留内容。
 
 - P-S4-06 `app/src/comments/store.ts`：`setCommentsReadOnly` / `useCommentsReadOnly`（宿主只读时隐藏写操作入口，批注仍可查看 / 定位）。
 - P-S4-07 `app/src/locales/en/messages.po`、`app/src/locales/zh-Hans/messages.po`：新增上面补丁用到的 9 条消息（`zh-Hans` 译文）。
@@ -436,7 +436,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/OutlinePanel.query-semantics.test.ts`：固定上游测试原样迁入。
 - `app/src/components/PageListContext.test.ts`：固定上游测试原样迁入。
 - `app/src/components/PropertyPanel.test.tsx`：固定上游测试原样迁入。
-- `app/src/components/PropertyWidgets.test.ts`：固定上游测试原样迁入。
+- `app/src/components/PropertyWidgets.test.ts` 补充中文、紧凑数字、斜杠格式和无效日期。
 - `app/src/components/TimelinePanel.test.ts`：固定上游测试原样迁入。
 - `app/src/components/TrashFailureModal.test.ts`：固定上游测试原样迁入。
 - `app/src/components/composer-draft-store.test.ts`：固定上游测试原样迁入。
@@ -690,3 +690,10 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 文件树标签筛选
 
 - `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。
+
+## 工作台操作与属性编辑
+
+- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起、展开和定位请求。批量展开限制目录读取并发，收起后不再处理过期队列。
+- `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
+- `app/src/components/PropertyWidgets.tsx` 日期选择器从当月开始，支持手动输入、相对日期及返回原值。打开面板不写入。
+- `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。

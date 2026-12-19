@@ -31,11 +31,14 @@ export function FloatingActionMenu({ items, label, triggerRef: trigger, "data-te
       const top = visual?.offsetTop ?? 0;
       const width = visual?.width ?? document.documentElement.clientWidth;
       const height = visual?.height ?? document.documentElement.clientHeight;
-      const y = Math.max(top + 8, anchor.bottom + 6);
-      const space = Math.max(0, top + height - y - 8);
+      const below = Math.max(0, top + height - anchor.bottom - 14);
+      const above = Math.max(0, anchor.top - top - 14);
       panel.style.setProperty("--drop-width", Math.max(0, width - 16) + "px");
+      const flip = below < panel.scrollHeight + 2 && above > below;
+      const space = flip ? above : below;
       panel.style.setProperty("--drop-height", space + "px");
       const size = panel.getBoundingClientRect();
+      const y = Math.max(top + 8, flip ? anchor.top - 6 - size.height : anchor.bottom + 6);
       const x = Math.max(left + 8, Math.min(anchor.right, left + width - 8) - size.width);
       panel.style.setProperty("--drop-left", x + "px");
       panel.style.setProperty("--drop-top", y + "px");

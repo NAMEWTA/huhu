@@ -10,11 +10,21 @@
 | 工作台注册 | `plugins/notes/src/ui/index.tsx`、`packages/workbench-app/src/workbench.tsx` | 导出与清单一致的 `contributions` 并在工作台的 `ContributionRegistry` 注册。按目标检索已有 `modules`、`settingsPages` 或 `homeWidgets` 贡献。在 `@huhu/workbench-app` 声明插件依赖，并核对 `apps/desktop/electron.vite.config.ts` 的 Engine 源码打包列表。 |
 | 首页卡片（如需） | `plugins/notes/src/shared/home-widget.ts` | 用 `defineHomeWidget` 定义卡片 ID、归属、尺寸、配置和所用能力。Engine 将共享定义传给 `registerHomeCapabilities`，UI 用 `defineHomeWidgetContribution` 绑定组件，并提供解析过的清单作为 `homeWidgetSource`。 |
 
+## 区分启用、运行与开放
+
 在清单中用 JSON 布尔值声明 `defaultEnabled`。省略或写 `false` 时，跟随默认的 Vault 会关闭该插件。需要开箱即用且无需额外配置的功能才写 `true`，并说明理由。当前 Vault 的手动启停优先于清单，恢复插件默认后才重新随清单取值。
 
 `activation` 控制期望开启后的启动时机。默认 `vault-open` 会在打开 Vault 时协调启动，`on-demand` 等到获准调用插件声明的能力时才启动。CLI 或 MCP 的工具开放由能力网关单独管理。
 
+插件中心行尾开关和详情开关表示 `desiredEnabled`。加载失败、等待依赖和按需激活时，实际运行状态可能不同。复用工作台现有的 `plugins.setEnabled` 和 `plugins.resetToDefault` 流程，保留依赖确认、写入保护和失败原因。可从 `packages/workbench/src/plugins/PluginCenterModule.tsx` 对照。新建资料库的默认集合由 `packages/kernel/test/builtin-plugin-defaults.test.ts` 验证。MCP 管理的清单位于 `packages/kernel/src/mcp-sources/index.ts`。
+
+## 保持两个宿主的操作一致
+
 改渲染进程或共享前端前，按 Huhu 根 `AGENTS.md` 的 Web 指南核对目标环境。组件沿用 `@huhu/ui` 和工作台的 Engine 客户端。桌面专用操作走已有的 `window.huhuHost` preload 接口，共享界面通过现有宿主封装判断能力是否可用。
+
+同一对象的操作放在同一行。少量动作可以用 `RowActions`，放不下时沿用同一份命令生成操作菜单。插件列表的手柄改变显示顺序，行尾开关才改变启用状态。新增模块时正确声明 `plugin` 归属，只有系统模块使用 `kernel`。
+
+同一行需要选择详情和立即执行动作时，分别提供可聚焦的控件。键盘操作行尾开关不应连带选中该行。状态同时提供文字或图标含义，不能只靠底色。表单在窄屏核对换行、选项列表滚动和提交按钮可达性。涉及折叠的设置时，核对收起后提交的真实值。
 
 ## 用具名控件添加表单动作
 

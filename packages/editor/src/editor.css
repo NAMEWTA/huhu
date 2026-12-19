@@ -123,11 +123,80 @@
   .editor-ok-properties textarea[data-key] {
     field-sizing: content;
     height: auto;
-    min-height: var(--control-min);
+    min-block-size: 1.8rem;
+    padding-block: 3px;
     max-height: 36vh;
     resize: none;
     align-self: start;
     overflow-wrap: anywhere;
+  }
+  .editor-property-heading,
+  .editor-property-date-quick,
+  .editor-property-date-shortcuts {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .editor-property-heading > [data-testid="object-widget-trigger"],
+  .editor-property-date-quick > input {
+    min-inline-size: 0;
+    flex: 1;
+  }
+  .editor-property-preview {
+    display: grid;
+    grid-template-columns: 2ch minmax(0, max-content) minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-2);
+    width: 100%;
+    min-inline-size: 0;
+    text-align: start;
+  }
+  .editor-property-preview > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .editor-property-preview strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .editor-property-preview :is(small, span) {
+    font-size: var(--fs-meta);
+    color: var(--huhu-ok-muted-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .editor-property-item + .editor-property-item {
+    border-block-start: 1px solid var(--line);
+  }
+  .editor-ok-properties [data-testid="array-of-objects-widget-children"] {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  .editor-ok-properties [data-testid="property-row"] :is(input, textarea)[data-key]:not(:focus):not(:hover),
+  .editor-ok-properties [data-testid="date-widget"] input:not(:focus):not(:hover) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .ok-root .editor-property-date {
+    max-inline-size: min(100vw - 16px, 20rem);
+    max-block-size: var(--radix-popover-content-available-height, 75vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2);
+  }
+  .editor-property-date-shortcuts {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-block-start: var(--space-1);
+  }
+  .editor-property-date-shortcuts button {
+    flex: 1;
+    padding-inline: var(--space-1);
+  }
+  .editor-property-date [data-slot="calendar"] {
+    margin-inline: auto;
   }
   .editor-ok-document > .editor-ok-properties {
     max-block-size: 50%;
@@ -136,12 +205,9 @@
 }
 
 @layer modules {
-  .editor-comments-panel,
-  .editor-comments-composer {
+  .editor-comments-panel {
     display: flex;
     flex-direction: column;
-  }
-  .editor-comments-panel {
     height: 100%;
     min-height: 0;
   }
@@ -150,18 +216,9 @@
     min-height: 0;
     overflow-y: auto;
   }
-  .editor-comments-composer,
   .editor-comments-readonly {
     border-top: 1px solid var(--line);
     padding: var(--space-2);
-  }
-  .editor-comments-composer {
-    gap: calc(var(--space-3) / 2);
-  }
-  .editor-comments-submit {
-    align-self: flex-end;
-  }
-  .editor-comments-readonly {
     color: var(--huhu-ok-muted-text);
     font-size: 0.75rem;
     line-height: calc(1 / 0.75);

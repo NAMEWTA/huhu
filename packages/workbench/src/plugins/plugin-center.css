@@ -1,11 +1,11 @@
 @layer shell {
   .shell-system-layout.shell-plugin-center-layout > .hu-resource-pane {
-    flex-basis: 220px;
+    flex-basis: 252px;
   }
 
   .shell-plugin-directory-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-1);
     padding-inline-end: var(--space-1);

@@ -320,6 +320,36 @@ dialog.hu-modal[data-closing] {
   }
 }
 
+.hu-row-actions {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-inline-size: 32px;
+  max-inline-size: 100%;
+}
+.hu-row-actions > :is(div, button) {
+  grid-area: 1 / 1;
+}
+.hu-row-actions > button {
+  justify-self: end;
+}
+.hu-row-actions > div {
+  display: flex;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.hu-row-actions > div[inert] {
+  visibility: hidden;
+  overflow: clip;
+}
+.hu-row-actions > div > button {
+  flex: none;
+}
+.hu-row-actions [data-tone="danger"]:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
 .hu-action-menu {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -333,6 +363,8 @@ dialog.hu-modal[data-closing] {
   box-shadow: var(--shadow-popover);
   overflow: auto;
   scroll-padding-block: 5px;
+  overscroll-behavior: contain;
+  max-block-size: min(70dvh, var(--hu-popup-max-height, 70dvh));
 }
 .hu-action-menu-group {
   display: grid;

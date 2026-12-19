@@ -26,6 +26,7 @@ import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry, ty
 import { host, type VaultHostState } from "../settings/host.js";
 import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";
+import { railGroups, usePluginOrder } from "../plugins/plugin-order.js";
 import { ModuleButton, ModuleRail } from "./ModuleRail.js";
 import { HomeQuickActions } from "../home/HomeQuickActions.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
@@ -270,15 +271,11 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       }),
     [engineState, requestVaultSwitch, ui],
   );
-  const moduleIcons = useMemo(() => {
-    const map: Record<string, ReactNode> = {};
-    for (const m of modules) map[m.plugin] ??= m.icon; // 一个插件有多个模块时取第一个
-    return map;
-  }, [modules]);
+  const moduleIcons = useMemo(() => registry.pluginIcons(), [modules, registry]);
   const active = modules.find((m) => m.id === s.activeModule) ?? null;
   const Active = active?.component;
-  const main = modules.filter((m) => m.group !== "system");
-  const system = modules.filter((m) => m.group === "system");
+  const { order } = usePluginOrder(vaultId);
+  const { main, system } = useMemo(() => railGroups(modules, [...new Set([...order, ...registry.activePluginOrder])]), [modules, order, registry]);
   const home = modules.find((m) => m.id === "home") ?? modules[0] ?? null;
   // 设置模块的导航由注册表里可见的设置页动态生成：系统组在前，插件组在后；插件停用后它的页随之消失
   const sections = useMemo<NavSection[]>(

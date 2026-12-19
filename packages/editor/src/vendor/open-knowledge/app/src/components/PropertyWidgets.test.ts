@@ -42,7 +42,11 @@ describe('PropertyWidgets — parseFromInput', () => {
     expect(parseFromInput('not a date')).toBeUndefined();
   });
 
-  test('returns undefined on browser-loose formats not in the explicit set (avoids drift)', () => {
-    expect(parseFromInput('2026/04/24')).toBeUndefined();
+  test.each(['2026/04/24','2026/4/24','20260424','2026年4月24日'])('accepts an explicit local date %s', (input) => {
+    expect(format(parseFromInput(input)!, 'yyyy-MM-dd')).toBe('2026-04-24');
+  });
+
+  test.each(['20260229','20261301','202612','2026.04.24','2026/2/31'])('rejects incomplete or invalid dates %s', (input) => {
+    expect(parseFromInput(input)).toBeUndefined();
   });
 });

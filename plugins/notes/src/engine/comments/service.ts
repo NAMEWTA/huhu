@@ -9,7 +9,7 @@ export interface CommentDto {
   version: string;
   documentId: string;
   documentPath: string;
-  target: "body" | "file" | "property";
+  target: "body" | "property";
   property: string | null;
   anchor: (Anchor & { sourceVersion: string }) | null;
   state: "anchored" | "orphaned";
@@ -123,7 +123,7 @@ export class CommentsService {
     );
   }
 
-  async create(input: RangeInput & { path: string; target: "body" | "file" | "property"; property?: string; text: string; author: string }): Promise<CommentDto> {
+  async create(input: RangeInput & { path: string; target: "body" | "property"; property?: string; text: string; author: string }): Promise<CommentDto> {
     const text = input.text.trim();
     if (!text) throw errors.invalidInput("批注内容不能为空");
     if (input.target === "property" && !input.property?.trim()) throw errors.invalidInput("属性批注需要指定属性名");

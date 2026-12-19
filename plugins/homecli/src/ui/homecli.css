@@ -197,35 +197,37 @@
     max-inline-size: 40%;
     color: var(--accent-text);
   }
+  .homecli-session-ended {
+    block-size: 100%;
+    overflow: auto;
+    padding: var(--space-3);
+  }
+  .homecli-session-ended > .hu-empty-state {
+    max-inline-size: 36rem;
+    margin-inline: auto;
+  }
+  .homecli-exit-output {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+  }
+  .homecli-exit-output pre {
+    inline-size: min(100%, 54rem);
+    max-block-size: 20rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: var(--space-3);
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
   .homecli-workspace-pane-body {
     flex: 1 1 auto;
     min-block-size: 0;
     min-inline-size: 0;
     overflow: hidden;
-  }
-  .homecli-machine-entry > * {
-    grid-column: 1 / -1;
-    min-inline-size: 0;
-  }
-  .homecli-machine-overview {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    overflow-wrap: anywhere;
-  }
-  .homecli-machine-summary {
-    container: machine-entry / inline-size;
-    flex: 1;
-    min-inline-size: 0;
-  }
-  .homecli-machine-overview .homecli-machine-failure {
-    margin-inline-start: var(--space-4);
-    font-size: var(--fs-meta);
-  }
-  .homecli-machine-entry > .homecli-machine-detail-actions {
-    align-items: center;
-    margin-inline-start: var(--space-4);
-    overflow-wrap: anywhere;
   }
   .homecli-hc-machine-form {
     display: grid;
@@ -300,18 +302,6 @@
   }
   .homecli-history-scope {
     padding: var(--space-2) var(--space-2) 0;
-  }
-  .homecli-history-provider {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
-    font-size: var(--fs-list);
-  }
-  @container session-history (width < 24.5em) {
-    .homecli-history-provider > span {
-      display: none;
-    }
   }
   .homecli-history-controls {
     display: flex;
@@ -712,19 +702,12 @@
     flex: 1;
     min-block-size: 16rem;
   }
-  .homecli-history-section .hu-swipe-categories {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-block-size: 0;
-  }
-  .homecli-history-section .hu-swipe-viewport {
+  .homecli-history-results {
     min-block-size: 0;
     flex: 1 1 auto;
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
-  .homecli-history-section .hu-swipe-bar,
   .homecli-history-section .homecli-history-controls {
     flex: none;
   }

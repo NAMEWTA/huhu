@@ -342,27 +342,6 @@ export function useCommentsReadOnly(): boolean {
   );
 }
 
-// HUHU(P-S4-03)：整篇笔记批注、回复、解决
-export function createFileThread(args: { docName: string; body: string; onCreated?: (threadId: string) => void }, surface = defaultSurface): void {
-  if (hostReadOnly) return;
-  const revision = navigationRevision;
-  const editor = getVisibleEditorForDoc(args.docName);
-  void api
-    .createThread({ docName: args.docName, wholeFile: true, body: args.body }, ...fetchArgs(surface))
-    .then((meta) => {
-      invalidate(surface);
-      args.onCreated?.(meta.threadId);
-      if (revision === navigationRevision && getVisibleEditorForDoc(args.docName) === editor) emitCommentPosted();
-    })
-    .catch((err: unknown) => {
-      toast.error(
-        err instanceof Error && err.message
-          ? t`Couldn't add that comment: ${err.message}`
-          : t`Couldn't add that comment.`,
-      );
-    });
-}
-
 export function replyToThread(threadId: string, body: string, surface = defaultSurface): void {
   settle(api.replyThread(threadId, body, ...fetchArgs(surface)), surface, t`Couldn't send that reply.`);
 }

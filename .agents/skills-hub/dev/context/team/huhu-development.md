@@ -36,7 +36,7 @@ Claude Code 的 Haiku `high` 已在本机实际派发。Codex 的档位与验证
 
 - **派发。** Lead 明确任务、可写范围、交付物和验收标准，按 [Herdr Core 约定](../../../../skills/tools-herdr-core/SKILL.md)启动和交接。Claude Code 用 `--model` 和 `--effort`。Codex 用 `-m` 和 `-c model_reasoning_effort=<档位>`，使用标准速度。同一 worker 会话可依次接任务。
 - **独立审查。** Lead 提供契约、基准与目标 SHA，或明确未提交改动的范围。审查者使用独立于实施者的会话，按新版本复核受后续改动影响的结论。
-- **验收与回收。** 实施者每次只跑一个受影响的单测文件，E2E 只写 spec。Lead 用 `dev-verify` 核对整合版本，串行运行所需验证，报告未运行项，回收本任务的会话与 worktree。项目未发布阶段直接替换旧实现，并遵守[项目指令](../../../../../AGENTS.md)与[资源准入](../environment.md)。
+- **验收与回收。** 实施者每次只跑一个受影响的单测文件，E2E 只写 spec。Lead 用 `dev-verify` 核对整合版本，串行运行所需验证，报告未运行项，回收本任务的会话与 worktree。按零兼容要求直接替换旧实现，保留功能和用户文件。遵守[项目指令](../../../../../AGENTS.md)与[资源准入](../environment.md)。
 
 ## 额度兜底
 

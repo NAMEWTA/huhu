@@ -44,7 +44,7 @@ async function call(routes: ReturnType<typeof commentRoutes>, method: string, ur
 describe("toThreadMeta：字段映射", () => {
   test("正文批注：携带正文、作者和版本，毫秒时间戳，docName 去扩展名", () => {
     const m = toThreadMeta(base, docNameOf);
-    expect(m).toMatchObject({ threadId: "c1", docName: "笔记/一", target: { kind: "body" }, state: "anchored", queued: false, latestComment: "这里要展开", createdBy: "我", scope: "body" });
+    expect(m).toMatchObject({ threadId: "c1", docName: "笔记/一", target: { kind: "body" }, state: "anchored", queued: false, latestComment: "这里要展开", createdBy: "我" });
     expect(m.createdAt).toBe(Date.parse("2026-11-11T08:00:00Z"));
     expect(m.version).toBe("v1");
   });
@@ -53,12 +53,10 @@ describe("toThreadMeta：字段映射", () => {
     expect(o.state).toBe("orphaned");
     expect(o.anchor?.exact).toBe("一套能力");
   });
-  test("属性批注：target.property 带真实属性键；整篇批注 scope=file 且无锚点", () => {
+  test("属性批注：target.property 带真实属性键", () => {
     const p = toThreadMeta({ ...base, target: "property", property: "status", anchor: null }, docNameOf);
     expect(p.target).toEqual({ kind: "property", key: "status", path: [] });
-    const f = toThreadMeta({ ...base, target: "file", anchor: null }, docNameOf);
-    expect(f.scope).toBe("file");
-    expect(f.anchor).toBeNull();
+    expect(p.anchor).toBeNull();
   });
 });
 
@@ -135,10 +133,11 @@ describe("路由", () => {
     await call(routes, "POST", "/api/comments", { docName: "a", propertyKey: "status", propertyPath: [], body: "改一下" });
     expect(JSON.parse(calls[0]!.replace("create:", ""))).toMatchObject({ target: "property", property: "status" });
   });
-  test("整篇批注：wholeFile → target=file", async () => {
+  test("无选区或属性的批注拒绝写入", async () => {
     const { routes, calls } = mk();
-    await call(routes, "POST", "/api/comments", { docName: "a", wholeFile: true, body: "总评" });
-    expect(JSON.parse(calls[0]!.replace("create:", ""))).toMatchObject({ target: "file" });
+    const result = await call(routes, "POST", "/api/comments", { docName: "a", body: "总评" });
+    expect(result.status).toBeGreaterThanOrEqual(400);
+    expect(calls).toEqual([]);
   });
   test("编辑检查版本，重新选择位置先 flush，支持删除", async () => {
     const { routes, calls, flushed } = mk();
@@ -170,7 +169,7 @@ describe("路由", () => {
 
 test.each([
   { method: "GET", path: "/api/comments", operation: "list", payload: undefined },
-  { method: "POST", path: "/api/comments", operation: "create", payload: { docName: "笔记/一", body: "测试" } },
+  { method: "POST", path: "/api/comments", operation: "create", payload: { docName: "笔记/一", quote: "一套能力", body: "测试" } },
   { method: "POST", path: "/api/comment", operation: "update", payload: { action: "edit", id: "c1", body: "测试", expectedVersion: "v1" } },
   { method: "DELETE", path: "/api/comment?id=c1", operation: "delete", payload: undefined },
 ])("H04 $method $path propagates the comments error code and readable reason", async ({ method, path, operation, payload }) => {

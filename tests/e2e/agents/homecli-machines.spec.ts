@@ -285,12 +285,11 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
         await workbench.getByRole("tab", { name: "历史", exact: true }).click();
       }
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
-      const providers = history.getByRole("tablist", { name: "历史提供方" });
-      await expect(providers.getByRole("tab")).toHaveText(["全部", "Claude", "Codex", "Pi", "AGY"]);
-      for (const name of ["Claude Code", "Codex", "Pi", "Antigravity (agy)"]) {
-        await expect(providers.getByRole("tab", { name, exact: true })).toBeVisible();
-      }
-      expect(await providers.locator(".hu-swipe-label").evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth))).toBe(true);
+      await expect(history.getByRole("tablist", { name: "历史提供方" })).toHaveCount(0);
+      await history.getByRole("button", { name: "筛选历史" }).click();
+      const providers = page.getByRole("group", { name: "启动程序" });
+      await expect(providers.getByRole("button", { pressed: true })).toHaveCount(4);
+      await page.keyboard.press("Escape");
       const row = history.getByTestId("history-item").filter({ hasText: `host-${name} 原句` });
       await row.getByRole("button", { expanded: false }).click();
       await expect(history.getByTestId("transcript-message").first()).toContainText(`host-${name} 原句`);
@@ -1240,7 +1239,7 @@ test("hc03 A2 主树 Shell 与关联检出 Agent 在原 Space 分别落位", asy
     await expect(form).toContainText("box / 启动目标");
     await expect(form).toContainText("/srv/app");
     await expect(form.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
-    await expect(form.getByRole("radio", { name: /Claude Code · 未安装/u })).toBeDisabled();
+    await expect(form.getByRole("radio", { name: /Claude Code/u })).toHaveCount(0);
     await form.getByRole("button", { name: "启动会话", exact: true }).dblclick();
     await expect.poll(() => core.terminals.get("box/t3")?.cwd).toBe("/srv/app");
 

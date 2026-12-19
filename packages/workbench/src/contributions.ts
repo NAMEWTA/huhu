@@ -177,6 +177,17 @@ export class ContributionRegistry {
     return module && this.reasons.get(module.plugin);
   }
 
+  // Disabled modules may lend their display icon to the plugin directory, never their component.
+  pluginIcons(): Record<string, ReactNode> {
+    const icons: Record<string, ReactNode> = Object.create(null);
+    for (const { plugin, icon } of this.modules.values()) icons[plugin] ??= icon;
+    return icons;
+  }
+
+  get activePluginOrder(): string[] {
+    return this.enabled === "pending" ? [] : [...this.enabled];
+  }
+
   hasVisiblePlugin(plugin: string): boolean {
     return plugin === "kernel" || (this.enabled !== "pending" && this.enabled.has(plugin));
   }

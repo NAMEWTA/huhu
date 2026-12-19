@@ -2,7 +2,7 @@
 
 用途与适用任务：Codex 额度耗尽时的兜底分工，由[混合模式](huhu-development.md)的额度兜底规则启用；用户也可在任务中显式引用。
 
-用户明确指定的约束与成本预算：沿用混合模式的约束：产品未发布、不做兼容；前端任务先执行项目指令要求的 zh-modern-web-guidance 流程。
+沿用混合模式的约束与成本预算。按[项目指令](../../../../../AGENTS.md)直接替换旧实现，保留现有功能和用户文件。前端任务先执行 zh-modern-web-guidance 的检索和读取流程。
 
 能力来源、宿主/CLI 版本与核对时间：2026-11-30 在 `wta-ubuntu` 核对 Claude Code `2.1.332`，`--model` 可用，`--effort` 接受 `low/medium/high/xhigh/max`。`claude-haiku-5-5`（`high`）已在 2026-11-29 实际运行成功；`claude-sonnet-5-5` 与 `claude-opus-5-5`（`medium`）作为 worker 未做实际调用验证。
 

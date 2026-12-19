@@ -2,6 +2,7 @@
 
 | 主题 | 适用范围 | 链接 |
 | --- | --- | --- |
+| 实机反馈与交付验收 | 功能保留、性能证据、截图、技能示例与发行版本边界 | [会话复盘和验收依据](decisions/2026-12-19-workbench-delivery.md) |
 | Huhu 工作台总体 | 桌面与 Web 入口、看板、Vault 自带技能、模块凭据、邮件通知、验证边界 | [context/workbench.md](context/workbench.md) |
 | Electron e2e / UI 联动陷阱 | 写或修 Playwright 用例、新增实体种类、Windows CI 偶发 | [errors/electron-e2e-and-ui-pitfalls.md](errors/electron-e2e-and-ui-pitfalls.md) |
 | 设计系统（主题、样式分层、类名与守护） | 改样式 / 主题 / 类名、新增界面、迁移样式 | [context/design-system.md](context/design-system.md) |

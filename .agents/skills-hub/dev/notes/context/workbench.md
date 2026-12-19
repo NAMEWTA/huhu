@@ -34,15 +34,17 @@ Huhu 是以本地资料库（文档保存在文件中，计划与运行回执由
 
 ## Vault 自带的 Agent 技能
 
-Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓库根目录 `skills/` 维护。需要改指南时改这里，Vault 里的 `.agents/skills/<技能名>/` 是安装位置。离线命令 `huhu --skill` 直接读取发行资源。[技能源目录](../../../../../skills/README.md) · [CLI 入口](../../../../../apps/cli/src/main.ts)
+Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓库根目录 `skills/` 维护。需要改指南时改这里，Vault 里的 `.agents/skills/<技能名>/` 是安装位置。离线命令 `huhu --skill` 直接读取 `huhu-guide/SKILL.md` 和该技能 `references/` 下的 Markdown，不包含 `huhu-dev` 或根 `skills/README.md`。公开截图放在仓库 `docs/screenshots/`，只由用户文档和技能索引跨目录引用。[技能源目录](../../../../../skills/README.md) · [CLI 入口](../../../../../apps/cli/src/main.ts)
 
-新建或打开可写 Vault 时，Engine 先恢复写入事务，再按随包清单补齐缺失文件、覆盖清单内已修改的文件。桌面重新连接常驻 Engine 也触发同步。每个技能独立写入，清单外的文件保留，失败项进入健康中心。维护这条路径时需同时核对首次打开和重新连接。2026-12-05 按 `631db5a1` 复核。[同步实现](../../../../../apps/engine/src/bundled-skills.ts) · [启动顺序](../../../../../apps/engine/src/boot.ts) · [重连接口](../../../../../apps/engine/src/local-control.ts) · [取代指南插件的决定](../../archive/changes/implemented/refactor_2026-12-03-vault-bundled-skills/evidence.md)
+新建或打开可写 Vault 时，Engine 先恢复写入事务，再按随包清单补齐缺失文件、覆盖清单内已修改的文件。桌面重新连接常驻 Engine 也触发同步。每个技能独立写入，清单外的文件保留，失败项进入健康中心。维护这条路径时需同时核对首次打开和重新连接。首次同步时核对清单内的文件字节，桌面重连另看[常驻 Engine 用例](../../../../../apps/cli/test/engine-lifecycle.test.ts)。[同步实现](../../../../../apps/engine/src/bundled-skills.ts) · [启动顺序](../../../../../apps/engine/src/boot.ts) · [重连接口](../../../../../apps/engine/src/local-control.ts) · [取代指南插件的决定](../../archive/changes/implemented/refactor_2026-12-03-vault-bundled-skills/evidence.md)
 
 ## 独立 Web 构建
 
 桌面通过 preload 获取私有 Engine，浏览器由网页访问密钥建立同源会话。两者使用[共享工作台](../../../../../packages/workbench-app/src/workbench.tsx)。[Web 构建](../../../../../apps/web/vite.config.ts)产出 `apps/web/dist`。桌面开发态从该目录加载，打包后从资源目录中的 `web` 加载。Linux 服务用[服务入口](../../../../../apps/engine/src/serve.ts)决定资源根。调试深链时先核对实际监听器返回的静态文件和会话身份。[桌面资源选择](../../../../../apps/desktop/src/main/engine-supervisor.ts) · [密钥边界](mcp-gateway.md)
 
 ## 插件发现与启停
+
+插件中心和导航共用 `packages/workbench/src/plugins/plugin-order.ts`。当前设备按资料库保存显示顺序，筛选时只替换可见项的槽位。顶部固定工作台和有入口的活动插件，底部只保留系统模块。MCP 管理以插件身份复用网关的 MCP 页面。排序不应触发启停、调整依赖顺序或放宽工具权限。
 
 [插件中心](../../../../../packages/workbench/src/plugins/PluginCenterModule.tsx)的行选择和启停是两个独立的焦点。列表及详情的开关都显示 `desiredEnabled`，共用写入保护、授权确认与错误处理。运行中断或启用未就绪时另列状态。切换其他行的开关保留当前详情，筛选移除当前行时按原规则重新定位。
 

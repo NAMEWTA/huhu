@@ -60,6 +60,10 @@ test("E01 分区顺序为 文件/星标/日记/档案；点“档案”打开唯
     await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
     await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(1);
     await expect(page.getByTestId("archive-view")).toContainText("张三");
+    await page.getByRole("button", { name: "全部收起", exact: true }).click();
+    await expect(page.getByTestId("archives-tree-record")).toHaveCount(0);
+    await page.getByRole("button", { name: "定位当前档案" }).click();
+    await expect(page.getByTestId("archives-tree-record").filter({ hasText: "张三" })).toBeFocused();
     // 三个标签可切换、可关闭
     await expect(page.getByTestId("document-tab")).toHaveCount(3);
     await page.getByTestId("document-tab").filter({ hasText: "通讯录" }).click();
@@ -305,8 +309,7 @@ test("E04：记录改名同步两个标签，外部改写和删除更新同一�
     const recordTab = page.locator('[data-tab-kind="archive-record"]').getByTestId("document-tab");
     const markdownTab = page.locator('[data-tab-kind="file"]').getByTestId("document-tab");
     await expect(recordTab).toHaveAttribute("title", oldPath);
-    await page.getByTestId("archive-view").getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("menuitem", { name: "改名" }).click();
+    await page.getByTestId("archive-view").getByRole("button", { name: "改名", exact: true }).click();
     await page.getByRole("dialog", { name: "改名" }).getByLabel("新名称").fill("张 三");
     await page.getByTestId("archive-rename-save").click();
     await expect(markdownTab).toHaveAttribute("title", newPath);
@@ -412,8 +415,7 @@ test("E01/E04 档案标签随 Vault 记录：重载后恢复；档案删除后�
     await expect(page.getByTestId("document-tab")).toHaveCount(3);
     await expect(page.getByTestId("archive-view")).toContainText("李四");
     // 在档案视图里删除该档案：记录标签关闭，回到类型页
-    await page.getByTestId("archive-view").getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("menuitem", { name: /删除/ }).click();
+    await page.getByTestId("archive-view").getByRole("button", { name: "删除档案", exact: true }).click();
     await page
       .getByRole("button", { name: /删除|移到系统回收站/ })
       .last()
@@ -506,8 +508,8 @@ test("D06 从档案视图重开同一笔记仍读取原评论线程", async () =
     await page.getByTestId("archive-open-markdown").click();
     await page.getByRole("button", { name: "文档详情", exact: true }).click();
     await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();
-    await page.getByTestId("comment-whole-note-input").fill("档案同一线程");
-    await page.getByTestId("comment-whole-note-add").click();
+    const addComment = await caller(page);
+    await addComment("comments.create", { path: ".huhu/notes/archives/通讯录/张三/index.md", target: "property", property: "电话", text: "档案同一线程" });
     await expect(page.getByTestId("comment-thread")).toContainText("档案同一线程");
     const comments = path.join(vault, ".huhu/notes/comments");
     const stored = () => readdirSync(comments);

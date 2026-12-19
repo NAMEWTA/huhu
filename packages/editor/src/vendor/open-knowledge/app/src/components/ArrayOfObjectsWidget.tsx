@@ -307,7 +307,7 @@ function SortableItemShell({
     <div
       ref={setNodeRef}
       style={style}
-      className="group mt-1 rounded border border-border/40 p-1"
+      className="group editor-property-item"
       data-testid="array-item"
       data-key={arrayKey}
       data-index={index}
@@ -337,7 +337,7 @@ function StaticItemShell({
 }: Omit<ArrayItemRowProps, 'sortableId'>) {
   return (
     <div
-      className="group mt-1 rounded border border-border/40 p-1"
+      className="group editor-property-item"
       data-testid="array-item"
       data-key={arrayKey}
       data-index={index}
@@ -373,21 +373,31 @@ function ArrayItemBody({
   error: string | null;
   onRemove: (() => void) | undefined;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const indexLabel = t`Item ${index + 1}`;
+  const parts = Object.entries(value).filter(([, v]) => v !== null && typeof v !== 'object' && v !== '');
+  const main = parts.find(([k]) => k === 'name' || k === 'title') ?? parts[0];
+  const title = main ? String(main[1]) : '';
+  const types = new Map([['date','日期'], ['text','文本'], ['url','链接'], ['number','数字']]);
+  const detail = parts.filter(item => item !== main).slice(0, 2).map(([k,v]) =>
+    k === 'type' && i18n.locale.startsWith('zh') ? types.get(String(v)) ?? String(v) : String(v)
+  ).join(' · ');
+  const summary = [title,detail].filter(Boolean).join(' · ');
   return (
     <>
-      <div className="flex items-center gap-1">
-        {dragHandle}
-        <span
-          data-testid="array-item-label"
-          data-key={arrayKey}
-          data-index={index}
-          className="flex-1 truncate text-xs font-medium text-muted-foreground"
-        >
-          {indexLabel}
-        </span>
-        {onRemove ? (
+      <ObjectWidget
+        keyName={`${arrayKey}[${index}]`}
+        value={value}
+        path={path}
+        row={{
+          handle: dragHandle,
+          label: summary ? `${indexLabel} · ${summary}` : indexLabel,
+          summary: <span data-testid="array-item-label" data-key={arrayKey} data-index={index} className="editor-property-preview">
+            <small>{index + 1}</small>
+            <strong>{title || indexLabel}</strong>
+            {detail && <span>{detail}</span>}
+          </span>,
+          remove: onRemove ? (
           <Button
             type="button"
             variant="ghost"
@@ -401,11 +411,9 @@ function ArrayItemBody({
           >
             <Trash2 className="size-3.5" />
           </Button>
-        ) : null}
-      </div>
-      <div className="mt-0.5">
-        <ObjectWidget keyName={`${arrayKey}[${index}]`} value={value} path={path} depth={0} />
-      </div>
+        ) : null,
+        }}
+      />
       {error ? (
         <div
           role="alert"

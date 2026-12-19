@@ -1,12 +1,12 @@
 # HUHU MCP 手册
 
-HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「能力网关 → MCP」。
+HUHU 可以通过同一个 Streamable HTTP 入口提供内置能力和已发布的外部 MCP 条目。服务管理在 **能力网关 → MCP**。客户端按当前会话发现的目录调用，普通 CLI 可独立使用。
 
 ## 接入顺序
 
-1. 在插件中心启用 MCP，在能力网关打开 MCP 服务。到「设置 → 网页与远程访问」核对已生效的监听地址。回环地址只供同机使用。
+1. 在 **插件中心 → 已安装** 确认 **MCP 管理** 已启用。新库默认启用管理插件。另在桌面 **能力网关 → MCP → Tools** 核对工具开放范围，开启 MCP 服务。按客户端所在位置选择界面显示的本机或公开端点。使用公开端点时到 **设置 → 网页与远程访问** 核对监听地址。
 2. 在「设置 → 网页与远程访问」为每个客户端创建独立的外部工具访问密钥，从 MCP 页复制客户端配置。将密钥保存在客户端凭据存储中，通过 Authorization 请求头发送。停用时在原页面撤销对应密钥，再移除客户端配置。更换密钥后更新客户端凭据并重新连接。
-3. 初始化后读取 tools/list、resources/list、resources/templates/list 与 prompts/list。
+3. 初始化后读取 `tools/list`、`resources/list`、`resources/templates/list` 与 `prompts/list`。若开放了 `vault_info`，用它确认目标资料库。
 4. 对照实际开放的能力调用；模块停用后其工具不可调用，即使客户端缓存了旧列表。
 
 ## 条目类型
@@ -20,9 +20,11 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 
 “查发布决定”可用 `knowledge-synthesis`，按 `knowledge_search` 的 `view=auto, limit=5` 和 `knowledge_read` 自动补读至多五页，复用前调用 `knowledge_context_check`。过期和缺页要说明，不自动调用文件工具或 `knowledge_cite`。“找发布原笔记”才按明确授权调用 `vault_search` 或 raw。
 
-## 权限
+## 工具来源与权限
 
-写能力要同时满足：模块可用、MCP 已启用、该能力已开放、调用者已授权。本指南不是授权凭据，不会替客户端放行任何工具。
+- 内置工具需同时满足插件可用、服务开启、能力已开放、主体获授权。桌面 **Tools** 显示全目录。实际可调用项以当前会话为准。
+- 外部来源在 **管理外部来源** 中配置。核对来源、许可和发布范围，刷新目录后重新列举。使用返回的完整公开名称或 URI，不能按内置命名规则拼接。上游命令在 Engine 所在机器执行。
+- 网页访问密钥用于登录 Web。外部 MCP 客户端使用外部工具访问密钥。受控任务只用本次任务获准的工具和身份，不借用个人客户端密钥。
 
 ### HomeCLI 的会话输出
 
@@ -42,6 +44,6 @@ HUHU MCP 只把本应用的能力提供给外部客户端。服务管理在「�
 
 用 `tasks_list` 的 `category` 查询 `all`、`next`、`today` 或 `completed`。省略 `folderId` 查全树，传 `null` 选择根目录，可加 `includeDescendants` 纳入子分类。用 `tasks_create` 新建人工待办，可提供 `folderId` 和 `prerequisiteIds`。依赖增删先通过 `tasks_dependencies_graph` 读取 `graphVersion`，再把它作为 `expectedGraphVersion` 交给 `tasks_dependencies_add` 或 `tasks_dependencies_remove`。
 
-例如在 `tools/list` 确认开放后，用 `tasks_read` 读取任务，再用 `tasks_questions_list` 查看原请求。参见 [CLI 手册的任务章节](cli.md#任务派遣与投递)，沿用同一 Vault 的任务、运行、请求和结果身份。
+例如在 `tools/list` 确认开放后，用 `tasks_read` 读取任务，按原 `taskId` 和 `dispatchId` 用 `tasks_dispatch_read` 核对派遣，再用 `tasks_questions_list` 查看原请求。参见 [CLI 手册的任务章节](cli.md#任务派遣与投递)，沿用同一 Vault 的任务、运行、请求和结果身份。
 
 对支持持久意图的工具，提交时在 `tools/call` 的 `params._meta["huhu.dev/intent-key"]` 保留原意图键。收到操作标识后，可从同一入口和主体用 `resources/read` 读取 `huhu://operations/{operationId}`。任务特有的回答或派遣回执，按各自能力读取原请求标识。

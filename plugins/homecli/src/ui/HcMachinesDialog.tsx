@@ -409,11 +409,11 @@ export function HcMachinesDialog({
                 {machine?.why && <p className="homecli-machine-failure">{machine.why}</p>}
               </div>
               {machine && canMaintain && (
-                <Button
+                <IconButton
                   icon={Trash2}
-                  variant="danger"
+                  rowAction="always"
                   controlSize="compact"
-                  aria-label={`删除机器 ${row.name}`}
+                  label={`删除机器 ${row.name}`}
                   disabled={busy || !snapshot?.core || checkingRemoval}
                   onClick={(event) => {
                     if (!snapshot?.core) return;
@@ -422,22 +422,20 @@ export function HcMachinesDialog({
                     setNotice(undefined);
                     setSelection({ machine, action: "remove", coreId: snapshot.core.id });
                   }}
-                >
-                  删除机器
-                </Button>
+                />
+              )}
+              {canMaintain && (
+                <div className="homecli-machine-detail-actions">
+                  {machine && canConnect && <IconButton rowAction="always" icon={retry ? RotateCcw : Cable} label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />}
+                  {machine && loginRequired && (
+                    <Button variant="ghost" controlSize="compact" disabled={busy} onClick={login}>
+                      {fingerprint ? "确认指纹" : "登录"}
+                    </Button>
+                  )}
+                  <HcUpdateControl machine={machine} row onChanged={() => void action(async () => undefined)} />
+                </div>
               )}
             </div>
-            {canMaintain && (
-              <div className="homecli-machine-detail-actions">
-                {machine && canConnect && <IconButton rowAction="always" icon={retry ? RotateCcw : Cable} label={`${retry ? "重试连接" : "连接"} ${row.name}`} disabled={busy || state === "connecting"} onClick={() => void connect()} />}
-                {machine && loginRequired && (
-                  <Button variant="ghost" controlSize="compact" disabled={busy} onClick={login}>
-                    {fingerprint ? "确认指纹" : "登录"}
-                  </Button>
-                )}
-                <HcUpdateControl machine={machine} row onChanged={() => void action(async () => undefined)} />
-              </div>
-            )}
             <div id={`${aliases}-ops-${row.id}`} hidden={!maintenanceOpen}>
               <div className="homecli-machine-details">
                 <code>{machine ? target : snapshot?.engineHost || target}</code>

@@ -378,7 +378,7 @@ test("B08 保存、评论刷新、属性更新和列表更新保留活动实例�
     });
 
     await keepComposition("yi", "乙", async () => {
-      await call(page, "comments.create", { path: name, target: "file", text: "后台新增批注" });
+      await call(page, "comments.create", { path: name, target: "body", quote: "正文先保存", text: "后台新增批注" });
       await expect(inspector.getByTestId("comment-thread")).toContainText("后台新增批注");
     });
 

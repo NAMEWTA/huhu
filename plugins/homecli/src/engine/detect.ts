@@ -164,9 +164,18 @@ export class AgentDetector {
       const found = path.isAbsolute(override) ? (runnable(override, platform) ? override : null) : findOnPath(override, env, platform);
       return found ? { path: found, via: "override" } : null;
     }
-    const onPath = findOnPath(entry.detect.command, env, platform);
+    // Core can run native programs and cmd/bat shims. Shell associations in PATHEXT
+    // (e.g. .JS or .VBS) are not agent executables and must not shadow the CLI.
+    const launchEnv = platform === "win32" ? { ...env, PATHEXT: ".EXE;.COM;.CMD;.BAT" } : env;
+    const onPath = findOnPath(entry.detect.command, launchEnv, platform);
+    if (platform === "win32" && entry.id === "claude" && (!onPath || /\.(?:bat|cmd)$/i.test(onPath))) {
+      // A stale npm shim can outlive a switch to the native Claude installer.
+      // Explicit overrides and native PATH entries always win.
+      const native = path.join(this.d.home ?? homedir(), ".local", "bin", "claude.exe");
+      if (runnable(native, platform)) return { path: native, via: "installDir" };
+    }
     if (onPath) return { path: onPath, via: "path" };
-    const inDir = findInDirs(entry.detect.command, installDirs(this.d.home, platform, env), env, platform);
+    const inDir = findInDirs(entry.detect.command, installDirs(this.d.home, platform, env), launchEnv, platform);
     return inDir ? { path: inDir, via: "installDir" } : null;
   }
 

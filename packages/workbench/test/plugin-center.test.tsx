@@ -390,3 +390,18 @@ test("列表单独启停其他插件，详情不跳转，重复写入受锁保�
   expect(button("任务").getAttribute("aria-current")).toBe("true");
   expect(selection().getAttribute("aria-checked")).toBe("false");
 });
+
+test("键盘调整插件顺序后选择不变，既不启停插件也不写入其他资料库", async () => {
+  rows = [plugin("任务"), plugin("知识库"), plugin("邮件")];
+  await mount();
+  const grip = button("调整邮件的位置");
+  await act(async () => {
+    grip.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    await flush();
+  });
+  expect([...target.querySelectorAll('[data-testid="plugin-row"]')].map((node) => node.getAttribute("data-plugin"))).toEqual(["任务", "邮件", "知识库"]);
+  expect(button("任务").getAttribute("aria-current")).toBe("true");
+  expect(writes()).toHaveLength(0);
+  expect(window.localStorage.getItem("huhu.plugin-order.fixture")).toBe(JSON.stringify(["任务", "邮件", "知识库"]));
+  expect(window.localStorage.getItem("huhu.plugin-order.other")).toBeNull();
+});

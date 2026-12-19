@@ -75,6 +75,7 @@ export function useFileTreeListing({
   const loadedFolderPathsRef = useRef<Set<string>>(new Set());
   const childControllersRef = useRef<Map<string, AbortController>>(new Map());
   const childGenerationRef = useRef(0);
+  const queuedFolders = useRef(new Map<string, boolean>());
   const requestRefreshRef = useRef<(() => void) | null>(null);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -125,6 +126,10 @@ export function useFileTreeListing({
   function startLazyFolderListing(folderTreePath: string, includeKnownEmpty: boolean) {
     if (loadedFolderPathsRef.current.has(folderTreePath)) return;
     if (childControllersRef.current.has(folderTreePath)) return;
+    if (childControllersRef.current.size >= 4) {
+      queuedFolders.current.set(folderTreePath, includeKnownEmpty);
+      return;
+    }
     const folderPath = treeDirectoryPathToFolderPath(folderTreePath);
     const entry = documentsRef.current.find(
       (candidate): candidate is Extract<FileEntry, { kind: 'folder' }> =>
@@ -170,6 +175,14 @@ export function useFileTreeListing({
         setError(null);
         noteConnectivityRecovered();
         if (result.truncated) setTruncatedShownCount(result.entries.length);
+      })
+      .finally(() => {
+        if (generation !== childGenerationRef.current) return;
+        for (const [path, revalidate] of queuedFolders.current) {
+          if (childControllersRef.current.size >= 4) break;
+          queuedFolders.current.delete(path);
+          if (expandedFolderPathsRef.current.has(path)) startLazyFolderListing(path, revalidate);
+        }
       });
   }
 
@@ -183,6 +196,9 @@ export function useFileTreeListing({
     const expanded = new Set(paths);
     const previous = expandedFolderPathsRef.current;
     expandedFolderPathsRef.current = expanded;
+    for (const path of previous) {
+      if (!expanded.has(path)) queuedFolders.current.delete(path);
+    }
     for (const path of expanded) {
       if (!previous.has(path)) startLazyFolderListing(path, false);
     }
@@ -204,6 +220,7 @@ export function useFileTreeListing({
       childGenerationRef.current += 1;
       for (const childController of childControllersRef.current.values()) childController.abort();
       childControllersRef.current.clear();
+      queuedFolders.current.clear();
       loadedFolderPathsRef.current.clear();
 
       let paintedFirstVisibleBatch = false;
@@ -270,6 +287,7 @@ export function useFileTreeListing({
       scheduler.dispose();
       for (const controller of childControllersRef.current.values()) controller.abort();
       childControllersRef.current.clear();
+      queuedFolders.current.clear();
       window.removeEventListener('focus', handleResume);
       window.removeEventListener('visibilitychange', handleResume);
       unsubscribe();

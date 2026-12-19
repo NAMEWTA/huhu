@@ -857,8 +857,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         openArchivesHome();
       }}
       archivesActive={archivesActive && !reveal}
-      archivesPanel={
+      archiveSelected={!!archiveTab}
+      archivesPanel={(command) => (
         <ArchivesSidebar
+          command={command}
+          onExpand={(paths) => dispatch({ type: "sidebar", action: { type: "expandArchives", paths } })}
           query={archiveQuery}
           expanded={shell.sidebar.views.archives.expanded}
           selected={archiveSelectionOf(archiveTab)}
@@ -867,7 +870,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onOpenType={openArchiveType}
           onOpenArchive={openArchive}
         />
-      }
+      )}
       canCreate={allowCreate && !creating}
       onNewNote={(folder) => void createNote(folder ?? currentFolder)}
       onNewFromTemplate={() => setDialog({ kind: "new", folder: currentFolder })}

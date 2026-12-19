@@ -83,7 +83,6 @@ export function ThreadCard({
   // HUHU(P-S4-05)：删除确认、回复草稿
   const hostReadOnly = useCommentsReadOnly();
   const surface = useCommentSurface();
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [replyDraft, setReplyDraft] = useState('');
   const editFieldRef = useRef<ComposerMentionInputHandle>(null);
   const singleComment = thread.version !== undefined;
@@ -306,7 +305,7 @@ export function ThreadCard({
                   aria-label={t`Delete this comment`}
                   data-testid="thread-delete"
                   disabled={savingEdit}
-                  onClick={() => setConfirmDelete(true)}
+                  onClick={deleteComment}
                 >
                   <Trash2 className="size-3.5" />
                 </Button>
@@ -320,11 +319,7 @@ export function ThreadCard({
         </div>
       </div>
 
-      {thread.scope === 'file' ? (
-        <p className="border-l-2 border-l-muted-foreground/40 px-2 py-0.5 text-sm text-muted-foreground">
-          <Trans>Whole note</Trans>
-        </p>
-      ) : isOrphaned ? (
+      {isOrphaned ? (
         <div className="flex flex-col gap-2">
           {thread.anchor !== null && (
             <p
@@ -440,23 +435,6 @@ export function ThreadCard({
           className="rounded-md border bg-background px-2 py-1 text-sm"
         />
       )}
-      {confirmDelete && !hostReadOnly && (
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Trans>Delete this thread? The document text is unchanged.</Trans>
-          <Button
-            size="sm"
-            variant="ghost-mono"
-            data-testid="comment-delete-confirm"
-            onClick={() => (setConfirmDelete(false), deleteComment())}
-          >
-            <Trans>Delete</Trans>
-          </Button>
-          <Button size="sm" variant="ghost-mono" onClick={() => setConfirmDelete(false)}>
-            <Trans>Cancel</Trans>
-          </Button>
-        </div>
-      )}
-
       {isOrphaned && (
         <div className="flex flex-col items-start gap-0.5">
           <p className="text-xs text-muted-foreground" data-testid="comment-orphaned">

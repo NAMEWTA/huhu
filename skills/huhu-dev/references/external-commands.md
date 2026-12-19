@@ -8,7 +8,7 @@
 
 `activation` 默认是 `"vault-open"`。插件期望开启且满足启动条件后，`"on-demand"` 会等到收到获准的能力调用才加载入口。开放给 CLI 或 MCP 的工具在能力网关另行配置。
 
-在「会后跟进」示例中，三个名字各回答一个开发问题。
+可对照[会后跟进的清单](../assets/meeting-notes/huhu-plugin.json)和[命令入口](../assets/meeting-notes/main.mjs)检查三种依赖关系。安装弹窗按权限组展示可调用能力，启用时还会核对插件依赖。
 
 | 清单位置 | 示例 | 作用 |
 | --- | --- | --- |
@@ -29,6 +29,18 @@
 
 Huhu 从这些字段生成 `extensions.<插件ID>.<命令ID>`，全名最多 128 个字符。`registerCommand` 使用短名。让自动生成的能力名只出现于调用处，清单的 `contributes.commands` 和 `contributes.capabilities` 可省略。
 
+### 从清单到调用
+
+| 所在位置 | 「会后跟进」使用的名字 |
+| --- | --- |
+| 清单及 `api.registerCommand` | 插件 ID 为 `meeting-notes`，命令短名为 `create`。 |
+| 插件中心和命令面板 | **会后跟进 → 收集会后行动项** |
+| CLI 的 `huhu call` | `extensions.meeting-notes.create` |
+| MCP 的 `tools/list` | `extensions_meeting-notes_create`。以当前会话返回的名称为准。 |
+| 处理函数中的写入 | `context.call("notes.create", { name, body }, "create-meeting-note")` |
+
+调用者的意图键标识整次操作。第三个参数标识其中一次子调用。这两个值在同一意图的重试中都要保持稳定。详见[安装与回执验证](install-and-test.md)。
+
 ## 声明输入和输出
 
 支持 `object`、`array`、`string`、`integer`、`number`、`boolean`、`null`。每层对象都要有 `properties` 和 `additionalProperties: false`，可用 `required` 指定必填字段。数组需要 `items`。对象最多 40 个字段，字段名须匹配 `^[A-Za-z][A-Za-z0-9_-]{0,63}$`，并避开 `constructor`、`prototype`。嵌套深度从根的 0 开始，最多到 12。
@@ -37,7 +49,7 @@ Huhu 从这些字段生成 `extensions.<插件ID>.<命令ID>`，全名最多 128
 
 ## 选择业务能力
 
-以下是常用的权限映射。安装弹窗会展开每个权限组覆盖的能力，命令仍只可调用自己 `dependencies` 中的项目。
+以下是常用的权限映射。评论只记录讨论。创建人工待办使用 `tasks.create`。派遣 Agent、回答运行中的请求和停止运行均有独立的授权与回执，不能用普通评论代替。安装弹窗会展开每个权限组覆盖的能力，命令仍只可调用自己 `dependencies` 中的项目。
 
 | 要做的事 | 权限组 | 子能力举例 |
 | --- | --- | --- |
@@ -45,7 +57,7 @@ Huhu 从这些字段生成 `extensions.<插件ID>.<命令ID>`，全名最多 128
 | 创建或保存笔记 | `notes.write` | `notes.create`、`notes.save` |
 | 查询任务 | `tasks.read` | `tasks.list`、`tasks.read` |
 | 创建任务或更改状态 | `tasks.write` | `tasks.create`、`tasks.setStatus` |
-| 给人工任务写评论 | `tasks.comment` | `tasks.comments.add` |
+| 给有权评论的任务添加普通讨论 | `tasks.comment` | `tasks.comments.add` |
 | 查询 Vault | `vault.read` | `vault.info`、`vault.search` |
 
 开发其他命令时，在目标版本核对权限映射和能力签名。有 Huhu 源码可查 `packages/kernel/src/permissions.ts` 的 `PERMISSION_TABLE` 和 `BUILTIN_ONLY_PERMISSIONS`。外部命令可委托的目标须已启用、可对外开放，作用域为 `read` 或 `write`。仅桌面可用、要求资源专属授权的目标，以及其他扩展命令，都不能作为子调用。CLI 或 MCP 调用还会逐项检查原调用者的授权。

@@ -53,7 +53,7 @@ import {
   type EngineEndpoint,
   type VaultHostState,
 } from "@huhu/workbench";
-import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
+import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Network, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
@@ -294,6 +294,15 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     });
     r.register({
       modules: [
+        {
+          id: "mcp",
+          plugin: "mcp",
+          title: "MCP 管理",
+          group: "primary",
+          order: 5,
+          icon: <Network size={18} aria-hidden />,
+          component: (p) => <GatewayModule {...p} ui={ui} section="mcp" />,
+        },
         {
           id: "gateway",
           plugin: "kernel",

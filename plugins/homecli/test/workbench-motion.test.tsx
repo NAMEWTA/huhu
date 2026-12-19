@@ -133,7 +133,6 @@ const chooseOption = (select: HTMLSelectElement, value: string) =>
   });
 const space = { id: "local", name: "开发", root: "/work/example", machineId: "local", createdAt: "2026-01-01", revision: 1, colorSlot: 0, hidden: false };
 const capability = (name: string) => fake.call.mock.calls.filter(([id]) => id === name);
-const historyPanel = (provider: string) => outer.querySelector(`[role="tabpanel"][data-value="${provider}"]`);
 
 test("已安装的默认智能体置顶并选中，手动切回普通终端后保持选择", async () => {
   const detected = [{ id: "claude", displayName: "Claude Code", installed: true }];
@@ -159,6 +158,10 @@ test("新建会话按原型排列程序，使用 HC 返回的可用模板", asyn
         root="/work/example"
         destination={{ target: { kind: "tab" } }}
         templates={templates}
+        detected={[
+          { id: "codex", displayName: "Codex", installed: true },
+          { id: "claude", displayName: "Claude Code", installed: false },
+        ]}
         settings={emptyAgentSettings()}
         onLaunch={launch}
         onClose={() => undefined}
@@ -168,7 +171,7 @@ test("新建会话按原型排列程序，使用 HC 返回的可用模板", asyn
   await render([]);
   expect(button("取消").classList.contains("hu-btn-ghost")).toBe(true);
   const choices = [...dialog().querySelectorAll<HTMLInputElement>('input[name="provider"]')];
-  expect(choices.map(({ value }) => value)).toEqual(["codex", "claude", "pi", "agy", "shell", "template"]);
+  expect(choices.map(({ value }) => value)).toEqual(["codex", "shell", "template"]);
   expect(choices.find(({ value }) => value === "shell")?.checked).toBe(true);
   await click(choices.find(({ value }) => value === "template")!);
   expect(dialog().textContent).toContain("目标机没有可用的会话模板。");
@@ -1222,15 +1225,14 @@ test("在同一检出切换分栏后，重选原生历史能看到运行中会�
   expect(button("前往会话")).toBeDefined();
 });
 
-function swipeHistory() {
-  const bar = outer.querySelector<HTMLElement>('[aria-label="历史提供方"]')!;
-  bar.getBoundingClientRect = () => new DOMRect(0, 0, 500, 40);
-  return (type: string, x: number) =>
-    act(() => {
-      const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x });
-      Object.assign(event, { pointerId: 1, isPrimary: true });
-      bar.dispatchEvent(event);
-    });
+async function historyChoices() {
+  expect(outer.querySelector('[aria-label="历史提供方"]')).toBeNull();
+  await click(button("筛选历史"));
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="筛选历史"]')!;
+  const choice = (title: string) => [...dialog.querySelectorAll("button")].find((node) => node.textContent?.trim() === title)!;
+  expect(dialog.querySelectorAll('[aria-pressed="true"]')).toHaveLength(4);
+  await click(choice("清空"));
+  return choice;
 }
 
 test("新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空", async () => {
@@ -1913,12 +1915,18 @@ test("本机进程退出后原标签显示已结束，另一标签仍显示运�
   const firstPane = outer.querySelector('[data-pane-id="pane-one"]')!;
   expect(firstPane.querySelector('[data-testid="homecli-pty"]')).not.toBeNull();
 
-  fake.data.set("homecli.sessions.list", [{ ...first, state: "exited", exitCode: 7, waiting: { active: true, kind: "permission", msg: null } }, second]);
+  fake.data.set("homecli.sessions.list", [{ ...first, state: "exited", exitCode: 126, waiting: { active: true, kind: "permission", msg: null } }, second]);
   await render();
   expect(tab(first.name).querySelector(".homecli-session-status")?.getAttribute("aria-label")).toBe("已结束");
   expect(tab(first.name).title).toContain("已结束");
   expect(tab(first.name).querySelector('[data-testid="session-waiting"]')).toBeNull();
-  expect(firstPane.textContent).toContain("这个会话已经结束（退出码 7）");
+  expect(firstPane.textContent).toContain("这个会话已经结束（退出码 126）");
+  expect(firstPane.textContent).toContain("启动程序或依赖未能执行");
+  expect(capability("homecli.sessions.output")).toHaveLength(0);
+  fake.call.mockResolvedValueOnce({ text: "无法启动示例程序", complete: true });
+  await click(firstPane.querySelector<HTMLButtonElement>(".homecli-exit-output button")!);
+  expect(capability("homecli.sessions.output")[0]?.[1]).toEqual({ id: first.id, lines: 40 });
+  expect(firstPane.querySelector("pre")?.textContent).toBe("无法启动示例程序");
   expect(firstPane.querySelector('[data-testid="homecli-pty"]')).toBeNull();
 
   expect(tab(second.name).querySelector(".homecli-session-status")?.getAttribute("aria-label")).toBe("运行中");
@@ -2209,7 +2217,7 @@ test("目录历史重新授权后恢复第二批详情和返回位置，修订�
     fake.data.set("homecli.history.local.list", { entries, nextOffset: null, skipped: 0, limitedProviders: [] });
     await mount(<HistoryPanel space={owner} writable canLaunch directoryKey={owner.id} memory={memory} planLaunch={() => null} />);
   };
-  const list = () => outer.querySelector<HTMLElement>(".hu-swipe-viewport")!;
+  const list = () => outer.querySelector<HTMLElement>(".homecli-history-results")!;
   const detail = () => outer.querySelector('[data-testid="history-transcript"]');
   await show(space);
   await click(button("加载更多"));
@@ -2242,29 +2250,19 @@ test("目录历史重新授权后恢复第二批详情和返回位置，修订�
   expect(capability("homecli.history.workspaceLaunch")).toHaveLength(0);
 });
 
-test("分类滑动只预览本次有权读取的数据，提交后按提供方重新核对", async () => {
-  const animations = installFakeAnimate();
+test("按程序筛选历史时重新核对授权并撤下过期结果", async () => {
   const history = (title: string, provider: string) => ({ historyId: title, title, provider, cwd: space.root, updatedAt: "2026-01-01" });
   fake.data.set("homecli.history.local.list", { entries: [history("已授权", "claude"), history("其它提供方", "pi")], skipped: 0, limitedProviders: [], nextOffset: null });
   fake.qc.getQueryData.mockReturnValue({ entries: [history("已撤权", "claude")] });
   await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => null} onLocate={async () => {}} />, "full");
-  const providers = outer.querySelector('[aria-label="历史提供方"]')!;
-  expect(providers.querySelector('[data-value="claude"]')?.getAttribute("aria-label")).toBe("Claude Code");
-  expect(providers.querySelector('[data-value="agy"]')?.getAttribute("aria-label")).toBe("Antigravity (agy)");
-  expect(providers.querySelectorAll("[data-provider-icon]")).toHaveLength(4);
-  const pointer = swipeHistory();
-  await pointer("pointerdown", 100);
-  await pointer("pointermove", 160);
-  expect(outer.querySelector<HTMLElement>(".hu-swipe-indicator")!.style.transform).toBe("translateX(60%)");
-  expect(outer.querySelector<HTMLElement>(".hu-swipe-track")!.style.transform).toBe("translateX(-60%)");
-  expect(historyPanel("claude")?.textContent).toContain("已授权");
-  expect(historyPanel("claude")?.textContent).not.toContain("已撤权");
+  expect(outer.textContent).toContain("已授权");
+  expect(outer.textContent).not.toContain("已撤权");
+  const choices = await historyChoices();
   expect(capability("homecli.history.local.list")).toHaveLength(1);
   fake.call.mockRejectedValueOnce(new Error("已撤销授权"));
-  await pointer("pointerup", 160);
+  await click(choices("Claude Code"));
   expect(capability("homecli.history.local.list").at(-1)?.[1]).toMatchObject({ provider: "claude", spaceId: space.id, allSpaces: false, offset: 0, limit: 50 });
-  expect(animations.some(({ target }) => target.classList.contains("hu-swipe-track"))).toBe(true);
-  expect(historyPanel("claude")?.textContent).toContain("已撤销授权");
+  expect(outer.textContent).toContain("已撤销授权");
   expect(outer.querySelector('[data-testid="history-item"]')).toBeNull();
 });
 
@@ -2286,8 +2284,7 @@ test("按宿主偏移追加超过 50 条历史，交界重复只显示一次，�
   expect(capability("homecli.history.workspaceLaunch")).toHaveLength(0);
 });
 
-test("目标机历史滑动复用已读取的提供方结果，提交时只读取选中的提供方", async () => {
-  const animations = installFakeAnimate();
+test("目标机历史筛选单个程序时只读取选中的提供方", async () => {
   fake.call.mockImplementation(async (_name, args) => {
     const { provider } = args as { provider: string };
     return { limited: false, entries: [{ ...target, vaultId: "fixture", sourceId: provider, provider, title: `目标会话 ${provider}`, cwd: "/work/example", updatedAt: "2026-01-01", nativeSessionId: provider }] };
@@ -2301,25 +2298,17 @@ test("目标机历史滑动复用已读取的提供方结果，提交时只读�
   const reads = () => capability("homecli.history.list");
   const initial = reads().length;
   expect(initial).toBeGreaterThan(1);
-  const pointer = swipeHistory();
-  await pointer("pointerdown", 100);
-  await pointer("pointermove", 160);
-  const preview = outer.querySelector('[role="tabpanel"][data-value="claude"]');
-  expect(preview?.textContent).toContain("目标会话 claude");
-  expect(preview?.textContent).not.toContain("目标会话 codex");
+  const choices = await historyChoices();
   expect(reads()).toHaveLength(initial);
   let finish!: (result: unknown) => void;
   fake.call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-  await pointer("pointerup", 160);
+  await click(choices("Claude Code"));
   expect(reads()).toHaveLength(initial + 1);
   expect(reads().at(-1)?.[1]).toEqual({ ...target, provider: "claude" });
-  expect(outer.querySelector('[role="tabpanel"]:not([inert])')?.getAttribute("data-value")).toBe("claude");
-  expect(animations.some(({ target, state }) => target.classList.contains("hu-swipe-track") && state === "running")).toBe(true);
-  expect(historyPanel("")?.textContent).toContain("目标会话 codex");
-  expect(historyPanel("claude")?.textContent).toContain("目标会话 claude");
-  expect(historyPanel("claude")?.querySelector("ul")?.hasAttribute("inert")).toBe(true);
+  expect(outer.textContent).not.toContain("目标会话 codex");
+  expect(outer.querySelector("ul.homecli-history-rows")?.hasAttribute("inert")).toBe(true);
   await act(() => finish({ limited: false, entries: [{ ...target, vaultId: "fixture", sourceId: "fresh", provider: "claude", title: "已刷新", cwd: "/work/example", updatedAt: "2026-01-02", nativeSessionId: "fresh" }] }));
-  expect(historyPanel("claude")?.textContent).toContain("已刷新");
+  expect(outer.textContent).toContain("已刷新");
   fake.call.mockReturnValueOnce(new Promise(() => {}));
   await show(8);
   expect(outer.textContent).not.toContain("已刷新");

@@ -58,6 +58,7 @@
 | R-90 | Motty v0.4.12 `102228261703d8f22c5eb98b1c500e2a24889dee`（Apache-2.0） | `internal/sftpclient/sudo.go` | `plugins/ssh/src/engine/privileged-sftp.ts` | 采用常见 `sftp-server` 路径列表与「先等私有 stderr 标记再进入二进制 SFTP」的启动顺序；Huhu 以 `sudo -n` 和一次性口令通道实现，口令不入持久回执。 |
 | R-91 | Motty v0.4.12 `102228261703d8f22c5eb98b1c500e2a24889dee`（Apache-2.0） | `internal/remotestats/{stats,local_unix,details}.go` | `plugins/ssh/src/engine/monitor-sample.ts` | 参考 Linux procfs 计数器与 Windows CIM 分支的固定探测脚本；Huhu 改为单一带版本标记的只读脚本，经原 SSH 连接执行。GPU 等其余指标未采用。 |
 | R-92 | Motty v0.4.12 `102228261703d8f22c5eb98b1c500e2a24889dee`（Apache-2.0） | `internal/remotetools/{sudo,compose,container_environment}.go` | `plugins/ssh/src/engine/monitor-tools.ts` | 参考固定只读进程/容器查询与工具 sudo 分离；Huhu 增加 PID+命令名核对的进程终止、Docker 日志与容器终端，均绑定原主机与 Shell。 |
+| R-93 | [cde-openapi 行操作](https://github.com/NAMEWTA/cde-openapi/blob/3426055fd1ec9528f3bcc772af9ada1ee9674255/frontend/packages/ui/row-menu.tsx#L113-L167) | 行内按钮测宽、溢出菜单和键盘操作 | `packages/ui/src/components/RowActions.tsx`、档案列表与详情 | 复用 Huhu 的 IconButton、ActionMenu 和焦点规则。三个以内的动作按可用宽度切换布局，命令只定义一次。 |
 
 
 Motty v0.4.12 源码适配的条目沿用 Copyright 2026 Motty contributors。 [固定提交](https://github.com/t8y2/motty/commit/102228261703d8f22c5eb98b1c500e2a24889dee) · [LICENSE](https://github.com/t8y2/motty/blob/102228261703d8f22c5eb98b1c500e2a24889dee/LICENSE) · [NOTICE](https://github.com/t8y2/motty/blob/102228261703d8f22c5eb98b1c500e2a24889dee/NOTICE)

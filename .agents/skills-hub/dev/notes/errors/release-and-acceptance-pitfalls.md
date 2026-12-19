@@ -1,6 +1,6 @@
 # 候选验收与发布的重复陷阱
 
-早期条目来自 `b423453d` 前后的 11 轮全量候选与 0.0.3-rc.1 发布。阶段三补充了候选 `d16f1475` 的包内验收经验。2026-12-05 按阶段二测量、#22 基线对照及 v0.0.3 标签 CI 复核了整机效率与测试超时的条目。发布步骤见 [GitHub runbook](../../deploy/github/runbook.md)。
+早期条目来自 `b423453d` 前后的 11 轮全量候选与 0.0.3-rc.1 发布。阶段三补充了候选 `d16f1475` 的包内验收经验。2026-12-05 按阶段二测量、#22 基线对照及 v0.0.3 标签 CI 复核了整机效率与测试超时的条目。早期补包流程见[历史记录](../../deploy/github/runbook.md)。当前补丁发布按[正式发布手册](../../../ops/projects/huhu/github/runbook.md)执行。
 
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
@@ -22,6 +22,12 @@
 | 全量跑完后多出几个 `hc-serve-*`/`hc-hold-*` 单元 | Playwright worker 关闭超时，失败用例的夹具清理没有执行，私有 Core 留了下来 | 全量结束后比对单元数，按环境变量（`HUHU_VAULT` 在 `/tmp/huhu-e2e-*` 或 `/tmp/huhu-auto-*`）确认是本任务留下的，再按单元名和 PID 停止；默认 Core 不动 |
 | 推标签前跑了 `lint`/`typecheck`/`build`，普通 CI 仍在 1 分钟内挂在 `knip` 或 `format:check` | 新增按路径分发的 CJS 助手未登记到 `knip.json`，或局部编辑后漏跑 `oxfmt`（`49776420520`、`49809513661`） | 即便用户放宽了全量单测与 E2E，推送前仍须补跑耗时不足 3 秒的 `pnpm format:check` 和 `pnpm knip`；新增通过路径启动的助手同步核对 `knip.json` 与桌面/服务端打包清单 |
 | 跨模块单测在远端发行 CI 失败，此前本地只跑了改动包单测 | 前序 `[skip ci]` 提交改动了共享路径校验或 SSH 随库加密契约，未同步跨插件消费者测试（`apps/engine/test/engine.test.ts`、`plugins/mail/test/tool-exposure.test.ts`，`49776432636`）；另有多处启动完整 Engine 的集成用例未设显式超时，在 CI 负载下撞 5 秒默认值（`public-resources.engine.test.ts`、`engine.test.ts`、`workbench-tools.test.ts`） | 改动共享安全校验、路径规范或凭据加密契约时，跨插件检索 `apps/engine/test/` 与其他插件集成测试并同步复测；每个调用 `boot()` 的集成用例显式设置合理超时（通常 `30_000` ms），不要依赖 Vitest 默认 5 秒 |
+
+## 异步测试和采样
+
+- [待办排队用例](../../../../../plugins/tasks/test/persistence-http.test.ts)需要在恢复检查前完成关闭与重开。单独延长周期无法阻止受理和回执监听触发的立即检查。先约束前置状态，再放行原检查并核对最终占用。
+- [隧道恢复](../../../../../plugins/ssh/test/forwarding.engine.test.ts)要先确认原端口断开，再将日期推进到排期返回的 `nextAt`。保持调度心跳、套接字和取消计时器真实运行。
+- [共享 Engine 采样](../../../../../apps/engine/test/automation-cost.test.ts)须等订阅初次核对完成，避免启动时的终端查询被计入第一组。保留各组查询次数和通知次数的比较。详见[首次失败和复测范围](../../archive/changes/implemented/feature_2026-12-19-explorer-launch/evidence.md)。
 
 ## 怎样确认补丁已经发布
 

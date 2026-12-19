@@ -7,7 +7,7 @@ import type { HostRoutes } from "../host-fetch";
 export interface HuhuComment {
   id: string;
   documentPath: string;
-  target: "body" | "file" | "property";
+  target: "body" | "property";
   property: string | null;
   anchor: { exact: string; prefix: string; suffix: string; start: number; end: number } | null;
   state: "anchored" | "orphaned";
@@ -30,7 +30,7 @@ export interface PassageInput {
 
 export interface CommentsPort {
   list(path?: string): Promise<HuhuComment[]>;
-  create(input: PassageInput & { path: string; target: "body" | "file" | "property"; property?: string; text: string }): Promise<HuhuComment>;
+  create(input: PassageInput & { path: string; target: "body" | "property"; property?: string; text: string }): Promise<HuhuComment>;
   update(id: string, text: string, expectedVersion: string): Promise<HuhuComment>;
   relocate(id: string, range: PassageInput): Promise<HuhuComment>;
   delete(id: string): Promise<void>;
@@ -66,8 +66,6 @@ export interface OkThreadMeta {
   createdBy: string;
   createdAt: number;
   updatedAt: number;
-  /** Huhu 扩展：整篇笔记批注（OK 没有这个目标） */
-  scope: "body" | "file" | "property";
   version: string;
 }
 
@@ -88,7 +86,6 @@ export function toThreadMeta(c: HuhuComment, docNameOf: (path: string) => string
     createdBy: c.author,
     createdAt: ms(c.createdAt),
     updatedAt: ms(c.updatedAt),
-    scope: c.target,
     version: c.version,
   };
 }
@@ -97,8 +94,6 @@ interface CreateBody extends PassageInput {
   docName: string;
   propertyKey?: string;
   propertyPath?: (string | number)[];
-  /** Huhu 扩展：true = 整篇笔记批注 */
-  wholeFile?: boolean;
   body: string;
   selection?: CommentSelectionRevision;
 }
@@ -143,13 +138,14 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
     },
     "POST /api/comments": async ({ body }) => {
       const b = body as CreateBody;
+      if (!b.propertyKey && !b.quote?.trim() && (b.start === undefined || b.end === undefined)) throw new Error("正文批注需要选区");
       const path = b.selection?.path ?? deps.pathOf(b.docName);
       const sourceVersion = b.selection ? await flushSelection(b.docName, b.selection) : undefined;
       if (!b.selection) await deps.flush(b.docName);
       const propertyKey = b.propertyKey;
       const created = await deps.port.create({
         path,
-        target: propertyKey ? "property" : b.wholeFile ? "file" : "body",
+        target: propertyKey ? "property" : "body",
         ...(propertyKey ? { property: propertyKey } : {}),
         ...(b.quote !== undefined ? { quote: b.quote } : {}),
         ...(b.prefix !== undefined ? { prefix: b.prefix } : {}),

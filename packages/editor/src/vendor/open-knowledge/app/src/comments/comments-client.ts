@@ -90,7 +90,6 @@ export function createThread(input: {
   end?: number;
   propertyKey?: string;
   propertyPath?: (string | number)[];
-  wholeFile?: boolean; // HUHU(P-S4-03)
   selection?: CommentSelectionRevision;
   body: string;
   queue?: boolean;

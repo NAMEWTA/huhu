@@ -320,7 +320,7 @@ test("ACC-KN-09 阅读模式：<script> 与 javascript: 链接不会执行，也
   }
 });
 
-test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell，未安装的智能体不可启动", async () => {
+test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell，未安装的智能体不进入程序列表", async () => {
   const core = await candidateHostHc();
   if (!core) throw new Error("验收 Shell 回退需要宿主 Herdr Core，请配置 HUHU_HOMECLI_HC_BIN");
   using home = mkdtempDisposableSync(path.join(tmpdir(), "huhu-nohome-"));
@@ -341,7 +341,7 @@ test("ACC-AG-11 本机没有任何受支持 CLI：新建会话默认选中 Shell
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("radio", { name: "Shell", exact: true })).toBeChecked();
     await expect(menu.getByRole("button", { name: "启动会话", exact: true })).toBeEnabled();
-    await expect(menu.getByRole("radio", { name: /Claude Code.*未安装/u })).toBeDisabled();
+    await expect(menu.getByRole("radio", { name: /Claude Code/u })).toHaveCount(0);
     await menu.getByText("启动选项", { exact: true }).click();
     await expect(menu.getByRole("button", { name: "智能体设置…", exact: true })).toBeVisible();
   } finally {

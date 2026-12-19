@@ -14,7 +14,7 @@ import { commentRoutes, toThreadMeta, type HuhuComment } from "../src/host/route
 import { CommentsBoundary } from "../src/vendor/open-knowledge/app/src/comments/CommentsBoundary";
 import { CommentedDocProvider, useCommentedDocName } from "../src/vendor/open-knowledge/app/src/comments/CommentedDocContext";
 import { CommentsPanel } from "../src/vendor/open-knowledge/app/src/comments/CommentsPanel";
-import { CommentScopeProvider, createFileThread, deleteThread, replaceOrphan, editComment } from "../src/vendor/open-knowledge/app/src/comments/store";
+import { CommentScopeProvider, createThread, deleteThread, replaceOrphan, editComment } from "../src/vendor/open-knowledge/app/src/comments/store";
 import { setEditorDocName } from "../src/vendor/open-knowledge/app/src/editor/extensions/doc-context";
 import { scopeExtensionsToDocument, sharedExtensions } from "../src/vendor/open-knowledge/app/src/editor/extensions/shared";
 import { attachOkFetch, OkFetchContext } from "../src/vendor/open-knowledge/app/src/lib/ok-fetch";
@@ -92,7 +92,7 @@ test.each([
 });
 
 test.each([
-  { method: "POST", path: "/api/comments", name: "create", run: (id: string) => createFileThread({ docName: id, body: "新批注" }), toast: "Couldn't add that comment" },
+  { method: "POST", path: "/api/comments", name: "create", run: (id: string) => createThread({ docName: id, quote: "选区", body: "新批注" }), toast: "Couldn't add that comment" },
   { method: "POST", path: "/api/comment", name: "update", run: (id: string) => editComment(id, "编辑后的批注", undefined, "v1"), toast: "Couldn't save that edit" },
   { method: "DELETE", path: "/api/comment", name: "delete", run: deleteThread, toast: "Couldn't delete that comment" },
   { method: "POST", path: "/api/comment", name: "relocate", run: (id: string) => replaceOrphan(id, "新引用"), toast: "Couldn't re-place that comment" },
@@ -104,7 +104,7 @@ test.each([
     const base: HuhuComment = {
       id,
       documentPath: `${id}.md`,
-      target: name === "relocate" ? "body" : "file",
+      target: "body",
       property: null,
       state: name === "relocate" ? "orphaned" : "anchored",
       anchor: null,
@@ -368,8 +368,8 @@ test("H04 comment list shows a load failure until a retry reads a nonempty list"
     {
       id: "recovered-comment",
       documentPath: docName,
-      target: "file",
-      property: null,
+      target: "property",
+      property: "status",
       anchor: null,
       state: "anchored",
       version: "v1",
@@ -422,8 +422,8 @@ test.each([false, true])("H04 comments share a pending read and ignore a stale s
       {
         id: text,
         documentPath: "next-tab",
-        target: "file",
-        property: null,
+        target: "property",
+        property: "status",
         anchor: null,
         state: "anchored",
         version: "v1",
@@ -472,7 +472,6 @@ test("H04 comment lists keep simultaneous Vault scopes and late unmount response
         threadId: text,
         docName: "same-note",
         target: { kind: "body" },
-        scope: "file",
         anchor: null,
         state: "anchored",
         latestComment: text,

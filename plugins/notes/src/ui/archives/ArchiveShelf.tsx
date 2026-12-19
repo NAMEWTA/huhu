@@ -118,20 +118,12 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
   }, [nested, dir]);
   return (
     <section ref={shelf} className="notes-archive-shelf" aria-label={a.files}>
-      <h3>{a.files}</h3>
       <div className="notes-archive-actions">
-        <Button controlSize="compact" icon={FilePlus2} disabled={!can("notes.create")} onClick={() => start("note")} data-testid="archive-new-note">
-          {a.newNote}
-        </Button>
-        <Button controlSize="compact" icon={FileText} disabled={!can("notes.attach")} onClick={() => start("file")} data-testid="archive-new-file">
-          {titles.file}
-        </Button>
-        <Button controlSize="compact" icon={FolderPlus} disabled={!can("folders.create")} onClick={() => start("folder")} data-testid="archive-new-folder">
-          {titles.folder}
-        </Button>
-        <Button controlSize="compact" icon={Paperclip} disabled={!can(nested ? "notes.attach" : "archives.addFile")} onClick={() => input.current?.click()} data-testid="archive-add-file">
-          {a.addFile}
-        </Button>
+        <h3>{a.files}</h3>
+        <IconButton controlSize="compact" icon={FilePlus2} disabled={!can("notes.create")} onClick={() => start("note")} data-testid="archive-new-note" label={a.newNote} />
+        <IconButton controlSize="compact" icon={FileText} disabled={!can("notes.attach")} onClick={() => start("file")} data-testid="archive-new-file" label={titles.file} />
+        <IconButton controlSize="compact" icon={FolderPlus} disabled={!can("folders.create")} onClick={() => start("folder")} data-testid="archive-new-folder" label={titles.folder} />
+        <IconButton controlSize="compact" icon={Paperclip} disabled={!can(nested ? "notes.attach" : "archives.addFile")} onClick={() => input.current?.click()} data-testid="archive-add-file" label={a.addFile} />
         <input
           ref={input}
           type="file"

@@ -6,7 +6,7 @@ import { call } from "./session-slow-bridge.js";
 import { treeItem } from "../helpers/tree.js";
 
 // S4：OK 评论 UI 接 Huhu 的 comments.*（真实 Electron）。
-// D01 选区 / 整篇评论进同一存储，取消不留伪线程；D02 批注编辑和删除确认；D03 点线程定位正文；
+// D01 按选区创建批注，取消不留伪线程；D02 批注编辑和直接删除；D03 点线程定位正文；
 // D04 前插内容 / 重复段落锚点正确，删除原文显示孤立；D05 发表后继续编辑不影响锚点；D06 改名后评论仍在、任务评论不受影响。
 
 async function gotoNotes(page: Page): Promise<void> {
@@ -61,7 +61,7 @@ async function addComment(page: Page, body: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-test("D01/D02：选区批注进真实存储，取消不留伪线程；编辑与删除确认；整篇笔记批注", async () => {
+test("D01/D02：选区批注进真实存储，取消不留伪线程；选区浮层有背景，删除无需二次确认", async () => {
   const { page, vault, close } = await openApp();
   try {
     writeFileSync(path.join(vault, "批注一.md"), "# 标题\n\n这里有一套能力，值得批注。\n\n另一段内容。\n");
@@ -73,6 +73,7 @@ test("D01/D02：选区批注进真实存储，取消不留伪线程；编辑与�
     await selectText(page, "一套能力");
     await page.getByRole("button", { name: "添加批注" }).first().click();
     await expect(page.getByTestId("comment-composer")).toBeVisible();
+    await expect.poll(() => page.getByTestId("comment-composer").evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
     await expect(prose(page).locator("[data-comment-draft]")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("comment-composer")).toHaveCount(0);
@@ -101,18 +102,12 @@ test("D01/D02：选区批注进真实存储，取消不留伪线程；编辑与�
     await expect(thread).toHaveAttribute("data-state", "anchored");
     await expect(thread.getByTestId("thread-reply-input")).toHaveCount(0);
 
-    // 整篇笔记批注
-    await page.getByTestId("comment-whole-note-input").fill("整体写得不错");
-    await page.getByTestId("comment-whole-note-add").click();
-    await expect(page.getByTestId("comment-thread")).toHaveCount(2);
-    await expect.poll(() => readAll(vault)).toMatch(/target: file/);
-
-    // 删除需要确认；正文不变
+    await expect(page.getByTestId("comment-whole-note-input")).toHaveCount(0);
+    // 一次点击删除当前线程，正文不变
     const before = readFileSync(path.join(vault, "批注一.md"), "utf8");
     await page.getByTestId("thread-delete").first().click({ force: true });
-    await expect(page.getByTestId("comment-delete-confirm")).toBeVisible();
-    await page.getByTestId("comment-delete-confirm").click();
-    await expect.poll(() => commentFiles(vault).length).toBe(1);
+    await expect(page.getByTestId("comment-thread")).toHaveCount(0);
+    await expect.poll(() => commentFiles(vault).length).toBe(0);
     expect(readFileSync(path.join(vault, "批注一.md"), "utf8")).toBe(before);
   } finally {
     await close();
@@ -398,10 +393,7 @@ test("D02 编辑后的批注安全渲染 Markdown，关闭重开和只读 Vault 
     await gotoNotes(page);
     await treeItem(page, file).click();
     await openPanel();
-    const composer = page.getByTestId("comment-whole-note-input");
-    await composer.fill(original);
-    await expect(composer).toHaveValue(original);
-    await page.getByTestId("comment-whole-note-add").click();
+    await call(page, "comments.create", { path: file, target: "body", quote: "笔记正文", text: original });
 
     const thread = page.getByTestId("comment-thread");
     await thread.hover();
@@ -584,7 +576,7 @@ test("H04：批注列表读取失败提示重试，恢复后显示磁盘已有�
     const original = "批注读取测试\n";
     writeFileSync(path.join(vault, file), original);
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
-    const seeded = await call<{ id: string }>(page, "comments.create", { path: file, target: "file", text: "磁盘已有批注" });
+    const seeded = await call<{ id: string }>(page, "comments.create", { path: file, target: "body", quote: "批注读取测试", text: "磁盘已有批注" });
     let unavailable = true;
     let successfulReads = 0;
     await page.route("**/api/v1/call", async (route) => {

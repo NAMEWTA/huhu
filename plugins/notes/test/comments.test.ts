@@ -133,17 +133,16 @@ describe("CommentsService", () => {
     await expect(svc.create({ path: "笔记.md", target: "body", quote: "一套能力", expectedSourceVersion, text: "过期选区", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT", message: "文档已改变，请重新选择" });
     expect(svc.list("笔记.md")).toEqual([]);
   });
-  test("文件级与属性批注没有锚点；属性批注必须有属性名", async () => {
+  test("正文批注需要选区，属性批注必须有属性名", async () => {
     const { svc } = await setup(DOC);
-    const f = await svc.create({ path: "笔记.md", target: "file", text: "整体意见", author: "我" });
-    expect(f.anchor).toBeNull();
+    await expect(svc.create({ path: "笔记.md", target: "body", text: "整体意见", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(svc.create({ path: "笔记.md", target: "property", text: "x", author: "我" })).rejects.toMatchObject({ code: "INVALID_INPUT" });
     const p = await svc.create({ path: "笔记.md", target: "property", property: "tags", text: "标签不对", author: "我" });
     expect(p.property).toBe("tags");
   });
   test("修改正文校验版本，保留批注标识；删除批注", async () => {
     const { svc } = await setup(DOC);
-    const c = await svc.create({ path: "笔记.md", target: "file", text: "问题", author: "我" });
+    const c = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "问题", author: "我" });
     const updated = await svc.update(c.id, "更新的意见", c.version);
     expect(updated).toMatchObject({ id: c.id, author: "我", text: "更新的意见" });
     await expect(svc.update(c.id, "过期编辑", c.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
@@ -191,7 +190,7 @@ describe("CommentsService", () => {
   });
   test("文档改名时同步批注的 documentPath", async () => {
     const { svc } = await setup(DOC);
-    const c = await svc.create({ path: "笔记.md", target: "file", text: "x", author: "我" });
+    const c = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "x", author: "我" });
     await svc.moveDocuments({ "笔记.md": "新/笔记.md" });
     expect(svc.list().find((x) => x.id === c.id)?.documentPath).toBe("新/笔记.md");
   });
@@ -206,12 +205,12 @@ describe("CommentsService", () => {
   });
   test("系统还原的同路径文件按新文档识别，旧批注仍按原文档身份保存", async () => {
     const { svc } = await setup(DOC);
-    const old = await svc.create({ path: "笔记.md", target: "file", text: "旧笔记的批注", author: "我" });
+    const old = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "旧笔记的批注", author: "我" });
     // 模拟系统回收后同路径文件被当作外部文件重新接纳。
     const lookup = (svc as unknown as { d: { noteId(rel: string): string | null; ensureId(rel: string): Promise<string> } }).d;
     lookup.noteId = () => "note-新";
     lookup.ensureId = async () => "note-新";
-    const fresh = await svc.create({ path: "笔记.md", target: "file", text: "新笔记的批注", author: "我" });
+    const fresh = await svc.create({ path: "笔记.md", target: "body", quote: "这里有一套能力", text: "新笔记的批注", author: "我" });
     expect(svc.list("笔记.md").map((c) => c.id)).toEqual([fresh.id]);
     expect(svc.list().map((c) => c.id)).toEqual(expect.arrayContaining([old.id, fresh.id]));
   });

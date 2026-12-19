@@ -23,7 +23,7 @@ import {
 } from '@inkeep/open-knowledge-core/frontmatter/schema';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { ChevronRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { PropertyCommentButton } from '@/comments/PropertyCommentButton';
 import { useFrontmatterBinding } from '@/components/FrontmatterBindingContext';
 import {
@@ -42,12 +42,13 @@ interface ObjectWidgetProps {
   value: { [key: string]: FrontmatterValue };
   path: ReadonlyArray<string | number>;
   depth?: number;
+  row?: { handle: ReactNode; summary: ReactNode; label: string; remove: ReactNode };
 }
 
-export function ObjectWidget({ keyName, value, path, depth = 0 }: ObjectWidgetProps) {
+export function ObjectWidget({ keyName, value, path, depth = 0, row }: ObjectWidgetProps) {
   const { t } = useLingui();
   const binding = useFrontmatterBinding();
-  const [open, setOpen] = useState(depth === 0);
+  const [open, setOpen] = useState(row ? Object.keys(value).length === 0 : depth === 0);
   const [renaming, setRenaming] = useState<RenameDraft | null>(null);
   const [adding, setAdding] = useState<AddDraft | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -233,6 +234,8 @@ export function ObjectWidget({ keyName, value, path, depth = 0 }: ObjectWidgetPr
       className="w-full min-w-0"
     >
       <Collapsible open={open} onOpenChange={setOpen}>
+        <div className="editor-property-heading">
+          {row?.handle}
         <CollapsibleTrigger asChild>
           <Button
             type="button"
@@ -241,7 +244,7 @@ export function ObjectWidget({ keyName, value, path, depth = 0 }: ObjectWidgetPr
             data-testid="object-widget-trigger"
             data-key={keyName}
             data-state-open={open ? 'true' : 'false'}
-            aria-label={triggerLabel}
+            aria-label={row?.label ?? triggerLabel}
             className="h-7 w-full justify-start gap-1 px-2 font-normal hover:bg-muted"
           >
             <ChevronRight
@@ -249,15 +252,17 @@ export function ObjectWidget({ keyName, value, path, depth = 0 }: ObjectWidgetPr
               aria-hidden="true"
               className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out data-[expanded=true]:rotate-90"
             />
-            <span className="truncate text-xs text-muted-foreground">
+            {row ? row.summary : <span className="truncate text-xs text-muted-foreground">
               {entries.length === 0 ? (
                 <Trans>empty</Trans>
               ) : (
                 <Plural value={entries.length} one="# key" other="# keys" />
               )}
-            </span>
+            </span>}
           </Button>
         </CollapsibleTrigger>
+        {row?.remove}
+        </div>
         <CollapsibleContent className="overflow-hidden data-[state=open]:animate-[collapsible-down_150ms_ease-out] data-[state=closed]:animate-[collapsible-up_150ms_ease-in]">
           <div
             data-testid="object-widget-children"

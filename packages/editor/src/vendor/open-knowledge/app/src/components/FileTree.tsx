@@ -816,7 +816,8 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePaths }: {
+export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, visibleFilePaths }: {
+  treeCommand?: { kind: 'collapse' | 'expand' | 'locate' } | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
   folderCount?: FolderCount;
@@ -1174,7 +1175,11 @@ export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePat
         ? { treePath: activeTarget.assetPath, selectionId: assetTabId(activeTarget.assetPath) }
         : null;
   const baseActiveTreePath = baseActiveTreeSelection?.treePath ?? null;
-  const activeTreePath = creationDirCleared ? null : baseActiveTreePath;
+  const [foldedAt, setFoldedAt] = useState<string | null>(null);
+  const folded = foldedAt !== null && foldedAt === baseActiveTreePath;
+  const activeTreePath = creationDirCleared || folded ? null : baseActiveTreePath;
+  const expandingAll = useRef(false);
+  const lastTreeCommand = useRef<typeof treeCommand>(undefined);
   const activeSelectionId = baseActiveTreeSelection?.selectionId ?? null;
 
   const handoffInstallStates = useInstalledAgents().states;
@@ -1267,7 +1272,7 @@ export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePat
   });
   const folderTreePathsRef = useRef(folderTreePaths);
 
-  const activeAncestorTreePaths = selectedFolderPath
+  const activeAncestorTreePaths = folded ? [] : selectedFolderPath
     ? computeTreeAncestorPaths(folderPathToTreeDirectoryPath(selectedFolderPath)).slice(0, -1)
     : computeTreeAncestorPaths(activeTreePath ?? activeNavigationPath);
   const activeAncestorTreePathsSignature = activeAncestorTreePaths.join('\0');
@@ -1289,6 +1294,7 @@ export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePat
         includeOkFolders: showOkFoldersRef.current,
       }),
     );
+    if (expandingAll.current) return [...nextFolderPaths];
     const expanded = collectExpandedFolderTreePaths();
     for (const ancestor of activeAncestorTreePathsRef.current) {
       expanded.add(ancestor);
@@ -1589,7 +1595,31 @@ export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePat
   // biome-ignore lint/correctness/useExhaustiveDependencies: setCreationDirCleared is a stable state setter; baseActiveTreePath is the sole trigger.
   useEffect(() => {
     setCreationDirCleared(false);
+    setFoldedAt(null);
   }, [baseActiveTreePath]);
+
+  // Apply a toolbar command once, after the lazy root listing and model are ready.
+  useEffect(() => {
+    if (!treeCommand || loading || lastTreeCommand.current === treeCommand) return;
+    lastTreeCommand.current = treeCommand;
+    expandingAll.current = treeCommand.kind === 'expand';
+    const collapse = treeCommand.kind === 'collapse';
+    setFoldedAt(collapse ? baseActiveTreePath : null);
+    if (collapse) {
+      activeAncestorTreePathsRef.current = [];
+      model.resetPaths(treePathsRef.current, { initialExpandedPaths: [] });
+    } else if (treeCommand.kind === 'expand') {
+      model.resetPaths(treePathsRef.current, { initialExpandedPaths: folderTreePathsRef.current });
+    } else if (baseActiveTreePath) {
+      setCreationDirCleared(false);
+      for (const parent of computeTreeAncestorPaths(baseActiveTreePath)) {
+        asDirectoryHandle(model.getItem(parent))?.expand();
+      }
+      if (model.getItem(baseActiveTreePath)) {
+        model.scrollToPath(baseActiveTreePath, { offset: 'nearest', focus: true });
+      }
+    }
+  }, [treeCommand, loading, model, baseActiveTreePath]);
 
   useEffect(() => {
     creationDirClearedRef.current = creationDirCleared;
@@ -3146,7 +3176,8 @@ export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePat
       <div
         ref={fileTreeHostRef}
         className="flex min-h-0 flex-1 flex-col"
-        onKeyDownCapture={ignoreComposingKeys}
+        onPointerDownCapture={() => { expandingAll.current = false; }}
+        onKeyDownCapture={(event) => { expandingAll.current = false; ignoreComposingKeys(event); }}
         onContextMenu={(event) => {
           if (event.defaultPrevented || event.nativeEvent.composedPath().some(
             (element) => element instanceof HTMLElement && element.matches('[data-item-path], [data-type="context-menu-trigger"], input, [role="menu"]'),

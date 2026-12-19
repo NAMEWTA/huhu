@@ -2,13 +2,19 @@
 
 ## 发现与诊断
 
-`huhu --help` 列出命令；`huhu --version` 显示版本；`huhu --skill` 输出随包手册。
+用 `huhu --help` 查看命令，`huhu --version` 确认版本，`huhu --skill` 离线阅读随包操作手册。请在目标 Vault 目录运行以下命令。跨目录时在子命令后指定 `--vault <路径>`。
 
-`huhu vault info --json` 确认当前 Vault；`huhu capabilities list --json` 读取当前可用能力。MCP 客户端用 `tools/list` 查看该会话获准的工具。要查可配置的完整目录，打开「能力网关 → MCP → Tools」。CLI 可用性独立于 MCP 开关。
+```sh
+huhu capabilities list --json
+huhu vault info --json
+huhu plugins list --json
+```
+
+第一条列出当前身份可调用的能力。后两条分别需要 `vault.info` 和 `plugins.list` 已开放。桌面端 **能力网关 → MCP → Tools** 列出可配置的能力。普通 CLI 不依赖 MCP 服务开关。浏览器里能看到条目也不代表 CLI 已获授权。
+
+下文的 JSON 示例采用 POSIX shell 引号。也可将同一输入保存为 UTF-8 JSON 文件，把 `--input-json` 和它的参数换成 `--input-file <文件>`。使用 `--input-file -` 可从标准输入读取。
 
 ## 常用操作
-
-`huhu notes list --json`
 
 `huhu tasks list --category next --json` 列出当前可做项及其有效截止。其它范围为 `all`、`today`（自身截止是今天）和 `completed`。
 
@@ -21,13 +27,25 @@
 
 创建和状态写入可用 `--intent-key <key>` 保留同一意图，状态写入同时固定 `--expected-version` 为第一次读取的任务版本。MCP 中支持持久意图的工具会在目录标明 `huhu.dev/intent-key`，调用时把键放在 `_meta`，重试须沿用原参数及同一个键。HTTP MCP 的持久回执归原会话身份，断线后使用会话恢复入口查原回执。
 
-`huhu call notes.create --input-json '{"name":"想法","template":"quick-note"}' --json`
+## 笔记与档案
 
-任意公开能力使用统一命令：
+用 `huhu notes list --json` 读取笔记目录。要找标签为「周末」的文件，可按笔记属性筛选。
 
-`huhu call notes.read --input-json '{"path":"由 notes.list 返回的路径"}' --json`
+```sh
+huhu call notes.list --input-json '{"filter":{"tag":"周末"}}' --json
+```
 
-示例中的路径与 ID 必须先通过查询得到，不能当作真实对象。
+将返回的相对路径作为 `notes.read` 的 `path`。下例使用「山海笔记」演示数据，在其他资料库先替换路径。
+
+```sh
+huhu call notes.read --input-json '{"path":"城市漫步/沿河慢行路线.md"}' --json
+```
+
+- 标签来自 YAML 文件头的 `tags`。正文中的 `#周末` 不参与属性筛选。界面在 **知识库 → 文件** 底部筛选时保留目录与展开状态。**标签列表** 显示平铺结果。
+- 读取返回的 `version` 用于编辑前的版本核对。使用 `notes.save` 时传入原 `expectedVersion`。发生冲突先重读。
+- 用户要求创建笔记时，可执行 `huhu call notes.create --input-json '{"name":"想法","template":"quick-note","body":"整理周末路线"}' --json`。按返回的 `id` 和 `path` 核对结果。内置模板有 `blank`、`quick-note`、`meeting`、`project`、`daily`。自定义模板从 `notes.templates.list` 取 `templatePath`，正文追加在模板后。
+- 界面中用文件树顶部的收起、展开和定位按钮浏览目录，新建和导入在底部。批注需要正文选区或具体属性。删除按钮会直接删除该线程，正文保留。
+- 档案从 **知识库 → 档案** 管理。用 `archives.types.list` 查询类型，再按能力目录使用 `archives.list` 与 `archives.read`。受管根是 `.huhu/notes/archives/`。类型目录中的 `index.md` 定义字段，记录目录中的 `index.md` 存字段值与正文。创建普通的 `Archives/` 目录不会注册档案。
 
 ## 知识读取
 
@@ -43,6 +61,10 @@
 
 ## HomeCLI 工作台
 
+桌面中先在 **插件中心** 启用 HomeCLI，检查宿主 `hc` 和目标机器的连接。在 **机器与 Space** 选择工作目录，打开 **新建会话**。启动列表按目标机器过滤未安装的程序。工作区历史默认查全部程序，可从筛选菜单缩小范围。可在可用程序间检索模型。搜索框按回车选中首项，最终点击 **启动会话**。切换程序后重新检查启动环境、参数和打开位置。
+
+本机会话异常结束时，可按需查看原终端留下的输出。退出码 126 需要结合实际输出核对程序、依赖和启动权限。无法核实原终端时不要根据相同名称读取另一个会话。
+
 用能力目录确认当前 Vault 开放的 `homecli.*` 能力。读取选定机器、工作区或会话的 ID 和修订后，沿用同一目标发起调用。宿主安装、机器登录与终端输入控制使用桌面工作台。
 
 通过工具调用 `homecli.sessions.output` 时，未开放该能力会返回 `CAPABILITY_NOT_EXPOSED`。开放后仍须使用当前主体获准的会话绑定。Engine 重启后请按原会话身份重新连接并回读，不要重复启动。只有本机桌面可以选择启动环境。外部调用 `homecli.sessions.launch` 或 `homecli.sessions.launchInWorkspace` 时传入 `environment` 会被拒绝，返回 `PERMISSION_DENIED`。无人值守的固定命令须由桌面核对目标与修订后批准。
@@ -55,7 +77,7 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 
 ## SSH 与客户端文件
 
-先通过能力网关授予当前主体相应工具和 SSH 范围。配置新主机需要 Vault SSH 配置管理权。用 `ssh.resources.host.get` 取得路由修订，拨号后按原 attempt 和跳点核对指纹，再打开文件会话。主机认证输入使用 `huhu call ssh.hosts.configure --input-file -`，由受保护输入通道传入 JSON。
+**远程连接** 独立管理 SSH，不能用 HomeCLI 的机器绑定替代 SSH 授权。先核对当前主体已获授的工具和 SSH 范围。配置新主机需要 Vault SSH 配置管理权。用 `ssh.resources.host.get` 取得路由修订，拨号后按原 attempt 和跳点核对指纹，再打开文件会话。主机认证输入使用 `huhu call ssh.hosts.configure --input-file -`，由受保护输入通道传入 JSON。
 
 未保存的目标可用 `ssh.quickConnections.start` 创建临时密码终端。查询原 ID 的 `status`，按原跳点和提示分别调用 `trust` 与 `answer`。读取、输入及关闭沿用同一 ID。临时连接最长保留五分钟。
 
@@ -63,11 +85,16 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 - `huhu ssh download <远端路径> <客户端文件> --session <ID> --json` 校验块偏移、摘要和远端修订，再发布客户端文件。替换已有客户端文件需要 `--overwrite`。
 - `huhu ssh cancel-upload <传输 ID>` 回收尚未发布的暂存数据。改用其他主体或 FileSession 时，原上传位置不能复用。
 
-在另一台机器上，先以已授权隧道连接 Engine 回环监听，保持转发两端的端口编号相同。为 `call`、`operation` 和 `ssh` 提供 `--engine http://127.0.0.1:<端口>`，由受保护环境提供目标 Engine 当前的 `HUHU_CLI_TOKEN`。
+跨机器使用 `capabilities list`、`call`、`operation` 或 `ssh` 时，选用一种连接方式。`--engine` 和 `--vault` 互斥。凭据由受保护的环境提供。
+
+- 已部署公开服务时，指定 `--engine https://<主机名>`，用 `HUHU_ACCESS_KEY` 提供外部工具访问密钥。地址只含协议、主机和可选端口，省略 `/mcp`。
+- 通过已授权的隧道转发 Engine 回环监听时，保持两端端口号相同，以通过服务端的 Host 校验。指定 `--engine http://127.0.0.1:<端口>`，用 `HUHU_CLI_TOKEN` 提供目标 Engine 当前的本机 CLI 令牌。
 
 ## 任务、派遣与投递
 
-通过 `tasks.read` 读取原任务的 `id`、`version` 和输入修订。
+1. 用 `tasks.read` 读取原任务的 `id`、`version`、`inputRevision` 和 `inputHash`。人工待办和 Agent 任务走不同的创建入口。
+2. 用目标 Space 的 `spaceId` 查询 `tasks.dispatch.targets`。核对提供者、模式和不可用原因。HomeCLI 可手动启动某个程序，不保证它能接收受控派遣。
+3. 仅在获得派遣授权后调用 `tasks.dispatch`。传入 `taskId`、`expectedVersion`、`inputRevision`、`inputHash` 和本次的 `dispatchId`。受理后按 `taskId` 与原 `dispatchId` 查询 `tasks.dispatch.read`。排队中或发送结果未知时保留原派遣。完成待办、重开待办和停止运行是不同操作。
 
 | 目的 | 在已授权的能力目录中查找 |
 |---|---|
@@ -77,8 +104,27 @@ Herdr Core 托管终端会话。键入和粘贴的内容直接交给前台程序
 
 回答时使用查询得到的原任务、运行、会话、请求和请求修订。保留本次回答的 `replyId`，确认丢失时用 `tasks.reply.read` 查询同一份回执。原运行结束后，外部渠道的投递仍以原结果回执和渠道身份为准。工作台的「待处理事项」来自任务和发件箱。清除已读通知或归档笔记后，可在原模块继续处理任务或核实投递。
 
-使用 `huhu engine status --vault <路径> --json` 核对实际 Engine。需要退出桌面后继续执行计划时，使用 `huhu engine start --vault <路径> --mode resident`。桌面与已认证的独立 Web 连接同一 Vault 的 Engine。用 `huhu engine stop --vault <路径>` 有序停止，离线期间的到期处理遵循各计划的补偿规则。
+使用 `huhu engine status --vault <路径> --json` 核对实际 Engine。需要退出桌面后继续执行计划时，可在支持本机启动的系统上使用 `huhu engine start --vault <路径> --mode resident`。Windows 不支持本机 `engine start`，请保持桌面应用运行或使用已部署的服务。桌面与已认证的独立 Web 连接同一 Vault 的 Engine。用 `huhu engine stop --vault <路径>` 有序停止，离线期间的到期处理遵循各计划的补偿规则。
+
+## 计划与触发记录
+
+计划列表和触发历史都必须提供 `limit`，取值为 1 到 100。查询下一页时将返回的 `nextCursor` 作为 `cursor`，沿用原筛选条件。
+
+```sh
+huhu call automations.plans.list --input-json '{"limit":10}' --json
+```
+
+按返回的 `planId` 调用 `automations.plans.read`。先检查状态、来源、受阻原因和下次检查时间。用 `planId` 和 `limit` 查看 `automations.plans.history` 后，按 `occurrenceId` 用 `automations.plans.readOccurrence` 核对某次触发及业务回执。
+
+例如「知识整理」按小时检查。缺少可用的知识模型配置或凭据时，请回来源模块处理。受管计划的 **固定条件** 可查看原始数值和锁定原因。触发过不代表业务操作已完成。
 
 ## 结果与错误
 
-成功返回结构化结果；错误包含 code 与 message。参数错误、能力停用、权限不足、版本冲突、结果未知分别处理。stdout 只输出结果，诊断写 stderr。只读查询可重试；写操作按幂等回执决定。
+`--json` 的结果写入标准输出，诊断写入标准错误。检查 `ok`、`data` 或错误的 `code` 与 `message`。
+
+| 现象 | 下一步 |
+| --- | --- |
+| 参数无效 | 读取当前能力的输入结构，核对字段与类型。 |
+| `CAPABILITY_NOT_EXPOSED` 或 `PERMISSION_DENIED` | 检查插件状态、工具开放和调用者授权。需要变更授权时交给有权操作的人。 |
+| `VERSION_CONFLICT` | 重新读取对象和修订，确认差异后再决定是否提交。 |
+| 超时、断线或写入结果未知 | 有操作 ID 时用 `huhu operation <操作ID> --json`。支持持久意图时也可用 `huhu operation --capability <能力名> --intent-key <原键> --json`。业务回执按原身份另查，未经核实不重复写入。

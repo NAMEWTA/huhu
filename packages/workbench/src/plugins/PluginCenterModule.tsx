@@ -1,7 +1,26 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { hasPluginContributions, type CapabilityCatalogEntry, type PluginReasonCode, type PluginSelectionResult, type PluginStatus } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, CrossfadeSwitch, DataTable, Dialog, EmptyState, PageHead, SearchBox, Segmented, SlideDrawer, SwipeCategoryBar, useNarrowNavigation, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
-import { Blocks, ExternalLink, House, List, PackageOpen, RefreshCw, RotateCcw, Settings2 } from "lucide-react";
+import {
+  Badge,
+  Banner,
+  Button,
+  IconButton,
+  SortableList,
+  ChoiceSwitch,
+  CrossfadeSwitch,
+  DataTable,
+  Dialog,
+  EmptyState,
+  PageHead,
+  SearchBox,
+  Segmented,
+  SlideDrawer,
+  SwipeCategoryBar,
+  useNarrowNavigation,
+  useRetainedValue,
+  useWorkbenchFeedback,
+} from "@huhu/ui";
+import { Blocks, GripVertical, ExternalLink, House, List, PackageOpen, RefreshCw, RotateCcw, Settings2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
@@ -10,6 +29,7 @@ import { t } from "../i18n/zh-CN.js";
 import { catalogReturn, pluginInspection } from "./capability-link.js";
 import { DiscoverPanel } from "./DiscoverPanel.js";
 import { runExternalCommand } from "./run-command.js";
+import { mergePluginOrder, sortPlugins, usePluginOrder } from "./plugin-order.js";
 import "./plugin-center.css";
 
 type Filter = "all" | "enabled" | "disabled";
@@ -89,7 +109,8 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
 
   const readOnly = vault.data?.readOnly === true;
   const writeBlocked = readOnly || vault.isPending || vault.isError || list.isError;
-  const plugins = list.data ?? [];
+  const { order, save } = usePluginOrder(engine.vaultId);
+  const plugins = sortPlugins(list.data ?? [], order, (p) => p.id);
   const inspecting = plugins.find((plugin) => plugin.id === inspection?.plugin);
   useLayoutEffect(() => {
     if (!inspection || !list.data || pluginInspection.get(engine) !== inspection) return;
@@ -289,18 +310,39 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
       );
     return (
       <div className="hu-resource-list shell-system-resource-list">
-        {rows.map((p) => (
-          <div key={p.id} className="shell-plugin-directory-row">
-            <ContentButton variant="navigation" aria-current={p.id === selected?.id} data-testid="plugin-row" data-plugin={p.id} aria-label={p.title} aria-description={stateLabel(p)} onClick={() => select(p.id)}>
-              <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
-              <span className="shell-plugin-directory-name">
-                <strong>{p.title}</strong>
-                {p.desiredEnabled && p.runtimeState !== "active" && <small data-failed={p.runtimeState === "failed" || undefined}>{stateLabel(p)}</small>}
-              </span>
-            </ContentButton>
-            <ChoiceSwitch label={`启用${p.title}`} checked={p.desiredEnabled} disabled={cannotChange(p)} onChange={(enabled, trigger) => start(p, trigger, enabled)} />
-          </div>
-        ))}
+        <SortableList
+          as="div"
+          items={rows}
+          aria-label="插件顺序"
+          getId={(p) => p.id}
+          getLabel={(p) => p.title}
+          onReorder={(ids) => {
+            if (current) setSelectedId(current.id);
+            if (
+              !save(
+                mergePluginOrder(
+                  plugins.map((p) => p.id),
+                  ids,
+                ),
+              )
+            )
+              setFeedback({ text: "浏览器无法保存顺序，当前窗口已调整。", error: true });
+          }}
+          itemClassName="shell-plugin-directory-row"
+          renderItem={(p, controls) => (
+            <>
+              <IconButton {...controls.handleProps} controlSize="micro" icon={GripVertical} label={`调整${p.title}的位置`} title="拖动或用上下方向键排序" />
+              <ContentButton variant="navigation" aria-current={p.id === selected?.id} data-testid="plugin-row" data-plugin={p.id} aria-label={p.title} aria-description={stateLabel(p)} onClick={() => select(p.id)}>
+                <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
+                <span className="shell-plugin-directory-name">
+                  <strong>{p.title}</strong>
+                  {p.desiredEnabled && p.runtimeState !== "active" && <small data-failed={p.runtimeState === "failed" || undefined}>{stateLabel(p)}</small>}
+                </span>
+              </ContentButton>
+              <ChoiceSwitch label={`启用${p.title}`} checked={p.desiredEnabled} disabled={cannotChange(p)} onChange={(enabled, trigger) => start(p, trigger, enabled)} />
+            </>
+          )}
+        />
         {!rows.length && (
           <div className="shell-plugin-center-placeholder">
             <p role="status">{term || status !== "all" ? "没有匹配的插件" : origin === "external" ? "尚未安装外部扩展" : "没有内置插件"}</p>

@@ -23,6 +23,7 @@ export type SidebarAction =
   | { type: "activate"; tab: DocTab | null }
   | { type: "choose"; context: SidebarContext }
   /** `context` 缺省 = 当前上下文；跨上下文写入（例如在档案上下文里展开文件树的父目录）必须显式指定。 */
+  | { type: "expandArchives"; paths: readonly string[] }
   | { type: "expand"; path: string; open: boolean; context?: SidebarContext }
   | { type: "select"; path: string | null; context?: SidebarContext }
   /** 改名 / 移动：文件树的展开 / 选中路径跟着变（按前缀）。 */
@@ -50,6 +51,8 @@ export function sidebarReducer(state: SidebarState, action: SidebarAction): Side
     }
     case "choose":
       return state.context === action.context ? state : { ...state, context: action.context };
+    case "expandArchives":
+      return patchView(state, "archives", (view) => ({ ...view, expanded: action.paths }));
     case "expand":
       return patchView(state, action.context ?? state.context, (v) => ({ ...v, expanded: action.open ? (v.expanded.includes(action.path) ? v.expanded : [...v.expanded, action.path]) : v.expanded.filter((p) => p !== action.path) }));
     case "select":

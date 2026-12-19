@@ -12,6 +12,7 @@ import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
 const OkExplorer = lazy(() => import("@huhu/editor/ok-explorer").then((m) => ({ default: m.OkExplorer })));
 
 export interface ResourceTreeProps {
+  treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
   visibleFilePaths: ReadonlySet<string> | null;
   indexEntries: VaultIndexSnapshot["entries"] | undefined;
   /** 当前打开的文件路径（树据此高亮）。 */
@@ -178,6 +179,7 @@ export function ResourceTree(p: ResourceTreeProps) {
       <div className="notes-resource-body" data-testid="notes-resource-body">
         <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
           <OkExplorer
+            treeCommand={p.treeCommand}
             visibleFilePaths={p.visibleFilePaths}
             folderCount={folderCount}
             onDelete={p.onDelete}

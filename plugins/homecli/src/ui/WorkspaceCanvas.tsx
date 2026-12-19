@@ -1,4 +1,4 @@
-import { terminalToken, type EngineEndpoint } from "@huhu/workbench";
+import { useEngine, terminalToken, type EngineEndpoint } from "@huhu/workbench";
 import { Button, EmptyState, IconButton, ResizeHandle, type TerminalControl, type TerminalViewProps } from "@huhu/ui";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Folder, GitBranch, Maximize2, Minimize2, Pencil, Plus, Rows2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
@@ -29,6 +29,39 @@ export interface WorkspaceSession {
   exitCode?: number | null;
   error?: string;
   waiting?: { active: boolean; n?: number; kind: string | null; msg: string | null; taskRun?: { taskId: string; runId: string } };
+}
+
+function ExitOutput({ id }: { id: string }) {
+  const engine = useEngine();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const read = async () => {
+    if (message !== null) {
+      setMessage(null);
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await engine.call<{ text: string; complete: boolean }>("homecli.sessions.output", { id, lines: 40 });
+      setMessage(result.text?.trim().slice(-8192) || "终端没有留下输出。请在同一台机器的终端中检查启动命令。");
+    } catch {
+      setMessage("无法读取原终端，可能已回收或连接已改变。");
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <div className="homecli-exit-output">
+      <Button controlSize="compact" loading={pending} aria-expanded={message !== null} onClick={() => void read()}>
+        {message === null ? "查看终端输出" : "收起终端输出"}
+      </Button>
+      {message !== null && (
+        <pre tabIndex={0} aria-label="终端输出">
+          {message}
+        </pre>
+      )}
+    </div>
+  );
 }
 
 const directions = [
@@ -604,7 +637,22 @@ export function WorkspaceCanvas({
               }}
             />
           ) : leaf.sessionId ? (
-            <EmptyState title={session?.state === "exited" ? t.exitedTitle(session.exitCode ?? null) : (session?.error ?? "原会话当前不可用")} />
+            <div className="homecli-session-ended">
+              <EmptyState
+                title={session?.state === "exited" ? t.exitedTitle(session.exitCode ?? null) : (session?.error ?? "原会话当前不可用")}
+                hint={session?.exitCode === 126 ? "启动程序或依赖未能执行。请检查智能体设置中的程序路径、执行权限和启动脚本。" : session?.exitCode === 127 ? "找不到启动程序。请检查目标机器的安装位置和 PATH。" : undefined}
+                action={
+                  editable &&
+                  launchable &&
+                  session?.state === "exited" && (
+                    <Button icon={Plus} onClick={(event) => onRequest(event.currentTarget, leaf.id)}>
+                      新建会话
+                    </Button>
+                  )
+                }
+              />
+              {!remote && session?.state === "exited" && session.terminalId && !!session.exitCode && <ExitOutput key={session.id} id={session.id} />}
+            </div>
           ) : null}
         </div>
       </section>

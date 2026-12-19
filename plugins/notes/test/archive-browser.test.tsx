@@ -247,7 +247,6 @@ test("减少动效：推入与返回不播放位移，直接是终态", async ()
 });
 
 async function askDelete(name: string) {
-  await click(buttonNamed(name + "的操作"));
   await click(buttonNamed("删除 " + name));
 }
 const dialog = () => document.querySelector<HTMLDialogElement>("dialog[open]");
@@ -416,7 +415,6 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
       );
     });
     await waitFor(() => expect(container.querySelector("h2")?.textContent).toBe(original.name));
-    await click(buttonNamed("更多"));
     await click(buttonNamed("删除档案"));
   }
 

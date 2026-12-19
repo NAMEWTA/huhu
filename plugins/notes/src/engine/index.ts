@@ -87,7 +87,7 @@ const CommentDto = z.object({
   version: z.string(),
   documentId: z.string(),
   documentPath: z.string(),
-  target: z.enum(["body", "file", "property"]),
+  target: z.enum(["body", "property"]),
   property: z.string().nullable(),
   anchor: Anchor.nullable(),
   state: z.enum(["anchored", "orphaned"]),
@@ -328,7 +328,7 @@ const noteTools = {
     scope: "write",
     input: z.object({
       path: z.string().min(1),
-      target: z.enum(["body", "file", "property"]).default("body"),
+      target: z.enum(["body", "property"]).default("body"),
       property: z.string().optional(),
       start: z.number().int().optional(),
       end: z.number().int().optional(),

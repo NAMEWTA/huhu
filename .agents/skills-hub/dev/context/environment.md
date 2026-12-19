@@ -1,12 +1,33 @@
-# 开发环境与并发建议
+# 开发环境与资源复测
 
 评估对象：Huhu `main`（`38236576`，`/home/wta/projects/huhu`），本地执行器 `wta-ubuntu`（Ubuntu 26.04.1 LTS x86_64，VMware 来宾）。2026-12-10 15:49–15:53（UTC+08:00）采样，容量表使用回收后的快照。Huhu Lead 统一管理本机预算；[项目指令](../../../../AGENTS.md)是硬上限的来源，Herdr Core 与 Orca 不提供两者共享的 Huhu 名额限制。
 
-## 当前执行建议
+## 使用实测余量
 
-**轻量开发可按 1 个 Lead + 最多 6 个其他 Huhu 会话安排。当前 2 个 Pi 会话仍存活（含 Lead），所以还有 5 个可派发名额。** 只给已就绪的独立任务开 worker；开发、只读调查和审查可以并行，验证共用一个名额。计划同批跑构建、E2E 等重任务时，先保留其 20 GiB 启动余量，再开 worker。
+预算上限以根 [AGENTS.md](../../../../AGENTS.md) 为准。下面的 Linux 记录是 2026-12-10 的采样，不能据此直接判断今天的可用会话、worktree 或验证名额。现场复核 `git worktree list --porcelain`、`hc ls --all`、进程、预留和相关卷。
 
-| 项目 | 当前数量 | 建议总量 | 当前可确认新增 | 准入条件 |
+## Windows 复测
+
+在 PowerShell 中确认当前项目、临时目录、依赖仓库和浏览器缓存的实际位置。检查未设置的路径变量时，用工具实际解析出的默认位置。
+
+```powershell
+(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free
+Get-Location
+[System.IO.Path]::GetTempPath()
+pnpm store path
+Get-ChildItem Env: | Where-Object Name -in 'PLAYWRIGHT_BROWSERS_PATH', 'ELECTRON_CACHE', 'ELECTRON_BUILDER_CACHE', 'PNPM_CACHE_DIR'
+```
+
+第一行将系统报告的可用物理内存从 KiB 换算成 GiB。卷容量按字节比较，使用率按 `Used / (Used + Free)` 计算。Git for Windows 提供 `df` 时对相关卷复核 `df -h`、`df -i`。NTFS 的 inode 字段为 `-` 时记录为不提供，不能当作零使用率。只在当前任务进程中指定临时目录和缓存位置，重定向后重新核对每一个实际使用的卷。保留共享缓存和其他任务的目录。
+
+核对后台进程时区分启动器、子进程和实际会话。Windows 原生界面或 Electron 无法隔离整个进程树时，按根指令交给 CI。无头 Chromium 可验证 Web 工作台，不能代表桌面安装包。
+
+## Linux 历史样本
+
+**轻量开发可按 1 个 Lead + 最多 6 个其他 Huhu 会话安排。采样时有 2 个 Pi 会话（含 Lead），当时还有 5 个名额。** 只给已就绪的独立任务开 worker；开发、只读调查和审查可以并行，验证共用一个名额。计划同批跑构建、E2E 等重任务时，先保留其 20 GiB 启动余量，再开 worker。
+
+| 项目 | 采样数量 | 上限 | 采样时可新增 | 准入条件 |
 | --- | --- | --- | --- | --- |
 | Huhu Agent CLI 会话 | 2 个 Orca Pi 会话（含 Lead）；Herdr Core 无活跃终端 | 7 个（含 Lead）；轻量负载已短测到该数量 | **5** | `7 − 存活会话 − 尚未启动的已预留会话`；空闲、顾问和 Core 外会话也占名额。逐个启动，每次检查实际进程、内存和磁盘。 |
 | 验证或重负载 | 0 | **1 项**；Vitest 最多 3 个内部 worker，Playwright 1 个 | **1**，只确认启动条件，未验证实际峰值 | 定向单测 12 GiB；E2E、构建、打包、批量安装、开发服务器、全仓检查 20 GiB。均受相同磁盘门槛、cgroup 余量与串行名额约束。 |

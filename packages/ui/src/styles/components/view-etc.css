@@ -439,7 +439,17 @@
     margin-inline-start: auto;
     flex: none;
     color: var(--muted);
-    line-height: 1;
+    content: "";
+    inline-size: 7px;
+    block-size: 7px;
+    border-inline-end: 1.5px solid currentColor;
+    border-block-end: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    margin-inline-end: 3px;
+  }
+  select:where(:not([multiple], [size], [class~="ok-root"] *)):open::picker-icon {
+    transform: translateY(2px) rotate(225deg);
+    color: var(--accent);
   }
   select:where(:not([multiple], [size], [class~="ok-root"] *))::picker(select) {
     max-inline-size: calc(100vi - 16px);

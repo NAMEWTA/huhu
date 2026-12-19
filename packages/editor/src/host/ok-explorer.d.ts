@@ -29,6 +29,7 @@ export interface FilesRouteDeps {
 }
 
 export interface OkExplorerProps {
+  treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
   deps: FilesRouteDeps;
   visibleFilePaths: ReadonlySet<string> | null;
   folderCount(path: string): { text: string; description: string } | undefined;

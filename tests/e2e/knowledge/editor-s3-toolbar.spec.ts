@@ -202,10 +202,8 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
             await expect(comments).toHaveAttribute("aria-selected", "true");
             const panel = inspector.getByTestId("comments-panel");
             await expect(panel, context).toBeVisible();
-            const composer = panel.getByRole("textbox", { name: "整篇笔记批注" });
-            await composer.scrollIntoViewIfNeeded();
-            await expect(composer, context).toBeInViewport();
-            await composer.click({ trial: true });
+            await expect(panel, context).toBeInViewport();
+            await expect(panel.getByTestId("comment-whole-note-input")).toHaveCount(0);
             await clickCenter(page, toggle);
             await expect(inspector).toBeHidden();
           }

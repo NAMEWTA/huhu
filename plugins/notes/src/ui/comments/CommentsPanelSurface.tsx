@@ -12,7 +12,6 @@ export interface CommentsPanelSurfaceProps {
   flush(): Promise<boolean>;
   readOnly: boolean;
   readOnlyReason: string;
-  labels: { wholeNote: string; wholeNotePlaceholder: string; add: string };
 }
 
 /** 详情栏“批注”页（经动态 import 加载，OK 评论 UI 不进首屏）。 */
@@ -32,7 +31,6 @@ export default function CommentsPanelSurface(props: CommentsPanelSurfaceProps) {
     }),
     [commentRoutes],
   );
-  const labels = locale === "en" ? { wholeNote: "Whole note", wholeNotePlaceholder: "Write a comment on the whole note…", add: "Add comment" } : props.labels;
   const openExternal = host()?.openExternal;
   return (
     <CommentsPanelHost
@@ -49,7 +47,6 @@ export default function CommentsPanelSurface(props: CommentsPanelSurfaceProps) {
       locale={locale}
       readOnly={props.readOnly}
       readOnlyReason={locale === "en" ? "This note is read-only" : props.readOnlyReason}
-      labels={labels}
     />
   );
 }

@@ -5,6 +5,21 @@ import { useRef, useState } from "react";
 import { ARCHIVE_ICONS } from "./icons.js";
 import { a } from "./i18n.js";
 
+const iconNames: Record<keyof typeof ARCHIVE_ICONS, string> = {
+  folder: "文件夹",
+  users: "群组",
+  contact: "联系人",
+  book: "书籍",
+  briefcase: "工作",
+  building: "公司",
+  home: "住宅",
+  school: "教育",
+  idea: "灵感",
+  package: "物品",
+  star: "星标",
+  database: "数据库",
+};
+
 interface Row {
   /** 只在这个对话框里稳定识别一行（排序、删除后保持行身份）；与字段名无关。 */
   id: string;
@@ -71,15 +86,14 @@ export function TypeEditorDialog({
         <Field label={a.typeName}>
           <input autoFocus aria-label={a.typeName} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={a.icon}>
-          <Select aria-label={a.icon} value={icon} onChange={(e) => setIcon(e.target.value)}>
-            {Object.keys(ARCHIVE_ICONS).map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
+        <fieldset className="notes-archive-icons">
+          <legend>{a.icon}</legend>
+          <div>
+            {(Object.keys(ARCHIVE_ICONS) as (keyof typeof ARCHIVE_ICONS)[]).map((key) => (
+              <IconButton key={key} label={iconNames[key]} icon={ARCHIVE_ICONS[key]} aria-pressed={key === icon} active={key === icon} onClick={() => setIcon(key)} />
             ))}
-          </Select>
-        </Field>
+          </div>
+        </fieldset>
         <div className="notes-archive-field-rows" data-testid="archive-field-rows">
           <SortableList
             as="div"

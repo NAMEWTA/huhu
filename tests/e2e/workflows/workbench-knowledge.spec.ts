@@ -156,7 +156,6 @@ test("UX03：右栏收起时正文铺满，锚定批注可提交、编辑、定�
     await expect(rich.locator("[data-comment-thread]")).toBeInViewport();
     await comment.hover();
     await comment.getByTestId("thread-delete").click();
-    await comment.getByTestId("comment-delete-confirm").click();
     await expect(comment).toHaveCount(0);
     expect(readFileSync(path.join(vault, filename), "utf8")).toBe(markdown);
   } finally {

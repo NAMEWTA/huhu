@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "0dbe8ec3eeebfc3edb58069466a75879700cc1cc8afe96da9e3151c1ce7bda4c",
+      "sha256": "a12468763192a419c450ff70cc3a3b231460db0593b2fcad99c9b9b57590272b",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -89,7 +89,7 @@
       "target": "app/src/comments/CommentSelectionAffordance.tsx",
       "upstream": "packages/app/src/comments/CommentSelectionAffordance.tsx",
       "blob": "1ac120109b8a0b62e820c0ef92f8b58a4ffa1dd5",
-      "sha256": "f3f41b02db7fef35795bda35073a5a8915040112429f3f1fc9535bd0480e3847",
+      "sha256": "daa5c4134e0408d4a58a6bd49da41a8cec336fd66db700e90df848e155d3dc35",
       "method": "patch",
       "description": "PATCHES.md:28 - P-S4-10 `app/src/comments/CommentSelectionAffordance.tsx`、`app/src/comments/anchor-decorations.tsx`：发起时冻结会话 revision 和编辑器文档，在取消、脱离视图或卸载时清理临时标记，回执只在同一活动视图触发导航。"
     },
@@ -149,9 +149,9 @@
       "target": "app/src/comments/ThreadCard.tsx",
       "upstream": "packages/app/src/comments/ThreadCard.tsx",
       "blob": "829fc7310feed64d843e6e9701f4761d3800725e",
-      "sha256": "c252d89a5d315e12c3167cb0fe4dc04c2700a5779f11430ae871ea0408e73929",
+      "sha256": "32d1dfba6cdef587930fb260e4cc8975738289ce1a941d12e4556eed27edcbca",
       "method": "patch",
-      "description": "PATCHES.md:22 - P-S4-05 `app/src/comments/ThreadCard.tsx`：Huhu 显示单条可编辑批注、定位和删除两步确认。"
+      "description": "PATCHES.md:22 - P-S4-05 `app/src/comments/ThreadCard.tsx`：Huhu 显示可编辑的选区或属性批注。直接删除线程，写入失败保留内容。"
     },
     {
       "target": "app/src/comments/active-thread.test.ts",
@@ -252,9 +252,9 @@
       "target": "app/src/comments/comments-client.ts",
       "upstream": "packages/app/src/comments/comments-client.ts",
       "blob": "d8a1c77e5f8cb13a13a3b2333b92cde691b09694",
-      "sha256": "603025f4cca58a930cda3e2f6fabc7937107dd1082eb676a1ef7b4f7fa959c31",
+      "sha256": "546f2dcaf27c62b8f0e48c99b59d2293638a71ce1e525d883f40b872e5af8859",
       "method": "patch",
-      "description": "PATCHES.md:20 - P-S4-03 `app/src/comments/store.ts`、`app/src/comments/comments-client.ts`：提交批注编辑时带上开始编辑的版本，写入失败保留编辑内容；保留整篇笔记批注入口。"
+      "description": "PATCHES.md:20 - P-S4-03 `app/src/comments/store.ts`、`app/src/comments/comments-client.ts`：提交批注编辑时带上开始编辑的版本，写入失败保留编辑内容。"
     },
     {
       "target": "app/src/comments/comments-panel-visibility.ts",
@@ -451,15 +451,15 @@
       "target": "app/src/comments/store.ts",
       "upstream": "packages/app/src/comments/store.ts",
       "blob": "e5b6e5154a419f3138a42549a8adffcfbf94fd09",
-      "sha256": "e9bb440ecbea91890e1e77b71a928415b52185e1ec96a519f7b33b43bdc1c86b",
+      "sha256": "c510bc67a05311893ee10c5126073232f1eba26787c95a618bed250c52d3248b",
       "method": "patch",
-      "description": "PATCHES.md:20 - P-S4-03 `app/src/comments/store.ts`、`app/src/comments/comments-client.ts`：提交批注编辑时带上开始编辑的版本，写入失败保留编辑内容；保留整篇笔记批注入口。"
+      "description": "PATCHES.md:20 - P-S4-03 `app/src/comments/store.ts`、`app/src/comments/comments-client.ts`：提交批注编辑时带上开始编辑的版本，写入失败保留编辑内容。"
     },
     {
       "target": "app/src/comments/types.ts",
       "upstream": "packages/app/src/comments/types.ts",
       "blob": "a283814652ade7bef305776f0cad7b6b8f9d7004",
-      "sha256": "7a339715f272f1e6e68a51f0388007e33d67056876724bc68a40c0a044cd6dfc",
+      "sha256": "71fbfca82c81692040d01078ed87801cbb046981c61ef7517c0df20185c6a590",
       "method": "patch",
       "description": "PATCHES.md:19 - P-S4-01 `core/src/schemas/api/comments.ts`、P-S4-02 `app/src/comments/types.ts`：Huhu 批注携带所属范围与编辑版本。"
     },
@@ -560,8 +560,9 @@
       "target": "app/src/components/ArrayOfObjectsWidget.tsx",
       "upstream": "packages/app/src/components/ArrayOfObjectsWidget.tsx",
       "blob": "78354b4370ad488a1aa38d1aff7e19639fd79c24",
-      "sha256": "40bc8ca367f62fb6e6f47e347354236a77fb35a1e6f6d3387e0d0ce89509f7fb",
-      "method": "copy"
+      "sha256": "cbb8a1130c16e8af346ccc9e08bc3b205d20a60f049491cacd86b4ff2ff95261",
+      "method": "patch",
+      "description": "PATCHES.md:697 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
     },
     {
       "target": "app/src/components/CopyButton.dom.test.tsx",
@@ -610,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "516970074b7c7cdf5f19ad916facac10f11da6c33749430d421a336e0ef3a24a",
+      "sha256": "d15d98aac947096f240585ceeee0b4ddc393b38d5e998da98c7ca075a2a0ca93",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -713,8 +714,9 @@
       "target": "app/src/components/ObjectWidget.tsx",
       "upstream": "packages/app/src/components/ObjectWidget.tsx",
       "blob": "6a69017fa184820031440fd511eba60959972dd7",
-      "sha256": "2bfd68c313db924704ea12ab2507cd50907f51bba5bfeedc2f62b73ba6a35da2",
-      "method": "copy"
+      "sha256": "685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de",
+      "method": "patch",
+      "description": "PATCHES.md:697 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
     },
     {
       "target": "app/src/components/OkBlob.tsx",
@@ -858,14 +860,15 @@
       "target": "app/src/components/PropertyWidgets.test.ts",
       "upstream": "packages/app/src/components/PropertyWidgets.test.ts",
       "blob": "74e5229bf97bc4e4b9246eddb629f80bf61300c6",
-      "sha256": "1942063e7e713c2a09875263e4f89b34bdef7dc08bf31a64e2b7de1a29fa3efe",
-      "method": "copy"
+      "sha256": "37f2b46d704913afb05146bf167d3bad1c13782de2d8aaa80049a2970b4b1c22",
+      "method": "patch",
+      "description": "PATCHES.md:439 - `app/src/components/PropertyWidgets.test.ts` 补充中文、紧凑数字、斜杠格式和无效日期。"
     },
     {
       "target": "app/src/components/PropertyWidgets.tsx",
       "upstream": "packages/app/src/components/PropertyWidgets.tsx",
       "blob": "e2c9d6cb6e4e14f130209d4076d452af863b8f6c",
-      "sha256": "892dc272d13453bda78772be5dab1e664b1e67401ba80c4902161801e26da44f",
+      "sha256": "fc73f9923adbeceebb87695f0d7716f006f7a99abeda51410527499b198769ab",
       "method": "patch",
       "description": "PATCHES.md:596 - `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。文本属性按内容和宽度伸缩，输入法组合期间不提交。"
     },
@@ -2160,7 +2163,7 @@
       "target": "app/src/components/use-file-tree-listing.ts",
       "upstream": "packages/app/src/components/use-file-tree-listing.ts",
       "blob": "7a895f427619de3999e68acb5cc4aa219f0f583d",
-      "sha256": "5f55483f715ad6487a93f1a23b46a35e59b7ef551a1328053514268d21b7a1d8",
+      "sha256": "60baf60f3b44f45a9cdab69a5fa5f82f28e7b7de815e33ff7229621d8a156143",
       "method": "patch",
       "description": "PATCHES.md:645 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
     },
@@ -10112,7 +10115,7 @@
       "target": "core/src/schemas/api/comments.ts",
       "upstream": "packages/core/src/schemas/api/comments.ts",
       "blob": "9227f97919db2050e9fe120654ff19bcc1a8bad7",
-      "sha256": "6994695e56acf8837ff5f08e73c9ac690dcd34a2e122af85ae8ee5d788750cf1",
+      "sha256": "756f201e1085a07de7c91b377f1f9ce2c80f0868f1d383bbaf28a3912a26c6ee",
       "method": "patch",
       "description": "PATCHES.md:19 - P-S4-01 `core/src/schemas/api/comments.ts`、P-S4-02 `app/src/comments/types.ts`：Huhu 批注携带所属范围与编辑版本。"
     },

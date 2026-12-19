@@ -82,7 +82,6 @@ function Browser(props: Props & { initial: HistoryMemory }) {
   const [options, setOptions] = useState(initial.options);
   const [reload, setReload] = useState(0);
   const [catalog, setCatalog] = useState<Catalog>();
-  const [outgoing, setOutgoing] = useState<{ catalog: Catalog; options: Options }>();
   const [chosen, setChosen] = useState(initial.pane === props.paneKey ? initial.detail : undefined);
   const [returning, setReturning] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,7 +104,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     if (chosen && !entry) setChosen(undefined);
     if (directoryKey) memory?.set(directoryKey, { options, scroll: lastScroll.current, detail: entry && chosen, pane: props.paneKey });
     if (!entry && restoreList.current) {
-      const viewport = panel.current?.querySelector<HTMLElement>(".hu-swipe-viewport");
+      const viewport = panel.current?.querySelector<HTMLElement>(".homecli-history-results");
       if (viewport) viewport.scrollTop = lastScroll.current;
     }
     restoreList.current = false;
@@ -120,11 +119,9 @@ function Browser(props: Props & { initial: HistoryMemory }) {
         .then((page) => {
           if (signal.aborted) return;
           setCatalog(page);
-          if (page.errors.length) setOutgoing(undefined);
         })
         .catch((failure: unknown) => {
           if (signal.aborted) return;
-          setOutgoing(undefined);
           setError(failure instanceof Error ? failure.message : String(failure));
         });
     const timer = search ? window.setTimeout(load, 300) : undefined;
@@ -151,14 +148,12 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     setConfirmation(undefined);
     setError(undefined);
     dragging.current = null;
-    setOutgoing(undefined);
   }
   function change(value: Partial<Options>) {
     if (operation.current) return;
     const next = { ...options, ...value, limit: 12 };
     reset();
     if (next.range !== range || next.provider !== provider || next.sort !== sort || next.hideEmpty !== hideEmpty || next.dialogue !== dialogue || (dialogue && next.query.trim() !== search)) {
-      if (catalog && next.provider !== provider && next.range === range && !catalog.errors.length) setOutgoing({ catalog, options });
       setCatalog(undefined);
     }
     update(next);
@@ -182,7 +177,6 @@ function Browser(props: Props & { initial: HistoryMemory }) {
       if (!controller.signal.aborted) {
         setError(failure instanceof Error ? failure.message : String(failure));
         setCatalog(undefined);
-        setOutgoing(undefined);
         setChosen(undefined);
       }
     } finally {
@@ -256,36 +250,32 @@ function Browser(props: Props & { initial: HistoryMemory }) {
       button.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     });
   }
-  function renderPanel(category: AgentId | "") {
-    const active = category === provider;
-    const leaving = outgoing?.options.provider === category ? outgoing : undefined;
-    const data = catalog ?? outgoing?.catalog;
+  function renderPanel() {
     const pending = !catalog;
-    const filters = !active && leaving ? leaving.options : options;
-    const rows = active && catalog ? currentRows : groupedRows(!active && leaving ? leaving.catalog : data, filters, category, zone);
+    const filters = options;
+    const rows = currentRows;
     const visible = rows.slice(0, filters.limit);
     let group: string | undefined;
     return (
       <>
         <div className="homecli-history-notices">
-          {active && error && <p role="alert">{error}</p>}
-          {active &&
-            catalog?.errors.map((failure, index) => (
-              <p key={index} role="alert">
-                {failure}
-              </p>
-            ))}
-          {active && !pending && rows.length > 0 && !entry && (
+          {error && <p role="alert">{error}</p>}
+          {catalog?.errors.map((failure, index) => (
+            <p key={index} role="alert">
+              {failure}
+            </p>
+          ))}
+          {!pending && rows.length > 0 && !entry && (
             <small role="status">
               已显示 {visible.length} 条{visible.length < rows.length ? "，可继续加载" : ""}
             </small>
           )}
-          {active && range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
-          {active && catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
-          {active && !!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
-          {active && pending && !error && <p role="status">正在扫描会话历史…</p>}
+          {range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
+          {catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
+          {!!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
+          {pending && !error && <p role="status">正在扫描会话历史…</p>}
         </div>
-        {active && catalog && !rows.length && (
+        {catalog && !rows.length && (
           <div role="status">
             <EmptyState
               icon={History}
@@ -299,9 +289,9 @@ function Browser(props: Props & { initial: HistoryMemory }) {
             />
           </div>
         )}
-        <ul className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"} aria-busy={pending} inert={pending || !active}>
-          {(entry && active ? [entry] : visible).map((row) => {
-            const selected = active && row === entry;
+        <ul className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"} aria-busy={pending} inert={pending}>
+          {(entry ? [entry] : visible).map((row) => {
+            const selected = row === entry;
             const title = heading(row, filters.group, filters.sort, zone);
             const showHeading = title && group !== title;
             group = title;
@@ -325,10 +315,10 @@ function Browser(props: Props & { initial: HistoryMemory }) {
                     dragging.current = null;
                   }}
                   onClick={(event) => {
-                    if (pending || !active) return;
+                    if (pending) return;
                     if (selected) close();
                     else {
-                      lastScroll.current = event.currentTarget.closest(".hu-swipe-viewport")?.scrollTop ?? 0;
+                      lastScroll.current = event.currentTarget.closest(".homecli-history-results")?.scrollTop ?? 0;
                       setReturning(false);
                       setChosen(detailIdentity(row));
                     }
@@ -362,8 +352,8 @@ function Browser(props: Props & { initial: HistoryMemory }) {
             );
           })}
         </ul>
-        {active && !entry && visible.length < rows.length && <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>}
-        {active && entry && (
+        {!entry && visible.length < rows.length && <Button onClick={() => update({ ...options, limit: options.limit + 12 })}>加载更多</Button>}
+        {entry && (
           <HistoryDetail
             key={entry.key}
             row={entry}
@@ -386,7 +376,7 @@ function Browser(props: Props & { initial: HistoryMemory }) {
 
   function rememberScroll(event: UIEvent<HTMLElement>) {
     const target = event.target;
-    if (!catalog || entry || !(target instanceof HTMLElement) || !target.classList.contains("hu-swipe-viewport")) return;
+    if (!catalog || entry || !(target instanceof HTMLElement) || !target.classList.contains("homecli-history-results")) return;
     lastScroll.current = target.scrollTop;
     const saved = directoryKey && memory?.get(directoryKey);
     if (saved) saved.scroll = target.scrollTop;
@@ -394,7 +384,9 @@ function Browser(props: Props & { initial: HistoryMemory }) {
 
   return (
     <section ref={panel} onScrollCapture={rememberScroll} className="homecli-history-section" aria-label={remote ? "目标机会话历史" : "本机会话历史"} data-testid="homecli-history">
-      <HistoryFilters options={options} change={change} refresh={refresh} renderPanel={renderPanel} />
+      <HistoryFilters options={options} change={change} refresh={refresh}>
+        {renderPanel()}
+      </HistoryFilters>
       <DialogPresence>
         {(presentation) => {
           if (!confirmation) return null;

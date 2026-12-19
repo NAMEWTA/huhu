@@ -163,7 +163,7 @@ export function CompactMarkdownInput(
 export interface HuhuComment {
   id: string;
   documentPath: string;
-  target: "body" | "file" | "property";
+  target: "body" | "property";
   property: string | null;
   anchor: { exact: string; prefix: string; suffix: string; start: number; end: number } | null;
   state: "anchored" | "orphaned";
@@ -183,7 +183,7 @@ export interface PassageInput {
 }
 export interface CommentsPort {
   list(path?: string): Promise<HuhuComment[]>;
-  create(input: PassageInput & { path: string; target: "body" | "file" | "property"; property?: string; text: string }): Promise<HuhuComment>;
+  create(input: PassageInput & { path: string; target: "body" | "property"; property?: string; text: string }): Promise<HuhuComment>;
   update(id: string, text: string, expectedVersion: string): Promise<HuhuComment>;
   relocate(id: string, range: PassageInput): Promise<HuhuComment>;
   delete(id: string): Promise<void>;
@@ -217,6 +217,5 @@ export interface CommentsPanelHostProps {
   locale?: string;
   readOnly?: boolean;
   readOnlyReason?: string;
-  labels: { wholeNote: string; wholeNotePlaceholder: string; add: string };
 }
 export function CommentsPanelHost(props: CommentsPanelHostProps): ReactElement;

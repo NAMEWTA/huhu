@@ -2,7 +2,7 @@
 
 用途与适用任务：Claude Code 额度耗尽时的兜底分工，由[混合模式](huhu-development.md)的额度兜底规则启用；用户也可在任务中显式引用。
 
-产品未发布，不做兼容。Codex 按 `tools-herdr-core` 带 `--no-daemon --dangerously-bypass-approvals-and-sandbox`。前后端实施共用混合模式的 Codex 实施档位。
+按[项目指令](../../../../../AGENTS.md)直接替换旧实现，保留现有功能和用户文件。角色总数按批次计算，同时存活的会话数受全机资源上限约束。Codex 按 `tools-herdr-core` 带 `--no-daemon --dangerously-bypass-approvals-and-sandbox`。前后端实施共用混合模式的 Codex 实施档位。
 
 选档、升档、停止条件和能力证据见[共享 Codex 推理强度](huhu-development.md#codex-推理强度)。
 
