@@ -76,6 +76,7 @@ export function BareImg(props: ImageProps) {
   return (
     <LoadingImage
       src={hosted ? hostedSrc : props.src && toDesktopAssetHref(props.src)}
+      data-vault-path={hostedSrc ? request?.path : undefined}
       alt={props.alt ?? ''}
       width={coerceDimension(props.width)}
       height={coerceDimension(props.height)}

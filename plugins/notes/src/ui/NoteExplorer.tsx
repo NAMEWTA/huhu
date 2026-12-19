@@ -19,6 +19,8 @@ export interface NoteRef {
 export type Section = "all" | "favorites" | "daily" | "tags";
 const SECTIONS: Section[] = ["all", "favorites", "daily"];
 
+export type FileTreeCommand = { kind: "collapse" | "expand" } | { kind: "locate"; path: string };
+
 export interface ExplorerProps {
   section: Section;
   onSection(s: Section): void;
@@ -33,7 +35,10 @@ export interface ExplorerProps {
   onFullText?(): void;
   searchStatus?: string | undefined;
   searchError?: string | undefined;
+  /** 当前文档与临时显示的文件可以不同，定位按钮始终使用当前文档。 */
   selected: string | null;
+  fileCommand: FileTreeCommand | undefined;
+  onFileCommand(command: FileTreeCommand): void;
   onOpen(path: string, restricted?: boolean): void;
   /** 点击文件夹名称（没有 index.md 的文件夹）：宿主可据此打开文件夹视图（例如档案首页）。 */
   onFolderClick?(path: string): void;
@@ -70,23 +75,19 @@ export interface ExplorerProps {
 export function NoteExplorer(p: ExplorerProps) {
   const sections: (Section | "archives")[] = p.onOpenArchives ? [...SECTIONS, "archives"] : SECTIONS;
   const fileInput = useRef<HTMLInputElement>(null);
-  const [treeCommand, setTreeCommand] = useState<ResourceTreeProps["treeCommand"]>();
   const [archiveCommand, setArchiveCommand] = useState<ResourceTreeProps["treeCommand"]>();
-  const command = p.archivesActive ? setArchiveCommand : setTreeCommand;
+  const command = p.archivesActive ? setArchiveCommand : p.onFileCommand;
   const inTree = !p.archivesActive && p.section === "all" && !p.query.trim();
   useEffect(() => {
-    if (!inTree) setTreeCommand(undefined);
     if (!p.archivesActive) setArchiveCommand(undefined);
-  }, [inTree, p.archivesActive]);
+  }, [p.archivesActive]);
   const locate = () => {
     if (p.archivesActive) {
       p.onQuery("");
       setArchiveCommand({ kind: "locate" });
       return;
     }
-    if (!inTree) p.onSection("all");
-    else if (p.tag && !visibleFilePaths?.has(p.selected ?? "")) p.onTag(null);
-    setTreeCommand({ kind: "locate" });
+    if (p.selected) p.onFileCommand({ kind: "locate", path: p.selected });
   };
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
@@ -176,10 +177,10 @@ export function NoteExplorer(p: ExplorerProps) {
           )}
           {p.section === "all" && !p.query.trim() ? (
             <ResourceTree
-              treeCommand={treeCommand}
+              treeCommand={p.fileCommand}
               indexEntries={p.indexEntries}
               visibleFilePaths={visibleFilePaths}
-              selected={p.selected}
+              selected={p.fileCommand?.kind === "locate" ? p.fileCommand.path : p.selected}
               onOpenFile={p.onOpen}
               onOpenFolder={(path) => p.onFolderClick?.(path)}
               beforeMutate={p.beforeMutate}

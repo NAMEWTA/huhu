@@ -1589,7 +1589,7 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
     activeAncestorTreePathsSignature,
     suppressSelectionRef,
     treePathsSignature,
-    { activeSelectionId, ready: !loading },
+    { activeSelectionId, ready: !loading, locate: treeCommand?.kind === 'locate' ? treeCommand : undefined },
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: setCreationDirCleared is a stable state setter; baseActiveTreePath is the sole trigger.
@@ -1611,13 +1611,8 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
     } else if (treeCommand.kind === 'expand') {
       model.resetPaths(treePathsRef.current, { initialExpandedPaths: folderTreePathsRef.current });
     } else if (baseActiveTreePath) {
+      // The selection mirror will expand and focus the exact row once its ancestors load.
       setCreationDirCleared(false);
-      for (const parent of computeTreeAncestorPaths(baseActiveTreePath)) {
-        asDirectoryHandle(model.getItem(parent))?.expand();
-      }
-      if (model.getItem(baseActiveTreePath)) {
-        model.scrollToPath(baseActiveTreePath, { offset: 'nearest', focus: true });
-      }
     }
   }, [treeCommand, loading, model, baseActiveTreePath]);
 

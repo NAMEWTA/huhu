@@ -35,6 +35,7 @@ export interface NoteDocumentProps {
   onToggleInspector(trigger: HTMLButtonElement): void;
   onToggleFavorite(): void;
   onOpen(path: string): void;
+  onRevealPath(path: string): void;
   onClose(): void;
   onMenu(anchor: HTMLElement, actions: readonly NoteMenuAction[]): void;
   onText(text: string): void;
@@ -509,6 +510,7 @@ export function NoteDocument(props: NoteDocumentProps) {
                 notes={all.data ?? []}
                 flush={flushForComments}
                 onOpen={props.onOpen}
+                onRevealPath={props.onRevealPath}
                 onPort={onPort}
                 linkPreviewsEnabled={ed?.linkPreviews === true}
                 onRevealSource={revealSource}

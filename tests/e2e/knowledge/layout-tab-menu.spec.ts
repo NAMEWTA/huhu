@@ -54,6 +54,62 @@ test("B01：标签页就地右键、键盘菜单、复制和定位", async () =>
   }
 });
 
+test("定位当前文件以活动标签为准，清除临时定位和多选，并将焦点交给文件行", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    mkdirSync(path.join(vault, "归档"));
+    writeFileSync(path.join(vault, "归档/55.md"), "# 五五\n\n仅此文件的内容\n");
+    writeFileSync(path.join(vault, "归档/双链示例.md"), "# 双链示例\n");
+    await engineReady(page);
+    await page.locator('[data-region="rail"]').getByRole("button", { name: "知识库", exact: true }).click();
+    await treeSettled(page);
+    await treeFolder(page, "归档").click();
+    const current = treeItem(page, "归档/55.md");
+    const other = treeItem(page, "归档/双链示例.md");
+    await other.click();
+    await current.click();
+    const tabs = page.getByTestId("document-tabs");
+    const active = tabs.getByRole("tab", { name: "55", exact: true });
+    const preview = tabs.getByRole("tab", { name: "双链示例", exact: true });
+    const locate = page.getByRole("button", { name: "定位当前文件", exact: true });
+    const checkCurrent = async () => {
+      await expect(active).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("仅此文件的内容");
+      await expect(current).toHaveAttribute("aria-selected", "true");
+      await expect(other).not.toHaveAttribute("aria-selected", "true");
+      await expect(current).toBeInViewport();
+      await expect(current).toBeFocused();
+    };
+    const showOther = async () => {
+      await preview.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "在文件树中显示" }).click();
+      await expect(other).toBeFocused();
+      await expect(active).toHaveAttribute("aria-selected", "true");
+    };
+    await expect(active).toHaveAttribute("aria-selected", "true");
+    await showOther();
+    await locate.click();
+    await checkCurrent();
+
+    await other.click({ modifiers: ["ControlOrMeta"] });
+    await expect(other).toHaveAttribute("aria-selected", "true");
+    await expect(current).toHaveAttribute("aria-selected", "true");
+    await locate.press("Enter");
+    await checkCurrent();
+
+    await showOther();
+    await preview.click();
+    await active.click();
+    await expect(current).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "全部收起" }).click();
+    await expect(current).toHaveCount(0);
+    await locate.click();
+    await checkCurrent();
+  } finally {
+    await close();
+  }
+});
+
 for (const autosave of [false, true]) {
   for (const action of ["关闭", "关闭其他", "关闭右侧", "关闭左侧", "全部关闭"]) {
     test(`B01 标签菜单 ${action}（${autosave ? "自动保存落盘" : "手动保存留草稿"}）`, async () => {

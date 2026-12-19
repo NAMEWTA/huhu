@@ -18,7 +18,7 @@ import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
-import { NoteExplorer, type NoteRef, type Section } from "./NoteExplorer.js";
+import { NoteExplorer, type FileTreeCommand, type NoteRef, type Section } from "./NoteExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
 import { NoteInspector, type InspectorTab } from "./NoteInspector.js";
 import { ArchivesHome } from "./archives/ArchivesViews.js";
@@ -98,10 +98,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setRequestedDialog(next);
   };
   const [menu, setMenu] = useState<NoteContextMenuProps["menu"]>(null);
-  const [treeReveal, setTreeReveal] = useState<{ path: string; tab: typeof tab } | null>(null);
+  const [treeRequest, setTreeRequest] = useState<{ tab: typeof tab; command: FileTreeCommand }>();
+  // 切走后丢弃临时目标。标签对象会复用，不能在切回来时重新执行旧请求。
+  if (treeRequest && treeRequest.tab !== tab) setTreeRequest(undefined);
   const documentTabId = useId();
   const notesRoot = useRef<HTMLDivElement>(null);
-  const reveal = treeReveal?.tab === tab ? treeReveal : null;
   const [error, setError] = useState<string | null>(null);
   const [knowledgeView, setKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
   const [visitedViews, setVisitedViews] = useState<ReadonlySet<typeof knowledgeView>>(() => new Set(["files"]));
@@ -352,7 +353,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
   };
   const q = query.trim().toLowerCase();
-  const searching = !!q && canSearch && textQuery === query && (shell.sidebar.context === "files" || !!reveal);
+  const searching = !!q && canSearch && textQuery === query && shell.sidebar.context === "files";
   const fullText = useCapability<{ hits: { path: string }[]; indexing: boolean }>("vault.search", { query: textQuery.trim(), limit: 200 }, { enabled: searching });
   // 非 Markdown 文件的元信息来自索引（vault.indexSnapshot）：只用于搜索结果、FileViewer 与标签存活判断；树本身直接列举文件系统
   const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
@@ -435,7 +436,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setSection("all");
     setDialog(null);
     setMenu(null);
-    setTreeReveal(null);
+    setTreeRequest(undefined);
     setKnowledgeView("files");
     setMemoryRef(undefined);
     setWikiPage(null);
@@ -479,32 +480,18 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     dispatch({ type: "close", key });
   };
   const clipboard = useTextCopy(host()?.copyText);
-  useEffect(() => {
-    if (!reveal || !notesRoot.current) return;
-    const root = notesRoot.current;
-    const selector = `[data-item-path="${CSS.escape(reveal.path)}"]`;
-    let shadow: ShadowRoot | null = null;
-    const observer = new MutationObserver(focusRow);
-    function focusRow() {
-      const next = root.querySelector('[data-testid="notes-resource-tree"] file-tree-container')?.shadowRoot ?? null;
-      if (next && next !== shadow) {
-        shadow = next;
-        observer.observe(next, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-item-path"] });
-      }
-      const row = shadow?.querySelector<HTMLElement>(selector);
-      if (!row) return;
-      observer.disconnect();
-      row.scrollIntoView({ block: "nearest" });
-      row.focus({ preventScroll: true });
+  const runFileCommand = (command: FileTreeCommand) => {
+    if (command.kind === "locate") {
+      setSection("all");
+      setQuery("");
+      setTextQuery("");
+      if (tag && !every.data?.some((note) => note.path === command.path && note.tags?.includes(tag))) setTag(null);
+      dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
+      if (narrow) setBrowse(true);
     }
-    observer.observe(root, { childList: true, subtree: true });
-    focusRow();
-    const timeout = window.setTimeout(() => observer.disconnect(), 5000);
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(timeout);
-    };
-  }, [reveal]);
+    setTreeRequest({ tab, command });
+  };
+  const revealFile = (path: string) => runFileCommand({ kind: "locate", path });
   const remapSelected = (from: string, to: string) => {
     dispatch({ type: "remap", from, to });
     setDirectories((previous) => {
@@ -522,6 +509,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     if (type) dispatch({ type: "sidebar", action: { type: "expand", path: `${ARCHIVE_ROOT}/${type}`, open: true, context: "archives" } });
   };
   function showDocuments() {
+    setTreeRequest(undefined);
     setBrowse(false);
     setKnowledgeView("files");
   }
@@ -809,7 +797,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       onSection={(s) => {
         setSection(s);
         setTag(null);
-        setTreeReveal(null);
+        setTreeRequest(undefined);
         setQuery("");
         setTextQuery("");
         setArchiveQuery("");
@@ -836,27 +824,30 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       tags={tags.data ?? []}
       tag={tag}
       onTag={setTag}
-      query={archivesActive && !reveal ? archiveQuery : query}
+      query={archivesActive ? archiveQuery : query}
       onQuery={
-        archivesActive && !reveal
+        archivesActive
           ? setArchiveQuery
           : (value) => {
               setTextQuery("");
+              setTreeRequest(undefined);
               setQuery(value);
             }
       }
       {...(canSearch && { onFullText: () => (searching ? void fullText.refetch() : setTextQuery(query)) })}
       searchError={searching ? fullText.error?.message : undefined}
       searchStatus={searching && !fullText.error ? (fullText.isFetching ? "正在查找全文…" : `全文结果 · ${notes.length}（库内前 200 条中筛选）${fullText.data?.indexing ? " · 正在索引" : ""}`) : undefined}
-      selected={reveal?.path ?? (tab?.kind === "file" ? tab.path : null)}
+      selected={tab?.kind === "file" ? tab.path : null}
+      fileCommand={treeRequest?.command}
+      onFileCommand={runFileCommand}
       onOpen={openNote}
       onFolderClick={(folder) => setFolderSelection({ folder, tab })}
       onOpenArchives={() => {
-        setTreeReveal(null);
+        setTreeRequest(undefined);
         setArchiveQuery("");
         openArchivesHome();
       }}
-      archivesActive={archivesActive && !reveal}
+      archivesActive={archivesActive}
       archiveSelected={!!archiveTab}
       archivesPanel={(command) => (
         <ArchivesSidebar
@@ -979,12 +970,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onFocus={focusTab}
           onCloseMany={(keys) => keys.forEach(closeTab)}
           onCopyPath={(path) => void clipboard.copy(path)}
-          onRevealPath={(path) => {
-            setSection("all");
-            setQuery("");
-            setTextQuery("");
-            setTreeReveal({ path, tab });
-          }}
+          onRevealPath={revealFile}
           onNew={allowCreate && !creating ? () => void createNote(currentFolder) : undefined}
         />
         {error ? (
@@ -1096,6 +1082,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onToggleInspector={toggleInspector}
                         onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
                         onOpen={openLinked}
+                        onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
                         onMenu={(el, actions) => {
                           if (current) setMenu({ note: current, anchor: el, actions, open: true });

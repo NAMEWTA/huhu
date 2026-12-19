@@ -82,6 +82,18 @@ describe('classifyContextMenuTarget', () => {
     expect(classifyContextMenuTarget(a, 'docs/readme')).toBeNull();
   });
 
+  test('a hosted image uses its resolved vault path, never the temporary blob URL', () => {
+    const src = 'blob:http://localhost/image';
+    const img = makeEl('img', { src, 'data-vault-path': '附件/原图%20.png' });
+    expect(classifyContextMenuTarget(img, 'notes/page')).toEqual({
+      kind: 'image',
+      relPath: '附件/原图%20.png',
+      title: '原图%20.png',
+    });
+    expect(classifyContextMenuTarget(makeEl('img', { src }), 'notes/page')).toBeNull();
+    expect(classifyContextMenuTarget(makeEl('img', { src: 'https://example.com/a.png', 'data-vault-path': 'a.png' }), 'notes/page')).toBeNull();
+  });
+
   test('<img src=./photo.png> → image', () => {
     const img = makeEl('img', { src: './photo.png' });
     expect(classifyContextMenuTarget(img, 'notes/readme')).toEqual({

@@ -6,7 +6,6 @@ import {
   coreRoutes,
   markdownSemanticallyUnchanged,
   registerCommentSelectionSource,
-  requestFileTreeReveal,
   useCommentsReadOnlySync,
   uploadRoutes,
   type EditorAssetActions,
@@ -46,6 +45,7 @@ export interface NoteEditorSurfaceProps {
   notes: readonly SurfaceNoteRef[];
   /** 编辑器内点击 wiki-link / 内部链接：交给笔记模块打开 */
   onOpen(path: string): void;
+  onRevealPath(path: string): void;
   onPort(port: RichEditorPort | null): void;
   fontSize?: number;
   linkPreviewsEnabled: boolean;
@@ -94,6 +94,8 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   notes.current = props.notes;
   const onOpen = useRef(props.onOpen);
   onOpen.current = props.onOpen;
+  const onRevealPath = useRef(props.onRevealPath);
+  onRevealPath.current = props.onRevealPath;
 
   const { commentRoutes } = useCommentsBridge({ paths: props.notes.map((x) => x.path), flush: props.flush });
   const notePath = useRef(props.path);
@@ -185,7 +187,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         return direct?.path ?? notes.current.find((entry) => entry.path === `${docNameOf(path)}/index.md`)?.path ?? null;
       },
       open: (path) => onOpen.current(path),
-      reveal: requestFileTreeReveal,
+      reveal: (path) => onRevealPath.current(path),
       copy: (path) => void copyPath(path),
     }),
     [copyPath],

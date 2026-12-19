@@ -60,7 +60,10 @@ export function classifyContextMenuTarget(
       }
     }
     if (cur.tagName === 'IMG') {
-      const src = cur.getAttribute('src') ?? '';
+      const displayed = cur.getAttribute('src') ?? '';
+      const vaultPath = displayed.startsWith('blob:') ? cur.getAttribute('data-vault-path') : null;
+      // Reuse normal href validation. The host already resolved this path, including literal % signs.
+      const src = vaultPath ? '/' + vaultPath.split('/').map(encodeURIComponent).join('/') : displayed;
       if (src) {
         const classified = classifyMarkdownHref(src, sourceDocName);
         if (classified?.kind === 'asset') {

@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "029ed57d7f11ab9cd1a9f25c7d99983b68a4747501bac0b0f0765901d5d43af6",
+      "sha256": "d90e6cec8eb6e240a09d2b91a4e43bc89370fc6d8011c2d9b2c6ed45e400e31d",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -562,7 +562,7 @@
       "blob": "78354b4370ad488a1aa38d1aff7e19639fd79c24",
       "sha256": "cbb8a1130c16e8af346ccc9e08bc3b205d20a60f049491cacd86b4ff2ff95261",
       "method": "patch",
-      "description": "PATCHES.md:697 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
+      "description": "PATCHES.md:698 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
     },
     {
       "target": "app/src/components/CopyButton.dom.test.tsx",
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "d15d98aac947096f240585ceeee0b4ddc393b38d5e998da98c7ca075a2a0ca93",
+      "sha256": "de3b65cfd6c8fabef7982999695e649e5e5ba9a8a3eb7db30251b21a1e2941d1",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -716,7 +716,7 @@
       "blob": "6a69017fa184820031440fd511eba60959972dd7",
       "sha256": "685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de",
       "method": "patch",
-      "description": "PATCHES.md:697 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
+      "description": "PATCHES.md:698 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
     },
     {
       "target": "app/src/components/OkBlob.tsx",
@@ -1986,7 +1986,7 @@
       "blob": "3308dcb79540bc1f2770835f2ecdae392ecfe0a5",
       "sha256": "e930d0dd0ad52551d962c6674f0ecb74124d34cc08aefa5a3a71bdc5a377e935",
       "method": "patch",
-      "description": "PATCHES.md:667 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。"
+      "description": "PATCHES.md:667 - `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。仅在本地图片已加载时把解析后的路径交给资源菜单。"
     },
     {
       "target": "app/src/components/ui/pane-card.dom.test.tsx",
@@ -2171,8 +2171,9 @@
       "target": "app/src/components/use-selection-mirror.ts",
       "upstream": "packages/app/src/components/use-selection-mirror.ts",
       "blob": "708306108e98b7316ab5528e640b040a5dbfe5aa",
-      "sha256": "b3888f81edac9148bfa311f8ec547282c9b8ae1a78fcfb4223025472e053628c",
-      "method": "copy"
+      "sha256": "e634ac9413031996b81108c231b8cec48ff455075d72ff51b2606b6c81cc15e9",
+      "method": "patch",
+      "description": "PATCHES.md:697 - `app/src/components/use-selection-mirror.ts` 在显式定位时只选中目标文件，等虚拟行就绪后移入键盘焦点。普通刷新不重复定位。"
     },
     {
       "target": "app/src/editor/ComposerMentionInput.tsx",
@@ -3063,7 +3064,7 @@
       "target": "app/src/editor/components/Image.tsx",
       "upstream": "packages/app/src/editor/components/Image.tsx",
       "blob": "0a37de560170fd8d12f1f351fe992c0fead3cfd0",
-      "sha256": "cafa743d48dbf5a1e1b2319012a522c0df441e2374583a2cda5a1d8e21c5a409",
+      "sha256": "6763e01a54e9f8e26bccb21ac0373d9c15e69895bd00a1eba7c9a4edab25a579",
       "method": "patch",
       "description": "PATCHES.md:329 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
@@ -5037,16 +5038,17 @@
       "target": "app/src/editor/plugins/asset-context-menu.test.ts",
       "upstream": "packages/app/src/editor/plugins/asset-context-menu.test.ts",
       "blob": "3dcb2647ca4ab3e23efd9e5638128771954bc512",
-      "sha256": "c9f5afb592aa41c11e71efb144242df28a656d79166c2a8801afe13e2dcc0901",
-      "method": "copy"
+      "sha256": "c6671696628e5939394c74175e8461dd91ede817cbfc64021d81be9bd22ce215",
+      "method": "patch",
+      "description": "PATCHES.md:242 - `app/src/editor/plugins/asset-context-menu.test.ts` 覆盖本地图片的临时地址、原始路径中的百分号与外部图片。"
     },
     {
       "target": "app/src/editor/plugins/asset-context-menu.ts",
       "upstream": "packages/app/src/editor/plugins/asset-context-menu.ts",
       "blob": "896e04c5200b98b56c10398c0a366095bbeb884e",
-      "sha256": "b6766668a67c7aa5693d3f0b722bf7fe22b857b83130a4b13b99c11ebd31cdf9",
+      "sha256": "5e00d747522e2e783eb7e23563532e73c18fbbee5b57bc0573aeacad30ccdcc1",
       "method": "patch",
-      "description": "PATCHES.md:270 - `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链，供宿主编辑器菜单复用。"
+      "description": "PATCHES.md:270 - `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链。通过临时地址显示本地图片时，菜单使用已解析的资料库路径。"
     },
     {
       "target": "app/src/editor/plugins/flash-shared.ts",

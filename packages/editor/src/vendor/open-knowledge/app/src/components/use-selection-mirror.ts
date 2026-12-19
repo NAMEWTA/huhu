@@ -48,16 +48,47 @@ function deselectAllTreeItems(model: PierreFileTreeModel): void {
   }
 }
 
+// A model cursor does not move DOM focus from the toolbar. The row may still
+// be virtualized when the scroll request is sent, so wait only in this tree.
+function focusLocatedRow(model: PierreFileTreeModel, path: string, done: () => void) {
+  const shadow = model.getFileTreeContainer()?.shadowRoot;
+  if (!shadow) return;
+  const selector = '[data-item-path="' + CSS.escape(path) + '"][aria-selected="true"]';
+  const focus = () => {
+    const row = shadow.querySelector<HTMLElement>(selector);
+    if (!row) return false;
+    row.focus({ preventScroll: true });
+    done();
+    return true;
+  };
+  if (focus()) return;
+  const observer = new MutationObserver(() => {
+    if (focus()) observer.disconnect();
+  });
+  observer.observe(shadow, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-item-path', 'aria-selected'],
+  });
+  return () => observer.disconnect();
+}
+
 export function useSelectionMirror(
   model: PierreFileTreeModel,
   activeTreePath: string | null,
   activeAncestorTreePathsSignature: string,
   suppressSelectionRef: RefObject<boolean>,
   treePathsSignature: string,
-  { activeSelectionId, ready }: { activeSelectionId: string | null; ready: boolean },
+  { activeSelectionId, ready, locate }: {
+    activeSelectionId: string | null;
+    ready: boolean;
+    locate: object | undefined;
+  },
 ): void {
   const lastActiveSelectionIdRef = useRef<string | null>(null);
   const lastReadyTreePathRef = useRef<string | null>(null);
+  const lastLocate = useRef<object | undefined>(undefined);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: treePathsSignature reasserts selection after model.resetPaths rebuilds the tree.
   useEffect(() => {
@@ -92,7 +123,8 @@ export function useSelectionMirror(
       releaseSelectionSuppression();
       return;
     }
-    if (!(model.getSelectedPaths().length > 1 && item.isSelected())) {
+    const locating = locate && locate !== lastLocate.current;
+    if (locating || !(model.getSelectedPaths().length > 1 && item.isSelected())) {
       selectOnlyTreeItem(model, item);
     }
     if (!ready) {
@@ -102,6 +134,13 @@ export function useSelectionMirror(
     }
     const rowBecameReady = lastReadyTreePathRef.current !== activeTreePath;
     lastReadyTreePathRef.current = activeTreePath;
+    if (locating) {
+      model.scrollToPath(activeTreePath, { offset: 'nearest', focus: true });
+      releaseSelectionSuppression();
+      return focusLocatedRow(model, activeTreePath, () => {
+        lastLocate.current = locate;
+      });
+    }
     const treeHasDOMFocus = fileTreeHasDOMFocus(model);
     if (
       activeSelectionChanged ||
@@ -116,6 +155,7 @@ export function useSelectionMirror(
     activeAncestorTreePathsSignature,
     activeTreePath,
     activeSelectionId,
+    locate,
     ready,
     model,
     suppressSelectionRef,

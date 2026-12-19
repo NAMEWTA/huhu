@@ -7,7 +7,6 @@ export { ReadonlyMarkdown } from "./ReadonlyMarkdown";
 export { SourceMarkdownEditor } from "../source/SourceMarkdownEditor";
 export { coreRoutes, type CoreRouteDeps, type HostPageSummary, type HostDocumentEntry } from "../host/routes/core";
 export { uploadRoutes, type UploadProvider, type UploadRequest } from "../host/routes/upload";
-export { requestFileTreeReveal } from "../host/file-tree-reveal";
 export type { EditorAssetActions } from "./EditorAssetMenu";
 export type { HostRoutes } from "../host/host-fetch";
 export { DEFAULT_FEATURES, type OkHost, type OkHostFeatures } from "../host/ok-host";

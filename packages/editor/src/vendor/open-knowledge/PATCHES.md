@@ -239,7 +239,7 @@
 - `app/src/editor/image-upload/shortestImageRef.test.ts`
 - `app/src/editor/link-path-suggestions.dom.test.tsx`
 - `app/src/editor/link-path-suggestions.test.ts`
-- `app/src/editor/plugins/asset-context-menu.test.ts`
+- `app/src/editor/plugins/asset-context-menu.test.ts` 覆盖本地图片的临时地址、原始路径中的百分号与外部图片。
 - `app/src/editor/slash-command/SlashCommandMenu.dom.test.tsx`
 - `app/src/editor/source-undo-mode-flip.dom.test.ts`
 - `app/src/editor/source-undo-mode-flip.test.ts`
@@ -267,7 +267,7 @@
 
 ### Task05 本地编辑器右键与模板导入
 
-- `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链，供宿主编辑器菜单复用。
+- `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链。通过临时地址显示本地图片时，菜单使用已解析的资料库路径。
 - `app/src/components/FileTargetMenuItems.tsx`：宿主可把模板导入显示为仅保留原文件的单项操作。
 - `app/src/components/FileTargetMenuItems.dom.test.tsx`：迁入菜单行为测试。
 - `app/src/components/PropertyDisclosure.dom.test.tsx`：迁入属性折叠测试。
@@ -664,7 +664,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## #21 普通 HTTP 下的笔记附图
 
 - `app/src/editor/slash-command/component-items.tsx` 导出原有附件选择函数供编辑器工具栏复用。斜线命令与工具栏共用文件选择、上传和光标位置，验收通过 `note-attachment-file` 定位同一个原生控件。
-- `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。
+- `app/src/editor/components/Image.tsx`、`app/src/components/ui/loading-image.tsx`：Notes Web 宿主用受权的附件读取渲染 Vault 图片，切换或卸载时取消读取并释放对象 URL。加载与错误反馈沿用原组件，错误显示原引用地址。仅在本地图片已加载时把解析后的路径交给资源菜单。
 - `app/src/editor/extensions/WikiLinkEmbedImageView.tsx`、`app/src/editor/extensions/jsx-render-contract.ts`：行内和块级 Wiki 图片都按 Wiki 的字面路径读取，保留文件名中的百分号序列。
 
 ## UX12 富文本剪贴板挂载
@@ -694,6 +694,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 工作台操作与属性编辑
 
 - `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起、展开和定位请求。批量展开限制目录读取并发，收起后不再处理过期队列。
+- `app/src/components/use-selection-mirror.ts` 在显式定位时只选中目标文件，等虚拟行就绪后移入键盘焦点。普通刷新不重复定位。
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
 - `app/src/components/PropertyWidgets.tsx` 日期选择器从当月开始，支持手动输入、相对日期及返回原值。打开面板不写入。
 - `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。

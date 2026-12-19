@@ -33,7 +33,6 @@ export interface EditorAssetActions {
   reveal(path: string): void;
   copy(path: string): void;
 }
-export function requestFileTreeReveal(path: string): void;
 
 export interface RichMarkdownEditorProps {
   docName: string;

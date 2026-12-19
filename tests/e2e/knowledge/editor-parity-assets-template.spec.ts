@@ -38,6 +38,11 @@ test("B01：在正文就地操作附件、图片和双链，支持键盘菜单",
     await expect(treeItem(page, "像素.png")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("document-tabs").getByRole("tab", { name: "正文", exact: true })).toHaveAttribute("aria-selected", "true");
 
+    await page.getByRole("button", { name: "定位当前文件" }).click();
+    await expect(treeItem(page, "正文.md")).toBeFocused();
+    await expect(treeItem(page, "正文.md")).toHaveAttribute("aria-selected", "true");
+    await expect(treeItem(page, "像素.png")).not.toHaveAttribute("aria-selected", "true");
+
     await wiki.focus();
     await page.keyboard.press("Shift+F10");
     await expect(menu).toHaveAccessibleName("资源操作：双链目标.md");
