@@ -6,6 +6,7 @@
 
 | 日期 | 变更 | 验收记录 |
 | --- | --- | --- |
+| 2026-12-19 | [文件筛选、会话启动和工作台详情](changes/implemented/feature_2026-12-19-explorer-launch/brief.md) | [验收与发布](changes/implemented/feature_2026-12-19-explorer-launch/evidence.md) · [复盘](changes/implemented/feature_2026-12-19-explorer-launch/retrospective.md) |
 | 2026-12-16 | [工作台 UX 改造与多提供者受控派发](changes/implemented/feature_2026-12-16-workbench-ux-overhaul/brief.md) | [实现与发行失败记录](changes/implemented/feature_2026-12-16-workbench-ux-overhaul/evidence.md) · [复盘](changes/implemented/feature_2026-12-16-workbench-ux-overhaul/retrospective.md) |
 | 2026-12-15 | [资料库与工作台使用反馈](changes/implemented/feature_2026-12-15-vault-workbench-feedback/brief.md) | [验收](changes/implemented/feature_2026-12-15-vault-workbench-feedback/evidence.md) · [复盘](changes/implemented/feature_2026-12-15-vault-workbench-feedback/retrospective.md) |
 | 2026-12-13 | [七项合并验证](changes/implemented/process_2026-12-13-seven-integrated-verification/brief.md) | [验收](changes/implemented/process_2026-12-13-seven-integrated-verification/evidence.md) |

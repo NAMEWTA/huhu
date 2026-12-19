@@ -1,6 +1,6 @@
 # HUHU 正式补丁发布
 
-最近发布记录为 [v0.0.10](../../../runs/2026-12-19-huhu-v0.0.10/summary.md)。
+最近发布记录为 [v0.0.11](../../../runs/2026-12-19-huhu-v0.0.11/summary.md)。
 
 适用于 NAMEWTA/huhu 的 [release 工作流](../../../../../../.github/workflows/release.yml)。[v0.0.7 定向发布](../../../runs/2026-12-15-huhu-v0.0.7/summary.md) · [v0.0.6 记录](../../../runs/2026-12-15-huhu-v0.0.6/run.md) · [交付结果](../../../runs/2026-12-15-huhu-v0.0.6/summary.md) · [以往版本及补包](../../../../dev/deploy/github/runbook.md)
 
