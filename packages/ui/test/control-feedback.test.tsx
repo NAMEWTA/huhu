@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button, ContentButton } from "@huhu/ui/controls";
 import { copyDeferredText, readClipboardText } from "../src/components/clipboard.js";
 import { ChoiceSegmented } from "../src/components/controls.js";
+import { ThemeSwitch } from "../src/components/ThemeSwitch.js";
+import { MotionProvider } from "../src/components/motion.js";
 import { CrossfadeSwitch } from "../src/components/CrossfadeSwitch.js";
 import { appearanceController } from "../src/theme.js";
 import { CopyFeedbackButton, showWorkbenchFeedback, WorkbenchToaster } from "../src/components/feedback.js";
@@ -34,6 +36,33 @@ afterEach(async () => {
   host.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+test("主题按钮受控，保存中保留焦点且不重复写入，减少动效时直接切换", async () => {
+  const change = vi.fn();
+  const render = (dark: boolean, disabled = false) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <ThemeSwitch dark={dark} disabled={disabled} onChange={change} />
+        </MotionProvider>,
+      ),
+    );
+  await render(false);
+  const button = host.querySelector("button")!;
+  const animate = vi.fn();
+  host.querySelector<HTMLElement>(".hu-theme-eclipse")!.animate = animate;
+  button.focus();
+  button.click();
+  expect(change).toHaveBeenCalledWith(true);
+  await render(true, true);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  button.click();
+  expect(change).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(button);
+  await render(false);
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(animate).not.toHaveBeenCalled();
 });
 
 test("完成圆点和圆形提交图标的网格轨道在整个命中区内居中", () => {

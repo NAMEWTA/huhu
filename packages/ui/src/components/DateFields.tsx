@@ -1,5 +1,5 @@
 import { getLocalTimeZone, parseTime, type Time, toCalendarDateTime, toTime, today, type CalendarDate, type CalendarDateTime } from "@internationalized/date";
-import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   Button,
@@ -33,6 +33,7 @@ import {
 import { isAbsoluteInstant, isValidVaultTimeZone } from "../vault-time.js";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime, type Occurrence } from "./date-values.js";
 import { AnchoredPopover } from "./AnchoredPopover.js";
+import { TimeArc } from "./TimeArc.js";
 
 interface DateControlProps {
   id?: string;
@@ -375,22 +376,18 @@ export function DateTimeField({ label, showLabel, disabled, readOnly, required, 
             )}
             <FieldError className="hu-field-error">{error ? <span role="alert">{error}</span> : undefined}</FieldError>
             <CalendarPopover anchor={anchor} control={calendar} open={isOpen && !!zone} onOpenChange={(next) => state.setOpen(next)} label={labels.open}>
-              <Calendar className="hu-date-calendar">
-                <CalendarNavigation language={language} />
-                <MonthGrid currentDay={currentDay} />
-              </Calendar>
-              <AriaTimeField
-                aria-label={labels.time}
-                className="hu-date-box"
-                hourCycle={24}
-                value={state.timeValue && ("day" in state.timeValue ? toTime(state.timeValue) : state.timeValue)}
-                onChange={(next) => {
-                  if (next) state.setTimeValue(next);
-                }}
-                validationBehavior="aria"
-              >
-                <Segments />
-              </AriaTimeField>
+              <div className="hu-date-time-layout">
+                <Calendar className="hu-date-calendar">
+                  <CalendarNavigation language={language} />
+                  <MonthGrid currentDay={currentDay} />
+                </Calendar>
+                <TimeArc
+                  label={labels.time}
+                  value={state.timeValue ? ("day" in state.timeValue ? toTime(state.timeValue) : state.timeValue).toString().slice(0, 5) : null}
+                  disabled={!!disabled || !!readOnly}
+                  onChange={(next) => state.setTimeValue(parseTime(next))}
+                />
+              </div>
               {overlap && (
                 <RadioGroup aria-label={labels.overlap} className="hu-date-occurrences" value={occurrence ?? null} onChange={(choice) => commit(wall, choice === "later" ? "later" : "earlier")}>
                   <Radio value="earlier">{labels.earlier}（第一次）</Radio>
@@ -442,6 +439,9 @@ interface ClockFieldProps extends DateControlProps {
 export function ClockField({ label, disabled, readOnly, required, clearable = !required, showLabel, value, onChange, ...props }: ClockFieldProps) {
   const language = "zh-CN";
   const anchor = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const editable = !disabled && !readOnly;
   const labels = dateLabels(language, label);
   return (
     <I18nProvider locale={language}>
@@ -461,9 +461,20 @@ export function ClockField({ label, disabled, readOnly, required, clearable = !r
         <div className="hu-date-box">
           <Segments />
           {clearable && !disabled && !readOnly && value && <ClearDate label={labels.clearField} anchor={anchor} onClear={() => onChange(null)} />}
+          <Button ref={trigger} slot={null} aria-label={labels.open} aria-haspopup="dialog" aria-expanded={open && editable} isDisabled={!editable} data-control-hit-box="" className="hu-date-icon" onPress={() => setOpen(!open)}>
+            <Clock3 size={16} aria-hidden />
+          </Button>
         </div>
         <FieldError className="hu-field-error" />
       </AriaTimeField>
+      <AnchoredPopover variant="calendar" role="dialog" aria-label={labels.open} anchor={trigger.current} returnFocus={trigger.current} align="end" open={open && editable} onOpenChange={setOpen}>
+        <TimeArc label={labels.time} value={value} onChange={onChange} disabled={!editable} />
+        <div className="hu-date-actions">
+          <Button className="hu-btn" data-control-hit-box="" onPress={() => setOpen(false)}>
+            完成
+          </Button>
+        </div>
+      </AnchoredPopover>
     </I18nProvider>
   );
 }

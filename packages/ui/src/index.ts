@@ -12,6 +12,8 @@ export * from "./components/DialogPresence.js";
 export * from "./components/Segmented.js";
 export * from "./components/SettingsGroup.js";
 export * from "./components/DateFields.js";
+export { ThemeSwitch } from "./components/ThemeSwitch.js";
+export { TimeArc } from "./components/TimeArc.js";
 export * from "./components/ScheduleSummary.js";
 export { MonthCalendar } from "./components/MonthCalendar.js";
 export { dismissChildOnEscape, HostDateField, invokerOverlayContainer, overlayContainer, requestDialogClose } from "./components/host-ui.js";

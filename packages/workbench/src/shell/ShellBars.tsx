@@ -1,7 +1,7 @@
 import { ContentButton } from "@huhu/ui/controls";
 import type { PluginStatus } from "@huhu/contracts";
-import { IconButton, appearanceController, useWorkbenchFeedback, type Mode, type ThemeId } from "@huhu/ui";
-import { Command, Keyboard, Moon, Sun } from "lucide-react";
+import { ThemeSwitch, appearanceController, useWorkbenchFeedback, type Mode, type ThemeId } from "@huhu/ui";
+import { Command, Keyboard } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -29,12 +29,12 @@ export function ThemeToggle() {
   const mode = preview ?? settings.data?.appearance.mode ?? "system";
   const systemDark = useSyncExternalStore(subscribeToMode, prefersDark, () => false);
   const dark = mode === "dark" || (mode === "system" && systemDark);
-  async function toggle() {
+  async function toggle(nextDark: boolean) {
     if (writing.current) return;
     writing.current = true;
     const controller = appearanceController();
     const previous = controller.get();
-    const nextMode = dark ? "light" : "dark";
+    const nextMode = nextDark ? "dark" : "light";
     setPreview(nextMode);
     controller.setForVault(engine.endpoint, { ...previous, mode: nextMode });
     const optimistic = controller.get();
@@ -52,7 +52,7 @@ export function ThemeToggle() {
   }
   return (
     <span className="shell-theme-toggle">
-      <IconButton icon={dark ? Sun : Moon} label="切换明暗主题" data-testid="theme-toggle" disabled={preview !== null} onClick={() => void toggle()} />
+      <ThemeSwitch dark={dark} data-testid="theme-toggle" disabled={preview !== null} onChange={(next) => void toggle(next)} />
     </span>
   );
 }

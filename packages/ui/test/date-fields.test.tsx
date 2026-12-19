@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CalendarDateField, CalendarDateRangeField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
+import { CalendarDateField, CalendarDateRangeField, ClockField, DateTimeField, type DateRange } from "../src/components/DateFields.js";
 import { Dialog } from "../src/components/Dialog.js";
 import { MonthCalendar } from "../src/components/MonthCalendar.js";
 import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
@@ -514,6 +514,51 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
   const reopened = document.querySelector<HTMLElement>(".hu-date-popover")!;
   await press(reopened, "Escape");
   expect(document.activeElement).toBe(internal);
+});
+
+test("时刻滑尺支持吸附、逐分钟编辑和整天的边界，关闭后焦点返回", async () => {
+  function Clock() {
+    const [value, setValue] = useState<string | null>("07:15");
+    return <ClockField label="执行时间" value={value} onChange={setValue} />;
+  }
+  await act(() => root.render(<Clock />));
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择执行时间"]')!;
+  await act(() => trigger.click());
+  const range = document.querySelector<HTMLInputElement>('input[type="range"]')!;
+  expect([range.min, range.max]).toEqual(["300", "540"]);
+  const slide = (minute: number) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, String(minute));
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await slide(383);
+  expect(range.getAttribute("aria-valuetext")).toBe("06:25");
+  await act(() => document.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+  await slide(383);
+  expect(range.getAttribute("aria-valuetext")).toBe("06:23");
+  await press(range, "ArrowRight");
+  expect(segment("minute").getAttribute("aria-valuenow")).toBe("24");
+  await press(range, "End");
+  await press(range, "ArrowUp");
+  expect(range.getAttribute("aria-valuetext")).toBe("23:59");
+  await press(range, "Home");
+  await press(range, "ArrowLeft");
+  expect(range.getAttribute("aria-valuetext")).toBe("00:00");
+  await press(range, "Escape");
+  expect(document.activeElement).toBe(trigger);
+});
+
+test("日历滑尺通过已有时区校验处理夏令时缺口，修正后只写入有效时刻", async () => {
+  const changed = vi.fn();
+  await act(() => root.render(<DateTimeField label="排程" timeZone={newYork} field={{ kind: "instant", value: "2026-03-08T06:30:00.000Z" }} onChange={changed} />));
+  await act(() => container.querySelector<HTMLButtonElement>("[data-date-trigger]")!.click());
+  const range = document.querySelector<HTMLInputElement>('input[type="range"]')!;
+  await press(range, "PageUp");
+  expect(range.getAttribute("aria-valuetext")).toBe("02:30");
+  expect(changed).not.toHaveBeenCalled();
+  expect(document.querySelector(".hu-date-popup")?.textContent).toContain("此时区没有这个时间");
+  await press(range, "PageUp");
+  expect(changed).toHaveBeenCalledExactlyOnceWith({ kind: "instant", value: "2026-03-08T07:30:00.000Z" });
 });
 
 test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴露偏移", async () => {

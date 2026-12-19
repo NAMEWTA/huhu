@@ -1,0 +1,290 @@
+.hu-date-time-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: center;
+  align-items: center;
+  max-inline-size: 100%;
+}
+/* Keep all seven 44px day targets visible before falling back to calendar scrolling. */
+@media (max-width: 368px) {
+  .hu-date-popover:has(.hu-date-time-layout) {
+    max-inline-size: calc(100dvw - 8px);
+    padding-inline: max(0px, (100dvw - 318px) / 2);
+  }
+  .hu-date-time-layout > .hu-date-calendar {
+    inline-size: 100%;
+  }
+  .hu-date-time-layout .hu-calendar-scroll > table {
+    border-spacing: 0;
+  }
+}
+.hu-time-arc {
+  --arc-gold: color-mix(in srgb, var(--tag-1) 55%, var(--glint-center));
+  --arc-pink: color-mix(in srgb, var(--tag-2) 60%, var(--glint-center));
+  --arc-halo: color-mix(in srgb, var(--tag-1) 42%, transparent);
+  container-type: inline-size;
+  inline-size: min(320px, calc(100dvw - 42px));
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tag-1) 4%, transparent), transparent 52%), color-mix(in srgb, var(--muted-bg) 44%, var(--bg));
+  color: var(--text);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden;
+}
+.hu-time-arc + .hu-date-actions {
+  margin-block-start: var(--space-2);
+}
+.hu-arc-heading,
+.hu-arc-readout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.hu-arc-heading {
+  color: var(--muted);
+}
+.hu-arc-heading > strong {
+  font-size: var(--fs-body);
+  color: var(--text);
+  margin-inline-end: auto;
+}
+.hu-arc-heading > svg {
+  color: var(--warning);
+  filter: drop-shadow(0 0 6px var(--arc-halo));
+}
+.hu-arc-heading .hu-switch[aria-checked="true"]::before {
+  background: var(--text);
+  border-color: var(--text);
+}
+.hu-arc-pulse {
+  display: flex;
+  gap: 3px;
+  margin-inline-end: var(--space-1);
+}
+.hu-arc-pulse > i {
+  width: 2px;
+  height: 11px;
+  border-radius: 2px;
+  background: linear-gradient(var(--tag-1), var(--tag-2));
+}
+.hu-arc-pulse > i:nth-child(odd) {
+  height: 7px;
+  align-self: center;
+}
+.hu-arc-readout {
+  margin-block: var(--space-1);
+}
+.hu-arc-readout > :first-child {
+  margin-inline-end: auto;
+  min-inline-size: 0;
+  font: 500 clamp(32px, 3.6em, 44px)/1.22 var(--font-display);
+}
+.hu-arc-readout .hu-date-segments {
+  flex-wrap: nowrap;
+}
+.hu-arc-readout .hu-date-segment {
+  padding: 0;
+  line-height: max(1.22em, var(--control-min));
+}
+.hu-arc-digit {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  pointer-events: none;
+}
+.hu-arc-digit > span {
+  position: relative;
+  display: block;
+}
+.hu-arc-digit > span::before {
+  position: absolute;
+  inset: -100% 0 auto;
+  content: attr(data-previous);
+  opacity: 0.6;
+}
+.hu-arc-digit > span[data-backward]::before {
+  top: 100%;
+}
+.hu-arc-dial {
+  position: relative;
+  margin: 0 calc(-1 * var(--space-2)) var(--space-2);
+}
+.hu-arc-horizon {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+.hu-arc-orbit {
+  filter: drop-shadow(0 0 2px var(--tag-2));
+}
+.hu-arc-sun {
+  transform-origin: 0 0;
+}
+.hu-arc-dial input[type="range"] {
+  position: absolute;
+  inset: 0 7.14%;
+  margin: 0;
+  width: 85.72%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: ew-resize;
+  opacity: 0;
+  appearance: none;
+  touch-action: pan-y;
+}
+.hu-arc-dial input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1px;
+  height: 1px;
+}
+.hu-arc-dial input::-moz-range-thumb {
+  width: 1px;
+  height: 1px;
+  border: none;
+}
+.hu-arc-dial:focus-within {
+  outline: var(--focus-width) solid var(--focus);
+  border-radius: var(--radius-control);
+}
+.hu-arc-dial:has(:focus:not(:focus-visible)) {
+  outline: none;
+}
+.hu-arc-shortcuts {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+  border-top: 1px solid var(--line-strong);
+  padding-block-start: var(--space-1);
+}
+.hu-arc-shortcuts::before {
+  content: "";
+  position: absolute;
+  inset: -2px auto auto 0;
+  width: 24%;
+  height: 3px;
+  background: radial-gradient(ellipse, var(--arc-gold), transparent 72%);
+  filter: blur(1px);
+}
+.hu-arc-shortcuts button {
+  --light: var(--tag-1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border: 0;
+  padding: var(--space-1) 0;
+  min-block-size: max(44px, var(--control-min));
+  background: transparent;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font: inherit;
+  text-align: start;
+}
+.hu-arc-shortcuts button:last-child {
+  --light: var(--tag-4);
+}
+.hu-arc-shortcuts button:first-child {
+  --light: var(--tag-2);
+}
+.hu-arc-shortcuts svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--light) 13%, var(--panel));
+  color: color-mix(in srgb, var(--light) 60%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--light) 45%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--light) 18%, transparent);
+}
+@container (width < 22em) {
+  .hu-arc-shortcuts button {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+.hu-arc-shortcuts strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-list);
+}
+.hu-arc-shortcuts button:is(:hover, :focus-visible):enabled {
+  background: var(--panel);
+}
+.hu-arc-shortcuts button:is(:hover, :focus-visible):enabled svg {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--light) 60%, transparent);
+}
+.hu-time-arc[data-disabled],
+.hu-arc-shortcuts button:disabled {
+  opacity: 0.55;
+}
+.hu-time-arc[data-snap="false"] .hu-arc-pulse,
+.hu-time-arc[data-snap="false"] .hu-arc-flare,
+.hu-time-arc[data-empty] .hu-arc-sun {
+  opacity: 0.22;
+}
+.hu-time-arc[data-snap="false"] .hu-arc-orbit {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-time-arc {
+    & .hu-arc-sun {
+      transition: transform var(--motion-fast) var(--ease-out);
+    }
+    & .hu-arc-flare,
+    & .hu-arc-pulse,
+    & .hu-arc-orbit {
+      transition: opacity var(--motion-settle) ease;
+    }
+    & .hu-arc-shortcuts svg {
+      transition: box-shadow var(--motion-peer) ease;
+    }
+    & .hu-arc-dial:active .hu-arc-flare {
+      animation: hu-arc-bloom var(--motion-turn) ease-out;
+    }
+    &:is(:hover, :focus-within) .hu-arc-shortcuts::before {
+      animation: hu-arc-glide 1.8s ease-in-out 2 alternate;
+    }
+    &:is(:hover, :focus-within) .hu-arc-pulse > i {
+      animation: hu-arc-wave var(--motion-turn) ease-in-out 4;
+    }
+    & .hu-arc-pulse > i:nth-child(2n) {
+      animation-delay: -150ms;
+    }
+    & .hu-arc-pulse > i:nth-child(3n) {
+      animation-delay: -320ms;
+    }
+  }
+}
+@keyframes hu-arc-bloom {
+  35% {
+    transform: scale(1.42);
+  }
+}
+@keyframes hu-arc-wave {
+  50% {
+    transform: scaleY(0.28);
+  }
+}
+@keyframes hu-arc-glide {
+  to {
+    transform: translateX(315%);
+  }
+}
+@media (forced-colors: active) {
+  .hu-arc-dial input[type="range"] {
+    appearance: auto;
+    opacity: 1;
+  }
+  .hu-arc-dial input::-webkit-slider-thumb {
+    appearance: auto;
+    width: auto;
+    height: auto;
+  }
+}

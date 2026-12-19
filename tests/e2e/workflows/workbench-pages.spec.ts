@@ -94,8 +94,18 @@ test("UX05：窄窗口可填写长中文、多个标签与 Agent 日期字段，
         };
       })
       .toEqual({ stacked: true, noHorizontalScroll: true });
-    await fillDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
-    await expectDate(dialog.getByTestId("task-available-at"), "2026-12-17T09:30");
+    const dispatch = dialog.getByTestId("task-available-at");
+    await fillDate(dispatch, "2026-12-17T09:14");
+    await calendarTrigger(dispatch).click();
+    const time = dialog.getByRole("dialog", { name: "选择最早派遣时间" });
+    const slider = time.getByRole("slider", { name: "时刻滑尺" });
+    await expect(slider).toHaveAttribute("aria-valuetext", "09:14");
+    await slider.press("ArrowRight");
+    await time.getByRole("button", { name: /推后 15 分/ }).click();
+    await expect(slider).toHaveAttribute("aria-valuetext", "09:30");
+    await time.getByRole("button", { name: "完成" }).click();
+    await expect(calendarTrigger(dispatch)).toBeFocused();
+    await expectDate(dispatch, "2026-12-17T09:30");
     const save = dialog.getByTestId("task-save");
     await expect(save).toBeInViewport();
     await save.click();

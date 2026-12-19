@@ -26,6 +26,8 @@
 @import "./components/core.css" layer(components);
 @import "./components/settings.css" layer(components);
 @import "./components/view-etc.css" layer(components);
+@import "./components/theme-switch.css" layer(components);
+@import "./components/time-arc.css" layer(components);
 @import "./components/overlays.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
