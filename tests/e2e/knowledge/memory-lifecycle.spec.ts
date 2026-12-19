@@ -72,7 +72,7 @@ test("M8 Linux 系统回收站还原不会复活已遗忘的记忆，无关笔�
       expect(existsSync(path.join(vault, original))).toBe(false);
       renameSync(originalManaged, path.join(vault, item.path!));
       renameSync(path.join(trash, original), path.join(vault, original));
-      await views.getByRole("tab", { name: "全部资料", exact: true }).click();
+      await page.getByRole("button", { name: "返回文档", exact: true }).click();
       await treeSettled(page);
       await expect(treeItem(page, original)).toBeVisible();
       await expect(treeItem(page, path.basename(item.path!))).toHaveCount(0);

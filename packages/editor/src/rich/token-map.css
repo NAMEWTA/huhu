@@ -134,10 +134,7 @@
   }
 
   .ok-root file-tree-container {
-    /* The tree reads this through its inline selected-foreground token. */
     --color-primary: var(--text);
-    --trees-fg-override: var(--text);
-    --trees-fg-muted-override: var(--faint);
   }
 
   .ok-root :where(input, textarea)::placeholder {

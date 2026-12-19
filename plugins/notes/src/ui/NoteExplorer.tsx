@@ -2,7 +2,7 @@ import { Badge, Button, CompactTabs, EmptyState, IconButton, MonthCalendar, Sear
 import { ContentButton } from "@huhu/ui/controls";
 import { FilePlus2, FileText, FolderPlus, Hash, MoreHorizontal, Search, Star, Upload } from "lucide-react";
 import { useRef } from "react";
-import { ResourceTree } from "./explorer/ResourceTree.js";
+import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
 
 export interface NoteRef {
@@ -23,6 +23,7 @@ export interface ExplorerProps {
   section: Section;
   onSection(s: Section): void;
   notes: NoteRef[];
+  indexEntries: ResourceTreeProps["indexEntries"];
   allCount: number;
   tags: { tag: string; count: number }[];
   tag: string | null;
@@ -41,7 +42,6 @@ export interface ExplorerProps {
   /** 活动标签属于档案时侧栏切到档案上下文（S6，E02）：分区条高亮“档案”，树区域换成 `archivesPanel`。 */
   archivesActive?: boolean;
   archivesPanel?: React.ReactNode;
-  visible: boolean;
   canCreate: boolean;
   onNewFromTemplate(): void;
   onNewNote(folder?: string): void;
@@ -113,7 +113,7 @@ export function NoteExplorer(p: ExplorerProps) {
     </div>
   );
   return (
-    <aside className="hu-resource-pane notes-note-list" aria-label="知识库" aria-hidden={!p.visible || undefined} inert={!p.visible}>
+    <aside className="hu-resource-pane notes-note-list" aria-label="知识库">
       <div className="notes-explorer-head">
         <div className="row">
           <strong className="hu-flex-fill">{n.explorer}</strong>
@@ -166,6 +166,7 @@ export function NoteExplorer(p: ExplorerProps) {
           )}
           {p.section === "all" && !p.query.trim() ? (
             <ResourceTree
+              indexEntries={p.indexEntries}
               selected={p.selected}
               onOpenFile={p.onOpen}
               onOpenFolder={(path) => p.onFolderClick?.(path)}

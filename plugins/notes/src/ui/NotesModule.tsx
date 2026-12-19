@@ -1,11 +1,11 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useDiscoveredCapabilities, useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
-import { useCrossfadePaneActive, useTextCopy, Button, Dialog, EmptyState, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
+import { useCrossfadePaneActive, useTextCopy, Button, Dialog, EmptyState, IconButton, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
 import { ARCHIVE_ROOT, archiveSegments, isKnowledgeWikiPath, type EventPayload, type KnowledgeRef, type Settings, type VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
-import { BookOpen, Brain, FileText, Folder, Layers, PanelRight, Plus } from "lucide-react";
+import { BookOpen, Brain, FileText, Folder, PanelRight, Plus, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
@@ -349,7 +349,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
   };
   const q = query.trim().toLowerCase();
-  const searching = !!q && canSearch && textQuery === query && (shell.sidebar.context === "files" || !!reveal) && knowledgeView === "files";
+  const searching = !!q && canSearch && textQuery === query && (shell.sidebar.context === "files" || !!reveal);
   const fullText = useCapability<{ hits: { path: string }[]; indexing: boolean }>("vault.search", { query: textQuery.trim(), limit: 200 }, { enabled: searching });
   // 非 Markdown 文件的元信息来自索引（vault.indexSnapshot）：只用于搜索结果、FileViewer 与标签存活判断；树本身直接列举文件系统
   const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
@@ -516,15 +516,19 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     const type = key && archiveSegments(key)?.[0];
     if (type) dispatch({ type: "sidebar", action: { type: "expand", path: `${ARCHIVE_ROOT}/${type}`, open: true, context: "archives" } });
   };
+  function showDocuments() {
+    setBrowse(false);
+    setKnowledgeView("files");
+  }
   /** 打开档案首页（唯一的标签，重复点击只聚焦）。 */
   const openArchivesHome = () => {
-    setBrowse(false);
+    showDocuments();
     pendingArchive.current = null;
     dispatch({ type: "open", tab: archivesHomeTab(vaultRef.current) });
   };
   /** 打开档案类型页（真实标签）。 */
   const openArchiveType = (typePath: string) => {
-    setBrowse(false);
+    showDocuments();
     pendingArchive.current = null;
     const t = archiveTypeTab(vaultRef.current, typePath);
     if (!t) return openArchivesHome();
@@ -537,7 +541,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     const t = archiveRecordTab(vaultRef.current, dir);
     if (!t) return openTarget(dir);
     const show = () => {
-      setBrowse(false);
+      showDocuments();
       dispatch({ type: "open", tab: t });
       revealInArchives(archiveSelectionOf(t));
     };
@@ -579,8 +583,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   };
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
   const openNote = (path: string, restricted = false) => {
-    setBrowse(false);
-    setKnowledgeView("files");
+    showDocuments();
     pendingArchive.current = null;
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
     if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
@@ -592,8 +595,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     if (!active || !paneActive || permissions.isPending || (!vault.data && !vault.error)) return;
     return onCreateReady?.(() => {
       if (!allowCreate || creatingNote.current || requestedDialog) return;
-      setKnowledgeView("files");
-      setBrowse(false);
+      showDocuments();
       setDialog({ kind: "new", folder: currentFolder, quick: true });
     });
   });
@@ -676,7 +678,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     active && listsReady,
   );
   const openKnowledgePath = (path: string, quote?: string) => {
-    setKnowledgeView("files");
     if (quote && /\.md$/i.test(path)) {
       setSourceLocation({ path, quote });
       openNote(path);
@@ -688,14 +689,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const manageKnowledgeSource = (path: string, action: "purposes" | "delete") => {
     if (action === "delete") setDialog({ kind: "delete", paths: [path] });
     else {
-      setKnowledgeView("files");
       openNote(path);
       setInspectorTab("sources");
       setInspector(true);
     }
   };
   const focusTab = (key: string) => {
-    setBrowse(false);
+    showDocuments();
     pendingArchive.current = null;
     const next = shell.tabs.tabs.find((x) => tabKey(x) === key);
     if (next?.kind === "archive-record" && tab?.kind === "file" && tab.path === tabFilePath(next)) {
@@ -812,6 +812,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
       }}
       notes={notes}
+      indexEntries={indexEntries.error ? undefined : indexEntries.data?.entries}
       allCount={(every.data ?? []).length}
       beforeMutate={(paths) => documentSessions.flushPaths(vaultId, paths)}
       holdOpenPaths={holdOpenPaths}
@@ -850,7 +851,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         setArchiveQuery("");
         openArchivesHome();
       }}
-      archivesActive={archivesActive && !reveal && knowledgeView === "files"}
+      archivesActive={archivesActive && !reveal}
       archivesPanel={
         <ArchivesSidebar
           query={archiveQuery}
@@ -862,7 +863,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onOpenArchive={openArchive}
         />
       }
-      visible={knowledgeView === "files"}
       canCreate={allowCreate && !creating}
       onNewNote={(folder) => void createNote(folder ?? currentFolder)}
       onNewFromTemplate={() => setDialog({ kind: "new", folder: currentFolder })}
@@ -906,7 +906,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   return (
     <div ref={notesRoot} className="hu-module-layout hu-knowledge-root notes-notes" data-testid="notes-module" data-notes-find-pane data-knowledge-view={knowledgeView}>
       {narrow ? (
-        <SlideDrawer open={browse && active && knowledgeView === "files"} onClose={() => setBrowse(false)} title="笔记列表" variant="navigation" side="left" returnFocusRef={browseTrigger}>
+        <SlideDrawer open={browse && active} onClose={() => setBrowse(false)} title="笔记列表" variant="navigation" side="left" returnFocusRef={browseTrigger}>
           {explorer}
         </SlideDrawer>
       ) : (
@@ -914,21 +914,38 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       )}
       <div className="notes-main" ref={notesMain}>
         <header className="notes-kn-head">
-          {narrow && knowledgeView === "files" && (
+          {narrow && (
             <Button ref={browseTrigger} aria-haspopup="dialog" aria-expanded={browse} onClick={() => setBrowse(true)}>
               笔记列表
             </Button>
           )}
-          <KnowledgeTabs<typeof knowledgeView>
-            label="知识库视图"
-            value={knowledgeView}
-            tabs={[
-              { id: "files", label: "全部资料", icon: Layers },
-              { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
-              { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
-            ]}
-            onChange={setKnowledgeView}
-          />
+          <div className="notes-kn-views">
+            <KnowledgeTabs<typeof knowledgeView>
+              label="知识库视图"
+              value={knowledgeView}
+              tabs={[
+                { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
+                { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
+              ]}
+              appearance="underline"
+              onChange={(view) => {
+                pendingArchive.current = null;
+                setKnowledgeView(view);
+              }}
+            />
+            {knowledgeView !== "files" && (
+              <IconButton
+                icon={X}
+                label="返回文档"
+                controlSize="compact"
+                onClick={() => {
+                  showDocuments();
+                  const target = tab && document.getElementById(stripTabId(documentTabId, tabKey(tab)));
+                  (target ?? notesMain.current?.querySelector<HTMLElement>('.notes-kn-head [role="tab"][aria-selected="true"]'))?.focus();
+                }}
+              />
+            )}
+          </div>
           {knowledgeView === "files" && writable && vault.data?.readOnly === false && (
             <Button layout="pill" controlSize="compact" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
               {hasSourceSelection ? "记住所选" : "记住…"}
@@ -947,6 +964,26 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           </p>
         )}
         {writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
+        <TabStrip
+          idBase={documentTabId}
+          tabs={shell.tabs.tabs}
+          activeKey={knowledgeView === "files" ? shell.tabs.activeKey : null}
+          onFocus={focusTab}
+          onCloseMany={(keys) => keys.forEach(closeTab)}
+          onCopyPath={(path) => void clipboard.copy(path)}
+          onRevealPath={(path) => {
+            setSection("all");
+            setQuery("");
+            setTextQuery("");
+            setTreeReveal({ path, tab });
+          }}
+          onNew={allowCreate && !creating ? () => void createNote(currentFolder) : undefined}
+        />
+        {error ? (
+          <div role="alert" className="hu-field-error">
+            {error}
+          </div>
+        ) : null}
         <CrossfadeSwitch
           className="notes-view-switch"
           paneClassName="notes-view-pane"
@@ -955,151 +992,129 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
             {
               key: "files",
               node: (
-                <div className="notes-knowledge-files-panel" role="tabpanel" aria-label="全部资料">
-                  <TabStrip
-                    idBase={documentTabId}
-                    tabs={shell.tabs.tabs}
-                    activeKey={shell.tabs.activeKey}
-                    onFocus={focusTab}
-                    onCloseMany={(keys) => keys.forEach(closeTab)}
-                    onCopyPath={(path) => void clipboard.copy(path)}
-                    onRevealPath={(path) => {
-                      setSection("all");
-                      setQuery("");
-                      setTextQuery("");
-                      setTreeReveal({ path, tab });
-                    }}
-                    onNew={allowCreate && !creating ? () => void createNote(currentFolder) : undefined}
-                  />
-                  {error ? (
-                    <div role="alert" className="hu-field-error">
-                      {error}
-                    </div>
-                  ) : null}
-                  <div className="hu-tabstrip-panel" role={tab ? "tabpanel" : undefined} aria-labelledby={tab ? stripTabId(documentTabId, tabKey(tab)) : undefined}>
-                    {archiveTab ? (
-                      archiveTab.kind === "archives-home" ? (
-                        <ArchivesHome onOpenType={openArchiveType} />
-                      ) : (
-                        <ArchiveBrowser
-                          key={`archive-browser:${archiveTab.type}`}
-                          navigation={{ shell, dispatch, vaultRef, holdOpenPaths, remapSelected }}
-                          typePath={`${ARCHIVE_ROOT}/${archiveTab.type}/`}
-                          activePath={archiveTab.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : null}
-                          onOpenArchive={openArchive}
-                          onOpenHome={openArchivesHome}
-                          onArchiveRemoved={(removed) => {
-                            const gone = archiveRecordTab(vaultRef.current, removed);
-                            if (gone) dispatch({ type: "close", key: tabKey(gone) });
-                          }}
-                          onBack={() => openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`)}
-                          record={
-                            archiveTab.kind === "archive-record" ? (
-                              <>
-                                <div className="notes-archive-crumb-bar">
-                                  <Folder size={13} aria-hidden />
-                                  <ContentButton variant="link" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
-                                    {a.openAsMarkdown}
-                                  </ContentButton>
-                                </div>
-                                <ArchiveRecordView
-                                  key={tabKey(archiveTab)}
-                                  indexPath={tabFilePath(archiveTab) ?? ""}
-                                  path={recordRoot}
-                                  directory={{
-                                    path: directory,
-                                    navigate: (path) => rememberDirectory(recordRoot, path),
-                                    rename: (entry) => setDialog({ kind: "rename", note: { id: null, path: entry.path, title: entry.name, folder: entry.kind === "folder" } }),
-                                    remove: (path) => setDialog({ kind: "delete", paths: [path] }),
-                                    open: openNote,
-                                  }}
-                                  onOpenType={openArchiveType}
-                                  onOpenFile={openTarget}
-                                  onOpenFolder={(p) => {
-                                    // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
-                                    const next = archiveRecordTab(vaultRef.current, p);
-                                    if (next && tabKey(next) !== tabKey(archiveTab)) {
-                                      remapSelected(recordRoot.slice(0, -1), p.replace(/\/+$/, ""));
-                                      openArchive(p);
-                                    } else openTarget(p);
-                                  }}
-                                  onGone={() => {
-                                    dispatch({ type: "close", key: tabKey(archiveTab) });
-                                    openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`);
-                                  }}
-                                />
-                              </>
-                            ) : null
-                          }
-                        />
-                      )
-                    ) : selectedFile?.file ? (
-                      <>
-                        {archiveReturn}
-                        {attachmentInspector}
-                        <Suspense fallback={<p role="status">{t.loading}</p>}>
-                          <FileViewer ownsCommands={active} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} onOpenFile={openLinked} />
-                        </Suspense>
-                        {detail}
-                      </>
-                    ) : tab?.kind === "file" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
-                      <>
-                        {archiveReturn}
-                        {!restrictedFile && attachmentInspector}
-                        <Suspense fallback={<p role="status">{t.loading}</p>}>
-                          <UnindexedFileViewer ownsCommands={active} key={tab.path} path={tab.path} onOpenFile={openLinked} />
-                        </Suspense>
-                        {detail}
-                      </>
-                    ) : tab?.kind === "file" ? (
-                      <>
-                        {archiveIndexOfTab ? (
-                          <div className="notes-archive-crumb-bar">
-                            <Folder size={13} aria-hidden />
-                            <ContentButton variant="link" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
-                              {a.openAsArchive}
-                            </ContentButton>
-                          </div>
-                        ) : null}
-                        {archiveReturn}
-                        <NoteDocument
-                          key={tab.path}
-                          path={tab.path}
-                          favorite={current?.favorite === true}
-                          inspectorOpen={inspector && detail !== null}
-                          inspectorId={inspectorId}
-                          detail={detail}
-                          onToggleInspector={toggleInspector}
-                          onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
-                          onOpen={openLinked}
-                          onClose={() => closeTab(tabKey(tab))}
-                          onMenu={(el, actions) => {
-                            if (current) setMenu({ note: current, anchor: el, actions, open: true });
-                          }}
-                          onText={setDocText}
-                          onSelectionChange={updateSourceSelection}
-                          sourceLocation={sourceLocation?.path === tab.path ? sourceLocation : undefined}
-                          onSourceLocationHandled={completeSourceLocation}
-                          registerFlush={registerFlush}
-                          registerEditor={setEditorPort}
-                          onAddComment={vault.data?.readOnly === false ? addComment : undefined}
-                        />
-                      </>
+                <div className="hu-tabstrip-panel" role={tab ? "tabpanel" : undefined} aria-labelledby={tab ? stripTabId(documentTabId, tabKey(tab)) : undefined}>
+                  {archiveTab ? (
+                    archiveTab.kind === "archives-home" ? (
+                      <ArchivesHome onOpenType={openArchiveType} />
                     ) : (
-                      <section className="notes-document-area">
-                        <EmptyState
-                          icon={FileText}
-                          title={n.noDoc}
-                          hint={n.noDocHint}
-                          action={
-                            <Button variant="primary" icon={Plus} disabled={!canCreate || vault.data?.readOnly !== false} loading={creating} onClick={() => void createNote(currentFolder)}>
-                              {n.newNote}
-                            </Button>
-                          }
-                        />
-                      </section>
-                    )}
-                  </div>
+                      <ArchiveBrowser
+                        key={`archive-browser:${archiveTab.type}`}
+                        navigation={{ shell, dispatch, vaultRef, holdOpenPaths, remapSelected }}
+                        typePath={`${ARCHIVE_ROOT}/${archiveTab.type}/`}
+                        activePath={archiveTab.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : null}
+                        onOpenArchive={openArchive}
+                        onOpenHome={openArchivesHome}
+                        onArchiveRemoved={(removed) => {
+                          const gone = archiveRecordTab(vaultRef.current, removed);
+                          if (gone) dispatch({ type: "close", key: tabKey(gone) });
+                        }}
+                        onBack={() => openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`)}
+                        record={
+                          archiveTab.kind === "archive-record" ? (
+                            <>
+                              <div className="notes-archive-crumb-bar">
+                                <Folder size={13} aria-hidden />
+                                <ContentButton variant="link" data-testid="archive-open-markdown" onClick={() => openAsMarkdown(tabFilePath(archiveTab) ?? "")}>
+                                  {a.openAsMarkdown}
+                                </ContentButton>
+                              </div>
+                              <ArchiveRecordView
+                                key={tabKey(archiveTab)}
+                                indexPath={tabFilePath(archiveTab) ?? ""}
+                                path={recordRoot}
+                                directory={{
+                                  path: directory,
+                                  navigate: (path) => rememberDirectory(recordRoot, path),
+                                  rename: (entry) => setDialog({ kind: "rename", note: { id: null, path: entry.path, title: entry.name, folder: entry.kind === "folder" } }),
+                                  remove: (path) => setDialog({ kind: "delete", paths: [path] }),
+                                  open: openNote,
+                                }}
+                                onOpenType={openArchiveType}
+                                onOpenFile={openTarget}
+                                onOpenFolder={(p) => {
+                                  // 改名 / 移动：记录标签随之替换（旧名字的标签不留）；档案里的子文件夹仍按文件夹打开
+                                  const next = archiveRecordTab(vaultRef.current, p);
+                                  if (next && tabKey(next) !== tabKey(archiveTab)) {
+                                    remapSelected(recordRoot.slice(0, -1), p.replace(/\/+$/, ""));
+                                    openArchive(p);
+                                  } else openTarget(p);
+                                }}
+                                onGone={() => {
+                                  dispatch({ type: "close", key: tabKey(archiveTab) });
+                                  openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`);
+                                }}
+                              />
+                            </>
+                          ) : null
+                        }
+                      />
+                    )
+                  ) : selectedFile?.file ? (
+                    <>
+                      {archiveReturn}
+                      {attachmentInspector}
+                      <Suspense fallback={<p role="status">{t.loading}</p>}>
+                        <FileViewer ownsCommands={active && knowledgeView === "files"} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} onOpenFile={openLinked} />
+                      </Suspense>
+                      {detail}
+                    </>
+                  ) : tab?.kind === "file" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
+                    <>
+                      {archiveReturn}
+                      {!restrictedFile && attachmentInspector}
+                      <Suspense fallback={<p role="status">{t.loading}</p>}>
+                        <UnindexedFileViewer ownsCommands={active && knowledgeView === "files"} key={tab.path} path={tab.path} onOpenFile={openLinked} />
+                      </Suspense>
+                      {detail}
+                    </>
+                  ) : tab?.kind === "file" ? (
+                    <>
+                      {archiveIndexOfTab ? (
+                        <div className="notes-archive-crumb-bar">
+                          <Folder size={13} aria-hidden />
+                          <ContentButton variant="link" data-testid="archive-open-record-view" onClick={() => openArchive(archiveIndexOfTab)}>
+                            {a.openAsArchive}
+                          </ContentButton>
+                        </div>
+                      ) : null}
+                      {archiveReturn}
+                      <NoteDocument
+                        key={tab.path}
+                        path={tab.path}
+                        favorite={current?.favorite === true}
+                        inspectorOpen={inspector && detail !== null}
+                        inspectorId={inspectorId}
+                        detail={detail}
+                        onToggleInspector={toggleInspector}
+                        onToggleFavorite={() => void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })}
+                        onOpen={openLinked}
+                        onClose={() => closeTab(tabKey(tab))}
+                        onMenu={(el, actions) => {
+                          if (current) setMenu({ note: current, anchor: el, actions, open: true });
+                        }}
+                        onText={setDocText}
+                        onSelectionChange={updateSourceSelection}
+                        sourceLocation={sourceLocation?.path === tab.path ? sourceLocation : undefined}
+                        onSourceLocationHandled={completeSourceLocation}
+                        registerFlush={registerFlush}
+                        registerEditor={setEditorPort}
+                        onAddComment={vault.data?.readOnly === false ? addComment : undefined}
+                      />
+                    </>
+                  ) : (
+                    <section className="notes-document-area">
+                      <EmptyState
+                        icon={FileText}
+                        title={n.noDoc}
+                        hint={n.noDocHint}
+                        action={
+                          <Button variant="primary" icon={Plus} disabled={!canCreate || vault.data?.readOnly !== false} loading={creating} onClick={() => void createNote(currentFolder)}>
+                            {n.newNote}
+                          </Button>
+                        }
+                      />
+                    </section>
+                  )}
                 </div>
               ),
             },

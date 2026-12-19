@@ -80,7 +80,7 @@ import {
   treePathToAppPath,
   uploadedPathForSidebarDrop,
 } from '@/components/file-tree-adapter';
-import { applyExtensionBadges } from '@/components/file-tree-extension-badge';
+import { applyExtensionBadges, type FolderCount } from '@/components/file-tree-extension-badge';
 import {
   AGENT_DECORATION_ICON_ID,
   FILE_TREE_DECORATION_SYMBOLS,
@@ -816,7 +816,11 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandle | null>; requestSystemDelete?: (paths: string[]) => void }) {
+export function FileTree({ ref, requestSystemDelete, folderCount }: {
+  ref?: Ref<FileTreeHandle | null>;
+  requestSystemDelete?: (paths: string[]) => void;
+  folderCount?: FolderCount;
+}) {
   const request = useOkFetch();
   const { t, i18n } = useLingui();
   const contextMenuLabel = t`File options`;
@@ -2440,7 +2444,7 @@ export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandl
     if (loading || documents.length === 0) return;
     const shadow = fileTreeHostRef.current?.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot;
     if (!shadow) return;
-    const apply = () => applyExtensionBadges(shadow);
+    const apply = () => applyExtensionBadges(shadow, folderCount);
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(shadow, {
@@ -2451,7 +2455,7 @@ export function FileTree({ ref, requestSystemDelete }: { ref?: Ref<FileTreeHandl
       attributeFilter: ['data-item-path', 'aria-expanded'],
     });
     return () => observer.disconnect();
-  }, [loading, documents.length]);
+  }, [loading, documents.length, folderCount]);
 
   const problemIndicatorsEnabled = merged?.validation?.fileTreeIndicators !== false;
   const openProblemsForTreePath = useEffectEvent(

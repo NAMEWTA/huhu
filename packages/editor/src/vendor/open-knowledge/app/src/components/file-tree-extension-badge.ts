@@ -19,8 +19,9 @@ export const FILE_TREE_EXT_BADGE_CSS = `
     margin-left: 0.375rem;
     margin-right: 0.25rem;
     align-self: center;
-    color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
-    font-size: 0.75rem;
+    color: var(--trees-fg-muted);
+    font-size: var(--fs-meta);
+    font-variant-numeric: tabular-nums;
     text-transform: uppercase;
     flex-shrink: 0;
     pointer-events: none;
@@ -28,10 +29,20 @@ export const FILE_TREE_EXT_BADGE_CSS = `
   }
 `;
 
-export function applyExtensionBadges(root: ParentNode): void {
+export type FolderCount = (path: string) => { text: string; description: string } | undefined;
+
+export function applyExtensionBadges(root: ParentNode, folderCount?: FolderCount): void {
   const rows = root.querySelectorAll<HTMLElement>('[data-type="item"][data-item-path]');
   for (const row of rows) {
     const treePath = row.dataset.itemPath;
+    const count = treePath?.endsWith('/') ? folderCount?.(treePath.slice(0, -1)) : undefined;
+    if (count) {
+      row.setAttribute('aria-description', count.description);
+      row.setAttribute('data-ok-folder-count', '');
+    } else if (row.hasAttribute('data-ok-folder-count')) {
+      row.removeAttribute('aria-description');
+      row.removeAttribute('data-ok-folder-count');
+    }
     if (!treePath) {
       clearExtensionRow(row);
       continue;
@@ -39,6 +50,8 @@ export function applyExtensionBadges(root: ParentNode): void {
     if (treePath.endsWith('/')) {
       applyFileTreeFolderIcon(row);
       applyFullNameEndTruncation(row, treePath);
+      if (count === undefined) removeStaleBadge(row);
+      else upsertBadge(row, count.text);
       continue;
     }
     row.querySelector('[data-huhu-folder-icon]')?.remove();
@@ -86,7 +99,6 @@ function resolveBasenameSegment(row: HTMLElement): HTMLElement | null {
 
 function applyFullNameEndTruncation(row: HTMLElement, treePath: string): void {
   row.removeAttribute(OK_EXT_ROW_ATTR);
-  removeStaleBadge(row);
 
   const basenameSeg = resolveBasenameSegment(row);
   const name = leafName(treePath);

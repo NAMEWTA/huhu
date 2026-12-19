@@ -1,12 +1,12 @@
-import { formatVaultInstant, ActionListItem, Badge, Button, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
+import { formatVaultInstant, ActionListItem, Badge, Button, EmptyState, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine, useEngineEvents } from "@huhu/workbench";
-import { Pin, PinOff } from "lucide-react";
+import { History, Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
 import { agentById, type AgentId } from "../../shared/catalog.js";
 import { leaves, type SplitDirection, type WorkspaceTarget, type WorkspaceView } from "../../shared/workspace-layout.js";
 import { AgentIcon } from "../AgentIcon.js";
 import { dropDirection } from "../WorkspaceCanvas.js";
-import { HistoryFilters } from "./HistoryFilters.js";
+import { HistoryFilters, hasHistoryFilters } from "./HistoryFilters.js";
 import { HistoryDetail } from "./HistoryDetail.js";
 import { verifyLocal, collect, defaults, localInput, ordered, readTranscript, type Catalog, type Context, type HistoryAction, type HistorySelection, type Options, type Row, type Source } from "./catalog.js";
 
@@ -267,27 +267,36 @@ function Browser(props: Props & { initial: HistoryMemory }) {
     let group: string | undefined;
     return (
       <>
-        {active && error && <p role="alert">{error}</p>}
-        {active &&
-          catalog?.errors.map((failure, index) => (
-            <p key={index} role="alert">
-              {failure}
-            </p>
-          ))}
-        {active && !pending && rows.length > 0 && !entry && (
-          <small role="status">
-            已显示 {visible.length} 条{visible.length < rows.length ? "，可继续加载" : ""}
-          </small>
-        )}
-        {active && range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
-        {active && catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
-        {active && !!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
-        {active && pending && !error && <p role="status">正在扫描会话历史…</p>}
+        <div className="homecli-history-notices">
+          {active && error && <p role="alert">{error}</p>}
+          {active &&
+            catalog?.errors.map((failure, index) => (
+              <p key={index} role="alert">
+                {failure}
+              </p>
+            ))}
+          {active && !pending && rows.length > 0 && !entry && (
+            <small role="status">
+              已显示 {visible.length} 条{visible.length < rows.length ? "，可继续加载" : ""}
+            </small>
+          )}
+          {active && range !== "directory" && <small>仅显示当前机器已授权且可核对的目录。</small>}
+          {active && catalog?.limited && <p role="status">来源已达读取上限，仅列出本次返回的记录。</p>}
+          {active && !!catalog?.skipped && <p data-testid="history-skipped">已跳过 {catalog.skipped} 个不可读取的记录。</p>}
+          {active && pending && !error && <p role="status">正在扫描会话历史…</p>}
+        </div>
         {active && catalog && !rows.length && (
           <div role="status">
-            当前范围没有匹配的会话。
-            <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>
-            {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
+            <EmptyState
+              icon={History}
+              title="当前范围没有匹配的会话。"
+              action={
+                <div className="homecli-history-actions">
+                  {(options.provider || options.query || hasHistoryFilters(options)) && <Button onClick={() => change({ ...defaults, range })}>清空筛选</Button>}
+                  {props.onNew && canLaunch && <Button onClick={(event) => props.onNew?.(event.currentTarget)}>新建会话</Button>}
+                </div>
+              }
+            />
           </div>
         )}
         <ul className={returning ? `homecli-history-rows ${controlMotion.detailReturn}` : "homecli-history-rows"} aria-busy={pending} inert={pending || !active}>
@@ -328,27 +337,27 @@ function Browser(props: Props & { initial: HistoryMemory }) {
                   <AgentIcon id={row.provider} />
                   <strong data-testid="history-title">{row.title || "未命名会话"}</strong>
                   <Badge tone={row.partial ? "warning" : "success"}>{row.local?.active ? "运行中" : row.partial ? "部分" : "完整"}</Badge>
-                  <small title={row.cwd}>
-                    {showHeading ? `${title} · ` : ""}
-                    {machine} · {agentById(row.provider)?.displayName} · {row.owner.branch ?? row.cwd}
+                  <small className="homecli-history-meta">
+                    <span title={row.cwd}>
+                      {showHeading ? `${title} · ` : ""}
+                      {machine} · {agentById(row.provider)?.displayName} · {row.owner.branch ?? row.cwd}
+                    </span>
+                    <time dateTime={row.updatedAt} title={formatVaultInstant(row.updatedAt, zone, { includeYear: true, seconds: true })}>
+                      {formatVaultInstant(row.updatedAt, zone)}
+                    </time>
                   </small>
                   {row.sample?.match && <small className="homecli-history-sample">{row.sample.match}</small>}
                 </Button>
-                <span className="homecli-history-tail">
-                  <time dateTime={row.updatedAt} title={formatVaultInstant(row.updatedAt, zone, { includeYear: true, seconds: true })}>
-                    {formatVaultInstant(row.updatedAt, zone)}
-                  </time>
-                  <IconButton
-                    icon={row.pinned ? PinOff : Pin}
-                    label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`}
-                    aria-pressed={row.pinned}
-                    controlSize="compact"
-                    rowAction="on-interaction"
-                    data-testid="history-pin"
-                    disabled={!writable || busy || pending}
-                    onClick={() => pin(row)}
-                  />
-                </span>
+                <IconButton
+                  icon={row.pinned ? PinOff : Pin}
+                  label={row.pinned ? `取消固定 ${row.title}` : `固定会话 ${row.title}`}
+                  aria-pressed={row.pinned}
+                  controlSize="compact"
+                  rowAction="on-interaction"
+                  data-testid="history-pin"
+                  disabled={!writable || busy || pending}
+                  onClick={() => pin(row)}
+                />
               </ActionListItem>
             );
           })}

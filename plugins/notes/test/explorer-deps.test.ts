@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { composeMoves, createFilesDeps, LIST_MAX_PAGES, type EngineLike, type FilesDepsOptions } from "../src/ui/explorer/filesDeps.js";
+import { composeMoves, createFilesDeps, indexedFolderCounts, listedFolderCount, LIST_MAX_PAGES, type EngineLike, type FilesDepsOptions } from "../src/ui/explorer/filesDeps.js";
 import { addHiddenRule, isHiddenPath, removeHiddenRule } from "../src/ui/explorer/hiddenPaths.js";
 
 function fakeEngine(handlers: Record<string, (input: { path: string; targetDir: string; newName: string; folder: string; name: string }) => unknown>) {
@@ -37,6 +37,31 @@ describe("A02：hiddenPaths 规则", () => {
     expect(removeHiddenRule(["a", "z"], "a")).toEqual(["z"]);
     expect(removeHiddenRule(["a"], "a/b")).toBeNull();
   });
+});
+
+test("目录数字只计可见直属文件，区分空目录、未知和截断", () => {
+  const hidden = ["会议/草稿.md"];
+  const counts = indexedFolderCounts(
+    [
+      { path: "会议/原稿.md", type: "file" },
+      { path: "会议/草稿.md", type: "file" },
+      { path: "会议", type: "dir" },
+      { path: "会议/往期/纪要.md", type: "file" },
+      { path: "会议/空", type: "dir" },
+    ],
+    hidden,
+  );
+  expect(counts.get("会议")).toBe(1);
+  expect(counts.get("会议/往期")).toBe(1);
+  expect(counts.get("会议/空")).toBe(0);
+  expect(counts.has("未索引")).toBe(false);
+  const entries = [
+    { path: "会议/往期", kind: "dir" },
+    { path: "会议/草稿.md", kind: "file" },
+    { path: "会议/新建.txt", kind: "file" },
+  ] as const;
+  expect(listedFolderCount({ entries: [...entries], truncated: true }, hidden)).toBe("1+");
+  expect(listedFolderCount({ entries: [...entries], truncated: false }, [])).toBe("2");
 });
 
 describe("A07：重命名 / 移动走同一业务能力", () => {

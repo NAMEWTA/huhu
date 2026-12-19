@@ -320,8 +320,8 @@ test("P7 U04 真实知识编译与记忆回读", async ({ desktop: { page } }) =
     await expect(citation).toContainText("铜湾目前开放。");
     await button(citation, "关闭来源").click();
     await expect(citation).toBeHidden();
-    await tabs.getByRole("tab", { name: /^全部资料/ }).click();
-    await expect(treeItem(page, "铜湾.md")).toBeVisible();
+    await treeItem(page, "铜湾.md").click();
+    await expect(page.getByTestId("document-tab").filter({ hasText: "铜湾" })).toHaveAttribute("aria-selected", "true");
   } finally {
     await provider.close();
   }
@@ -661,8 +661,7 @@ base("知识作业与文档折叠互不影响", async () => {
       await expect(history).not.toContainText(/技术详情|tokens/);
       await page.keyboard.press("Escape");
       await expect(history).toBeHidden();
-      await tabs.getByRole("tab", { name: /^全部资料/ }).click();
-      if (!(await toggle.isVisible())) await treeItem(page, "折叠核对.md").click();
+      await page.getByTestId("document-tab").filter({ hasText: "折叠核对" }).click();
       await expect(toggle).toBeVisible();
       if (await content.isVisible()) await toggle.click();
       await expect(content).toBeHidden();

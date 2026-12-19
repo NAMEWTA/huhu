@@ -298,10 +298,6 @@
   .notes-view-pane {
     flex-direction: column;
   }
-  .notes-notes:not([data-knowledge-view="files"]) > .notes-note-list {
-    display: none;
-    opacity: 0;
-  }
   .notes-document-skeleton {
     display: grid;
     align-content: start;
@@ -645,10 +641,10 @@
     grid-template-columns: minmax(0, 1fr);
     flex: none;
     gap: 8px;
-    padding: 12px 10px;
+    padding: var(--space-2) 10px;
   }
   .notes-explorer-head strong {
-    font-size: var(--fs-section);
+    font-size: var(--fs-page-title);
     font-weight: 600;
     overflow-wrap: anywhere;
   }
@@ -1134,7 +1130,8 @@
   }
 
   /* S5：资源管理器（OK 文件树）的宿主栏：计数 / 隐藏入口 */
-  .notes-explorer-tree:has(> .notes-resource-tree) {
+  .hu-knowledge-root .notes-explorer-tree:has(> .notes-resource-tree) {
+    padding: 0 var(--space-1) var(--space-2);
     display: flex;
     flex-direction: column;
   }
@@ -1149,9 +1146,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 4px 10px;
-    color: var(--faint);
-    font-size: 11px;
+    padding: 2px var(--space-2);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    font-variant-numeric: tabular-nums;
     flex-shrink: 0;
   }
   .notes-resource-bar em {
@@ -1257,13 +1255,6 @@
 }
 
 @layer modules {
-  .notes-knowledge-files-panel {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    flex-direction: column;
-  }
-
   .notes-kn-head,
   .notes-kn-subbar {
     display: flex;
@@ -1271,19 +1262,26 @@
     gap: var(--space-2);
     border-block-end: 1px solid var(--line);
     min-inline-size: 0;
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-3);
     flex: none;
   }
 
   .notes-kn-head {
     flex-wrap: wrap;
-    min-block-size: 42px;
-    padding: 5px 12px;
+    row-gap: 0;
     background: var(--bg);
   }
 
-  .notes-kn-head > .notes-kn-tabs-scroll {
-    flex: 1 1 16rem;
+  .notes-kn-views {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    margin-inline-end: auto;
+  }
+
+  .notes-kn-subbar {
+    min-block-size: 38px;
   }
 
   .notes-kn-tabs-scroll {
@@ -1372,18 +1370,30 @@
     min-inline-size: 0;
   }
 
-  .notes-kn-toolbar > .notes-kn-search-input {
-    flex: 1 1 10rem;
-    max-inline-size: 16rem;
+  .notes-memory-query {
+    flex: 1 1 9rem;
+    min-inline-size: 0;
   }
 
-  /* 筛选控件整组换行，抽屉打开时不会把「时点」之类的单个控件孤立到下一行。 */
-  .notes-kn-filters {
+  /* 保留搜索与新建的同一行。下面的下拉框共享剩余空间，范围和时点一起换行。 */
+  .notes-kn-filters,
+  .notes-memory-advanced {
     display: flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .notes-kn-filters {
+    flex: 1 0 100%;
+  }
+
+  .notes-memory-fields {
+    display: grid;
+    flex: 1 1 15.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr));
+    gap: var(--space-1);
     min-inline-size: 0;
   }
 
@@ -1392,6 +1402,11 @@
     padding: var(--space-2) var(--space-4);
     border-block-end: 1px solid var(--line);
     flex: none;
+  }
+
+  .notes-kn-list > .notes-memory-toolbar {
+    gap: 6px;
+    padding-inline: var(--space-3);
   }
 
   .notes-kn-results {
@@ -1882,16 +1897,6 @@
       max-block-size: min(13rem, 28vh);
       border-inline-end: 0;
       border-block-end: 1px solid var(--line);
-    }
-  }
-
-  @media (width < 58rem) {
-    .notes-kn-head {
-      flex-wrap: wrap;
-    }
-
-    .notes-kn-head > .notes-kn-tabs-scroll {
-      flex-basis: 100%;
     }
   }
 }

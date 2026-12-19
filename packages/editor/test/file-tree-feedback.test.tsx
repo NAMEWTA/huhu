@@ -9,6 +9,7 @@ import { HostConfigProvider } from "../src/host/config-provider";
 import { DocumentProvider } from "../src/host/document-context";
 import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes, type HostFsEntry } from "../src/host/routes/files";
+import { applyExtensionBadges } from "../src/vendor/open-knowledge/app/src/components/file-tree-extension-badge";
 import { FileTree, type FileTreeHandle } from "../src/vendor/open-knowledge/app/src/components/FileTree";
 import { PageListProvider } from "../src/vendor/open-knowledge/app/src/components/PageListContext";
 import { ExternalHandoffGateProvider } from "../src/vendor/open-knowledge/app/src/components/handoff/ExternalHandoffGate";
@@ -25,6 +26,23 @@ const target = { kind: "doc", docName: "source", target: "source" } as const;
 const path = "source.md";
 const destination = "renamed.md";
 const newEntry = (path: string): HostFsEntry => ({ name: path, path, kind: "file", size: 5, mtimeMs: 1_700_000_000_000 });
+
+test("虚拟行复用时更新目录计数，切到文件后清除目录说明", () => {
+  const root = document.createElement("div");
+  const row = root.appendChild(document.createElement("div"));
+  row.dataset.type = "item";
+  row.dataset.itemPath = "会议/";
+  const count = (path: string) => (path === "会议" ? { text: "2", description: "2 个直属文件" } : undefined);
+  applyExtensionBadges(root, count);
+  applyExtensionBadges(root, count);
+  expect(row.querySelectorAll("[data-ok-ext-badge]")).toHaveLength(1);
+  expect(row.textContent).toBe("2");
+  expect(row.getAttribute("aria-description")).toBe("2 个直属文件");
+  row.dataset.itemPath = "README";
+  applyExtensionBadges(root, count);
+  expect(row.querySelector("[data-ok-ext-badge]")).toBeNull();
+  expect(row.hasAttribute("aria-description")).toBe(false);
+});
 
 test.each([
   { endpoint: "/api/duplicate-path", invoke: () => emitFileTreeMenuActionDuplicate(target), result: "copy.md", toast: "File duplicated" },

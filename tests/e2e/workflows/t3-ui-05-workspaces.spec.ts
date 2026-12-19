@@ -36,6 +36,14 @@ test("T3 homecli 对齐、路径复制回执与真实终端保留", async () => 
     await expand.click();
     const session = project.getByTestId("space-session").first();
     await expect(session).toHaveAccessibleName(/^打开会话 .+/u);
+    await space.hover();
+    await expect(collapse).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await collapse.press("Enter");
+    await expect(session).toBeHidden();
+    await expect(expand).toBeFocused();
+    await expand.press("Space");
+    await expect(session).toBeVisible();
+    await expect(space).toHaveAttribute("aria-pressed", "true");
     await expect(session.locator("time")).toHaveAttribute("datetime", /\d{4}-\d{2}-\d{2}/u);
     const filesTab = module.getByRole("button", { name: "工作区工具", exact: true });
     await filesTab.click();

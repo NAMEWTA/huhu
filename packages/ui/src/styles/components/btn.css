@@ -254,6 +254,58 @@
   background: var(--selection);
   color: var(--accent-text);
 }
+/* Tree disclosure and selection are independent. Only the selected row carries the accent. */
+[data-tree-row] {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-compact-h);
+  border-radius: 4px;
+  transition: background-color var(--motion-opacity-fast) var(--ease-out);
+}
+[data-tree-row] + .hu-motion-compact-group {
+  overflow: clip;
+}
+[data-tree-row] > .hu-btn[data-button-layout="item"] {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding-inline: 0 var(--space-1);
+  gap: var(--space-1);
+  font-size: var(--fs-list);
+  font-weight: 400;
+  color: var(--text);
+  background: transparent;
+}
+[data-tree-row] > .hu-icon-btn[data-disclosure],
+[data-tree-row] > .hu-btn[data-button-layout="item"] > .hu-motion-chevron {
+  --control-icon-size: 12px;
+  color: var(--faint);
+  background: transparent;
+}
+[data-tree-row] > .hu-btn[data-button-layout="item"] > .hu-motion-chevron {
+  flex: none;
+  margin-inline: calc((var(--control-compact-h) - 14px) / 2) calc((var(--control-compact-h) - 14px) / 2 - var(--space-1));
+}
+[data-tree-row] > .hu-btn[data-button-layout="item"] > small {
+  font-size: var(--fs-meta);
+}
+@media (hover: hover) {
+  [data-tree-row]:hover {
+    background: var(--muted-bg);
+  }
+  [data-tree-row] > .hu-icon-btn[data-disclosure]:hover {
+    color: var(--text);
+    background: var(--muted-bg);
+  }
+}
+[data-tree-row]:has(> .hu-btn[aria-pressed="true"]) {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 var(--accent-strong);
+}
+[data-tree-row] > .hu-btn[data-button-layout="item"][aria-pressed="true"] {
+  color: var(--accent-text);
+  font-weight: 500;
+}
 .hu-btn[data-button-layout="choice"][aria-pressed="true"] {
   border-color: var(--accent);
 }

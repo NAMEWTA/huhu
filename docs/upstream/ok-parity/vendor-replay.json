@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "1052884c0e1a3a9c3b06af0f6c56cd0d2c85e4dd644b6a072c4d1416f6a1d09f",
+      "sha256": "3651b94fefcd7a058d31cfb366302f1a9c1901c5592b3acb622514a6cb0929b6",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -610,7 +610,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "b0dd0320dcdc29fe0838cd0b550aba70e3baf4df2cacce88ca52eb5683f1843b",
+      "sha256": "35b4eee78561a8b9ea94b05b0069da95d59dd03bbb7ae886e5f8bfbf1226e92f",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -1079,7 +1079,7 @@
       "target": "app/src/components/file-tree-extension-badge.ts",
       "upstream": "packages/app/src/components/file-tree-extension-badge.ts",
       "blob": "bdf5e3af2ebd4cc01ab403d8a7b49dd287698fb0",
-      "sha256": "44740f2cb68ef04d1dba7a0b5281d66be4824326037a99b596891d6ea2f32cf6",
+      "sha256": "14b7e3942615a7750892444bf9653d7629d023feb8a8299179d09f709786c1e4",
       "method": "patch",
       "description": "PATCHES.md:73 - P-S5-09 `app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：由共享图标表生成树的 sprite、扩展名类别和文件夹图形，保留 OK 的扩展名角标。受限标识使用本地锁图形。"
     },

@@ -32,7 +32,9 @@ export function KnowledgeTabs<T extends string>({
   value,
   onChange,
   tabs,
+  appearance,
 }: {
+  appearance?: "underline";
   label: string;
   value: T;
   onChange(value: T): void;
@@ -42,6 +44,7 @@ export function KnowledgeTabs<T extends string>({
     <div className="notes-kn-tabs-scroll">
       <ChoiceSegmented
         label={label}
+        {...(appearance && { appearance })}
         value={value}
         onChange={(id) => onChange(id as T)}
         items={tabs.map(({ count, emphasis, ...tab }) => ({
@@ -88,6 +91,7 @@ export function KnowledgeFilter<T extends object>({
     <>
       <Button
         ref={trigger}
+        controlSize="compact"
         icon={Icon}
         aria-haspopup="dialog"
         aria-pressed={active ?? false}

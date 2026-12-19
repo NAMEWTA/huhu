@@ -12,7 +12,7 @@ export function SpaceMark({ slot, open = false }: { slot: number; open?: boolean
   const Icon = open ? FolderOpen : Folder;
   return (
     <span className="homecli-space-mark" data-color-slot={slot} title={name} style={{ "--space-light": light, "--space-dark": dark } as CSSProperties}>
-      <Icon aria-hidden size={16} />
+      <Icon aria-hidden size={14} />
     </span>
   );
 }
@@ -109,7 +109,8 @@ export function SpaceActionsMenu({
         label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        controlSize="micro"
+        controlSize={row ? "compact" : "micro"}
+        {...(row && { rowAction: "on-interaction" as const })}
         onContextMenu={context}
         onKeyDown={keyboard}
         onClick={(event) => {

@@ -34,7 +34,7 @@ test("M11 已记住原句在重开后高亮，来源侧栏可反查记忆并提�
     await detail.getByRole("button", { name: "在来源笔记中定位" }).click();
     await expect(editor).toHaveAttribute("data-editor-mode", "source");
 
-    await page.getByRole("tab", { name: "全部资料", exact: true }).click();
+    await expect(page.getByTestId("document-tab").filter({ hasText: "发布任务" })).toHaveAttribute("aria-selected", "true");
     await page.getByRole("button", { name: "关闭 发布任务", exact: true }).click();
     await treeItem(page, name).click();
     const highlight = editor.locator("mark.editor-remembered-passage");

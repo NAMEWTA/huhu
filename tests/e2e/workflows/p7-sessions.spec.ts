@@ -1216,13 +1216,16 @@ test("P7 U09 工作目录、工作树、项目和整机历史按授权范围检�
 
         const filter = button(panel, "筛选历史");
         await filter.click();
-        await button(panel, "清空").click();
-        await button(panel, "Pi").click();
-        await panel.getByRole("combobox", { name: "分组", exact: true }).selectOption("agent");
-        await panel.getByRole("switch", { name: "搜索可读对话" }).click();
-        await button(panel, "重置筛选").scrollIntoViewIfNeeded();
-        await scene(page, "homecli-history-filter", button(panel, "重置筛选"));
-        await filter.click();
+        const options = page.getByRole("dialog", { name: "筛选历史" });
+        await button(options, "清空").click();
+        await button(options, "Pi").click();
+        await options.getByRole("combobox", { name: "分组", exact: true }).selectOption("agent");
+        await options.getByRole("switch", { name: "搜索可读对话" }).click();
+        await button(options, "重置筛选").scrollIntoViewIfNeeded();
+        await scene(page, "homecli-history-filter", button(options, "重置筛选"));
+        await page.keyboard.press("Escape");
+        await expect(options).toBeHidden();
+        await expect(filter).toBeFocused();
         await query.fill("旧码头");
         await expect(rows).toHaveText(["旧码头补拍计划", "北入口无障碍路线"]);
         await scene(page, "homecli-history-search", panel.locator(".homecli-history-sample").filter({ hasText: "补拍旧码头路标" }));

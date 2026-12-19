@@ -682,3 +682,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## Windows PowerShell 解析器回读
 
 - `core/src/handoff/terminal-launch.test.ts` 在 Windows 用非分离的 PowerShell 子进程读取解析器输出，保留 Bash 的分离启动和真实解析断言。
+
+## 文件夹直属文件数
+
+- `app/src/components/FileTree.tsx`、`app/src/components/file-tree-extension-badge.ts` 通过现有虚拟行观察器同步宿主提供的文件数和无障碍说明。文件行继续显示扩展名，复用行时移除过期计数。

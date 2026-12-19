@@ -27,8 +27,8 @@ export function applyFileTreeFolderIcon(row: HTMLElement) {
     svg = row.ownerDocument.createElementNS(svgNamespace, "svg");
     svg.setAttribute("data-huhu-folder-icon", "");
     svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("width", "16");
-    svg.setAttribute("height", "16");
+    svg.setAttribute("width", "14");
+    svg.setAttribute("height", "14");
     svg.setAttribute("viewBox", icon.viewBox);
     svg.append(row.ownerDocument.createElementNS(svgNamespace, "use"));
     chevron.after(svg);
@@ -37,40 +37,42 @@ export function applyFileTreeFolderIcon(row: HTMLElement) {
   if (use?.getAttribute("href") !== `#${icon.name}`) use?.setAttribute("href", `#${icon.name}`);
 }
 
-export const fileTreeDensity = { density: "compact", itemHeight: 28, flattenEmptyDirectories: false } as const;
+export const fileTreeDensity = { density: "compact", itemHeight: 26, flattenEmptyDirectories: false } as const;
 
 export const fileTreeStyle = {
   "--trees-fg-override": "var(--text)",
-  "--trees-fg-muted-override": "var(--muted)",
+  "--trees-fg-muted-override": "var(--faint)",
   "--trees-bg-override": "transparent",
   "--trees-bg-muted-override": "var(--muted-bg)",
-  "--trees-selected-fg-override": "var(--text)",
+  "--trees-selected-fg-override": "var(--accent-text)",
   "--trees-selected-bg-override": "var(--accent-soft)",
-  "--trees-focus-ring-color-override": "var(--accent)",
-  "--trees-selected-focused-border-color-override": "var(--accent)",
+  "--trees-focus-ring-color-override": "var(--focus)",
+  "--trees-selected-focused-border-color-override": "var(--focus)",
   "--trees-font-family-override": "var(--font-ui)",
   "--trees-font-size-override": "var(--fs-list)",
-  "--trees-icon-width-override": "16px",
-  "--trees-level-gap-override": "3px",
+  "--trees-icon-width-override": "14px",
+  "--trees-level-gap-override": "2px",
   "--trees-item-padding-x-override": "3px",
   "--trees-padding-inline-override": "3px",
-  "--trees-item-row-gap-override": "6px",
+  "--trees-item-row-gap-override": "4px",
   "--trees-border-radius-override": "4px",
 } as CSSProperties;
 
 export const fileTreeRowCSS = `
   [data-type="item"] {
-    border-inline-start: 1px solid transparent;
+    border-inline-start: 2px solid transparent;
+    transition: background-color var(--motion-opacity-fast) var(--ease-out);
   }
   [data-item-selected="true"] {
     border-inline-start-color: var(--accent-strong);
+    font-weight: 500;
   }
   [data-item-section="icon"] {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    width: 34px;
-    color: var(--text);
+    gap: 4px;
+    width: 30px;
+    color: var(--trees-fg-muted);
   }
   [data-item-type="file"] > [data-item-section="icon"]::before {
     content: "";
@@ -79,7 +81,11 @@ export const fileTreeRowCSS = `
   [data-item-type="folder"] > [data-item-section="icon"] > svg:first-child {
     width: 12px;
     height: 12px;
-    color: var(--muted);
+    color: var(--trees-fg-muted);
+    transition: transform var(--motion-spatial-fast) var(--ease-spring-snappy);
+  }
+  [data-item-selected="true"] > [data-item-section="icon"] > svg:first-child {
+    color: var(--trees-selected-fg);
   }
   [data-item-section="content"] { unicode-bidi: plaintext; }
   [data-item-section="decoration"] { margin-inline-start: auto; }

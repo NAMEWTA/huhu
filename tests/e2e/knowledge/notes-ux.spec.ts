@@ -31,6 +31,54 @@ test("文件树隐藏系统目录并保留用户项目", async () => {
   }
 });
 
+test("知识库切换只替换正文，文件夹计数和文档标签保留，记忆筛选紧凑排列", async () => {
+  const { page, close } = await openApp({}, setup);
+  try {
+    await engineReady(page);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(page);
+    const folder = treeFolder(page, "会议");
+    const count = folder.locator("[data-ok-ext-badge]");
+    await expect(count).toHaveText("2");
+    await expect(folder).toHaveAccessibleDescription("2 个直属文件");
+    await folder.click();
+    await expect(folder).toHaveAttribute("aria-expanded", "true");
+    await expect(count).toHaveText("2");
+    const original = treeItem(page, "会议/原稿.md");
+    await original.click();
+    const notes = page.getByTestId("notes-module");
+    const tabs = notes.getByRole("tablist", { name: "知识库视图" });
+    const doc = notes.getByTestId("document-tab").filter({ hasText: "原稿" });
+    await expect(tabs.getByRole("tab")).toHaveCount(2);
+    await expect(doc).toHaveAttribute("aria-selected", "true");
+    await tabs.getByRole("tab", { name: /^Wiki/ }).click();
+    await expect(doc).toBeVisible();
+    await expect(doc).toHaveAttribute("aria-selected", "false");
+    await expect(original).toBeVisible();
+    await tabs.getByRole("tab", { name: /^记忆/ }).click();
+    await expect(folder).toHaveAttribute("aria-expanded", "true");
+    const filters = notes.getByRole("group", { name: "筛选记忆" });
+    const fields = filters.getByRole("combobox");
+    await expect(fields).toHaveCount(3);
+    const tops = await fields.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+    const toolbar = notes.locator(".notes-memory-toolbar");
+    expect(await toolbar.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(100);
+    await notes.getByRole("button", { name: "返回文档", exact: true }).click();
+    await expect(doc).toBeFocused();
+    await expect(doc).toHaveAttribute("aria-selected", "true");
+    await tabs.getByRole("tab", { name: /^记忆/ }).click();
+    await doc.click();
+    await expect(notes.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("会议笔记");
+    await tabs.getByRole("tab", { name: /^Wiki/ }).click();
+    await treeItem(page, "会议/无标题.md").click();
+    await expect(notes.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("已有笔记");
+  } finally {
+    await close();
+  }
+});
+
 test("Notes 新建、源码撤销、换色保留选区、菜单回焦与关联任务", async () => {
   test.setTimeout(90_000);
   const { page, vault, close } = await openApp({}, setup);
@@ -129,7 +177,13 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
       await notes.getByRole("tab", { name: "记忆", exact: true }).first().tap();
       const memory = notes.getByTestId("knowledge-memory");
       await expect(memory).toBeVisible();
-      await expect(notes.getByRole("button", { name: "笔记列表", exact: true })).toBeHidden();
+      const browse = notes.getByRole("button", { name: "笔记列表", exact: true });
+      await browse.tap();
+      const drawer = web.getByRole("dialog", { name: "笔记列表" });
+      await expect(drawer).toBeVisible();
+      await web.keyboard.press("Escape");
+      await expect(drawer).toBeHidden();
+      await expect(memory).toBeVisible();
       const query = memory.getByLabel("搜索记忆", { exact: true });
       await query.fill("计划事项");
       await notes.getByRole("tab", { name: "Wiki", exact: true }).tap();
@@ -138,7 +192,7 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
       await web.setViewportSize({ width: 320, height: 760 });
       await notes.getByRole("tab", { name: "记忆", exact: true }).first().tap();
       await expect(query).toHaveValue("计划事项");
-      await notes.getByRole("tab", { name: "全部资料", exact: true }).tap();
+      await notes.getByTestId("document-tab").filter({ hasText: "原稿" }).tap();
       await expect(editor).toContainText("会议笔记");
       await expect(notes.getByRole("button", { name: "笔记列表", exact: true })).toBeVisible();
       const dimensions = await web.locator("html").evaluate((root) => ({ view: root.clientWidth, content: root.scrollWidth }));

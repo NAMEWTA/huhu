@@ -80,7 +80,7 @@ function SpaceSessions({ rows, selected, onSelect, sessionStarts, nested }: { ro
               )}
             </div>
             {children.length > 0 && (
-              <div id={branch + agent.id} className="homecli-branch" inert={folded.has(agent.id)}>
+              <div id={branch + agent.id} className={`homecli-branch ${controlMotion.reveal}`} data-visible={!folded.has(agent.id) || undefined} inert={folded.has(agent.id)}>
                 <div>
                   <SpaceSessions rows={children} selected={selected} onSelect={onSelect} sessionStarts={sessionStarts} nested />
                 </div>
@@ -112,13 +112,14 @@ function ProjectCheckout({
   space: Space;
   actions: SpaceActions;
 }) {
+  const sessionsId = useId();
   const [open, setOpen] = useState(true);
   const label = worktreeLabel(item);
   const missing = item.availability === "missing";
   return (
     <li>
-      <div className="homecli-project-checkout-row">
-        <IconButton icon={ChevronRight} disclosure="right" controlSize="compact" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-expanded={open} onClick={() => setOpen(!open)} />
+      <div data-tree-row="">
+        <IconButton icon={ChevronRight} disclosure="right" controlSize="compact" label={`${open ? "收起" : "展开"} ${label} 的会话`} aria-controls={sessionsId} aria-expanded={open} onClick={() => setOpen(!open)} />
         <Button
           variant="ghost"
           type="button"
@@ -140,7 +141,9 @@ function ProjectCheckout({
           </small>
         </Button>
       </div>
-      {open && <SpaceSessions rows={agentBranches(agents, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />}
+      <div id={sessionsId} className={controlMotion.compactGroup} hidden={!open} inert={!open}>
+        <SpaceSessions rows={agentBranches(agents, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />
+      </div>
     </li>
   );
 }
@@ -180,10 +183,11 @@ function SpaceRow({
   navigation: boolean;
   sessionStarts: ReadonlyMap<string, string>;
 }) {
+  const projectId = useId();
   const [expanded, setOpen] = useState<boolean>();
   const open = expanded ?? (navigation && selected);
   const online = !machine || machine.state === "connected";
-  const git = useCapability<GitSummary | null>(machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary", { spaceId: space.id, spaceRevision: space.revision }, { enabled: online && spaceCanLaunch(space) });
+  const git = useCapability<GitSummary | null>(machine ? "homecli.workspaces.gitSummary" : "homecli.workspaces.local.gitSummary", { spaceId: space.id, spaceRevision: space.revision }, { enabled: active && online && spaceCanLaunch(space) });
   const branch = git.data?.branch;
   const liveWorktrees = active && desktop && open && online && !!git.data;
   const listing = useProjectWorktrees(space, !!machine, liveWorktrees);
@@ -202,8 +206,8 @@ function SpaceRow({
   }
   return (
     <li>
-      <div className="homecli-space-row">
-        <IconButton icon={ChevronRight} disclosure="right" label={`${open ? "收起" : "展开"} ${space.name} 项目`} controlSize="compact" aria-expanded={open} onClick={() => setOpen(!open)} />
+      <div data-tree-row="" data-row-actions="">
+        <IconButton icon={ChevronRight} disclosure="right" label={`${open ? "收起" : "展开"} ${space.name} 项目`} controlSize="compact" aria-controls={projectId} aria-expanded={open} onClick={() => setOpen(!open)} />
         <SpaceActionsMenu
           space={space}
           remote={remote}
@@ -242,34 +246,32 @@ function SpaceRow({
           )}
         />
       </div>
-      {open && (
-        <>
-          {listing.isError && online ? (
-            <p className="homecli-checkout-notice" role="status">
-              {listing.error.message}
-            </p>
-          ) : null}
-          {checkouts?.length ? (
-            <ul className="homecli-project-checkouts" aria-label={`${space.name} 的工作树`}>
-              {checkouts.map((item) => (
-                <ProjectCheckout
-                  item={item}
-                  agents={members.get(item.root) ?? []}
-                  key={item.root}
-                  selected={selected && (selectedRoot ?? space.root) === item.root}
-                  selectedSession={selectedSession}
-                  sessionStarts={sessionStarts}
-                  online={online && !listing.isError}
-                  space={space}
-                  actions={actions}
-                />
-              ))}
-            </ul>
-          ) : null}
-          {checkouts?.length && other.length ? <small className="homecli-checkout-notice">其他目录</small> : null}
-          <SpaceSessions rows={agentBranches(other, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />
-        </>
-      )}
+      <div id={projectId} className={controlMotion.compactGroup} hidden={!open} inert={!open}>
+        {listing.isError && online ? (
+          <p className="homecli-checkout-notice" role="status">
+            {listing.error.message}
+          </p>
+        ) : null}
+        {checkouts?.length ? (
+          <ul className="homecli-project-checkouts" aria-label={`${space.name} 的工作树`}>
+            {checkouts.map((item) => (
+              <ProjectCheckout
+                item={item}
+                agents={members.get(item.root) ?? []}
+                key={item.root}
+                selected={selected && (selectedRoot ?? space.root) === item.root}
+                selectedSession={selectedSession}
+                sessionStarts={sessionStarts}
+                online={online && !listing.isError}
+                space={space}
+                actions={actions}
+              />
+            ))}
+          </ul>
+        ) : null}
+        {checkouts?.length && other.length ? <small className="homecli-checkout-notice">其他目录</small> : null}
+        <SpaceSessions rows={agentBranches(other, false)} selected={selectedSession} onSelect={(agent) => actions.session(space, agent)} sessionStarts={sessionStarts} />
+      </div>
     </li>
   );
 }
@@ -322,6 +324,7 @@ export function WorkbenchSpaces({
   onInbox(machine: { id: string; name: string }): void;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const machineGroup = useId();
   const bySpace = new Map<string, WorkbenchAgent[]>();
   const needs = new Set<string>();
   for (const agent of agents) {
@@ -372,10 +375,10 @@ export function WorkbenchSpaces({
             });
           return (
             <section key={id} aria-label={name}>
-              <header className="homecli-machine-row">
-                <Button variant="ghost" type="button" layout="item" controlSize="compact" aria-expanded={open} onClick={toggle}>
+              <header className="homecli-machine-row" data-tree-row="">
+                <Button variant="ghost" type="button" layout="item" controlSize="compact" aria-controls={machineGroup + id} aria-expanded={open} onClick={toggle}>
                   <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
-                  {machine ? <Server size={16} aria-hidden /> : <Monitor size={16} aria-hidden />}
+                  {machine ? <Server size={14} aria-hidden /> : <Monitor size={14} aria-hidden />}
                   <span>{name}</span>
                 </Button>
                 <small className="homecli-machine-state" data-state={machine?.state}>
@@ -390,54 +393,52 @@ export function WorkbenchSpaces({
                   icon={Plus}
                   label={`在 ${name} 新建 Space`}
                   data-testid={id === "local" ? "space-new" : undefined}
-                  controlSize="micro"
+                  controlSize="compact"
                   disabled={!writable || (!!machine && (!desktop || !connected))}
                   onClick={() => onNew(machine)}
                 />
               </header>
-              {open ? (
-                <>
-                  <ul className="homecli-space-group">
-                    {entries.map((row) => (
-                      <SpaceRow
-                        key={row.id}
-                        space={row}
-                        remote={id !== "local"}
-                        selected={row.id === selected}
-                        machine={machine}
-                        localHcVersion={localHcVersion}
-                        needsAttention={needs.has(row.id)}
-                        countKnown={desktop || scopedSpaceId === row.id}
-                        writable={writable}
-                        desktop={desktop}
-                        active={active}
-                        actions={actions}
-                        agents={bySpace.get(row.id) ?? []}
-                        selectedRoot={selectedRoot}
-                        selectedSession={selectedSession}
-                        navigation={navigation}
-                        sessionStarts={sessionStarts}
-                      />
+              <div id={machineGroup + id} className={controlMotion.compactGroup} hidden={!open} inert={!open}>
+                <ul className="homecli-space-group">
+                  {entries.map((row) => (
+                    <SpaceRow
+                      key={row.id}
+                      space={row}
+                      remote={id !== "local"}
+                      selected={row.id === selected}
+                      machine={machine}
+                      localHcVersion={localHcVersion}
+                      needsAttention={needs.has(row.id)}
+                      countKnown={desktop || scopedSpaceId === row.id}
+                      writable={writable}
+                      desktop={desktop}
+                      active={active && open}
+                      actions={actions}
+                      agents={bySpace.get(row.id) ?? []}
+                      selectedRoot={selectedRoot}
+                      selectedSession={selectedSession}
+                      navigation={navigation}
+                      sessionStarts={sessionStarts}
+                    />
+                  ))}
+                </ul>
+                {loose > 0 && (
+                  <Button variant="ghost" icon={Inbox} layout="item" onClick={() => onInbox({ id, name })}>
+                    未归类 · {loose}
+                  </Button>
+                )}
+                {!spaces.length && <EmptyState variant="compact" icon={Inbox} title="暂无 Space" />}
+                {tucked.length ? (
+                  <Disclosure label="已隐藏" count={tucked.length}>
+                    {tucked.map((row) => (
+                      <Button key={row.id} variant="ghost" disabled={!writable} onClick={() => actions.visibility(row, false)}>
+                        <SpaceMark slot={row.colorSlot} />
+                        重新显示 {row.name}
+                      </Button>
                     ))}
-                  </ul>
-                  {loose > 0 && (
-                    <Button variant="ghost" icon={Inbox} layout="item" onClick={() => onInbox({ id, name })}>
-                      未归类 · {loose}
-                    </Button>
-                  )}
-                  {!spaces.length && <EmptyState variant="compact" icon={Inbox} title="暂无 Space" />}
-                  {tucked.length ? (
-                    <Disclosure label="已隐藏" count={tucked.length}>
-                      {tucked.map((row) => (
-                        <Button key={row.id} variant="ghost" disabled={!writable} onClick={() => actions.visibility(row, false)}>
-                          <SpaceMark slot={row.colorSlot} />
-                          重新显示 {row.name}
-                        </Button>
-                      ))}
-                    </Disclosure>
-                  ) : null}
-                </>
-              ) : null}
+                  </Disclosure>
+                ) : null}
+              </div>
             </section>
           );
         })}

@@ -1,5 +1,6 @@
 import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
 import { attachFile } from "../attach.js";
+import { isHiddenPath } from "./hiddenPaths.js";
 
 /** 资源管理器的宿主依赖（OK 文件树 → Huhu 能力）。纯逻辑，可单测；React 与 vendor 都不在这里。 */
 export interface EngineLike {
@@ -20,6 +21,32 @@ export interface HostFsEntry {
 export interface ListedDirState {
   entries: { path: string; kind: "file" | "dir" | "symlink" }[];
   truncated: boolean;
+}
+
+/** 未展开的目录用现有索引预览，不逐个读取子目录。只计直属文件。 */
+export function indexedFolderCounts(entries: readonly { path: string; type: "file" | "dir" }[], hidden: readonly string[]) {
+  const counts = new Map<string, number>();
+  for (const { path, type } of entries) {
+    if (hidden.length && isHiddenPath(path, hidden)) continue;
+    if (type === "dir") {
+      if (!counts.has(path)) counts.set(path, 0);
+    } else {
+      const slash = path.lastIndexOf("/");
+      if (slash < 0) continue;
+      const dir = path.slice(0, slash);
+      counts.set(dir, (counts.get(dir) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/** 已列举的目录以实际列表为准。截断时显示下限，未列举、未索引的目录不显示 0。 */
+export function listedFolderCount(state: ListedDirState, hidden: readonly string[]): string {
+  let files = 0;
+  for (const entry of state.entries) {
+    if (entry.kind !== "dir" && !isHiddenPath(entry.path, hidden)) files++;
+  }
+  return String(files) + (state.truncated ? "+" : "");
 }
 
 export interface FilesDepsOptions {

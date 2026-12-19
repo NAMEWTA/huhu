@@ -27,6 +27,7 @@ export type { FilesRouteDeps } from "./routes/files";
 
 export interface OkExplorerProps {
   deps: FilesRouteDeps;
+  folderCount(path: string): { text: string; description: string } | undefined;
   /** 用户在树里点开一个条目（文件 / 目录 / 非 Markdown 资源）。path 为 Vault 相对路径。 */
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
   /** “隐藏”菜单：写 hiddenPaths 偏好（仅树视图）。 */
@@ -55,7 +56,7 @@ export function notifyExplorerChanged(): void {
   emitDocumentsChanged(["files"]);
 }
 
-export function OkExplorer({ deps, onOpen, onDelete, onHide, locale = "en", refreshToken = 0, mode = "light", activePath = null, menuItems }: OkExplorerProps) {
+export function OkExplorer({ deps, folderCount, onOpen, onDelete, onHide, locale = "en", refreshToken = 0, mode = "light", activePath = null, menuItems }: OkExplorerProps) {
   const [ready, setReady] = useState(false);
   const known = useRef(new Set<string>());
   const restricted = useRef(new Set<string>());
@@ -134,7 +135,7 @@ export function OkExplorer({ deps, onOpen, onDelete, onHide, locale = "en", refr
                     <ExternalHandoffGateProvider>
                       <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
                         <div className="ok-root ok-explorer-root" lang={locale} data-testid="ok-explorer" style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}>
-                          <FileTree requestSystemDelete={onDelete} />
+                          <FileTree requestSystemDelete={onDelete} folderCount={folderCount} />
                         </div>
                       </SidebarProvider>
                     </ExternalHandoffGateProvider>

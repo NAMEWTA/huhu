@@ -479,10 +479,11 @@ export function KnowledgeMemoryPanel({
                         testId="knowledge-memory-pane"
                         master={
                           <div ref={listRef} className="notes-kn-list">
-                            <div className="notes-kn-toolbar">
+                            <div className="notes-kn-toolbar notes-memory-toolbar">
                               {(!showForgotten || reviewing) && (
-                                <>
+                                <div className="notes-memory-query">
                                   <SearchBox
+                                    controlSize="compact"
                                     label={reviewing ? "搜索候选" : "搜索记忆"}
                                     placeholder={reviewing ? "搜索候选…" : "搜索记忆…"}
                                     value={query}
@@ -491,8 +492,31 @@ export function KnowledgeMemoryPanel({
                                       changeCursor();
                                     }}
                                   />
-                                  <div className="notes-kn-filters">
+                                </div>
+                              )}
+                              {!reviewing && writable && (
+                                <div className="notes-kn-toolbar-end">
+                                  <div className="notes-kn-switch-row">
+                                    <ChoiceSwitch
+                                      checked={showForgotten}
+                                      label="显示已遗忘"
+                                      onChange={(value) => {
+                                        setShowForgotten(value);
+                                        select(undefined);
+                                      }}
+                                    />
+                                    <span>已遗忘 {forgottenCount} 条</span>
+                                  </div>
+                                  <Button controlSize="compact" icon={Plus} variant="primary" onClick={remember}>
+                                    新建记忆
+                                  </Button>
+                                </div>
+                              )}
+                              {(!showForgotten || reviewing) && (
+                                <div className="notes-kn-filters" role="group" aria-label={reviewing ? "筛选候选" : "筛选记忆"}>
+                                  <div className="notes-memory-fields">
                                     <Select
+                                      controlSize="compact"
                                       aria-label="类型"
                                       value={kind}
                                       onChange={(event) => {
@@ -510,6 +534,7 @@ export function KnowledgeMemoryPanel({
                                     {reviewing && machines.length > 0 && (
                                       <>
                                         <Select
+                                          controlSize="compact"
                                           aria-label="来源机器"
                                           value={machine}
                                           onChange={(event) => {
@@ -526,6 +551,7 @@ export function KnowledgeMemoryPanel({
                                           ))}
                                         </Select>
                                         <Select
+                                          controlSize="compact"
                                           aria-label="模型服务商"
                                           value={provider}
                                           onChange={(event) => {
@@ -545,6 +571,7 @@ export function KnowledgeMemoryPanel({
                                     {!reviewing && (
                                       <>
                                         <Select
+                                          controlSize="compact"
                                           aria-label="状态"
                                           value={state}
                                           onChange={(event) => {
@@ -559,25 +586,8 @@ export function KnowledgeMemoryPanel({
                                             </option>
                                           ))}
                                         </Select>
-                                        <KnowledgeFilter
-                                          label="范围"
-                                          icon={Filter}
-                                          active={Object.keys(scope).length > 0}
-                                          value={scopeInput}
-                                          onApply={(next) => {
-                                            setScope(next);
-                                            changeCursor();
-                                          }}
-                                        >
-                                          {(draft, patch) =>
-                                            (Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
-                                              <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
-                                                <input className="hu-input" id={id + key} value={draft[key]} onChange={(event) => patch({ [key]: event.target.value })} />
-                                              </Field>
-                                            ))
-                                          }
-                                        </KnowledgeFilter>
                                         <Select
+                                          controlSize="compact"
                                           aria-label="层级"
                                           value={layer}
                                           onChange={(event) => {
@@ -589,45 +599,49 @@ export function KnowledgeMemoryPanel({
                                           <option value="core">核心记忆</option>
                                           <option value="retrievable">可检索</option>
                                         </Select>
-                                        <KnowledgeFilter
-                                          label="时点"
-                                          icon={Clock3}
-                                          active={!!(validAt || knownAt)}
-                                          value={{ validAt, knownAt }}
-                                          onApply={(next) => {
-                                            setValidAt(next.validAt);
-                                            setKnownAt(next.knownAt);
-                                            changeCursor();
-                                          }}
-                                        >
-                                          {(draft, patch) => (
-                                            <>
-                                              <TimeQueryField label="当时有效" value={draft.validAt} set={(value) => patch({ validAt: value })} />
-                                              <TimeQueryField label="记录时间" value={draft.knownAt} set={(value) => patch({ knownAt: value })} />
-                                            </>
-                                          )}
-                                        </KnowledgeFilter>
                                       </>
                                     )}
                                   </div>
-                                </>
-                              )}
-                              {!reviewing && writable && (
-                                <div className="notes-kn-toolbar-end">
-                                  <div className="notes-kn-switch-row">
-                                    <ChoiceSwitch
-                                      checked={showForgotten}
-                                      label="显示已遗忘"
-                                      onChange={(value) => {
-                                        setShowForgotten(value);
-                                        select(undefined);
-                                      }}
-                                    />
-                                    <span>已遗忘 {forgottenCount} 条</span>
-                                  </div>
-                                  <Button icon={Plus} variant="primary" onClick={remember}>
-                                    新建记忆
-                                  </Button>
+                                  {!reviewing && (
+                                    <div className="notes-memory-advanced">
+                                      <KnowledgeFilter
+                                        label="范围"
+                                        icon={Filter}
+                                        active={Object.keys(scope).length > 0}
+                                        value={scopeInput}
+                                        onApply={(next) => {
+                                          setScope(next);
+                                          changeCursor();
+                                        }}
+                                      >
+                                        {(draft, patch) =>
+                                          (Object.keys(scopeFields) as (keyof ScopeFields)[]).map((key) => (
+                                            <Field key={key} label={scopeFields[key]} htmlFor={id + key}>
+                                              <input className="hu-input" id={id + key} value={draft[key]} onChange={(event) => patch({ [key]: event.target.value })} />
+                                            </Field>
+                                          ))
+                                        }
+                                      </KnowledgeFilter>
+                                      <KnowledgeFilter
+                                        label="时点"
+                                        icon={Clock3}
+                                        active={!!(validAt || knownAt)}
+                                        value={{ validAt, knownAt }}
+                                        onApply={(next) => {
+                                          setValidAt(next.validAt);
+                                          setKnownAt(next.knownAt);
+                                          changeCursor();
+                                        }}
+                                      >
+                                        {(draft, patch) => (
+                                          <>
+                                            <TimeQueryField label="当时有效" value={draft.validAt} set={(value) => patch({ validAt: value })} />
+                                            <TimeQueryField label="记录时间" value={draft.knownAt} set={(value) => patch({ knownAt: value })} />
+                                          </>
+                                        )}
+                                      </KnowledgeFilter>
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>

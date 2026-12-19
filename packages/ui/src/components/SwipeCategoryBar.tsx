@@ -5,6 +5,8 @@ import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 export interface SwipeCategory<T extends string = string> {
   value: T;
   label: React.ReactNode;
+  /** Full name for a shortened or icon-only label. */
+  accessibleLabel?: string;
   /** Shown beside the label. It is the tab's accessible description, so the accessible name stays the label. */
   count?: number;
   disabled?: boolean;
@@ -290,6 +292,8 @@ export function SwipeCategoryBar<T extends string = string>({ categories, value,
             role="tab"
             id={`${baseId}-tab-${category.value}`}
             className="hu-swipe-tab"
+            aria-label={category.accessibleLabel}
+            title={category.accessibleLabel}
             aria-selected={i === index}
             aria-describedby={category.count === undefined ? undefined : `${baseId}-count-${category.value}`}
             tabIndex={i === index ? 0 : -1}

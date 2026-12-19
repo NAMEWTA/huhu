@@ -285,7 +285,12 @@ test("homecli 同名远端历史分别预览和固定，恢复时在所选主机
         await workbench.getByRole("tab", { name: "历史", exact: true }).click();
       }
       const history = workbench.getByRole("region", { name: "目标机会话历史" });
-      await expect(history.getByRole("tablist", { name: "历史提供方" }).getByRole("tab")).toHaveText(["全部", "Claude Code", "Codex", "Pi", "Antigravity (agy)"]);
+      const providers = history.getByRole("tablist", { name: "历史提供方" });
+      await expect(providers.getByRole("tab")).toHaveText(["全部", "Claude", "Codex", "Pi", "AGY"]);
+      for (const name of ["Claude Code", "Codex", "Pi", "Antigravity (agy)"]) {
+        await expect(providers.getByRole("tab", { name, exact: true })).toBeVisible();
+      }
+      expect(await providers.locator(".hu-swipe-label").evaluateAll((labels) => labels.every((label) => label.scrollWidth <= label.clientWidth))).toBe(true);
       const row = history.getByTestId("history-item").filter({ hasText: `host-${name} 原句` });
       await row.getByRole("button", { expanded: false }).click();
       await expect(history.getByTestId("transcript-message").first()).toContainText(`host-${name} 原句`);

@@ -1,6 +1,6 @@
 import { Button, controlMotion, IconButton, useTextCopy } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
-import { ChevronDown, ChevronRight, Copy, CornerDownRight, ListFilter, PanelsTopLeft } from "lucide-react";
+import { ChevronRight, Copy, CornerDownRight, ListFilter, PanelsTopLeft } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { agentById } from "../shared/catalog.js";
@@ -73,12 +73,14 @@ export function AgentNavigation({
   const count = branches.reduce((sum, node) => sum + node.count, 0);
   return (
     <section className="homecli-tools-section homecli-agents" aria-label="Agents" data-testid="homecli-agents">
-      <div className="homecli-tools-section-head">
-        <Button variant="ghost" icon={expanded ? ChevronDown : ChevronRight} aria-label="Agents" aria-description={unavailable ?? `${count} 个 Agent`} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      <div className="homecli-tools-section-head" data-tree-row="">
+        <Button variant="ghost" layout="item" controlSize="compact" aria-label="Agents" aria-description={unavailable ?? `${count} 个 Agent`} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
           Agents{!unavailable && ` · ${count}`}
         </Button>
         <IconButton
           icon={ListFilter}
+          controlSize="compact"
           label={pending ? "显示全部 Agent" : "仅看需要处理的 Agent"}
           aria-pressed={pending}
           onClick={() => {
@@ -87,7 +89,7 @@ export function AgentNavigation({
           }}
         />
       </div>
-      <div id={id} hidden={!expanded}>
+      <div id={id} className={controlMotion.compactGroup} hidden={!expanded}>
         {expanded &&
           (branches.length ? (
             <ul className="homecli-tools-tree">
@@ -210,7 +212,7 @@ export function AgentRow({
           {address && <ChevronRight className="homecli-session-enter" size={14} aria-hidden />}
         </Button>
         {children.length > 0 ? (
-          <IconButton controlSize="micro" icon={expanded ? ChevronDown : ChevronRight} label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
+          <IconButton controlSize="compact" icon={ChevronRight} disclosure="right" label={expanded ? "收起子 Agent" : "展开子 Agent"} aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)} />
         ) : null}
         {navigation === "touch" && <AgentActions agent={agent} onOpen={onOpen} />}
       </div>

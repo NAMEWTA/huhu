@@ -1276,7 +1276,7 @@ test.describe("#18 知识库", () => {
     "k18-all",
     async ({ page }) => {
       await openNotes(page);
-      await expect(tab(views(page), "全部资料")).toHaveAttribute("aria-selected", "true");
+      await expect(views(page).getByRole("tab")).toHaveCount(2);
       await confirm(treeFolder(page, "Docs").first());
     },
     notesSeed,
@@ -1328,7 +1328,7 @@ test.describe("#18 知识库", () => {
           await call(page, "notes.delete", { path: item.path });
           await call(page, "memory.forget", { mode: "apply", ref: item.ref, expectedRevision: item.revision });
           renameSync(path.join(temp, "xdg-data", "Trash", "files", path.basename(item.path)), path.join(vault, item.path));
-          await tab(views(page), "全部资料").click();
+          await button(notes(page), "返回文档").click();
           await treeSettled(page);
           await expect(treeItem(page, path.basename(item.path))).toHaveCount(0);
           await memoryView(page);

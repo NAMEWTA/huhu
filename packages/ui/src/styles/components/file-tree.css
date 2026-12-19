@@ -5,7 +5,7 @@
 }
 .hu-file-tree > file-tree-container {
   display: block;
-  block-size: 28px;
+  block-size: 26px;
   min-inline-size: 0;
 }
 .hu-file-tree-directory-status {

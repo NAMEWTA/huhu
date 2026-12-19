@@ -24,7 +24,7 @@
 
 ## 工作台入口与历史记录
 
-顶栏在 `全部资料 | Wiki | 记忆` 之间切换并保留左侧文件树与编辑器会话，右侧汇总整理计划与审核队列；记忆含详情抽屉、审核、检索、来源、核心 L0、Skills、Agent 接入与遗忘报告。 [知识库模块](../../../../../plugins/notes/src/ui/NotesModule.tsx) · [Wiki](../../../../../plugins/notes/src/ui/KnowledgeWiki.tsx) · [记忆](../../../../../plugins/notes/src/ui/KnowledgeMemory.tsx)
+顶栏的 Wiki 和记忆仅切换正文区。左侧文件树、文档标签和编辑器会话保留，选择文件、点击文档标签或使用「返回文档」即可回到文档。右侧汇总整理计划与审核队列。记忆含详情抽屉、审核、检索、来源、核心 L0、Skills、Agent 接入与遗忘报告。 [知识库模块](../../../../../plugins/notes/src/ui/NotesModule.tsx) · [Wiki](../../../../../plugins/notes/src/ui/KnowledgeWiki.tsx) · [记忆](../../../../../plugins/notes/src/ui/KnowledgeMemory.tsx)
 
 [整理作业](../../../../../plugins/notes/src/ui/KnowledgeJobs.tsx) 直接显示进度、失败原因和重试操作。核心记忆与 Wiki 保留来源、证据及历史入口，列表不再铺陈内部编号或技术折叠面板。需要比对精确修订时打开相应详情。
 
