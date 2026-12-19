@@ -100,13 +100,13 @@ describe('PropertyPanel widget routing', () => {
     expect(html).toContain('data-testid="boolean-widget"');
   });
 
-  test('ISO date string renders DateWidget', () => {
+  test('ISO date string renders DateWidget with its editable ISO value', () => {
     const provider = makeProvider('date-doc');
     seedYTextFm(provider, '---\npublished: 2026-04-24\n---\n');
     const html = renderPanel(provider);
     expect(html).toContain('data-widget-type="date"');
     expect(html).toContain('data-testid="date-widget"');
-    expect(html).toContain('Apr 24, 2026');
+    expect(html).toContain('value="2026-04-24"');
   });
 
   test('list-shape value renders ListWidget with chips', () => {

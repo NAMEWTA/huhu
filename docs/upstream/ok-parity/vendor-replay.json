@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "a12468763192a419c450ff70cc3a3b231460db0593b2fcad99c9b9b57590272b",
+      "sha256": "029ed57d7f11ab9cd1a9f25c7d99983b68a4747501bac0b0f0765901d5d43af6",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -836,9 +836,9 @@
       "target": "app/src/components/PropertyPanel.test.tsx",
       "upstream": "packages/app/src/components/PropertyPanel.test.tsx",
       "blob": "8171c1a237bcaf473e781ed551f3c65b62bf6cdf",
-      "sha256": "61e5b0772c0cea0ef4508e4a57649686d81d98991b6af618589b173b09a346bf",
+      "sha256": "8bfb764b455cbbac48ea7f19089c96544080462656702e6a4166754fe48a97da",
       "method": "patch",
-      "description": "PATCHES.md:438 - `app/src/components/PropertyPanel.test.tsx`：固定上游测试原样迁入。"
+      "description": "PATCHES.md:438 - `app/src/components/PropertyPanel.test.tsx` 检查日期组件的输入值与 YAML 的 ISO 日期相同。"
     },
     {
       "target": "app/src/components/PropertyPanel.tsx",

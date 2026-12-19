@@ -14,4 +14,4 @@
 
 - [cde-openapi 的行操作](https://github.com/NAMEWTA/cde-openapi/blob/3426055fd1ec9528f3bcc772af9ada1ee9674255/frontend/packages/ui/row-menu.tsx#L113-L167) 和配套样式提供行宽判定与溢出菜单参考。Huhu 使用 `RowActions`、`ActionMenu`、`IconButton` 和既有树行选择器。
 - [Herdr Core 的 Windows 命令处理](https://github.com/herdrdev/herdr-core/blob/v0.1.23/crates/herdr-core/src/platform/windows.rs#L841-L875) 支持批处理。保留原生参数传输。Huhu 只调整自动发现顺序和用户可查看的诊断。
-- 文件树、批注和笔记属性沿用仓库内固定版本的 Open Knowledge。上游差异登记见 [PATCHES.md](../../../../../../packages/editor/src/vendor/open-knowledge/PATCHES.md)。
+- 文件树、批注和笔记属性沿用仓库内固定版本的 Open Knowledge。上游差异登记见 [PATCHES.md](../../../../../../../packages/editor/src/vendor/open-knowledge/PATCHES.md)。

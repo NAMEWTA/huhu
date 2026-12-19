@@ -435,7 +435,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/NewItemDialog.test.ts`：固定上游测试原样迁入。
 - `app/src/components/OutlinePanel.query-semantics.test.ts`：固定上游测试原样迁入。
 - `app/src/components/PageListContext.test.ts`：固定上游测试原样迁入。
-- `app/src/components/PropertyPanel.test.tsx`：固定上游测试原样迁入。
+- `app/src/components/PropertyPanel.test.tsx` 检查日期组件的输入值与 YAML 的 ISO 日期相同。
 - `app/src/components/PropertyWidgets.test.ts` 补充中文、紧凑数字、斜杠格式和无效日期。
 - `app/src/components/TimelinePanel.test.ts`：固定上游测试原样迁入。
 - `app/src/components/TrashFailureModal.test.ts`：固定上游测试原样迁入。

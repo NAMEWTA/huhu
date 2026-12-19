@@ -179,7 +179,7 @@
     border-color: transparent;
     box-shadow: none;
   }
-  .ok-root .editor-property-date {
+  .editor-property-date {
     max-inline-size: min(100vw - 16px, 20rem);
     max-block-size: var(--radix-popover-content-available-height, 75vh);
     overflow: auto;
