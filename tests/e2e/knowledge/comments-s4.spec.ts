@@ -105,7 +105,8 @@ test("D01/D02：选区批注进真实存储，取消不留伪线程；选区浮�
     await expect(page.getByTestId("comment-whole-note-input")).toHaveCount(0);
     // 一次点击删除当前线程，正文不变
     const before = readFileSync(path.join(vault, "批注一.md"), "utf8");
-    await page.getByTestId("thread-delete").first().click({ force: true });
+    await thread.hover();
+    await thread.getByTestId("thread-delete").click();
     await expect(page.getByTestId("comment-thread")).toHaveCount(0);
     await expect.poll(() => commentFiles(vault).length).toBe(0);
     expect(readFileSync(path.join(vault, "批注一.md"), "utf8")).toBe(before);

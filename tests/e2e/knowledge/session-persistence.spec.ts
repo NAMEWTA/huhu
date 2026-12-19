@@ -88,3 +88,45 @@ test("C05 坏 YAML 保留原文，使用源码入口修好并关闭重开后属�
     await close();
   }
 });
+
+test("日期属性打开时定位今天，返回已选日期不改原文，快速输入按 ISO 日期保存", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    const file = path.join(vault, "联络簿.md");
+    const original = "---\n生日: 1990-05-01\n---\n\n联络簿的项目记录。\n";
+    writeFileSync(file, original);
+    await openNotes(page);
+    const doc = treeItem(page, "联络簿.md");
+    await doc.click();
+    const properties = await openNoteProperties(page);
+    const picker = properties.getByRole("button", { name: "打开 生日 的日期选择器" });
+    const panel = page.locator(".editor-property-date");
+    await picker.click();
+    await expect(panel.locator('[data-today="true"]')).toBeInViewport();
+    await panel.getByRole("button", { name: "已选" }).click();
+    await expect(panel.locator('[data-day="1990-05-01"][aria-selected="true"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    const closeTab = page.getByRole("button", { name: "关闭 联络簿", exact: true });
+    await closeTab.click();
+    await expect(properties).toHaveCount(0);
+    expect(readFileSync(file, "utf8")).toBe(original);
+
+    await doc.click();
+    await openNoteProperties(page);
+    await picker.click();
+    const quick = panel.getByRole("textbox", { name: "输入日期" });
+    await quick.fill("20240229");
+    await quick.press("Enter");
+    await expect(panel).toHaveCount(0);
+    await expect.poll(() => readFileSync(file, "utf8")).toContain("2024-02-29");
+    await closeTab.click();
+    await expect(properties).toHaveCount(0);
+    await doc.click();
+    await openNoteProperties(page);
+    await expect(properties.getByTestId("date-widget").getByRole("textbox")).toHaveValue("2024-02-29");
+    expect(readFileSync(file, "utf8")).toContain("联络簿的项目记录。");
+  } finally {
+    await close();
+  }
+});

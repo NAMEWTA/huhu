@@ -672,7 +672,7 @@ test("文档标签条：打开多篇笔记各有一个标签，点标签切换�
   }
 });
 
-test("批注：选中正文添加、回复、解决、删除；删除锚定句后变为 orphaned（ACC-KN-08）", async () => {
+test("批注选区后编辑评论，移除原文后仍可删除失去锚点的批注（ACC-KN-08）", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -714,7 +714,8 @@ test("批注：选中正文添加、回复、解决、删除；删除锚定句�
     await expect.poll(() => readFileSync(path.join(dir, readdirSync(dir)[0] as string), "utf8"), { timeout: 10_000 }).toMatch(/state: orphaned/);
     await expect(page.getByTestId("comment-orphaned")).toBeVisible();
 
-    await page.getByTestId("thread-delete").click({ force: true });
+    await comment.hover();
+    await comment.getByTestId("thread-delete").click();
     await expect.poll(() => readdirSync(dir).length).toBe(0);
   } finally {
     await app.close();
