@@ -186,7 +186,7 @@
   .shell-plugin-center-directory {
     display: flex;
     flex-direction: column;
-    min-block-size: 0;
+    block-size: 100%;
   }
 
   .shell-plugin-center-directory > .hu-swipe-categories {

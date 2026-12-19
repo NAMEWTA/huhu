@@ -79,6 +79,8 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
     await page.setViewportSize({ width: 390, height: 840 });
     await center.getByTestId("plugin-list-open").click();
     const drawer = page.getByTestId("plugin-list-drawer");
+    // 触摸密度下也要用足抽屉高度，第六个开关无需滚动即可操作。
+    await expect(drawer.getByRole("switch").nth(5)).toBeInViewport({ ratio: 1 });
     await drawer.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
     await expect(drawer).toBeHidden();
     await expect(center.getByTestId("plugin-detail").filter({ has: page.getByRole("heading", { name: "任务", level: 2, exact: true }) })).toBeVisible();
