@@ -10,7 +10,8 @@
 
 ## 派生 Space、实时终端与会话历史
 
-- 侧栏按机器分组，Space 与活动会话分开定位。[HomecliModule](../../../../../plugins/homecli/src/ui/HomecliModule.tsx) 主区采用 Orca 双行头部。36px Space 栏显示当前目录和工作区操作，34px [标签栏](../../../../../plugins/homecli/src/ui/WorkspaceTabs.tsx)承载标签及单窗格操作。[实时终端](../../../../../plugins/homecli/src/ui/LiveWorkspaceTerminal.tsx)与[分栏画布](../../../../../plugins/homecli/src/ui/WorkspaceCanvas.tsx)共用单写者租约和进程代际校验。
+- [新建会话](../../../../../plugins/homecli/src/ui/LaunchMenu.tsx)按目标机探测可用程序。[启动配置](../../../../../plugins/homecli/src/ui/LaunchConfiguration.tsx)从已启用且探测成功的程序中搜索模型。搜索框中方向键进入列表，回车只选择，Esc 关闭并归还焦点。提示词、参数和模型按程序暂存。切换程序会清空环境选择，提交时核对环境修订。窄窗口将程序列表移到表单上方。
+- 侧栏按机器分组，Space 与活动会话分开定位。断开的机器保留状态与已有 Space，隐藏冗余的空列表占位。[HomecliModule](../../../../../plugins/homecli/src/ui/HomecliModule.tsx) 主区采用 Orca 双行头部。36px Space 栏显示当前目录和工作区操作，34px [标签栏](../../../../../plugins/homecli/src/ui/WorkspaceTabs.tsx)承载标签及单窗格操作。[实时终端](../../../../../plugins/homecli/src/ui/LiveWorkspaceTerminal.tsx)与[分栏画布](../../../../../plugins/homecli/src/ui/WorkspaceCanvas.tsx)共用单写者租约和进程代际校验。
 - 右侧文件、变更和历史工具共用抽屉宽度，默认 310px。拖动或键盘调节时限制在 220 至 560px，并为终端保留至少 320px。主区不足 600px 时改为覆盖显示。[工具栏样式](../../../../../plugins/homecli/src/ui/workbench-tools.css) · [标签样式](../../../../../plugins/homecli/src/ui/homecli.css)
 - 定位原会话时优先聚焦已有窗格。尚未放置时按会话身份加入标签，空布局也能创建首个标签。没有独立的未放置预览条或收纳提示。受控任务的后台放置不改变前台焦点。[布局服务](../../../../../plugins/homecli/src/engine/workspace-layout.ts) · [放置与查重](../../../../../plugins/homecli/src/shared/workspace-layout.ts)
 - **菜单联动与焦点**：通过 `WorkbenchMenu` 的下拉项打开兄弟浮层（如 `LaunchMenu`）时，必须在 `onCloseAutoFocus` 中阻止焦点回退并通过微任务延迟触发后续浮层，否则 Radix Popover 会把刚打开的启动菜单立刻关闭。 [工作台菜单](../../../../../plugins/homecli/src/ui/WorkbenchMenu.tsx) · [启动菜单](../../../../../plugins/homecli/src/ui/LaunchMenu.tsx)

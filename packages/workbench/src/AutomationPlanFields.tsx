@@ -1,6 +1,6 @@
 import { TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import type { HcObservationOption, PluginStatus, PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { DialogPresence, Button, CalendarDateField, ClockField, Dialog, formatVaultInstant, ScheduledInstantField, Select } from "@huhu/ui";
+import { DialogPresence, Disclosure, Button, CalendarDateField, ClockField, Dialog, formatVaultInstant, ScheduledInstantField, Select } from "@huhu/ui";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
@@ -226,6 +226,8 @@ export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | 
   const entries = useCapability<{ rows: { rule: { planId: string; title: string } }[] }>("ledger.recurring.list", { bookId: recurring }, { enabled: !!recurring });
   const label = plan?.action.selectors.find((selector) => selector.selectorId === plan.action.targetSelectorId)?.label;
   switch (target.kind) {
+    case "knowledge-stage":
+      return plan?.title || label || "知识处理";
     case "task":
       return task.data?.title || label || "关联任务";
     case "space":
@@ -414,17 +416,17 @@ function FixedPlanFields({ plan, targetName, sourceName }: { plan: AutomationPla
       <div key={path}>
         <dt>{label}</dt>
         <dd>
-          {value} · {fixedReasons[reason] ?? reason}
+          <span>{value}</span>
+          <small>{fixedReasons[reason] ?? reason}</small>
         </dd>
       </div>,
     ];
   });
   if (!rows.length) return null;
   return (
-    <section className="shell-fixed-plan-fields">
-      <h3>固定条件</h3>
-      <dl>{rows}</dl>
-    </section>
+    <Disclosure label="固定条件">
+      <dl className="shell-fixed-plan-fields">{rows}</dl>
+    </Disclosure>
   );
 }
 

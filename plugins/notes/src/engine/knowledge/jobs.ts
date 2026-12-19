@@ -44,11 +44,11 @@ const stage = contracts["knowledge.jobs.plan"].input.shape.stage;
 type Stage = z.infer<typeof stage>;
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
 type JobRequest = KnowledgeCapabilityInput<"knowledge.jobs.run">;
-const stages: Record<Stage, { title: string; summary: string }> = {
-  extract: { title: "知识提取", summary: "从已许可来源提取带原句的候选。" },
-  consolidate: { title: "知识整理", summary: "整理有来源的长期知识候选。" },
-  compile: { title: "Wiki 更新", summary: "用已许可资料更新 Wiki，核对覆盖和来源修订后发布。" },
-  index: { title: "Vault 文本索引", summary: "从 Vault 文件重建词法索引。" },
+const stages: Record<Stage, { summary: string }> = {
+  extract: { summary: "从已许可来源提取带原句的候选。" },
+  consolidate: { summary: "整理有来源的长期知识候选。" },
+  compile: { summary: "用已许可资料更新 Wiki，核对覆盖和来源修订后发布。" },
+  index: { summary: "从 Vault 文件重建词法索引。" },
 };
 const stageDefinition = "notes.knowledge-stage";
 const wikiDefinition = "notes.wiki-build";

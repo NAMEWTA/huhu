@@ -1,5 +1,16 @@
 import type { PlanSummary } from "@huhu/contracts";
 
+const knowledgeStages = new Map([
+  ["extract", "知识提取"],
+  ["consolidate", "知识整理"],
+  ["compile", "Wiki 更新"],
+  ["index", "资料库文本索引"],
+]);
+
+export function knowledgePlanTitle(stage: string, fallback: string) {
+  return knowledgeStages.get(stage) ?? fallback;
+}
+
 const sources: Record<string, string> = {
   automations: "自动化",
   tasks: "任务",

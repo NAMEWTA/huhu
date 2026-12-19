@@ -5,7 +5,7 @@ import { act, createElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vitest";
 import { DispatchCapacity } from "../src/health/HealthModule.js";
-import { buildCandidates, formatCounts, searchCandidates, summarizeCounts, type ListedDir } from "../src/resources/index.js";
+import { buildCandidates, searchCandidates } from "../src/resources/index.js";
 
 const capacity = vi.hoisted(() => ({ enabled: false, vaultId: "first", read: vi.fn<(name: string, vaultId: string, signal: AbortSignal) => Promise<unknown>>() }));
 vi.mock("../src/settings/WorkbenchTimeZone.js", () => ({ useWorkbenchTimeZone: () => ({ lastKnownZone: "Asia/Taipei" }) }));
@@ -72,8 +72,6 @@ test("健康中心按库读取十项派遣容量，刷新失败保留旧值和�
   }
 });
 
-const L = (entries: [string, "file" | "dir"][], truncated = false): ListedDir => ({ entries: entries.map(([path, kind]) => ({ path, kind })), truncated });
-
 describe("A04 `@` 候选来自索引查询，不依赖树的展开状态", () => {
   const tree = [
     { path: "Big", type: "dir" as const },
@@ -90,58 +88,5 @@ describe("A04 `@` 候选来自索引查询，不依赖树的展开状态", () =>
   test("隐藏规则不参与候选（hiddenPaths 只在树视图叠加）", () => {
     const c = buildCandidates([{ path: "Secret/a.md", type: "file" }]);
     expect(searchCandidates(c, "a.md").map((x) => x.path)).toEqual(["Secret/a.md"]);
-  });
-});
-
-describe("A09 计数", () => {
-  test("文件与目录分开；有隐藏时“可见 / 总数”", () => {
-    const loaded = new Map([
-      [
-        "",
-        L([
-          ["A", "dir"],
-          ["B", "dir"],
-          ["x.md", "file"],
-          ["y.json", "file"],
-        ]),
-      ],
-      ["A", L([["A/1.md", "file"]])],
-      ["B", L([])],
-    ]);
-    const s = summarizeCounts(loaded, ["A"]);
-    expect(s).toMatchObject({ visibleFiles: 2, totalFiles: 3, visibleDirs: 1, totalDirs: 2, hidden: 2, complete: true });
-    expect(formatCounts(s)).toEqual({ files: "2 / 3", dirs: "1 / 2", note: null });
-  });
-  test("无隐藏时只显示数量；分页未完成或有目录未展开 → 标“已加载”，不冒充总数", () => {
-    const partial = summarizeCounts(
-      new Map([
-        [
-          "",
-          L(
-            [
-              ["A", "dir"],
-              ["x.md", "file"],
-            ],
-            true,
-          ),
-        ],
-      ]),
-      [],
-    );
-    expect(partial.complete).toBe(false);
-    expect(formatCounts(partial)).toEqual({ files: "1", dirs: "1", note: "已加载，未完整统计" });
-    const unexpanded = summarizeCounts(new Map([["", L([["A", "dir"]])]]), []);
-    expect(unexpanded.complete).toBe(false);
-  });
-  test("档案是真实目录，只计一次（投影不重复计数）", () => {
-    const s = summarizeCounts(
-      new Map([
-        ["", L([["Archives", "dir"]])],
-        ["Archives", L([[".huhu/notes/archives/X", "dir"]])],
-        [".huhu/notes/archives/X", L([[".huhu/notes/archives/X/index.md", "file"]])],
-      ]),
-      [],
-    );
-    expect(s).toMatchObject({ totalDirs: 2, totalFiles: 1, complete: true });
   });
 });

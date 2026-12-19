@@ -116,7 +116,7 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
 async function notes(page: Page, cdp: CDPSession, narrow: boolean) {
   await enterMotionModule(page, "知识库");
   const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
-  await explorer.getByRole("tab", { name: "标签", exact: true }).press("Enter");
+  await explorer.getByRole("button", { name: "标签列表", exact: true }).press("Enter");
   const all = explorer.getByRole("button", { name: "全部标签", exact: true });
   const tag = explorer.getByRole("button", { name: "短", exact: true });
   await expect(tag).toBeVisible();

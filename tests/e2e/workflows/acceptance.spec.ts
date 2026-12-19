@@ -2718,8 +2718,8 @@ test("GitPlan：完整同步与拉取在中心各有一个可修改的计划", a
     expect(pull.planId).not.toBe(sync.planId);
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const directory = page.getByTestId("plan-directory");
-    await expect(directory.locator(`[data-plan-id="${pull.planId}"]`)).toContainText("每 60 秒");
-    await expect(directory.locator(`[data-plan-id="${sync.planId}"]`)).toContainText("每 120 秒");
+    await expect(directory.locator(`[data-plan-id="${pull.planId}"]`)).toContainText("每 1 分钟");
+    await expect(directory.locator(`[data-plan-id="${sync.planId}"]`)).toContainText("每 2 分钟");
     const intentId = randomUUID();
     const paused = await call("automations.plans.pause", { planId: pull.planId, expectedRevision: pull.revision, intentId });
     expect(paused).toMatchObject({ ok: true, data: { outcome: "completed", plan: { planId: pull.planId, intent: "paused" } } });

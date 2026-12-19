@@ -1,7 +1,7 @@
 import { Badge, Button, CompactTabs, EmptyState, IconButton, MonthCalendar, SearchBox } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
-import { FilePlus2, FileText, FolderPlus, Hash, MoreHorizontal, Search, Star, Upload } from "lucide-react";
-import { useRef } from "react";
+import { FilePlus2, FileText, FolderPlus, Hash, ListFilter, MoreHorizontal, Search, Star, Upload } from "lucide-react";
+import { memo, useMemo, useRef } from "react";
 import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
 
@@ -17,7 +17,7 @@ export interface NoteRef {
   file?: { size: number; mtimeMs: number };
 }
 export type Section = "all" | "favorites" | "daily" | "tags";
-const SECTIONS: Section[] = ["all", "favorites", "daily", "tags"];
+const SECTIONS: Section[] = ["all", "favorites", "daily"];
 
 export interface ExplorerProps {
   section: Section;
@@ -65,12 +65,14 @@ export interface ExplorerProps {
   calendarAvailableDates: ReadonlySet<string>;
 }
 
-/** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 标签云 / 日记选择 → 底部导入。 */
+/** 左侧资源栏（原型 knowledge-note-list）：文件资源管理器（新建 / 搜索 / 分类）→ 文件树 / 日记选择 → 底部标签筛选和导入。 */
 export function NoteExplorer(p: ExplorerProps) {
   const sections: (Section | "archives")[] = p.onOpenArchives ? [...SECTIONS, "archives"] : SECTIONS;
   const fileInput = useRef<HTMLInputElement>(null);
   const caption = p.query ? n.caption.search(p.notes.length) : n.caption[p.section];
 
+  const visibleFilePaths = useMemo(() => (p.section === "all" && p.tag ? new Set(p.notes.map((note) => note.path)) : null), [p.notes, p.section, p.tag]);
+  const tagList = p.section === "tags";
   const fileRow = (note: NoteRef) => (
     <div key={note.path} className="hu-knowledge-tree-line notes-search-tree-line" data-row-actions="">
       <Button
@@ -127,7 +129,7 @@ export function NoteExplorer(p: ExplorerProps) {
         </search>
         <CompactTabs
           label="文件分类"
-          value={p.archivesActive ? "archives" : p.section}
+          value={p.archivesActive ? "archives" : tagList ? "all" : p.section}
           items={sections.map((id) => ({ id, label: n.sections[id], testId: id === "archives" ? "notes-open-archives" : `notes-section-${id}` }))}
           onChange={(id) => (id === "archives" ? p.onOpenArchives?.() : p.onSection(id))}
         />
@@ -140,18 +142,7 @@ export function NoteExplorer(p: ExplorerProps) {
       {!p.archivesActive && p.section === "daily" ? (
         <MonthCalendar value={p.calendarDate} today={p.calendarToday} language={p.calendarLanguage} weekStartsOn={p.calendarWeekStart} availableDates={p.calendarAvailableDates} onChange={p.onOpenDaily} />
       ) : null}
-      {!p.archivesActive && p.section === "tags" ? (
-        <div className="notes-tag-cloud">
-          <ContentButton variant="chip" tone={p.tag === null ? "accent" : undefined} aria-pressed={p.tag === null} onClick={() => p.onTag(null)}>
-            {n.allTags}
-          </ContentButton>
-          {p.tags.map((t) => (
-            <ContentButton key={t.tag} variant="chip" tone={p.tag === t.tag ? "accent" : undefined} aria-pressed={p.tag === t.tag} onClick={() => p.onTag(t.tag)}>
-              <Hash size={11} aria-hidden /> {t.tag}
-            </ContentButton>
-          ))}
-        </div>
-      ) : null}
+
       {p.archivesActive ? null : (
         <div className="hu-resource-list notes-explorer-tree" data-testid="notes-explorer-tree" role={p.notes.length > 0 ? "group" : undefined} aria-label={p.notes.length > 0 ? caption : undefined}>
           {p.searchError && (
@@ -167,6 +158,7 @@ export function NoteExplorer(p: ExplorerProps) {
           {p.section === "all" && !p.query.trim() ? (
             <ResourceTree
               indexEntries={p.indexEntries}
+              visibleFilePaths={visibleFilePaths}
               selected={p.selected}
               onOpenFile={p.onOpen}
               onOpenFolder={(path) => p.onFolderClick?.(path)}
@@ -189,7 +181,13 @@ export function NoteExplorer(p: ExplorerProps) {
           ) : null}
         </div>
       )}
+      {!p.archivesActive && (tagList || (p.section === "all" && p.tags.length > 0)) ? <TagFilter tags={p.tags} tag={p.tag} onTag={p.onTag} tagList={tagList} /> : null}
       <div className="notes-explorer-footer">
+        {!p.archivesActive && (
+          <Button variant="ghost" controlSize="compact" icon={ListFilter} data-testid="notes-section-tags" aria-pressed={tagList} onClick={() => p.onSection(tagList ? "all" : "tags")}>
+            标签列表
+          </Button>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -202,11 +200,26 @@ export function NoteExplorer(p: ExplorerProps) {
             e.target.value = "";
           }}
         />
-        <Button variant="ghost" icon={Upload} disabled={!p.canCreate} onClick={() => fileInput.current?.click()}>
-          {n.import}
-        </Button>
+        <IconButton icon={Upload} controlSize="compact" label={n.import} disabled={!p.canCreate} onClick={() => fileInput.current?.click()} />
         <span>{n.fileCount(p.allCount)}</span>
       </div>
     </aside>
   );
 }
+
+// 搜索和正文编辑不需要重新生成全部标签按钮。
+const TagFilter = memo(function TagFilter(p: Pick<ExplorerProps, "tags" | "tag" | "onTag"> & { tagList: boolean }) {
+  return (
+    <div className="notes-tag-cloud" role="group" aria-label="按标签筛选文件">
+      <ContentButton variant="chip" tone={p.tag === null ? "accent" : undefined} aria-pressed={p.tag === null} onClick={() => p.onTag(null)}>
+        {n.allTags}
+      </ContentButton>
+      {p.tags.map(({ tag, count }) => (
+        <ContentButton key={tag} variant="chip" tone={p.tag === tag ? "accent" : undefined} aria-pressed={p.tag === tag} onClick={() => p.onTag(p.tagList || p.tag !== tag ? tag : null)} title={`${tag} · ${count} 篇`}>
+          <Hash size={12} aria-hidden />
+          <span>{tag}</span>
+        </ContentButton>
+      ))}
+    </div>
+  );
+});

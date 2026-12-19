@@ -117,7 +117,7 @@ async function mount(section = "installed") {
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => target.querySelector<T>(`[data-testid="${id}"]`)!;
 const button = (label: string, within: ParentNode = target) => [...within.querySelectorAll("button")].find((node) => node.textContent?.trim() === label || node.getAttribute("aria-label") === label)!;
 const currentDialog = () => target.querySelector<HTMLDialogElement>("dialog[open]")!;
-const selection = () => target.querySelector<HTMLButtonElement>('button[role="switch"]')!;
+const selection = () => target.querySelector<HTMLButtonElement>('[data-testid="plugin-detail"] button[role="switch"]')!;
 const writes = () => requests.filter(({ capability }) => changeCall(capability));
 async function click(node: HTMLElement) {
   await act(async () => {
@@ -358,7 +358,35 @@ test("只读 Vault 保留详情与启动原因，停用与恢复默认不可操�
   expect(byId("plugin-readonly").textContent).toContain("只读");
   expect(byId("plugin-runtime-reason").textContent).toContain("无法启动外部扩展");
   expect(selection().disabled).toBe(true);
+  expect(button("启用扩展").disabled).toBe(true);
   expect(byId<HTMLButtonElement>("plugin-restore").disabled).toBe(true);
   expect(byId<HTMLButtonElement>("plugin-uninstall").disabled).toBe(true);
   expect(writes()).toHaveLength(0);
+});
+
+test("列表单独启停其他插件，详情不跳转，重复写入受锁保护", async () => {
+  rows = [plugin("任务"), plugin("邮件")];
+  let release!: () => void;
+  reply = async () => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    rows[1] = plugin("邮件", { desiredEnabled: true, runtimeState: "active", reasonCode: undefined, selectionSource: "user" });
+    return ok({ ...rows[1], alsoEnabled: [], alsoDisabled: [] });
+  };
+  await mount();
+  const toggle = button("启用邮件");
+  expect(toggle.closest('[data-testid="plugin-row"]')).toBeNull();
+  await click(toggle);
+  expect(toggle.disabled).toBe(true);
+  await click(toggle);
+  expect(writes()).toEqual([{ capability: "plugins.setEnabled", input: { id: "邮件", enabled: true, expectedVersion: "1.0.0" } }]);
+  await act(async () => {
+    release();
+    await flush();
+  });
+  await act(flush);
+  expect(button("启用邮件").getAttribute("aria-checked")).toBe("true");
+  expect(button("任务").getAttribute("aria-current")).toBe("true");
+  expect(selection().getAttribute("aria-checked")).toBe("false");
 });

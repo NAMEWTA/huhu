@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
@@ -87,6 +87,36 @@ test("表情选择器离线可用，键盘与鼠标插入后保存重开，Escap
     await expect(rich).toBeFocused();
     await expect(rich.locator("p")).toHaveText(["键盘 🎉", "鼠标 🚀"]);
     expect(requests).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test("底部标签就地筛文件，空目录和展开状态保留，清除筛选后恢复非笔记文件", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    mkdirSync(path.join(vault, "分类"));
+    mkdirSync(path.join(vault, "没有命中"));
+    writeFileSync(path.join(vault, "分类", "保留.md"), "---\ntags: [材料]\n---\n\n正文");
+    writeFileSync(path.join(vault, "分类", "其他.md"), "井号 #材料");
+    writeFileSync(path.join(vault, "附件.txt"), "附件");
+    await goToNotes(page);
+    const tree = page.getByTestId("notes-resource-tree");
+    const dir = tree.locator('[data-item-path="分类/"]').first();
+    await dir.click();
+    await expect(treeItem(page, "其他.md")).toBeVisible();
+    const tag = page.getByRole("group", { name: "按标签筛选文件" }).getByRole("button", { name: "材料", exact: true });
+    await tag.press("Enter");
+    await expect(tag).toHaveAttribute("aria-pressed", "true");
+    await expect(dir).toHaveAttribute("aria-expanded", "true");
+    await expect(dir).toHaveAttribute("aria-description", "1 个直属文件");
+    await expect(treeItem(page, "保留.md")).toBeVisible();
+    await expect(treeItem(page, "其他.md")).toHaveCount(0);
+    await expect(treeItem(page, "附件.txt")).toHaveCount(0);
+    await expect(tree.locator('[data-item-path="没有命中/"]')).toBeVisible();
+    await tag.press("Enter");
+    await expect(treeItem(page, "其他.md")).toBeVisible();
+    await expect(treeItem(page, "附件.txt")).toBeVisible();
   } finally {
     await close();
   }

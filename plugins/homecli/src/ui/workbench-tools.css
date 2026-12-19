@@ -208,18 +208,51 @@
     align-items: center;
     gap: var(--space-1);
   }
-  .homecli-section-scroll > section + section {
-    margin-block-start: 12px;
+  .homecli-machine-group + section {
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--line);
+  }
+  .homecli-machine-name,
+  .homecli-space-name {
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .homecli-machine-name {
+    font-weight: 600;
+  }
+  .homecli-machine-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: none;
+  }
+  .homecli-machine-state::before {
+    content: "";
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .homecli-machine-state[data-state="connected"] {
+    color: var(--success-text);
+  }
+  .homecli-empty-machine {
+    margin: var(--space-1) 0 var(--space-2) 28px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
   }
   .homecli-machine-row > small {
     font-size: var(--fs-meta);
     white-space: nowrap;
     color: var(--muted);
   }
-  .homecli-machine-state:is([data-state="failed"], [data-state="unreachable"]) {
+  .homecli-machine-state:is([data-state="failed"], [data-state="unreachable"], [data-state="auth_failed"]) {
     color: var(--danger-text);
   }
-  .homecli-machine-state:is([data-state="connecting"], [data-state="needs_update"], [data-state="incompatible"], [data-state="hc_missing"]) {
+  .homecli-machine-state:is([data-state="connecting"], [data-state="needs_login"], [data-state="needs_fingerprint"], [data-state="host_key"], [data-state="needs_update"], [data-state="incompatible"], [data-state="hc_missing"]) {
     color: var(--warning-text);
   }
   .homecli-machine-row > span {
@@ -229,7 +262,7 @@
     list-style: none;
     margin: 0;
     margin-inline-start: 12px;
-    padding-inline-start: 3px;
+    padding-inline-start: var(--space-1);
     border-inline-start: 1px solid var(--line);
   }
   .homecli-project-checkouts,
@@ -284,6 +317,14 @@
     font-variant-numeric: tabular-nums;
     flex: none;
     margin-inline-start: auto;
+  }
+  .homecli-space-group .homecli-space-count {
+    min-inline-size: 1.5em;
+    padding-inline: var(--space-1);
+    border-radius: var(--radius-control);
+    background: var(--muted-bg);
+    color: var(--muted);
+    text-align: center;
   }
   .homecli-space-mark {
     display: inline-flex;

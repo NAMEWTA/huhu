@@ -30,6 +30,7 @@ export interface FilesRouteDeps {
 
 export interface OkExplorerProps {
   deps: FilesRouteDeps;
+  visibleFilePaths: ReadonlySet<string> | null;
   folderCount(path: string): { text: string; description: string } | undefined;
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
   onDelete(paths: string[]): void;

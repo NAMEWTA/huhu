@@ -3,6 +3,31 @@
     flex-basis: 220px;
   }
 
+  .shell-plugin-directory-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline-end: var(--space-1);
+  }
+
+  .shell-plugin-directory-name {
+    display: grid;
+    min-inline-size: 0;
+    gap: 2px;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .shell-plugin-directory-name small {
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+
+  .shell-plugin-directory-name small[data-failed] {
+    color: var(--danger-text);
+  }
+
   .shell-plugin-center-view {
     min-inline-size: 0;
   }

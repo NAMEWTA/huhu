@@ -1,3 +1,4 @@
+import { knowledgePlanTitle } from "../shared/plan-directory.js";
 import { projectedScheduleSummary } from "../shared/schedule-summary.js";
 import { isFocusPlan, changeFocus } from "./focus-plan.js";
 import type { FocusDeadlinePort } from "@huhu/kernel";
@@ -308,7 +309,7 @@ export class PlanService {
       intent,
       managementKind,
       createdVia,
-      title: plan.actionSnapshot.title,
+      title: actionId === DOMAIN_AUTOMATION_ACTIONS.knowledge && target.kind === "knowledge-stage" ? knowledgePlanTitle(target.id, plan.actionSnapshot.title) : plan.actionSnapshot.title,
       action: plan.actionSnapshot,
       availability,
       state,

@@ -1467,7 +1467,7 @@ test.describe("#18 知识库", () => {
       await memoryView(page);
       await button(page, /整理：计划/).click();
       const inspector = page.getByTestId("rule-detail");
-      await confirm(inspector.getByRole("heading", { name: "处理知识阶段", exact: true }));
+      await confirm(inspector.getByRole("heading", { name: "知识整理", exact: true }));
       await confirm(button(inspector, "打开来源知识库"));
     },
     notesSeed,

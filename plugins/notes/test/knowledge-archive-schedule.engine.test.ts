@@ -149,7 +149,7 @@ async function scenario(root: string, options: Options) {
   };
   try {
     await open();
-    expect(await plan()).toMatchObject({ intent: "paused", scheduleSummary: "每 3600 秒" });
+    expect(await plan()).toMatchObject({ intent: "paused", scheduleSummary: "每 1 小时" });
     await call("knowledge.model.configure", {
       enabled: true,
       expectedRevision: null,

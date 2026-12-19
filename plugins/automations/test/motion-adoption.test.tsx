@@ -392,7 +392,7 @@ test("目录筛选用独立标签命名；专注注册在 kernel，入口返回 
   await click([...popup.querySelectorAll("button")].find((el) => el.textContent === "应用筛选"));
   expect(document.querySelector('[role="dialog"][aria-label="筛选计划"]')).toBeNull();
   await click(rowOf("周报整理"));
-  const source = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "打开来源专注");
+  const source = Array.from(host.querySelectorAll("button")).find((b) => b.getAttribute("aria-label") === "打开来源专注");
   await click(source);
   expect(navigate).toHaveBeenCalledWith("home");
 });
@@ -507,7 +507,7 @@ test("折起的动作选项收到校验错误后自动展开，聚焦并保留�
   expect(dialog.textContent).toContain("请调整补充说明");
 });
 
-test("固定字段直接显示执行目标与锁定原因，不披露技术编号", async () => {
+test("固定条件可展开查看执行目标与锁定原因，不披露技术编号", async () => {
   const { AutomationPlanFields } = await import("@huhu/workbench");
   const detail = {
     ...plans[0],
@@ -523,6 +523,10 @@ test("固定字段直接显示执行目标与锁定原因，不披露技术编�
   } as unknown as import("@huhu/workbench").AutomationPlanDetail;
   await act(() => root.render(<AutomationPlanFields plan={detail} targetName="核对采购" sourceName="任务" writable={false} reload={async () => {}} />));
   expect(host.querySelector("details")).toBeNull();
+  const conditions = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "固定条件");
+  expect(conditions?.getAttribute("aria-expanded")).toBe("false");
+  await click(conditions);
+  expect(conditions?.getAttribute("aria-expanded")).toBe("true");
   expect(host.textContent).toContain("执行目标核对采购");
   expect(host.textContent).toContain("创建计划时已选定目标");
   expect(host.textContent).not.toMatch(/原目标标识|原修订标识|planId/);

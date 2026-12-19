@@ -1,6 +1,6 @@
 import type { VaultIndexSnapshot } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { formatCounts, summarizeCounts, useEngine, useEngineEvents, useCapability } from "@huhu/workbench";
+import { useEngine, useEngineEvents, useCapability } from "@huhu/workbench";
 import { EyeOff, Eye } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFilesDeps, indexedFolderCounts, listedFolderCount, type ListedDirState } from "./filesDeps.js";
@@ -12,6 +12,7 @@ import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
 const OkExplorer = lazy(() => import("@huhu/editor/ok-explorer").then((m) => ({ default: m.OkExplorer })));
 
 export interface ResourceTreeProps {
+  visibleFilePaths: ReadonlySet<string> | null;
   indexEntries: VaultIndexSnapshot["entries"] | undefined;
   /** 当前打开的文件路径（树据此高亮）。 */
   selected: string | null;
@@ -50,12 +51,18 @@ export function ResourceTree(p: ResourceTreeProps) {
   const [managing, setManaging] = useState(false);
   const [token, setToken] = useState(0);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
+  useEffect(() => {
+    if (!hidden.length) {
+      setManaging(false);
+      setShowHidden(false);
+    }
+  }, [hidden.length]);
   const rules = useMemo(() => (showHidden ? [] : hidden), [hidden, showHidden]);
-  const indexed = useMemo(() => indexedFolderCounts(p.indexEntries ?? [], rules), [p.indexEntries, rules]);
+  const indexed = useMemo(() => indexedFolderCounts(p.indexEntries ?? [], rules, p.visibleFilePaths), [p.indexEntries, rules, p.visibleFilePaths]);
   const folderCount = useMemo(() => {
     const counts = new Map<string, string>();
     for (const [dir, listing] of loaded) {
-      if (dir) counts.set(dir, listedFolderCount(listing, rules));
+      if (dir) counts.set(dir, listedFolderCount(listing, rules, p.visibleFilePaths));
     }
     return (dir: string) => {
       const text = counts.get(dir) ?? indexed.get(dir)?.toString();
@@ -63,7 +70,7 @@ export function ResourceTree(p: ResourceTreeProps) {
       const description = locale === "en" ? `${text} direct files` : `${text} 个直属文件`;
       return { text, description };
     };
-  }, [indexed, rules, loaded, locale]);
+  }, [indexed, rules, loaded, locale, p.visibleFilePaths]);
   const mode = useThemeMode();
 
   const hiddenRef = useRef(hidden);
@@ -128,21 +135,13 @@ export function ResourceTree(p: ResourceTreeProps) {
     ];
   }, []);
 
-  const counts = useMemo(() => formatCounts(summarizeCounts(loaded, hidden)), [loaded, hidden]);
-
   return (
     <div className="notes-resource-tree" data-testid="notes-resource-tree">
-      <div className="notes-resource-bar">
-        <span data-testid="notes-resource-counts" title={counts.note ?? undefined}>
-          {r.files(counts.files)} · {r.dirs(counts.dirs)}
-          {counts.note ? <em> · {r.partial}</em> : null}
-        </span>
-        <span className="notes-resource-actions">
-          {hidden.length > 0 ? (
-            <Button variant="ghost" controlSize="micro" data-testid="notes-hidden-manage" aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
-              {r.manageHidden(hidden.length)}
-            </Button>
-          ) : null}
+      {hidden.length > 0 && (
+        <div className="notes-resource-actions">
+          <Button variant="ghost" controlSize="micro" data-testid="notes-hidden-manage" aria-expanded={managing} onClick={() => setManaging((v) => !v)}>
+            {r.manageHidden(hidden.length)}
+          </Button>
           <Button
             variant="ghost"
             controlSize="micro"
@@ -154,8 +153,8 @@ export function ResourceTree(p: ResourceTreeProps) {
           >
             {showHidden ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}
           </Button>
-        </span>
-      </div>
+        </div>
+      )}
       {managing && hidden.length > 0 ? (
         <ul className="notes-hidden-list" data-testid="notes-hidden-list" aria-label={r.hiddenTitle}>
           {hidden.map((rule) => (
@@ -178,7 +177,19 @@ export function ResourceTree(p: ResourceTreeProps) {
       ) : null}
       <div className="notes-resource-body" data-testid="notes-resource-body">
         <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
-          <OkExplorer folderCount={folderCount} onDelete={p.onDelete} deps={deps} onOpen={onOpen} onHide={onHide} menuItems={menuItems} locale={locale} refreshToken={token} mode={mode} activePath={p.selected} />
+          <OkExplorer
+            visibleFilePaths={p.visibleFilePaths}
+            folderCount={folderCount}
+            onDelete={p.onDelete}
+            deps={deps}
+            onOpen={onOpen}
+            onHide={onHide}
+            menuItems={menuItems}
+            locale={locale}
+            refreshToken={token}
+            mode={mode}
+            activePath={p.selected}
+          />
         </Suspense>
       </div>
     </div>

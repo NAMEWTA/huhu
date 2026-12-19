@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { formatVaultInstant, controlMotion, Button, Disclosure, EmptyState, Hint, IconButton } from "@huhu/ui";
+import { formatVaultInstant, controlMotion, Button, Disclosure, Hint, IconButton } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
@@ -235,9 +235,9 @@ function SpaceRow({
               {...bindings}
             >
               <SpaceMark slot={space.colorSlot} open={open} />
-              <span>{space.name}</span>
+              <span className="homecli-space-name">{space.name}</span>
               {needsAttention ? <span role="img" className="homecli-status-dot" data-state="action" aria-label="需要处理" /> : null}
-              {countKnown && (
+              {countKnown && agents.length > 0 && (
                 <small className="homecli-space-count" aria-hidden>
                   {agents.length}
                 </small>
@@ -334,8 +334,10 @@ export function WorkbenchSpaces({
     bySpace.set(agent.spaceId, group);
     if (needsAction(agent)) needs.add(agent.spaceId);
   }
-  const unbound = target.filter((space) => !hosts.some(({ id }) => id === space.machineId));
-  const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: target.filter(({ machineId }) => machineId === machine.id), machine }))];
+  const byMachine = new Map(hosts.map(({ id }) => [id, [] as Space[]]));
+  const unbound: Space[] = [];
+  for (const space of target) (byMachine.get(space.machineId ?? "") ?? unbound).push(space);
+  const groups = [{ id: "local", name: "本机", spaces: local, machine: undefined }, ...hosts.map((machine) => ({ id: machine.id, name: machine.name, spaces: byMachine.get(machine.id)!, machine }))];
   if (collapsed) {
     return (
       <section className="homecli-collapsed-spaces" aria-label="机器与 Space">
@@ -374,14 +376,16 @@ export function WorkbenchSpaces({
               return result;
             });
           return (
-            <section key={id} aria-label={name}>
+            <section key={id} aria-label={name} className="homecli-machine-group">
               <header className="homecli-machine-row" data-tree-row="">
                 <Button variant="ghost" type="button" layout="item" controlSize="compact" aria-controls={machineGroup + id} aria-expanded={open} onClick={toggle}>
                   <ChevronRight className={controlMotion.chevron} size={12} aria-hidden />
                   {machine ? <Server size={14} aria-hidden /> : <Monitor size={14} aria-hidden />}
-                  <span>{name}</span>
+                  <strong className="homecli-machine-name" title={name}>
+                    {name}
+                  </strong>
                 </Button>
-                <small className="homecli-machine-state" data-state={machine?.state}>
+                <small className="homecli-machine-state" data-state={machine?.state ?? (connected ? "connected" : "disconnected")}>
                   {status}
                 </small>
                 {(machine ? machine.keepsRunningAfterLogout : localKeep) === false && (
@@ -427,7 +431,7 @@ export function WorkbenchSpaces({
                     未归类 · {loose}
                   </Button>
                 )}
-                {!spaces.length && <EmptyState variant="compact" icon={Inbox} title="暂无 Space" />}
+                {!spaces.length && !loose && connected && <p className="homecli-empty-machine">暂无 Space</p>}
                 {tucked.length ? (
                   <Disclosure label="已隐藏" count={tucked.length}>
                     {tucked.map((row) => (

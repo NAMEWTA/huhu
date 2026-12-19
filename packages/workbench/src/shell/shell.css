@@ -1460,19 +1460,6 @@
     border-radius: 7px;
     flex-shrink: 0;
   }
-  .shell-tiny-status {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--faint);
-    flex-shrink: 0;
-  }
-  .shell-tiny-status.on {
-    background: var(--success);
-  }
-  .shell-tiny-status.failed {
-    background: var(--danger);
-  }
   .hu-focus-mode .shell-plugin-v3:has(.hu-swipe-categories) {
     flex-direction: column;
   }

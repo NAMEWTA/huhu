@@ -76,7 +76,7 @@
 ### 模块局部尺寸
 
 - Home CLI 历史参考 [Orca 的会话筛选](https://github.com/stablyai/orca/blob/f4cacbba06cf64c1c922c9570756f008156562b0/src/renderer/src/components/right-sidebar/ai-vault/panel/AiVaultPanelHeader.tsx)，沿用 Huhu 的 SwipeCategoryBar 和 AnchoredPopover。提供方短名保留完整的可访问名称，多选、排序和分组在浮层内操作。
-- 机器和文件目录树参考 [Orca 的文件行](https://github.com/stablyai/orca/blob/f4cacbba06cf64c1c922c9570756f008156562b0/src/renderer/src/components/right-sidebar/file-explorer/panel/FileExplorerRow.tsx)。默认行高 26px，展开只转动箭头和切换文件夹图标，选中才给整行着色。知识库沿用 Pierre 文件树，目录右侧显示可见直属文件数，未列举时用现有索引，截断时用加号标明下限。
+- 机器和文件目录树参考 [Orca 的文件行](https://github.com/stablyai/orca/blob/f4cacbba06cf64c1c922c9570756f008156562b0/src/renderer/src/components/right-sidebar/file-explorer/panel/FileExplorerRow.tsx)。默认行高 26px，展开只转动箭头和切换文件夹图标，目录与文件通过图标和主题色薄底区分。共享树和知识库树都用 `data-file-icon` 标示类型，选中、聚焦、拖放和右键状态优先。知识库沿用 Pierre 文件树，目录右侧显示可见直属文件数，未列举时用现有索引，截断时用加号标明下限。
 - 知识库的 Wiki 和记忆只切换正文。保留文件导航和文档标签，窄屏保留笔记列表入口。记忆列表第一行放搜索和新建，第二行放筛选，按栏宽换行。
 
 - 保险箱的 768px／480px 两级分栏断点分别处理条目和账号，保证窄栏返回到正确的选择层。邮件联系人栏保留用户可拖动的宽度，700px 断点保留目录与当前会话。 [保险箱分栏](../../../../../plugins/safe/src/ui/PersonalWorkspace.tsx) · [邮件分栏](../../../../../plugins/mail/src/ui/MailModule.tsx)

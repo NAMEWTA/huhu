@@ -1,6 +1,6 @@
 import { Button, Dialog, Field, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
-import { FileText } from "lucide-react";
+import { FileText, Folder } from "lucide-react";
 import { useId, useState } from "react";
 import { n } from "./i18n.js";
 import type { NoteRef } from "./NoteExplorer.js";
@@ -88,10 +88,11 @@ export function NewNoteDialog({
   const [dir, setDir] = useState(folder);
   const [template, setTemplate] = useState("blank");
   const [body, setBody] = useState("");
+  const baseName = name.trim().replace(/\.md$/i, "").trim();
   const templates = useCapability<string[]>("notes.templates.list");
   const [busy, setBusy] = useState(false);
   const submit = async () => {
-    if (!name.trim() || busy || disabled) return;
+    if (!baseName || busy || disabled) return;
     setBusy(true);
     try {
       await onCreate({ name: name.trim(), folder: dir, template, body });
@@ -103,7 +104,7 @@ export function NewNoteDialog({
     <Dialog
       open={open}
       title={quick ? n.newNote : n.newTitle}
-      description={n.newDesc}
+      compact
       error={error}
       onClose={onClose}
       busy={busy}
@@ -113,51 +114,60 @@ export function NewNoteDialog({
           <Button disabled={busy} onClick={onClose}>
             {n.cancel}
           </Button>
-          <Button variant="primary" icon={FileText} loading={busy} disabled={disabled || !name.trim()} onClick={() => void submit()} data-testid="new-note-submit">
+          <Button variant="primary" type="submit" form={id} icon={FileText} loading={busy} disabled={disabled || !baseName} data-testid="new-note-submit">
             {n.create}
           </Button>
         </>
       }
     >
       <form
-        className="hu-form-body"
+        id={id}
+        className="notes-create-form"
         onKeyDown={(event) => {
-          if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
+          if (event.key === "Enter" && event.target instanceof HTMLInputElement && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
         }}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <Field label={n.fileName} htmlFor={id + "-name"} description={n.fileNameHint}>
-          <input id={id + "-name"} required readOnly={busy} autoFocus placeholder={n.fileNameHint} value={name} onChange={(e) => setName(e.target.value)} />
+        <Field label={n.fileName} htmlFor={id + "-name"}>
+          <input id={id + "-name"} name="name" required readOnly={busy} autoFocus placeholder="笔记标题" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={n.folderLabel} htmlFor={id + "-folder"}>
-          <Select disabled={busy} id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
-            {folders.map((f) => (
-              <option key={f} value={f}>
-                {f || n.folderHint}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="notes-create-options">
+          <Field label={n.template} htmlFor={id + "-template"}>
+            <Select disabled={busy} name="template" id={id + "-template"} value={template} onChange={(e) => setTemplate(e.target.value)}>
+              {(Object.keys(n.templates) as (keyof typeof n.templates)[]).map((k) => (
+                <option key={k} value={k}>
+                  {n.templates[k]}
+                </option>
+              ))}
+              {templates.data?.map((path) => (
+                <option key={path} value={path}>
+                  {path}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={n.folderLabel} htmlFor={id + "-folder"}>
+            <Select disabled={busy} name="folder" id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
+              {folders.map((f) => (
+                <option key={f} value={f}>
+                  {f || n.folderHint}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
         <Field label="正文" htmlFor={id + "-body"}>
-          <textarea id={id + "-body"} readOnly={busy} rows={4} value={body} placeholder="可选，使用模板时追加在模板后" onChange={(event) => setBody(event.target.value)} />
+          <textarea id={id + "-body"} name="body" readOnly={busy} rows={4} value={body} placeholder={template === "blank" ? "开始写作，或稍后在编辑器中填写" : "在模板后追加内容（可选）"} onChange={(event) => setBody(event.target.value)} />
         </Field>
-        <Field label={n.template} htmlFor={id + "-template"}>
-          <Select disabled={busy} id={id + "-template"} value={template} onChange={(e) => setTemplate(e.target.value)}>
-            {(Object.keys(n.templates) as (keyof typeof n.templates)[]).map((k) => (
-              <option key={k} value={k}>
-                {n.templates[k]}
-              </option>
-            ))}
-            {templates.data?.map((path) => (
-              <option key={path} value={path}>
-                {path}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="notes-create-path">
+          <Folder size={14} aria-hidden />
+          <span>
+            {dir || n.folderHint} / <strong>{baseName || "未命名"}.md</strong>
+          </span>
+        </div>
       </form>
     </Dialog>
   );

@@ -1,13 +1,24 @@
-@layer modules {
-  .shell-fixed-plan-fields dl {
-    margin-block: var(--space-2);
+@layer shell {
+  .shell-fixed-plan-fields {
+    margin: 0;
+    font-size: var(--fs-list);
   }
-  .shell-fixed-plan-fields dd {
-    margin-inline-start: 0;
-    color: var(--muted);
+  .shell-fixed-plan-fields > div {
+    display: grid;
+    grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+    gap: var(--space-2);
+    padding-block: var(--space-2);
     overflow-wrap: anywhere;
   }
-  .shell-fixed-plan-fields dl > div + div {
-    margin-block-start: var(--space-2);
+  .shell-fixed-plan-fields > div + div {
+    border-block-start: 1px solid var(--line);
+  }
+  .shell-fixed-plan-fields dd {
+    margin: 0;
+  }
+  .shell-fixed-plan-fields small {
+    display: block;
+    font-size: var(--fs-meta);
+    color: var(--muted);
   }
 }

@@ -260,6 +260,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const calendarDate = (selected && dailyNoteDate(selected)) || calendarToday;
   const folders = useCapability<string[]>("notes.folders", {});
   const tags = useCapability<{ tag: string; count: number }[]>("notes.tags", {});
+  useEffect(() => {
+    if (tag && tags.data && !tags.data.some((item) => item.tag === tag)) setTag(null);
+  }, [tag, tags.data]);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
 
   async function run<T>(capability: string, input: unknown): Promise<T | null> {
@@ -361,8 +364,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     [indexEntries.data],
   );
   const notes = useMemo(() => {
-    const items = (section === "all" ? [...(list.data ?? []), ...fileRefs] : (list.data ?? [])).filter(
+    const source = section === "all" && !tag ? [...(list.data ?? []), ...fileRefs] : (list.data ?? []);
+    const items = source.filter(
       (item) =>
+        (section !== "all" || !tag || item.tags?.includes(tag)) &&
         !item.path
           .split("/")
           .slice(0, -1)
@@ -374,7 +379,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       return fullText.data.hits.flatMap(({ path }) => paths.get(path) ?? []);
     }
     return q ? items.filter((item) => [item.title, item.path, ...(item.tags ?? [])].some((part) => part.toLowerCase().includes(q))) : items;
-  }, [list.data, fileRefs, section, searching, fullText.data, fullText.error, q]);
+  }, [list.data, fileRefs, section, tag, searching, fullText.data, fullText.error, q]);
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
   const restrictedFile = tab?.kind === "file" && (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
   const selectedFile = tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;

@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "3651b94fefcd7a058d31cfb366302f1a9c1901c5592b3acb622514a6cb0929b6",
+      "sha256": "0dbe8ec3eeebfc3edb58069466a75879700cc1cc8afe96da9e3151c1ce7bda4c",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -610,7 +610,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "35b4eee78561a8b9ea94b05b0069da95d59dd03bbb7ae886e5f8bfbf1226e92f",
+      "sha256": "516970074b7c7cdf5f19ad916facac10f11da6c33749430d421a336e0ef3a24a",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -1051,8 +1051,9 @@
       "target": "app/src/components/file-tree-adapter.ts",
       "upstream": "packages/app/src/components/file-tree-adapter.ts",
       "blob": "d1cf82980f4e0661e8a4a1e08e96ff1710ea66b3",
-      "sha256": "e1189b1259ad44974d518438accd62a876c7e73c614e9083d8c4665e792c74b8",
-      "method": "copy"
+      "sha256": "65fd2f33c8c4104e3acfc293a358cabbdf9f3d9330633fcb067183162c7f35d5",
+      "method": "patch",
+      "description": "PATCHES.md:692 - `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。"
     },
     {
       "target": "app/src/components/file-tree-density.test.ts",

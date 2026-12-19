@@ -1416,7 +1416,7 @@ while IFS= read -r line; do :; done
         const menu = page.getByRole("dialog", { name: "新建会话" });
         await expect(menu).toBeVisible();
         const provider = menu.getByRole("group", { name: "程序" }).getByRole("radio", { name: "Claude Code", exact: true });
-        const advanced = menu.getByText("启动选项", { exact: true });
+        const advanced = menu.getByRole("button", { name: "启动选项", exact: true });
         const search = menu.getByRole("searchbox", { name: "搜索模型" });
         const submit = menu.getByRole("button", { name: "启动会话", exact: true });
         await menu.getByRole("radio", { name: "Shell", exact: true }).check();
@@ -1428,6 +1428,10 @@ while IFS= read -r line; do :; done
         await expect(provider).toBeChecked();
         await advanced.focus();
         await page.keyboard.press("Tab");
+        await expect(search).toBeFocused();
+        await search.fill("no-matching-program-abc");
+        await search.press("Enter");
+        await expect(menu.getByText("没有匹配的模型", { exact: true })).toBeVisible();
         await expect(search).toBeFocused();
         await search.fill("opus");
         await page.keyboard.press("Enter");

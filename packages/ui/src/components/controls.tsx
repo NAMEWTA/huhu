@@ -176,7 +176,7 @@ export function RadioChoice({
   selected: string;
   onSelect(value: string): void;
   disabled?: boolean;
-  variant?: "card";
+  variant?: "card" | "side-list";
   style?: never;
   className?: never;
   [attribute: `data-${string}`]: string | undefined;

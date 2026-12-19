@@ -36,12 +36,12 @@ async function seed(page: Page): Promise<Call> {
   return call;
 }
 
-test("E01 分区顺序为 文件/星标/日记/标签/档案；点“档案”打开唯一的档案首页标签，再点只聚焦；类型页 / 记录页同样是标签", async () => {
+test("E01 分区顺序为 文件/星标/日记/档案；点“档案”打开唯一的档案首页标签，再点只聚焦；类型页 / 记录页同样是标签", async () => {
   const { page, close } = await openApp();
   try {
     await seed(page);
     const sections = page.getByRole("tablist", { name: "文件分类" }).getByRole("tab");
-    await expect(sections).toHaveText(["文件", "星标", "日记", "标签", "档案"]);
+    await expect(sections).toHaveText(["文件", "星标", "日记", "档案"]);
     await sections.first().press("ArrowLeft");
     await expect(sections.last()).toBeFocused();
     await expect(sections.first()).toHaveAttribute("aria-selected", "true");

@@ -183,3 +183,25 @@ test("第一页全部为系统目录时，显示已隐藏项目仍只计入后�
   expect((await deps.list("外层")).entries.map((item) => item.path)).toEqual(["外层/Archives"]);
   expect(counted).toEqual(["外层/Archives"]);
 });
+
+test("标签只筛选文件，目录保持原样，隐藏规则和截断下限照常生效", () => {
+  const matching = new Set(["A/a.md", "A/hidden.md", "A/B/note.md"]);
+  const hidden = ["A/hidden.md"];
+  const entries = [
+    { path: "A", type: "dir" },
+    { path: "A/B", type: "dir" },
+    { path: "C", type: "dir" },
+    { path: "A/a.md", type: "file" },
+    { path: "A/hidden.md", type: "file" },
+    { path: "A/document.pdf", type: "file" },
+    { path: "A/B/note.md", type: "file" },
+  ] as const;
+  expect([...indexedFolderCounts(entries, hidden, matching)]).toEqual([
+    ["A", 1],
+    ["A/B", 1],
+    ["C", 0],
+  ]);
+  const listing = { entries: entries.slice(3, 6).map(({ path, type }) => ({ path, kind: type })), truncated: true };
+  expect(listedFolderCount(listing, hidden, matching)).toBe("1+");
+  expect(listedFolderCount(listing, [], matching)).toBe("2+");
+});

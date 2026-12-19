@@ -101,6 +101,13 @@ test("M7b 桌面显示整理来源和运行结果并保留人工锁定核心项�
     expect(Object.keys(published.pages)).toEqual(expect.arrayContaining([expect.stringMatching(/\/_index\.md$/), expect.stringMatching(/\/MEMORY\.md$/)]));
     await notes.getByRole("button", { name: "整理：计划已暂停", exact: true }).click();
     const inspector = page.getByTestId("rule-detail");
+    await expect(inspector.getByRole("heading", { name: "知识整理", exact: true })).toBeVisible();
+    await expect(inspector).toContainText("每 1 小时");
+    const conditions = inspector.getByRole("button", { name: "固定条件", exact: true });
+    await expect(conditions).toHaveAttribute("aria-expanded", "false");
+    await conditions.press("Enter");
+    await expect(inspector.getByText("来源模块", { exact: true })).toBeVisible();
+    await conditions.press("Enter");
     await expect(inspector.getByText(/整理计划已暂停。自动检查需同时满足 24 小时和 5 条独立会话/)).toBeVisible();
     const firstReceipt = receiptFor(page, plan, first);
     await expect(firstReceipt.getByRole("status")).toHaveText("整理已提交");

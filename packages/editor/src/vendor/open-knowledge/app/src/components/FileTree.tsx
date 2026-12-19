@@ -816,10 +816,11 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, requestSystemDelete, folderCount }: {
+export function FileTree({ ref, requestSystemDelete, folderCount, visibleFilePaths }: {
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
   folderCount?: FolderCount;
+  visibleFilePaths?: ReadonlySet<string> | null;
 }) {
   const request = useOkFetch();
   const { t, i18n } = useLingui();
@@ -1257,8 +1258,9 @@ export function FileTree({ ref, requestSystemDelete, folderCount }: {
     return treePath;
   }
 
-  const treePaths = documentsToTreePaths(documents);
-  const treePathsSignature = treePathSignature(treePaths);
+  // Keep the full listing for operations and expansion. Only project the visible files into the virtual tree.
+  const treePaths = useMemo(() => documentsToTreePaths(documents, visibleFilePaths), [documents, visibleFilePaths]);
+  const treePathsSignature = useMemo(() => treePathSignature(treePaths), [treePaths]);
   const treePathsRef = useRef(treePaths);
   const folderTreePaths = collectTreeFolderPathsFromDocuments(documents, {
     includeOkFolders: showOkFolders,
@@ -1297,7 +1299,7 @@ export function FileTree({ ref, requestSystemDelete, folderCount }: {
   };
 
   const resetModelToDocuments = (nextDocuments?: readonly FileEntry[]) => {
-    const nextPaths = documentsToTreePaths(nextDocuments ?? documentsRef.current);
+    const nextPaths = documentsToTreePaths(nextDocuments ?? documentsRef.current, visibleFilePaths);
     model.resetPaths(nextPaths, {
       initialExpandedPaths: expandedPathsForReset(nextDocuments),
     });
@@ -1346,7 +1348,7 @@ export function FileTree({ ref, requestSystemDelete, folderCount }: {
   };
 
   const markNextDocumentsAsApplied = (nextDocuments: readonly FileEntry[]) => {
-    skipNextResetSignatureRef.current = documentsTreePathSignature(nextDocuments);
+    skipNextResetSignatureRef.current = visibleFilePaths ? null : documentsTreePathSignature(nextDocuments);
   };
 
   const isAssetTreePath = (treePath: string) => assetTreePathsRef.current.has(treePath);

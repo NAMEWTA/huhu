@@ -18,6 +18,7 @@
 - **`editor-cache` 会驱逐在屏的实例**（超过 10 个挂载）：紧凑变体（`compact-` 前缀）不缓存（补丁 P-S2c-01）。
 - **样式**：`.ok-root` 作用域与 `vendor.ok-*` 子层，见 [design-system.md](design-system.md)。
 - **资源目录**：文件树的数据源是 `vault.list`（逐目录列举，不过滤，受保护目录仅元信息）；`vault.indexEntries`（原 `vault.tree`）是平铺索引条目，给 `@` 候选 / MCP `huhu://notes/recent` / tasks 引用用；`notes.files` 已删除。`hiddenPaths`（Vault 的 `stateDir/notes/ui-preferences.json`，`notes.hidden.get/set`）**只用于文件树视图**，搜索 / `@` / 双链 / 已打开标签 / 评论不使用。
+- **文件筛选**。文件区底部按 YAML 标签精确过滤，再点已选标签可清除。保留目录、展开状态和真实目录读取结果。目录计数只计算匹配的直属文件，分页截断用加号表示下限。「标签列表」保留按标签查看全部笔记的平铺入口。搜索与属性筛选取交集。模板新建时先选模板和目录，路径预览与创建服务共用去除末尾一次 `.md` 的规则，正文按原规则追加。
 - **标签与侧栏**：`DocTab`（file / archives-home / archive-type / archive-record）与 `shellState` reducer（`plugins/notes/src/ui/tabs/`）；档案 = 文件夹笔记（见 [archives.md](archives.md)），同一 `index.md` 同一会话。
 - **HTML 预览**：`<iframe sandbox="allow-scripts">` + `huhu-preview` 协议（路径守卫 + CSP + nonce 授权表，主进程）。已知未缓解：`<link rel="dns-prefetch">` 可能泄露主机名（`evidence/s7/sp-7.md`）。
 

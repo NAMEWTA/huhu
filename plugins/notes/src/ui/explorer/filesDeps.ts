@@ -24,9 +24,10 @@ export interface ListedDirState {
 }
 
 /** 未展开的目录用现有索引预览，不逐个读取子目录。只计直属文件。 */
-export function indexedFolderCounts(entries: readonly { path: string; type: "file" | "dir" }[], hidden: readonly string[]) {
+export function indexedFolderCounts(entries: readonly { path: string; type: "file" | "dir" }[], hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null = null) {
   const counts = new Map<string, number>();
   for (const { path, type } of entries) {
+    if (type === "file" && visibleFilePaths && !visibleFilePaths.has(path)) continue;
     if (hidden.length && isHiddenPath(path, hidden)) continue;
     if (type === "dir") {
       if (!counts.has(path)) counts.set(path, 0);
@@ -41,10 +42,10 @@ export function indexedFolderCounts(entries: readonly { path: string; type: "fil
 }
 
 /** 已列举的目录以实际列表为准。截断时显示下限，未列举、未索引的目录不显示 0。 */
-export function listedFolderCount(state: ListedDirState, hidden: readonly string[]): string {
+export function listedFolderCount(state: ListedDirState, hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null = null): string {
   let files = 0;
   for (const entry of state.entries) {
-    if (entry.kind !== "dir" && !isHiddenPath(entry.path, hidden)) files++;
+    if (entry.kind !== "dir" && (!visibleFilePaths || visibleFilePaths.has(entry.path)) && !isHiddenPath(entry.path, hidden)) files++;
   }
   return String(files) + (state.truncated ? "+" : "");
 }
@@ -110,7 +111,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
         if (!cursor) break;
         if (page === LIST_MAX_PAGES - 1) truncated = true;
       }
-      o.onListed?.(dir, { entries: entries.map((e) => ({ path: e.path, kind: e.kind })), truncated });
+      o.onListed?.(dir, { entries, truncated });
       return { entries, truncated };
     },
     async listDocumentPaths(): Promise<HostFsEntry[]> {

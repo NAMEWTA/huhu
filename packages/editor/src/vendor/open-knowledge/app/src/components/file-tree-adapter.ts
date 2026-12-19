@@ -129,12 +129,13 @@ function collectionTreePath(
   return `${entry.docName}${entry.docExt ?? DEFAULT_TREE_EXTENSION}`;
 }
 
-export function documentsToTreePaths(documents: readonly FileEntry[]): string[] {
+export function documentsToTreePaths(documents: readonly FileEntry[], visibleFilePaths?: ReadonlySet<string> | null): string[] {
   const stemExtensions = markdownStemExtensions(documents);
   const seen = new Set<string>();
   const paths: string[] = [];
   for (const entry of documents) {
     const path = collectionTreePath(entry, stemExtensions);
+    if (visibleFilePaths && !isFolderEntry(entry) && !visibleFilePaths.has(path)) continue;
     if (seen.has(path)) continue;
     seen.add(path);
     paths.push(path);

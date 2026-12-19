@@ -686,3 +686,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 文件夹直属文件数
 
 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-extension-badge.ts` 通过现有虚拟行观察器同步宿主提供的文件数和无障碍说明。文件行继续显示扩展名，复用行时移除过期计数。
+
+## 文件树标签筛选
+
+- `app/src/components/FileTree.tsx` 和 `app/src/components/file-tree-adapter.ts` 接收宿主传入的可见文件路径集合。仅过滤虚拟树文件节点，保留目录、完整列举和操作上下文。缓存路径和签名，标签切换不重新调用文件系统。

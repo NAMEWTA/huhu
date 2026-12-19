@@ -63,6 +63,18 @@ export const fileTreeRowCSS = `
     border-inline-start: 2px solid transparent;
     transition: background-color var(--motion-opacity-fast) var(--ease-out);
   }
+  [data-item-type="folder"] { --row-tint: var(--info); font-weight: 500; }
+  [data-file-icon="markdown"] { --row-tint: var(--success); }
+  :is([data-file-icon="image"], [data-file-icon="video"], [data-file-icon="audio"]) { --row-tint: var(--warning); }
+  :is([data-file-icon="code"], [data-file-icon="json"], [data-file-icon="html"]) { --row-tint: var(--accent-strong); }
+  :is([data-file-icon="pdf"], [data-file-icon="archive"]) { --row-tint: var(--danger); }
+  [data-type="item"]:where(:not([data-item-selected="true"], [data-item-context-hover="true"], [data-item-drag-over="true"], [data-item-focused="true"], :hover)) {
+    background-color: color-mix(in srgb, var(--row-tint, var(--muted)) 6%, transparent);
+  }
+  [data-item-type="folder"]:where(:not([data-item-selected="true"], [data-item-context-hover="true"], [data-item-drag-over="true"], [data-item-focused="true"], :hover)) {
+    background-color: color-mix(in srgb, var(--info) 12%, transparent);
+  }
+  [data-item-type="folder"]:not([data-item-selected="true"]) [data-huhu-folder-icon] { color: var(--info-text); }
   [data-item-selected="true"] {
     border-inline-start-color: var(--accent-strong);
     font-weight: 500;

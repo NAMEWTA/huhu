@@ -73,6 +73,7 @@ test("路径树目录优先，支持方向键、Enter、展开和受控选中", 
   }
   await act(async () => root.render(<Harness />));
   await vi.waitFor(() => expect(rows().map((entry) => entry.dataset.itemPath)).toEqual(["src/", "aaa.md"]));
+  await vi.waitFor(() => expect(row("aaa.md").dataset.fileIcon).toBe("markdown"));
   await vi.waitFor(() => expect(row("src/").querySelector("[data-huhu-folder-icon] use")?.getAttribute("href")).toBe("#huhu-tree-folder"));
   expect(rows().filter((entry) => entry.tabIndex === 0)).toHaveLength(1);
   await act(() => row("src/").focus());

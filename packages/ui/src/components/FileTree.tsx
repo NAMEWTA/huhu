@@ -1,6 +1,7 @@
 import type { FileTree as FileTreeModel } from "@pierre/trees";
 import { FileTree as PierreTree, useFileTree, type FileTreeProps as PierreTreeProps } from "@pierre/trees/react";
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { fileIconKind } from "./FileIcon.js";
 import type { FileTreeEntry } from "./file-tree-directory.js";
 import { applyFileTreeFolderIcon, fileTreeDensity, fileTreeIcons, fileTreeRowCSS, fileTreeStyle } from "./file-tree-presentation.js";
 
@@ -136,6 +137,7 @@ export function FileTree({
         const entry = items.get(path);
         row.title = entry?.title ?? path;
         if (row.dataset.itemType === "folder") applyFileTreeFolderIcon(row);
+        else row.dataset.fileIcon = fileIconKind(path);
         if (entry?.disabled) row.setAttribute("aria-disabled", "true");
         else row.removeAttribute("aria-disabled");
         if (entry?.label) row.setAttribute("aria-label", entry.label);

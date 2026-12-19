@@ -35,7 +35,7 @@ Agent 未指定目标时默认新建会话。编辑器与执行卡通过[目标�
 
 ## 计划详情与触发记录
 
-单击普通单元格或按 Enter 打开右侧抽屉。行内按钮、批选与选中文字各自处理。[计划目录](../../../../../plugins/automations/src/ui/PlanDirectory.tsx) 按 `planId` 读取，420px 抽屉依次呈现状态、对象、下次触发、来源、记录、排期和操作。编辑计划需显式保存，遵守来源锁定和修订检查。删除在末尾，确认默认聚焦取消。
+单击普通单元格或按 Enter 打开右侧抽屉。行内按钮、批选与选中文字各自处理。[计划目录](../../../../../plugins/automations/src/ui/PlanDirectory.tsx) 按 `planId` 读取，抽屉先呈现业务标题、状态和受阻原因，再列排期、下次触发、来源、记录和操作。知识计划以阶段命名。间隔按可整除的小时或分钟显示，调度器仍读取原值。在共享表单的「固定条件」展开查看原字段和锁定原因。编辑计划需显式保存，遵守来源锁定和修订检查。删除在末尾，确认默认聚焦取消。
 
 [触发详情](../../../../../plugins/automations/src/ui/OccurrenceDetail.tsx) 按 `occurrenceId` 读取并核对计划归属，直接展示结果、原因和逐项回执。未完成和待核实项优先，按原效果核实或重试。用户无需展开技术字段或辨认内部编号。定时触发的原定时间取自该次记录的 `timing.scheduledFor`，实际开始取自 `actualAt`，缺失时显示「暂无开始记录」。计划改期或移除后仍按原发生展示，禁止用当前计划的下次时间补写历史。[记录列表](../../../../../plugins/automations/src/ui/OccurrenceHistory.tsx) · [抽屉交互用例](../../../../../plugins/automations/test/motion-adoption.test.tsx)
 

@@ -42,6 +42,9 @@ function describeSchedule(schedule: PlanSchedule, zone: string): string {
     case "once":
       return `一次性 · ${formatMoment(schedule.at, zone)}`;
     case "interval":
+      if (schedule.unit === "seconds" && schedule.every % 3600 === 0) return "每 " + schedule.every / 3600 + " 小时";
+      if (schedule.unit === "seconds" && schedule.every % 60 === 0) return "每 " + schedule.every / 60 + " 分钟";
+      if (schedule.unit === "minutes" && schedule.every % 60 === 0) return "每 " + schedule.every / 60 + " 小时";
       return `每 ${schedule.every} ${units[schedule.unit]}`;
     case "calendar":
       return `${frequencies[schedule.frequency]} ${schedule.time} · ${schedule.startOn} 起`;

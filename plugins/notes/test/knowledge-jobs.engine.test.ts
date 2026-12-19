@@ -100,7 +100,7 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
     expect(directory.plans.find(({ planId }) => planId === plan.planId)).toMatchObject({ revision: plan.revision });
     await call("knowledge.model.configure", { enabled: true, expectedRevision: null, endpoint, model: "fixture-model" });
     const updated = await change("update", { ...ref(plan), patch: { "trigger.every": 1800 } });
-    expect(updated).toMatchObject({ intent: "paused", scheduleSummary: "每 1800 秒" });
+    expect(updated).toMatchObject({ intent: "paused", scheduleSummary: "每 30 分钟" });
 
     const emptyArchive = await call<Run>("knowledge.jobs.run", { stage: "consolidate", sourceIds: [source.sourceId], scope });
     if (emptyArchive.state === "blocked") throw new Error(emptyArchive.reason);

@@ -121,6 +121,15 @@ test("插件选择同步更新功能栏与快捷操作，旧菜单项失效且�
     await search.fill("no-match-huhu");
     await center.getByRole("button", { name: "清除插件筛选" }).click();
     await expect(search).toHaveValue("");
+    const rowSwitch = center.getByRole("switch", { name: "启用任务", exact: true });
+    await expect(rowSwitch).not.toBeChecked();
+    const selected = center.getByRole("tabpanel", { name: "全部", exact: true }).locator('[data-testid="plugin-row"][aria-current="true"]');
+    const selectedId = await selected.getAttribute("data-plugin");
+    await rowSwitch.press("Space");
+    await expect(rowSwitch).toBeChecked();
+    await expect(selected).toHaveAttribute("data-plugin", selectedId!);
+    await rowSwitch.click();
+    await expect(rowSwitch).not.toBeChecked();
     await center.locator('[data-testid="plugin-row"][data-plugin="tasks"]').click();
     const toggle = center.locator('[data-pane="plugin:tasks"][data-layer="active"]').getByTestId("plugin-detail").getByRole("switch", { name: "在此资料库启用" });
     await expect(toggle).not.toBeChecked();

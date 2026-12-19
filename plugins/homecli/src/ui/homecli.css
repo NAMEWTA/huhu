@@ -325,9 +325,7 @@
     align-items: center;
     gap: 7px;
     padding: 0 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--panel);
+    border-block-end: 1px solid var(--line);
     color: var(--muted);
   }
   .homecli-launch-menu-search > svg {
@@ -390,8 +388,22 @@
     border-radius: var(--radius-control);
   }
   .homecli-launch-directory {
-    overflow-wrap: anywhere;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
     margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .homecli-launch-directory code {
+    min-inline-size: 0;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .homecli-launch-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
   .homecli-launch-program {
     min-inline-size: 0;
@@ -399,53 +411,111 @@
     border: 0;
     margin: 0;
   }
+  .homecli-launch-program legend {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    padding: var(--space-1) var(--space-2);
+  }
   .homecli-launch-programs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 5px;
-    margin-block-start: 6px;
+    gap: 2px;
   }
+  .homecli-launch-pane,
   .homecli-launch-config {
     display: grid;
-    gap: 8px;
-    margin-block: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    align-content: start;
+  }
+  @container hu-form (min-width: 465px) {
+    .homecli-launch-picker {
+      grid-template-columns: minmax(9rem, 29%) minmax(0, 1fr);
+    }
+    .homecli-launch-program {
+      padding-inline-end: var(--space-2);
+      border-inline-end: 1px solid var(--line);
+    }
+    .homecli-launch-programs {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .homecli-launch-target {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: var(--space-2);
+    border-block-start: 1px solid var(--line);
+    padding-block-start: var(--space-2);
   }
   .homecli-launch-fast,
-  .homecli-launch-tools {
+  .homecli-launch-tools,
+  .homecli-launch-tuning {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-2);
+  }
+  .homecli-launch-tools,
+  .homecli-launch-tuning {
+    align-items: end;
+    font-size: var(--fs-list);
+  }
+  .homecli-launch-tools > label,
+  .homecli-launch-tuning > label:first-child {
+    flex: 1 1 9rem;
+  }
+  .homecli-launch-fast {
+    min-block-size: var(--control-h);
   }
   .homecli-launch-menu-tag,
   .homecli-launch-menu-hint {
     color: var(--muted);
   }
+  .homecli-model-picker {
+    min-inline-size: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+  }
   .homecli-launch-models {
     display: grid;
-    gap: 2px;
-    max-block-size: 11rem;
+    padding: var(--space-1);
+    max-block-size: clamp(7rem, 23dvh, 13.5rem);
     overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    font-size: var(--fs-list);
   }
   .homecli-launch-models > label {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 3px 4px;
-    min-block-size: 26px;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    min-block-size: max(30px, var(--control-min));
     overflow-wrap: anywhere;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+  .homecli-launch-models small {
+    margin-inline-start: auto;
+    color: var(--muted);
+  }
+  .homecli-launch-models > label:has(:checked) {
+    background: var(--accent-soft);
+    color: var(--accent-text);
+  }
+  .homecli-launch-models > label:hover:not(:has(:checked)) {
+    background: var(--muted-bg);
   }
   .homecli-launch-field {
     display: grid;
-    gap: 3px;
-  }
-  .homecli-launch-field > :is(select, input, textarea) {
-    inline-size: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    font-size: var(--fs-list);
     min-inline-size: 0;
   }
   .homecli-launch-field > textarea {
-    box-sizing: border-box;
-    resize: vertical;
+    min-block-size: 3.25rem;
   }
 
   .homecli-review-diff {

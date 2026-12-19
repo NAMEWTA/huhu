@@ -1010,6 +1010,52 @@ test.each([false, true])("桌面分栏使用原 Space 和布局版本直启，�
   expect(tab()).toBe(originalTab);
 });
 
+test("跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序", async () => {
+  const launch = vi.fn();
+  await mount(
+    <LaunchMenu
+      trigger={null}
+      machine="本机"
+      space="开发"
+      root="/app"
+      destination={{ target: { kind: "tab" } }}
+      detected={["claude", "codex"].map((id) => ({ id, displayName: id, installed: true }))}
+      settings={emptyAgentSettings()}
+      onLaunch={launch}
+      onOpenSettings={() => undefined}
+      onClose={() => undefined}
+    />,
+  );
+  const form = dialog().querySelector("form")!;
+  const pick = (value: string) => click(form.querySelector<HTMLInputElement>('input[value="' + value + '"]')!);
+  const prompt = () => form.querySelector<HTMLTextAreaElement>("textarea[name=prompt]")!;
+  const setPrompt = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(prompt(), text);
+      prompt().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await pick("claude");
+  await pick("opus");
+  await setPrompt("审阅");
+  const search = form.querySelector<HTMLInputElement>('input[type="search"]')!;
+  await fill(search, "no-such-program-xyz");
+  const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  await act(() => void search.dispatchEvent(enter));
+  expect(enter.defaultPrevented).toBe(true);
+  expect(launch).not.toHaveBeenCalled();
+  await fill(search, "gpt-6.2");
+  await pick("gpt-6.2-sol");
+  expect(form.querySelector<HTMLInputElement>('input[value="codex"]')!.checked).toBe(true);
+  expect(prompt().value).toBe("");
+  await setPrompt("编写");
+  await pick("claude");
+  expect(prompt().value).toBe("审阅");
+  expect(form.querySelector<HTMLInputElement>('input[type="radio"][value="opus"]')!.checked).toBe(true);
+  await pick("codex");
+  await act(() => void form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(launch.mock.calls).toEqual([[{ provider: "codex", target: { kind: "tab" }, options: { model: "gpt-6.2-sol", prompt: "编写", fast: false } }]]);
+});
+
 test("模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点", async () => {
   const launch = vi.fn();
   function Launcher() {

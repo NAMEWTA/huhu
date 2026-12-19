@@ -270,6 +270,8 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     searchRef.current?.focus();
   }
 
+  const cannotChange = (plugin: PluginStatus) => busy || writeBlocked || plugin.reasonCode === "invalid-manifest";
+
   function renderList(status: Filter) {
     const rows = matching(status);
     const selected = rows.find((p) => p.id === selectedId) ?? rows[0];
@@ -288,11 +290,16 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
     return (
       <div className="hu-resource-list shell-system-resource-list">
         {rows.map((p) => (
-          <ContentButton variant="navigation" aria-current={p.id === selected?.id} key={p.id} data-testid="plugin-row" data-plugin={p.id} onClick={() => select(p.id)}>
-            <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
-            <strong className="hu-flex-fill">{p.title}</strong>
-            <span role="img" title={stateLabel(p)} className={`shell-tiny-status ${p.runtimeState === "active" ? "on" : p.runtimeState === "failed" ? "failed" : ""}`} aria-label={stateLabel(p)} />
-          </ContentButton>
+          <div key={p.id} className="shell-plugin-directory-row">
+            <ContentButton variant="navigation" aria-current={p.id === selected?.id} data-testid="plugin-row" data-plugin={p.id} aria-label={p.title} aria-description={stateLabel(p)} onClick={() => select(p.id)}>
+              <span className="shell-plugin-mini-icon">{icons[p.id] ?? <Blocks size={17} aria-hidden />}</span>
+              <span className="shell-plugin-directory-name">
+                <strong>{p.title}</strong>
+                {p.desiredEnabled && p.runtimeState !== "active" && <small data-failed={p.runtimeState === "failed" || undefined}>{stateLabel(p)}</small>}
+              </span>
+            </ContentButton>
+            <ChoiceSwitch label={`启用${p.title}`} checked={p.desiredEnabled} disabled={cannotChange(p)} onChange={(enabled, trigger) => start(p, trigger, enabled)} />
+          </div>
         ))}
         {!rows.length && (
           <div className="shell-plugin-center-placeholder">
@@ -342,7 +349,7 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   );
 
   function detail(plugin: PluginStatus) {
-    const blocked = busy || writeBlocked || plugin.reasonCode === "invalid-manifest";
+    const blocked = cannotChange(plugin);
     const settings = settingsPages.find((page) => page.plugin === plugin.id);
     const module = plugin.contributes?.modules[0];
     const external = plugin.origin === "external";

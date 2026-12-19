@@ -204,7 +204,7 @@ test("U04 五项分类键盘漫游，同名路径筛选、文内查找和全文�
     }
     await openNotes(page);
     const tabs = page.getByRole("tablist", { name: "文件分类" });
-    await expect(tabs.getByRole("tab")).toHaveText(["文件", "星标", "日记", "标签", "档案"]);
+    await expect(tabs.getByRole("tab")).toHaveText(["文件", "星标", "日记", "档案"]);
     expect(await tabs.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     await tabs.getByRole("tab", { name: "文件" }).press("End");
     await expect(tabs.getByRole("tab", { name: "档案" })).toBeFocused();

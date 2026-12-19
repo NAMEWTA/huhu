@@ -156,7 +156,7 @@ test("P7 U04 资料、文件分类和星标返回", async ({ desktop: { page } }
   await capture(page, "notes-favorites", favorite, { path: book });
   await tab("日记");
   await capture(page, "notes-daily", page.getByTestId("note-item").filter({ hasText: "每日笔记" }));
-  await tab("标签");
+  await page.getByRole("button", { name: "标签列表", exact: true }).click();
   const tag = button(page.locator(".notes-tag-cloud"), "阅读");
   await capture(page, "notes-tags", tag);
   await tag.click();
@@ -238,13 +238,16 @@ test("P7 U04 新建笔记、文件夹和模板的取消与落盘", async ({ desk
   const template = dialog.getByLabel("内容模板");
   await capture(page, "notes-template", template);
   await template.selectOption("meeting");
-  await dialog.getByLabel("文件名").fill("印刷会议");
+  await dialog.getByLabel("文件名").fill("印刷会议.md");
+  await expect(dialog.locator(".notes-create-path strong")).toHaveText("印刷会议.md");
+  await dialog.getByLabel("正文").fill("整理印刷报价");
   await dialog.getByTestId("new-note-submit").click();
   await expect(dialog).toBeHidden();
   const created = async () => (await call<{ path: string }[]>(page, "notes.list", {})).filter((row) => row.path.endsWith("印刷会议.md"));
   await expect.poll(created).toHaveLength(1);
   const body = text(vault, (await created())[0]!.path);
   expect(body).toContain("## 参会者");
+  expect(body.trimEnd().endsWith("整理印刷报价")).toBe(true);
   await expect(page.getByTestId("markdown-editor")).toContainText("参会者");
   // The explorer creates immediately, while Home opens the named creation dialog.
   await button(side, "新建笔记").click();

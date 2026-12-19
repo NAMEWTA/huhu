@@ -20,7 +20,7 @@ import {
   type ModuleProps,
 } from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ListFilter, MoreHorizontal, Plus } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Clock3, ListFilter, MoreHorizontal, Plus } from "lucide-react";
 import { z } from "zod";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { PlanBatch } from "./PlanBatch.js";
@@ -733,46 +733,61 @@ function Inspector({
   const { zone } = useWorkbenchTimeZone();
   const unavailable = plan.state === "retired" || (plan.availability.state === "blocked" && ["target-unavailable", "plugin-disabled"].includes(plan.availability.reason));
   const nextTime = nextTriggerText(plan, zone);
+  const reason = plan.availability.state === "blocked" ? (plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]) : null;
+  const schedule = plan.nextAt && plan.scheduleSummary === `一次性 · ${nextTime}` ? "一次性" : plan.scheduleSummary;
   const operations = plan.policy.allowedOperations.filter((op) => op !== "update").sort((a, b) => Number(a === "delete") - Number(b === "delete"));
   return (
     <>
       <header className="automations-inspector-heading">
-        <Badge tone={plan.state === "scheduled" && !paused ? "success" : plan.state === "blocked" ? "warning" : "neutral"}>{stateLabel[plan.state]}</Badge>
-        <span>
-          {plan.managementKind === "builtin" ? "内置计划" : "用户计划"} · {plan.action.title}
-        </span>
-      </header>
-      <hgroup className="automations-inspector-name">
         <h2 ref={heading} tabIndex={-1} data-detail-focus>
           {plan.title}
         </h2>
-        {targetName && targetName !== plan.title && <p> · {targetName}</p>}
-      </hgroup>
+        <Badge tone={plan.state === "scheduled" && !paused ? "success" : plan.state === "blocked" ? "warning" : "neutral"}>{stateLabel[plan.state]}</Badge>
+      </header>
+      {reason && (
+        <p className="automations-plan-blocked" role="status">
+          <AlertCircle size={16} aria-hidden />
+          {plan.target.kind === "knowledge-stage" && plan.availability.state === "blocked" && plan.availability.reason === "credentials-unavailable" ? "请检查知识模型设置和凭据" : reason}
+        </p>
+      )}
+      {paused && <p role="status">全局暂停中，单条计划的启用设置保留。</p>}
+      {!writable && <p>当前资料库只读或计划暂不可写。</p>}
       <dl className="automations-facts">
+        {targetName && targetName !== plan.title && (
+          <>
+            <dt>执行目标</dt>
+            <dd>{targetName}</dd>
+          </>
+        )}
+        <dt>排期</dt>
+        <dd className="automations-interval">
+          <Clock3 size={14} aria-hidden />
+          {schedule}
+        </dd>
         <dt>{paused && plan.nextAt ? "原排期" : consolidation ? "下次检查" : "下次触发"}</dt>
-        <dd>{plan.nextAt && plan.state === "scheduled" ? <time dateTime={plan.nextAt}>{nextTime}</time> : nextTime}</dd>
+        <dd>{plan.nextAt && plan.state === "scheduled" ? <time dateTime={plan.nextAt}>{nextTime}</time> : reason ? "暂不触发" : nextTime}</dd>
         <dt>来源</dt>
         <dd>
           {source && !unavailable ? (
             <Button
               variant="ghost"
               controlSize="compact"
+              icon={ArrowUpRight}
+              aria-label={`打开来源${sourceName}`}
               onClick={async () => {
                 if (!beforeLeave || (await beforeLeave())) source();
               }}
             >
-              打开来源{sourceName}
+              {sourceName}
             </Button>
           ) : (
             sourceName
           )}
         </dd>
+        <dt>管理方式</dt>
+        <dd>{plan.managementKind === "builtin" ? "内置计划，由来源模块管理，不能删除" : "用户计划"}</dd>
       </dl>
-      {paused && <p role="status">全局暂停中，单条计划的启用设置保留。</p>}
-      {plan.availability.state === "blocked" && <p role="status">{plan.availability.reason === "needs-adjustment" ? "请调整计划" : blockedLabel[plan.availability.reason]}</p>}
-      {!writable && <p>当前资料库只读或计划暂不可写。</p>}
-      {plan.managementKind === "builtin" && <p>内置计划由{sourceName}管理，不能删除。</p>}
-      {consolidation && <p>{plan.state === "paused" && "整理计划已暂停。"}自动检查需同时满足 24 小时和 5 条独立会话。手动整理可跳过这两个门槛。</p>}
+      {consolidation && <p className="automations-plan-rule">{plan.state === "paused" && "整理计划已暂停。"}自动检查需同时满足 24 小时和 5 条独立会话。手动整理可跳过这两个门槛。</p>}
       <section className="automations-latest" aria-label="触发记录">
         {admitted && admitted !== plan.lastOccurrence?.occurrenceId && <Button onClick={() => openRecord(admitted)}>已受理手动请求，查看本次记录</Button>}
         {plan.lastOccurrence ? (
@@ -783,15 +798,13 @@ function Inspector({
             {active && consolidation && <KnowledgeReceipt planId={plan.planId} occurrenceId={plan.lastOccurrence.occurrenceId} state={plan.lastOccurrence.state} />}
           </>
         ) : (
-          !admitted && <p>尚未触发</p>
+          !admitted && <span>尚未触发</span>
         )}
-        <Button variant="ghost" onClick={history}>
+        <Button variant="ghost" controlSize="compact" onClick={history}>
           查看触发记录
         </Button>
       </section>
       <section className="automations-schedule">
-        <h3>排期</h3>
-        <p>{plan.nextAt && plan.scheduleSummary === `一次性 · ${nextTime}` ? "一次性" : plan.scheduleSummary}</p>
         <AutomationPlanFields
           sourceName={sourceName}
           targetName={targetName}
@@ -854,10 +867,11 @@ function Inspector({
           }
         >
           <p>
-            {operationLabel[operation]}「{plan.title}」 · {plan.action.title}
+            {operationLabel[operation]}「{plan.title}」
           </p>
           <p>
-            {plan.scheduleSummary} · {targetName}
+            {plan.scheduleSummary}
+            {targetName && targetName !== plan.title && ` · ${targetName}`}
           </p>
           {operation === "resume" && paused && <p>全局暂停仍生效。恢复全局自动运行后才会按排期触发。</p>}
           {operation === "runNow" && <p>立即运行将产生真实效果。{consolidation && "本次手动整理不改变启用设置或下次检查时间。"}</p>}

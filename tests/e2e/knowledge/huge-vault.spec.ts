@@ -11,7 +11,7 @@ import { treeFileRows, treeFolder, treeItem, treeSettled } from "../helpers/tree
 // Linux 无显示环境时，在 pnpm 前加 xvfb-run -a。
 test.skip(process.env["HUHU_E2E_HUGE_VAULT"] !== "1", "按需运行大 Vault 文件树验收");
 
-test("10 万文件 Vault：仅统计已展开目录，平铺大目录正确标记部分结果", async () => {
+test("10 万文件 Vault：统计直属文件，平铺大目录正确标记部分结果", async () => {
   test.setTimeout(300_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-huge-e2e-"));
   try {
@@ -23,10 +23,10 @@ test("10 万文件 Vault：仅统计已展开目录，平铺大目录正确标�
       const page = await app.firstWindow();
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 90_000 });
       await page.getByRole("button", { name: "知识库", exact: true }).first().click();
-      const counts = page.getByTestId("notes-resource-counts");
+      await expect(page.getByTestId("notes-resource-counts")).toHaveCount(0);
       const section = treeFolder(page, "分区0").first();
       await expect(section).toBeVisible({ timeout: 45_000 });
-      await expect(counts).toHaveText(/^1 个文件 ·/);
+
       await page
         .locator("[data-file-tree-virtualized-scroll]")
         .first()
@@ -43,9 +43,8 @@ test("10 万文件 Vault：仅统计已展开目录，平铺大目录正确标�
 
       await section.click();
       await expect(treeFileRows(page).and(page.locator('[data-item-path^="分区0/"]')).first()).toBeVisible({ timeout: 45_000 });
-      await expect(counts).toHaveText(/^801 个文件 ·/);
 
-      // 计数在虚拟树更新之前提交，等新增的 800 行进入布局后再滚到底。
+      await expect(section).toHaveAttribute("aria-description", /^800 /);
       await treeSettled(page);
       // 虚拟文件树只渲染可视区；滚到底以定位排序在最后的平铺目录。
       await page
@@ -58,8 +57,9 @@ test("10 万文件 Vault：仅统计已展开目录，平铺大目录正确标�
       const flat = treeFolder(page, "巨型目录").first();
       await flat.click();
       await expect(flat).toHaveAttribute("aria-expanded", "true");
-      // 800 个分区文件 + 平铺目录分页上限 20,000，不能显示成完整的 25,000 条。
-      await expect(counts).toHaveText(/^20,?801 个文件 ·.*已加载，未完整统计$/, { timeout: 45_000 });
+      // 直属文件达到分页上限后只显示下限。
+      await expect(flat).toHaveAttribute("aria-description", /^20000\+ /, { timeout: 45_000 });
+
       // 树的巨型目录保持展开，候选仍来自独立全量索引。
       const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
       await editor.click();
