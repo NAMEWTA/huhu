@@ -31,7 +31,7 @@ import { AgentDetector } from "../../homecli/src/engine/detect.js";
 import { HerdrCore } from "../../homecli/src/engine/herdr-core.js";
 import type { HomecliOptions } from "../../homecli/src/engine/index.js";
 import { SessionsService } from "../../homecli/src/engine/sessions.js";
-import type { TaskDispatch, TaskDispatchExecutor } from "../src/engine/dispatch.js";
+import { TaskDispatch, type TaskDispatchExecutor } from "../src/engine/dispatch.js";
 import type { DispatchReceipt, DispatchRecord, RuleSource } from "../src/engine/dispatch-store.js";
 import type { TaskRuleDispatch } from "../src/engine/index.js";
 import { TaskReceiptInbox } from "../src/engine/receipt-inbox.js";
@@ -983,22 +983,39 @@ function summaries(engine: RunningEngine, ...tasks: TaskDto[]) {
 }
 
 test("排队、发送未知与迟到回执沿用原运行，完成和重开只改待办状态", async () => {
-  // Reopen while still queued. A recovery sweep observing the closed state would cancel the pending run.
-  fixture.checkMs = 60_000;
   const root = tempVault({ homecli: true });
   let engine = await start(root, true);
   const task = await createDispatchable(engine);
   const unsent = { state: "unsubmitted", occupied: false, occupiedByOtherInput: false };
   expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [unsent] });
-  const run = await acceptDispatch(engine, intent(task));
-  expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "queued", occupied: true }] });
   const setStatus = (task: TaskDto, status: TaskDto["status"]) => call<TaskDto>(engine, "tasks.setStatus", { id: task.id, expectedVersion: task.version, status });
-  const { data: doneQueued } = await setStatus(task, "completed");
-  const { data: openQueued } = await setStatus(doneQueued, "open");
-  expect(openQueued).toMatchObject({ status: "open", completedAt: null, inputRevision: task.inputRevision });
+  // Acceptance and the receipt watcher also request immediate checks. Hold those
+  // until reopen so a sweep cannot observe the deliberately transient close.
+  let resumeChecks!: () => void;
+  const reopened = new Promise<void>((resolve) => {
+    resumeChecks = resolve;
+  });
+  const realCheck = TaskDispatch.prototype.check;
+  const checks = vi.spyOn(TaskDispatch.prototype, "check").mockImplementation(function (this: TaskDispatch) {
+    return reopened.then(() => realCheck.call(this));
+  });
+  let run: DispatchReceipt;
+  let openQueued: TaskDto;
+  try {
+    run = await acceptDispatch(engine, intent(task));
+    expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "queued", occupied: true }] });
+    const { data: doneQueued } = await setStatus(task, "completed");
+    openQueued = (await setStatus(doneQueued, "open")).data;
+    expect(openQueued).toMatchObject({ status: "open", completedAt: null, inputRevision: task.inputRevision });
+    expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "queued", occupied: true }] });
+  } finally {
+    const scheduled = checks.mock.results.map((result) => result.value);
+    checks.mockRestore();
+    resumeChecks();
+    await Promise.all(scheduled);
+  }
   expect(await summaries(engine, task)).toMatchObject({ ok: true, data: [{ state: "queued", occupied: true }] });
   await stop(engine);
-  delete fixture.checkMs;
   const fake = executor();
   let release!: () => void;
   const sending = new Promise<"unknown">((resolve) => {

@@ -640,6 +640,9 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     expect(paused.intent).toBe("paused");
     const updatedRule = await save(f.client, { hostId, target, listenPort: 0, resume: true, mode: "local", name: "New revision", previous: rev(rule) });
     expect((await plans()).find((plan) => plan.planId === configured.planId)?.availability).toMatchObject({ state: "blocked", reason: "target-unavailable" });
+    // Freeze the plan clock while the real listener starts and disconnects.
+    // Keep the scheduler heartbeat, socket and abort timers live.
+    vi.useFakeTimers({ toFake: ["Date"] });
     const rebound = await configure(updatedRule.revision);
     expect(rebound.planId).not.toBe(configured.planId);
     expect(rebound.intent).toBe("enabled");
@@ -653,6 +656,8 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     server.conns[0]!.end();
     await state(f.client, updatedRule, "interrupted");
     await expect(f.socket(before.listener!.port)).rejects.toMatchObject({ code: "ECONNREFUSED" });
+    expect(enabled.nextAt).toBeTruthy();
+    vi.setSystemTime(new Date(enabled.nextAt!));
     const recovered = await vi.waitFor(
       async () => {
         const run = await findRun(f.client, updatedRule);
@@ -672,6 +677,7 @@ test("Automations manages a tunnel plan and recovers only an interrupted listene
     expect(deleted.state).toBe("retired");
     expect(server.conns).toHaveLength(2);
   } finally {
+    vi.useRealTimers();
     await f.close();
   }
 });

@@ -15,6 +15,7 @@ import { journalEntry, insertOccurrence } from "../../../plugins/automations/src
 import { getPlan } from "../../../plugins/automations/src/engine/plan-records.js";
 type PlanSummary = { planId: string; revision: string; lastOccurrence: { occurrenceId: string; state: string } | null };
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
+import { SessionsService } from "../../../plugins/homecli/src/engine/sessions.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
 const fixture = vi.hoisted(() => ({
@@ -99,6 +100,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
       return Promise.resolve();
     });
     const rpc = vi.spyOn(HerdrClient.prototype, "call");
+    const reconcile = vi.spyOn(SessionsService.prototype, "reconcile");
     const notify = vi.spyOn(NotificationStore.prototype, "create");
     const history = vi.spyOn(PlanService.prototype, "history");
     const assertCosts = process.env.HUHU_AUTOMATION_COST_ASSERT !== "0";
@@ -119,6 +121,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
           seedPluginPreferences(dir, { homecli: true });
           const running = (engine = await boot({ vaultPath: dir, create: true }));
           const [space] = (await call<{ id: string; revision: number }[]>(running, "homecli.workspaces.local.list", {})).data;
+          reconcile.mockClear();
           const session = (
             await call<{ id: string }>(running, "homecli.sessions.launch", {
               provider: "shell",
@@ -141,6 +144,10 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
           const liveTerminals = (await terminalList()).terminals.filter(({ state, labels }) => state === "live" && labels?.["huhu.session"] === session.id);
           expect(liveTerminals).toHaveLength(1);
           expect(fixtureProcessRunning(shellPid)).toBe(true);
+          // The initial Core subscription schedules a terminal.list of its own.
+          // Finish that startup reconciliation before measuring any subscriber group.
+          await expect.poll(() => reconcile.mock.calls.length, { timeout: 10_000 }).toBeGreaterThan(0);
+          await Promise.all(reconcile.mock.results.map(({ value }) => value));
           const intentId = randomUUID();
           const {
             data: { plan },
@@ -266,6 +273,7 @@ test.skipIf(process.platform !== "linux" || !existsSync(bin))(
     } finally {
       tick.mockRestore();
       rpc.mockRestore();
+      reconcile.mockRestore();
       notify.mockRestore();
       history.mockRestore();
       vi.unstubAllEnvs();
