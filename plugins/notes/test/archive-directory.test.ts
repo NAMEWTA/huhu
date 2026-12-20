@@ -30,7 +30,8 @@ test("U04 目录区拒绝链接、受保护条目和跨层条目，保留本层�
   expect(childName("note", "反馈.MD", entries)).toBe("反馈.md");
   expect(() => childName("note", "正文", entries)).toThrow("同名");
   expect(() => childName("attachment", "样例.TXT", entries)).toThrow("同名");
-  expect(() => childName("file", "笔记.md", entries)).toThrow("新建笔记");
+  expect(childName("file", "笔记.md", entries)).toBe("笔记.md");
+  expect(() => childName("attachment", "笔记.md", entries)).toThrow("新建笔记");
   expect(() => childName("folder", "../其他", entries)).toThrow("路径分隔符");
 });
 

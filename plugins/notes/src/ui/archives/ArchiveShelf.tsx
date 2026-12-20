@@ -1,8 +1,11 @@
-import type { ArchiveDetailDto, VaultListOutput } from "@huhu/contracts";
-import { Badge, Button, Dialog, Field, IconButton, useRetainedValue } from "@huhu/ui";
-import { useCapability, useDiscoveredCapabilities, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { ChevronRight, FilePlus2, FileText, Folder, FolderPlus, Paperclip, Pencil, Trash2 } from "lucide-react";
+import { noteTemplateInput, type ArchiveDetailDto, type VaultListOutput } from "@huhu/contracts";
+import { ActionMenu, Button, IconButton, useRetainedValue } from "@huhu/ui";
+import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { ChevronRight, FilePlus2, FileText, FolderPlus, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { NameDialog, NewNoteDialog } from "../NoteDialogs.js";
+import { ArchiveTree } from "./ArchiveTree.js";
+import { useArchiveWrite } from "./useArchiveWrite.js";
 import { attachFile, bytesToBase64 } from "../attach.js";
 import type { DocumentSession } from "../documents/DocumentSession.js";
 import { LIST_PAGE_LIMIT } from "../explorer/filesDeps.js";
@@ -12,7 +15,8 @@ import { folderName } from "./route.js";
 
 export interface ArchiveDirectory {
   path: string;
-  navigate(directory: string): void;
+  expanded: readonly string[];
+  navigate(directory: string, expanded: readonly string[]): void;
   open(path: string): void;
   rename(entry: ArchiveEntry): void;
   remove(path: string): void;
@@ -24,24 +28,23 @@ type Kind = keyof typeof titles;
 export function ArchiveShelf({ record, directory, session }: { record: ArchiveDetailDto; directory: ArchiveDirectory; session: DocumentSession }) {
   const engine = useEngine();
   const cache = useQueryClient();
-  const permissions = useDiscoveredCapabilities();
-  const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
+  const canWrite = useArchiveWrite();
   const trail = archiveTrail(record.path, directory.path);
   const dir = trail.at(-1) ?? "";
   const nested = trail.length > 1;
-  const [cursor, setCursor] = useState<string>();
-  const listing = useCapability<VaultListOutput>("vault.list", { dir, limit: LIST_PAGE_LIMIT, ...(cursor && { cursor }) }, { enabled: nested });
+  const expanded = new Set([...directory.expanded, ...trail.slice(1)]);
+  const [menu, setMenu] = useState<{ entry: ArchiveEntry; anchor: HTMLButtonElement; open: boolean } | null>(null);
+  const root = record.path.replace(/\/+$/, "");
+  const listing = useCapability<VaultListOutput>("vault.list", { dir, limit: LIST_PAGE_LIMIT }, { enabled: nested });
   const [dialog, setDialog] = useState<Kind | null>(null);
   const shown = useRetainedValue(dialog);
-  const [name, setName] = useState("");
-  const [text, setText] = useState("");
+  const [dialogKey, setDialogKey] = useState(0);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const current = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const shelf = useRef<HTMLElement>(null);
   useEffect(() => {
     current.current = true;
     return () => {
@@ -50,34 +53,36 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
   }, []);
   useEngineEvents((event) => {
     // The shared event handler already refreshes vault.list and handles file changes.
-    if (nested || event.type !== "vault.dirChanged") return;
+    if (event.type !== "vault.dirChanged") return;
     const path = (event.payload as { path?: string }).path;
-    if (path === dir || path?.slice(0, path.lastIndexOf("/")) === dir) {
+    if (path === root || path?.slice(0, path.lastIndexOf("/")) === root) {
       void cache.invalidateQueries({ queryKey: [engine.vaultId, "archives.read", { path: record.path }] });
     }
   });
-  const entries = nested ? directoryEntries(dir, listing.error ? [] : (listing.data?.entries ?? [])) : record.files.filter((entry) => validChild(entry.name) && entry.path === dir + "/" + entry.name);
-  const can = (capability: string) => !!dir && !busy && (!nested || (!!listing.data && !listing.error)) && !vault.error && vault.data?.readOnly === false && !permissions.error && !!permissions.data?.some(({ name }) => name === capability);
+  const files = record.files.filter((entry) => validChild(entry.name) && entry.path === root + "/" + entry.name);
+  const entries = nested ? directoryEntries(dir, listing.data?.entries ?? []) : files;
+  const can = (capability: string) => !!dir && !busy && (!nested || (!!listing.data && !listing.error)) && canWrite(capability);
 
-  const create = async (kind: Kind | "attachment", file?: File) => {
+  const create = async (kind: Kind | "attachment", name: string, template = "blank", file?: File) => {
     if (pending.current || !dir) return;
     pending.current = true;
     setBusy(true);
     setError("");
     setStatus("");
     try {
-      const leaf = childName(kind, file?.name ?? name.trim(), entries);
+      const leaf = childName(kind, name.trim(), entries);
       if (!nested && leaf.toLowerCase() === "index.md") throw new Error("index.md 是档案正文，请以 Markdown 打开。");
-      if (kind === "file" && !/\.(txt|csv|tsv|json|xml|ya?ml)$/i.test(leaf)) throw new Error("请使用 txt、csv、tsv、json、xml、yaml 或 yml 扩展名。");
       if (!(await session.flush({ untilClean: true }))) throw new Error(a.flushFailed);
       if (!current.current) return;
       const requested = dir + "/" + leaf;
       let saved: { path: string; deduped?: boolean };
       if (kind === "note") {
-        saved = await engine.call<{ path: string }>("notes.create", { name: leaf, folder: dir, ...(text && { body: text }) }, { write: true });
+        saved = await engine.call<{ path: string }>("notes.create", { name: leaf, folder: dir, ...noteTemplateInput(template) }, { write: true });
       } else if (kind === "folder") {
         saved = { path: requested };
         await engine.call("folders.create", saved, { write: true });
+      } else if (kind === "file") {
+        saved = await engine.call<{ path: string }>("archives.createFile", { path: record.path, dir, name: leaf }, { write: true });
       } else if (file && !nested) {
         // Root attachments retain the archive service's formats and limit, including HTML previews.
         if (file.size > 50 * 1024 * 1024) throw new Error("附件不能超过 50 MB");
@@ -85,14 +90,14 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
         if (!current.current) return;
         saved = await engine.call<{ path: string }>("archives.addFile", { path: record.path, name: leaf, dataBase64 }, { write: true });
       } else {
-        saved = await attachFile(engine, { dir, file: file ?? new File([text], leaf, { type: "text/plain" }) });
+        if (!file) return;
+        saved = await attachFile(engine, { dir, file });
       }
       await cache.invalidateQueries({
         predicate: ({ queryKey: [id, capability] }) => id === engine.vaultId && ["vault.list", "vault.indexSnapshot", "archives.read", "archives.list", "notes.folders", "notes.list"].includes(String(capability)),
       });
       if (!current.current) return;
       setDialog(null);
-      setCursor(undefined);
       setStatus(archiveSaveMessage(requested, saved));
       if (kind === "note") directory.open(saved.path);
     } catch (failure) {
@@ -103,25 +108,31 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
     }
   };
   const start = (kind: Kind) => {
-    setName("");
-    setText("");
     setError("");
     setStatus("");
+    setDialogKey((key) => key + 1);
     setDialog(kind);
   };
   const enter = (path: string) => {
-    if (busy || !archiveTrail(record.path, path).length) return;
-    directory.navigate(path);
+    const next = archiveTrail(record.path, path);
+    if (busy || !next.length) return;
+    directory.navigate(path, [...expanded]);
   };
-  useEffect(() => {
-    if (nested) shelf.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
-  }, [nested, dir]);
+  const toggle = (path: string, expand: boolean) => {
+    if (expand) return enter(path);
+    expanded.delete(path);
+    directory.navigate(trail.includes(path) ? path.slice(0, path.lastIndexOf("/")) : dir, [...expanded]);
+  };
+  const close = () => {
+    setDialog(null);
+    setError("");
+  };
   return (
-    <section ref={shelf} className="notes-archive-shelf" aria-label={a.files}>
+    <section className="notes-archive-shelf" aria-label={a.files}>
       <div className="notes-archive-actions">
         <h3>{a.files}</h3>
         <IconButton controlSize="compact" icon={FilePlus2} disabled={!can("notes.create")} onClick={() => start("note")} data-testid="archive-new-note" label={a.newNote} />
-        <IconButton controlSize="compact" icon={FileText} disabled={!can("notes.attach")} onClick={() => start("file")} data-testid="archive-new-file" label={titles.file} />
+        <IconButton controlSize="compact" icon={FileText} disabled={!can("archives.createFile")} onClick={() => start("file")} data-testid="archive-new-file" label={titles.file} />
         <IconButton controlSize="compact" icon={FolderPlus} disabled={!can("folders.create")} onClick={() => start("folder")} data-testid="archive-new-folder" label={titles.folder} />
         <IconButton controlSize="compact" icon={Paperclip} disabled={!can(nested ? "notes.attach" : "archives.addFile")} onClick={() => input.current?.click()} data-testid="archive-add-file" label={a.addFile} />
         <input
@@ -132,7 +143,7 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (file) void create("attachment", file);
+            if (file) void create("attachment", file.name, "blank", file);
           }}
         />
       </div>
@@ -150,12 +161,7 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
       </nav>
       {!dir && (
         <p role="alert">
-          目录超出当前档案或不可访问。<Button onClick={() => directory.navigate("")}>返回档案根目录</Button>
-        </p>
-      )}
-      {nested && listing.error && (
-        <p role="alert">
-          {listing.error.message} <Button onClick={() => void listing.refetch()}>重试</Button>
+          目录超出当前档案或不可访问。<Button onClick={() => directory.navigate("", [])}>返回档案根目录</Button>
         </p>
       )}
       {error && !dialog && (
@@ -168,78 +174,43 @@ export function ArchiveShelf({ record, directory, session }: { record: ArchiveDe
           {status}
         </p>
       )}
-      {nested && listing.isLoading ? <p role="status">{a.loading}</p> : null}
-      {dir && (!nested || (listing.data && !listing.error)) && !entries.length ? <p className="small muted">{a.noFiles}</p> : null}
       <div className="archive-files" data-testid="archive-files">
-        {entries.map((entry) => (
-          <div key={entry.path} className="notes-archive-entry" data-row-actions="">
-            <Button
-              variant="ghost"
-              layout="item"
-              icon={entry.kind === "folder" ? Folder : FileText}
-              title={entry.path}
-              data-testid="archive-file"
-              disabled={busy}
-              onClick={() => (entry.kind === "folder" ? enter(entry.path) : directory.open(entry.path))}
-            >
-              <span className="hu-flex-fill">{entry.name}</span>
-              <Badge>{entry.kind === "note" ? "笔记" : entry.kind === "folder" ? "文件夹" : "文件"}</Badge>
-            </Button>
-            <IconButton controlSize="compact" icon={Pencil} label={"重命名 " + entry.name} disabled={!can("notes.rename")} onClick={() => directory.rename(entry)} />
-            <IconButton controlSize="compact" icon={Trash2} label={"移除 " + entry.name} disabled={!can("notes.delete")} onClick={() => directory.remove(entry.path)} />
-          </div>
-        ))}
+        <ArchiveTree entries={files} tree={{ current: dir, expanded, busy, open: directory.open, toggle, actions: (entry, anchor) => setMenu({ entry, anchor, open: true }) }} />
       </div>
-      {nested && cursor && <Button onClick={() => setCursor(undefined)}>返回第一页</Button>}
-      {nested && listing.data?.nextCursor && <Button onClick={() => setCursor(listing.data?.nextCursor)}>下一页</Button>}
-      {shown && (
-        <Dialog
-          open={dialog !== null}
-          busy={busy}
-          title={titles[shown]}
-          description={"保存到 " + dir + "/"}
-          error={error || null}
-          onClose={() => {
-            setDialog(null);
-            setError("");
+      {menu && (
+        <ActionMenu
+          anchor={menu.anchor}
+          open={menu.open}
+          onClosed={() => setMenu(null)}
+          label={"更多操作 " + menu.entry.name}
+          align="end"
+          onOpenChange={(open) => {
+            setMenu({ ...menu, open });
           }}
-          actions={
-            <>
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setDialog(null);
-                  setError("");
-                }}
-              >
-                {a.cancel}
-              </Button>
-              <Button variant="primary" loading={busy} disabled={!name.trim() || (shown === "file" && !text)} data-testid={"archive-" + shown + "-save"} onClick={() => void create(shown)}>
-                {a.create}
-              </Button>
-            </>
-          }
-        >
-          <form
-            className="hu-form-body"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (dialog && name.trim() && (dialog !== "file" || text)) void create(dialog);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.repeat)) event.preventDefault();
-            }}
-          >
-            <Field label={shown === "note" ? a.noteName : "名称"}>
-              <input autoFocus required readOnly={busy} aria-label={shown === "note" ? a.noteName : "名称"} value={name} placeholder={shown === "file" ? "例如 校样.txt" : ""} onChange={(event) => setName(event.target.value)} />
-            </Field>
-            {shown !== "folder" && (
-              <Field label="文件内容">
-                <textarea aria-label="文件内容" readOnly={busy} required={shown === "file"} value={text} rows={5} onChange={(event) => setText(event.target.value)} />
-              </Field>
-            )}
-          </form>
-        </Dialog>
+          items={[
+            { id: "rename", label: "重命名 " + menu.entry.name, icon: Pencil, disabled: !canWrite("notes.rename"), run: () => directory.rename(menu.entry) },
+            { id: "remove", label: "移除 " + menu.entry.name, icon: Trash2, tone: "danger", disabled: !canWrite("notes.delete"), run: () => directory.remove(menu.entry.path) },
+          ]}
+        />
+      )}
+      {shown === "note" ? (
+        <NewNoteDialog key={dialogKey} open={dialog === "note"} quick folder={dir} disabled={!can("notes.create")} error={error || null} onClose={close} onCreate={({ name, template }) => create("note", name, template)} />
+      ) : (
+        shown && (
+          <NameDialog
+            key={dialogKey}
+            open={dialog === shown}
+            busy={busy}
+            title={titles[shown]}
+            description={"保存到 " + dir + "/"}
+            label="名称"
+            submit={a.create}
+            submitTestId={"archive-" + shown + "-save"}
+            error={error || null}
+            onClose={close}
+            onSubmit={(name) => create(shown, name)}
+          />
+        )
       )}
     </section>
   );

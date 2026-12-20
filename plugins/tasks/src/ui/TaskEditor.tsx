@@ -778,11 +778,10 @@ export function TaskEditor({
     </>
   );
   const bodyField = (
-    <Field label={t.editor.body}>
+    <Field label={t.editor.body} help={t.editor.bodyHint}>
       <div className="tasks-body-editor" data-task-body-editor="" data-testid="task-body">
         <TaskMarkdownInput id={`task-body-${start?.id ?? "new"}`} value={draft.body} onChange={(v) => set("body", v)} onPort={connectBodyPort} {...(onOpenPath && { onOpen: onOpenPath })} placeholder={t.editor.bodyLabel} />
       </div>
-      <p className="tasks-hint">{t.editor.bodyHint}</p>
     </Field>
   );
   const fields = (

@@ -10,17 +10,17 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 
 ## 下载与首次使用
 
-[正式版 v0.0.15](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.15) 提供下列文件。桌面安装包未签名。请从同一版本下载 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.15/SHA256SUMS.txt)，核对文件名和摘要。升级前请先备份资料库，包括隐藏目录 `.huhu/`。项目目前不提供旧数据格式的迁移。
+[正式版 v0.0.16](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.16) 提供下列文件。桌面安装包未签名。请从同一版本下载 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.16/SHA256SUMS.txt)，核对文件名和摘要。升级前请先备份资料库，包括隐藏目录 `.huhu/`。项目目前不提供旧数据格式的迁移。
 
 | 平台 | 选择文件 | 核对 SHA-256 |
 | --- | --- | --- |
-| Windows x64 | [安装程序](https://github.com/NAMEWTA/huhu/releases/download/v0.0.15/HUHU-0.0.15-win32-x64.exe) | PowerShell 运行 `Get-FileHash .\HUHU-0.0.15-win32-x64.exe` |
-| Apple 芯片 Mac | [磁盘映像](https://github.com/NAMEWTA/huhu/releases/download/v0.0.15/HUHU-0.0.15-darwin-arm64.dmg)，将应用拖到「应用程序」 | `shasum -a 256 HUHU-0.0.15-darwin-arm64.dmg` |
-| Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.15/HUHU-0.0.15-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.15/HUHU-0.0.15-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.15-linux-x64.*` |
-| Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.15/HUHU-0.0.15-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
+| Windows x64 | [安装程序](https://github.com/NAMEWTA/huhu/releases/download/v0.0.16/HUHU-0.0.16-win32-x64.exe) | PowerShell 运行 `Get-FileHash .\HUHU-0.0.16-win32-x64.exe` |
+| Apple 芯片 Mac | [磁盘映像](https://github.com/NAMEWTA/huhu/releases/download/v0.0.16/HUHU-0.0.16-darwin-arm64.dmg)，将应用拖到「应用程序」 | `shasum -a 256 HUHU-0.0.16-darwin-arm64.dmg` |
+| Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.16/HUHU-0.0.16-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.16/HUHU-0.0.16-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.16-linux-x64.*` |
+| Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.16/HUHU-0.0.16-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
 
 1. 打开 HUHU，选择 **打开示例资料库** 试用，或选择 **新建空白资料库**、**打开资料库文件夹**。
-2. 进入 **知识库**，点击文件资源管理器底部的 **从模板新建**。填写文件名，选择模板和目录，核对底部的保存路径。
+2. 进入 **知识库**，点击 **新建笔记**。在日期后输入名称，选择空白或模板，核对保存路径。创建后直接在编辑器写正文。详情见[档案与文件树](docs/workbench.md#编辑属性和档案)。
 3. 在笔记属性中填写 `tags`。点文件树底部的标签筛选，再点一次清除。**标签列表** 可切换到平铺结果。
 4. 打开 **插件中心 → 已安装**。点击插件名查看详情，点击右侧开关启停。每个资料库独立保存选择。新库默认启用任务、知识库、自动化和 MCP 管理。可用手柄[调整插件顺序](docs/workbench.md#排列和启停插件)，左侧导航同步更新。对外提供 MCP 服务还需单独配置。
 

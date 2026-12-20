@@ -401,7 +401,7 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
           <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
             <ArchiveView
               path={original.path}
-              directory={{ path: "", navigate: noop, open: noop, rename: noop, remove: noop }}
+              directory={{ path: "", expanded: [], navigate: noop, open: noop, rename: noop, remove: noop }}
               session={session}
               snapshot={session.getSnapshot()}
               autosave
@@ -422,7 +422,7 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
   handlers["archives.read"] = () => ok({ ...replacement, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
   handlers["archives.delete"] = (input) => (input.expectedVersion === replacement.deletionRevision ? ok({ status: "removed" }) : fail("档案已变化，请关闭对话框并重新确认删除", "VERSION_CONFLICT"));
   const replacementVisible = () => {
-    if (entry === "详情") expect(container.querySelector<HTMLInputElement>('[data-testid="archive-fields"] input')?.value).toBe("789");
+    if (entry === "详情") expect(container.querySelector('[data-testid="archive-fields"] dd')?.textContent).toBe("789");
     else expect(row(original.name).textContent).toContain("789");
   };
   await archiveChange(id, original.path, "updated");

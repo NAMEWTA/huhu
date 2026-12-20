@@ -11,10 +11,12 @@ import type { DocumentSession, SessionSnapshot } from "../documents/DocumentSess
 import { n, t } from "../i18n.js";
 import { EncodingConversion } from "../viewers/EncodingConversion.js";
 import { ArchiveShelf, type ArchiveDirectory } from "./ArchiveShelf.js";
+import { ArchiveValuesDialog, type ValuePatch } from "./ArchiveValues.js";
+import { useArchiveWrite } from "./useArchiveWrite.js";
 import { archiveIcon } from "./icons.js";
 import { a } from "./i18n.js";
 import { folderName } from "./route.js";
-import { useTypeChange } from "./typeChange.js";
+import { useArchiveChange } from "./typeChange.js";
 import { TypeEditorDialog } from "./TypeEditorDialog.js";
 
 /** 档案写操作的公共外壳：调用能力、刷新所有查询、把错误交给调用方显示。 */
@@ -133,13 +135,14 @@ export function ArchiveTypeView({
 }) {
   const { zone } = useWorkbenchTimeZone();
   const call = useArchiveCall();
-  const changeType = useTypeChange();
+  const changeArchive = useArchiveChange();
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   const [query, setQuery] = useState("");
   const rows = useCapability<ArchiveDto[]>("archives.list", { type: path, ...(query.trim() ? { query: query.trim() } : {}) });
   useRefetchOnFocus(() => (void types.refetch(), void rows.refetch()));
   const type = (types.data ?? []).find((t) => t.path === path) ?? null;
   const [dialog, setDialog] = useState<null | "new" | "fields" | "rename" | "delete">(null);
+  const [editingType, setEditingType] = useState(false);
   const shownDialog = useRetainedValue(dialog);
   const [menu, setMenu] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
@@ -200,7 +203,7 @@ export function ArchiveTypeView({
         </div>
         <div className="notes-archive-actions" role="group" aria-label="档案类型操作">
           <IconButton icon={Plus} active label={a.newArchive} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("new")} data-testid="archive-new" />
-          <IconButton icon={Pencil} label={a.editFields} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("fields")} data-testid="archive-edit-fields" />
+          <IconButton icon={Pencil} label={a.editFieldsTitle} disabled={Boolean(type?.encodingIssue)} onClick={() => setDialog("fields")} data-testid="archive-edit-fields" />
           <IconButton ref={setMenuAnchor} icon={ChevronDown} label={a.more} aria-haspopup="menu" aria-expanded={menu} active={menu} onClick={() => setMenu(!menu)} />
           <ActionMenu
             anchor={menuAnchor}
@@ -321,6 +324,30 @@ export function ArchiveTypeView({
           <Field label={a.archiveName}>
             <input autoFocus aria-label={a.archiveName} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
+          {type && (
+            <Button icon={Pencil} variant="ghost" onClick={() => setEditingType(true)}>
+              {a.editFieldsTitle}
+            </Button>
+          )}
+          {type && editingType && (
+            <TypeEditorDialog
+              type={type}
+              error={error}
+              onClose={() => {
+                setEditingType(false);
+                setError(null);
+              }}
+              onSave={async (v) => {
+                try {
+                  await changeArchive(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v }));
+                  setEditingType(false);
+                  setError(null);
+                } catch (failure) {
+                  setError(message(failure));
+                }
+              }}
+            />
+          )}
         </Dialog>
       ) : null}
       {dialog === "fields" && type ? (
@@ -331,7 +358,7 @@ export function ArchiveTypeView({
             close();
             resetDialog();
           }}
-          onSave={(v) => run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v })))}
+          onSave={(v) => run(() => changeArchive(path, () => call<ArchiveTypeDto>("archives.types.save", { path, ...v })))}
         />
       ) : null}
       {shownDialog === "rename" ? (
@@ -344,7 +371,7 @@ export function ArchiveTypeView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!name.trim()} onClick={() => void run(() => changeType(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs })))}>
+              <Button variant="primary" disabled={!name.trim()} onClick={() => void run(() => changeArchive(path, () => call<ArchiveTypeDto>("archives.types.save", { path, name: name.trim(), icon: type?.icon, fields: defs })))}>
                 {a.save}
               </Button>
             </>
@@ -407,18 +434,16 @@ export function ArchiveView({
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const rawCall = useArchiveCall();
-  const changeType = useTypeChange();
-  const call = async <T,>(capability: string, input: unknown): Promise<T> => {
-    if (!(await session.flush({ untilClean: true }))) throw new Error(a.flushFailed);
-    return rawCall<T>(capability, input);
-  };
+  const canWrite = useArchiveWrite();
+  const changeArchive = useArchiveChange();
+  const relocate = (capability: "archives.update" | "archives.move", input: { name: string } | { type: string }) => changeArchive(path, () => rawCall<ArchiveDto>(capability, { path, ...input }), onOpenFolder);
   const detail = useCapability<ArchiveDetailDto>("archives.read", { path });
   const types = useCapability<ArchiveTypeDto[]>("archives.types.list", {});
   useRefetchOnFocus(detail.refetch);
   const d = detail.data ?? null;
   const type = d ? ((types.data ?? []).find((t) => t.path === d.type) ?? null) : null;
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | "rename" | "move" | "fields">(null);
+  const [dialog, setDialog] = useState<null | "rename" | "move" | "fields" | "values">(null);
   const [deleting, setDeleting] = useState<ArchiveDeletion | null>(null);
   const [confirmReload, setConfirmReload] = useState(false);
   const [name, setName] = useState("");
@@ -462,20 +487,22 @@ export function ArchiveView({
       </section>
     );
 
-  const save = async (patch: { fields?: Record<string, unknown>; removeKeys?: string[] }) => {
+  const save = async (baseline: ArchiveDetailDto, patch: ValuePatch) => {
     try {
       setError(null);
-      return await session.writeFields(async (version, submit, signal) => {
-        const expectedVersion = version || d.version;
-        if (d.version && expectedVersion !== d.version) {
+      const saved = await session.writeFields(async (version, submit, signal) => {
+        const expectedVersion = version || baseline.version;
+        if (expectedVersion !== baseline.version) {
           // 正文保存可以推进版本。若正在编辑的字段也被改动，仍交给用户处理冲突。
           const current = await engine.call<ArchiveDetailDto>("archives.read", { path: d.path }, { signal });
-          if (current.version !== expectedVersion || patch.removeKeys?.length || Object.keys(patch.fields ?? {}).some((key) => !Object.is(current.fields[key], d.fields[key]))) {
+          if (current.version !== expectedVersion || patch.removeKeys.length || Object.keys(patch.fields).some((key) => !Object.is(current.fields[key], baseline.fields[key]))) {
             throw new Error("档案字段已被修改，请重新确认后保存");
           }
         }
         await submit((signal) => rawCall("archives.update", { path: d.path, ...(expectedVersion ? { expectedVersion } : {}), ...patch }, signal));
       });
+      if (!saved) setError(session.getSnapshot().flushError ?? a.flushFailed);
+      return saved;
     } catch (e) {
       setError(message(e));
       await detail.refetch();
@@ -494,150 +521,168 @@ export function ArchiveView({
     }
   };
   const defs = type?.fields ?? [];
+  const editable = !type?.encodingIssue && canWrite("archives.update");
   const draft = snapshot.draft;
   return (
     <section className="notes-document-area notes-archive-view" data-testid="archive-view" tabIndex={-1} data-detail-focus>
-      <header className="notes-archive-head">
-        <div>
-          <ContentButton variant="link" onClick={() => onOpenType(d.type)} data-testid="archive-category-link">
-            {folderName(d.type)}
-          </ContentButton>
-          <h2>{d.name}</h2>
-          <small className="muted" title={d.path}>
-            {d.path}
-          </small>
-        </div>
-        <RowActions
-          label={a.more}
-          items={[
-            {
-              id: "rename",
-              label: a.rename,
-              icon: Pencil,
-              run: () => {
-                setName(d.name);
-                setDialog("rename");
-              },
-            },
-            {
-              id: "move",
-              label: a.moveToType,
-              icon: FolderInput,
-              run: () => {
-                setTarget((types.data ?? []).find((t) => t.path !== d.type)?.path ?? "");
-                setDialog("move");
-              },
-            },
-            {
-              id: "delete",
-              label: a.deleteArchive,
-              icon: Trash2,
-              tone: "danger",
-              disabled: !d.deletionRevision,
-              run: () => {
-                if (d.deletionRevision) setDeleting({ path: d.path, expectedVersion: d.deletionRevision });
-              },
-            },
-          ]}
-        />
-      </header>
-      {snapshot.state === "conflict" ? (
-        <Banner
-          tone="danger"
-          action={
-            confirmReload ? (
-              <>
-                <Button variant="danger" onClick={() => void resolveBodyConflict("discard")}>
-                  {n.discardReload}
-                </Button>
-                <Button onClick={() => setConfirmReload(false)}>{n.keepEditing}</Button>
-              </>
-            ) : (
-              <>
-                <Button onClick={() => void resolveBodyConflict("keepMine")}>{n.keepMine}</Button>
-                <Button onClick={() => (snapshot.hasUnsaved ? setConfirmReload(true) : void resolveBodyConflict("reload"))}>{t.reload}</Button>
-              </>
-            )
-          }
-        >
-          {confirmReload ? n.discardReloadHint : t.conflict}
-        </Banner>
-      ) : null}
-      {draft ? (
-        <Banner
-          tone="blue"
-          action={
-            <>
-              <Button variant="primary" data-testid="note-draft-restore" onClick={() => session.restoreDraft()}>
-                {n.restoreDraft}
+      <div className="notes-record-layout">
+        <article className="notes-record-details">
+          <header className="notes-archive-head">
+            <div>
+              <ContentButton variant="link" onClick={() => onOpenType(d.type)} data-testid="archive-category-link">
+                {folderName(d.type)}
+              </ContentButton>
+              {type && <IconButton controlSize="compact" icon={Pencil} label={a.editFieldsTitle} data-testid="archive-record-type" disabled={!!type.encodingIssue || !canWrite("archives.types.save")} onClick={() => setDialog("fields")} />}
+              <h2 title={d.name}>{d.name}</h2>
+              <small className="muted" title={d.path}>
+                {d.path}
+              </small>
+            </div>
+            <RowActions
+              label={a.more}
+              items={[
+                {
+                  id: "rename",
+                  label: a.rename,
+                  icon: Pencil,
+                  run: () => {
+                    setName(d.name);
+                    setDialog("rename");
+                  },
+                },
+                {
+                  id: "move",
+                  label: a.moveToType,
+                  icon: FolderInput,
+                  run: () => {
+                    setTarget((types.data ?? []).find((t) => t.path !== d.type)?.path ?? "");
+                    setDialog("move");
+                  },
+                },
+                {
+                  id: "delete",
+                  label: a.deleteArchive,
+                  icon: Trash2,
+                  tone: "danger",
+                  disabled: !d.deletionRevision,
+                  run: () => {
+                    if (d.deletionRevision) setDeleting({ path: d.path, expectedVersion: d.deletionRevision });
+                  },
+                },
+              ]}
+            />
+          </header>
+          {snapshot.state === "conflict" ? (
+            <Banner
+              tone="danger"
+              action={
+                confirmReload ? (
+                  <>
+                    <Button variant="danger" onClick={() => void resolveBodyConflict("discard")}>
+                      {n.discardReload}
+                    </Button>
+                    <Button onClick={() => setConfirmReload(false)}>{n.keepEditing}</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button onClick={() => void resolveBodyConflict("keepMine")}>{n.keepMine}</Button>
+                    <Button onClick={() => (snapshot.hasUnsaved ? setConfirmReload(true) : void resolveBodyConflict("reload"))}>{t.reload}</Button>
+                  </>
+                )
+              }
+            >
+              {confirmReload ? n.discardReloadHint : t.conflict}
+            </Banner>
+          ) : null}
+          {draft ? (
+            <Banner
+              tone="blue"
+              action={
+                <>
+                  <Button variant="primary" data-testid="note-draft-restore" onClick={() => session.restoreDraft()}>
+                    {n.restoreDraft}
+                  </Button>
+                  <Button onClick={() => session.discardDraft()}>{n.discardDraft}</Button>
+                </>
+              }
+            >
+              {n.draftFound(formatVaultInstant(draft.savedAt, zone))}
+            </Banner>
+          ) : null}
+          {error || snapshot.flushError ? (
+            <div role="alert" className="hu-field-error">
+              {error ?? snapshot.flushError}
+            </div>
+          ) : null}
+          <h3>
+            {a.fields}
+            {(defs.length > 0 || d.undefinedFields.length > 0) && (
+              <Button variant="ghost" controlSize="compact" icon={Pencil} disabled={!editable} data-testid="archive-record-fields" onClick={() => setDialog("values")}>
+                {a.editFields}
               </Button>
-              <Button onClick={() => session.discardDraft()}>{n.discardDraft}</Button>
-            </>
-          }
-        >
-          {n.draftFound(formatVaultInstant(draft.savedAt, zone))}
-        </Banner>
-      ) : null}
-      {error || snapshot.flushError ? (
-        <div role="alert" className="hu-field-error">
-          {error ?? snapshot.flushError}
-        </div>
-      ) : null}
-      <h3>
-        {a.fields}
-        {type && (
-          <Button variant="ghost" controlSize="compact" icon={Pencil} disabled={!!type.encodingIssue} data-testid="archive-record-fields" onClick={() => setDialog("fields")}>
-            {a.editFields}
-          </Button>
-        )}
-      </h3>
-      {defs.length === 0 ? <p className="small muted">{a.noFields}</p> : null}
-      <div className="notes-archive-fields" data-testid="archive-fields">
-        {defs.map((f) => (
-          <FieldInput key={`${d.path}:${f.name}:${String(d.fields[f.name] ?? "")}`} def={f} value={d.fields[f.name]} problem={d.invalidFields.find((x) => x.name === f.name)?.reason} onCommit={(v) => save({ fields: { [f.name]: v } })} />
-        ))}
+            )}
+          </h3>
+          {!defs.length && <p className="small muted">{a.noFields}</p>}
+          <dl className="notes-archive-fields" data-testid="archive-fields">
+            {defs.map(({ name }) => {
+              const value = String(d.fields[name] ?? "");
+              const issue = d.invalidFields.find((f) => f.name === name);
+              return (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd aria-label={name}>{value || "—"}</dd>
+                  {issue && <small className="hu-field-error">{issue.reason}</small>}
+                </div>
+              );
+            })}
+          </dl>
+          {!!d.undefinedFields.length && (
+            <div data-testid="archive-undefined">
+              <strong>{a.undefinedFields}</strong> · {d.undefinedFields.join("、")}
+              <p className="small muted">{a.undefinedHint}</p>
+            </div>
+          )}
+          <h3>{a.body}</h3>
+          {snapshot.loaded ? <BodyEditor key={d.path} path={d.path} session={session} text={snapshot.text} /> : null}
+          {!autosave ? (
+            <Button disabled={!snapshot.loaded} data-testid="archive-save" onClick={() => void session.flush()}>
+              {t.save}
+            </Button>
+          ) : null}
+          <h3>{a.outgoing}</h3>
+          {d.outgoing.length === 0 ? <p className="small muted">{a.noOutgoing}</p> : null}
+          {d.outgoing.map((l, i) => (
+            <Button key={`${l.target}:${i}`} variant="ghost" layout="item" icon={ArrowUpRight} title={l.target} data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
+              <span>{l.target}</span>
+              {l.exists ? null : <Badge tone="warning">不存在</Badge>}
+            </Button>
+          ))}
+          <h3>{a.backlinks}</h3>
+          {d.backlinks.length === 0 ? <p className="small muted">{a.noBacklinks}</p> : null}
+          {d.backlinks.map((b) => (
+            <Button key={b.path} variant="ghost" layout="preview" icon={FileText} data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
+              <span>
+                <strong>{b.title}</strong>
+                <small>{b.path}</small>
+              </span>
+            </Button>
+          ))}
+        </article>
+        <ArchiveShelf key={d.path} record={d} directory={directory} session={session} />
       </div>
-      {d.undefinedFields.length > 0 ? (
-        <>
-          <h3>{a.undefinedFields}</h3>
-          <p className="small muted">{a.undefinedHint}</p>
-          <div className="archive-undefined" data-testid="archive-undefined">
-            {d.undefinedFields.map((k) => (
-              <div key={k} className="row">
-                <code>{k}</code>
-                <IconButton icon={Trash2} label={a.removeKey(k)} onClick={() => void save({ removeKeys: [k] })} />
-              </div>
-            ))}
-          </div>
-        </>
-      ) : null}
-      <h3>{a.body}</h3>
-      {snapshot.loaded ? <BodyEditor key={d.path} path={d.path} session={session} text={snapshot.text} /> : null}
-      {!autosave ? (
-        <Button disabled={!snapshot.loaded} data-testid="archive-save" onClick={() => void session.flush()}>
-          {t.save}
-        </Button>
-      ) : null}
-      <ArchiveShelf key={directory.path} record={d} directory={directory} session={session} />
-      <h3>{a.outgoing}</h3>
-      {d.outgoing.length === 0 ? <p className="small muted">{a.noOutgoing}</p> : null}
-      {d.outgoing.map((l, i) => (
-        <Button key={`${l.target}:${i}`} variant="ghost" layout="item" icon={ArrowUpRight} title={l.target} data-testid="archive-outgoing" disabled={!l.exists} onClick={() => onOpenFile(l.target)}>
-          <span>{l.target}</span>
-          {l.exists ? null : <Badge tone="warning">不存在</Badge>}
-        </Button>
-      ))}
-      <h3>{a.backlinks}</h3>
-      {d.backlinks.length === 0 ? <p className="small muted">{a.noBacklinks}</p> : null}
-      {d.backlinks.map((b) => (
-        <Button key={b.path} variant="ghost" layout="preview" icon={FileText} data-testid="archive-backlink" onClick={() => onOpenFile(b.path)}>
-          <span>
-            <strong>{b.title}</strong>
-            <small>{b.path}</small>
-          </span>
-        </Button>
-      ))}
-
+      {dialog === "values" && (
+        <ArchiveValuesDialog
+          record={d}
+          defs={defs}
+          disabled={!editable}
+          error={error ?? snapshot.flushError}
+          onClose={() => {
+            close();
+            resetDialog();
+          }}
+          onSave={save}
+        />
+      )}
       {shownDialog === "rename" ? (
         <Dialog
           open={dialog === "rename"}
@@ -648,7 +693,7 @@ export function ArchiveView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!name.trim()} data-testid="archive-rename-save" onClick={() => void run(async () => onOpenFolder((await call<ArchiveDto>("archives.update", { path: d.path, name: name.trim() })).path))}>
+              <Button variant="primary" disabled={!name.trim()} data-testid="archive-rename-save" onClick={() => void run(() => relocate("archives.update", { name: name.trim() }))}>
                 {a.save}
               </Button>
             </>
@@ -669,7 +714,7 @@ export function ArchiveView({
           actions={
             <>
               <Button onClick={close}>{a.cancel}</Button>
-              <Button variant="primary" disabled={!target} data-testid="archive-move-save" onClick={() => void run(async () => onOpenFolder((await call<ArchiveDto>("archives.move", { path: d.path, type: target })).path))}>
+              <Button variant="primary" disabled={!target} data-testid="archive-move-save" onClick={() => void run(() => relocate("archives.move", { type: target }))}>
                 {a.save}
               </Button>
             </>
@@ -699,7 +744,7 @@ export function ArchiveView({
           }}
           onSave={(v) =>
             run(() =>
-              changeType(d.type, async () => {
+              changeArchive(d.type, async () => {
                 const updated = await rawCall<ArchiveTypeDto>("archives.types.save", { path: d.type, ...v });
                 if (updated.path === d.type) session.notifyExternalChange();
                 return updated;
@@ -709,27 +754,6 @@ export function ArchiveView({
         />
       )}
     </section>
-  );
-}
-
-/** 字段输入：就地编辑，失焦后保存；不合法的值标红并显示原因。 */
-function FieldInput({ def, value, problem, onCommit }: { def: ArchiveFieldDef; value: unknown; problem?: string | undefined; onCommit(v: string): Promise<unknown> }) {
-  const [v, setV] = useState(value === undefined || value === null ? "" : String(value));
-  return (
-    <Field label={def.name} error={problem ?? null}>
-      <input
-        aria-label={def.name}
-        data-testid="archive-field"
-        aria-invalid={problem ? true : undefined}
-        type={def.type === "date" ? "text" : def.type === "number" ? "text" : "text"}
-        placeholder={def.type === "date" ? "YYYY-MM-DD" : def.type === "url" ? "https://" : ""}
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={() => {
-          if (v !== (value === undefined || value === null ? "" : String(value))) void onCommit(v);
-        }}
-      />
-    </Field>
   );
 }
 

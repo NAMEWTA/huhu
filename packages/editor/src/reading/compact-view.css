@@ -39,9 +39,8 @@
     position: relative;
     height: 100%;
     min-height: 200px;
-    margin-left: -2.5rem;
-    margin-right: -2.5rem;
-    padding: 1rem 2.5rem 0;
+    margin-inline: calc(-1 * var(--margin-width));
+    padding: 1rem var(--margin-width) 0;
     color: var(--text);
     font-weight: 400;
     line-height: 1.7;
@@ -55,13 +54,6 @@
   [class~="ok-root"].editor-ok-compact-view :is(.editor-ok-compact-paragraphs, .ProseMirror) > p {
     margin: 0;
     unicode-bidi: plaintext;
-  }
-
-  @media (width < 40rem) and (pointer: coarse) {
-    [class~="ok-root"].editor-ok-compact-view :is(.editor-ok-compact-paragraphs, .ProseMirror) {
-      margin-inline: -1rem;
-      padding-inline: 1rem;
-    }
   }
 
   [class~="ok-root"]:is(.editor-ok-compact-view-article, .editor-ok-compact-view-embedded) {

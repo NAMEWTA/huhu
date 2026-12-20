@@ -1,4 +1,6 @@
-import { Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { CircleQuestionMark, Eye, EyeOff, Inbox, Loader2, Search, X, type LucideIcon } from "lucide-react";
+import { useId, useState } from "react";
+import { AnchoredPopover } from "./AnchoredPopover.js";
 import type { AriaAttributes, ComponentProps, ReactNode } from "react";
 import { controlMotion } from "./control-motion.js";
 
@@ -157,9 +159,27 @@ export function IconButton({ icon: Icon, label, variant, active, disclosure, con
   );
 }
 
+function FieldHelp({ label, help }: { label: string; help: string }) {
+  const id = useId();
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const title = label + "帮助";
+  return (
+    <>
+      <IconButton ref={setAnchor} icon={CircleQuestionMark} label={title} controlSize="compact" aria-expanded={open} aria-controls={open ? id : undefined} aria-haspopup="dialog" onClick={() => setOpen(!open)} />
+      <AnchoredPopover variant="field" role="dialog" aria-label={title} id={id} anchor={anchor} returnFocus={anchor} open={open} onOpenChange={setOpen}>
+        <div className="hu-field-help" tabIndex={-1} data-popover-focus="">
+          {help}
+        </div>
+      </AnchoredPopover>
+    </>
+  );
+}
+
 export function Field({
   label,
   htmlFor,
+  help,
   description,
   error,
   children,
@@ -168,20 +188,29 @@ export function Field({
 }: {
   label: string;
   htmlFor?: string;
+  help?: string;
   description?: string | undefined;
   error?: string | null | undefined;
   children: ReactNode;
   divided?: boolean;
   layout?: "inline" | undefined;
 }) {
+  const caption = htmlFor ? (
+    <label className="hu-field-label" htmlFor={htmlFor}>
+      {label}
+    </label>
+  ) : (
+    <span className="hu-field-label">{label}</span>
+  );
   return (
     <div className="hu-field" data-divided={divided || undefined} data-layout={layout}>
-      {htmlFor ? (
-        <label className="hu-field-label" htmlFor={htmlFor}>
-          {label}
-        </label>
+      {help ? (
+        <div className="hu-field-help-label">
+          {caption}
+          <FieldHelp label={label} help={help} />
+        </div>
       ) : (
-        <span className="hu-field-label">{label}</span>
+        caption
       )}
       {children}
       {description ? <span className="hu-field-description">{description}</span> : null}

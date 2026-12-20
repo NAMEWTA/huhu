@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
@@ -99,6 +99,18 @@ test("从导入的本地模板新建笔记，保存重开后模板字节不变",
 
     await treeSettled(page);
     await treeFolder(page, "目标文件夹").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "新建文件", exact: true }).click();
+    const blank = page.getByRole("dialog", { name: "新建文件", exact: true });
+    const prefix = blank.getByLabel("文件名", { exact: true });
+    await expect(prefix).toHaveValue(/^\d{4}-\d{2}-\d{2} /);
+    await prefix.press("End");
+    await page.keyboard.insertText("临时");
+    await expect(prefix).toHaveValue(/^\d{4}-\d{2}-\d{2} 临时$/);
+    expect(readdirSync(path.join(vault, "目标文件夹"))).toHaveLength(0);
+    await page.keyboard.press("Escape");
+    await expect(blank).toBeHidden();
+    expect(readdirSync(path.join(vault, "目标文件夹"))).toHaveLength(0);
+    await treeFolder(page, "目标文件夹").click({ button: "right" });
     await page.getByRole("menuitem", { name: "从模板新建", exact: true }).hover();
     await page.getByRole("menuitem", { name: "模板/样板.md", exact: true }).click();
     const treeDialog = page.getByRole("dialog", { name: "新建文件", exact: true });
@@ -107,6 +119,7 @@ test("从导入的本地模板新建笔记，保存重开后模板字节不变",
     writeFileSync(existing, "# 不可覆盖\n");
     const fileName = treeDialog.getByLabel("文件名", { exact: true });
     const create = treeDialog.getByRole("button", { name: "创建", exact: true });
+    await expect(fileName).toHaveValue(/^\d{4}-\d{2}-\d{2} /);
     await fileName.fill("已有文件");
     await create.click();
     await expect(treeDialog.getByRole("alert")).toContainText("同名");

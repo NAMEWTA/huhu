@@ -16,6 +16,7 @@ export * from "./settings.js";
 export * from "./tags.js";
 export * from "./home.js";
 export * from "./archives.js";
+export * from "./notes.js";
 export * from "./resources.js";
 export * from "./automation-plan.js";
 export * from "./ledger.js";

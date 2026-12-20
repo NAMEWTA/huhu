@@ -29,8 +29,8 @@ import { archiveFolderRoute, archiveNoteRoute, archiveOfFile, folderName } from 
 import { validateName } from "../shared/templates.js";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
-import { dailyNoteDate, dailyNotePath, todayInZone } from "../shared/daily.js";
-import { noteTemplateInput } from "./explorer/filesDeps.js";
+import { dailyNoteDate, dailyNotePath } from "../shared/daily.js";
+import { noteTemplateInput, todayInZone } from "@huhu/contracts";
 import { KnowledgeMemoryPanel, RememberMemory, usePendingMemories, type RememberDraft } from "./KnowledgeMemory.js";
 import { KnowledgeWiki } from "./KnowledgeWiki.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeLifecycle.js";
@@ -81,11 +81,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const activeTabRef = useRef(tab);
   activeTabRef.current = tab;
   const archiveTab = tab && tab.kind !== "file" ? tab : null;
-  const [directories, setDirectories] = useState<ReadonlyMap<string, string>>(new Map());
+  const [directories, setDirectories] = useState<ReadonlyMap<string, { path: string; expanded: readonly string[] }>>(new Map());
   const recordRoot = archiveTab?.kind === "archive-record" ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/` : "";
-  const directory = directories.get(recordRoot) ?? "";
-  const rememberDirectory = (record: string, path: string) => {
-    setDirectories((previous) => new Map(previous).set(record, path));
+  const browseState = directories.get(recordRoot);
+  const directory = browseState?.path ?? "";
+  const rememberDirectory = (record: string, path: string, expanded?: readonly string[]) => {
+    setDirectories((previous) => new Map(previous).set(record, { path, expanded: expanded ?? previous.get(record)?.expanded ?? [] }));
   };
   const [requestedDialog, setRequestedDialog] = useState<DialogState>(null);
   const dialog = useRetainedValue(requestedDialog);
@@ -218,7 +219,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [editorPort, setEditorPort] = useState<RichEditorPort | null>(null);
   const newNote = useRef<{ path: string } | null>(null);
   const creatingNote = useRef(false);
-  const [creating, setCreating] = useState(false);
   const permissions = useDiscoveredCapabilities();
   const canCreate = !permissions.error && !!permissions.data?.some((entry) => entry.name === "notes.create");
   useLayoutEffect(() => {
@@ -369,10 +369,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     const items = source.filter(
       (item) =>
         (section !== "all" || !tag || item.tags?.includes(tag)) &&
-        !item.path
+        // Search can reach record files without exposing the vault's internal folders or template metadata.
+        (!item.path
           .split("/")
           .slice(0, -1)
-          .some((segment) => segment.startsWith(".")),
+          .some((segment) => segment.startsWith(".")) ||
+          (q && (archiveSegments(item.path)?.length ?? 0) >= 3 && !/\/index\.md$/i.test(item.path))),
     );
     if (searching) {
       if (fullText.error || !fullText.data) return [];
@@ -497,7 +499,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setDirectories((previous) => {
       if (!previous.size) return previous;
       const relocate = (path: string) => (path === from || path.startsWith(from + "/") ? to + path.slice(from.length) : path);
-      return new Map([...previous].map(([root, path]) => [relocate(root), relocate(path)] as const));
+      return new Map([...previous].map(([root, branch]) => [relocate(root), { path: relocate(branch.path), expanded: branch.expanded.map(relocate) }] as const));
     });
   };
   const expandTo = (dir: string) => {
@@ -592,38 +594,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setDialog({ kind: "new", folder: currentFolder, quick: true });
     });
   });
-  const createNote = async (folder: string) => {
-    if (!canCreate || vault.data?.readOnly !== false || creatingNote.current) return;
-    creatingNote.current = true;
-    setCreating(true);
+  const createNote = (folder: string) => {
+    if (!allowCreate || creatingNote.current || requestedDialog) return;
     setError(null);
-    try {
-      const base = locale === "en" ? "Untitled" : "无标题";
-      const prefix = folder ? `${folder}/` : "";
-      const usedPaths = new Set((every.data ?? []).map(({ path }) => path.toLowerCase()));
-      for (let index = 1, attempts = 0; attempts < 8; index++) {
-        const name = index === 1 ? base : `${base} ${index}`;
-        if (usedPaths.has(`${prefix}${name}.md`.toLowerCase())) continue;
-        attempts++;
-        try {
-          const result = await engine.call<{ path: string }>("notes.create", { name, ...(folder && { folder }) }, { write: true });
-          if (vaultRef.current !== vaultId) return;
-          newNote.current = result;
-          openNote(result.path);
-          void refresh();
-          return;
-        } catch (e) {
-          if (typeof e === "object" && e !== null && "code" in e && e.code === "NAME_CONFLICT") continue;
-          throw e;
-        }
-      }
-      throw new Error(locale === "en" ? "No untitled name was available." : "无法分配无标题笔记的文件名。");
-    } catch (e) {
-      if (vaultRef.current === vaultId) setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      creatingNote.current = false;
-      setCreating(false);
-    }
+    setDialog({ kind: "new", folder, quick: true });
   };
   function selectDaily(date: string) {
     setError(null);
@@ -862,8 +836,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onOpenArchive={openArchive}
         />
       )}
-      canCreate={allowCreate && !creating}
-      onNewNote={(folder) => void createNote(folder ?? currentFolder)}
+      canCreate={allowCreate}
+      onNewNote={(folder) => createNote(folder ?? currentFolder)}
       onNewFromTemplate={() => setDialog({ kind: "new", folder: currentFolder })}
       onNewFolder={(parent) => setDialog({ kind: "folder", parent: parent ?? currentFolder })}
       onMenu={(note, anchor, point) => setMenu({ note, anchor, open: true, ...(point && { point }) })}
@@ -971,7 +945,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onCloseMany={(keys) => keys.forEach(closeTab)}
           onCopyPath={(path) => void clipboard.copy(path)}
           onRevealPath={revealFile}
-          onNew={allowCreate && !creating ? () => void createNote(currentFolder) : undefined}
+          onNew={allowCreate ? () => createNote(currentFolder) : undefined}
         />
         {error ? (
           <div role="alert" className="hu-field-error">
@@ -1018,7 +992,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                                 path={recordRoot}
                                 directory={{
                                   path: directory,
-                                  navigate: (path) => rememberDirectory(recordRoot, path),
+                                  expanded: browseState?.expanded ?? [],
+                                  navigate: (path, expanded) => rememberDirectory(recordRoot, path, expanded),
                                   rename: (entry) => setDialog({ kind: "rename", note: { id: null, path: entry.path, title: entry.name, folder: entry.kind === "folder" } }),
                                   remove: (path) => setDialog({ kind: "delete", paths: [path] }),
                                   open: openNote,
@@ -1103,7 +1078,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         title={n.noDoc}
                         hint={n.noDocHint}
                         action={
-                          <Button variant="primary" icon={Plus} disabled={!canCreate || vault.data?.readOnly !== false} loading={creating} onClick={() => void createNote(currentFolder)}>
+                          <Button variant="primary" icon={Plus} disabled={!canCreate || vault.data?.readOnly !== false} onClick={() => createNote(currentFolder)}>
                             {n.newNote}
                           </Button>
                         }
@@ -1175,7 +1150,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         menu={menu}
         onOpen={openNote}
         onDialog={setDialog}
-        onCreate={(folder) => void createNote(folder)}
+        onCreate={(folder) => createNote(folder)}
         onClose={() => setMenu((current) => (current?.open ? { ...current, open: false } : current))}
         onClosed={() => setMenu((current) => (current?.open ? current : null))}
         onDuplicate={(path) => void run<{ path: string }>("notes.duplicate", { path }).then((r) => r && openNote(r.path))}
@@ -1218,7 +1193,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           onCreate={async (v) => {
             if (!allowCreate || creatingNote.current) return;
             creatingNote.current = true;
-            const r = await run<{ path: string }>("notes.create", { name: v.name, ...(v.folder ? { folder: v.folder } : {}), ...noteTemplateInput(v.template), ...(v.body && { body: v.body }) });
+            const r = await run<{ path: string }>("notes.create", { name: v.name, ...(v.folder ? { folder: v.folder } : {}), ...noteTemplateInput(v.template) });
             creatingNote.current = false;
             if (r && vaultRef.current === vaultId) {
               newNote.current = r;

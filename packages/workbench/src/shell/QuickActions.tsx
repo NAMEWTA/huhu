@@ -1,4 +1,6 @@
-import { Field, FormDialog, Select } from "@huhu/ui";
+import { noteTemplateInput } from "@huhu/contracts";
+import { useNewNoteName, NoteTemplateSelect } from "./NoteCreation.js";
+import { Field, FormDialog } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { FilePlus, ListTodo, Wallet, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -101,7 +103,7 @@ function NewNote({ initialTemplate, trigger, enabled, onClosed }: { initialTempl
   const id = useId();
   const nameField = useRef<HTMLInputElement>(null);
   const returnFocus = useRef(trigger);
-  const [name, setName] = useState("");
+  const [name, setName] = useNewNoteName();
   const [template, setTemplate] = useState<string>(initialTemplate);
   const [open, setOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -115,7 +117,7 @@ function NewNote({ initialTemplate, trigger, enabled, onClosed }: { initialTempl
     setBusy(true);
     setError(null);
     try {
-      const result = await engine.call<{ path: string }>("notes.create", { name: name.trim(), template }, { write: true });
+      const result = await engine.call<{ path: string }>("notes.create", { name: name.trim(), ...noteTemplateInput(template) }, { write: true });
       saved.current = result.path;
       close();
     } catch (cause) {
@@ -172,13 +174,7 @@ function NewNote({ initialTemplate, trigger, enabled, onClosed }: { initialTempl
             />
           </Field>
           <Field label="笔记模板" htmlFor={id + "-template"}>
-            <Select id={id + "-template"} disabled={busy} value={template} onChange={(event) => setTemplate(event.target.value)}>
-              <option value="blank">空白</option>
-              <option value="quick-note">速记收集</option>
-              <option value="meeting">会议纪要</option>
-              <option value="project">项目计划</option>
-              <option value="daily">每日笔记</option>
-            </Select>
+            <NoteTemplateSelect id={id + "-template"} value={template} disabled={busy} onChange={setTemplate} />
           </Field>
         </>
       }

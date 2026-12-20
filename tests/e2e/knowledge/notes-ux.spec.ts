@@ -93,12 +93,17 @@ test("Notes 新建、源码撤销、换色保留选区、菜单回焦与关联�
     const editor = page.getByTestId("markdown-editor");
     await expect(editor.locator(".ProseMirror")).toContainText("会议笔记");
     await page.locator(".notes-note-list").getByRole("button", { name: "新建笔记", exact: true }).click();
-    const created = path.join(vault, "会议", "无标题 2.md");
-    await expect(page.getByTestId("note-toolbar")).toContainText("无标题 2.md");
+    const form = page.getByTestId("new-note-dialog");
+    await expect(form.getByLabel("文件名")).toHaveValue(/^\d{4}-\d{2}-\d{2} /);
+    await expect(form.locator("textarea")).toHaveCount(0);
+    await form.getByLabel("文件名").fill("会议跟进");
+    await form.getByTestId("new-note-submit").click();
+    const created = path.join(vault, "会议", "会议跟进.md");
+    await expect(page.getByTestId("note-toolbar")).toContainText("会议跟进.md");
     await expect(page.getByRole("dialog", { name: "从模板新建", exact: true })).toBeHidden();
     await expect(editor.locator(".ProseMirror")).toBeFocused();
     expect(readFileSync(path.join(vault, "会议", "无标题.md"), "utf8")).toBe("# 已有笔记\n");
-    expect(readFileSync(created, "utf8")).toContain("无标题 2");
+    expect(readFileSync(created, "utf8")).toContain("会议跟进");
     await expect(page.locator(".notes-editor-mode-hint")).toHaveCount(0);
     await expect(page.locator(".notes-document-status")).not.toContainText("UTF-8");
 
@@ -124,7 +129,7 @@ test("Notes 新建、源码撤销、换色保留选区、菜单回焦与关联�
     await page.getByRole("tab", { name: "深色", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
     await notes.click();
-    await expect(toolbar).toContainText("无标题 2.md");
+    await expect(toolbar).toContainText("会议跟进.md");
     await expect(source).toContainText("保留选区");
     await source.focus();
     await expect.poll(selection).toBe("保留选区");
@@ -147,7 +152,7 @@ test("Notes 新建、源码撤销、换色保留选区、菜单回焦与关联�
     await expect(actions).toBeFocused();
 
     const taskTitle = "整理这份会议笔记";
-    await call(page, "tasks.create", { title: taskTitle, body: "[[会议/无标题 2.md]]" });
+    await call(page, "tasks.create", { title: taskTitle, body: "[[会议/会议跟进.md]]" });
     await toolbar.getByRole("button", { name: "文档详情", exact: true }).click();
     const inspector = page.getByTestId("note-inspector");
     await expect(inspector.getByRole("button", { name: "版本历史", exact: true })).toBeVisible();

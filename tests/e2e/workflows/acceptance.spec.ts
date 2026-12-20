@@ -2689,7 +2689,7 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
     await page.getByTestId("archive-category-card").filter({ hasText: "通讯录" }).click();
     await expect(page.getByTestId("archive-row")).toHaveCount(2);
     await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
-    await expect(page.getByTestId("archive-fields").getByLabel("电话")).toHaveValue("13800000000");
+    await expect(page.getByTestId("archive-fields").getByLabel("电话")).toHaveText("13800000000");
     await expect(page.getByTestId("archive-backlink").filter({ hasText: "双链示例" })).toBeVisible();
     await expect(page.getByTestId("archive-file").filter({ hasText: "会议记录" })).toBeVisible();
     await page.getByTestId("archive-backlink").filter({ hasText: "双链示例" }).click();

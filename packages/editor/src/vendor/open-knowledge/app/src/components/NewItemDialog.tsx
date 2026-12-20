@@ -356,7 +356,14 @@ export function NewItemDialog({
               aria-invalid={
                 error && (errorField === 'file' || errorField === 'form') ? true : undefined
               }
-              onFocus={(e) => selectBasename(e.currentTarget)}
+              onFocus={(e) => {
+                const input = e.currentTarget;
+                if (suggestedName && input.value === suggestedName) {
+                  input.setSelectionRange(input.value.length, input.value.length);
+                } else {
+                  selectBasename(input);
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !isSubmitDisabled) void handleCreate();
               }}

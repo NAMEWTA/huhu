@@ -1,4 +1,3 @@
-import type { ArchiveTypeDto } from "@huhu/contracts";
 import { createContext, useContext } from "react";
 import { useEngine } from "@huhu/workbench";
 import { documentSessions } from "../documents/useDocumentSession.js";
@@ -37,18 +36,20 @@ export function remapArchiveType(navigation: ArchiveNavigation, from: string, to
   remapSelected(from, to);
 }
 
-export function useTypeChange() {
+export function useArchiveChange() {
   const { vaultId } = useEngine();
   const navigation = useContext(ArchiveNavigationContext);
   if (!navigation) throw new Error("档案类型和记录视图必须在 ArchiveBrowser 内渲染");
-  return async (path: string, save: () => Promise<ArchiveTypeDto>) => {
+  return async (path: string, save: () => Promise<{ path: string }>, onRecordMoved?: (path: string) => void) => {
     const from = path.replace(/\/+$/, "");
     await navigation.holdOpenPaths(from, async () => {
       if (!(await documentSessions.flushPaths(vaultId, [from]))) {
-        throw new Error("此类型下有文档未能保存，请先处理未保存的修改。");
+        throw new Error("目录下有文档未能保存，请先处理未保存的修改。");
       }
       if (navigation.vaultRef.current !== vaultId) return;
       const result = await save();
+      if (navigation.vaultRef.current !== vaultId) return;
+      if (onRecordMoved) return onRecordMoved(result.path);
       const to = result.path.replace(/\/+$/, "");
       remapArchiveType(navigation, from, to);
     });

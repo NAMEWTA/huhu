@@ -1,5 +1,5 @@
 import { Button, Dialog, Field, Select } from "@huhu/ui";
-import { useCapability } from "@huhu/workbench";
+import { useNewNoteName, NoteTemplateSelect } from "@huhu/workbench";
 import { FileText, Folder } from "lucide-react";
 import { useId, useState } from "react";
 import { n } from "./i18n.js";
@@ -17,6 +17,8 @@ export function NameDialog({
   error,
   onClose,
   onSubmit,
+  busy = false,
+  submitTestId = "name-dialog-submit",
 }: {
   open: boolean;
   title: string;
@@ -27,6 +29,8 @@ export function NameDialog({
   error: string | null;
   onClose(): void;
   onSubmit(name: string): Promise<void>;
+  busy?: boolean;
+  submitTestId?: string;
 }) {
   const id = useId();
   const [name, setName] = useState(initial);
@@ -34,13 +38,16 @@ export function NameDialog({
     <Dialog
       open={open}
       title={title}
+      busy={busy}
       {...(description ? { description } : {})}
       error={error}
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>{n.cancel}</Button>
-          <Button variant="primary" disabled={!name.trim()} onClick={() => void onSubmit(name.trim())} data-testid="name-dialog-submit">
+          <Button disabled={busy} onClick={onClose}>
+            {n.cancel}
+          </Button>
+          <Button variant="primary" loading={busy} disabled={!name.trim()} onClick={() => void onSubmit(name.trim())} data-testid={submitTestId}>
             {submit}
           </Button>
         </>
@@ -53,11 +60,11 @@ export function NameDialog({
         }}
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void onSubmit(name.trim());
+          if (!busy && name.trim()) void onSubmit(name.trim());
         }}
       >
         <Field label={label} htmlFor={id}>
-          <input id={id} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+          <input id={id} autoFocus readOnly={busy} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
       </form>
     </Dialog>
@@ -77,25 +84,23 @@ export function NewNoteDialog({
   open: boolean;
   folder: string;
   quick: boolean;
-  folders: string[];
+  folders?: string[];
   disabled: boolean;
   error: string | null;
   onClose(): void;
-  onCreate(v: { name: string; folder: string; template: string; body: string }): Promise<void>;
+  onCreate(v: { name: string; folder: string; template: string }): Promise<void>;
 }) {
   const id = useId();
-  const [name, setName] = useState("");
+  const [name, setName] = useNewNoteName();
   const [dir, setDir] = useState(folder);
   const [template, setTemplate] = useState("blank");
-  const [body, setBody] = useState("");
   const baseName = name.trim().replace(/\.md$/i, "").trim();
-  const templates = useCapability<string[]>("notes.templates.list");
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     if (!baseName || busy || disabled) return;
     setBusy(true);
     try {
-      await onCreate({ name: name.trim(), folder: dir, template, body });
+      await onCreate({ name: name.trim(), folder: dir, template });
     } finally {
       setBusy(false);
     }
@@ -114,7 +119,7 @@ export function NewNoteDialog({
           <Button disabled={busy} onClick={onClose}>
             {n.cancel}
           </Button>
-          <Button variant="primary" type="submit" form={id} icon={FileText} loading={busy} disabled={disabled || !baseName} data-testid="new-note-submit">
+          <Button variant="primary" type="submit" form={id} icon={FileText} loading={busy} disabled={disabled || !baseName} data-testid={folders ? "new-note-submit" : "archive-note-save"}>
             {n.create}
           </Button>
         </>
@@ -131,37 +136,25 @@ export function NewNoteDialog({
           void submit();
         }}
       >
-        <Field label={n.fileName} htmlFor={id + "-name"}>
+        <Field label={folders ? n.fileName : "笔记名称"} htmlFor={id + "-name"}>
           <input id={id + "-name"} name="name" required readOnly={busy} autoFocus placeholder="笔记标题" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <div className="notes-create-options">
           <Field label={n.template} htmlFor={id + "-template"}>
-            <Select disabled={busy} name="template" id={id + "-template"} value={template} onChange={(e) => setTemplate(e.target.value)}>
-              {(Object.keys(n.templates) as (keyof typeof n.templates)[]).map((k) => (
-                <option key={k} value={k}>
-                  {n.templates[k]}
-                </option>
-              ))}
-              {templates.data?.map((path) => (
-                <option key={path} value={path}>
-                  {path}
-                </option>
-              ))}
-            </Select>
+            <NoteTemplateSelect id={id + "-template"} disabled={busy} value={template} onChange={setTemplate} />
           </Field>
-          <Field label={n.folderLabel} htmlFor={id + "-folder"}>
-            <Select disabled={busy} name="folder" id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
-              {folders.map((f) => (
-                <option key={f} value={f}>
-                  {f || n.folderHint}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {folders && (
+            <Field label={n.folderLabel} htmlFor={id + "-folder"}>
+              <Select disabled={busy} name="folder" id={id + "-folder"} value={dir} onChange={(e) => setDir(e.target.value)}>
+                {folders.map((f) => (
+                  <option key={f} value={f}>
+                    {f || n.folderHint}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
-        <Field label="正文" htmlFor={id + "-body"}>
-          <textarea id={id + "-body"} name="body" readOnly={busy} rows={4} value={body} placeholder={template === "blank" ? "开始写作，或稍后在编辑器中填写" : "在模板后追加内容（可选）"} onChange={(event) => setBody(event.target.value)} />
-        </Field>
         <div className="notes-create-path">
           <Folder size={14} aria-hidden />
           <span>
