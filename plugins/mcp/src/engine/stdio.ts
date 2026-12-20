@@ -79,14 +79,25 @@ export class GroupStdioTransport implements Transport {
       if (!child) return;
       child.stdin.destroy();
       const pid = child.pid;
-      if (pid !== undefined && signalGroup(pid, "SIGTERM")) {
+      try {
+        if (pid === undefined || !signalGroup(pid, "SIGTERM")) return;
         const deadline = Date.now() + 200;
-        while (Date.now() < deadline && signalGroup(pid, 0)) await delay(20);
-        signalGroup(pid, "SIGKILL");
+        while (signalGroup(pid, 0)) {
+          if (Date.now() >= deadline) {
+            signalGroup(pid, "SIGKILL");
+            break;
+          }
+          await delay(20);
+        }
+      } catch (error) {
+        // The SDK closes without awaiting on a failed handshake. Stop signalling an inaccessible group.
+        if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+        this.onerror?.(Object.assign(new Error("MCP stdio process group cleanup denied"), { code: "EPERM" }));
+      } finally {
+        child.stdout.destroy();
+        child.stderr.destroy();
+        this.messages.clear();
       }
-      child.stdout.destroy();
-      child.stderr.destroy();
-      this.messages.clear();
     });
     this.onclose?.();
     return this.closed;
