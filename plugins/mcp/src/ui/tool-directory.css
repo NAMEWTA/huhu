@@ -1,0 +1,192 @@
+@layer modules {
+  .hu-mcp-sources {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .hu-mcp-sources .hu-card-head {
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .hu-mcp-sources .hu-card-head h2 {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hu-mcp-sources .row {
+    flex-wrap: wrap;
+  }
+  .hu-mcp-sources .hu-data-table th {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .hu-mcp-overview {
+    min-inline-size: 0;
+    padding: var(--space-3) var(--space-4);
+    overflow-wrap: anywhere;
+  }
+
+  .hu-mcp-overview > .row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .hu-mcp-overview .hu-flex-fill {
+    min-inline-size: min(100%, 12rem);
+  }
+
+  .hu-mcp-overview h2 {
+    margin: 0;
+    font-size: var(--fs-section);
+  }
+
+  .hu-mcp-overview p {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+    margin-block: var(--space-1);
+  }
+
+  .hu-mcp-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--accent-text);
+    background: var(--accent-soft);
+    border-radius: var(--radius-control);
+    inline-size: 38px;
+    block-size: 38px;
+  }
+
+  .hu-mcp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    border-block-start: 1px solid var(--line);
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .hu-mcp-overview code,
+  .hu-tool-detail code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .hu-mcp-tabs {
+    margin-block: var(--space-2);
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .hu-tool-detail {
+    display: grid;
+    gap: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+
+  .hu-tool-detail > :is(h3, p) {
+    margin: 0;
+  }
+
+  .hu-tool-directory-section {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .hu-tool-directory {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding: var(--space-3);
+  }
+
+  .hu-tool-directory h2 {
+    margin: 0;
+  }
+
+  .hu-tool-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .hu-tool-toolbar > .hu-search-box {
+    flex: 1 1 13rem;
+    min-inline-size: min(13rem, 100%);
+    max-inline-size: 20rem;
+  }
+
+  .hu-tool-count {
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+
+  .hu-tool-directory > .hu-data-table-bulk {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+
+  .hu-tool-filter-options {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .hu-tool-filter-options legend {
+    margin-block-end: var(--space-2);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+
+  .hu-tool-filter-choice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: max(1.75rem, var(--control-h));
+    padding-inline: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+
+  .hu-tool-description,
+  .hu-tool-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .hu-tool-switch {
+    justify-content: flex-end;
+  }
+
+  .hu-tool-switch .hu-switch,
+  .hu-tool-description .hu-badge {
+    flex: none;
+  }
+
+  .hu-tool-code {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: start;
+  }
+
+  .hu-tool-description > span:first-child:not(.hu-badge) {
+    display: block;
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}

@@ -22,7 +22,7 @@ import {
   type VaultIndex,
 } from "@huhu/vault";
 import { ATTACH_DIR, hasProtectedSegment, isAllowedAttachment, MAX_ATTACH_BYTES, sanitizeAttachmentName, uniqueName } from "../shared/attachments.js";
-import { rewriteLinks } from "../shared/links-rewrite.js";
+import { rewriteLinks } from "./links-rewrite.js";
 import { renderTemplate, validateName, type NoteTemplate } from "../shared/templates.js";
 
 import { HTML_LIMIT, legacyTextEncodings, NO_EXT_TEXT_PROBE_LIMIT, textViewerLimit, unsupportedEncoding, type LegacyTextEncoding } from "../shared/text-encoding.js";

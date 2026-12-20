@@ -83,6 +83,7 @@ describe("目录变化（A05）", () => {
       const w = new VaultWatcher({ root, receipts: new ReceiptLog(), batchMs: 5, onChanges: (changes) => received.push(...changes), onDirChanges: (paths) => dirChanges.push(...paths) });
       watchers.push(w);
       await w.start();
+      expect(backend.mock.calls[0]?.[2]?.backend).toBe(process.platform === "win32" ? "windows" : undefined);
       const removed = realpathSync(folder);
       rmSync(folder, { recursive: true });
       backend.mock.calls[0]![1](null, [{ path: removed, type: "delete" }]);

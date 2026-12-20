@@ -16,7 +16,13 @@
 
 `activation` 控制期望开启后的启动时机。默认 `vault-open` 会在打开 Vault 时协调启动，`on-demand` 等到获准调用插件声明的能力时才启动。CLI 或 MCP 的工具开放由能力网关单独管理。
 
-插件中心行尾开关和详情开关表示 `desiredEnabled`。加载失败、等待依赖和按需激活时，实际运行状态可能不同。复用工作台现有的 `plugins.setEnabled` 和 `plugins.resetToDefault` 流程，保留依赖确认、写入保护和失败原因。可从 `packages/workbench/src/plugins/PluginCenterModule.tsx` 对照。新建资料库的默认集合由 `packages/kernel/test/builtin-plugin-defaults.test.ts` 验证。MCP 管理的清单位于 `packages/kernel/src/mcp-sources/index.ts`。
+插件中心行尾开关和详情开关表示 `desiredEnabled`。加载失败、等待依赖和按需激活时，实际运行状态可能不同。复用工作台现有的 `plugins.setEnabled` 和 `plugins.resetToDefault` 流程，保留依赖确认、写入保护和失败原因。可从 `packages/workbench/src/plugins/PluginCenterModule.tsx` 对照。新建资料库的默认集合由 `packages/kernel/test/builtin-plugin-defaults.test.ts` 验证。十项内置插件分别在 `plugins/<id>/huhu-plugin.json` 声明自身。以 MCP 管理为例，清单位于 `plugins/mcp/huhu-plugin.json`，来源和策略由 `src/engine` 处理，管理界面由 `src/ui` 提供。插件中心和左栏共用 `packages/workbench/src/plugins/plugin-order.ts`，界面顺序独立于引擎依赖顺序。
+
+## 约束插件边界
+
+- `engine` 持有文件、授权和生命周期。不要从这里引入 React、插件界面或工作台。能力暴露和服务状态分开检查。
+- `ui` 调用工作台的宿主接口和能力客户端，复用 `@huhu/ui` 的按钮、菜单、表单和反馈。颜色取主题变量，正文、列表和次要信息分别使用 `--fs-body`、`--fs-list`、`--fs-meta`。界面继承 `--font-ui`。局部布局写入 `@layer modules`，避免跨包选择器改写控件。
+- 可选的 `shared` 只放两端都能使用的数据契约、规则和纯函数。跨包使用公开导出，禁止共享代码反向导入引擎、界面或 Node 模块。用根目录的 `pnpm lint` 核对这些约束。
 
 ## 保持两个宿主的操作一致
 

@@ -1,20 +1,16 @@
-import { McpLocalPortSchema, publicHostOrigin, type CapabilityCatalogEntry, type GatewayMcpStatus, type HostAccessStatus, type WorkbenchAccessKey, type McpEntryKind, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Disclosure, formatVaultInstant, Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead, Segmented } from "@huhu/ui";
-import { Activity, Blocks, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings, ShieldCheck } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import type { HostAccessStatus } from "@huhu/contracts";
+import { Disclosure, formatVaultInstant, Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
+import { Activity, Blocks, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings } from "lucide-react";
+import { useRef, useState, type ComponentType } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
-import { useCapability, useHasCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
-import { host } from "../settings/host.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
 import { pluginInspection } from "../plugins/capability-link.js";
-import { mcpAvailability, toolDirectory, toolStatus } from "./tool-directory.js";
 import { CliSection } from "./CliSection.js";
-import { SshHostGrants } from "./SshHostGrants.js";
-import { McpSourcesPanel } from "./McpSourcesPanel.js";
 
 interface AuditRow {
   at: string;
@@ -34,18 +30,14 @@ function maskCredentials(key: string, value: unknown) {
 
 type Verdict = { found: boolean; identities: { identity: string; allowed: boolean; reason: string }[] };
 
-type McpTab = "tools" | "resources" | "templates" | "prompts";
-const MCP_TABS: { value: McpTab; label: string }[] = [
-  { value: "tools", label: "Tools" },
-  { value: "resources", label: "Resources" },
-  { value: "templates", label: "Templates" },
-  { value: "prompts", label: "Prompts" },
-];
-const MCP_KIND: Record<McpTab, McpEntryKind> = { tools: "tool", resources: "resource", templates: "resource-template", prompts: "prompt" };
 const TITLE: Record<string, string> = { mcp: "HUHU MCP 服务", cli: "CLI 命令行", server: "服务端", desktop: "桌面宿主" };
 
-/** 能力网关（原型 Interfaces）：MCP / CLI / 服务端 / 桌面宿主四个分区。不可开放的能力（保险箱明文、Agent/SSH 执行）没有开关。 */
-export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: StoreApi<UiState> }) {
+export interface GatewayMcpProps {
+  inspectPlugin(plugin: string, capability: string): void;
+}
+
+/** The host owns navigation and audit. The composition root supplies the MCP view. */
+export function GatewayModule({ section, ui, onNavigate, McpSection }: ModuleProps & { ui: StoreApi<UiState>; McpSection: ComponentType<GatewayMcpProps> }) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const desktop = engine.endpoint.host.kind === "desktop";
@@ -54,24 +46,16 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
     if (onNavigate) onNavigate("plugins", "installed");
     else ui.getState().openModule("plugins");
   }
-  const canConfigure = useHasCapability("gateway.mcp.update");
-  const canUpdatePolicy = useHasCapability("gateway.policy.update");
-  const publicHost = useCapability<HostAccessStatus>("host.status");
+  const publicHost = useCapability<HostAccessStatus>("host.status", {}, { enabled: section === "server" });
   const qc = useQueryClient();
-  const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
-  const gw = useCapability<{ mcp: GatewayMcpStatus; tokens: number; toolAccess: ToolAccessSnapshot; canManageToolPolicy: boolean }>("gateway.get", {});
-  const canManagePolicy = !gw.isError && canUpdatePolicy && gw.data?.canManageToolPolicy === true;
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
-  const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const cancelDanger = useRef<HTMLButtonElement>(null);
   const [clearingAudit, setClearingAudit] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mcpTab, setMcpTab] = useState<McpTab>("tools");
   const [bench, setBench] = useState("");
   const [argsText, setArgsText] = useState("{}");
   const [invoked, setInvoked] = useState<{ ok: boolean; code: string; body: string } | null>(null);
-  const audit = useCapability<AuditRow[]>("gateway.audit.list", {});
+  const audit = useCapability<AuditRow[]>("gateway.audit.list", {}, { enabled: section === "server" });
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
   async function act<T>(cap: string, input: unknown): Promise<T | null> {
@@ -85,70 +69,6 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
       return null;
     }
   }
-  const mcp = gw.isError ? undefined : gw.data?.mcp;
-  const hostStatus = publicHost.isError ? undefined : publicHost.data;
-  const service = mcpAvailability(mcp, hostStatus);
-  const canEditVault = !vault.isError && vault.data?.readOnly === false;
-  const canEditMcp = canConfigure && canEditVault && !!mcp;
-  const mcpPlugin = caps.isError ? undefined : caps.data?.find((entry) => entry.name === "mcp.sources.list" && entry.plugin === "mcp");
-  const canStart = !!mcp?.activePort && mcpPlugin?.availability === "active";
-  const [requested, setRequested] = useState<boolean | null>(null);
-  const cancelToggle = useRef<HTMLButtonElement>(null);
-  const toolPolicyRestriction = vault.data?.readOnly
-    ? "资料库以只读方式打开，可以查看已有授权。"
-    : !canEditVault || !gw.data || gw.isError
-      ? "资料库或网关状态暂不可用，工具授权无法修改。"
-      : !canManagePolicy
-        ? "当前浏览器连接可以查看内置工具授权。请在桌面工作台更改授权。"
-        : undefined;
-  const [configOpen, setConfigOpen] = useState(false);
-  const [savingPort, setSavingPort] = useState(false);
-  const portWrite = useRef(false);
-  const [portDraft, setPortDraft] = useState("");
-  const [invalidPort, setInvalidPort] = useState(false);
-  const portId = useId();
-  const portInput = useRef<HTMLInputElement>(null);
-  async function updateMcp(enabled: boolean, port?: number): Promise<void> {
-    if (!canEditMcp || portWrite.current || (enabled && !canStart && port === undefined)) return;
-    portWrite.current = true;
-    setSavingPort(true);
-    try {
-      if (await act<GatewayMcpStatus>("gateway.mcp.update", { enabled, ...(port !== undefined && { port }) })) {
-        setConfigOpen(false);
-        setRequested(null);
-      }
-    } finally {
-      portWrite.current = false;
-      setSavingPort(false);
-    }
-  }
-  function closeConfiguration() {
-    if (portWrite.current) return;
-    setConfigOpen(false);
-    setRequested(null);
-    setInvalidPort(false);
-    setError(null);
-  }
-  async function configurePort(): Promise<void> {
-    if (!mcp || !canEditMcp || portWrite.current) return;
-    const port = McpLocalPortSchema.safeParse(Number(portDraft));
-    if (!port.success) {
-      setInvalidPort(true);
-      setError("请输入 1–65535 范围内且浏览器允许的 HTTP 端口。");
-      portInput.current?.focus();
-      return;
-    }
-    await updateMcp(mcp.enabled, port.data);
-  }
-  const listener = hostStatus?.listener;
-  const publicOrigin = listener && publicHostOrigin(listener, engine.endpoint.host.kind === "browser" ? engine.endpoint.baseUrl : undefined);
-  const mcpAddress = service === "ready" ? (publicOrigin ? publicOrigin + "/mcp" : hostStatus?.localMcpUrl) : undefined;
-  const clientConfig = mcpAddress ? JSON.stringify({ mcpServers: { huhu: { url: mcpAddress, headers: { Authorization: "Bearer <在“网页与远程访问”中创建的外部工具访问密钥>" } } } }, null, 2) : "";
-  const eligible = caps.data?.filter((entry) => entry.exposable);
-  const readyPolicy = !gw.isError && gw.data?.toolAccess?.state === "ready" ? gw.data.toolAccess : undefined;
-  const sshHosts = readyPolicy?.resources?.["ssh.hosts"]?.length ?? 0;
-  const callable = !caps.isError && eligible && readyPolicy && service !== "unknown" ? toolDirectory(eligible, undefined, []).rows.filter((row) => toolStatus(row, service, sshHosts) === "可调用").length : undefined;
-  const serviceLabel = service === "ready" ? "已运行" : service === "closed" ? "已关闭" : "状态待核实";
 
   const argsError = (() => {
     try {
@@ -256,14 +176,14 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
       <div className="hu-view-content shell-interfaces-view">
         <PageHead title={TITLE[section] ?? TITLE["mcp"]!} />
         <div className="shell-system-scroll hu-scroll">
-          {error && !configOpen && requested === null && !clearingAudit ? (
+          {error && !clearingAudit ? (
             <div role="alert" className="hu-callout danger">
               <p>{error}</p>
             </div>
           ) : null}
-          {(gw.isError || publicHost.isError || vault.isError) && (
+          {section === "server" && publicHost.isError && (
             <Banner tone="danger" action={<Button onClick={() => void refresh()}>重试读取状态</Button>}>
-              {gw.isError ? "无法读取网关状态。" : publicHost.isError ? "无法读取宿主监听状态。" : "无法读取资料库状态。"}
+              无法读取宿主监听状态。
             </Banner>
           )}
           <CrossfadeSwitch
@@ -385,177 +305,7 @@ export function GatewayModule({ section, ui, onNavigate }: ModuleProps & { ui: S
                     )
                   ) : (
                     <>
-                      <section className="hu-card hu-gateway-overview hu-mcp-overview" aria-label="MCP 服务概览">
-                        <div className="row">
-                          <span className="shell-plugin-large-icon">
-                            <Plug size={24} aria-hidden />
-                          </span>
-                          <div className="hu-flex-fill">
-                            <h2>MCP Server</h2>
-                            <p>
-                              当前资料库 · {desktop ? `本机端口 ${mcp?.activePort ?? "未就绪"}` : "浏览器连接"} · {serviceLabel}
-                            </p>
-                          </div>
-                          <Badge tone={callable ? "success" : "neutral"}>{callable === undefined ? "内置工具可调用数待核实" : `内置可调用工具 ${callable}/${eligible?.length}`}</Badge>
-                          <ChoiceSwitch
-                            checked={mcp?.enabled ?? false}
-                            label={g.mcpEnabled}
-                            disabled={!canEditMcp || savingPort || (!mcp?.enabled && !canStart)}
-                            onChange={(enabled) => {
-                              setError(null);
-                              setRequested(enabled);
-                            }}
-                          />
-                        </div>
-                        <p className="small muted">
-                          {service === "ready" ? "使用外部工具访问密钥连接已开放的工具。" : service === "closed" ? "MCP 服务当前关闭。可先查看目录和开放选择。" : "入口尚未就绪，暂不能复制配置。"}
-                          {service === "ready" && publicOrigin && <code> {publicOrigin}/mcp · 公开</code>}
-                          {service === "ready" && hostStatus?.localMcpUrl && <code> {hostStatus.localMcpUrl} · 仅本机</code>}
-                        </p>
-                        {!mcp?.enabled && mcpPlugin?.availability !== "active" && !caps.isPending && (
-                          <Banner>{mcpPlugin?.availability === "plugin-disabled" ? "MCP 插件已停用。请先在“管理所属插件”中启用，再启动服务。" : "尚未确认 MCP 插件可运行，请检查所属插件及能力目录。"}</Banner>
-                        )}
-                        {desktop && mcp && !mcp.activePort && <Banner>当前端口不能用于 MCP。请配置本机端口并重新启动。</Banner>}
-                        {listener?.state === "error" && <Banner tone="danger">浏览器访问异常。{listener.message}</Banner>}
-                        {mcp?.restartRequired && (
-                          <p role="status" className="small muted">
-                            下次启动后将使用端口 {mcp.configuredPort}。
-                          </p>
-                        )}
-                        <div className="shell-gateway-meta" data-control-toolbar="">
-                          <Button
-                            icon={Settings}
-                            data-testid="gateway-mcp-config"
-                            disabled={!canEditMcp || savingPort}
-                            onClick={() => {
-                              setPortDraft(String(mcp?.configuredPort ?? mcp?.activePort ?? ""));
-                              setInvalidPort(false);
-                              setError(null);
-                              setConfigOpen(true);
-                            }}
-                          >
-                            配置本机端口
-                          </Button>
-                          <div data-testid="gateway-mcp-copy">
-                            <CopyFeedbackButton
-                              key={mcpAddress}
-                              label="复制客户端配置"
-                              text="复制客户端配置"
-                              disabled={!mcpAddress}
-                              value={clientConfig}
-                              writeText={host()?.copyText}
-                              successMessage="客户端配置已复制"
-                              errorMessage="复制失败：剪贴板不可用"
-                            />
-                          </div>
-                          <Button icon={Blocks} onClick={() => inspectPlugin("mcp", "mcp.sources.list")}>
-                            管理所属插件
-                          </Button>
-                        </div>
-                      </section>
-                      <Dialog
-                        open={requested !== null}
-                        title={requested ? "启动 MCP 服务？" : "停止 MCP 服务？"}
-                        initialFocusRef={cancelToggle}
-                        busy={savingPort}
-                        error={error}
-                        onClose={closeConfiguration}
-                        actions={
-                          <>
-                            <Button ref={cancelToggle} disabled={savingPort} onClick={closeConfiguration}>
-                              取消
-                            </Button>
-                            <Button variant="primary" disabled={!canEditMcp || requested === null || (requested && !canStart)} loading={savingPort} onClick={() => requested !== null && void updateMcp(requested)}>
-                              {requested ? "启动服务" : "停止服务"}
-                            </Button>
-                          </>
-                        }
-                      >
-                        <p>{requested ? "持有有效外部工具访问密钥的客户端可按当前资料库授权调用已开放的工具。" : "客户端将无法通过 MCP 调用当前资料库的工具。已保存的开放选择会保留。"}</p>
-                      </Dialog>
-                      <Dialog
-                        open={configOpen}
-                        initialFocusRef={portInput}
-                        title="MCP 配置"
-                        description="端口设置在应用下次启动时生效。"
-                        error={error}
-                        busy={savingPort}
-                        onClose={closeConfiguration}
-                        testId="gateway-mcp-dialog"
-                        actions={
-                          <>
-                            <Button disabled={savingPort} onClick={closeConfiguration}>
-                              取消
-                            </Button>
-                            <Button variant="primary" type="submit" form={portId} loading={savingPort} disabled={!canEditMcp}>
-                              保存端口
-                            </Button>
-                          </>
-                        }
-                      >
-                        <form
-                          id={portId}
-                          className="hu-field"
-                          noValidate
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            void configurePort();
-                          }}
-                        >
-                          <label className="hu-field-label" htmlFor={`${portId}-value`}>
-                            本机端口
-                          </label>
-                          <input
-                            id={`${portId}-value`}
-                            ref={portInput}
-                            type="number"
-                            required
-                            min={1}
-                            max={65535}
-                            step={1}
-                            aria-invalid={invalidPort}
-                            aria-describedby={`${portId}-hint`}
-                            disabled={savingPort}
-                            value={portDraft}
-                            onChange={(event) => {
-                              setPortDraft(event.target.value);
-                              if (invalidPort) {
-                                setInvalidPort(false);
-                                setError(null);
-                              }
-                            }}
-                          />
-                          <span className="hu-hint-text" id={`${portId}-hint`}>
-                            取值为 1–65535，需使用浏览器允许的 HTTP 端口。
-                          </span>
-                        </form>
-                      </Dialog>
-                      <div className="hu-capabilities-toolbar">
-                        <Segmented<McpTab> label="MCP 条目类型" value={mcpTab} onChange={setMcpTab} options={MCP_TABS} />
-                      </div>
-                      <McpSourcesPanel
-                        kind={MCP_KIND[mcpTab]}
-                        service={service}
-                        builtin={{
-                          entries: caps.data,
-                          catalogFailed: caps.isError,
-                          policy: gw.isError ? undefined : gw.data?.toolAccess,
-                          restriction: toolPolicyRestriction,
-                          onInspect: inspectPlugin,
-                        }}
-                        resourcePanels={
-                          <SshHostGrants
-                            policy={gw.isError ? undefined : gw.data?.toolAccess}
-                            writable={canEditVault && canManagePolicy}
-                            desktop={canManagePolicy}
-                            tokens={keys.isError ? null : keys.data?.filter((key) => key.purpose === "tool")}
-                          />
-                        }
-                      />
-                      <div className="hu-callout shell-system-note">
-                        <ShieldCheck size={17} aria-hidden />
-                        <p>发现工具与调用都会检查模块状态和工具开放设置。任务派遣需要单独授权，执行回执由所属模块签收。</p>
-                      </div>
+                      <McpSection inspectPlugin={inspectPlugin} />
                       {tester}
                     </>
                   ),

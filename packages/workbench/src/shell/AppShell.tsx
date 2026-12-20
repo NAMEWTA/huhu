@@ -276,7 +276,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const active = modules.find((m) => m.id === s.activeModule) ?? null;
   const Active = active?.component;
   const { order } = usePluginOrder(vaultId);
-  const { main, system } = useMemo(() => railGroups(modules, [...new Set([...order, ...registry.activePluginOrder])]), [modules, order, registry]);
+  const { main, system } = useMemo(() => railGroups(modules, order), [modules, order]);
   const home = modules.find((m) => m.id === "home") ?? modules[0] ?? null;
   // 设置模块的导航由注册表里可见的设置页动态生成：系统组在前，插件组在后；插件停用后它的页随之消失
   const sections = useMemo<NavSection[]>(

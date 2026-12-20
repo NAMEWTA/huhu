@@ -199,14 +199,14 @@
     padding-bottom: 20px;
     margin-bottom: 16px;
     border-bottom: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .ssh-definition > span:nth-child(odd) {
     color: var(--muted);
   }
   .ssh-definition code {
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: var(--fs-list);
     color: var(--text);
     overflow-wrap: anywhere;
   }
@@ -218,11 +218,11 @@
   }
   .ssh-exec-result code {
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .ssh-exec-result pre {
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: var(--fs-list);
     line-height: 1.8;
     padding: 14px;
     margin: 12px 0 0;

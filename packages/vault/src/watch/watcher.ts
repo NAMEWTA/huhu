@@ -90,7 +90,11 @@ export class VaultWatcher {
         }
         this.schedule();
       },
-      { ignore: [".git", "node_modules", ".huhu/local", ".huhu/runtime", ".huhu/history", ".huhu/cache", ".huhu/knowledge/state", ".agents"].map((d) => path.join(real, d)) },
+      {
+        // The automatic backend probes Watchman via cmd.exe on each Windows subscription.
+        ...(process.platform === "win32" && { backend: "windows" }),
+        ignore: [".git", "node_modules", ".huhu/local", ".huhu/runtime", ".huhu/history", ".huhu/cache", ".huhu/knowledge/state", ".agents"].map((d) => path.join(real, d)),
+      },
     );
     if (this.closed || this.mode !== "native") await subscription.unsubscribe();
     else this.subscription = subscription;

@@ -115,8 +115,18 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
           }),
         ).toBe(true);
         await titlebar.screenshot({ path: info.outputPath(touch ? "touch-bar.png" : "wide-bar.png"), animations: "disabled" });
+        const bounds = (await trigger.boundingBox())!;
+        for (const x of [4, bounds.width / 2, bounds.width - 4]) {
+          const position = { x, y: bounds.height / 2 };
+          if (touch) await trigger.tap({ position });
+          else await trigger.click({ position });
+          await expect(panel).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(panel).toBeHidden();
+          await expect(trigger).toHaveAccessibleName("通知，2 条未读");
+        }
         if (touch) {
-          expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          expect(bounds.height).toBeGreaterThanOrEqual(44);
           await trigger.tap();
         } else await trigger.press("Enter");
         await expect(panel).toHaveAttribute("data-side", "top");

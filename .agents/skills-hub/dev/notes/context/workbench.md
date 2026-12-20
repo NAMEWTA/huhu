@@ -48,13 +48,15 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 [插件中心](../../../../../packages/workbench/src/plugins/PluginCenterModule.tsx)的行选择和启停是两个独立的焦点。列表及详情的开关都显示 `desiredEnabled`，共用写入保护、授权确认与错误处理。运行中断或启用未就绪时另列状态。切换其他行的开关保留当前详情，筛选移除当前行时按原规则重新定位。
 
-内置插件共 10 项。`plugins/` 下有 9 份 `huhu-plugin.json` 清单，另有内核注册的 [MCP 来源管理](../../../../../packages/kernel/src/mcp-sources/index.ts)。新库默认启用 `notes`、`tasks`、`automations`、`mcp`，默认关闭 `homecli`、`ledger`、`mail`、`safe`、`ssh`、`versioning`。[默认集合断言](../../../../../packages/kernel/test/builtin-plugin-defaults.test.ts)
+内置插件共 10 项。每个插件在 `plugins/<id>/` 维护独立清单、引擎、界面和测试。参见 [MCP 管理清单](../../../../../plugins/mcp/huhu-plugin.json) 与[两端边界](../../../../../skills/huhu-dev/references/builtin-plugins.md#约束插件边界)。[显示顺序](../../../../../packages/workbench/src/plugins/plugin-order.ts)由插件中心与左栏共用，按资料库保存的排序优先。新库默认启用 `notes`、`tasks`、`automations`、`mcp`，默认关闭 `homecli`、`ledger`、`mail`、`safe`、`ssh`、`versioning`。[默认集合断言](../../../../../packages/kernel/test/builtin-plugin-defaults.test.ts)
 
 清单未指定 `defaultEnabled` 时按关闭处理。资料库内的明确选择优先于缺省值。插件可被发现，不代表其后台、命令或工具应当运行。检查启停问题时分别核对清单、持久选择、依赖、运行时及实际调用方可见的能力。停用后再启用时检查原计划与来源身份，避免重复创建。[偏好](../../../../../packages/kernel/src/plugin-preferences.ts) · [运行态](../../../../../packages/kernel/src/plugin-manager.ts)
 
 共享构建选项接受调用者显式传入的仓库根目录。Babel 插件从根工作区解析，PDF.js 从 Notes 插件解析。Vite 与 electron-vite 各自加载入口配置以核对依赖和本地资源。[构建选项](../../../../../scripts/workbench-vite-options.ts)
 
 ## 通知灵动岛
+
+Windows 的原生拖动矩形会先于页面接收点击。左右拖动区在通知按钮边缘结束。调整布局后，用 [Windows 原生命中测试](../../../../../tests/e2e/window-chrome.spec.ts)核对胶囊左、中、右均为 HTCLIENT，两侧空白仍可拖动。
 
 引擎就绪后，[工作台装配](../../../../../packages/workbench-app/src/workbench.tsx)按库挂载[通知入口](../../../../../packages/workbench/src/notifications/NotificationBell.tsx)。展开本身不写入，单条点击只标记该 ID，邮件和计划仍由原来源导航处理。批量操作针对当前库，通知中心直接进入健康中心的通知分区。系统通知和新信的产生条件独立于这个入口。
 

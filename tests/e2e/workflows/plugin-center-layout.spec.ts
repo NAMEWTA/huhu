@@ -61,6 +61,7 @@ test("插件中心页首动作在桌面完整同行，窄屏换行后仍可命�
         await expect(page.locator("html")).toHaveAttribute("data-density", appliedDensity);
         await rail.getByRole("button", { name: "插件中心", exact: true }).click();
         await expect(center.getByTestId("plugin-detail")).toBeVisible();
+        await expect(center.getByTestId("plugin-row")).toHaveText(["任务", "知识库", "账本", "邮件", "保险箱", "HomeCLI", "自动化", "版本与同步", "远程连接", "MCP 管理"]);
         await expectCompleteActions(header, actions, true);
       }
     }

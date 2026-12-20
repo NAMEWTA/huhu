@@ -40,7 +40,8 @@ import {
   type VaultFiles,
 } from "@huhu/vault";
 import { inCategory, type TaskCategory } from "../shared/categories.js";
-import { canonicalJson, inputHash } from "../shared/input.js";
+import { canonicalJson } from "@huhu/kernel";
+import { inputHash } from "./input.js";
 import { matchesQuery } from "../shared/search.js";
 import { compareTaskOrder } from "../shared/folders.js";
 import { compareNextTasks, reachableDependents } from "../shared/task-board.js";

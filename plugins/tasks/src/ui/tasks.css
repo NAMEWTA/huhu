@@ -60,7 +60,7 @@
     align-items: center;
     gap: 7px;
     margin: 0 0 12px;
-    font-size: 12px;
+    font-size: var(--fs-list);
     font-weight: 550;
   }
   .tasks-round-options {
@@ -161,7 +161,7 @@
     overflow-wrap: anywhere;
   }
   .tasks-hint {
-    font-size: 11px;
+    font-size: var(--fs-meta);
     line-height: 1.8;
     color: var(--muted);
     margin: 0;

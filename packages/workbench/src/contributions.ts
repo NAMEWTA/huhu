@@ -184,10 +184,6 @@ export class ContributionRegistry {
     return icons;
   }
 
-  get activePluginOrder(): string[] {
-    return this.enabled === "pending" ? [] : [...this.enabled];
-  }
-
   hasVisiblePlugin(plugin: string): boolean {
     return plugin === "kernel" || (this.enabled !== "pending" && this.enabled.has(plugin));
   }

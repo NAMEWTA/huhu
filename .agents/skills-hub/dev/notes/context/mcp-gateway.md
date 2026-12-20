@@ -9,7 +9,7 @@ MCP 来源管理插件随新资料库默认激活。显式停用优先，恢复�
 | 方向 | 负责什么 | 代码入口 |
 | --- | --- | --- |
 | 客户端 → Huhu（#14 U5） | 私有 Engine 保留回环工具入口。公开 Host 可在同一监听端口提供独立 Web 与 Streamable HTTP `/mcp`。普通 CLI 通过私有发现入口调用 Engine。 | `packages/contracts/src/capability.ts`、`packages/kernel/src/server/http-app.ts`、`apps/cli/src/main.ts` |
-| Huhu → 外部服务（#12） | MCP 来源在 Engine 内连接外部 stdio、Streamable HTTP 与 SSE 上游，按稳定 sourceId/namespace 和配置代次路由工具、资源、提示；外部结果保留原生 MCP 形状。 | `packages/kernel/src/mcp-sources/`、`packages/contracts/src/mcp-routing.ts`、界面 `packages/workbench/src/gateway/McpSourcesPanel.tsx` |
+| Huhu → 外部服务（#12） | MCP 来源在 Engine 内连接外部 stdio、Streamable HTTP 与 SSE 上游，按稳定 sourceId/namespace 和配置代次路由工具、资源、提示；外部结果保留原生 MCP 形状。 | `plugins/mcp/src/engine/`、`packages/contracts/src/mcp-routing.ts`、界面 `plugins/mcp/src/ui/McpSourcesPanel.tsx` |
 
 `plugins/mcp` 没有被 Git 跟踪的文件；来源管理在 kernel，不要往 `plugins/mcp` 里加代码。
 

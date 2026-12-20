@@ -53,9 +53,15 @@ export function usePluginOrder(vaultId?: string) {
   return { order, save: store.save };
 }
 
+// Shared by the plugin directory and rail. Registration order follows dependencies.
+const defaultOrder = ["tasks", "notes", "ledger", "mail", "safe", "homecli", "automations", "versioning", "ssh", "mcp"];
+
 export function sortPlugins<T>(values: readonly T[], order: readonly string[], id: (value: T) => string) {
   const ranks = new Map(order.map((key, index) => [key, index]));
-  return [...values].sort((a, b) => (ranks.get(id(a)) ?? order.length) - (ranks.get(id(b)) ?? order.length));
+  for (const key of defaultOrder) {
+    if (!ranks.has(key)) ranks.set(key, ranks.size);
+  }
+  return [...values].sort((a, b) => (ranks.get(id(a)) ?? ranks.size) - (ranks.get(id(b)) ?? ranks.size));
 }
 
 // Filtered-out plugins retain their exact slots, including disabled entries.

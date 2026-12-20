@@ -46,19 +46,21 @@ export function WindowTitleBar({ onHome, navigation, vault, center, actions, men
       }
     >
       <div className="shell-window-titlebar-content" data-control-toolbar data-centered={center ? "" : undefined}>
-        <div className="shell-window-titlebar-controls">
-          {navigation}
-          <div className="brand">
-            <AppMenuButton items={menuItems ?? []} />
-            {onHome && (
-              <ContentButton onClick={onHome} aria-label="huhu workbench 首页">
-                <span className="shell-brand-suffix">workbench</span>
-              </ContentButton>
-            )}
+        <div className="shell-window-titlebar-start">
+          <div className="shell-window-titlebar-controls">
+            {navigation}
+            <div className="brand">
+              <AppMenuButton items={menuItems ?? []} />
+              {onHome && (
+                <ContentButton onClick={onHome} aria-label="huhu workbench 首页">
+                  <span className="shell-brand-suffix">workbench</span>
+                </ContentButton>
+              )}
+            </div>
+            {vault}
           </div>
-          {vault}
+          <div className="shell-window-titlebar-drag" aria-hidden="true" />
         </div>
-        <div className="shell-window-titlebar-drag" aria-hidden="true" />
         {center && <div className="shell-window-titlebar-center">{center}</div>}
         <div className="shell-window-titlebar-drag" aria-hidden="true" />
         {actions && <div className="shell-window-titlebar-controls">{actions}</div>}

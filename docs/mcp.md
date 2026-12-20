@@ -5,7 +5,7 @@
 3. 在 **能力网关 → MCP** 开启服务。根据客户端位置选择已生效的本机地址或公开地址。需要外部来源时，通过 **管理外部来源** 配置上游、核对许可并发布指定条目。
 4. 用客户端的外部工具访问密钥建立连接。新增上游、停用插件或改变授权后，重新读取 `tools/list`、资源和提示词目录。
 
-![Web 工作台的 MCP 能力目录中搜索 vault.info，显示工具已关闭，授权需在桌面端修改](screenshots/gateway.png)
+![v0.0.16 桌面工作台的 MCP 管理，服务处于关闭状态，下方可检查能力目录和开放选择](screenshots/gateway.png)
 
 ## 配置客户端
 
@@ -115,7 +115,7 @@ try {
 2. 对 stdio 来源先核对命令、参数和本机执行许可。远端来源可配置无认证、环境变量或受保护 header。Streamable HTTP 还可配置 OAuth。用「检查连接」读取来源诊断。
 3. 在 Tools、Resources、Templates、Prompts 目录按来源筛选，预览并确认要发布的条目。启用来源和「MCP」总开关后重列客户端目录。撤销条目后，旧工具名称或资源 URI 也会被拒绝。
 
-来源管理能力包括 `mcp.sources.*`、`mcp.executionApproval.*`、`mcp.credentials.*`、`mcp.oauth.*`、`mcp.catalog.list`、`mcp.policy.*` 和 `mcp.diagnostics.get`。Gateway 显示来源目录和内置能力。普通 `huhu call` 与 `/api/v1/capabilities` 继续使用内置静态能力面，聚合来源的动态条目从 `/mcp` 调用。 [描述符](../packages/kernel/src/mcp-sources/index.ts) · [Gateway 来源面板](../packages/workbench/src/gateway/McpSourcesPanel.tsx)
+来源管理能力包括 `mcp.sources.*`、`mcp.executionApproval.*`、`mcp.credentials.*`、`mcp.oauth.*`、`mcp.catalog.list`、`mcp.policy.*` 和 `mcp.diagnostics.get`。Gateway 显示来源目录和内置能力。普通 `huhu call` 与 `/api/v1/capabilities` 继续使用内置静态能力面，聚合来源的动态条目从 `/mcp` 调用。 [描述符](../plugins/mcp/src/engine/index.ts) · [Gateway 来源面板](../plugins/mcp/src/ui/McpSourcesPanel.tsx)
 
 ## 协议兼容范围
 
@@ -124,11 +124,11 @@ Huhu 使用锁定的 TypeScript SDK 1.32.2。下表的主验收握手为 `2025-1
 | 通道 | 已有支持及证据 |
 | --- | --- |
 | 客户端 → Huhu | 唯一 Streamable HTTP `/mcp`，使用当前 Vault 的入站令牌。旧 `/api/v1/mcp` 返回 404，旧 CLI 服务子命令已移除。 [端点测试](../apps/engine/test/endpoint-contract.test.ts) · [CLI 回归](../apps/cli/test/cli.test.ts) |
-| Huhu → stdio | Engine 宿主上明确批准后启动和发现；连接和派生进程随作用域回收。 [来源测试](../packages/kernel/test/mcp-sources.test.ts) |
-| Huhu → Streamable HTTP | 支持无认证、静态认证、环境引用和 OAuth。 [传输及认证实现](../packages/kernel/src/mcp-sources/transport.ts) · [OAuth 夹具](../packages/kernel/test/fixtures/mcp-oauth.ts) |
-| Huhu → HTTP+SSE | 遗留上游传输，支持静态认证或环境引用。 [三类上游联测](../packages/kernel/test/mcp-sources.test.ts) |
+| Huhu → stdio | Engine 宿主上明确批准后启动和发现；连接和派生进程随作用域回收。 [来源测试](../plugins/mcp/test/mcp-sources.test.ts) |
+| Huhu → Streamable HTTP | 支持无认证、静态认证、环境引用和 OAuth。 [传输及认证实现](../plugins/mcp/src/engine/transport.ts) · [OAuth 夹具](../plugins/mcp/test/fixtures/mcp-oauth.ts) |
+| Huhu → HTTP+SSE | 遗留上游传输，支持静态认证或环境引用。 [三类上游联测](../plugins/mcp/test/mcp-sources.test.ts) |
 | 工具、资源、模板、提示 | `tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`、`prompts/list`、`prompts/get`。 [协议实现](../packages/kernel/src/mcp.ts) · [Gateway 联测](../tests/e2e/workflows/mcp-aggregation.spec.ts) |
-| 超出本期范围 | 只支持 2026 代际的对端、资源订阅、roots、sampling、elicitation、Tasks、MCP Apps、Code Mode 与工具搜索。上游握手版本不兼容，或其 SDK 明确要求客户端 sampling、elicitation 或 roots 时，来源面板显示不兼容原因。 [协议常量](../packages/contracts/src/mcp-routing.ts) · [检查回归](../packages/kernel/test/mcp-sources.test.ts) |
+| 超出本期范围 | 只支持 2026 代际的对端、资源订阅、roots、sampling、elicitation、Tasks、MCP Apps、Code Mode 与工具搜索。上游握手版本不兼容，或其 SDK 明确要求客户端 sampling、elicitation 或 roots 时，来源面板显示不兼容原因。 [协议常量](../packages/contracts/src/mcp-routing.ts) · [检查回归](../plugins/mcp/test/mcp-sources.test.ts) |
 
 ## 故障排查
 

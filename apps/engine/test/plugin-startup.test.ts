@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { AccessKeyCreateResultSchema, TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import * as kernel from "@huhu/kernel";
+import { AgentDetector } from "@huhu/plugin-homecli/engine";
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
@@ -108,6 +109,16 @@ function observeStartup(marker: string, extendTasks?: string): () => kernel.Plug
 
 const order = (marker: string) => readFileSync(marker, "utf8").trim().split("\n");
 const preferencePath = (root: string) => path.join(root, kernel.PLUGIN_PREFERENCES_FILE);
+
+test("opening a Vault seeds HomeCLI paths without running provider probes for automations", async () => {
+  const vault = directory();
+  seedPluginPreferences(vault, { homecli: true, automations: true });
+  const snapshot = vi.spyOn(AgentDetector.prototype, "snapshot");
+  const probe = vi.spyOn(AgentDetector.prototype, "detect").mockResolvedValue([]);
+  await open(vault);
+  expect(snapshot).toHaveBeenCalled();
+  expect(probe).not.toHaveBeenCalled();
+});
 
 test("starts builtins before the private listener and follows cross-origin hard dependencies after it", async () => {
   const vault = directory();
