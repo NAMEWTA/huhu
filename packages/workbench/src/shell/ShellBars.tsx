@@ -1,60 +1,46 @@
 import { ContentButton } from "@huhu/ui/controls";
-import type { PluginStatus } from "@huhu/contracts";
-import { ThemeSwitch, appearanceController, useWorkbenchFeedback, type Mode, type ThemeId } from "@huhu/ui";
+import type { PluginStatus, Settings } from "@huhu/contracts";
+import { ThemeSwitch, appearanceController, useResolvedMode, useWorkbenchFeedback, type Appearance } from "@huhu/ui";
 import { Command, Keyboard } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useMemo } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
 
-interface Settings {
-  appearance: { theme: ThemeId; mode: "light" | "dark" | "system" } & Record<string, unknown>;
-}
-const prefersDark = (): boolean => window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true;
-
-function subscribeToMode(notify: () => void) {
-  const query = window.matchMedia?.("(prefers-color-scheme: dark)");
-  query?.addEventListener("change", notify);
-  return () => query?.removeEventListener("change", notify);
-}
-
-/** 跟随系统时，切换按钮要反映此刻的实际明暗。 */
 export function ThemeToggle() {
   const engine = useEngine();
   const qc = useQueryClient();
-  const settings = useCapability<Settings>("settings.get", {});
   const feedback = useWorkbenchFeedback();
-  const writing = useRef(false);
-  const [preview, setPreview] = useState<Mode | null>(null);
-  const mode = preview ?? settings.data?.appearance.mode ?? "system";
-  const systemDark = useSyncExternalStore(subscribeToMode, prefersDark, () => false);
-  const dark = mode === "dark" || (mode === "system" && systemDark);
+  const dark = useResolvedMode() === "dark";
+  const pending = useMemo<{ target: Appearance | null }>(() => ({ target: null }), [engine]);
+
   async function toggle(nextDark: boolean) {
-    if (writing.current) return;
-    writing.current = true;
     const controller = appearanceController();
     const previous = controller.get();
-    const nextMode = nextDark ? "dark" : "light";
-    setPreview(nextMode);
-    controller.setForVault(engine.endpoint, { ...previous, mode: nextMode });
-    const optimistic = controller.get();
-    try {
-      const next = await engine.call<Settings>("settings.update", { patch: { appearance: { mode: nextMode } } }, { write: true });
-      if (controller.get() === optimistic) controller.setForVault(engine.endpoint, next.appearance);
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "settings.get" });
-    } catch (cause) {
-      if (controller.get() === optimistic) controller.setForVault(engine.endpoint, previous);
-      feedback(cause instanceof Error ? cause.message : "无法保存明暗主题", "error");
-    } finally {
-      writing.current = false;
-      setPreview(null);
+    const writing = pending.target !== null;
+    controller.setForVault(engine.endpoint, { ...previous, mode: nextDark ? "dark" : "light" });
+    pending.target = controller.get();
+    if (writing) return;
+
+    // 每次点按立即预览。写入期间只保留最后一次选择，旧回执不覆盖新预览。
+    let saved = previous.mode;
+    while (pending.target) {
+      const target: Appearance = pending.target;
+      try {
+        const next = await engine.call<Settings>("settings.update", { patch: { appearance: { mode: target.mode } } }, { write: true });
+        saved = next.appearance.mode;
+      } catch (cause) {
+        if (controller.get() === target) {
+          controller.setForVault(engine.endpoint, { ...target, mode: saved });
+          feedback(cause instanceof Error ? cause.message : "无法保存明暗主题", "error");
+        }
+      }
+      if (pending.target === target || pending.target.mode === saved) pending.target = null;
     }
+    await qc.invalidateQueries({ queryKey: [engine.vaultId, "settings.get"] });
   }
-  return (
-    <span className="shell-theme-toggle">
-      <ThemeSwitch dark={dark} data-testid="theme-toggle" disabled={preview !== null} onChange={(next) => void toggle(next)} />
-    </span>
-  );
+
+  return <ThemeSwitch dark={dark} data-testid="theme-toggle" onChange={(next) => void toggle(next)} />;
 }
 
 /** 底部状态栏（原型 status-bar）：Vault 状态 / 插件数 / MCP 开关 / 命令面板 / 快捷键。 */

@@ -1,5 +1,6 @@
 import * as React from "react";
-import { APPEARANCE_CHANGED, appearanceController, resolveMotionPreference, type MotionPolicy, type MotionPreference } from "../theme.js";
+import { subscribeToAppearance } from "./use-appearance.js";
+import { appearanceController, resolveMotionPreference, type MotionPolicy, type MotionPreference } from "../theme.js";
 
 export const MOTION_TOKENS = Object.freeze({
   instant: 0,
@@ -39,11 +40,6 @@ export function springEasing(curve: "snappy" | "smooth" | "settle"): string {
 
 const MotionContext = React.createContext<MotionPolicy | null>(null);
 const serverMotionPolicy = resolveMotionPreference("system", true);
-
-function subscribeToAppearance(notify: () => void) {
-  window.addEventListener(APPEARANCE_CHANGED, notify);
-  return () => window.removeEventListener(APPEARANCE_CHANGED, notify);
-}
 
 function readAppearanceMotion() {
   return appearanceController().getMotionPolicy();

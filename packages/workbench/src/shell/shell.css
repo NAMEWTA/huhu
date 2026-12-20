@@ -787,6 +787,8 @@
     font-size: var(--fs-list);
     -webkit-app-region: no-drag;
   }
+  /* 圆形底色不裁掉工具栏按钮四角的点击范围。 */
+  [data-notification-trigger]::after,
   .hu-breadcrumb-bar :is(.hu-icon-btn, [data-phone-tabs])::after {
     content: "";
     position: absolute;
@@ -801,7 +803,6 @@
     text-overflow: ellipsis;
   }
   .shell-navigation-trigger,
-  .shell-theme-toggle,
   .shell-quiet-button,
   .shell-connection {
     display: inline-flex;
@@ -2502,17 +2503,6 @@
     }
     .shell-notice-actions > button:not([aria-busy="true"]) .hu-control-icon {
       display: none;
-    }
-  }
-  .shell-theme-toggle {
-    animation: shell-feedback-appear var(--motion-soft-enter) var(--ease-out);
-  }
-  @keyframes shell-feedback-appear {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
     }
   }
   @media (prefers-reduced-motion: no-preference) {

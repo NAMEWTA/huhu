@@ -10,6 +10,7 @@ import { SettingsPagesContext, type SettingsPageContribution } from "../src/cont
 import { invalidateForEvent, queryKey } from "../src/engine-client/query.js";
 import { AppearancePage } from "../src/settings/AppearancePage.js";
 import { t } from "../src/i18n/zh-CN.js";
+import { ThemeToggle } from "../src/shell/ShellBars.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -81,6 +82,7 @@ function mount() {
       <QueryClientProvider client={queries}>
         <SettingsPagesContext.Provider value={pages}>
           <MotionProvider preference="reduced">
+            <ThemeToggle />
             <SettingsModule section="appearance" onSection={() => undefined} />
           </MotionProvider>
         </SettingsPagesContext.Provider>
@@ -183,6 +185,66 @@ test("保存回执赶上设置刷新时，保留正在操作的单选和焦点",
     await act(async () => read.resolve(saved));
   }
   expect(document.activeElement).toBe(compact);
+});
+
+const themeButton = () => container.querySelector<HTMLButtonElement>('[data-testid="theme-toggle"]')!;
+const clickTheme = () => act(() => themeButton().click());
+
+test("明暗连按立即预览，合并等待中的选择，迟到的回执不覆盖最后一次点击", async () => {
+  const first = deferredSettings();
+  const second = deferredSettings();
+  fixtures.write.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  await mount();
+  themeButton().focus();
+  await clickTheme();
+  expect(themeButton().title).toBe("切换到浅色");
+  await clickTheme();
+  await clickTheme();
+  await clickTheme();
+  expect(themeButton().title).toBe("切换到深色");
+  expect(document.documentElement.dataset["mode"]).toBe("light");
+  expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { mode: "dark" } });
+  await act(async () => first.resolve(persist("a", { appearance: { mode: "dark" } })));
+  expect(document.documentElement.dataset["mode"]).toBe("light");
+  expect(fixtures.write).toHaveBeenLastCalledWith("a", { appearance: { mode: "light" } });
+  await act(async () => second.resolve(persist("a", { appearance: { mode: "light" } })));
+  expect(fixtures.write).toHaveBeenCalledTimes(2);
+  expect(fixtures.persisted.get("a")?.appearance.mode).toBe("light");
+  expect(document.activeElement).toBe(themeButton());
+});
+
+test("末次明暗保存失败时恢复已写入的模式，重试仍可切换", async () => {
+  const first = deferredSettings();
+  fixtures.write
+    .mockReturnValueOnce(first.promise)
+    .mockRejectedValueOnce(new Error("无法写入"))
+    .mockImplementation(async (vault, patch) => persist(vault, patch));
+  await mount();
+  await clickTheme();
+  await clickTheme();
+  await act(async () => first.resolve(persist("a", { appearance: { mode: "dark" } })));
+  expect(themeButton().getAttribute("aria-pressed")).toBe("true");
+  expect(document.documentElement.dataset["mode"]).toBe("dark");
+  await clickTheme();
+  expect(fixtures.persisted.get("a")?.appearance.mode).toBe("light");
+  expect(document.documentElement.dataset["mode"]).toBe("light");
+});
+
+test("切换资料库后明暗按钮可立即操作，前一个资料库的回执不影响当前模式", async () => {
+  const first = deferredSettings();
+  fixtures.write.mockReturnValueOnce(first.promise).mockImplementation(async (vault, patch) => persist(vault, patch));
+  await mount();
+  await clickTheme();
+  fixtures.persisted.set("b", defaults);
+  queries.setQueryData(queryKey("b", "settings.get", {}), defaults);
+  switchEngine("b");
+  await act(() => appearanceController().set({ ...defaults.appearance, mode: "dark" }));
+  await mount();
+  await clickTheme();
+  await act(async () => first.resolve(persist("a", { appearance: { mode: "dark" } })));
+  expect(themeButton().getAttribute("aria-pressed")).toBe("false");
+  expect(fixtures.persisted.get("b")?.appearance.mode).toBe("light");
+  expect(document.documentElement.dataset["mode"]).toBe("light");
 });
 
 test("快速改选会按顺序写入，中途成功回执不覆盖更新的选项", async () => {

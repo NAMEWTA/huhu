@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="claude" data-mode="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>日月切换 · HUHU</title>
+<link rel="stylesheet" href="../../../../../../../../packages/ui/src/styles/themes.generated.css">
+<link rel="stylesheet" href="../../../../../../../../packages/ui/src/styles/tokens.css">
+<link rel="stylesheet" href="../../../../../../../../packages/ui/src/styles/components/icon-etc.css">
+<link rel="stylesheet" href="../../../../../../../../packages/ui/src/styles/components/btn.css">
+<link rel="stylesheet" href="../../../../../../../../packages/ui/src/styles/components/theme-switch.css">
+<style>
+body { display: grid; min-height: 100dvh; place-items: center; margin: 0; background: var(--canvas, var(--panel)); }
+button { cursor: pointer; }
+</style>
+<button type="button" class="hu-icon-btn" data-theme-toggle="animated" aria-pressed="false" aria-label="切换明暗主题" title="切换到深色">
+  <svg class="hu-control-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+      <mask id="cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="var(--on-solid)" />
+        <circle class="hu-theme-cutout" cx="12" cy="12" r="8.5" fill="var(--shadow-ink)" />
+      </mask>
+      <circle class="hu-theme-disc" cx="12" cy="12" r="9.5" mask="url(#cutout)" />
+      <path class="hu-theme-rays" d="M12 1.75v2.5 M12 19.75v2.5 M1.75 12h2.5 M19.75 12h2.5 M4.75 4.75l1.8 1.8 M17.45 17.45l1.8 1.8 M4.75 19.25l1.8-1.8 M17.45 6.55l1.8-1.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+    </svg>
+</button>
+<script>
+const button = document.querySelector("button");
+const icon = button.querySelector("svg");
+let turns = 0;
+let pulse;
+button.onclick = () => {
+  const dark = document.documentElement.dataset.mode !== "dark";
+  document.documentElement.dataset.mode = dark ? "dark" : "light";
+  button.title = dark ? "切换到浅色" : "切换到深色";
+  button.setAttribute("aria-pressed", String(dark));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  icon.style.rotate = (++turns) + "turn";
+  pulse?.cancel();
+  pulse = icon.animate([{scale:1},{scale:0.85,offset:0.19},{scale:1.04,offset:0.76},{scale:1}], {duration:420});
+};
+</script>
+</html>

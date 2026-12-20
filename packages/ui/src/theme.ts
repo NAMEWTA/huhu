@@ -127,6 +127,9 @@ export class AppearanceController {
   get(): Appearance {
     return this.current;
   }
+  getResolvedMode(): "light" | "dark" {
+    return resolveMode(this.current.mode, this.colorMedia?.matches === true);
+  }
   getMotionPolicy(): MotionPolicy {
     return this.motionPolicy;
   }

@@ -38,31 +38,49 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test("主题按钮受控，保存中保留焦点且不重复写入，减少动效时直接切换", async () => {
+test("主题按钮以单个图标显示当前模式，连按始终顺时针转动且保留焦点", async () => {
   const change = vi.fn();
-  const render = (dark: boolean, disabled = false) =>
+  const render = (dark: boolean, reduced = false) =>
     act(() =>
       root.render(
-        <MotionProvider preference="reduced">
-          <ThemeSwitch dark={dark} disabled={disabled} onChange={change} />
+        <MotionProvider preference={reduced ? "reduced" : "full"}>
+          <ThemeSwitch dark={dark} onChange={change} />
         </MotionProvider>,
       ),
     );
   await render(false);
   const button = host.querySelector("button")!;
-  const animate = vi.fn();
-  host.querySelector<HTMLElement>(".hu-theme-eclipse")!.animate = animate;
+  const icon = button.querySelector("svg")!;
+  const cancel = vi.fn();
+  const animate = vi.fn(() => ({ cancel }));
+  Object.defineProperty(icon, "animate", { value: animate });
+  expect(button.querySelectorAll("svg")).toHaveLength(1);
+  expect(button.title).toBe("切换到深色");
+  expect(icon.style.rotate).toBe("");
   button.focus();
   button.click();
-  expect(change).toHaveBeenCalledWith(true);
-  await render(true, true);
+  expect(change).toHaveBeenLastCalledWith(true);
+  await render(true);
   expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(button.title).toBe("切换到浅色");
+  expect(icon.style.rotate).toBe("1turn");
   button.click();
-  expect(change).toHaveBeenCalledTimes(1);
-  expect(document.activeElement).toBe(button);
+  expect(change).toHaveBeenLastCalledWith(false);
   await render(false);
-  expect(button.getAttribute("aria-pressed")).toBe("false");
-  expect(animate).not.toHaveBeenCalled();
+  expect(icon.style.rotate).toBe("2turn");
+  expect(animate).toHaveBeenCalledTimes(2);
+  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(button);
+  expect(button.querySelector("svg")).toBe(icon);
+
+  await render(false, true);
+  expect(cancel).toHaveBeenCalledTimes(2);
+  button.click();
+  await render(true, true);
+  expect(change).toHaveBeenCalledTimes(3);
+  expect(animate).toHaveBeenCalledTimes(2);
+  expect(icon.style.rotate).toBe("2turn");
+  expect(button.getAttribute("aria-pressed")).toBe("true");
 });
 
 test("完成圆点和圆形提交图标的网格轨道在整个命中区内居中", () => {

@@ -1,9 +1,9 @@
-import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Toaster, toast as sonnerToast, type ExternalToast } from "sonner";
 import { Check, CheckCircle2, AlertCircle, Copy, Info, LoaderCircle, X, type LucideProps } from "lucide-react";
 import { Button, IconButton, type IconButtonProps } from "./ui.js";
 import { useTextCopy, type ClipboardWriter } from "./clipboard.js";
-import { APPEARANCE_CHANGED, appearanceController, resolveMode } from "../theme.js";
+import { useResolvedMode } from "./use-appearance.js";
 
 export type FeedbackKind = "success" | "error" | "info" | "warning";
 
@@ -134,17 +134,8 @@ export function useWorkbenchFeedback(scope?: string) {
   }, []);
 }
 
-function subscribeToAppearance(update: () => void) {
-  window.addEventListener(APPEARANCE_CHANGED, update);
-  return () => window.removeEventListener(APPEARANCE_CHANGED, update);
-}
-
-function resolvedToastMode() {
-  return resolveMode(appearanceController().get().mode, window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true);
-}
-
 export function WorkbenchToaster({ scope }: { scope?: string } = {}) {
-  const mode = useSyncExternalStore(subscribeToAppearance, resolvedToastMode, () => "light" as const);
+  const mode = useResolvedMode();
   return (
     <Toaster
       {...(scope && { id: scope })}
