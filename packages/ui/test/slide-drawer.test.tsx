@@ -61,6 +61,22 @@ const settle = () => act(async () => animations.filter((animation) => animation.
 const rect = (element: Element, box: { left: number; right: number; top: number; bottom: number }) => {
   element.getBoundingClientRect = () => ({ ...box, width: box.right - box.left, height: box.bottom - box.top, x: box.left, y: box.top, toJSON: () => ({}) });
 };
+
+test("顶部灵动岛从胶囊展开并收回，减动切换立即交还焦点", async () => {
+  await render({ open: true, side: "top" });
+  expect(dialog()?.dataset.side).toBe("top");
+  const enter = animations[0]!;
+  expect(enter.options.duration).toBe(MOTION_TOKENS.settle);
+  expect(enter.frames[0]).toMatchObject({ clipPath: expect.stringContaining("50% - 42px") });
+  expect(enter.frames[1]).toMatchObject({ clipPath: "inset(0 round 26px)" });
+  await settle();
+  await render({ open: false, side: "top" });
+  expect(animations.at(-1)?.frames).toEqual([...enter.frames].reverse());
+  expect(dialog()?.hasAttribute("inert")).toBe(true);
+  await render({ open: false, side: "top" }, "reduced");
+  expect(dialog()).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
 const press = (target: Element, type: string, clientX: number, clientY = 20) => act(async () => void target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY })));
 
 test("06 打开：左缘滑入 180ms ease-out，初始焦点由调用方指定", async () => {

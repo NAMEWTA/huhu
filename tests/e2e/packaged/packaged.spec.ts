@@ -8,6 +8,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { seedIslandNotices } from "../helpers/notification-island.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
@@ -122,6 +123,40 @@ async function start(
     },
   };
 }
+
+test("打包后：通知从顶部中央展开，关闭回焦并读回已读状态", async () => {
+  const vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-island-"));
+  seedIslandNotices(vault);
+  const s = await start(vault);
+  try {
+    const trigger = s.page.getByTestId("window-titlebar").getByTestId("bell");
+    const panel = s.page.getByTestId("notification-panel");
+    await expect(trigger).toHaveAccessibleName("通知，2 条未读");
+    await trigger.click();
+    await expect(panel.getByTestId("notice-item")).toHaveCount(3);
+    for (const target of [trigger, panel]) {
+      await expect
+        .poll(() =>
+          target.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            return Math.abs(box.left + box.width / 2 - innerWidth / 2);
+          }),
+        )
+        .toBeLessThan(1);
+    }
+    await panel.screenshot({ path: test.info().outputPath("island.png"), animations: "disabled" });
+    await s.page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await panel.getByRole("button", { name: "全部标为已读" }).click();
+    await expect(panel.locator('[data-read="true"]')).toHaveCount(3);
+    await panel.getByRole("button", { name: "关闭通知" }).click();
+    await expect(trigger).toHaveAccessibleName("通知，0 条未读");
+    expect((await s.call("notifications.list", { unreadOnly: true })).data).toEqual([]);
+  } finally {
+    await s.stop();
+  }
+});
 
 test("打包后：创建笔记并保存；新建任务并勾选；导出数据包", async () => {
   const s = await start();

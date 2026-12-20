@@ -403,12 +403,8 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
         engineState={shellState}
         {...(onRestartEngine ? { onRestartEngine } : {})}
         vaultName={vaultName}
-        statusSlot={
-          <>
-            <ThemeToggle />
-            <NotificationBell onOpenModule={(id) => ui.getState().openModule(id)} onOpenNotification={openNotification} />
-          </>
-        }
+        statusSlot={<ThemeToggle />}
+        notifications={<NotificationBell key={endpoint?.vaultId} onOpenCenter={() => ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "notifications") })} onOpenNotification={openNotification} />}
         statusBar={<ShellStatusBar ui={ui} />}
         search={endpoint ? <WorkbenchCommandPalette registry={registry} ui={ui} /> : <CommandPalette registry={registry} ui={ui} />}
         {...(onVaultChange && { onVaultChange })}

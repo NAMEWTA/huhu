@@ -1,5 +1,6 @@
-import { Button, IconButton, SlideDrawer, useWorkbenchFeedback } from "@huhu/ui";
-import { ArrowRight, Bell } from "lucide-react";
+import { Button, SlideDrawer, useWorkbenchFeedback } from "@huhu/ui";
+import { ContentButton } from "@huhu/ui/controls";
+import { Bell, CheckCheck, ChevronRight, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { t } from "../i18n/zh-CN.js";
 import type { EngineEndpoint } from "../engine-client/client.js";
@@ -10,8 +11,8 @@ import { NotificationList, type WorkbenchNotice } from "./NotificationList.js";
 type LeavingNotice = { notice: WorkbenchNotice; index: number; before: string | undefined };
 export type OpenNotification = (notice: Pick<WorkbenchNotice, "id" | "module" | "occurrence">, endpoint: Pick<EngineEndpoint, "vaultId" | "baseUrl">) => void;
 
-/** 面包屑栏的通知铃铛和未读圆点。 */
-export function NotificationBell({ onOpenModule, onOpenNotification }: { onOpenModule?: (module: string) => void; onOpenNotification?: OpenNotification }) {
+/** 顶栏通知入口。只在用户主动查看时展开，不预览通知正文。 */
+export function NotificationBell({ onOpenCenter, onOpenNotification }: { onOpenCenter?: () => void; onOpenNotification?: OpenNotification }) {
   const engine = useEngine();
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback();
@@ -71,61 +72,86 @@ export function NotificationBell({ onOpenModule, onOpenNotification }: { onOpenM
   }
 
   function markRead(ids: string[] | "all") {
+    setError(undefined);
     void engine
       .call("notifications.markRead", { ids }, { write: true })
       .then(refresh)
-      .catch((cause: unknown) => feedback(cause instanceof Error ? cause.message : "无法标记通知", "error"));
+      .catch((cause: unknown) => {
+        const message = cause instanceof Error ? cause.message : "无法标记通知";
+        if (ids === "all") setError(message);
+        else feedback(message, "error");
+      });
   }
 
   function openNotice(notice: WorkbenchNotice) {
     if (!notice.read) markRead([notice.id]);
-    if (notice.module && (onOpenNotification || onOpenModule)) {
+    if (notice.module && onOpenNotification) {
       setOpen(false);
-      if (onOpenNotification) onOpenNotification(notice, engine.endpoint);
-      else onOpenModule?.(notice.module);
+      onOpenNotification(notice, engine.endpoint);
     }
   }
 
   return (
     <>
-      <div className="shell-notification-button">
-        <IconButton ref={trigger} icon={Bell} label={t.notifications.unread(unread)} data-testid="bell" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)} />
-        {unread > 0 ? <i data-testid="unread-count" aria-hidden /> : null}
-      </div>
+      <ContentButton
+        ref={trigger}
+        data-notification-trigger=""
+        data-testid="bell"
+        aria-label={list.isError ? "通知，读取失败" : list.isPending ? "正在读取通知" : `通知，${t.notifications.unread(unread)}`}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Bell size={16} aria-hidden />
+        {list.isError ? (
+          <span aria-hidden>!</span>
+        ) : unread > 0 ? (
+          <span data-testid="unread-count" aria-hidden>
+            {unread > 99 ? "99+" : unread}
+          </span>
+        ) : null}
+      </ContentButton>
       <SlideDrawer
         open={open}
-        side="right"
+        side="top"
         title={t.notifications.title}
-        {...(unread > 0 && { description: t.notifications.unread(unread) })}
+        {...(!list.isError && unread > 0 && { description: t.notifications.unread(unread) })}
         onClose={() => setOpen(false)}
         returnFocusRef={trigger}
         closeLabel="关闭通知"
         testId="notification-panel"
         footer={
-          <div className="hu-stack">
-            <Button variant="ghost" disabled={!unread || list.isError} onClick={() => markRead("all")}>
+          <div className="shell-notice-actions">
+            <Button variant="ghost" icon={CheckCheck} disabled={!unread || list.isError || clearing} onClick={() => markRead("all")}>
               {t.notifications.markAll}
             </Button>
-            {onOpenModule && (
+            <Button variant="ghost" icon={Trash2} disabled={!hasRead || list.isError} loading={clearing || leaving.length > 0} onClick={() => void clearRead()}>
+              {t.notifications.clearRead}
+            </Button>
+            {onOpenCenter && (
               <Button
                 variant="ghost"
                 data-testid="notice-open-health"
+                data-notice-center=""
+                aria-label="通知中心，打开健康中心通知"
                 onClick={() => {
                   setOpen(false);
-                  onOpenModule("health");
+                  onOpenCenter();
                 }}
               >
-                打开健康中心通知
+                通知中心 <ChevronRight size={14} aria-hidden />
               </Button>
             )}
-            <Button variant="ghost" icon={ArrowRight} disabled={!hasRead || list.isError} loading={clearing || leaving.length > 0} onClick={() => void clearRead()}>
-              {t.notifications.clearRead}
-            </Button>
           </div>
         }
       >
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p className="shell-notice-error" role="alert">
+            {error}
+          </p>
+        )}
         <NotificationList
+          island
           pending={list.isPending}
           retry={list.isError ? () => void list.refetch() : undefined}
           rows={visible}

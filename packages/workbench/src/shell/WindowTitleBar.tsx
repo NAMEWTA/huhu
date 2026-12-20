@@ -4,7 +4,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
 
-export function WindowTitleBar({ onHome, navigation, center, actions, menuItems }: { onHome?: () => void; navigation?: ReactNode; center?: ReactNode; actions?: ReactNode; menuItems?: readonly MenuAction[] }) {
+export function WindowTitleBar({ onHome, navigation, vault, center, actions, menuItems }: { onHome?: () => void; navigation?: ReactNode; vault?: ReactNode; center?: ReactNode; actions?: ReactNode; menuItems?: readonly MenuAction[] }) {
   const chrome = host()?.windowChrome;
   const [state, setState] = useState<WindowChromeState>();
   useEffect(() => {
@@ -45,7 +45,7 @@ export function WindowTitleBar({ onHome, navigation, center, actions, menuItems 
           : undefined
       }
     >
-      <div className="shell-window-titlebar-content" data-control-toolbar>
+      <div className="shell-window-titlebar-content" data-control-toolbar data-centered={center ? "" : undefined}>
         <div className="shell-window-titlebar-controls">
           {navigation}
           <div className="brand">
@@ -56,9 +56,10 @@ export function WindowTitleBar({ onHome, navigation, center, actions, menuItems 
               </ContentButton>
             )}
           </div>
+          {vault}
         </div>
         <div className="shell-window-titlebar-drag" aria-hidden="true" />
-        {center}
+        {center && <div className="shell-window-titlebar-center">{center}</div>}
         <div className="shell-window-titlebar-drag" aria-hidden="true" />
         {actions && <div className="shell-window-titlebar-controls">{actions}</div>}
       </div>

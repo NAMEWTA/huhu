@@ -1,6 +1,20 @@
 import { expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import type { RunningEngine } from "../../../apps/engine/src/boot.js";
 import { webKeyLink, type AccessKeyCreateResult, type HostAccessStatus, type PublicHostStatus } from "../../../packages/contracts/src/public-host.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+export async function engineCall<T>(engine: RunningEngine, capability: string, input: object): Promise<T> {
+  const id = randomUUID();
+  const response = await fetch("http://127.0.0.1:" + engine.port + "/api/v1/call", {
+    method: "POST",
+    headers: { authorization: "Bearer " + engine.rendererToken, "content-type": "application/json" },
+    body: JSON.stringify({ capability, input, requestId: id, idempotencyKey: id }),
+  });
+  const result = (await response.json()) as { ok: true; data: T } | { ok: false; error: { message: string } };
+  if (!result.ok) throw new Error(result.error.message);
+  return result.data;
+}
 
 export async function startLocalHost(desktop: Page) {
   const listener = await call<PublicHostStatus>(desktop, "host.configure", { enabled: true, bind: "127.0.0.1", port: 0 });

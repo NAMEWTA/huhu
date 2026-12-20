@@ -193,7 +193,7 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       terminal: async () => ({ catalogOpen: await catalog.isVisible(), sorting: await board.locator("[data-sortable-lifted]").count(), editing: await board.getByRole("button", { name: "取消编辑", exact: true }).isVisible() }),
     },
     {
-      name: "navigation-and-notification-drawers",
+      name: "navigation-and-notification-island",
       references: ["06"],
       setup: async () => {
         await expect(page.getByTestId("workbench-nav-button")).toBeVisible();
@@ -203,7 +203,7 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
         const steps: MotionSample[] = [];
         for (const [trigger, id, closeName, side] of [
           ["workbench-nav-button", "workbench-drawer", "关闭", "left"],
-          ["bell", "notification-panel", "关闭通知", "right"],
+          ["bell", "notification-panel", "关闭通知", "top"],
         ] as const) {
           const drawer = `[data-testid="${id}"]`;
           const animations = drawer;

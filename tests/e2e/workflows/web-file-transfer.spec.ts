@@ -1,5 +1,5 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
@@ -15,6 +15,7 @@ import { startWebOAuthIssuer } from "../../../plugins/mail/test/fixtures/web-oau
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { openApp, rmTree } from "../helpers/launch.js";
+import { engineCall } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { browserBinary, fileRowAction, sshSessionPanel } from "../ssh/workbench.js";
@@ -169,18 +170,6 @@ test("无保存器大文件与数据包", async () => {
     await ssh.close();
   }
 });
-
-async function engineCall<T>(engine: RunningEngine, capability: string, input: object): Promise<T> {
-  const id = randomUUID();
-  const response = await fetch("http://127.0.0.1:" + engine.port + "/api/v1/call", {
-    method: "POST",
-    headers: { authorization: "Bearer " + engine.rendererToken, "content-type": "application/json" },
-    body: JSON.stringify({ capability, input, requestId: id, idempotencyKey: id }),
-  });
-  const result = (await response.json()) as { ok: true; data: T } | { ok: false; error: { message: string } };
-  if (!result.ok) throw new Error(result.error.message);
-  return result.data;
-}
 
 test("隔离预览与邮箱回调", async () => {
   test.setTimeout(120_000);

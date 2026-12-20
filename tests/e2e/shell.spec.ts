@@ -1229,7 +1229,7 @@ test("设置与通知：切换主题立即生效并持久化，重启后仍保�
     await expect(page.locator("html")).toHaveAttribute("data-theme", "vercel", { timeout: 10_000 });
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
 
-    // 通知：任务提醒到点 → 状态栏出现未读
+    // 打开顶部通知灵动岛查看空态。
     await page.getByRole("button", { name: "任务" }).first().click();
     await page.getByTestId("bell").click();
     await expect(page.getByTestId("notification-panel")).toBeVisible();
@@ -1240,7 +1240,7 @@ test("设置与通知：切换主题立即生效并持久化，重启后仍保�
   }
 });
 
-test("mo10 设置换页保留草稿，工作台和通知抽屉互斥", async () => {
+test("mo10 设置换页保留草稿，工作台导航和通知灵动岛互斥", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {

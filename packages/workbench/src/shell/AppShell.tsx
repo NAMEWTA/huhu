@@ -71,7 +71,8 @@ export interface AppShellProps {
   engineState: "starting" | "ready" | "stopped" | "crashed";
   onRestartEngine?(): void;
   onVaultChange?(vault: VaultHostState): void;
-  /** 面包屑栏右侧插槽（通知入口等，需要 EngineProvider 才能渲染）。 */
+  /** 标题栏中央的通知入口和面包屑栏右侧的外观控件仅在引擎就绪时挂载。 */
+  notifications?: ReactNode;
   statusSlot?: ReactNode;
   /** 底部状态栏内容（需要 EngineProvider）。 */
   statusBar?: ReactNode;
@@ -173,7 +174,7 @@ function SectionNavigation({
 const ENGINE_TEXT = { ready: "引擎就绪", starting: "引擎启动中", stopped: "引擎已停止", crashed: "引擎已停止" } as const;
 
 /** 功能栏贯穿整个工作台。页签、当前位置和工具在同一网格内重排，始终保留一个模块树。 */
-export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, onVaultChange, statusSlot, statusBar, search, onOpenTour }: AppShellProps) {
+export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine, onVaultChange, notifications, statusSlot, statusBar, search, onOpenTour }: AppShellProps) {
   const requestLogout = useContext(BrowserLogoutContext);
   const feedback = useWorkbenchFeedback();
   const { modules, settingsPages, pluginsPending } = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
@@ -454,7 +455,8 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     />
                   </span>
                 }
-                center={
+                center={engineState === "ready" ? notifications : null}
+                vault={
                   onVaultChange ? (
                     <VaultMenu vaultName={vaultName} onSwitch={requestVaultSwitch} />
                   ) : (
