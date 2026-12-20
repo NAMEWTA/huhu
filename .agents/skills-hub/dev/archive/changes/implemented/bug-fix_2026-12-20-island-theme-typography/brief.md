@@ -6,4 +6,4 @@
 
 入口覆盖 Web 和桌面顶栏、健康中心通知、设置、编辑器和插件。沿用当前工作区授权。通知内容仍只在主动展开后显示。通知的读取、标记、删除已读、来源跳转均沿用现有接口和刷新机制。保留用户字号、终端网格、资料库和已安装插件数据。
 
-[交付进展](evidence.md) · [规格](spec.md) · [方案](plan.md) · [决策](decisions.md) · [交互原型](prototype/index.html) · [原型评审](prototype-review.md)
+[交付验收](evidence.md) · [规格](spec.md) · [方案](plan.md) · [决策](decisions.md) · [交互原型](prototype/index.html) · [原型评审](prototype-review.md)
