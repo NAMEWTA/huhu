@@ -1,8 +1,9 @@
 import type { PlanOccurrenceLink } from "@huhu/contracts";
 import { Button, CollapsibleRow, EmptyState, formatVaultInstant } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
-import { ChevronRight } from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { useModuleIcons } from "../contributions.js";
 import { t } from "../i18n/zh-CN.js";
 import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 
@@ -40,6 +41,7 @@ export function workbenchSourceName(module: string): string {
 }
 
 export function NotificationList({
+  island,
   rows,
   pending,
   retry,
@@ -49,6 +51,7 @@ export function NotificationList({
   onExited,
   actions,
 }: {
+  island?: boolean;
   rows: readonly WorkbenchNotice[];
   pending?: boolean;
   retry?: (() => void) | undefined;
@@ -59,6 +62,7 @@ export function NotificationList({
   actions?(notice: WorkbenchNotice): ReactNode;
 }) {
   const { lastKnownZone } = useWorkbenchTimeZone();
+  const icons = useModuleIcons();
   if (retry)
     return (
       <div role="alert">
@@ -83,13 +87,22 @@ export function NotificationList({
     <CollapsibleRow key={notice.id} collapsing={leaving?.(notice.id) === true} onCollapsed={() => onExited?.(notice.id)}>
       <div className="shell-notice-row">
         <ContentButton variant="navigation" data-read={notice.read} data-testid="notice-item" aria-description={notice.read ? "已读" : "未读"} disabled={leaving?.(notice.id) === true} onClick={() => onOpen(notice)}>
-          <span className="shell-notice-dot" aria-hidden />
+          {island ? (
+            <span className="shell-notice-icon" aria-hidden>
+              {icons[notice.module] ?? <Bell size={16} />}
+            </span>
+          ) : (
+            <span className="shell-notice-dot" aria-hidden />
+          )}
           <span className="shell-notice-copy">
-            <strong>{notice.title}</strong>
+            <strong title={notice.title}>{notice.title}</strong>
             {notice.body ? <small>{notice.body}</small> : null}
-            <small>
+            <small className="shell-notice-meta">
               {workbenchSourceName(notice.module)}
-              <time dateTime={notice.at}> · {formatVaultInstant(notice.at, lastKnownZone)}</time>
+              <time dateTime={notice.at}>
+                {island ? null : " · "}
+                {formatVaultInstant(notice.at, lastKnownZone)}
+              </time>
             </small>
           </span>
           <ChevronRight size={14} aria-hidden />

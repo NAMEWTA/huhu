@@ -345,7 +345,7 @@ for (const mode of ["停用插件", "切换 Vault"] as const) {
   });
 }
 
-test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知抽屉保留原终端", async () => {
+test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知灵动岛保留原终端", async () => {
   const server = await startFakeSsh({ password: "pw" });
   const { page, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {

@@ -95,7 +95,7 @@ const pointer = (element: Element, type: string, x: number, y = 0) =>
     element.dispatchEvent(event);
   });
 
-test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还焦点且旧弹层无挂载", async () => {
+test("SSH、通知灵动岛与工作台导航互斥，Esc 归还焦点且旧弹层无挂载", async () => {
   vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(max-width: 820px)" && width <= 820 }));
   function Shell() {
     const [nav, setNav] = useState(false);
@@ -124,6 +124,10 @@ test("SSH、通知中心与工作台导航共用互斥 SlideDrawer，Esc 归还�
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
   await click(bell);
   expect(dialog().dataset["testid"]).toBe("notification-panel");
+  expect(dialog().dataset["side"]).toBe("top");
+  expect(bell.getAttribute("aria-label")).toBe("通知，0 条未读");
+  expect(bell.querySelector('[data-testid="unread-count"]')).toBeNull();
+  expect(dialog().textContent).toContain("没有通知");
   expect(sshDrawer.hasAttribute("open")).toBe(false);
   expect(container.querySelectorAll("dialog[open]")).toHaveLength(1);
   await esc();
@@ -140,6 +144,39 @@ const unreadSecond = notification("未读乙", false);
 const noticeButtons = () => [...dialog().querySelectorAll<HTMLButtonElement>('[data-testid="notice-item"]')];
 const openNotifications = () => click(container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!);
 const clearRead = () => button("清除已读", dialog());
+
+test("顶部未读数保留精确名称，展开不写入，按原端点打开提醒", async () => {
+  const onOpenNotification = vi.fn();
+  const first = { ...unreadFirst, body: "不应出现在顶栏的正文", module: "automations", occurrence: { planId: "p", occurrenceId: "a" } };
+  fixtures.data.set("notifications.list", [first, ...Array.from({ length: 99 }, (_, i) => notification(String(i), false))]);
+  await mount(<NotificationBell onOpenNotification={onOpenNotification} />);
+  const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
+  expect(bell.textContent).toBe("99+");
+  expect(bell.getAttribute("aria-label")).toBe("通知，100 条未读");
+  await click(bell);
+  expect(fixtures.call).not.toHaveBeenCalled();
+  expect(noticeButtons()[0]?.querySelector("strong")?.title).toBe(first.title);
+  await click(noticeButtons()[0]!);
+  expect(fixtures.call).toHaveBeenCalledExactlyOnceWith("notifications.markRead", { ids: [first.id] }, { write: true });
+  expect(onOpenNotification).toHaveBeenCalledExactlyOnceWith(first, expect.objectContaining({ vaultId: "fixture" }));
+  expect(dialog()).toBeNull();
+});
+
+test("全部已读被拒时在岛内显示错误，保留原行并允许重试", async () => {
+  fixtures.data.set("notifications.list", [unreadFirst]);
+  fixtures.call.mockRejectedValueOnce(new Error("资料库只读"));
+  await mount(<NotificationBell />);
+  await openNotifications();
+  const first = noticeButtons()[0];
+  await click(button("全部标为已读", dialog()));
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toBe("资料库只读");
+  expect(noticeButtons()[0]).toBe(first);
+  expect(first?.dataset["read"]).toBe("false");
+  expect(fixtures.invalidateQueries).not.toHaveBeenCalled();
+  await click(button("全部标为已读", dialog()));
+  expect(dialog().querySelector('[role="alert"]')).toBeNull();
+  expect(fixtures.invalidateQueries).toHaveBeenCalledOnce();
+});
 
 test("J16 通知筛选后只批量处理当前结果，隐藏的已读项不可清除", async () => {
   fixtures.data.set("notifications.list", [unreadFirst, unreadSecond, readFirst]);

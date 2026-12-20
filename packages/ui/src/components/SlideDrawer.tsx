@@ -13,7 +13,8 @@ export interface SlideDrawerProps {
   onClosed?(): void;
   title: string;
   description?: string;
-  side?: "left" | "right";
+  /** The top surface opens from its compact trigger, centered over the workspace. */
+  side?: "left" | "right" | "top";
   /** Shared presentation and focus behavior for workbench and module navigation. */
   variant?: "navigation" | "sidebar" | "panel";
   touchTargets?: boolean;
@@ -168,10 +169,17 @@ export function SlideDrawer({
     if (!dialog) return;
     const token = ++run.current;
     const right = latest.current.side === "right";
-    const edge = right ? { transform: "translateX(20px)", opacity: 0 } : { transform: "translateX(-100%)" };
-    const rest = right ? { transform: "none", opacity: 1 } : { transform: "none" };
+    const top = latest.current.side === "top";
+    // Reveal the surface without stretching the text. Sample the mask as well as the
+    // translation so Esc during expansion reverses from the current frame.
+    const edge = top
+      ? { clipPath: "inset(0 calc(50% - 42px) calc(100% - 30px) round 15px)", transform: "translateY(min(0px, 6px - var(--hu-drawer-chrome, 0px)))" }
+      : right
+        ? { transform: "translateX(20px)", opacity: 0 }
+        : { transform: "translateX(-100%)" };
+    const rest = top ? { clipPath: "inset(0 round 26px)", transform: "none" } : right ? { transform: "none", opacity: 1 } : { transform: "none" };
     const sampled = dragged.current || animation.current?.playState === "running" ? getComputedStyle(dialog) : null;
-    const interrupted = sampled ? { transform: sampled.transform, opacity: sampled.opacity } : null;
+    const interrupted = sampled ? { transform: sampled.transform, opacity: sampled.opacity, ...(top && { clipPath: sampled.clipPath }) } : null;
     dragged.current = false;
     dialog.style.removeProperty("transform");
     dialog.removeAttribute("data-dragging");
@@ -211,7 +219,7 @@ export function SlideDrawer({
         target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }
       play([interrupted ?? edge, rest], {
-        duration: latest.current.variant === "navigation" ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
+        duration: top ? MOTION_TOKENS.settle : latest.current.variant === "navigation" ? MOTION_TOKENS.move : MOTION_TOKENS.enter,
         easing: springEasing("smooth"),
       });
       return;

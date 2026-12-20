@@ -6,18 +6,18 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 
 ![在 HUHU 知识库编辑沿河慢行路线，左侧是按类型着色的目录树和标签，右侧是笔记属性与 Markdown 正文](docs/screenshots/workbench.png)
 
-图中是用示例资料库「山海笔记」打开的 Web 工作台。在左下角点击 **周末** 后，文件树会保留原有目录，只显示带这个标签的文件。
+图中是用示例资料库「山海笔记」打开的 Web 工作台。在左下角点击 **周末** 后，文件树会保留原有目录，只显示带这个标签的文件。图中为 v0.0.12 的顶栏。当前版本的资料库名在左侧，点击顶部正中的铃铛可展开[通知灵动岛](docs/workbench.md#通知灵动岛)。
 
 ## 下载与首次使用
 
-[正式版 v0.0.12](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.12) 提供下列文件。桌面安装包未签名。请从同一版本下载 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.12/SHA256SUMS.txt)，核对文件名和摘要。升级前请先备份资料库，包括隐藏目录 `.huhu/`。项目目前不提供旧数据格式的迁移。
+[正式版 v0.0.14](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.14) 提供下列文件。桌面安装包未签名。请从同一版本下载 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.14/SHA256SUMS.txt)，核对文件名和摘要。升级前请先备份资料库，包括隐藏目录 `.huhu/`。项目目前不提供旧数据格式的迁移。
 
 | 平台 | 选择文件 | 核对 SHA-256 |
 | --- | --- | --- |
-| Windows x64 | [安装程序](https://github.com/NAMEWTA/huhu/releases/download/v0.0.12/HUHU-0.0.12-win32-x64.exe) | PowerShell 运行 `Get-FileHash .\HUHU-0.0.12-win32-x64.exe` |
-| Apple 芯片 Mac | [磁盘映像](https://github.com/NAMEWTA/huhu/releases/download/v0.0.12/HUHU-0.0.12-darwin-arm64.dmg)，将应用拖到「应用程序」 | `shasum -a 256 HUHU-0.0.12-darwin-arm64.dmg` |
-| Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.12/HUHU-0.0.12-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.12/HUHU-0.0.12-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.12-linux-x64.*` |
-| Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.12/HUHU-0.0.12-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
+| Windows x64 | [安装程序](https://github.com/NAMEWTA/huhu/releases/download/v0.0.14/HUHU-0.0.14-win32-x64.exe) | PowerShell 运行 `Get-FileHash .\HUHU-0.0.14-win32-x64.exe` |
+| Apple 芯片 Mac | [磁盘映像](https://github.com/NAMEWTA/huhu/releases/download/v0.0.14/HUHU-0.0.14-darwin-arm64.dmg)，将应用拖到「应用程序」 | `shasum -a 256 HUHU-0.0.14-darwin-arm64.dmg` |
+| Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.14/HUHU-0.0.14-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.14/HUHU-0.0.14-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.14-linux-x64.*` |
+| Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.14/HUHU-0.0.14-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
 
 1. 打开 HUHU，选择 **打开示例资料库** 试用，或选择 **新建空白资料库**、**打开资料库文件夹**。
 2. 进入 **知识库**，点击文件资源管理器底部的 **从模板新建**。填写文件名，选择模板和目录，核对底部的保存路径。

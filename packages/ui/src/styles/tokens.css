@@ -169,4 +169,7 @@
 :root {
   --shadow-ink: #000;
   --on-solid: #fff;
+  --island-accent: color-mix(in srgb, var(--tag-7) 62%, var(--on-solid));
+  --island-edge: inset 0 0 0 1px color-mix(in srgb, var(--on-solid) 16%, transparent);
+  --island-fill: linear-gradient(color-mix(in srgb, var(--on-solid) 12%, var(--shadow-ink)), color-mix(in srgb, var(--on-solid) 7%, var(--shadow-ink)));
 }
