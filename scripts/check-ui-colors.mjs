@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 
 const ALLOW = [
   [/^packages\/ui\/src\/themes\//, "主题数据本身"],
-  [/^packages\/ui\/src\/styles\/(themes|fonts)\.generated\.css$/, "生成文件"],
+  [/^packages\/ui\/src\/styles\/themes\.generated\.css$/, "生成文件"],
   [/^packages\/ui\/src\/styles\/tokens\.css$/, "与主题无关的中性墨色 --shadow-ink / --on-solid"],
   [/^apps\/desktop\/src\/main\/index\.ts$/, "窗口底色：渲染进程加载前的首帧，按 nativeTheme 取值"],
   [/^apps\/desktop\/src\/window-chrome-ipc\.ts$/, "Electron titleBarOverlay 透明底色常量 #00000000"],

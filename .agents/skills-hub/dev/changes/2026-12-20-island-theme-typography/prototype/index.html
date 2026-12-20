@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通知灵动岛 · HUHU P1</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:light; --paper:#fff; --chrome:#fafaf8; --line:#e6e6e1; --text:#242421; --muted:#63645f; --accent:#984226; --soft:#faeee8; --error:#ac342e }
+:root.dark { color-scheme:dark; --paper:#222221; --chrome:#2b2b2a; --line:#41413f; --text:#f2f2ec; --muted:#bbbcb8; --accent:#f2ad90; --soft:#412f29; --error:#ffa9a0 }
+body { margin:0; min-height:100vh; background:var(--paper); color:var(--text); font:13px/1.55 "Noto Sans SC Variable",sans-serif }
+button { cursor:pointer; font:inherit; border:0; border-radius:9px; padding:6px 10px; background:none; color:inherit; min-height:32px }
+button:hover:enabled { background:color-mix(in srgb,currentColor 9%, transparent) }
+button:active:enabled { scale:.98 }
+button:disabled { cursor:default; opacity:.45 }
+button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+header,footer,.title,.actions,.row,#bell,.glyph { display:flex; align-items:center }
+header,footer { gap:14px; padding:0 14px; background:var(--chrome); color:var(--muted) }
+header { height:42px; border-bottom:1px solid var(--line) }
+header strong { color:var(--text); font-size:15px }
+header span { max-width:28%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+header svg:last-child { margin-left:auto }
+#bell { position:absolute; top:6px; left:50%; transform:translateX(-50%); padding:0 13px; height:30px; min-height:30px; gap:9px; min-width:84px; justify-content:center; font-size:12px; font-weight:600; border-radius:99px; font-variant-numeric:tabular-nums }
+#bell { color:var(--muted); background:var(--paper); border:1px solid var(--line); box-shadow:0 1px 3px #0001 }
+#bell:has(#count:not(:empty)) { color:var(--accent); background:var(--soft); border-color:color-mix(in srgb, currentColor 24%,var(--paper)) }
+#bell[data-error="true"] { color:var(--error); background:var(--paper) }
+#bell:hover:enabled { background:color-mix(in srgb, currentColor 12%,var(--paper)) }
+#bell[aria-expanded="true"] { opacity:0 }
+#bell:focus-visible, dialog button:focus-visible { outline-color:var(--accent) }
+#count { color:inherit; display:flex; gap:5px; align-items:center }
+.unread .glyph::after { content:""; width:6px; height:6px; border-radius:50%; background:var(--accent) }
+#count:empty { display:none }
+dialog { position:fixed; inset:6px 0 auto; margin:0 auto; width:min(432px,100vw - 16px); max-width:none; max-height:min(540px,100dvh - 16px); padding:0; border:1px solid var(--line); border-radius:26px; color:var(--text); background:var(--paper); overflow:hidden; box-shadow:0 14px 44px #0003,0 3px 8px #0002 }
+dialog[open] { display:flex; flex-direction:column }
+dialog::backdrop { background:#00000022 }
+.title,.actions { flex:none; padding:10px 14px 8px 20px; gap:10px }
+.title { background:linear-gradient(var(--soft),var(--paper)) }
+.title h2 { font-size:16px; margin:0 }
+.title span:not(:empty) { color:var(--accent); background:var(--soft); border-radius:30px; padding:3px 9px; font-size:12px; font-weight:550 }
+.title button { margin-left:auto; border-radius:50%; background:var(--paper); display:grid; place-items:center; padding:8px }
+.actions { border-top:1px solid var(--line); padding:8px 12px 10px; gap:2px; font-size:12px; background:var(--chrome); color:var(--text); flex-wrap:wrap }
+.actions button { display:flex; align-items:center; justify-content:center; gap:5px; padding:5px 8px }
+.actions button:last-child { margin-left:auto; color:var(--accent) }
+#list { min-height:0; overflow:auto; padding:0 8px 8px; overscroll-behavior:contain; scrollbar-width:thin }
+.row { width:100%; gap:12px; text-align:left; padding:11px 12px; border-radius:15px; color:var(--muted) }
+.glyph { position:relative; flex:none; width:34px; height:34px; justify-content:center; border-radius:50%; background:var(--chrome) }
+.unread { color:var(--text) }
+.unread .copy b { font-weight:600 }
+.row:not(.unread) .copy b { font-weight:450 }
+.unread .glyph { color:var(--accent); background:var(--soft) }
+.unread .glyph::after { position:absolute; top:0; right:0; box-shadow:0 0 0 2px var(--paper) }
+.copy { display:grid; gap:2px; flex:1; min-width:0; overflow-wrap:anywhere }
+.copy b { font-size:14px; font-weight:550; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.copy small, .state, #alert { color:var(--muted); font-size:12px }
+.copy small:first-child { display:flex; gap:4px; justify-content:space-between; font-size:11px }
+.state { text-align:center; padding:25px 0 40px }
+#alert { margin:0 18px; color:var(--error) }
+main { max-width:760px; margin:clamp(50px,10vh,150px) auto; padding:0 25px }
+main h1 { font-size:24px; margin:0 0 14px }
+main p,main small { color:var(--muted) }
+main ul { padding:0; list-style:none; border-top:1px solid var(--line) }
+main li { border-bottom:1px solid var(--line); padding:12px 0 }
+footer { position:fixed; left:0; right:0; bottom:0; flex-wrap:wrap; gap:2px; border-top:1px solid var(--line); padding:5px 9px; font-size:12px }
+footer b { margin:0 8px }
+@media(max-width:600px){ header strong { display:none } header { gap:6px } header span { max-width:24% } .actions button { padding-inline:5px } .actions button:not(:last-child) svg { display:none } }
+@media(pointer:coarse){button,.title button { min-height:44px; min-width:44px } #bell { top:0; min-height:44px; border-block:7px solid transparent; background-clip:padding-box; box-shadow:none } header { height:44px } }
+@media(max-height:330px){dialog[open] { display:block; overflow:auto } }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none"><defs>
+<symbol id="bell-icon" viewBox="0 0 24 24"><path d="M5 16h14l-1.5-3V9a5.5 5.5 0 0 0-11 0v4ZM10 20q2 2 4 0"/></symbol>
+<symbol id="tasks" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="auto" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-8Z"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</defs></svg>
+<header><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></svg><strong>huhu</strong><span>山海笔记</span>
+<button id="bell" aria-haspopup="dialog" aria-expanded="false" aria-controls="island"><svg aria-hidden="true"><use href="#bell-icon"/></svg><span id="count"></span></button>
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></header>
+<main><small>山海笔记　/　<span id="source">知识库</span></small><h1 id="heading">沿河慢行路线</h1><p id="detail">周末从旧车站出发，沿河往东，经过芦苇滩和石桥。</p><ul id="history"></ul></main>
+<footer aria-label="模拟场景"><b>P1 · 模拟数据</b><button id="reset">重置</button><button id="more">增加长列表</button><button id="empty">空列表</button><button id="retry">读取失败</button><button id="denied">写入失败</button><button id="theme">切换明暗</button><button id="motion">关闭动效</button></footer>
+<dialog id="island" aria-labelledby="title">
+<div class="title"><h2 id="title">通知</h2><span id="summary"></span><button id="close" aria-label="关闭通知" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+<div id="list"></div><p id="alert" role="alert"></p>
+<div class="actions"><button id="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 13 5 5L18 6M11 16l2 2 9-10"/></svg>全部标为已读</button><button id="clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3"/></svg>清除已读</button><button id="health">通知中心 <svg aria-hidden="true"><use href="#next"/></svg></button></div>
+</dialog>
+<script>
+const el=id=>document.getElementById(id), bell=el("bell"), panel=el("island");
+const seed=[
+ ["tasks","任务","整理沿河路线照片","今天 16:00 前选出三张封面候选","14:36",false],
+ ["mail","邮件","周六的集合地点","林禾 · 把起点改在旧车站北门吧。","13:08",false],
+ ["auto","自动化","每周回顾已完成","本周的路线和照片已汇总到周记","09:30",true]
+];
+let notices,failed,deny,reduce=false,animation;
+function reset(){
+ notices=structuredClone(seed); failed=deny=false;
+ el("alert").textContent="";
+ destination("知识库","沿河慢行路线","周末从旧车站出发，沿河往东，经过芦苇滩和石桥。");
+ render()
+}
+function destination(source,title,body){
+ el("source").textContent=source; el("heading").textContent=title;
+ el("detail").textContent=body; el("history").replaceChildren();
+ if(source==="健康中心")for(const n of notices){
+  const li=document.createElement("li"); li.textContent=(n[5]?"已读":"未读")+"　"+n[2]; el("history").append(li)
+ }
+}
+function render(){
+ const n=notices.filter(r=>!r[5]).length;
+ bell.dataset.error=String(!!failed);
+ el("count").textContent=failed?"!":n>99?"99+":n||"";
+ const summary=failed?"读取失败":n+" 条未读";
+ bell.setAttribute("aria-label","通知，"+summary); el("summary").textContent=failed||!n?"":summary;
+ el("mark").disabled=failed||!n; el("clear").disabled=failed||!notices.some(r=>r[5]);
+ const list=el("list"); list.replaceChildren();
+ if(failed){
+  list.innerHTML='<div class="state" role="alert">无法读取通知 <button>重试读取</button></div>';
+  list.querySelector("button").onclick=()=>{failed=false;render();el("close").focus()};
+ }else if(!notices.length)list.innerHTML='<div class="state">没有通知</div>';
+ else for(const row of notices){
+  const [icon,source,title,body,time,read]=row;
+  const btn=document.createElement("button");btn.className="row"+(read?"":" unread");
+  btn.setAttribute("aria-description",read?"已读":"未读");btn.title=title;
+  btn.innerHTML='<span class="glyph"><svg aria-hidden="true"><use href="#'+icon+'"/></svg></span><span class="copy"><small>'+source+'<time>'+time+'</time></small><b>'+title+'</b><small>'+body+'</small></span><svg aria-hidden="true"><use href="#next"/></svg>';
+  btn.onclick=()=>{if(!read&&!canWrite())return;row[5]=true;destination(source,title,body);collapse();render()};
+  list.append(btn)
+ }
+ if(el("source").textContent==="健康中心")destination("健康中心","通知中心","全部通知")
+}
+function canWrite(){
+ const ok=!deny;deny=false;
+ el("alert").textContent=ok?"":"当前资料库只读，未修改通知。模拟限制已解除，可重试。";
+ return ok
+}
+function move(open){
+ const sampled=animation?.playState==="running"?getComputedStyle(panel).clipPath:null;
+ animation?.cancel();
+ if(reduce||matchMedia("(prefers-reduced-motion:reduce)").matches||!panel.animate)return;
+ const pill="inset(0 calc(50% - 42px) calc(100% - 30px) round 18px)", full="inset(0 0 0 round 26px)";
+ animation=panel.animate([{clipPath:sampled|| (open?pill:full)},{clipPath:open?full:pill}],{duration:open?280:140,easing:open?"cubic-bezier(.16,1,.3,1)":"ease-in",fill:"both"});
+ return animation
+}
+function show(){
+ panel.showModal();bell.setAttribute("aria-expanded","true");move(true)
+}
+function collapse(){
+ bell.setAttribute("aria-expanded","false");
+ const finish=()=>{panel.close();bell.focus()};
+ const a=move(false); if(a)a.onfinish=finish;else finish()
+}
+bell.onclick=show;el("close").onclick=collapse;
+panel.oncancel=e=>{e.preventDefault();collapse()};
+panel.onclick=e=>{const r=panel.getBoundingClientRect();if(e.target===panel&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))collapse()};
+el("mark").onclick=()=>{if(canWrite()){notices.forEach(r=>r[5]=true);render()}};
+el("clear").onclick=()=>{if(canWrite()){notices=notices.filter(r=>!r[5]);render()}};
+el("health").onclick=()=>{destination("健康中心","通知中心","全部通知");collapse()};
+el("empty").onclick=()=>{reset();notices=[];render();show()};
+el("retry").onclick=()=>{reset();failed=true;render();show()};
+el("denied").onclick=()=>{reset();deny=true;show();el("mark").click()};
+el("more").onclick=()=>{reset();for(let i=0;i<102;i++) notices.push(["tasks","任务","补充长标题示例 · 沿河慢行路线沿途的休息点和拍摄位置 "+(i+1),"补充说明与地图标注","昨天",false]);render();show()};
+el("theme").onclick=()=>document.documentElement.classList.toggle("dark");
+el("motion").onclick=e=>{reduce=!reduce;e.target.textContent=reduce?"开启动效":"关闭动效"};
+el("reset").onclick=reset;reset();
+</script>
+</body>
+</html>

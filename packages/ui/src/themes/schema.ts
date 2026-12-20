@@ -56,7 +56,6 @@ export const ThemeDefinition = z.object({
   description: z.string().min(1),
   /** 对应的设计参考，便于追溯。 */
   reference: z.string().min(1),
-  fonts: z.object({ ui: Css, display: Css, mono: Css, label: Css }),
   type: z.object({
     titleWeight: z.number(),
     titleTracking: Css,
@@ -85,7 +84,6 @@ export type ThemeOverride = {
   name: string;
   description?: string;
   extends: string;
-  fonts?: Partial<ThemeDefinition["fonts"]>;
   type?: Partial<ThemeDefinition["type"]>;
   shape?: Partial<ThemeDefinition["shape"]>;
   modes?: { light?: DeepPartial<ModeTokens>; dark?: DeepPartial<ModeTokens> };

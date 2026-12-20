@@ -67,13 +67,13 @@ export interface TerminalViewProps {
 
 const ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite"] as const;
 
-/** xterm 不解析 CSS 变量：从宿主元素读出主题生成的 --term-* 与 --font-mono 的具体值。 */
+/** xterm 不解析 CSS 变量：从宿主元素读出--term-* 与 --terminal-font 的具体值。 */
 function readTheme(el: HTMLElement): { theme: Record<string, string>; fontFamily: string; fontSize: number } {
   const cs = getComputedStyle(el);
   const v = (name: string) => cs.getPropertyValue(`--${name}`).trim();
   const theme: Record<string, string> = { background: v("term-bg"), foreground: v("term-fg"), cursor: v("term-cursor"), selectionBackground: v("term-selection") };
   ANSI.forEach((name, i) => (theme[name] = v(`term-ansi-${i}`)));
-  return { theme, fontFamily: v("font-mono") || "monospace", fontSize: Number.parseFloat(cs.fontSize) || 13 };
+  return { theme, fontFamily: v("terminal-font") || "monospace", fontSize: Number.parseFloat(cs.fontSize) || 13 };
 }
 
 /** 终端视图：xterm.js ↔ Engine `/ws/terminal/:id`。关闭视图只 detach，进程继续运行。 */

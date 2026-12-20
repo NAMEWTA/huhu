@@ -81,7 +81,7 @@
   .shell-launch-recent-title small {
     display: block;
     margin-block-start: var(--space-1);
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-size: var(--fs-meta);
   }
   .shell-vault-launch-error .row {

@@ -1,15 +1,11 @@
 import type { ThemeDefinition } from "./schema.js";
 import { darkElevation, darkStates, darkSurface, lightElevation, lightStates, lightSurface } from "./surfaces.js";
 
-const CJK = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"';
-const UI = `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", ${CJK}, sans-serif`;
-
 export const apple: ThemeDefinition = {
   id: "apple",
   name: "Apple",
   description: "雾蓝色功能栏与蓝色主按钮",
   reference: "design-refs/apple/DESIGN.md",
-  fonts: { ui: UI, display: UI, mono: 'ui-monospace, "SF Mono", "JetBrains Mono Variable", Menlo, Consolas, monospace', label: UI },
   type: { titleWeight: 600, titleTracking: "0", bodyLeading: 1.5, strongWeight: 600, labelTransform: "none", labelTracking: "0" },
   shape: { control: "8px", card: "14px", popover: "13px", badge: "5px", buttonPrimary: "999px", pressTransform: "none", focusHalo: "none" },
   modes: {

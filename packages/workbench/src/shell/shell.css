@@ -106,7 +106,7 @@
     min-width: 0;
   }
   .shell-storage-file-list > button strong {
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-size: 12px;
     font-weight: 500;
     overflow: hidden;
@@ -150,7 +150,7 @@
     margin: 0;
     flex: 1;
     overflow: auto;
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-size: 12px;
     line-height: 1.85;
     tab-size: 2;
@@ -1083,51 +1083,48 @@
     inline-size: 100%;
     min-block-size: max(30px, var(--control-icon-h));
     justify-content: center;
-    gap: 9px;
-    border-radius: 0;
-    color: var(--on-solid);
+    gap: 8px;
+    border-radius: 99px;
+    color: var(--muted);
+    --notice-fill: var(--panel);
+    --notice-edge: var(--line-strong);
     font-size: var(--fs-list);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     isolation: isolate;
+  }
+  [data-notification-trigger="unread"] {
+    --notice-fill: var(--accent-soft);
+    --notice-edge: color-mix(in srgb, var(--accent-text) 28%, var(--panel));
+    color: var(--accent-text);
+  }
+  [data-notification-trigger="error"] {
+    --notice-fill: var(--danger-bg);
+    --notice-edge: color-mix(in srgb, var(--danger-text) 28%, var(--panel));
+    color: var(--danger-text);
   }
   [data-notification-trigger]::before {
     content: "";
     position: absolute;
     inset: calc(50% - 15px) 0;
     z-index: -1;
-    background: var(--island-fill);
-    border-radius: 100px;
-    box-shadow:
-      var(--island-edge),
-      0 2px 5px color-mix(in srgb, var(--shadow-ink) 12%, transparent);
+    background: var(--notice-fill);
+    border: 1px solid var(--notice-edge);
+    border-radius: inherit;
+    box-shadow: var(--shadow-card);
   }
   [data-notification-trigger]:hover::before {
-    background: color-mix(in srgb, var(--on-solid) 16%, var(--shadow-ink));
+    background: color-mix(in srgb, currentColor 5%, var(--notice-fill));
+    border-color: currentColor;
   }
   [data-notification-trigger]:active::before {
-    background: var(--shadow-ink);
+    background: var(--pressed);
   }
   [data-notification-trigger][aria-expanded="true"] {
     opacity: 0;
   }
-  [data-notification-trigger]:focus-visible::before {
-    outline: 2px solid var(--island-accent);
-    outline-offset: -3px;
-  }
-  [data-notification-trigger] > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--island-accent);
-  }
-  [data-notification-trigger] > span::before,
-  .shell-notice-icon::after {
-    content: "";
-    inline-size: 6px;
-    block-size: 6px;
-    background: var(--island-accent);
-    border-radius: 50%;
+  [data-notification-trigger]:focus-visible {
+    outline-offset: -2px;
   }
   .shell-main-body {
     display: flex;
@@ -1177,7 +1174,7 @@
   }
   .shell-metric-grid strong {
     display: block;
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-weight: 500;
     font-size: 23px;
   }
@@ -1709,7 +1706,7 @@
   }
   .shell-desktop-layer h3 {
     font-size: 13px;
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     margin-bottom: 10px;
   }
   .shell-desktop-layer strong {
@@ -2442,6 +2439,9 @@
     background: var(--hover);
     outline-offset: -2px;
   }
+  .shell-notice-row > [data-read]:has(.shell-notice-icon):active {
+    background: var(--pressed);
+  }
   .shell-notice-icon {
     display: grid;
     place-items: center;
@@ -2449,7 +2449,7 @@
     flex: none;
     inline-size: 34px;
     block-size: 34px;
-    background: var(--hover);
+    background: var(--muted-bg);
     border-radius: 50%;
   }
   .shell-notice-icon > svg {
@@ -2457,17 +2457,24 @@
     block-size: 17px;
   }
   [data-read="false"] .shell-notice-icon {
-    color: var(--island-accent);
-    background: color-mix(in srgb, var(--island-accent) 13%, transparent);
+    color: var(--accent-text);
+    background: var(--accent-soft);
   }
-  .shell-notice-icon::after {
+  [data-read="false"] .shell-notice-icon::after {
+    content: "";
     position: absolute;
     top: 0;
     right: 0;
-    box-shadow: 0 0 0 2px var(--shadow-ink);
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: var(--accent-text);
+    box-shadow: 0 0 0 2px var(--panel);
   }
-  [data-read="true"] .shell-notice-icon::after {
-    display: none;
+  @media (forced-colors: active) {
+    [data-read="false"] .shell-notice-icon::after {
+      border: 2px solid currentColor;
+    }
   }
   .shell-notice-icon + .shell-notice-copy {
     grid-template-columns: minmax(0, 1fr);
@@ -2476,10 +2483,13 @@
   }
   .shell-notice-icon + .shell-notice-copy strong {
     font-size: var(--font-size);
-    font-weight: 550;
+    font-weight: var(--strong-weight);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  [data-read="true"] .shell-notice-icon + .shell-notice-copy strong {
+    font-weight: 450;
   }
   .shell-notice-icon + .shell-notice-copy small {
     font-size: var(--fs-list);
@@ -2494,7 +2504,10 @@
     font-size: var(--fs-meta);
   }
   .shell-notice-error {
-    color: color-mix(in srgb, var(--danger) 40%, var(--on-solid));
+    color: var(--danger-text);
+    background: var(--danger-bg);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
     margin: var(--space-2) var(--space-3);
     overflow-wrap: anywhere;
   }
@@ -2507,11 +2520,12 @@
   .shell-notice-actions > button {
     padding-inline: var(--space-2);
     gap: 5px;
-    color: color-mix(in srgb, var(--on-solid) 85%, var(--shadow-ink));
+    color: var(--text);
   }
   .shell-notice-actions > [data-notice-center] {
     margin-inline-start: auto;
-    color: var(--island-accent);
+    color: var(--accent-text);
+    font-weight: var(--strong-weight);
   }
   @media (max-width: 400px) {
     .shell-notice-actions > button {

@@ -55,15 +55,14 @@
     },
     "packages/editor": {
       "entry": ["src/host/core-barrel.ts", "src/host/hocuspocus-server.ts", "src/host/next-themes-shim.tsx"],
-      "ignoreDependencies": ["@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono", "vite-tsconfig-paths", "y-indexeddb"],
+      "ignoreDependencies": ["vite-tsconfig-paths", "y-indexeddb"],
       "paths": {
         "@/*": ["src/vendor/open-knowledge/app/src/*"],
         "@inkeep/open-knowledge-core/*": ["src/vendor/open-knowledge/core/src/*"]
       }
     },
     "packages/ui": {
-      "entry": ["test/*.type-tests.tsx"],
-      "ignoreDependencies": ["@fontsource-variable/geist", "@fontsource-variable/geist-mono", "@fontsource-variable/inter", "@fontsource-variable/jetbrains-mono", "@fontsource-variable/newsreader"]
+      "entry": ["test/*.type-tests.tsx"]
     }
   }
 }

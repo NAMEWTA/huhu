@@ -58,7 +58,7 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 引擎就绪后，[工作台装配](../../../../../packages/workbench-app/src/workbench.tsx)按库挂载[通知入口](../../../../../packages/workbench/src/notifications/NotificationBell.tsx)。展开本身不写入，单条点击只标记该 ID，邮件和计划仍由原来源导航处理。批量操作针对当前库，通知中心直接进入健康中心的通知分区。系统通知和新信的产生条件独立于这个入口。
 
-居中以窗口为准。侧栏、系统窗控和库名会改变[标题栏](../../../../../packages/workbench/src/shell/WindowTitleBar.tsx)可用空间。调整布局时，用[无头 Web 旅程](../../../../../tests/e2e/workflows/notification-island.spec.ts)分别量触发器和面板的中心，再看触屏展开图上缘是否残留原胶囊。桌面端另查[打包窗口](../../../../../tests/e2e/packaged/packaged.spec.ts)的坐标、回焦和写入回执。中文取系统字体，缺中文字形的截图只用于核对布局和图标。
+居中以窗口为准。侧栏、系统窗控和库名会改变[标题栏](../../../../../packages/workbench/src/shell/WindowTitleBar.tsx)可用空间。调整布局时，用[无头 Web 旅程](../../../../../tests/e2e/workflows/notification-island.spec.ts)分别量触发器和面板的中心，再看触屏展开图上缘是否残留原胶囊。桌面端另查[打包窗口](../../../../../tests/e2e/packaged/packaged.spec.ts)的坐标、回焦和写入回执。触发器、未读标记和底部操作使用主题的强调色，弹层与面板共用底色。切换明暗时检查八套配色、关闭焦点与高对比度。等随包字体加载完成后，核对中英文、数字与时间的实际字形。
 
 ## 全局新建与派遣资源
 

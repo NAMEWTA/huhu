@@ -463,7 +463,7 @@
 
   .ssh-connection-log time {
     color: var(--muted);
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
   }
 
   .ssh-connection-workspace {

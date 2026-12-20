@@ -82,7 +82,7 @@
 .hu-arc-readout > :first-child {
   margin-inline-end: auto;
   min-inline-size: 0;
-  font: 500 clamp(32px, 3.6em, 44px)/1.22 var(--font-display);
+  font: 500 clamp(32px, 3.6em, 44px)/1.22 var(--font-ui);
 }
 .hu-arc-readout .hu-date-segments {
   flex-wrap: nowrap;

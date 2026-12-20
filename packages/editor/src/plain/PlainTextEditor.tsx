@@ -42,7 +42,7 @@ const highlight = HighlightStyle.define([
 
 const baseTheme = EditorView.theme({
   "&": { height: "100%", color: "var(--editor-plain-fg)", backgroundColor: "var(--editor-plain-bg)" },
-  ".cm-scroller": { fontFamily: "var(--editor-plain-font-mono)", fontSize: "var(--editor-plain-body-size)", lineHeight: "var(--editor-plain-body-leading)", overflow: "auto" },
+  ".cm-scroller": { fontFamily: "var(--font-ui)", fontSize: "var(--editor-plain-body-size)", lineHeight: "var(--editor-plain-body-leading)", overflow: "auto" },
   ".cm-content": { caretColor: "var(--editor-plain-fg)", padding: "8px 0" },
   ".cm-gutters": { backgroundColor: "var(--editor-plain-bg-panel)", color: "var(--editor-plain-fg-faint)", border: "none" },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },

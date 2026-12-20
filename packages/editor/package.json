@@ -1,6 +1,6 @@
 {
   "name": "@huhu/editor",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "private": true,
   "type": "module",
   "exports": {
@@ -51,8 +51,6 @@
     "@dnd-kit/utilities": "3.2.2",
     "@excalidraw/excalidraw": "0.18.0-abeeaeb",
     "@floating-ui/dom": "1.8.0",
-    "@fontsource-variable/inter": "5.2.8",
-    "@fontsource-variable/jetbrains-mono": "5.2.8",
     "@handlewithcare/remark-prosemirror": "0.1.5",
     "@hocuspocus/provider": "4.0.0-rc.1",
     "@hocuspocus/server": "4.0.0-rc.1",

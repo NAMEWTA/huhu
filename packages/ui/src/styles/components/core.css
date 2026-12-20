@@ -122,7 +122,7 @@ kbd {
 code,
 pre,
 .mono {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--fs-mono);
 }
 pre {
@@ -675,7 +675,7 @@ select[aria-invalid="true"]:focus-visible {
 .hu-code-field {
   resize: vertical;
   overflow-wrap: anywhere;
-  font: var(--fs-mono) / 1.5 var(--font-mono);
+  font: var(--fs-mono) / 1.5 var(--font-ui);
 }
 
 .hu-terminal-mobile-controls {

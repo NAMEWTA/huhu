@@ -177,12 +177,6 @@ dialog.hu-modal[data-closing] {
 /* A compact island grows down from the center of the title bar. */
 .hu-slide-drawer[data-side="top"] {
   --hu-drawer-top: max(6px, env(safe-area-inset-top, 0px), var(--hu-drawer-viewport-top, 0px), var(--hu-drawer-chrome, 0px));
-  --text: var(--on-solid);
-  --muted: color-mix(in srgb, var(--on-solid) 71%, var(--shadow-ink));
-  --hover: color-mix(in srgb, var(--on-solid) 9%, transparent);
-  --line: var(--hover);
-  --focus: var(--island-accent);
-  color-scheme: dark;
   color: var(--text);
   inset-inline: 0;
   bottom: auto;
@@ -190,17 +184,15 @@ dialog.hu-modal[data-closing] {
   height: auto;
   max-height: min(540px, var(--hu-drawer-viewport-bottom, 100dvh) - var(--hu-drawer-top) - 10px);
   margin-inline: auto;
-  background: var(--island-fill);
-  border: 0;
   border-radius: 26px;
-  box-shadow: var(--island-edge), var(--shadow-dialog);
   -webkit-app-region: no-drag;
 }
 .hu-slide-drawer[data-side="top"]::backdrop {
-  background: color-mix(in srgb, var(--shadow-ink) 13%, transparent);
+  background: color-mix(in srgb, var(--overlay-scrim) 55%, transparent);
 }
 .hu-slide-drawer[data-side="top"] .hu-slide-drawer-head {
-  padding: 10px 14px 8px 20px;
+  background: linear-gradient(color-mix(in srgb, var(--accent-soft) 65%, var(--panel)), var(--panel));
+  padding: 12px 14px 9px 20px;
   align-items: center;
   border-bottom: 0;
 }
@@ -210,18 +202,31 @@ dialog.hu-modal[data-closing] {
   gap: 10px;
 }
 .hu-slide-drawer[data-side="top"] h2 {
-  font-size: var(--font-size);
-  font-weight: 650;
+  font-size: var(--fs-page);
+  font-weight: var(--title-weight);
 }
 .hu-slide-drawer[data-side="top"] .hu-slide-drawer-head p {
   margin: 0;
-  color: var(--island-accent);
+  padding: 3px 9px;
+  border-radius: 99px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  font-weight: 550;
   font-size: var(--fs-list);
+  font-variant-numeric: tabular-nums;
 }
 .hu-slide-drawer[data-side="top"] .hu-slide-drawer-head button {
   border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+  box-shadow: var(--shadow-card);
+}
+.hu-slide-drawer[data-side="top"] .hu-slide-drawer-head button:is(:hover, :focus-visible) {
   background: var(--hover);
   color: var(--text);
+}
+.hu-slide-drawer[data-side="top"] .hu-slide-drawer-head button:active {
+  background: var(--pressed);
 }
 .hu-slide-drawer[data-side="top"] .hu-slide-drawer-body {
   flex: 1 1 auto;
@@ -230,11 +235,12 @@ dialog.hu-modal[data-closing] {
   scrollbar-width: thin;
 }
 .hu-slide-drawer[data-side="top"] .hu-slide-drawer-body > p:only-child {
+  color: var(--muted);
   text-align: center;
   padding-block: 24px 40px;
 }
 .hu-slide-drawer[data-side="top"] .hu-slide-drawer-footer {
-  background: transparent;
+  background: var(--chrome);
   padding: 8px 12px 10px;
 }
 @media (prefers-reduced-motion: no-preference) {
