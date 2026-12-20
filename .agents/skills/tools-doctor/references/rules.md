@@ -5,12 +5,12 @@
 1. 核对本次目标的真实工作根、当前位置和工作树。Home 管理根、目标仓库、运维根或远程共享盘可能不同。根目录不明确时先定位，不能拿当前技能安装位置代替。
 2. 在不跟随未知链接的前提下，读取项目根 `AGENTS.md`、已有的 `.agents/skills-hub/AGENTS.md` 与实际涉及的领域入口。某个入口缺失就注明缺口，继续从已安装包和本页核实。避免全盘扫描。
 3. 对照该根 `.agents/skills/<安装名>/SKILL.md`、实际使用的方法和有效业务指针，核实安装名、职责和项目采用的约定。`.claude/skills/<安装名>` 只应指向同仓本体。用户自建同名目录、孤立链接和另一个工作区的安装都不足以认领资料。独立中文上游包不建立业务域。
-4. 对照当前随包规则、目标项目明确约定和已安装方法。`.agents/skills-hub/version.json` 只记录上次成功安装所用的包版本，部分升级可混用不同版本。文件缺失、损坏或技能规则相互冲突时，给出具体来源及不确定项。先从已有可信分发和项目事实核实当前目标，依据不足时保留原件与版本记录，不虚构版本、不自动升级。
+4. 对照当前随包规则、目标项目明确约定和已安装方法。`.agents/skills-hub/version.json` 只记录上次成功安装所用的包版本，部分升级可混用不同版本。文件缺失、损坏或技能规则相互冲突时，给出具体来源及不确定项。先从已有可信分发和项目事实核实当前目标，完整升级按 npm latest 或用户指定源码核实版本，依据不足时保留现场。
 5. 对已确认安装或使用的领域，逐项检查必需目录及固定导航。旧位置命中只说明有候选，检查业务身份后再决定归属。未使用的域无需补建。缺少业务记录不能靠空文件修复。
 
 ## 只读盘点
 
-可在任意目录用 Node.js 22.14+ 运行本包的[盘点脚本](../scripts/inspect.mjs)。第一个参数必须是已核实的项目根绝对路径，后面逐个给已确认的领域名，可选 `dev`、`home`、`ops`、`system`、`tools`。例中替换两处绝对路径。若目标只安装本技能，传 `tools` 即可。
+可在任意目录用 Node.js 22.14+ 运行本包的[盘点脚本](../scripts/inspect.mjs)。第一个参数必须是已核实的项目根绝对路径，后面逐个给已确认的领域名，可选 `dev`、`home`、`ops`、`system`、`tools`、`offices`。已安装 `offices-poster` 或已有海报资料时才检查 `offices`。例中替换两处绝对路径。若目标只安装本技能，传 `tools` 即可。
 
 ```sh
 node "/当前包/scripts/inspect.mjs" "/目标项目" tools dev
@@ -40,7 +40,8 @@ node "/当前包/scripts/inspect.mjs" "/目标项目" tools dev
 | ops | [ops](../assets/navigation/ops.md) |
 | system | [system](../assets/navigation/system.md) |
 | tools | [tools](../assets/navigation/tools.md) |
+| offices | [offices](../assets/navigation/offices.md)，海报系列索引与知识由 `offices-poster` 按需维护 |
 
 项目根 `AGENTS.md` 由项目维护。有效业务指针变化时，在授权范围内只改受影响的链接。Home 内部语义交 `home-doctor` 诊断，再由 `home-knowledge` 或 `home-setup` 按职责处理。剧本索引 `tools/playbooks/AGENTS.md` 和项目知识分类索引由原方法随实际内容维护。没有真实内容时不预建剧本、Change、报告、运行、主机、知识分类或临时目录。
 
-正式项目资料归各自领域，临时原件归项目根 `temp/skills-hub/<领域>/`。对旧位置，只将 `.agents/<领域>/` 和 `temp/<领域>/` 下的 dev、home、ops、system 资料作为历史候选。识别原 system 的 Herdr 两类子树时按[交接方法](herdr.md)拆分。不要接管偶然同名的第三方工具目录。
+正式项目资料归各自领域，临时原件归项目根 `temp/skills-hub/<领域>/`。对旧位置，优先将 `.agents/<领域>/` 和 `temp/<领域>/` 下的 dev、home、ops、system 资料作为历史候选。识别原 system 的 Herdr 两类子树时按[交接方法](herdr.md)拆分。不要接管偶然同名的第三方工具目录。
