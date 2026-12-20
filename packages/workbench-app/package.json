@@ -1,6 +1,6 @@
 {
   "name": "@huhu/workbench-app",
-  "version": "0.0.15",
+  "version": "0.0.16",
   "private": true,
   "type": "module",
   "exports": {
@@ -15,6 +15,7 @@
     "@huhu/plugin-homecli": "workspace:*",
     "@huhu/plugin-ledger": "workspace:*",
     "@huhu/plugin-mail": "workspace:*",
+    "@huhu/plugin-mcp": "workspace:*",
     "@huhu/plugin-notes": "workspace:*",
     "@huhu/plugin-safe": "workspace:*",
     "@huhu/plugin-ssh": "workspace:*",

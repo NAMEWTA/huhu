@@ -9,13 +9,57 @@ import {
   ListToolsRequestSchema,
   McpError,
   ReadResourceRequestSchema,
+  type Prompt,
+  type Resource,
+  type ResourceTemplate,
+  type Tool,
   type CallToolResult,
   type GetPromptResult,
   type ReadResourceResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import { CapabilityIntentKeySchema, CapabilityOperationLookupSchema, KnowledgeReadInput, errors, isHuhuError, type CapabilityOperationLookup, type CapabilityResult, type McpEntryKind, type McpSessionPrincipal } from "@huhu/contracts";
+import {
+  HuhuError,
+  MCP_ROUTING_ERRORS,
+  type McpRoutingReason,
+  CapabilityIntentKeySchema,
+  CapabilityOperationLookupSchema,
+  KnowledgeReadInput,
+  errors,
+  isHuhuError,
+  type CapabilityOperationLookup,
+  type CapabilityResult,
+  type McpEntryKind,
+  type McpSessionPrincipal,
+} from "@huhu/contracts";
 import { mcpToolName } from "./capabilities/define.js";
-import { externalUriScheme, type DirectoryEntry } from "./mcp-sources/catalog.js";
+
+type Directory = { tool: Tool; resource: Resource; "resource-template": ResourceTemplate; prompt: Prompt };
+export type McpDirectoryEntry = { [K in McpEntryKind]: { kind: K; identity: string; definition: Directory[K] } }[McpEntryKind];
+
+export const externalUriScheme = "mcp-source://";
+
+const messages: Record<McpRoutingReason, string> = {
+  "unknown-entry": "目录条目不存在",
+  "ambiguous-entry": "公开标识对应多个目录条目",
+  "invalid-arguments": "调用参数无效",
+  "not-exposed": "目录条目未开放",
+  "service-unavailable": "MCP 服务当前不可用",
+  "source-disabled": "来源已停用",
+  "source-offline": "来源当前离线",
+  "protocol-incompatible": "来源协议版本不兼容",
+  "authentication-required": "来源需要完成认证",
+  "approval-required": "来源需要本机执行许可",
+  "permission-denied": "当前会话无权访问此条目",
+  "recovered-session": "请建立不携带恢复凭据的新会话再调用外部工具",
+  "stale-session": "MCP 会话不属于当前 Vault 或服务代次",
+  "stale-route": "目录已过期，请重新列出目录",
+  "cancelled-before-send": "请求在发送前已取消",
+  "upstream-result-unknown": "无法确认已发送的上游调用结果",
+};
+
+export function mcpRouteError(reason: McpRoutingReason, context?: { sourceId: string; correlationId?: string }): HuhuError {
+  return new HuhuError(MCP_ROUTING_ERRORS[reason], messages[reason], { details: { reason, ...context }, retryable: false });
+}
 
 export interface McpBackend {
   toolsOnly?: boolean;
@@ -27,7 +71,7 @@ export interface McpBackend {
   call(capability: string, input: unknown): Promise<CapabilityResult<unknown>>;
   operation?(lookup: CapabilityOperationLookup): CapabilityResult<unknown> | Promise<CapabilityResult<unknown>>;
   external?: {
-    list(kind: McpEntryKind): Promise<DirectoryEntry[]>;
+    list(kind: McpEntryKind): Promise<McpDirectoryEntry[]>;
     read(uri: string): Promise<ReadResourceResult | undefined>;
     get(name: string, input: Record<string, string>): Promise<GetPromptResult | undefined>;
     call(name: string, input: unknown): Promise<CallToolResult | undefined>;
@@ -36,7 +80,7 @@ export interface McpBackend {
 }
 
 export interface ExternalMcpTools {
-  list(principal: McpSessionPrincipal, kind: McpEntryKind): Promise<DirectoryEntry[]>;
+  list(principal: McpSessionPrincipal, kind: McpEntryKind): Promise<McpDirectoryEntry[]>;
   read(principal: McpSessionPrincipal, uri: string): Promise<ReadResourceResult>;
   get(principal: McpSessionPrincipal, name: string, input: Record<string, string>): Promise<GetPromptResult>;
   call(principal: McpSessionPrincipal, name: string, input: unknown): Promise<CallToolResult>;
@@ -77,9 +121,9 @@ const builtinPrompts = [
   { name: "knowledge-synthesis", description: "按主题综合获准的 Wiki 与记忆，注明引用和覆盖缺口", arguments: [{ name: "topic", description: "主题或关键词", required: true }] },
 ];
 
-export function builtinMcpDirectory(tools: readonly { name: string; durableIntent?: boolean | undefined }[], withOperation: boolean): DirectoryEntry[] {
+export function builtinMcpDirectory(tools: readonly { name: string; durableIntent?: boolean | undefined }[], withOperation: boolean): McpDirectoryEntry[] {
   const visible = new Set(tools.map((tool) => tool.name));
-  const entries: DirectoryEntry[] = builtinPrompts.map((definition) => ({ kind: "prompt", identity: definition.name, definition }));
+  const entries: McpDirectoryEntry[] = builtinPrompts.map((definition) => ({ kind: "prompt", identity: definition.name, definition }));
   if (visible.has("vault.info")) entries.push({ kind: "resource", identity: SUMMARY, definition: { uri: SUMMARY, name: "Vault 概览", mimeType: "application/json" } });
   if (visible.has("vault.indexEntries")) entries.push({ kind: "resource", identity: RECENT, definition: { uri: RECENT, name: "最近修改的笔记", mimeType: "application/json" } });
   if (visible.has("knowledge.context.get")) {

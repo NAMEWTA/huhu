@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { describe, expect, test } from "vitest";
-import { addCalendarDays, categoryCount, inCategory, inputChanged, inputHash, isOverdue, processingKey, todayIn } from "../src/shared/index.js";
+import { inputHash } from "../src/engine/input.js";
+import { addCalendarDays, categoryCount, inCategory, isOverdue, todayIn } from "../src/shared/index.js";
 
 import { FOLDER_ICONS, isFolderIcon } from "../src/shared/folder-look.js";
 
@@ -58,16 +59,13 @@ describe("输入版本", () => {
       { ...base, execution: null },
       { ...base, execution: { ...base.execution, provider: "claude" } },
     ])
-      expect(inputChanged(base, next)).toBe(true);
-    expect(inputChanged(base, { ...base })).toBe(false);
-  });
-  test("processingKey", () => {
-    expect(processingKey("task-1", 2, "abc")).toBe("task-1:2:abc");
+      expect(inputHash(next)).not.toBe(inputHash(base));
+    expect(inputHash({ ...base })).toBe(inputHash(base));
   });
 
   describe("审计回归", () => {
     test("正文与执行配置之间移动内容，inputHash 必须变化", () => {
-      expect(inputChanged({ body: "ab", execution: null }, { body: "a", execution: "b" })).toBe(true);
+      expect(inputHash({ body: "ab", execution: null })).not.toBe(inputHash({ body: "a", execution: "b" }));
     });
     test("日期运算与进程时区无关", async () => {
       const { execFileSync } = await import("node:child_process");

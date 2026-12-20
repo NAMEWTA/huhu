@@ -20,7 +20,7 @@ import {
 import { AgentDispatchTargetSchema } from "@huhu/plugin-homecli/engine";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
-import { canonicalJson } from "../shared/input.js";
+import { canonicalJson } from "@huhu/kernel";
 import { TaskJournalIndex } from "./journal-index.js";
 import { ResponseActor } from "./response-actor.js";
 

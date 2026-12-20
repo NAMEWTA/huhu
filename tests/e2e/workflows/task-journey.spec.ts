@@ -28,7 +28,7 @@ import type {
 } from "../../../packages/contracts/src/index.js";
 import { DOMAIN_AUTOMATION_ACTIONS, PlanDetailSchema, PlanPreviewSchema, PlanListPageSchema, PlanMutationResultSchema, TASK_AUTOMATION_ACTIONS } from "../../../packages/contracts/src/index.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
+import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 import { patchFrontmatter } from "../../../packages/vault/src/semantic/frontmatter.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import type { AgentSettingsFile } from "../../../plugins/homecli/src/shared/settings.js";

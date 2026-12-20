@@ -11,7 +11,7 @@ import { assert, expect, test, vi } from "vitest";
 import { huhuMcpStep, huhuMcpTools, startCodexResponsesFixture } from "../../../plugins/homecli/test/fixtures/codex-responses.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
-import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
+import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 import { boot, type RunningEngine } from "../src/boot.js";
 
 const coreBin = process.env["HUHU_AGENT_LAUNCH_TEST_BIN"];

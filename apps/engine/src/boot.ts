@@ -32,9 +32,6 @@ import {
   toolSelection,
   ExternalPlugins,
   GatewayTokens,
-  MCP_SOURCES_SERVICE,
-  createMcpSourcePlugin,
-  mcpSourceDescriptors,
   mcpToolName,
   builtinMcpDirectory,
   type ExternalMcpTools,
@@ -57,6 +54,7 @@ import {
   McpSessionResources,
   type PublicHostStartMode,
 } from "@huhu/kernel";
+import { MCP_SOURCES_SERVICE, createMcpSourcePlugin, mcpSourceDescriptors } from "@huhu/plugin-mcp/engine";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
 import ledgerManifest from "@huhu/plugin-ledger/manifest" with { type: "json" };
@@ -648,11 +646,6 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
     manifest: PluginManifestSchema.parse(automationsManifest),
     apply: (ctx, api) => {
       const cli = () => api.service<{ spaces: { list(): { id: string; root: string }[] }; detector: homecli.AgentDetector }>("homecli");
-      // 探测结果有 10 分钟缓存；每次扫描前再取一次（命中缓存就是即时的），这样启动时探测超时 / 之后才安装的 CLI 也能被用上
-      const refreshClis = async (): Promise<void> => {
-        await cli()?.detector.detect();
-      };
-      void refreshClis().catch(() => undefined);
       const { runtime: scheduler } = automations.apply(ctx, api, {
         zone: settingsZone,
         schedulingReady,
@@ -678,7 +671,10 @@ export async function boot(opts: BootOptions): Promise<RunningEngine> {
           cli()
             ?.detector.cached()
             .some((entry) => entry.id === p && entry.installed && entry.path && entry.headless) ?? false,
-        refreshClis,
+        // HomeCLI seeds paths without spawning tools. Only a scan needs a fresh probe.
+        refreshClis: async () => {
+          await cli()?.detector.detect();
+        },
         spaceState: (id) => {
           const s = cli()
             ?.spaces.list()

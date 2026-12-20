@@ -176,7 +176,7 @@
   .homecli-pane-address {
     flex: 0 1 auto;
     max-inline-size: 30%;
-    font-size: 11px;
+    font-size: var(--fs-meta);
     color: var(--muted);
   }
   .homecli-pane-directory {
@@ -188,7 +188,7 @@
     padding: var(--space-1) var(--space-2);
     border-block-end: 1px solid var(--line);
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--fs-meta);
   }
   .homecli-pane-directory > svg {
     flex: none;
@@ -567,7 +567,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--fs-list);
     color: var(--muted);
   }
   .homecli-chips {
@@ -592,7 +592,7 @@
     border-radius: var(--radius-control);
     background: var(--muted-bg);
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .homecli-settings-loading {
     display: grid;

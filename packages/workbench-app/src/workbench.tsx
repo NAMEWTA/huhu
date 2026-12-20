@@ -7,6 +7,7 @@ import { contributions as automationsUi, PlanScheduleControls, describePlanTrigg
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
 import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
+import { createMcpContributions, McpGatewaySection } from "@huhu/plugin-mcp/ui";
 import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
 import { contributions as safeUi } from "@huhu/plugin-safe/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
@@ -53,7 +54,7 @@ import {
   type EngineEndpoint,
   type VaultHostState,
 } from "@huhu/workbench";
-import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Network, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
+import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
@@ -258,6 +259,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     r.register(automationsUi);
     r.register(sshUi);
     r.register(versioningUi);
+    r.register(createMcpContributions(ui));
     r.register({ settingsPages: systemSettingsPages() });
     r.register({
       modules: [
@@ -295,15 +297,6 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     r.register({
       modules: [
         {
-          id: "mcp",
-          plugin: "mcp",
-          title: "MCP 管理",
-          group: "primary",
-          order: 5,
-          icon: <Network size={18} aria-hidden />,
-          component: (p) => <GatewayModule {...p} ui={ui} section="mcp" />,
-        },
-        {
           id: "gateway",
           plugin: "kernel",
           title: "能力网关",
@@ -318,7 +311,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
           ],
           description: "一套能力，多个入口",
           icon: <Plug size={18} aria-hidden />,
-          component: (p) => <GatewayModule {...p} ui={ui} />,
+          component: (p) => <GatewayModule {...p} ui={ui} McpSection={McpGatewaySection} />,
         },
       ],
     });

@@ -73,7 +73,11 @@ async function nativeHits(app: ElectronApplication, page: Page, phase: "launch" 
         ...["minimize", "maximize", "close"].map((name, index) => ({ name, x: left + ((index + 0.5) * span) / 3, y: area.y + area.height / 2 })),
       ];
     }
+    // CDP clicks bypass Windows caption routing. Sample the real hit map across the button.
+    const bell = header.querySelector('[data-testid="bell"]')?.getBoundingClientRect();
+    const points = bell ? [bell.left + 4, bell.left + bell.width / 2, bell.right - 4].map((x, index) => ({ name: `bell${index}`, x, y: bell.top + bell.height / 2 })) : [];
     return [
+      ...points,
       middle("drag", header.querySelector(".shell-window-titlebar-drag")!),
       middle("appMenu", header.querySelector("[data-testid=app-menu-button]")!),
       ...["minimize", "maximize", "close"].map((name, index) => ({ name, x: left + ((index + 0.5) * span) / 3, y: mode === "fullscreen" ? 20 : area.y + area.height / 2 })),
@@ -127,7 +131,7 @@ test("launch and workbench share one native caption at minimum size with a long 
     await expect(page.getByTestId("vault-name")).toContainText(name);
     const workbench = await nativeHits(app, page, "workbench");
     console.log(JSON.stringify({ phase: "workbench", ...workbench }));
-    expect(workbench.hits).toMatchObject({ drag: 2, appMenu: 1, minimize: 8, maximize: 9, close: 20 });
+    expect(workbench.hits).toMatchObject({ bell0: 1, bell1: 1, bell2: 1, drag: 2, appMenu: 1, minimize: 8, maximize: 9, close: 20 });
     expect(
       await page
         .getByTestId("vault-name")

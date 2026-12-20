@@ -5,6 +5,8 @@ import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "../settings/WorkbenchTimeZone.js";
 
+import "./ssh-host-grants.css";
+
 type Host = { id: string; name: string; host: string; port: number; user: string; auth: { source: string } };
 type Draft = { revision: number; ids: ReadonlySet<string> };
 type Token = { id: string; name: string };

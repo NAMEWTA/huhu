@@ -111,7 +111,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-size: 12px;
+    font-size: var(--fs-list);
     color: var(--faint);
     font-weight: 500;
     padding: 10px 8px 8px;
@@ -150,7 +150,7 @@
   }
   .notes-breadcrumb,
   .notes-filename {
-    font-size: 12px;
+    font-size: var(--fs-list);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -301,7 +301,7 @@
     flex-shrink: 0;
     padding: 0 15px;
     border-top: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-list);
     color: var(--faint);
     gap: 10px;
   }
@@ -372,7 +372,7 @@
     border-bottom: 1px solid var(--line);
   }
   .notes-inspector > header strong {
-    font-size: 13px;
+    font-size: var(--fs-body);
     font-weight: 550;
   }
   .notes-inspector-nav {
@@ -417,7 +417,7 @@
     display: grid;
     grid-template-columns: 82px minmax(0, 1fr);
     gap: 14px 12px;
-    font-size: 12px;
+    font-size: var(--fs-list);
     margin: 7px 0 20px;
   }
   .notes-property-grid dt {
@@ -435,7 +435,7 @@
     min-width: 0;
   }
   .notes-property-grid dd a {
-    font-size: 12px;
+    font-size: var(--fs-list);
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -448,10 +448,10 @@
   }
   .notes-comment-filter {
     margin-bottom: 15px;
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .notes-comment-filter .small {
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .notes-comment {
     padding: 13px;
@@ -461,11 +461,11 @@
     background: var(--bg);
   }
   .notes-comment .row strong {
-    font-size: 12px;
+    font-size: var(--fs-list);
     font-weight: 550;
   }
   .notes-comment .row .small {
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   .notes-comment.is-resolved {
     opacity: 0.65;
@@ -478,7 +478,7 @@
     border-radius: 6px;
     background: var(--accent-soft);
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-list);
     font-weight: 600;
   }
   .notes-comment blockquote {
@@ -486,11 +486,11 @@
     border-left: 2px solid var(--line);
     padding: 4px 0 4px 9px;
     color: var(--faint);
-    font-size: 12px;
+    font-size: var(--fs-list);
     white-space: pre-wrap;
   }
   .notes-comment p {
-    font-size: 12px;
+    font-size: var(--fs-list);
     line-height: 1.8;
     margin: 10px 0;
   }
@@ -505,7 +505,7 @@
     padding-top: 9px;
   }
   .notes-comment-input {
-    font-size: 12px;
+    font-size: var(--fs-list);
     min-height: 100px;
     padding: 11px;
     resize: vertical;
@@ -944,7 +944,7 @@
   }
   .notes-inspector .notes-property-grid,
   .notes-kn-task-detail .notes-property-grid {
-    font-size: 12px;
+    font-size: var(--fs-list);
     grid-template-columns: 84px minmax(0, 1fr);
   }
   .notes-property-grid dd {
@@ -1158,7 +1158,7 @@
   .notes-document-toolbar .notes-filename,
   .notes-document-toolbar .notes-breadcrumb {
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
   @media (max-width: 900px) {
     .notes-document-toolbar {
@@ -1259,7 +1259,7 @@
     overflow: auto;
     list-style: none;
     border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
-    font-size: 12px;
+    font-size: var(--fs-list);
     flex-shrink: 0;
   }
   .notes-hidden-list li {
@@ -1285,7 +1285,7 @@
   .notes-resource-loading {
     padding: 12px;
     color: var(--faint);
-    font-size: 12px;
+    font-size: var(--fs-list);
   }
 }
 

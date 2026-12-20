@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>通知与核心插件 · 交互原型</title>
+<style>
+:root{color-scheme:light dark;--surface:light-dark(#fff,#262422);--bg:light-dark(#faf9f7,#1d1b19);--line:light-dark(#e8e4df,#47423d);--active:light-dark(#f7e7de,#563426);--accent:light-dark(#a24125,#ffb59b)}
+body{margin:0;background:var(--bg);font:14px/1.6 "Noto Sans SC",sans-serif}button{font:inherit;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 12px}header{text-align:center;padding:6px;border-bottom:1px solid var(--line)}header button{width:84px;border-radius:30px}button:hover,button[aria-pressed=true]{background:var(--active);color:var(--accent)}aside{position:absolute;inset:52px auto auto 50%;transform:translateX(-50%);width:min(360px,80%);padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:0 12px 40px #0002}main{max-width:760px;margin:32px auto;padding:0 18px}section{display:grid;grid-template-columns:minmax(150px,32%) 1fr;gap:20px}nav,article{display:grid;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);align-content:start}nav button{text-align:left;border:none;min-height:44px}small{color:var(--accent)}
+</style><header><button id="bell" aria-expanded="false" aria-label="通知"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="M5 10a7 7 0 1 1 14 0l2 7H3zM9 20q3 3 6 0"/></svg></button></header>
+<aside id="panel" hidden><strong>通知</strong><p>没有未读通知</p><small>按 Esc 收起</small></aside><main><h2>插件中心</h2><section><nav></nav><article><small>内置功能</small><h3></h3><p>启用选择与运行状态分开显示。排序只影响当前资料库的插件中心和左侧导航。</p></article></section></main>
+<script>
+const trigger=document.querySelector('#bell'), island=document.querySelector('#panel');
+function show(open){island.hidden=!open;trigger.setAttribute('aria-expanded',String(open))}
+trigger.onclick=()=>show(island.hidden);document.onkeydown=e=>{if(e.key==='Escape'&&!island.hidden){show(false);trigger.focus()}};
+for(const title of ['任务','知识库','账本','邮件','保险箱','HomeCLI','自动化','版本与同步','远程连接','MCP 管理']){
+const item=document.createElement('button');item.textContent=title;document.querySelector('nav').append(item);item.onclick=()=>{for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b===item));document.querySelector('h3').textContent=title};if(title==='任务')item.click()}
+</script></html>

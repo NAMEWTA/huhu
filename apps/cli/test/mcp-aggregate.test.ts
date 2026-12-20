@@ -11,7 +11,7 @@ import { boot, type RunningEngine } from "@huhu/engine";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "vitest";
-import { localUpstream } from "../../../packages/kernel/test/fixtures/mcp-upstream.js";
+import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 
 type Source = { sourceId: string; revision: number };
 type Catalogue = { catalogRevision: number; policyRevision: number };

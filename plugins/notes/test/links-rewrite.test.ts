@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { rewriteLinks } from "../src/shared/links-rewrite.js";
+import { rewriteLinks } from "../src/engine/links-rewrite.js";
 
 const all = ["X.md", "A.md", "B.md", "dir/C.md", "dir/D.md", "img.png"];
 const ctx = (over: Partial<Parameters<typeof rewriteLinks>[1]> = {}, moves: [string, string][] = [["X.md", "Y.md"]]) => ({ filePath: "A.md", newFilePath: "A.md", moves: new Map(moves), allPaths: all, ...over });
