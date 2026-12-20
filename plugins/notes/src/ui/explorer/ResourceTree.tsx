@@ -1,6 +1,6 @@
-import type { VaultIndexSnapshot } from "@huhu/contracts";
+import { noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { useEngine, useEngineEvents, useCapability } from "@huhu/workbench";
+import { useEngine, useEngineEvents, useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { EyeOff, Eye } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createFilesDeps, indexedFolderCounts, listedFolderCount, type ListedDirState } from "./filesDeps.js";
@@ -44,6 +44,8 @@ function useThemeMode(): "light" | "dark" {
 /** 文件资源管理器：OK 文件树（真实文件系统）+ Huhu 的隐藏 / 计数。隐藏只作用于这里，`@` / 双链 / 搜索 / 标签不使用它。 */
 export function ResourceTree(p: ResourceTreeProps) {
   const engine = useEngine();
+  const { lastKnownZone } = useWorkbenchTimeZone();
+  const newNotePrefix = useCallback(() => noteNamePrefix(new Date(), lastKnownZone), [lastKnownZone]);
   const locale = useKnowledgeLocale();
   const hiddenQ = useCapability<{ hiddenPaths: string[] }>("notes.hidden.get", {});
   const location = useCapability<{ root: string }>("vault.location", {});
@@ -179,6 +181,7 @@ export function ResourceTree(p: ResourceTreeProps) {
       <div className="notes-resource-body" data-testid="notes-resource-body">
         <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
           <OkExplorer
+            newNotePrefix={newNotePrefix}
             treeCommand={p.treeCommand}
             visibleFilePaths={p.visibleFilePaths}
             folderCount={folderCount}

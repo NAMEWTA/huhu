@@ -194,6 +194,11 @@
     --margin-width: var(--space-2, 8px);
     --content-max-width: 100%;
   }
+  /* The full editor extends the text hit area into its gutters. A compact editor has much narrower gutters. */
+  .editor-ok-compact .tiptap-editor .ProseMirror:where(.ok-root *) {
+    margin-inline: calc(-1 * var(--margin-width));
+    padding-inline: var(--margin-width);
+  }
 }
 
 /* OK ships its own animation utilities, scoped to the editor and its portals. */

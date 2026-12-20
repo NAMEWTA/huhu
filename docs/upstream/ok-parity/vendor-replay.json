@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "d90e6cec8eb6e240a09d2b91a4e43bc89370fc6d8011c2d9b2c6ed45e400e31d",
+      "sha256": "b9b8719d5139b84d2fe0f39c15583e3d5a338f5e7930a70bbc97b16eabb7eebf",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "de3b65cfd6c8fabef7982999695e649e5e5ba9a8a3eb7db30251b21a1e2941d1",
+      "sha256": "9bf8d3433162b9f8c14d4a64652d2ea6cc860876d0fce4b0442cc1904044ffb8",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -706,7 +706,7 @@
       "target": "app/src/components/NewItemDialog.tsx",
       "upstream": "packages/app/src/components/NewItemDialog.tsx",
       "blob": "abe24dc998e0181e607412a279b32aa8fdff0bf5",
-      "sha256": "acef4e909f8cc9b5b4c5c45e9769b128a5bc6e9f58dc7e6d9b356837f26c279a",
+      "sha256": "8e4abbfd4503d20af7c8a62eac473ed1c8bf757d62d4eee3514543f4ed08e0b0",
       "method": "patch",
       "description": "PATCHES.md:645 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
     },

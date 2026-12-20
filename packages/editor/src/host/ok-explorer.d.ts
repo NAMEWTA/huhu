@@ -29,6 +29,7 @@ export interface FilesRouteDeps {
 }
 
 export interface OkExplorerProps {
+  newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
   deps: FilesRouteDeps;
   visibleFilePaths: ReadonlySet<string> | null;

@@ -10,7 +10,6 @@ import type {
 } from '@inkeep/open-knowledge-core/handoff';
 import {
   CreateFolderSuccessSchema,
-  CreatePageSuccessSchema,
   DeletePathSuccessSchema,
   DuplicatePathSuccessSchema,
   RenamePathSuccessSchema,
@@ -59,7 +58,6 @@ import {
   collectTreeFolderPathsFromDocuments,
   computeTreeAncestorPaths,
   computeTreeDropDestinationPath,
-  createPagePathFromTreeDestination,
   createTreePlaceholder,
   docNameToTreePath,
   documentsToTreePaths,
@@ -424,7 +422,7 @@ const FILE_TREE_UNSAFE_CSS = [
 ].join('\n');
 
 interface PendingCreate {
-  kind: 'file' | 'folder';
+  kind: 'folder';
   renamePath: string;
   createdPath: string;
   previousHash: string;
@@ -816,7 +814,8 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, visibleFilePaths }: {
+export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths }: {
+  newNotePrefix?: (() => string) | undefined;
   treeCommand?: { kind: 'collapse' | 'expand' | 'locate' } | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
@@ -830,7 +829,6 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
     activeDocName,
     activeTarget,
     closeTabs,
-    closeDocument,
     isNewTabActive,
     openTarget,
     prewarm,
@@ -895,7 +893,12 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
   const [templateConvertRequest, setTemplateConvertRequest] = useState<FileTreeTarget | null>(null);
   const [trashFailure, setTrashFailure] = useState<TrashFailureRequest | null>(null);
   const { conflicts: activeConflicts } = useConflicts();
-  const [newItemRequest, setNewItemRequest] = useState<{ parentDir: string; templateName?: string } | null>(null);
+  const [newItemRequest, setNewItemRequest] = useState<{
+    parentDir: string;
+    suggestedName: string | undefined;
+    templateName?: string;
+    defaultToTemplate?: boolean;
+  } | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null>(null);
   const [creationDirCleared, setCreationDirCleared] = useState(false);
   const creationDirClearedRef = useRef(creationDirCleared);
@@ -1520,16 +1523,12 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
       return;
     }
 
-    if (pending.kind === 'file') {
-      closeDocument(pending.createdPath);
-    } else {
-      closeTabs([folderTabId(pending.createdPath)], { force: true });
-    }
+    closeTabs([folderTabId(pending.createdPath)], { force: true });
     setDocuments((current) => {
       const next = applyDeleteToDocuments(
         current,
-        pending.kind === 'file' ? [pending.createdPath] : [],
-        pending.kind === 'folder' ? pending.createdPath : undefined,
+        [],
+        pending.createdPath,
       );
       markNextDocumentsAsApplied(next);
       return next;
@@ -2100,7 +2099,7 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
   }
 
   function startCreatingFromTemplate(parentDir: string) {
-    setNewItemRequest({ parentDir });
+    setNewItemRequest({ parentDir, suggestedName: newNotePrefix?.(), defaultToTemplate: true });
   }
 
   async function startCreating(
@@ -2109,6 +2108,16 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
     options?: { template?: string },
   ) {
     if (busyPathRef.current) return;
+
+    // Ask for the final name first. Cancelling a note must never write a placeholder.
+    if (kind === 'file') {
+      setNewItemRequest({
+        parentDir,
+        suggestedName: newNotePrefix?.(),
+        ...(options?.template ? { templateName: options.template } : {}),
+      });
+      return;
+    }
 
     const pendingCreate = pendingCreateRef.current;
     if (pendingCreate) {
@@ -2124,92 +2133,45 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
       busyPathRef.current = placeholder.renamePath;
       const previousHash = window.location.hash;
 
-      let createdPath: string;
-      if (kind === 'file') {
-        const createPath = createPagePathFromTreeDestination('file', placeholder.addPath);
-        const createBody: { path: string; template?: string } = { path: createPath };
-        if (options?.template) createBody.template = options.template;
-        const res = await request('/api/create-page', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(createBody),
-        });
-        const parsed = await parseServerResponse(res, t`Failed to create file`);
+      const folderPath = treeDirectoryPathToFolderPath(placeholder.addPath);
+      const res = await request('/api/create-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: folderPath }),
+      });
+      const parsed = await parseServerResponse(res, t`Failed to create folder`);
 
-        if (!parsed.ok) {
-          toast.error(parsed.title);
-          setBusyPath(null);
-          busyPathRef.current = null;
-          return;
-        }
-
-        const fallbackDocName = treeFilePathToDocName(createPath);
-        const success = parseSuccessOrWarn(CreatePageSuccessSchema, parsed.body, 'create-page', {
-          docName: fallbackDocName,
-        });
-        const docName = success.docName;
-        createdPath = docName;
-        const docExt = createPath.toLowerCase().endsWith('.mdx') ? '.mdx' : '.md';
-        const newFileEntry: FileEntry = {
-          kind: 'document',
-          docName,
-          docExt,
-          modified: new Date().toISOString(),
-          size: 0,
-        };
-        addPage(docName);
-        setDocuments((current) => {
-          if (current.some((entry) => isDocumentEntry(entry) && entry.docName === docName)) {
-            return current;
-          }
-          const next = [...current, newFileEntry];
-          markNextDocumentsAsApplied(next);
-          recordOptimisticAdd(newFileEntry);
-          return next;
-        });
-        emitDocumentsChanged(['files', 'backlinks', 'graph']);
-        navigateWithPulse({ kind: 'doc', docName });
-      } else {
-        const folderPath = treeDirectoryPathToFolderPath(placeholder.addPath);
-        const res = await request('/api/create-folder', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: folderPath }),
-        });
-        const parsed = await parseServerResponse(res, t`Failed to create folder`);
-
-        if (!parsed.ok) {
-          toast.error(parsed.title);
-          setBusyPath(null);
-          busyPathRef.current = null;
-          return;
-        }
-
-        const success = parseSuccessOrWarn(
-          CreateFolderSuccessSchema,
-          parsed.body,
-          'create-folder',
-          { path: folderPath },
-        );
-        createdPath = success.path;
-        const newFolderEntry: FileEntry = {
-          kind: 'folder',
-          path: createdPath,
-          modified: new Date().toISOString(),
-          size: 0,
-        };
-        setDocuments((current) => {
-          if (current.some((entry) => isFolderEntry(entry) && entry.path === createdPath)) {
-            return current;
-          }
-          const next = [...current, newFolderEntry];
-          markNextDocumentsAsApplied(next);
-          recordOptimisticAdd(newFolderEntry);
-          return next;
-        });
-        emitDocumentsChanged(['files']);
-        navigateWithPulse({ kind: 'folder', folderPath: createdPath });
+      if (!parsed.ok) {
+        toast.error(parsed.title);
+        setBusyPath(null);
+        busyPathRef.current = null;
+        return;
       }
+
+      const success = parseSuccessOrWarn(
+        CreateFolderSuccessSchema,
+        parsed.body,
+        'create-folder',
+        { path: folderPath },
+      );
+      const createdPath = success.path;
+      const newFolderEntry: FileEntry = {
+        kind: 'folder',
+        path: createdPath,
+        modified: new Date().toISOString(),
+        size: 0,
+      };
+      setDocuments((current) => {
+        if (current.some((entry) => isFolderEntry(entry) && entry.path === createdPath)) {
+          return current;
+        }
+        const next = [...current, newFolderEntry];
+        markNextDocumentsAsApplied(next);
+        recordOptimisticAdd(newFolderEntry);
+        return next;
+      });
+      emitDocumentsChanged(['files']);
+      navigateWithPulse({ kind: 'folder', folderPath: createdPath });
 
       let disposed = false;
       const handleCommitKeyDown = (event: KeyboardEvent) => {
@@ -2627,11 +2589,7 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
       pendingCreate &&
       successfulTargets.some((target) => deleteTargetCoversPendingCreate(target, pendingCreate))
     ) {
-      if (pendingCreate.kind === 'file') {
-        tabsToClose.docNames.add(pendingCreate.createdPath);
-      } else {
-        tabsToClose.folderPaths.add(pendingCreate.createdPath);
-      }
+      tabsToClose.folderPaths.add(pendingCreate.createdPath);
       clearPendingCreate(pendingCreate);
     }
     const deleted = new Set([...tabsToClose.docNames, ...deletedDocNames]);
@@ -3201,7 +3159,7 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger disabled={busyPath !== null}><Trans>New from template</Trans></DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  <TemplateMenuRows parentDir="" ItemComponent={DropdownMenuItem} onSelectTemplate={(templateName) => { rootMenuActivating.current = true; setNewItemRequest({ parentDir: '', templateName }); }} />
+                  <TemplateMenuRows parentDir="" ItemComponent={DropdownMenuItem} onSelectTemplate={(templateName) => { rootMenuActivating.current = true; startCreating('file', '', { template: templateName }); }} />
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             </DropdownMenuContent>
@@ -3302,7 +3260,7 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
               okignoreBinding={okignoreBinding}
               onStartCreating={startCreating}
               onCreateFromTemplate={(parentDir, templateName) =>
-                setNewItemRequest({ parentDir, templateName })
+                startCreating('file', parentDir, { template: templateName })
               }
               onDuplicate={handleDuplicateTarget}
               onImportTemplate={handleImportTemplate}
@@ -3423,8 +3381,9 @@ export function FileTree({ ref, treeCommand, requestSystemDelete, folderCount, v
         kind="file"
         initialDir={newItemRequest?.parentDir ?? ''}
         initialTemplate={newItemRequest?.templateName}
+        suggestedName={newItemRequest?.suggestedName}
         onCreated={(docName) => navigateWithPulse({ kind: 'doc', docName })}
-        defaultToTemplate
+        defaultToTemplate={newItemRequest?.defaultToTemplate}
       />
     </>
   );

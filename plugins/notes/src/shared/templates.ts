@@ -1,5 +1,4 @@
-export const noteTemplates = ["blank", "quick-note", "meeting", "project", "daily"] as const;
-export type NoteTemplate = (typeof noteTemplates)[number];
+import type { NoteTemplate } from "@huhu/contracts";
 
 /** 模板正文，取自原型 knowledge.jsx。 */
 export function renderTemplate(template: NoteTemplate, title: string): string {

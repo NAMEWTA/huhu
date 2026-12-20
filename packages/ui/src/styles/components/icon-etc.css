@@ -74,6 +74,18 @@
   flex-direction: column;
   gap: 16px;
 }
+.hu-field-help-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.hu-field-help {
+  max-inline-size: min(32ch, 100%);
+  padding: var(--space-2);
+  font-size: var(--fs-list);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .hu-field-label {
   font-size: var(--fs-list);
   font-weight: 500;

@@ -372,9 +372,9 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
     const entries = z.array(catalog).parse(await f.callDesktop("capabilities.list"));
     const catalogEntries = entries.filter(({ plugin }) => plugin === "notes");
     const isKnowledge = ({ name }: { name: string }) => /^(knowledge|memory|wiki)\./.test(name);
-    const previewGrant = catalogEntries.find(({ name }) => name === "notes.preview.grant");
-    expect(previewGrant).toMatchObject({ availability: "active", exposable: false, exposed: false });
-    const shared = catalogEntries.filter((item) => item.name !== "notes.preview.grant" && !isKnowledge(item));
+    const internal = ["notes.preview.grant", "archives.createFile"];
+    for (const name of internal) expect(catalogEntries.find((item) => item.name === name)).toMatchObject({ availability: "active", exposable: false, exposed: false });
+    const shared = catalogEntries.filter((item) => !internal.includes(item.name) && !isKnowledge(item));
     const knowledge = catalogEntries.filter(isKnowledge);
     expect(shared).toHaveLength(40);
     expect(knowledge).toHaveLength(46);
@@ -445,6 +445,7 @@ describe.each(["cli", "mcp"] as const)("%s domain exposure", (entry) => {
       expect(initialTools.has(entry === "mcp" ? name.replaceAll(".", "_") : name)).toBe(false);
     }
     expect(initialTools.has(entry === "mcp" ? "notes_preview_grant" : "notes.preview.grant")).toBe(false);
+    expect(initialTools.has(entry === "mcp" ? "archives_createFile" : "archives.createFile")).toBe(false);
     for (const item of knowledge) {
       expect(item).toMatchObject({ availability: "active", exposed: false });
       expect(f.engine().registry.get(item.name)?.defaultExposed).toBe(false);

@@ -1,5 +1,5 @@
-import { noteTemplates } from "../shared/templates.js";
-import { dailyNotePath, todayInZone } from "../shared/daily.js";
+import { noteTemplates, todayInZone } from "@huhu/contracts";
+import { dailyNotePath } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
 import { archiveSegments, errors, isKnowledgeWikiPath, isWorkbenchCaller, PermanentDeletionConfirmation, SystemDeletionResult } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";

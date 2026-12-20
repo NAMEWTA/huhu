@@ -81,7 +81,10 @@ async function notes({ page, surface, owner, width, press, capture }: Walk) {
   }
   await press(button(surface.locator(width < 820 ? ".notes-document-area" : ".notes-note-list"), "新建笔记"));
   const editor = surface.getByTestId("markdown-editor").locator(".ProseMirror");
-  const note = "无标题.md";
+  const note = "会议纪要.md";
+  const form = page.getByTestId("new-note-dialog");
+  await form.getByLabel("文件名").fill("会议纪要");
+  await press(form.getByTestId("new-note-submit"));
   await expect(surface.getByTestId("note-toolbar")).toContainText(note);
   await expect(editor).toBeFocused();
   const text = "会议决议 " + width;

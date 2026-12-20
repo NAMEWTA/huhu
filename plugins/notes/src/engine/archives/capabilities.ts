@@ -98,6 +98,16 @@ export const archiveCapabilityDescriptors = {
     input: Path.extend({ type: z.string() }),
     output: z.union([ArchiveDtoSchema, ArchiveRef]),
   }),
+  createFile: descriptor({
+    ...publicTool,
+    name: "archives.createFile",
+    title: "新建档案文件",
+    description: "在指定档案及其子目录内新建一个空文件，不能覆盖已有条目。",
+    scope: "write",
+    exposable: false,
+    input: z.strictObject({ path: z.string().min(1), dir: z.string().min(1), name: z.string().min(1) }),
+    output: z.object({ path: z.string() }),
+  }),
   addFile: descriptor({
     name: "archives.addFile",
     title: "添加档案附件",
@@ -172,6 +182,7 @@ export function registerArchiveCapabilities(api: HuhuApi, svc: ArchivesService, 
       return c.parentOperationId ? ArchiveRef.parse(result) : result;
     }),
   );
+  api.defineCapability(bind(archiveCapabilityDescriptors.createFile, (_c, i) => svc.createFile(i)));
   api.defineCapability(
     bind(archiveCapabilityDescriptors.addFile, (c, i) => {
       if (!workbench(c)) {

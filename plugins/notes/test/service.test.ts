@@ -4,7 +4,7 @@ import path from "node:path";
 import { listDir, OperationLog, SystemDeletion, VaultFiles, VaultIndex, versionOf } from "@huhu/vault";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { NotesService } from "../src/engine/service.js";
-import { todayInZone } from "../src/shared/daily.js";
+import { todayInZone } from "@huhu/contracts";
 
 const dirs: string[] = [];
 afterEach(() => {

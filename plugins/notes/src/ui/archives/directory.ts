@@ -36,7 +36,7 @@ export function directoryEntries(directory: string, entries: readonly VaultListE
 export function childName(kind: "note" | "folder" | "file" | "attachment", input: string, entries: readonly ArchiveEntry[]) {
   const name = kind === "note" ? input.replace(/\.md$/i, "").trim() + ".md" : input;
   if (!validChild(name)) throw new Error("请输入有效的单个名称，不能使用隐藏名称、受保护目录或路径分隔符。");
-  if ((kind === "file" || kind === "attachment") && /\.md$/i.test(name)) throw new Error("请使用「新建笔记」创建 Markdown。");
+  if (kind === "attachment" && /\.md$/i.test(name)) throw new Error("请使用「新建笔记」创建 Markdown。");
   if (entries.some((entry) => entry.name.normalize().toLowerCase() === name.normalize().toLowerCase())) throw new Error("当前目录已有同名文件或文件夹。");
   return name;
 }

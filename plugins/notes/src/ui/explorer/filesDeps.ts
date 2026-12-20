@@ -1,4 +1,4 @@
-import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
+import { noteTemplateInput, type VaultListEntry, type VaultListOutput } from "@huhu/contracts";
 import { attachFile } from "../attach.js";
 import { isHiddenPath } from "./hiddenPaths.js";
 
@@ -71,10 +71,6 @@ export const LIST_MAX_PAGES = 10;
 const dirOf = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const baseOf = (p: string): string => p.split("/").at(-1) ?? p;
 const join = (dir: string, name: string): string => (dir ? `${dir}/${name}` : name);
-
-export function noteTemplateInput(template: string) {
-  return ["blank", "quick-note", "meeting", "project", "daily"].includes(template) ? { template } : { templatePath: template };
-}
 
 /** 把“先移动、再改名”两步的结果合成 from → to。 */
 export function composeMoves(first: Record<string, string>, second: Record<string, string>): Record<string, string> {

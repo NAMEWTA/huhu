@@ -754,12 +754,13 @@ test("任务与档案：直接创建任务；创建类型与档案并建立关�
       await expect.poll(() => existsSync(path.join(vault, ".huhu/notes/archives/项目", n, "index.md"))).toBe(true);
       if (n === "甲") await page.getByTestId("archive-category-link").click();
     }
-    // 乙的档案视图：就地填字段，失焦后保存到 index.md 的 frontmatter
-    const owner = page.getByTestId("archive-fields").getByLabel("负责人");
+    // 乙的档案视图：显式编辑字段，保存到 index.md 的 frontmatter
+    await page.getByTestId("archive-record-fields").click();
+    const owner = page.getByTestId("archive-values-dialog").getByLabel("负责人");
     await owner.fill("小王");
     await expect(owner).toBeFocused();
     await expect(owner).toHaveValue("小王");
-    await owner.press("Tab");
+    await page.getByTestId("archive-values-save").click();
     await expect.poll(() => readFileSync(path.join(vault, ".huhu/notes/archives/项目/乙/index.md"), "utf8")).toContain('负责人: "小王"');
     // 在档案里新建笔记（面包屑可回到档案视图）
     await page.getByTestId("archive-new-note").click();

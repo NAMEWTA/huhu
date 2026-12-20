@@ -150,8 +150,8 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await expect(tab("archive-type", renamed)).toHaveAttribute("aria-selected", "true");
     await tab("archive-record", renamed + "张三/index.md").click();
     await expect(child("跟进.md")).toBeVisible();
-    await expect(page.getByTestId("archive-fields").getByLabel("工作电话")).toHaveValue("123");
-    await page.getByTestId("archive-record-fields").click();
+    await expect(page.getByTestId("archive-fields").getByLabel("工作电话")).toHaveText("123");
+    await page.getByTestId("archive-record-type").click();
     await typeName.fill("同事");
     await form.getByTestId("archive-category-save").click();
     const next = ".huhu/notes/archives/同事/";
@@ -160,7 +160,7 @@ test("U04 类型字段冲突不改任一份文档，修正后改名保留多条�
     await expect(child("跟进.md")).toHaveAttribute("title", next + "张三/校样/跟进.md");
     await tab("archive-record", next + "李四/index.md").click();
     await expect(page.getByTestId("archive-body")).toContainText("李四正文");
-    await expect(page.getByTestId("archive-fields").getByLabel("工作电话")).toHaveValue("456");
+    await expect(page.getByTestId("archive-fields").getByLabel("工作电话")).toHaveText("456");
     expect(read(next + "李四/index.md")).toContain("789");
     await tab("archive-type", next).click();
     await page.getByTestId("archive-category-view").getByRole("button", { name: "更多", exact: true }).click();
@@ -278,9 +278,11 @@ test("E04 同一 index.md 同一会话：Markdown 标签里的未保存编辑，
     await page.keyboard.type("\n来自 Markdown 的修改");
     await page.getByTestId("archive-open-record-view").click();
     await expect(page.getByTestId("archive-view")).toContainText("张三");
-    const phone = page.getByTestId("archive-fields").getByLabel("电话");
+    await page.getByTestId("archive-record-fields").click();
+    const phone = page.getByTestId("archive-values-dialog").getByLabel("电话");
+    await expect(phone).toHaveValue("123");
     await phone.fill("999");
-    await phone.blur();
+    await page.getByTestId("archive-values-save").click();
     await expect.poll(() => readFileSync(file, "utf8")).toContain("999");
     // 两边的修改都在同一个文件里，没有第二份记录
     const disk = readFileSync(file, "utf8");
@@ -317,11 +319,11 @@ test("E04：记录改名同步两个标签，外部改写和删除更新同一�
     expect(readdirSync(path.join(vault, base)).sort()).toEqual(["index.md", "张 三", "李四"]);
 
     const phone = page.getByTestId("archive-fields").getByLabel("电话");
-    await expect(phone).toHaveValue("123");
+    await expect(phone).toHaveText("123");
     const disk = path.join(vault, newPath);
     writeFileSync(disk, readFileSync(disk, "utf8").replace("123", "987") + "\n外部写入同一档案。\n");
     await expect.poll(async () => (await call("notes.read", { path: newPath })).data?.text).toContain("外部写入同一档案。");
-    await expect(phone).toHaveValue("987", { timeout: 20_000 });
+    await expect(phone).toHaveText("987", { timeout: 20_000 });
     await expect(page.getByTestId("archive-body")).toContainText("外部写入同一档案。");
     await markdownTab.click();
     await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("外部写入同一档案。");
@@ -345,7 +347,7 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
     const indexPath = ".huhu/notes/archives/通讯录/张三/index.md";
     const file = path.join(vault, indexPath);
     await openFirstRecord(page);
-    await expect(page.getByTestId("archive-fields").getByLabel("电话")).toHaveValue("123");
+    await expect(page.getByTestId("archive-fields").getByLabel("电话")).toHaveText("123");
     await page.getByTestId("archive-open-markdown").click();
     const archiveTab = page.locator('[data-tab-kind="archive-record"]').getByTestId("document-tab");
     const prose = page.getByTestId("markdown-editor").locator(".ProseMirror");
@@ -364,10 +366,11 @@ test("E04 在途 Markdown 保存完成后，档案字段与正文都落盘并可
 
     await archiveTab.click();
     await expect(page.getByTestId("archive-body")).toContainText("两种编辑都保留");
-    const phone = page.getByTestId("archive-fields").getByLabel("电话");
+    await page.getByTestId("archive-record-fields").click();
+    const phone = page.getByTestId("archive-values-dialog").getByLabel("电话");
     await expect(phone).toHaveValue("123");
     await phone.fill("999");
-    await phone.blur();
+    await page.getByTestId("archive-values-save").click();
     const disk = () => readFileSync(file, "utf8");
     expect(disk()).not.toContain("两种编辑都保留");
     expect(disk()).not.toContain("999");

@@ -29,7 +29,6 @@ button {
   cursor: pointer;
   touch-action: manipulation;
   border: 0;
-  background: none;
 }
 button:disabled {
   cursor: not-allowed;

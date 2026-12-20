@@ -232,9 +232,10 @@ test("用户完整路径：全部真实文件 → 隐藏后仍可 @ → 编辑 /
     await page.getByTestId("archive-row").filter({ hasText: "张三" }).click();
     await expect(page.locator('[data-tab-kind="archive-record"]')).toHaveCount(1);
     await expect(page.getByTestId("archive-view")).toContainText("张三");
-    const phone = page.getByTestId("archive-fields").getByLabel("电话");
+    await page.getByTestId("archive-record-fields").click();
+    const phone = page.getByTestId("archive-values-dialog").getByLabel("电话");
     await phone.fill("456");
-    await phone.blur();
+    await page.getByTestId("archive-values-save").click();
     await expect.poll(() => readFileSync(path.join(vault, ".huhu/notes/archives", "通讯录", "张三", "index.md"), "utf8")).toContain("456");
 
     // ── 11 切回文件继续编辑：侧栏回到文件树，内容仍在，新输入落盘 ──

@@ -103,8 +103,8 @@ export class ArchivesService {
   private nameTaken(parent: string, name: string, except?: string): boolean {
     const abs = this.abs(parent);
     if (!existsSync(abs)) return false;
-    const lower = name.toLowerCase();
-    return readdirSync(abs).some((n) => n.toLowerCase() === lower && n.toLowerCase() !== (except ?? "").toLowerCase());
+    const lower = name.normalize().toLowerCase();
+    return readdirSync(abs).some((n) => n.normalize().toLowerCase() === lower && n.normalize().toLowerCase() !== (except ?? "").normalize().toLowerCase());
   }
   /** 清理名称；同级已有同名（不区分大小写）则追加 `-xxxx` 随机码，随机码此后就是名称的一部分。`except` 是正在改名的文件夹自身。 */
   private uniqueName(parent: string, raw: string, except?: string): string {
@@ -491,7 +491,27 @@ export class ArchivesService {
     return dto;
   }
 
-  /** 给档案添加附件（桌面界面用）：不覆盖已有文件，重名加随机码。 */
+  /** 在当前目录按原名新建空文件，重名时拒绝覆盖。 */
+  async createFile(input: { path: string; dir: string; name: string }): Promise<{ path: string }> {
+    const { dir: root } = this.archiveDir(input.path);
+    const { dir, name } = input;
+    const parts = archiveSegments(dir);
+    if (!parts || dir.endsWith("/") || (dir !== root && !dir.startsWith(root + "/")) || parts.some((part) => validateName(part) || part !== part.trim()) || !this.isDir(dir)) {
+      throw errors.invalidInput("请选择当前档案内的有效目录");
+    }
+    const rel = dir + "/" + name;
+    if (validateName(name) || name.trim() !== name || !archiveSegments(rel) || (dir === root && name.toLowerCase() === INDEX)) {
+      throw errors.invalidInput("请输入有效文件名，不能使用隐藏名称或档案正文文件名");
+    }
+    if (this.nameTaken(dir, name)) throw errors.invalidInput("当前目录已有同名文件或文件夹");
+    this.abs(rel);
+    await this.d.files.write(rel, new Uint8Array(), { expectedVersion: null });
+    this.touch([rel]);
+    this.emit(root, "updated");
+    return { path: rel };
+  }
+
+  /** 给档案添加附件，不覆盖已有文件，重名加随机码。 */
   async addFile(input: { path: string; name: string; dataBase64: string }): Promise<{ path: string }> {
     const { dir } = this.archiveDir(input.path);
     const ext = path.extname(input.name);

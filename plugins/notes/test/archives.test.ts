@@ -39,6 +39,30 @@ async function setup(files: Record<string, string> = {}) {
 }
 const rd = (root: string, p: string) => readFileSync(path.join(root, p), "utf8");
 
+test("空文件只在当前档案已有目录创建，不覆盖正文、同名项或相邻档案", async () => {
+  const { root, svc, put } = await setup();
+  const type = await svc.saveType({ name: "项目", fields: [] });
+  const record = await svc.create({ type: type.path, name: "海岸" });
+  const dir = record.path.slice(0, -1);
+  const create = (name: string, folder = dir) => svc.createFile({ path: record.path, dir: folder, name });
+  const initial = rd(root, record.path + "index.md");
+  put(record.path + "设计/初稿.txt", "原稿");
+  put(record.path + "二/文件", "相邻");
+  for (const name of ["归档.tar.gz", "README", "空白.md", "原稿.xyz"]) {
+    const result = await create(name);
+    expect(result.path).toBe(record.path + name);
+    expect(readFileSync(path.join(root, result.path))).toHaveLength(0);
+    expect(svc.read(dir).files.map((file) => file.name)).toContain(name);
+  }
+  const nested = await create("图纸.dwg", record.path + "设计");
+  expect(rd(root, nested.path)).toBe("");
+  for (const name of ["INDEX.MD", "readme", "设计", "子/文件", "../其他", ".git", "node_modules", "con.txt", "test."]) await expect(create(name)).rejects.toThrow();
+  for (const folder of [dir + "二", dir + "/../其他", dir + "/缺失", dir + "/.git", dir + "/设计/"]) await expect(create("测试", folder)).rejects.toThrow();
+  await expect(create("初稿.TXT", record.path + "设计")).rejects.toThrow("同名");
+  expect(rd(root, record.path + "设计/初稿.txt")).toBe("原稿");
+  expect(rd(root, record.path + "index.md")).toBe(initial);
+});
+
 test("档案独立于同名用户目录，重建后仍可打开记录、附件和反链", async () => {
   const personal = "Archives/通讯录/张三/index.md";
   const { notes, svc, root, rebuild, put } = await setup({ [personal]: "普通笔记" });

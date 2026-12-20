@@ -4,7 +4,8 @@ import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { TaskDto, TaskFolderTree, TaskFolderWriteResult } from "../../../packages/contracts/src/index.js";
 import type { KnowledgeCapabilityOutput } from "../../../packages/contracts/src/knowledge-capabilities.js";
-import { dailyNotePath, todayInZone } from "../../../plugins/notes/src/shared/daily.js";
+import { todayInZone } from "../../../packages/contracts/src/notes.js";
+import { dailyNotePath } from "../../../plugins/notes/src/shared/daily.js";
 import { wikiModel } from "../../../plugins/notes/test/fixtures/wiki-model.js";
 import { screen } from "../helpers/a09/screens.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
@@ -240,20 +241,21 @@ test("P7 U04 新建笔记、文件夹和模板的取消与落盘", async ({ desk
   await template.selectOption("meeting");
   await dialog.getByLabel("文件名").fill("印刷会议.md");
   await expect(dialog.locator(".notes-create-path strong")).toHaveText("印刷会议.md");
-  await dialog.getByLabel("正文").fill("整理印刷报价");
+  await expect(dialog.locator("textarea")).toHaveCount(0);
   await dialog.getByTestId("new-note-submit").click();
   await expect(dialog).toBeHidden();
   const created = async () => (await call<{ path: string }[]>(page, "notes.list", {})).filter((row) => row.path.endsWith("印刷会议.md"));
   await expect.poll(created).toHaveLength(1);
   const body = text(vault, (await created())[0]!.path);
   expect(body).toContain("## 参会者");
-  expect(body.trimEnd().endsWith("整理印刷报价")).toBe(true);
   await expect(page.getByTestId("markdown-editor")).toContainText("参会者");
-  // The explorer creates immediately, while Home opens the named creation dialog.
   await button(side, "新建笔记").click();
-  const untitled = async () => (await call<{ path: string }[]>(page, "notes.list", {})).filter((row) => path.basename(row.path) === "无标题.md");
-  await expect.poll(untitled).toHaveLength(1);
-  expect(existsSync(path.join(vault, (await untitled())[0]!.path))).toBe(true);
+  await expect(dialog.getByLabel("文件名")).toHaveValue(/^\d{4}-\d{2}-\d{2} /);
+  await dialog.getByLabel("文件名").fill("走访清单");
+  await dialog.getByTestId("new-note-submit").click();
+  await expect(page.getByTestId("note-toolbar")).toContainText("走访清单.md");
+  const createdNotes = await call<{ path: string }[]>(page, "notes.list", {});
+  expect(createdNotes.filter((row) => path.basename(row.path) === "走访清单.md")).toHaveLength(1);
 });
 
 test("P7 U04 文本、PDF 校样和查找返回", async ({ desktop: { page, vault } }) => {
@@ -354,8 +356,16 @@ async function addFile(page: Page, kind: "folder" | "note" | "file", name: strin
   await page.getByTestId("archive-new-" + kind).click();
   const modal = page.getByRole("dialog");
   await modal.getByLabel(kind === "note" ? "笔记名称" : "名称", { exact: true }).fill(name);
-  if (body) await modal.getByLabel("文件内容").fill(body);
+  await expect(modal.locator("textarea")).toHaveCount(0);
   await modal.getByTestId("archive-" + kind + "-save").click();
+  if (body) {
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    await editor.click();
+    await editor.press("ControlOrMeta+End");
+    await editor.press("Enter");
+    await page.keyboard.insertText(body);
+    await editor.press("ControlOrMeta+s");
+  }
 }
 
 test("P7 U04 档案分类、通讯录、张三字段和文件", async ({ desktop: { page, vault } }) => {
@@ -375,16 +385,16 @@ test("P7 U04 档案分类、通讯录、张三字段和文件", async ({ desktop
   await expect(view.getByTestId("archive-body")).toContainText(memo);
   await addFile(page, "folder", "校样");
   await expect(archiveFile(page, "校样")).toBeVisible();
-  await addFile(page, "file", "送印清单.txt", "第二版地图\n入口折页");
+  await addFile(page, "file", "送印清单.txt");
   await expect(archiveFile(page, "送印清单.txt")).toBeVisible();
   await addFile(page, "note", "校对纪要", "对齐图例和入口标注。");
   await expect(page.getByTestId("markdown-editor")).toContainText("对齐图例和入口标注。");
   await page.getByTestId("archive-breadcrumb").click();
   await expect(archiveFile(page, "校对纪要.md")).toBeVisible();
   const fields = view.getByTestId("archive-fields");
-  await expect(fields.getByLabel("负责事项")).toHaveValue(contact.负责事项);
+  await expect(fields.getByLabel("负责事项")).toHaveText(contact.负责事项);
   await capture(page, "notes-person", fields, { path: person });
-  expect(text(vault, person + "送印清单.txt")).toBe("第二版地图\n入口折页");
+  expect(text(vault, person + "送印清单.txt")).toBe("");
   expect(text(vault, person + "校对纪要.md")).toContain("对齐图例和入口标注。");
   expect(await call(page, "archives.read", { path: person })).toMatchObject({ fields: contact });
 });
@@ -582,8 +592,9 @@ test("P7 U04 档案字段正文与子目录写回", async ({ desktop: { page, va
   await expect(page.getByTestId("archive-view").getByRole("heading", { name: "张三", exact: true })).toBeVisible();
   const field = page.getByTestId("archive-fields").getByLabel("负责事项");
   const revision = "第二版地图印刷校对";
-  await field.fill(revision);
-  await field.press("Tab");
+  await page.getByTestId("archive-record-fields").click();
+  await page.getByTestId("archive-values-dialog").getByLabel("负责事项").fill(revision);
+  await page.getByTestId("archive-values-save").click();
   await expect.poll(index).toContain(revision);
   await page.getByTestId("archive-open-markdown").click();
   await page.getByTestId("markdown-editor").locator(".ProseMirror").first().click();
@@ -594,18 +605,18 @@ test("P7 U04 档案字段正文与子目录写回", async ({ desktop: { page, va
   await expect.poll(index).toContain("校样请在周四寄出。");
   await page.getByTestId("archive-open-record-view").click();
   await expect(page.getByTestId("archive-body")).toContainText("校样请在周四寄出。");
-  await expect(field).toHaveValue(revision);
+  await expect(field).toHaveText(revision);
 
   await addFile(page, "folder", "校样");
   await archiveFile(page, "校样").click();
   await expect(button(page.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
   const folder = person + "校样/";
-  await addFile(page, "file", "说明.txt", "第二版");
+  await addFile(page, "file", "说明.txt");
   await expect(archiveFile(page, "说明.txt")).toBeVisible();
-  await addFile(page, "file", "说明.txt", "不应覆盖");
+  await addFile(page, "file", "说明.txt");
   await expect(page.getByRole("dialog")).toContainText("同名");
   await page.keyboard.press("Escape");
-  expect(text(vault, folder + "说明.txt")).toBe("第二版");
+  expect(text(vault, folder + "说明.txt")).toBe("");
   const upload = page.getByTestId("archive-file-input");
   await upload.setInputFiles({ name: "受限.exe", mimeType: "application/octet-stream", buffer: Buffer.from("invalid") });
   await expect(page.getByRole("region", { name: "档案文件" })).toContainText("不支持的附件类型");

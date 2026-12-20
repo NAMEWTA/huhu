@@ -24,6 +24,7 @@ export { SshHostGrants } from "./gateway/SshHostGrants.js";
 export { catalogReturn } from "./plugins/capability-link.js";
 export { tGateway } from "./i18n/zh-CN.js";
 export * from "./shell/ShellBars.js";
+export { useNewNoteName, NoteTemplateSelect } from "./shell/NoteCreation.js";
 export { QuickActionsProvider, useQuickActions, type QuickAction } from "./shell/QuickActions.js";
 export * from "./shell/VaultSwitchDialog.js";
 export * from "./launch/LaunchPage.js";

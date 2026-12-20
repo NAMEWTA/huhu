@@ -201,8 +201,16 @@ async function addFile(page: Page, kind: "folder" | "note" | "file", name: strin
   await page.getByTestId("archive-new-" + kind).click();
   const modal = page.getByRole("dialog");
   await modal.getByLabel(kind === "note" ? "笔记名称" : "名称", { exact: true }).fill(name);
-  if (body) await modal.getByLabel("文件内容").fill(body);
+  await expect(modal.locator("textarea")).toHaveCount(0);
   await modal.getByTestId("archive-" + kind + "-save").click();
+  if (body) {
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    await editor.click();
+    await editor.press("ControlOrMeta+End");
+    await editor.press("Enter");
+    await page.keyboard.insertText(body);
+    await editor.press("ControlOrMeta+s");
+  }
 }
 
 test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读回正文、子目录和附件", async ({ desktop, page: web }) => {
@@ -222,10 +230,11 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
   await button(page.getByRole("navigation", { name: "功能图标栏" }), "知识库").click();
   await openContact(page);
   const field = (host: Page) => host.getByTestId("archive-fields").getByLabel("负责事项");
-  await expect(field(page)).toHaveValue("印刷");
+  await expect(field(page)).toHaveText("印刷");
   const revision = "核对第二版图例";
-  await field(page).fill(revision);
-  await field(page).press("Tab");
+  await page.getByTestId("archive-record-fields").click();
+  await page.getByTestId("archive-values-dialog").getByLabel("负责事项").fill(revision);
+  await page.getByTestId("archive-values-save").click();
   await expect.poll(() => disk(target + "index.md")).toContain(revision);
   await page.getByTestId("archive-open-markdown").click();
   await page.getByTestId("markdown-editor").locator(".ProseMirror").first().click();
@@ -241,8 +250,8 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
   await addFile(page, "folder", "校样");
   await archiveFile(page, "校样").click();
   await expect(button(page.getByRole("navigation", { name: "当前目录" }), "校样")).toHaveAttribute("aria-current", "page");
-  const files = { "说明.txt": "第二版", "点位.json": JSON.stringify({ 入口: 2 }), "纪要.md": "修订入口标注。" };
-  await addFile(page, "file", "说明.txt", files["说明.txt"]);
+  const files = { "说明.txt": "", "点位.json": JSON.stringify({ 入口: 2 }), "纪要.md": "修订入口标注。" };
+  await addFile(page, "file", "说明.txt");
   await expect(archiveFile(page, "说明.txt")).toBeVisible();
   await page.getByTestId("archive-file-input").setInputFiles({ name: "点位.json", mimeType: "application/json", buffer: Buffer.from(files["点位.json"]) });
   await expect(archiveFile(page, "点位.json")).toBeVisible();
@@ -263,7 +272,7 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
   await openModuleFromDrawer(web, "知识库");
   await openContact(web);
   await expect(web.getByTestId("archive-view").getByRole("heading", { name: source.title, exact: true })).toBeVisible();
-  await expect(field(web)).toHaveValue(revision);
+  await expect(field(web)).toHaveText(revision);
   await expect(web.getByTestId("archive-body")).toContainText(source.body);
   await expect(web.getByTestId("archive-body")).toContainText(extra);
   await expect(web.getByRole("dialog", { name: "笔记列表" })).toBeHidden();
@@ -283,7 +292,8 @@ test("组合 02 新建自定义档案，保留同类原件，Web 从知识库读
     const chunk = await call<VaultReadRangeOutput>(web, "vault.readRange", { path: file, offset: 0, length: 4096 });
     expect(chunk.eof).toBe(true);
     expect(Buffer.from(chunk.base64, "base64").toString("utf8")).toBe(disk(file));
-    expect(disk(file)).toContain(content);
+    if (content) expect(disk(file)).toContain(content);
+    else expect(disk(file)).toBe("");
   }
   await web.setViewportSize({ width: 1280, height: 900 });
   await web.getByTestId("notes-section-all").click();

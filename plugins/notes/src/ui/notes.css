@@ -690,15 +690,13 @@
     overflow-wrap: anywhere;
   }
   .notes-path-filter,
-  .notes-explorer-footer,
-  .notes-archive-entry {
+  .notes-explorer-footer {
     display: flex;
     align-items: center;
     gap: var(--space-1);
     min-inline-size: 0;
   }
   .notes-path-filter > :first-child,
-  .notes-archive-entry > :first-child,
   .notes-search-tree-line > :first-child {
     min-inline-size: 0;
     flex: 1 1 0;
@@ -966,9 +964,10 @@
   }
   .notes-archive-view[data-detail-focus] {
     inline-size: 100%;
-    max-inline-size: 900px;
+    max-inline-size: 1280px;
     margin-inline: auto;
-    padding-inline: clamp(16px, 3.5cqw, 44px);
+    container: archive-record / inline-size;
+    padding-inline: clamp(14px, 2.5cqw, 32px);
     gap: 18px;
   }
   .notes-archive-head > *,
@@ -1004,7 +1003,19 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .notes-archive-view[data-detail-focus] > h3,
+  .notes-record-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .notes-record-details {
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .notes-record-details > h3,
   .notes-archive-shelf {
     border-block-start: 1px solid var(--line);
     padding-block-start: 14px;
@@ -1014,13 +1025,33 @@
     gap: var(--space-2);
     grid-template-columns: minmax(0, 1fr);
   }
+  .notes-archive-shelf .notes-archive-actions {
+    flex-wrap: wrap;
+  }
+  @container archive-record (min-width: 660px) {
+    .notes-record-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(275px, 36%);
+      gap: clamp(18px, 3cqw, 36px);
+    }
+    .notes-archive-shelf {
+      position: sticky;
+      inset-block-start: 0;
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--line);
+      padding-block-start: 0;
+      padding-inline-start: var(--space-4);
+      max-block-size: calc(100dvh - 195px);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+  }
   .notes-archive-shelf h3 {
     margin: 0;
     margin-inline-end: auto;
     font-size: var(--fs-body);
   }
   .notes-archive-shelf ol,
-  .notes-archive-shelf li {
+  .notes-archive-shelf ol li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1030,15 +1061,32 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .notes-archive-shelf nav button,
-  .notes-archive-entry .hu-flex-fill,
   .notes-archive-crumb-bar button {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .notes-archive-entry {
-    padding-block: var(--space-1);
-    border-block-end: 1px solid var(--line);
+  .notes-archive-shelf nav button,
+  .notes-archive-entry .hu-flex-fill {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .notes-file-branch {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+  .notes-file-branch .notes-file-branch {
+    border-inline-start: 1px solid var(--line);
+    margin-inline-start: var(--space-2);
+    padding-inline-start: var(--space-2);
+  }
+  .notes-file-branch .notes-file-branch .notes-file-branch .notes-file-branch .notes-file-branch {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
   }
   .notes-archive-row time {
     grid-row: 3;
@@ -1053,7 +1101,8 @@
     margin: 0;
     font-size: var(--fs-page-title);
   }
-  .notes-archive-view > h3 {
+  .notes-archive-view > h3,
+  .notes-record-details > h3 {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1137,6 +1186,20 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
     gap: 10px;
+  }
+  dl.notes-archive-fields {
+    margin: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+    gap: var(--space-4);
+  }
+  .notes-archive-fields dt {
+    color: var(--muted);
+    font-size: var(--fs-list);
+  }
+  .notes-archive-fields dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--fs-body);
+    user-select: text;
   }
   .notes-archive-field-rows {
     display: flex;
