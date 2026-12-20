@@ -8,7 +8,7 @@
 @layer vendor.ok-host {
   [class~="ok-root"].editor-ok-compact-view {
     background: var(--sidebar);
-    font-family: "Inter Variable", sans-serif;
+    font-family: var(--font-ui);
   }
 
   [class~="ok-root"] .editor-ok-compact-scroll {

@@ -329,7 +329,7 @@
 }
 .hu-graph-details dd > .hu-btn,
 .hu-graph-stats {
-  font: var(--fs-meta) / 1.45 var(--font-mono);
+  font: var(--fs-meta) / 1.45 var(--font-ui);
 }
 .hu-graph-stats {
   color: var(--success-text);
@@ -372,7 +372,7 @@
 }
 .hu-git-file pre {
   padding: 8px;
-  font: var(--fs-mono) / 1.55 var(--font-mono);
+  font: var(--fs-mono) / 1.55 var(--font-ui);
   background: var(--muted-bg);
   border-radius: var(--radius-control);
   white-space: pre-wrap;

@@ -160,7 +160,7 @@ test("OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离�
     const rootTokens = () =>
       root.evaluate((element) => {
         const style = getComputedStyle(element);
-        const tokens = ["--bg", "--text", "--muted", "--accent", "--font-mono", "--radius-lg", "--shadow-sm", "--background", "--color-primary"];
+        const tokens = ["--bg", "--text", "--muted", "--accent", "--font-ui", "--terminal-font", "--font-mono", "--radius-lg", "--shadow-sm", "--background", "--color-primary"];
         return Object.fromEntries(tokens.map((name) => [name, style.getPropertyValue(name).trim()]));
       });
     const before = await rootTokens();

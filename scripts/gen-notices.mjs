@@ -56,22 +56,11 @@ const bad = rows.filter((r) => !ALLOWED.some((re) => re.test(r.license)));
 
 // 随包字体（Fontsource 包，SIL OFL 1.1）：版权行与许可全文从各包的 LICENSE 读取，不手抄。
 const FONTS = [
-  ["inter", "Inter"],
-  ["newsreader", "Newsreader"],
-  ["geist", "Geist"],
-  ["geist-mono", "Geist Mono"],
+  ["noto-sans-sc", "Noto Sans SC"],
   ["jetbrains-mono", "JetBrains Mono"],
 ];
 const fontLicense = (pkg) => {
-  const dir = path.join(
-    store,
-    ...readdirSync(store)
-      .filter((e) => e.startsWith(`@fontsource-variable+${pkg}@`))
-      .slice(0, 1),
-    "node_modules",
-    "@fontsource-variable",
-    pkg,
-  );
+  const dir = path.join(root, "packages/ui/node_modules/@fontsource-variable", pkg);
   const text = readFileSync(path.join(dir, "LICENSE"), "utf8");
   const version = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")).version;
   return {
@@ -114,7 +103,7 @@ const lines = [
   "",
   "## 随包字体",
   "",
-  "应用随包带有以下字体（均为 SIL Open Font License 1.1，经 Fontsource 的 npm 包分发，只取 latin 与 latin-ext 子集；中文使用系统字体，不随包）。HUHU 横版 logo 的字标是 Geist 字形的轮廓化图形。",
+  "应用随包带有以下字体（均为 SIL Open Font License 1.1，经 Fontsource 的 npm 包分发）。界面使用 Noto Sans SC，终端字符网格使用等宽字体。HUHU 横版 logo 的字标是 Geist 字形的轮廓化图形。",
   "",
   "| 字族 | 版权 | npm 包 |",
   "| --- | --- | --- |",

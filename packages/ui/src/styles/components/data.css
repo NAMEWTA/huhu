@@ -196,7 +196,7 @@
 }
 
 .hu-data-table td[data-cell-format="mono"] {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
 }
 .hu-data-table td[data-cell-format="amount"] {
   font-variant-numeric: tabular-nums;

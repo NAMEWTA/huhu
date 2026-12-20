@@ -65,7 +65,7 @@ export function SshTerminal(props: TerminalViewProps) {
     if (previous.current !== font) window.dispatchEvent(new CustomEvent(APPEARANCE_CHANGED, { detail: appearanceController().get() }));
     previous.current = font;
   }, [font]);
-  const style = { zoom: scale, "--font-mono": monospace[font] } as CSSProperties;
+  const style = { zoom: scale, "--terminal-font": monospace[font] } as CSSProperties;
   function openCompletion() {
     setCompletionError("");
     setCompleting(true);

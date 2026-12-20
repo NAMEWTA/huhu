@@ -28,7 +28,6 @@ export function resolveTheme(def: ThemeDefinition | ThemeOverride, registry: Rec
     id: def.id,
     name: def.name,
     description: def.description ?? base.description,
-    fonts: merge(base.fonts, def.fonts),
     type: merge(base.type, def.type),
     shape: merge(base.shape, def.shape),
     modes: { light: merge(base.modes.light, def.modes?.light), dark: merge(base.modes.dark, def.modes?.dark) },
@@ -98,14 +97,10 @@ export function modeVars(m: ModeTokens, mode: ModeName): VarMap {
   return v;
 }
 
-/** 与模式无关的主题变量：字体、字重、字距、圆角、按下效果、焦点环。 */
+/** 与模式无关的主题变量：字重、字距、圆角、按下效果、焦点环。 */
 export function themeVars(def: ThemeDefinition): VarMap {
-  const { fonts: f, type: t, shape: s } = def;
+  const { type: t, shape: s } = def;
   return {
-    "font-ui": f.ui,
-    "font-display": f.display,
-    "font-mono": f.mono,
-    "font-label": f.label,
     "title-weight": String(t.titleWeight),
     "title-tracking": t.titleTracking,
     "body-leading": String(t.bodyLeading),

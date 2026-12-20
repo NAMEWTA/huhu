@@ -8,15 +8,12 @@ HUHU Workbench 以 GPL-3.0-or-later 发布（见 LICENSE）。以下是随应用
 
 ## 随包字体
 
-应用随包带有以下字体（均为 SIL Open Font License 1.1，经 Fontsource 的 npm 包分发，只取 latin 与 latin-ext 子集；中文使用系统字体，不随包）。HUHU 横版 logo 的字标是 Geist 字形的轮廓化图形。
+应用随包带有以下字体（均为 SIL Open Font License 1.1，经 Fontsource 的 npm 包分发）。界面使用 Noto Sans SC，终端字符网格使用等宽字体。HUHU 横版 logo 的字标是 Geist 字形的轮廓化图形。
 
 | 字族 | 版权 | npm 包 |
 | --- | --- | --- |
-| Inter | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) | @fontsource-variable/inter@5.2.8 |
-| Newsreader | Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader) | @fontsource-variable/newsreader@5.3.0 |
-| Geist | Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) | @fontsource-variable/geist@5.3.0 |
-| Geist Mono | Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) | @fontsource-variable/geist-mono@5.3.0 |
-| JetBrains Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | @fontsource-variable/jetbrains-mono@5.2.8 |
+| Noto Sans SC | Google Inc. | @fontsource-variable/noto-sans-sc@5.3.2 |
+| JetBrains Mono | Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) | @fontsource-variable/jetbrains-mono@5.3.0 |
 
 ```text
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
@@ -492,6 +489,7 @@ SOFTWARE.
 | R-90 | Motty v0.4.12 `102228261703d8f22c5eb98b1c500e2a24889dee`（Apache-2.0） | `internal/sftpclient/sudo.go` | `plugins/ssh/src/engine/privileged-sftp.ts` | 采用常见 `sftp-server` 路径列表与「先等私有 stderr 标记再进入二进制 SFTP」的启动顺序；Huhu 以 `sudo -n` 和一次性口令通道实现，口令不入持久回执。 |
 | R-91 | Motty v0.4.12 `102228261703d8f22c5eb98b1c500e2a24889dee`（Apache-2.0） | `internal/remotestats/{stats,local_unix,details}.go` | `plugins/ssh/src/engine/monitor-sample.ts` | 参考 Linux procfs 计数器与 Windows CIM 分支的固定探测脚本；Huhu 改为单一带版本标记的只读脚本，经原 SSH 连接执行。GPU 等其余指标未采用。 |
 | R-92 | Motty v0.4.12 `102228261703d8f22c5eb98b1c500e2a24889dee`（Apache-2.0） | `internal/remotetools/{sudo,compose,container_environment}.go` | `plugins/ssh/src/engine/monitor-tools.ts` | 参考固定只读进程/容器查询与工具 sudo 分离；Huhu 增加 PID+命令名核对的进程终止、Docker 日志与容器终端，均绑定原主机与 Shell。 |
+| R-93 | [cde-openapi 行操作](https://github.com/NAMEWTA/cde-openapi/blob/3426055fd1ec9528f3bcc772af9ada1ee9674255/frontend/packages/ui/row-menu.tsx#L113-L167) | 行内按钮测宽、溢出菜单和键盘操作 | `packages/ui/src/components/RowActions.tsx`、档案列表与详情 | 复用 Huhu 的 IconButton、ActionMenu 和焦点规则。三个以内的动作按可用宽度切换布局，命令只定义一次。 |
 
 
 Motty v0.4.12 源码适配的条目沿用 Copyright 2026 Motty contributors。 [固定提交](https://github.com/t8y2/motty/commit/102228261703d8f22c5eb98b1c500e2a24889dee) · [LICENSE](https://github.com/t8y2/motty/blob/102228261703d8f22c5eb98b1c500e2a24889dee/LICENSE) · [NOTICE](https://github.com/t8y2/motty/blob/102228261703d8f22c5eb98b1c500e2a24889dee/NOTICE)
@@ -920,6 +918,7 @@ F10 的 [React Aria 3.53.1 补丁](patches/react-aria@3.53.1.patch) 将逐属性
 | @fontsource-variable/jetbrains-mono | 5.2.8 | OFL-1.1 | https://fontsource.org/fonts/jetbrains-mono |
 | @fontsource-variable/jetbrains-mono | 5.3.0 | OFL-1.1 | https://fontsource.org/fonts/jetbrains-mono |
 | @fontsource-variable/newsreader | 5.3.0 | OFL-1.1 | https://fontsource.org/fonts/newsreader |
+| @fontsource-variable/noto-sans-sc | 5.3.2 | OFL-1.1 | https://fontsource.org/fonts/noto-sans-sc |
 | @hocuspocus/common | 4.8.0 | MIT | https://hocuspocus.dev |
 | @hocuspocus/provider | 4.0.0- | MIT | https://hocuspocus.dev |
 | @hocuspocus/server | 4.0.0-rc | MIT | https://hocuspocus.dev |

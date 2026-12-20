@@ -90,7 +90,7 @@
 }
 .hu-file-path-status {
   flex: none;
-  font: 600 var(--fs-meta) var(--font-mono);
+  font: 600 var(--fs-meta) var(--font-ui);
 }
 @media (forced-colors: active) {
   .hu-file-path-row[aria-pressed="true"] {

@@ -14,7 +14,6 @@
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    --editor-plain-font-mono: var(--font-mono);
     --editor-plain-body-size: var(--fs-editor);
     --editor-plain-body-leading: var(--editor-line);
     --editor-plain-fg: var(--text);

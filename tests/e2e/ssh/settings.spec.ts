@@ -467,7 +467,7 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     const scale = run.getByTestId("ssh-terminal-preferences").locator("[data-font]");
     expect(await scale.evaluate((el) => Number.parseFloat(getComputedStyle(el).zoom))).toBeCloseTo(18 / 13);
     await expect(scale).toHaveAttribute("data-font", "system");
-    expect(await terminal.evaluate((el) => getComputedStyle(el).getPropertyValue("--font-mono"))).toContain("Consolas");
+    expect(await terminal.evaluate((el) => getComputedStyle(el).getPropertyValue("--terminal-font"))).toContain("Consolas");
     await terminal.locator(".xterm-helper-textarea").focus();
     const activeCursor = terminal.locator(".xterm-cursor");
     await expect(activeCursor).toHaveClass(/xterm-cursor-underline/);

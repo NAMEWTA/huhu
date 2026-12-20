@@ -25,6 +25,48 @@ const centered = async (target: Locator) => {
     .toBeLessThan(1);
 };
 
+async function checkIslandTheme(panel: Locator, mode: "light" | "dark") {
+  const readings = await panel.evaluate(async (node) => {
+    const root = document.documentElement;
+    const original = root.getAttribute("data-theme");
+    const bell = document.querySelector('[data-testid="bell"]')!;
+    const probe = document.createElement("span");
+    node.append(probe);
+    const color = (name: string) => {
+      probe.style.color = `var(--${name})`;
+      return getComputedStyle(probe).color;
+    };
+    try {
+      await document.fonts.ready;
+      const results = [];
+      for (const theme of ["claude", "apple", "notion", "vercel"]) {
+        root.dataset.theme = theme;
+        await Promise.allSettled(bell.getAnimations().map((animation) => animation.finished));
+        const style = getComputedStyle(node);
+        const elements = [bell, node, ...node.querySelectorAll("h2, button, strong, small, time, p")];
+        results.push({
+          theme,
+          scheme: style.colorScheme,
+          surface: style.backgroundColor === color("panel"),
+          count: getComputedStyle(bell).color === color("accent-text"),
+          badge: getComputedStyle(node.querySelector(".shell-notice-icon")!).backgroundColor === color("accent-soft"),
+          typography: elements.every((element) => getComputedStyle(element).fontFamily === getComputedStyle(document.body).fontFamily),
+          font: style.fontFamily,
+        });
+      }
+      return results;
+    } finally {
+      probe.remove();
+      if (original === null) root.removeAttribute("data-theme");
+      else root.dataset.theme = original;
+    }
+  });
+  for (const reading of readings) {
+    expect(reading, `${reading.theme} / ${mode}`).toMatchObject({ scheme: mode, surface: true, count: true, badge: true, typography: true });
+    expect(reading.font).toContain("Noto Sans SC Variable");
+  }
+}
+
 test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后重开与刷新可回读", async ({ browser }, info) => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-island-"));
   const vaultPath = path.join(root, "山海笔记-长名称的资料库仍然可以使用搜索和导航");
@@ -60,6 +102,18 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         expect(await vault.evaluate((node) => node.getBoundingClientRect().right)).toBeLessThan((await trigger.boundingBox())!.x);
         await titlebar.getByTestId("workbench-nav-button").click({ trial: true });
         await titlebar.getByTestId("search-toggle").click({ trial: true });
+        await page.evaluate(() => document.fonts.ready);
+        await expect(trigger).toHaveAttribute("data-notification-trigger", "unread");
+        expect(
+          await trigger.evaluate((button) => {
+            const swatch = document.createElement("span");
+            swatch.style.backgroundColor = "var(--accent-soft)";
+            button.append(swatch);
+            const matches = getComputedStyle(button, "::before").backgroundColor === getComputedStyle(swatch).backgroundColor;
+            swatch.remove();
+            return matches;
+          }),
+        ).toBe(true);
         await titlebar.screenshot({ path: info.outputPath(touch ? "touch-bar.png" : "wide-bar.png"), animations: "disabled" });
         if (touch) {
           expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -70,9 +124,28 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         await centered(panel);
         await panel.evaluate((node) => Promise.allSettled(node.getAnimations({ subtree: true }).map((a) => a.finished)));
         expect(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
+        await checkIslandTheme(panel, "light");
+        const session = await page.context().newCDPSession(page);
+        await session.send("DOM.enable");
+        await session.send("CSS.enable");
+        const { root: doc } = await session.send("DOM.getDocument");
+        for (const selector of ['[data-testid="unread-count"]', ".shell-notice-copy strong", ".shell-notice-copy small", ".shell-notice-meta time"]) {
+          const { nodeId } = await session.send("DOM.querySelector", { nodeId: doc.nodeId, selector });
+          const { fonts } = await session.send("CSS.getPlatformFontsForNode", { nodeId });
+          expect(fonts, selector).not.toHaveLength(0);
+          for (const font of fonts) {
+            expect(font.isCustomFont, selector).toBe(true);
+            expect(font.familyName, selector).toMatch(/^Noto Sans SC/);
+          }
+        }
+        await session.detach();
         await page.screenshot({ path: info.outputPath(touch ? "touch.png" : "wide.png") });
         if (!touch) await panel.screenshot({ path: info.outputPath("notification-island.png") });
         if (touch) {
+          await page.locator("html").evaluate((root) => root.style.setProperty("--font-size", "18px"));
+          await expect(panel.locator("strong").first()).toHaveCSS("font-size", "18px");
+          expect(await panel.evaluate((node) => [node, ...node.querySelectorAll("button, .shell-notice-actions")].every((item) => item.scrollWidth <= item.clientWidth + 1))).toBe(true);
+          await panel.screenshot({ path: info.outputPath("large-type.png") });
           await page.setViewportSize({ width: 320, height: 240 });
           await panel.getByTestId("notice-item").last().scrollIntoViewIfNeeded();
           await expect(panel.getByTestId("notice-item").last()).toBeInViewport();
@@ -88,6 +161,8 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         await centered(trigger);
         await trigger.press("Space");
         await centered(panel);
+        await checkIslandTheme(panel, "dark");
+        await panel.screenshot({ path: info.outputPath("notification-island-dark.png"), animations: "disabled" });
         await page.screenshot({ path: info.outputPath("dark.png"), animations: "disabled" });
         await panel.getByTestId("notice-item").filter({ hasText: first.title }).click();
         await expect(panel).toBeHidden();
@@ -105,6 +180,7 @@ test("顶部通知灵动岛在桌面和触屏居中，开合不写，操作后�
         await page.reload();
         await engineReady(page);
         await expect(trigger).toHaveAccessibleName("通知，0 条未读");
+        await expect(trigger).toHaveAttribute("data-notification-trigger", "idle");
         await trigger.click();
         await expect(panel.getByTestId("notice-item")).toHaveCount(1);
         await panel.getByRole("button", { name: "清除已读" }).click();

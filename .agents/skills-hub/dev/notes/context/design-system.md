@@ -40,6 +40,8 @@
 
 ### Orca 字阶
 
+界面字体由 `--font-ui` 统一指定为 Noto Sans SC。各主题只改变配色与形状。工作台、编辑器、控件、数字、代码展示和插件继承同一字族。终端字符栅格单独读取 `--terminal-font`，保留用户选择的等宽字体和列宽。
+
 [字号变量](../../../../../packages/ui/src/styles/tokens.css)随 `--font-size` 缩放。下表按默认 14px 计算。列表和字段标签最小 12px，辅助文字最小 11px。编辑器正文、阅读内容和终端沿用各自的字号规则。
 
 | 文字角色 | 共享变量 | 默认字号 |
@@ -50,7 +52,7 @@
 | 正文 | `--fs-body` | 13px |
 | 列表、[字段标签](../../../../../packages/ui/src/styles/components/icon-etc.css) | `--fs-list` | 12px |
 | 辅助信息、[徽标](../../../../../packages/ui/src/styles/components/core.css) | `--fs-meta` | 11px |
-| 等宽文本 | `--fs-mono` | 12px |
+| 代码与技术信息 | `--fs-mono` | 12px |
 
 ### 桌面窗控与原生 Select
 

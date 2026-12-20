@@ -9,9 +9,11 @@ body {
   font: 400 max(12px, var(--fs-body)) / var(--body-leading) var(--font-ui);
 }
 :is(h1, h2, h3):where(:not(.ok-root *)) {
-  font-family: var(--font-display);
   font-weight: var(--title-weight);
   letter-spacing: var(--title-tracking);
+}
+:is(pre, code, kbd, samp) {
+  font-family: inherit;
 }
 strong,
 b {

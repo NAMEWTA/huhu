@@ -1,5 +1,8 @@
 /* 共享 token：与主题无关（间距、尺寸、字号阶梯、层级、动效）。颜色、字体、圆角、阴影由主题生成（themes.generated.css）。 */
 :root {
+  --font-ui: "Noto Sans SC Variable", sans-serif;
+  /* 终端数据要求固定字符列宽。 */
+  --terminal-font: "JetBrains Mono Variable", monospace;
   --font-size: 14px;
 
   /* 在主题根解析 Huhu 的颜色，供会重新定义同名 token 的 OK 子树继承。 */
@@ -169,7 +172,4 @@
 :root {
   --shadow-ink: #000;
   --on-solid: #fff;
-  --island-accent: color-mix(in srgb, var(--tag-7) 62%, var(--on-solid));
-  --island-edge: inset 0 0 0 1px color-mix(in srgb, var(--on-solid) 16%, transparent);
-  --island-fill: linear-gradient(color-mix(in srgb, var(--on-solid) 12%, var(--shadow-ink)), color-mix(in srgb, var(--on-solid) 7%, var(--shadow-ink)));
 }

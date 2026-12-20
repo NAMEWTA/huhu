@@ -95,7 +95,7 @@ export function NotificationBell({ onOpenCenter, onOpenNotification }: { onOpenC
     <>
       <ContentButton
         ref={trigger}
-        data-notification-trigger=""
+        data-notification-trigger={list.isError ? "error" : unread ? "unread" : "idle"}
         data-testid="bell"
         aria-label={list.isError ? "通知，读取失败" : list.isPending ? "正在读取通知" : `通知，${t.notifications.unread(unread)}`}
         aria-expanded={open}

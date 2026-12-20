@@ -13,7 +13,7 @@ export function windowErrorPage(detail: string, logs: string, retry: string, col
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
         <title>HUHU</title>
         <style>
-          body { margin: 0; font-family: system-ui, sans-serif; background: ${colors.canvas}; color: ${colors.foreground}; }
+          body { margin: 0; font-family: "Noto Sans SC Variable", sans-serif; background: ${colors.canvas}; color: ${colors.foreground}; }
           header { background: ${colors.background}; padding-top: env(titlebar-area-y, 0px); }
           header div {
             box-sizing: border-box;

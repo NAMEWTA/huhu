@@ -101,7 +101,7 @@ export const fileTreeRowCSS = `
   }
   [data-item-section="content"] { unicode-bidi: plaintext; }
   [data-item-section="decoration"] { margin-inline-start: auto; }
-  [data-item-section="decoration"] > span { font: 600 var(--fs-meta) var(--font-mono); }
+  [data-item-section="decoration"] > span { font: 600 var(--fs-meta) var(--font-ui); }
   @media (forced-colors: active) {
     [data-item-selected="true"] { border-inline-start: 3px solid Highlight; }
     [data-type="item"]:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }

@@ -7,10 +7,6 @@
   --terminal-highlight: #adb7bf55;
 }
 [data-theme="claude"] {
-  --font-ui: "Inter Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-display: "Inter Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-label: "Inter Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --title-weight: 600;
   --title-tracking: 0;
   --body-leading: 1.5;
@@ -248,10 +244,6 @@
   --launch-backdrop: #181715;
 }
 [data-theme="apple"] {
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono Variable", Menlo, Consolas, monospace;
-  --font-label: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --title-weight: 600;
   --title-tracking: 0;
   --body-leading: 1.5;
@@ -489,10 +481,6 @@
   --launch-backdrop: #000000;
 }
 [data-theme="notion"] {
-  --font-ui: "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-display: "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-label: "Inter Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --title-weight: 600;
   --title-tracking: 0;
   --body-leading: 1.5;
@@ -730,10 +718,6 @@
   --launch-backdrop: #0a1530;
 }
 [data-theme="vercel"] {
-  --font-ui: "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-display: "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-label: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --title-weight: 600;
   --title-tracking: 0;
   --body-leading: 1.5;
@@ -973,10 +957,6 @@
 /* 兜底：JS 设置 data-theme 之前页面也有完整的 token（默认主题，跟随系统明暗） */
 :root:not([data-theme]) {
   color-scheme: light;
-  --font-ui: "Inter Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-display: "Inter Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-label: "Inter Variable", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --title-weight: 600;
   --title-tracking: 0;
   --body-leading: 1.5;

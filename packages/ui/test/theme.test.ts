@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { fontsCss, themesCss } from "../scripts/gen-themes.js";
+import { themesCss } from "../scripts/gen-themes.js";
 import { APPEARANCE_CHANGED, AppearanceController, applyAppearance, normalizeAppearance, resolveMode, resolveMotionPreference } from "../src/theme.js";
 import { contrast } from "../src/themes/color.js";
 import { THEMES, THEME_IDS, ThemeDefinition, modeVars, resolveTheme, themeToCss, validateThemes, type ModeName, type ThemeOverride } from "../src/themes/index.js";
@@ -65,7 +65,7 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
     on("accent-fg", ["accent-strong", "accent-hover", "accent-pressed"], 4.5);
     on("danger-fg", ["danger"], 4.5);
     on("link", ["bg", "panel"], 4.5);
-    on("accent-text", ["bg", "panel", "accent-soft"], 4.5);
+    on("accent-text", ["bg", "panel", "accent-soft", "chrome"], 4.5);
   });
   test("焦点环实线与输入框边框可辨", () => {
     on("focus", ["bg", "panel"], 3);
@@ -77,9 +77,15 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
 });
 
 describe("生成与漂移（DS-04）", () => {
-  test("提交的 themes.generated.css / fonts.generated.css 与重新生成的一致", () => {
+  test("提交的 themes.generated.css 与重新生成的一致", () => {
     expect(readFileSync(path.join(styles, "themes.generated.css"), "utf8")).toBe(themesCss());
-    expect(readFileSync(path.join(styles, "fonts.generated.css"), "utf8")).toBe(fontsCss());
+  });
+  test("主题不能覆盖中英文共用的界面字体，终端字符栅格独立", () => {
+    const tokens = readFileSync(path.join(styles, "tokens.css"), "utf8");
+    expect(tokens).toContain('--font-ui: "Noto Sans SC Variable", sans-serif;');
+    expect(tokens).toContain("--terminal-font:");
+    expect(themesCss()).not.toMatch(/--(?:font-(?:ui|mono|label|display)|terminal-font):/);
+    expect(readFileSync(path.join(styles, "index.css"), "utf8")).toContain("@fontsource-variable/noto-sans-sc/wght.css");
   });
   test("每套主题的每种模式都有 §4 列出的公开 token", () => {
     const css = themesCss();
