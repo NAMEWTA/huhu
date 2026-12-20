@@ -358,6 +358,8 @@ function repairReferences({f,paths,mappings,report,note,known,guarded,nav,dirs,r
       const file = dir ? dir + '/' + entry.name : entry.name;
       if (ignored.has(file) || skip.has(entry.name) || dirs.has(file) || guarded.has(file) || entry.isSymbolicLink()) continue;
       if (self && !belongs(file,'.agents')) continue;
+      // 个人文章和学习反馈可能讨论旧路径，改写示例会改变原意和索引内容。
+      if (file === hub + 'personal') continue;
       if (/^\.agents\/\.|^\.agents\/skills-hub\/(?:tools\/herdr(?:-core)?\/|(?:dev|ops)\/.*\/(?:source|prototype)\/)/.test(file)) continue;
       if (file.startsWith(skills) && (known.has(file.split('/')[2]) || retired.has(file.split('/')[2]))) continue;
       if (entry.isDirectory()) {

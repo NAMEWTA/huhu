@@ -1,5 +1,4 @@
 <a id="search-hidden-content"></a>
-
 # 搜索隐藏内容
 
 Web 界面常隐藏内容以改善体验、节省空间或提升性能。`display: none`、`visibility: hidden` 等传统方式在视觉上隐藏，也让屏幕阅读器和浏览器“页内查找”完全无法访问。
@@ -9,11 +8,9 @@ Web 界面常隐藏内容以改善体验、节省空间或提升性能。`displa
 例如：
 
 - 需要完全控制显示/隐藏机制的样式。
-- 控制显示/隐藏的 UI 位于 DOM 另一处。
 - 显示后不希望再支持隐藏。
 
 <a id="how-to-implement"></a>
-
 ## 实现方法
 
 `<details>` 的文字默认可搜索且可访问，无需特殊实现。尽可能优先使用 `<details>`，而非 `hidden="until-found"`。
@@ -27,13 +24,11 @@ Web 界面常隐藏内容以改善体验、节省空间或提升性能。`displa
    - 在监听器内同步关联 UI，例如关闭其他标签或改变切换按钮状态。
 
 <a id="example-code"></a>
-
 ## 示例代码
 
 **目标：** 渲染隐藏容器，内容在用户搜索该区域内词语前不可见。
 
 <a id="using-details-element"></a>
-
 ### 使用 `<details>` 元素
 
 ```html
@@ -44,7 +39,6 @@ Web 界面常隐藏内容以改善体验、节省空间或提升性能。`displa
 ```
 
 <a id="mutually-exclusive-disclosures"></a>
-
 #### 互斥展开区域
 
 排他手风琴等互斥区域，使用共享 `name` 的原生 `<details>`。
@@ -70,58 +64,44 @@ Web 界面常隐藏内容以改善体验、节省空间或提升性能。`displa
 ```
 
 <a id="using-hiddenuntil-found-attribute"></a>
-
 ### 使用 `hidden="until-found"` 属性
 
+在 `beforematch` 事件处理函数中，**必须**同步相关 ARIA 状态，例如把控制按钮设为 `aria-expanded="true"`。若不打算支持重新隐藏内容，在触发控件上使用 `aria-disabled`，避免 `disabled` 导致焦点丢失。
+
 ```html
+<button id="reveal-btn" aria-expanded="false">Hidden content</button>
 <!-- The browser automatically removes hidden="until-found" upon a search match -->
-<div class="hidden-container" hidden="until-found">
+<div id="hidden-panel" class="hidden-container" hidden="until-found">
   <p>This content is visually hidden.</p>
 </div>
 ```
 
-<a id="custom-mutually-exclusive-disclosures"></a>
-
-#### 自定义互斥展开区域
-
-外部按钮控制的自定义互斥区域，应确保仅匹配面板可见。在 `beforematch` 内必须同步 ARIA，例如控制按钮设 `aria-expanded="true"`。
-
-```html
-<div class="custom-accordion">
-  <div class="controls">
-    <button aria-expanded="true" aria-controls="panel-1" id="btn-1">Section 1</button>
-    <button aria-expanded="false" aria-controls="panel-2" id="btn-2">Section 2</button>
-  </div>
-
-  <div id="panel-1" class="panel">
-    <p>Section 1 content (visible)</p>
-  </div>
-
-  <div id="panel-2" class="panel" hidden="until-found">
-    <p>Section 2 content (hidden)</p>
-  </div>
-</div>
-```
-
 ```javascript
-const accordion = document.querySelector('.custom-accordion');
+const revealBtn = document.getElementById('reveal-btn');
+const hiddenPanel = document.getElementById('hidden-panel');
 
-accordion.addEventListener('beforematch', (e) => {
-  // Hide all panels and synchronize button states before the browser reveals the matched panel
-  accordion.querySelectorAll('.panel').forEach((panel) => {
-    if (panel !== e.target) {
-      panel.hidden = 'until-found';
-    }
-  });
-  accordion.querySelectorAll('button').forEach((btn) => {
-    const controls = btn.getAttribute('aria-controls');
-    btn.setAttribute('aria-expanded', controls === e.target.id ? 'true' : 'false');
-  });
+revealBtn.addEventListener('click', () => {
+  hiddenPanel.removeAttribute('hidden');
+  revealBtn.setAttribute('aria-expanded', 'true');
+  revealBtn.setAttribute('aria-disabled', 'true');
+});
+
+hiddenPanel.addEventListener('beforematch', () => {
+  revealBtn.setAttribute('aria-expanded', 'true');
+  revealBtn.setAttribute('aria-disabled', 'true');
 });
 ```
 
-<a id="best-practices-for-hiddenuntil-found"></a>
+<a id="custom-mutually-exclusive-disclosures"></a>
+#### 自定义互斥展开区域
 
+互斥的展开控件无法用屏幕阅读器会播报的语义方式传达每个控件与对应隐藏或展开内容的关系。这样可能使播报顺序出错并影响含义，造成 WCAG 1.3.2“有意义的顺序”问题。
+
+多个展开控件可以采用无障碍的手风琴模式，参见 `accordion`（运行 `npx -y modern-web-guidance@latest retrieve "accordion"`）。
+
+若要在选中特定标签页后再显示内容、减少同时展示的信息和视觉噪声，参见 `tabs`（运行 `npx -y modern-web-guidance@latest retrieve "tabs"`）。
+
+<a id="best-practices-for-hiddenuntil-found"></a>
 ## `hidden="until-found"` 最佳实践
 
 - **要**把边框、内边距和背景应用到嵌套包装，而非直接应用到带有 `hidden="until-found"` 属性的元素，防止隐藏时意外布局偏移或视觉残留。
@@ -130,7 +110,6 @@ accordion.addEventListener('beforematch', (e) => {
 - **不要**用 `hidden="until-found"` 替代“仅屏幕阅读器可见”（.sr-only）文字。
 
 <a id="browser-support-and-fallback-strategies"></a>
-
 ## 浏览器支持与回退策略
 
 `<details>` 的 Baseline 状态：广泛可用。自 2020-01-15 起纳入 Baseline。
@@ -143,7 +122,6 @@ hidden="until-found" 的浏览器支持：有限可用。
 **不要**因缺少浏览器支持就避免使用 `hidden="until-found"`，其无障碍收益远大于实现回退成本。
 
 <a id="hiddenuntil-found-fallback"></a>
-
 #### `hidden="until-found"` 回退
 
 普通手风琴或“阅读更多”区域，用 JS 检测，不支持时显示全部内容。

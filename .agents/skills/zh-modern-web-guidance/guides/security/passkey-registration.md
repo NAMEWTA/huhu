@@ -12,7 +12,7 @@
 export interface StoredPasskeyCredential {
   id: string; // Base64URL-encoded credential ID (unique lookup key)
   passkeyUserId: string; // Associated application user ID
-  credentialPublicKey: string; // Base64URL-encoded public key used to verify assertion signatures
+  credentialPublicKey: string; // Base64URL-encoded COSE public key (or store raw COSE bytes in a BYTEA/BLOB column); size column for multi-KB ML-DSA keys
   credentialType: "public-key";
   credentialDeviceType: "singleDevice" | "multiDevice"; // Helps distinguish device-bound vs cloud-synced passkeys
   credentialBackedUp: boolean; // Boolean backup state reported by the authenticator
@@ -25,6 +25,9 @@ export interface StoredPasskeyCredential {
   counter: number; // Authenticator sign-in signature counter used to prevent replay attacks
 }
 ```
+
+> [!IMPORTANT]
+> **为后量子密钥预留足够的 `credentialPublicKey` 容量。** 使用不限长度或可容纳数千字节的列（`TEXT`、`BYTEA` 或 `BLOB`），避免 `VARCHAR(255)` 或 `VARBINARY(256)`。经典 `ES256`（P-256）密钥不到 100 字节，后量子 `ML-DSA` 公钥则大 20 到 40 倍。`ML-DSA-44`、`ML-DSA-65`、`ML-DSA-87` 原始大小分别为 1,312、1,952、2,592 字节，经 COSE 和 Base64URL 编码后可达 3.6 KB。
 
 <a id="server-side"></a>
 ## 服务器端
@@ -43,9 +46,16 @@ export interface StoredPasskeyCredential {
     - **引导流程：** 在标准密码登录后或注册后的推广流程中建议创建通行密钥时，设置 `authenticatorAttachment: "platform"`，强制使用平台认证器，并绕过外部安全密钥提示。
     - **管理流程：** 从专门的设置或安全面板调用，且同时支持平台认证器及外部安全密钥时，完全省略 `authenticatorAttachment` 属性。
     - *提示：* 可以接收 `promotion: boolean` 请求标志，用一个端点按条件处理这两类流程。
+7.  **配置公钥算法（`pubKeyCredParams`）**
+    - 优先使用服务端 WebAuthn 库支持后量子密码的默认配置，避免硬编码旧列表 `[-7, -257]`。验证器选择 `pubKeyCredParams` 中支持的**第一种**算法并跳过未知项。
+    - 若服务端验证库和运行环境支持后量子 **ML-DSA**，把后端可验证的 ML-DSA COSE 算法 ID 排在经典回退项（`-8` `EdDSA`、`-7` `ES256`、`-257` `RS256`）之前。一般默认首选 `-49`（`ML-DSA-65`，NIST 第 3 类），需要较小密钥和签名时用 `-48`（`ML-DSA-44`，NIST 第 2 类），要求符合 CNSA 2.0 时用 `-50`（`ML-DSA-87`，NIST 第 5 类）。
+    - **只声明验证端点支持的算法**。为尚未支持 ML-DSA 或 `EdDSA` 的验证器保留经典回退项（`-7` `ES256`、`-257` `RS256`）。为兼容验证器，保留旧 WebAuthn COSE ID（`-8`、`-7`、`-257`），避免改用 RFC 9864 的经典算法 ID（`-19`、`-9`）。
 
 ```javascript
 // Options generation example
+// Prefer your WebAuthn server library's default algorithm list (many libraries
+// prepend ML-DSA automatically when the runtime supports it). When building
+// pubKeyCredParams explicitly, only include ML-DSA IDs your server verifies.
 const options = {
   challenge: serverGeneratedBase64UrlChallenge, // Cryptographically random challenge
   rp: { id: "example.com", name: "Secure Application" },
@@ -55,14 +65,15 @@ const options = {
     displayName: "Jane Doe",
   },
   pubKeyCredParams: [
-    {
-      type: "public-key",
-      alg: -7,
-    },
-    {
-      type: "public-key",
-      alg: -257,
-    },
+    ...(serverSupportsMlDsa // Example app-defined flag; true only when your server library and runtime verify ML-DSA
+      ? [
+          { type: "public-key", alg: -49 }, // ML-DSA-65 (post-quantum)
+          { type: "public-key", alg: -48 }, // ML-DSA-44 (post-quantum)
+        ]
+      : []),
+    { type: "public-key", alg: -8 }, // EdDSA (Ed25519)
+    { type: "public-key", alg: -7 }, // ES256 (ECDSA P-256)
+    { type: "public-key", alg: -257 }, // RS256 (RSASSA-PKCS1-v1_5)
   ],
   excludeCredentials: userExistingCredentials.map((cred) => ({
     type: "public-key",
@@ -86,6 +97,9 @@ const options = {
     - 确保解析后的认证器数据中的 User Present（UP）标志为 `true`，确认创建时用户实际在场。
 3. **针对 'preferred' 放宽验证：**
     - 创建选项指定 `userVerification: "preferred"` 时，服务器端验证调用**必须**配置 `requireUserVerification: false`。否则，未进行用户验证就完成注册的认证器，例如关闭了屏幕锁的设备，会触发不必要的服务器验证失败。
+4.  **匹配允许的算法并解析 COSE 公钥**
+    - 注册验证时传入与 `pubKeyCredParams` 声明一致的算法允许列表，这样才能接受协商好的 ML-DSA 凭据并拒绝预期外的算法。
+    - 让服务端库从 `attestationObject` / `authenticatorData` 提取 COSE 公钥。浏览器无法将协商的算法（如 ML-DSA）转换为 SubjectPublicKeyInfo（SPKI）格式时，`AuthenticatorAttestationResponse.getPublicKey()` 返回 `null`，`credential.toJSON()` 返回的相应 `AuthenticatorAttestationResponseJSON.publicKey` 字段也会省略或为 `undefined`。因此后端也不能依赖 `response.publicKey`。
 
 <a id="client-side-logic"></a>
 ## 客户端逻辑

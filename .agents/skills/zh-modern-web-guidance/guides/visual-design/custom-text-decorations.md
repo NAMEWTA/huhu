@@ -224,7 +224,7 @@
 * **带 `border-shape` 和 `clip-path` 的伪元素**：线条需要自定义形状或逐步绘制动画。仅当 `text-decoration-style` 无法实现外观时才选它，因为它需要额外定位。
 * **`background-clip: border-area`**：文字需要渐变轮廓。纯色轮廓已足够时，使用普通 `border-color`。
 * **`corner-shape`**：只有角部需要斜切、内凹或缺口等不同形状。配合 `border-radius` 使用，后者设置角部尺寸。
-* **`border-shape`**：轮廓需要标签或箭头等 `border-radius` 无法绘制的形状。圆角已足够时使用 `border-radius`。
+* **`border-shape`**：轮廓需要标签或箭头等 `border-radius` 无法绘制的形状。圆角已足够时使用 `border-radius`。元素形状样式见 `element-shape`（运行 `npx -y modern-web-guidance@latest retrieve "element-shape"`）。
 * **通过内缩实现悬停显现**：当链接需要颜色变化之外的悬停提示时，值得添加。非交互文字则跳过。
 
 <a id="fallback-strategies"></a>

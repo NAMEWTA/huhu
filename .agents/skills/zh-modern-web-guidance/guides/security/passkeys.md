@@ -29,6 +29,10 @@
 * **Ruby：** WebAuthn Ruby（github.com/cedarcode/webauthn-ruby）
 * **PHP：** WebAuthn Framework（github.com/web-auth/webauthn-framework）
 
+<a id="post-quantum-ml-dsa-readiness"></a>
+### 后量子（`ML-DSA`）准备
+及时更新后端 WebAuthn 库和运行环境，以便验证器支持后量子通行密钥时，依赖方能够协商并验证 **ML-DSA**（COSE ID 为 `-48` `ML-DSA-44`、`-49` `ML-DSA-65`、`-50` `ML-DSA-87`）。始终同步选项生成与验证所用的算法允许列表，保留经典回退项（`-8` `EdDSA`、`-7` `ES256`、`-257` `RS256`），并确保数据库的凭据公钥列能容纳数千字节的 ML-DSA 密钥。参见 `passkey-registration`（运行 `npx -y modern-web-guidance@latest retrieve "passkey-registration"`）。
+
 <a id="4-use-case-reference-matrix"></a>
 ## 4. 使用场景参考表
 

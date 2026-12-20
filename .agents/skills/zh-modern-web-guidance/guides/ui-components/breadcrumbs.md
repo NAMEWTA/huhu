@@ -1,13 +1,11 @@
 <a id="build-breadcrumbs"></a>
-
 # 构建面包屑导航
 
 面包屑显示用户在站点层级中的位置，并链接到每个祖先页面。
 
-它不用于同页不同视图之间切换（tabs），也不是站点全局导航（navbar）。
+面包屑不用于同一页面内的视图切换（见 `tabs`，运行 `npx -y modern-web-guidance@latest retrieve "tabs"`），也不用于全站导航（见 `navbar`，运行 `npx -y modern-web-guidance@latest retrieve "navbar"`）。
 
 <a id="1-semantics"></a>
-
 ## 1. 语义
 
 - 用 `<nav aria-label="Breadcrumbs">` 包裹路径，其中包含 `<ol>` 有序列表，每个 `<li>` 内有一个 `<a>`。顺序表达层级，因此用 `ol`，不用 `ul`。
@@ -23,7 +21,6 @@
 - 如上生成的样式化字符（`/`、`›`、`>`）是最简单分隔符。若采用 chevron 等图标，沿用代码库的图标渲染方式，并保持装饰性；见 `icons`（运行 `npx -y modern-web-guidance@latest retrieve "icons"`）。
 
 <a id="2-styling"></a>
-
 ## 2. 样式
 
 - 在 `<ol>` 上使用 `display: flex; flex-wrap: wrap; align-items: center; gap`，并重置列表样式。
@@ -40,10 +37,9 @@
 - 在 `forced-colors: active` 下恢复边框，并为 `[aria-current="page"]` 加下划线，因为背景会被移除。mask 背景绘制的分隔图标还需要 `forced-color-adjust: none` 和 `CanvasText` 等系统色，因为强制颜色会替换背景。
 
 <a id="shaped-segments"></a>
-
 ### 异形分段
 
-选择能产生所需形状的最简单技术，每条路径只使用**一种**形状。各代码片段是替代方案，不应混用。
+选能实现目标形状的最简单技术，每条路径只用**一种**形状。以下片段供择一使用，避免组合。其他形状及回退方式见 `element-shape`（运行 `npx -y modern-web-guidance@latest retrieve "element-shape"`）。
 
 - 选择器只是示意，使用自己的 hook（这里是 `.breadcrumb`），范围限定为 `> ol > li > a`。
 - 用 `clamp()` 和容器单位（`cqi`）让斜切或尖角尺寸响应空间。
@@ -51,7 +47,6 @@
 - 焦点使用负 `outline-offset`，因为外侧轮廓会被邻居遮挡。
 
 <a id="overlapping-segments"></a>
-
 #### 重叠分段
 
 即使没有分隔符，重叠分段也能传达层级。用负的行内 margin 将各段拉入前一段下面，再按源码逆序堆叠，使前段高于后段。`sibling-index()`、`sibling-count()` 可避免逐项写规则：
@@ -63,7 +58,6 @@
 ```
 
 <a id="simple-irregular-shapes-corner-shape"></a>
-
 #### 简单不规则形状（`corner-shape`）
 
 平行四边形和箭头优先用 `corner-shape: bevel` 搭配不规则 `border-radius`。它比 `border-shape` 支持更好，并保留普通边框的灵活性（各边不同宽度、颜色、样式）；`border-shape` 则需要显式内外形状，或只能统一描边。使用逻辑圆角属性，让 RTL 自动镜像，无需 `:dir(rtl)`。
@@ -101,7 +95,6 @@
 ```
 
 <a id="fully-irregular-shapes-border-shape"></a>
-
 #### 完全不规则形状（`border-shape`）
 
 仅对 `corner-shape` 无法构造的形状使用 `border-shape`，例如前缘凹入的缺口箭头。在自定义属性 `--shape` 定义多边形，通过 `border-shape` 应用，使边框和焦点轮廓随形状变化。多边形具有物理方向，逻辑属性不会翻转 `polygon()` 坐标，因此每个形状需要显式 `:dir(rtl)` 镜像。
@@ -128,7 +121,6 @@
 ```
 
 <a id="3-optional-ux-enhancements"></a>
-
 ## 3. 可选体验增强
 
 以下均可选，仅在路径确有需要时实现，并自行选择实现方式。
@@ -138,11 +130,9 @@
 - **长标签：** 每项保持一行，绝不截断当前页。祖先标签截断与顺畅地按需显示完整内容见 `single-line-overflow`（运行 `npx -y modern-web-guidance@latest retrieve "single-line-overflow"`）。
 
 <a id="fallback-strategy"></a>
-
 ## 回退策略
 
 <a id="corner-shape"></a>
-
 ### `corner-shape`
 
 corner-shape 的浏览器支持：有限可用。
@@ -152,7 +142,6 @@ corner-shape 的浏览器支持：有限可用。
 - 圆角不是斜切和箭头可接受的回退。基础样式应保留带边框的普通矩形段和分隔符（`li + li::before`）；所有产生形状的声明（`corner-shape`、圆角半径、padding、重叠 margin、分隔符 `content: none`）都放入 `@supports (corner-shape: bevel)`，使不支持的分段不重叠、不丢分隔符。
 
 <a id="sibling-index-and-sibling-count"></a>
-
 ### `sibling-index()` 和 `sibling-count()`
 
 sibling-count() 和 sibling-index() 的 Baseline 状态：新近可用。自 2026-08-18 起达到 Baseline。
@@ -167,7 +156,6 @@ sibling-count() 和 sibling-index() 的 Baseline 状态：新近可用。自 202
 ```
 
 <a id="border-shape"></a>
-
 ### `border-shape`
 
 border-shape 的浏览器支持：有限可用。
@@ -190,4 +178,3 @@ border-shape 的浏览器支持：有限可用。
 ```
 
 - 路径功能保持完整，只有边框和轮廓不同。
-

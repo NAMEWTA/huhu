@@ -60,6 +60,8 @@
 - **应当**：通过 HTTPS 提供资源，防范被动和主动的网络攻击者。
 - **应当**：提供 `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` 这样的标头，尽可能强制使用 HTTPS。
 - **提示**：生产上线时，先使用较短的 `max-age`，例如 300 秒，再逐步增加到 1 年。配置错误且 max-age 很长的 HSTS，可能使所有曾接收它的浏览器持续无法访问网站，直到各自缓存过期。
+- **应当**：在采用现代 TLS 栈（如 OpenSSL 3.5+、BoringSSL 或 Go 1.24+）的边缘/CDN 和源站上，包括边缘到源站的链路，启用带混合后量子密钥交换的 TLS 1.3，优先选用 `X25519MLKEM768`。移除覆盖现代默认值的旧曲线硬编码限制，例如仅允许 `P-256`/`X25519` 的 `ssl_ecdh_curve` 或 `CurvePreferences`。在可控的边缘到源站链路或政策限制 256 位曲线的场合，经典回退选用 `P-384`。公共端点在 `X25519MLKEM768` 之后保留标准经典回退曲线，以免多一次 HelloRetryRequest 往返或破坏旧客户端兼容性。
+- **应当**：自动续期 TLS 证书（例如通过 ACME），方便 Web PKI 向后量子证书过渡时快速轮换。
 
 <a id="12-avoid-dangerous-dom-sinks"></a>
 ### 1.2 避免危险的 DOM 接收点
@@ -72,10 +74,10 @@
 
 **代码模式：**
 ```javascript
-// 不安全
+// Unsafe
 element.innerHTML = `Hello, ${untrustedName}!`;
 
-// 安全
+// Safe
 element.textContent = `Hello, ${untrustedName}!`;
 ```
 
@@ -89,6 +91,7 @@ Trusted Types 可以阻止向危险接收点赋字符串，从而在运行时强
 - **应当**：为会话和身份验证 cookie 设置 `HttpOnly`（`httpOnly: true`），使注入的客户端脚本无法读取它们；并为标准第一方 cookie 显式设置 `SameSite=Lax`（`sameSite: 'lax'`）。
 - **应当**：如果应用会作为 iframe 嵌入第三方上下文，使用 `SameSite=None; Secure; Partitioned`。
 - **不要**：依赖未分区的 `SameSite=None`，这类 cookie 正因防追踪措施而被系统性阻止。
+- **应当**：防篡改会话 Cookie 使用不透明的随机会话 ID 或服务端对称认证/加密（`HMAC-SHA256` 或 `AES-GCM`）。两者紧凑且已有后量子安全性。非对称签名 Cookie 或 JWT 依赖易受量子攻击的经典算法，改用 Base64url 编码的后量子签名又会接近或超过 RFC 6265 规定的 4,096 字节上限。
 
 ```http
 Set-Cookie: __Host-session_id=value; SameSite=Lax; HttpOnly; Secure; Path=/
@@ -124,16 +127,16 @@ Content-Security-Policy: frame-ancestors 'self' https://trusted-partner.com;
 - **应当**：在执行操作或将传入消息载荷写入 DOM 接收点之前，验证并净化其属性。无需手动进行 JSON 序列化，因为 `postMessage` 会在内部处理对象克隆。
 
 ```javascript
-// 接收端（安全的传统字符串检查）
+// Receiver (Safe - traditional string check)
 window.addEventListener('message', (event) => {
   if (event.origin !== 'https://trusted-origin.com') return;
   const data = event.data;
   if (data && data.action === 'update') {
-    // 安全地处理数据。
+    // Process data safely
   }
 });
 
-// 发送端（安全）
+// Sender (Safe)
 targetWindow.postMessage({ action: 'update' }, 'https://trusted-origin.com');
 ```
 
@@ -149,13 +152,13 @@ targetWindow.postMessage({ action: 'update' }, 'https://trusted-origin.com');
 ```javascript
 import { WebSocketServer } from 'ws';
 
-// 替换为应用的可信源。
+// Replace with your application's trusted origin(s)
 const ALLOWED_ORIGINS = new Set(['https://app.example.com']);
-// 使用 noServer，避免 ws 注册另一个可绕过检查的 upgrade 监听器。
+// Use noServer so `ws` does not register a competing `upgrade` listener that bypasses checks.
 const wss = new WebSocketServer({ noServer: true });
 
 server.on('upgrade', (req, socket, head) => {
-  // Node 在 upgrade 时移除默认 socket 错误处理器；避免未处理的 ECONNRESET 导致崩溃。
+  // Node drops its default socket error handler on `upgrade`; prevent unhandled ECONNRESET crashes.
   socket.on('error', () => {});
 
   const origin = req.headers.origin;
@@ -164,7 +167,7 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
-  // 验证加固的会话 cookie（§1.3），或强制第一条消息在短暂超时内完成认证。
+  // Verify the hardened session cookie (§1.3) or enforce first-message auth with a short timeout.
   wss.handleUpgrade(req, socket, head, (ws) => {
     wss.emit('connection', ws, req);
   });
@@ -287,7 +290,7 @@ const csp = [
   `script-src 'nonce-${nonce}' 'strict-dynamic' 'report-sample'`,
   "object-src 'none'",
   "base-uri 'none'",
-  "frame-ancestors 'none'", // 需要同源框架嵌入时，也可以使用 "frame-ancestors 'self'"。
+  "frame-ancestors 'none'", // or "frame-ancestors 'self'" if same-origin framing is needed
   "require-trusted-types-for 'script'",
   'report-to main-endpoint',
 ].join('; ');
@@ -295,9 +298,9 @@ const csp = [
 headers.set('Reporting-Endpoints', 'main-endpoint="https://reports.example/main"');
 headers.set('Content-Security-Policy', csp);
 
-// 将每个请求的 nonce 传入模板/SSR 渲染上下文，或在插入任何用户数据之前，
-// 替换静态模板中的显式占位词元：
-res.locals.nonce = nonce; // 例如：<script nonce="<%= nonce %>" src="/app.js"></script>
+// Pass the per-request nonce into your template/SSR rendering context (or replace an
+// explicit placeholder token in a static template before interpolating any user data):
+res.locals.nonce = nonce; // e.g., <script nonce="<%= nonce %>" src="/app.js"></script>
 ```
 
 对于无法为每个响应生成 nonce 的静态或缓存 HTML（SPA），使用基于哈希的 CSP：计算每个脚本的 `sha256-` 哈希，并在 `script-src` 中将这些哈希与 `'strict-dynamic' 'report-sample'` 一起列出。
@@ -383,11 +386,11 @@ app.use((req, res, next) => {
   const mode = req.get('Sec-Fetch-Mode');
   const dest = req.get('Sec-Fetch-Dest');
 
-  if (!site) return next(); // 旧浏览器回退。
+  if (!site) return next(); // Fallback for legacy browsers
 
   if (['same-origin', 'same-site', 'none'].includes(site)) return next();
 
-  // 允许标准的导航 GET 请求，例如链接点击。
+  // Allow standard navigate GET requests (link clicks)
   if (site === 'cross-site' && mode === 'navigate' && req.method === 'GET' && !['object', 'embed'].includes(dest)) {
     return next();
   }

@@ -61,7 +61,7 @@ container.setHTML(untrustedHTML, { sanitizer: mySanitizer });
 ```javascript
 const rawHTML = '<p>Hello <script>console.log("bad")</script></p>';
 
-// 默认净化器包含 'html'、'head' 和 'body'
+// Default sanitizer includes 'html', 'head', and 'body'
 const doc = Document.parseHTML(rawHTML);
 // doc.body now contains the sanitized nodes: <p>Hello </p>
 preview.replaceChildren(...doc.body.childNodes);
@@ -73,7 +73,7 @@ preview.replaceChildren(...doc.body.childNodes);
 ```javascript
 const customDoc = Document.parseHTML(rawHTML, {
   sanitizer: {
-    // 这里必须包含 'html' 和 'body'，漏掉任何一个都会使 customDoc.body 为 null
+    // 'html' and 'body' are required here; omitting either leaves customDoc.body null
     elements: ['html', 'body', 'p', 'b', 'i', 'strong', 'em'],
     attributes: ['class']
   }
@@ -83,6 +83,9 @@ preview.replaceChildren(...customDoc.body.childNodes);
 
 <a id="fallbacks--browser-support-for-sanitizer-api"></a>
 ## Sanitizer API 的回退与浏览器支持
+
+<a id="fallbacks--browser-support-for-sanitizer-api-1"></a>
+### Sanitizer API 的回退与浏览器支持
 
 Sanitizer API 的浏览器支持情况：支持有限。
 支持的浏览器：Chrome 146（2026 年 3 月）、Edge 146（2026 年 3 月）和 Firefox 148（2026 年 2 月）。

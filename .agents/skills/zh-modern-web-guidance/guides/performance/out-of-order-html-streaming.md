@@ -1,11 +1,9 @@
 <a id="out-of-order-ooo-html-streaming"></a>
-
 # 乱序（OOO）HTML 流式传输
 
 乱序（Out-of-Order，OOO）HTML 流式传输，也称为声明式局部更新，是传统 HTML“从上到下”线性处理方式的替代方案。开发者可以在文档前部定义占位符，然后使用同一网络流中稍后到达的内容，或新的命令式 JavaScript 流式 API，为这些位置“打补丁”。
 
 <a id="quick-overview"></a>
-
 ## 快速概览
 
 该特性主要包含两种机制：
@@ -14,7 +12,6 @@
 2. **命令式设置与流式处理（基于 JS）**：提供一组新方法，例如 `streamHTML()`、`setHTMLUnsafe()`，以原生性能设置 HTML，或将可读流直接导入 DOM 元素，并支持可选的脚本执行。
 
 <a id="best-practices"></a>
-
 ## 最佳实践
 
 * **优先传输首屏内容**：先传输关键 UI，包括页头、主视觉区、主要导航和主要内容。对于评论、广告、相关内容等“高开销”或低优先级组件，使用占位符。
@@ -22,7 +19,6 @@
 * **尽量降低累积布局偏移（CLS）**：始终为占位符提供稳定尺寸。如果最终内容尺寸未知，使用骨架屏或 CSS `aspect-ratio` 预留空间，防止突兀位移。
 
 <a id="accessibility-considerations"></a>
-
 ## 无障碍考虑
 
 乱序更新可能让屏幕阅读器用户、认知障碍用户，以及不使用鼠标或触摸操作页面的人感到困惑。尤其需要确保：如果被替换的占位符中包含当前活动元素，焦点不能丢失。
@@ -47,11 +43,9 @@
 5. **调用 API 检查当前状态后，添加到页头的个人资料小组件**：页面初始加载时，页头右侧显示“登录”链接。如果用户已登录，该链接会立即替换为个人资料菜单按钮。对这类用户而言，变化几乎察觉不到。与上一场景一样，无需动态区域通知，也不应把焦点移到新内容。
 
 <a id="implementation-details"></a>
-
 ## 实现细节
 
 <a id="1-declarative-html-markers"></a>
-
 ### 1. 声明式 HTML 标记
 
 浏览器会查找特定的处理指令，确定应当在哪个位置应用内容补丁。
@@ -105,13 +99,11 @@
 ```
 
 <a id="2-imperative-js-streaming"></a>
-
 ### 2. 命令式 JS 流式处理
 
 浏览器提供 24 个方法，即 6 种操作、每种 4 个变体，可以通过静态字符串或流更新 DOM。
 
 <a id="api-reference-matrix"></a>
-
 #### API 参考矩阵
 
 | 操作 | 静态（安全） | 流式（安全） | 静态（不安全） | 流式（不安全） |
@@ -124,7 +116,6 @@
 | **在后方插入** | `afterHTML()` | `streamAfterHTML()` | `afterHTMLUnsafe()` | `streamAfterHTMLUnsafe()` |
 
 <a id="key-concepts"></a>
-
 #### 关键概念
 
 * **安全与不安全**：
@@ -135,28 +126,23 @@
   * **流式**方法返回 `WritableStream`。这样可以将内容，例如 `fetch` 响应，直接输送到 DOM，浏览器会随着分块到达逐步渲染。
 
 <a id="example-streaming-a-fetch-response"></a>
-
 #### 示例：流式处理 Fetch 响应
 
-可以将 fetch 响应直接输送到 DOM，无需手动处理数据分块。
+可以把 `fetch()` 响应通过管道直接传给目标元素，无需手动处理分块。
 
 ```javascript
-const main = document.querySelector('main');
-const response = await fetch('/api/partial-update');
-
 // Pipe the stream directly into the element
 await response.body
   .pipeThrough(new TextDecoderStream())
-  .pipeTo(main.streamHTMLUnsafe({ runScripts: true }));
+  .pipeTo(target.streamHTML());
 
 // Or use the `textStream()` convenience method which streams directly without needing the intermediate `TextDecoderStream()` step
 await response
   .textStream()
-  .pipeTo(main.streamHTMLUnsafe({ runScripts: true }))
+  .pipeTo(target.streamHTML())
 ```
 
 <a id="use-case-reference-matrix"></a>
-
 ## 使用场景参考
 
 * **岛屿架构**：在静态 HTML 上为独立交互组件注入交互能力，无需完整框架运行时。
@@ -164,7 +150,6 @@ await response
 * **单页应用（SPA）更新**：使用 `streamHTML()` 流式处理 SPA 的大型 UI 切换，无需等待完整 JSON 载荷后再手动构建 DOM。
 
 <a id="anti-patterns--warnings-do-not-do-this"></a>
-
 ## 反模式与警告（不要这样做）
 
 * **不要让所有内容都使用 OOO 流式传输。** 页面过度碎片化会增加流的复杂度；如果浏览器花太多时间修补小节点，还可能延迟内容出现。
@@ -173,7 +158,6 @@ await response
 * **不要在没有 polyfill 策略时使用。** 在该特性进入 Baseline 前，应确保有回退方案，或使用 `html-setters-polyfill` 与 `template-for-polyfill` 支持目标浏览器。
 
 <a id="fallback-strategies"></a>
-
 ## 回退策略
 
 <template for> 的浏览器支持情况：Limited availability。
@@ -195,3 +179,48 @@ HTML 处理指令的浏览器支持情况：Limited availability。
 可以使用 `template-for-polyfill` 和 `html-setters-polyfill` 等 polyfill，为不支持的浏览器模拟 API 接口。
 
 不支持 `html-processing-instructions` 的浏览器会将 `<?marker>`、`<?start>` 和 `<?end>` 解析为注释。`template-for-polyfill` 仍能把这些注释识别为标记，因此所有浏览器都应使用相同的处理指令语法。不要为了不支持的浏览器而将标记改写为 HTML 注释或元素。
+
+在不支持 Sanitizer API 的浏览器中，`html-setters-polyfill` 不会净化内容。
+
+<a id="fallbacks--browser-support-for-sanitizer-api"></a>
+### Sanitizer API 的回退与浏览器支持
+
+Sanitizer API 的浏览器支持有限。
+已支持的浏览器包括 Chrome 146（2026 年 3 月）、Edge 146（2026 年 3 月）和 Firefox 148（2026 年 2 月）。
+Safari 尚不支持。
+
+若目标浏览器缺少原生 Sanitizer API，仅在检测到缺失时加载 **DOMPurify** 等库，让支持原生 API 的浏览器省去下载。用 `in` 做特性检测，确保旧浏览器也能完成检测。
+
+```javascript
+let domPurifyPromise;
+
+function loadDOMPurify() {
+  // Code-split with your bundler so DOMPurify is only downloaded when needed
+  domPurifyPromise ??= import('dompurify').then((mod) => mod.default ?? mod);
+  return domPurifyPromise;
+}
+
+export async function safeSetHTML(el, html) {
+  const elements = ['p', 'b', 'i', 'strong', 'em'];
+  const attributes = ['class'];
+
+  if ('setHTML' in Element.prototype) {
+    // setHTML() accepts a plain configuration object as the sanitizer
+    el.setHTML(html, { sanitizer: { elements, attributes } });
+  } else {
+    const DOMPurify = await loadDOMPurify();
+    el.innerHTML = DOMPurify.sanitize(html, {
+      ALLOWED_TAGS: [...elements, '#text'],
+      ALLOWED_ATTR: attributes,
+      // Match the native Sanitizer: strip aria-*/data-* and disallowed element content
+      ALLOW_ARIA_ATTR: false,
+      ALLOW_DATA_ATTR: false,
+      KEEP_CONTENT: false
+    });
+  }
+}
+```
+
+默认情况下，DOMPurify 即使指定了 `ALLOWED_ATTR`，也会保留 `aria-*` 和 `data-*` 属性，还会保留被移除元素的文本内容。原生 Sanitizer 会去掉这两类属性，并连同内容一起移除不允许的元素。设置 `ALLOW_ARIA_ATTR: false`、`ALLOW_DATA_ATTR: false`、`KEEP_CONTENT: false` 并允许 `#text`，即可让 DOMPurify 与原生行为一致。DOMPurify 没有与 `replaceWithChildrenElements` 等效的内置选项，要求回退行为一致的配置应避免使用该选项。
+
+若页面强制启用 Trusted Types（`require-trusted-types-for 'script'`），给 `innerHTML` 赋字符串会抛出异常。`setHTML()` 无需 Trusted Types 策略，回退实现则需要。向 `DOMPurify.sanitize()` 传入 `RETURN_TRUSTED_TYPE: true`，并在 CSP 的 `trusted-types` 指令中允许策略名 `dompurify`。

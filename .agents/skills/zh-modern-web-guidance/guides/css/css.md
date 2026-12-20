@@ -263,8 +263,9 @@ Web UI 文本的可读性、无障碍和美观指导见 `typography`（运行 `n
 
 ## 9. 形状
 
-- 使用 `corner-shape: squircle` 获得更美观曲线，作为普通圆角的渐进增强。
-- 使用椭圆 `border-radius`（例如 `10px / 20px`），无需额外元素即可得到按比例曲线。
+在普通圆角的基础上用 `corner-shape: squircle` 渐进增强，使曲线更美观。
+
+若要实现三角形等多边形、箭头、对话气泡等非矩形元素，参见 `element-shape`（运行 `npx -y modern-web-guidance@latest retrieve "element-shape"`）。
 
 <a id="10-transitions--animations"></a>
 
@@ -276,4 +277,3 @@ Web UI 文本的可读性、无障碍和美观指导见 `typography`（运行 `n
 
 ## 11. 生成内容
 通过 CSS 添加装饰或辅助内容，同时不破坏屏幕阅读器及复制粘贴，见 `accessible-generated-content`（运行 `npx -y modern-web-guidance@latest retrieve "accessible-generated-content"`）。
-
