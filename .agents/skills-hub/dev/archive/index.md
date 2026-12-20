@@ -6,6 +6,7 @@
 
 | 日期 | 变更 | 验收记录 |
 | --- | --- | --- |
+| 2026-12-20 | [灵动岛主题与统一字体](changes/implemented/bug-fix_2026-12-20-island-theme-typography/brief.md) | [交互原型](changes/implemented/bug-fix_2026-12-20-island-theme-typography/prototype/index.html) · [产品与发行验收](changes/implemented/bug-fix_2026-12-20-island-theme-typography/evidence.md) |
 | 2026-12-20 | [顶部通知灵动岛](changes/implemented/feature_2026-12-20-notification-island/brief.md) | [交互原型](changes/implemented/feature_2026-12-20-notification-island/prototype/index.html) · [产品与发行验收](changes/implemented/feature_2026-12-20-notification-island/evidence.md) |
 | 2026-12-20 | [新功能与 Debug 剧本生成计划](changes/implemented/process_2026-12-20-development-playbooks/plan.md) | [会话复盘](changes/implemented/process_2026-12-20-development-playbooks/brief.md) · [剧本检查](changes/implemented/process_2026-12-20-development-playbooks/evidence.md) |
 | 2026-12-19 | [文件筛选、会话启动和工作台详情](changes/implemented/feature_2026-12-19-explorer-launch/brief.md) | [验收与发布](changes/implemented/feature_2026-12-19-explorer-launch/evidence.md) · [复盘](changes/implemented/feature_2026-12-19-explorer-launch/retrospective.md) |
