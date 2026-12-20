@@ -54,6 +54,12 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 共享构建选项接受调用者显式传入的仓库根目录。Babel 插件从根工作区解析，PDF.js 从 Notes 插件解析。Vite 与 electron-vite 各自加载入口配置以核对依赖和本地资源。[构建选项](../../../../../scripts/workbench-vite-options.ts)
 
+## 通知灵动岛
+
+引擎就绪后，[工作台装配](../../../../../packages/workbench-app/src/workbench.tsx)按库挂载[通知入口](../../../../../packages/workbench/src/notifications/NotificationBell.tsx)。展开本身不写入，单条点击只标记该 ID，邮件和计划仍由原来源导航处理。批量操作针对当前库，通知中心直接进入健康中心的通知分区。系统通知和新信的产生条件独立于这个入口。
+
+居中以窗口为准。侧栏、系统窗控和库名会改变[标题栏](../../../../../packages/workbench/src/shell/WindowTitleBar.tsx)可用空间。调整布局时，用[无头 Web 旅程](../../../../../tests/e2e/workflows/notification-island.spec.ts)分别量触发器和面板的中心，再看触屏展开图上缘是否残留原胶囊。桌面端另查[打包窗口](../../../../../tests/e2e/packaged/packaged.spec.ts)的坐标、回焦和写入回执。中文取系统字体，缺中文字形的截图只用于核对布局和图标。
+
 ## 全局新建与派遣资源
 
 [AppShell](../../../../../packages/workbench/src/shell/AppShell.tsx) 在工作台右上角挂载[快捷新建](../../../../../packages/workbench/src/home/HomeQuickActions.tsx)。`+` 通过 `FloatingActionMenu` 向下展开，在各模块都可用。[QuickActions](../../../../../packages/workbench/src/shell/QuickActions.tsx) 按资料库写权限、已启用模块、注册命令及对应能力筛选「新建任务」「新建笔记」「记一笔」。没有可用动作时隐藏入口。菜单中的「新建笔记」默认选中空白模板。打开功能标签的加号仍只负责导航。
