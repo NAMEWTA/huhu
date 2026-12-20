@@ -27,3 +27,9 @@
 pnpm exec playwright test tests/e2e/workflows/u04-notes.spec.ts tests/e2e/workflows/archives-tabs.spec.ts tests/e2e/workflows/alignment-workbench.spec.ts tests/e2e/knowledge/notes-ux.spec.ts tests/e2e/knowledge/editor-compact-commands.spec.ts tests/e2e/knowledge/editor-parity-assets-template.spec.ts tests/e2e/shell.spec.ts tests/e2e/knowledge/journey.spec.ts tests/e2e/workflows/acceptance.spec.ts -g "U04 |E04 |E04：|档案双栏|新建自定义档案|OP-D18|Notes 新建|从导入的本地模板|树菜单只显示|任务与档案|知识库：新建笔记|用户完整路径|MO08 档案列表|AR-16 随包" --workers=1
 pnpm exec playwright test tests/e2e/workflows/p7-knowledge.spec.ts -g "P7 U04 新建|P7 U04 档案" --workers=1
 ```
+
+## 命令面板复验
+
+首个候选提交 `007e5145d` 的 [Linux 分支检查](https://github.com/NAMEWTA/huhu/actions/runs/50611579836/job/156169019705) 有 2 项速记用例失败。本机 `pnpm exec vitest run packages/workbench/test/command-palette-search.test.tsx` 复现 15 项通过、2 项失败。测试将所有查询模拟为权限对象，导致模板列表无法遍历。实际引擎返回字符串数组，工作台端到端用例已正常创建笔记。
+
+按能力分别提供资料库、时区、模板路径三类结果。增加跨日日期前缀、无正文输入、资料库模板提交与失败回显断言。复跑 18 项全部通过。定向 oxlint 与 `pnpm --filter @huhu/workbench typecheck` 通过。本次修正只涉及用例和验收记录，应用源码不变。

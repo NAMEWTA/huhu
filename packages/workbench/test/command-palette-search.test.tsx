@@ -9,7 +9,12 @@ const permissions = vi.hoisted(() => ({ readOnly: false, create: true, call: vi.
 vi.mock("../src/engine-client/react.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/engine-client/react.js")>()),
   useEngine: () => ({ call: permissions.call }),
-  useCapability: () => ({ data: { readOnly: permissions.readOnly } }),
+  useCapability: (name: string) => {
+    if (name === "vault.info") return { data: { readOnly: permissions.readOnly } };
+    if (name === "settings.get") return { data: { dateTime: { zone: "Asia/Taipei" } } };
+    if (name === "notes.templates.list") return { data: ["模板/走访.md"] };
+    throw new Error("未设置查询结果 " + name);
+  },
   useDiscoveredCapabilities: () => ({ data: permissions.create ? [{ name: "notes.create" }] : [] }),
 }));
 
@@ -115,11 +120,14 @@ const quickNote = () => host.querySelector<HTMLDialogElement>('dialog[open][data
 const modShiftN = () => key(document.body, { key: "N", ctrlKey: true, shiftKey: true });
 
 test("Mod+Shift+N 与命令面板预选速记收集，取消不创建，停用后移除两项笔记命令", async () => {
+  vi.setSystemTime(new Date("2026-12-19T16:30:00Z"));
   const run = await mountNotes();
   await key(document.body, { key: "N", metaKey: true, shiftKey: true, isComposing: true });
   expect(quickNote()).toBeNull();
   await modShiftN();
   expect(quickNote()?.querySelector("select")?.value).toBe("quick-note");
+  expect(quickNote()?.querySelector("input")?.value).toBe("2026-12-20 ");
+  expect(quickNote()?.querySelector("textarea")).toBeNull();
   expect(document.activeElement).toBe(quickNote()?.querySelector("input"));
   await act(async () => {
     quickNote()!.dispatchEvent(new Event("cancel", { cancelable: true }));
@@ -145,12 +153,18 @@ test("Mod+Shift+N 与命令面板预选速记收集，取消不创建，停用�
   expect(permissions.call).not.toHaveBeenCalled();
 });
 
-test("速记只在提交后调用 notes.create，同名错误保留名称与模板", async () => {
+test.each([
+  { selection: "quick-note", template: { template: "quick-note" } },
+  { selection: "模板/走访.md", template: { templatePath: "模板/走访.md" } },
+])("速记选择 $selection 后只在提交时创建，同名错误保留名称与模板", async ({ selection, template }) => {
   await mountNotes();
   permissions.call.mockRejectedValueOnce(new Error("这个文件夹中已有同名文件"));
   await key(document.body, { key: "n", metaKey: true, shiftKey: true });
   const name = quickNote()!.querySelector("input")!;
+  const picker = quickNote()!.querySelector("select")!;
   await act(async () => {
+    picker.value = selection;
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "散步路线");
     name.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -160,10 +174,10 @@ test("速记只在提交后调用 notes.create，同名错误保留名称与模�
       .querySelector("form")!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
-  expect(permissions.call).toHaveBeenCalledExactlyOnceWith("notes.create", { name: "散步路线", template: "quick-note" }, { write: true });
+  expect(permissions.call).toHaveBeenCalledExactlyOnceWith("notes.create", { name: "散步路线", ...template }, { write: true });
   expect(quickNote()?.querySelector('[role="alert"]')?.textContent).toContain("同名");
   expect(quickNote()?.querySelector("input")?.value).toBe("散步路线");
-  expect(quickNote()?.querySelector("select")?.value).toBe("quick-note");
+  expect(quickNote()?.querySelector("select")?.value).toBe(selection);
   expect(ui.getState().activeModule).toBe("home");
 });
 
