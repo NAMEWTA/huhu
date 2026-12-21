@@ -83,7 +83,8 @@
 | 为 `.ts` 或 `.tsx` 工作应用 TypeScript 规则 | `dev-guardrails`（`$dev-guardrails`） |
 | 用户要求、项目规范或具体注释问题需要独立评估 | `dev-guardrails`（注释审查） |
 | 去除技术文档中的 AI 痕迹 | `dev-writing`（`$dev-writing`） |
-| 去掉产品界面的 AI 味，精简文案、统一排版和图标、补齐操作状态 | [`$dev-ui-design`](capabilities.md) 的细节精修 |
+| 去掉产品界面的 AI 味，判断首屏任务、分组、操作主次和用词，按视频改进工作台 | [`$dev-ui-design`](capabilities.md) 的整屏判断与细节精修 |
+| 中文回车选词时误发送，或切换标签后按钮位置跳动 | [`$dev-ui-design`](capabilities.md) 的交互审查与布局复验 |
 | 把随机码和生成按钮排在一行，调整信息密度、缺位和窄屏换行 | [`$dev-ui-design`](capabilities.md) 的布局审查 |
 | 按标准写文档、RFC、README、PR 描述或提交信息 | [`$dev-writing`](capabilities.md) |
 | 审计 CLI 与库 API 文档路径、示例、导出和旧链接 | [`$dev-writing`](capabilities.md) 的库文档站方法 |
