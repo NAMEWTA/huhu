@@ -72,31 +72,31 @@ function SummaryValue({ amount, currency }: { amount: string; currency: string }
   );
 }
 
-type SummaryKey = "income" | "expense" | "net" | "assets";
+type SummaryKey = "income" | "expense" | "net" | "balance";
 interface SummaryProps {
   label: string;
   currency: string;
-  assetsMinor?: string;
+  balanceMinor?: string;
   incomeMinor: string;
   expenseMinor: string;
   netMinor: string;
   onOpen?(key: SummaryKey): void;
 }
 
-export function LedgerMoneySummary({ label, currency, assetsMinor, incomeMinor, expenseMinor, netMinor, onOpen }: SummaryProps) {
+export function LedgerMoneySummary({ label, currency, balanceMinor, incomeMinor, expenseMinor, netMinor, onOpen }: SummaryProps) {
   const cards: { id: SummaryKey; title: string; amount: string }[] = [
     { id: "income", title: label + "收入", amount: incomeMinor },
     { id: "expense", title: label + "支出", amount: expenseMinor },
     { id: "net", title: label + "结余", amount: netMinor },
   ];
-  if (assetsMinor !== undefined) cards.push({ id: "assets", title: "总资产", amount: assetsMinor });
+  if (balanceMinor !== undefined) cards.unshift({ id: "balance", title: "当前账户合计", amount: balanceMinor });
   return (
-    <div className="ledger-summary-grid" data-assets={assetsMinor !== undefined || undefined} role="group" aria-label={currency + " " + label + "汇总"}>
+    <div className="ledger-summary-grid" data-balance={balanceMinor !== undefined || undefined} role="group" aria-label={currency + " " + label + "汇总"}>
       {cards.map(({ id, title, amount }) => (
         <Card key={id} title={title}>
           <div data-summary={id}>
             <SummaryValue amount={amount} currency={currency} />
-            {onOpen && <CardActionButton label={title + " " + displayGroupedMoney(amount, currency) + (id === "assets" ? "，查看账户" : "，查看流水")} onClick={() => onOpen(id)} />}
+            {onOpen && <CardActionButton label={title + " " + displayGroupedMoney(amount, currency) + (id === "balance" ? "，查看账户" : "，查看流水")} onClick={() => onOpen(id)} />}
           </div>
         </Card>
       ))}

@@ -10,7 +10,6 @@ import {
   type MenuAction,
   AnchoredPopover,
   CalendarDateRangeField,
-  Card,
   ChoiceSwitch,
   DataTable,
   Dialog,
@@ -18,8 +17,6 @@ import {
   FormDialog,
   SearchBox,
   Select,
-  SortableControls,
-  SortableList,
   type DateRange,
 } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
@@ -30,18 +27,16 @@ import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import { RecordKind, type AccountsView, type BatchPreview, type InputBatch, type RecordFilters, type RecordsPage, type RecordView } from "../shared/entries.js";
 import type { CsvResult } from "../shared/imports.js";
-import { defaultCards, type ReportCards } from "../shared/reports.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
-import { LedgerMoneySummary, LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
-import { FinancialNotes, FinancialNotesButton } from "./FinancialNotes.js";
+import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
+import { FinancialNotes } from "./FinancialNotes.js";
 import { ImportWizard } from "./ImportWizard.js";
-import { OverviewActivityCards, OverviewReportCharts, type CycleTarget } from "./OverviewActivity.js";
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
 import { RecordFilterPicker } from "./RecordFilterPicker.js";
 import { AttachmentsDialog, RecordEditor, recordKinds } from "./RecordEditor.js";
 import { bookVersion, currencies, displayMoney, downloadFile, fieldValue, LedgerField, useLedgerAction, useNarrowContainer } from "./primitives.js";
 
-type Editor = { book: Book; row?: RecordView };
+type Editor = { book: Book; row?: RecordView; accountId?: string };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
 const textFilterKeys = ["toAccountId", "categoryId", "tagId", "payee", "memo"] as const;
 
@@ -105,7 +100,16 @@ export function RecordsSection(props: RecordsSectionProps) {
   return (
     <>
       <RecordsList {...props} view={accounts.data} accountError={accounts.error?.message} openEditor={setEditor} />
-      {editor && accounts.data && <RecordEditor book={editor.book} view={accounts.data} {...(editor.row && { row: editor.row })} onSaved={(id, date) => navigation?.saved(id, date, !!editor.row)} onClose={() => setEditor(undefined)} />}
+      {editor && accounts.data && (
+        <RecordEditor
+          book={editor.book}
+          view={accounts.data}
+          {...(editor.accountId && { initialAccountId: editor.accountId })}
+          {...(editor.row && { row: editor.row })}
+          onSaved={(id, date) => navigation?.saved(id, date, !!editor.row)}
+          onClose={() => setEditor(undefined)}
+        />
+      )}
     </>
   );
 }
@@ -446,7 +450,12 @@ const RecordsList = memo(function RecordsList({
   }
 
   const canAdd = !locked && view.accounts.some(({ status }) => status === "active");
-  const createRecord = () => openEditor({ book: view.book });
+  // 在单个账户的流水里继续记账时，沿用正在查看的账户。全局快捷记账仍按账本选取。
+  const createRecord = () => {
+    const selected = picked.accountIds?.length === 1 ? picked.accountIds[0] : undefined;
+    const active = selected && view.accounts.some(({ id, status }) => id === selected && status === "active");
+    openEditor({ book: view.book, ...(active && { accountId: selected }) });
+  };
   const editRecord = (row: RecordView) => openEditor({ book: displayBook, row });
   const filtered = Object.keys(filters).length > 0 || Boolean(search || formValues["min"] || formValues["max"]);
 
@@ -823,211 +832,6 @@ function LinkedRecord({ presentation, book, view, recordId, close }: { book: Boo
           )}
         </div>
       )}
-    </Dialog>
-  );
-}
-
-const cardLabels = { summary: "本月汇总", recent: "最近流水", balances: "账户余额" };
-
-export function Overview({ book, readOnly, openResource, onSection, onCycle }: { book: Book; readOnly: boolean; openResource(path: string): void; onSection(section: string): void; onCycle(target: CycleTarget): void }) {
-  const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId: book.id });
-  const prefs = useCapability<{ revision: string; cards: ReportCards }>("ledger.reports.preferences", { bookId: book.id });
-  const action = useLedgerAction();
-  const [recordBook, setRecordBook] = useState<Book>();
-  const [draft, setDraft] = useState<{ revision: string; cards: ReportCards } | null>(null);
-  const cards = prefs.data?.cards ?? defaultCards;
-  const open = book.status === "active" && !readOnly;
-  const navigation = useContext(LedgerNavigationContext);
-  const day = accounts.data?.businessDate;
-  const month = navigation?.month ?? day?.slice(0, 7);
-  const dates = day && month ? ledgerMonthRange(day, month) : undefined;
-  const label = month && month !== day?.slice(0, 7) ? month + " " : "本月";
-  const showSummary = cards.some(({ id, visible }) => id === "summary" && visible);
-  const showRecent = cards.some(({ id, visible }) => id === "recent" && visible);
-  const monthly = useCapability<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 5, filters: { ...dates, offset: false } }, { enabled: !!dates && (showSummary || showRecent) });
-  // Keep the previous digits mounted but hidden while the new period loads.
-  const retained = useRetainedValue(monthly.data);
-  const assets = new Map<Book["defaultCurrency"], bigint>([[book.defaultCurrency, 0n]]);
-  for (const account of accounts.data?.accounts ?? []) {
-    assets.set(account.currency, (assets.get(account.currency) ?? 0n) + BigInt(account.balanceMinor));
-  }
-  const totals = new Map(retained?.totals.map((total) => [total.currency, total] as const));
-  const overviewCurrencies = new Set([...assets.keys(), ...totals.keys()]);
-
-  async function save() {
-    if (!draft) return;
-    const updated = await action.run("ledger.reports.savePreferences", { bookId: book.id, expectedRevision: draft.revision, cards: draft.cards });
-    if (updated) setDraft(null);
-  }
-  return (
-    <LedgerLayout
-      title="总览"
-      label="账本总览"
-      actions={
-        <Button icon={Plus} variant="primary" disabled={!open || !accounts.data?.accounts.some(({ status }) => status === "active")} onClick={() => setRecordBook(accounts.data?.book)}>
-          记一笔
-        </Button>
-      }
-      toolbarEnd={
-        <>
-          <FinancialNotesButton book={book} owner={{ kind: "book" }} title={book.name} readOnly={readOnly} openResource={openResource} />
-          {open && prefs.data ? (
-            <Button
-              onClick={() => {
-                action.clearError();
-                setDraft(structuredClone(prefs.data!));
-              }}
-            >
-              调整总览卡片
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      {accounts.error || monthly.error || prefs.error ? <Banner tone="danger">{accounts.error?.message ?? monthly.error?.message ?? prefs.error?.message}</Banner> : null}
-      {day && dates && (
-        <div className="ledger-period-bar">
-          <LedgerMonth today={day} month={month} onChange={(value) => navigation?.selectMonth(value === day.slice(0, 7) ? undefined : value)} />
-          <span className="muted" role="status">
-            {dates.from} 至 {dates.to}
-            {(showSummary || showRecent) && (monthly.isPending ? " · 正在读取…" : monthly.data && !monthly.isError ? " · " + monthly.data.total + " 笔流水" : "")}
-            {showSummary && month !== day.slice(0, 7) && " · 总资产按当前账户余额计算"}
-          </span>
-        </div>
-      )}
-      {showSummary && retained && accounts.data && (
-        <div className="ledger-summaries" hidden={!monthly.data || monthly.isError}>
-          {[...overviewCurrencies].map((currency) => {
-            const total = totals.get(currency);
-            return (
-              <LedgerMoneySummary
-                key={currency}
-                label={label}
-                currency={currency}
-                onOpen={(key) => {
-                  if (key === "assets") onSection("accounts");
-                  else navigation?.showRecords({ ...dates, currency, offset: false, types: key === "net" ? ["income", "expense"] : [key] });
-                }}
-                assetsMinor={(assets.get(currency) ?? 0n).toString()}
-                incomeMinor={total?.incomeMinor ?? "0"}
-                expenseMinor={total?.expenseMinor ?? "0"}
-                netMinor={total?.netMinor ?? "0"}
-              />
-            );
-          })}
-        </div>
-      )}
-      <div className="ledger-overview-grid">
-        {cards
-          .filter(({ visible }) => visible)
-          .flatMap(({ id }) => {
-            if (id === "summary") return dates ? [<OverviewReportCharts key={id} book={book} today={dates.to} label={label} openReports={() => onSection("reports")} />] : [];
-            return [
-              <Card key={id} title={cardLabels[id]} actions={<Button onClick={() => (id === "recent" ? navigation?.showRecords({ ...dates, offset: false }) : onSection("accounts"))}>{id === "recent" ? "全部流水" : "管理账户"}</Button>}>
-                {id === "recent" && monthly.data && !monthly.isError ? (
-                  monthly.data.rows.length ? (
-                    <dl className="ledger-money-list">
-                      {monthly.data.rows.map(({ record, title, businessDate }) => (
-                        <div key={record.id}>
-                          <dt>
-                            <Button variant="ghost" controlSize="compact" onClick={() => navigation?.showRecords({ ...dates, offset: false }, record.id)}>
-                              <time dateTime={businessDate}>{businessDate.slice(5).replace("-", "/")}</time> {title}
-                            </Button>
-                          </dt>
-                          <dd className="ledger-amount">
-                            <RecordAmount record={record} />
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : (
-                    <p className="ledger-card-empty">此期间没有流水。</p>
-                  )
-                ) : null}
-                {id === "balances" && accounts.data && (
-                  <dl className="ledger-money-list">
-                    {accounts.data.accounts.map((account) => (
-                      <div key={account.id}>
-                        <dt>
-                          <Button variant="ghost" controlSize="compact" onClick={() => navigation?.showRecords({ accountIds: [account.id] })}>
-                            {account.name}
-                          </Button>
-                        </dt>
-                        <dd className="ledger-amount">{displayMoney(account.balanceMinor, account.currency)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </Card>,
-            ];
-          })}
-      </div>
-      <OverviewActivityCards book={book} openBudgets={() => onSection("budgets")} openCycles={onCycle} />
-      {recordBook && accounts.data && <RecordEditor book={recordBook} view={accounts.data} onClose={() => setRecordBook(undefined)} onSaved={(id, date) => navigation?.saved(id, date, false)} />}
-      <DialogPresence>
-        {(presentation) =>
-          draft ? (
-            <OverviewCardsDialog
-              presentation={presentation}
-              cards={draft.cards}
-              error={action.error}
-              working={action.working}
-              onChange={(cards) => setDraft({ ...draft, cards })}
-              onSave={() => void save()}
-              onClose={() => {
-                if (!action.working) setDraft(null);
-              }}
-            />
-          ) : null
-        }
-      </DialogPresence>
-    </LedgerLayout>
-  );
-}
-
-/** 总览卡片顺序与显示：手柄拖动、方向键和上/下移走同一条路径，真实顺序写进草稿，保存才落库，取消还原。 */
-export function OverviewCardsDialog({
-  presentation,
-  cards,
-  error,
-  working,
-  onChange,
-  onSave,
-  onClose,
-}: { cards: ReportCards; error: string | undefined; working: boolean; onChange(cards: ReportCards): void; onSave(): void; onClose(): void } & { presentation?: DialogPresentation }) {
-  function reorder(ids: string[]) {
-    const byId = new Map(cards.map((card) => [card.id, card]));
-    onChange(ids.flatMap((id) => byId.get(id as ReportCards[number]["id"]) ?? []));
-  }
-  return (
-    <Dialog
-      {...(presentation ?? { open: true })}
-      title="调整总览卡片"
-      error={error}
-      busy={working}
-      onClose={onClose}
-      actions={
-        <Button loading={working} onClick={onSave}>
-          保存卡片
-        </Button>
-      }
-    >
-      <SortableList
-        aria-label="总览卡片顺序"
-        items={cards}
-        getId={({ id }) => id}
-        getLabel={({ id }) => cardLabels[id]}
-        disabled={working}
-        onReorder={reorder}
-        renderItem={({ id, visible }, controls) => (
-          <div className="hu-toolbar">
-            <label>
-              <input type="checkbox" checked={visible} onChange={(event) => onChange(cards.map((card) => (card.id === id ? { ...card, visible: event.currentTarget.checked } : card)))} /> {cardLabels[id]}
-            </label>
-            <SortableControls controls={controls} label={cardLabels[id]} />
-          </div>
-        )}
-      />
     </Dialog>
   );
 }

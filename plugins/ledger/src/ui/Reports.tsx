@@ -167,7 +167,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
             netMinor={(BigInt(summary.incomeMinor) - BigInt(summary.expenseMinor)).toString()}
             onOpen={(key) => {
               if (key === "net") open("期间收支明细", { types: ["income", "expense"] });
-              else if (key !== "assets") open(key === "income" ? "收入明细" : "支出明细", { types: [key] });
+              else if (key !== "balance") open(key === "income" ? "收入明细" : "支出明细", { types: [key] });
             }}
           />
         </div>

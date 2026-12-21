@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUHU · 账户和收支交互草图</title>
+<style>
+:root {color-scheme:light dark;--bg:#f8f7f4;--ink:#262826;--card:white;--line:#e7e4dd;--dim:#676660;--accent:#a74d30;--soft:#f7e9df;--good:#267558}
+@media(prefers-color-scheme:dark){:root{--bg:#232220;--ink:#f3f1ee;--card:#2c2b28;--line:#454440;--dim:#bdbab4;--accent:#ffb597;--soft:#583827;--good:#75d8ae}}
+body{font:14px/1.5 "Noto Sans SC",system-ui;color:var(--ink);background:var(--bg);margin:auto;max-width:1360px;padding:16px}
+header,section,button,nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center}header,section,button{justify-content:space-between}
+button,select,input,dialog{background:var(--card);color:inherit;border:1px solid var(--line);padding:7px 12px;border-radius:9px;font:inherit}
+button{cursor:pointer}button:hover,button:focus-visible,.focus{background:var(--soft)}.primary{background:var(--accent);color:var(--card)}.primary:hover{color:var(--ink)}
+header{padding-block:10px;border-bottom:1px solid var(--line)}h1,h2{font-size:16px;margin:0}
+small,output{color:var(--dim)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-block:16px}
+article,.sum button{background:var(--card);padding:16px;border-radius:15px;border:1px solid var(--line);min-width:0}
+.sum{grid-template-columns:repeat(4,1fr)}.sum button{display:grid;text-align:left;gap:4px}.sum button:first-child,.sum button:hover{background:var(--soft)}
+b,strong{font-variant-numeric:tabular-nums}b{font-size:23px}
+.row{width:100%;border:none;border-radius:6px;padding:12px 6px;text-align:left;overflow-wrap:anywhere}
+.row+button{border-top:1px solid var(--line)}article section{margin-bottom:10px}
+dialog{max-width:min(340px,80vw);padding:24px}dialog::backdrop{background:#14121166}form,label{display:grid;gap:8px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}.sum{grid-template-columns:repeat(2,1fr)}b{font-size:18px}}
+</style>
+<header><select id="book" aria-label="当前账本"><option>个人账本</option><option>＋ 新建账本</option></select><nav><button id="add">＋ 新增账户</button><button class="primary" id="entry">＋ 记一笔</button></nav></header>
+<header><nav><h1>总览</h1><button id="prev" aria-label="上个月">‹</button><strong id="month">2026-12</strong><button id="next" aria-label="下个月">›</button><button id="reset">本月</button><small id="range">12 月 1 日至 21 日 · 1 笔流水</small></nav><nav>财务笔记　调整总览卡片</nav></header>
+<div class="grid sum">
+<button>当前账户合计<b>CNY 7,020.00</b></button><button>本月收入<b style="color:var(--good)">CNY 0.00</b></button><button>本月支出<b id="expense">CNY 130.00</b></button><button>本月结余<b id="net">CNY -130.00</b></button>
+</div>
+<div class="grid">
+<article id="accounts"><section><h2>账户余额</h2>管理账户 ›</section>
+<button class="row">工资卡 <small>银行账户</small><strong>CNY 6,200.00</strong></button>
+<button class="row">微信 <small>电子钱包</small><strong>CNY 620.00</strong></button>
+<button class="row">现金 <small>现金</small><strong>CNY 200.00</strong></button></article>
+<article><section><h2>最近流水</h2>全部流水 ›</section><button class="row period">12/21　午餐 <small>微信</small><strong>CNY -130.00</strong></button><small class="empty" hidden>此期间没有流水。</small></article>
+<article><section><h2>支出分类 · CNY</h2></section><button class="row period">未分类 <small>1 笔</small><strong>CNY 130.00</strong></button><small class="empty" hidden>暂无支出。</small></article>
+<article><section><h2>近六个月收支趋势</h2>查看报表 ›</section><button class="row period">2026-12　收入 0.00<strong>支出 130.00</strong></button><small class="empty" hidden>近六个月暂无流水。</small></article>
+</div>
+<section>当月预算 ›　 固定收支下一期 ›　 贷款补记 ›</section>
+<p><output id="feedback">设计预演 · 点击账户、切换月份或试填新增账户。所有数据仅为示意。</output></p>
+<dialog><form method="dialog"><h2>新增资金账户</h2><small>个人账本</small><label>账户名称<input name="account" required placeholder="例如 零钱通"></label><label>账户类型<select name="kind"><option>电子钱包</option><option>银行账户</option><option>现金</option></select></label><nav><button value="cancel" formnovalidate>取消</button><button value="ok" class="primary">保存账户</button></nav></form></dialog>
+<script>
+const el=id=>document.getElementById(id),dialog=document.querySelector('dialog')
+el('add').onclick=()=>dialog.showModal()
+dialog.onclose=()=>{if(dialog.returnValue==='ok'){const row=document.createElement('button');row.className='row';row.textContent=dialog.querySelector('input').value+' · '+dialog.querySelector('select').value+'　CNY 0.00';el('accounts').append(row)}}
+el('entry').onclick=()=>el('feedback').value='进入现有记一笔表单，可选择资金账户'
+el('book').onchange=e=>{el('feedback').value='新建独立账本和首个账户，取消返回个人账本';e.target.selectedIndex=0}
+document.querySelectorAll('article,.sum').forEach(box=>box.onclick=e=>{const row=e.target.closest('button');if(row)el('feedback').value='查看明细　'+row.textContent})
+function period(current){el('month').textContent=current?'2026-12':'2026-11';el('range').textContent=current?'12 月 1 日至 21 日 · 1 笔流水':'11 月 1 日至 30 日 · 0 笔流水';el('expense').textContent=current?'CNY 130.00':'CNY 0.00';el('net').textContent=current?'CNY -130.00':'CNY 0.00';document.querySelectorAll('.period').forEach(row=>row.style.display=current?'flex':'none');document.querySelectorAll('.empty').forEach(row=>row.hidden=current);el('prev').disabled=!current;el('next').disabled=current}
+el('prev').onclick=()=>period(false);el('next').onclick=el('reset').onclick=()=>period(true);period(true)
+</script></html>

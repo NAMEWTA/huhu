@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { ledgerBusinessDayRange } from "../../../packages/contracts/src/ledger.js";
+import { ledgerBusinessDate, ledgerBusinessDayRange } from "../../../packages/contracts/src/ledger.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
@@ -21,6 +21,7 @@ async function seedLedger(page: Page) {
   const { activeBookId: bookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
   const balances = () => call<{ book: { revision: string }; accounts: { id: string }[]; businessDate: string; zone: string }>(page, "ledger.accounts.list", { bookId });
   const first = await balances();
+  const occurredAt = ledgerBusinessDayRange(first.businessDate, first.zone).from;
   for (const [title, amountMinor, type] of [
     ["项目入账", "2500", "income"],
     ["零钞支出", "123", "expense"],
@@ -36,7 +37,7 @@ async function seedLedger(page: Page) {
         currency: "TWD",
         amountMinor,
         type,
-        occurredAt: ledgerBusinessDayRange(first.businessDate, first.zone).from,
+        occurredAt,
         payee: null,
         memo: null,
         categoryId: null,
@@ -45,7 +46,7 @@ async function seedLedger(page: Page) {
       },
     });
   }
-  return { bookId, day: first.businessDate };
+  return { bookId, day: first.businessDate, occurredAt };
 }
 test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => {
   test.setTimeout(120_000);
@@ -117,10 +118,10 @@ test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => 
   }
 });
 
-test("报表展开对应数据并保留记账日", async () => {
+test("报表按业务日展开，切换资料库时区后同一笔流水按新时区显示", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
-    const { day } = await seedLedger(page);
+    const { bookId, day, occurredAt } = await seedLedger(page);
     await page.getByTestId("ledger-nav-reports").click();
     const reports = page.getByTestId("ledger-module");
     for (const [label, caption] of [
@@ -145,13 +146,17 @@ test("报表展开对应数据并保留记账日", async () => {
       await toggle.press("Space");
       await expect(table).toBeHidden();
     }
-    await call(page, "settings.update", { patch: { dateTime: { zone: "Pacific/Honolulu" } } });
+    const zone = "Pacific/Honolulu";
+    const businessDate = ledgerBusinessDate(occurredAt, zone);
+    await call(page, "settings.update", { patch: { dateTime: { zone } } });
     await page.reload();
     await engineReady(page);
     await page.getByRole("button", { name: "账本", exact: true }).first().click();
     await page.getByTestId("ledger-nav-records").click();
     const row = reports.getByRole("row").filter({ hasText: "项目入账" });
-    await expect(row.getByRole("cell", { name: day, exact: true })).toBeVisible();
+    await expect(row.getByRole("cell", { name: businessDate, exact: true })).toBeVisible();
+    const pageData = await call<RecordsPage>(page, "ledger.records.list", { bookId });
+    expect(pageData.rows.find((item) => item.title === "项目入账")).toMatchObject({ businessDate, record: { occurredAt } });
   } finally {
     await close();
   }

@@ -53,22 +53,28 @@
   }
   .ledger-book-controls {
     display: grid;
-    grid-template-columns: minmax(0, 11.25rem) max-content;
+    grid-template-columns: auto minmax(0, 11.25rem);
     align-items: center;
     gap: var(--space-2);
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .ledger-book-controls > :is(select, button) {
-    block-size: var(--control-h);
-  }
   .ledger-book-controls > select {
+    min-inline-size: 0;
+    block-size: var(--control-h);
     inline-size: 100%;
+    text-overflow: ellipsis;
   }
   .ledger-content :is(.hu-toolbar-start, .hu-toolbar-end) {
     max-inline-size: 100%;
   }
   .ledger-content .hu-page-body > .hu-stack {
+    min-inline-size: 0;
+  }
+  .ledger-account-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+    gap: var(--space-3);
     min-inline-size: 0;
   }
   .ledger-advanced-fields {
@@ -113,6 +119,7 @@
   }
   .ledger-record-table {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
     gap: var(--space-2);
   }
@@ -187,7 +194,7 @@
   .ledger-summaries:not([hidden]),
   .ledger-summary-grid {
     display: grid;
-    gap: 10px;
+    gap: var(--space-3);
     min-inline-size: 0;
   }
   .ledger-summary-grid {
@@ -196,7 +203,7 @@
   .ledger-summary-grid > .hu-card {
     position: relative;
   }
-  .ledger-summary-grid[data-assets] {
+  .ledger-summary-grid[data-balance] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .ledger-summary-grid .hu-card-body {
@@ -281,18 +288,6 @@
   .ledger-money-list :is(dt, dd) {
     min-inline-size: 0;
     overflow-wrap: anywhere;
-  }
-  .ledger-money-list dt button {
-    max-inline-size: 100%;
-    height: auto;
-    white-space: normal;
-    text-align: start;
-    overflow-wrap: anywhere;
-  }
-  .ledger-money-list time {
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    margin-inline-end: var(--space-2);
   }
   .ledger-money-list dd,
   .ledger-book-details dd {
@@ -385,13 +380,7 @@
     gap: 16px;
     min-inline-size: 0;
   }
-  .ledger-overview-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-    align-items: start;
-    min-inline-size: 0;
-  }
+
   .ledger-calendar-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
@@ -429,25 +418,27 @@
   }
   @container ledger-page (max-width: 850px) {
     .ledger-summary-grid,
-    .ledger-summary-grid[data-assets] {
+    .ledger-summary-grid[data-balance] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .ledger-overview-grid {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
   @container ledger-page (max-width: 760px) {
+    /* 筛选后列表很短，空态操作靠左，避开右下角的记账回执。 */
+    .ledger-record-table .hu-empty-state {
+      align-items: flex-start;
+      text-align: start;
+      min-block-size: 0;
+    }
     .ledger-calendar-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   @container ledger-page (max-width: 480px) {
     .ledger-summary-grid > .hu-card {
-      padding: 11px;
+      padding: var(--space-3);
     }
     .ledger-book-controls {
-      flex: 1 1 100%;
-      grid-template-columns: minmax(0, 1fr) max-content;
+      flex: 1 1 8rem;
     }
     .ledger-money-list > div {
       flex-wrap: wrap;
@@ -605,6 +596,6 @@
   .ledger-activity-cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 12px;
+    gap: var(--space-4);
   }
 }

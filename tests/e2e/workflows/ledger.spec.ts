@@ -68,6 +68,108 @@ async function inviteWorkbench(desktop: Page) {
   return link;
 }
 
+test("账户优先 · 在一本账里管理现金、银行卡和微信，从微信账户记账并回读", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  try {
+    await engineReady(page);
+    await enterLedger(page);
+    const ledger = activeLedgerSection(page);
+    await ledger.getByRole("button", { name: "创建第一个账本" }).click();
+    const create = page.getByRole("dialog", { name: "新建账本" });
+    await expect(create.getByLabel("账本名称")).toHaveValue("个人账本");
+    await create.getByLabel("首个资金账户").fill("随身现金");
+    await create.getByLabel("账户类型", { exact: true }).selectOption("cash");
+    await create.getByRole("button", { name: "创建账本", exact: true }).click();
+    await expect(create).toBeHidden();
+    const add = ledger.getByRole("button", { name: "新增账户", exact: true });
+    const account = page.getByRole("dialog", { name: "新增资金账户" });
+    for (const [name, type, balance] of [
+      ["工资卡", "bank", "12000"],
+      ["微信", "wallet", "88.50"],
+    ] as const) {
+      await add.press("Enter");
+      await expect(account.getByLabel("自定义账户类型", { exact: true })).toHaveCount(0);
+      await expect(account.getByLabel("银行", { exact: true })).toHaveCount(0);
+      await account.getByLabel("账户名称").fill(name);
+      await account.getByLabel("账户类型", { exact: true }).selectOption(type);
+      const save = account.getByRole("button", { name: "保存账户" });
+      if (type === "wallet") {
+        await account.getByLabel("期初余额").fill("1.234");
+        await save.click();
+        await expect(account.getByLabel("账户名称")).toHaveValue(name);
+        await expect(account.getByRole("alert")).toBeVisible();
+      }
+      await account.getByLabel("期初余额").fill(balance);
+      await save.click();
+      await expect(account).toBeHidden();
+      await expect(ledger.getByRole("button", { name: new RegExp(name) })).toBeVisible();
+    }
+    const wallet = ledger.getByRole("button", { name: /微信.*电子钱包/ });
+    await expect(wallet).toContainText("CNY 88.50");
+    await expect(ledger.getByRole("button", { name: /当前账户合计/ })).toHaveAccessibleName(/12,088.50/);
+    await wallet.press("Enter");
+    await expect(ledger.getByRole("heading", { name: "流水", level: 1 })).toBeVisible();
+    await recordEntryButton(page).click();
+    const entry = page.getByRole("dialog", { name: "记一笔" });
+    await expect(entry.getByLabel("资金账户").locator("option:checked")).toHaveText("微信 · CNY");
+    await entry.getByLabel("交易类型").selectOption("transfer");
+    await expect(entry.getByLabel("转入账户").locator("option").filter({ hasText: "微信 · CNY" })).toHaveCount(0);
+    await entry.getByLabel("转入账户").selectOption({ label: "工资卡 · CNY" });
+    await entry.getByLabel("转出账户").selectOption({ label: "工资卡 · CNY" });
+    await expect(entry.getByLabel("转入账户")).toHaveValue("");
+    await entry.getByLabel("转出账户").selectOption({ label: "微信 · CNY" });
+    await entry.getByLabel("交易类型").selectOption("expense");
+    await entry.getByLabel("事项").fill("午餐");
+    await entry.getByLabel("金额", { exact: true }).fill("8.50");
+    await entry.getByRole("button", { name: "保存流水" }).click();
+    await expect(entry).toBeHidden();
+    await ledger.getByRole("button", { name: "返回总览" }).click();
+    await expect(wallet).toContainText("CNY 80.00");
+    await expect(ledger.getByRole("button", { name: /午餐.*微信/ })).toContainText("-8.50");
+    await ledger.getByRole("button", { name: /未分类.*1 笔/ }).press("Enter");
+    await expect(page.getByRole("dialog")).toContainText("午餐");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await engineReady(page);
+    await enterLedger(page);
+    await expect(wallet).toContainText("CNY 80.00");
+    const books = await call<BookList>(page, "ledger.books.list", {});
+    expect(books.books).toHaveLength(1);
+    expect(await call(page, "ledger.accounts.list", { bookId: books.activeBookId })).toMatchObject({
+      accounts: expect.arrayContaining([
+        expect.objectContaining({ name: "随身现金", type: "cash" }),
+        expect.objectContaining({ name: "工资卡", type: "bank", balanceMinor: "1200000" }),
+        expect.objectContaining({ name: "微信", type: "wallet", balanceMinor: "8000" }),
+      ]),
+    });
+    await ledger.getByRole("button", { name: "管理账户" }).click();
+    await ledger.getByRole("button", { name: "新增字典条目" }).click();
+    const dictionary = page.getByRole("dialog", { name: "编辑分类与标签" });
+    await dictionary.getByLabel("字典类别").selectOption("bank");
+    await dictionary.getByLabel("字典名称").fill("示例银行");
+    await dictionary.getByRole("button", { name: "保存字典条目" }).click();
+    await expect(dictionary).toBeHidden();
+    const editAccount = page.getByRole("dialog", { name: "编辑资金账户" });
+    const editCard = ledger.getByRole("button", { name: "编辑账户 工资卡" });
+    await editCard.click();
+    await editAccount.getByLabel("银行", { exact: true }).selectOption({ label: "示例银行" });
+    await editAccount.getByRole("button", { name: "保存账户" }).click();
+    await expect(editAccount).toBeHidden();
+    await editCard.click();
+    await expect(editAccount.getByLabel("银行", { exact: true }).locator("option:checked")).toHaveText("示例银行");
+    await page.keyboard.press("Escape");
+    await expect(editAccount).toBeHidden();
+    await page.getByTestId("ledger-nav-books").click();
+    await ledger.getByRole("button", { name: "新建账本", exact: true }).click();
+    await expect(create.getByLabel("账本名称")).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(ledger.getByLabel("当前账本")).toHaveValue(books.activeBookId!);
+  } finally {
+    await close();
+  }
+});
+
 test("L1 桌面创建两本账，重开 Vault 后保留选择和删除预览", async () => {
   const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-ledger-e2e-"));
   const vault = path.join(sandbox, "vault");
@@ -81,7 +183,7 @@ test("L1 桌面创建两本账，重开 Vault 后保留选择和删除预览", a
     let ledger = await enterLedger(page);
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(page, "日常记账", "银行");
-    await ledger.getByRole("button", { name: "新建账本" }).click();
+    await ledger.getByLabel("当前账本").selectOption({ label: "＋ 新建账本" });
     await createBook(page, "差旅", "钱包");
     await ledger.getByLabel("当前账本").selectOption({ label: "日常记账" });
     await expect(ledger.getByLabel("当前账本").locator("option:checked")).toHaveText("日常记账");
@@ -92,7 +194,7 @@ test("L1 桌面创建两本账，重开 Vault 后保留选择和删除预览", a
     await engineReady(page);
     ledger = await enterLedger(page);
     await expect(ledger.getByLabel("当前账本").locator("option:checked")).toHaveText("日常记账");
-    await expect(ledger.getByLabel("当前账本").locator("option")).toHaveText(["选择账本", "日常记账", "差旅"]);
+    await expect(ledger.getByLabel("当前账本").locator("option")).toHaveText(["选择账本", "日常记账", "差旅", "＋ 新建账本"]);
     await page.getByRole("button", { name: "账本设置", exact: true }).click();
     await ledger.getByRole("article").filter({ hasText: "差旅" }).getByRole("button", { name: "预览删除" }).click();
     const remove = page.getByRole("dialog", { name: "删除账本" });
@@ -540,7 +642,15 @@ for (const host of ["桌面", "独立 Web"] as const) {
         await expect.poll(() => chart(id).evaluate((canvas: HTMLCanvasElement) => canvas.width > 0 && canvas.height > 0)).toBe(true);
       };
       await expectCanvas("overview-trend");
-      await expectCanvas("overview-spending");
+      const spending = ledger.getByRole("button", { name: /交通.*2 笔/ });
+      await expect(spending).toContainText("TWD 5.79");
+      await spending.press("Enter");
+      const overviewDrill = page.getByRole("dialog");
+      await expect(overviewDrill).toContainText("返程车资");
+      await expect(overviewDrill).not.toContainText("同名分类收入");
+      await expect(overviewDrill).not.toContainText("上月车资");
+      await page.keyboard.press("Escape");
+      await expect(overviewDrill).toHaveCount(0);
       await page.getByTestId("ledger-nav-reports").click();
       const category = chart("category-expense");
       for (const id of ["monthly-trend", "period-spending", "category-expense", "account-expense", "account-balances", "net-worth", "health-overview", "health-period"]) await expectCanvas(id);
@@ -580,9 +690,9 @@ for (const host of ["桌面", "独立 Web"] as const) {
       await drill.getByRole("button", { name: "关闭" }).click();
 
       await expect(page.locator("dialog:modal")).toHaveCount(0);
-      const data = ledger.getByText("支出分类分布数据", { exact: true });
-      await data.focus();
-      await page.keyboard.press("Enter");
+      const data = ledger.getByRole("button", { name: /^支出分类分布数据/ });
+      await data.press("Enter");
+      await expect(data).toHaveAttribute("aria-expanded", "true");
       const table = ledger.getByRole("table", { name: "支出分类分布", exact: true });
       await expect(table.getByRole("cell", { name: "TWD 5.79" })).toBeVisible();
       await table.getByRole("button", { name: "交通", exact: true }).focus();
@@ -810,7 +920,7 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
       expectedRevision: book.revision,
       rule: { id: randomUUID(), title: "原账本计划", type: "expense", accountId: accounts[0]!.id, currency: "TWD", amountMinor: "7500", startOn, frequency: "monthly", memo: null },
     });
-    await ledger.getByRole("button", { name: "新建账本" }).click();
+    await ledger.getByLabel("当前账本").selectOption({ label: "＋ 新建账本" });
     await createBook(page, "另一个账本", "现金");
     await page.getByRole("button", { name: "自动化", exact: true }).first().click();
     const center = page.getByTestId("plan-directory");
@@ -865,8 +975,10 @@ test("AW4 AU16 从中心回到原账本改期且中心同步原计划且删除�
     await expect(inspector).toContainText(changedStart);
     expect(await read()).toMatchObject({ planId: plan.planId, action: { triggers: ["calendar"] }, policy: { fixedFields: fixedCalendar("daily", changedStart) } });
     await inspector.getByRole("button", { name: "暂停", exact: true }).click();
-    await page.getByRole("dialog", { name: "暂停", exact: true }).getByRole("button", { name: "确认暂停", exact: true }).click();
-    await expect(page.locator("dialog:modal")).toHaveCount(0);
+    const pause = page.getByRole("dialog", { name: "暂停", exact: true });
+    await pause.getByRole("button", { name: "确认暂停", exact: true }).click();
+    await expect(pause).toBeHidden();
+    await expect(inspector).toBeVisible();
     await expect.poll(read).toMatchObject({ planId: plan.planId, intent: "paused", nextAt: null });
     await inspector.getByRole("button", { name: "打开来源账本" }).click();
     await row.hover();
@@ -1517,7 +1629,7 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
       await expect(ledger.getByRole("heading", { name: title, exact: true, level: 1 })).toBeVisible();
       const select = ledger.getByRole("combobox", { name: "当前账本" });
       await expect(select).toHaveCount(0);
-      await expect(ledger.getByRole("button", { name: "新建账本", exact: true })).toBeEnabled();
+      await expect(ledger.getByRole("button", { name: id === "backups" ? "新建账本" : "创建第一个账本", exact: true })).toBeEnabled();
       if (id === "backups") {
         await expect(ledger.getByRole("button", { name: "预览恢复", exact: true })).toBeEnabled();
       } else {
@@ -1533,7 +1645,7 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
     await expect(trend).toContainText("近六个月暂无流水。");
     const summary = ledger.getByRole("group", { name: "TWD 本月汇总", exact: true });
     await expect(summary.getByRole("article")).toHaveCount(4);
-    await expect(summary.getByRole("heading", { name: "总资产", exact: true })).toBeVisible();
+    await expect(summary.getByRole("heading", { name: "当前账户合计", exact: true })).toBeVisible();
     await expect(summary.locator(".ledger-amount")).toHaveText(Array(4).fill("TWD 0.00"));
     const header = ledger.locator(".hu-page-head");
     await expect
@@ -1541,10 +1653,10 @@ test("U05 账本九页共用页头，建立空账后按页面显示空态", asyn
         header.evaluate((element) => {
           const box = element.getBoundingClientRect();
           const select = element.querySelector("select")!.getBoundingClientRect();
-          const create = element.querySelector(".ledger-book-controls button")!.getBoundingClientRect();
-          const record = element.querySelector(".hu-page-actions button")!.getBoundingClientRect();
+          const create = element.querySelector(".hu-page-actions button:first-child")!.getBoundingClientRect();
+          const record = element.querySelector(".hu-page-actions button:last-child")!.getBoundingClientRect();
           const close = (a: number, b: number) => Math.abs(a - b) <= 1;
-          return select.left > box.left && close(select.top, create.top) && close(select.height, create.height) && record.left > create.right && close(record.top, create.top);
+          return select.left > box.left && select.right < create.left && close(select.top, create.top) && record.left > create.right && close(record.top, create.top);
         }),
       )
       .toBe(true);
@@ -1632,7 +1744,10 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
     await ledger.getByRole("button", { name: "取消选择", exact: true }).click();
     await expect(table.getByRole("checkbox", { name: "选择全部行" })).not.toBeChecked();
 
-    await ledger.getByRole("button", { name: "筛选", exact: true }).click();
+    // 将实际内容栏收进 760px 以内，覆盖窄栏的筛选对话框。
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1160, 800));
+    await expect.poll(() => ledger.locator(".ledger-content").evaluate((node) => node.clientWidth)).toBeLessThanOrEqual(760);
+    await ledger.getByRole("button", { name: /^筛选(?:\s*\d+)?$/ }).click();
     const filterDialog = page.getByRole("dialog", { name: "筛选流水", exact: true });
     const range = filterDialog.getByRole("group", { name: "流水期间", exact: true });
     await calendarTrigger(range).click();
@@ -1650,7 +1765,8 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
 
     await page.getByTestId("ledger-nav-overview").click();
     await expect(ledger.getByRole("group", { name: "TWD 本月汇总" })).toContainText("TWD 12.34");
-    await expect(ledger.getByTestId("ledger-chart-overview-trend").locator("canvas").first()).toBeVisible();
+    await expect(ledger.getByRole("group", { name: businessDate.slice(0, 7) + " 收支", exact: true })).toContainText("TWD 12.34");
+    await expect(ledger.getByTestId("ledger-chart-overview-trend")).toHaveCount(0);
     await page.getByTestId("ledger-nav-calendar").click();
     await ledger.getByRole("button", { name: businessDate, exact: true }).click();
     await ledger.getByRole("button", { name: "查看当日完整流水" }).click();
@@ -1963,7 +2079,7 @@ test("U07 快捷记账校验与取消，摘要、流水、账户和报表按同�
     await expect(form).toBeHidden();
     expect(await list()).toMatchObject({ total: 1, rows: [{ title: "当日茶点", record: { type: "expense", currency: "CNY", amountMinor: "1230" } }] });
     const summary = ledger.getByRole("group", { name: "CNY 本月汇总" });
-    await expect(summary.locator(".ledger-amount")).toHaveText(["CNY 0.00", "CNY 12.30", "CNY -12.30", "CNY -12.30"]);
+    await expect(summary.locator(".ledger-amount")).toHaveText(["CNY -12.30", "CNY 0.00", "CNY 12.30", "CNY -12.30"]);
     const expense = summary.getByRole("button", { name: "本月支出 CNY 12.30，查看流水", exact: true });
     await expect(expense).toBeVisible();
     expect(
@@ -1983,7 +2099,7 @@ test("U07 快捷记账校验与取消，摘要、流水、账户和报表按同�
     await expect(detail).toContainText("CNY -12.30");
     await detail.getByRole("button", { name: "返回流水" }).click();
     await ledger.getByRole("button", { name: "返回总览" }).click();
-    await summary.getByRole("button", { name: /总资产.*查看账户/ }).click();
+    await summary.getByRole("button", { name: /当前账户合计.*查看账户/ }).click();
     const accounts = ledger.getByRole("table", { name: "资金账户" });
     await expect(accounts.getByRole("row").filter({ hasText: "现金" })).toContainText("CNY -12.30");
     await accounts.getByRole("button", { name: "现金", exact: true }).click();
@@ -2011,6 +2127,7 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
     const first = Date.parse(businessDate.slice(0, 7) + "-01T00:00:00Z");
     const previous = new Date(first - 86_400_000).toISOString().slice(0, 7);
     for (const [days, title, amountMinor] of [
+      [35, "前月餐费", "500"],
       [2, "上月文具", "120"],
       [1, "上月茶点", "503"],
       [0, "本月车票", "800"],
@@ -2047,7 +2164,7 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
     for (const name of ["上个月", "下个月", "上个月"]) await month.getByRole("button", { name, exact: true }).click();
     const summary = ledger.getByRole("group", { name: "CNY " + previous + " 汇总" });
     // The opening balance takes effect today. Earlier expenses affect the previous period only.
-    await expect(summary.locator(".ledger-amount")).toHaveText(["CNY 0.00", "CNY 6.23", "CNY -6.23", "CNY -8.00"]);
+    await expect(summary.locator(".ledger-amount")).toHaveText(["CNY -8.00", "CNY 0.00", "CNY 6.23", "CNY -6.23"]);
     const chart = ledger.getByTestId("ledger-chart-overview-trend");
     const canvas = chart.locator("canvas").first();
     await expect(canvas).toBeVisible();
@@ -2058,10 +2175,10 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
       .poll(() =>
         chart.evaluate((node, initial) => {
           const width = node.querySelector("canvas")?.getBoundingClientRect().width ?? 0;
-          return width > 0 && width < initial && Math.abs(width - node.clientWidth) <= 1;
+          return width > 0 && width < initial && Math.abs(width - node.clientWidth) <= 1 ? "ok" : [width, initial, node.clientWidth];
         }, wide),
       )
-      .toBe(true);
+      .toBe("ok");
     await ledger.getByRole("button", { name: /^月度趋势数据/ }).press("Enter");
     const trend = ledger.getByRole("table", { name: "月度趋势数据" });
     await expect(trend.getByRole("row").filter({ hasText: previous })).toContainText("CNY 6.23");
@@ -2072,7 +2189,7 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
     await expect(rows).toContainText(["上月茶点", "上月文具"]);
     await ledger.getByRole("button", { name: "返回总览" }).click();
     await expect(summary).toContainText("CNY 6.23");
-    await ledger.getByRole("button", { name: "新建账本", exact: true }).click();
+    await ledger.getByLabel("当前账本").selectOption({ label: "＋ 新建账本" });
     await createBook(page, "另一账本", "钱包", "TWD");
     await expect(ledger.getByLabel("当前账本").locator("option:checked")).toHaveText("另一账本");
     await expect(ledger.getByRole("group", { name: "TWD 本月汇总" }).locator(".ledger-amount")).toHaveText(Array(4).fill("TWD 0.00"));
