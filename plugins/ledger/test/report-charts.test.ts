@@ -62,6 +62,10 @@ test("stacked bars add exact values before formatting and duplicate legends rema
     { name: "分类", type: "bar", stack: "total" },
     { name: "分类（2）", type: "bar", stack: "total" },
   ]);
+  expect(option.series).toMatchObject([
+    { barMaxWidth: 24, data: [expect.any(Number)] },
+    { barMaxWidth: 24, data: [{ value: 2, itemStyle: { borderRadius: [5, 5, 0, 0] } }] },
+  ]);
   const body = tooltip(option, [point(0, 0, "2026-01-01"), point(0, 1, "2026-01-01")]) as HTMLElement;
   expect(body.lastElementChild?.textContent).toBe("合计 JPY 9007199254740995");
 });
@@ -69,7 +73,7 @@ test("stacked bars add exact values before formatting and duplicate legends rema
 test("donut slices keep precision and treat category labels as text; radar omits unavailable axes", () => {
   const label = "<img src=broken>";
   const pie = pieOption(theme, "CNY", [{ name: label, amountMinor: "9007199254740993" }]);
-  expect(pie.series).toMatchObject([{ type: "pie", radius: ["45%", "75%"] }]);
+  expect(pie.series).toMatchObject([{ type: "pie", radius: ["52%", "76%"] }]);
   const body = tooltip(pie, point(0, 0, label, { percent: 100 })) as HTMLElement;
   expect(body.querySelector("img")).toBeNull();
   expect(body.textContent).toContain(label);
@@ -90,4 +94,28 @@ test("donut slices keep precision and treat category labels as text; radar omits
     ],
   });
   expect(radar.series).toMatchObject([{ type: "radar", data: [{ value: [40, 70, 20] }] }]);
+});
+
+test("每日收支各自从零基线比较，保留横向短标签和完整时点提示", () => {
+  const config = cartesianOption(
+    theme,
+    "CNY",
+    ["2026-12-01", "2026-12-21"],
+    [
+      { name: "收入", amounts: ["3000", "0"] },
+      { name: "支出", amounts: ["250", "13000"] },
+    ],
+    "daily",
+  );
+  expect(config.series).toMatchObject([
+    { type: "bar", barMaxWidth: 16, data: [30, 0] },
+    { type: "bar", barMaxWidth: 16, data: [2.5, 130] },
+  ]);
+  expect(config.series).not.toContainEqual(expect.objectContaining({ stack: expect.anything() }));
+  const axis = config.xAxis as { axisLabel: { formatter(label: string): string } };
+  expect(axis.axisLabel.formatter("2026-12-21")).toBe("12/21");
+  const tip = tooltip(config, [point(1, 1, "2026-12-21")]) as HTMLElement;
+  expect(tip.textContent).toContain("2026-12-21");
+  expect(tip.textContent).toContain("支出 CNY 130.00");
+  expect(tip.textContent).not.toContain("合计");
 });

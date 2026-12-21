@@ -17,25 +17,117 @@ export const categoryFilter = (id: string | null): RecordFilters => (id ? { cate
 const periodLabel = ({ from, to }: Period) => (from === to ? from : from.slice(0, 7));
 const periodRange = ({ from, to }: Period) => ({ from, to });
 
+function AmountRow({ label, amount, currency, onClick }: { label: string; amount: string; currency: string; onClick: () => void }) {
+  return (
+    <Button variant="ghost" layout="item" onClick={onClick} title={label}>
+      <span className="ledger-report-row">
+        <span className="ledger-report-label">{label}</span>
+        <span className="ledger-amount">{displayGroupedMoney(amount, currency)}</span>
+      </span>
+    </Button>
+  );
+}
+
+export function DailyFlow({ days, currency, open }: { days: Flow["days"]; currency: string; open: OpenDrill }) {
+  const recent = days.slice(-10);
+  const count = recent.filter((day) => day.expenseMinor !== "0" || day.incomeMinor !== "0").length;
+  const drill = (date: string) => open(`${date} 流水`, { from: date, to: date });
+
+  return (
+    <div className="ledger-chart-section">
+      {days.length > recent.length && <span className="muted">最近 {recent.length} 个记账日</span>}
+      {count > 1 ? (
+        <LedgerChart
+          id="daily-flow"
+          build={(theme) => {
+            return cartesianOption(
+              theme,
+              currency,
+              recent.map(({ date }) => date),
+              [
+                { name: "收入", amounts: recent.map(({ incomeMinor }) => incomeMinor), color: theme.income },
+                { name: "支出", amounts: recent.map(({ expenseMinor }) => expenseMinor), color: theme.expense },
+              ],
+              "daily",
+            );
+          }}
+          onSelect={({ dataIndex }) => {
+            const entry = recent[dataIndex];
+            if (entry) drill(entry.date);
+          }}
+        />
+      ) : (
+        recent.map((entry) => (
+          <Button key={entry.date} variant="ghost" layout="item" onClick={() => drill(entry.date)}>
+            <span className="ledger-report-row">
+              <time dateTime={entry.date}>{entry.date}</time>
+              {entry.incomeMinor === "0" && entry.expenseMinor === "0" ? (
+                <span className="muted">转账 {entry.count} 笔</span>
+              ) : (
+                <>
+                  <span className="ledger-amount" data-tone="income">
+                    收入 {displayGroupedMoney(entry.incomeMinor, currency)}
+                  </span>
+                  <span className="ledger-amount" data-tone="expense">
+                    支出 {displayGroupedMoney(entry.expenseMinor, currency)}
+                  </span>
+                </>
+              )}
+            </span>
+          </Button>
+        ))
+      )}
+      <Disclosure label="每日收支数据" count={days.length}>
+        <ReportTable title="有流水的业务日期">
+          <thead>
+            <tr>
+              <th scope="col">日期</th>
+              <th scope="col">收入</th>
+              <th scope="col">支出</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((entry) => (
+              <tr key={entry.date}>
+                <th scope="row">
+                  <Button variant="ghost" onClick={() => drill(entry.date)}>
+                    {entry.date}
+                  </Button>
+                </th>
+                <td>{displayMoney(entry.incomeMinor, currency)}</td>
+                <td>{displayMoney(entry.expenseMinor, currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </ReportTable>
+      </Disclosure>
+    </div>
+  );
+}
+
 export function DistributionChart<T extends { label: string; amountMinor: string }>({ id, title, currency, entries, open }: { id: string; title: string; currency: string; entries: T[]; open(entry: T): void }) {
   return (
     <Card title={title}>
       {entries.length ? (
         <div className="ledger-chart-section">
-          <LedgerChart
-            id={id}
-            build={(theme) =>
-              pieOption(
-                theme,
-                currency,
-                entries.map(({ label: name, amountMinor }) => ({ name, amountMinor })),
-              )
-            }
-            onSelect={({ dataIndex }) => {
-              const entry = entries[dataIndex];
-              if (entry) open(entry);
-            }}
-          />
+          {entries.length === 1 ? (
+            <AmountRow label={entries[0]!.label} currency={currency} amount={entries[0]!.amountMinor} onClick={() => open(entries[0]!)} />
+          ) : (
+            <LedgerChart
+              id={id}
+              build={(theme) =>
+                pieOption(
+                  theme,
+                  currency,
+                  entries.map(({ label: name, amountMinor }) => ({ name, amountMinor })),
+                )
+              }
+              onSelect={({ dataIndex }) => {
+                const entry = entries[dataIndex];
+                if (entry) open(entry);
+              }}
+            />
+          )}
           <Disclosure label={title + "数据"} count={entries.length}>
             <ReportTable hideCaption title={title}>
               <thead>
@@ -66,6 +158,37 @@ export function DistributionChart<T extends { label: string; amountMinor: string
   );
 }
 
+export function CategoryTable({ periods, currency, open }: { periods: CategoryPeriod[]; currency: string; open(category: Category, period: Period): void }) {
+  return (
+    <Disclosure label="分类趋势数据" count={periods.reduce((sum, period) => sum + period.categories.length, 0)}>
+      <ReportTable hideCaption title="分类趋势数据">
+        <thead>
+          <tr>
+            <th scope="col">期间</th>
+            <th scope="col">分类</th>
+            <th scope="col">金额</th>
+          </tr>
+        </thead>
+        <tbody>
+          {periods.flatMap((period) =>
+            period.categories.map((category) => (
+              <tr key={`${period.from}:${category.id}`}>
+                <th scope="row">{periodLabel(period)}</th>
+                <td>
+                  <Button variant="ghost" onClick={() => open(category, period)}>
+                    {category.label}
+                  </Button>
+                </td>
+                <td>{displayMoney(category.amountMinor, currency)}</td>
+              </tr>
+            )),
+          )}
+        </tbody>
+      </ReportTable>
+    </Disclosure>
+  );
+}
+
 export function CategoryTrend({ id, currency, categories, periods, open }: { id: string; currency: string; categories: Category[]; periods: CategoryPeriod[]; open(category: Category, period: Period): void }) {
   if (!categories.length)
     return (
@@ -74,47 +197,37 @@ export function CategoryTrend({ id, currency, categories, periods, open }: { id:
       </Card>
     );
   const keys = periods.map(periodLabel);
-  const indexed = periods.map(({ categories }) => new Map(categories.map((row) => [row.id, row.amountMinor])));
+  const populated = periods.filter(({ categories }) => categories.length);
+  const single = populated.length === 1 ? populated[0] : undefined;
+  const indexed = single ? [] : periods.map(({ categories }) => new Map(categories.map((row) => [row.id, row.amountMinor])));
   const series = categories.map(({ id, label: name }) => ({ name, amounts: indexed.map((period) => period.get(id) ?? "0") }));
   return (
     <Card title="分类趋势">
-      <LedgerChart
-        id={id}
-        build={(theme) => cartesianOption(theme, currency, keys, series, "bar")}
-        onSelect={({ dataIndex, seriesIndex }) => {
-          const category = categories[seriesIndex];
-          const period = periods[dataIndex];
-          if (category && period && indexed[dataIndex]?.has(category.id)) open(category, period);
-        }}
-      />
-      <Disclosure label="分类趋势数据" count={periods.reduce((sum, period) => sum + period.categories.length, 0)}>
-        <ReportTable hideCaption title="分类趋势数据">
-          <thead>
-            <tr>
-              <th scope="col">期间</th>
-              <th scope="col">分类</th>
-              <th scope="col">金额</th>
-            </tr>
-          </thead>
-          <tbody>
-            {periods.flatMap((period, index) =>
-              period.categories.map((category) => (
-                <tr key={`${period.from}:${category.id}`}>
-                  <th scope="row">{keys[index]}</th>
-                  <td>
-                    <Button variant="ghost" onClick={() => open(category, period)}>
-                      {category.label}
-                    </Button>
-                  </td>
-                  <td>{displayMoney(category.amountMinor, currency)}</td>
-                </tr>
-              )),
-            )}
-          </tbody>
-        </ReportTable>
-      </Disclosure>
+      {single ? (
+        <div className="ledger-chart-section">
+          <span className="muted">{periodLabel(single)}</span>
+          {single.categories.slice(0, 4).map((category) => (
+            <AmountRow key={category.id} label={category.label} amount={category.amountMinor} currency={currency} onClick={() => open(category, single)} />
+          ))}
+        </div>
+      ) : (
+        <LedgerChart
+          id={id}
+          build={(theme) => cartesianOption(theme, currency, keys, series, "bar")}
+          onSelect={({ dataIndex, seriesIndex }) => {
+            const category = categories[seriesIndex];
+            const period = periods[dataIndex];
+            if (category && period && indexed[dataIndex]?.has(category.id)) open(category, period);
+          }}
+        />
+      )}
+      <CategoryTable periods={periods} currency={currency} open={open} />
     </Card>
   );
+}
+
+export function activeMonths(months: Charts["months"]) {
+  return months.flatMap(({ incomeMinor, expenseMinor }, index) => (incomeMinor !== "0" || expenseMinor !== "0" ? [index] : []));
 }
 
 export function MonthlyTrend({ id, currency, months, open, compact = false }: { id: string; currency: string; months: Charts["months"]; open: OpenDrill; compact?: boolean }) {
@@ -142,13 +255,13 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
       compact ? "overview" : "line",
     );
   // 一个月的收支没有可比较的趋势。沿用图表的下钻条件和完整月表。
-  const active = compact ? months.flatMap(({ incomeMinor, expenseMinor }, index) => (incomeMinor !== "0" || expenseMinor !== "0" ? [index] : [])) : [];
+  const active = activeMonths(months);
   const single = active[0];
   return (
     <div className="ledger-chart-section">
-      {!compact || active.length > 1 ? (
+      {active.length > 1 ? (
         <LedgerChart id={id} compact={compact} build={build} onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)} />
-      ) : single === undefined ? (
+      ) : !compact ? null : single === undefined ? (
         <p className="muted">近六个月仅有转账，没有收入或支出。</p>
       ) : (
         <div className="ledger-single-month" role="group" aria-label={labels[single] + " 收支"}>
@@ -203,19 +316,23 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
   return (
     <div className="ledger-chart-grid">
       <Card title="账户余额变化">
-        <LedgerChart
-          id="account-balances"
-          build={(theme) =>
-            cartesianOption(
-              theme,
-              currency,
-              dates,
-              accounts.map(({ label: name, points }) => ({ name, amounts: points.map(({ amountMinor }) => amountMinor) })),
-              "line",
-            )
-          }
-          onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)}
-        />
+        {dates.length === 1 ? (
+          accounts.map(({ id, label, points }, i) => <AmountRow key={id} label={label} amount={points[0]!.amountMinor} currency={currency} onClick={() => drill(0, i)} />)
+        ) : (
+          <LedgerChart
+            id="account-balances"
+            build={(theme) =>
+              cartesianOption(
+                theme,
+                currency,
+                dates,
+                accounts.map(({ label: name, points }) => ({ name, amounts: points.map(({ amountMinor }) => amountMinor) })),
+                "line",
+              )
+            }
+            onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)}
+          />
+        )}
         <Disclosure label="账户余额曲线数据" count={dates.length}>
           <ReportTable hideCaption title="账户余额曲线数据">
             <thead>
@@ -246,11 +363,15 @@ export function BalanceCharts({ currency, charts, open }: { currency: string; ch
         </Disclosure>
       </Card>
       <Card title="资产净值趋势">
-        <LedgerChart
-          id="net-worth"
-          build={(theme) => cartesianOption(theme, currency, dates, [{ name: "资产净值", amounts: charts.netWorth.map(({ amountMinor }) => amountMinor), color: theme.accent, area: true }], "line")}
-          onSelect={({ dataIndex }) => drill(dataIndex)}
-        />
+        {dates.length === 1 ? (
+          <AmountRow label={dates[0]!} amount={charts.netWorth[0]!.amountMinor} currency={currency} onClick={() => drill(0)} />
+        ) : (
+          <LedgerChart
+            id="net-worth"
+            build={(theme) => cartesianOption(theme, currency, dates, [{ name: "资产净值", amounts: charts.netWorth.map(({ amountMinor }) => amountMinor), color: theme.accent, area: true }], "line")}
+            onSelect={({ dataIndex }) => drill(dataIndex)}
+          />
+        )}
         <Disclosure label="资产净值曲线数据" count={dates.length}>
           <ReportTable hideCaption title="资产净值曲线数据">
             <thead>

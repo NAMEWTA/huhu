@@ -216,7 +216,7 @@ export async function sampleLedgerChart(page: Page, evidence: UxMotionEvidence) 
   await expectDate(period.first(), "2026-01-01");
   await expect(months).toHaveText(["2026-01", "2026-02", "2026-03"], { timeout: 20_000 });
   await expect(chart.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
-  const income = ledger.getByRole("button", { name: "查看收入明细", exact: true });
+  const income = ledger.getByRole("button", { name: /期间收入.*查看流水/ });
   const drill = page.getByRole("dialog", { name: "收入明细", exact: true });
   const withTable = "dialog.hu-modal[open]:has(.ledger-chart-table table)";
   await evidence.measure(page, "ledger-chart-drill", async (record) => {

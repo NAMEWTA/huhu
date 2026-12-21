@@ -1,4 +1,4 @@
-import { DialogPresence, Dialog } from "@huhu/ui";
+import { FileInput, DialogPresence, Dialog } from "@huhu/ui";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
@@ -209,10 +209,9 @@ export function MailSubsetSettings({ readOnly, canRestore, accounts }: { readOnl
                 {dialog === "restore" && !preview && (
                   <>
                     <label htmlFor={`${id}-file`}>Huhu 邮件备份 ZIP（必填）</label>
-                    <input
+                    <FileInput
                       id={`${id}-file`}
                       name="archive"
-                      type="file"
                       accept=".zip,application/zip"
                       required
                       disabled={busy}

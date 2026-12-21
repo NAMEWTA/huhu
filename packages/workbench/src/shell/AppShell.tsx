@@ -85,12 +85,6 @@ export interface AppShellProps {
 const EMPTY_PANE = "__empty__";
 const isTerminalTab = (id: string) => id === "ssh" || id === "homecli";
 
-function OpenModuleTab({ ui, id, children }: { ui: StoreApi<UiState>; id: string; children: ReactNode }) {
-  // CrossfadeSwitch can retain its previous node until the exit completes.
-  const open = useStore(ui, (state) => state.openTabs.includes(id));
-  return open ? children : null;
-}
-
 function VisitedPane({ children }: { children: ReactNode }) {
   const active = useCrossfadePaneActive();
   const [visited, setVisited] = useState(active);
@@ -98,7 +92,7 @@ function VisitedPane({ children }: { children: ReactNode }) {
   return visited ? children : null;
 }
 
-function useVisitedModulePane(module: ModuleContribution | undefined, storedSection: string | undefined, ui: StoreApi<UiState>, navigate: (id: string, target?: string) => void, { restoreFocus = false, releaseOnClose = false } = {}) {
+function useVisitedModulePane(module: ModuleContribution | undefined, storedSection: string | undefined, ui: StoreApi<UiState>, navigate: (id: string, target?: string) => void, { restoreFocus = false } = {}) {
   const View = module?.component;
   const id = module?.id;
   const section = module?.sections?.find((item) => item.id === storedSection)?.id ?? module?.sections?.[0]?.id ?? "";
@@ -114,15 +108,9 @@ function useVisitedModulePane(module: ModuleContribution | undefined, storedSect
     return {
       key: id,
       restoreFocus,
-      node: releaseOnClose ? (
-        <OpenModuleTab ui={ui} id={id}>
-          {content}
-        </OpenModuleTab>
-      ) : (
-        content
-      ),
+      node: content,
     };
-  }, [View, id, section, ui, navigate, restoreFocus, releaseOnClose]);
+  }, [View, id, section, ui, navigate, restoreFocus]);
 }
 
 type NavSection = NonNullable<ModuleContribution["sections"]>[number];
@@ -381,7 +369,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const homePane = useVisitedModulePane(findOpenModule("home"), s.sections.home, ui, navigate);
   // Mounting the Tasks list with a large Vault takes longer than one frame, so a visited Tasks tab stays mounted
   // and switching back to it only reveals it.
-  const tasksPane = useVisitedModulePane(findOpenModule("tasks"), s.sections.tasks, ui, navigate, { restoreFocus: true, releaseOnClose: true });
+  const tasksPane = useVisitedModulePane(findOpenModule("tasks"), s.sections.tasks, ui, navigate, { restoreFocus: true });
   const panes: CrossfadePane[] = [];
   if (Notes && engineState === "ready") {
     panes.push({
@@ -402,17 +390,15 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
       panes.push({
         key: module.id,
         node: (
-          <OpenModuleTab ui={ui} id={module.id}>
-            <ModuleBoundary moduleId={module.id}>
-              <Terminal
-                active={module.id === active?.id}
-                section={s.sections[module.id] ?? module.sections?.[0]?.id ?? ""}
-                onSection={(id) => s.setSection(module.id, id)}
-                onNavigate={navigate}
-                registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, module.id, guard)}
-              />
-            </ModuleBoundary>
-          </OpenModuleTab>
+          <ModuleBoundary moduleId={module.id}>
+            <Terminal
+              active={module.id === active?.id}
+              section={s.sections[module.id] ?? module.sections?.[0]?.id ?? ""}
+              onSection={(id) => s.setSection(module.id, id)}
+              onNavigate={navigate}
+              registerLeaveGuard={(guard) => registerModuleLeaveGuard(ui, module.id, guard)}
+            />
+          </ModuleBoundary>
         ),
       });
     }
@@ -665,11 +651,13 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                     <HomeQuickActions ui={ui} hidden={engineState !== "ready"} restore={restoreQuickFocus} />
                     {engineState === "ready" ? statusSlot : null}
                   </div>
+                  {/* 切换插件时侧栏宽度可能变化，旧页不能留在新布局里继续绘制。 */}
                   <div className="shell-module-row">
                     {!narrow && shellNav && active ? (
                       <>
                         <CrossfadeSwitch
                           className="shell-sidebar-surface"
+                          mode="instant"
                           style={{ width: s.sidebarCollapsed || s.focusMode ? 0 : sidebarWidth === SIDEBAR_DEFAULT ? "var(--sidebar-w, 220px)" : sidebarWidth }}
                           activeKey={s.sidebarCollapsed || s.focusMode ? null : active.id}
                           panes={
@@ -732,8 +720,7 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                           aria-labelledby={active ? stripTabId(moduleTabId, active.id) : undefined}
                           activeKey={active?.id ?? EMPTY_PANE}
                           panes={panes}
-                          mode={s.navigationOrigin ? "zoom" : "peer"}
-                          origin={s.navigationOrigin}
+                          mode="instant"
                         />
                       </div>
                     </main>

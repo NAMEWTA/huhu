@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { DialogPresence, Button, Dialog, Field } from "@huhu/ui";
+import { FileInput, DialogPresence, Button, Dialog, Field } from "@huhu/ui";
 import { CapabilityError, createRequestId, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { FileProperties, FileSession } from "../shared/files.js";
@@ -134,7 +134,7 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
       if (fileSessionId) await engine.call("ssh.fileSessions.close", { fileSessionId }, { write: true }).catch(() => undefined);
       setProgress(undefined);
       setPicked(false);
-      if (selection.current) selection.current.value = "";
+      selection.current?.form?.reset();
       running.current = false;
       request.current = undefined;
     }
@@ -144,7 +144,7 @@ export function ClientFileUpload({ session, directory, onUploaded }: { session: 
     <>
       <form className="hu-form" onSubmit={(event) => void submit(event)}>
         <Field label="浏览器客户端文件" htmlFor={inputId}>
-          <input id={inputId} type="file" ref={selection} multiple disabled={Boolean(progress)} onChange={(event) => setPicked(Boolean(event.currentTarget.files?.length))} />
+          <FileInput id={inputId} ref={selection} multiple disabled={Boolean(progress)} onChange={(event) => setPicked(Boolean(event.currentTarget.files?.length))} />
         </Field>
         <Button type="submit" disabled={!picked || Boolean(progress)}>
           从浏览器上传

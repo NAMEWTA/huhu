@@ -1,4 +1,4 @@
-import { DialogPresence, type DialogPresentation, useTextCopy, SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
+import { FileInput, DialogPresence, type DialogPresentation, useTextCopy, SwipeActionRow, Button, Dialog, EmptyState, PageHead } from "@huhu/ui";
 import { host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { KeyRound } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -77,7 +77,7 @@ function AddKeyDialog({ presentation, action, onClose, save }: { action: AddSshK
           <>
             <label className="hu-field">
               选择私钥文件
-              <input type="file" disabled={busy || reading} onChange={(event) => void importFile(event.currentTarget.files?.[0])} />
+              <FileInput disabled={busy || reading} onChange={(event) => void importFile(event.currentTarget.files?.[0])} />
             </label>
             <label className="hu-field">
               私钥内容

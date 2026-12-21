@@ -2,7 +2,7 @@ import { useWebSelection } from "@huhu/workbench/web-location";
 import { DialogPresence, Banner, Card, CrossfadeSwitch, Dialog, EmptyState, Select, useWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type ModuleContribution, type ModuleProps } from "@huhu/workbench";
-import { ArrowLeft, BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
 import { AccountTypeField } from "./AccountEditor.js";
@@ -56,7 +56,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
   const [entryBook, setEntryBook] = useState<Book>();
   const [period, setPeriod] = useState<{ bookId: string; month: string }>();
   const [savedFilters, rememberFilters] = useState<RecordFilterDraft>();
-  const [drill, setDrill] = useState<{ bookId: string; filters: RecordFilters; origin: "accounts" | "overview" }>();
+  const [drill, setDrill] = useState<{ bookId: string; filters: RecordFilters }>();
   const moduleRoot = useRef<HTMLDivElement>(null);
   const focusPage = useRef(false);
   const [cycleJump, setCycleJump] = useState<{ bookId: string; target: CycleTarget }>();
@@ -131,7 +131,6 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     onNavigate("notes");
   };
 
-  const origin = drill && drill.bookId === current?.id && section === "records" ? drill.origin : "overview";
   const navigation: LedgerNavigation = {
     month: period?.bookId === current?.id ? period?.month : undefined,
     selectMonth(month) {
@@ -140,7 +139,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     filters: drill?.bookId === current?.id ? drill?.filters : undefined,
     showRecords(filters, recordId) {
       if (!current || liveBook.current !== current.id) return;
-      setDrill({ bookId: current.id, filters, origin: section === "accounts" ? "accounts" : "overview" });
+      setDrill({ bookId: current.id, filters });
       setLinkedRecord(recordId ? { bookId: current.id, recordId } : undefined);
       focusPage.current = !recordId;
       if (onNavigate) onNavigate("ledger", "records");
@@ -156,19 +155,6 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     entry: extraEntry && current && (
       <Button icon={Plus} variant="primary" disabled={locked || current.status !== "active" || !entryView.data?.accounts.some(({ status }) => status === "active")} onClick={() => setEntryBook(entryView.data?.book)}>
         记一笔
-      </Button>
-    ),
-    back: current && section && section !== "overview" && (
-      <Button
-        variant="ghost"
-        controlSize="compact"
-        icon={ArrowLeft}
-        onClick={() => {
-          focusPage.current = true;
-          onSection(origin);
-        }}
-      >
-        {origin === "accounts" ? "返回账户" : "返回总览"}
       </Button>
     ),
   };
@@ -399,7 +385,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     <div ref={moduleRoot} className="hu-module-layout" data-testid="ledger-module">
       <LedgerHeader.Provider value={{ controls, status }}>
         <LedgerNavigationContext.Provider value={navigation}>
-          <CrossfadeSwitch className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
+          <CrossfadeSwitch mode="instant" className="ledger-sections" activeKey={pageKey} panes={[{ key: pageKey, node: page }]} />
         </LedgerNavigationContext.Provider>
       </LedgerHeader.Provider>
       {entryBook && entryBook.id === current?.id && entryView.data?.book.id === entryBook.id && (

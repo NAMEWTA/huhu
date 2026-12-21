@@ -130,9 +130,6 @@ const tab = (title: string) => [...host.querySelectorAll<HTMLElement>('[data-tes
 const settle = () => act(async () => animations.filter((animation) => animation.state === "running").forEach((animation) => animation.finish()));
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
 const tasksInput = () => host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]');
-const box = (element: Element, rect: { left: number; top: number; width: number; height: number }) => {
-  element.getBoundingClientRect = () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height, x: rect.left, y: rect.top, toJSON: () => ({}) });
-};
 const drawer = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-drawer"]');
 
 test("功能栏相邻项移动底片，跨组在目标处出现，减少动效时不启动新动画", async () => {
@@ -193,7 +190,7 @@ test("邮件提示随真实未读数增减，功能栏展开前后使用相同�
   expect(mail.textContent).toBe("邮件");
 });
 
-test("工作台动效设置即时更新根属性和真实模块转场", async () => {
+test("工作台动效设置改变根属性，两种偏好下都只显示当前模块", async () => {
   const appearance = appearanceController();
   const original = appearance.get();
   try {
@@ -210,15 +207,15 @@ test("工作台动效设置即时更新根属性和真实模块转场", async ()
     await act(() => appearance.set({ ...original, motion: "standard" }));
     expect(document.documentElement.dataset.motion).toBe("full");
     await click(tab("首页"));
-    expect(panes()).toEqual({ home: "active", tasks: "leaving" });
-    expect(animations.map((animation) => animation.options.duration)).toEqual([200, 200]);
+    expect(panes()).toEqual({ home: "active", tasks: "hidden" });
+    expect(animations).toEqual([]);
     await settle();
   } finally {
     await act(() => appearance.set(original));
   }
 });
 
-test("03 顶部标签切换：同级交叉渐变采用共享缓动，离场视图 inert 且不截留焦点", async () => {
+test("顶部标签在提交当帧隐藏旧页，旧页不能截留焦点", async () => {
   await mount();
   await click(rail("任务"));
   await settle();
@@ -227,13 +224,10 @@ test("03 顶部标签切换：同级交叉渐变采用共享缓动，离场视�
 
   host.querySelector<HTMLInputElement>('input[aria-label="tasks 输入"]')!.focus();
   await click(tab("首页"));
-  expect(ui.getState()).toMatchObject({ activeModule: "home", navigationOrigin: null });
-  expect(surface().dataset.transition).toBe("peer");
-  expect(panes()).toEqual({ home: "active", tasks: "leaving" });
-  expect(animations.map((animation) => [(animation.target as HTMLElement).dataset.pane, animation.options.duration, animation.options.easing])).toEqual([
-    ["tasks", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
-    ["home", MOTION_TOKENS.peer, MOTION_TOKENS.easeOut],
-  ]);
+  expect(ui.getState().activeModule).toBe("home");
+  expect(surface().dataset.transition).toBeUndefined();
+  expect(panes()).toEqual({ home: "active", tasks: "hidden" });
+  expect(animations).toHaveLength(0);
   expect(surface().querySelector('[data-pane="tasks"]')!.hasAttribute("inert")).toBe(true);
   expect(host.querySelector('[data-testid="workbench-tabs"]')).not.toBeNull();
   expect(host.querySelector('[data-testid="window-titlebar"]')).not.toBeNull();
@@ -242,7 +236,7 @@ test("03 顶部标签切换：同级交叉渐变采用共享缓动，离场视�
   expect(surface().querySelector('[data-pane="tasks"][hidden][inert]')).not.toBeNull();
 });
 
-test("连续切三次：只有最终目标可见、可获得焦点，旧动画被取消", async () => {
+test("连续切三次：只有最终目标可见、可获得焦点，不叠加页面动画", async () => {
   await mount();
   await click(rail("任务"));
   await click(rail("邮件"));
@@ -252,7 +246,7 @@ test("连续切三次：只有最终目标可见、可获得焦点，旧动画�
   await click(tab("邮件"));
   expect(ui.getState().activeModule).toBe("mail");
   expect(Object.entries(panes()).filter(([, layer]) => layer === "active")).toEqual([["mail", "active"]]);
-  expect(animations.filter((animation) => animation.state === "cancelled").length).toBeGreaterThan(0);
+  expect(animations.filter(({ target }) => target.hasAttribute("data-pane"))).toHaveLength(0);
   await settle();
   expect(panes()).toEqual({ home: "hidden", mail: "active", tasks: "hidden" });
   await act(async () => host.querySelector<HTMLInputElement>('input[aria-label="mail 输入"]')!.focus());
@@ -289,7 +283,7 @@ test("工作台首次访问才挂载，切回复用，关闭标签与切换 Vaul
 
   await click(tab("邮件"));
   await click(host.querySelector('button[aria-label="关闭首页标签"]')!);
-  expect(panes().home).toBe("leaving");
+  expect(panes().home).toBeUndefined();
   await settle();
   expect(original.isConnected).toBe(false);
   expect(home()).toBeNull();
@@ -370,15 +364,15 @@ test("任务首次访问后保持挂载，切回只显示原组件，关闭标�
   expect(tasksInput()).toBeNull();
 });
 
-test.each([false, true])("关闭任务立即释放组件（动画尚未结束：%s）", async (closeWhileLeaving) => {
+test.each([false, true])("关闭任务立即释放组件（连续点击：%s）", async (closeImmediately) => {
   await mount();
   await click(rail("任务"));
   await settle();
   const original = tasksInput()!;
   original.value = "draft";
   await click(tab("首页"));
-  if (!closeWhileLeaving) await settle();
-  expect(panes().tasks).toBe(closeWhileLeaving ? "leaving" : "hidden");
+  if (!closeImmediately) await settle();
+  expect(panes().tasks).toBe("hidden");
 
   await click(host.querySelector('button[aria-label="关闭任务标签"]')!);
   expect(ui.getState().openTabs).not.toContain("tasks");
@@ -485,46 +479,23 @@ test("侧栏拖动预览与保存分开，捕获中断或进入窄屏不保存",
   expect(setWidth.mock.calls).toEqual([[282], [270]]);
 });
 
-test("04 功能栏图标：以按钮实际中心相对工作区的坐标展开，每个图标起点不同；同模块再点只切换侧栏", async () => {
+test("功能栏、键盘和命令切换时原地显示目标，重选仍切换侧栏", async () => {
   await mount();
-  box(surface(), { left: 56, top: 80, width: 900, height: 600 });
-  box(rail("邮件"), { left: 10, top: 300, width: 36, height: 36 });
   await click(rail("邮件"));
-  expect(ui.getState().navigationOrigin).toEqual({ x: 28, y: 318 });
-  expect(surface().dataset.transition).toBe("zoom");
-  expect(surface().querySelector<HTMLElement>('[data-pane="mail"]')!.style.transformOrigin).toBe("-28px 238px");
-  expect(animations.map((animation) => animation.options.duration)).toEqual([MOTION_TOKENS.move, MOTION_TOKENS.move]);
-  await settle();
-
-  box(rail("任务"), { left: 10, top: 200, width: 36, height: 36 });
-  await click(rail("任务"));
-  expect(surface().querySelector<HTMLElement>('[data-pane="tasks"]')!.style.transformOrigin).toBe("-28px 138px");
-  await settle();
-
+  expect(panes()).toEqual({ home: "hidden", mail: "active" });
   const collapsed = ui.getState().sidebarCollapsed;
-  animations.length = 0;
-  await click(rail("任务"));
+  await click(rail("邮件"));
   expect(ui.getState().sidebarCollapsed).toBe(!collapsed);
-  expect(animations).toHaveLength(0);
-});
-
-test("04 键盘激活同样取按钮中心；命令面板或深链没有来源，回到同级切换", async () => {
-  await mount();
-  box(surface(), { left: 56, top: 80, width: 900, height: 600 });
-  box(rail("邮件"), { left: 10, top: 300, width: 36, height: 36 });
   await act(async () => {
-    rail("邮件").focus();
-    rail("邮件").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    rail("邮件").click();
+    rail("首页").focus();
+    rail("首页").click();
   });
-  expect(ui.getState().navigationOrigin).toEqual({ x: 28, y: 318 });
-  await settle();
-
+  expect(panes()).toEqual({ home: "active" });
   const opened = vi.fn();
   await act(async () => void ui.getState().openModule("tasks", { onOpen: opened }));
   expect(opened).toHaveBeenCalledTimes(1);
-  expect(surface().dataset.transition).toBe("peer");
-  expect(ui.getState().navigationOrigin).toBeNull();
+  expect(panes()).toEqual({ home: "hidden", tasks: "active" });
+  expect(animations.filter(({ target }) => target.hasAttribute("data-pane"))).toHaveLength(0);
 });
 
 test("退出守卫拒绝时不发生任何转场；Notes 在首页与设置后面保持挂载并保留编辑状态", async () => {
@@ -560,9 +531,9 @@ test("退出守卫拒绝时不发生任何转场；Notes 在首页与设置后�
 });
 
 test.each([
-  { id: "ssh", title: "SSH", closeWhileLeaving: false },
-  { id: "homecli", title: "HomeCLI", closeWhileLeaving: true },
-])("$title 跨设置和同级标签保留终端，关闭标签立即卸载", async ({ id, title, closeWhileLeaving }) => {
+  { id: "ssh", title: "SSH", closeImmediately: false },
+  { id: "homecli", title: "HomeCLI", closeImmediately: true },
+])("$title 跨设置和同级标签保留终端，关闭标签立即卸载", async ({ id, title, closeImmediately }) => {
   registry.register({ modules: [module(id, title, 5), module("safe", "保险箱", 6)] });
   await mount();
   const terminal = () => host.querySelector<HTMLInputElement>(`input[aria-label="${id} 输入"]`);
@@ -575,7 +546,7 @@ test.each([
   await click(host.querySelector(`[data-testid="count-${id}"]`)!);
 
   await click(rail("设置"));
-  expect(panes()[id]).toBe("leaving");
+  expect(panes()[id]).toBe("hidden");
   await settle();
   const hiddenPane = original.closest<HTMLElement>("[data-pane]")!;
   expect(hiddenPane.hidden).toBe(true);
@@ -593,19 +564,19 @@ test.each([
   await click(rail("保险箱"));
   await settle();
   await click(tab(title));
-  expect(panes().safe).toBe("leaving");
+  expect(panes().safe).toBeUndefined();
   await settle();
   expect(panes().safe).toBeUndefined();
 
-  if (closeWhileLeaving) {
+  if (closeImmediately) {
     await click(tab("首页"));
-    expect(panes()[id]).toBe("leaving");
+    expect(panes()[id]).toBe("hidden");
   }
   await click(host.querySelector(`button[aria-label="关闭${title}标签"]`)!);
   expect(ui.getState().openTabs).not.toContain(id);
   expect(terminal()).toBeNull();
   expect(original.isConnected).toBe(false);
-  expect(surface().dataset.transition).toBe("peer");
+  expect(surface().dataset.transition).toBeUndefined();
   await settle();
   expect(panes()[id]).toBeUndefined();
   await click(rail(title));

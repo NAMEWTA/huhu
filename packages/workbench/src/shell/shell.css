@@ -2336,7 +2336,7 @@
     min-height: 0;
     overflow: hidden;
   }
-  /* 工作区已由外壳定高宽，切换模块时让进场和离场面板沿用同一布局。 */
+  /* 工作区由外壳定高宽，隐藏的保留页不参与布局。 */
   .shell-page-surface > .hu-crossfade-pane {
     position: absolute;
     inset: 0;

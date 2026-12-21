@@ -1,4 +1,4 @@
-import { DialogPresence, type DialogPresentation, Card, Dialog, Select } from "@huhu/ui";
+import { FileInput, DialogPresence, type DialogPresentation, Card, Dialog, Select } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, workbenchTimeZoneOptions } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -261,7 +261,7 @@ function RestoreDialog({ presentation, current, close, restored }: { current: Bo
         {!confirmStage ? (
           <>
             <LedgerField label="本地账本包">
-              <input type="file" accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+              <FileInput accept=".zip,application/zip" required disabled={busy} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </LedgerField>
             <div className="ledger-import-source">
               <LedgerField label="导入数据来源时区">

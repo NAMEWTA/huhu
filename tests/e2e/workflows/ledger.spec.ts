@@ -123,7 +123,7 @@ test("账户优先 · 在一本账里管理现金、银行卡和微信，从微�
     await entry.getByLabel("金额", { exact: true }).fill("8.50");
     await entry.getByRole("button", { name: "保存流水" }).click();
     await expect(entry).toBeHidden();
-    await ledger.getByRole("button", { name: "返回总览" }).click();
+    await page.getByTestId("ledger-nav-overview").click();
     await expect(wallet).toContainText("CNY 80.00");
     await expect(ledger.getByRole("button", { name: /午餐.*微信/ })).toContainText("-8.50");
     await ledger.getByRole("button", { name: /未分类.*1 笔/ }).press("Enter");
@@ -544,12 +544,18 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     });
     await page.getByTestId("ledger-nav-calendar").click();
     await expect(ledger.getByText(/年节假日未配置/)).toBeVisible();
-    await ledger.getByLabel("导入离线节假日 JSON").setInputFiles({
+    const holidays = ledger.getByLabel("导入离线节假日 JSON");
+    await expect(ledger.locator(".hu-file-trigger")).toHaveText("选择文件");
+    await holidays.focus();
+    await expect(holidays).toBeFocused();
+    await holidays.setInputFiles({
       name: "holidays.json",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify({ year: day.slice(0, 4), source: "本地夹具", entries: [{ date: day, name: "本地节日", isWorkday: false }] })),
     });
     await expect(ledger.getByText("本地节日", { exact: true })).toBeVisible();
+    await expect(holidays).toHaveValue("");
+    await expect(ledger.locator(".hu-file-name")).toHaveText("未选择文件");
     await ledger.getByRole("button", { name: day, exact: true }).click();
     await ledger.getByRole("button", { name: "查看当日完整流水" }).click();
     await expect(page.getByRole("dialog")).toContainText("账本午夜流水");
@@ -561,7 +567,8 @@ test("L5 同一业务午夜在日历和报表可下钻，离线节假日与卡�
     await expect(rangeCalendar.getByRole("grid")).toHaveCount(2);
     await rangeCalendar.getByRole("button", { name: "本月" }).click();
     await expect(calendarTrigger(reportPeriod)).toBeFocused();
-    await ledger.getByRole("button", { name: "查看收入明细" }).click();
+    await expect(ledger.getByRole("button", { name: /^(返回总览|查看收入明细|查看支出明细)$/ })).toHaveCount(0);
+    await ledger.getByRole("button", { name: /期间收入.*查看流水/ }).click();
     await expect(page.getByRole("dialog")).toContainText("账本午夜流水");
     await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
 
@@ -607,13 +614,14 @@ for (const host of ["桌面", "独立 Web"] as const) {
         ["返程车资", "expense", day, "456"],
         ["同名分类收入", "income", day, "10000"],
         ["上月车资", "expense", outside, "999"],
+        ["零钱", "expense", day, "100"],
       ] as const) {
         await call(desktop, "ledger.records.create", {
           bookId,
           expectedRevision: (await accounts()).book.revision,
           intentKey: randomUUID(),
           title,
-          record: { type, accountId: account!.id, currency: "TWD", amountMinor, occurredAt: ledgerBusinessDayRange(date, zone).from, categoryId, tagIds: [], payee: null, memo: null, attachmentIds: [] },
+          record: { type, accountId: account!.id, currency: "TWD", amountMinor, occurredAt: ledgerBusinessDayRange(date, zone).from, categoryId: title === "零钱" ? null : categoryId, tagIds: [], payee: null, memo: null, attachmentIds: [] },
         });
       }
       const [budget] = await call<{ id: string }[]>(desktop, "ledger.budgets.saveBatch", {
@@ -653,7 +661,10 @@ for (const host of ["桌面", "独立 Web"] as const) {
       await expect(overviewDrill).toHaveCount(0);
       await page.getByTestId("ledger-nav-reports").click();
       const category = chart("category-expense");
-      for (const id of ["monthly-trend", "period-spending", "category-expense", "account-expense", "account-balances", "net-worth", "health-overview", "health-period"]) await expectCanvas(id);
+      for (const id of ["category-expense", "health-overview", "health-period"]) await expectCanvas(id);
+      for (const id of ["monthly-trend", "period-spending", "account-expense", "daily-flow"]) await expect(chart(id)).toHaveCount(0);
+      if (start !== day) for (const id of ["account-balances", "net-worth"]) await expectCanvas(id);
+      await expect(ledger.getByRole("button", { name: /收入 TWD 100\.00.*支出 TWD 6\.79/ })).toBeVisible();
       const draw = () => category.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
       const image = await draw();
       const mode = await page.locator("html").getAttribute("data-mode");
@@ -720,8 +731,9 @@ for (const host of ["桌面", "独立 Web"] as const) {
       await budgetRow.hover();
       await budgetRow.getByRole("button", { name: "查看 交通预算 明细" }).click();
       const detail = page.getByRole("dialog", { name: "预算明细 · 交通预算" });
-      await expectCanvas("budget-trend");
-      await expectCanvas("budget-distribution");
+      await expect(chart("budget-trend")).toHaveCount(0);
+      await expect(chart("budget-distribution")).toHaveCount(0);
+      await expect(detail.getByRole("button", { name: /^交通\s*TWD 5\.79/ })).toHaveCount(2);
       await expect(detail.getByRole("table", { name: "预算匹配流水" }).getByRole("rowheader")).toHaveText(expected);
     } finally {
       await browser?.close().catch(() => undefined);
@@ -1776,7 +1788,14 @@ test("U05 记账后总览、流水、日历和报表对应业务日，筛选无�
 
     await page.getByTestId("ledger-nav-reports").click();
     await expect(ledger.getByRole("group", { name: "TWD 期间汇总" })).toContainText("TWD 12.34");
-    await expect(ledger.getByTestId("ledger-chart-daily-flow").locator("canvas").first()).toBeVisible();
+    await expect(ledger.getByTestId("ledger-chart-daily-flow")).toHaveCount(0);
+    const daily = ledger.getByRole("button", { name: /收入 TWD 0\.00.*支出 TWD 12\.34/ });
+    await expect(ledger.getByRole("button", { name: "查看转账明细" })).toHaveCount(0);
+    await expect(ledger.getByRole("heading", { name: /收入(分类|账户)分布/ })).toHaveCount(0);
+    await daily.press("Enter");
+    await expect(detail.getByRole("rowheader", { name: "当日材料", exact: true })).toBeVisible();
+    await detail.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(daily).toBeFocused();
     await ledger.getByLabel("报表币种", { exact: true }).selectOption("USD");
     await expect(ledger.getByRole("group", { name: "USD 期间汇总" }).locator(".ledger-amount")).toHaveText(Array(3).fill("USD 0.00"));
     await expect(ledger.getByRole("article").filter({ has: page.getByRole("heading", { name: "收支趋势", exact: true }) })).toContainText("所选期间没有流水。");
@@ -2098,13 +2117,13 @@ test("U07 快捷记账校验与取消，摘要、流水、账户和报表按同�
     await expect(detail).toContainText("现金");
     await expect(detail).toContainText("CNY -12.30");
     await detail.getByRole("button", { name: "返回流水" }).click();
-    await ledger.getByRole("button", { name: "返回总览" }).click();
+    await page.getByTestId("ledger-nav-overview").click();
     await summary.getByRole("button", { name: /当前账户合计.*查看账户/ }).click();
     const accounts = ledger.getByRole("table", { name: "资金账户" });
     await expect(accounts.getByRole("row").filter({ hasText: "现金" })).toContainText("CNY -12.30");
     await accounts.getByRole("button", { name: "现金", exact: true }).click();
     await expect(row).toContainText("CNY -12.30");
-    await ledger.getByRole("button", { name: "返回账户" }).click();
+    await page.getByTestId("ledger-nav-accounts").click();
     await expect(accounts).toBeVisible();
     await page.getByTestId("ledger-nav-reports").click();
     const report = ledger.getByRole("group", { name: "CNY 期间汇总" });
@@ -2187,7 +2206,7 @@ test("U07 Web 跨月快切后核对排序、窄栏图表与表格，换账本重
     const rows = ledger.getByRole("table", { name: "流水明细" }).locator("tbody tr");
     await expect(rows).toHaveCount(2);
     await expect(rows).toContainText(["上月茶点", "上月文具"]);
-    await ledger.getByRole("button", { name: "返回总览" }).click();
+    await page.getByTestId("ledger-nav-overview").click();
     await expect(summary).toContainText("CNY 6.23");
     await ledger.getByLabel("当前账本").selectOption({ label: "＋ 新建账本" });
     await createBook(page, "另一账本", "钱包", "TWD");
@@ -2247,6 +2266,12 @@ test("U07 跨币转账拒绝截断，分别按日元和科威特第纳尔核对�
     await expect(outgoing).toHaveValue("1234");
     await expect(incoming).toHaveValue("2.345");
     await form.getByRole("button", { name: "取消", exact: true }).click();
+    await page.getByTestId("ledger-nav-reports").click();
+    await expect(ledger.getByRole("button", { name: /转账 1 笔/ })).toBeVisible();
+    await expect(ledger.getByTestId("ledger-chart-daily-flow")).toHaveCount(0);
+    await ledger.getByRole("button", { name: "查看转账明细" }).press("Enter");
+    await expect(page.getByRole("dialog", { name: "转账明细" })).toContainText("双币划转");
+    await page.keyboard.press("Escape");
     expect(await call(page, "ledger.records.list", ref)).toMatchObject({
       total: 1,
       rows: [{ record: { type: "transfer", fromAmountMinor: "1234", toAmountMinor: "2345" } }],
