@@ -22,7 +22,7 @@ async function openPatrolModule(page: Page, name: string) {
   await page.getByTestId("workbench-nav-button").click();
   const drawer = page.getByTestId("workbench-drawer");
   const item = drawer.getByRole("button", { name, exact: true });
-  const id = (await item.getAttribute("data-testid"))!.slice("drawer-module-".length);
+  const id = (await item.getAttribute("data-module-id"))!;
   await item.click();
   await expect(drawer).toBeHidden();
   await expect(page.locator(".shell-page-surface > [data-layer=active]")).toHaveAttribute("data-pane", id);

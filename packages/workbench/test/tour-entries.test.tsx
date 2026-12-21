@@ -66,6 +66,7 @@ test("启动页：工作台导览与打开/示例/新建/导入入口并存；�
     ),
   );
   for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import", "vault-tour"]) expect((q(id) as HTMLButtonElement).disabled).toBe(false);
+  expect(q("window-titlebar").contains(q("vault-demo"))).toBe(true);
   expect(tour()).toBeNull();
 
   const trigger = q("vault-tour");
@@ -134,12 +135,12 @@ function Workbench() {
   );
 }
 
-test("工作台抽屉：点「工作台导览」抽屉收起后打开同一份导览，跳过后回到原模块并把焦点还给左上角导航按钮", async () => {
+test("工作台侧栏：点「工作台导览」侧栏收起后打开同一份导览，跳过后回到原模块并把焦点还给左上角导航按钮", async () => {
   await act(async () => root.render(<Workbench />));
   const nav = q("workbench-nav-button");
   nav.focus();
   await click(nav);
-  await click(q("drawer-tour"));
+  await click(q("rail-tour"));
   await act(async () => undefined);
   expect(document.querySelector('[data-testid="workbench-drawer"]')).toBeNull();
   expect(tour()?.hasAttribute("open")).toBe(true);
@@ -150,5 +151,5 @@ test("工作台抽屉：点「工作台导览」抽屉收起后打开同一份�
   expect(document.activeElement).toBe(nav);
   // 原任务没有被打断：仍在任务
   expect(q("module-tasks")).not.toBeNull();
-  expect(document.querySelector('[data-testid="drawer-module-tasks"]')).toBeNull();
+  expect(nav.getAttribute("aria-expanded")).toBe("false");
 });

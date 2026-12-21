@@ -462,12 +462,12 @@ withMotionTasks("motion-05-new", async (page) => {
 });
 withMotionTasks("motion-06-drawer-dark", async (page) => {
   await page.getByTestId("workbench-nav-button").click();
-  const drawer = page.getByTestId("workbench-drawer");
-  await expect(drawer).toHaveAttribute("data-side", "left");
-  const current = drawer.getByTestId("drawer-module-tasks");
+  const rail = page.getByRole("navigation", { name: "功能图标栏" });
+  await expect(rail).toHaveAttribute("data-expanded", "true");
+  const current = rail.getByTestId("rail-module-tasks");
   await expect(current).toHaveAttribute("aria-current", "page");
-  await expect(current).toHaveCSS("background-color", "rgb(59, 43, 36)");
-  await expect(current).toHaveCSS("color", "rgb(250, 249, 245)");
+  await expect(rail.locator(".shell-rail-mark:visible")).toHaveCSS("background-color", "rgb(59, 43, 36)");
+  await expect(current.getByText("任务")).toBeVisible();
 });
 
 withMotionTasks("motion-08-search", async (page) => {
@@ -484,7 +484,7 @@ withMotionTasks("motion-08-search", async (page) => {
 });
 withMotionTasks("motion-10-tour", async (page) => {
   await page.getByTestId("workbench-nav-button").click();
-  await page.getByTestId("drawer-tour").click();
+  await page.getByTestId("rail-tour").click();
   const tour = page.getByTestId("workbench-tour");
   const second = button(tour, "转到第2页");
   await second.click();

@@ -201,10 +201,11 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       },
       run: async () => {
         const steps: MotionSample[] = [];
-        for (const [trigger, id, closeName, side] of [
-          ["workbench-nav-button", "workbench-drawer", "关闭", "left"],
-          ["bell", "notification-panel", "关闭通知", "top"],
-        ] as const) {
+        const nav = page.getByTestId("workbench-nav-button");
+        for (const expanded of [true, false]) {
+          steps.push(await click({ label: expanded ? "rail-expand" : "rail-collapse", feedback: { selector: `[data-testid="workbench-nav-button"][aria-expanded="${expanded}"]` }, animations: ".hu-app" }, nav));
+        }
+        for (const [trigger, id, closeName, side] of [["bell", "notification-panel", "关闭通知", "top"]] as const) {
           const drawer = `[data-testid="${id}"]`;
           const animations = drawer;
           steps.push(await click({ label: `${id}-open`, feedback: { selector: `${drawer}[open]` }, animations }, page.getByTestId(trigger)));

@@ -225,7 +225,7 @@ for (const [name, width, height, touch] of [
         await sample("firstTaskList", async () => {
           if (touch) {
             await web.getByTestId("workbench-nav-button").tap();
-            await web.getByTestId("drawer-module-tasks").tap();
+            await web.getByTestId("rail-module-tasks").tap();
             await expect(web.getByTestId("workbench-drawer")).toBeHidden();
           } else await web.locator('[data-region="rail"] [data-module-id="tasks"]').click();
           await expect(row).toBeVisible();

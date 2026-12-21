@@ -10,7 +10,7 @@ huhu vault info --json
 huhu plugins list --json
 ```
 
-第一条列出当前身份可调用的能力。后两条分别需要 `vault.info` 和 `plugins.list` 已开放。桌面端 **能力网关 → MCP → Tools** 列出可配置的能力。普通 CLI 不依赖 MCP 服务开关。浏览器里能看到条目也不代表 CLI 已获授权。
+第一条列出当前身份可调用的能力。后两条分别需要 `vault.info` 和 `plugins.list` 已开放。桌面端 **MCP 管理 → Tools** 列出可配置的能力。普通 CLI 不依赖 MCP 服务开关。浏览器里能看到条目也不代表 CLI 已获授权。
 
 下文的 JSON 示例采用 POSIX shell 引号。也可将同一输入保存为 UTF-8 JSON 文件，把 `--input-json` 和它的参数换成 `--input-file <文件>`。使用 `--input-file -` 可从标准输入读取。
 

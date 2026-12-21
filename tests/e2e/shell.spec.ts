@@ -60,17 +60,67 @@ async function closeHomecliFixture(vault: string, app: ElectronApplication | und
 /** 应用版本号：单一来源是 apps/desktop/package.json（由 sync-version 同步，预发布时带 -rc.N 后缀）。 */
 const APP_VERSION = (JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version;
 
-async function launchBare(): Promise<ElectronApplication> {
+async function launchBare(profile = USER_DATA_ARG): Promise<ElectronApplication> {
   clearProfileZoom();
   const env = { ...testEnv(), ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}) } as Record<string, string>;
   delete env["HUHU_VAULT"];
-  return electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env });
+  return electron.launch({ args: [root, "--no-sandbox", profile], env });
 }
 async function stubPick(app: ElectronApplication, ...paths: string[]): Promise<void> {
   await app.evaluate(({ dialog }, queue) => {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [queue.shift() ?? ""] })) as typeof dialog.showOpenDialog;
   }, paths);
 }
+
+test("启动页：重启自动恢复最后一次选择和只读状态，主动关闭后回到启动页，目录被替换时不初始化", async () => {
+  test.setTimeout(120_000);
+  const base = mkdtempSync(path.join(tmpdir(), "huhu-reopen-"));
+  const vault = path.join(base, "湖畔");
+  const profile = "--user-data-dir=" + path.join(base, "profile");
+  mkdirSync(vault);
+  let app: ElectronApplication | undefined;
+  const launchAgain = async () => {
+    await app?.close();
+    app = await launchBare(profile);
+    return app.firstWindow();
+  };
+  try {
+    let page = await launchAgain();
+    await expect(page.getByTestId("window-titlebar").getByTestId("vault-demo")).toBeVisible();
+    await stubPick(app!, vault);
+    await page.getByTestId("vault-open").click();
+    await expect(page.getByTestId("vault-name")).toContainText("湖畔", { timeout: 30_000 });
+    page = await launchAgain();
+    await expect(page.getByTestId("vault-name")).toContainText("湖畔", { timeout: 30_000 });
+    await page.getByTestId("vault-name").click();
+    await page.getByTestId("vault-close").click();
+    await expect(page.getByTestId("vault-launch")).toBeVisible();
+    page = await launchAgain();
+    await expect(page.getByTestId("vault-open")).toBeVisible();
+    const note = path.join(vault, "手册.md");
+    writeFileSync(note, "# 只读内容\n");
+    expect(await page.evaluate((directory) => window.huhuHost.vault.open(directory, { kind: "open", readOnly: true }), vault)).toEqual({ ok: true });
+    page = await launchAgain();
+    await expect(page.getByTestId("vault-name")).toContainText("湖畔", { timeout: 30_000 });
+    await page.getByTestId("rail-module-notes").click();
+    await treeItem(page, "手册.md").click();
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    await expect(editor).toContainText("只读内容");
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    await expect(page.getByRole("button", { name: /^记住/ })).toHaveCount(0);
+    await app!.close();
+    app = undefined;
+    expect(readFileSync(note, "utf8")).toBe("# 只读内容\n");
+    renameSync(vault, path.join(base, "original"));
+    mkdirSync(vault);
+    page = await launchAgain();
+    await expect(page.getByTestId("vault-error")).toContainText("重新选择");
+    expect(readdirSync(vault)).toEqual([]);
+  } finally {
+    await app?.close();
+    rmTree(base);
+  }
+});
 
 test("启动页：在非空目录中新建资料库，直接返回并打开空白资料库和示例", async () => {
   const base = mkdtempSync(path.join(tmpdir(), "huhu-launch-"));
@@ -209,7 +259,7 @@ test("MO06 工作台抽屉导览：从左上角导航抽屉打开同一份导览
     await page.getByRole("button", { name: "任务", exact: true }).first().click();
     const nav = page.getByTestId("workbench-nav-button");
     await nav.click();
-    await page.getByTestId("drawer-tour").click();
+    await page.getByTestId("rail-tour").click();
     await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
     await expect(tourDialog(page)).toBeVisible();
     await expect(tourDots(page)).toHaveCount(3);
@@ -1258,14 +1308,15 @@ test("mo10 设置换页保留草稿，工作台导航和通知灵动岛互斥", 
     await page.getByTestId("settings-nav-data").click();
     await expect(pathDraft).toHaveValue(path.join(vault, "待导入.zip"));
 
-    const activeDrawer = page.locator("dialog.hu-slide-drawer[open]");
-    await page.getByTestId("workbench-nav-button").click();
-    await expect(activeDrawer).toHaveAttribute("data-testid", "workbench-drawer");
-    await page.getByTestId("bell").evaluate((button: HTMLButtonElement) => button.click());
-    await expect(activeDrawer).toHaveCount(1);
-    await expect(activeDrawer).toHaveAttribute("data-testid", "notification-panel");
+    const navigation = page.getByTestId("workbench-nav-button");
+    await navigation.click();
+    await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
+    await page.getByTestId("bell").click();
+    await expect(page.getByTestId("notification-panel")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(activeDrawer).toHaveCount(0);
+    await expect(page.getByTestId("notification-panel")).toBeHidden();
+    await expect(navigation).toHaveAttribute("aria-expanded", "true");
+    await navigation.click();
   } finally {
     await app.close().catch(() => undefined);
     rmTree(vault);
@@ -3847,7 +3898,7 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
   }
 });
 
-test("06 工作台导航抽屉：左缘进入并标记当前页，Esc 与遮罩收起并恢复焦点，选择目的地后焦点交给目标模块，原生菜单独立存在", async () => {
+test("06 工作台导航：原栏拉宽，Esc 和按钮收回，切换模块后保留展开", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
   const app = await launch(vault);
   try {
@@ -3855,32 +3906,27 @@ test("06 工作台导航抽屉：左缘进入并标记当前页，Esc 与遮罩�
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const trigger = page.getByTestId("workbench-nav-button");
-    const drawer = page.getByTestId("workbench-drawer");
-    await expect(page.getByTestId("app-menu-button")).toHaveCount(1);
-
-    await trigger.focus();
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    const original = await rail.elementHandle();
+    const before = (await rail.boundingBox())!.width;
     await trigger.click();
-    await expect(drawer).toBeVisible();
-    await expect.poll(async () => (await drawer.boundingBox())!.x).toBeLessThanOrEqual(1);
-    expect(await drawer.evaluate((element) => element.matches(":modal"))).toBe(true);
-    await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
-    await expect(drawer.locator('[aria-current="page"]')).toBeFocused();
+    await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
+    await expect(rail).toHaveCSS("width", "192px");
+    expect(await original.evaluate((node) => node.isConnected)).toBe(true);
+    await expect(rail.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(rail.getByTestId("rail-module-home").getByText("工作台")).toHaveCSS("opacity", "1");
     await page.keyboard.press("Escape");
-    await expect(drawer).toHaveCount(0);
+    await expect(rail).toHaveCSS("width", before + "px");
     await expect(trigger).toBeFocused();
-
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await trigger.click();
-    await expect(drawer).toBeVisible();
-    const viewport = page.viewportSize() ?? (await page.evaluate(() => ({ width: innerWidth, height: innerHeight })));
-    await page.mouse.click(viewport.width - 16, viewport.height / 2);
-    await expect(drawer).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-
-    await trigger.click();
-    await drawer.getByTestId("drawer-module-tasks").click();
-    await expect(drawer).toHaveCount(0);
+    await expect(rail).toHaveCSS("width", "192px");
+    await rail.getByTestId("rail-module-tasks").click();
     await expect(page.getByTestId("task-list")).toBeVisible();
-    await expect(page.getByTestId("workbench-tabs").getByRole("tab", { name: /任务/ })).toBeFocused();
+    await expect(rail.getByTestId("rail-module-tasks")).toHaveAttribute("aria-current", "page");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await trigger.click();
+    await expect(rail).toHaveCSS("width", before + "px");
   } finally {
     await app.close();
     rmTree(vault);
@@ -3894,8 +3940,8 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "能力网关" }).first().click();
-    await expect(page.getByTestId("gateway-module")).toBeVisible();
+    await page.getByRole("button", { name: "MCP 管理" }).first().click();
+    await expect(page.getByTestId("mcp-module")).toBeVisible();
     const filter = page.getByRole("textbox", { name: "筛选能力", exact: true });
     await filter.fill("tasks.create");
     const row = page.getByTestId("cap-row").filter({ hasText: "tasks.create" }).first();
@@ -3928,7 +3974,7 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await revealRow.getByRole("switch").click();
     await expect(revealRow.getByRole("switch")).not.toBeChecked();
     await expect(revealRow.getByRole("switch")).toBeEnabled();
-
+    await page.getByTestId("rail-module-gateway").click();
     await page.getByRole("tab", { name: "服务端" }).click();
     await page.getByRole("button", { name: "网页与远程访问", exact: true }).click();
     await page.getByRole("button", { name: "创建密钥", exact: true }).click();
@@ -3955,7 +4001,7 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await expect(revoke).toHaveCount(0);
 
     await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    await page.getByRole("tab", { name: "MCP" }).click();
+    await page.getByRole("tab", { name: "服务端" }).click();
     const tester = page.getByRole("group", { name: "开发者测试台", exact: true });
     const benchToggle = tester.getByRole("button", { name: "开发者测试台" });
     await expect(benchToggle).toHaveAttribute("aria-expanded", "false");
@@ -3973,12 +4019,6 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await check.click();
     await expect(page.getByTestId("bench-notfound")).toBeVisible();
 
-    const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });
-    await expect(mcpToggle).not.toBeChecked();
-    await mcpToggle.click();
-    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
-    await expect(mcpToggle).toBeChecked();
-    await expect.poll(() => call(page, "host.status", {})).toMatchObject({ mcpEnabled: true });
     // 测试台：真实调用（桌面身份）；参数不是合法 JSON 时不能调用
     await expect(page.getByRole("dialog", { name: "启动 MCP 服务？" })).toHaveCount(0);
     await capabilityInput.click();
@@ -3997,6 +4037,13 @@ test("能力网关：开放/关闭能力开关、不可开放的能力无开关�
     await page.getByTestId("bench-invoke").click();
     await expect(page.getByTestId("bench-result")).toHaveAttribute("data-ok", "true");
     await expect(page.getByTestId("bench-result")).toContainText("name");
+    await page.getByTestId("rail-module-mcp").click();
+    const mcpToggle = page.getByRole("switch", { name: "启用 MCP 服务" });
+    await expect(mcpToggle).not.toBeChecked();
+    await mcpToggle.click();
+    await page.getByRole("dialog", { name: "启动 MCP 服务？" }).getByRole("button", { name: "启动服务", exact: true }).click();
+    await expect(mcpToggle).toBeChecked();
+    await expect.poll(() => call(page, "host.status", {})).toMatchObject({ mcpEnabled: true });
     // 目录来自协议真实权限，先开放内置资源所依赖的能力。
     for (const capability of ["vault.indexEntries", "notes.list", "notes.read"]) {
       await call(page, "gateway.update", { capability, exposed: true });

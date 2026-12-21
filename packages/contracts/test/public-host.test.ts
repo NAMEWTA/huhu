@@ -132,9 +132,9 @@ describe("WebBootstrap", () => {
 
 describe("WEB_MODULE_ROUTES", () => {
   test("covers the 15 registered Workbench modules and their unique paths", () => {
-    const modules = ["home", "notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning", "gateway", "health", "plugins", "settings"];
+    const modules = ["home", "notes", "tasks", "ledger", "mail", "safe", "homecli", "ssh", "automations", "versioning", "mcp", "gateway", "health", "plugins", "settings"];
     const paths = WEB_MODULE_ROUTES.map(({ module, segment }) => [module, `/${segment}`]);
-    expect(paths).toEqual(modules.map((module) => [module, `/${module}`]));
+    expect(paths).toEqual(modules.map((module) => [module, module === "mcp" ? "/mcp-management" : `/${module}`]));
     expect(new Set(WEB_MODULE_ROUTES.map(({ segment }) => segment)).size).toBe(WEB_MODULE_ROUTES.length);
   });
 

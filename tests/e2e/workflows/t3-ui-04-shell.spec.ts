@@ -66,7 +66,7 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
       await expect(page.getByTestId("command-palette")).toHaveCount(0);
 
       await nav.click();
-      await workbench.getByTestId("drawer-module-settings").click();
+      await workbench.getByTestId("rail-module-settings").click();
       await expect(nav).toBeFocused();
       await expect(sidebar).toHaveCount(0);
       await section.click();
@@ -121,7 +121,7 @@ test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可�
     const rail = page.locator('[data-region="rail"]');
     const nav = page.getByTestId("workbench-nav-button");
     const drawer = page.getByTestId("workbench-drawer");
-    const current = drawer.getByTestId("drawer-module-settings");
+    const current = drawer.getByTestId("rail-module-settings");
     await page.setViewportSize({ width: 1280, height: 800 });
     await rail.getByRole("button", { name: "设置", exact: true }).click();
     await page.getByTestId("settings-nav-appearance").click();
@@ -142,15 +142,15 @@ test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可�
         await expect(current).toHaveAttribute("aria-current", "page");
         const colors = await current.evaluate((button) => ({
           rail: getComputedStyle(button.closest("dialog")!).backgroundColor,
-          active: getComputedStyle(button).backgroundColor,
+          active: getComputedStyle(button.parentElement!.querySelector(".shell-rail-mark")!).backgroundColor,
           name: getComputedStyle(button.querySelector(".shell-nav-label")!).color,
           icon: getComputedStyle(button.querySelector(".shell-nav-icon")!).color,
-          dot: getComputedStyle(button, "::after").backgroundColor,
+          dot: getComputedStyle(button.parentElement!.querySelector(".shell-rail-mark")!, "::before").backgroundColor,
         }));
         expect(contrast(colors.name, colors.active)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(colors.icon, colors.active)).toBeGreaterThanOrEqual(3);
         expect(colors.dot).toBe(colors.icon);
-        const other = drawer.getByTestId("drawer-module-home");
+        const other = drawer.getByTestId("rail-module-home");
         const text = await other.evaluate((button) => getComputedStyle(button.querySelector(".shell-nav-label")!).color);
         expect(contrast(text, colors.rail)).toBeGreaterThanOrEqual(4.5);
         await page.setViewportSize({ width: 821, height: 720 });
@@ -165,7 +165,10 @@ test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可�
         await expect(nav).toBeFocused();
         await nav.press("Enter");
         await expect(current).toBeFocused();
-        await expect(current).toHaveCSS("background-color", colors.active);
+        const mark = drawer.locator(".hu-rail-bottom .shell-rail-mark");
+        await expect(mark).toHaveCSS("background-color", colors.active);
+        await expect(mark).toBeVisible();
+        await expect.poll(async () => (await mark.boundingBox())?.y).toBe((await current.boundingBox())!.y);
         await page.keyboard.press("Escape");
         await expect(nav).toBeFocused();
         await page.setViewportSize({ width: 1280, height: 800 });

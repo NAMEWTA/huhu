@@ -318,17 +318,17 @@ test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async (
     await expect(palette).toHaveCount(0);
 
     const navButton = browserTitlebar.getByTestId("workbench-nav-button");
-    const drawer = other!.getByTestId("workbench-drawer");
+    const navigation = other!.getByRole("navigation", { name: "功能图标栏" });
     await navButton.click();
-    await expect(drawer).toBeVisible();
-    await expect(drawer.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(navigation).toHaveAttribute("data-expanded", "true");
+    await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
     await other!.keyboard.press("Escape");
-    await expect(drawer).toHaveCount(0);
+    await expect(navButton).toHaveAttribute("aria-expanded", "false");
     await expect(navButton).toBeFocused();
 
     // MO06：获邀 Web 同样从抽屉打开同一份导览，完成后焦点回到导航按钮，原页面与 Web 会话不受影响
     await navButton.click();
-    await drawer.getByTestId("drawer-tour").click();
+    await navigation.getByTestId("rail-tour").click();
     const tour = other!.getByTestId("workbench-tour");
     await expect(tour).toBeVisible();
     await expect(tour.locator(".shell-tour-dot")).toHaveCount(3);
@@ -341,9 +341,10 @@ test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async (
     await expect(other!.getByTestId("workbench-tabs")).toBeVisible();
 
     await navButton.click();
-    await drawer.getByTestId("drawer-module-notes").click();
-    await expect(drawer).toHaveCount(0);
-    await expect(other!.getByTestId("workbench-tabs").getByRole("tab", { name: /知识库/ })).toBeFocused();
+    await navigation.getByTestId("rail-module-notes").click();
+    await expect(navigation).toHaveAttribute("data-expanded", "true");
+    await expect(other!.getByTestId("workbench-tabs").getByRole("tab", { name: /知识库/ })).toHaveAttribute("aria-selected", "true");
+    await navButton.click();
 
     await test.step("Web 深链接刷新与桌面双向编辑使用同一文档", async () => {
       const link = new URL("/notes/" + encodeURIComponent(noteName), url).href;

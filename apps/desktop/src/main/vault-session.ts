@@ -14,9 +14,9 @@ export interface RecentVault {
 export interface VaultState {
   path: string | null;
   readOnly: boolean;
-  /** 本次运行中打开过的 Vault（只在内存里，不写入 userData；D-26）。 */
+  /** 本次运行中的最近列表。桌面启动记录单独保存最后一次选择。 */
   recent: RecentVault[];
-  /** 命令行 / 环境变量指定的 Vault 打开失败的原因。 */
+  /** 启动时无法恢复或打开指定资料库的原因。 */
   error?: string;
 }
 export type OpenFailure = { ok: false; code: string; message: string };

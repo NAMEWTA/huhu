@@ -1284,11 +1284,11 @@ test("笔记拖放移动：把笔记拖到文件夹，文件移到该目录；�
   }
 });
 
-test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置、管理所属插件", async ({ browserName: _browserName }, info) => {
+test("UX13 MCP 管理：保存本机端点、复制 HTTP 客户端配置、管理所属插件", async ({ browserName: _browserName }, info) => {
   const { app, page, close } = await openApp({}, withPluginChoices({ mcp: true }));
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
     await page.getByTestId("gateway-mcp-config").click();
     const dialog = page.getByTestId("gateway-mcp-dialog");
     const port = dialog.getByLabel("本机端口");
@@ -1347,14 +1347,14 @@ test("UX13 能力网关 MCP：保存本机端点、复制 HTTP 客户端配置�
   }
 });
 
-test("能力网关：逐项即时保存，批量预览遇版本冲突可刷新后保存", async () => {
+test("MCP 管理：逐项即时保存，批量预览遇版本冲突可刷新后保存", async () => {
   const { page, vault, close } = await openApp();
   try {
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const call = await caller(page);
     const policyFile = path.join(vault, ".huhu/gateway/tool-access.json");
     const readPolicy = () => JSON.parse(readFileSync(policyFile, "utf8")) as { revision: number; choices: Record<string, boolean> };
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
     const filter = page.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("notes.read");
     const single = page.getByRole("switch", { name: "暴露 notes.read" });

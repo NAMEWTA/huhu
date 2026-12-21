@@ -233,7 +233,7 @@ test("T3 插件中心、网关及健康中心的入口和状态", async () => {
     await center.getByTestId("plugin-settings").click();
     await expect(page.getByTestId("settings-module")).toBeVisible();
 
-    await openModule(page, "能力网关");
+    await openModule(page, "MCP 管理");
     const copy = page.getByRole("button", { name: "复制客户端配置" });
     await expect(copy).toBeDisabled();
     await page.getByRole("switch", { name: "启用 MCP 服务" }).click();

@@ -346,9 +346,9 @@ async function newAutomation(page: Page) {
   await confirm(editor);
   return editor;
 }
-const gateway = (page: Page) => page.getByTestId("gateway-module");
+const gateway = (page: Page) => page.getByTestId("mcp-module");
 async function gatewayTable(page: Page) {
-  await enterModule(page, "能力网关");
+  await enterModule(page, "MCP 管理");
   const catalog = gateway(page).getByRole("table", { name: "MCP 能力目录" });
   await confirm(catalog);
   return catalog;

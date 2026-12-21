@@ -1,7 +1,7 @@
 import type { HostAccessStatus } from "@huhu/contracts";
 import { Disclosure, formatVaultInstant, Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, EmptyState, Field, PageHead } from "@huhu/ui";
 import { Activity, Blocks, Command, Folder, HeartPulse, Monitor, Play, Plug, Server, Settings } from "lucide-react";
-import { useRef, useState, type ComponentType } from "react";
+import { useRef, useState } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ModuleProps } from "../contributions.js";
 import { CapabilityError } from "../engine-client/client.js";
@@ -9,7 +9,6 @@ import { useCapability, useEngine, useQueryClient } from "../engine-client/react
 import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { tGateway as g } from "../i18n/zh-CN.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
-import { pluginInspection } from "../plugins/capability-link.js";
 import { CliSection } from "./CliSection.js";
 
 interface AuditRow {
@@ -30,22 +29,12 @@ function maskCredentials(key: string, value: unknown) {
 
 type Verdict = { found: boolean; identities: { identity: string; allowed: boolean; reason: string }[] };
 
-const TITLE: Record<string, string> = { mcp: "HUHU MCP 服务", cli: "CLI 命令行", server: "服务端", desktop: "桌面宿主" };
+const TITLE: Record<string, string> = { cli: "CLI 命令行", server: "服务端", desktop: "桌面宿主" };
 
-export interface GatewayMcpProps {
-  inspectPlugin(plugin: string, capability: string): void;
-}
-
-/** The host owns navigation and audit. The composition root supplies the MCP view. */
-export function GatewayModule({ section, ui, onNavigate, McpSection }: ModuleProps & { ui: StoreApi<UiState>; McpSection: ComponentType<GatewayMcpProps> }) {
+export function GatewayModule({ section, ui }: ModuleProps & { ui: StoreApi<UiState> }) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const desktop = engine.endpoint.host.kind === "desktop";
-  function inspectPlugin(plugin: string, capability: string) {
-    pluginInspection.set(engine, { plugin, capability });
-    if (onNavigate) onNavigate("plugins", "installed");
-    else ui.getState().openModule("plugins");
-  }
   const publicHost = useCapability<HostAccessStatus>("host.status", {}, { enabled: section === "server" });
   const qc = useQueryClient();
   const cancelDanger = useRef<HTMLButtonElement>(null);
@@ -174,8 +163,8 @@ export function GatewayModule({ section, ui, onNavigate, McpSection }: ModulePro
   return (
     <div className="hu-module-layout" data-testid="gateway-module">
       <div className="hu-view-content shell-interfaces-view">
-        <PageHead title={TITLE[section] ?? TITLE["mcp"]!} />
-        <div className="shell-system-scroll hu-scroll">
+        <PageHead title={TITLE[section] ?? TITLE["cli"]!} />
+        <div className="hu-scroll hu-page-gutter">
           {error && !clearingAudit ? (
             <div role="alert" className="hu-callout danger">
               <p>{error}</p>
@@ -187,13 +176,13 @@ export function GatewayModule({ section, ui, onNavigate, McpSection }: ModulePro
             </Banner>
           )}
           <CrossfadeSwitch
-            activeKey={TITLE[section] ? section : "mcp"}
+            activeKey={TITLE[section] ? section : "cli"}
             paneClassName="hu-stack"
             panes={[
               {
-                key: TITLE[section] ? section : "mcp",
+                key: TITLE[section] ? section : "cli",
                 node:
-                  section === "cli" ? (
+                  section !== "server" && section !== "desktop" ? (
                     <CliSection />
                   ) : section === "server" ? (
                     <>
@@ -225,7 +214,7 @@ export function GatewayModule({ section, ui, onNavigate, McpSection }: ModulePro
                           </Button>
                         </div>
                       </section>
-                      <section className="hu-panel-frame" data-testid="gateway-audit">
+                      <section className="hu-card hu-stack shell-system-card" data-testid="gateway-audit">
                         <div className="shell-card-head">
                           <h2>调用记录</h2>
                           <Button
@@ -266,47 +255,40 @@ export function GatewayModule({ section, ui, onNavigate, McpSection }: ModulePro
                       </section>
                       {tester}
                     </>
-                  ) : section === "desktop" ? (
-                    !desktop ? (
-                      <Banner>本机交互入口仅在桌面工作台可用。</Banner>
-                    ) : (
-                      <>
-                        <section className="hu-card hu-gateway-overview">
-                          <div className="row">
-                            <span className="shell-plugin-large-icon">
-                              <Monitor size={26} aria-hidden />
-                            </span>
-                            <div className="hu-flex-fill">
-                              <h2>本机工作台</h2>
-                              <p>从系统文件管理器打开资料库，或前往设置调整连接。</p>
-                            </div>
-                          </div>
-                        </section>
-                        <section className="hu-panel-frame shell-system-section">
-                          <div className="shell-card-head">
-                            <h2>桌面交互入口</h2>
-                          </div>
-                          <div className="shell-desktop-action-grid">
-                            <Button icon={Folder} onClick={() => openSettings(ui, "vault")}>
-                              Vault配置
-                            </Button>
-                            <Button icon={Command} onClick={() => ui.getState().setPaletteOpen(true)}>
-                              命令面板
-                            </Button>
-                            <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
-                              插件生命周期
-                            </Button>
-                            <Button icon={HeartPulse} onClick={() => ui.getState().openModule("health")}>
-                              宿主诊断
-                            </Button>
-                          </div>
-                        </section>
-                      </>
-                    )
+                  ) : !desktop ? (
+                    <Banner>本机交互入口仅在桌面工作台可用。</Banner>
                   ) : (
                     <>
-                      <McpSection inspectPlugin={inspectPlugin} />
-                      {tester}
+                      <section className="hu-card hu-gateway-overview">
+                        <div className="row">
+                          <span className="shell-plugin-large-icon">
+                            <Monitor size={26} aria-hidden />
+                          </span>
+                          <div className="hu-flex-fill">
+                            <h2>本机工作台</h2>
+                            <p>从系统文件管理器打开资料库，或前往设置调整连接。</p>
+                          </div>
+                        </div>
+                      </section>
+                      <section className="hu-card hu-stack shell-system-card">
+                        <div className="shell-card-head">
+                          <h2>桌面交互入口</h2>
+                        </div>
+                        <div className="shell-desktop-action-grid">
+                          <Button icon={Folder} onClick={() => openSettings(ui, "vault")}>
+                            Vault配置
+                          </Button>
+                          <Button icon={Command} onClick={() => ui.getState().setPaletteOpen(true)}>
+                            命令面板
+                          </Button>
+                          <Button icon={Blocks} onClick={() => ui.getState().openModule("plugins")}>
+                            插件生命周期
+                          </Button>
+                          <Button icon={HeartPulse} onClick={() => ui.getState().openModule("health")}>
+                            宿主诊断
+                          </Button>
+                        </div>
+                      </section>
                     </>
                   ),
               },

@@ -22,13 +22,17 @@ type Source = { sourceId: string; revision: number; enabled: boolean; namespace:
 type Catalog = { policyRevision: number; catalogRevision: number; entries: { sourceId: string; upstreamIdentity: string; publicKey: string }[] };
 const stdioFixture = path.resolve(import.meta.dirname, "../../fixtures/mcp-stdio.cjs");
 
-async function gateway(page: Page) {
+async function openMcp(page: Page) {
   await engineReady(page);
-  await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-  await expect(page.getByTestId("gateway-module")).toBeVisible();
+  await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+  await expect(page.getByTestId("mcp-module")).toBeVisible();
 }
 
 async function fromWorkbench<T>(page: Page, name: string, input: object): Promise<T> {
+  if (!(await page.getByTestId("gateway-module").isVisible())) {
+    await page.getByTestId("rail-module-gateway").click();
+    await page.getByRole("tab", { name: "服务端" }).click();
+  }
   const bench = page.getByRole("group", { name: "开发者测试台", exact: true });
   const toggle = bench.getByRole("button", { name: "开发者测试台" });
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
@@ -77,7 +81,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
   const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true, mcp: true }));
   let browser: Browser | undefined;
   try {
-    await gateway(page);
+    await openMcp(page);
     const filter = page.getByRole("textbox", { name: "筛选能力" });
     const policy = page.getByRole("region", { name: "工具开放策略" });
     await filter.fill("ux14-no-matching-capability");
@@ -109,7 +113,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 800, height: 600 } });
     await connectWebWorkbench(web, access.link);
-    await openModuleFromDrawer(web, "能力网关");
+    await openModuleFromDrawer(web, "MCP 管理");
     await web.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const webPolicy = web.getByRole("region", { name: "工具开放策略" });
     await expect(webPolicy.getByText(/请在桌面工作台更改授权/)).toBeVisible();
@@ -144,7 +148,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
 
     expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
     await page.reload();
-    await gateway(page);
+    await openMcp(page);
     await expect(policy.getByRole("status").filter({ hasText: "资料库以只读方式打开，可以查看已有授权。" })).toBeVisible();
     await filter.fill("notes.list");
     await expect(policy.getByRole("switch", { name: "暴露 notes.list" })).toBeDisabled();
@@ -160,7 +164,7 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
   const upstreams: Awaited<ReturnType<typeof localUpstream>>[] = [];
   const releaseFailure = Promise.withResolvers<void>();
   try {
-    await gateway(page);
+    await openMcp(page);
     const panel = page.getByRole("region", { name: "工具开放策略" });
     const directory = panel.getByRole("table", { name: "MCP 能力目录" });
     await expect(directory).toHaveCount(1);
@@ -295,7 +299,7 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     }),
   );
   try {
-    await gateway(page);
+    await openMcp(page);
     const knowledge = await call<KnowledgeCapabilityOutput<"knowledge.policy.read">>(page, "knowledge.policy.read", {});
     const grants = [{ subject: "cli", scope, purposes: ["recall"] }];
     const vaultRule = { path: "Docs", scope, permissions: { recall: true } };
@@ -338,7 +342,7 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     let page = await app.firstWindow();
-    await gateway(page);
+    await openMcp(page);
     const source = await fromWorkbench<Source>(page, "mcp.sources.create", {
       displayName: "E2E Repo",
       namespace: "e2e_repo",
@@ -364,7 +368,7 @@ test("P1 Gateway 添加本地 stdio、检查并开放 echo，重开 Vault 后公
     await app.close();
     app = await launch(vault);
     page = await app.firstWindow();
-    await gateway(page);
+    await openMcp(page);
     expect(await fromWorkbench(page, "mcp.sources.get", { sourceId: source.sourceId })).toMatchObject({ source: { enabled: true, namespace: "e2e_repo" }, approved: true });
     const reopened = await openClient(page, token);
     expect((await reopened("tools/list")).result.tools).toContainEqual(expect.objectContaining({ name: "e2e_repo__echo" }));
@@ -381,7 +385,7 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
   try {
     const definition = path.join(sandbox, "stdio.json");
     writeFileSync(definition, JSON.stringify({ helper: process.platform !== "win32" }));
-    await gateway(page);
+    await openMcp(page);
     async function add(namespace: string) {
       const journal = path.join(sandbox, namespace + ".ndjson");
       const created = await fromWorkbench<Source>(page, "mcp.sources.create", {
@@ -459,7 +463,7 @@ test("关闭发布后短检结束即回收，停插件和切库无旧连接", as
       const opened = await page.evaluate(([location, kind]) => window.huhuHost.vault.open(location, { kind }), [location, kind] as const);
       expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true });
       await page.reload();
-      await gateway(page);
+      await openMcp(page);
     };
     mkdirSync(path.join(sandbox, "other"));
     await open(path.join(sandbox, "other"), "new");
@@ -489,7 +493,7 @@ test("L11 同一 MCP 目录保留外部工具，账本按授权开放、撤权�
   const { page, vault, close } = await openApp({}, withPluginChoices({ ledger: true, mcp: true }));
   let upstream: Awaited<ReturnType<typeof localUpstream>> | undefined;
   try {
-    await gateway(page);
+    await openMcp(page);
     const { id: bookId } = await call<{ id: string }>(page, "ledger.books.create", {
       name: "能力目录账本",
       defaultCurrency: "TWD",
@@ -568,7 +572,7 @@ test("P2 导入三个本地来源、聚合同名工具、刷新分页目录并�
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
-    await gateway(page);
+    await openMcp(page);
     const embeddedCredentials = new URL(http.url);
     embeddedCredentials.username = "fixture";
     embeddedCredentials.password = "synthetic-p2-secret";
@@ -648,7 +652,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
-    await gateway(page);
+    await openMcp(page);
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "添加服务" }).click();
     const editor = page.getByRole("dialog", { name: "添加 MCP 服务" });
@@ -714,7 +718,7 @@ test("P7 来源详情显示上游所需的未支持客户端能力", async () =>
   let upstream: Awaited<ReturnType<typeof localUpstream>> | undefined;
   try {
     upstream = await localUpstream("streamable-http", { requires: "sampling" });
-    await gateway(page);
+    await openMcp(page);
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "添加服务" }).click();
     const editor = page.getByRole("dialog", { name: "添加 MCP 服务" });
@@ -751,7 +755,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
     appearance = await desktop.evaluate(() => localStorage.getItem("huhu.appearance"));
     await call(desktop, "settings.update", { patch: { appearance: { fontSize: 18 } } });
     await desktop.reload();
-    await gateway(desktop);
+    await openMcp(desktop);
 
     const upstream = await localUpstream("streamable-http", { authorization: secret });
     upstreams.push(upstream);
@@ -789,7 +793,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
     browser = await chromium.launch();
     const web = await browser.newPage({ viewport: { width: 430, height: 680 } });
     await connectWebWorkbench(web, access.link);
-    await openModuleFromDrawer(web, "能力网关");
+    await openModuleFromDrawer(web, "MCP 管理");
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows()[0]!;
       window.setSize(960, 720);
@@ -889,12 +893,12 @@ test("P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const desktop = await app.firstWindow();
-    await gateway(desktop);
+    await openMcp(desktop);
     const access = await createWebAccess(desktop, await startLocalHost(desktop), "MCP 脱敏配置");
     browser = await chromium.launch();
     const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
     await connectWebWorkbench(page, access.link);
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "导入 JSON" }).click();
     const importer = page.getByRole("dialog", { name: "导入 MCP 配置" });
@@ -934,7 +938,7 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
-    await gateway(page);
+    await openMcp(page);
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "添加服务" }).click();
     const editor = page.getByRole("dialog", { name: "添加 MCP 服务" });

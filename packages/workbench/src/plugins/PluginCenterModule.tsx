@@ -690,13 +690,13 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
             }
           />
         </div>
-        <div className="shell-system-scroll hu-scroll shell-plugin-center-content">
+        <div className="hu-scroll hu-page-gutter shell-plugin-center-content">
           {inspection && onNavigate && (
             <div>
               <Button
                 onClick={() => {
                   catalogReturn.set(engine, inspection.capability);
-                  onNavigate("gateway", "mcp");
+                  onNavigate("mcp");
                 }}
               >
                 返回能力目录

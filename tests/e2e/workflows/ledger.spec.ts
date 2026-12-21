@@ -1171,7 +1171,7 @@ test("L6 预算页依同一筛选分页、批量编辑并显示逐月复制冲�
     await page.goto(link);
     await page.getByTestId("workbench-nav-button").click();
     const workbench = page.getByTestId("workbench-drawer");
-    await workbench.getByTestId("drawer-module-ledger").click();
+    await workbench.getByTestId("rail-module-ledger").click();
     await expect(workbench).toHaveCount(0);
     const webLedger = page.getByTestId("ledger-module");
     await expect(webLedger).toBeVisible();

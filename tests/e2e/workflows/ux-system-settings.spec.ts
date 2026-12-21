@@ -142,6 +142,7 @@ test("UX05 Electron 网页访问字段、插件撤销和开发者测试台", asy
     await expect(rail(page).getByRole("button", { name: "知识库", exact: true })).toBeVisible();
 
     await rail(page).getByRole("button", { name: "能力网关", exact: true }).click();
+    await page.getByRole("tab", { name: "服务端" }).click();
     const bench = page.getByLabel("测试台", { exact: true });
     await expect(bench).toBeHidden();
     await page.getByText("开发者测试台", { exact: true }).click();

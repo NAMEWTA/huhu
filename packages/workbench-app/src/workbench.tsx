@@ -7,7 +7,7 @@ import { contributions as automationsUi, PlanScheduleControls, describePlanTrigg
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
 import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
-import { createMcpContributions, McpGatewaySection } from "@huhu/plugin-mcp/ui";
+import { createMcpContributions } from "@huhu/plugin-mcp/ui";
 import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
 import { contributions as safeUi } from "@huhu/plugin-safe/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
@@ -54,7 +54,7 @@ import {
   type EngineEndpoint,
   type VaultHostState,
 } from "@huhu/workbench";
-import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Plug, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
+import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Cable, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
@@ -259,7 +259,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     r.register(automationsUi);
     r.register(sshUi);
     r.register(versioningUi);
-    r.register(createMcpContributions(ui));
+    r.register(createMcpContributions());
     r.register({ settingsPages: systemSettingsPages() });
     r.register({
       modules: [
@@ -304,14 +304,13 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
           order: 20,
           nav: "tabs",
           sections: [
-            { id: "mcp", label: "MCP", tabIcon: Plug },
             { id: "cli", label: "CLI", tabIcon: SquareTerminal },
             { id: "server", label: "服务端", tabIcon: Server },
             { id: "desktop", label: "桌面宿主", tabIcon: Monitor },
           ],
           description: "一套能力，多个入口",
-          icon: <Plug size={18} aria-hidden />,
-          component: (p) => <GatewayModule {...p} ui={ui} McpSection={McpGatewaySection} />,
+          icon: <Cable size={18} aria-hidden />,
+          component: (p) => <GatewayModule {...p} ui={ui} />,
         },
       ],
     });

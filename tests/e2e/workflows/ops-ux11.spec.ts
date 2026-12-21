@@ -128,7 +128,7 @@ test("UX11 独立手机 Web 从右缘打开 SSH 面板，取消结束保留同�
       const web = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "zh-CN", reducedMotion: "reduce", colorScheme: "light" });
       await connectWebWorkbench(web, link);
       await web.getByTestId("workbench-nav-button").tap();
-      await web.getByTestId("workbench-drawer").getByTestId("drawer-module-ssh").tap();
+      await web.getByTestId("workbench-drawer").getByTestId("rail-module-ssh").tap();
       const ssh = web.getByTestId("ssh-module");
       await (
         await sshSidebar(web)

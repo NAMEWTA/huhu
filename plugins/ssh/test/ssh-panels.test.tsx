@@ -235,7 +235,7 @@ test("SSH 共享工具：能力目录、客户端配置、网关活动分段切�
   expect(section.querySelector("li")?.textContent).toContain("ssh.hosts.list");
   expect(section.querySelector("li")?.textContent).toContain("已开放");
   await click(tabs[1]);
-  expect(section.querySelector("pre")?.textContent).toContain("Bearer <在能力网关创建的令牌>");
+  expect(section.querySelector("pre")?.textContent).toContain("Bearer <外部工具访问密钥>");
   expect(section.querySelector("pre")?.textContent).toContain("http://127.0.0.1:1/mcp");
   await click(tabs[2]);
   expect(section.querySelector("time")?.textContent).toContain("12月1日 08:00:00");

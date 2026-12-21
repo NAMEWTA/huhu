@@ -179,7 +179,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
     if (!(await page.getByTestId("homecli-workspace-tabstrip").isVisible())) {
       await page.getByTestId("workbench-nav-button").click();
       const drawer = page.getByTestId("workbench-drawer");
-      await drawer.getByTestId("drawer-module-homecli").click();
+      await drawer.getByTestId("rail-module-homecli").click();
       await expect(drawer).toHaveCount(0);
     }
     await expect(pane(right)).toHaveAttribute("data-active", "true");

@@ -32,6 +32,12 @@ Huhu 是以本地资料库（文档保存在文件中，计划与运行回执由
 - **写入**：单 Vault 单写者锁；单文件原子写；多文件操作走 `.huhu/operations/` 日志，数据页“未完成操作”读 `vault.pendingOperations`，关闭/切换 Vault 前有未完成操作必须先备份。
 - 单元测试在各包的 `test/`，端到端测试在 `tests/e2e/`。标签发布要等三个平台的打包作业通过，合并并校验安装包摘要后创建草稿。带预发布后缀的标签生成预发布草稿。[常规 CI](../../../../../.github/workflows/ci.yml) · [发布工作流](../../../../../.github/workflows/release.yml)
 
+## 启动与工作台导航
+
+v0.0.19 部分替代 D-26。桌面端在 Electron 用户配置中只记住上次主动打开成功的目录、资料库 ID 和只读标志。目录列表仍限本次运行。正常退出后[恢复](../../../../../apps/desktop/src/main/startup-vault.ts)必须校验身份，禁止新建或升级写权限。目录失效或换库回到选择页。主动关闭资料库清除记录。设置了 `HUHU_VAULT` 的进程忽略个人选择且不更新它。
+
+有常驻[图标栏](../../../../../packages/workbench/src/shell/ModuleRail.tsx)时原位显示文字，保留节点和焦点，工作区和原生标题栏共用偏移。窄屏及专注模式没有常驻栏，才使用左侧抽屉。验收时同时核对 Esc、未保存守卫、通知居中、原生窗控和宽窄互切。
+
 ## Vault 自带的 Agent 技能
 
 Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓库根目录 `skills/` 维护。需要改指南时改这里，Vault 里的 `.agents/skills/<技能名>/` 是安装位置。离线命令 `huhu --skill` 直接读取 `huhu-guide/SKILL.md` 和该技能 `references/` 下的 Markdown，不包含 `huhu-dev` 或根 `skills/README.md`。公开截图放在仓库 `docs/screenshots/`，只由用户文档和技能索引跨目录引用。[技能源目录](../../../../../skills/README.md) · [CLI 入口](../../../../../apps/cli/src/main.ts)
@@ -44,7 +50,7 @@ Huhu 发行的操作指南 `huhu-guide` 和插件开发指南 `huhu-dev` 在仓�
 
 ## 插件发现与启停
 
-插件中心和导航共用 `packages/workbench/src/plugins/plugin-order.ts`。当前设备按资料库保存显示顺序，筛选时只替换可见项的槽位。顶部固定工作台和有入口的活动插件，底部只保留系统模块。MCP 管理以插件身份复用网关的 MCP 页面。排序不应触发启停、调整依赖顺序或放宽工具权限。
+插件中心和导航共用 `packages/workbench/src/plugins/plugin-order.ts`。当前设备按资料库保存显示顺序，筛选时只替换可见项的槽位。顶部固定工作台和有入口的活动插件，底部放系统模块，展开时还可进入导览。MCP 管理由[插件独立提供](mcp-gateway.md)。排序不应触发启停、调整依赖顺序或放宽工具权限。
 
 [插件中心](../../../../../packages/workbench/src/plugins/PluginCenterModule.tsx)的行选择和启停是两个独立的焦点。列表及详情的开关都显示 `desiredEnabled`，共用写入保护、授权确认与错误处理。运行中断或启用未就绪时另列状态。切换其他行的开关保留当前详情，筛选移除当前行时按原规则重新定位。
 

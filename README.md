@@ -4,9 +4,9 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 
 [下载最新版](https://github.com/NAMEWTA/huhu/releases/latest) · [工作台图解](docs/workbench.md) · [Agent 技能](skills/README.md) · [MCP 接入](docs/mcp.md) · [Linux 服务部署](docs/linux-server.md)
 
-![在 HUHU 知识库编辑沿河慢行路线，左侧是按类型着色的目录树和标签，右侧是笔记属性与 Markdown 正文](docs/screenshots/workbench.png)
+![在 HUHU 知识库编辑湖畔观察，左侧是文件树和标签，右侧是笔记属性与 Markdown 正文](docs/screenshots/workbench.png)
 
-图中是用示例资料库「山海笔记」打开的 Web 工作台。在左下角点击 **周末** 后，文件树会保留原有目录，只显示带这个标签的文件。图中为 v0.0.12 的顶栏。当前版本的资料库名在左侧，点击顶部正中胶囊的任意位置可展开[通知灵动岛](docs/workbench.md#通知灵动岛)。通知面板跟随当前主题。点击工具栏右侧的太阳或月牙可以[切换明暗主题](docs/workbench.md#切换明暗主题)。工作台、编辑器和插件界面统一使用随包提供的 Noto Sans SC。
+图中是用示例资料库「山海笔记」打开的 v0.0.19 桌面工作台。在左下角点击 **周末** 后，文件树会保留原有目录，只显示带这个标签的文件。点击顶部正中胶囊的任意位置可展开[通知灵动岛](docs/workbench.md#通知灵动岛)。通知面板跟随当前主题。点击工具栏右侧的太阳或月牙可以[切换明暗主题](docs/workbench.md#切换明暗主题)。工作台、编辑器和插件界面统一使用随包提供的 Noto Sans SC。
 
 ## 下载与首次使用
 
@@ -19,7 +19,7 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 | Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.17/HUHU-0.0.17-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.17/HUHU-0.0.17-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.17-linux-x64.*` |
 | Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.17/HUHU-0.0.17-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
 
-1. 打开 HUHU，选择 **打开示例资料库** 试用，或选择 **新建空白资料库**、**打开资料库文件夹**。
+1. 打开 HUHU，选择 **打开资料库文件夹** 或 **新建空白资料库**。下次启动会直接回到[上次选择的资料库](docs/workbench.md#从上次的资料库继续)。要先试用，可点右上角 **工作台导览** 旁的 **打开示例资料库**。
 2. 进入 **知识库**，点击 **新建笔记**。在日期后输入名称，选择空白或模板，核对保存路径。创建后直接在编辑器写正文。详情见[档案与文件树](docs/workbench.md#编辑属性和档案)。
 3. 在笔记属性中填写 `tags`。点文件树底部的标签筛选，再点一次清除。**标签列表** 可切换到平铺结果。
 4. 打开 **插件中心 → 已安装**。点击插件名查看详情，点击右侧开关启停。每个资料库独立保存选择。新库默认启用任务、知识库、自动化和 MCP 管理。可用手柄[调整插件顺序](docs/workbench.md#排列和启停插件)，左侧导航同步更新。对外提供 MCP 服务还需单独配置。
@@ -35,7 +35,7 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 | 维护远程主机 | **远程连接** 独立管理 SSH 主机、跳板、SFTP、端口转发与监控。主机配置与 HomeCLI 分开。 |
 | 日常管理 | **账本** 处理收支、预算与报表。**邮件** 按账号和联系人收发邮件。**保险箱** 管理登录项。**版本与同步** 查看文件历史、恢复文件或配置 Git 同步。 |
 | 组织工作区 | 在 **工作台** 添加、移动和缩放首页卡片。用 **设置 → 网页与远程访问** 创建网页访问密钥，在浏览器打开首登链接。 |
-| 接入工具 | **能力网关** 管理 CLI、MCP 和外部工具来源。插件启用、工具开放和调用者授权分别生效。 |
+| 接入工具 | **能力网关** 管理 CLI、服务端和桌面宿主。**MCP 管理** 提供服务配置、工具目录和外部来源。插件启用、工具开放和调用者授权分别生效。 |
 
 [查看文件筛选、HomeCLI 启动、计划详情与插件开关的实图](docs/workbench.md)
 
@@ -51,7 +51,7 @@ huhu --skill
 huhu capabilities list --json
 ```
 
-本页描述当前源码。使用已安装版本时，以该版本的 `huhu --skill` 和同步到资料库的技能为准。`huhu --skill` 可离线阅读，无需打开资料库。要读取资料库信息，在桌面端 **能力网关 → MCP → Tools** 对 CLI 开放 `vault.info`，再运行 `huhu vault info --json`。也可以加 `--vault <路径>` 指定目标。
+本页描述当前源码。使用已安装版本时，以该版本的 `huhu --skill` 和同步到资料库的技能为准。`huhu --skill` 可离线阅读，无需打开资料库。要读取资料库信息，在桌面端 **MCP 管理 → Tools** 对 CLI 开放 `vault.info`，再运行 `huhu vault info --json`。也可以加 `--vault <路径>` 指定目标。
 
 外部 MCP 客户端使用独立的外部工具访问密钥。按 [MCP 接入指南](docs/mcp.md) 选择端点并核对客户端实际发现的工具。共享终端可能保留程序回显，启动环境只放普通变量。
 

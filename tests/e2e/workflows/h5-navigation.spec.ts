@@ -158,8 +158,8 @@ test("手机主从在 320、390、819、820 与 821 像素的导航断点", asyn
       }
       await expect(rail).toHaveCount(0);
       await trigger.click();
-      await expect(page.getByTestId("drawer-module-tasks")).toBeFocused();
-      await expect(page.getByTestId("drawer-module-tasks")).toHaveAttribute("aria-current", "page");
+      await expect(page.getByTestId("rail-module-tasks")).toBeFocused();
+      await expect(page.getByTestId("rail-module-tasks")).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("navigation", { name: "工作台导航" })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(trigger).toBeFocused();
@@ -182,7 +182,7 @@ test("U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从�
   await withHost(page, async (desktop, link) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("workbench-nav-button").click();
-    await page.getByTestId("drawer-module-tasks").click();
+    await page.getByTestId("rail-module-tasks").click();
     const quick = page.getByTestId("task-quick-title");
     const original = "出发前核对清单";
     await quick.fill(original);
@@ -233,13 +233,13 @@ test("U16 网页任务草稿跨越横竖屏与导航断点，保存后桌面从�
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 680 });
       await page.getByTestId("workbench-nav-button").click();
-      await page.getByTestId("drawer-module-settings").click();
+      await page.getByTestId("rail-module-settings").click();
       const sections = page.getByTestId("section-nav-button");
       await sections.click();
       await page.getByTestId("section-nav-drawer").getByTestId("settings-nav-shortcuts").click();
       await expect(sections).toBeFocused();
       await page.getByTestId("workbench-nav-button").click();
-      await page.getByTestId("drawer-module-tasks").click();
+      await page.getByTestId("rail-module-tasks").click();
       await row.getByTestId("task-open").click();
       await expect(title).toHaveValue(saved);
       await page.getByRole("button", { name: "返回接下来", exact: true }).click();

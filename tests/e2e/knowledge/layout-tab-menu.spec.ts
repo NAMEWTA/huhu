@@ -274,7 +274,7 @@ test("U01 窄容器数据表保留表头语义和可键盘滚动的命名区域"
       win.setContentSize(500, 640);
     });
     await page.getByTestId("workbench-nav-button").click();
-    await page.getByTestId("workbench-drawer").getByTestId("drawer-module-settings").click();
+    await page.getByTestId("workbench-drawer").getByTestId("rail-module-settings").click();
     const section = page.getByTestId("section-nav-button");
     const drawer = page.getByTestId("section-nav-drawer");
     await section.click();

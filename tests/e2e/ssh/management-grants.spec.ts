@@ -10,8 +10,7 @@ test("SSH 网关按 MCP 凭据授予到期管理权、拒绝过期草稿并支�
     await page.reload();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const { id } = await desktopCall<{ id: string }>(page, "access.keys.create", { purpose: "tool", name: "管理授权测试" });
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    await page.getByRole("tab", { name: "MCP" }).click();
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
     const section = page.getByRole("region", { name: "Vault SSH 配置管理权" });
     const grant = section.getByRole("button", { name: "授予管理权" });
     const dialog = page.getByRole("dialog", { name: "授予 SSH 配置管理权" });

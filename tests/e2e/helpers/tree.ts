@@ -15,9 +15,9 @@ export function treeItem(page: Page, name: string | RegExp): Locator {
   return page.locator(`[data-testid="notes-resource-tree"] :is([data-item-path="${q}"], [data-item-path$="/${q}"])`);
 }
 
-/** 文件夹行（data-item-type="folder"）。 */
+/** 只操作树中的文件夹，置顶副本没有 treeitem 角色和展开状态。 */
 export function treeFolder(page: Page, name: string): Locator {
-  return page.locator('[data-testid="notes-resource-tree"] [data-item-type="folder"]').filter({ hasText: name });
+  return page.locator('[data-testid="notes-resource-tree"] [role="treeitem"][data-item-type="folder"]').filter({ hasText: name });
 }
 
 /** 等树稳定：行列表连续两次（间隔 500 ms）一致——文件事件合并后的重新列举会改变行位置，在那之前点击会点到别的行。 */

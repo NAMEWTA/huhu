@@ -579,7 +579,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
       return page.getByTestId("ssh-shared-tools");
     };
     const shared = await openSharedTools();
-    await expect(shared.getByText("在能力网关的 MCP 工具目录更改可开放工具的选择。")).toBeVisible();
+    await expect(shared.getByText("在「MCP 管理」的 Tools 目录调整工具开放范围。")).toBeVisible();
     await expect(shared.getByText("端点已关闭", { exact: true })).toBeVisible();
     const revision = shared.getByTestId("ssh-tool-policy-revision");
     const initial = await desktopCall<{ toolAccess: { revision: number } }>(page, "gateway.get");
@@ -592,8 +592,8 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     let session: string | undefined;
     const rpc = (method: string, params = {}) => mcpRequest(url, token, mcpRpc(method, params), session);
     expect((await rpc("tools/list")).status).toBe(404);
-    await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
-    const gateway = page.getByTestId("gateway-module");
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+    const gateway = page.getByTestId("mcp-module");
     const grants = gateway.getByRole("form", { name: "允许外部工具访问的 SSH 主机" });
     const grant = grants.getByRole("checkbox", { name: /^外部只读目录回环/ });
     await expect(grant).not.toBeChecked();
@@ -622,7 +622,7 @@ test("SSH settings reflect the shared gateway policy and provide redacted client
     await shared.getByRole("button", { name: "复制 HTTP 示例" }).click();
     await expect(shared.getByText("已复制配置示例。")).toBeVisible();
     const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
-    expect(JSON.parse(copied)).toEqual({ mcpServers: { huhu: { url, headers: { Authorization: "Bearer <在能力网关创建的令牌>" } } } });
+    expect(JSON.parse(copied)).toEqual({ mcpServers: { huhu: { url, headers: { Authorization: "Bearer <外部工具访问密钥>" } } } });
     expect(copied.includes(token)).toBe(false);
 
     session = await openMcpSession(url, token);
@@ -689,8 +689,7 @@ test("桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化
     await web.goto(link);
     await expect(web.getByTestId("home-dashboard")).toBeVisible();
     for (const view of [page, web]) {
-      await view.getByRole("button", { name: "能力网关", exact: true }).first().click();
-      await view.getByRole("tab", { name: "MCP" }).click();
+      await view.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
     }
     const form = (view: typeof page) => view.getByRole("form", { name: "允许外部工具访问的 SSH 主机" });
     const checkbox = (view: typeof page) => form(view).getByRole("checkbox", { name: /^共享授权回环/ });

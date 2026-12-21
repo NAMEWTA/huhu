@@ -174,7 +174,7 @@ test("功能栏相邻项移动底片，跨组在目标处出现，减少动效�
   }
 });
 
-test("邮件提示随真实未读数增减，抽屉和功能栏使用相同的名称和数量", async () => {
+test("邮件提示随真实未读数增减，功能栏展开前后使用相同的名称和数量", async () => {
   let unread: number | null = null;
   registry.register({ modules: [{ ...module("mail", "邮件", 3), badge: () => unread }] });
   await mount();
@@ -185,12 +185,12 @@ test("邮件提示随真实未读数增减，抽屉和功能栏使用相同的�
   expect(mail.getAttribute("aria-description")).toBe("4 封未读");
   expect(mail.querySelector(".shell-rail-dot")).not.toBeNull();
   await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
-  expect(drawer()!.querySelector('[data-testid="drawer-module-mail"]')?.textContent).toContain("4 封未读");
+  expect(mail.textContent).toContain("4 封未读");
   unread = 0;
   await mount();
   expect(mail.hasAttribute("aria-description")).toBe(false);
   expect(mail.querySelector(".shell-rail-dot")).toBeNull();
-  expect(drawer()!.querySelector('[data-testid="drawer-module-mail"]')?.textContent).toBe("邮件");
+  expect(mail.textContent).toBe("邮件");
 });
 
 test("工作台动效设置即时更新根属性和真实模块转场", async () => {
@@ -637,50 +637,47 @@ test("Vault 更换或引擎失去就绪时立即释放已保留的终端", async
   expect(host.querySelector('[data-testid="module-ssh"], [data-testid="module-homecli"]')).toBeNull();
 });
 
-test("06 工作台导航：左缘抽屉列出全部模块并标记当前页，Esc 收起并把焦点还给导航按钮", async () => {
+test("06 展开与收起复用原图标栏，Esc 归还焦点，无额外工作台弹窗", async () => {
   await mount();
   const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
-  trigger.focus();
+  const before = rail("首页");
   await click(trigger);
-  expect(drawer()!.hasAttribute("open")).toBe(true);
-  expect(drawer()!.dataset.side).toBe("left");
-  const items = [...drawer()!.querySelectorAll<HTMLButtonElement>('nav[aria-label="工作台导航"] > button')];
-  expect(items.map((item) => item.textContent)).toEqual(["首页", "任务", "邮件", "知识库", "设置"]);
-  expect(items.filter((item) => item.getAttribute("aria-current") === "page").map((item) => item.textContent)).toEqual(["首页"]);
-  expect(document.activeElement).toBe(items[0]);
-  expect(drawer()!.querySelector('[data-testid="drawer-tour"]')).toBeNull();
-
-  await act(async () => void drawer()!.dispatchEvent(new Event("cancel", { cancelable: true })));
-  await settle();
   expect(drawer()).toBeNull();
+  expect(rail("首页")).toBe(before);
+  expect(before.getAttribute("aria-current")).toBe("page");
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const navigation = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+  expect(navigation.dataset.expanded).toBe("true");
+  expect([...navigation.querySelectorAll(".shell-nav-label")].map((item) => item.textContent)).toEqual(["应用菜单", "首页", "任务", "邮件", "知识库", "设置"]);
+  await click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  await click(trigger);
+  await act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(trigger);
 });
 
-test("06 选择目的地：抽屉收起后才打开模块，焦点交给目标模块的标签", async () => {
+test("06 在展开的栏里切换模块，保留展开状态和活动标记", async () => {
   await mount();
-  await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
-  await settle();
-  await click(drawer()!.querySelector('[data-testid="drawer-module-mail"]')!);
-  expect(ui.getState().activeModule).toBe("home");
+  const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
+  await click(trigger);
+  await click(rail("邮件"));
   await settle();
   expect(drawer()).toBeNull();
   expect(ui.getState().activeModule).toBe("mail");
-  expect(ui.getState().navigationOrigin).toBeNull();
-  await act(async () => void (await new Promise((resolve) => requestAnimationFrame(resolve))));
-  expect(document.activeElement).toBe(tab("邮件"));
+  expect(rail("邮件").getAttribute("aria-current")).toBe("page");
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(tab("邮件").getAttribute("aria-selected")).toBe("true");
 });
 
-test("06 工作台导览入口只在提供回调时出现，点击后抽屉收起再调用一次", async () => {
+test("06 导览从展开栏打开一次并收起侧栏", async () => {
   const onOpenTour = vi.fn();
   await mount({ onOpenTour });
-  await click(host.querySelector('[data-testid="workbench-nav-button"]')!);
-  await settle();
-  await click(drawer()!.querySelector('[data-testid="drawer-tour"]')!);
-  expect(onOpenTour).not.toHaveBeenCalled();
-  await settle();
+  const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
+  await click(trigger);
+  await click(host.querySelector('[data-testid="rail-tour"]')!);
   expect(onOpenTour).toHaveBeenCalledTimes(1);
-  expect(drawer()).toBeNull();
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("打开导航会收起展开中的搜索；搜索槽位位于顶栏右侧", async () => {
@@ -703,7 +700,7 @@ test("工作台抽屉退出时跨过断点，已选动作只执行一次，取�
   await mount({ onOpenTour: tour });
   const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
   await click(trigger);
-  await click(drawer()!.querySelector('[data-testid="drawer-tour"]')!);
+  await click(drawer()!.querySelector('[data-testid="rail-tour"]')!);
   expect(drawer()!.hasAttribute("data-closing")).toBe(true);
   expect(tour).not.toHaveBeenCalled();
   await resize(false);
@@ -721,7 +718,7 @@ test("工作台抽屉退出时跨过断点，已选动作只执行一次，取�
   expect(tour).toHaveBeenCalledTimes(1);
   expect(ui.getState().activeModule).toBe("home");
   await click(trigger);
-  await click(drawer()!.querySelector('[data-testid="drawer-module-tasks"]')!);
+  await click(rail("任务"));
   await resize(true);
   await settle();
   expect(drawer()).toBeNull();
@@ -746,7 +743,7 @@ test("手机工作台和设置共用左抽屉，选择后归焦，821px 恢复�
   expect(host.querySelector('[data-region="rail"]')).toBeNull();
   await click(trigger);
   expect(drawer()!.dataset.variant).toBe("navigation");
-  await click(drawer()!.querySelector('[data-testid="drawer-module-settings"]')!);
+  await click(drawer()!.querySelector('[data-testid="rail-module-settings"]')!);
   await settle();
   expect(ui.getState().activeModule).toBe("settings");
   expect(document.activeElement).toBe(trigger);

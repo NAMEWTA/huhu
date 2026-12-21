@@ -3,22 +3,20 @@ import { fillDate } from "../helpers/date-fields.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
-async function openGateway(page: Page) {
+async function openMcp(page: Page) {
   await engineReady(page);
-  await page.getByRole("button", { name: "能力网关", exact: true }).first().click();
+  await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
   await expect(page.getByTestId("mcp-tools")).toBeVisible();
 }
 
-test("新库未启用外部来源时仍可检查内置能力，按键往返所属插件", async () => {
+test("新库默认启用管理插件并可检查内置能力，按键往返所属插件", async () => {
   const { page, close } = await openApp();
   try {
-    await openGateway(page);
+    await openMcp(page);
     const tools = page.getByTestId("mcp-tools");
     await expect(page.getByRole("button", { name: "复制客户端配置" })).toBeDisabled();
-    await expect(page.getByText(/MCP 插件已停用/)).toBeVisible();
-    await expect(page.getByRole("switch", { name: "启用 MCP 服务" })).toBeDisabled();
-    await expect(tools).toContainText("无法读取外部 MCP 目录");
-    await expect(tools.getByRole("button", { name: "重试", exact: true })).toBeEnabled();
+    await expect(page.getByRole("switch", { name: "启用 MCP 服务" })).not.toBeChecked();
+    await expect(tools).not.toContainText("无法读取外部 MCP 目录");
     const filter = tools.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("tasks.list");
     const item = tools.getByRole("button", { name: "查看能力 tasks.list", exact: true });
@@ -37,6 +35,23 @@ test("新库未启用外部来源时仍可检查内置能力，按键往返所�
   }
 });
 
+test("停用 MCP 后状态栏进入插件中心，网关只提供 CLI、服务端和桌面宿主", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ mcp: false }));
+  try {
+    await engineReady(page);
+    await expect(page.getByTestId("rail-module-mcp")).toHaveCount(0);
+    await page.getByTestId("rail-module-gateway").click();
+    await expect(page.getByTestId("gateway-module").getByRole("heading", { name: "CLI 命令行" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "MCP", exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("mcp-tools")).toHaveCount(0);
+    await page.locator(".shell-status-bar").getByRole("button", { name: /MCP/ }).click();
+    await expect(page.getByTestId("plugin-center")).toBeVisible();
+    await expect(page.getByTestId("mcp-module")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
 test("端口错误与取消启动保持宿主原状，来源读取失败可重试并保留目录与导入校验", async () => {
   test.setTimeout(90_000);
   const { page, close } = await openApp({}, withPluginChoices({ mcp: true }));
@@ -48,7 +63,7 @@ test("端口错误与取消启动保持宿主原状，来源读取失败可重�
         await route.fulfill({ json: { ok: false, error: { code: "INTERNAL", message: "来源暂不可读", retryable: false } } });
       } else await route.continue();
     });
-    await openGateway(page);
+    await openMcp(page);
     const status = async () => (await call<{ mcp: { enabled: boolean } }>(page, "gateway.get", {})).mcp;
     const before = await status();
     expect(before.enabled).toBe(false);
@@ -100,7 +115,7 @@ test("端口错误与取消启动保持宿主原状，来源读取失败可重�
 test("切换后的知识工具按开放名单登记，网关与插件授权均无向量工具", async () => {
   const { page, close } = await openApp();
   try {
-    await openGateway(page);
+    await openMcp(page);
     type Entry = { plugin: string; name: string; exposable: boolean; selected: boolean | null; exposed: boolean };
     const entries = await call<Entry[]>(page, "capabilities.list", { includeInactive: true });
     const knowledge = entries.filter((entry) => entry.plugin === "notes" && /^(knowledge|memory|wiki)\./.test(entry.name));
@@ -163,8 +178,7 @@ test("授权到期按库时间解释且不延长", async () => {
     const openIn = async (zone: string) => {
       await call(page, "settings.update", { patch: { dateTime: { zone } } });
       await page.reload();
-      await openGateway(page);
-      await page.getByRole("tab", { name: "MCP", exact: true }).click();
+      await openMcp(page);
     };
     const section = page.getByRole("region", { name: "Vault SSH 配置管理权" });
     const entry = section.getByRole("listitem").filter({ hasText: "CLI（本机）" });

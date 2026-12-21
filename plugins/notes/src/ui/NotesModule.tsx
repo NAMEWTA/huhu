@@ -1,11 +1,11 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useDiscoveredCapabilities, useHasCapability, SystemDeleteDialog } from "@huhu/workbench";
-import { useCrossfadePaneActive, useTextCopy, Button, Dialog, EmptyState, IconButton, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
+import { useCrossfadePaneActive, useTextCopy, ActionMenu, Button, Dialog, EmptyState, IconButton, SlideDrawer, useNarrowNavigation, stripTabId, useWorkbenchFeedback, CrossfadeSwitch, useRetainedValue } from "@huhu/ui";
 import { ARCHIVE_ROOT, archiveSegments, isKnowledgeWikiPath, type EventPayload, type KnowledgeRef, type Settings, type VaultIndexSnapshot } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { host, onOpenRequest, takeAutomationSource, takeOpenRequest, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
-import { BookOpen, Brain, FileText, Folder, PanelRight, Plus, X } from "lucide-react";
+import { BookOpen, Brain, FileText, Folder, PanelLeft, PanelRight, Plus, X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { n, t } from "./i18n.js";
 import { a } from "./archives/i18n.js";
@@ -106,6 +106,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const notesRoot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [knowledgeView, setKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const [viewsAnchor, setViewsAnchor] = useState<HTMLButtonElement | null>(null);
   const [visitedViews, setVisitedViews] = useState<ReadonlySet<typeof knowledgeView>>(() => new Set(["files"]));
   if (!visitedViews.has(knowledgeView)) setVisitedViews(new Set([...visitedViews, knowledgeView]));
   const [wikiPage, setWikiPage] = useState<string | null>(null);
@@ -876,6 +878,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       calendarAvailableDates={dailyDates}
     />
   );
+  const views = [
+    { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
+    { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
+  ] as const;
+  function chooseView(view: typeof knowledgeView) {
+    pendingArchive.current = null;
+    setKnowledgeView(view);
+  }
   return (
     <div ref={notesRoot} className="hu-module-layout hu-knowledge-root notes-notes" data-testid="notes-module" data-notes-find-pane data-knowledge-view={knowledgeView}>
       {narrow ? (
@@ -886,27 +896,33 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         explorer
       )}
       <div className="notes-main" ref={notesMain}>
-        <header className="notes-kn-head">
-          {narrow && (
-            <Button ref={browseTrigger} aria-haspopup="dialog" aria-expanded={browse} onClick={() => setBrowse(true)}>
-              笔记列表
-            </Button>
-          )}
+        <header className="notes-document-bar">
+          {narrow && <IconButton ref={browseTrigger} label="笔记列表" icon={PanelLeft} aria-haspopup="dialog" aria-expanded={browse} onClick={() => setBrowse(true)} />}
+          <TabStrip
+            idBase={documentTabId}
+            tabs={shell.tabs.tabs}
+            activeKey={knowledgeView === "files" ? shell.tabs.activeKey : null}
+            onFocus={focusTab}
+            onCloseMany={(keys) => keys.forEach(closeTab)}
+            onCopyPath={(path) => void clipboard.copy(path)}
+            onRevealPath={revealFile}
+            onNew={allowCreate ? () => createNote(currentFolder) : undefined}
+          />
+
           <div className="notes-kn-views">
-            <KnowledgeTabs<typeof knowledgeView>
-              label="知识库视图"
-              value={knowledgeView}
-              tabs={[
-                { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
-                { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
-              ]}
-              appearance="underline"
-              onChange={(view) => {
-                pendingArchive.current = null;
-                setKnowledgeView(view);
-              }}
-            />
-            {knowledgeView !== "files" && (
+            <KnowledgeTabs<typeof knowledgeView> label="知识库视图" value={knowledgeView} tabs={views} appearance="underline" onChange={chooseView} />
+            <div className="notes-kn-menu">
+              <IconButton ref={setViewsAnchor} label="知识库视图" icon={knowledgeView === "memory" ? Brain : BookOpen} aria-expanded={viewsOpen} aria-haspopup="menu" onClick={() => setViewsOpen(!viewsOpen)} />
+              <ActionMenu
+                anchor={viewsAnchor}
+                label="知识库视图"
+                open={viewsOpen}
+                onOpenChange={setViewsOpen}
+                align="end"
+                items={views.map(({ id, label, icon, count }) => ({ id, icon, label: count ? `${label}（${count}）` : label, run: () => chooseView(id) }))}
+              />
+            </div>
+            {knowledgeView !== "files" ? (
               <IconButton
                 icon={X}
                 label="返回文档"
@@ -914,39 +930,38 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                 onClick={() => {
                   showDocuments();
                   const target = tab && document.getElementById(stripTabId(documentTabId, tabKey(tab)));
-                  (target ?? notesMain.current?.querySelector<HTMLElement>('.notes-kn-head [role="tab"][aria-selected="true"]'))?.focus();
+                  (target ?? notesMain.current?.querySelector<HTMLElement>('.notes-kn-views [role="tab"][aria-selected="true"]') ?? viewsAnchor)?.focus();
                 }}
               />
-            )}
+            ) : writable && vault.data?.readOnly === false ? (
+              <Button
+                layout="pill"
+                controlSize="compact"
+                icon={Brain}
+                loading={rememberPending}
+                aria-label={hasSourceSelection ? "记住所选" : "记住…"}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => void rememberFromEditor()}
+              >
+                <span className="notes-remember-label">{hasSourceSelection ? "记住所选" : "记住…"}</span>
+              </Button>
+            ) : null}
           </div>
-          {knowledgeView === "files" && writable && vault.data?.readOnly === false && (
-            <Button layout="pill" controlSize="compact" icon={Brain} loading={rememberPending} onPointerDown={(event) => event.preventDefault()} onClick={() => void rememberFromEditor()}>
-              {hasSourceSelection ? "记住所选" : "记住…"}
-            </Button>
-          )}
-          {visitedViews.size > 1 && (
-            <div className="notes-kn-head-actions" hidden={knowledgeView === "files"}>
+        </header>
+        {visitedViews.size > 1 && (
+          <div className="notes-kn-head" hidden={knowledgeView === "files"}>
+            <div className="notes-kn-head-actions">
               <VaultTextIndex key={vaultId} />
             </div>
-          )}
-          {knowledgeView !== "files" && writable && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
-        </header>
+            {knowledgeView !== "files" && writable && <KnowledgeJobs writable={vault.data?.readOnly === false} {...(onNavigate && { openAutomations: () => onNavigate("automations") })} />}
+          </div>
+        )}
         {rememberError && knowledgeView === "files" && (
           <p role="alert" className="hu-field-error">
             {rememberError}
           </p>
         )}
         {writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
-        <TabStrip
-          idBase={documentTabId}
-          tabs={shell.tabs.tabs}
-          activeKey={knowledgeView === "files" ? shell.tabs.activeKey : null}
-          onFocus={focusTab}
-          onCloseMany={(keys) => keys.forEach(closeTab)}
-          onCopyPath={(path) => void clipboard.copy(path)}
-          onRevealPath={revealFile}
-          onNew={allowCreate ? () => createNote(currentFolder) : undefined}
-        />
         {error ? (
           <div role="alert" className="hu-field-error">
             {error}
