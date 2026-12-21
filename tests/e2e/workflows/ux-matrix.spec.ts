@@ -557,8 +557,8 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
   await save("X1-extension-permissions", permission);
   await escapeTo(page, permission, install);
 
-  await enter(page, "能力网关");
-  const tools = page.getByTestId("gateway-module");
+  await enter(page, "MCP 管理");
+  const tools = page.getByTestId("mcp-module");
   const search = tools.getByRole("textbox", { name: "筛选能力", exact: true });
   await search.fill("tasks.create");
   const catalog = tools.getByRole("table", { name: "MCP 能力目录", exact: true });

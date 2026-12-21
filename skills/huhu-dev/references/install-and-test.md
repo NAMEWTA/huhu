@@ -4,7 +4,7 @@
 
 在可写的测试 Vault 中启用知识库，再安装「会后跟进」。示例清单默认关闭。安装时选择 **安装后显式启用**，或安装完成后在 **插件中心 → 已安装 → 外部** 打开行尾开关。点击名称查看 **权限与运行**，分别核对目标状态、实际运行状态和本机信任。扩展进程具有本机用户的系统权限，安装时核对发布者、包内容和请求的 Huhu 权限。授权弹窗列出的权限组约束插件对 Engine 的调用。
 
-要验证带参数的调用，在已安装的桌面版打开 **能力网关 → CLI**，选择 **安装到终端**。在桌面 **能力网关 → MCP → Tools** 分别开放 `extensions.meeting-notes.create` 和 `notes.create`。CLI 和 MCP 使用同一组工具开放设置，并分别检查调用方是否获准访问这些能力。在这个测试 Vault 的根目录运行下面的命令。
+要验证带参数的调用，在已安装的桌面版打开 **能力网关 → CLI**，选择 **安装到终端**。在桌面 **MCP 管理 → Tools** 分别开放 `extensions.meeting-notes.create` 和 `notes.create`。CLI 和 MCP 使用同一组工具开放设置，并分别检查调用方是否获准访问这些能力。在这个测试 Vault 的根目录运行下面的命令。
 
 ```sh
 huhu capabilities list --json
@@ -16,7 +16,7 @@ huhu operation --capability extensions.meeting-notes.create --intent-key meeting
 
 ### 用 MCP 验证同一命令
 
-确认 **MCP 管理** 已启用，在 **能力网关 → MCP** 开启服务。到 **设置 → 网页与远程访问** 为测试客户端创建单独的外部工具访问密钥，再从 **MCP** 复制连接配置。网页访问密钥用于 Web 登录。连接目标 Vault 后，用 `tools/list` 查找 `extensions_meeting-notes_create`。工具名把能力名中的点替换成下划线，保留原有连字符。用 `tools/call` 新增另一项 `arguments: {"text":"整理会议议程"}`，把 `params._meta["huhu.dev/intent-key"]` 设为 `meeting-agenda-001`。在同一会话沿用该键和原输入重试，检查两次返回的笔记 ID 相同。若客户端选用转发能力 `plugins.commands.run`，还要开放该能力。转发时 Huhu 仍会检查具体命令及其每个依赖。
+确认 **MCP 管理** 已启用，在 **MCP 管理** 开启服务。到 **设置 → 网页与远程访问** 为测试客户端创建单独的外部工具访问密钥，再从 **MCP** 复制连接配置。网页访问密钥用于 Web 登录。连接目标 Vault 后，用 `tools/list` 查找 `extensions_meeting-notes_create`。工具名把能力名中的点替换成下划线，保留原有连字符。用 `tools/call` 新增另一项 `arguments: {"text":"整理会议议程"}`，把 `params._meta["huhu.dev/intent-key"]` 设为 `meeting-agenda-001`。在同一会话沿用该键和原输入重试，检查两次返回的笔记 ID 相同。若客户端选用转发能力 `plugins.commands.run`，还要开放该能力。转发时 Huhu 仍会检查具体命令及其每个依赖。
 
 ### 验证停用和恢复
 

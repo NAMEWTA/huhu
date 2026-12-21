@@ -1237,6 +1237,7 @@
     }
   }
   .notes-notes > .notes-main {
+    container: notes-main / inline-size;
     flex: 1 1 0%;
     min-width: 0;
     min-height: 0;
@@ -1428,12 +1429,44 @@
     background: var(--bg);
   }
 
+  .notes-document-bar {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    flex: none;
+    border-block-end: 1px solid var(--line);
+    background: var(--sidebar);
+  }
+  .notes-document-bar > .hu-tabstrip {
+    flex: 1;
+    border: 0;
+  }
+  .notes-kn-menu,
+  .notes-kn-head[hidden] {
+    display: none;
+  }
   .notes-kn-views {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     min-inline-size: 0;
-    margin-inline-end: auto;
+    padding-inline: var(--space-2);
+    border-inline-start: 1px solid var(--line);
+    flex: none;
+  }
+
+  @container notes-main (max-width: 36rem) {
+    .notes-kn-views {
+      gap: 0;
+      padding-inline: 0;
+    }
+    .notes-kn-menu {
+      display: flex;
+    }
+    .notes-kn-views .notes-kn-tabs-scroll,
+    .notes-remember-label {
+      display: none;
+    }
   }
 
   .notes-kn-subbar {
@@ -1477,9 +1510,6 @@
     margin-inline-start: auto;
   }
 
-  .notes-kn-head-actions[hidden] {
-    display: none;
-  }
   .notes-kn-head-actions {
     justify-content: end;
     padding-block: var(--space-1);

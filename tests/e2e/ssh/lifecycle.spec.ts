@@ -362,7 +362,7 @@ test("mo10 SSH 窄窗目录返回恢复焦点，工具切换和通知灵动岛�
       credentials: [{ purpose: "password", action: "replace", value: "pw" }],
     });
     await page.getByTestId("workbench-nav-button").click();
-    await page.getByTestId("workbench-drawer").getByTestId("drawer-module-ssh").click();
+    await page.getByTestId("workbench-drawer").getByTestId("rail-module-ssh").click();
     const ssh = page.getByTestId("ssh-module");
     const directoryButton = ssh.getByRole("button", { name: "主机目录", exact: true });
     await directoryButton.click();

@@ -71,7 +71,6 @@
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-home-grid": 3,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-timer-display": 3,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-habit-row": 2,
-    "packages/workbench/src/shell/shell.css|@layer shell|.shell-system-scroll": 3,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-system-layout .hu-resource-pane": 2,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-nav-module-description": 2,
     "packages/workbench/src/shell/shell.css|@media (max-width: 1080px)|.shell-home-grid": 2,

@@ -6,7 +6,7 @@
 
 `defaultEnabled` 可省略或填写 JSON 布尔值。「会后跟进」显式填写 `false`，省略也会默认关闭。希望插件在跟随默认的 Vault 中启用时，填写 `true`。用户可以在当前 Vault 手动覆盖该默认值，外部扩展仍需本机信任和所请求的权限。
 
-`activation` 默认是 `"vault-open"`。插件期望开启且满足启动条件后，`"on-demand"` 会等到收到获准的能力调用才加载入口。开放给 CLI 或 MCP 的工具在能力网关另行配置。
+`activation` 默认是 `"vault-open"`。插件期望开启且满足启动条件后，`"on-demand"` 会等到收到获准的能力调用才加载入口。开放给 CLI 或 MCP 的工具在「MCP 管理 → Tools」配置。
 
 可对照[会后跟进的清单](../assets/meeting-notes/huhu-plugin.json)和[命令入口](../assets/meeting-notes/main.mjs)检查三种依赖关系。安装弹窗按权限组展示可调用能力，启用时还会核对插件依赖。
 

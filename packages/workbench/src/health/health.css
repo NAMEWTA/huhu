@@ -11,7 +11,7 @@
     margin-inline: auto;
     inline-size: 100%;
   }
-  .shell-health-workspace [data-overview] .shell-system-scroll {
+  .shell-health-workspace [data-overview] .hu-page-gutter {
     padding-block-start: 6px;
   }
   .shell-dispatch-capacity {
@@ -103,16 +103,16 @@
     flex: 1 1 14em;
     min-inline-size: 0;
   }
+  .shell-diagnostic-filter > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
   .shell-diagnostic-filter select {
     max-inline-size: 100%;
   }
-  .shell-diagnostic-inbox .shell-card-head,
   .shell-diagnostic-inbox .row {
     flex-wrap: wrap;
     gap: 8px;
-  }
-  .shell-diagnostic-inbox .shell-diagnostic-filter {
-    margin-block: 12px;
   }
   .shell-diagnostic-event p,
   .shell-notice-copy :is(strong, small) {

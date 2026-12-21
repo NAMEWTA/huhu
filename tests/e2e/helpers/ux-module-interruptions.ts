@@ -120,7 +120,7 @@ async function interruptDrawer(walk: Walk) {
     await expect(html).toHaveAttribute("data-motion", "reduced");
     await expect(html).toHaveAttribute("data-motion-preference", "system");
     await expect(drawer).toHaveCSS("transform", "none");
-    await expect(drawer.getByTestId("drawer-module-versioning")).toBeFocused();
+    await expect(drawer.getByTestId("rail-module-versioning")).toBeFocused();
     const sample = await probe.evaluate((observer) => observer.read());
     expect(sample.elapsed).toBeGreaterThanOrEqual(0);
     expect(sample.elapsed).toBeLessThan(sample.duration);

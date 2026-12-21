@@ -130,6 +130,8 @@ export const WEB_MODULE_ROUTES = [
   { module: "ssh", segment: "ssh" },
   { module: "automations", segment: "automations" },
   { module: "versioning", segment: "versioning" },
+  // /mcp is the transport endpoint, including when management is disabled.
+  { module: "mcp", segment: "mcp-management" },
   { module: "gateway", segment: "gateway" },
   { module: "health", segment: "health" },
   { module: "plugins", segment: "plugins" },

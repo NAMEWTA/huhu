@@ -2,7 +2,7 @@ import { McpLocalPortSchema, publicHostOrigin, type CapabilityCatalogEntry, type
 import { Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, Dialog, Segmented } from "@huhu/ui";
 import { Blocks, Plug, Settings, ShieldCheck } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
-import { host, SshHostGrants, tGateway as g, useCapability, useEngine, useHasCapability, useQueryClient, type GatewayMcpProps } from "@huhu/workbench";
+import { host, SshHostGrants, tGateway as g, useCapability, useEngine, useHasCapability, useQueryClient, type ModuleProps, pluginInspection } from "@huhu/workbench";
 import { mcpAvailability, toolDirectory, toolStatus } from "./tool-directory.js";
 import { McpSourcesPanel } from "./McpSourcesPanel.js";
 import "./tool-directory.css";
@@ -16,8 +16,12 @@ const MCP_TABS: { value: McpTab; label: string }[] = [
 ];
 const MCP_KIND: Record<McpTab, McpEntryKind> = { tools: "tool", resources: "resource", templates: "resource-template", prompts: "prompt" };
 
-export function McpSection({ inspectPlugin }: GatewayMcpProps) {
+export function McpSection({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const engine = useEngine();
+  function inspectPlugin(plugin: string, capability: string) {
+    pluginInspection.set(engine, { plugin, capability });
+    onNavigate?.("plugins", "installed");
+  }
   const desktop = engine.endpoint.host.kind === "desktop";
   const canConfigure = useHasCapability("gateway.mcp.update");
   const canUpdatePolicy = useHasCapability("gateway.policy.update");

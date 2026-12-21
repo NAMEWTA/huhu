@@ -27,7 +27,7 @@ import { host, type VaultHostState } from "../settings/host.js";
 import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";
 import { railGroups, usePluginOrder } from "../plugins/plugin-order.js";
-import { ModuleButton, ModuleRail } from "./ModuleRail.js";
+import { ModuleRail } from "./ModuleRail.js";
 import { HomeQuickActions } from "../home/HomeQuickActions.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
@@ -78,7 +78,7 @@ export interface AppShellProps {
   statusBar?: ReactNode;
   /** 顶栏右侧的展开搜索（CommandPalette）。它需要宿主提供的引擎客户端，所以由宿主装配。 */
   search?: ReactNode;
-  /** 提供后，工作台导航抽屉底部出现「工作台导览」入口。 */
+  /** 提供后，工作台侧栏展开后底部出现「工作台导览」入口。 */
   onOpenTour?(): void;
 }
 
@@ -193,6 +193,9 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const [switchOpen, setSwitchOpen] = useState(false);
   const switchChecking = useRef<AbortController | null>(null);
   const narrow = useNarrowNavigation();
+  const railVisible = !s.focusMode && !narrow;
+  const railId = useId();
+  const [railExpanded, setRailExpanded] = useState(false);
   const [tabsExpanded, setTabsExpanded] = useState(false);
   const restoreQuickFocus = useRef(false);
   const [nav, setNav] = useState<ShellNavigation | null>(null);
@@ -200,6 +203,20 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const closeNavigation = () => setNav((current) => (current?.open ? { ...current, open: false } : current));
   const navButtonRef = useRef<HTMLButtonElement>(null);
   const currentNavItemRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!railVisible) {
+      setRailExpanded(false);
+      return;
+    }
+    if (!railExpanded) return;
+    const collapse = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('dialog[open], [role="menu"], [role="listbox"]')) return;
+      setRailExpanded(false);
+      navButtonRef.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("keydown", collapse);
+    return () => window.removeEventListener("keydown", collapse);
+  }, [railVisible, railExpanded]);
   const sectionNavButtonRef = useRef<HTMLButtonElement>(null);
   const currentSectionRef = useRef<HTMLButtonElement>(null);
   const afterNavClosed = useRef<((isNarrow: boolean) => void) | null>(null);
@@ -316,13 +333,13 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
   const sectionNavOpen = nav?.kind === "section" && narrow && nav.moduleId === active?.id && nav.open;
   const sectionNavLabel = `${active?.title ?? "模块"}导航`;
   useLayoutEffect(() => {
-    if (!nav || (nav.narrow === narrow && (nav.kind === "workbench" || (shellNav && nav.moduleId === active?.id)))) return;
+    if (!nav || (nav.narrow === narrow && (nav.kind === "workbench" ? !railVisible : shellNav && nav.moduleId === active?.id))) return;
     setNav(null);
     const trigger = nav.kind === "section" ? sectionNavButtonRef.current : navButtonRef.current;
     (trigger ?? navButtonRef.current)?.focus({ preventScroll: true });
     // Resizing unmounts the keyed drawer before its exit animation can call onClosed.
     if (nav.kind === "workbench" && !nav.open) finishWorkbenchNavigation();
-  }, [active?.id, narrow, nav, shellNav, finishWorkbenchNavigation]);
+  }, [active?.id, narrow, railVisible, nav, shellNav, finishWorkbenchNavigation]);
   useLayoutEffect(() => {
     if ((!navOpen && !sectionNavOpen) || typeof ResizeObserver === "undefined") return;
     const item = navOpen ? currentNavItemRef.current : currentSectionRef.current;
@@ -358,7 +375,6 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     { id: "focus", label: s.focusMode ? "退出专注模式" : "专注模式", icon: s.focusMode ? Minimize2 : Maximize2, run: () => s.setFocusMode(!s.focusMode) },
     ...(onOpenTour ? [{ id: "tour", icon: Compass, label: "工作台导览", run: onOpenTour }] : []),
   ];
-  const railVisible = !s.focusMode && !narrow;
   const compactHeader = railVisible && s.tabLayout === "single" && engineState === "ready" && moduleTabs.some(({ id }) => id === s.activeModule);
 
   const findOpenModule = (id: string) => (s.openTabs.includes(id) ? modules.find((module) => module.id === id) : undefined);
@@ -428,13 +444,76 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
     });
   }
 
+  // A hidden rail uses the modal host to contain focus until the chosen action can run.
+  const selectFromOverlay = (id: string) => {
+    afterNavClosed.current = (isNarrow) =>
+      void ui.getState().openModule(id, {
+        isCurrent: () => registry.getSnapshot().modules.some((module) => module.id === id),
+        onOpen: () => {
+          if (!isNarrow) focusOpenedModule(ui, id);
+        },
+      });
+    closeNavigation();
+  };
+  const rail = (
+    <ModuleRail
+      id={railId}
+      main={main}
+      system={system}
+      active={s.activeModule}
+      expanded={!railVisible || railExpanded}
+      overlay={!railVisible}
+      openModule={railVisible ? s.openModule : selectFromOverlay}
+      menuItems={menuItems}
+      navigation={navButtonRef}
+      currentRef={currentNavItemRef}
+    >
+      {narrow && engineState === "ready" && settingsPages.some(({ id }) => id === "shortcuts") && (
+        <ContentButton
+          variant="navigation"
+          data-shell-rail-item=""
+          onClick={() => {
+            afterNavClosed.current = () => navigate("settings", "shortcuts");
+            closeNavigation();
+          }}
+        >
+          <span className="shell-nav-icon" aria-hidden>
+            <Keyboard />
+          </span>
+          <span className="shell-nav-label">快捷键</span>
+        </ContentButton>
+      )}
+      {onOpenTour && (
+        <ContentButton
+          variant="navigation"
+          data-shell-rail-item=""
+          data-testid="rail-tour"
+          onClick={() => {
+            if (railVisible) {
+              setRailExpanded(false);
+              navButtonRef.current?.focus();
+              onOpenTour();
+            } else {
+              afterNavClosed.current = onOpenTour;
+              closeNavigation();
+            }
+          }}
+        >
+          <span className="shell-nav-icon" aria-hidden>
+            <Compass />
+          </span>
+          <span className="shell-nav-label">工作台导览</span>
+        </ContentButton>
+      )}
+    </ModuleRail>
+  );
   const shell = (
     <MotionProvider>
       <ControlsProvider>
         <ModuleIconsContext.Provider value={moduleIcons}>
           <SettingsPagesContext.Provider value={settingsPages}>
-            <div className={`hu-app${s.focusMode ? " hu-focus-mode" : ""}`} data-rail={railVisible || undefined}>
-              {railVisible && <ModuleRail main={main} system={system} active={s.activeModule} openModule={s.openModule} menuItems={menuItems} navigation={navButtonRef} />}
+            <div className={`hu-app${s.focusMode ? " hu-focus-mode" : ""}`} data-rail={railVisible ? (railExpanded ? "expanded" : "icons") : undefined}>
+              {railVisible && rail}
               <WindowTitleBar
                 menuItems={menuItems}
                 onHome={() => home && s.openModule(home.id)}
@@ -442,13 +521,18 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   <span className="shell-navigation-trigger" data-region={railVisible ? undefined : "navigation"}>
                     <IconButton
                       ref={navButtonRef}
-                      icon={PanelLeft}
+                      icon={railVisible && railExpanded ? PanelLeftClose : PanelLeft}
                       label="工作台导航"
-                      aria-haspopup="dialog"
-                      aria-expanded={navOpen}
+                      aria-haspopup={railVisible ? undefined : "dialog"}
+                      aria-controls={railVisible || navOpen ? railId : undefined}
+                      aria-expanded={railVisible ? railExpanded : navOpen}
                       data-testid="workbench-nav-button"
                       onClick={() => {
                         s.setPaletteOpen(false);
+                        if (railVisible) {
+                          setRailExpanded((expanded) => !expanded);
+                          return;
+                        }
                         afterNavClosed.current = null;
                         setNav({ kind: "workbench", narrow, open: true });
                       }}
@@ -473,74 +557,25 @@ export function AppShell({ registry, ui, vaultName, engineState, onRestartEngine
                   </>
                 }
               />
-              <SlideDrawer
-                key={narrow ? "mobile-workbench" : "desktop-workbench"}
-                open={navOpen}
-                side="left"
-                variant={narrow ? "navigation" : "sidebar"}
-                title="工作台导航"
-                testId="workbench-drawer"
-                returnFocusRef={navButtonRef}
-                initialFocusRef={currentNavItemRef}
-                onClose={closeNavigation}
-                onClosed={() => {
-                  setNav((current) => (current?.kind === "workbench" && !current.open ? null : current));
-                  finishWorkbenchNavigation();
-                }}
-              >
-                <nav className="shell-drawer-nav" aria-label="工作台导航">
-                  {[...main, ...system].map((module) => (
-                    <ModuleButton
-                      key={module.id}
-                      drawer
-                      module={module}
-                      current={module.id === s.activeModule}
-                      currentRef={currentNavItemRef}
-                      onSelect={() => {
-                        // Leave guards may open a dialog. Release the navigation modal first.
-                        afterNavClosed.current = (isNarrow) =>
-                          void ui.getState().openModule(module.id, {
-                            isCurrent: () => registry.getSnapshot().modules.some(({ id }) => id === module.id),
-                            onOpen: () => {
-                              if (!isNarrow) focusOpenedModule(ui, module.id);
-                            },
-                          });
-                        closeNavigation();
-                      }}
-                    />
-                  ))}
-                  {narrow && engineState === "ready" && settingsPages.some(({ id }) => id === "shortcuts") && (
-                    <ContentButton
-                      variant="navigation"
-                      onClick={() => {
-                        afterNavClosed.current = () => navigate("settings", "shortcuts");
-                        closeNavigation();
-                      }}
-                    >
-                      <span className="shell-nav-icon" aria-hidden>
-                        <Keyboard />
-                      </span>
-                      <span className="shell-nav-label">快捷键</span>
-                    </ContentButton>
-                  )}
-                  {onOpenTour ? (
-                    <ContentButton
-                      variant="navigation"
-                      data-press
-                      data-testid="drawer-tour"
-                      onClick={() => {
-                        afterNavClosed.current = () => onOpenTour();
-                        closeNavigation();
-                      }}
-                    >
-                      <span className="shell-nav-icon" aria-hidden>
-                        <Compass />
-                      </span>
-                      <span className="shell-nav-label">工作台导览</span>
-                    </ContentButton>
-                  ) : undefined}
-                </nav>
-              </SlideDrawer>
+              {!railVisible && (
+                <SlideDrawer
+                  key={narrow ? "mobile-workbench" : "focus-workbench"}
+                  open={navOpen}
+                  side="left"
+                  variant="navigation"
+                  title="工作台导航"
+                  testId="workbench-drawer"
+                  returnFocusRef={navButtonRef}
+                  initialFocusRef={currentNavItemRef}
+                  onClose={closeNavigation}
+                  onClosed={() => {
+                    setNav((current) => (current?.kind === "workbench" && !current.open ? null : current));
+                    finishWorkbenchNavigation();
+                  }}
+                >
+                  {rail}
+                </SlideDrawer>
+              )}
               {narrow && active && shellNav ? (
                 <SlideDrawer
                   key={active.id}

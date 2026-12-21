@@ -470,21 +470,20 @@ test("从插件返回仍挂载的能力目录时恢复筛选与焦点，后续�
   fixtures.data.set("gateway.get", { mcp: { enabled: false } });
   fixtures.data.set("vault.info", { readOnly: false });
   fixtures.data.set("capabilities.list", [{ name: "tasks.list", plugin: "tasks", availability: "active", exposable: true }]);
-  const ui = createUiStore();
   const panes = [
-    { key: "gateway", node: <GatewayModule McpSection={McpSection} section="mcp" onSection={noop} ui={ui} /> },
+    { key: "mcp", node: <McpSection onNavigate={noop} /> },
     { key: "plugins", node: <button>返回能力目录</button> },
   ];
   const show = (activeKey: string) => mount(<CrossfadeSwitch activeKey={activeKey} panes={panes} />);
-  await show("gateway");
+  await show("mcp");
   await show("plugins");
   vi.spyOn(catalogReturn, "get").mockReturnValueOnce("tasks.list");
-  await show("gateway");
+  await show("mcp");
   const input = container.querySelector<HTMLInputElement>('input[aria-label="筛选能力"]')!;
   expect(input.value).toBe("tasks.list");
   expect(document.activeElement).toBe(button("查看能力 tasks.list"));
   input.focus();
-  await show("gateway");
+  await show("mcp");
   expect(document.activeElement).toBe(input);
 });
 
@@ -493,9 +492,9 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   fixtures.data.set("gateway.get", gateway);
   fixtures.data.set("vault.info", { readOnly: false });
   const ui = createUiStore();
-  const render = (section: string) => mount(<GatewayModule McpSection={McpSection} section={section} onSection={noop} ui={ui} />);
+  const render = (section: string) => mount(section === "mcp" ? <McpSection onNavigate={noop} /> : <GatewayModule section={section} onSection={noop} ui={ui} />);
   await render("mcp");
-  expect(container.querySelector('[data-pane="mcp"][data-layer="active"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="gateway-module"]')).toBeNull();
   const selectTab = (label: string) => click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!);
   await selectTab("Resources");
   expect(container.querySelector('[data-pane="resource"][data-layer="active"]')).not.toBeNull();
@@ -713,7 +712,7 @@ test("取消 MCP 服务编辑时保留离场表单，重新打开使用新草稿
     },
   });
   try {
-    await mount(<GatewayModule McpSection={McpSection} section="mcp" ui={createUiStore()} onSection={noop} />, "full");
+    await mount(<McpSection onNavigate={noop} />, "full");
     const trigger = button("添加服务");
     await click(trigger);
     const current = dialog();

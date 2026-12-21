@@ -57,7 +57,7 @@ test("UX12 工作台逐模块输入走查", async ({ browserName: _browserName }
             await test.step(key, async () => {
               const drawer = page.getByTestId("workbench-drawer");
               if (narrow) await activate(page, page.getByTestId("workbench-nav-button"), input);
-              const target = narrow ? drawer.getByTestId("drawer-module-" + id) : page.locator('[data-region="rail"] [data-module-id="' + id + '"]');
+              const target = narrow ? drawer.getByTestId("rail-module-" + id) : page.locator('[data-region="rail"] [data-module-id="' + id + '"]');
               if (cdp) {
                 await expect(target).toBeVisible();
                 await target.scrollIntoViewIfNeeded();
@@ -191,7 +191,7 @@ for (const [host, width] of environments) {
         if (id === "homecli") await prepareHomecli(desktop.page, desktop.vault);
         const drawer = page.getByTestId("workbench-drawer");
         if (narrow) await press(page.getByTestId("workbench-nav-button"));
-        await press(narrow ? drawer.getByTestId("drawer-module-" + id) : page.locator(`[data-region="rail"] [data-module-id="${id}"]`));
+        await press(narrow ? drawer.getByTestId("rail-module-" + id) : page.locator(`[data-region="rail"] [data-module-id="${id}"]`));
         if (narrow) await expect(drawer).toBeHidden();
         const surface = page.getByTestId(id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
         await expect(surface).toBeVisible();

@@ -4,7 +4,7 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function withWorkbench(run: (page: Page, owner: Page) => Promise<void>) {
-  const desktop = await openApp({}, withPluginChoices({ notes: true, tasks: true, ledger: true, mail: true }));
+  const desktop = await openApp({}, withPluginChoices({ notes: true, tasks: true, ledger: true, mail: true, mcp: true }));
   try {
     await engineReady(desktop.page);
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "U02 外壳");
@@ -50,7 +50,7 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
     await expect(page.locator(".shell-module-row")).toHaveCSS("height", "792px");
     const status = page.locator(".hu-breadcrumb-bar");
     await expect(status.locator(".hu-breadcrumb")).toBeHidden();
-    await expect(status.getByTestId("bell")).toBeVisible();
+    await expect(page.getByTestId("window-titlebar").getByTestId("bell")).toBeVisible();
     const last = await tabs.locator(".hu-tabstrip-tools").boundingBox();
     const controls = await status.boundingBox();
     expect(controls!.width).toBeGreaterThanOrEqual(80);
@@ -122,7 +122,7 @@ test("U02 Web 双向跨越导航断点，首页和状态控件保留，窄屏页
       } else await expect(tabs).toBeVisible();
       if (width === 820) {
         await nav.click();
-        const current = page.getByTestId("drawer-module-home");
+        const current = page.getByTestId("rail-module-home");
         await expect(current).toBeFocused();
         await expect(current).toHaveAttribute("aria-current", "page");
         await page.keyboard.press("Escape");
@@ -130,6 +130,61 @@ test("U02 Web 双向跨越导航断点，首页和状态控件保留，窄屏页
       }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
+  });
+});
+
+test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通知和调用记录对齐", async () => {
+  await withWorkbench(async (page) => {
+    const trigger = page.getByTestId("workbench-nav-button");
+    const rail = page.getByRole("navigation", { name: "功能图标栏" });
+    const home = page.getByTestId("rail-module-home");
+    await home.evaluate((button) => button.setAttribute("data-original", ""));
+    const center = () => page.getByTestId("bell").evaluate((node) => node.getBoundingClientRect().left + node.clientWidth / 2);
+    const middle = await center();
+    await trigger.press("Enter");
+    await expect(rail).toHaveCSS("width", "192px");
+    await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
+    await expect(home).toHaveAttribute("data-original", "");
+    expect(Math.abs((await center()) - middle)).toBeLessThanOrEqual(1);
+    await page.getByTestId("rail-module-notes").click();
+    await expect(page.getByTestId("document-tabs")).toBeVisible();
+    const notes = page.getByTestId("notes-module");
+    const tools = notes.getByRole("tablist", { name: "知识库视图" });
+    await expect(tools).toBeVisible();
+    expect(Math.abs((await page.getByTestId("document-tabs").boundingBox())!.y - (await notes.boundingBox())!.y)).toBeLessThan(4);
+    await tools.getByRole("tab", { name: /Wiki/ }).click();
+    await expect(notes).toHaveAttribute("data-knowledge-view", "wiki");
+    await tools.getByRole("tab", { name: /记忆/ }).click();
+    await expect(notes).toHaveAttribute("data-knowledge-view", "memory");
+    await notes.getByRole("button", { name: "返回文档" }).click();
+    await expect(notes).toHaveAttribute("data-knowledge-view", "files");
+    await trigger.click();
+    await expect(rail).toHaveCSS("width", "37px");
+    await page.getByTestId("rail-module-health").click();
+    await page.getByTestId("health-nav-notifications").click();
+    const inbox = page.locator(".shell-diagnostic-inbox");
+    await expect(inbox.locator("select")).toBeVisible();
+    const gaps = await inbox.evaluate((panel) => ["h2", ".hu-search-box", "select"].map((selector) => panel.querySelector(selector)!.getBoundingClientRect().left - panel.getBoundingClientRect().left));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(12);
+    expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThanOrEqual(1);
+    const search = inbox.locator("input");
+    await search.fill("无匹配的测试通知");
+    await inbox.getByRole("button", { name: "清除筛选", exact: true }).click();
+    await expect(search).toBeFocused();
+    await page.getByTestId("rail-module-gateway").click();
+    await page.getByRole("tab", { name: "服务端", exact: true }).click();
+    const audit = page.getByTestId("gateway-audit");
+    await expect(audit).toBeVisible();
+    const offsets = await audit.evaluate((panel) => ["h2", ".hu-hint-text"].map((selector) => panel.querySelector(selector)!.getBoundingClientRect().left - panel.getBoundingClientRect().left));
+    expect(offsets[0]).toBeGreaterThanOrEqual(12);
+    expect(offsets[0]).toBe(offsets[1]);
+    await page.getByTestId("rail-module-mcp").click();
+    await expect(page).toHaveURL(/\/mcp-management$/);
+    await page.reload();
+    await expect(page.getByTestId("mcp-tools")).toBeVisible();
+    await expect(page.getByTestId("gateway-module")).toHaveCount(0);
+    await page.goBack();
+    await expect(page.getByTestId("gateway-audit")).toBeVisible();
   });
 });
 

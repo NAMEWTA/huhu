@@ -7,6 +7,9 @@
   overflow: hidden;
   background: var(--bg);
 }
+.hu-page-gutter {
+  padding: var(--space-6) var(--page-gutter);
+}
 .hu-capabilities-toolbar > .hu-search-box {
   width: 260px;
 }

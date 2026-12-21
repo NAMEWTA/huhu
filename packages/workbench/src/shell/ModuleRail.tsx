@@ -1,25 +1,13 @@
 import { Hint, moveSelectionMarker, useMotionPolicy, type MenuAction } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { ModuleContribution } from "../contributions.js";
 import type { UiState } from "../state/ui-store.js";
 import { AppMenuButton } from "./AppMenuButton.js";
 
 const noBadge = () => null;
 
-export function ModuleButton({
-  module,
-  current,
-  currentRef,
-  drawer = false,
-  onSelect,
-}: {
-  module: ModuleContribution;
-  current: boolean;
-  currentRef?: RefObject<HTMLButtonElement | null>;
-  drawer?: boolean;
-  onSelect(button: HTMLButtonElement): void;
-}) {
+function ModuleButton({ module, current, currentRef, overlay, onSelect }: { module: ModuleContribution; current: boolean; currentRef?: RefObject<HTMLButtonElement | null>; overlay: boolean; onSelect(button: HTMLButtonElement): void }) {
   // 钩子随模块独立挂载，插件启停不会改变外壳的钩子顺序。
   const useBadge = module.badge ?? noBadge;
   const count = useBadge();
@@ -28,9 +16,8 @@ export function ModuleButton({
     <ContentButton
       ref={current ? currentRef : undefined}
       variant="navigation"
-      data-press={drawer || undefined}
-      data-shell-rail-item={drawer ? undefined : ""}
-      data-testid={drawer ? `drawer-module-${module.id}` : undefined}
+      data-shell-rail-item=""
+      data-testid={`rail-module-${module.id}`}
       data-module-id={module.id}
       aria-label={module.title}
       aria-description={badge || undefined}
@@ -39,13 +26,15 @@ export function ModuleButton({
     >
       <span className="shell-nav-icon" aria-hidden>
         {module.icon}
-        {!drawer && badge && <span className="shell-rail-dot" />}
+        {badge && <span className="shell-rail-dot" />}
       </span>
-      {drawer && <span className="shell-nav-label">{module.title}</span>}
-      {drawer && badge && <small>{badge}</small>}
+      <span className="shell-nav-label" aria-hidden>
+        {module.title}
+      </span>
+      {badge && <small aria-hidden>{badge}</small>}
     </ContentButton>
   );
-  return drawer ? (
+  return overlay ? (
     trigger
   ) : (
     <Hint label={<span data-rail-tip="">{badge ? `${module.title} · ${badge}` : module.title}</span>} side="right" dismiss="instant">
@@ -59,13 +48,23 @@ export function ModuleRail({
   system,
   active,
   openModule,
+  id,
+  expanded,
+  overlay,
+  currentRef,
+  children,
   menuItems,
   navigation,
 }: {
   main: ModuleContribution[];
   system: ModuleContribution[];
   active: string | null;
-  openModule: UiState["openModule"];
+  openModule(...args: Parameters<UiState["openModule"]>): void;
+  id: string;
+  expanded: boolean;
+  overlay: boolean;
+  currentRef: RefObject<HTMLButtonElement | null>;
+  children: ReactNode;
   menuItems: readonly MenuAction[];
   navigation: RefObject<HTMLButtonElement | null>;
 }) {
@@ -122,15 +121,18 @@ export function ModuleRail({
     return () => observer.disconnect();
   }, [active, order, reduced]);
 
-  function group(items: ModuleContribution[], className: string) {
+  function group(items: ModuleContribution[], className: string, actions?: ReactNode) {
     return (
       <div className={className}>
         <span className="shell-rail-mark" aria-hidden />
+        {actions}
         {items.map((module) => (
           <ModuleButton
             key={module.id}
             module={module}
             current={module.id === active}
+            currentRef={currentRef}
+            overlay={overlay}
             onSelect={(button) => {
               const box = button.getBoundingClientRect();
               void openModule(module.id, { origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
@@ -142,10 +144,10 @@ export function ModuleRail({
   }
 
   return (
-    <nav ref={rail} className="rail" aria-label="功能图标栏" data-region="rail">
-      <AppMenuButton rail items={menuItems} />
+    <nav id={id} ref={rail} className="rail" aria-label={overlay ? "工作台导航" : "功能图标栏"} data-region="rail" data-expanded={expanded || undefined} data-overlay={overlay || undefined}>
+      {!overlay && <AppMenuButton rail items={menuItems} />}
       {group(main, "hu-rail-scroll")}
-      {group(system, "hu-rail-bottom")}
+      {group(system, "hu-rail-bottom", expanded && children)}
     </nav>
   );
 }

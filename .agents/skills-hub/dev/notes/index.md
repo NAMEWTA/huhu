@@ -3,7 +3,7 @@
 | 主题 | 适用范围 | 链接 |
 | --- | --- | --- |
 | 实机反馈与交付验收 | 功能保留、性能证据、截图、技能示例与发行版本边界 | [会话复盘和验收依据](decisions/2026-12-19-workbench-delivery.md) |
-| Huhu 工作台总体 | 桌面与 Web 入口、通知灵动岛明暗与字体、看板、Vault 自带技能、模块凭据、邮件通知、验证边界 | [context/workbench.md](context/workbench.md) |
+| Huhu 工作台总体 | 桌面启动恢复、侧栏展开、Web 入口、通知灵动岛明暗与字体、看板、Vault 自带技能、模块凭据、邮件通知、验证边界 | [context/workbench.md](context/workbench.md) |
 | Electron e2e / UI 联动陷阱 | 写或修 Playwright 用例、新增实体种类、Windows CI 偶发 | [errors/electron-e2e-and-ui-pitfalls.md](errors/electron-e2e-and-ui-pitfalls.md) |
 | 设计系统（主题、样式分层、类名与守护） | 改样式 / 主题 / 类名、新增界面、迁移样式 | [context/design-system.md](context/design-system.md) |
 | 样式分层与大规模样式重构的陷阱 | 要动层、`!important`、类名或拆样式文件之前 | [errors/css-layering-and-refactor-pitfalls.md](errors/css-layering-and-refactor-pitfalls.md) |
@@ -14,7 +14,7 @@
 | 档案 = 文件夹笔记 | 改档案、笔记双链、demo vault | [context/archives.md](context/archives.md) |
 | Agent 与 homecli | 宿主官方 HC、多机发现、机器上的持久 Space 与工作树、外部会话归属、共享 HC 终端与单写者、普通启动环境、原生历史 | [context/agent-launch.md](context/agent-launch.md) |
 | SSH 模块 | 主机认证与凭据、单一 ssh2 执行层、工作区与作业、已知 ssh2/钥匙串坑 | [context/ssh.md](context/ssh.md) |
-| 能力网关与 MCP | 私有与公开 Host、网页访问密钥和工具密钥、外部 MCP 来源、工具开放与撤权 | [context/mcp-gateway.md](context/mcp-gateway.md) |
+| 能力网关与 MCP | 插件管理页与协议地址、私有与公开 Host、网页访问密钥和工具密钥、外部 MCP 来源、工具开放与撤权 | [context/mcp-gateway.md](context/mcp-gateway.md) |
 | 账本 | 最小单位金额、业务日、固定收支期次、贷款预览确认、HomiBook 来源 | [context/ledger.md](context/ledger.md) |
 | 候选验收与发布陷阱 | 全量与打包验收、基线失败归因、整机效率结算、跨平台发包 | [errors/release-and-acceptance-pitfalls.md](errors/release-and-acceptance-pitfalls.md) |
 | Agent 编排与会话取证 | 派发与恢复、视觉差异复核、从 Claude Code／Codex／Pi／AGY 找回原始决定 | [errors/agent-orchestration-pitfalls.md](errors/agent-orchestration-pitfalls.md) |

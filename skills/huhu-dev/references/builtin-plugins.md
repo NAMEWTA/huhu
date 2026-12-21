@@ -14,7 +14,7 @@
 
 在清单中用 JSON 布尔值声明 `defaultEnabled`。省略或写 `false` 时，跟随默认的 Vault 会关闭该插件。需要开箱即用且无需额外配置的功能才写 `true`，并说明理由。当前 Vault 的手动启停优先于清单，恢复插件默认后才重新随清单取值。
 
-`activation` 控制期望开启后的启动时机。默认 `vault-open` 会在打开 Vault 时协调启动，`on-demand` 等到获准调用插件声明的能力时才启动。CLI 或 MCP 的工具开放由能力网关单独管理。
+`activation` 控制期望开启后的启动时机。默认 `vault-open` 会在打开 Vault 时协调启动，`on-demand` 等到获准调用插件声明的能力时才启动。CLI 或 MCP 的工具开放在「MCP 管理 → Tools」设置。
 
 插件中心行尾开关和详情开关表示 `desiredEnabled`。加载失败、等待依赖和按需激活时，实际运行状态可能不同。复用工作台现有的 `plugins.setEnabled` 和 `plugins.resetToDefault` 流程，保留依赖确认、写入保护和失败原因。可从 `packages/workbench/src/plugins/PluginCenterModule.tsx` 对照。新建资料库的默认集合由 `packages/kernel/test/builtin-plugin-defaults.test.ts` 验证。十项内置插件分别在 `plugins/<id>/huhu-plugin.json` 声明自身。以 MCP 管理为例，清单位于 `plugins/mcp/huhu-plugin.json`，来源和策略由 `src/engine` 处理，管理界面由 `src/ui` 提供。插件中心和左栏共用 `packages/workbench/src/plugins/plugin-order.ts`，界面顺序独立于引擎依赖顺序。
 

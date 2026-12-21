@@ -175,7 +175,7 @@ export function SettingsModule({ section, onSection, onNavigate }: ModuleProps) 
             </div>
           }
         />
-        <div ref={content} role="region" aria-label={`${page?.title ?? "设置"}内容`} tabIndex={0} className="shell-system-scroll hu-scroll shell-settings-content">
+        <div ref={content} role="region" aria-label={`${page?.title ?? "设置"}内容`} tabIndex={0} className="hu-scroll hu-page-gutter shell-settings-content">
           {!page && <p role="status">当前设置页不可用，请选择其他设置。</p>}
           {error ? (
             <div role="alert" className="hu-field-error">

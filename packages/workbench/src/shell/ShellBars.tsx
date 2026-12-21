@@ -48,12 +48,15 @@ export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
   const plugins = useCapability<PluginStatus[]>("plugins.list", {});
   const gw = useCapability<{ mcp: { enabled: boolean } }>("gateway.get", {});
   const open = (id: string) => ui.getState().openModule(id);
+  const mcpAvailable = plugins.data?.some((plugin) => plugin.id === "mcp" && plugin.runtimeState === "active");
   const active = (plugins.data ?? []).filter((p) => p.runtimeState === "active").length;
   return (
     <>
       <div className="row">
         <ContentButton onClick={() => open("plugins")}>{plugins.data ? `${active} 个插件` : "插件状态"}</ContentButton>
-        <ContentButton onClick={() => open("gateway")}>MCP {gw.data ? (gw.data.mcp.enabled ? "已开启" : "已关闭") : "状态未知"}</ContentButton>
+        <ContentButton title={mcpAvailable ? "MCP 管理" : "在插件中心查看 MCP 管理"} onClick={() => open(mcpAvailable ? "mcp" : "plugins")}>
+          MCP {gw.data ? (gw.data.mcp.enabled ? "已开启" : "已关闭") : "状态未知"}
+        </ContentButton>
       </div>
       <div className="row">
         <ContentButton onClick={() => ui.getState().setPaletteOpen(true)}>

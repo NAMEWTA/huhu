@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>huhu · 工作台连续使用 v1</title>
+<style>
+*{box-sizing:border-box} :root{--line:#e7e4df;--paper:white;--bg:#fafaf8;--brand:#a34327;--tint:#f7e6dc;--quiet:#706e69;--rail:#f5f0e8;--g:16px}
+body{margin:0;font:14px/1.55 system-ui,sans-serif;color:#262522;background:var(--bg)}body.dark{--line:#45413d;--paper:#292825;--bg:#201f1d;--brand:#ffa47c;--tint:#593826;--quiet:#c0bbb4;--rail:#312e29;color:#f6f2ef}
+button,input,select{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:8px;padding:6px 10px;min-height:34px;cursor:pointer;white-space:nowrap}button:hover,button[aria-pressed=true]{color:var(--brand);background:var(--tint)}:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.primary{background:var(--brand);color:var(--paper);border-radius:22px}.outline,input,select,dialog,.card{border:1px solid var(--line);background:var(--paper)}.card,dialog{padding:var(--g);border-radius:16px;box-shadow:0 1px 2px #31190009;color:inherit}dialog{width:min(390px,90vw)}dialog::backdrop{background:#100c0459}
+h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:15px}.muted,small{color:var(--quiet)}.row,header,footer{display:flex;align-items:center;gap:8px}.row{flex-wrap:wrap}.end{margin-left:auto}.stack{display:grid;gap:12px;align-content:start;min-width:0}
+body{height:100dvh;display:flex;flex-direction:column}#app{flex:1;display:flex;min-height:0}main{flex:1;min-width:0;display:flex;flex-direction:column}header,footer,.tabs{border-bottom:1px solid var(--line);padding:4px 10px;overflow:auto;flex:none}footer{border-block:1px solid var(--line) 0;font-size:12px;flex-wrap:wrap}footer button{min-height:28px;padding:2px 8px}
+#welcome{display:grid;place-items:center;flex:1;background:var(--rail);overflow:auto;padding:24px}#landing{display:grid;grid-template-columns:1fr 1fr;width:min(740px,100%);padding:0;box-shadow:0 12px 32px #32200912}#landing section{padding:32px}#landing section+section{background:var(--bg);border-radius:0 16px 16px 0}b{font-size:17px}strong{color:var(--brand)}svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.7;vertical-align:middle}
+nav{background:var(--rail);padding:4px;width:42px;display:flex;flex-direction:column;overflow:auto;border-right:1px solid var(--line);gap:5px}nav.open{width:192px}nav button{display:flex;align-items:center;gap:12px;padding:6px;overflow:hidden;flex:none;text-align:left}nav button:first-child{margin-bottom:4px}nav button:nth-child(5){margin-top:auto}nav:not(.open) [data-act=tour]{display:none}
+@media(prefers-reduced-motion:no-preference){nav{transition:width .22s cubic-bezier(.2,.75,.3,1)}}
+#content{flex:1;overflow:auto}.page{padding:24px;max-width:1100px;margin:auto}.page input{flex:1 1 190px;min-width:0}.tabs{display:flex;align-items:center;gap:4px}.tabs button{font-size:13px}.doc{display:flex;min-height:100%}aside{width:218px;background:var(--bg);border-right:1px solid var(--line);padding:16px}article{padding:36px clamp(16px,5vw,68px);line-height:1.9;white-space:pre-wrap}#editor{background:var(--paper);width:0;flex:1}.item{border-top:1px solid var(--line);padding:12px 0}
+@media(max-width:700px){#landing{grid-template-columns:1fr}#landing section{padding:18px}aside,nav:not(.open),.optional{display:none}nav.open{position:absolute;z-index:2;inset:0 auto 0 0;box-shadow:0 4px 20px #1112}button{min-height:40px}footer{gap:0}.page{padding:14px}header{gap:2px}}
+</style>
+<div id="app"></div>
+<footer><span class="muted">交互原型 v1 · 模拟数据</span><button data-act="restart">模拟重启</button><button data-act="missing">模拟目录失效</button><button data-act="dark">明暗</button><button data-act="reset">重置</button></footer>
+<dialog id="prompt"><section class="stack"></section></dialog>
+<script>
+const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#prompt');
+const paths=['M3 10 12 3 21 10V21H15V14H9V21H3Z','M4 4H15Q20 4 20 8V21H7Q4 21 4 18ZM4 17H20M9 4V17','M12 9V14H5V18M12 14H19V18M9 3H15V9H9ZM2 18H8V22H2ZM16 18H22V22H16Z','M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z','M3 7H21M7 3 3 7 7 11M21 17H3M17 13 21 17 17 21','M2 12H7L10 4 15 20 18 12H22','M3 4H21V20H3ZM10 4V20','M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12M9 15 11 11 15 9 13 13Z'];
+const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
+const pages=['工作台','知识库','MCP 管理','插件中心','能力网关','健康中心'];
+const tabs=['CLI','服务端','桌面宿主'], kinds=['Tools','Resources','Templates','Prompts'];
+let vault='',recent='',page=0,view='文档',tab=0,kind=0,expanded=false,enabled=true,live=false,invalid=false,read=false,memory='',body='沿湖步道在清晨开放。',query='',filter='';
+function btn(a,t,cls='',pressed){return '<button data-act="'+a+'" class="'+cls+'" '+(pressed===undefined?'':'aria-pressed="'+pressed+'"')+'>'+t+'</button>'}
+function modal(title,html){dlg.firstElementChild.innerHTML='<h2>'+title+'</h2>'+html+btn('cancel','关闭','outline');dlg.showModal()}
+function panel(){
+if(!page)return '<h1>从这里继续今天的工作</h1><section class="card stack"><h2>最近笔记</h2>'+btn('p1','湖畔观察 · 今天','outline')+'</section>';
+if(page===1)return '<div class="doc"><aside class="stack"><h2>文件资源管理器</h2>'+btn('doc','湖畔观察','',true)+'</aside><div id="editor"><div class="tabs">'+btn('doc','湖畔观察','',view==='文档')+btn('wiki','Wiki','end',view==='Wiki')+btn('mem','记忆','',view==='记忆')+(view==='文档'?btn('capture','记住…','outline'):btn('doc','返回文档'))+'</div><article><h1>'+(view==='文档'?'湖畔观察':view)+'</h1><p id="text"></p></article></div></div>';
+if(page===2)return '<h1>HUHU MCP 服务</h1><div class="card row"><b>MCP Server</b><span>'+(live?'已开启':'已关闭')+'</span>'+btn('live',live?'关闭':'开启','outline end')+btn('p3','管理所属插件')+'</div><div class="row">'+kinds.map((t,i)=>btn('m'+i,t,'',kind===i)).join('')+'</div><div class="card stack"><h2>'+kinds[kind]+'</h2>'+['notes.list','湖畔观察.md','资料库文档','整理笔记'][kind]+'</div>';
+if(page===3)return '<h1>插件中心</h1><div class="card row"><b>MCP 管理</b>'+btn('enable',enabled?'停用':'启用','outline end')+(enabled?btn('p2','返回能力目录'):'')+'</div>';
+if(page===4)return '<div class="row">'+tabs.map((t,i)=>btn('t'+i,t,'',tab===i)).join('')+'</div><h1>'+tabs[tab]+'</h1>'+(tab===1?'<section class="card stack"><h2>调用记录</h2><p class="muted">只记录外部入口的调用，不含输入内容。</p><div class="item">09:30　CLI　notes.list　成功</div></section>':'<section class="card">本机 · '+tabs[tab]+'</section>');
+return '<h1>通知中心</h1><section class="card stack"><div class="row"><h2>通知</h2><small>'+(read?0:1)+' 未读</small>'+btn('mark','全部标为已读','outline end')+'</div><div class="row"><input aria-label="搜索通知" placeholder="搜索通知内容或来源…"><select aria-label="通知状态"><option value="">全部通知</option><option>未读</option><option>已读</option></select></div><div id="list" class="item"></div></section>'
+}
+function results(){const status=read?'已读':'未读';$('#list').textContent=('已保存湖畔观察'.includes(query)&&(!filter||status===filter))?'已保存湖畔观察 · '+status:'没有通知'}
+function rail(){const el=$('nav');el.classList.toggle('open',expanded);$('#toggle').setAttribute('aria-expanded',expanded)}
+function draw(){
+if(!vault){app.innerHTML='<main><header><b>huhu</b>'+btn('demo','打开示例资料库','end')+btn('tour','工作台导览')+'</header><div id="welcome"><div id="landing" class="card"><section class="stack"><h1>huhu</h1><h2>打开资料库</h2><p class="muted">笔记、任务和工作空间保存在你选择的文件夹里。</p>'+btn('open','打开资料库文件夹','primary')+btn('new','新建空白资料库','outline')+btn('import','导入数据包')+'</section><section class="stack"><h2>最近打开</h2>'+(invalid?'<strong>上次的资料库不可用，请重新选择。</strong>':recent?btn('recent',recent,'outline'):'还没有打开过资料库。')+'<small>启动时自动打开上次使用的资料库。</small></section></div></div></main>';return}
+app.innerHTML='<nav id="rail" aria-label="工作台导航">'+btn('collapse',icon(6)+' huhu')+pages.map((t,i)=>i===2&&!enabled?'':btn('p'+i,icon(i)+t,'',page===i)).join('')+btn('tour',icon(7)+'工作台导览')+'</nav><main><header><button id="toggle" aria-label="工作台导航" aria-controls="rail" data-act="toggle">'+icon(6)+'</button><b class="optional">huhu</b>'+btn('close',vault+' ⌄')+btn('p5','通知','outline end')+btn('p2',enabled?'MCP 管理':'启用插件')+'</header><div id="content"><div class="'+(page===1?'':'page stack')+'">'+panel()+'</div></div></main>';rail();
+if(page===1)$('#text').textContent=view==='文档'?body:view==='Wiki'?'湖泊与栖息地 · 1 篇关联笔记':memory||'还没有记忆';
+if(page===5){$('input').value=query;$('select').value=filter;results()}
+}
+app.oninput=()=>{if(page===5){query=$('input').value;filter=$('select').value;results()}};
+function act(a){
+if(a==='reset')return location.reload();
+if(a==='dark')return document.body.classList.toggle('dark');
+if(a==='tour')return modal('工作台导览','<p>选择资料库，展开左栏进入知识库，切换 Wiki 与记忆。从健康中心筛选通知。</p>');
+if(a==='capture')return modal('记住笔记','<p>将「湖畔观察」放入记忆。</p>'+btn('save','记住','primary'));
+if(a==='close')return modal('当前资料库',btn('forget','关闭资料库','outline'));
+if(['open','new','demo','import'].includes(a))return modal('选择模拟目录',btn('pick',a==='demo'?'示例资料库':'山海笔记','outline'));
+if(a==='toggle'||a==='collapse'){expanded=a==='toggle'&&!expanded;rail();if(!expanded)$('#toggle').focus();return}
+if(a==='pick'){vault=recent=$('[data-act=pick]').textContent;invalid=false}
+if(dlg.open)dlg.close();
+if(a==='cancel')return;
+if(a==='forget'){recent=vault;vault='';invalid=false;expanded=false;page=0}
+if(a==='restart'){if(invalid) vault='';recent=vault;expanded=false;page=0}
+if(a==='missing'){invalid=true;expanded=false;vault='';page=0}
+if(a==='recent')vault=recent;
+if(/^p\d$/.test(a)){page=+a[1];if(page===2&&!enabled)page=3;if(innerWidth<701)expanded=false}
+if(/^t\d$/.test(a))tab=+a[1];
+if(/^m\d$/.test(a))kind=+a[1];
+if(a==='save'){memory=body;view='记忆'}
+if(a==='doc'||a==='mem'||a==='wiki')view={doc:'文档',mem:'记忆',wiki:'Wiki'}[a];
+if(a==='enable')enabled=!enabled;
+if(a==='live')live=!live;
+if(a==='mark')read=true;
+draw()}
+document.onclick=e=>{const a=e.target.closest('button')?.dataset.act;if(a)act(a)};
+document.onkeydown=e=>{if(e.key==='Escape'&&expanded&&!dlg.open)act('collapse')};draw();
+</script></html>

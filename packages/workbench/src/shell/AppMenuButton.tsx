@@ -20,7 +20,13 @@ export function AppMenuButton({ rail = false, items = [] }: { rail?: boolean; it
   const brand = (
     <>
       <BrandMark className="shell-brand-mark" />
-      {!rail && <span>huhu</span>}
+      {rail ? (
+        <span className="shell-nav-label" aria-hidden>
+          应用菜单
+        </span>
+      ) : (
+        <span>huhu</span>
+      )}
     </>
   );
   if (!menu?.button && !items.length) return brand;

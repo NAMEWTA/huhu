@@ -35,7 +35,7 @@ async function navigate(page: Page, id: string) {
   }
   await page.getByTestId("workbench-nav-button").click();
   const drawer = page.getByTestId("workbench-drawer");
-  await drawer.getByTestId(`drawer-module-${id}`).click();
+  await drawer.getByTestId(`rail-module-${id}`).click();
   await expect(drawer).toBeHidden();
 }
 
@@ -202,7 +202,7 @@ test("UI09 AC5 同一 Vault 的十插件模块、设置、首页卡片及启停�
           await expect(body).toHaveCount(0);
         }
         if (touch) await page.getByTestId("workbench-nav-button").click();
-        const module = touch ? page.getByTestId("drawer-module-versioning") : page.locator('[data-shell-rail-item][data-module-id="versioning"]');
+        const module = touch ? page.getByTestId("rail-module-versioning") : page.locator('[data-shell-rail-item][data-module-id="versioning"]');
         await expect(module).toHaveCount(enabled ? 1 : 0);
         if (touch) {
           await page.keyboard.press("Escape");

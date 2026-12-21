@@ -1,5 +1,11 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer shell {
+  /* The native title bar and the workspace must use the same offset throughout expansion. */
+  @property --shell-rail-offset {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+  }
   .shell-plugin-origin-tabs {
     margin: 0 var(--space-3) var(--space-3);
     align-self: stretch;
@@ -330,6 +336,17 @@
   .hu-app[data-rail] {
     --shell-rail-offset: var(--rail-w);
   }
+  .hu-app[data-rail="expanded"] {
+    --shell-rail-offset: 192px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .hu-app[data-rail] {
+      transition: --shell-rail-offset var(--motion-move) var(--ease-out);
+    }
+    html:not([data-motion="reduced"]) .rail .shell-nav-label {
+      transition: opacity var(--motion-enter) var(--ease-out);
+    }
+  }
   .hu-app > .shell-window-titlebar {
     grid-area: 1 / 2;
     min-inline-size: 0;
@@ -377,9 +394,6 @@
   }
   .shell-home-scroll {
     padding: 0 var(--page-gutter) var(--space-6);
-  }
-  .shell-system-scroll {
-    padding: var(--space-6) var(--page-gutter);
   }
   .shell-window-titlebar {
     /* The expanded search floats over the module area; keep it above the module surfaces. */
@@ -532,6 +546,9 @@
     display: none;
   }
   .rail {
+    --rail-inset: calc((var(--rail-w) - var(--rail-hit)) / 2);
+    min-inline-size: 0;
+    overflow: hidden;
     grid-area: 1 / 1 / -1 / 2;
     position: relative;
     z-index: calc(var(--z-palette) + 1);
@@ -571,9 +588,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    justify-content: center;
     flex: none;
-    inline-size: var(--rail-hit);
     block-size: var(--rail-hit);
     min-inline-size: 0;
     min-block-size: 0;
@@ -581,6 +596,42 @@
     border-radius: var(--rail-radius);
     color: inherit;
     background: transparent;
+    grid-template-columns: var(--rail-hit) minmax(0, 1fr) auto;
+    justify-content: start;
+    inline-size: calc(100% - 2 * var(--rail-inset));
+    gap: 0;
+    overflow: hidden;
+  }
+  .rail .shell-nav-label {
+    color: var(--text);
+    justify-self: stretch;
+    padding-inline: var(--space-2);
+    text-align: start;
+  }
+  .rail [aria-current="page"] .shell-nav-label {
+    font-weight: 600;
+  }
+  .rail:not([data-expanded]) .shell-nav-label {
+    opacity: 0;
+  }
+  .rail:not([data-expanded]) small,
+  .rail[data-expanded] .shell-rail-dot {
+    display: none;
+  }
+  .rail [data-shell-rail-item] small {
+    padding-inline-end: var(--space-2);
+    white-space: nowrap;
+  }
+  .rail[data-overlay] {
+    --rail-inset: var(--space-1);
+    --rail-hit: max(40px, var(--control-h));
+    background: transparent;
+    box-shadow: none;
+    z-index: auto;
+    overflow: visible;
+  }
+  .rail[data-overlay] :is(.hu-rail-scroll, .hu-rail-bottom) {
+    overflow: visible;
   }
   .rail button::after {
     content: "";
@@ -615,8 +666,8 @@
   }
   .shell-rail-mark {
     position: absolute;
-    inset-inline-start: calc((100% - var(--rail-hit)) / 2);
-    inline-size: var(--rail-hit);
+    inset-inline-start: var(--rail-inset);
+    inline-size: calc(100% - 2 * var(--rail-inset));
     block-size: var(--rail-hit);
     pointer-events: none;
     border-radius: var(--rail-radius);
@@ -694,7 +745,7 @@
   .hu-nav-heading svg {
     width: 13px;
   }
-  :is(.shell-section-nav, .shell-drawer-nav) {
+  .shell-section-nav {
     display: grid;
     gap: var(--space-1);
   }
@@ -1040,44 +1091,31 @@
     scroll-padding-block: 4px;
     overscroll-behavior: contain;
   }
-  .hu-slide-drawer[data-variant="navigation"] :is(.shell-drawer-nav, .shell-section-nav) {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav {
     grid-template-columns: minmax(0, 1fr);
     gap: 3px;
   }
-  .hu-slide-drawer[data-variant="navigation"] :is(.shell-drawer-nav, .shell-section-nav) button {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav button {
     min-inline-size: 0;
     block-size: auto;
     scroll-margin-block: 4px;
     color: var(--text);
   }
-  .hu-slide-drawer[data-variant="navigation"] .shell-nav-label {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav .shell-nav-label {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .shell-drawer-nav .shell-nav-icon {
-    position: relative;
-    inline-size: 17px;
-  }
-  .shell-drawer-nav button {
-    position: relative;
-    padding-inline: 12px;
-  }
-  .shell-drawer-nav button::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-  }
-  .hu-slide-drawer[data-variant="navigation"] :is(.shell-drawer-nav, .shell-section-nav) button:not([aria-current]):hover {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav button:not([aria-current]):hover {
     background: var(--rail-over);
   }
-  .hu-slide-drawer[data-variant="navigation"] :is(.shell-drawer-nav, .shell-section-nav) [aria-current="page"] {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav [aria-current="page"] {
     background: var(--rail-active);
     color: var(--text);
   }
-  .hu-slide-drawer[data-variant="navigation"] :is(.shell-drawer-nav, .shell-section-nav) [aria-current="page"] .shell-nav-icon {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav [aria-current="page"] .shell-nav-icon {
     color: var(--accent-strong);
   }
-  .hu-slide-drawer[data-variant="navigation"] :is(.shell-drawer-nav, .shell-section-nav) [aria-current="page"]::after {
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav [aria-current="page"]::after {
     content: "";
     margin-inline-start: auto;
     inline-size: 6px;
@@ -1490,6 +1528,16 @@
     color: var(--muted);
     cursor: pointer;
   }
+  .shell-system-card {
+    gap: var(--space-3);
+  }
+  .shell-system-card > .shell-card-head {
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  .shell-system-card > .shell-tw-empty-group {
+    padding: var(--space-2) 0;
+  }
   .shell-system-section {
     margin-top: 20px;
   }
@@ -1702,7 +1750,6 @@
     color: var(--muted);
   }
   .shell-desktop-action-grid {
-    padding: 0 20px 20px;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
@@ -1846,13 +1893,13 @@
   .shell-source-link-list a:last-child {
     border-bottom: 0;
   }
-  .shell-system-scroll > .hu-panel-frame > table {
+  .hu-page-gutter > .hu-panel-frame > table {
     min-width: 580px;
   }
-  .shell-system-scroll .shell-permission-tags {
+  .hu-page-gutter .shell-permission-tags {
     max-width: 360px;
   }
-  .shell-system-scroll .shell-permission-tags code {
+  .hu-page-gutter .shell-permission-tags code {
     overflow-wrap: anywhere;
   }
   .shell-system-layout .hu-resource-pane {

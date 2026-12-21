@@ -17,6 +17,7 @@ import { registerMailAttachmentPicker } from "./mail-attachment-picker.js";
 import { handleVaultMediaRequest } from "./preview-protocol.js";
 import { hardenWindowForPreview, previewSchemePrivileges, registerPreviewHandlers, type PreviewController } from "./preview-session.js";
 import { SshExternalDrafts } from "./ssh-external-editor.js";
+import { saveStartupVault, startupVault } from "./startup-vault.js";
 import { checkEmptyTarget, checkOpenable, copyDemoVault, importPackageTo, remember, type OpenResult, type RecentVault, type VaultState } from "./vault-session.js";
 import { installWindowChrome, nativeTitleOptions } from "./window-chrome.js";
 import { windowErrorPage } from "./window-error-page.js";
@@ -24,13 +25,6 @@ import { windowErrorPage } from "./window-error-page.js";
 applyChromium152InputDeferral(app.commandLine, process.versions.chrome);
 
 let supervisor: EngineSupervisor | null = null;
-
-/** 启动时的 Vault：只有 HUHU_VAULT（自动化测试 / 命令行启动）会跳过启动页；正常使用由用户在启动页选择。 */
-const startupVault = (): string | null => {
-  const v = process.env["HUHU_VAULT"];
-  // 路径必须已存在：环境里残留一个写错的路径不会静默建出一个空 Vault（要新建请走启动页）
-  return v && existsSync(v) ? v : null;
-};
 
 async function prepareVaultTarget(target: string, prepare: (destination: string) => Promise<OpenResult>): Promise<OpenResult> {
   let created: string | undefined;
@@ -512,16 +506,18 @@ if (!gotLock) {
     };
     preview = registerPreviewHandlers({ vaultRoot: () => current?.path ?? null, frameAncestors: () => process.env["ELECTRON_RENDERER_URL"]?.replace(/\/$/, "") ?? APP_ORIGIN, assertTrusted });
     let startupError: string | null = null;
+    const profile = app.getPath("userData");
+    const explicitVault = process.env["HUHU_VAULT"];
     let recent: RecentVault[] = [];
     /** 打开（或切换到）一个 Vault：先有序关闭旧 Engine；失败时回到未打开状态，错误原样交给启动页显示。 */
     // 打开 / 切换串行执行：并发的两次调用不会各自启动 Engine 而留下孤儿进程
     let chain: Promise<unknown> = Promise.resolve();
-    const openVault = (target: string, flags: { create: boolean; readOnly: boolean }): Promise<OpenResult> => {
-      const run = chain.then(() => openVaultNow(target, flags));
+    const openVault = (target: string, flags: { create: boolean; readOnly: boolean }, rememberChoice = true): Promise<OpenResult> => {
+      const run = chain.then(() => openVaultNow(target, flags, rememberChoice));
       chain = run.catch(() => undefined);
       return run;
     };
-    const openVaultNow = async (target: string, flags: { create: boolean; readOnly: boolean }): Promise<OpenResult> => {
+    const openVaultNow = async (target: string, flags: { create: boolean; readOnly: boolean }, rememberChoice: boolean): Promise<OpenResult> => {
       preview?.revokeAll(); // 旧 Vault 的预览授权立即失效
       if (supervisor) await supervisor.stop();
       supervisor = null;
@@ -540,14 +536,25 @@ if (!gotLock) {
       current = { path: target, readOnly: flags.readOnly };
       chrome.setVaultTitle(path.basename(target));
       startupError = null;
+      if (rememberChoice && !explicitVault && next.activeVaultId) {
+        await saveStartupVault(profile, { path: target, vaultId: next.activeVaultId, readOnly: flags.readOnly });
+      }
       recent = remember(recent, { path: target, name: path.basename(target) || target, at: new Date().toISOString() });
       return { ok: true };
     };
-    const first = startupVault();
-    const startup = first ? openVault(first, { create: true, readOnly: false }) : null;
-    void startup?.then((r) => {
-      if (!r.ok) startupError = r.message;
-    });
+    const startup = startupVault(profile, explicitVault)
+      .then(async (first) => {
+        if (!first) return;
+        if ("error" in first) {
+          startupError = first.error;
+          return;
+        }
+        const result = await openVault(first.path, { create: first.create, readOnly: first.readOnly }, false);
+        if (!result.ok) startupError = result.message;
+      })
+      .catch(() => {
+        startupError = "无法打开资料库，请重新选择。";
+      });
     const demoRoot = (): string => (app.isPackaged ? path.join(process.resourcesPath, "demo-vault") : path.join(app.getAppPath(), "resources", "demo-vault"));
     ipcMain.handle("huhu:openExternal", async (event, value: unknown) => {
       const frame = event.senderFrame;
@@ -578,7 +585,7 @@ if (!gotLock) {
     });
     ipcMain.handle("huhu:vault:state", async (event): Promise<VaultState> => {
       assertTrusted(event.senderFrame?.url);
-      await startup; // 命令行 / 测试指定的 Vault 先打开完，界面再判断是否显示启动页
+      await startup; // 首次选择界面与工作台只能显示其一。
       return { path: current?.path ?? null, readOnly: current?.readOnly ?? false, recent, ...(startupError ? { error: startupError } : {}) };
     });
     const exitFeedbackRoot = (event: Electron.IpcMainInvokeEvent, expectedPath: unknown) => {
@@ -623,6 +630,7 @@ if (!gotLock) {
         current = null;
         chrome.setVaultTitle();
         startupError = null;
+        if (!explicitVault) await saveStartupVault(profile, null);
       }));
     });
     ipcMain.handle("huhu:engine", async (event) => {

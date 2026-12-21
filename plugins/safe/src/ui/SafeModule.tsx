@@ -190,7 +190,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
             </>
           }
         />
-        <div className={usable && section !== "audit" ? "safe-workspace" : "shell-system-scroll hu-scroll"}>
+        <div className={usable && section !== "audit" ? "safe-workspace" : "hu-scroll hu-page-gutter"}>
           {st.corrupt ? (
             <div role="alert" className="hu-callout danger">
               <p>保险箱数据损坏，暂时无法打开。</p>

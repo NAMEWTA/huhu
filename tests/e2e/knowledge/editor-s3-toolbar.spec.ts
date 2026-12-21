@@ -17,7 +17,7 @@ async function openFileList(page: Page) {
 async function gotoNotes(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
   await page.getByTestId("workbench-nav-button").click();
-  await page.getByTestId("workbench-drawer").getByTestId("drawer-module-notes").click();
+  await page.getByTestId("workbench-drawer").getByTestId("rail-module-notes").click();
   await expect(page.getByTestId("notes-module")).toBeVisible();
   await openFileList(page);
   await treeSettled(page); // 树在文件事件合并后会重新列举；稳定后再点

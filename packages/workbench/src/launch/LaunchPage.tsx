@@ -65,9 +65,14 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
     <div className="shell-vault-launch" data-testid="vault-launch">
       <WindowTitleBar
         actions={
-          <Button ref={tourButtonRef} variant="ghost" icon={Compass} disabled={busy} data-testid="vault-tour" onClick={() => setTourOpen(true)}>
-            工作台导览
-          </Button>
+          <>
+            <Button variant="ghost" icon={BookOpen} disabled={busy} data-testid="vault-demo" onClick={() => void openDemo()}>
+              打开示例资料库
+            </Button>
+            <Button ref={tourButtonRef} variant="ghost" icon={Compass} disabled={busy} data-testid="vault-tour" onClick={() => setTourOpen(true)}>
+              工作台导览
+            </Button>
+          </>
         }
       />
       <main className="shell-vault-launch-main">
@@ -81,9 +86,6 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
             <p>笔记、任务和工作空间保存在你选择的文件夹里。新建、导入和示例会在非空目录下创建子目录。</p>
             <Button variant="primary" icon={FolderOpen} disabled={busy} data-testid="vault-open" onClick={() => void openFolder()}>
               {busy ? "正在读取…" : "打开资料库文件夹"}
-            </Button>
-            <Button icon={BookOpen} disabled={busy} data-testid="vault-demo" onClick={() => void openDemo()}>
-              打开示例资料库
             </Button>
             <Button icon={FolderPlus} disabled={busy} data-testid="vault-new" onClick={() => void newBlank()}>
               新建空白资料库
@@ -113,7 +115,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
           </section>
           <section>
             <h2>最近打开</h2>
-            {state.recent.length === 0 && <p>本次运行还没有打开过资料库。</p>}
+            {state.recent.length === 0 && <p>还没有打开过资料库。</p>}
             {state.recent.map(({ path, name }) => (
               <ContentButton key={path} variant="property" data-testid="vault-recent" title={path} disabled={busy} onClick={() => void openRecent(path)}>
                 <Folder size={18} aria-hidden />
@@ -124,7 +126,7 @@ export function LaunchPage({ state, onOpened }: { state: VaultHostState; onOpene
                 <ChevronRight size={15} aria-hidden />
               </ContentButton>
             ))}
-            <small>关闭应用后不保存目录列表。</small>
+            <small>下次启动时自动打开上次使用的资料库。主动关闭资料库后，下次从这里开始。</small>
           </section>
         </div>
       </main>

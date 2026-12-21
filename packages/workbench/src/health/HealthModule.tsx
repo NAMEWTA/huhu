@@ -335,7 +335,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
             )
           }
         />
-        <div className="shell-system-scroll hu-scroll" tabIndex={0} role="region" aria-label={`${TITLE[section] ?? "健康中心"}内容`}>
+        <div className="hu-scroll hu-page-gutter" tabIndex={0} role="region" aria-label={`${TITLE[section] ?? "健康中心"}内容`}>
           <CrossfadeSwitch
             activeKey={section}
             paneClassName="hu-stack"
@@ -344,7 +344,7 @@ export function HealthModule({ section, ui, onNavigate, onOpenNotification }: Mo
                 key: section,
                 node:
                   section === "notifications" ? (
-                    <section className="hu-panel-frame shell-diagnostic-inbox">
+                    <section className="hu-card hu-stack shell-system-card shell-diagnostic-inbox">
                       <div className="shell-card-head">
                         <h2>通知 {notices.data && !notices.isError && <Badge>{unread.length} 未读</Badge>}</h2>
                         <div className="row">

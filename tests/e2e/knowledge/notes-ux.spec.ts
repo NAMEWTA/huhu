@@ -179,7 +179,11 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
       const notes = web.getByTestId("notes-module");
       const editor = notes.getByTestId("markdown-editor").locator(".ProseMirror");
       await expect(editor).toContainText("会议笔记");
-      await notes.getByRole("tab", { name: "记忆", exact: true }).first().tap();
+      const chooseView = async (name: RegExp) => {
+        await notes.getByRole("button", { name: "知识库视图", exact: true }).tap();
+        await web.getByRole("menuitem", { name }).tap();
+      };
+      await chooseView(/^记忆/);
       const memory = notes.getByTestId("knowledge-memory");
       await expect(memory).toBeVisible();
       const browse = notes.getByRole("button", { name: "笔记列表", exact: true });
@@ -191,11 +195,11 @@ test("Notes 手机浏览器切换 Wiki 与记忆后保留文档及检索输入",
       await expect(memory).toBeVisible();
       const query = memory.getByLabel("搜索记忆", { exact: true });
       await query.fill("计划事项");
-      await notes.getByRole("tab", { name: "Wiki", exact: true }).tap();
+      await chooseView(/^Wiki/);
       await expect(notes.getByRole("button", { name: "总览", exact: true })).toBeVisible();
       await expect(editor).toBeHidden();
       await web.setViewportSize({ width: 320, height: 760 });
-      await notes.getByRole("tab", { name: "记忆", exact: true }).first().tap();
+      await chooseView(/^记忆/);
       await expect(query).toHaveValue("计划事项");
       await notes.getByTestId("document-tab").filter({ hasText: "原稿" }).tap();
       await expect(editor).toContainText("会议笔记");

@@ -21,7 +21,7 @@ export * from "./command-palette/CommandPalette.js";
 export * from "./command-palette/palette-model.js";
 export * from "./gateway/GatewayModule.js";
 export { SshHostGrants } from "./gateway/SshHostGrants.js";
-export { catalogReturn } from "./plugins/capability-link.js";
+export { catalogReturn, pluginInspection } from "./plugins/capability-link.js";
 export { tGateway } from "./i18n/zh-CN.js";
 export * from "./shell/ShellBars.js";
 export { useNewNoteName, NoteTemplateSelect } from "./shell/NoteCreation.js";

@@ -86,7 +86,7 @@ export function SshSharedTools() {
   }
   const active = ssh.some(({ availability }) => availability === "active");
   const recent = (audit.data ?? []).filter(({ capability }) => capability.startsWith("ssh.") || capability.startsWith("ssh_")).slice(0, 10);
-  const http = mcp.url ? JSON.stringify({ mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <在能力网关创建的令牌>" } } } }, null, 2) : null;
+  const http = mcp.url ? JSON.stringify({ mcpServers: { huhu: { url: mcp.url, headers: { Authorization: "Bearer <外部工具访问密钥>" } } } }, null, 2) : null;
 
   async function copy(text: string) {
     setCopied((await clipboard.copy(text)) === "copied");
@@ -98,7 +98,7 @@ export function SshSharedTools() {
         <h2>MCP 与共享工具权限</h2>
         <Badge tone={mcp.enabled ? "success" : "neutral"}>{mcp.enabled ? "MCP 端点已启用" : "MCP 端点已关闭"}</Badge>
       </header>
-      <p className="muted">工具选择和服务配置由能力网关管理。CLI 使用同一份工具策略。</p>
+      <p className="muted">在「MCP 管理」选择工具和配置服务。CLI 使用同一份工具策略。</p>
       {toolAccess.state === "ready" ? (
         <p>
           公共工具策略版本 <strong data-testid="ssh-tool-policy-revision">{toolAccess.revision}</strong>
@@ -106,7 +106,7 @@ export function SshSharedTools() {
       ) : (
         <p role="alert">公共工具策略不可读，外部工具已暂停。</p>
       )}
-      <p className="muted">{!active ? "SSH 插件当前不可用。" : !ssh.some(({ exposable }) => exposable) ? "当前没有可开放的 SSH 工具。" : "在能力网关的 MCP 工具目录更改可开放工具的选择。"}</p>
+      <p className="muted">{!active ? "SSH 插件当前不可用。" : !ssh.some(({ exposable }) => exposable) ? "当前没有可开放的 SSH 工具。" : "在「MCP 管理」的 Tools 目录调整工具开放范围。"}</p>
       <dl aria-label="MCP 服务状态" className="ssh-key-details">
         <dt>MCP Streamable HTTP</dt>
         <dd>{mcp.enabled ? "端点已启用，需要服务端令牌" : "端点已关闭"}</dd>

@@ -4,6 +4,12 @@ MCP 来源管理插件随新资料库默认激活。显式停用优先，恢复�
 
 修改公开 Host、CLI/MCP 入口、外部 MCP 来源和受控 Task 工具授权时使用本页。
 
+## 页面与协议
+
+v0.0.19 起，[MCP 管理](../../../../../plugins/mcp/src/ui/index.tsx)由插件提供页面，集中设置端口、开放选择和来源。底栏按插件是否实际运行进入管理页或插件中心。能力网关保留 CLI、服务端和桌面宿主，调用记录与开发者测试台在服务端。内置工具开放规则仍由内核执行。
+
+新增可导航模块时同步核对[公开地址映射](../../../../../packages/contracts/src/public-host.ts)。浏览器刷新和历史导航要能回到 `/mcp-management`，协议客户端继续访问 `/mcp`。[路由测试](../../../../../packages/contracts/test/public-host.test.ts)与[工作台往返](../../../../../tests/e2e/workflows/u02-shell.spec.ts)分别覆盖编解码和实际页面。
+
 ## 两个方向分开
 
 | 方向 | 负责什么 | 代码入口 |
@@ -17,14 +23,14 @@ MCP 来源管理插件随新资料库默认激活。显式停用优先，恢复�
 
 ## 授权规则
 
-- **调用前要开放**：CLI 与 MCP 只能调用在网关「Tools」中开放的能力，否则 Dispatcher 返回 `CAPABILITY_NOT_EXPOSED`（`packages/kernel/src/dispatcher.ts`）。新装 Vault 中连 `vault.info` 也未开放，README 第 3 步因此要求先开放。`scripts/smoke-cli.sh` 现已在临时 Vault 的 `.huhu/gateway/tool-access.json` 显式开放 `vault.info` 后再调用（已修复 0.0.3-rc.1 标签运行的冒烟失败；下次正式标签发布时随 CI 实测复核）。
+- **调用前要开放**：CLI 与 MCP 只能调用在「MCP 管理 → Tools」中开放的能力，否则 Dispatcher 返回 `CAPABILITY_NOT_EXPOSED`（`packages/kernel/src/dispatcher.ts`）。新装 Vault 中连 `vault.info` 也未开放，README 的 CLI 示例因此要求先开放。`scripts/smoke-cli.sh` 现已在临时 Vault 的 `.huhu/gateway/tool-access.json` 显式开放 `vault.info` 后再调用（已修复 0.0.3-rc.1 标签运行的冒烟失败；下次正式标签发布时随 CI 实测复核）。
 - **撤权在到达上游前生效**：恢复会话的新外部 `tools/call` 在发送前被拒，建立新会话并重新授权后才可调用。目录和每次调用都复核当前授权。
 - **受控 Task 精确委派**（`0cc2f054`）：Task 可保存显式 MCP 授权（内置能力，或固定到 sourceId、配置修订和上游身份的外部工具）。派遣时签发只限本机回环、绑定 Task/Run/attempt 和存活 helper 的 bearer；撤权、修订变化、终止或过期时吊销。
 - **删除来源先预览影响**；缺失的 stdio 程序有独立诊断（`121e0f72`）。
 
 ## 主机与授权核对
 
-- [网关](../../../../../packages/workbench/src/gateway/GatewayModule.tsx) 的桌面「开发者测试台」、[主机访问](../../../../../packages/workbench/src/settings/HostAccessPage.tsx) 的「高级选项」和[关于页](../../../../../packages/workbench/src/settings/AboutPage.tsx)的完整第三方声明共用 `Disclosure`。展开测试台仍按现有权限调用工具。高级域名已有值时展开，校验失败时定位到出错字段。
+- [网关](../../../../../packages/workbench/src/gateway/GatewayModule.tsx) 的「服务端 → 开发者测试台」、[主机访问](../../../../../packages/workbench/src/settings/HostAccessPage.tsx) 的「高级选项」和[关于页](../../../../../packages/workbench/src/settings/AboutPage.tsx)的完整第三方声明共用 `Disclosure`。展开测试台仍按现有权限调用工具。高级域名已有值时展开，校验失败时定位到出错字段。
 - 主机访问密钥列表按需打开「核对密钥指纹」窗口。窗口显示并允许复制接口给出的公开标识 `key.id`。接口没有单独的密码学指纹字段，访问密钥明文只在创建时提供。
 - [SSH 主机授权](../../../../../packages/workbench/src/gateway/SshHostGrants.tsx) 在授权行列出主体、状态和失效时间。「各主体的实际权限」表直列可使用的主机、配置管理权限及拒绝原因。无截止日显示「长期」。有截止日时，[sshManagementGrantActive](../../../../../packages/contracts/src/capability.ts) 允许使用至 `expiresOn` 所在 UTC 日结束。界面将次日 00:00 UTC 换算为资料库时区的年月日和时分，保留提交的原日期。到 UTC 午夜或页面可见性变化时重新判断，时区不可用时明确提示。
 

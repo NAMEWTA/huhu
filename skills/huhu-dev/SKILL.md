@@ -27,7 +27,7 @@ description: 为 Huhu 工作台编写、修改和验证可从文件夹或 zip �
 
 ## 改成自己的插件
 
-1. **选能力。** 把用户的操作拆成实际要调用的 Huhu 能力。例如收集文字只需 `notes.create`，统计笔记数量只需 `notes.list`。先在桌面 **能力网关 → MCP → Tools** 查找能力。工具目录里的可见性、插件权限和调用方授权分别核对。要查看已开放给 CLI 的能力及其输入输出，在目标 Vault 目录运行 `huhu capabilities list --json`。
+1. **选能力。** 把用户的操作拆成实际要调用的 Huhu 能力。例如收集文字只需 `notes.create`，统计笔记数量只需 `notes.list`。先在桌面 **MCP 管理 → Tools** 查找能力。工具目录里的可见性、插件权限和调用方授权分别核对。要查看已开放给 CLI 的能力及其输入输出，在目标 Vault 目录运行 `huhu capabilities list --json`。
 2. **写清单。** 为插件选择唯一的 `id`，在每个命令的 `owner` 填同一个值。在 `contributes.commandDescriptors` 声明命令的短 ID、输入输出、读写范围和子能力。在插件的 `permissions` 只申请覆盖这些调用的权限组。字段约束和权限映射见[外部命令参考](references/external-commands.md)。
 3. **写入口。** 在 `activate(api)` 内为每个短 ID 调用一次 `api.registerCommand(commandId, handler)`。在 `handler(args, context)` 内逐步 `await context.call(...)`，最后返回符合命令输出声明的数据。桌面「运行」会传 `{}`，希望一键运行的命令应能处理空参数。需要调用者提供正文、路径等必填参数时，可从 CLI 或 MCP 传入。
 4. **核对效果。** 用目标入口运行一次，核对实际写入的笔记或导出文件。对于支持重试的写命令，再用相同意图键和输入重试一次，确认只写入一份。停用插件后，再打开命令面板核对命令已撤下。[带参数调用、打包与排错](references/install-and-test.md)

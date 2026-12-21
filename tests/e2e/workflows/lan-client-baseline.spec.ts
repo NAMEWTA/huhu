@@ -363,7 +363,7 @@ async function deepLinks(web: Page, { cdp }: Metrics, origin: string) {
         await expect(browser).toBeHidden();
       }
       await web.getByTestId("workbench-nav-button").click();
-      await expect(web.getByTestId("drawer-module-" + module)).toHaveAttribute("aria-current", "page");
+      await expect(web.getByTestId("rail-module-" + module)).toHaveAttribute("aria-current", "page");
       await web.keyboard.press("Escape");
       await expect(web.getByTestId("workbench-drawer")).toBeHidden();
       observations.push({ module, segment, reloaded: current.pathname, layout });

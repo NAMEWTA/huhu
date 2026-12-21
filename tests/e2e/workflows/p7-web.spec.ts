@@ -122,7 +122,7 @@ test("P7 触屏工作台与导览", async ({ page }) => {
   await nav.tap();
   await expect(page.getByTestId("workbench-drawer")).toBeVisible();
   await capture(page, "phone-drawer");
-  await page.getByTestId("drawer-tour").tap();
+  await page.getByTestId("rail-tour").tap();
   const skip = page.getByTestId("tour-skip");
   await expect(skip).toBeVisible();
   await capture(page, "phone-tour");
@@ -169,7 +169,7 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
     const homecli = id === "homecli" ? await prepareHomecli(page) : undefined;
     const nav = page.getByTestId("workbench-nav-button");
     await nav.tap();
-    await page.getByTestId("drawer-module-" + id).tap();
+    await page.getByTestId("rail-module-" + id).tap();
     await expect(page.getByTestId("workbench-drawer")).toBeHidden();
     const surface = page.getByTestId(id === "plugins" ? "plugin-center" : id === "mail" ? "mail-workspace" : id + "-module").filter({ visible: true });
     await expect(surface).toBeVisible();
@@ -306,7 +306,7 @@ for (const { module: id, segment } of WEB_MODULE_ROUTES) {
       await expect(row).toContainText(title);
     }
     await nav.tap();
-    await page.getByTestId("drawer-module-home").tap();
+    await page.getByTestId("rail-module-home").tap();
     await expect(page.getByTestId("home-dashboard")).toBeVisible();
   });
 }

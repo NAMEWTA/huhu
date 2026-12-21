@@ -76,6 +76,10 @@
 - 给有可用宽度的工具区标记 `data-control-toolbar`。容器在 820px 起采用其宽布局档，粗指针下控件及分段选项保留 44px 命中区。使用控件的可访问名称和可见焦点，分段用共享 `Segmented` 的标签、方向键和选中指示。窄屏对话框及抽屉关合后把焦点交还给触发点或明确的返回行。 [控件样式](../../../../../packages/ui/src/styles/components/btn.css) · [分段选择](../../../../../packages/ui/src/components/Segmented.tsx) · [模态焦点](../../../../../packages/ui/src/components/Dialog.tsx)
 - 用 Lucide 图槽标记操作，保持图标和可访问名称各自稳定。插件中心打开设置及账本设置区使用 `Settings2`。首页欢迎区复用静态 `BrandMark`，按当前注册入口提供 homecli 导航。 [插件中心](../../../../../packages/workbench/src/plugins/PluginCenterModule.tsx) · [账本注册](../../../../../plugins/ledger/src/ui/index.tsx) · [首页](../../../../../packages/workbench/src/home/HomeModule.tsx)
 
+系统页和插件的滚动正文用 `hu-scroll hu-page-gutter`，统一按页面边距与 `--space-6` 排列。通知和调用记录这类有边框的内容卡片让容器提供一次 `--space-4`，标题和筛选不再重复缩进。独立滚动表格及编辑器保留各自布局。验收时量控件外沿、正文和标题的起点，包含空态与长文本。
+
+导航展开后的文字用正文色，强调色保留给图标和位置标记。分别核对四主题的明暗两种模式下文字和图标的对比度。
+
 ### 设置、表格与阅读
 
 - 设置按标题和说明分组，组块采用 12px 圆角及行间分隔，行内边距为 12px。行内容跟所在容器走，达到 32rem 后说明与控件并排。 [设置样式](../../../../../packages/ui/src/styles/components/settings.css)
@@ -92,7 +96,7 @@
 
 - Home CLI 历史参考 [Orca 的会话筛选](https://github.com/stablyai/orca/blob/f4cacbba06cf64c1c922c9570756f008156562b0/src/renderer/src/components/right-sidebar/ai-vault/panel/AiVaultPanelHeader.tsx)，沿用 Huhu 的 SwipeCategoryBar 和 AnchoredPopover。提供方短名保留完整的可访问名称，多选、排序和分组在浮层内操作。
 - 机器和文件目录树参考 [Orca 的文件行](https://github.com/stablyai/orca/blob/f4cacbba06cf64c1c922c9570756f008156562b0/src/renderer/src/components/right-sidebar/file-explorer/panel/FileExplorerRow.tsx)。默认行高 26px，展开只转动箭头和切换文件夹图标，目录与文件通过图标和主题色薄底区分。共享树和知识库树都用 `data-file-icon` 标示类型，选中、聚焦、拖放和右键状态优先。知识库沿用 Pierre 文件树，目录右侧显示可见直属文件数，未列举时用现有索引，截断时用加号标明下限。
-- 知识库的 Wiki 和记忆只切换正文。保留文件导航和文档标签，窄屏保留笔记列表入口。记忆列表第一行放搜索和新建，第二行放筛选，按栏宽换行。
+- 知识库的 Wiki、记忆和记住入口与文档标签同行，窄容器用「知识库视图」菜单。Wiki 和记忆只切换正文。保留文件导航和文档标签，窄屏保留笔记列表入口。记忆列表第一行放搜索和新建，第二行放筛选，按栏宽换行。
 
 - 保险箱的 768px／480px 两级分栏断点分别处理条目和账号，保证窄栏返回到正确的选择层。邮件联系人栏保留用户可拖动的宽度，700px 断点保留目录与当前会话。 [保险箱分栏](../../../../../plugins/safe/src/ui/PersonalWorkspace.tsx) · [邮件分栏](../../../../../plugins/mail/src/ui/MailModule.tsx)
 - 版本历史按差异阅读区可用宽度换行，保留对比基准和变更摘要。首页看板网格保留稳定滚动槽，进入编辑态时卡片宽度稳定。 [差异视图](../../../../../plugins/versioning/src/ui/versioning.css) · [看板](../../../../../packages/workbench/src/home/dashboard.css)
