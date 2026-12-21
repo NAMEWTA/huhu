@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 type Handler = (event: { senderFrame: { url: string } }, value: unknown, clearAfterMs: unknown) => Promise<void> | undefined;
@@ -12,9 +15,13 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+// The main process reads the last vault on startup. Give this test its own empty profile.
+const profile = path.join(tmpdir(), `huhu-clipboard-${randomUUID()}`);
+
 vi.mock("electron", () => ({
   app: {
     commandLine: { getSwitchValue: () => "", appendSwitch: vi.fn() },
+    getPath: () => profile,
     requestSingleInstanceLock: () => true,
     whenReady: () => mocks.ready.promise,
     on: vi.fn(),
@@ -35,15 +42,16 @@ vi.mock("../src/main/app-menu.js", () => ({ installAppMenu: () => undefined }));
 vi.mock("../src/main/window-chrome.js", () => ({ installWindowChrome: () => ({ attach() {} }), nativeTitleOptions: () => ({}) }));
 vi.mock("../src/main/preview-session.js", () => ({ previewSchemePrivileges: {}, registerPreviewHandlers: vi.fn(), hardenWindowForPreview: vi.fn() }));
 
+vi.stubEnv("HUHU_VAULT", undefined);
 await import("../src/main/index.js");
 // Run the main-process startup once, as Electron does after its own ready event.
 mocks.ready.resolve();
 await mocks.ready.promise;
 await new Promise((resolve) => setTimeout(resolve, 0));
+vi.unstubAllEnvs();
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubEnv("HUHU_VAULT", undefined);
   mocks.clipboard.writeText.mockReset().mockResolvedValue(undefined);
   mocks.clipboard.readText.mockReset().mockResolvedValue("");
   mocks.clipboard.clear.mockReset();
@@ -51,7 +59,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllEnvs();
 });
 
 const copy = (value: string, clearAfterMs = 30_000) => mocks.handlers.get("huhu:copyText")!({ senderFrame: { url: "huhu-app://workbench/index.html" } }, value, clearAfterMs)!;
