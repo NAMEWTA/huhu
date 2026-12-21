@@ -295,7 +295,6 @@ test("↑↓ 选择，Enter 打开对应模块；执行后收起且不把焦点�
   expect(ui.getState().activeModule).toBe("mail");
   expect(panel()).toBeNull();
   expect(ui.getState().paletteOpen).toBe(false);
-  expect(ui.getState().navigationOrigin).toBeNull();
 });
 
 test("点击外部或焦点离开时干净收起，重新展开没有残留查询与高亮", async () => {

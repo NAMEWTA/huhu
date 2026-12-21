@@ -45,6 +45,69 @@ select {
   min-width: 0;
   min-height: var(--field-h);
 }
+.hu-file-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: var(--space-3);
+  border-radius: var(--radius-control);
+}
+.hu-file-input > input[type="file"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.hu-file-input > input::file-selector-button {
+  cursor: inherit;
+}
+.hu-file-trigger {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  padding-inline: var(--space-3);
+  min-block-size: var(--control-h);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 500;
+}
+.hu-file-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hu-file-name[data-empty] {
+  color: var(--muted);
+}
+.hu-file-input > input:focus-visible + .hu-file-trigger {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.hu-file-input > input:disabled {
+  cursor: not-allowed;
+}
+.hu-file-input > input:disabled ~ span {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  .hu-file-input > input:enabled:hover + .hu-file-trigger {
+    border-color: var(--line-strong);
+    background: var(--hover);
+  }
+}
+.hu-file-input > input:enabled:active + .hu-file-trigger {
+  color: var(--accent);
+  border-color: currentColor;
+}
 input:is([type="radio"], [type="checkbox"]) {
   accent-color: var(--accent-strong);
   width: 16px;

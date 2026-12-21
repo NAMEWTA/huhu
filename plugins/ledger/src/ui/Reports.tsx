@@ -1,6 +1,6 @@
 import { ledgerBusinessDate } from "@huhu/contracts";
-import { DialogPresence, Banner, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
-import { Button, Disclosure } from "@huhu/ui/controls";
+import { FileInput, DialogPresence, Banner, CalendarDateRangeField, Card, ChoiceSwitch, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import { Button } from "@huhu/ui/controls";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useContext, useImperativeHandle, useRef, useState, type Ref } from "react";
@@ -10,9 +10,10 @@ import { calendarMonth, HolidayData, ReportQuery, type ReportView } from "../sha
 import { PeriodReview } from "./FinancialNotes.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMoneySummary, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
-import { LedgerChart, ReportTable } from "./LedgerChart.js";
-import { BalanceCharts, CategoryTrend, DistributionChart, HealthChart, MonthlyTrend, categoryFilter } from "./ReportCharts.js";
-import { cartesianOption } from "./report-chart-options.js";
+import { ReportTable } from "./LedgerChart.js";
+import { ReportActivity } from "./ReportActivity.js";
+import { BalanceCharts, HealthChart } from "./ReportCharts.js";
+
 import { displayMoney, LedgerField, useLedgerAction } from "./primitives.js";
 
 type Currency = ReportView["currencies"][number];
@@ -136,12 +137,16 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
   const filters: RecordFilters = { ...dates, currency: scope.currency, ...(!scope.includeOffset && { offset: false }) };
   const open = (title: string, extra: RecordFilters = {}) => showDrill({ title, filters: { ...filters, ...extra } });
   const charts = row?.charts;
-  const recent = row?.days.slice(-10) ?? [];
   if (!zone) return <WorkbenchTimeZoneStatus status={settings} />;
   return (
     <LedgerLayout
       title="报表"
-      actions={<Button onClick={() => setReview(true)}>期间复盘</Button>}
+      actions={
+        <>
+          {row && (row.transferInMinor !== "0" || row.transferOutMinor !== "0") && <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>}
+          <Button onClick={() => setReview(true)}>期间复盘</Button>
+        </>
+      }
       toolbarStart={
         <search aria-label="筛选报表" className="ledger-report-filters">
           <WorkbenchTimeZoneStatus status={settings} />
@@ -174,112 +179,7 @@ export function LedgerReports({ book, readOnly, openResource }: { book: Book; re
       )}
       {row ? (
         <>
-          {row.count ? (
-            <>
-              <div className="hu-toolbar">
-                <Button onClick={() => open("收入明细", { types: ["income"] })}>查看收入明细</Button>
-                <Button onClick={() => open("支出明细", { types: ["expense"] })}>查看支出明细</Button>
-                <Button onClick={() => open("转账明细", { types: ["transfer"] })}>查看转账明细</Button>
-              </div>
-              <div className="ledger-chart-grid">
-                {charts && (
-                  <>
-                    <Card title="收支趋势">
-                      <MonthlyTrend id="monthly-trend" currency={row.currency} months={charts.months} open={open} />
-                    </Card>
-                    <CategoryTrend
-                      id="period-spending"
-                      currency={row.currency}
-                      categories={row.categories.filter(({ kind }) => kind === "expense")}
-                      periods={charts.periods.map((period) => ({ ...period, categories: period.categories.filter(({ kind }) => kind === "expense") }))}
-                      open={(category, { from, to }) => open(category.label, { from, to, types: ["expense"], ...categoryFilter(category.id) })}
-                    />
-                  </>
-                )}
-              </div>
-              <Card title="每日收支">
-                <LedgerChart
-                  id="daily-flow"
-                  compact
-                  build={(theme) => {
-                    return cartesianOption(
-                      theme,
-                      row.currency,
-                      recent.map(({ date }) => date),
-                      [
-                        { name: "收入", amounts: recent.map(({ incomeMinor }) => incomeMinor), color: theme.income },
-                        { name: "支出", amounts: recent.map(({ expenseMinor }) => expenseMinor), color: theme.expense },
-                      ],
-                      "bar",
-                    );
-                  }}
-                  onSelect={({ dataIndex }) => {
-                    const entry = recent[dataIndex];
-                    if (entry) open(`${entry.date} 流水`, { from: entry.date, to: entry.date });
-                  }}
-                />
-                <Disclosure label="每日收支数据" count={row.days.length}>
-                  <ReportTable title="有流水的业务日期">
-                    <thead>
-                      <tr>
-                        <th scope="col">日期</th>
-                        <th scope="col">收入</th>
-                        <th scope="col">支出</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {row.days.map((entry) => (
-                        <tr key={entry.date}>
-                          <th scope="row">
-                            <Button variant="ghost" onClick={() => open(`${entry.date} 流水`, { from: entry.date, to: entry.date })}>
-                              {entry.date}
-                            </Button>
-                          </th>
-                          <td>{displayMoney(entry.incomeMinor, row.currency)}</td>
-                          <td>{displayMoney(entry.expenseMinor, row.currency)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </ReportTable>
-                </Disclosure>
-              </Card>
-              <div className="ledger-chart-grid">
-                {(["income", "expense"] as const).map((kind) => (
-                  <DistributionChart
-                    key={kind}
-                    id={`category-${kind}`}
-                    title={kind === "income" ? "收入分类分布" : "支出分类分布"}
-                    currency={row.currency}
-                    entries={row.categories.filter((category) => category.kind === kind)}
-                    open={(category) => open(category.label, { types: [kind], ...categoryFilter(category.id) })}
-                  />
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="ledger-chart-grid">
-              <Card title="收支趋势">
-                <p className="ledger-card-empty" role="status">
-                  所选期间没有流水。
-                </p>
-              </Card>
-              <Card title="每日收支">
-                <p className="ledger-card-empty">所选期间没有收支数据。</p>
-              </Card>
-            </div>
-          )}
-          <div className="ledger-chart-grid">
-            {(["income", "expense"] as const).map((kind) => (
-              <DistributionChart
-                key={kind}
-                id={`account-${kind}`}
-                title={kind === "income" ? "收入账户分布" : "支出账户分布"}
-                currency={row.currency}
-                entries={row.accounts.map((account) => ({ ...account, amountMinor: kind === "income" ? account.incomeMinor : account.expenseMinor })).filter(({ amountMinor }) => amountMinor !== "0")}
-                open={(account) => open(account.label, { types: [kind], accountIds: [account.id] })}
-              />
-            ))}
-          </div>
+          <ReportActivity row={row} open={open} />
           {charts && <BalanceCharts currency={row.currency} charts={charts} open={open} />}
           <Card title="账户分布与余额">
             <ReportTable title="期末账户余额">
@@ -485,8 +385,7 @@ export function LedgerCalendar({ book, readOnly }: { book: Book; readOnly: boole
           ) : null}
           {!readOnly && book.status === "active" ? (
             <LedgerField label="导入离线节假日 JSON">
-              <input
-                type="file"
+              <FileInput
                 accept=".json,application/json"
                 disabled={action.working}
                 onChange={(event) => {

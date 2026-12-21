@@ -1,4 +1,4 @@
-import { Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { FileInput, Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useEffect, useRef, useState } from "react";
 import { browserSessionLifetime } from "../engine-client/client.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
@@ -155,7 +155,7 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
           </Field>
           {source === "client" ? (
             <Field label="选择本机 ZIP 文件">
-              <input aria-label="选择本机 ZIP 文件" type="file" data-testid="package-file" accept=".zip,application/zip" required disabled={!!pending} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+              <FileInput aria-label="选择本机 ZIP 文件" data-testid="package-file" accept=".zip,application/zip" required disabled={!!pending} onChange={(event) => setFile(event.currentTarget.files?.[0])} />
             </Field>
           ) : (
             <Field label="服务器上的数据包">

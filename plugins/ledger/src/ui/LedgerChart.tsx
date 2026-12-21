@@ -25,7 +25,7 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
         foreground: token("--text"),
         muted: token("--muted"),
         surface: token("--panel"),
-        border: token("--line-strong"),
+        border: token("--line"),
         accent: token("--accent"),
         income: token("--success-text"),
         expense: token("--danger-text"),

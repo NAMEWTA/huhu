@@ -29,7 +29,8 @@ function prepareLedger(vault: string) {
       state,
       {
         type: index % 2 === 0 ? "expense" : "income",
-        occurredAt: new Date(Date.UTC(2026, 0, 1 + Math.floor(index / 20), 0, index % 20)).toISOString(),
+        // 50 个业务日覆盖 1 月 11 日至 3 月 1 日，切换期间后仍有两个月可比较。
+        occurredAt: new Date(Date.UTC(2026, 0, 11 + Math.floor(index / 20), 0, index % 20)).toISOString(),
         currency: "TWD",
         accountId,
         amountMinor: String((index + 1) * 100),

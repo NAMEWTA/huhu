@@ -254,10 +254,10 @@
     text-align: end;
   }
   .ledger-summary-grid [data-summary="income"],
-  .ledger-record-amount [data-tone="income"] {
+  :is(.ledger-record-amount, .ledger-report-row) [data-tone="income"] {
     color: var(--success-text);
   }
-  .ledger-record-amount [data-tone="expense"] {
+  :is(.ledger-record-amount, .ledger-report-row) [data-tone="expense"] {
     color: var(--danger-text);
   }
   .ledger-amount {
@@ -381,6 +381,15 @@
     min-inline-size: 0;
   }
 
+  .ledger-distributions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @container ledger-page (max-width: 760px) {
+    .ledger-distributions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   .ledger-calendar-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
@@ -417,7 +426,6 @@
     }
   }
   @container ledger-page (max-width: 850px) {
-    .ledger-summary-grid,
     .ledger-summary-grid[data-balance] {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -434,6 +442,12 @@
     }
   }
   @container ledger-page (max-width: 480px) {
+    .ledger-summary-grid:not([data-balance]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ledger-summary-grid:not([data-balance]) > :last-child {
+      grid-column: 1 / -1;
+    }
     .ledger-summary-grid > .hu-card {
       padding: var(--space-3);
     }
@@ -448,20 +462,41 @@
       margin-inline-start: auto;
     }
   }
+  .ledger-report-row {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    white-space: normal;
+    inline-size: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .ledger-report-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ledger-report-row .ledger-amount:first-of-type {
+    margin-inline-start: auto;
+  }
   .ledger-chart-section {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 8px;
     min-inline-size: 0;
-    margin-block: 8px;
   }
   .ledger-chart {
     position: relative;
     inline-size: 100%;
     min-inline-size: 0;
-    block-size: 17rem;
+    block-size: clamp(206px, 25cqi, 258px);
     overflow: hidden;
+  }
+  .ledger-chart-tooltip > div:first-child {
+    font-weight: 600;
   }
   .ledger-chart-compact {
     block-size: max(164px, 9.5rem);
@@ -487,6 +522,7 @@
     white-space: nowrap;
   }
   .ledger-chart-tooltip {
+    font-variant-numeric: tabular-nums;
     white-space: normal;
     max-inline-size: 12rem;
     overflow-wrap: anywhere;

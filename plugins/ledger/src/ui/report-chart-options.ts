@@ -22,13 +22,32 @@ function base(theme: ChartTheme): EChartsOption {
   return { color: theme.palette, textStyle: { color: theme.foreground, fontFamily: theme.fontFamily } };
 }
 
+function legend(theme: ChartTheme): NonNullable<EChartsOption["legend"]> {
+  return {
+    type: "scroll",
+    bottom: 0,
+    left: "center",
+    icon: "circle",
+    itemWidth: 9,
+    itemHeight: 9,
+    itemGap: 18,
+    textStyle: { color: theme.muted, overflow: "truncate", width: 112, fontFamily: theme.fontFamily },
+    inactiveColor: theme.border,
+    pageTextStyle: { color: theme.foreground },
+    pageIconColor: theme.accent,
+    pageIconInactiveColor: theme.border,
+  };
+}
+
 function tooltip(theme: ChartTheme): TooltipComponentOption {
   return {
     confine: true,
     renderMode: "html",
     backgroundColor: theme.surface,
     borderColor: theme.border,
-    textStyle: { color: theme.foreground },
+    borderRadius: 10,
+    padding: [8, 12],
+    textStyle: { color: theme.foreground, fontFamily: theme.fontFamily },
   };
 }
 
@@ -53,45 +72,73 @@ function chartNames(labels: string[]) {
   });
 }
 
-export function cartesianOption(theme: ChartTheme, currency: string, categories: string[], series: MoneySeries[], mode: "overview" | "line" | "bar"): EChartsOption {
+export function cartesianOption(theme: ChartTheme, currency: string, categories: string[], series: MoneySeries[], mode: "overview" | "line" | "bar" | "daily"): EChartsOption {
   const scale = 10 ** (ledgerMinorToDecimal("0", currency).split(".")[1]?.length ?? 0);
   const stacked = mode === "bar";
   const compact = mode === "overview";
-  const bar = stacked || compact;
+  const bar = mode !== "line";
+  // 堆叠柱只圆最外端，避免每一段之间出现空隙。零值不占高度。
+  const caps = new Map<number, number>();
+  if (stacked)
+    series.forEach(({ amounts }, i) =>
+      amounts.forEach((value, day) => {
+        if (value !== "0") caps.set(day, i);
+      }),
+    );
+  const rounded: [number, number, number, number] = [5, 5, 0, 0];
   const names = chartNames(series.map(({ name }) => name));
   const plotted: (BarSeriesOption | LineSeriesOption)[] = series.map(({ amounts, color, dashed, area }, index) => {
     const data = amounts.map((amount) => Number(amount) / scale);
     const name = names[index]!;
-    if (bar) return { name, type: "bar", ...(stacked ? { stack: "total" } : { barMaxWidth: 24 }), data, ...(color && { itemStyle: { color } }), emphasis: { focus: "series" } };
+    if (bar)
+      return {
+        name,
+        type: "bar",
+        ...(stacked && { stack: "total" }),
+        barMaxWidth: stacked ? 24 : 16,
+        barGap: "28%",
+        barCategoryGap: "40%",
+        data: stacked ? data.map((value, day) => (caps.get(day) === index ? { value, itemStyle: { borderRadius: rounded } } : value)) : data,
+        itemStyle: { ...(color && { color }), ...(!stacked && { borderRadius: rounded }) },
+        emphasis: { focus: "series" },
+      };
     return {
       name,
       type: "line",
       data,
-      smooth: true,
+      smooth: false,
       symbol: "circle",
-      symbolSize: categories.length > 12 ? 5 : 7,
-      lineStyle: { type: dashed ? "dashed" : "solid", width: 2, ...(color && { color }) },
+      symbolSize: categories.length > 12 ? 4 : 7,
+      lineStyle: { type: dashed ? "dashed" : "solid", width: 2.5, cap: "round", join: "round", ...(color && { color }) },
       ...(color && { itemStyle: { color } }),
-      ...(area && { areaStyle: { opacity: 0.2 } }),
+      ...(area &&
+        color && {
+          areaStyle: {
+            opacity: 0.16,
+            color: {
+              type: "linear",
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color },
+                { offset: 1, color: theme.surface },
+              ],
+            },
+          },
+        }),
     };
   });
   return {
     ...base(theme),
-    legend: {
-      type: "scroll",
-      bottom: 0,
-      textStyle: { color: theme.muted, overflow: "truncate", width: 112 },
-      inactiveColor: theme.muted,
-      pageTextStyle: { color: theme.foreground },
-      pageIconColor: theme.accent,
-      pageIconInactiveColor: theme.border,
-    },
-    grid: { top: 12, right: 16, bottom: 28, left: compact ? 12 : 8, containLabel: true },
+    legend: legend(theme),
+    grid: { top: 16, right: bar ? 10 : 26, bottom: 36, left: compact ? 10 : 4, containLabel: true },
     // Formatter amounts come from the exact DTO strings rather than the plotted coordinates.
     tooltip: {
       ...tooltip(theme),
       trigger: "axis",
-      axisPointer: { type: bar ? "shadow" : "line", lineStyle: { color: theme.border }, shadowStyle: { color: theme.border, opacity: 0.4 } },
+      axisPointer: { type: bar ? "shadow" : "line", lineStyle: { color: theme.border }, shadowStyle: { color: theme.border, opacity: 0.32 } },
       formatter: (params) => {
         const entries = Array.isArray(params) ? params : [params];
         const words = entries.flatMap(({ seriesIndex, dataIndex }) => {
@@ -106,16 +153,27 @@ export function cartesianOption(theme: ChartTheme, currency: string, categories:
     xAxis: {
       type: "category",
       data: categories,
-      boundaryGap: bar || compact || categories.length === 1,
-      axisLine: { show: !compact, lineStyle: { color: theme.border } },
+      boundaryGap: bar || categories.length === 1,
+      axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: theme.muted, hideOverlap: true, rotate: compact ? 0 : 35, formatter: (value: string) => (compact ? value.slice(5) : value) },
+      axisLabel: {
+        color: theme.muted,
+        margin: 12,
+        hideOverlap: true,
+        formatter: (value: string) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(5).replace("-", "/");
+          if (/^\d{4}-\d{2}$/.test(value)) return value.endsWith("-01") ? value.slice(2, 4) + "年1月" : Number(value.slice(5)) + "月";
+          return value;
+        },
+      },
     },
     yAxis: {
       type: "value",
       show: !compact,
-      axisLabel: { color: theme.muted, formatter: (value: number) => (Math.abs(value) >= 10_000 ? `${(value / 10_000).toFixed(1)}万` : String(value)) },
-      splitLine: { lineStyle: { color: theme.border } },
+      splitNumber: 4,
+      minInterval: 1 / scale,
+      axisLabel: { color: theme.muted, formatter: (value: number) => (Math.abs(value) >= 10_000 ? `${value / 10_000}万` : String(value)) },
+      splitLine: { lineStyle: { color: theme.border, type: "dashed" } },
     },
     series: plotted,
   };
@@ -134,24 +192,16 @@ export function pieOption(theme: ChartTheme, currency: string, slices: MoneySlic
         return slice ? textTooltip([slice.name, `${displayMoney(slice.amountMinor, currency)} · ${point?.percent ?? 0}%`]) : "";
       },
     },
-    legend: {
-      type: "scroll",
-      bottom: 0,
-      textStyle: { color: theme.muted, overflow: "truncate", width: 112 },
-      inactiveColor: theme.muted,
-      pageTextStyle: { color: theme.foreground },
-      pageIconColor: theme.accent,
-      pageIconInactiveColor: theme.border,
-    },
+    legend: legend(theme),
     series: [
       {
         type: "pie",
-        radius: ["45%", "75%"],
+        radius: ["52%", "76%"],
         center: ["50%", "45%"],
         bottom: 24,
-        itemStyle: { borderRadius: 3, borderColor: theme.surface, borderWidth: 2 },
+        itemStyle: { borderRadius: 6, borderColor: theme.surface, borderWidth: 2 },
         label: { show: false },
-        emphasis: { label: { show: true, color: theme.foreground, position: "center", width: 96, overflow: "truncate" }, scaleSize: 8 },
+        emphasis: { label: { show: true, color: theme.foreground, position: "center", width: 96, overflow: "truncate" }, scaleSize: 4 },
         data: slices.map(({ amountMinor }, index) => ({ name: names[index]!, value: Number(amountMinor) })),
       },
     ],
@@ -169,6 +219,8 @@ export function radarOption(theme: ChartTheme, metrics: Metric[]): EChartsOption
     },
     radar: {
       radius: "56%",
+      shape: "circle",
+      splitNumber: 4,
       indicator: available.map(({ label }) => ({ name: label, max: 100 })),
       axisName: { color: theme.muted },
       axisLine: { lineStyle: { color: theme.border } },

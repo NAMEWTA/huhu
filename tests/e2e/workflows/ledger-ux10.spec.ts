@@ -100,9 +100,10 @@ test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => 
       await connectWebWorkbench(web, link);
       await web.getByRole("button", { name: "账本", exact: true }).first().click();
       await web.getByTestId("ledger-nav-reports").click();
-      const chart = web.getByTestId("ledger-chart-monthly-trend").locator("canvas").first();
+      const chart = web.getByRole("button", { name: /^月度趋势数据/ });
+      await expect(web.getByTestId("ledger-chart-monthly-trend")).toHaveCount(0);
       await expect(chart).toBeVisible();
-      const income = web.getByRole("button", { name: "查看收入明细", exact: true });
+      const income = web.getByRole("button", { name: /期间收入.*查看流水/ });
       await income.press("Enter");
       const drill = web.getByRole("dialog", { name: "收入明细", exact: true });
       await expect(drill.getByRole("row").filter({ hasText: "项目入账" })).toContainText("TWD +25.00");

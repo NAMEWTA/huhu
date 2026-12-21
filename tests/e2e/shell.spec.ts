@@ -3803,24 +3803,23 @@ test("08 Notes 编辑态：选区内 Mod+K 编辑链接，编辑器外与源码�
   }
 });
 
-type MotionRecord = { pane: string; duration: number; easing: string; origin: string; inert: boolean; hidden: string | null };
+type MotionRecord = string;
 const recordMotion = (page: Page) =>
   page.evaluate(() => {
     const records: MotionRecord[] = [];
     (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion = records;
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (this: HTMLElement, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: number | KeyframeAnimationOptions) {
-      const timing = typeof options === "object" ? options : {};
-      if (this.matches(".shell-page-surface > [data-pane]"))
-        records.push({ pane: this.dataset["pane"] ?? "", duration: Number(timing.duration), easing: String(timing.easing), origin: this.style.transformOrigin, inert: this.hasAttribute("inert"), hidden: this.getAttribute("aria-hidden") });
+      if (this.matches(":is(.shell-page-surface,.shell-sidebar-surface,.ledger-sections) > [data-pane]")) records.push(this.dataset.pane ?? "");
       return animate.call(this, keyframes, options);
     } as typeof animate;
   });
 const motionRecords = (page: Page) => page.evaluate(() => (window as unknown as { __huhuMotion: MotionRecord[] }).__huhuMotion.splice(0));
 
-test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实际中心展开，连续切换只留最后意图，减少动效直达终态", async () => {
+test("工作台切换整页不叠印，连续切换只留最后意图，减少动效直达终态", async () => {
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
-  const app = await launch(vault);
+  seedPluginPreferences(vault, { homecli: true, ledger: true });
+  const app = await launch(vault, { HUHU_HOMECLI_ISOLATED_CORE: "1" });
   try {
     const page = await app.firstWindow();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -3833,19 +3832,18 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
     const notesTab = page.getByTestId("workbench-tabs").getByRole("tab", { name: /知识库/ });
     await recordMotion(page);
 
-    // 04：每个图标的缩放中心都是它自己相对工作区的实际中心。
-    const origins: string[] = [];
+    for (const id of ["ledger", "homecli", "ledger", "homecli"]) {
+      await page.getByTestId("rail-module-" + id).click();
+      await expect(activePane).toHaveAttribute("data-pane", id);
+      await expect(activePane).toHaveCSS("opacity", "1");
+      await expect(activePane).toHaveCSS("transform", "none");
+      await expect(leavingPane).toHaveCount(0);
+      expect(await motionRecords(page)).toEqual([]);
+    }
     for (const name of ["任务", "知识库"]) {
       const icon = page.locator(`[data-shell-rail-item][aria-label="${name}"]`);
-      const iconBox = (await icon.boundingBox())!;
-      const areaBox = (await surface.boundingBox())!;
       await icon.click();
-      const zoom = (await motionRecords(page)).filter((record) => record.pane === (name === "任务" ? "tasks" : "notes") && record.duration === 240 && record.origin);
-      expect(zoom).toHaveLength(1);
-      const [x, y] = zoom[0]!.origin.split(" ").map((part) => Number.parseFloat(part));
-      expect(x).toBeCloseTo(iconBox.x + iconBox.width / 2 - areaBox.x, 0);
-      expect(y).toBeCloseTo(iconBox.y + iconBox.height / 2 - areaBox.y, 0);
-      origins.push(zoom[0]!.origin);
+      expect(await motionRecords(page)).toEqual([]);
       await expect(leavingPane).toHaveCount(0);
       await expect(activePane).toHaveCount(1);
       await expect(activePane).toHaveAttribute("data-pane", name === "任务" ? "tasks" : "notes");
@@ -3855,16 +3853,8 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
         await expect(tasksPane).toHaveAttribute("inert", "");
       }
     }
-    expect(new Set(origins).size).toBe(2);
-
-    // 03：顶部标签是同级切换，新旧层同时 200ms，离场层创建时已 inert 且对读屏隐藏。
     await tasksTab.click();
-    const peer = await motionRecords(page);
-    expect(peer.map((record) => [record.duration, record.easing])).toEqual([
-      [200, "cubic-bezier(0.16, 1, 0.3, 1)"],
-      [200, "cubic-bezier(0.16, 1, 0.3, 1)"],
-    ]);
-    expect(peer.find((record) => record.pane === "notes")).toMatchObject({ inert: true, hidden: "true" });
+    expect(await motionRecords(page)).toEqual([]);
     await expect(leavingPane).toHaveCount(0);
     await expect(activePane).toHaveAttribute("data-pane", "tasks");
     await expect(page.getByTestId("window-titlebar")).toBeVisible();
@@ -3881,6 +3871,7 @@ test("03/04 转场：标签 200ms 双层交叉渐变，功能图标从各自实�
     await focusable.focus();
     await expect(focusable).toBeFocused();
 
+    expect(await motionRecords(page)).toEqual([]);
     // 系统减少动效：不创建脚本动画，直达终态。
     await page.emulateMedia({ reducedMotion: "reduce" });
     await motionRecords(page);

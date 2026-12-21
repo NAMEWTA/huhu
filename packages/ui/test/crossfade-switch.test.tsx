@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CrossfadeSwitch, MotionProvider, type CrossfadeMode, type CrossfadeOrigin } from "../src/index.js";
+import { CrossfadeSwitch, MotionProvider, type CrossfadeMode } from "../src/index.js";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "./fake-animate.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -41,12 +41,12 @@ const view = (key: string) => <input data-testid={`view-${key}`} aria-label={key
 const paneOf = (key: string) => host.querySelector<HTMLElement>(`[data-pane="${key}"]`);
 const layers = () => Object.fromEntries([...host.querySelectorAll<HTMLElement>("[data-pane]")].map((pane) => [pane.dataset.pane, pane.dataset.layer]));
 
-async function show(active: string, options: { mode?: CrossfadeMode; origin?: CrossfadeOrigin | null; preference?: "system" | "reduced" | "full"; retained?: boolean } = {}) {
+async function show(active: string, options: { mode?: CrossfadeMode; preference?: "system" | "reduced" | "full"; retained?: boolean } = {}) {
   const panes = [...(options.retained ? [{ key: "keep", node: <Keep /> }] : []), { key: active, node: view(active) }];
   await act(() =>
     root.render(
       <MotionProvider preference={options.preference ?? "full"}>
-        <CrossfadeSwitch activeKey={active} panes={panes} mode={options.mode ?? "peer"} origin={options.origin ?? null} />
+        <CrossfadeSwitch activeKey={active} panes={panes} mode={options.mode ?? "peer"} />
       </MotionProvider>,
     ),
   );
@@ -117,38 +117,6 @@ test("instant 模式不播放转场", async () => {
   await show("b", { mode: "instant" });
   expect(animations).toHaveLength(0);
   expect(layers()).toEqual({ b: "active" });
-});
-
-test("04 图标展开：以触发器中心相对工作区的坐标为缩放原点，240ms ease-out，新层先于代码加载就位", async () => {
-  await show("a");
-  const surface = host.querySelector<HTMLElement>(".hu-crossfade")!;
-  surface.getBoundingClientRect = () => ({ left: 56, top: 78, width: 900, height: 600, right: 956, bottom: 678, x: 56, y: 78, toJSON: () => ({}) });
-  await show("b", { mode: "zoom", origin: { x: 28, y: 140 } });
-
-  const incoming = paneOf("b")!;
-  expect(incoming.style.transformOrigin).toBe("-28px 62px");
-  expect(incoming.dataset.layer).toBe("active");
-  const zoom = animations.find((animation) => animation.target === incoming)!;
-  expect(zoom.options).toMatchObject({ duration: 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
-  expect(zoom.frames[0]).toMatchObject({ transform: "scale(0.96)" });
-  expect(zoom.frames[1]).toMatchObject({ transform: "scale(1)", opacity: 1 });
-
-  await settle(animations);
-  expect(incoming.style.transformOrigin).toBe("");
-  expect(layers()).toEqual({ b: "active" });
-});
-
-test("04 没有合法来源坐标时回退到 03 同级切换", async () => {
-  await show("a");
-  const surface = host.querySelector<HTMLElement>(".hu-crossfade")!;
-  surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 600, right: 900, bottom: 600, x: 0, y: 0, toJSON: () => ({}) });
-  await show("b", { mode: "zoom", origin: null });
-  expect(animations.map((animation) => animation.options.duration)).toEqual([200, 200]);
-  expect(paneOf("b")!.style.transformOrigin).toBe("");
-  await settle(animations);
-
-  await show("c", { mode: "zoom", origin: { x: Number.NaN, y: 4 } });
-  expect(animations.slice(2).map((animation) => animation.options.duration)).toEqual([200, 200]);
 });
 
 test("保留的窗格在被隐藏时继续挂载并保留自己的状态；它离场时同样播放一次转场", async () => {

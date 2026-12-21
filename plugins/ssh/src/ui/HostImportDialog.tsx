@@ -1,4 +1,4 @@
-import { Select, StepFlow, Badge, Button, Dialog } from "@huhu/ui";
+import { FileInput, Select, StepFlow, Badge, Button, Dialog } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { z } from "zod";
@@ -271,12 +271,12 @@ export function HostImportDialog({ open, onClose, onResult, returnFocusRef, reso
       }
     >
       {retry ? (
-        <div className="hu-stack ssh-import-body">
+        <div className="hu-stack">
           <p role="status">已保存 {retry.result.imported.length} 台主机，分组待补齐。</p>
           {retry.result.groups.state === "pending" ? <p className="muted">{retry.result.groups.message}</p> : null}
         </div>
       ) : (
-        <form id={formId} method="post" className="hu-form-body ssh-import-body" onSubmit={submit}>
+        <form id={formId} method="post" className="hu-form-body" onSubmit={submit}>
           <StepFlow
             ariaLabel="导入步骤"
             steps={[
@@ -309,8 +309,7 @@ export function HostImportDialog({ open, onClose, onResult, returnFocusRef, reso
                     </label>
                     <label className="hu-field">
                       <span className="hu-field-label">配置文件</span>
-                      <input
-                        type="file"
+                      <FileInput
                         name="source"
                         disabled={busy !== null}
                         onChange={(e) => {

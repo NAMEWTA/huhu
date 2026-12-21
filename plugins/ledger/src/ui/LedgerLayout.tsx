@@ -7,7 +7,6 @@ export interface LedgerNavigation {
   selectMonth(month: string | undefined): void;
   filters: RecordFilters | undefined;
   showRecords(filters: RecordFilters, recordId?: string): void;
-  back: ReactNode;
   entry: ReactNode;
   saved(id: string, date: string, edited: boolean): void;
 }
@@ -24,16 +23,6 @@ export function LedgerLayout({ label, children, empty, ...props }: Omit<Componen
       <PageLayout
         {...props}
         headerControls={header?.controls}
-        toolbarStart={
-          navigation?.back ? (
-            <>
-              {navigation.back}
-              {props.toolbarStart}
-            </>
-          ) : (
-            props.toolbarStart
-          )
-        }
         actions={
           navigation?.entry ? (
             <>

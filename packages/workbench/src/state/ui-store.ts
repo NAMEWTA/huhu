@@ -2,17 +2,9 @@ import type { TabLayout } from "@huhu/ui";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { localExitRequest, type ExitParticipant } from "./exit-participants.js";
 
-/** Viewport coordinates of the control the user activated. The shell zooms the destination out of it. */
-export interface NavigationOrigin {
-  x: number;
-  y: number;
-}
-
 interface ModuleOpen {
   /** Omitted by direct activation of a rail icon: re-selecting the current module then toggles its sidebar. */
   onOpen?(): void;
-  /** Present only for a measured trigger (04). Palette, deep links and tab strips leave it empty and get the sibling cross-fade (03). */
-  origin?: NavigationOrigin;
   isCurrent?(): boolean;
   guardCurrent?: boolean;
 }
@@ -25,8 +17,6 @@ export interface UiState {
   detailOpen: boolean;
   focusMode: boolean;
   paletteOpen: boolean;
-  /** How the last module change was started. Presentation only; never persisted. */
-  navigationOrigin: NavigationOrigin | null;
   /** 各模块当前分区（外壳导航 / 顶部标签用）。 */
   sections: Record<string, string>;
   setSection(module: string, id: string): void;
@@ -99,7 +89,6 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
     detailOpen: false,
     focusMode: false,
     paletteOpen: false,
-    navigationOrigin: null,
     sections: {},
     setSection: (module, id) => set({ sections: { ...get().sections, [module]: id } }),
     openModule: (id, request) => {
@@ -115,7 +104,7 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
         s.activeModule,
         () => {
           const { openTabs } = get();
-          set({ activeModule: id, openTabs: openTabs.includes(id) ? openTabs : [...openTabs, id], detailOpen: false, navigationOrigin: request?.origin ?? null });
+          set({ activeModule: id, openTabs: openTabs.includes(id) ? openTabs : [...openTabs, id], detailOpen: false });
           request?.onOpen?.();
         },
         request?.isCurrent,
@@ -130,7 +119,7 @@ export function createUiStore(initial: Partial<UiPersisted> = {}, onPersist?: (s
         const current = get();
         const tabs = current.openTabs.filter((id) => !requested.has(id));
         const active = closesActive ? (tabs.at(-1) ?? null) : current.activeModule;
-        set({ openTabs: tabs, activeModule: active, detailOpen: closesActive ? false : current.detailOpen, navigationOrigin: null });
+        set({ openTabs: tabs, activeModule: active, detailOpen: closesActive ? false : current.detailOpen });
       };
       if (closesActive) return leave(activeModule, close);
       close();

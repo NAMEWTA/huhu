@@ -1,5 +1,5 @@
 import { type LedgerRecord, ledgerBusinessDate, ledgerDecimalToMinor, ledgerMinorToDecimal, ledgerSourceTime } from "@huhu/contracts";
-import { type DialogPresentation, Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
+import { FileInput, type DialogPresentation, Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
 import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
@@ -295,6 +295,7 @@ export function AttachmentsDialog({ presentation, book, recordId, readOnly, onCl
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!file || !view) return;
+    const form = event.currentTarget;
     if (!file.size || file.size > maxAttachmentBytes) {
       action.setError("请选择不超过 2 MiB 的文件");
       return;
@@ -311,8 +312,10 @@ export function AttachmentsDialog({ presentation, book, recordId, readOnly, onCl
           mediaType: file.type || "application/octet-stream",
           base64,
         })
-      )
+      ) {
+        form.reset();
         setFile(undefined);
+      }
     } catch (error) {
       action.setError(error instanceof Error ? error.message : "无法读取凭证");
     } finally {
@@ -379,9 +382,8 @@ export function AttachmentsDialog({ presentation, book, recordId, readOnly, onCl
             {!readOnly && (
               <form id={formId} onSubmit={upload}>
                 <LedgerField label="选择凭证文件">
-                  <input key={file ? "selected" : "empty"} name="attachment" type="file" onChange={(event) => setFile(event.currentTarget.files?.[0])} />
+                  <FileInput disabled={busy} name="attachment" onChange={(event) => setFile(event.currentTarget.files?.[0])} />
                 </LedgerField>
-                {file && <p>{file.name}</p>}
               </form>
             )}
           </>

@@ -7,7 +7,7 @@ import { AppMenuButton } from "./AppMenuButton.js";
 
 const noBadge = () => null;
 
-function ModuleButton({ module, current, currentRef, overlay, onSelect }: { module: ModuleContribution; current: boolean; currentRef?: RefObject<HTMLButtonElement | null>; overlay: boolean; onSelect(button: HTMLButtonElement): void }) {
+function ModuleButton({ module, current, currentRef, overlay, onSelect }: { module: ModuleContribution; current: boolean; currentRef?: RefObject<HTMLButtonElement | null>; overlay: boolean; onSelect(): void }) {
   // 钩子随模块独立挂载，插件启停不会改变外壳的钩子顺序。
   const useBadge = module.badge ?? noBadge;
   const count = useBadge();
@@ -22,7 +22,7 @@ function ModuleButton({ module, current, currentRef, overlay, onSelect }: { modu
       aria-label={module.title}
       aria-description={badge || undefined}
       aria-current={current ? "page" : undefined}
-      onClick={(event) => onSelect(event.currentTarget)}
+      onClick={onSelect}
     >
       <span className="shell-nav-icon" aria-hidden>
         {module.icon}
@@ -127,17 +127,7 @@ export function ModuleRail({
         <span className="shell-rail-mark" aria-hidden />
         {actions}
         {items.map((module) => (
-          <ModuleButton
-            key={module.id}
-            module={module}
-            current={module.id === active}
-            currentRef={currentRef}
-            overlay={overlay}
-            onSelect={(button) => {
-              const box = button.getBoundingClientRect();
-              void openModule(module.id, { origin: { x: box.left + box.width / 2, y: box.top + box.height / 2 } });
-            }}
-          />
+          <ModuleButton key={module.id} module={module} current={module.id === active} currentRef={currentRef} overlay={overlay} onSelect={() => void openModule(module.id)} />
         ))}
       </div>
     );

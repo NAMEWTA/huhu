@@ -1,5 +1,5 @@
 import { DASHBOARD_COLUMNS, defaultDashboardBoard, homeWidgetConfigSchema, homeWidgetType, type DashboardBoard, type DashboardRepairChange, type HomeWidgetDefinition } from "@huhu/contracts";
-import { Button, Dialog, IconButton, controlMotion, useEdgeLight, useRetainedValue } from "@huhu/ui";
+import { FileInput, Button, Dialog, IconButton, controlMotion, useEdgeLight, useRetainedValue } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Plus, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Component, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
@@ -441,9 +441,8 @@ export function Dashboard({ state, onEditingSession, definitions, definitionsRea
       )}
       <Dialog open={backupOpen && (editing || view?.source === "invalid")} title="选择布局备份" onClose={() => setBackupOpen(false)}>
         <label htmlFor={backupPicker}>布局备份文件（JSON）</label>
-        <input
+        <FileInput
           id={backupPicker}
-          type="file"
           accept="application/json,.json"
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
