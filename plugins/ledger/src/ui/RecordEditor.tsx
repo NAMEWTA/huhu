@@ -37,7 +37,7 @@ function AmountField({ name, currency, value, invalid, clear }: { name: AmountNa
   );
 }
 
-export function RecordEditor({ book, view, row, onClose, onSaved }: { book: Book; view: AccountsView; row?: RecordView; onClose(): void; onSaved(id: string, businessDate: string): void }) {
+export function RecordEditor({ book, view, row, initialAccountId, onClose, onSaved }: { book: Book; view: AccountsView; row?: RecordView; initialAccountId?: string; onClose(): void; onSaved(id: string, businessDate: string): void }) {
   const [open, setOpen] = useState(true);
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
@@ -49,7 +49,7 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: { book: Book
   const lastIntent = useRef<{ body: string; key: string }>(null);
   const source = previous?.type === "transfer" ? previous.fromAccountId : previous?.accountId;
   const oldTo = previous?.type === "transfer" ? previous.toAccountId : undefined;
-  const [sourceId, setSourceId] = useState(source ?? view.accounts.find(({ status }) => status === "active")?.id ?? "");
+  const [sourceId, setSourceId] = useState(source ?? initialAccountId ?? view.accounts.find(({ status }) => status === "active")?.id ?? "");
   const [targetId, setTargetId] = useState(oldTo ?? "");
   const [invalid, setInvalid] = useState<AmountName>();
   const sourceCurrency = view.accounts.find(({ id }) => id === sourceId)?.currency;
@@ -223,7 +223,9 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: { book: Book
                   value={sourceId}
                   onChange={(event) => {
                     clearAmountError();
-                    setSourceId(event.currentTarget.value);
+                    const next = event.currentTarget.value;
+                    setSourceId(next);
+                    if (next === targetId) setTargetId("");
                   }}
                 >
                   {offered(source).map(({ id, name, currency }) => (
@@ -247,11 +249,13 @@ export function RecordEditor({ book, view, row, onClose, onSaved }: { book: Book
                     <option value="" disabled>
                       选择转入账户
                     </option>
-                    {offered(oldTo).map(({ id, name, currency }) => (
-                      <option key={id} value={id}>
-                        {name} · {currency}
-                      </option>
-                    ))}
+                    {offered(oldTo)
+                      .filter(({ id }) => id !== sourceId)
+                      .map(({ id, name, currency }) => (
+                        <option key={id} value={id}>
+                          {name} · {currency}
+                        </option>
+                      ))}
                   </Select>
                 </LedgerField>
               )}

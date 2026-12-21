@@ -5,9 +5,11 @@ import { requestOpenPath, takeAutomationSource, useCapability, useEngine, type M
 import { ArrowLeft, BarChart3, BookOpen, CalendarDays, Download, LayoutDashboard, List, Plus, Repeat2, Settings2, Target, Wallet } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import type { Book, BookList, RemovalPreview } from "../shared/books.js";
+import { AccountTypeField } from "./AccountEditor.js";
+import { Overview } from "./Overview.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
-import { Overview, RecordsSection, type RecordFilterDraft } from "./Records.js";
+import { RecordsSection, type RecordFilterDraft } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";
 import { RecordEditor } from "./RecordEditor.js";
@@ -194,7 +196,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
       const book = await run<Book>("ledger.books.create", {
         name: form.get("name"),
         defaultCurrency: form.get("currency"),
-        firstAccount: { name: form.get("account") },
+        firstAccount: { name: form.get("account"), type: form.get("type") },
       });
       if (!book) return;
       resetBookView();
@@ -210,41 +212,50 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
     setEditor(undefined);
   }
 
-  const controls = (
-    <div className="ledger-book-controls">
-      {books.length > 0 ? (
-        <Select
-          aria-label="当前账本"
-          value={current?.id ?? ""}
-          disabled={working}
-          onChange={(event) => {
-            const bookId = event.currentTarget.value;
-            if (readOnly) {
-              resetBookView();
-              setEphemeralBook(bookId);
-            } else if (bookId) {
-              void run("ledger.books.open", { bookId }).then((result) => {
-                if (result) resetBookView();
-              });
-            }
-          }}
-        >
-          <option value="" disabled>
-            选择账本
-          </option>
-          {books.map((book) => (
-            <option key={book.id} value={book.id}>
-              {book.name}
-              {book.status === "archived" ? "（已归档）" : ""}
-            </option>
-          ))}
-        </Select>
-      ) : null}
-      <Button icon={Plus} disabled={locked} onClick={() => edit({ mode: "create" })}>
-        新建账本
-      </Button>
-    </div>
+  const createBook = (
+    <Button icon={Plus} disabled={locked} onClick={() => edit({ mode: "create" })}>
+      新建账本
+    </Button>
   );
+  const controls = books.length ? (
+    <div className="ledger-book-controls">
+      <BookOpen size={16} aria-hidden />
+      <Select
+        title={current?.name}
+        aria-label="当前账本"
+        value={current?.id ?? ""}
+        disabled={working}
+        onChange={(event) => {
+          const bookId = event.currentTarget.value;
+          if (bookId === "new-book") {
+            if (!locked) edit({ mode: "create" });
+            return;
+          }
+          if (readOnly) {
+            resetBookView();
+            setEphemeralBook(bookId);
+          } else if (bookId) {
+            void run("ledger.books.open", { bookId }).then((result) => {
+              if (result) resetBookView();
+            });
+          }
+        }}
+      >
+        <option value="" disabled>
+          选择账本
+        </option>
+        {books.map((book) => (
+          <option key={book.id} value={book.id}>
+            {book.name}
+            {book.status === "archived" ? "（已归档）" : ""}
+          </option>
+        ))}
+        {!readOnly && <option value="new-book">＋ 新建账本</option>}
+      </Select>
+    </div>
+  ) : section === "backups" ? (
+    createBook
+  ) : null;
   const status = (
     <>
       {source && !current && <Banner>原计划的账本已不可用。</Banner>}
@@ -275,7 +286,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
             <EmptyState
               icon={BookOpen}
               title="还没有账本"
-              hint="账本保存账户、流水、预算与报表。先创建一个，再添加第一项资金账户。"
+              hint="用一个账本管理日常收支。银行卡、现金、微信都可以作为这个账本里的账户。"
               action={
                 <Button icon={Plus} variant="primary" disabled={locked} onClick={() => edit({ mode: "create" })}>
                   创建第一个账本
@@ -285,7 +296,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
           }
         />
       ) : section === "books" ? (
-        <LedgerLayout title="账本设置">
+        <LedgerLayout title="账本设置" actions={createBook}>
           <div className="ledger-chart-grid">
             {books.map((book) => (
               <Card
@@ -429,7 +440,7 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
                 ) : (
                   <>
                     <LedgerField label="账本名称">
-                      <input name="name" maxLength={100} required defaultValue={editor.mode === "rename" ? editor.book.name : ""} />
+                      <input name="name" maxLength={100} required defaultValue={editor.mode === "rename" ? editor.book.name : books.length ? "" : "个人账本"} />
                     </LedgerField>
                     {editor.mode === "create" && (
                       <>
@@ -441,8 +452,10 @@ function LedgerPage({ section, onSection, onNavigate, quick }: ModuleProps & { q
                           </Select>
                         </LedgerField>
                         <LedgerField label="首个资金账户">
-                          <input name="account" maxLength={100} required placeholder="例如银行卡" />
+                          <input name="account" maxLength={100} required placeholder="例如工资卡、现金、微信" />
                         </LedgerField>
+                        <AccountTypeField />
+                        <p className="muted">创建后，可在总览里继续添加银行卡、现金或电子钱包。</p>
                       </>
                     )}
                   </>

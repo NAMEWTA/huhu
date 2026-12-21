@@ -10,6 +10,10 @@
 - **贷款历史先预览再确认**：`previewLoan` 产生带 `previewId` 的预览，确认时只写选中的期次（`plugins/ledger/src/engine/loans.ts`），不自动补记。
 - **调度走统一计划**：账本只保存期次与金额事实，触发由自动化的统一计划承担（见[任务与自动化](tasks-and-automations.md)），插件内不能自建周期定时器（lint 门禁 `huhu-scheduling/no-private-periodic-timer`）。
 
+## 日常记账
+
+[总览](../../../../../plugins/ledger/src/ui/Overview.tsx) 按账本偏好排列金额、账户和最近流水。当前余额含已归档账户，各币种单独合计。所选期间只影响收支、流水和分析。总览与账户管理共用[账户表单](../../../../../plugins/ledger/src/ui/AccountEditor.tsx)，建账也复用类型选择。单个活动账户的流水页新建时选中该账户。全局快捷记账按账本可用账户处理。分类与稀疏趋势沿用相同的明细查询，多月趋势才在总览挂载图表。
+
 ## 流水、期次与报表
 
 账本界面的 10 处原生 `<details>` 已移除。[流水](../../../../../plugins/ledger/src/ui/Records.tsx) 的「更多筛选」使用 `AnchoredPopover`，入口显示筛选数量。普通流水筛选只在当前账本页面会话内保留，与总览和账户下钻条件分开。

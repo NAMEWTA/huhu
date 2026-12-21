@@ -18,6 +18,7 @@ const harness = vi.hoisted(() => ({
   cancelFailure: false,
   calendarResponseLost: false,
   recordQueries: [] as unknown[],
+  reads: [] as string[],
   records: undefined as unknown,
   recordSearchPending: false,
   recurring: [] as unknown[],
@@ -50,8 +51,23 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     get "ledger.recurring.list"() {
       return { revision: "r1", rows: harness.recurring };
     },
+    "ledger.reports.preferences": {
+      revision: "1",
+      cards: [
+        { id: "balances", visible: true },
+        { id: "recent", visible: false },
+        { id: "summary", visible: false },
+      ],
+    },
+    "ledger.overview.activity": { budgetTotals: [], recurring: { rules: 0, enabled: 0, failedPeriods: 0 }, loans: { count: 0 } },
     get "ledger.accounts.list"() {
-      return { book: { id: "b1" }, accounts: [{ id: harness.accountId, name: "现金", status: "active", currency: "CNY" }], zone: "UTC", businessDate: "2026-12-02", dictionary: [] };
+      return {
+        book: { id: "b1" },
+        accounts: [{ id: harness.accountId, name: "现金", status: "active", currency: "CNY", balanceMinor: "123450", type: "cash", labels: { accountTypeId: null, bankId: null } }],
+        zone: "UTC",
+        businessDate: "2026-12-02",
+        dictionary: [],
+      };
     },
   };
   return {
@@ -61,7 +77,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useWorkbenchTimeZone: () => ({ zone: "UTC", lastKnownZone: "UTC", source: "system" }),
     WorkbenchTimeZoneStatus: () => null,
     workbenchTimeZoneOptions: () => ["UTC"],
-    useCapability: (capability: string, input: unknown) => {
+    useCapability: (capability: string, input: unknown, options?: { enabled?: boolean }) => {
+      if (options?.enabled !== false) harness.reads.push(capability);
       if (capability === "ledger.records.list") harness.recordQueries.push(input);
       const isPending = capability === "ledger.records.list" && harness.recordSearchPending && Boolean((input as { filters?: { query?: string } }).filters?.query);
       return { data: capability === "ledger.records.list" ? (isPending ? undefined : harness.records) : cycles[capability], isPending, isError: false, error: null, refetch: async () => undefined };
@@ -71,7 +88,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
 
 const { ImportWizard } = await import("../src/ui/ImportWizard.js");
 const { LedgerRecurringPage } = await import("../src/ui/Recurring.js");
-const { OverviewCardsDialog, RecordsSection } = await import("../src/ui/Records.js");
+const { RecordsSection } = await import("../src/ui/Records.js");
+const { Overview, OverviewCardsDialog, overviewBalances } = await import("../src/ui/Overview.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -139,6 +157,7 @@ beforeEach(() => {
   harness.calendarResponseLost = false;
   harness.saved = undefined;
   harness.recordQueries = [];
+  harness.reads = [];
   harness.recordSearchPending = false;
   harness.accountId = "a1";
   harness.records = {
@@ -401,6 +420,59 @@ test("普通 HTTP 可从固定收支页面提交通用 UUID v4 草稿", async ()
     },
   ]);
   expect(host.textContent).toContain("固定收支已创建，计划为暂停状态。");
+});
+
+test("只读和归档账本能查账户，禁止新增或记账。仅余额布局不拉月报与流水", async () => {
+  for (const readOnly of [true, false]) {
+    const book = { id: "b1", name: "个人账本", schemaVersion: 1 as const, revision: "1", status: readOnly ? ("active" as const) : ("archived" as const), defaultCurrency: "CNY" as const };
+    await act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <Overview book={book} readOnly={readOnly} openResource={vi.fn()} onSection={vi.fn()} onCycle={vi.fn()} />
+        </MotionProvider>,
+      ),
+    );
+    expect(button("新增账户")?.disabled).toBe(true);
+    expect(button("记一笔")?.disabled).toBe(true);
+    expect(button("管理账户")?.disabled).toBe(false);
+    expect(host.textContent).toContain("CNY 1,234.50");
+    expect(harness.reads).not.toContain("ledger.records.list");
+    expect(harness.reads).not.toContain("ledger.reports.query");
+    expect(button("调整总览卡片")).toBeUndefined();
+  }
+});
+test("总览按币种精确合计，归档余额计入，默认币种不丢失", () => {
+  const accounts = [
+    { currency: "CNY", balanceMinor: "9007199254740993", status: "active" },
+    { currency: "CNY", balanceMinor: "-612", status: "archived" },
+    { currency: "JPY", balanceMinor: "-40", status: "active" },
+  ] as const;
+  const balances = overviewBalances("TWD", accounts);
+  expect([...balances]).toEqual([
+    ["TWD", 0n],
+    ["CNY", 9007199254740381n],
+    ["JPY", -40n],
+  ]);
+});
+
+test("单月收支直接显示精确金额，点击仍按该月和方向查明细，纯转账不画柱", async () => {
+  const drill = vi.fn();
+  const period = { from: "2026-12-01", to: "2026-12-21" };
+  const render = (expenseMinor: string) =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <MonthlyTrend id="months" currency="CNY" months={[{ ...period, count: 1, incomeMinor: "0", expenseMinor, transferInMinor: "100", transferOutMinor: "100" }]} open={drill} compact />
+        </MotionProvider>,
+      ),
+    );
+  await render("9007199254740993");
+  expect(host.querySelector(".ledger-chart")).toBeNull();
+  await click(button("支出 CNY 90,071,992,547,409.93"));
+  expect(drill).toHaveBeenCalledWith("2026-12 支出明细", { ...period, types: ["expense"] });
+  await render("0");
+  expect(host.textContent).toContain("仅有转账");
+  expect(host.querySelector("button[aria-expanded]")).not.toBeNull();
 });
 
 test("总览卡片排序：上/下移按钮改写草稿顺序，取消还原由调用方草稿负责", async () => {
@@ -761,13 +833,13 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
     act(() =>
       root.render(
         <MotionProvider preference={reduced ? "reduced" : "full"}>
-          <LedgerMoneySummary label={label} currency="CNY" assetsMinor="900719925474099301" incomeMinor="0" expenseMinor="120" netMinor={net} onOpen={open} />
+          <LedgerMoneySummary label={label} currency="CNY" balanceMinor="900719925474099301" incomeMinor="0" expenseMinor="120" netMinor={net} onOpen={open} />
         </MotionProvider>,
       ),
     );
   await render("-120", "本月");
   const digits = [...host.querySelectorAll<HTMLElement>(".ledger-digits")];
-  expect(digits.map((item) => item.textContent)).toEqual(["0.00", "1.20", "-1.20", "9,007,199,254,740,993.01"]);
+  expect(digits.map((item) => item.textContent)).toEqual(["9,007,199,254,740,993.01", "0.00", "1.20", "-1.20"]);
   const cancel = vi.fn();
   const animations = digits.map((node) => {
     const animate = vi.fn(() => ({ cancel }));
@@ -775,9 +847,9 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
     return animate;
   });
   await render("-1", "2026-11 ");
-  expect(animations.map((animate) => animate.mock.calls.length)).toEqual([0, 0, 1, 0]);
-  expect(animations[2]).toHaveBeenCalledWith([expect.objectContaining({ transform: "translateY(6px)" }), expect.objectContaining({ transform: "translateY(0)" })], expect.anything());
-  expect(digits[2]?.textContent).toBe("-0.01");
+  expect(animations.map((animate) => animate.mock.calls.length)).toEqual([0, 0, 0, 1]);
+  expect(animations[3]).toHaveBeenCalledWith([expect.objectContaining({ transform: "translateY(6px)" }), expect.objectContaining({ transform: "translateY(0)" })], expect.anything());
+  expect(digits[3]?.textContent).toBe("-0.01");
   const action = host.querySelector<HTMLButtonElement>('[data-summary="net"] button')!;
   expect(action.type).toBe("button");
   expect(action.getAttribute("aria-label")).toBe("2026-11 结余 CNY -0.01，查看流水");
@@ -785,10 +857,10 @@ test("U07 摘要仅在金额改变时位移六像素，立即显示精确终值�
   expect(open).toHaveBeenCalledWith("net");
   await render("0", "本月", true);
   expect(cancel).toHaveBeenCalledOnce();
-  expect(digits[2]?.textContent).toBe("0.00");
+  expect(digits[3]?.textContent).toBe("0.00");
   await render("0", "本月");
   expect(action.getAttribute("aria-label")).toBe("本月结余 CNY 0.00，查看流水");
-  expect(animations[2]).toHaveBeenCalledOnce();
+  expect(animations[3]).toHaveBeenCalledOnce();
 });
 
 test("U07 跨币种转账两端分别保留零位和三位小数以及方向", async () => {

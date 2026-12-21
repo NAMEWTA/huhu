@@ -1,6 +1,7 @@
 import { APPEARANCE_CHANGED, MOTION_TOKENS, useCrossfadePaneActive, useMotionPolicy } from "@huhu/ui";
-import type { ECharts, EChartsOption } from "echarts";
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { EChartsOption } from "echarts";
+import type ReactECharts from "echarts-for-react/esm/core.js";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ChartSelection } from "./LedgerCanvas.js";
 import type { ChartTheme } from "./report-chart-options.js";
 
@@ -8,14 +9,11 @@ const LedgerCanvas = lazy(() => import("./LedgerCanvas.js"));
 
 export function LedgerChart({ id, build, onSelect, compact = false }: { id: string; build(theme: ChartTheme): EChartsOption; onSelect?(point: ChartSelection): void; compact?: boolean }) {
   const container = useRef<HTMLDivElement>(null);
-  const instance = useRef<ECharts | null>(null);
+  const chartRef = useRef<ReactECharts>(null);
   const [theme, setTheme] = useState<ChartTheme>();
   const [sized, setSized] = useState(false);
   const active = useCrossfadePaneActive();
   const { reduced } = useMotionPolicy();
-  const onReady = useCallback((chart: ECharts) => {
-    instance.current = chart;
-  }, []);
 
   useEffect(() => {
     const element = container.current;
@@ -40,7 +38,9 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
       const { width, height } = entry.contentRect;
       if (!width || !height) return;
       setSized(true);
-      if (instance.current && !instance.current.isDisposed()) instance.current.resize({ width, height });
+      // 图表可能在快速换月时重建。按当前挂载的画布取实例，避免缩放已离场的那一份。
+      const chart = chartRef.current?.getEchartsInstance();
+      if (chart && !chart.isDisposed() && (chart.getWidth() !== width || chart.getHeight() !== height)) chart.resize({ width, height });
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -65,7 +65,7 @@ export function LedgerChart({ id, build, onSelect, compact = false }: { id: stri
               animationEasing: "cubicOut",
               animationEasingUpdate: "cubicOut",
             }}
-            onReady={onReady}
+            chartRef={chartRef}
             onSelect={onSelect}
           />
         </Suspense>

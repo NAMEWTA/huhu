@@ -1,0 +1,166 @@
+@layer modules {
+  .ledger-overview-grid,
+  .ledger-overview-analysis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .ledger-overview-grid:empty {
+    display: none;
+  }
+  /* 偏好可以把汇总放在两张列表之间。单独占一行的列表不留空列。 */
+  .ledger-overview-grid > .ledger-summaries,
+  .ledger-overview-grid > article:only-of-type,
+  .ledger-overview-grid:has(> .ledger-summaries:nth-child(2):not(:last-child)) > article {
+    grid-column: 1 / -1;
+  }
+  .ledger-summaries .ledger-summary-grid > article:has([data-summary="balance"]) {
+    background: var(--accent-soft);
+    border-color: transparent;
+  }
+  .ledger-summaries .ledger-summary-grid .ledger-amount {
+    font-size: calc(var(--font-size) * 1.6);
+    line-height: 1.3;
+  }
+  .ledger-summaries .ledger-unit,
+  .ledger-summaries .ledger-fraction {
+    font-size: var(--fs-body);
+  }
+  .ledger-summaries .ledger-summary-grid .hu-card-head h3 {
+    font-size: var(--fs-list);
+  }
+  .ledger-summaries [data-summary="expense"] .ledger-amount {
+    color: var(--danger-text);
+  }
+  .ledger-summaries [data-summary="income"] .ledger-amount {
+    color: var(--success-text);
+  }
+  :is(.ledger-overview-grid, .ledger-overview-analysis, .ledger-activity-cards) > article > .hu-card-head {
+    align-items: center;
+    justify-content: space-between;
+    min-block-size: var(--control-compact-h);
+  }
+  :is(.ledger-overview-grid, .ledger-overview-analysis, .ledger-activity-cards) > article > .hu-card-head h3 {
+    font-size: var(--fs-body);
+  }
+  :is(.ledger-overview-grid, .ledger-overview-analysis, .ledger-activity-cards) > article > .hu-card-body {
+    margin-block-start: var(--space-2);
+  }
+  :is(.ledger-overview-grid, .ledger-overview-analysis, .ledger-activity-cards) p {
+    margin-block: var(--space-1);
+  }
+  .ledger-overview-rows,
+  .ledger-spending {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    container: ledger-rows / inline-size;
+  }
+  :is(.ledger-overview-rows, .ledger-spending) > li + li {
+    border-block-start: 1px solid var(--line);
+  }
+  .ledger-overview-rows > li > button,
+  .ledger-spending > li > button {
+    gap: var(--space-3);
+    min-block-size: var(--control-hit-size);
+    block-size: auto;
+    padding-block: var(--space-2);
+  }
+  .ledger-account-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    inline-size: var(--space-8);
+    block-size: var(--space-8);
+    background: var(--muted-bg);
+    border-radius: var(--space-2);
+  }
+  .ledger-overview-rows time {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--fs-list);
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-overview-rows > li > button {
+    min-block-size: calc(var(--control-hit-size) + var(--space-3));
+  }
+  .ledger-overview-label {
+    display: grid;
+    font-size: var(--fs-body);
+    gap: var(--space-1);
+    flex: 1;
+    line-height: 1.35;
+    text-align: start;
+  }
+  .ledger-overview-label > * {
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .ledger-overview-label small,
+  .ledger-spending small {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: var(--fs-list);
+  }
+  :is(.ledger-overview-rows, .ledger-spending) button > .ledger-amount {
+    font-size: var(--fs-body);
+    max-inline-size: 58%;
+    margin-inline-start: auto;
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.5;
+  }
+  .ledger-spending progress {
+    flex: 2;
+    min-inline-size: 0;
+    accent-color: var(--accent);
+    block-size: var(--space-2);
+  }
+  .ledger-spending .ledger-amount {
+    flex-basis: 9em;
+  }
+  .ledger-single-month {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-single-month time {
+    color: var(--muted);
+  }
+  .ledger-overview-analysis .ledger-chart-section {
+    margin: 0;
+  }
+  @container ledger-page (max-width: 850px) {
+    .ledger-overview-grid,
+    .ledger-overview-analysis {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container ledger-page (max-width: 480px) {
+    .ledger-summaries .ledger-summary-grid .ledger-amount {
+      font-size: var(--fs-page);
+    }
+  }
+  @container ledger-rows (max-width: 24rem) {
+    .ledger-overview-rows > li > button,
+    .ledger-spending > li > button {
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .ledger-overview-label {
+      flex-basis: 5em;
+    }
+    :is(.ledger-overview-rows, .ledger-spending) button > .ledger-amount {
+      max-inline-size: 100%;
+      flex-basis: auto;
+    }
+    .ledger-spending progress {
+      flex: 1 0 100%;
+      order: 1;
+    }
+  }
+}

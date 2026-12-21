@@ -3,7 +3,7 @@ import { Button, Disclosure } from "@huhu/ui/controls";
 import type { RecordFilters } from "../shared/entries.js";
 import type { ReportView } from "../shared/reports.js";
 import { LedgerChart, ReportTable } from "./LedgerChart.js";
-import { displayMoney } from "./primitives.js";
+import { displayGroupedMoney, displayMoney } from "../shared/money.js";
 import { cartesianOption, pieOption, radarOption, type ChartTheme } from "./report-chart-options.js";
 
 type Flow = ReportView["series"][number];
@@ -17,28 +17,13 @@ export const categoryFilter = (id: string | null): RecordFilters => (id ? { cate
 const periodLabel = ({ from, to }: Period) => (from === to ? from : from.slice(0, 7));
 const periodRange = ({ from, to }: Period) => ({ from, to });
 
-export function DistributionChart<T extends { label: string; amountMinor: string }>({
-  id,
-  title,
-  currency,
-  entries,
-  open,
-  compact = false,
-}: {
-  id: string;
-  title: string;
-  currency: string;
-  entries: T[];
-  open(entry: T): void;
-  compact?: boolean;
-}) {
+export function DistributionChart<T extends { label: string; amountMinor: string }>({ id, title, currency, entries, open }: { id: string; title: string; currency: string; entries: T[]; open(entry: T): void }) {
   return (
     <Card title={title}>
       {entries.length ? (
         <div className="ledger-chart-section">
           <LedgerChart
             id={id}
-            compact={compact}
             build={(theme) =>
               pieOption(
                 theme,
@@ -156,9 +141,25 @@ export function MonthlyTrend({ id, currency, months, open, compact = false }: { 
       })),
       compact ? "overview" : "line",
     );
+  // 一个月的收支没有可比较的趋势。沿用图表的下钻条件和完整月表。
+  const active = compact ? months.flatMap(({ incomeMinor, expenseMinor }, index) => (incomeMinor !== "0" || expenseMinor !== "0" ? [index] : [])) : [];
+  const single = active[0];
   return (
     <div className="ledger-chart-section">
-      <LedgerChart id={id} compact={compact} build={build} onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)} />
+      {!compact || active.length > 1 ? (
+        <LedgerChart id={id} compact={compact} build={build} onSelect={({ dataIndex, seriesIndex }) => drill(dataIndex, seriesIndex)} />
+      ) : single === undefined ? (
+        <p className="muted">近六个月仅有转账，没有收入或支出。</p>
+      ) : (
+        <div className="ledger-single-month" role="group" aria-label={labels[single] + " 收支"}>
+          <time dateTime={labels[single]}>{labels[single]}</time>
+          {columns.map(({ name, amounts }, index) => (
+            <Button key={name} variant="ghost" onClick={() => drill(single, index)}>
+              {name} <span className="ledger-amount">{displayGroupedMoney(amounts[single]!, currency)}</span>
+            </Button>
+          ))}
+        </div>
+      )}
       <Disclosure label="月度趋势数据" count={months.length}>
         <ReportTable hideCaption title="月度趋势数据">
           <thead>

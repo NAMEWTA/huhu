@@ -1,16 +1,51 @@
 import { Card, formatVaultInstant } from "@huhu/ui";
-import { Button } from "@huhu/ui/controls";
+import { Button, Disclosure } from "@huhu/ui/controls";
 import { useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { Fragment } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import type { OverviewActivity } from "../shared/overview.js";
 import { shiftMonth, type ReportView } from "../shared/reports.js";
+import { displayGroupedMoney } from "../shared/money.js";
 import { BudgetTotals } from "./Budgets.js";
-import { DistributionChart, MonthlyTrend, categoryFilter, type OpenDrill } from "./ReportCharts.js";
+import { MonthlyTrend, categoryFilter, type OpenDrill } from "./ReportCharts.js";
 import { useRecordDrill } from "./Reports.js";
 
 export type CycleTarget = "fixed" | "loan";
+
+type Category = ReportView["series"][number]["categories"][number];
+function Spending({ currency, title, entries, open }: { currency: Book["defaultCurrency"]; title: string; entries: Category[]; open(category: Category): void }) {
+  // 引擎已按原始金额降序排列，筛选支出不改变顺序。
+  const largest = BigInt(entries[0]?.amountMinor ?? "0");
+  function list(rows: Category[]) {
+    return (
+      <ul className="ledger-spending">
+        {rows.map((category) => (
+          <li key={category.id}>
+            <Button layout="item" variant="ghost" title={category.label} onClick={() => open(category)}>
+              <span className="ledger-overview-label">
+                <span>{category.label}</span>
+              </span>
+              <small>{category.count} 笔</small>
+              {entries.length > 1 && largest > 0n && <progress aria-hidden max={10000} value={Number((BigInt(category.amountMinor) * 10000n) / largest)} />}
+              <span className="ledger-amount">{displayGroupedMoney(category.amountMinor, currency)}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <Card title={title}>
+      {entries.length ? list(entries.slice(0, 5)) : <p className="muted">此期间没有支出。</p>}
+      {entries.length > 5 && (
+        <Disclosure label="其余支出分类" count={entries.length - 5}>
+          {list(entries.slice(5))}
+        </Disclosure>
+      )}
+    </Card>
+  );
+}
 
 export function OverviewReportCharts({ book, today, label, openReports }: { book: Book; today: string; label: string; openReports(): void }) {
   const { showDrill, drillDialog } = useRecordDrill(book);
@@ -24,10 +59,17 @@ export function OverviewReportCharts({ book, today, label, openReports }: { book
     return (
       <>
         <Card title={label + "支出分类"}>
-          <p className="ledger-card-empty">{label}暂无支出分类。</p>
+          <p className="muted">{label}暂无支出分类。</p>
         </Card>
-        <Card title="近六个月收支趋势" actions={<Button onClick={openReports}>查看报表</Button>}>
-          <p className="ledger-card-empty">近六个月暂无流水。</p>
+        <Card
+          title="近六个月收支趋势"
+          metadata={
+            <Button variant="ghost" controlSize="compact" onClick={openReports}>
+              查看报表
+            </Button>
+          }
+        >
+          <p className="muted">近六个月暂无流水。</p>
         </Card>
       </>
     );
@@ -39,15 +81,20 @@ export function OverviewReportCharts({ book, today, label, openReports }: { book
         const open: OpenDrill = (title, filters) => showDrill({ title, filters: { ...filters, currency, offset: false } });
         return (
           <Fragment key={currency}>
-            <DistributionChart
-              id="overview-spending"
-              compact
+            <Spending
               title={label + "支出分类 · " + currency}
               currency={currency}
               entries={latest?.categories.filter(({ kind }) => kind === "expense") ?? []}
               open={(category) => open(category.label, { from: month + "-01", to: today, types: ["expense"], ...categoryFilter(category.id) })}
             />
-            <Card title={`近六个月收支趋势 · ${currency}`} actions={<Button onClick={openReports}>查看报表</Button>}>
+            <Card
+              title={`近六个月收支趋势 · ${currency}`}
+              metadata={
+                <Button variant="ghost" controlSize="compact" onClick={openReports}>
+                  查看报表
+                </Button>
+              }
+            >
               <MonthlyTrend id="overview-trend" currency={currency} months={charts.months} open={open} compact />
             </Card>
           </Fragment>
@@ -68,16 +115,30 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
 
   return (
     <div className="ledger-activity-cards">
-      <Card title="当月预算" actions={<Button onClick={openBudgets}>查看本月预算</Button>}>
-        {budgetTotals.length ? <BudgetTotals totals={budgetTotals} /> : <p>本月暂无预算。</p>}
+      <Card
+        title="当月预算"
+        metadata={
+          <Button variant="ghost" controlSize="compact" onClick={openBudgets}>
+            查看本月预算
+          </Button>
+        }
+      >
+        {budgetTotals.length ? <BudgetTotals totals={budgetTotals} /> : <p className="muted">本月暂无预算。</p>}
       </Card>
-      <Card title="固定收支下一期" actions={<Button onClick={() => openCycles("fixed")}>查看固定收支</Button>}>
+      <Card
+        title="固定收支下一期"
+        metadata={
+          <Button variant="ghost" controlSize="compact" onClick={() => openCycles("fixed")}>
+            查看固定收支
+          </Button>
+        }
+      >
         {next ? (
           <p>
             <time dateTime={next}>{formatVaultInstant(next, zone)}</time>
           </p>
         ) : (
-          <p>暂无已排定的下一期。</p>
+          <p className="muted">暂无已排定的下一期。</p>
         )}
         {(recurring.rules > 0 || recurring.failedPeriods > 0) && (
           <p className="muted">
@@ -85,13 +146,20 @@ export function OverviewActivityCards({ book, openBudgets, openCycles }: { book:
           </p>
         )}
       </Card>
-      <Card title="贷款补记" actions={<Button onClick={() => openCycles("loan")}>查看贷款补记</Button>}>
+      <Card
+        title="贷款补记"
+        metadata={
+          <Button variant="ghost" controlSize="compact" onClick={() => openCycles("loan")}>
+            查看贷款补记
+          </Button>
+        }
+      >
         {loans.count ? (
           <p>
             {loans.count} 项贷款 · 已补记 {loans.generated} / {loans.installments} 期
           </p>
         ) : (
-          <p>暂无贷款。</p>
+          <p className="muted">暂无贷款。</p>
         )}
       </Card>
     </div>
