@@ -6,6 +6,7 @@
 
 | 日期 | 变更 | 验收记录 |
 | --- | --- | --- |
+| 2026-12-21 | [从上次工作继续，展开侧栏并整合 MCP 与知识库](changes/implemented/feature_2026-12-21-workbench-navigation/brief.md) | [交互原型](changes/implemented/feature_2026-12-21-workbench-navigation/prototype/index.html) · [验收](changes/implemented/feature_2026-12-21-workbench-navigation/evidence.md) |
 | 2026-12-20 | [单图标明暗切换](changes/implemented/feature_2026-12-20-theme-icon/brief.md) | [交互原型](changes/implemented/feature_2026-12-20-theme-icon/prototype/index.html) · [验收](changes/implemented/feature_2026-12-20-theme-icon/evidence.md) |
 | 2026-12-20 | [剧本使用建议与上游反馈](changes/implemented/process_2026-12-20-playbook-upstream-feedback/brief.md) | [来源快照](changes/implemented/process_2026-12-20-playbook-upstream-feedback/source/github-com-namewta-skills-hub-30.md) · [上游处理与复验](changes/implemented/process_2026-12-20-playbook-upstream-feedback/evidence.md) |
 | 2026-12-20 | [灵动岛主题与统一字体](changes/implemented/bug-fix_2026-12-20-island-theme-typography/brief.md) | [交互原型](changes/implemented/bug-fix_2026-12-20-island-theme-typography/prototype/index.html) · [产品与发行验收](changes/implemented/bug-fix_2026-12-20-island-theme-typography/evidence.md) |

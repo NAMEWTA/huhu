@@ -15,3 +15,7 @@ Windows 独立检出 `temp/skills-hub/worktree/nav19`，分支 `feature/2026-12-
 ## 交付线
 
 先完成[规格](spec.md)、[取舍](decisions.md)、原型与逐项票据。串行验收、合入 main、核实归档及 v0.0.19 公开发行。范围不含重做工作台、改变网络授权、升级本机安装或改写旧版发布。
+
+## 归档
+
+2026-12-21 按 feature 归入 implemented。原目录 `.agents/skills-hub/dev/changes/2026-12-21-workbench-navigation`，最终目录 `.agents/skills-hub/dev/archive/changes/implemented/feature_2026-12-21-workbench-navigation`。工作台改动合入 main 并公开发行 v0.0.19，范围与未覆盖项见[整体验收](evidence.md)。
