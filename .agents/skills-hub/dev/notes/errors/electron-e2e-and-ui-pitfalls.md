@@ -5,7 +5,7 @@
 | 现象 | 原因 | 做法 |
 | --- | --- | --- |
 | 主题按钮提前转完或开启减少动效后图形仍在动 | 公用按钮样式覆盖了旋转时长，进行中的图形过渡仍可继续播放 | 在实际工作台检查计算时长与中间角度，动效中途切换偏好并检查 SVG 子树。减少动效时显式停止已有过渡。[日月按钮复验](../../archive/changes/implemented/feature_2026-12-20-theme-icon/evidences/01-toggle.md) |
-| 文件树点标签后同一目录出现两行 | Pierre 同时渲染可见行和吸顶副本 | 用 `data-item-path` 去重后比较可见集合，单独检查展开和计数。测试虚拟树不能靠 DOM 行数推算全库文件数。 |
+| 文件树点标签后同一目录出现两行 | Pierre 同时渲染可见行和吸顶副本 | 按 `data-item-path` 去重后比较可见集合。操作和断言展开、计数时用 [treeFolder](../../../../../tests/e2e/helpers/tree.ts) 定位有 treeitem 角色的真实目录行。测试虚拟树不能靠 DOM 行数推算全库文件数。 |
 | 窄屏组件预览里插件抽屉高度为零，实际工作台有两行 | 预览先载入了插件样式，改变了层叠顺序。抽屉内容还可能仅按子项的最小高度布局 | 按 `packages/workbench-app/src/workbench.tsx` 先加载 UI 样式入口和外壳，再加载插件。逐层量抽屉、目录和滑动面板的可用高度。触摸密度下检查靠后的开关无需滚动即可命中。 |
 | Windows 测试弹窗抢占前台 | 无头浏览器设置不能约束 Electron 主窗口和系统对话框 | 从独立 Win32 桌面启动整个测试进程树，保持当前输入桌面不变。使用临时资料库和测试凭据。退出后检查子进程和桌面句柄。无法隔离的交互交给 CI 或另约实机验证。 |
 | 功能栏、状态栏和内容上沿一起变大 | 混合设备同时报告主指针精细、辅助指针粗糙 | 按主指针和选定密度决定尺寸。同主题、字号、DPR、内容区宽高下，配对原型与实机截图，分别量命中框、SVG 和间距。触摸密度、窄屏和鼠标加触屏都要覆盖。[对照表](../../archive/changes/implemented/feature_2026-12-12-workbench-ui-ux/evidences/17-integration.md) |
@@ -36,6 +36,6 @@
 | Playwright 仅用 `testInfo` 时静态检查报错 | Playwright AST 拒绝 `(_fixtures, testInfo)`，oxlint 拒绝空解构 `({}, testInfo)` | 统一写成 `({ browserName: _browserName }, testInfo)` |
 | 菜单项选中态或头像首字母污染无障碍名称（a11y 断言失败） | CSS `::before { content: "✓" }` 与未加 `aria-hidden` 的装饰字符被计入可访问名称 | 装饰性勾号与头像首字母用 `<span aria-hidden="true">`（`da0ac341`、`10e28897`） |
 | 文件树里的某个文件 `toBeVisible` 找不到，截图里也没有 | 共享文件树（`@pierre/trees`）是虚拟滚动，只挂载视口内的行；目录排在文件前，根目录文件常在末尾 | 先把 `[data-file-tree-virtualized-scroll]` 滚到目标处，或用键盘 End 移动后再定位（`9046be45`、`homecli-machines.spec.ts`） |
-| 窄窗（<820px）用例等功能图标栏的「任务」「能力网关」等按钮直到超时 | Issue #22 D3 起，外壳 ≤819px 时把功能和设置分类导航移入左侧抽屉，图标栏不再渲染 | 窄窗经 `tests/e2e/helpers/workbench-navigation.ts` 的 `openModuleFromDrawer` 进入模块；同一用例可能跨宽窄页面时先判断图标栏是否存在（`55d4e8b6`） |
+| 窄窗或专注模式下找不到常驻图标栏，宽窗等不到工作台抽屉 | [导航断点](../../../../../packages/ui/src/components/SlideDrawer.tsx) 含 820 px。v0.0.19 起，有常驻栏时只展开原栏，其余情况才显示抽屉 | 跨尺寸用 [openModuleFromDrawer](../../../../../tests/e2e/helpers/workbench-navigation.ts) 判断入口。选中背景在分组的底片，分别检查底片和当前项的位置、文字和图标对比度 |
 | 夹具换用私有 `XDG_RUNTIME_DIR` 后 Electron 报 `Failed to connect to Wayland display` 退出 | 宿主 Wayland 变量仍被继承，但私有 runtime 中没有 Wayland socket | 启动参数复用 `tests/e2e/helpers/launch.ts` 的 `isolatedRuntimeDisplayArgs`，改走 Xvfb 提供的 X11（`6195ace6`） |
 | 刷新 Web 页面后终端无法输入 | 单写者规则：控制者离开时，等待中的观察者（如重新打开的桌面视图）会先接管 | 需要刷新后的页面拿回输入时，先关闭其他观察者视图；断言前想清楚谁排在接管队列的前面（`9046be45`） |
