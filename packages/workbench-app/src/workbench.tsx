@@ -18,6 +18,7 @@ import {
   AppShell,
   bindVaultExitScope,
   ContributionRegistry,
+  SshHostGrants,
   EngineProvider,
   focusOpenedModule,
   FocusPauseOnClose,
@@ -269,8 +270,10 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     r.register(createHomecliContributions(() => ui.getState().openModule("homecli")));
     r.register(automationsUi);
     r.register(sshUi);
+    // Gateway authorization stays inspectable and revocable while SSH is disabled.
+    r.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
     r.register(versioningUi);
-    r.register(createMcpContributions());
+    r.register(createMcpContributions(r));
     r.register({ settingsPages: systemSettingsPages() });
     r.register({
       modules: [

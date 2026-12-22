@@ -1,11 +1,11 @@
 import { PageHead } from "@huhu/ui";
-import type { ModuleContribution, ModuleProps } from "@huhu/workbench";
+import type { ContributionRegistry, ModuleContribution, ModuleProps } from "@huhu/workbench";
 import { Network } from "lucide-react";
 import { lazy, Suspense } from "react";
 
 const Section = lazy(() => import("./McpSection.js").then(({ McpSection }) => ({ default: McpSection })));
 
-function McpModule(props: ModuleProps) {
+function McpModule(props: ModuleProps & { registry: ContributionRegistry }) {
   return (
     <div className="hu-module-layout" data-testid="mcp-module">
       <div className="hu-view-content">
@@ -28,7 +28,7 @@ function McpModule(props: ModuleProps) {
   );
 }
 
-export function createMcpContributions(): { modules: ModuleContribution[] } {
+export function createMcpContributions(registry: ContributionRegistry): { modules: ModuleContribution[] } {
   return {
     modules: [
       {
@@ -38,7 +38,7 @@ export function createMcpContributions(): { modules: ModuleContribution[] } {
         group: "primary",
         order: 90,
         icon: <Network size={18} aria-hidden />,
-        component: McpModule,
+        component: (props) => <McpModule {...props} registry={registry} />,
       },
     ],
   };

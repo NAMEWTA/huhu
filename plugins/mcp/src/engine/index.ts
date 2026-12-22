@@ -11,8 +11,6 @@ import {
   McpSourceCatalogSchema,
   McpSourceDeletePreviewSchema,
   McpSourceSchema,
-  McpSourcesViewSchema,
-  McpSourceViewSchema,
   PluginManifestSchema,
 } from "@huhu/contracts";
 import { z } from "zod";
@@ -21,7 +19,10 @@ import { McpSourceStore } from "./store.js";
 import { MAX_MCP_SOURCES, McpSourceImport, mcpImportPreview, sourceNamespace } from "./import.js";
 import { validateCredentialHeaders, validateSourceConfiguration } from "./transport.js";
 import { clearCredential, credentialReference, McpCredentials, type McpCredentialHost, type McpCredentialMaterial } from "./credentials.js";
+import { approvalPreview, processExit, sourceView, sourcesView } from "../shared/source-view.js";
 import { McpOAuth } from "./oauth.js";
+
+export { exportPortableMcpSources } from "./import.js";
 
 export const MCP_SOURCES_SERVICE = "mcpSources";
 
@@ -35,11 +36,10 @@ const sourceInput = McpSourceSchema.pick({ displayName: true, namespace: true, c
   namespace: sourceNamespace,
 });
 const state = McpSourceCatalogSchema.shape.state;
-const sourceView = McpSourceViewSchema;
 const account = z.string().trim().min(1).max(128);
 const loginId = z.strictObject({ attemptId: z.uuid() });
 const loginState = loginId.extend({ state: z.enum(["waiting", "exchanging", "complete", "cancelled", "expired", "failed"]), expiresAt: z.number() });
-const health = z.strictObject({ state, checkedAt: z.string(), diagnostic: z.string().nullable(), toolCount: revision });
+const health = z.strictObject({ state, exit: processExit.nullable(), checkedAt: z.string(), diagnostic: z.string().nullable(), toolCount: revision });
 const policyInput = z.strictObject({
   expectedPolicyRevision: revision,
   expectedCatalogRevision: revision,
@@ -49,7 +49,6 @@ const policyInput = z.strictObject({
     .max(2048),
 });
 const approvalInput = sourceRevision.extend({ configurationFingerprint: z.string().regex(/^[a-f0-9]{64}$/) });
-const approvalPreview = z.strictObject({ source: McpSourceSchema, configurationFingerprint: z.string(), approved: z.boolean() });
 
 function descriptor<I, O>(name: keyof typeof MCP_MANAGEMENT_ACCESS, title: string, input: z.ZodType<I>, output: z.ZodType<O>) {
   const [scope, risk, defaultExposed] = MCP_MANAGEMENT_ACCESS[name];
@@ -69,7 +68,7 @@ function descriptor<I, O>(name: keyof typeof MCP_MANAGEMENT_ACCESS, title: strin
 }
 
 const descriptors = {
-  list: descriptor("mcp.sources.list", "列出 MCP 来源", none, McpSourcesViewSchema),
+  list: descriptor("mcp.sources.list", "列出 MCP 来源", none, sourcesView),
   get: descriptor("mcp.sources.get", "查看 MCP 来源", sourceId, sourceView),
   create: descriptor("mcp.sources.create", "添加 MCP 来源（默认停用）", sourceInput, McpSourceSchema),
   update: descriptor("mcp.sources.update", "更新 MCP 来源配置", sourceRevision.extend(sourceInput.omit({ namespace: true }).shape), McpSourceSchema),
@@ -116,7 +115,12 @@ const descriptors = {
     sourceView,
   ),
   removeCredential: descriptor("mcp.credentials.remove", "移除 MCP 本机凭据", sourceRevision, sourceView),
-  beginOAuth: descriptor("mcp.oauth.begin", "开始 MCP OAuth 登录", sourceRevision.extend({ account }), loginId.extend({ authorizationUrl: z.url(), expiresAt: z.number() })),
+  beginOAuth: descriptor(
+    "mcp.oauth.begin",
+    "开始或完成 MCP OAuth 登录",
+    z.union([sourceRevision.extend({ account, clientId: z.string().trim().min(1).max(512).optional(), callbackPort: z.int().min(1024).max(65535).optional() }), loginId.extend({ callbackUrl: z.string().min(1).max(16384) })]),
+    z.union([loginId.extend({ authorizationUrl: z.url(), expiresAt: z.number() }), loginState]),
+  ),
   oauthStatus: descriptor("mcp.oauth.status", "查询 MCP OAuth 登录状态", loginId, loginState),
   cancelOAuth: descriptor("mcp.oauth.cancel", "取消 MCP OAuth 登录", loginId, loginState),
   logoutOAuth: descriptor("mcp.oauth.logout", "注销 MCP OAuth 登录", sourceRevision, sourceView),
@@ -139,7 +143,8 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
               vaultInstance: options.vaultInstance,
             },
       );
-      const credentials = new McpCredentials(store, options.credentialHost);
+      const endpoint = () => options.endpoint?.();
+      const credentials = new McpCredentials(store, endpoint, options.credentialHost);
       const runtime = new McpSourceRuntime(
         store,
         {
@@ -175,7 +180,7 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         if (previous) await credentials.discard(previous);
         return next;
       };
-      const oauth = new McpOAuth(credentials, async (source, identity, material, context, isCurrent) => {
+      const oauth = new McpOAuth(credentials, endpoint, async (source, identity, material, context, isCurrent) => {
         await replaceCredential(source, identity, material, context, isCurrent);
       });
       const importer = new McpSourceImport(store, credentials, (sources) => {
@@ -206,19 +211,19 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         if (reconnect) runtime.invalidate(source.sourceId);
         const result = await runtime.check(source, context.signal, useLive);
         emit(source.sourceId);
-        return { state: result.state, checkedAt: result.checkedAt, diagnostic: result.diagnostic, toolCount: result.state === "ready" ? result.entries.filter((entry) => entry.kind === "tool").length : 0 };
+        return { state: result.state, exit: result.exit ?? null, checkedAt: result.checkedAt, diagnostic: result.diagnostic, toolCount: result.state === "ready" ? result.entries.filter((entry) => entry.kind === "tool").length : 0 };
       };
       const preview = (input: z.infer<typeof sourceRevision>) => {
         const source = getChecked(input);
         if (source.configuration.transport !== "stdio") throw errors.invalidInput("仅 stdio 来源需要本机执行许可");
-        return { source, configurationFingerprint: store.fingerprint(source), approved: store.approved(source) };
+        return { source, ...store.approval(source) };
       };
       const approve = async (context: CapabilityContext, input: z.infer<typeof approvalInput>, approved: boolean) => {
         const current = preview(input);
         await store.setApproval(context, current.source, input.configurationFingerprint, approved);
         runtime.invalidate(input.sourceId);
         emit(input.sourceId);
-        return { ...current, approved };
+        return preview(input);
       };
       const nextPolicy = (data: ReturnType<McpSourceStore["read"]>["data"], input: z.infer<typeof policyInput>, reserveNames = false) => {
         const catalog = runtime.catalogView();
@@ -252,8 +257,8 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
       };
       api.defineCapability(
         bindCapability(descriptors.list, async () => {
-          const { data } = store.read();
-          return { revision: data.revision, sources: await Promise.all(data.sources.map(present)), readOnly: store.files.readOnly, credentialHostAvailable: credentials.available };
+          const { data, rejectedCount } = store.read();
+          return { revision: data.revision, rejectedCount, sources: await Promise.all(data.sources.map(present)), readOnly: store.files.readOnly, credentialHostAvailable: credentials.available };
         }),
       );
       api.defineCapability(bindCapability(descriptors.get, (_context, input) => present(store.source(input.sourceId))));
@@ -290,6 +295,7 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
           });
           oauth.cancelSource(input.sourceId);
           if (changed) runtime.invalidate(input.sourceId);
+          else await store.advanceApproval(context, previous, next).catch(() => runtime.invalidate(input.sourceId));
           if (priorRef && !retainsCredential) await credentials.discard(priorRef);
           emit(input.sourceId);
           return next;
@@ -335,6 +341,7 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
           });
           runtime.invalidate(input.sourceId);
           oauth.cancelSource(input.sourceId);
+          await store.advanceApproval(context, previous, next).catch(() => undefined);
           emit(input.sourceId);
           return next;
         }),
@@ -392,7 +399,9 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
           return unlink(context, input);
         }),
       );
-      api.defineCapability(bindCapability(descriptors.beginOAuth, (context, input) => oauth.begin(getChecked(input), input.account, context)));
+      api.defineCapability(
+        bindCapability(descriptors.beginOAuth, async (context, input) => ("callbackUrl" in input ? oauth.complete(context, input.attemptId, input.callbackUrl) : oauth.begin(getChecked(input), input.account, context, input))),
+      );
       api.defineCapability(bindCapability(descriptors.oauthStatus, (context, input) => oauth.status(context, input.attemptId)));
       api.defineCapability(bindCapability(descriptors.cancelOAuth, (context, input) => oauth.cancel(context, input.attemptId)));
     },

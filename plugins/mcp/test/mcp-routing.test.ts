@@ -40,7 +40,7 @@ const native = CallToolResultSchema.parse({
   _meta: { correlation: "upstream" },
 });
 
-function fixture() {
+function fixture(onAccessChange?: McpRoutingBackend["onAccessChange"]) {
   const lifetime = new AbortController();
   const principal: McpSessionPrincipal = {
     identity: { caller: "http", entry: "mcp-http", credentialId: "credential", clientSessionId: "session", vaultInstance: "vault-a", serviceGeneration: "service-2" },
@@ -69,7 +69,7 @@ function fixture() {
   const prepare = vi.fn(async (_route: McpExternalRoute, _signal: AbortSignal) => send);
   const invokeBuiltin = vi.fn<McpRoutingBackend["invokeBuiltin"]>(async () => ({ ok: true as const, data: { name: "Vault A" }, opId: "receipt" }));
   const authorize = vi.fn((_route: McpRoute, owner: McpSessionPrincipal) => owner.identity.credentialId === "credential");
-  const routing = createMcpRouting({ readSnapshot: () => snapshot, authorize, prepareExternal: prepare, invokeBuiltin });
+  const routing = createMcpRouting({ ...(onAccessChange && { onAccessChange }), readSnapshot: () => snapshot, authorize, prepareExternal: prepare, invokeBuiltin });
   const update = (values: Partial<McpRoutingSnapshot>) => {
     snapshot = { ...snapshot, ...values };
   };
@@ -241,4 +241,42 @@ test("native business errors and unknown sent outcomes are preserved without rep
   send.mockRejectedValueOnce(mcpRouteError("upstream-result-unknown", { sourceId: repo.sourceId, correlationId: "example" }));
   await expect(routing.call(principal, request)).rejects.toMatchObject({ code: "RUN_UNKNOWN", retryable: false, details: { sourceId: repo.sourceId, correlationId: "example" } });
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+test.each(["expiry", "revocation"])("delegation %s cuts off a pending reply and rejects subsequent sends", async (reason) => {
+  const { principal, routing, send, lifetime } = fixture();
+  let active = true;
+  const task = { ...principal, taskActive: () => active, taskTools: [{ sourceId: repo.sourceId, upstreamIdentity: repo.upstreamIdentity, sourceRevision: repo.configRevision }] };
+  const pending = Promise.withResolvers<typeof native>();
+  send.mockReturnValueOnce(pending.promise);
+  const reply = routing.call(task, request);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  active = false;
+  if (reason === "revocation") lifetime.abort();
+  await expect(reply).rejects.toMatchObject({ details: { reason: "permission-denied" } });
+  pending.resolve(native);
+  await expect(routing.call(task, request)).rejects.toMatchObject({ details: { reason: "permission-denied" } });
+  expect(send).toHaveBeenCalledOnce();
+});
+
+test("a publication withdrawal aborts the in-flight transport without waiting for the upstream", async () => {
+  const release = vi.fn();
+  let changed!: () => void;
+  const { principal, routing, prepare, send, revoke } = fixture((listener) => {
+    changed = listener;
+    return release;
+  });
+  const pending = Promise.withResolvers<typeof native>();
+  send.mockReturnValueOnce(pending.promise);
+  const reply = routing.call(principal, request);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  const signal = prepare.mock.calls[0]![1];
+  revoke();
+  changed();
+  expect(signal.aborted).toBe(true);
+  await expect(reply).rejects.toMatchObject({ details: { reason: "not-exposed" } });
+  expect(release).toHaveBeenCalledOnce();
+  pending.resolve(native);
+  await expect(routing.call(principal, request)).rejects.toMatchObject({ details: { reason: "not-exposed" } });
+  expect(send).toHaveBeenCalledOnce();
 });

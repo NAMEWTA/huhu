@@ -82,6 +82,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
   let browser: Browser | undefined;
   try {
     await openMcp(page);
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const filter = page.getByRole("textbox", { name: "筛选能力" });
     const policy = page.getByRole("region", { name: "工具开放策略" });
     await filter.fill("ux14-no-matching-capability");
@@ -114,6 +115,7 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     const web = await browser.newPage({ viewport: { width: 800, height: 600 } });
     await connectWebWorkbench(web, access.link);
     await openModuleFromDrawer(web, "MCP 管理");
+    await web.getByRole("tab", { name: "工具目录", exact: true }).click();
     await web.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const webPolicy = web.getByRole("region", { name: "工具开放策略" });
     await expect(webPolicy.getByText(/请在桌面工作台更改授权/)).toBeVisible();
@@ -139,16 +141,31 @@ test("UX14 工具授权区分可用操作，撤销后同一 MCP 会话拒绝缓�
     expect(JSON.parse(denied.content[0].text)).toMatchObject({ code: "CAPABILITY_NOT_EXPOSED" });
     expect((await rpc("tools/list")).result.tools).not.toContainEqual(expect.objectContaining({ name: cached.name }));
 
+    const host = await call<{ hostId: string }>(page, "ssh.hosts.configure", { name: "UX14 撤销主机", host: "ssh-fixture.invalid", user: "fixture", authKind: "agent", expectedRevision: null });
+    const resources = { "ssh.hosts": [host.hostId] };
+    const preview = await call<{ revision: number; catalogRevision: string }>(page, "gateway.policy.preview", { resources });
+    await call(page, "gateway.policy.update", { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision });
+    expect(await call(page, "gateway.get", {})).toMatchObject({ toolAccess: { resources } });
     await call(page, "plugins.setEnabled", { id: "ssh", enabled: false });
     await filter.fill("ssh.hosts.list");
     const unavailable = policy.locator('[data-cap="ssh.hosts.list"]');
     await expect(unavailable).toContainText("模块已停用");
     await expect(unavailable.getByRole("switch")).toBeDisabled();
-    await expect(page.getByRole("form", { name: "允许外部工具访问的 SSH 主机" })).toContainText("SSH 模块已停用。");
+    await page.getByRole("tab", { name: "服务与策略", exact: true }).click();
+    const hosts = page.getByRole("form", { name: "允许外部工具访问的 SSH 主机" });
+    await expect(hosts).toContainText("SSH 模块已停用。");
+    const unavailableHost = hosts.getByRole("checkbox", { name: "主机不可用 · …" + host.hostId.slice(-6) });
+    await expect(unavailableHost).toBeChecked();
+    await unavailableHost.uncheck();
+    await hosts.getByRole("button", { name: "保存主机授权" }).click();
+    await expect(hosts).toContainText("已保存 SSH 主机授权");
+    await expect(unavailableHost).toHaveCount(0);
+    expect(await call(page, "gateway.get", {})).toMatchObject({ toolAccess: { resources: { "ssh.hosts": [] } } });
 
     expect(await page.evaluate((location) => window.huhuHost.vault.open(location, { kind: "open", readOnly: true }), vault)).toMatchObject({ ok: true });
     await page.reload();
     await openMcp(page);
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     await expect(policy.getByRole("status").filter({ hasText: "资料库以只读方式打开，可以查看已有授权。" })).toBeVisible();
     await filter.fill("notes.list");
     await expect(policy.getByRole("switch", { name: "暴露 notes.list" })).toBeDisabled();
@@ -165,6 +182,7 @@ test("U08 统一目录多选来源与状态，开关失败回滚，混合批量�
   const releaseFailure = Promise.withResolvers<void>();
   try {
     await openMcp(page);
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const panel = page.getByRole("region", { name: "工具开放策略" });
     const directory = panel.getByRole("table", { name: "MCP 能力目录" });
     await expect(directory).toHaveCount(1);
@@ -311,18 +329,22 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     await call(page, "gateway.policy.update", { resources, expectedRevision: seedPreview.revision, catalogRevision: seedPreview.catalogRevision });
     const hosts = page.getByRole("form", { name: "允许外部工具访问的 SSH 主机" });
     const tools = page.getByRole("table", { name: "MCP 能力目录" });
-    await expect(tools.getByText("U08 主机夹具")).toHaveCount(0);
+
     const hostCheckbox = hosts.getByRole("checkbox", { name: /^U08 主机夹具/ });
     await hostCheckbox.check();
     await hosts.getByRole("button", { name: "保存主机授权" }).click();
     await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
     expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 2, resources: { ...resources, "ssh.hosts": [host.hostId] } } });
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
+    await expect(tools).toBeVisible();
+    await expect(tools.getByText("U08 主机夹具")).toHaveCount(0);
     await page.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const toggle = tools.getByRole("switch", { name: "暴露 notes.list", exact: true });
     await toggle.click();
     await expect(toggle).toBeChecked();
     await expect(toggle).toBeEnabled();
     expect(await policy()).toMatchObject({ toolAccess: { revision: seedPreview.revision + 3, choices: { "notes.list": true }, resources: { ...resources, "ssh.hosts": [host.hostId] } } });
+    await page.getByRole("tab", { name: "服务与策略", exact: true }).click();
     await hostCheckbox.uncheck();
     await hosts.getByRole("button", { name: "保存主机授权" }).click();
     await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
@@ -648,11 +670,13 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
   let app: Awaited<ReturnType<typeof launch>> | undefined;
   try {
     mkdirSync(vault);
-    writeFileSync(definition, JSON.stringify({ catalog: true, label: "Shared resource" }));
+    const names = ["echo", ...Array.from({ length: 180 }, (_, index) => "item_" + index)];
+    writeFileSync(definition, JSON.stringify({ catalog: true, label: "Shared resource", names }));
     seedPluginPreferences(vault, { mcp: true });
     app = await launch(vault);
     const page = await app.firstWindow();
     await openMcp(page);
+    await page.getByRole("tab", { name: "外部来源", exact: true }).click();
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "添加服务" }).click();
     const editor = page.getByRole("dialog", { name: "添加 MCP 服务" });
@@ -675,6 +699,29 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await expect(panel.getByRole("status").filter({ hasText: "检查成功" })).toBeVisible();
     await detail.getByRole("button", { name: "查看此来源的目录" }).click();
     const directory = panel.getByRole("table", { name: "MCP 能力目录" });
+    const scroller = panel.getByRole("region", { name: "滚动查看MCP 能力目录" });
+    await expect(directory).toHaveAttribute("aria-rowcount", String(names.length + 1));
+    await expect(scroller).toHaveAttribute("data-virtual", "true");
+    const first = directory.locator('[data-row-index="0"]');
+    const last = directory.locator('[data-row-index="180"]');
+    await expect(first).toBeVisible();
+    await expect(last).toHaveCount(0);
+    expect(await directory.getByTestId("cap-row").count()).toBeLessThan(names.length);
+    await scroller.scrollIntoViewIfNeeded();
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(last).toBeInViewport();
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await last.press("Home");
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport();
+    await page.keyboard.press("End");
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport();
+    await page.keyboard.press("Home");
+    await expect(first).toBeFocused();
+    await panel.getByRole("textbox", { name: "筛选能力" }).fill("catalog_page__echo");
     const selectEntry = async (name: string) => {
       await directory.getByRole("button", { name: "选择开放 " + name, exact: true }).click();
       const preview = page.getByRole("dialog", { name: "预览开放变更" });
@@ -686,13 +733,14 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await echoSwitch.click();
     await expect(echoSwitch).toBeChecked();
     await expect(echoSwitch).toBeEnabled();
-    await page.getByRole("tab", { name: "Resources" }).click();
+    await page.getByRole("tab", { name: "资源", exact: true }).click();
     const uri = "mcp-source://catalog_page/fixture://note/1";
     await selectEntry(uri);
-    await page.getByRole("tab", { name: "Templates" }).click();
+    await page.getByRole("tab", { name: "资源模板", exact: true }).click();
     await selectEntry("mcp-source://catalog_page/fixture://group/{folder}/{name}{?q,format}");
-    await page.getByRole("tab", { name: "Prompts" }).click();
+    await page.getByRole("tab", { name: "提示词", exact: true }).click();
     await selectEntry("catalog_page__review");
+    await page.getByRole("tab", { name: "外部来源", exact: true }).click();
     await detail.getByRole("button", { name: "启用来源", exact: true }).click();
     await call(page, "gateway.mcp.update", { enabled: true });
     const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "UI catalog" });
@@ -719,6 +767,7 @@ test("P7 来源详情显示上游所需的未支持客户端能力", async () =>
   try {
     upstream = await localUpstream("streamable-http", { requires: "sampling" });
     await openMcp(page);
+    await page.getByRole("tab", { name: "外部来源", exact: true }).click();
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "添加服务" }).click();
     const editor = page.getByRole("dialog", { name: "添加 MCP 服务" });
@@ -801,6 +850,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
     });
 
     for (const page of [desktop, web]) {
+      await page.getByRole("tab", { name: "外部来源", exact: true }).click();
       const panel = page.getByTestId("gateway-mcp-sources");
       const table = panel.getByRole("table", { name: "外部 MCP 服务列表" });
       const scroll = panel.getByRole("region", { name: "滚动查看外部 MCP 服务" });
@@ -899,6 +949,7 @@ test("P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱
     const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
     await connectWebWorkbench(page, access.link);
     await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+    await page.getByRole("tab", { name: "外部来源", exact: true }).click();
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "导入 JSON" }).click();
     const importer = page.getByRole("dialog", { name: "导入 MCP 配置" });
@@ -939,13 +990,14 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
     app = await launch(vault);
     const page = await app.firstWindow();
     await openMcp(page);
+    await page.getByRole("tab", { name: "外部来源", exact: true }).click();
     const panel = page.getByTestId("gateway-mcp-sources");
     await panel.getByRole("button", { name: "添加服务" }).click();
     const editor = page.getByRole("dialog", { name: "添加 MCP 服务" });
     await editor.getByLabel("服务名称").fill("回环授权");
     await editor.getByLabel("稳定命名空间").fill("oauth_page");
     await editor.getByLabel("传输").selectOption("streamable-http");
-    await expect(editor.getByLabel("非秘密 header（JSON）")).toHaveValue("{}");
+    await expect(editor.getByLabel("非敏感请求头（JSON）")).toHaveValue("{}");
     await editor.getByLabel("远端 URL").fill(issuer.url);
     await editor.getByLabel("认证方式").selectOption("oauth");
     await editor.getByRole("button", { name: "保存配置" }).click();
@@ -954,6 +1006,12 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
     const detail = panel.getByTestId("mcp-source-detail");
     await detail.getByRole("button", { name: "登录 OAuth" }).click();
     const login = page.getByRole("dialog", { name: "OAuth 登录" });
+    await login.getByLabel("账号标签").fill("工作账号");
+    await login.getByRole("button", { name: "开始登录" }).click();
+    await expect(login.getByRole("link", { name: "打开授权页" })).toBeVisible();
+    await login.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(login).toBeHidden();
+    await detail.getByRole("button", { name: "登录 OAuth" }).click();
     await login.getByLabel("账号标签").fill("工作账号");
     await login.getByRole("button", { name: "开始登录" }).click();
     const link = login.getByRole("link", { name: "打开授权页" });
@@ -972,6 +1030,87 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
   } finally {
     await app?.close().catch(() => undefined);
     await issuer?.stop().catch(() => undefined);
+    rmTree(sandbox);
+  }
+});
+
+test("A09 三页签键盘导航、脱敏诊断复制与配置变更重授", async () => {
+  const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-a09-"));
+  const vault = path.join(sandbox, "vault");
+  const script = path.join(sandbox, "failed.cjs");
+  let app: Awaited<ReturnType<typeof launch>> | undefined;
+  try {
+    mkdirSync(vault);
+    writeFileSync(script, 'process.stderr.write("启动失败\\nAuthorization: Bearer syntheticA09Value\\n"+"x".repeat(8192));process.exitCode=23;');
+    seedPluginPreferences(vault, { mcp: true });
+    app = await launch(vault);
+    const page = await app.firstWindow();
+    await openMcp(page);
+    const tabs = page.getByRole("tablist", { name: "MCP 子页签" });
+    await expect(tabs.getByRole("tab")).toHaveText(["服务与策略", "工具目录", "外部来源"]);
+    await expect(page.getByText("Web 密钥", { exact: true })).toBeVisible();
+    await expect(page.getByText("工具密钥", { exact: true })).toBeVisible();
+    await tabs.getByRole("tab", { name: "服务与策略" }).press("ArrowRight");
+    const directory = tabs.getByRole("tab", { name: "工具目录" });
+    await expect(directory).toBeFocused();
+    await directory.press("Enter");
+    const filter = page.getByRole("textbox", { name: "筛选能力" });
+    await filter.fill("tasks.list");
+    await expect(page.getByRole("button", { name: "查看能力 tasks.list", exact: true })).toBeVisible();
+    const configuration = { transport: "stdio", command: process.execPath, args: [script], environment: {} };
+    const source = await call<Source>(page, "mcp.sources.create", { namespace: "a09", displayName: "诊断夹具", configuration });
+    await page.getByRole("button", { name: "管理外部来源" }).press("Enter");
+    await page.getByRole("button", { name: "查看 诊断夹具" }).press("Enter");
+    const detail = page.getByTestId("mcp-source-detail");
+    await expect(detail.getByRole("heading", { name: "诊断夹具" })).toBeFocused();
+    const grant = detail.getByRole("button", { name: "核对命令并授权" });
+    await grant.click();
+    const dialog = page.getByRole("dialog", { name: "授予本机许可" });
+    await expect(dialog).toContainText("配置指纹");
+    await expect(dialog.getByRole("button", { name: "取消" })).toBeFocused();
+    await dialog.getByRole("button", { name: "确认", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await detail.getByRole("button", { name: "检查连接" }).click();
+    await expect(detail.getByText("退出码", { exact: true }).locator("..")).toContainText("23");
+    await expect(detail).toContainText("已截断");
+    await expect(detail).not.toContainText("syntheticA09Value");
+    // Observe only this test's write. Do not replace the user's clipboard.
+    await app.evaluate(({ clipboard }) => {
+      const write = clipboard.writeText;
+      clipboard.writeText = (text) => {
+        clipboard.writeText = write;
+        Object.assign(globalThis, { a09Copy: text });
+      };
+    });
+    await detail.getByRole("button", { name: "复制脱敏诊断" }).click();
+    await expect.poll(() => app!.evaluate(() => Reflect.get(globalThis, "a09Copy") as string | undefined)).toBe("启动失败\n[已脱敏]");
+    const readSource = () => call<{ execution: { configurationFingerprint: string; authorizedFingerprint: string | null } }>(page, "mcp.sources.get", { sourceId: source.sourceId });
+    const previous = (await readSource()).execution.configurationFingerprint;
+    const args = [script, "--changed"];
+    await call(page, "mcp.sources.update", { ...sourceRef(source), displayName: "诊断夹具", configuration: { ...configuration, args } });
+    await expect(grant).toBeVisible();
+    await expect(detail.getByLabel("已脱敏的标准错误")).toHaveCount(0);
+    expect(await call(page, "mcp.sources.check", { sourceId: source.sourceId, expectedRevision: source.revision + 1 })).toMatchObject({ state: "approval-required" });
+    const changed = (await readSource()).execution;
+    expect(changed.configurationFingerprint).not.toBe(previous);
+    expect(changed.authorizedFingerprint).not.toBe(changed.configurationFingerprint);
+    await grant.click();
+    await expect(dialog).toContainText("--changed");
+    await expect(dialog).toContainText(changed.configurationFingerprint);
+    await dialog.getByRole("button", { name: "确认", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(detail.getByRole("button", { name: "撤销本机许可" })).toBeEnabled();
+    expect(await readSource()).toMatchObject({
+      source: { sourceId: source.sourceId, revision: source.revision + 1, configuration: { args } },
+      approved: true,
+      execution: { sourceRevision: source.revision + 1, approved: true, configurationFingerprint: changed.configurationFingerprint, authorizedFingerprint: changed.configurationFingerprint },
+    });
+    await detail.getByRole("button", { name: "检查连接" }).click();
+    await expect(detail.getByText("退出码", { exact: true }).locator("..")).toContainText("23");
+    await expect(detail.getByLabel("已脱敏的标准错误")).toContainText("[已脱敏]");
+    await expect(detail).not.toContainText("syntheticA09Value");
+  } finally {
+    await app?.close().catch(() => undefined);
     rmTree(sandbox);
   }
 });

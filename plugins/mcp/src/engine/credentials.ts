@@ -4,6 +4,7 @@ import { HuhuError, errors, type McpSource } from "@huhu/contracts";
 import { refreshAuthorization } from "@modelcontextprotocol/sdk/client/auth.js";
 import { OAuthClientInformationFullSchema, OAuthMetadataSchema, OAuthTokensSchema, OpenIdProviderMetadataSchema } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { z } from "zod";
+import type { EngineEndpoint } from "./network.js";
 import { oauthFetch } from "./oauth-network.js";
 import type { McpSourceStore } from "./store.js";
 
@@ -81,6 +82,7 @@ export class McpCredentials {
 
   constructor(
     private readonly store: McpSourceStore,
+    private readonly endpoint: EngineEndpoint,
     host?: McpCredentialHost,
   ) {
     if (host)
@@ -131,12 +133,17 @@ export class McpCredentials {
     }
   }
 
-  async discard(reference: string, revision?: string): Promise<void> {
+  async discard(reference: string, revision?: string, sourceVersion?: string | null): Promise<void> {
     try {
       const owner = this.owner;
       if (!owner) return;
       const known = revision ?? (await owner.list()).find((entry) => entry.entityId === reference)?.revision;
-      if (known) await owner.delete(reference, known);
+      if (known)
+        await owner.delete(reference, known, undefined, () => {
+          // Recheck at the credential commit, including explicit unbinds and import cleanup.
+          const current = this.store.read();
+          return (sourceVersion === undefined || current.version === sourceVersion) && !current.rejectedReferences.has(reference);
+        });
     } catch {
       // Unreferenced material is unreachable. Reconcile on the next module activation.
     }
@@ -145,9 +152,14 @@ export class McpCredentials {
   async reconcile() {
     const owner = this.owner;
     if (!owner || this.store.files.readOnly) return;
-    const references = new Set(this.store.read().data.sources.map(credentialReference));
-    for (const entry of await owner.list()) {
-      if (!references.has(entry.entityId)) await this.discard(entry.entityId, entry.revision);
+    const { data, rejectedCount, version } = this.store.read();
+    // A damaged row cannot prove ownership, even with a plausible ID.
+    // Recovery retains all committed definitions and their material.
+    if (rejectedCount === 0) {
+      const references = new Set(data.sources.map(credentialReference));
+      for (const entry of await owner.list()) {
+        if (!references.has(entry.entityId)) await this.discard(entry.entityId, entry.revision, version);
+      }
     }
     await owner.recover();
   }
@@ -207,7 +219,7 @@ export class McpCredentials {
       ...(material.metadata && { metadata: material.metadata }),
       refreshToken,
       resource: material.resource,
-      fetchFn: oauthFetch(new URL(material.resource), signal),
+      fetchFn: oauthFetch(new URL(material.resource), signal, this.endpoint),
     });
     const updated = { ...material, tokens, expiresAt: expiry(tokens.expires_in) };
     await this.owner!.save({

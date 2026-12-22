@@ -1,12 +1,12 @@
 import { mcpRouteError } from "@huhu/kernel";
-import { isIP } from "node:net";
+import { assertTarget, sourceFetch } from "./network.js";
 import { errors, type McpSource } from "@huhu/contracts";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { SSEClientTransport, SseError } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpCredentialMaterial } from "./credentials.js";
+import { secretArgument } from "./diagnostics.js";
 import { GroupStdioTransport } from "./stdio.js";
 
 const reservedHeader = /^(?:host|origin|connection|upgrade|transfer-encoding|content-length|content-type|accept|proxy-.+|mcp-.+|x-forwarded-.+)$/i;
@@ -31,6 +31,7 @@ export function validateRemoteHeaders(configuration: McpSource["configuration"])
 export function validateSourceConfiguration(configuration: McpSource["configuration"]): void {
   validateRemoteHeaders(configuration);
   if (configuration.transport === "stdio") {
+    if ([configuration.command, ...configuration.args].some(secretArgument)) throw errors.invalidInput("请通过认证管理绑定凭据，不要在参数中传入密钥");
     if (configuration.credentialEnvironment?.reference) throw errors.invalidInput("请通过认证管理绑定凭据");
     return;
   }
@@ -50,19 +51,6 @@ export function validateCredentialHeaders(headers: Record<string, string>) {
   }
 }
 
-function localHost(host: string): boolean {
-  return host === "localhost" || host === "localhost." || host === "[::1]" || host.startsWith("[::ffff:7f") || (isIP(host) === 4 && host.startsWith("127."));
-}
-
-function assertDifferentTarget(url: URL, ownEndpoint: string | null | undefined): void {
-  if (!ownEndpoint) return;
-  const own = new URL(ownEndpoint);
-  const path = (value: URL) => value.pathname.replace(/\/+$/, "");
-  if (url.port === own.port && path(url) === path(own) && (url.origin === own.origin || localHost(url.hostname))) {
-    throw errors.invalidInput("MCP 来源不能指回当前 Engine 入口");
-  }
-}
-
 export function sourceTransport(source: McpSource, endpoint: () => string | null | undefined, material: () => McpCredentialMaterial | undefined): Transport {
   const configuration = source.configuration;
   if (configuration.transport === "stdio") {
@@ -77,15 +65,12 @@ export function sourceTransport(source: McpSource, endpoint: () => string | null
         ...(sealed?.kind === "stdio" && sealed.environment),
       },
     };
-    if (process.platform !== "win32") return new GroupStdioTransport(parameters);
-    const transport = new StdioClientTransport({ ...parameters, stderr: "pipe" });
-    transport.stderr?.on("data", () => undefined);
-    return transport;
+    return new GroupStdioTransport(parameters);
   }
 
   validateRemoteHeaders(configuration);
   const url = new URL(configuration.url);
-  assertDifferentTarget(url, endpoint());
+  assertTarget(url, url, configuration.transport, endpoint());
   const headers = new Headers(configuration.headers);
   const authentication = configuration.authentication;
   const sealed = material();
@@ -99,13 +84,10 @@ export function sourceTransport(source: McpSource, endpoint: () => string | null
   }
 
   const boundFetch: typeof fetch = async (input, init) => {
-    const target = new URL(input instanceof Request ? input.url : input);
-    if (target.origin !== url.origin) throw errors.permissionDenied("MCP 来源请求跨越了认证目标");
-    assertDifferentTarget(target, endpoint());
     const ready = material();
     const requestHeaders = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     if (ready?.kind === "oauth") requestHeaders.set("Authorization", "Bearer " + ready.tokens.access_token);
-    return fetch(input, { ...init, headers: requestHeaders, redirect: "manual" });
+    return sourceFetch(url, configuration.transport, input, { ...init, headers: requestHeaders }, endpoint);
   };
   const options = { requestInit: { headers }, fetch: boundFetch };
   return configuration.transport === "streamable-http" ? new StreamableHTTPClientTransport(url, options) : new SSEClientTransport(url, options);
