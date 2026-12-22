@@ -30,6 +30,7 @@ import {
 } from "../src/index.js";
 import { closeHttp, listenHttp } from "../src/server/listen-http.js";
 import { mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession, recoveryInitialize, recoveryMeta } from "./fixtures/mcp-http.js";
+import { McpRecoveryStore } from "../src/server/mcp-recovery.js";
 
 const ToolReply = z.object({
   structuredContent: z.object({ opId: z.uuidv4(), data: z.unknown() }).optional(),
@@ -296,6 +297,22 @@ test("a recovery proof can't admit a second listener for the same logical sessio
   for (const url of endpoints) expect((await mcpRequest(url, f.token, recoveryInitialize(replacement))).status).toBe(403);
 });
 
+test("MCP 恢复证明持久化失败返回 HTTP 503 信封，下一次初始化仍可用", async () => {
+  const f = fixture();
+  const server = await f.boot();
+  const issue = vi.spyOn(McpRecoveryStore.prototype, "issue").mockImplementationOnce(() => {
+    throw new Error("private");
+  });
+  try {
+    const response = await mcpRequest(server.url(), f.token, recoveryInitialize());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: "INTERNAL", message: "MCP 会话恢复状态无法保存", retryable: true } });
+    expect((await mcpRequest(server.url(), f.token, recoveryInitialize())).status).toBe(200);
+  } finally {
+    issue.mockRestore();
+  }
+});
+
 test("per-credential session capacity is shared and stopping a generation releases its slots", async () => {
   const f = fixture();
   const primary = await f.boot();
@@ -306,7 +323,10 @@ test("per-credential session capacity is shared and stopping a generation releas
     await openMcpSession(secondary.url(), f.token);
   }
   for (const url of [primary.url(), secondary.url()]) {
-    expect((await mcpRequest(url, f.token, recoveryInitialize())).status).toBe(429);
+    const limited = await mcpRequest(url, f.token, recoveryInitialize());
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("1");
+    expect(await limited.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32000 } });
   }
   await openMcpSession(secondary.url(), f.otherToken);
   await secondary.stop();
@@ -333,7 +353,9 @@ test("in-flight requests from both listeners count against the same bearer crede
   const pending = heldEndpoints.flatMap((url, index) => Array.from({ length: MAX_CONCURRENT_PER_TOKEN / heldEndpoints.length }, () => mcpRequest(url, f.token, mcpRpc("tools/call", { name: "fixture_wait" }), handleList[index]!)));
   try {
     await expect.poll(() => started).toBe(MAX_CONCURRENT_PER_TOKEN);
-    expect((await mcpRequest(secondary.url(), f.token, mcpRpc("tools/list"), spare)).status).toBe(429);
+    const limited = await mcpRequest(secondary.url(), f.token, mcpRpc("tools/list"), spare);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe("1");
     expect(await tools(secondary.url(), f.otherToken, other)).toContain("fixture_session");
   } finally {
     release(null);

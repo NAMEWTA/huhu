@@ -33,7 +33,7 @@ export function discoverCapabilities(dispatcher: Dispatcher, caller: Caller) {
 
 export const unknownTool = (name: string) => ({ ok: false as const, error: errors.capabilityNotFound(name).toJSON() });
 export function httpFailure(status: number, message: string, issues?: unknown, retryAfterMs = 1000) {
-  const code = status === 401 || status === 403 ? "PERMISSION_DENIED" : status === 404 ? "NOT_FOUND" : status === 429 || status >= 500 ? "INTERNAL" : "INVALID_INPUT";
+  const code = status === 401 || status === 403 ? "PERMISSION_DENIED" : status === 404 ? "NOT_FOUND" : status === 409 ? "VERSION_CONFLICT" : status === 429 || status >= 500 ? "INTERNAL" : "INVALID_INPUT";
   const details = {
     httpStatus: status,
     outcome: status >= 500 ? "unknown" : "rejected",
@@ -41,6 +41,10 @@ export function httpFailure(status: number, message: string, issues?: unknown, r
     ...(issues !== undefined && { issues }),
   };
   return { ok: false as const, error: new HuhuError(code, message, { retryable: status === 429 || status >= 500, details }).toJSON() };
+}
+export function uploadFailure(status: number, message: string, handle: string, outcome: "unknown" | "rejected") {
+  const failure = httpFailure(status, message);
+  return { ok: false as const, error: { ...failure.error, retryable: false, details: { ...failure.error.details, outcome, handle } } };
 }
 const revokedSession = httpFailure(401, "当前会话已撤销");
 

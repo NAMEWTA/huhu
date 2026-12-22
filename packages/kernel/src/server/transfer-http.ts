@@ -1,4 +1,4 @@
-import { httpFailure } from "./capability-http.js";
+import { httpFailure, uploadFailure } from "./capability-http.js";
 import { once } from "node:events";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -75,7 +75,7 @@ async function sendDownload(res: ServerResponse, download: AuthorizedDownload, s
   res.end(pending);
 }
 
-async function receiveUpload(req: IncomingMessage, upload: AuthorizedUpload, stagingRoot: string, signal: AbortSignal): Promise<unknown> {
+async function receiveUpload(req: IncomingMessage, upload: AuthorizedUpload, stagingRoot: string, signal: AbortSignal, beginCommit: () => void): Promise<unknown> {
   const header = req.headers["content-length"];
   const declared = header === undefined ? undefined : Number(header);
   const maxBytes = upload.expectedSize ?? upload.maxBytes;
@@ -105,6 +105,7 @@ async function receiveUpload(req: IncomingMessage, upload: AuthorizedUpload, sta
       await file.close();
     }
     signal.throwIfAborted();
+    beginCommit();
     return await upload.complete({ path: stagedPath, size }, signal);
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -153,10 +154,13 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
     };
     res.once("close", abortOnClose);
     signal.addEventListener("abort", cancelStream, { once: true });
+    let committing = false;
     try {
       if (claim.transfer.direction === "download") await sendDownload(res, claim.transfer, signal);
       else {
-        const data = await receiveUpload(req, claim.transfer, stagingRoot, signal);
+        const data = await receiveUpload(req, claim.transfer, stagingRoot, signal, () => {
+          committing = true;
+        });
         signal.throwIfAborted();
         reply(res, 200, { ok: true, data });
       }
@@ -164,7 +168,8 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
       if (res.destroyed) return;
       if (res.headersSent) return void res.destroy();
       const failure = signal.aborted ? new TransferError(403, "传输授权已结束") : transferFailure(error);
-      reply(res, failure.status, httpFailure(failure.status, failure.message));
+      const uncertain = committing && (signal.aborted || failure.status >= 500 || (error instanceof HuhuError && error.details?.["outcome"] === "unknown"));
+      reply(res, failure.status, upload ? uploadFailure(failure.status, failure.message, handle, uncertain ? "unknown" : "rejected") : httpFailure(failure.status, failure.message));
     } finally {
       claim.retire();
       signal.removeEventListener("abort", cancelStream);

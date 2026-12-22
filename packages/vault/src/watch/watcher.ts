@@ -80,7 +80,7 @@ export class VaultWatcher {
         }
       }
       if (this.closed) return;
-      this.snapshot = takeSnapshot(this.o.root, "fallback", signal);
+      this.snapshot = takeSnapshot(this.o.root, this.mode === "polling" ? "verify" : "fallback", signal);
       if (initialize && !(await initialize(this.snapshot))) {
         signal?.throwIfAborted();
         throw new Error("资料库索引建立已取消");
@@ -95,7 +95,11 @@ export class VaultWatcher {
       // A failed subscription leaves no event buffer to cover a lengthy build.
       if (initialize && this.mode === "polling") this.poll();
     } catch (error) {
-      await this.close();
+      try {
+        await this.close();
+      } catch (cleanup) {
+        throw new AggregateError([error, cleanup], "监听启动与清理均失败", { cause: error });
+      }
       throw error;
     }
   }
@@ -160,15 +164,13 @@ export class VaultWatcher {
   /** 全量 stat 比较（轮询模式与测试使用）。 */
   poll(): void {
     if (this.closed || this.starting) return;
-    const next = takeSnapshot(this.o.root);
+    // A poll or re-subscription crosses an event gap. Even identical timestamps
+    // cannot prove equality. A missing prior digest forces a refresh once.
+    const next = takeSnapshot(this.o.root, "verify");
     const paths = new Set([...this.snapshot.keys(), ...next.keys()]);
     for (const p of paths) {
       const a = this.snapshot.get(p);
-      let b = next.get(p);
-      if (a && b && a.size === b.size && a.mtimeMs === b.mtimeMs && (a.hash !== null || a.revision !== b.revision) && !b.hash) {
-        b = infoOf(path.join(this.o.root, p), true) ?? b;
-        next.set(p, b);
-      }
+      const b = next.get(p);
       if (!a || !b || a.identity !== b.identity || a.size !== b.size || a.revision !== b.revision || a.hash !== b.hash) this.pending.add(p);
     }
     this.flush(true, next);

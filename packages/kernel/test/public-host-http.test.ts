@@ -239,6 +239,7 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
 }
 
 test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请求的独立上限", async () => {
+  let revoke: (() => void) | undefined;
   const calls: string[] = [];
   const handle = randomUUID();
   const { base, keys, request } = await fixture({
@@ -248,6 +249,7 @@ test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请�
       const bytes = Buffer.from(await new Response(body).arrayBuffer());
       signal.throwIfAborted();
       expect(length).toBe(bytes.length);
+      revoke?.();
       return { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") };
     },
   });
@@ -264,9 +266,16 @@ test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请�
   expect(await response.json()).toEqual({ ok: true, data: { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") } });
   expect((await upload({ authorization: `Bearer ${tool.token}` }, "x")).status).toBe(403);
   expect((await upload({ cookie, authorization: `Bearer ${tool.token}` }, "x")).status).toBe(400);
-  keys.revoke(key.id);
-  expect((await upload({ cookie }, "x")).status).toBe(401);
-  expect(calls).toEqual([`web:${bootstrap.sessionId}`]);
+  revoke = () => {
+    keys.revoke(key.id);
+  };
+  const after = await upload({ cookie }, "x");
+  expect(after.status).toBe(401);
+  expect(await after.json()).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: "unknown", handle } } });
+  const before = await upload({ cookie }, "x");
+  expect(before.status).toBe(401);
+  expect(await before.json()).toMatchObject({ ok: false, error: { details: { outcome: "rejected" } } });
+  expect(calls).toEqual([`web:${bootstrap.sessionId}`, `web:${bootstrap.sessionId}`]);
 });
 
 test("公开静态文件和共享模块表回壳，协议与未知路径保留各自错误类型", async () => {

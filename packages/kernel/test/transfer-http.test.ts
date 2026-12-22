@@ -199,6 +199,29 @@ test("上传把完整的私有暂存文件交给实际数据包导入，确认�
   expect(readdirSync(f.stagingRoot)).toEqual([]);
 });
 
+test("上传提交后撤权需按原句柄核对，明确版本冲突保留 409", async () => {
+  const f = await publicTransferFixture();
+  const { cookie, principal } = await f.login();
+  const send = (handle: string) => f.request(endpoint(handle), { method: "PUT", headers: { cookie, origin: f.origin, "content-type": octetStream }, body: "data" });
+  for (const conflict of [true, false]) {
+    const source = new AbortController();
+    const handle = f.handles.issue({
+      direction: "upload",
+      session: principal,
+      resourceSignal: source.signal,
+      maxBytes: 16,
+      async complete() {
+        if (conflict) throw errors.versionConflict("next");
+        source.abort();
+        return { published: true };
+      },
+    });
+    const response = await send(handle);
+    expect(response.status).toBe(conflict ? 409 : 403);
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: conflict ? "VERSION_CONFLICT" : "PERMISSION_DENIED", retryable: false, details: { handle, outcome: conflict ? "rejected" : "unknown" } } });
+  }
+  expect(readdirSync(f.stagingRoot)).toEqual([]);
+});
 test("分块超限、暂存失败和发送端中断均不会交回不完整上传", async () => {
   const f = await publicTransferFixture();
   const { cookie, principal } = await f.login();
@@ -214,6 +237,7 @@ test("分块超限、暂存失败和发送端中断均不会交回不完整上�
       },
     });
   const declared = await f.request(endpoint(create()), { method: "PUT", headers, body: "123456789" });
+  expect(await declared.clone().json()).toMatchObject({ ok: false, error: { details: { outcome: "rejected" } } });
   expect(declared.status).toBe(413);
 
   const body = new ReadableStream<Uint8Array>({

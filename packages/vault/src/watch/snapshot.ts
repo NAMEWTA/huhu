@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, lstatSync, type Dirent } from "node:fs";
+import { readFileSync, readdirSync, lstatSync, type Dirent, openSync, readSync, closeSync } from "node:fs";
 import path from "node:path";
 import { filesystemIdentity } from "../identity.js";
 import { CREATION_STAGE_PREFIX, isModuleDocument, moduleDocumentRoots } from "../paths.js";
@@ -13,7 +13,7 @@ export interface FileInfo {
   size: number;
   mtimeMs: number;
   revision: string;
-  /** 仅小文件：内容哈希，用于无 inode 时的重命名配对。 */
+  /** 无连续事件证据时用于内容核对，也用于无 inode 时的重命名配对。 */
   hash: string | null;
 }
 
@@ -25,13 +25,35 @@ export function isIgnored(rel: string): boolean {
   return IGNORED_FILES.has(last) || (!isModuleDocument(rel) && !moduleDocumentRoots.includes(rel) && parts.some((p) => IGNORED_DIRS.has(p.toLowerCase()) || p.startsWith(CREATION_STAGE_PREFIX)));
 }
 
-export function infoOf(abs: string, withHash: boolean | "fallback"): FileInfo | null {
+type HashMode = boolean | "fallback" | "verify";
+
+function contentHash(abs: string, size: number) {
+  const hash = createHash("sha256");
+  if (size <= HASH_LIMIT) hash.update(readFileSync(abs));
+  else {
+    const chunk = Buffer.allocUnsafe(64 * 1024);
+    const fd = openSync(abs, "r");
+    try {
+      for (;;) {
+        const n = readSync(fd, chunk);
+        if (!n) break;
+        hash.update(chunk.subarray(0, n));
+      }
+    } finally {
+      closeSync(fd);
+    }
+  }
+  return hash.digest("hex");
+}
+
+export function infoOf(abs: string, withHash: HashMode): FileInfo | null {
   try {
     const st = lstatSync(abs, { bigint: true });
     if (!st.isFile() || st.nlink > 1n) return null;
     const size = Number(st.size);
     const identity = filesystemIdentity(st);
-    const hash = (withHash === true || (withHash === "fallback" && !identity)) && size <= HASH_LIMIT ? createHash("sha256").update(readFileSync(abs)).digest("hex").slice(0, 16) : null;
+    const verify = withHash === "verify" || ((withHash === true || (withHash === "fallback" && !identity)) && size <= HASH_LIMIT);
+    const hash = verify ? contentHash(abs, size) : null;
     return { identity, revision: st.mtimeNs + ":" + st.ctimeNs, size, mtimeMs: Number(st.mtimeMs), hash };
   } catch {
     return null;
@@ -39,7 +61,7 @@ export function infoOf(abs: string, withHash: boolean | "fallback"): FileInfo | 
 }
 
 /** 遍历 Vault，返回相对路径 → 文件信息（忽略 .git/.huhu 等）。 */
-export function takeSnapshot(root: string, withHash: boolean | "fallback" = "fallback", signal?: AbortSignal): Map<string, FileInfo> {
+export function takeSnapshot(root: string, withHash: HashMode = "fallback", signal?: AbortSignal): Map<string, FileInfo> {
   const out = new Map<string, FileInfo>();
   const walk = (dir: string, rel: string) => {
     signal?.throwIfAborted();

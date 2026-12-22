@@ -51,7 +51,10 @@ test("事件总线隔离同步与异步订阅者异常，只上报事件类型�
   const { root, facade } = createHuhuContext({ registry: new CapabilityRegistry(), events: bus, vault: { vaultId: "private-vault" } as VaultServices, call: async () => null });
   const plugin = facade("test", root);
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  const unsubscribe = plugin.events.subscribe(() => Promise.reject(new Error("private async")));
+  const unsubscribe = plugin.events.subscribe((event) => {
+    event.id = "private id";
+    return Promise.reject(new Error("private async"));
+  });
   try {
     const next = vi.fn();
     bus.subscribe(() => {

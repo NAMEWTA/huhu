@@ -3,10 +3,11 @@ import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, r
 import path from "node:path";
 import { ARCHIVE_ROOT, errors, newVaultId } from "@huhu/contracts";
 import { Zip, ZipDeflate } from "fflate";
-import { packageKey, packageEntries, extractEntry } from "./stream-zip.js";
+import { packageKey, packageEntries, extractEntry, checkDirectory, MAX_ENTRIES, MAX_MANIFEST_BYTES } from "./stream-zip.js";
 import { z } from "zod";
 import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, isVaultLocalPath, normalizeRelPath } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
+import { publishDirectory } from "./publish-directory.js";
 import { HUHU_DIR, VaultJsonSchema } from "../vault.js";
 import { VaultFiles } from "../write.js";
 
@@ -39,7 +40,7 @@ function localState(relative: string): boolean {
   if (isVaultLocalPath(relative)) return true;
   const [root, directory, detail] = relative.toLowerCase().split("/");
   if (root !== HUHU_DIR) return false;
-  if (directory === "writer.pid" || directory === "writer.lock" || /^writer\.pid\.[a-f0-9-]+\.tmp$/.test(directory ?? "")) return true;
+  if (directory === "writer.pid" || directory === "writer.lock" || /^writer\.(?:pid|lock)\.[a-f0-9-]+\.tmp$/.test(directory ?? "")) return true;
   // Skip the retired namespace without opening files that can contain machine paths or credentials.
   if (directory === "agent-cli") return true;
   return (
@@ -50,7 +51,7 @@ function localState(relative: string): boolean {
   );
 }
 
-function collect(root: string, includeAttachments: boolean, includeFile?: (relative: string) => boolean): string[] {
+function collect(root: string, includeAttachments: boolean, includeFile: (relative: string) => boolean): string[] {
   const out: string[] = [];
   const walk = (rel: string) => {
     for (const ent of readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -64,7 +65,7 @@ function collect(root: string, includeAttachments: boolean, includeFile?: (relat
         if (lstatSync(path.join(root, childRel)).nlink > 1) continue;
         const isText = /\.(md|txt|json|ndjson|yaml|yml)$/i.test(ent.name) || (childRel.startsWith(`${HUHU_DIR}/`) && !childRel.startsWith(`${ARCHIVE_ROOT}/`));
         if (!isText && !includeAttachments) continue;
-        if (includeFile && !includeFile(childRel)) continue;
+        if (!includeFile(childRel)) continue;
         out.push(childRel);
       }
     }
@@ -85,15 +86,30 @@ export async function exportPackage(
   const vault = VaultJsonSchema.parse(JSON.parse(readFileSync(path.join(root, HUHU_DIR, "vault.json"), "utf8")));
   const computed = opts.computedFiles ?? new Map<string, Uint8Array>();
   const reserved = new Set<string>();
+  const names = new Set([PACKAGE_MANIFEST]);
+  let directoryBytes = 46 + Buffer.byteLength(PACKAGE_MANIFEST);
+  const admit = (name: string) => {
+    const bytes = Buffer.byteLength(name);
+    const key = packageKey(name);
+    if (bytes > 65535 || names.has(key)) reject("名称过长或重复路径：" + name);
+    directoryBytes += 46 + bytes;
+    checkDirectory(names.size + 1, directoryBytes);
+    names.add(key);
+  };
   const includes = (relative: string) => opts.includeFile?.(relative) !== false;
   for (const [relative, bytes] of computed) {
-    const key = relative.toLowerCase();
+    const key = packageKey(relative);
     if (normalizeRelPath(relative) !== relative || localState(relative) || key === PACKAGE_MANIFEST || key === `${HUHU_DIR}/vault.json` || key === `${HUHU_DIR}/writer.lock` || reserved.has(key) || bytes.length > MAX_FILE_BYTES) {
       throw errors.invalidInput("计算的数据包条目无效");
     }
+    admit(relative);
     reserved.add(key);
   }
-  const files = collect(root, opts.includeAttachments ?? true, (relative) => !reserved.has(relative.toLowerCase()) && includes(relative));
+  const files = collect(root, opts.includeAttachments ?? true, (relative) => {
+    if (reserved.has(packageKey(relative)) || !includes(relative)) return false;
+    admit(relative);
+    return true;
+  });
   for (const relative of computed.keys()) if (includes(relative)) files.push(relative);
   files.sort();
   const entries: PackageManifest["files"] = [];
@@ -105,8 +121,10 @@ export async function exportPackage(
   const fd = openSync(tmp, "wx", 0o600);
   let closed = false;
   try {
+    let written = 0;
     const zip = new Zip((err, chunk) => {
       if (err) throw err;
+      written += chunk.length;
       for (let off = 0; off < chunk.length;) off += writeSync(fd, chunk, off); // writeSync 可能只写一部分
     });
     const addFile = async (name: string, bytes: Uint8Array) => {
@@ -122,16 +140,25 @@ export async function exportPackage(
       }
     };
     let n = 0;
+    let total = 0;
     for (const rel of files) {
       cancelled();
-      const bytes = computed.get(rel) ?? readFileSync(path.join(root, rel));
+      const file = path.join(root, rel);
+      if (!computed.has(rel) && lstatSync(file).size > MAX_FILE_BYTES) reject("文件过大：" + rel);
+      const bytes = computed.get(rel) ?? readFileSync(file);
+      if (bytes.length > MAX_FILE_BYTES) reject("文件过大：" + rel);
+      total += bytes.length;
+      if (total > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
       entries.push({ path: rel, sha256: createHash("sha256").update(bytes).digest("hex"), size: bytes.length });
       await addFile(rel, bytes);
       if (++n % 20 === 0) await new Promise((r) => setImmediate(r));
     }
     opts.verifyFiles?.(entries);
     const manifest: PackageManifest = { format: "huhu-package", version: 1, vaultId: vault.id, vaultName: vault.name, createdAt: new Date().toISOString(), files: entries };
-    await addFile(PACKAGE_MANIFEST, Buffer.from(JSON.stringify(manifest, null, 2)));
+    const metadata = Buffer.from(JSON.stringify(manifest, null, 2));
+    if (metadata.length > MAX_MANIFEST_BYTES) reject("清单超过大小上限");
+    await addFile(PACKAGE_MANIFEST, metadata);
+    if (written > 0xffffffff) reject("压缩数据超出 ZIP 目录偏移范围");
     zip.end();
     cancelled();
     closed = true; // 无论 close 是否成功，finally 里都不再关第二次
@@ -171,16 +198,17 @@ export function importPackage(zipPath: string, targetRoot: string, opts: ImportO
   return step.value;
 }
 
-async function runImport(steps: Generator<void, Imported>, signal: AbortSignal) {
+async function runImport(steps: Generator<void | number, Imported>, signal: AbortSignal) {
   signal.throwIfAborted();
   for (let step = steps.next(); ; step = steps.next()) {
     if (step.done) return step.value;
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    const delay = step.value;
+    await new Promise<void>((resolve) => (delay ? setTimeout(resolve, delay) : setImmediate(resolve)));
     if (signal.aborted) steps.throw(signal.reason);
   }
 }
 
-function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { signal?: AbortSignal }): Generator<void, Imported> {
+function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { signal?: AbortSignal }): Generator<void | number, Imported> {
   const target = lstatSync(targetRoot, { bigint: true, throwIfNoEntry: false });
   if (target && (!target.isDirectory() || readdirSync(targetRoot).length)) reject("目标目录必须为空");
   const fd = openSync(zipPath, "r");
@@ -247,7 +275,15 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
       if (current.dev !== target.dev || current.ino !== target.ino || current.birthtimeNs !== target.birthtimeNs) reject("目标目录已变化");
       rmdirSync(targetRoot);
     }
-    renameNoReplace(tmp, targetRoot, targetRoot);
+    // Do not introduce a cancellation window after removing an empty target.
+    if (process.platform === "win32" && opts.signal && !target) {
+      const stage = tmp;
+      const original = lstatSync(stage, { bigint: true });
+      yield* publishDirectory(stage, targetRoot, targetRoot, () => {
+        const current = lstatSync(stage, { bigint: true, throwIfNoEntry: false });
+        return !!current && current.isDirectory() && current.dev === original.dev && current.ino === original.ino && current.birthtimeNs === original.birthtimeNs;
+      });
+    } else renameNoReplace(tmp, targetRoot, targetRoot);
     tmp = undefined;
     return { vaultId: vj.id, files: restored.size, ...(knowledge && { knowledge }) };
   } finally {
@@ -260,6 +296,7 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
 }
 
 function* readManifest(fd: number, entry: Parameters<typeof extractEntry>[1]) {
+  if (entry.size > MAX_MANIFEST_BYTES) reject("清单超过大小上限");
   const bytes = Buffer.allocUnsafe(entry.size);
   let offset = 0;
   yield* extractEntry(fd, entry, (chunk) => {
@@ -267,7 +304,9 @@ function* readManifest(fd: number, entry: Parameters<typeof extractEntry>[1]) {
     offset += chunk.length;
   });
   try {
-    return ManifestSchema.parse(JSON.parse(bytes.toString("utf8")));
+    const raw = JSON.parse(bytes.toString("utf8")) as { files?: unknown } | null;
+    if (!Array.isArray(raw?.files) || raw.files.length >= MAX_ENTRIES) reject("清单条目数量无效");
+    return ManifestSchema.parse(raw);
   } catch {
     return reject("清单格式错误");
   }

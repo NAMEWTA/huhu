@@ -1,6 +1,6 @@
 import { FileInput, Button, ChoiceSwitch, Field, Select, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { useEffect, useRef, useState } from "react";
-import { browserSessionLifetime } from "../engine-client/client.js";
+import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { downloadBrowserTransfer } from "../engine-client/transfers.js";
 
@@ -38,7 +38,9 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
     try {
       setMessage({ kind, text: await work(controller.signal) });
     } catch (cause) {
-      setMessage({ kind, error: !controller.signal.aborted, text: controller.signal.aborted ? "请求已取消。已完成的写入可在服务器上核对。" : cause instanceof Error ? cause.message : "操作失败，请重试。" });
+      const unknown = cause instanceof CapabilityError && cause.details?.["outcome"] === "unknown";
+      const text = cause instanceof Error ? cause.message : "操作失败。";
+      setMessage({ kind, error: !controller.signal.aborted, text: controller.signal.aborted ? "请求已取消。已完成的写入可在服务器上核对。" : unknown ? text + " 操作结果未知，请先在服务器核对。" : text });
     } finally {
       if (active.current === controller) {
         active.current = null;
@@ -68,19 +70,8 @@ export function BrowserPackages({ readOnly }: { readOnly: boolean }) {
       let result: Restore;
       if (source === "client" && file) {
         const { handle } = await engine.call<{ handle: string }>("vault.browserPackage.upload", { filename: file.name, bytes: file.size, restoreName: name }, { write: true, signal });
-        const lifetime = browserSessionLifetime(engine.endpoint)!;
-        const response = await fetch("/api/v1/transfers/" + encodeURIComponent(handle), {
-          method: "PUT",
-          credentials: "same-origin",
-          redirect: "error",
-          headers: { "content-type": "application/octet-stream" },
-          body: file,
-          signal: AbortSignal.any([signal, lifetime.signal]),
-        });
-        if (response.status === 401) lifetime.abort();
-        const body = (await response.json()) as { ok?: boolean; data?: Restore; error?: string };
-        if (!response.ok || !body.ok || !body.data) throw new Error(body.error ?? "数据包上传未完成。");
-        result = body.data;
+        result = await engine.uploadBrowserTransfer<Restore>(handle, file, signal);
+        if (!result || typeof result.targetDir !== "string" || !Number.isSafeInteger(result.files)) throw new CapabilityError("INTERNAL", "数据包上传未收到有效回执。", { outcome: "unknown", handle });
       } else if (source === "server" && chosenArchive) {
         result = await engine.call<Restore>("vault.browserPackage.restore", { filename: chosenArchive.filename, version: chosenArchive.version, restoreName: name }, { write: true, signal });
       } else throw new Error("请选择 ZIP 数据包。");

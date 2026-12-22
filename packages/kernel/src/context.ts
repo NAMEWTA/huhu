@@ -1,5 +1,5 @@
 import { Context } from "@huhu/cordis";
-import { errors, isAutomationPlanEvent, type EventPayload, type EventType, type HuhuEvent } from "@huhu/contracts";
+import { errors, EVENT_PAYLOADS, isAutomationPlanEvent, type EventPayload, type EventType, type HuhuEvent } from "@huhu/contracts";
 import type { SemanticRepository, SystemDeletion, VaultFiles, VaultIndex } from "@huhu/vault";
 import type { CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
 
@@ -21,9 +21,11 @@ export class EventBus {
   }
 
   publish<T extends EventType>(type: T, payload: EventPayload<T>): HuhuEvent<T> {
-    const event: HuhuEvent<T> = { id: `evt-${++this.counter}`, vaultId: this.vaultId(), type, at: this.now().toISOString(), payload };
+    const id = `evt-${++this.counter}`;
+    const diagnosticType = typeof type === "string" && Object.hasOwn(EVENT_PAYLOADS, type) ? type : "unknown";
+    const event: HuhuEvent<T> = { id, vaultId: this.vaultId(), type, at: this.now().toISOString(), payload };
     // 只记录事件类型和序号，不泄露载荷或订阅者异常中的凭据。
-    const failed = () => console.error(`[huhu] event subscriber failed (${type}, ${event.id})`);
+    const failed = () => console.error(`[huhu] event subscriber failed (${diagnosticType}, ${id})`);
     for (const l of this.listeners) {
       try {
         const result: unknown = l(event as HuhuEvent);

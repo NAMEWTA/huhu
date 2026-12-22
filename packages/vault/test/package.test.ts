@@ -4,8 +4,16 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { unzipSync, zipSync } from "fflate";
 import { createHash, randomBytes } from "node:crypto";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { errors } from "@huhu/contracts";
+import { renameNoReplace } from "../src/rename.js";
 import { exportPackage, importPackage, readBoundedZip } from "../src/index.js";
+import { MAX_ENTRIES, MAX_DIRECTORY_BYTES, MAX_MANIFEST_BYTES } from "../src/package/stream-zip.js";
+
+vi.mock("../src/rename.js", async (original) => {
+  const rename = await original<typeof import("../src/rename.js")>();
+  return { ...rename, renameNoReplace: vi.fn(rename.renameNoReplace) };
+});
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -40,6 +48,87 @@ function evilZip(files: Record<string, string>, manifestFiles?: { path: string; 
   return p;
 }
 const VJ = JSON.stringify({ kind: "huhu-vault", id: "vault-evil1", name: "e", description: "", formatVersion: 1, createdAt: "" });
+
+// Upgrade the final entry's sizes in a two-file archive, keeping both local
+// offsets unchanged. Use the ZIP64 directory record for the global bounds.
+function zip64Fixture() {
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const bytes = readFileSync(archive);
+  const end = bytes.length - 22;
+  const central = bytes.readUInt32LE(end + 16);
+  const last = bytes.lastIndexOf(Buffer.from([80, 75, 1, 2]));
+  const local = bytes.readUInt32LE(last + 42);
+  const insert = local + 30 + bytes.readUInt16LE(local + 26);
+  const extra = Buffer.alloc(20);
+  extra.writeUInt16LE(1);
+  extra.writeUInt16LE(16, 2);
+  extra.writeBigUInt64LE(BigInt(bytes.readUInt32LE(last + 24)), 4);
+  extra.writeBigUInt64LE(BigInt(bytes.readUInt32LE(last + 20)), 12);
+  bytes.writeUInt16LE(45, local + 4);
+  bytes.writeUInt16LE(45, last + 6);
+  bytes.fill(255, local + 18, local + 26);
+  bytes.fill(255, last + 20, last + 28);
+  bytes.writeUInt16LE(extra.length, local + 28);
+  bytes.writeUInt16LE(extra.length, last + 30);
+  const footer = Buffer.alloc(56);
+  footer.writeUInt32LE(0x06064b50);
+  footer.writeBigUInt64LE(44n, 4);
+  footer.writeUInt16LE(45, 12);
+  footer.writeUInt16LE(45, 14);
+  footer.writeBigUInt64LE(2n, 24);
+  footer.writeBigUInt64LE(2n, 32);
+  footer.writeBigUInt64LE(BigInt(end - central + 20), 40);
+  footer.writeBigUInt64LE(BigInt(central + 20), 48);
+  const locator = Buffer.alloc(20);
+  locator.writeUInt32LE(0x07064b50);
+  locator.writeBigUInt64LE(BigInt(end + 40), 8);
+  locator.writeUInt32LE(1, 16);
+  bytes.fill(255, end + 8, end + 20);
+  const zip = Buffer.concat([bytes.subarray(0, insert), extra, bytes.subarray(insert, end), extra, footer, locator, bytes.subarray(end)]);
+  return { zip, archive, localExtra: insert, tail: end + 40, locator: end + 96 };
+}
+
+test("合法单盘 ZIP64 按两套长度恢复", () => {
+  const { zip, archive } = zip64Fixture();
+  writeFileSync(archive, zip);
+  expect(importPackage(archive, path.join(tmp(), "target"))).toMatchObject({ vaultId: "vault-evil1", files: 1 });
+});
+test.each(["size", "packed", "disk", "disks", "length", "gap", "entries", "directory", "manifest"])("导入阶段拒绝 ZIP64 异常或资源越界 %s", (mode) => {
+  const { zip, archive, localExtra, tail, locator } = zip64Fixture();
+  let reason = /zip/;
+  if (mode === "size") zip.writeBigUInt64LE(1n, localExtra + 4);
+  if (mode === "packed") zip.writeBigUInt64LE(1n, localExtra + 12);
+  if (mode === "disk") zip.writeUInt32LE(1, locator + 4);
+  if (mode === "disks") zip.writeUInt32LE(2, locator + 16);
+  if (mode === "length") zip.writeBigUInt64LE(43n, tail + 4);
+  if (mode === "gap") zip.writeBigUInt64LE(45n, tail + 4);
+  if (mode === "entries") {
+    zip.writeBigUInt64LE(BigInt(MAX_ENTRIES + 1), tail + 24);
+    zip.writeBigUInt64LE(BigInt(MAX_ENTRIES + 1), tail + 32);
+    reason = /条目数量/;
+  }
+  if (mode === "directory") {
+    zip.writeBigUInt64LE(BigInt(MAX_DIRECTORY_BYTES + 1), tail + 40);
+    reason = /中央目录/;
+  }
+  if (mode === "manifest") {
+    zip.writeBigUInt64LE(BigInt(MAX_MANIFEST_BYTES + 1), tail - 16);
+    zip.writeBigUInt64LE(BigInt(MAX_MANIFEST_BYTES + 1), localExtra + 4);
+    reason = /清单超过/;
+  }
+  writeFileSync(archive, zip);
+  const parent = tmp();
+  expect(() => importPackage(archive, path.join(parent, "target"))).toThrow(reason);
+  expect(readdirSync(parent)).toEqual([]);
+});
+test("导出同样限制中央目录预算，拒绝后无半成品", async () => {
+  const root = makeVault(),
+    out = tmp();
+  const computedFiles = new Map<string, Uint8Array>();
+  for (let i = 0; i < 130; i++) computedFiles.set(i + "a".repeat(65000), new Uint8Array());
+  await expect(exportPackage(root, path.join(out, "limit.zip"), { computedFiles })).rejects.toThrow(/中央目录/);
+  expect(readdirSync(out)).toEqual([]);
+});
 
 test("bounded ZIP inspection rejects non-canonical paths, case collisions and excess declared data", () => {
   const byte = new Uint8Array([1]);
@@ -271,6 +360,32 @@ test("分块解压期间可取消并完全清理暂存目录，随后重试可�
   const done = await importPackage(archive, target, { signal: new AbortController().signal });
   expect(done.vaultId).toBe("vault-abc123");
   expect(sha(readFileSync(path.join(target, "large.bin")))).toBe(sha(payload));
+});
+test.skipIf(process.platform !== "win32").each(["success", "abort", "conflict"])("恢复目录独占移动暂时失败，重试前重新核验 %s", async (mode) => {
+  const stop = new AbortController();
+  const out = tmp();
+  const target = path.join(out, "target");
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const move = vi.mocked(renameNoReplace).mockClear();
+  move.mockImplementationOnce(() => {
+    if (mode === "abort") stop.abort();
+    if (mode === "conflict") {
+      mkdirSync(target);
+      writeFileSync(path.join(target, "winner"), "original");
+    }
+    throw errors.invalidInput("暂时拒绝移动");
+  });
+  const restore = importPackage(archive, target, { signal: stop.signal });
+  if (mode === "success") {
+    await expect(restore).resolves.toMatchObject({ vaultId: "vault-evil1" });
+    expect(move.mock.calls[0]).toEqual(move.mock.calls[1]);
+    expect(readFileSync(path.join(target, ".huhu/vault.json"), "utf8")).toBe(VJ);
+  } else {
+    await expect(restore).rejects.toMatchObject(mode === "abort" ? { name: "AbortError" } : { code: "NAME_CONFLICT" });
+    expect(move).toHaveBeenCalledTimes(1);
+    if (mode === "conflict") expect(readFileSync(path.join(target, "winner"), "utf8")).toBe("original");
+  }
+  expect(readdirSync(out)).toEqual(mode === "abort" ? [] : ["target"]);
 });
 test("暂存回调取消绝不发布，原空目录保留", async () => {
   const stop = new AbortController(),

@@ -1,12 +1,18 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, utimesSync } from "node:fs";
 import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { errors } from "@huhu/contracts";
 import { Vault, findVaultRoot, machineId } from "../src/index.js";
+import { renameNoReplace } from "../src/rename.js";
 
+vi.mock("../src/rename.js", async (original) => {
+  const rename = await original<typeof import("../src/rename.js")>();
+  return { ...rename, renameNoReplace: vi.fn(rename.renameNoReplace) };
+});
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
-  return { ...fs, rmSync: vi.fn(fs.rmSync) };
+  return { ...fs, rmSync: vi.fn(fs.rmSync), lstatSync: vi.fn(fs.lstatSync), writeFileSync: vi.fn(fs.writeFileSync), utimesSync: vi.fn(fs.utimesSync) };
 });
 
 const dirs: string[] = [];
@@ -67,18 +73,45 @@ describe("Vault 生命周期", () => {
   });
   test("持锁 Engine 崩溃（pid 不存在）后立即回收陈旧锁；pid 仍存活时不抢", async () => {
     const d = tmp();
-    await Vault.open(d, { create: true });
+    const crashed = await Vault.open(d, { create: true });
     // 模拟崩溃：锁目录还在（未释放），pid 记录指向已死进程
     writeFileSync(path.join(d, ".huhu/writer.pid"), String(2 ** 22 + 12345));
     const b = await Vault.open(d);
+    await crashed.close();
     expect(b.readOnly).toBe(false);
     await b.close();
     // pid 存活（本进程）→ 不抢锁
     const c = await Vault.open(d, { create: false });
     expect(Number(readFileSync(path.join(d, ".huhu/writer.pid"), "utf8"))).toBe(process.pid);
+    const lock = path.join(d, ".huhu/writer.lock");
+    const delayed = new Date(Date.now() - 30_000);
+    utimesSync(path.join(lock, readdirSync(lock)[0]!), delayed, delayed);
     await expect(Vault.open(d)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
     await c.close();
     expect(existsSync(path.join(d, ".huhu/writer.pid"))).toBe(false);
+  });
+  test.skipIf(process.platform !== "win32")("Windows 暂时拒绝移动时只重试同一未发布锁，不覆盖已接管的目录", async () => {
+    const root = tmp();
+    const move = vi.mocked(renameNoReplace).mockClear();
+    move.mockImplementationOnce(() => {
+      throw errors.invalidInput("暂时拒绝移动");
+    });
+    const vault = await Vault.open(root, { create: true });
+    try {
+      expect(move).toHaveBeenCalledTimes(2);
+      expect(move.mock.calls[0]).toEqual(move.mock.calls[1]);
+    } finally {
+      await vault.close();
+    }
+    move.mockClear().mockImplementationOnce((_, lock) => {
+      mkdirSync(lock);
+      writeFileSync(path.join(root, ".huhu/writer.pid"), "123");
+      throw errors.invalidInput("暂时拒绝移动");
+    });
+    await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(existsSync(path.join(root, ".huhu/writer.lock"))).toBe(true);
+    expect(readFileSync(path.join(root, ".huhu/writer.pid"), "utf8")).toBe("123");
   });
   test("发布 writer.pid 失败仍释放锁，重复关闭不能删除同进程新写者的 PID", async () => {
     const root = tmp();
@@ -99,6 +132,74 @@ describe("Vault 生命周期", () => {
       await second.close();
     }
     expect(readFileSync(pid, "utf8")).toBe("123");
+  });
+  test.each(["close", "verify", "write", "exit", "heartbeat"])("首次关闭前换主，A 在 %s 后无续期或退出清理，B 仍独占", async (mode) => {
+    const root = tmp();
+    const lock = path.join(root, ".huhu/writer.lock");
+    const pid = path.join(root, ".huhu/writer.pid");
+    const previous = process.listeners("exit");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const a = await Vault.open(root, { create: true });
+      const exit = process.listeners("exit").find((f) => !previous.includes(f))!;
+      expect(exit).toBeTypeOf("function");
+      renameSync(lock, lock + ".old");
+      const b = await Vault.open(root);
+      const marker = readdirSync(lock);
+      try {
+        if (mode === "verify" || mode === "write") {
+          vi.mocked(lstatSync).mockImplementationOnce(() => {
+            throw new Error("stat denied");
+          });
+          if (mode === "write") {
+            expect(() => a.assertWritable()).toThrow("stat denied");
+            expect(process.listeners("exit")).not.toContain(exit);
+            expect(vi.getTimerCount()).toBe(1);
+            await a.close();
+          } else await expect(a.close()).rejects.toThrow("stat denied");
+        } else {
+          if (mode === "exit") exit(0);
+          if (mode === "heartbeat") vi.advanceTimersByTime(5000);
+          await a.close();
+        }
+        expect(process.listeners("exit")).not.toContain(exit);
+        expect(() => a.assertWritable()).toThrow();
+        vi.mocked(utimesSync).mockClear();
+        vi.advanceTimersByTime(10000);
+        expect(utimesSync).toHaveBeenCalledTimes(2);
+        exit(0);
+        expect(readdirSync(lock)).toEqual(marker);
+        expect(readFileSync(pid, "utf8")).toBe(String(process.pid));
+        await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+        b.assertWritable();
+      } finally {
+        await b.close();
+      }
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  test("PID 发布前锁已被换主，失败回滚不删除接管者的锁和 PID", async () => {
+    const root = tmp();
+    await (await Vault.open(root, { create: true })).close();
+    const lock = path.join(root, ".huhu/writer.lock");
+    const pid = path.join(root, ".huhu/writer.pid");
+    const fs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const exits = process.listenerCount("exit");
+    vi.mocked(writeFileSync)
+      .mockImplementationOnce(fs.writeFileSync)
+      .mockImplementationOnce((...args) => {
+        fs.writeFileSync(...args);
+        renameSync(lock, lock + ".old");
+        mkdirSync(lock);
+        fs.writeFileSync(pid, String(process.pid));
+      });
+    await expect(Vault.open(root)).rejects.toThrow("写者锁已更换");
+    expect(process.listenerCount("exit")).toBe(exits);
+    expect(existsSync(lock)).toBe(true);
+    expect(readFileSync(pid, "utf8")).toBe(String(process.pid));
+    await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
   });
 
   test("删除 PID 时仍持锁，删除失败也必须解锁", async () => {

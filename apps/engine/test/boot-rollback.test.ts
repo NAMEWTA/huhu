@@ -53,6 +53,22 @@ test.each(["skills", "watch", "index", "builtin", "external", "exposure"])(
   30000,
 );
 
+test("首建与原生退订双失败，仍能关闭 SQLite、保留主因并重新获取写锁", async () => {
+  const root = fixture();
+  const primary = new Error("build"),
+    cleanup = new Error("unsubscribe");
+  const close = VaultWatcher.prototype.close;
+  vi.spyOn(VaultWatcher.prototype, "close").mockImplementationOnce(async function (this: VaultWatcher) {
+    await close.call(this);
+    throw cleanup;
+  });
+  vi.spyOn(VaultIndex.prototype, "build").mockRejectedValueOnce(primary);
+  const closed = vi.spyOn(VaultIndex.prototype, "close");
+  await expect(boot({ vaultPath: root, create: true })).rejects.toMatchObject({ cause: primary, errors: [primary, cleanup] });
+  expect(closed).toHaveBeenCalledOnce();
+  await released(root);
+}, 30000);
+
 test("端口冲突回滚，可重新启动并重复关闭", async () => {
   const root = fixture();
   const listener = createServer();

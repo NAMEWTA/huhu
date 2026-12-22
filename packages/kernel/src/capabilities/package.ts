@@ -41,10 +41,11 @@ function lexists(p: string): boolean {
   }
 }
 
-function sha256File(file: string): Promise<string> {
+function sha256File(file: string, signal: AbortSignal): Promise<string> {
+  signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const h = createHash("sha256");
-    createReadStream(file)
+    createReadStream(file, { signal })
       .on("data", (d) => h.update(d))
       .on("error", reject)
       .on("end", () => resolve(h.digest("hex")));
@@ -139,7 +140,8 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
     exporting.add(dest);
     try {
       const m = await (withSnapshot ? withSnapshot(build, c.signal, backup, includeAttachments) : build(c.signal));
-      return { path: dest, size: statSync(dest).size, sha256: await sha256File(dest), files: m.files.length, vaultId: m.vaultId };
+      // The archive has already been published. Cancelling verification must not unlink it.
+      return { path: dest, size: statSync(dest).size, sha256: await sha256File(dest, c.signal), files: m.files.length, vaultId: m.vaultId };
     } finally {
       exporting.delete(dest);
     }
@@ -225,7 +227,7 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
           const archive = lstatSync(zipPath, { throwIfNoEntry: false });
           if (!archive?.isFile() || archive.nlink !== 1) throw errors.notFound("数据包");
           if (lexists(targetDir)) throw errors.invalidInput("恢复目标已存在");
-          if ((await sha256File(zipPath)) !== i.expectedSha256) throw errors.invalidInput("数据包摘要不符");
+          if ((await sha256File(zipPath, c.signal)) !== i.expectedSha256) throw errors.invalidInput("数据包摘要不符");
         } else {
           throw errors.invalidInput("外部导入必须提供已保存的数据包 ID、摘要和恢复 ID");
         }

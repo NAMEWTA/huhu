@@ -304,7 +304,9 @@ test("重定向后的另一个受控 origin 没有收到请求，原回环隧道
   const target = createServer((req, res) => {
     hits++;
     tunnelAuthorized = bearerFrom(req.headers.authorization) === privateToken;
-    res.writeHead(tunnelAuthorized ? 200 : 401, { "content-type": "application/json" }).end(tunnelAuthorized ? "[]" : '{"error":"未授权"}');
+    res
+      .writeHead(tunnelAuthorized ? 200 : 401, { "content-type": "application/json" })
+      .end(tunnelAuthorized ? "[]" : JSON.stringify({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权", retryable: false, details: { outcome: "rejected" } } }));
   });
   const { port } = await listenHttp(target, "127.0.0.1", 0);
   onTestFinished(() => closeHttp(target));

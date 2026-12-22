@@ -120,6 +120,34 @@ describe("EngineClient", () => {
       ...(status === 429 && { retryAfterMs: 3000 }),
     });
   });
+  test("一次性上传回包损坏后保留原句柄，不能自动重发", async () => {
+    const request = vi.fn(async () => new Response("gateway", { status: 502 }));
+    const client = new EngineClient({ ...browserEndpoint }, request);
+    await expect(client.uploadBrowserTransfer("original", new File(["ZIP"], "payload.zip"), new AbortController().signal)).rejects.toMatchObject({
+      code: "INTERNAL",
+      retryable: false,
+      details: { outcome: "unknown", handle: "original" },
+    });
+    expect(request).toHaveBeenCalledOnce();
+  });
+  test.each(["rejected", "unknown", "invalid"])("401 立即冻结会话但不丢失写入证据 %s", async (outcome) => {
+    const endpoint = { ...browserEndpoint };
+    const lifetime = browserSessionLifetime(endpoint)!;
+    const request = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const response = new Response("", { status: 401 });
+      vi.spyOn(response, "json").mockImplementation(async () => {
+        expect(lifetime.signal.aborted).toBe(true);
+        expect(init?.signal?.aborted).toBe(false);
+        if (outcome === "invalid") throw new SyntaxError();
+        return { ok: false, error: { code: "PERMISSION_DENIED", message: "撤权", retryable: false, details: { outcome } } };
+      });
+      return response;
+    });
+    const client = new EngineClient(endpoint, request);
+    await expect(client.call("save", {}, { write: true })).rejects.toMatchObject({ code: "UNAUTHENTICATED", details: { outcome: outcome === "invalid" ? "unknown" : outcome } });
+    await expect(client.call("save", {}, { write: true })).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    expect(request).toHaveBeenCalledOnce();
+  });
   test("401 → UNAUTHENTICATED", async () => {
     const c = new EngineClient(endpoint, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch);
     await expect(c.call("x")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });

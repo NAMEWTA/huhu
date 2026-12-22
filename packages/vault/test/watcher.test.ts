@@ -3,11 +3,21 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, type FileChange } from "../src/index.js";
+import { ReceiptLog, SystemDeletion, VaultFiles, VaultWatcher, VaultIndex, type FileChange } from "../src/index.js";
+
+const coarse = vi.hoisted(() => new Set<string>());
 
 vi.mock("node:fs", async (original) => {
   const fs = await original<typeof import("node:fs")>();
-  return { ...fs, readFileSync: vi.fn(fs.readFileSync) };
+  return {
+    ...fs,
+    readFileSync: vi.fn(fs.readFileSync),
+    lstatSync: (...args: Parameters<typeof fs.lstatSync>) => {
+      const st = fs.lstatSync(...args);
+      if (st && coarse.has(String(args[0])) && "mtimeNs" in st) Object.assign(st, { mtimeNs: 10n, ctimeNs: 10n, mtimeMs: 0n });
+      return st;
+    },
+  };
 });
 
 const dirs: string[] = [];
@@ -319,6 +329,64 @@ test("原生订阅失败后轮询检出恢复原时间的同尺寸改写", async
     expect(seen.map((c) => c.change)).toEqual(["created", "modified"]);
   } finally {
     backend.mockRestore();
+  }
+});
+
+test.each([true, false])("无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 %s", async (forcePolling) => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-gap-"));
+  dirs.push(root);
+  const file = path.join(root, "a.md");
+  writeFileSync(file, "oldword");
+  coarse.add(file);
+  const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValue({ unsubscribe: async () => {} });
+  const ix = new VaultIndex(root);
+  const seen: FileChange[] = [];
+  const w = new VaultWatcher({
+    root,
+    forcePolling,
+    receipts: new ReceiptLog(),
+    onChanges: (changes) => {
+      seen.push(...changes);
+      ix.applyChanges(changes);
+    },
+  });
+  try {
+    await w.start((snap) => ix.build(undefined, snap));
+    expect(ix.query("oldword").hits).toHaveLength(1);
+    writeFileSync(file, "newword");
+    w.poll();
+    w.poll();
+    expect(seen).toEqual([{ path: "a.md", change: "modified" }]);
+    expect(ix.query("oldword").hits).toHaveLength(0);
+    expect(ix.query("newword").hits).toMatchObject([{ path: "a.md" }]);
+  } finally {
+    native.mockRestore();
+    coarse.delete(file);
+    await w.close();
+    await ix.close();
+  }
+});
+
+test("首建和退订同时失败保留原始原因，关闭不二次退订", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-dual-"));
+  dirs.push(root);
+  const primary = new Error("build"),
+    cleanup = new Error("unsubscribe");
+  const unsubscribe = vi.fn(async () => {
+    throw cleanup;
+  });
+  const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe });
+  const w = new VaultWatcher({ root, receipts: new ReceiptLog(), onChanges: () => {} });
+  try {
+    await expect(
+      w.start(async () => {
+        throw primary;
+      }),
+    ).rejects.toMatchObject({ cause: primary, errors: [primary, cleanup] });
+    await w.close();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  } finally {
+    native.mockRestore();
   }
 });
 

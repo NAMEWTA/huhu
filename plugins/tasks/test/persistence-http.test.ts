@@ -2838,7 +2838,13 @@ test.each(["echo", "list", "none"] as const)("TW5 GitHub 丢失 POST 回包（%s
         data: { id: taskId, body: saved.body, origin: saved.origin, comments: saved.comments },
       });
       expect(await call(restored, "tasks.github.deliveries.read", key)).toEqual(readDelivery);
-      expect(await call(restored, "tasks.github.deliveries.read", key, connector.token)).toEqual({ error: "未授权" });
+      const denied = await fetch(`http://127.0.0.1:${restored.port}/api/v1/call`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${connector.token}`, "content-type": "application/json" },
+        body: JSON.stringify({ capability: "tasks.github.deliveries.read", input: key, requestId: randomUUID(), idempotencyKey: randomUUID() }),
+      });
+      expect(denied.status).toBe(401);
+      expect(await denied.json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权" } });
       expect(readFileSync(path.join(restored.vault.stateDir, eventPath))).toEqual(originalEvent);
       expect(readFileSync(recordFile(restored, run.eventId))).toEqual(originalDispatch);
       expect(fake.dispatch).toHaveBeenCalledTimes(dispatches);

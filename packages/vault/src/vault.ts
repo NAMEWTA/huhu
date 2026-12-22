@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { accessSync, chmodSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, chmodSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, newVaultId, errors } from "@huhu/contracts";
-import lockfile from "proper-lockfile";
 import { z } from "zod";
 import { ReceiptLog } from "./receipts.js";
+import { publishDirectory } from "./package/publish-directory.js";
 import { VaultFiles } from "./write.js";
 
 export const VaultJsonSchema = z.object({
@@ -72,25 +72,22 @@ function ownerFile(root: string): string {
   return path.join(root, HUHU_DIR, "writer.pid");
 }
 
-/** 锁文件的持有者已确认死亡（pid 不存在）。pid 存活或记录缺失时保守地返回 false。 */
-function ownerIsDead(root: string): boolean {
+/** A delayed heartbeat is not proof of death while the recorded writer is alive. */
+function ownerState(root: string): "alive" | "dead" | "unknown" {
   try {
     const pid = Number(readFileSync(ownerFile(root), "utf8").trim());
-    if (!Number.isInteger(pid) || pid <= 0) return false;
+    if (!Number.isInteger(pid) || pid <= 0) return "unknown";
     process.kill(pid, 0);
-    return false;
+    return "alive";
   } catch (e) {
-    return (e as { code?: string }).code === "ESRCH";
+    const code = (e as NodeJS.ErrnoException).code;
+    return code === "ESRCH" ? "dead" : code === "EPERM" ? "alive" : "unknown";
   }
 }
 
 /** 锁最近仍被刷新（持有者刚刚存活过）。 */
 function lockIsFresh(lockPath: string, ms: number): boolean {
-  try {
-    return Date.now() - statSync(lockPath).mtimeMs < ms;
-  } catch {
-    return false;
-  }
+  return Date.now() - statSync(lockPath).mtimeMs < ms;
 }
 
 // PID alone cannot distinguish two opens in the same process.
@@ -99,32 +96,146 @@ function instance(file: string) {
   return stat && [stat.dev, stat.ino, stat.birthtimeNs].join(":");
 }
 
-function publishOwner(root: string, lock: string, unlock: () => Promise<void>) {
-  const file = ownerFile(root);
-  const tmp = file + "." + randomUUID() + ".tmp";
-  const acquired = instance(lock);
-  if (!acquired) throw new Error("写者锁已丢失");
+// Publish a non-empty directory atomically. A stale owner can only unlink its
+// own random marker. Even a racing rmdir cannot remove a new non-empty lock.
+function retireLock(lock: string, acquired: string, marker: string | undefined) {
+  if (instance(lock) !== acquired) return;
+  if (marker) unlinkSync(marker);
+  if (instance(lock) === acquired) rmdirSync(lock);
+}
+
+async function acquireWriter(root: string) {
+  const lock = path.join(root, HUHU_DIR, "writer.lock");
+  const busy = () => new HuhuError("READ_ONLY_VAULT", "Vault 正被另一个 HUHU 实例使用，可以只读打开", { recovery: [{ action: "open-readonly", label: "只读打开" }] });
+  const stale = instance(lock);
+  if (stale) {
+    if (!lstatSync(lock).isDirectory()) throw busy();
+    const names = readdirSync(lock);
+    if (names.length > 1 || names.some((name) => !/^lease-[0-9a-f-]{36}$/.test(name))) throw busy();
+    const marker = names[0] && path.join(lock, names[0]);
+    const heartbeat = marker || lock;
+    const state = ownerState(root);
+    if (state === "alive") throw busy();
+    const dead = state === "dead";
+    if (dead) {
+      const deadline = Date.now() + 3_000;
+      while (lockIsFresh(heartbeat, 2_000) && Date.now() < deadline) await sleep(200);
+    }
+    if (instance(lock) !== stale || lockIsFresh(heartbeat, dead ? 2_000 : 15_000) || ownerState(root) !== state) throw busy();
+    retireLock(lock, stale, marker);
+  }
+
+  const id = randomUUID();
+  const stage = lock + "." + id + ".tmp";
+  const name = "lease-" + id;
+  const marker = path.join(lock, name);
+  const pid = ownerFile(root);
+  const tmp = pid + "." + id + ".tmp";
+  mkdirSync(stage, { mode: 0o700 });
+  let acquired: string;
+  let lease: string;
   try {
-    writeFileSync(tmp, String(process.pid), { flag: "wx", mode: 0o600 });
-    if (instance(lock) !== acquired) throw new Error("写者锁已更换");
-    const owner = instance(tmp);
-    renameSync(tmp, file);
-    return async () => {
-      let owned = true;
+    writeFileSync(path.join(stage, name), "", { flag: "wx", mode: 0o600 });
+    const staged = instance(stage);
+    const token = instance(path.join(stage, name));
+    if (!staged || !token) throw new Error("写者锁暂存已丢失");
+    acquired = staged;
+    lease = token;
+    const unchanged = () => instance(stage) === staged && instance(path.join(stage, name)) === token;
+    for (const delay of publishDirectory(stage, lock, "writer.lock", unchanged)) await sleep(delay);
+  } catch (error) {
+    rmSync(stage, { recursive: true, force: true });
+    if (error instanceof HuhuError && error.code === "NAME_CONFLICT") throw busy();
+    throw error;
+  }
+  let owner: string | undefined;
+  let timer: NodeJS.Timeout | undefined;
+  let retired = false;
+  function detach() {
+    retired = true;
+    clearInterval(timer);
+    process.off("exit", onExit);
+  }
+  function owns() {
+    let verified = false;
+    try {
+      verified = instance(lock) === acquired && instance(marker) === lease;
+      return verified;
+    } finally {
+      // Even a transient verification failure permanently retires this writer.
+      if (!verified) detach();
+    }
+  }
+  function release() {
+    if (retired) return;
+    if (!owns()) return;
+    try {
+      if (owner && instance(pid) === owner && readFileSync(pid, "utf8") === String(process.pid) && owns()) rmSync(pid, { force: true });
+    } finally {
       try {
-        owned = instance(lock) === acquired;
-        if (!owned) return;
-        if (owner && instance(file) === owner && readFileSync(file, "utf8") === String(process.pid)) rmSync(file, { force: true });
+        if (!retired && owns()) retireLock(lock, acquired, marker);
       } finally {
-        if (owned) await unlock();
+        detach();
       }
+    }
+  }
+  function onExit() {
+    try {
+      release();
+    } catch {
+      console.error("[huhu] writer lock cleanup failed");
+    }
+  }
+  try {
+    try {
+      writeFileSync(tmp, String(process.pid), { flag: "wx", mode: 0o600 });
+      owner = instance(tmp);
+      if (!owner || !owns()) throw new Error("写者锁已更换");
+      renameSync(tmp, pid);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+    if (!owns()) throw new Error("写者锁已更换");
+    process.once("exit", onExit);
+    timer = setInterval(() => {
+      try {
+        if (!owns()) return;
+        const now = new Date();
+        utimesSync(marker, now, now);
+      } catch {
+        detach();
+        console.error("[huhu] writer lock verification failed");
+      }
+    }, 5000).unref();
+    return {
+      close: async () => release(),
+      assertHeld() {
+        if (retired || !owns()) throw errors.readOnlyVault();
+      },
     };
-  } finally {
-    rmSync(tmp, { force: true });
+  } catch (error) {
+    try {
+      release();
+    } catch (cleanup) {
+      throw new AggregateError([error, cleanup], "写者锁发布回滚失败", { cause: error });
+    }
+    throw error;
   }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+class WriterFiles extends VaultFiles {
+  constructor(
+    root: string,
+    private readonly assertHeld: () => void,
+  ) {
+    super(root);
+  }
+  override assertWritable() {
+    this.assertHeld();
+  }
+}
 
 export interface OpenOptions {
   /** 目录不含 .huhu/vault.json 时创建它（只创建 .huhu，不动已有文件）。 */
@@ -155,7 +266,7 @@ export class Vault {
   }
 
   assertWritable(): void {
-    if (this.readOnly) throw errors.readOnlyVault();
+    this.files.assertWritable();
   }
 
   private readDisk(): VaultJson | null {
@@ -225,39 +336,21 @@ export class Vault {
       throw errors.notFound(`不是 HUHU Vault：${real}`);
     }
 
-    let release: (() => Promise<void>) | null = null;
+    let writer: Awaited<ReturnType<typeof acquireWriter>> | undefined;
     if (!opts.readOnly) {
       try {
         mkdirSync(path.join(real, HUHU_DIR), { recursive: true });
       } catch (e) {
         throw notWritable(e, real) ?? e;
       }
-      const lockOpts = { lockfilePath: path.join(real, HUHU_DIR, "writer.lock"), stale: 15_000, update: 5_000, realpath: false };
-      const acquire = () => lockfile.lock(path.join(real, HUHU_DIR), lockOpts);
       try {
-        try {
-          release = await acquire();
-        } catch (e) {
-          // 持锁的 Engine 已崩溃（pid 不存在）：回收陈旧锁，而不是等 15 秒。
-          // 锁刚被刷新过时先等待（最多 3 秒），避免与"刚刚获取锁、尚未写 pid 文件"的新写者竞争。
-          if ((e as { code?: string }).code !== "ELOCKED" || !ownerIsDead(real)) throw e;
-          const stale = instance(lockOpts.lockfilePath);
-          const deadline = Date.now() + 3_000;
-          while (lockIsFresh(lockOpts.lockfilePath, 2_000) && Date.now() < deadline) await sleep(200);
-          if (!stale || stale !== instance(lockOpts.lockfilePath) || !ownerIsDead(real)) throw e;
-          rmSync(lockOpts.lockfilePath, { recursive: true, force: true });
-          release = await acquire();
-        }
-        release = publishOwner(real, lockOpts.lockfilePath, release);
+        writer = await acquireWriter(real);
       } catch (e) {
-        await release?.();
-        if ((e as { code?: string }).code === "ELOCKED") {
-          throw new HuhuError("READ_ONLY_VAULT", "Vault 正被另一个 HUHU 实例使用，可以只读打开", { recovery: [{ action: "open-readonly", label: "只读打开" }] });
-        }
         throw notWritable(e, real) ?? e;
       }
     }
-    return new Vault(real, info, opts.readOnly === true, new VaultFiles(real, new ReceiptLog(), opts.readOnly === true), release, stateDir);
+    const files = writer ? new WriterFiles(real, writer.assertHeld) : new VaultFiles(real, new ReceiptLog(), true);
+    return new Vault(real, info, opts.readOnly === true, files, writer?.close ?? null, stateDir);
   }
 
   private closing?: Promise<void>;

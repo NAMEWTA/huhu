@@ -1,6 +1,6 @@
 import { HuhuError } from "@huhu/contracts";
 import type { Hono } from "hono";
-import { httpFailure, type CapabilityHttpEnv } from "./capability-http.js";
+import { httpFailure, uploadFailure, type CapabilityHttpEnv } from "./capability-http.js";
 
 export type MailAttachmentUpload = (caller: string, handle: string, body: ReadableStream<Uint8Array>, contentLength: number | undefined, signal: AbortSignal) => Promise<unknown>;
 
@@ -15,15 +15,17 @@ export function registerMailAttachmentHttp(app: Hono<CapabilityHttpEnv>, uploadM
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(handle)) return c.json(httpFailure(400, "上传句柄无效"), 400);
     if (!body || c.req.header("content-type") !== "application/octet-stream") return c.json(httpFailure(415, "需要二进制附件内容"), 415);
     const length = c.req.header("content-length");
+    if (signal.aborted) return c.json(httpFailure(400, "请求已取消"), 400);
     try {
       const data = await uploadMailAttachment(caller, handle, body, length === undefined ? undefined : Number(length), AbortSignal.any([signal, session]));
-      if (session.aborted) return c.json(httpFailure(401, "会话不可用"), 401);
+      if (session.aborted) return c.json(uploadFailure(401, "会话不可用", handle, "unknown"), 401);
       return c.json({ ok: true, data });
     } catch (cause) {
-      if (session.aborted) return c.json(httpFailure(401, "会话不可用"), 401);
+      if (session.aborted) return c.json(uploadFailure(401, "会话不可用", handle, "unknown"), 401);
       const error = cause instanceof HuhuError ? cause : new HuhuError("INTERNAL", "无法上传邮件附件。");
       const status = error.code === "NOT_FOUND" ? 404 : error.code === "VERSION_CONFLICT" ? 409 : error.code === "INVALID_INPUT" ? 400 : error.code === "INTERNAL" ? 500 : 403;
-      return c.json({ ok: false, error: error.toJSON() }, status);
+      const outcome = error.details?.["outcome"] ?? (status >= 500 ? "unknown" : "rejected");
+      return c.json({ ok: false, error: { ...error.toJSON(), retryable: false, details: { ...error.details, handle, outcome } } }, status);
     }
   });
 }

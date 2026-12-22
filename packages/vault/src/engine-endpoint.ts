@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import path from "node:path";
-import { AccessKeyCreateResultSchema, AccessKeyMetadataSchema, PublicHostStatusSchema, type AccessKeyCreateInput, type PublicHostConfig } from "@huhu/contracts";
+import { AccessKeyCreateResultSchema, AccessKeyMetadataSchema, CapabilityResultSchema, HuhuError, PublicHostStatusSchema, type AccessKeyCreateInput, type PublicHostConfig } from "@huhu/contracts";
 import { z } from "zod";
 import { endpointRootBinding } from "./identity.js";
 import { HUHU_DIR, machineId, VaultJsonSchema } from "./vault.js";
@@ -62,6 +62,20 @@ export function engineControlSocket(rootBinding: string, create = false): string
   return path.join(dir, `${name}.sock`);
 }
 
+export function decodeControlResponse(status: number, raw: string): unknown {
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    throw new Error(`Engine 管理响应无效（HTTP ${status}）`);
+  }
+  if (status === 200) return body;
+  const result = CapabilityResultSchema.safeParse(body);
+  if (!result.success || result.data.ok) throw new Error(`Engine 拒绝本机管理请求（HTTP ${status}）`);
+  const { code, message, retryable, details, recovery } = result.data.error;
+  throw new HuhuError(code, message, { retryable, ...(details && { details }), ...(recovery && { recovery }) });
+}
+
 async function controlRequest(endpoint: EngineEndpointRecord, method: string, pathname: string, body?: unknown) {
   if (!endpoint.instance) throw new Error("此 Engine 没有本机管理入口，请从启动它的宿主退出");
   const socketPath = engineControlSocket(endpoint.rootBinding);
@@ -89,11 +103,7 @@ async function controlRequest(endpoint: EngineEndpointRecord, method: string, pa
         });
         res.once("end", () => {
           try {
-            if (res.statusCode !== 200) {
-              const detail = raw && z.object({ error: z.string() }).safeParse(JSON.parse(raw));
-              throw new Error(detail && detail.success ? detail.data.error : "Engine 拒绝本机管理请求");
-            }
-            resolve(JSON.parse(raw));
+            resolve(decodeControlResponse(res.statusCode ?? 0, raw));
           } catch (error) {
             reject(error);
           }

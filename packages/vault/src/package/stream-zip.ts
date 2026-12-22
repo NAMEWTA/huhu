@@ -5,6 +5,16 @@ import { Inflate } from "fflate";
 import { normalizeRelPath } from "../paths.js";
 
 type Entry = { offset: number; packed: number; size: number; method: number; crc: number };
+// The bundled writer uses a 16-bit count. Include the manifest in both
+// directory budgets and bound its JSON independently of the payload budget.
+export const MAX_ENTRIES = 65535;
+export const MAX_DIRECTORY_BYTES = 8 * 1024 * 1024;
+export const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
+
+export function checkDirectory(count: number, bytes: number) {
+  if (count > MAX_ENTRIES) invalid("条目数量超过上限");
+  if (bytes > MAX_DIRECTORY_BYTES) invalid("中央目录超过大小上限");
+}
 function invalid(message = "不是有效的 zip 文件"): never {
   throw errors.invalidInput("数据包无效：" + message);
 }
@@ -44,39 +54,45 @@ function directory(fd: number) {
   if (end >= 20) {
     const locator = read(fd, end - 20, 20);
     if (locator.readUInt32LE() === 0x07064b50) {
+      if (locator.readUInt32LE(4) !== 0 || locator.readUInt32LE(16) !== 1) invalid();
       const pos = Number(locator.readBigUInt64LE(8));
       if (!Number.isSafeInteger(pos) || pos + 56 > end - 20) invalid();
       const footer = read(fd, pos, 56);
+      const declared = footer.readBigUInt64LE(4);
+      if (declared < 44n || BigInt(pos) + 12n + declared !== BigInt(end - 20)) invalid();
       if (footer.readUInt32LE() !== 0x06064b50 || footer.readBigUInt64LE(16) !== 0n || footer.readBigUInt64LE(24) !== footer.readBigUInt64LE(32)) invalid();
+      if ((count !== 0xffff && BigInt(count) !== footer.readBigUInt64LE(32)) || (bytes !== 0xffffffff && BigInt(bytes) !== footer.readBigUInt64LE(40)) || (offset !== 0xffffffff && BigInt(offset) !== footer.readBigUInt64LE(48))) invalid();
       end = pos;
       count = Number(footer.readBigUInt64LE(32));
       bytes = Number(footer.readBigUInt64LE(40));
       offset = Number(footer.readBigUInt64LE(48));
     }
   }
-  if (offset + bytes !== end || count * 46 > bytes) invalid();
+  checkDirectory(count, bytes);
+  if (!Number.isSafeInteger(offset) || offset + bytes !== end || count * 46 > bytes) invalid();
   return { offset, count, end };
 }
 
-function sizes(record: Buffer, extra: Buffer) {
-  const fields = [record.readUInt32LE(24), record.readUInt32LE(20), record.readUInt32LE(42)];
-  if (fields.includes(0xffffffff)) {
-    let values: Buffer | undefined;
-    for (let i = 0; i + 4 <= extra.length;) {
-      const size = extra.readUInt16LE(i + 2);
-      if (extra.readUInt16LE(i) === 1) {
-        values = extra.subarray(i + 4, i + 4 + size);
-        break;
-      }
-      i += size + 4;
+function sizes(fields: number[], extra: Buffer) {
+  let values: Buffer | undefined;
+  for (let i = 0; i < extra.length;) {
+    if (i + 4 > extra.length) invalid();
+    const size = extra.readUInt16LE(i + 2);
+    if (i + 4 + size > extra.length) invalid();
+    if (extra.readUInt16LE(i) === 1) {
+      if (values) invalid();
+      values = extra.subarray(i + 4, i + 4 + size);
     }
-    for (const [i, field] of fields.entries()) {
-      if (field !== 0xffffffff) continue;
-      if (!values || values.length < 8) invalid();
-      fields[i] = Number(values.readBigUInt64LE());
-      values = values.subarray(8);
-    }
+    i += size + 4;
   }
+  for (const [i, field] of fields.entries()) {
+    if (field !== 0xffffffff) continue;
+    if (!values || values.length < 8) invalid();
+    fields[i] = Number(values.readBigUInt64LE());
+    if (!Number.isSafeInteger(fields[i])) invalid();
+    values = values.subarray(8);
+  }
+  if (values?.length) invalid();
   return { size: fields[0]!, packed: fields[1]!, local: fields[2]! };
 }
 
@@ -99,6 +115,8 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     if (record.readUInt32LE() !== 0x02014b50 || flags & 1 || (method !== 0 && method !== 8) || record.readUInt16LE(34) !== 0) invalid();
     const length = record.readUInt16LE(28);
     const extra = record.readUInt16LE(30);
+    const next = cursor + 46 + length + extra + record.readUInt16LE(32);
+    if (next > end) invalid();
     const raw = read(fd, cursor + 46, length);
     let name: string;
     try {
@@ -109,9 +127,10 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     const key = packageKey(name);
     if (keys.has(key)) invalid("重复路径：" + name);
     keys.add(key);
-    const { size, packed, local } = sizes(record, read(fd, cursor + 46 + length, extra));
-    cursor += 46 + length + extra + record.readUInt16LE(32);
+    const { size, packed, local } = sizes([record.readUInt32LE(24), record.readUInt32LE(20), record.readUInt32LE(42)], read(fd, cursor + 46 + length, extra));
+    cursor = next;
     if (size > maxFile) invalid("文件过大：" + name);
+    if (name === manifest && size > MAX_MANIFEST_BYTES) invalid("清单超过大小上限");
     if (name !== manifest) expanded += size;
     if (expanded > maxTotal) invalid("解压后总大小超过 4 GiB");
     if (local + 30 + length + packed > offset || (method === 0 && packed !== size)) invalid();
@@ -121,9 +140,8 @@ export function* packageEntries(fd: number, manifest: string, maxFile: number, m
     const crc = record.readUInt32LE(16);
     if (data + packed > offset) invalid();
     if (!(flags & 8)) {
-      const localSize = header.readUInt32LE(22),
-        localPacked = header.readUInt32LE(18);
-      if (header.readUInt32LE(14) !== crc || (localSize !== 0xffffffff && localSize !== size) || (localPacked !== 0xffffffff && localPacked !== packed)) invalid();
+      const declared = sizes([header.readUInt32LE(22), header.readUInt32LE(18)], read(fd, local + 30 + length, header.readUInt16LE(28)));
+      if (header.readUInt32LE(14) !== crc || declared.size !== size || declared.packed !== packed) invalid();
     }
     const entry = { offset: data, packed, size, method, crc };
     entries.set(name, entry);
