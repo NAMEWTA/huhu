@@ -42,6 +42,7 @@ const fixture = vi.hoisted(() => ({
   copyText: undefined as undefined | ((text: string) => Promise<void>),
   saveTextFile: undefined as undefined | ((name: string, text: string) => Promise<boolean>),
   request: 0,
+  planRequest: 0,
   targets: {} as Record<string, unknown>,
   refetch: vi.fn(),
   width: 1280,
@@ -89,7 +90,7 @@ vi.mock("@huhu/workbench", async () => ({
   SourcePlanFields: (await import("../../../packages/workbench/src/AutomationPlanFields.js")).SourcePlanFields,
   useModuleIcons: () => ({ automations: true }),
   writeAutomationPlanLink: (await import("../../../packages/workbench/src/state/automation-navigation.js")).writeAutomationPlanLink,
-  createPlanIntentId: () => "plan-intent",
+  createPlanIntentId: () => "plan-intent-" + ++fixture.planRequest,
   host: () => (fixture.picker ? { pickOpenPath: fixture.picker, copyText: fixture.copyText, saveTextFile: fixture.saveTextFile } : undefined),
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
@@ -239,6 +240,7 @@ beforeEach(() => {
   fixture.copyText = undefined;
   fixture.saveTextFile = undefined;
   fixture.request = 0;
+  fixture.planRequest = 0;
   fixture.engine.connectionGeneration = 1;
   fixture.targets = {};
   fixture.flush.mockReset().mockResolvedValue(undefined);
@@ -2738,6 +2740,24 @@ test.each([false, true])("桌面按完整草稿判断 100,000 字符复制上限
     await click(button("另存完整草稿"));
     expect(save.mock.calls[1]).toEqual(["任务草稿.txt", expected]);
     expect(host.textContent).toContain("完整草稿已另存");
+    const delayed = deferred<boolean>();
+    save.mockReturnValueOnce(delayed.promise);
+    await click(button("另存完整草稿"));
+    await click(button("取消离开"));
+    const changed = "继续修改后的标题 B";
+    typeInput(get<HTMLInputElement>("detail-title"), changed);
+    expect(host.textContent).not.toContain("完整草稿已另存");
+    await act(async () => delayed.resolve(true));
+    expect(host.textContent).not.toContain("完整草稿已另存");
+    expect(host.textContent).not.toContain("未复制");
+    await click(button("另存完整草稿"));
+    const file = save.mock.calls[3]![1];
+    expect(file).toBe(rescueText({ ...empty, title: changed, body: task.body }, []));
+    expect(file).not.toContain(title);
+    await click(button("继续核对版本"));
+    await click(button("采用新版"));
+    expect(button("另存完整草稿")).toBeUndefined();
+    expect(host.textContent).not.toContain("完整草稿已另存");
   } else {
     expect(clipboard.length).toBe(100_000);
     expect(clipboard).toBe(expected);
@@ -2746,13 +2766,17 @@ test.each([false, true])("桌面按完整草稿判断 100,000 字符复制上限
   }
 });
 
-test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"])("已建单响应丢失后按原提醒时间核对且仅补缺失提醒（%s）", async (mode) => {
+async function createWithLostResponse() {
   const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
   const storage = browserDraftStorage(fixture.engine.endpoint!, "tasks-new/next")!;
   const task = makeTask("created", { title: "带提醒的任务" });
   const scheduledFor = "2099-12-18T01:30:00.000Z";
   const calls = fixture.engine.call;
-  calls.mockRejectedValueOnce(new Error("已建单，响应丢失"));
+  let beforeCreate: string | null = null;
+  calls.mockImplementationOnce(async () => {
+    beforeCreate = storage.read();
+    throw new Error("已建单，响应丢失");
+  });
   render();
   await click(get("task-new"));
   typeInput(editorTitle(), task.title);
@@ -2765,7 +2789,11 @@ test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"]
   await click(get("task-save"));
   expect(calls).toHaveBeenCalledOnce();
   const key = calls.mock.calls[0]![2].intentKey;
-  expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { intentKey: key, reminderIntentId: "plan-intent" }, draft: { reminderAt: scheduledFor } });
+  expect(beforeCreate).toBeTruthy();
+  const { reminderIntentId } = JSON.parse(beforeCreate!).intent;
+  expect(reminderIntentId).toBe("plan-intent-1");
+  expect(fixture.planRequest).toBe(1);
+  expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { intentKey: key, reminderIntentId }, draft: { reminderAt: scheduledFor } });
   const reopen = async () => {
     act(() => root.render(null));
     render();
@@ -2775,11 +2803,16 @@ test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"]
   };
   fixture.engine.readOperation.mockResolvedValueOnce({ capability: "tasks.create", state: "completed", operationId: "created", result: { ok: true, data: { id: task.id } } });
   calls.mockResolvedValueOnce(task);
+  return { storage, task, scheduledFor, calls, key, reminderIntentId, reopen };
+}
+
+test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"])("已建单响应丢失后按原提醒时间核对且仅补缺失提醒（%s）", async (mode) => {
+  const { storage, task, scheduledFor, calls, key, reminderIntentId, reopen } = await createWithLostResponse();
   if (mode === "核对失败后重开") {
     calls.mockRejectedValueOnce(new Error("读取提醒失败"));
     await reopen();
     expect(get("task-editor").textContent).toContain("任务已创建");
-    expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId: "plan-intent" }, draft: { reminderAt: scheduledFor } });
+    expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId }, draft: { reminderAt: scheduledFor } });
     expect(calls.mock.calls.map(([cap]) => cap)).toEqual(["tasks.create", "tasks.read", "automations.plans.list"]);
     calls.mockResolvedValueOnce(task);
   }
@@ -2788,7 +2821,7 @@ test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"]
   if (mode === "补写回执丢失") {
     calls.mockRejectedValueOnce(new Error("提醒已落盘但响应丢失"));
     await reopen();
-    expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId: "plan-intent" }, draft: { reminderAt: scheduledFor } });
+    expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId }, draft: { reminderAt: scheduledFor } });
     expect(get("task-editor").textContent).toContain("核对并续办提醒");
     calls
       .mockResolvedValueOnce(task)
@@ -2804,8 +2837,9 @@ test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"]
   expect(writes).toEqual(
     mode === "已存在"
       ? []
-      : [["automations.plans.createUser", expect.objectContaining({ target: { kind: "task", id: task.id }, trigger: { kind: "once", at: scheduledFor }, intentId: "plan-intent" }), { write: true, idempotencyKey: "plan-intent" }]],
+      : [["automations.plans.createUser", expect.objectContaining({ target: { kind: "task", id: task.id }, trigger: { kind: "once", at: scheduledFor }, intentId: reminderIntentId }), { write: true, idempotencyKey: reminderIntentId }]],
   );
+  expect(fixture.planRequest).toBe(1);
   expect(storage.read()).toBeNull();
 });
 
@@ -2813,7 +2847,9 @@ test("旧修订晚到成功不释放新修订的退出保护，另一资料库�
   const { values, state } = desktopDrafts();
   const first = deferred<{ saved: true }>();
   const input = () => get<HTMLInputElement>("task-quick-title");
-  const { localExitRequest } = await import("../../../packages/workbench/src/state/exit-participants.js");
+  const { localExitRequest, checkExitParticipants } = await import("../../../packages/workbench/src/state/exit-participants.js");
+  const switchVault = () => checkExitParticipants(localExitRequest("vault"));
+  const closeWindow = () => checkExitParticipants({ ...localExitRequest("vault"), reason: "window" });
   const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](localExitRequest("navigation"));
   await act(async () => render());
   fixture.engine.call.mockReturnValueOnce(first.promise);
@@ -2822,19 +2858,105 @@ test("旧修订晚到成功不释放新修订的退出保护，另一资料库�
   await act(async () => typeInput(input(), "等待补写"));
   await act(async () => first.resolve({ saved: true }));
   expect(await leave()).toBe(false);
+  expect(await switchVault()).toBe(false);
+  expect(await closeWindow()).toBe(false);
   act(() => root.render(null));
   const original = fixture.engine.endpoint!;
   state.offline = false;
   fixture.engine.endpoint = { ...original, vaultId: "other" };
+  const beforeOther = fixture.engine.call.mock.calls.length;
   await act(async () => render());
   expect(input().value).toBe("");
   expect(await leave()).toBe(true);
   await act(() => vi.advanceTimersByTimeAsync(3100));
   expect(values.size).toBe(0);
+  expect(fixture.engine.call.mock.calls.slice(beforeOther)).toEqual([["tasks.drafts.read", { resource: "tasks-quick/next" }]]);
+  expect(await closeWindow()).toBe(false);
+  expect(await switchVault()).toBe(true);
+  const writing = deferred<{ saved: true }>();
+  fixture.engine.call.mockImplementationOnce(async (_cap: string, input: { resource: string; value: string }) => {
+    const result = await writing.promise;
+    values.set(input.resource, input.value);
+    return result;
+  });
   fixture.engine.endpoint = original;
   fixture.engine.connectionGeneration++;
   await act(async () => render());
   expect(input().value).toBe("等待补写");
+  expect(await switchVault()).toBe(false);
+  expect(await closeWindow()).toBe(false);
+  await act(async () => writing.resolve({ saved: true }));
+  expect(await switchVault()).toBe(true);
+  expect(await closeWindow()).toBe(true);
   expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("等待补写");
   expect(await leave()).toBe(true);
+});
+
+test("他端删除已建任务后重开可重试，确认放弃只清本地续办记录，同范围可以再新建", async () => {
+  const { storage, task, scheduledFor, calls, reminderIntentId, reopen } = await createWithLostResponse();
+  calls.mockRejectedValueOnce(new Error("读取提醒失败"));
+  await reopen();
+  const pending = storage.read();
+  expect(JSON.parse(pending!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId }, draft: { reminderAt: scheduledFor } });
+  await click(button("取消", get("task-editor")));
+  await settle();
+  const missing = new MockCapabilityError("NOT_FOUND", "任务已删除");
+  calls.mockRejectedValueOnce(missing).mockRejectedValueOnce(missing);
+  await reopen();
+  expect(storage.read()).toBe(pending);
+  expect(get("task-editor").textContent).toContain("找不到原任务");
+  expect(button("放弃续办提醒并打开任务")).toBeUndefined();
+  await click(button("放弃续办记录"));
+  expect(storage.read()).toBe(pending);
+  await click(button("取消", get("task-discard-reminder")));
+  await settle();
+  expect(storage.read()).toBe(pending);
+  await click(get("task-save"));
+  expect(storage.read()).toBe(pending);
+  expect(calls.mock.calls.slice(-2)).toEqual([
+    ["tasks.read", { id: task.id }],
+    ["tasks.read", { id: task.id }],
+  ]);
+  await click(button("放弃续办记录"));
+  vi.spyOn(localStorage, "removeItem").mockImplementationOnce(() => {
+    throw new Error("本地存储暂时不可用");
+  });
+  await click(button("确认放弃", get("task-discard-reminder")));
+  expect(storage.read()).toBe(pending);
+  expect(get("task-discard-reminder").textContent).toContain("无法删除本地续办记录");
+  await click(button("确认放弃", get("task-discard-reminder")));
+  await settle();
+  expect(storage.read()).toBeNull();
+  expect(get("task-detail")).toBeNull();
+  expect(calls.mock.calls.map(([name]) => name)).toEqual(["tasks.create", "tasks.read", "automations.plans.list", "tasks.read", "tasks.read"]);
+  expect(fixture.engine.readOperation).toHaveBeenCalledOnce();
+  expect(fixture.planRequest).toBe(1);
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("");
+  typeInput(editorTitle(), "其他任务");
+  calls.mockResolvedValueOnce(makeTask("other", { title: "其他任务" }));
+  await click(get("task-save"));
+  expect(calls.mock.calls.filter(([name]) => name === "tasks.create").map(([, input]) => input.title)).toEqual([task.title, "其他任务"]);
+});
+
+test("放弃只读任务修改后移除超限另存入口，旧文件的迟到回执不报告新稿已保存", async () => {
+  fixture.picker = vi.fn();
+  fixture.copyText = vi.fn();
+  const pending = deferred<boolean>();
+  fixture.saveTextFile = vi.fn(() => pending.promise);
+  const task = makeTask("lost-access", { body: "正".repeat(100_000) });
+  fixture.tasks = [task];
+  render();
+  await click(get("task-open"));
+  typeInput(get<HTMLInputElement>("detail-title"), "只读前的标题");
+  fixture.readOnly = true;
+  render();
+  await click(button("复制本地修改"));
+  await click(button("另存完整草稿"));
+  expect(fixture.saveTextFile).toHaveBeenCalledOnce();
+  await click(button("放弃本地修改"));
+  expect(button("另存完整草稿")).toBeUndefined();
+  expect(host.textContent).not.toContain("超过桌面剪贴板");
+  await act(async () => pending.resolve(true));
+  expect(host.textContent).not.toContain("完整草稿已另存");
 });

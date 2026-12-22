@@ -94,9 +94,21 @@ const taskOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-tas
 type TasksModuleProps = ModuleProps & { onCreateReady?(show: () => void): () => void };
 
 export function TasksModule(props: TasksModuleProps) {
-  const { endpoint, connectionGeneration } = useEngine();
+  const engine = useEngine();
+  const { endpoint, connectionGeneration } = engine;
   const owner = endpoint.host.kind === "browser" ? [endpoint.vaultId, endpoint.host.draftScopeId, endpoint.host.sessionId] : [endpoint.vaultId, connectionGeneration];
   const active = useCrossfadePaneActive();
+  const { registerLeaveGuard } = props;
+  useLayoutEffect(() => {
+    if (!active) return;
+    const leave = (request: ExitRequest) => !hasPendingQuickDraft(engine) && checkTaskDetailLeave(engine, request);
+    const off = registerExitParticipant(leave);
+    const offModule = registerLeaveGuard?.(leave);
+    return () => {
+      off();
+      offModule?.();
+    };
+  }, [active, engine, registerLeaveGuard]);
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const today = useTaskToday(zone);
@@ -116,20 +128,9 @@ export function TasksModule(props: TasksModuleProps) {
 
 const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) => `${task.id}:${task.inputRevision}:${task.inputHash}`;
 
-function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
+function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const engine = useEngine();
-  const leave = useCallback((request: ExitRequest) => !hasPendingQuickDraft(engine) && checkTaskDetailLeave(engine, request), [engine]);
   const paneActive = useCrossfadePaneActive();
-
-  useLayoutEffect(() => {
-    if (!paneActive) return;
-    const off = registerExitParticipant(leave);
-    const offModule = registerLeaveGuard?.(leave);
-    return () => {
-      off();
-      offModule?.();
-    };
-  }, [paneActive, registerLeaveGuard, leave]);
   const depart = useCallback((action: () => void) => leaveTaskDetail(engine, action), [engine]);
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback(TASK_STATUS_FEEDBACK);

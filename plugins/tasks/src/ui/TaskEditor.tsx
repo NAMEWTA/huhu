@@ -6,7 +6,7 @@ import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
 import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
 import { useExecutionTargets, waitingTarget } from "./execution-targets.js";
-import { Banner, ConflictResolver, CopyFeedbackButton, KeyValueGrid, copyText, Segmented, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select } from "@huhu/ui";
+import { Banner, ConfirmDialog, ConflictResolver, CopyFeedbackButton, KeyValueGrid, copyText, Segmented, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select } from "@huhu/ui";
 import { registerDirtyDoc, CapabilityError, createRequestId, createPlanIntentId, host, useCapability, useDiscoveredCapabilities, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { Bot, User, FolderOpen, X } from "lucide-react";
 import { type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -176,7 +176,8 @@ export function TaskEditor({
   const { persist } = slot;
   const [recovery, setRecovery] = useState<string | null>(null);
   const [creating, setCreating] = useState<CreateIntent | null>(null);
-  const [confirmedTask, setConfirmedTask] = useState<TaskDto | null>(null);
+  const [reminderTask, setReminderTask] = useState<TaskDto | "missing" | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [reviewLater, setReviewLater] = useState(false);
   const [draftInvalid, setDraftInvalid] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -594,6 +595,34 @@ export function TaskEditor({
     savingTask.current = run();
     return savingTask.current;
   }
+  async function readReminderTask(id: string) {
+    try {
+      return await engine.call<TaskDto>("tasks.read", { id });
+    } catch (error) {
+      if (error instanceof CapabilityError && error.code === "NOT_FOUND") {
+        if (!frozen.current) setReminderTask("missing");
+        throw new Error("找不到原任务，可能已被删除。可以重试或放弃本地续办记录。");
+      }
+      throw error;
+    }
+  }
+
+  async function discardReminderRecord() {
+    if (!confirmDiscard || reminderTask !== "missing" || !creating?.taskId || savingRef.current || frozen.current || !draftSessionActive(engine)) return;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      if (!(await persist(null)) || frozen.current) return;
+      setDirty(false);
+      setConfirmDiscard(false);
+      // Close directly: requestClose would write the intent back, onSaved would consume the quick draft.
+      onClose();
+    } finally {
+      savingRef.current = false;
+      if (!frozen.current) setSaving(false);
+    }
+  }
+
   async function writeOnce(): Promise<boolean> {
     invalidAgent.current = null;
     if (!slot.ready || draftInvalid || recovery || !open || !writeAllowed.current || frozen.current || !draftSessionActive(engine) || conflict || inComposition()) return false;
@@ -602,14 +631,14 @@ export function TaskEditor({
       const original = base.current;
       if (!original && creating) {
         const active = () => !frozen.current && draftSessionActive(engine) && writeAllowed.current;
-        const result = creating.taskId ? await engine.call<TaskDto>("tasks.read", { id: creating.taskId }) : await taskReceipt(engine, "tasks.create", creating);
+        const result = creating.taskId ? await readReminderTask(creating.taskId) : await taskReceipt(engine, "tasks.create", creating);
         if (!active()) return false;
         if (creating.taskId && (!result || result.id !== creating.taskId)) throw new Error("读取的任务与原任务不匹配。");
         if (result) {
           const current = liveDraft();
           if (current.reminderAt) {
             const intent = { ...creating, taskId: result.id, reminderIntentId: creating.reminderIntentId ?? createPlanIntentId() };
-            setConfirmedTask(result);
+            setReminderTask(result);
             setCreating(intent);
             if (!(await keepNew(current, intent)) || !active()) return false;
             await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active);
@@ -774,26 +803,41 @@ export function TaskEditor({
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
-  const [exportText, setExportText] = useState("");
-  const [exportResult, setExportResult] = useState("");
-  const copyDraft = async (value: EditorDraft) => {
-    const text = rescueText(value, folders);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const exportRevision = useRef(0);
+  const rescueDraft = () => rescue ?? comparison?.draft ?? liveDraft();
+  const clipboardLimit = 100_000;
+  useLayoutEffect(() => {
+    exportRevision.current++;
+    if (exportNotice === null) return;
+    // Retire feedback for the previous revision, including pending save dialogs.
+    const unresolvedDraft = conflict || recovery || (!writable && dirty);
+    const value = rescueDraft();
+    setExportNotice(unresolvedDraft && (value.body.length > clipboardLimit || rescueText(value, folders).length > clipboardLimit) ? "当前草稿可另存为文本文件。" : null);
+  }, [draft, tagInput, recovery, comparison, conflict, dirty, writable, folders]);
+
+  const copyDraft = async () => {
+    const text = rescueText(rescueDraft(), folders);
     const desktopHost = host();
-    setExportResult("");
+    exportRevision.current++;
     // The desktop IPC resolves without writing above this UTF-16 length.
-    if (desktopHost?.copyText && text.length > 100_000) {
-      setExportText(text);
+    if (desktopHost?.copyText && text.length > clipboardLimit) {
+      setExportNotice("完整草稿超过桌面剪贴板的 100,000 字符上限，未复制。请另存为文本文件。");
       return false;
     }
-    setExportText("");
+    setExportNotice(null);
     return (await copyText(text, desktopHost?.copyText)) === "copied";
   };
   async function exportDraft() {
+    const revision = ++exportRevision.current;
+    const report = (message: string) => {
+      if (!frozen.current && exportRevision.current === revision) setExportNotice(message);
+    };
     try {
-      const saved = await host()?.saveTextFile("任务草稿.txt", exportText);
-      setExportResult(saved ? "完整草稿已另存为文本文件。" : "草稿未保存，请重新选择保存位置。");
+      const saved = await host()?.saveTextFile("任务草稿.txt", rescueText(rescueDraft(), folders));
+      report(saved ? "完整草稿已另存为文本文件。" : "草稿未保存，请重新选择保存位置。");
     } catch {
-      setExportResult("保存失败，请重试。");
+      report("保存失败，请重试。");
     }
   }
   const storageIssue = slot.error || (draftInvalid ? "无法读取本机草稿，请检查草稿后重试。" : "");
@@ -1234,10 +1278,9 @@ export function TaskEditor({
         </div>
         {detail.lockReason}
         {storageBanner}
-        {exportText && (
-          <Banner tone="danger" action={<Button onClick={() => void exportDraft()}>另存完整草稿</Button>}>
-            完整草稿超过桌面剪贴板的 100,000 字符上限，未复制。请另存为文本文件。
-            {exportResult && <span role="status">{exportResult}</span>}
+        {exportNotice && (
+          <Banner action={<Button onClick={() => void exportDraft()}>另存完整草稿</Button>}>
+            <span role="status">{exportNotice}</span>
           </Banner>
         )}
         {!writable && (
@@ -1245,7 +1288,7 @@ export function TaskEditor({
             tone="danger"
             action={
               <>
-                <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={() => copyDraft(rescue ?? liveDraft())} />
+                <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} />
                 <Button
                   disabled={saving}
                   onClick={() => {
@@ -1273,7 +1316,7 @@ export function TaskEditor({
             <Button disabled={checkingRecovery} onClick={() => void inspectRecovery()}>
               核对草稿与原操作
             </Button>
-            {!comparison && rescue ? <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={() => copyDraft(rescue)} /> : null}
+            {!comparison && rescue ? <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} /> : null}
             <Button
               disabled={checkingRecovery}
               onClick={async () => {
@@ -1313,7 +1356,7 @@ export function TaskEditor({
                 <ConflictResolver
                   fields={conflictFields(proposed, draftFromTask(latestConflict), folders)}
                   loading={saving || checkingRecovery}
-                  onCopy={() => copyDraft(rescue ?? comparison?.draft ?? liveDraft())}
+                  onCopy={copyDraft}
                   onCancel={cancelLeave}
                   onResubmit={() => (comparison ? restore(true) : resolveConflict(false))}
                 />
@@ -1352,10 +1395,10 @@ export function TaskEditor({
     );
   }
 
-  return (
+  const form = (
     <FormDialog
       open={open}
-      busy={saving}
+      busy={saving || confirmDiscard}
       dismissOnBackdrop
       {...(onClosed && { onClosed })}
       compact
@@ -1380,19 +1423,25 @@ export function TaskEditor({
           {creating?.taskId ? (
             <Banner
               action={
-                confirmedTask && (
-                  <Button
-                    disabled={saving}
-                    onClick={async () => {
-                      if (!savingRef.current && (await persist(null)) && !frozen.current) onSaved(confirmedTask, source.current);
-                    }}
-                  >
-                    放弃续办提醒并打开任务
+                reminderTask === "missing" ? (
+                  <Button disabled={saving} onClick={() => setConfirmDiscard(true)}>
+                    放弃续办记录
                   </Button>
+                ) : (
+                  reminderTask && (
+                    <Button
+                      disabled={saving}
+                      onClick={async () => {
+                        if (!savingRef.current && (await persist(null)) && !frozen.current) onSaved(reminderTask, source.current);
+                      }}
+                    >
+                      放弃续办提醒并打开任务
+                    </Button>
+                  )
                 )
               }
             >
-              任务已创建。原提醒时间为 {scheduleZone ? formatVaultInstant(draft.reminderAt, scheduleZone, { includeYear: true }) : draft.reminderAt}，将先核对已有提醒。
+              {reminderTask === "missing" ? "本地仍保留续办记录。" : "任务已创建，将先核对已有提醒。"}原提醒时间为 {scheduleZone ? formatVaultInstant(draft.reminderAt, scheduleZone, { includeYear: true }) : draft.reminderAt}。
             </Banner>
           ) : creating ? (
             <Banner>将先核对原操作。若未查到记录，会沿用原标识重试创建。创建成功后会核对随单提醒。</Banner>
@@ -1411,5 +1460,23 @@ export function TaskEditor({
         </>
       }
     />
+  );
+  return (
+    <>
+      {form}
+      <ConfirmDialog
+        open={open && confirmDiscard}
+        testId="task-discard-reminder"
+        title="放弃续办记录？"
+        confirmLabel="确认放弃"
+        danger
+        loading={saving}
+        error={slot.error ? "无法删除本地续办记录，请检查本机存储后重试。" : null}
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => void discardReminderRecord()}
+      >
+        <p>仅删除本机保存的「{draft.title}」提醒续办记录。任务和已有提醒不受影响，放弃后无法再从这里续办。</p>
+      </ConfirmDialog>
+    </>
   );
 }

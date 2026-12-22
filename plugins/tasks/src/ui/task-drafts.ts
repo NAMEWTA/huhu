@@ -11,7 +11,9 @@ const pending = new Map<string, PendingQuick>();
 const listeners = new Set<() => void>();
 let releaseExit: (() => void) | undefined;
 function notify() {
-  if (pending.size && !releaseExit) releaseExit = registerExitParticipant((request) => request.reason === "navigation" || !pending.size);
+  // Only destruction of the renderer loses every vault's buffered text. The active
+  // module owns navigation and vault changes, including the route back to a failed vault.
+  if (pending.size && !releaseExit) releaseExit = registerExitParticipant(({ reason }) => reason === "navigation" || reason === "vault" || !pending.size);
   if (!pending.size) {
     releaseExit?.();
     releaseExit = undefined;
