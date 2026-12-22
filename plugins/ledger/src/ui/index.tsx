@@ -9,6 +9,7 @@ import { AccountTypeField } from "./AccountEditor.js";
 import { Overview } from "./Overview.js";
 import { AccountsSection } from "./Accounts.js";
 import { LedgerBudgets } from "./Budgets.js";
+import { useRecordDeletion } from "./record-deletion.js";
 import { RecordsSection, type RecordFilterDraft } from "./Records.js";
 import { LedgerCalendar, LedgerReports } from "./Reports.js";
 import { LedgerRecurringPage } from "./Recurring.js";
@@ -41,6 +42,7 @@ interface QuickEntry {
 }
 function LedgerModule(props: ModuleProps & { quick: QuickEntry }) {
   const engine = useEngine();
+  useRecordDeletion();
   return <LedgerPage key={engine.vaultId} {...props} />;
 }
 
@@ -479,6 +481,9 @@ export function createLedgerContributions(openRecords: () => void) {
     group: "primary",
     order: 55,
     icon: <Wallet size={18} aria-hidden />,
+    badge: function usePendingReceipt() {
+      return useRecordDeletion().reviewPhase ? 1 : null;
+    },
     component: (props) => <LedgerModule {...props} quick={quick} />,
     nav: "shell",
     sections: ledgerSections,

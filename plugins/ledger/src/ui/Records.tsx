@@ -267,7 +267,11 @@ const RecordsList = memo(function RecordsList({
   async function submitBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || !batchAction) return;
-    if (batchAction === "delete" && pendingDelete && selection.some(({ record }) => record.id === pendingDelete.recordId)) {
+    // Confirm the frozen preview selection, even if the table has changed.
+    const blocked = batch
+      ? batch.input.action.kind === "delete" && batch.input.selection.some(({ recordId }) => deletion.blocksDelete(batch.input.bookId, recordId))
+      : batchAction === "delete" && selection.some(({ record }) => deletion.blocksDelete(book.id, record.id));
+    if (blocked) {
       action.setError("请先核对待删流水的删除结果。");
       return;
     }
@@ -399,7 +403,7 @@ const RecordsList = memo(function RecordsList({
   const displayBook = data?.book ?? book;
 
   function scheduleDelete({ record }: RecordView) {
-    if (!locked && deletion.start(book.id, record.id, record.revision)) {
+    if (!locked && !deletion.blocksDelete(book.id, record.id) && deletion.start(book.id, record.id, record.revision)) {
       setSelection((previous) => previous.filter(({ record: selected }) => selected.id !== record.id));
     }
   }
@@ -512,8 +516,8 @@ const RecordsList = memo(function RecordsList({
         <Banner
           tone="blue"
           action={
-            <Button onClick={deletion.recheck} disabled={reviewPhase === "checking"}>
-              {reviewPhase === "checking" ? "正在复核…" : "复核删除结果"}
+            <Button onClick={deletion.recheck} disabled={reviewPhase !== "review"}>
+              {reviewPhase === "disconnected" ? "等待恢复连接与权限" : reviewPhase === "checking" ? "正在复核…" : "复核删除结果"}
             </Button>
           }
         >

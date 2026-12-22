@@ -4,27 +4,31 @@ import { Button } from "@huhu/ui/controls";
 import { CapabilityError, createRequestId, registerExitParticipant, useEngine, useQueryClient, type EngineClient, type ExitRequest } from "@huhu/workbench";
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { BatchPreview, RecordsPage } from "../shared/entries.js";
-import { canDelete, confirmDeletion, watchDeletionConnection } from "./deletion-connection.js";
+import { canDelete, confirmDeletion, deletionScope, watchDeletionConnection, watchDeletionRecovery } from "./deletion-connection.js";
 
 type Target = { vaultId: string; bookId: string; recordId: string; version: string; intentKey: string };
 type Choice = "delete" | "undo" | "cancel";
 type Notice = { target: Target; seconds: number; phase: "waiting" | "leaving" | "deleting" | "review" | "checking" };
 type Receipt = { state: string; result?: CapabilityResult<unknown> };
 
-// Only a live notice may hold a client. Receipts outlive a connection and
-// retain just the original operation coordinates, never a transport or token.
+// A receipt can outlive the client. Keep only operation coordinates by
+// stable subject, never the transport, token or short-lived session ID.
 const unresolved = new Map<string, Target>();
 const owners = new WeakMap<EngineClient, RecordDeletion>();
 const notices = new Map<string, RecordDeletion>();
 let nextNotice = 0;
-let connection: symbol | undefined;
+let connection: WeakRef<RecordDeletion> | undefined;
+let releaseBlock: (() => void) | undefined;
+const blockUnresolvedExit = (request: ExitRequest) => request.reason === "navigation";
 
 export function activeDeletionNotice(id: string) {
   return notices.get(id)?.snapshot();
 }
 
 class RecordDeletion {
-  private readonly identity = Symbol();
+  private readonly scope: string;
+  private watch: ReturnType<typeof watchDeletionConnection> | undefined;
+  private stopRecovery: (() => void) | undefined;
   private current: Notice | null = null;
   private readonly listeners = new Set<() => void>();
   private deadline = 0;
@@ -38,7 +42,9 @@ class RecordDeletion {
   constructor(
     private readonly engine: EngineClient,
     private readonly queries: ReturnType<typeof useQueryClient>,
-  ) {}
+  ) {
+    this.scope = deletionScope(engine);
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -46,7 +52,16 @@ class RecordDeletion {
   };
   snapshot = () => this.current;
   target = () => this.current?.target;
-  reviewPhase = () => (this.current?.phase === "review" || this.current?.phase === "checking" ? this.current.phase : undefined);
+  pending = () => this.target() ?? unresolved.get(this.scope);
+  reviewPhase = () => {
+    if (this.current?.phase === "review" || this.current?.phase === "checking") return this.current.phase;
+    if (!this.current && unresolved.has(this.scope)) return "disconnected";
+  };
+
+  blocksDelete(bookId: string, recordId: string) {
+    const target = this.target();
+    return !this.active() || unresolved.has(this.scope) || (target?.bookId === bookId && target.recordId === recordId);
+  }
 
   private publish(value: Notice | null) {
     this.current = value;
@@ -54,44 +69,65 @@ class RecordDeletion {
   }
 
   connect() {
-    if (connection !== this.identity) {
-      connection = this.identity;
-      for (const owner of notices.values()) owner.withdraw();
+    const previous = connection?.deref();
+    if (previous !== this) {
+      connection = new WeakRef(this);
+      previous?.detach();
+      releaseBlock?.();
+      releaseBlock = undefined;
     }
-    if (this.current || !unresolved.has(this.engine.vaultId)) return;
-    this.restoreReview();
-    if (this.current) return;
-    // A new provider may mount Records before its capability list has loaded.
-    const stop = this.queries.getQueryCache().subscribe((event) => {
-      if (event.type !== "updated" || event.action.type !== "success" || event.query.queryKey[0] !== this.engine.vaultId) return;
-      this.restoreReview();
-      if (this.current || connection !== this.identity) stop();
-    });
-    return stop;
+    if (this.current || this.stopRecovery || !unresolved.has(this.scope)) return;
+    if (!this.restoreReview()) this.recover();
+  }
+
+  private active() {
+    return connection?.deref() === this && this.scope === deletionScope(this.engine);
+  }
+
+  private detach() {
+    this.stopRecovery?.();
+    this.stopRecovery = undefined;
+    if (this.current) this.withdraw();
+  }
+
+  private recover(recovery?: "ended" | "refresh") {
+    if (!this.active() || !unresolved.has(this.scope)) return;
+    // Keep the exit barrier even if the old provider is gone. The callback
+    // must not retain that provider, the old session, or the notification.
+    releaseBlock ??= registerExitParticipant(blockUnresolvedExit);
+    if (recovery !== "ended") this.stopRecovery = watchDeletionRecovery(this.engine, this.queries, () => this.restoreReview(), recovery === "refresh");
   }
 
   private restoreReview() {
-    const target = unresolved.get(this.engine.vaultId);
-    if (target && !this.current && this.attach(target)) this.publish({ target, phase: "review", seconds: 0 });
+    const target = unresolved.get(this.scope);
+    if (!target || !this.attach(target)) return false;
+    this.stopRecovery?.();
+    this.stopRecovery = undefined;
+    releaseBlock?.();
+    releaseBlock = undefined;
+    this.publish({ target, phase: "review", seconds: 0 });
+    return true;
+  }
+
+  private disconnect(reason: string, recovery?: "ended" | "refresh") {
+    const unknown = unresolved.has(this.scope);
+    this.withdraw();
+    if (unknown) this.recover(recovery);
+    showWorkbenchFeedback(unknown ? reason + "，删除结果仍待复核。" : reason + "，已取消删除。", "error");
   }
 
   private attach(target: Target) {
-    if (this.current || connection !== this.identity || target.vaultId !== this.engine.vaultId || !canDelete(this.engine, this.queries)) return false;
+    if (this.current || !this.active() || target.vaultId !== this.engine.vaultId || !canDelete(this.engine, this.queries)) return false;
     const id = "ledger-delete-" + ++nextNotice;
-    let stop: () => void;
     try {
-      stop = watchDeletionConnection(this.engine, this.queries, () => {
-        if (this.noticeId === id) this.withdraw();
+      this.watch = watchDeletionConnection(this.engine, this.queries, (reason, recovery) => {
+        if (this.noticeId === id) this.disconnect(reason, recovery);
       });
     } catch {
       showWorkbenchFeedback("无法确认账本连接，请连接后重试。", "error");
       return false;
     }
-    const unregister = registerExitParticipant(this.leave);
-    this.release = () => {
-      unregister();
-      stop();
-    };
+    this.release = registerExitParticipant(this.leave);
     this.noticeId = id;
     notices.set(id, this);
     showWorkbenchFeedback("流水删除", "info", {
@@ -109,12 +145,8 @@ class RecordDeletion {
   }
 
   start(bookId: string, recordId: string, version: string, immediate = false) {
-    if (this.current || connection !== this.identity) return false;
+    if (!this.active() || this.pending()) return false;
     const vaultId = this.engine.vaultId;
-    if (unresolved.has(vaultId)) {
-      this.restoreReview();
-      return false;
-    }
     if (!canDelete(this.engine, this.queries)) {
       showWorkbenchFeedback("账本连接或删除权限不可用，请刷新后再试。", "error");
       return false;
@@ -164,6 +196,8 @@ class RecordDeletion {
     const id = this.noticeId;
     this.noticeId = "";
     notices.delete(id);
+    this.watch?.close();
+    this.watch = undefined;
     this.release?.();
     delete this.release;
     this.publish(null);
@@ -190,9 +224,8 @@ class RecordDeletion {
   // client can check an outstanding intent, but must never replay its write.
   private live(notice: Notice) {
     if (this.current !== notice) return false;
-    if (this.engine.vaultId !== notice.target.vaultId || !canDelete(this.engine, this.queries)) {
-      this.withdraw();
-      showWorkbenchFeedback("原资料库已切换或账本连接不可用。", "error");
+    if (!this.active() || !this.watch?.valid()) {
+      this.disconnect("原资料库已切换或账本连接不可用");
       return false;
     }
     return true;
@@ -200,21 +233,25 @@ class RecordDeletion {
 
   private async run(notice: Notice) {
     const { target } = notice;
-    const { vaultId, bookId, recordId, version, intentKey } = target;
+    const { bookId, recordId, version, intentKey } = target;
     let failure: string | undefined;
     try {
+      while (this.current === notice && this.watch?.pending) await this.watch.pending;
       if (!this.live(notice)) return;
       if (notice.phase === "deleting") {
         const { book } = await this.engine.call<RecordsPage>("ledger.records.list", { bookId, pageSize: 1 });
+        while (this.current === notice && this.watch?.pending) await this.watch.pending;
         if (!this.live(notice)) return;
         const input = { bookId, expectedRevision: book.revision, selection: [{ recordId, recordRevision: version }], action: { kind: "delete" } };
         const { previewId } = await this.engine.call<BatchPreview>("ledger.records.previewBatch", input);
+        while (this.current === notice && this.watch?.pending) await this.watch.pending;
         if (!this.live(notice)) return;
-        unresolved.set(vaultId, target);
+        unresolved.set(this.scope, target);
         try {
           await this.engine.call(confirmDeletion, { ...input, previewId }, { write: true, intentKey, idempotencyKey: intentKey });
         } catch (error) {
           if (error instanceof CapabilityError && error.details?.["outcome"] !== "unknown") throw error;
+          while (this.current === notice && this.watch?.pending) await this.watch.pending;
           if (!this.live(notice)) return;
           return this.verify(notice);
         }
@@ -227,6 +264,7 @@ class RecordDeletion {
 
   private async verify(notice: Notice) {
     const receipt = await this.engine.readOperation<Receipt>({ capability: confirmDeletion, intentKey: notice.target.intentKey }).catch(() => undefined);
+    while (this.current === notice && this.watch?.pending) await this.watch.pending;
     if (!this.live(notice)) return;
     if (receipt?.state === "completed") {
       this.finish(notice);
@@ -241,7 +279,7 @@ class RecordDeletion {
   private finish(notice: Notice, failure?: string) {
     if (this.current !== notice) return;
     const { vaultId } = notice.target;
-    unresolved.delete(vaultId);
+    unresolved.delete(this.scope);
     this.withdraw(failure === undefined);
     if (failure !== undefined) showWorkbenchFeedback(failure, "error");
     void this.queries.invalidateQueries({ predicate: ({ queryKey: [vault, name] }) => vault === vaultId && typeof name === "string" && name.startsWith("ledger.") });
@@ -340,7 +378,7 @@ export function useRecordDeletion() {
   }
   const current = owner;
   useLayoutEffect(() => current.connect(), [current]);
-  const pending = useSyncExternalStore(owner.subscribe, owner.target);
+  const pending = useSyncExternalStore(owner.subscribe, owner.pending);
   const reviewPhase = useSyncExternalStore(owner.subscribe, owner.reviewPhase);
   return { owner, pending, reviewPhase };
 }
