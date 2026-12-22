@@ -149,7 +149,13 @@ async function settleForCleanup(page: Page) {
 test("流水单删后立即切到知识库，第 4 秒撤销仍保留原版本", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ ledger: true, notes: true }));
   try {
+    let confirmations = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "ledger.records.confirmBatch") confirmations++;
+    });
     const { rows, before } = await startSingleDelete(page);
+    // Start measuring after the row disappears so this crosses the original deadline.
+    const afterDeadline = await page.evaluate(() => performance.now() + 5200);
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await expect(page.getByTestId("notes-module")).toBeVisible();
     await expect(page.getByText("待删除 1 笔流水", { exact: true })).toBeVisible();
@@ -159,7 +165,9 @@ test("流水单删后立即切到知识库，第 4 秒撤销仍保留原版本",
     await page.getByRole("button", { name: "账本", exact: true }).first().click();
     await page.getByTestId("ledger-nav-records").click();
     await expect(page.getByRole("cell", { name: "零钞支出", exact: true })).toBeVisible();
+    await page.waitForFunction((deadline) => performance.now() >= deadline, afterDeadline);
     expect(await rows()).toEqual(before);
+    expect(confirmations).toBe(0);
   } finally {
     await settleForCleanup(page);
     await close();

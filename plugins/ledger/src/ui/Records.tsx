@@ -181,7 +181,7 @@ const RecordsList = memo(function RecordsList({
   const data = records.data ?? (updating ? lastRows?.data : undefined);
   const [attachment, setAttachment] = useState<string>();
   const [financialRecord, setFinancialRecord] = useState<RecordView>();
-  const { owner: deletion, pending } = useRecordDeletion();
+  const { owner: deletion, pending, reviewPhase } = useRecordDeletion();
   const pendingDelete = pending?.vaultId === vaultId && pending.bookId === book.id ? pending : undefined;
   const [importOpen, setImportOpen] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationTarget>();
@@ -267,6 +267,10 @@ const RecordsList = memo(function RecordsList({
   async function submitBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || !batchAction) return;
+    if (batchAction === "delete" && pendingDelete && selection.some(({ record }) => record.id === pendingDelete.recordId)) {
+      action.setError("请先核对待删流水的删除结果。");
+      return;
+    }
     if (batch) {
       if (await action.run("ledger.records.confirmBatch", { ...batch.input, previewId: batch.preview.previewId })) {
         setSelection([]);
@@ -504,6 +508,18 @@ const RecordsList = memo(function RecordsList({
       )}
       {!narrow && !moreOpen && range.error && <Banner tone="danger">{range.error}</Banner>}
       {!batchAction && action.error && <Banner tone="danger">{action.error}</Banner>}
+      {reviewPhase && (
+        <Banner
+          tone="blue"
+          action={
+            <Button onClick={deletion.recheck} disabled={reviewPhase === "checking"}>
+              {reviewPhase === "checking" ? "正在复核…" : "复核删除结果"}
+            </Button>
+          }
+        >
+          有一笔流水的删除结果尚未确认。
+        </Banner>
+      )}
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>
@@ -522,7 +538,7 @@ const RecordsList = memo(function RecordsList({
         ) : null}
         <DataTable
           label="流水明细"
-          rows={records.isError ? [] : (data?.rows.filter(({ record }) => !pendingDelete || record.id !== pendingDelete.recordId || record.revision !== pendingDelete.version) ?? [])}
+          rows={records.isError ? [] : (data?.rows.filter(({ record }) => Boolean(reviewPhase) || !pendingDelete || record.id !== pendingDelete.recordId || record.revision !== pendingDelete.version) ?? [])}
           rowKey={(row) => row.record.id}
           loading={records.isPending && !data}
           loadingLabel="正在读取流水…"

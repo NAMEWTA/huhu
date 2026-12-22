@@ -2,21 +2,60 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider, WorkbenchToaster } from "@huhu/ui";
-import { CapabilityError, checkExitParticipants, localExitRequest, type ExitRequest } from "@huhu/workbench";
+import { browserSessionLifetime, queryKey, type EngineEndpoint, type useQueryClient, CapabilityError, checkExitParticipants, localExitRequest, type ExitRequest } from "@huhu/workbench";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useRecordDeletion } from "../src/ui/record-deletion.js";
+import { activeDeletionNotice, useRecordDeletion } from "../src/ui/record-deletion.js";
 
-const client = vi.hoisted(() => ({
-  vaultId: "vault-a",
-  call: vi.fn(),
-  readOperation: vi.fn(),
-  invalidateQueries: vi.fn(),
-}));
+type Queries = ReturnType<typeof useQueryClient>;
+const { QueryClient, QueryObserver } = createRequire(new FileURL("../../../packages/workbench/package.json", import.meta.url))("@tanstack/react-query") as {
+  QueryClient: new () => Queries;
+  QueryObserver: new (client: Queries, options: { queryKey: readonly unknown[]; enabled: false }) => { subscribe(fn: () => void): () => void };
+};
+const descriptions = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+vi.mock("@huhu/ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@huhu/ui")>();
+  return {
+    ...actual,
+    showWorkbenchFeedback: (...args: Parameters<typeof actual.showWorkbenchFeedback>) => {
+      const element = args[2]?.description;
+      if (element && typeof element === "object" && "props" in element) descriptions.push(element.props as Record<string, unknown>);
+      return actual.showWorkbenchFeedback(...args);
+    },
+  };
+});
+
+let generation = 0;
+function connect() {
+  const endpoint: EngineEndpoint = { vaultId: "vault-a", baseUrl: "http://localhost", host: { kind: "browser", sessionId: "web", draftScopeId: "draft", generation: "1" } };
+  const queries = new QueryClient();
+  const connectionGeneration = ++generation;
+  const capabilities = queryKey(endpoint.vaultId, "capabilities.discovered", { connection: connectionGeneration });
+  queries.setQueryData(
+    capabilities,
+    ["ledger.records.list", preview, batch].map((name) => ({ name })),
+  );
+  queries.setQueryData(queryKey(endpoint.vaultId, "plugins.list"), [{ id: "ledger", desiredEnabled: true, runtimeState: "active" }]);
+  queries.setQueryData(queryKey(endpoint.vaultId, "vault.info"), { readOnly: false });
+  return { vaultId: endpoint.vaultId, connectionGeneration, endpoint, queries, capabilities, call: vi.fn(), readOperation: vi.fn(), invalidateQueries: vi.spyOn(queries, "invalidateQueries") };
+}
+let client: ReturnType<typeof connect>;
+class Socket {
+  static latest: Socket;
+  onclose?: () => void;
+  onmessage?: (message: { data: string }) => void;
+  close = vi.fn();
+  constructor() {
+    Socket.latest = this;
+  }
+  sendEvent(type: string, payload: object) {
+    this.onmessage?.({ data: JSON.stringify({ type, payload, vaultId: "vault-a", seq: 1 }) });
+  }
+}
 vi.mock("@huhu/workbench", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@huhu/workbench")>()),
   useEngine: () => client,
-  useQueryClient: () => client,
+  useQueryClient: () => client.queries,
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -36,8 +75,10 @@ const click = (label: string) =>
     button(label).click();
   });
 
+let activeOwner: ReturnType<typeof useRecordDeletion>["owner"];
 function Records() {
   const { owner, pending } = useRecordDeletion();
+  activeOwner = owner;
   return pending ? <span>已隐藏 {pending.recordId}</span> : <button onClick={() => owner.start("book-a", "record-a", version)}>删除流水</button>;
 }
 const render = (ledger: boolean) =>
@@ -79,7 +120,9 @@ beforeEach(async () => {
     },
   });
   version = "v1";
-  client.vaultId = "vault-a";
+  descriptions.length = 0;
+  vi.stubGlobal("WebSocket", Socket);
+  client = connect();
   client.invalidateQueries.mockReset();
   client.readOperation.mockReset();
   client.call.mockReset().mockImplementation(async (name: string, input: { selection: { recordRevision: string }[] }) => {
@@ -97,7 +140,15 @@ afterEach(async () => {
     button("取消离开")?.click();
     await vi.advanceTimersByTimeAsync(10000);
   });
-  await act(async () => root.unmount());
+  await act(async () => {
+    if (activeOwner.reviewPhase() === "review") {
+      client.readOperation.mockResolvedValue({ state: "completed" });
+      activeOwner.recheck();
+    }
+    root.unmount();
+    browserSessionLifetime(client.endpoint)?.abort();
+  });
+  vi.restoreAllMocks();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -213,6 +264,295 @@ test("取消切库后继续剩余宽限，再关窗立即删，等待确认写�
     expect(await result).toBe(true);
   });
   expect(client.call).toHaveBeenCalledTimes(3);
+});
+
+test("同库替换客户端时旧提示和退出等待立即结算，仅新连接可再次排队", async () => {
+  await leaveRecords();
+  let result!: Promise<boolean>;
+  await act(async () => {
+    result = exit("window");
+  });
+  const previous = client;
+  const old = activeOwner;
+  client = connect();
+  await render(true);
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(await result).toBe(false);
+  expect(old.target()).toBeUndefined();
+  expect(old.start("book-a", "record-a", "v1")).toBe(false);
+  await leaveRecords();
+  expect([...document.querySelectorAll("button")].filter((item) => item.textContent === "撤销")).toHaveLength(1);
+  await click("撤销");
+  await advance(6000);
+  expect(previous.call).not.toHaveBeenCalled();
+  expect(client.call).not.toHaveBeenCalled();
+  expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
+});
+
+test.each(["abort", "offline", "socket", "closing", "disabled", "permissions", "reset", "unmount"])("离开流水页后 %s 立即撤下提示，恢复后不续发", async (kind) => {
+  await leaveRecords();
+  const old = client;
+  const key = queryKey(client.vaultId, "plugins.list");
+  await act(async () => {
+    if (kind === "abort") browserSessionLifetime(client.endpoint)!.abort();
+    if (kind === "offline") window.dispatchEvent(new Event("offline"));
+    if (kind === "socket") Socket.latest.onclose!();
+    if (kind === "closing") Socket.latest.sendEvent("engine.closing", {});
+    if (kind === "disabled") {
+      Socket.latest.sendEvent("plugin.stateChanged", { id: "ledger", state: "disabled" });
+      client.queries.setQueryData(key, [{ id: "ledger", runtimeState: "inactive", desiredEnabled: false }]);
+      client.queries.setQueryData(key, [{ id: "ledger", runtimeState: "active", desiredEnabled: true }]);
+    }
+    if (kind === "permissions") client.queries.setQueryData(client.capabilities, [{ name: "ledger.records.list" }]);
+    if (kind === "reset") await client.queries.resetQueries({ queryKey: key });
+    if (kind === "unmount") client.queries.removeQueries({ queryKey: key });
+  });
+  expect(activeOwner.target()).toBeUndefined();
+  expect(Socket.latest.close).toHaveBeenCalledOnce();
+  expect(button("撤销")).toBeUndefined();
+  expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
+  client = connect();
+  await render(true);
+  await advance(6000);
+  expect(old.call).not.toHaveBeenCalled();
+  expect(client.call).not.toHaveBeenCalled();
+  await leaveRecords();
+  await click("撤销");
+});
+
+test("切页后仅工作台常驻插件观察者离场才释放，缓存仍有旧值也不续发", async () => {
+  const queries = client.queries;
+  const key = queryKey(client.vaultId, "plugins.list");
+  const observe = () => new QueryObserver(queries, { queryKey: key, enabled: false }).subscribe(() => {});
+  const disconnect = observe();
+  const leavePage = observe();
+  await leaveRecords();
+  await act(async () => {
+    leavePage();
+  });
+  expect(activeOwner.target()?.version).toBe("v1");
+  await act(async () => {
+    disconnect();
+  });
+  expect(queries.getQueryData(key)).toBeDefined();
+  expect(activeOwner.target()).toBeUndefined();
+  expect(Socket.latest.close).toHaveBeenCalledOnce();
+  await advance(6000);
+  expect(client.call).not.toHaveBeenCalled();
+});
+
+test("退出弹窗期间会话中止，既不挂起离开也不恢复旧定时器", async () => {
+  await leaveRecords();
+  let result!: Promise<boolean>;
+  await act(async () => {
+    result = exit("vault");
+  });
+  await act(async () => {
+    browserSessionLifetime(client.endpoint)!.abort();
+  });
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(await result).toBe(false);
+  expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
+  await advance(6000);
+  expect(client.call).not.toHaveBeenCalled();
+});
+
+test.each([1, 2])("第 %i 个读请求在途时失效，返回后不再进入下一步", async (count) => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  if (count === 2) client.call.mockResolvedValueOnce({ book: { revision: "r" } });
+  client.call.mockImplementationOnce(async () => {
+    await hold;
+    return count === 1 ? { book: { revision: "r" } } : { previewId: "p" };
+  });
+  await leaveRecords();
+  await advance(4999);
+  await act(async () => {
+    browserSessionLifetime(client.endpoint)!.abort();
+    release();
+  });
+  expect(client.call).toHaveBeenCalledTimes(count);
+  expect(activeOwner.target()).toBeUndefined();
+});
+
+function lostReply() {
+  client.call
+    .mockResolvedValueOnce({ book: { revision: "r" } })
+    .mockResolvedValueOnce({ previewId: "p" })
+    .mockRejectedValueOnce(new TypeError("offline"));
+}
+
+test.each(["accepted", "unknown", "lookup-error"])("确认失联首次复核 %s，重按删除不换键，复核 completed 后才释放", async (state) => {
+  await leaveRecords();
+  lostReply();
+  if (state === "lookup-error") client.readOperation.mockRejectedValueOnce(new Error("unavailable"));
+  else client.readOperation.mockResolvedValueOnce({ state });
+  client.readOperation.mockResolvedValueOnce({ state: "completed" });
+  await advance(5100);
+  const intentKey = client.call.mock.calls[2]![2].intentKey;
+  expect(activeOwner.target()?.intentKey).toBe(intentKey);
+  expect(document.body.textContent).toContain("删除结果尚未确认");
+  expect(button("撤销")).toBeUndefined();
+  await render(true);
+  expect(activeOwner.start("book-a", "record-a", "v1")).toBe(false);
+  expect(client.call).toHaveBeenCalledTimes(3);
+  await click("复核删除结果");
+  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([
+    { capability: batch, intentKey },
+    { capability: batch, intentKey },
+  ]);
+  expect(activeOwner.target()).toBeUndefined();
+  expect(client.call).toHaveBeenCalledTimes(3);
+});
+
+test("重连先于权限加载，原意图在重新授权后可复核，重复复核不会并发查询", async () => {
+  await leaveRecords();
+  lostReply();
+  client.readOperation.mockResolvedValueOnce({ state: "accepted" });
+  await advance(5100);
+  const key = activeOwner.target()!.intentKey;
+  const previous = client;
+  await act(async () => {
+    browserSessionLifetime(previous.endpoint)!.abort();
+  });
+  client = connect();
+  const permissions = client.queries.getQueryData(client.capabilities);
+  client.queries.removeQueries({ queryKey: client.capabilities });
+  await render(true);
+  expect(activeOwner.target()).toBeUndefined();
+  expect(activeOwner.start("book-a", "record-a", "v1")).toBe(false);
+  await act(async () => {
+    client.queries.setQueryData(client.capabilities, permissions);
+  });
+  expect(activeOwner.target()?.intentKey).toBe(key);
+  let finish!: () => void;
+  client.readOperation.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ state: "unknown" });
+      }),
+  );
+  await act(async () => {
+    activeOwner.recheck();
+    activeOwner.recheck();
+  });
+  expect(client.readOperation).toHaveBeenCalledOnce();
+  await act(async () => {
+    finish();
+  });
+  expect(activeOwner.target()?.intentKey).toBe(key);
+  client.readOperation.mockResolvedValueOnce({ state: "failed", result: { ok: false, error: { message: "原账本只读" } } });
+  await act(async () => {
+    activeOwner.recheck();
+  });
+  await advance(1);
+  expect(document.body.textContent).toContain("原账本只读");
+  expect(client.readOperation.mock.calls.map(([lookup]) => lookup.intentKey)).toEqual([key, key]);
+  expect(client.call).not.toHaveBeenCalled();
+  expect(activeOwner.target()).toBeUndefined();
+});
+
+test("复核明确 failed 显示原始原因，不再占用待删位", async () => {
+  await leaveRecords();
+  lostReply();
+  client.readOperation.mockResolvedValueOnce({ state: "failed", result: { ok: false, error: { message: "原账本已归档" } } });
+  await advance(5100);
+  expect(activeOwner.target()).toBeUndefined();
+  expect(document.body.textContent).toContain("原账本已归档");
+});
+
+test("原确认在途时连接替换，旧等待退出，新连接只能用原键复核", async () => {
+  await leaveRecords();
+  const old = client;
+  let finish!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  old.call
+    .mockResolvedValueOnce({ book: { revision: "r" } })
+    .mockResolvedValueOnce({ previewId: "p" })
+    .mockReturnValueOnce(hold);
+  let result!: Promise<boolean>;
+  await act(async () => {
+    result = exit("window");
+  });
+  await click("立即删除并离开");
+  const intentKey = old.call.mock.calls[2]![2].intentKey;
+  client = connect();
+  client.readOperation.mockResolvedValueOnce({ state: "completed" });
+  await render(true);
+  expect(activeOwner.target()?.intentKey).toBe(intentKey);
+  await advance(1);
+  expect(button("复核删除结果")).toBeDefined();
+  expect(await result).toBe(false);
+  expect(activeOwner.start("book-a", "record-a", "v1")).toBe(false);
+  await act(async () => {
+    finish();
+  });
+  await click("复核删除结果");
+  expect(client.readOperation.mock.calls[0]![0]).toEqual({ capability: batch, intentKey });
+  expect(client.call).not.toHaveBeenCalled();
+  expect(old.call).toHaveBeenCalledTimes(3);
+  expect(activeOwner.target()).toBeUndefined();
+});
+
+test.each([-10000, 10000])("壁钟跳变 %i ms 不影响 4 秒撤销及 4999/5000 ms 边界", async (delta) => {
+  const wall = Date.now();
+  await leaveRecords();
+  const now = vi.spyOn(Date, "now").mockReturnValue(wall + delta);
+  await advance(3999);
+  expect(document.body.textContent).toContain("1 秒后删除");
+  await click("撤销");
+  now.mockReturnValue(wall);
+  await render(true);
+  await leaveRecords();
+  now.mockReturnValue(wall + delta);
+  await advance(4998);
+  expect(client.call).not.toHaveBeenCalled();
+  await advance(1);
+  expect(client.call).toHaveBeenCalledTimes(3);
+  now.mockRestore();
+});
+
+test.each([-10000, 10000])("退出确认前后壁钟跳变 %i ms，取消后只续剩余一秒", async (delta) => {
+  await leaveRecords();
+  await advance(3999);
+  const wall = Date.now();
+  const now = vi.spyOn(Date, "now").mockReturnValue(wall + delta);
+  let result!: Promise<boolean>;
+  await act(async () => {
+    result = exit("vault");
+  });
+  await advance(9000);
+  now.mockReturnValue(wall);
+  await click("取消离开");
+  expect(await result).toBe(false);
+  now.mockReturnValue(wall + delta);
+  await advance(999);
+  expect(client.call).not.toHaveBeenCalled();
+  await advance(1);
+  expect(client.call).toHaveBeenCalledTimes(3);
+  now.mockRestore();
+});
+
+test("Toast 只保留 noticeId，撤销、失效和到期均立即移除活动记录", async () => {
+  for (const finish of ["undo", "elapsed", "disconnect"]) {
+    await render(true);
+    await leaveRecords();
+    const props = descriptions.at(-1)!;
+    expect(Object.keys(props)).toEqual(["noticeId"]);
+    const id = String(props["noticeId"]);
+    expect(activeDeletionNotice(id)).toBeDefined();
+    if (finish === "undo") await click("撤销");
+    if (finish === "elapsed") await advance(5000);
+    if (finish === "disconnect")
+      await act(async () => {
+        browserSessionLifetime(client.endpoint)!.abort();
+      });
+    expect(activeDeletionNotice(id)).toBeUndefined();
+  }
 });
 
 test("宿主中止结算恢复计时，第二次结算遇并发冲突拒绝离开", async () => {
