@@ -1331,6 +1331,11 @@ describe("Engine 启动与关闭", () => {
     const session = (await call(e.rendererToken, "safe.status", {})).data;
     const made = await call(e.rendererToken, "safe.entries.create", { session, expectedRevision: 0, name: "令牌", accounts: [{ account: "fixture", password: "backup-secret-value" }] });
     expect(made.ok).toBe(true);
+    // 已替换的旧版本会被回收，另放一份清单未引用的密文来核对导出范围。
+    const current = path.join(e.vault.root, ".huhu", "safe", "current");
+    const original = readFileSync(path.join(current, "entries", `${made.data.entryId}-${made.data.revision}.bin`));
+    const unrelated = path.join("entries", `${randomUUID()}-1.bin`);
+    writeFileSync(path.join(current, unrelated), original, { flag: "wx" });
     const out = tmp();
     const zip = path.join(out, "backup.zip");
 
@@ -1391,7 +1396,8 @@ describe("Engine 启动与关闭", () => {
     };
     const entry = path.join("entries", `${made.data.entryId}-${saved.data.revision}.bin`);
     expect(safeFiles(target)).toEqual([entry, "keyring.json", "manifest.json"].sort());
-    expect(safeFiles(e.vault.root)).toContain(path.join("entries", `${made.data.entryId}-${made.data.revision}.bin`));
+    expect(safeFiles(e.vault.root)).toEqual([entry, unrelated, "keyring.json", "manifest.json"].sort());
+    expect(readFileSync(path.join(current, unrelated)).equals(original)).toBe(true);
     for (const file of safeFiles(target)) expect(sha(path.join(target, ".huhu", "safe", "current", file))).toBe(sha(path.join(e.vault.root, ".huhu", "safe", "current", file)));
     expect(existsSync(path.join(target, ".huhu", "safe", "audit.ndjson"))).toBe(false);
     // 经悬空符号链接指向 Vault 内部的导入目标：明确拒绝，而不是靠后续 mkdir 恰好失败

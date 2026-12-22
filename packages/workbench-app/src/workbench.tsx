@@ -3,21 +3,17 @@ import "@huhu/ui/styles.css";
 import "@huhu/workbench/shell.css";
 import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
 import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
-import { contributions as automationsUi, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
-import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
-import { createLedgerContributions, LedgerDeletionConnection, notifyLedgerConnection } from "@huhu/plugin-ledger/ui";
-import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
-import { createMcpContributions } from "@huhu/plugin-mcp/ui";
-import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
-import { createSafeContributions } from "@huhu/plugin-safe/ui";
+import { PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
+import { LedgerDeletionConnection, notifyLedgerConnection } from "@huhu/plugin-ledger/ui";
+import { requestMailNotification } from "@huhu/plugin-mail/ui";
+import { DocumentSessionConnection } from "@huhu/plugin-notes/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
-import { contributions as sshUi, SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
-import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
-import { bindTaskQuickDraftVault, createTasksContributions, TaskQuickDraftConnection, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
+import { SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
+import { bindTaskQuickDraftVault, TaskQuickDraftConnection, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
 import {
   AppShell,
   bindVaultExitScope,
-  ContributionRegistry,
+  type ContributionRegistry,
   SshHostGrants,
   EngineProvider,
   focusOpenedModule,
@@ -46,8 +42,6 @@ import {
   TaskAutomationViewsContext,
   queryKey,
   useCapability,
-  useEngineEvents,
-  useHasCapability,
   useEngine,
   useQueryClient,
   WorkbenchTourDialog,
@@ -58,24 +52,10 @@ import {
 import { Activity, Bell, Blocks, HeartPulse, House, Monitor, Cable, Search, Server, Settings, ShieldCheck, SquareTerminal } from "lucide-react";
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
+import { BuiltinUiRegistry, builtinUiModules } from "./builtin-ui-registry.js";
+
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = { PlanScheduleControls, TaskRunDetails, taskRunLabel, describePlanTrigger };
-
-/** 与邮件账号栏共用同一个查询。未启动、未授权或任一账号的摘要未知时不推测未读数。 */
-function useMailUnread() {
-  const plugins = useCapability<PluginStatus[]>("plugins.list");
-  const permitted = useHasCapability("mail.accounts.list");
-  const enabled = permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
-  const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>("mail.accounts.list", { includeMailboxSummary: true }, { enabled });
-  useEngineEvents((event) => {
-    if (!enabled || event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    const { kind } = event.payload;
-    if (kind === "mail-message" || kind === "mail-mailbox" || kind === "mail-account" || kind === "mail-cache") void accounts.refetch({ cancelRefetch: false });
-  });
-  const rows = accounts.data?.accounts;
-  if (!enabled || accounts.isError || !rows?.every((row) => row.mailbox)) return null;
-  return rows.reduce((total, row) => total + (row.mailbox?.unread ?? 0), 0);
-}
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
 function PluginFilter({ ready, registry, resetList, onVaultName }: { ready: boolean; registry: ContributionRegistry; resetList: RefObject<(() => void) | null>; onVaultName(name: string): void }) {
@@ -239,41 +219,10 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   const client = useMemo(() => (endpoint ? new EngineClient(endpoint) : null), [endpoint]);
   // A new endpoint has a fresh registry and query cache. The navigation store stays with the shell.
   const registry = useMemo(() => {
-    const r = new ContributionRegistry();
-    r.register(
-      createNotesContributions((onOpen) => {
-        void ui.getState().openModule("notes", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("notes") });
-      }),
-    );
-    r.register(
-      createTasksContributions((onOpen) => {
-        void ui.getState().openModule("tasks", { onOpen, isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("tasks") });
-      }),
-    );
-    // 通过当前页的离开检查后，再让账本命令设置新记录标志。取消时不留下待打开的表单。
-    const ledger = createLedgerContributions(() => ui.getState().setSection("ledger", "records"));
-    r.register({
-      ...ledger,
-      commands: ledger.commands.map((command) => ({
-        ...command,
-        run: () => {
-          void ui.getState().openModule("ledger", {
-            isCurrent: () => currentEndpoint.current === endpoint && r.hasVisiblePlugin("ledger"),
-            onOpen: command.run,
-          });
-        },
-      })),
-    });
-    const mail = createMailContributions(() => ui.getState().openModule("mail"));
-    r.register({ ...mail, modules: mail.modules.map((module) => ({ ...module, badge: useMailUnread })) });
-    r.register(createSafeContributions(() => (currentEndpoint.current === endpoint && r.hasVisiblePlugin("safe") ? client : null)));
-    r.register(createHomecliContributions(() => ui.getState().openModule("homecli")));
-    r.register(automationsUi);
-    r.register(sshUi);
+    const r = new BuiltinUiRegistry();
+    for (const entry of builtinUiModules(r, ui, client, () => currentEndpoint.current === endpoint)) r.registerBuiltin(entry);
     // Gateway authorization stays inspectable and revocable while SSH is disabled.
     r.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
-    r.register(versioningUi);
-    r.register(createMcpContributions(r));
     r.register({ settingsPages: systemSettingsPages() });
     r.register({
       modules: [

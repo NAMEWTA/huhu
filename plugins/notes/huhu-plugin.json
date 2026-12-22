@@ -13,7 +13,7 @@
     "modules": ["notes"],
     "settingsPages": [],
     "homeWidgets": ["recent"],
-    "commands": ["notes.new", "notes.openDaily"],
+    "commands": ["notes.new"],
     "capabilities": [
       "archives.addFile",
       "archives.create",
@@ -70,6 +70,7 @@
       "knowledge.jobs.plan",
       "wiki.compile",
       "wiki.status",
+      "wiki.activity",
       "wiki.pages",
       "wiki.lint",
       "wiki.diff",

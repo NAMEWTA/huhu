@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./builtin-plugin-meta": "./src/builtin-plugin-meta.ts",
     "./git-history": "./src/git-history/read.ts",
     "./vault-time": "./src/vault-time.ts",
     "./execution-receipt/engine": {
