@@ -4,10 +4,11 @@ import { afterEach, expect, test, vi } from "vitest";
 import { listenForDocumentHash, readOnlyLeases } from "../src/rich/host-lifetime";
 import { MermaidBlock } from "../src/MermaidBlock";
 
-const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn(async () => ({ svg: "<svg></svg>" })) }));
+const mermaid = vi.hoisted(() => ({ initialize: vi.fn(), render: vi.fn(async (_id: string, _source: string, _container: HTMLElement) => ({ svg: "<svg></svg>" })) }));
 vi.mock("mermaid", () => ({ default: mermaid }));
 afterEach(() => {
   cleanup();
+  mermaid.render.mockClear();
   vi.restoreAllMocks();
 });
 
@@ -57,6 +58,30 @@ test("Mermaid 同主题只初始化一次，图表卸载不残留渲染容器", 
   await waitFor(() => expect(container.querySelectorAll("svg")).toHaveLength(2));
   expect(mermaid.initialize).toHaveBeenCalledExactlyOnceWith({ securityLevel: "strict", startOnLoad: false, theme: "default" });
   expect(mermaid.render).toHaveBeenCalledTimes(2);
+  for (const [, , temporary] of mermaid.render.mock.calls) expect(temporary.isConnected).toBe(false);
   unmount();
   expect(document.body.querySelector("svg")).toBeNull();
+});
+
+test("Mermaid 渲染拒绝时移除 render 收到的临时容器", async () => {
+  mermaid.render.mockRejectedValueOnce(new Error("解析失败"));
+  const { findByRole } = render(<MermaidBlock source="broken" />);
+  expect((await findByRole("alert")).textContent).toContain("解析失败");
+  const temporary = mermaid.render.mock.calls[0]![2];
+  expect(temporary.isConnected).toBe(false);
+});
+
+test("Mermaid 卸载后渲染迟到，完成时仍移除临时容器", async () => {
+  let finish!: (result: { svg: string }) => void;
+  const pending = new Promise<{ svg: string }>((resolve) => {
+    finish = resolve;
+  });
+  mermaid.render.mockReturnValueOnce(pending);
+  const { unmount } = render(<MermaidBlock source="graph TD;E-->F" />);
+  await waitFor(() => expect(mermaid.render).toHaveBeenCalledOnce());
+  const temporary = mermaid.render.mock.calls[0]![2];
+  expect(temporary.isConnected).toBe(true);
+  unmount();
+  finish({ svg: "<svg></svg>" });
+  await waitFor(() => expect(temporary.isConnected).toBe(false));
 });

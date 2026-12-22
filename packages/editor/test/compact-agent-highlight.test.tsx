@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { URL as FileURL } from "node:url";
 import { CompactMarkdownInput } from "../src/rich/compact";
 import type { ReferenceCandidate } from "../src/rich/at-reference";
 import { OkRoot, releaseDocumentProviders } from "../src/rich/OkRoot";
@@ -96,6 +98,43 @@ test.each(["body", "comment"])("%s 的 @ 菜单原地接收首次索引，撤权
   fireEvent.keyDown(editor.view.dom, { key: "Enter", keyCode: 13 });
   expect(editor.state.doc.eq(draft)).toBe(true);
   expect(menu.childElementCount).toBe(0);
+});
+
+test.each(["body", "workbench", "dialog"])("@ 菜单挂在 %s 时仅菜单内的长路径使用省略号", async (host) => {
+  const id = "path-" + host;
+  const path = "project/" + "长路径".repeat(36) + ".md";
+  const input = <CompactMarkdownInput id={id} value="" onChange={vi.fn()} referenceSearch={() => [{ path, kind: "file" }]} />;
+  // jsdom cannot apply the surrounding CSS cascade layer. Use the actual path selectors and declarations.
+  const editorCss = readFileSync(new FileURL("../src/editor.css", import.meta.url), "utf8");
+  const rules = editorCss.match(/[^{}]*\.editor-ref-path\s*\{[^}]*\}/g);
+  expect(rules).toHaveLength(1);
+  const { container, getByTestId } = render(
+    <>
+      <style>{rules!.join("\n")}</style>
+      <span className="editor-ref-path" data-testid="unrelated-path">
+        {path}
+      </span>
+      {host === "body" ? input : <div className="hu-app">{host === "dialog" ? <dialog open>{input}</dialog> : input}</div>}
+    </>,
+  );
+  const name = "compact-input/" + id;
+  await waitFor(() => expect(getEditorForDoc(name)?.view.dom.isConnected).toBe(true));
+  const editor = getEditorForDoc(name)!;
+  await act(async () => {
+    editor.view.focus();
+    editor.view.dispatch(editor.state.tr.insertText("@p", 1));
+  });
+  const menu = await screen.findByTestId("editor-ref-menu");
+  expect(menu.parentElement).toBe(host === "body" ? document.body : container.querySelector(host === "dialog" ? "dialog" : ".hu-app"));
+  const row = within(menu).getByRole("option");
+  const label = row.querySelector<HTMLElement>(".editor-ref-path")!;
+  expect(label.textContent).toBe(path);
+  expect(row.title).toBe(path);
+  const style = getComputedStyle(label);
+  expect(style.textOverflow).toBe("ellipsis");
+  expect(style.overflow).toBe("hidden");
+  expect(style.whiteSpace).toBe("nowrap");
+  expect(getComputedStyle(getByTestId("unrelated-path")).textOverflow).not.toBe("ellipsis");
 });
 
 test("紧凑输入各自可编辑，代理插入范围高亮只在活动笔记中注册", async () => {

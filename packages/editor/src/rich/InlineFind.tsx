@@ -91,9 +91,7 @@ export function InlineFind({
   }
   function apply(all: boolean) {
     if (!active || !hit || readOnly || composing.current || active.state.doc !== doc) return;
-    separateUndo();
-    replaceRanges(active, all ? hits : [hit], replacement);
-    separateUndo();
+    if (!replaceRanges(active, all ? hits : [hit], replacement, separateUndo)) return;
     if (all) setIndex(0);
     else {
       const next = findRanges(active instanceof EditorView ? active.state.doc.toString() : active.state.doc, query, sensitive, whole);
@@ -117,6 +115,11 @@ export function InlineFind({
       if (!start && !edit && !next && !previous && !dismiss && !enter) return;
       const root = scope.current;
       if (!root || root.closest("[inert],[hidden]") || !root.getClientRects().length || isOverlayLayerOpen()) return;
+      // showModal() makes background elements inert without an inert attribute.
+      const owner = root.closest("dialog[open]");
+      if (owner) {
+        if (!(event.target instanceof Element) || event.target.closest("dialog[open]") !== owner) return;
+      } else if (root.ownerDocument.querySelector("dialog[open]")) return;
       if (event.target instanceof Element && !root.contains(event.target) && event.target.closest("input,textarea,[contenteditable=true],[role=dialog]")) return;
       event.preventDefault();
       event.stopPropagation();

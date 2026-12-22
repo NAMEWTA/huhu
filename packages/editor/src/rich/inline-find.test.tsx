@@ -3,11 +3,13 @@ import { cleanup, act, fireEvent, render, waitFor } from "@testing-library/react
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { OkRoot, releaseDocumentProviders } from "./OkRoot";
-import { Schema } from "@tiptap/pm/model";
+import { EditorState, type Transaction } from "@tiptap/pm/state";
+import { mdManager, schema } from "../vendor/open-knowledge/server-bridge/md-manager";
+import type { Surface } from "./editor-marks";
 import { Boundary, RichMarkdownEditor, type EditorViewMode, type RichEditorPort } from "./RichMarkdownEditor";
 import { getEditorForDoc } from "@/editor/active-editor";
 import { getMarkdownSourceViewForDoc } from "@/editor/full-page-cm-views";
-import { findRanges } from "./inline-find";
+import { findRanges, replaceRanges } from "./inline-find";
 import "../../test/vendor-jsdom-setup";
 
 vi.mock("@/lib/i18n", async () => {
@@ -119,6 +121,7 @@ test.each([
     expect(updates.mock.calls.at(-1)![0]).toContain("合并 合并");
     await act(async () => port?.undo());
     await waitFor(() => expect(count()).toBe("1 / 2"));
+    expect(updates.mock.calls.at(-1)![0]).toBe(value);
   } else {
     fireEvent.click(button);
     expect(updates).not.toHaveBeenCalled();
@@ -129,15 +132,121 @@ test.each([
   expect(dom.querySelector(".editor-find-match")).toBeNull();
 });
 
-test("跨行查找跳过非文本块，替换不会吞掉分隔线", () => {
-  const schema = new Schema({ nodes: { doc: { content: "(paragraph|rule)+" }, paragraph: { content: "text*" }, rule: {}, text: {} } });
-  const line = schema.node("paragraph", null, schema.text("甲"));
-  const doc = schema.node("doc", null, [line, schema.node("rule"), line]);
-  expect(findRanges(doc, "甲\n甲", false, false)).toEqual([]);
-  expect(findRanges(doc, "甲", false, false)).toEqual([
-    { from: 1, to: 2 },
-    { from: 5, to: 6 },
-  ]);
+function parsedDocument(source: string) {
+  const doc = schema.nodeFromJSON(mdManager.parseWithFallback(source));
+  let state = EditorState.create({ doc });
+  const dispatch = vi.fn((transaction: Transaction) => {
+    state = state.apply(transaction);
+  });
+  const surface = {
+    isEditable: true,
+    get state() {
+      return state;
+    },
+    view: { composing: false, dispatch },
+  } as unknown as Surface;
+  return { doc, state, surface, dispatch, serialize: () => mdManager.serialize(state.doc.toJSON()) };
+}
+
+test.each([
+  ["图片", "![kitten](images/cat.png)"],
+  ["Mermaid", "```mermaid\ngraph TD; A-->B\n```"],
+  ["空组件", '<Card title="Card" />'],
+  ["分隔线", "---"],
+  ["表格", "| A | B |\n| --- | --- |\n| 1 | 2 |"],
+])("实际 Markdown 的%s阻断跨段查找，单次和批量替换均拒绝越界", (_label, block) => {
+  const source = "left\n\n" + block + "\n\nright\n";
+  const { doc, state, surface, dispatch, serialize } = parsedDocument(source);
+  const original = serialize();
+  expect(doc.childCount).toBe(3);
+  expect(doc.child(1).isTextblock).toBe(false);
+  expect(findRanges(doc, "left\nright", false, false)).toEqual([]);
+  const [left] = findRanges(doc, "left", false, false);
+  const [right] = findRanges(doc, "right", false, false);
+  // Simulate a stale or malformed hit reaching the write path without the search filter.
+  const unsafe = { from: left!.from, to: right!.to };
+  const transaction = vi.spyOn(state, "tr", "get");
+  replaceRanges(surface, [unsafe], "joined");
+  expect(transaction).not.toHaveBeenCalled();
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(serialize()).toBe(original);
+  replaceRanges(
+    surface,
+    [
+      { from: left!.from, to: left!.from + 1 },
+      { from: left!.from + 1, to: right!.to },
+    ],
+    "joined",
+  );
+  expect(transaction).not.toHaveBeenCalled();
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(serialize()).toBe(original);
+
+  // Real replace-all keeps the protected occurrence while updating both legal matches.
+  const mixed = parsedDocument(source + "\nleft\n\nright\n\nleft\n\nright\n");
+  const hits = findRanges(mixed.doc, "left\nright", false, false);
+  expect(hits).toHaveLength(2);
+  replaceRanges(mixed.surface, hits, "joined");
+  expect(mixed.dispatch).toHaveBeenCalledOnce();
+  expect(mixed.serialize()).toBe(original + "\njoined\n\njoined\n");
+});
+
+test("实际 Markdown 的直接相邻段落允许跨行替换", () => {
+  const { doc, surface, dispatch, serialize } = parsedDocument("left\n\nright\n");
+  const hits = findRanges(doc, "left\r\nright", false, false);
+  expect(hits).toHaveLength(1);
+  replaceRanges(surface, hits, "joined");
+  expect(dispatch).toHaveBeenCalledOnce();
+  expect(serialize()).toBe("joined\n");
+});
+
+test.each([false, true])("顶层原生对话框独占按键，背景保留查询与高亮（编辑器自身位于对话框 %s）", async (inside) => {
+  const name = "find-modal-" + inside;
+  const editor = (
+    <OkRoot poolKey="find">
+      <RichMarkdownEditor docName={name} properties={false} value={"alpha beta\n"} onChange={vi.fn()} />
+    </OkRoot>
+  );
+  const { container, getByTestId, queryByTestId } = render(
+    <>
+      {inside ? <dialog open>{editor}</dialog> : editor}
+      <dialog data-testid="foreground-dialog">
+        <button>关闭</button>
+        <p tabIndex={-1}>差异</p>
+      </dialog>
+    </>,
+  );
+  const scope = container.querySelector<HTMLElement>("[data-ok-editor]")!;
+  vi.spyOn(scope, "getClientRects").mockReturnValue([new DOMRect(0, 0, 700, 500)] as unknown as DOMRectList);
+  await waitFor(() => expect(getEditorForDoc(name)?.view.dom.isConnected).toBe(true));
+  const dom = getEditorForDoc(name)!.view.dom;
+  const dialog = getByTestId("foreground-dialog") as HTMLDialogElement;
+  dialog.open = true;
+  const button = dialog.querySelector("button")!;
+  button.focus();
+  expect(fireEvent.keyDown(button, { key: "f", ctrlKey: true })).toBe(true);
+  expect(queryByTestId("find-replace-bar")).toBeNull();
+  expect(document.activeElement).toBe(button);
+  dialog.open = false;
+  dom.focus();
+  fireEvent.keyDown(dom, { key: "f", ctrlKey: true });
+  const bar = getByTestId("find-replace-bar");
+  const input = bar.querySelector("textarea")!;
+  fireEvent.change(input, { target: { value: "alpha" } });
+  dialog.open = true;
+  const detail = dialog.querySelector("p")!;
+  detail.focus();
+  expect(fireEvent.keyDown(detail, { key: "Escape" })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(true);
+  expect(document.activeElement).toBe(detail);
+  expect(input.value).toBe("alpha");
+  expect(getByTestId("find-replace-bar")).toBe(bar);
+  expect(dom.querySelector(".editor-find-match-active")?.textContent).toBe("alpha");
+  dialog.open = false;
+  input.focus();
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(queryByTestId("find-replace-bar")).toBeNull();
+  expect(document.activeElement).toBe(dom);
 });
 
 test("标注与查找重叠时互不覆盖，编辑清除标注、撤销恢复时复用插件", async () => {

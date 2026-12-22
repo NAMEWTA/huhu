@@ -150,7 +150,8 @@
   .editor-ref-item-active {
     background: var(--muted-bg);
   }
-  .editor-ref-path {
+  .editor-ref-menu .editor-ref-path {
+    min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

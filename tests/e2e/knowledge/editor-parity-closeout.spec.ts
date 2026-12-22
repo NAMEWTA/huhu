@@ -134,6 +134,46 @@ test("设置页 Ctrl+F 不打开隐藏笔记的查找栏", async () => {
   }
 });
 
+test("原生新建笔记对话框独占查找快捷键，Esc 关闭对话框并保留背景查找", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    writeFileSync(path.join(vault, filename), "alpha beta alpha\n");
+    await openNote(page);
+    const bar = page.getByTestId("find-replace-bar");
+    const dialog = page.getByTestId("new-note-dialog");
+    const openDialog = async () => {
+      await page.locator(".notes-note-list").getByRole("button", { name: "新建笔记", exact: true }).click();
+      await expect(dialog).toBeVisible();
+      expect(await dialog.evaluate((el) => el.matches("dialog:modal"))).toBe(true);
+      const button = dialog.getByRole("button", { name: "关闭", exact: true });
+      await button.focus();
+      await page.keyboard.press("ControlOrMeta+f");
+      await expect(button).toBeFocused();
+    };
+    await openDialog();
+    await expect(bar).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await prose(page).click();
+    await page.keyboard.press("ControlOrMeta+f");
+    const input = bar.getByRole("textbox").first();
+    await input.fill("alpha");
+    await input.press("Enter");
+    await expect(bar.getByRole("status")).toHaveText("2 / 2");
+    await openDialog();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(input).toHaveValue("alpha");
+    await expect(bar.getByRole("status")).toHaveText("2 / 2");
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText("alpha");
+    await input.press("Escape");
+    await expect(bar).toHaveCount(0);
+    await expect(prose(page)).toBeFocused();
+  } finally {
+    await close();
+  }
+});
+
 test("查找替换仅在相关快捷键查询浮层，浮层仍优先处理按键", async () => {
   const { page, vault, close } = await openApp();
   try {

@@ -12,6 +12,8 @@ export interface ReferenceCandidate {
   kind: "file" | "folder";
 }
 
+// The popup can live under .hu-app, a dialog or body. Its own class scopes the path styles.
+const menuClass = "editor-ref-menu";
 let referenceMenuId = 0;
 const key = new PluginKey("huhuAtReference");
 
@@ -130,10 +132,10 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
         invoker = anchorElement;
         previousActive = invoker.getAttribute("aria-activedescendant");
         previousControls = invoker.getAttribute("aria-controls");
-        menu.id = "editor-ref-menu-" + ++referenceMenuId;
+        menu.id = `${menuClass}-${++referenceMenuId}`;
         invoker.setAttribute("aria-controls", menu.id);
         menu.setAttribute("aria-label", "引用文件或文件夹");
-        menu.className = "editor-ref-menu";
+        menu.className = menuClass;
         menu.setAttribute("role", "listbox");
         menu.setAttribute("data-testid", "editor-ref-menu");
         container.append(menu);
