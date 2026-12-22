@@ -202,6 +202,7 @@ test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通�
     await page.getByTestId("rail-module-mcp").click();
     await expect(page).toHaveURL(/\/mcp-management$/);
     await page.reload();
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     await expect(page.getByTestId("mcp-tools")).toBeVisible();
     await expect(page.getByTestId("gateway-module")).toHaveCount(0);
     await page.goBack();

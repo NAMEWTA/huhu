@@ -1,5 +1,5 @@
 import { canonicalJson, type AuditRecord, builtinMcpDirectory, type ExternalMcpTools, mcpRouteError, type McpDirectoryEntry } from "@huhu/kernel";
-import { createMcpRouting, type McpUpstreamResult } from "./routing.js";
+import { createMcpRouting, watchDelegation, type McpUpstreamResult } from "./routing.js";
 import { createHash, randomUUID } from "node:crypto";
 import { errors, isHuhuError, MCP_ENTRY_KINDS, type McpEntryKind, type McpExternalRoute, type McpSessionPrincipal, type McpSource, type McpSourceCatalog } from "@huhu/contracts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -20,6 +20,9 @@ import {
 import { z } from "zod";
 import { discoverCatalog, matchesTemplate, projectTool, projectUri, publicToolName, resourcePrefix } from "./catalog.js";
 import { McpSourceStore } from "./store.js";
+import packageInfo from "../../package.json" with { type: "json" };
+import { GroupStdioTransport } from "./stdio.js";
+import type { ProcessExit } from "../shared/source-view.js";
 import { remoteAuthFailure, sourceTransport } from "./transport.js";
 import type { McpCredentialMaterial, McpCredentials } from "./credentials.js";
 
@@ -30,13 +33,14 @@ const listWaitMs = 750;
 const reconnectDelays = [250, 1_000, 3_000];
 const argumentsSchema = z.record(z.string(), z.unknown());
 
-type Catalog = { fingerprint: string; catalogRevision: number; entries: McpDirectoryEntry[]; state: McpSourceCatalog["state"]; checkedAt: string; diagnostic: string | null };
+type Catalog = { fingerprint: string; catalogRevision: number; entries: McpDirectoryEntry[]; state: McpSourceCatalog["state"]; checkedAt: string; diagnostic: string | null; exit?: ProcessExit | undefined };
 type Connection = {
   fingerprint: string;
   lifetime: AbortSignal;
   discovered: boolean;
   close(): Promise<void>;
   ready: Promise<Client>;
+  exit(): ProcessExit | undefined;
   renewAuthentication(): Promise<void>;
   detach?: () => void;
   refresh?: Promise<Catalog>;
@@ -83,6 +87,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
   private readonly catalogs = new Map<string, Catalog>();
   private readonly probes = new Map<string, object>();
   private readonly listeners = new Set<(kinds: readonly McpEntryKind[]) => void>();
+  private readonly accessChecks = new Set<() => void>();
   private revision = 0;
 
   constructor(
@@ -123,7 +128,8 @@ export class McpSourceRuntime implements ExternalMcpTools {
     this.requireApproved(source);
     const owner = new AbortController();
     const lifetime = AbortSignal.any([scope, owner.signal]);
-    const client = new Client({ name: "huhu", version: "0.0.1" });
+    const client = new Client({ name: "huhu", version: packageInfo.version });
+    let stdio: GroupStdioTransport | undefined;
     let material: McpCredentialMaterial | undefined;
     const renewAuthentication = async () => {
       if (material?.kind === "oauth" && material.expiresAt !== null && material.expiresAt <= Date.now() + 5_000) {
@@ -154,7 +160,6 @@ export class McpSourceRuntime implements ExternalMcpTools {
     }
     const ready = (async () => {
       const handshake = AbortSignal.any([lifetime, AbortSignal.timeout(initializeMs)]);
-      let missingProgram = false;
       try {
         const retiring = this.retiring.get(source.sourceId);
         if (retiring) await untilAborted(retiring, handshake);
@@ -165,25 +170,19 @@ export class McpSourceRuntime implements ExternalMcpTools {
           () => this.options.endpoint?.(),
           () => material,
         );
-        // On Windows the SDK can emit ENOENT on the transport, then reject
-        // initialize with only "connection closed". Retain just the error category.
-        if (source.configuration.transport === "stdio") {
-          transport.onerror = (error) => {
-            if ("code" in error && error.code === "ENOENT") missingProgram = true;
-          };
-        }
+        if (transport instanceof GroupStdioTransport) stdio = transport;
         await untilAborted(client.connect(transport, { signal: handshake, timeout: initializeMs }), handshake);
         lifetime.throwIfAborted();
         return client;
       } catch (error) {
         await close();
-        if (source.configuration.transport === "stdio" && (missingProgram || (error instanceof Error && "code" in error && error.code === "ENOENT"))) {
+        if (source.configuration.transport === "stdio" && (stdio?.exit?.error === "ENOENT" || (error instanceof Error && "code" in error && error.code === "ENOENT"))) {
           throw errors.invalidInput("找不到 MCP stdio 程序或工作目录");
         }
         throw error;
       }
     })();
-    return { fingerprint: this.store.fingerprint(source), lifetime, discovered: false, close, ready, renewAuthentication };
+    return { fingerprint: this.store.fingerprint(source), lifetime, discovered: false, close, ready, renewAuthentication, exit: () => stdio?.exit };
   }
 
   private async fetchCatalog(connection: Connection): Promise<McpDirectoryEntry[]> {
@@ -193,7 +192,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
     return discoverCatalog(client, signal);
   }
 
-  private catalog(source: McpSource, entries: McpDirectoryEntry[], state: McpSourceCatalog["state"], diagnostic: string | null): Catalog {
+  private catalog(source: McpSource, entries: McpDirectoryEntry[], state: McpSourceCatalog["state"], diagnostic: string | null, exit?: ProcessExit): Catalog {
     const previous = this.catalogs.get(source.sourceId);
     const fingerprint = this.store.fingerprint(source);
     const changed = MCP_ENTRY_KINDS.filter(
@@ -208,6 +207,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
       state,
       checkedAt: new Date().toISOString(),
       diagnostic,
+      exit,
       catalogRevision: stateChanged ? this.revision + 1 : (previous?.catalogRevision ?? this.revision),
     };
     this.catalogs.set(source.sourceId, next);
@@ -215,26 +215,26 @@ export class McpSourceRuntime implements ExternalMcpTools {
     return next;
   }
 
-  private failed(source: McpSource, error: unknown): Catalog {
+  private failed(source: McpSource, error: unknown, connection?: Connection): Catalog {
     const previous = this.catalogs.get(source.sourceId)?.entries ?? [];
-    if (remoteAuthFailure(error)) return this.catalog(source, previous, "auth-required", "上游拒绝了认证");
+    if (remoteAuthFailure(error)) return this.catalog(source, previous, "auth-required", "上游拒绝了认证", connection?.exit());
     if (error instanceof Error && /\b(?:unsupported protocol version|server's protocol version is not supported)\b/i.test(error.message)) {
-      return this.catalog(source, previous, "incompatible", "上游 MCP 协议版本不兼容");
+      return this.catalog(source, previous, "incompatible", "上游 MCP 协议版本不兼容", connection?.exit());
     }
     if (error instanceof McpError) {
       const capability = /^MCP error -?\d+: Client does not support (sampling|(?:URL |form )?elicitation|listing roots)\b/i.exec(error.message)?.[1]?.toLowerCase();
-      if (capability) return this.catalog(source, previous, "incompatible", `上游需要 Huhu 未提供的 MCP 客户端能力（${capability}）`);
+      if (capability) return this.catalog(source, previous, "incompatible", `上游需要 Huhu 未提供的 MCP 客户端能力（${capability}）`, connection?.exit());
     }
     const reason = isHuhuError(error) ? error.details?.reason : undefined;
     switch (reason) {
       case "approval-required":
-        return this.catalog(source, previous, "approval-required", "需要本机执行许可");
+        return this.catalog(source, previous, "approval-required", "需要本机执行许可", connection?.exit());
       case "authentication-required":
-        return this.catalog(source, previous, "auth-required", "上游需要认证");
+        return this.catalog(source, previous, "auth-required", "上游需要认证", connection?.exit());
       case "protocol-incompatible":
-        return this.catalog(source, previous, "incompatible", "上游 MCP 传输或协议不兼容");
+        return this.catalog(source, previous, "incompatible", "上游 MCP 传输或协议不兼容", connection?.exit());
       default:
-        return this.catalog(source, previous, "offline", isHuhuError(error) ? error.message : "无法完成 MCP 连接或目录发现");
+        return this.catalog(source, previous, "offline", isHuhuError(error) ? error.message : "无法完成 MCP 连接或目录发现", connection?.exit());
     }
   }
 
@@ -319,7 +319,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
         client.onclose = () => {
           if (this.connections.get(id) !== connection || connection.refresh) return;
           void this.stop(id, connection);
-          if (!lifetime.aborted) this.retry(source, service, this.failed(source, undefined));
+          if (!lifetime.aborted) this.retry(source, service, this.failed(source, undefined, connection));
         };
       },
       () => undefined,
@@ -354,7 +354,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
         const closing = this.stop(source.sourceId, connection);
         this.assertCurrent(source, connection.fingerprint, service);
         if (this.probes.get(source.sourceId) !== probe) throw mcpRouteError("stale-route");
-        const catalog = this.failed(source, error);
+        const catalog = this.failed(source, error, connection);
         this.retry(source, service, catalog);
         await closing;
         return catalog;
@@ -410,7 +410,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
       lifetime.throwIfAborted();
       if (isHuhuError(error) && error.details?.reason === "stale-route") throw error;
       if (this.store.fingerprint(this.store.source(id)) !== fingerprint) throw mcpRouteError("stale-route");
-      return this.failed(source, error);
+      return this.failed(source, error, connection);
     } finally {
       if (connection) await connection.close();
       if (this.checks.get(id) === controller) this.checks.delete(id);
@@ -418,6 +418,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
   }
 
   invalidate(sourceId: string, remove = false) {
+    for (const verify of this.accessChecks) verify();
     this.probes.delete(sourceId);
     this.clearRetry(sourceId);
     const pending = this.checks.get(sourceId);
@@ -432,6 +433,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
   }
 
   publicationChanged() {
+    for (const verify of this.accessChecks) verify();
     this.changed();
   }
 
@@ -445,6 +447,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
   }
 
   private async ensureCatalogs(principal: McpSessionPrincipal, matchesSource?: (source: McpSource, data: ReturnType<McpSourceStore["read"]>["data"]) => boolean) {
+    if (principal.taskActive && !principal.taskActive()) throw mcpRouteError("permission-denied");
     if (principal.signal.aborted) throw mcpRouteError("cancelled-before-send");
     const service = this.options.publishSignal();
     if (!service || service.aborted) return;
@@ -453,6 +456,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
       data.sources
         .filter((source) => source.enabled)
         .map(async (source) => {
+          if (principal.taskTools && !principal.taskTools.some((tool) => tool.sourceId === source.sourceId && tool.sourceRevision === source.revision)) return;
           if (matchesSource && !matchesSource(source, data)) return;
           const catalog = this.catalogs.get(source.sourceId);
           const active = this.connections.get(source.sourceId);
@@ -472,22 +476,28 @@ export class McpSourceRuntime implements ExternalMcpTools {
         }),
     );
     const snapshotBudget = matchesSource ? undefined : AbortSignal.timeout(listWaitMs);
-    const signal = AbortSignal.any([principal.signal, service, ...(snapshotBudget ? [snapshotBudget] : [])]);
+    const lease = new AbortController();
+    const timer = watchDelegation(principal, lease);
+    const signal = AbortSignal.any([principal.signal, service, lease.signal, ...(snapshotBudget ? [snapshotBudget] : [])]);
     try {
       await untilAborted(refreshes, signal);
     } catch (error) {
       if (principal.signal.aborted) throw mcpRouteError("cancelled-before-send");
       if (service.aborted) throw mcpRouteError("service-unavailable");
+      lease.signal.throwIfAborted();
       if (!snapshotBudget?.aborted) throw error;
+    } finally {
+      clearInterval(timer);
     }
   }
 
   view(source: McpSource) {
     const catalog = this.catalogs.get(source.sourceId);
-    const approved = source.configuration.transport !== "stdio" || this.store.approved(source);
+    const execution = source.configuration.transport === "stdio" ? this.store.approval(source) : null;
+    const approved = execution?.approved ?? true;
     const valid = catalog?.fingerprint === this.store.fingerprint(source) ? catalog : undefined;
     const state: McpSourceCatalog["state"] = !source.enabled ? "disabled" : !approved ? "approval-required" : (valid?.state ?? "stale");
-    return { source, state, approved, checkedAt: valid?.checkedAt ?? null, diagnostic: valid?.diagnostic ?? null };
+    return { source, state, approved, execution, exit: valid?.exit ?? null, checkedAt: valid?.checkedAt ?? null, diagnostic: valid?.diagnostic ?? null };
   }
 
   catalogView(sourceId?: string) {
@@ -550,6 +560,10 @@ export class McpSourceRuntime implements ExternalMcpTools {
 
   private routing(principal: McpSessionPrincipal, requestId?: string, recordRoute?: (route: McpExternalRoute, source: McpSource) => void) {
     return createMcpRouting({
+      onAccessChange: (verify) => {
+        this.accessChecks.add(verify);
+        return () => this.accessChecks.delete(verify);
+      },
       readSnapshot: () => {
         const data = this.store.read().data;
         const routes: McpExternalRoute[] = [];

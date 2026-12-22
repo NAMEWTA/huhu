@@ -558,6 +558,7 @@ async function extensionsAndGateway({ page }: Desktop, save: Checkpoint, cell: M
   await escapeTo(page, permission, install);
 
   await enter(page, "MCP 管理");
+  await page.getByRole("tab", { name: "工具目录", exact: true }).click();
   const tools = page.getByTestId("mcp-module");
   const search = tools.getByRole("textbox", { name: "筛选能力", exact: true });
   await search.fill("tasks.create");

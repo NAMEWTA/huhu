@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { afterEach, expect, test, vi } from "vitest";
@@ -7,16 +7,18 @@ import { GroupStdioTransport } from "../src/engine/stdio.js";
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   spawn: vi.fn(),
+  execFile: vi.fn(),
 }));
 
 afterEach(() => {
+  vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 
-async function source() {
-  const child = Object.assign(new EventEmitter(), { pid: 91234, stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() });
+async function source(platform: NodeJS.Platform = "linux") {
+  const child = Object.assign(new EventEmitter(), { pid: 91234, exitCode: null, signalCode: null, kill: vi.fn(), stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() });
   vi.mocked(spawn).mockReturnValueOnce(child as unknown as ChildProcess);
-  const transport = new GroupStdioTransport({ command: "fixture" });
+  const transport = new GroupStdioTransport({ command: "fixture", args: ["--token", "fakeArgValue", "--api-key=fakeKeyValue"], env: { AUTH: "fakeEnvValue" } }, platform);
   const onerror = vi.fn();
   const onclose = vi.fn();
   transport.onerror = onerror;
@@ -58,4 +60,48 @@ test("a surviving stdio group still receives SIGKILL after the grace period", as
   expect(kill).toHaveBeenNthCalledWith(1, -child.pid, "SIGTERM");
   expect(kill).toHaveBeenLastCalledWith(-child.pid, "SIGKILL");
   expect(onerror).not.toHaveBeenCalled();
+});
+
+test("Windows targets only a live owned PID tree, even on repeated close", async () => {
+  const { child, transport } = await source("win32");
+  vi.mocked(execFile).mockImplementationOnce((...args) => {
+    const done = args.at(-1);
+    if (typeof done === "function") done(null, "", "");
+    return child as unknown as ChildProcess;
+  });
+  await Promise.all([transport.close(), transport.close()]);
+  expect(execFile).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/System32[\\/]taskkill\.exe$/i), ["/PID", "91234", "/T", "/F"], expect.objectContaining({ windowsHide: true }), expect.any(Function));
+  expect(child.kill).not.toHaveBeenCalled();
+});
+
+test("Windows never targets a retired PID and publishes only byte-limited, redacted diagnostics", async () => {
+  const { child, transport, onclose } = await source("win32");
+  child.stderr.write("连接失败\nAuthori");
+  child.stderr.write("zation: Basic fakeLogin\nBearer fakeBearer\nToken=fakeToken\nAPI Key: fakeHeader\nBasic fakeBasic\n--password fakePassword\nkey=fakeInline\n--token\nfakeNext\nfakeArgValue\nfakeKeyValue\nfakeEnvValue\n");
+  child.stderr.end("界".repeat(2400) + "fakeTail");
+  child.emit("exit", 12, null);
+  await vi.waitFor(() => expect(onclose).toHaveBeenCalledOnce());
+  expect(execFile).not.toHaveBeenCalled();
+  expect(transport.exit).toMatchObject({ code: 12, signal: null, error: null, truncated: true });
+  expect(transport.exit!.stderr).toContain("连接失败\n[已脱敏]");
+  expect(JSON.stringify(transport.exit)).not.toContain("fake");
+  expect(Buffer.byteLength(transport.exit!.stderr)).toBeLessThanOrEqual(4096);
+});
+
+test("a process error never forwards its raw message and a missing PID is ignored", async () => {
+  const { child, transport } = await source("win32");
+  Object.assign(child, { pid: undefined });
+  child.emit("error", Object.assign(new Error("fakeSecret"), { code: "ENOENT" }));
+  await transport.close();
+  expect(transport.exit).toEqual({ code: null, signal: null, error: "ENOENT", stderr: "", truncated: false });
+  expect(execFile).not.toHaveBeenCalled();
+});
+
+test("an exited process records its signal and truncates an unfinished first line without any trailing bytes", async () => {
+  const { child, transport, onclose } = await source("win32");
+  child.stderr.end("前".repeat(4096) + "secretTail");
+  child.emit("exit", null, "SIGTERM");
+  await vi.waitFor(() => expect(onclose).toHaveBeenCalledOnce());
+  expect(transport.exit).toEqual({ code: null, signal: "SIGTERM", error: null, stderr: "[已脱敏]", truncated: true });
+  expect(execFile).not.toHaveBeenCalled();
 });

@@ -410,6 +410,7 @@ export function ToolPolicyCatalog({
         )}
         {error && !draft && <Banner tone="danger">{error.message}</Banner>}
         <DataTable
+          virtualizeAfter={149}
           label="MCP 能力目录"
           rows={list}
           rowKey={(row) => row.key}

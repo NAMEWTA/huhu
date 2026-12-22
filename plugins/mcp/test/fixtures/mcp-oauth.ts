@@ -5,7 +5,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
-export async function loopbackOAuth(options: { beforeRefresh?: (subject: string) => Promise<void> } = {}) {
+export async function loopbackOAuth(options: { clientId?: string; beforeRefresh?: (subject: string) => Promise<void> } = {}) {
   const clients = new Map<string, string>();
   const proofs = new Map<string, { challenge: string; client: string; subject: string }>();
   const subjects = new Map<string, string>();
@@ -30,7 +30,7 @@ export async function loopbackOAuth(options: { beforeRefresh?: (subject: string)
         issuer: origin,
         authorization_endpoint: origin + "/authorize",
         token_endpoint: origin + "/token",
-        registration_endpoint: origin + "/register",
+        ...(!options.clientId && { registration_endpoint: origin + "/register" }),
         response_types_supported: ["code"],
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
@@ -44,6 +44,7 @@ export async function loopbackOAuth(options: { beforeRefresh?: (subject: string)
     }
     if (url.pathname === "/authorize") {
       const client = url.searchParams.get("client_id") ?? "";
+      if (client === options.clientId) clients.set(client, url.searchParams.get("redirect_uri") ?? "");
       const redirect = clients.get(client);
       if (!redirect || redirect !== url.searchParams.get("redirect_uri") || url.searchParams.get("code_challenge_method") !== "S256") return json({ error: "invalid_request" }, 400);
       const code = randomUUID();

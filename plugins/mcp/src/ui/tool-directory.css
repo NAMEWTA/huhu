@@ -16,6 +16,13 @@
     white-space: nowrap;
   }
 
+  .hu-mcp-sources pre {
+    max-block-size: 12rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    user-select: text;
+  }
+
   .hu-mcp-sources .row {
     flex-wrap: wrap;
   }

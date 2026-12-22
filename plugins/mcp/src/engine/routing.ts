@@ -29,9 +29,25 @@ export type McpRoutedResult = { readonly origin: "builtin"; readonly result: Cap
  */
 export interface McpRoutingBackend {
   readSnapshot(): McpRoutingSnapshot;
+  onAccessChange?(listener: () => void): () => void;
   authorize(route: McpRoute, principal: McpSessionPrincipal): boolean;
   invokeBuiltin(route: Extract<McpRoute, { origin: "builtin" }>, input: unknown, principal: McpSessionPrincipal): Promise<CapabilityResult<unknown>>;
   prepareExternal(route: McpExternalRoute, signal: AbortSignal): Promise<(input: unknown) => Promise<McpUpstreamResult>>;
+}
+
+// A task lease can end independently of its session. Bind the check to one
+// wait only, including discovery before a route can be resolved.
+export function watchDelegation(principal: McpSessionPrincipal, controller: AbortController) {
+  if (!principal.taskActive) return;
+  // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- 仅在单次在途调用中复核任务委派，结束时释放。
+  return setInterval(() => {
+    try {
+      if (principal.taskActive?.()) return;
+    } catch {
+      // Unavailable authority cannot confirm the delegation.
+    }
+    controller.abort(mcpRouteError("permission-denied"));
+  }, 50);
 }
 
 function checkSession(snapshot: McpRoutingSnapshot, principal: McpSessionPrincipal): void {
@@ -121,23 +137,51 @@ export function createMcpRouting(backend: McpRoutingBackend) {
 
     async call(principal: McpSessionPrincipal, request: McpRouteRequest): Promise<McpRoutedResult> {
       const route = resolve(principal, request);
-      if (route.origin === "builtin") {
-        return { origin: "builtin", result: await backend.invokeBuiltin(route, request.input, principal) };
+      let sent = false;
+      const revoked = new AbortController();
+      const signal = backend.onAccessChange || principal.taskActive ? AbortSignal.any([principal.signal, revoked.signal]) : principal.signal;
+      const verify = () => {
+        revoked.signal.throwIfAborted();
+        const current = resolve(principal, request);
+        if (
+          route.origin === "external" &&
+          (current.origin !== "external" ||
+            current.sourceId !== route.sourceId ||
+            current.upstreamIdentity !== route.upstreamIdentity ||
+            current.configRevision !== route.configRevision ||
+            current.authenticationRevision !== route.authenticationRevision ||
+            current.catalogRevision !== route.catalogRevision)
+        )
+          throw mcpRouteError("stale-route");
+      };
+      const unsubscribe = backend.onAccessChange?.(() => {
+        try {
+          verify();
+        } catch (error) {
+          revoked.abort(error);
+        }
+      });
+      const timer = watchDelegation(principal, revoked);
+      const cancelled = Promise.withResolvers<never>();
+      const abort = () => cancelled.reject(revoked.signal.reason ?? mcpRouteError(principal.taskTools ? "permission-denied" : sent ? "upstream-result-unknown" : "cancelled-before-send"));
+      signal.addEventListener("abort", abort, { once: true });
+      try {
+        if (route.origin === "builtin") {
+          const result = await Promise.race([backend.invokeBuiltin(route, request.input, signal === principal.signal ? principal : { ...principal, signal }), cancelled.promise]);
+          verify();
+          return { origin: "builtin", result };
+        }
+        const send = await Promise.race([backend.prepareExternal(route, signal), cancelled.promise]);
+        verify();
+        sent = true;
+        const result = await Promise.race([send(request.input), cancelled.promise]);
+        verify();
+        return { origin: "external", result };
+      } finally {
+        clearInterval(timer);
+        signal.removeEventListener("abort", abort);
+        unsubscribe?.();
       }
-
-      const send = await backend.prepareExternal(route, principal.signal);
-      const current = resolve(principal, request);
-      if (
-        current.origin !== "external" ||
-        current.sourceId !== route.sourceId ||
-        current.upstreamIdentity !== route.upstreamIdentity ||
-        current.configRevision !== route.configRevision ||
-        current.authenticationRevision !== route.authenticationRevision ||
-        current.catalogRevision !== route.catalogRevision
-      ) {
-        throw mcpRouteError("stale-route");
-      }
-      return { origin: "external", result: await send(request.input) };
     },
   };
 }

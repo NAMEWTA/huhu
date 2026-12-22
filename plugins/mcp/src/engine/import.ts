@@ -2,6 +2,7 @@ import { type CapabilityContext, canonicalJson } from "@huhu/kernel";
 import { randomUUID } from "node:crypto";
 import { errors, McpSourceConfigSchema, type McpImportConfirmation, type McpSource } from "@huhu/contracts";
 import { z } from "zod";
+import { secretArgument } from "./diagnostics.js";
 import type { McpSourceStore } from "./store.js";
 import { validateCredentialHeaders, validateRemoteHeaders } from "./transport.js";
 import { credentialReference, type McpCredentials, type McpCredentialMaterial, type SourceCredentialStage } from "./credentials.js";
@@ -64,7 +65,6 @@ const previewLifetime = 5 * 60_000;
 class BlockedImport extends Error {}
 const needsCredentials = () => new BlockedImport("包含凭据，请在认证管理中绑定或改用显式环境变量引用");
 const reference = (value: string) => /^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(value)?.[1];
-const ambiguousArgument = (value: string) => /^--?(?:token|secret|password|api[-_]?key|authorization)(?:=|$)/i.test(value) || /^bearer\s/i.test(value);
 
 function normalized(namespace: string, value: unknown): Draft {
   const raw = dictionary.safeParse(value);
@@ -83,7 +83,7 @@ function normalized(namespace: string, value: unknown): Draft {
   let material: McpCredentialMaterial | undefined;
   if (transport === "stdio") {
     if (!row.command || row.url || row.headers || row.nonSecretHeaders || row.authentication) throw Error("stdio 来源与远程连接字段冲突");
-    if (row.args?.some(ambiguousArgument)) throw needsCredentials();
+    if (secretArgument(row.command) || row.args?.some(secretArgument)) throw needsCredentials();
     const environment: Record<string, string> = {};
     const sensitive: Record<string, string> = {};
     for (const [variable, supplied] of Object.entries(row.env ?? {})) {
@@ -330,4 +330,16 @@ export class McpSourceImport {
       ),
     };
   }
+}
+
+/** A22 synchronizes declarations only. Even a URL path or display name may
+ * carry credentials. Each destination must bind its own address or command. */
+export function exportPortableMcpSources(sources: readonly McpSource[]) {
+  return {
+    format: 1 as const,
+    sources: sources.map(({ namespace, configuration }) => ({
+      namespace: sourceNamespace.parse(namespace),
+      transport: configuration.transport,
+    })),
+  };
 }

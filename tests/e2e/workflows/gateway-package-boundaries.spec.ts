@@ -18,6 +18,7 @@ test("G8.2 同包批量授权拒绝陈旧策略，Web 缺资源和缺入口返�
   await withFixtureCleanup(async () => {
     const policy = () => JSON.parse(readFileSync(path.join(vault, ".huhu/gateway/tool-access.json"), "utf8")) as { revision: number; choices: Record<string, boolean> };
     await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const filter = page.getByRole("textbox", { name: "筛选能力" });
     for (const capability of ["notes.read", "notes.list"]) {
       await filter.fill(capability);

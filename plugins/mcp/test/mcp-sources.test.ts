@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,6 +28,7 @@ import { createMcpSourcePlugin, mcpSourceDescriptors, MCP_SOURCES_SERVICE } from
 import { initializeMcp, mcpRequest, mcpRpc, openMcpSession, openRecoverableMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import manifest from "../huhu-plugin.json" with { type: "json" };
 import { localUpstream } from "./fixtures/mcp-upstream.js";
+import { exportPortableMcpSources } from "../src/engine/index.js";
 import { loopbackOAuth } from "./fixtures/mcp-oauth.js";
 
 test("the MCP plugin declares exactly its registered management capabilities", () => {
@@ -302,11 +305,19 @@ test("ten sessions share stdio; a source exit reports unknown and recovery only 
 test("a hanging stdio source leaves other entries reachable and publication stop reclaims checks and descendants", async () => {
   const directory = root();
   const f = await fixture(directory);
+  const sentinel = spawn(process.execPath, ["-e", "process.stdin.resume()"], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] });
+  const ended = once(sentinel, "exit");
+  cleanup.push(async () => {
+    sentinel.stdin.end();
+    if (sentinel.exitCode === null && sentinel.signalCode === null) sentinel.kill();
+    await ended;
+  });
+  await once(sentinel, "spawn");
   const definition = path.join(directory, "hanging.json");
-  writeFileSync(definition, JSON.stringify({ helper: process.platform !== "win32" }));
+  writeFileSync(definition, JSON.stringify({ helper: true }));
   const slow = await readySource(f, directory, "slow", definition);
   const healthy = await readySource(f, directory, "quick");
-  writeFileSync(definition, JSON.stringify({ helper: process.platform !== "win32", hanging: true }));
+  writeFileSync(definition, JSON.stringify({ helper: true, hanging: true }));
   f.setPublishing(true);
   const rpc = await f.client();
   expect((await rpc("tools/list")).result?.tools?.map(({ name }) => name)).toEqual(["vault_info", "quick__echo"]);
@@ -319,8 +330,10 @@ test("a hanging stdio source leaves other entries reachable and publication stop
   f.setPublishing(false);
   expect(await check).toMatchObject({ ok: false });
   const quickPid = writes(healthy.journal).at(-1)!.pid!;
+  expect(pending).toHaveLength(4);
   await expect.poll(() => [...pending, quickPid].filter(running)).toEqual([]);
-  writeFileSync(definition, JSON.stringify({ helper: process.platform !== "win32" }));
+  expect(running(sentinel.pid!)).toBe(true);
+  writeFileSync(definition, JSON.stringify({ helper: true }));
   expect(await f.call("mcp.sources.check", sourceRef(slow.source))).toMatchObject({ state: "ready" });
   expect(running(writes(slow.journal).at(-1)!.pid!)).toBe(false);
   expect((await mcpRequest(f.endpoint, f.token, mcpRpc("tools/list"))).ok).toBe(false);
@@ -1195,3 +1208,86 @@ test("two OAuth identities at one issuer refresh independently and rotation reje
     clock.mockRestore();
   }
 }, 20_000);
+
+test("A22 receives only portable declarations, even with hostile paths, args, headers and local grants", () => {
+  const local = { displayName: "fakeName", sourceId: "fakeId", revision: 1, enabled: true, approved: true, selected: true, token: "fakeToken" };
+  const sources = [
+    {
+      ...local,
+      namespace: "repo",
+      configuration: {
+        transport: "stdio" as const,
+        command: "C:\\fake\\node.exe",
+        cwd: "/fake/home",
+        args: ["--password", "fakeArg"],
+        environment: { API_KEY: "FAKE_KEY" },
+        credentialEnvironment: { names: ["FAKE_KEY"], reference: "fakeReference" },
+      },
+    },
+    {
+      ...local,
+      namespace: "cloud",
+      configuration: { transport: "streamable-http" as const, url: "https://example.invalid/fakeToken", headers: { "X-Key": "fakeHeader" }, authentication: { kind: "oauth" as const, reference: "fakeSecret" } },
+    },
+  ];
+  expect(exportPortableMcpSources(sources)).toStrictEqual({
+    format: 1,
+    sources: [
+      { namespace: "repo", transport: "stdio" },
+      { namespace: "cloud", transport: "streamable-http" },
+    ],
+  });
+});
+
+test("approval and diagnostics bind to the exact source revision and never resurrect after config rollback", async () => {
+  const directory = root();
+  const f = await fixture(directory);
+  const script = path.join(directory, "fail.cjs");
+  writeFileSync(script, 'process.stderr.write("无法启动\\nAuthorization: Bearer fakeSensitive\\n");process.exitCode=23;');
+  const configuration = { transport: "stdio", command: process.execPath, args: [script], environment: {} };
+  const source = await f.call<Source>("mcp.sources.create", { namespace: "broken", displayName: "Broken", configuration });
+  const preview = (entry: Source) => f.call<{ sourceRevision: number; configurationFingerprint: string; approved: boolean }>("mcp.executionApproval.preview", sourceRef(entry));
+  const first = await preview(source);
+  expect(first.sourceRevision).toBe(source.revision);
+  await approve(f, source);
+  const result = await f.call("mcp.sources.check", sourceRef(source));
+  const diagnostics = await f.call("mcp.diagnostics.get", { sourceId: source.sourceId });
+  for (const output of [result, diagnostics]) {
+    expect(output).toMatchObject({ exit: { code: 23, stderr: "无法启动\n[已脱敏]" } });
+    expect(JSON.stringify(output)).not.toContain("fakeSensitive");
+  }
+  const update = (entry: Source, args: string[]) => f.call<Source>("mcp.sources.update", { ...sourceRef(entry), displayName: "Broken", configuration: { ...configuration, args } });
+  const changed = await update(source, [script, "--changed"]);
+  expect(await preview(changed)).toMatchObject({ approved: false, configurationFingerprint: expect.not.stringMatching(first.configurationFingerprint) });
+  for (const entry of [source, changed]) {
+    expect(await f.invoke("mcp.executionApproval.confirm", { ...sourceRef(entry), configurationFingerprint: first.configurationFingerprint })).toMatchObject({ ok: false });
+  }
+  const restored = await update(changed, [script]);
+  expect((await preview(restored)).approved).toBe(false);
+  expect(await f.call("mcp.sources.check", sourceRef(restored))).toMatchObject({ state: "approval-required" });
+  await approve(f, restored);
+  expect((await preview(restored)).approved).toBe(true);
+});
+
+test("pre-registered public OAuth clients can cancel and complete one fresh callback from another browser", async () => {
+  const clientId = "fixture-client";
+  const provider = await loopbackOAuth({ clientId });
+  cleanup.push(() => provider.stop());
+  const f = await fixture(root(), false, credentialHost());
+  const source = await f.call<Source>("mcp.sources.create", { displayName: "OAuth", namespace: "provider", configuration: remoteConfig(provider.url, "oauth") });
+  const begin = async () => {
+    const login = await f.call<{ attemptId: string; authorizationUrl: string }>("mcp.oauth.begin", { ...sourceRef(source), account: "Work", clientId });
+    expect(new URL(login.authorizationUrl).searchParams.get("client_id")).toBe(clientId);
+    const callbackUrl = (await fetch(login.authorizationUrl, { redirect: "manual" })).headers.get("location")!;
+    return { attemptId: login.attemptId, callbackUrl };
+  };
+  const cancelled = await begin();
+  await f.call("mcp.oauth.cancel", { attemptId: cancelled.attemptId });
+  const fresh = await begin();
+  for (const attempt of [cancelled, { ...fresh, callbackUrl: cancelled.callbackUrl }]) {
+    expect(await f.invoke("mcp.oauth.begin", attempt)).toMatchObject({ ok: false });
+  }
+  expect(await f.call("mcp.oauth.begin", fresh)).toMatchObject({ state: "complete" });
+  expect(await f.invoke("mcp.oauth.begin", fresh)).toMatchObject({ ok: false });
+  expect(provider.exchanges).toBe(1);
+});

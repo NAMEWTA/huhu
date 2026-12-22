@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createRoot } from "react-dom/client";
+import { ContributionRegistry } from "@huhu/workbench";
 import { McpSection } from "../../../plugins/mcp/src/ui/McpSection.js";
 import { CrossfadeSwitch, MotionProvider, SlideDrawer } from "@huhu/ui";
 import { act, useState, type ReactNode } from "react";
@@ -31,6 +32,10 @@ vi.mock("../../workbench/src/engine-client/react.js", () => ({
   useQueryClient: () => ({ invalidateQueries: fixtures.invalidateQueries }),
 }));
 
+const mcpRegistry = new ContributionRegistry();
+mcpRegistry.register({ grantPanels: [{ id: "ssh.hosts", plugin: "kernel", component: SshHostGrants }] });
+mcpRegistry.setEnabledPlugins([]);
+const selectMcpTab = (label: string) => click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!);
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let width: number;
@@ -471,11 +476,12 @@ test("从插件返回仍挂载的能力目录时恢复筛选与焦点，后续�
   fixtures.data.set("vault.info", { readOnly: false });
   fixtures.data.set("capabilities.list", [{ name: "tasks.list", plugin: "tasks", availability: "active", exposable: true }]);
   const panes = [
-    { key: "mcp", node: <McpSection onNavigate={noop} /> },
+    { key: "mcp", node: <McpSection registry={mcpRegistry} onNavigate={noop} /> },
     { key: "plugins", node: <button>返回能力目录</button> },
   ];
   const show = (activeKey: string) => mount(<CrossfadeSwitch activeKey={activeKey} panes={panes} />);
   await show("mcp");
+  await selectMcpTab("工具目录");
   await show("plugins");
   vi.spyOn(catalogReturn, "get").mockReturnValueOnce("tasks.list");
   await show("mcp");
@@ -492,16 +498,16 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   fixtures.data.set("gateway.get", gateway);
   fixtures.data.set("vault.info", { readOnly: false });
   const ui = createUiStore();
-  const render = (section: string) => mount(section === "mcp" ? <McpSection onNavigate={noop} /> : <GatewayModule section={section} onSection={noop} ui={ui} />);
+  const render = (section: string) => mount(section === "mcp" ? <McpSection registry={mcpRegistry} onNavigate={noop} /> : <GatewayModule section={section} onSection={noop} ui={ui} />);
   await render("mcp");
   expect(container.querySelector('[data-testid="gateway-module"]')).toBeNull();
-  const selectTab = (label: string) => click([...container.querySelectorAll<HTMLElement>('[role="tab"]')].find((item) => item.textContent?.trim() === label)!);
-  await selectTab("Resources");
-  expect(container.querySelector('[data-pane="resource"][data-layer="active"]')).not.toBeNull();
   expect(container.textContent).toContain("允许外部工具访问的 SSH 主机");
+  await selectMcpTab("工具目录");
+  await selectMcpTab("资源");
+  expect(container.querySelector('[data-pane="resource"][data-layer="active"]')).not.toBeNull();
   fixtures.data.set("gateway.get", { ...gateway, canManageToolPolicy: false });
   await render("mcp");
-  await selectTab("Tools");
+  await selectMcpTab("工具");
   expect(container.textContent).toContain("当前浏览器连接可以查看内置工具授权");
   await click(button("状态"));
   const box = () => dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -712,7 +718,8 @@ test("取消 MCP 服务编辑时保留离场表单，重新打开使用新草稿
     },
   });
   try {
-    await mount(<McpSection onNavigate={noop} />, "full");
+    await mount(<McpSection registry={mcpRegistry} onNavigate={noop} />, "full");
+    await selectMcpTab("外部来源");
     const trigger = button("添加服务");
     await click(trigger);
     const current = dialog();

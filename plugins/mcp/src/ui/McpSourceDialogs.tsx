@@ -70,7 +70,7 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
         if (result) onClose();
       });
     } catch {
-      setInvalid("参数、环境变量和 header 需要合法的 JSON。");
+      setInvalid("参数、环境变量和请求头 需要合法的 JSON。");
     }
   }
 
@@ -130,14 +130,14 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
             <McpField label="环境变量引用（JSON）">
               <textarea name="environment" rows={3} defaultValue={JSON.stringify(stdio?.environment ?? {})} spellCheck={false} />
             </McpField>
-            <p className="small muted">命令由 Engine 所在主机执行，首次检查前需授予本机执行许可。</p>
+            <p className="small muted">命令由引擎所在主机执行。首次检查或更改配置后需重新授权，请用环境变量引用传入密钥。</p>
           </Fragment>
         ) : (
           <Fragment key="remote">
             <McpField label="远端 URL">
               <input name="url" type="url" defaultValue={remote?.url} required />
             </McpField>
-            <McpField label="非秘密 header（JSON）">
+            <McpField label="非敏感请求头（JSON）">
               <textarea name="headers" rows={3} defaultValue={JSON.stringify(remote?.headers ?? {})} spellCheck={false} />
             </McpField>
             <McpField label="认证方式">
@@ -154,7 +154,7 @@ export function McpSourceEditor({ source, open, busy, error, onClose, onClosed, 
                 <McpField label="环境变量名">
                   <input name="environmentName" defaultValue={remote?.authentication.kind === "environment" ? remote.authentication.name : ""} required pattern="[A-Za-z_][A-Za-z0-9_]*" />
                 </McpField>
-                <McpField label="认证 header">
+                <McpField label="认证请求头">
                   <input name="header" defaultValue={remote?.authentication.kind === "environment" ? remote.authentication.header : "Authorization"} required />
                 </McpField>
               </>

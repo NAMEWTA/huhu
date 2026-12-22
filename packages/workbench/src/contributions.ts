@@ -1,4 +1,4 @@
-import { assertHomeWidgetDefinitions, homeWidgetType, projectHomeWidget, type DashboardBoard, type HomeWidgetDefinition, type HomeWidgetSource, type HomeWidgetType } from "@huhu/contracts";
+import { assertHomeWidgetDefinitions, homeWidgetType, projectHomeWidget, type ToolAccessSnapshot, type DashboardBoard, type HomeWidgetDefinition, type HomeWidgetSource, type HomeWidgetType } from "@huhu/contracts";
 import type { LucideIcon } from "lucide-react";
 import { createContext, useContext, type ComponentType, type ReactNode } from "react";
 import type { ExitParticipant } from "./state/exit-participants.js";
@@ -81,11 +81,23 @@ export interface CommandContribution {
   run(): void;
 }
 
+export interface GatewayGrantPanelContribution {
+  id: string;
+  plugin: string;
+  component: ComponentType<{
+    policy: ToolAccessSnapshot | undefined;
+    writable: boolean;
+    desktop: boolean;
+    tokens: readonly { id: string; name: string }[] | null | undefined;
+  }>;
+}
+
 export interface ContributionSnapshot {
   pluginsPending: boolean;
   modules: ModuleContribution[];
   commands: CommandContribution[];
   homeWidgets: HomeWidgetContribution[];
+  grantPanels: GatewayGrantPanelContribution[];
   settingsPages: SettingsPageContribution[];
 }
 
@@ -94,6 +106,7 @@ interface Contributions {
   commands?: CommandContribution[];
   homeWidgets?: HomeWidgetContribution[];
   homeWidgetSource?: HomeWidgetSource;
+  grantPanels?: GatewayGrantPanelContribution[];
   settingsPages?: SettingsPageContribution[];
 }
 
@@ -102,6 +115,7 @@ export class ContributionRegistry {
   private modules = new Map<string, ModuleContribution>();
   private commands = new Map<string, CommandContribution>();
   private widgets = new Map<HomeWidgetType, HomeWidgetContribution>();
+  private grantPanels = new Map<string, GatewayGrantPanelContribution>();
   private settingsPages = new Map<string, SettingsPageContribution>();
   private listeners = new Set<() => void>();
   private reasons: ReadonlyMap<string, string> = new Map();
@@ -131,12 +145,14 @@ export class ContributionRegistry {
     for (const m of c.modules ?? []) this.modules.set(m.id, m);
     for (const cmd of c.commands ?? []) this.commands.set(cmd.id, cmd);
     for (const [id, widget] of widgets) this.widgets.set(id, widget);
+    for (const p of c.grantPanels ?? []) this.grantPanels.set(p.id, p);
     for (const p of c.settingsPages ?? []) this.settingsPages.set(p.id, p);
     this.changed();
     return () => {
       for (const m of c.modules ?? []) if (this.modules.get(m.id) === m) this.modules.delete(m.id);
       for (const cmd of c.commands ?? []) if (this.commands.get(cmd.id) === cmd) this.commands.delete(cmd.id);
       for (const [id, widget] of widgets) if (this.widgets.get(id) === widget) this.widgets.delete(id);
+      for (const p of c.grantPanels ?? []) if (this.grantPanels.get(p.id) === p) this.grantPanels.delete(p.id);
       for (const p of c.settingsPages ?? []) if (this.settingsPages.get(p.id) === p) this.settingsPages.delete(p.id);
       this.changed();
     };
@@ -164,6 +180,7 @@ export class ContributionRegistry {
     for (const [id, m] of this.modules) if (m.plugin === plugin) this.modules.delete(id);
     for (const [id, c] of this.commands) if (c.plugin === plugin) this.commands.delete(id);
     for (const [id, w] of this.widgets) if (w.plugin === plugin) this.widgets.delete(id);
+    for (const [id, p] of this.grantPanels) if (p.plugin === plugin) this.grantPanels.delete(id);
     for (const [id, p] of this.settingsPages) if (p.plugin === plugin) this.settingsPages.delete(id);
     this.changed();
   }
@@ -205,6 +222,7 @@ export class ContributionRegistry {
       modules: [...this.modules.values()].filter((m) => this.hasVisiblePlugin(m.plugin)).sort((a, b) => GROUP_RANK[a.group] - GROUP_RANK[b.group] || a.order - b.order),
       commands: [...this.commands.values()].filter((c) => this.hasVisiblePlugin(c.plugin)),
       homeWidgets: [...this.widgets.values()].filter((w) => this.hasVisiblePlugin(w.plugin)).sort((a, b) => a.order - b.order),
+      grantPanels: [...this.grantPanels.values()].filter((panel) => this.hasVisiblePlugin(panel.plugin)),
       // 系统页在前（按 order），插件页在后（先按插件在 modules 中的顺序，再按 order）
       settingsPages: [...this.settingsPages.values()].filter((p) => this.hasVisiblePlugin(p.plugin)).sort((a, b) => Number(a.plugin !== "kernel") - Number(b.plugin !== "kernel") || a.order - b.order || a.id.localeCompare(b.id)),
     };

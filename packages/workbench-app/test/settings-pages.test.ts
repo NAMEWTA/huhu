@@ -62,3 +62,20 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
     expect(r.getSnapshot().settingsPages.map((p) => p.id)).toEqual(["appearance", "versioning"]);
   });
 });
+
+test("授权面板跟随插件启停和移除，旧注册的清理不影响同名替换", () => {
+  const registry = new ContributionRegistry();
+  const panel = { id: "example.hosts", plugin: "example", component: () => null };
+  const release = registry.register({ grantPanels: [panel] });
+  expect(registry.getSnapshot().grantPanels).toEqual([]);
+  registry.setEnabledPlugins(["example"]);
+  const replacement = { ...panel, component: () => null };
+  registry.register({ grantPanels: [replacement] });
+  release();
+  expect(registry.getSnapshot().grantPanels).toEqual([replacement]);
+  registry.setEnabledPlugins([]);
+  expect(registry.getSnapshot().grantPanels).toEqual([]);
+  registry.setEnabledPlugins(["example"]);
+  registry.removePlugin("example");
+  expect(registry.getSnapshot().grantPanels).toEqual([]);
+});

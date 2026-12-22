@@ -1355,6 +1355,7 @@ test("MCP 管理：逐项即时保存，批量预览遇版本冲突可刷新后�
     const policyFile = path.join(vault, ".huhu/gateway/tool-access.json");
     const readPolicy = () => JSON.parse(readFileSync(policyFile, "utf8")) as { revision: number; choices: Record<string, boolean> };
     await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     const filter = page.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("notes.read");
     const single = page.getByRole("switch", { name: "暴露 notes.read" });
