@@ -11,7 +11,10 @@ const outboxDirectory = ".huhu/mail/outbox";
 export const outboxRecordPath = (operationId: string) => `${outboxDirectory}/${operationId}.json`;
 export const isOutboxRecordPath = (relative: string) => /^\.huhu\/mail\/outbox\/[a-f0-9]{64}\.json$/.test(relative);
 export const operationIdSchema = z.string().regex(/^[0-9a-f]{64}$/);
-export const messageId = z.string().regex(/^<[0-9a-f-]{36}@huhu\.local>$/);
+export const messageId = z
+  .string()
+  .regex(/^<[0-9a-f-]{36}@[a-z0-9.-]+>$/i)
+  .refine((id) => z.email().safeParse(id.slice(1, -1)).success);
 const identity = z.strictObject({ format: z.literal(1), operationId: operationIdSchema, draftId: uuid, revision: uuid, messageId });
 export const lineage = z.strictObject({ parentOperationId: operationIdSchema, parentMessageId: messageId, originalOperationId: operationIdSchema, originalMessageId: messageId });
 const intentSchema = identity.extend({

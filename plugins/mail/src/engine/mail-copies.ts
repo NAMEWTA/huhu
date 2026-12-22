@@ -1,4 +1,4 @@
-import { mailFolderRole } from "../mail-folder-visibility.js";
+import { mailFolderRole } from "../shared/mail-folder-visibility.js";
 import { isInbox, type MailFolder } from "./account-definition.js";
 
 export type MailCopyOrder = { accountId: string; date: string | null } & ({ source: "imap"; uid: number; localMessageId: string } | { source: "gmail" | "graph"; localMessageId: string } | { source: "sent"; operationId: string });

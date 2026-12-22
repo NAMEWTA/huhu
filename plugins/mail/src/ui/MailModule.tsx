@@ -43,8 +43,8 @@ import type { DraftContent } from "../engine/draft-content.js";
 import type { ConversationMessage, ConversationMessagesPage, ConversationSummary, ConversationsPage, LocatedMessage, MailLocationTarget } from "../engine/conversations.js";
 import type { MailFolderSyncStatus } from "../engine/message-cache.js";
 import { mailPreset, type MailProvider } from "../shared/presets.js";
-import { mailDayWindow, type MailPeriod } from "../mail-calendar.js";
-import { isPublicMailFolder } from "../mail-folder-visibility.js";
+import { mailDayWindow, type MailPeriod } from "../shared/mail-calendar.js";
+import { isPublicMailFolder } from "../shared/mail-folder-visibility.js";
 import { MailAccountDialog } from "./MailAccountDialog.js";
 import { MailAccountNameDialog } from "./MailAccountNameDialog.js";
 import { MailAccountRemovalDialog, type RemovalTarget } from "./MailAccountRemovalDialog.js";
@@ -198,7 +198,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const composing = useRef(false);
   const returnToComposeTrigger = useRef(false);
   const composerSender = useRef<string | null>(null);
-  const feedback = useWorkbenchFeedback("reminders");
+  const feedback = useWorkbenchFeedback("mail");
   // The workbench stores one navigation guard per module, so Mail checks both kinds of saves here.
   const composerGuard = useRef<ExitParticipant | null>(null);
   const registerComposerGuard = useCallback((guard: ExitParticipant) => {
@@ -209,7 +209,9 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   }, []);
   const checkLeave = useCallback<ExitParticipant>(
     async (request) => {
-      if ((await composerGuard.current?.(request)) === false) return false;
+      approvedComposer.current = null;
+      if (request.signal.aborted || !(await drainPaneSaves()) || request.signal.aborted) return false;
+      if ((await composerGuard.current?.(request)) === false || request.signal.aborted) return false;
       if (!(await drainPaneSaves()) || request.signal.aborted) return false;
       if (request.reason === "navigation") approvedComposer.current = composer;
       return true;
@@ -1419,6 +1421,7 @@ export function Mailbox({
                                 <MailTime date={row.latest.date} zone={zone} />
                               </span>
                               <span className="hu-mail-contact-subject" title={row.latest.subject}>
+                                {row.latest.source === "imap" && row.latest.pendingBytes ? "待下载 · " : ""}
                                 {row.latest.subject || "无主题"}
                               </span>
                               <span className="hu-mail-contact-summary hu-mail-help">
@@ -1528,7 +1531,7 @@ function ConversationTimeline({
   onRevoked(): void;
 }) {
   const engine = useEngine();
-  const feedback = useWorkbenchFeedback("reminders");
+  const feedback = useWorkbenchFeedback("mail");
   const clipboard = useTextCopy(host()?.copyText);
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1686,7 +1689,10 @@ function ConversationTimeline({
                         onOpen(selected ? null : message, event.currentTarget);
                       }}
                     >
-                      <span className="hu-mail-message-subject">{subject}</span>
+                      <span className="hu-mail-message-subject">
+                        {message.source === "imap" && message.pendingBytes ? "待下载 · " : ""}
+                        {subject}
+                      </span>
                     </ContentButton>
                     {message.source !== "sent" && message.readState === "unread" && <span className="hu-mail-unread">未读</span>}
                   </div>

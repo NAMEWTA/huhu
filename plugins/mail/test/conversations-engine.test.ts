@@ -9,7 +9,7 @@ import { boot, type RunningEngine } from "./fixtures/engine.js";
 import { accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
 import { openMailAccounts } from "../src/engine/accounts.js";
 import type { ConversationMessagesPage, ConversationsPage, LocatedMessage, MailSearchPage } from "../src/engine/conversations.js";
-import { mailDayWindow } from "../src/mail-calendar.js";
+import { mailDayWindow } from "../src/shared/mail-calendar.js";
 import { operationIdFor, OutboxStorage, retryOperationIdFor, retryRecipientKey } from "../src/engine/outbox-storage.js";
 import type { MailSmtpResult } from "../src/engine/smtp.js";
 import { openImapFixture, type FixtureImapMessage } from "./fixtures/imap.js";
@@ -328,6 +328,12 @@ engineTest(
       } finally {
         await engine.vault.files.write(mailboxSource, mailbox.bytes, { expectedVersion: badSnapshot.version });
       }
+
+      const self = await seedSent("Note to myself", [aEmail], [], []);
+      await seedSent("Between accounts", [bEmail], [], [blind]);
+      const local = (await call<ConversationsPage>("mail.conversations.list", {})).conversations;
+      expect(local).toEqual(expect.arrayContaining([expect.objectContaining({ participants: [aEmail], latest: expect.objectContaining({ operationId: self }) }), expect.objectContaining({ participants: [aEmail, bEmail].sort() })]));
+      expect(await call("mail.conversations.sentBody", { accountId: a, operationId: self })).toEqual({ text: "Local body for Note to myself" });
     } finally {
       try {
         if (engine?.moduleCredentialHost) {

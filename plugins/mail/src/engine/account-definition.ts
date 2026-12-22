@@ -1,8 +1,8 @@
 import { isIP } from "node:net";
 import { z } from "zod";
-import { isSelectable } from "../mail-folder-visibility.js";
+import { isSelectable } from "../shared/mail-folder-visibility.js";
 import { mailPreset, mailProviderSchema } from "../shared/presets.js";
-export { isSelectable } from "../mail-folder-visibility.js";
+export { isSelectable } from "../shared/mail-folder-visibility.js";
 
 const hostname = z.hostname();
 const host = z

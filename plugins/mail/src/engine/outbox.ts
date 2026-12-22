@@ -4,7 +4,7 @@ import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import type { MailAccountDefinition } from "./account-definition.js";
 import type { openMailAccounts } from "./accounts.js";
-import { draftPlainText, draftRecipient, uuid, type StoredDraftContent } from "./draft-content.js";
+import { renderDraftBody, draftRecipient, uuid, type StoredDraftContent } from "./draft-content.js";
 import { sendGraphMail } from "./graph-send.js";
 import { MailOAuthError } from "./oauth-provider.js";
 import {
@@ -311,12 +311,13 @@ export class MailOutbox {
       throw unavailable("sender-not-available", "请选择已启用 SMTP 的发件账号");
     }
     if (!graph && !transport) throw unavailable("smtp-transport-unavailable", "SMTP 传输尚未装配");
+    const { text, html } = renderDraftBody(draft.body);
     const intent: OutboxIntent = {
       format: 1,
       operationId,
       draftId,
       revision,
-      messageId: `<${randomUUID()}@huhu.local>`,
+      messageId: `<${randomUUID()}@${settings.email.split("@")[1]}>`,
       ...(retry && { retry }),
       claimedAt: new Date().toISOString(),
       from: settings.email,
@@ -324,7 +325,7 @@ export class MailOutbox {
       ...(graph && { graph }),
       smtp: settings.smtp,
       draft,
-      text: draftPlainText(draft.body),
+      text,
       result: null,
     };
     signal.throwIfAborted();
@@ -334,14 +335,23 @@ export class MailOutbox {
     assertAdmissible?.();
     const deliverySignal = AbortSignal.any([this.lifetime, accounts.signal(sender.accountId)]);
     const { version } = await this.storage.write(intent, null);
-    const attempt = this.deliver(intent, version, sender.accountId, frozen.attachments, accounts, transport, deliverySignal).finally(() => {
+    const attempt = this.deliver(intent, html, version, sender.accountId, frozen.attachments, accounts, transport, deliverySignal).finally(() => {
       this.active.delete(operationId);
     });
     this.active.set(operationId, { accountId: sender.accountId, attempt });
     return receipt(intent);
   }
 
-  private async deliver(intent: OutboxIntent, version: string, accountId: string, attachments: MailSmtpMessage["attachments"], accounts: MailAccounts, transport: MailSmtpTransport | undefined, signal: AbortSignal): Promise<void> {
+  private async deliver(
+    intent: OutboxIntent,
+    html: string,
+    version: string,
+    accountId: string,
+    attachments: MailSmtpMessage["attachments"],
+    accounts: MailAccounts,
+    transport: MailSmtpTransport | undefined,
+    signal: AbortSignal,
+  ): Promise<void> {
     const addresses = recipientsOf(intent.draft);
     const { to, cc, bcc, subject, reply: replyContext } = intent.draft;
     const message: MailSmtpMessage = {
@@ -351,6 +361,7 @@ export class MailOutbox {
       bcc: [...bcc],
       subject,
       text: intent.text,
+      html,
       messageId: intent.messageId,
       date: intent.claimedAt,
       attachments,

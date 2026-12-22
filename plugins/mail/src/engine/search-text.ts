@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { parseFragment } from "parse5";
-import { isMailBodyElement, mailTextBreaks, type MailHtmlNode } from "../mail-html-tree.js";
+import { isMailBodyElement, mailTextBreaks, type MailHtmlNode } from "../shared/mail-html-tree.js";
 import { parseMessageBody } from "./message-body.js";
 
 export const searchWords = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();

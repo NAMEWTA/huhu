@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import type { ReplySeed } from "../engine/prepare-reply.js";
 import type { ForwardSeed, NewTopicSeed } from "../engine/prepare-forward.js";
 import { MailAiAssistant } from "./MailAiAssistant.js";
+import { mailSize } from "./MailPresentation.js";
 import { prepareMailHtml } from "./mail-html.js";
 
 export type MessageSummary = { accountId: string; folder: string; localMessageId: string; subject: string; transport?: "imap" | "gmail" | "graph"; readState?: "unread" | "local" | "synced" | undefined };
@@ -17,7 +18,8 @@ const composeActions = [
 ] as const;
 type ComposeAction = (typeof composeActions)[number]["id"];
 type Body = { text: string | null; untrustedHtml: string | null; attachments: { name: string; mediaType: string }[] };
-type BodyReply = { state: "ready"; body: Body; sourceDigest: string } | { state: "needs-refresh" };
+type PendingBody = { state: "download-required"; bytes: number };
+type BodyReply = PendingBody | { state: "ready"; body: Body; sourceDigest: string } | { state: "needs-refresh" };
 type RemoteImages = { images: { url: string; mediaType: string; base64: string }[]; failed: number };
 export type ReaderCommand = { action: "reply" | "read" | "unread"; trigger: HTMLButtonElement };
 type ReadState = "unread" | "local" | "synced" | "needs-refresh";
@@ -64,6 +66,10 @@ export function MailReader({
   const [visible, setVisible] = useState(false);
   const [body, setBody] = useState<(Body & { sourceDigest: string }) | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
+  const [pendingBytes, setPendingBytes] = useState<number>();
+  const [downloading, setDownloading] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
+  const downloadRequest = useRef<AbortController | null>(null);
   const [stale, setStale] = useState(false);
   const [source, setSource] = useState<string | null>(null);
   const [sourceError, setSourceError] = useState(false);
@@ -123,15 +129,17 @@ export function MailReader({
     void engine.call<BodyReply>(capability, identity, { signal: controller.signal }).then(
       (result) => {
         if (controller.signal.aborted) return;
+        setBodyError(null);
+        setPendingBytes(result.state === "download-required" ? result.bytes : undefined);
         if (result.state === "ready") {
-          setBodyError(null);
           setBody({ ...result.body, sourceDigest: result.sourceDigest });
           setStale(false);
         } else {
           setBody(null);
-          setStale(true);
+          setStale(result.state === "needs-refresh");
           setSource(null);
-          revoke.current?.();
+          setShowSource(false);
+          if (result.state === "needs-refresh") revoke.current?.();
         }
       },
       (error: unknown) => {
@@ -153,6 +161,7 @@ export function MailReader({
     () => () => {
       activeWrite.current?.abort();
       sourceRequest.current?.abort();
+      downloadRequest.current?.abort();
       composeRequest.current?.abort();
     },
     [engine, identity],
@@ -219,6 +228,25 @@ export function MailReader({
     return () => observer.disconnect();
   }, [body]);
 
+  async function downloadSource() {
+    if (downloadRequest.current || readOnly) return;
+    const controller = new AbortController();
+    downloadRequest.current = controller;
+    setDownloading(true);
+    setDownloadFailed(false);
+    try {
+      const result = await engine.call<{ state: "ready" | "needs-refresh" }>("mail.messages.downloadSource", identity, { write: true, signal: controller.signal });
+      controller.signal.throwIfAborted();
+      if (result.state === "needs-refresh") setStale(true);
+      else setAttempt((value) => value + 1);
+    } catch {
+      if (!controller.signal.aborted) setDownloadFailed(true);
+    } finally {
+      if (downloadRequest.current === controller) downloadRequest.current = null;
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  }
+
   async function viewSource() {
     setShowSource(true);
     if (source !== null || sourceRequest.current) return;
@@ -227,9 +255,10 @@ export function MailReader({
     setSourceError(false);
     setLoadingSource(true);
     try {
-      const response = await engine.call<{ state: "ready"; source: string } | { state: "needs-refresh" }>("mail.messages.loadSource", identity, { signal: controller.signal });
+      const response = await engine.call<PendingBody | { state: "ready"; source: string } | { state: "needs-refresh" }>("mail.messages.loadSource", identity, { signal: controller.signal });
       if (controller.signal.aborted) return;
       if (response.state === "needs-refresh") setStale(true);
+      else if (response.state === "download-required") setAttempt((value) => value + 1);
       else setSource(new TextDecoder().decode(Uint8Array.from(atob(response.source), (character) => character.charCodeAt(0))));
     } catch {
       if (!controller.signal.aborted) setSourceError(true);
@@ -402,9 +431,23 @@ export function MailReader({
           {bodyError}
         </Banner>
       )}
-      {!body && !bodyError && !changed && <p>正在读取邮件正文…</p>}
+      {pendingBytes && !changed && (
+        <Banner
+          tone={downloadFailed ? "danger" : "blue"}
+          action={
+            <Button type="button" disabled={readOnly || downloading} loading={downloading} onClick={() => void downloadSource()}>
+              {downloadFailed ? "重试下载正文" : "按需下载正文"}
+            </Button>
+          }
+        >
+          邮件大小 {mailSize(pendingBytes)}，当前仅缓存摘要。
+          {readOnly ? "请在可写资料库中下载。" : downloadFailed ? "下载失败，摘要已保留。请检查网络和邮箱授权后重试。" : "下载完整原文需要联网，离线时可稍后重试。"}
+        </Banner>
+      )}
+      {!body && !pendingBytes && !bodyError && !changed && <p>正在读取邮件正文…</p>}
       <div className="hu-mail-row hu-mail-reader-actions">
         <Button
+          disabled={!!pendingBytes || changed}
           aria-pressed={showSource}
           loading={loadingSource}
           onClick={() => {

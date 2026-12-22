@@ -1,4 +1,4 @@
-import type { MailFolder } from "./engine/account-definition.js";
+import type { MailFolder } from "../engine/account-definition.js";
 
 const hiddenFolders = new Set(["hidden", "trash", "junk", "spam", "drafts", "draft", "deleted", "deleted items", "deleted messages", "垃圾箱", "垃圾邮件", "草稿", "草稿箱", "已删除"]);
 export const mailFolderRole = (value: string) => value.trim().replace(/^\\/, "").toLowerCase();

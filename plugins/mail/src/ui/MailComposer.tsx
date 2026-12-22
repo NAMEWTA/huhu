@@ -8,9 +8,10 @@ import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { MAX_DRAFT_ATTACHMENT_BYTES, type DesktopDraftAttachmentHost, type DraftAttachmentError, type DraftAttachmentState, type SelectDraftAttachmentResult } from "../desktop-attachments.js";
+import { MAX_DRAFT_ATTACHMENT_BYTES, type DesktopDraftAttachmentHost, type DraftAttachmentError, type DraftAttachmentState, type SelectDraftAttachmentResult } from "../shared/desktop-attachments.js";
 import type { DraftContent } from "../engine/draft-content.js";
 import { missingForwardAttachments } from "../shared/forward-context.js";
+import { outcomeUncertain, recoverSubmission, type RecoveredSubmission } from "./outbox-recovery.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailField } from "./MailAccountDialog.js";
 import type { Draft, MailAccount } from "./mail-types.js";
@@ -122,7 +123,8 @@ export function MailComposer({
   const [editorError, setEditorError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState("");
-  const [busy, setBusy] = useState<"save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null>(null);
+  const [recovery, setRecovery] = useState<RecoveredSubmission>();
+  const [busy, setBusy] = useState<"lookup" | "save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null>(null);
   const busyRef = useRef(false);
   const confirmedAction = useRef<"save" | "discard" | null>(null);
   const [discard, setDiscard] = useState<"discard" | "close" | null>(null);
@@ -163,8 +165,8 @@ export function MailComposer({
     editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "正文" } },
   });
   useEffect(() => {
-    editor?.setEditable(!readOnly && !busy && !editorError, false);
-  }, [editor, readOnly, busy, editorError]);
+    editor?.setEditable(!readOnly && !busy && !recovery && !editorError, false);
+  }, [editor, readOnly, busy, recovery, editorError]);
   useLayoutEffect(() => {
     if (!inline) return;
     if (readOnly) title.current?.focus();
@@ -323,8 +325,27 @@ export function MailComposer({
     }
   }
 
+  async function lookup(revision: string) {
+    setBusy("lookup");
+    const result = await recoverSubmission(engine, draftId, revision);
+    setRecovery(result);
+    if (result.state === "committed") onSent(result.operationId);
+    else onChanged("");
+  }
+
+  async function recheck() {
+    if (busyRef.current || !recovery) return;
+    busyRef.current = true;
+    try {
+      await lookup(recovery.revision);
+    } finally {
+      busyRef.current = false;
+      setBusy(null);
+    }
+  }
+
   async function run(action: "save" | "send" | "discard", close = false) {
-    if (busyRef.current || readOnly) return false;
+    if (busyRef.current || readOnly || recovery) return false;
     busyRef.current = true;
     setBusy(action);
     setError(null);
@@ -337,8 +358,17 @@ export function MailComposer({
       }
       const expectedRevision = await persist();
       if (action === "send") {
-        const { operationId } = await engine.call<{ operationId: string }>("mail.outbox.submit", { draftId, expectedRevision }, { write: true });
-        onSent(operationId);
+        let receipt: { operationId: string };
+        try {
+          receipt = await engine.call<{ operationId: string }>("mail.outbox.submit", { draftId, expectedRevision }, { write: true });
+          if (!receipt?.operationId) throw new Error("未收到投递记录标识。");
+        } catch (error) {
+          if (!outcomeUncertain(error)) throw error;
+          setRecovery({ state: "unknown", revision: expectedRevision });
+          await lookup(expectedRevision);
+          return false;
+        }
+        onSent(receipt.operationId);
       } else {
         onChanged("草稿已保存");
         if (close) onClose();
@@ -393,7 +423,7 @@ export function MailComposer({
   });
   const senderOptions = accounts.filter((account) => (reply ? account.accountId === accountId : account.definition.settings.smtpEnabled));
   const senderInList = senderOptions.some((account) => account.accountId === accountId);
-  const blocked = editorError || !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
+  const blocked = !!recovery || editorError || !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
 
   function send() {
     if (blocked || busyRef.current || readOnly) return;
@@ -506,7 +536,31 @@ export function MailComposer({
         {reply && <p className="hu-mail-help">回复原邮件「{reply.subject || "无主题"}」，发件人沿用来源邮箱。</p>}
         {forward && <p className="hu-mail-help">转发原邮件「{forward.subject || "无主题"}」</p>}
         {readOnly && <Banner>当前 Vault 为只读，草稿可查看。</Banner>}
-        {previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
+        {recovery?.state === "unknown" && (
+          <Banner
+            action={
+              <Button type="button" disabled={!!busy} loading={busy === "lookup"} onClick={() => void recheck()}>
+                回查投递状态
+              </Button>
+            }
+          >
+            <span role="status">发信结果待核实，草稿已保留。请联网回查，避免重复发送。</span>
+          </Banner>
+        )}
+        {recovery && "failed" in recovery && (
+          <Banner
+            action={
+              <Button type="button" disabled={!!busy} onClick={() => onSent(recovery.operationId)}>
+                {recovery.retryable && !readOnly ? "前往发件箱重试未投递地址" : "查看投递记录"}
+              </Button>
+            }
+          >
+            <span role="status">
+              {recovery.state === "partial" ? "部分收件人未投递" : "已确认未投递"}。{recovery.failed.join("、")}
+            </span>
+          </Banner>
+        )}
+        {!recovery && previousDelivery && <Banner>这份草稿已有投递记录。请在发件箱核对或重试明确未投递的收件人。</Banner>}
         {sender && !canSend && (
           <Banner>
             {sender.definition.settings.smtpEnabled
@@ -521,7 +575,7 @@ export function MailComposer({
         {reply && !sender && <Banner>此回复的来源邮箱当前不可用。</Banner>}
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="hu-mail-compose-content">
-          <fieldset className="hu-mail-fields" disabled={readOnly || busy !== null}>
+          <fieldset className="hu-mail-fields" disabled={readOnly || !!recovery || busy !== null}>
             <legend className="hu-mail-visually-hidden">邮件内容</legend>
             {compactAddresses && (
               <div className="hu-mail-row">
@@ -689,7 +743,7 @@ export function MailComposer({
           <Button disabled={readOnly || busy !== null || (!dirty && revision !== null)} loading={busy === "save"} onClick={() => void run("save")}>
             保存草稿
           </Button>
-          <Button variant="danger" disabled={readOnly || busy !== null} onClick={() => setDiscard("discard")}>
+          <Button variant="danger" disabled={readOnly || !!recovery || busy !== null} onClick={() => setDiscard("discard")}>
             丢弃
           </Button>
           <Button type="submit" variant="primary" disabled={readOnly || busy !== null || !!blocked} loading={busy === "send"}>
@@ -697,7 +751,7 @@ export function MailComposer({
           </Button>
         </footer>
       </form>
-      <MailDraftPlans key={draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy} onNavigate={onNavigate} />
+      <MailDraftPlans key={draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy && !recovery && !previousDelivery} onNavigate={onNavigate} />
     </>
   );
   return (

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { mergeSettings, SettingsSchema, type Settings } from "@huhu/contracts";
-import { CrossfadeSwitch } from "@huhu/ui";
+import { CrossfadeSwitch, useWorkbenchFeedback } from "@huhu/ui";
 import { checkExitParticipants, createUiStore, EngineProvider, localExitRequest, queryKey, registerModuleLeaveGuard, useQueryClient } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,6 +10,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MailAccount } from "../src/engine/accounts.js";
 import type { Draft } from "../src/engine/drafts.js";
 import { MailModule } from "../src/ui/MailModule.js";
+
+vi.mock("@huhu/ui", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@huhu/ui")>();
+  return { ...actual, useWorkbenchFeedback: vi.fn(actual.useWorkbenchFeedback) };
+});
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Mail.
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -174,6 +179,47 @@ it("collapses Cc and Bcc in the composer until the toggle opens them", async () 
   expect(document.querySelector('input[name="cc"]')).not.toBeNull();
   expect(document.querySelector('input[name="bcc"]')).not.toBeNull();
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
+});
+
+it("取消离开时未保存的草稿和分栏宽度都保留，反馈归邮件模块", async () => {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+  const firstWrite = Promise.withResolvers<Response>();
+  const save = vi.fn(() => false);
+  const mail = await mount({ firstWrite: firstWrite.promise, failDraftSave: save });
+  expect(useWorkbenchFeedback).toHaveBeenCalledWith("mail");
+  expect(useWorkbenchFeedback).not.toHaveBeenCalledWith("reminders");
+  await mail.resize("End");
+  const button = (label: string) => Array.from(container.querySelectorAll("button")).find((entry) => entry.textContent === label)!;
+  await act(() => button("写信").click());
+  const subject = () => container.querySelector<HTMLInputElement>('input[name="subject"]')!;
+  await waitFor(() => expect(subject()).toBeTruthy());
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(subject(), "仍在编辑");
+    subject().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const cancel = new AbortController();
+  const leave = checkExitParticipants({ ...localExitRequest("vault"), signal: cancel.signal });
+  await act(async () => {
+    await delay(0);
+    cancel.abort();
+    firstWrite.resolve(failedWrite());
+    expect(await leave).toBe(false);
+  });
+  expect(save).not.toHaveBeenCalled();
+  expect(mail.width()).toBe("440");
+  expect(subject().value).toBe("仍在编辑");
+  expect(button("保存草稿").disabled).toBe(false);
+  await act(() => button("重试保存分栏").click());
+  await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true));
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(mail.writes).toEqual([{ accountWidth: 440 }, { accountWidth: 440 }]);
 });
 
 it("successful module departure closes only the saved composer and lets Mail resume the draft from its library", async () => {

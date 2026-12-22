@@ -1,7 +1,7 @@
 import { Disclosure } from "@huhu/ui/controls";
 import { createElement, Fragment, type ReactNode } from "react";
 import { parseFragment } from "parse5";
-import { isMailBodyElement, mailTextBreaks, remoteImageUrl, type MailHtmlNode } from "../mail-html-tree.js";
+import { isMailBodyElement, mailTextBreaks, remoteImageUrl, type MailHtmlNode } from "../shared/mail-html-tree.js";
 
 const containers = new Set([
   "a",

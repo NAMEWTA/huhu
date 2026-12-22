@@ -56,8 +56,12 @@ export async function openImapFixture(
       const rows = messages.map((message, index) => ({ message, seq: index + 1 })).filter(({ message, seq }) => inRange(byUid ? uidOf(message) : seq, range, byUid && messages.length ? uidOf(messages.at(-1)!) : messages.length));
       if (options.reverseFetch) rows.reverse();
       return socket.write(
-        rows.map(({ message, seq }) => `* ${seq} FETCH (UID ${uidOf(message)} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} ENVELOPE (NIL "${message.subject}" NIL NIL NIL NIL NIL NIL NIL NIL))\r\n`).join("") +
-          `${tag} OK FETCH\r\n`,
+        rows
+          .map(
+            ({ message, seq }) =>
+              `* ${seq} FETCH (UID ${uidOf(message)} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} ENVELOPE (NIL "${message.subject}" (("Sender" NIL "sender" "example.test")) NIL NIL NIL NIL ((NIL NIL "blind" "example.test")) NIL NIL))\r\n`,
+          )
+          .join("") + `${tag} OK FETCH\r\n`,
       );
     }
     sockets.add(socket);
@@ -161,7 +165,7 @@ export async function openImapFixture(
           fetchRequests.push(line);
           const send = () => {
             if (socket.destroyed) return;
-            socket.write(`* ${box.messages.indexOf(message) + 1} FETCH (UID ${uid} BODY[]<0> {${Buffer.byteLength(message.source)}}\r\n`);
+            socket.write(`* ${box.messages.indexOf(message) + 1} FETCH (UID ${uid} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} BODY[]<0> {${Buffer.byteLength(message.source)}}\r\n`);
             socket.write(message.source);
             socket.write(`)\r\n${tag} OK UID FETCH\r\n`);
           };

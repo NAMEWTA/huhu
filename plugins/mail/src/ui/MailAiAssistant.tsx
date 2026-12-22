@@ -2,7 +2,7 @@ import { Button, Dialog, Select } from "@huhu/ui";
 import { CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailAiApproval, MailAiSettings } from "../engine/ai-settings.js";
-import { mailAiExcerptLimit, mailAiModeLabels, mailAiModes, mailAiQuestionLimit, type MailAiMode } from "../mail-ai.js";
+import { mailAiExcerptLimit, mailAiModeLabels, mailAiModes, mailAiQuestionLimit, type MailAiMode } from "../shared/mail-ai.js";
 
 export function MailAiAssistant({ body, onAdopt }: { body: string; onAdopt(text: string, trigger: HTMLButtonElement | null): void }) {
   const engine = useEngine();

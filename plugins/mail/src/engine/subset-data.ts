@@ -5,7 +5,7 @@ import { errors, HuhuError, isWorkbenchCaller } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { OperationLog, type OpStep } from "@huhu/vault";
 import { z } from "zod";
-import { maxMailArchiveBytes } from "../mail-subset-limit.js";
+import { maxMailArchiveBytes } from "../shared/mail-subset-limit.js";
 import { mailAccountDefinitionSchema } from "./account-definition.js";
 import type { AccountRemovals } from "./account-removals.js";
 import type { MailAccountOwner, openMailAccounts } from "./accounts.js";

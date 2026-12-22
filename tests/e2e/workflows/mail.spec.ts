@@ -304,6 +304,133 @@ test("Web 邮件往来按接受者分组，逐地址显示结果并回到原投�
   }
 });
 
+test("富文本发信已受理但响应丢失时保留草稿，按原版本回查且只投递一次", async () => {
+  const workbench = await openGraphWorkbench();
+  const { page, accountId, sentMail, call } = workbench;
+  try {
+    await page.getByRole("button", { name: "写信", exact: true }).click();
+    const composer = page.getByRole("form", { name: "写信" });
+    await composer.getByLabel("发件人").selectOption(accountId);
+    await composer.getByLabel("收件人", { exact: true }).fill("receipt@example.test");
+    await composer.getByLabel("主题", { exact: true }).fill("Lost response");
+    const body = composer.getByRole("textbox", { name: "正文" });
+    await body.fill("Read guide");
+    await body.selectText();
+    await composer.getByRole("button", { name: "粗体" }).click();
+    await body.selectText();
+    await composer.getByRole("button", { name: "添加链接" }).click();
+    await composer.getByLabel("链接地址").fill("https://example.test/guide");
+    await composer.getByRole("button", { name: "插入链接" }).click();
+    let offline = true;
+    let submits = 0;
+    let operationId = "";
+    let original = { draftId: "", expectedRevision: "" };
+    const lookups: string[] = [];
+    await page.route("**/api/v1/call", async (route) => {
+      const request = route.request().postDataJSON();
+      if (request.capability === "mail.outbox.submit") {
+        submits++;
+        expect(request).not.toHaveProperty("intentKey");
+        original = request.input;
+        const accepted = await route.fetch();
+        operationId = (await accepted.json()).data.operationId;
+        return route.abort("failed");
+      }
+      if (operationId && request.capability === "mail.outbox.list") {
+        if (offline) return route.abort("failed");
+        lookups.push("list");
+      }
+      if (operationId && request.capability === "mail.outbox.status") lookups.push(request.input.operationId);
+      return route.continue();
+    });
+    const send = composer.getByRole("button", { name: "发送邮件", exact: true });
+    await send.click();
+    await page.getByRole("button", { name: "确认发送" }).click();
+    const check = composer.getByRole("button", { name: "回查投递状态" });
+    await expect(check).toBeEnabled();
+    await expect(send).toBeDisabled();
+    await expect(body).toContainText("Read guide");
+    await expect.poll(() => call("mail.outbox.status", { operationId })).toMatchObject({ state: "accepted", draftId: original.draftId, revision: original.expectedRevision });
+    offline = false;
+    await check.click();
+    await expect(composer).toBeHidden();
+    await expect(page.getByRole("list", { name: "收件人投递结果" })).toContainText("服务端已接受");
+    expect(lookups[0]).toBe("list");
+    expect(lookups).toContain(operationId);
+    expect(submits).toBe(1);
+    expect(sentMail).toHaveLength(1);
+    const mime = sentMail[0]!.replace(/=\r?\n/g, "").replaceAll("=3D", "=");
+    expect(mime).toContain("Read guide <https://example.test/guide>");
+    expect(mime).toContain('<a href="https://example.test/guide"><strong>Read guide</strong></a>');
+  } finally {
+    await workbench.close();
+  }
+});
+
+test("IMAP 大信仅缓存摘要，断网保留占位并可重试下载完整正文", async () => {
+  let offline = true;
+  const message = {
+    uidValidity: 63,
+    uid: 1,
+    subject: "Large fixture",
+    source: [
+      "From: Sender <sender@example.test>",
+      "To: fixture@example.test",
+      "Subject: Large fixture",
+      "Content-Type: multipart/mixed; boundary=fixture",
+      "",
+      "--fixture",
+      "Content-Type: text/plain",
+      "",
+      "Complete body",
+      "--fixture",
+      "Content-Type: application/octet-stream",
+      "Content-Disposition: attachment; filename=large.bin",
+      "Content-Transfer-Encoding: base64",
+      "",
+      "YWFh".repeat(19).concat("\r\n").repeat(29_000),
+      "--fixture--",
+      "",
+    ].join("\r\n"),
+  };
+  const imap = await openImapFixture({
+    windows: { INBOX: { uidValidity: 63, messages: [message] } },
+    beforeSource: async () => {
+      if (offline) throw new Error("offline");
+    },
+  });
+  try {
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
+    try {
+      const call = await desktopMailCalls(page);
+      const { accountId } = await createDesktopFixtureAccount(call, "fixture", "大信测试", imap.port);
+      const folder = { accountId, folder: "INBOX" };
+      const { message: summary } = await call<{ message: { localMessageId: string } }>("mail.sync.refresh", folder);
+      await page.getByRole("button", { name: "邮件", exact: true }).first().click();
+      const timeline = page.getByRole("region", { name: "往来邮件", exact: true });
+      await timeline.getByRole("button", { name: "待下载 · Large fixture", exact: true }).click();
+      const reader = page.getByRole("region", { name: "邮件阅读", exact: true });
+      await reader.scrollIntoViewIfNeeded();
+      await expect(reader).toContainText("离线");
+      const downloads = () => imap.fetchRequests.filter((line) => /BODY\.PEEK/i.test(line));
+      expect(downloads()).toHaveLength(0);
+      await reader.getByRole("button", { name: "按需下载正文" }).click();
+      await expect(reader).toContainText("下载失败");
+      offline = false;
+      await reader.getByRole("button", { name: "重试下载正文" }).click();
+      await expect(reader.getByRole("region", { name: "正文", exact: true })).toContainText("Complete body");
+      await expect(reader).toContainText("large.bin");
+      const { source } = await call<{ source: string }>("mail.messages.loadSource", { ...folder, localMessageId: summary.localMessageId });
+      expect(Buffer.from(source, "base64").toString()).toBe(message.source);
+      expect(downloads()).toHaveLength(2);
+    } finally {
+      await close();
+    }
+  } finally {
+    await imap.close();
+  }
+});
+
 test("工作台手动同步触发 Graph 降权后继续读取并停用该邮箱的发信入口", async () => {
   const workbench = await openGraphWorkbench();
   const { page } = workbench;

@@ -28,6 +28,7 @@ export type MailSmtpMessage = {
   bcc: string[];
   subject: string;
   text: string;
+  html: string;
   messageId: string;
   inReplyTo?: string;
   references?: string[];

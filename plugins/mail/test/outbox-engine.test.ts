@@ -1,3 +1,4 @@
+import { expectRichMessage, richBody } from "./fixtures/rich-message.js";
 import { createHash, randomUUID } from "node:crypto";
 import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,7 +55,7 @@ const outboxDir = ".huhu/mail/outbox";
 const sender = "fixture-sender@example.invalid";
 const to = "receiver@example.invalid";
 const bcc = "blind@example.invalid";
-const content = { to: [to], cc: [] as string[], bcc: [bcc], subject: "frozen fixture", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "frozen body", marks: [{ type: "bold" }] }] }] } };
+const content = { to: [to], cc: [] as string[], bcc: [bcc], subject: "frozen fixture", body: richBody };
 
 function credentials(engine: RunningEngine) {
   assert(engine.moduleCredentialHost);
@@ -1574,7 +1575,8 @@ engineTest(
         const wire = smtp.messages[0]!.wire;
         expect(wire).toContain(`Message-ID: ${one.messageId}`);
         expect(wire).toContain("Subject: frozen fixture");
-        expect(wire).toContain("frozen body");
+        expect(one.messageId).toMatch(/@example\.invalid>$/);
+        expectRichMessage(wire);
         expect(wire).toContain(bytes.toString("base64"));
         expect(wire).not.toMatch(/(?:^|\r\n)Bcc:/i);
         expect(wire).not.toContain(bcc);

@@ -15,11 +15,11 @@ import {
   type MailFolder,
 } from "./account-definition.js";
 import { AccountRemovals } from "./account-removals.js";
-import { MailAccountError, type MailFolderDiscovery } from "./discovery.js";
+import { MailAccountError, type MailDiscoveryRequest, type MailFolderDiscovery } from "./discovery.js";
 import { GmailHistoryError, readGmailHistory, type GmailHistoryInput } from "./gmail-history.js";
 import { GraphMailError, graphMailEndpoint, probeGraphInbox, readGraphDelta, type GraphSyncInput } from "./graph-mail.js";
 import { discoverImapFolders } from "./imap-discovery.js";
-import { fetchImapMessages, markImapMessageRead, waitForImapActivity, type ImapSyncCursor } from "./imap-message.js";
+import { downloadImapSource, type ImapDownload, fetchImapMessages, markImapMessageRead, waitForImapActivity, type ImapSyncCursor } from "./imap-message.js";
 import {
   MailOAuthError,
   mailPermission,
@@ -201,6 +201,13 @@ export function openMailAccounts(
     if ("error" in result) throw result.error;
     return result.data;
   }
+  function useImap<T>(accountId: string, folder: string, signal: AbortSignal, read: (request: MailDiscoveryRequest) => Promise<T>) {
+    return useTransport(accountId, signal, ({ settings, folders, oauth: identity }, password, credential) => {
+      if (!folders.some(({ path }) => path === folder)) throw new MailAccountError("invalid-selection");
+      if (identity?.route === "graph" || (settings.provider === "outlook" && credential && !mailPermission("outlook", credential.scopes).imap)) throw new MailAccountError("oauth-reauthorize");
+      return read({ endpoint: settings.imap, email: settings.email, password, signal, ...(settings.auth === "oauth2" && { oauth: true }) });
+    });
+  }
   return {
     list: async () =>
       (await credentials.list())
@@ -379,17 +386,10 @@ export function openMailAccounts(
       });
     },
     async fetchMessages(accountId: string, folder: string, cursor: ImapSyncCursor | undefined, reset: (validity: string) => Promise<void>, signal: AbortSignal) {
-      const result = await useTransport(accountId, signal, async ({ settings, folders, oauth: identity }, password, credential) => {
-        if (!folders.some(({ path }) => path === folder)) return { error: new MailAccountError("invalid-selection") };
-        if (identity?.route === "graph" || (settings.provider === "outlook" && credential && !mailPermission("outlook", credential.scopes).imap)) return { error: new MailAccountError("oauth-reauthorize") };
-        try {
-          return { data: await fetchImapMessages({ endpoint: settings.imap, email: settings.email, password, signal, ...(settings.auth === "oauth2" && { oauth: true }) }, folder, cursor, reset) };
-        } catch (error) {
-          return { error: error instanceof MailAccountError ? error : new MailAccountError("message-read") };
-        }
-      });
-      if (result.error) throw result.error;
-      return result.data;
+      return useImap(accountId, folder, signal, (request) => fetchImapMessages(request, folder, cursor, reset));
+    },
+    downloadMessage(accountId: string, folder: string, target: ImapDownload, signal: AbortSignal) {
+      return useImap(accountId, folder, signal, (request) => downloadImapSource(request, folder, target));
     },
     async markRead(accountId: string, folder: string, validity: string, uid: number, signal: AbortSignal, seen = true) {
       return useTransport(accountId, signal, async ({ settings, folders, oauth: identity }, password, credential) => {

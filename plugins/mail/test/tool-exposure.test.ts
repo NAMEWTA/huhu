@@ -149,6 +149,7 @@ test("Mail 静态目录完整，默认关闭且秘密编辑和工作台批准不
     "mail.drafts.beginAttachmentUpload",
     "mail.drafts.cancelAttachmentUpload",
     "mail.drafts.reconfirmSchedule",
+    "mail.messages.downloadSource",
     "mail.messages.markUnread",
   ]);
 });

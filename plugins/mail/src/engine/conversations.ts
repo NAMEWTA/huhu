@@ -4,8 +4,8 @@ import { setImmediate } from "node:timers/promises";
 import { errors, isWorkbenchCaller } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { mailDayFormatter } from "../mail-calendar.js";
-import { isPublicMailFolder } from "../mail-folder-visibility.js";
+import { mailDayFormatter } from "../shared/mail-calendar.js";
+import { isPublicMailFolder } from "../shared/mail-folder-visibility.js";
 import type { AccountRemovals } from "./account-removals.js";
 import type { openMailAccounts } from "./accounts.js";
 import { draftRecipient } from "./draft-content.js";
@@ -92,12 +92,12 @@ function groupCandidates(candidates: Candidate[], own: ReadonlySet<string>, outg
   const localDay = time && mailDayFormatter(time.zone);
   const groups: ConversationGroups = new Map();
   for (const { entry, addresses } of unique.values()) {
-    if (!addresses.size) continue;
+    if (!entry.publicAddresses.size) continue;
     if (time && localDay) {
       const day = entry.message.date && localDay(new Date(entry.message.date));
       if (!day || day < time.from || day > time.through) continue;
     }
-    const participants = [...addresses].sort();
+    const participants = [...(addresses.size ? addresses : entry.publicAddresses)].sort();
     const id = createHash("sha256")
       .update(JSON.stringify([scope ?? null, participants]))
       .digest("hex");
@@ -256,7 +256,9 @@ export function registerConversations(
           const body = text ? bodyMatch(bodies?.get(summary.localMessageId) ?? "", text) : undefined;
           candidates.push({
             message,
-            addresses: info.participants,
+            // An incomplete ENVELOPE must not hide the download action. The owning
+            // account is the only known participant when no public header parsed.
+            addresses: !info.participants.length && summary.transport === "imap" && summary.pendingBytes ? [account.definition.settings.email.trim().toLowerCase()] : info.participants,
             rank,
             ...(info.senderNames && { senderNames: info.senderNames }),
             ...(info.internetId && { internetId: info.internetId }),
@@ -365,16 +367,8 @@ export function registerConversations(
       const rows = (await accounts?.list()) ?? [];
       signal.throwIfAborted();
       lifetime.throwIfAborted();
-      const own = new Set(rows.map(({ definition }) => definition.settings.email.trim().toLowerCase()));
       const record = outbox.read(input.operationId)?.record;
-      if (
-        removals.read(input.accountId) ||
-        !rows.some(({ accountId }) => accountId === input.accountId) ||
-        !record ||
-        "deleted" in record ||
-        record.draft.accountId !== input.accountId ||
-        !publicDelivery(record).accepted.some((address) => !own.has(address))
-      )
+      if (removals.read(input.accountId) || !rows.some(({ accountId }) => accountId === input.accountId) || !record || "deleted" in record || record.draft.accountId !== input.accountId || !publicDelivery(record).accepted.length)
         throw errors.notFound("此邮件已不在公开对话中。");
       return { text: record.text };
     }),

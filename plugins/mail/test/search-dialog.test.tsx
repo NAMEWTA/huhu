@@ -5,14 +5,16 @@ import { MotionProvider } from "@huhu/ui";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
+import { MailReader } from "../src/ui/MailReader.js";
 import { MailSearch } from "../src/ui/MailSearch.js";
 import { prepareMailHtml } from "../src/ui/mail-html.js";
 
 const fixture = vi.hoisted(() => ({
-  engine: { call: vi.fn() },
+  engine: { call: vi.fn(), endpoint: { baseUrl: "http://fixture.test" } },
   target: { source: "received", accountId: "account", folder: "INBOX", localMessageId: "message" },
 }));
-vi.mock("@huhu/workbench", () => ({ useEngine: () => fixture.engine }));
+vi.mock("@huhu/workbench", () => ({ useEngine: () => fixture.engine, host: () => undefined, useEngineEvents: () => undefined }));
+vi.mock("../src/ui/MailAiAssistant.js", () => ({ MailAiAssistant: () => null }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -109,4 +111,55 @@ test("回车定位搜索结果时，在原生模态关闭并还原焦点后交�
   expect(document.activeElement).not.toBe(host.querySelector('[aria-label="已定位邮件"]'));
   await act(async () => animations.forEach((animation) => animation.finish()));
   expect(document.activeElement).toBe(host.querySelector('[aria-label="已定位邮件"]'));
+});
+
+test("阅读大信只展示摘要，离线失败可在原处重试并回读正文", async () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly visible: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.visible([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const identity = { accountId: "account", folder: "INBOX", localMessageId: "large" };
+  const revoked = vi.fn();
+  fixture.engine.call
+    .mockReset()
+    .mockResolvedValueOnce({ state: "download-required", bytes: 3 * 1024 * 1024 })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ state: "ready" })
+    .mockResolvedValueOnce({ state: "ready", body: { text: "完整正文", attachments: [], untrustedHtml: null }, sourceDigest: "digest" });
+  await act(async () =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <MailReader view="conversation" message={{ ...identity, readState: "synced", subject: "大信" }} readOnly={false} onRead={async () => ({ isError: false })} onCompose={vi.fn()} onRefresh={vi.fn()} onRevoked={revoked} />
+      </MotionProvider>,
+    ),
+  );
+  const button = (label: string) => Array.from(host.querySelectorAll("button")).find((node) => node.textContent === label)!;
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain("离线");
+  expect(button("查看原文").disabled).toBe(true);
+  await act(async () => button("按需下载正文").click());
+  expect(host.textContent).toContain("下载失败");
+  await act(async () => button("重试下载正文").click());
+  expect(host.textContent).toContain("完整正文");
+  expect(button("查看原文").disabled).toBe(false);
+  expect(revoked).not.toHaveBeenCalled();
+  expect(fixture.engine.call.mock.calls.map(([name, input]) => [name, input])).toEqual([
+    ["mail.conversations.loadBody", identity],
+    ["mail.messages.downloadSource", identity],
+    ["mail.messages.downloadSource", identity],
+    ["mail.conversations.loadBody", identity],
+  ]);
 });

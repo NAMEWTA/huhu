@@ -1,3 +1,4 @@
+import { expectRichMessage, richBody } from "./fixtures/rich-message.js";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
@@ -16,7 +17,7 @@ import { readGraphDelta } from "../src/engine/graph-mail.js";
 import type { ReplySeed } from "../src/engine/prepare-reply.js";
 import { createMailOAuth, oauthMailEndpoints, type MailOAuthIssuer, type MailOAuthRuntime, type OAuthProvider } from "../src/engine/oauth-provider.js";
 import type { MailSyncOptions } from "../src/engine/sync-schedule.js";
-import { selectedFileFingerprint } from "../src/desktop-attachments.js";
+import { selectedFileFingerprint } from "../src/shared/desktop-attachments.js";
 import { gmailFixture } from "./fixtures/gmail.js";
 import { graphFixture, graphScopes } from "./fixtures/graph.js";
 import { openImapFixture } from "./fixtures/imap.js";
@@ -1651,7 +1652,7 @@ const exerciseOAuthEngine = async (
 
     const seed = await call<ReplySeed>("mail.messages.prepareReply", { ...secondKey, mode: "reply" });
     const draftId = randomUUID();
-    const body = { type: "doc", content: [{ type: "paragraph" }] };
+    const body = richBody;
     const blindRecipient = "actual-blind-recipient@example.invalid";
     const { revision } = await call<{ revision: string }>("mail.drafts.save", { draftId, expectedRevision: null, draft: { ...seed, bcc: [blindRecipient], body } });
     const attachmentPath = path.join(root, "graph-outbound.bin");
@@ -1674,6 +1675,7 @@ const exerciseOAuthEngine = async (
     await expect.poll(() => call("mail.outbox.status", { operationId: graphUnknown })).toMatchObject({ state: "unknown", retryableRecipients: [] });
     expect(await call("mail.outbox.submit", submit)).toMatchObject({ operationId: graphUnknown });
     expect(graph.sent).toHaveLength(2);
+    expectRichMessage(graph.sent[1]!);
     expect(graph.sent[1]).toContain(`Bcc: ${blindRecipient}`);
     expect(graph.sent[1]).toMatch(/filename="?graph-outbound\.bin"?/);
     expect(graph.sent[1]).toContain(attachmentBytes.toString("base64"));

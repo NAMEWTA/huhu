@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { HuhuError } from "@huhu/contracts";
 import { exportPackage, importPackage, PACKAGE_MANIFEST } from "@huhu/vault";
-import { maxMailArchiveBytes } from "../mail-subset-limit.js";
+import { maxMailArchiveBytes } from "../shared/mail-subset-limit.js";
 
 const maxPayload = 36 * 1024 * 1024;
 const vaultFile = ".huhu/vault.json";
