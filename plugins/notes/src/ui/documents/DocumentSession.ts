@@ -191,6 +191,7 @@ export class DocumentSession {
   // 文件内容版本可以在撤销后重复，读请求用单调计数判断期间是否接纳过写入。
   private diskRevision = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private autosaveAfterComposition = false;
   private poll: ReturnType<typeof setInterval> | null = null;
   private inflight: Promise<boolean> | null = null;
   private activeFileWrite: ActiveFileWrite | null = null;
@@ -542,6 +543,7 @@ export class DocumentSession {
   private clearAutosave(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.autosaveAfterComposition = false;
   }
   private armAutosave(): void {
     this.clearAutosave();
@@ -549,18 +551,26 @@ export class DocumentSession {
     const generation = this.baselineGeneration;
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.serializeWrite(async () => this.isBaselineCurrent(generation) && this.doSave(this.captureSave()));
+      void this.serializeWrite(async () => {
+        if (!this.isBaselineCurrent(generation)) return false;
+        // 会话已经同步收到预编辑文本。轮到自动写盘时再检查输入法，显式保存仍按原协议结算。
+        if (this.isEditorComposing()) {
+          this.autosaveAfterComposition = true;
+          return false;
+        }
+        return this.doSave(this.captureSave());
+      });
     }, this.autosaveMs);
   }
 
   /** 注册在保存或检查未保存状态前向会话交付文本的编辑器。 */
   attachDrainer(fn: () => void | Promise<void>, composition?: EditorComposition): () => void {
-    const drainer = { flush: fn, composition, unsubscribe: composition?.onCompositionSettled(this.resumeDeferredExternalCheck) };
+    const drainer = { flush: fn, composition, unsubscribe: composition?.onCompositionSettled(this.resumeAfterComposition) };
     this.drainers.add(drainer);
     return () => {
       if (!this.drainers.delete(drainer)) return;
       drainer.unsubscribe?.();
-      this.resumeDeferredExternalCheck();
+      this.resumeAfterComposition();
     };
   }
   async drainEditors(isCurrent = () => true): Promise<void> {
@@ -1045,9 +1055,11 @@ export class DocumentSession {
     return true;
   }
 
-  private resumeDeferredExternalCheck = (): void => {
+  private resumeAfterComposition = (): void => {
+    if (this.isEditorComposing()) return;
+    if (this.autosaveAfterComposition && this.state === "dirty") this.armAutosave();
     const deferred = this.deferredExternalCheck;
-    if (!deferred || this.isEditorComposing()) return;
+    if (!deferred) return;
     this.deferredExternalCheck = null;
     // 组合结算后重新取样，并按已交付的正文决定刷新还是核对冲突。
     if (this.isBaselineCurrent(deferred.generation) && deferred.loadSeq === this.loadSeq) this.notifyExternalChange();

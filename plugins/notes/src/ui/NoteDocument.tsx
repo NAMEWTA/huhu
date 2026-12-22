@@ -1,6 +1,6 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, SearchBox, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, Segmented, Select, useRetainedValue } from "@huhu/ui";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, MessageSquarePlus, Download, MoreHorizontal, PanelRight, Redo2, Save, Search, Star, Undo2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -87,8 +87,11 @@ export function NoteDocument(props: NoteDocumentProps) {
     [memories.data, memories.error, memories.isFetching],
   );
   const located = useMemo(
-    () => (state === "saved" ? passages.flatMap((entry) => (entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact ? [entry.passage] : [])) : []),
-    [passages, state, text],
+    () =>
+      snap.state === "saved" && !snap.hasUnsaved && !snap.writeUnconfirmed
+        ? passages.flatMap((entry) => (entry.state === "located" && text?.slice(entry.passage.start, entry.passage.end) === entry.passage.exact ? [entry.passage] : []))
+        : [],
+    [passages, snap.state, snap.hasUnsaved, snap.writeUnconfirmed, text],
   );
   // 字数 / 行数：对延后的文本单遍统计（5,000 行文档每次按键都做正则 + split 会占掉输入延迟预算）
   const stats = useMemo(() => {
@@ -121,55 +124,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const { registerFlush, registerEditor, onText, sourceLocation, onSourceLocationHandled } = props;
   const destination = useRef<{ request: NonNullable<NoteDocumentProps["sourceLocation"]>; line: number } | undefined>(undefined);
   const [locationError, setLocationError] = useState<string>();
-  const [finding, setFinding] = useState(false);
-  const [phrase, setPhrase] = useState("");
-  const findLine = useRef<{ line: number; source: string } | null>(null);
-  const matches = useMemo(() => {
-    const rows: { line: number; preview: string }[] = [];
-    if (!finding || !phrase || !text) return rows;
-    const needle = phrase.toLowerCase();
-    let line = 0;
-    for (const content of text.split("\n")) {
-      line++;
-      const index = content.toLowerCase().indexOf(needle);
-      if (index < 0) continue;
-      rows.push({ line, preview: content.slice(Math.max(0, index - 36), index + needle.length + 48) });
-      if (rows.length === 100) break;
-    }
-    return rows;
-  }, [finding, phrase, text]);
-  const find = () => {
-    const selection = editor.current?.getSourceSelection()?.quote;
-    if (selection && !selection.includes("\n")) setPhrase(selection);
-    findLine.current = null;
-    setFinding(true);
-  };
-  const revealMatch = useCallback(
-    (port: RichEditorPort) => {
-      const target = findLine.current;
-      if (!target || !session) return;
-      requestAnimationFrame(() => {
-        if (findLine.current !== target || editor.current !== port) return;
-        findLine.current = null;
-        if (session.currentText() !== target.source) setLocationError("正文已变化，请重新查找。");
-        else {
-          setLocationError(undefined);
-          port.gotoLine(target.line);
-        }
-      });
-    },
-    [session],
-  );
-  const locateLine = async () => {
-    const target = findLine.current;
-    if (!target || !session) return;
-    if (mode === "source") {
-      if (editor.current) revealMatch(editor.current);
-    } else if (!(await changeMode("source")) && findLine.current === target) {
-      findLine.current = null;
-      setLocationError("请先处理笔记保存或冲突，再定位匹配行。");
-    }
-  };
+  const find = () => editor.current?.openFind?.();
   useEffect(() => {
     if (!sourceLocation || text === null) return;
     setLocationError(undefined);
@@ -239,7 +194,6 @@ export function NoteDocument(props: NoteDocumentProps) {
       detachDrainer.current = port && !port.readOnly ? session?.attachDrainer(() => port.flush(), port) : undefined;
       editor.current = port;
       registerEditor(port);
-      if (port && mode === "source") revealMatch(port);
       if (port && mode === "source" && destination.current) {
         const target = destination.current;
         requestAnimationFrame(() => {
@@ -250,7 +204,7 @@ export function NoteDocument(props: NoteDocumentProps) {
         });
       }
     },
-    [registerEditor, session, mode, onSourceLocationHandled, revealMatch],
+    [registerEditor, session, mode, onSourceLocationHandled],
   );
   useEffect(() => () => registerEditor(null), [registerEditor]);
   const [menuDocument] = useState(createRequestId);
@@ -334,8 +288,13 @@ export function NoteDocument(props: NoteDocumentProps) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([session?.currentText() ?? ""], { type: "text/markdown" }));
     link.download = filename;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    const url = link.href;
+    try {
+      link.click();
+    } finally {
+      // The browser can start consuming the download after the click returns.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
   };
   const undoDisabled = readOnly || !canUndo || reading;
   const redoDisabled = readOnly || !canRedo || reading;
@@ -384,26 +343,6 @@ export function NoteDocument(props: NoteDocumentProps) {
         <IconButton icon={PanelRight} label={n.inspector} aria-expanded={props.inspectorOpen} aria-controls={props.inspectorOpen ? props.inspectorId : undefined} onClick={(event) => props.onToggleInspector(event.currentTarget)} />
         <IconButton icon={MoreHorizontal} label={n.noteActions} aria-haspopup="menu" onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))} />
       </div>
-      <Dialog open={finding} title="查找文字" description={path} onClose={() => setFinding(false)} onClosed={() => void locateLine()} actions={<Button onClick={() => setFinding(false)}>关闭</Button>}>
-        <SearchBox label="文内查找" placeholder="输入要查找的文字" value={phrase} onChange={setPhrase} />
-        <p className="small muted" role="status">
-          {phrase ? (matches.length ? `显示前 ${matches.length} 个匹配行，选择后在源码中定位。` : "没有匹配的文字") : "按正文和 Markdown 源码查找"}
-        </p>
-        {matches.map(({ line, preview }) => (
-          <Button
-            key={line}
-            variant="ghost"
-            layout="item"
-            onClick={() => {
-              findLine.current = { line, source: text };
-              setFinding(false);
-            }}
-          >
-            <span>{line}</span>
-            <span className="hu-flex-fill">{preview}</span>
-          </Button>
-        ))}
-      </Dialog>
       {state === "conflict" || snap.writeUnconfirmed ? (
         <Banner
           data-testid="note-save-conflict"

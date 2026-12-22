@@ -5,6 +5,7 @@ import { CommentExternalLinkContext } from "@/comments/CommentMarkdown";
 import { CommentsPanel } from "@/comments/CommentsPanel";
 import { emitOpenThread, emitStartComment, getOpenThread, invalidateCommentNavigation, invalidateCommentScope, registerCommentSelectionSource, setCommentsReadOnly, subscribeCommentPosted, subscribeOpenThread } from "@/comments/store";
 import { emitDocumentsChanged } from "@/lib/documents-events";
+import { readOnlyLeases } from "./host-lifetime";
 import { OkRoot } from "./OkRoot";
 import type { HostRoutes } from "../host/host-fetch";
 
@@ -40,18 +41,13 @@ export function notifyCommentsChanged(scope?: string): void {
 
 export { registerCommentSelectionSource };
 
-let readOnlyOwners = 0;
+const acquireReadOnly = readOnlyLeases(setCommentsReadOnly);
 
 /** 文档只读时，批注可看可定位。编辑面与面板可独立挂载。 */
 export function useCommentsReadOnlySync(readOnly: boolean): void {
   useLayoutEffect(() => {
     if (!readOnly) return;
-    readOnlyOwners++;
-    setCommentsReadOnly(true);
-    return () => {
-      readOnlyOwners--;
-      setCommentsReadOnly(readOnlyOwners > 0);
-    };
+    return acquireReadOnly();
   }, [readOnly]);
 }
 

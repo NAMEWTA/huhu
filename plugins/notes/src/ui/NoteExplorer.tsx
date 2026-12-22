@@ -224,7 +224,7 @@ export function NoteExplorer(p: ExplorerProps) {
         <div className="notes-create-actions" role="group" aria-label="新建与导入">
           <IconButton icon={FilePlus2} controlSize="compact" label={n.newNote} disabled={!p.canCreate} onClick={() => p.onNewNote()} />
           <IconButton icon={FileText} controlSize="compact" label="从模板新建" disabled={!p.canCreate} onClick={p.onNewFromTemplate} />
-          <IconButton icon={FolderPlus} controlSize="compact" label={n.newFolder} onClick={() => p.onNewFolder()} />
+          <IconButton icon={FolderPlus} controlSize="compact" label={n.newFolder} disabled={!p.canCreate} onClick={() => p.onNewFolder()} />
           <IconButton icon={Upload} controlSize="compact" label={n.import} disabled={!p.canCreate} onClick={() => fileInput.current?.click()} />
         </div>
         <span>{n.fileCount(p.allCount)}</span>

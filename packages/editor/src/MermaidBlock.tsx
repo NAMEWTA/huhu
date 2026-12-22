@@ -7,6 +7,10 @@ function mermaidLib(): Promise<typeof import("mermaid").default> {
   return loaded;
 }
 
+// Mermaid has a process-wide configuration. Keep configuration and rendering in the same queue.
+let rendering = Promise.resolve();
+let configured: ReturnType<typeof currentMode> | undefined;
+
 /** 图表主题跟随界面明暗（data-mode 由 AppearanceController 维护，外观变化时派发 huhu:appearance-changed）。 */
 const currentMode = (): "default" | "dark" => (document.documentElement.dataset["mode"] === "dark" ? "dark" : "default");
 
@@ -25,16 +29,31 @@ export function MermaidBlock({ source }: { source: string }) {
     let alive = true;
     setSvg(null);
     setError(null);
-    mermaidLib()
-      .then((m) => {
-        m.initialize({ startOnLoad: false, securityLevel: "strict", theme });
-        return m.render(id, source);
+    rendering = rendering
+      .then(async () => {
+        if (!alive) return;
+        const m = await mermaidLib();
+        if (!alive) return;
+        if (configured !== theme) {
+          m.initialize({ startOnLoad: false, securityLevel: "strict", theme });
+          configured = theme;
+        }
+        const container = document.createElement("div");
+        container.style.visibility = "hidden";
+        container.style.position = "absolute";
+        document.body.append(container);
+        try {
+          const result = await m.render(id, source, container);
+          if (alive) setSvg(result.svg);
+        } finally {
+          container.remove();
+        }
       })
-      .then((r) => alive && setSvg(r.svg))
-      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => {
+        if (alive) setError(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       alive = false;
-      document.getElementById(id)?.remove(); // mermaid 解析失败时会在 body 里留下临时节点
     };
   }, [id, source, theme]);
   if (error) {

@@ -93,6 +93,34 @@ describe("PlainTextEditor", () => {
     view.dispatch({ changes: { from: 1, insert: "X" } });
     expect(onChange).toHaveBeenLastCalledWith("aX\r\nb\r\n");
   });
+  test("热切只读保留同一视图、选择与撤销栈", () => {
+    const onChange = vi.fn();
+    const field = (readOnly: boolean, value: string) => <PlainTextEditor documentId="a" value={value} language="text" ariaLabel="x" onChange={onChange} readOnly={readOnly} />;
+    const { container, rerender } = render(field(false, "a"));
+    const view = viewOf(container);
+    view.dispatch({ changes: { from: 1, insert: "b" }, selection: { anchor: 2 }, userEvent: "input.type" });
+    rerender(field(true, "ab"));
+    expect(viewOf(container)).toBe(view);
+    expect(view.state.readOnly).toBe(true);
+    expect(view.contentDOM.contentEditable === "false" || view.contentDOM.getAttribute("contenteditable") === "false").toBe(true);
+    expect(view.state.selection.main.head).toBe(2);
+    rerender(field(false, "ab"));
+    expect(viewOf(container)).toBe(view);
+    expect(undo(view)).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith("a");
+  });
+  test("删到单行后热切只读再撤销，仍写回原来的 CRLF", () => {
+    const onChange = vi.fn();
+    const field = (value: string, readOnly = false) => <PlainTextEditor documentId="a" value={value} language="text" ariaLabel="x" readOnly={readOnly} onChange={onChange} />;
+    const { container, rerender } = render(field("a\r\nb"));
+    const view = viewOf(container);
+    view.dispatch({ changes: { from: 1, to: 2 }, userEvent: "delete.selection" });
+    rerender(field("ab", true));
+    rerender(field("ab"));
+    expect(viewOf(container)).toBe(view);
+    expect(undo(view)).toBe(true);
+    expect(onChange).toHaveBeenLastCalledWith("a\r\nb");
+  });
   test("混合换行 → 只读，无法产生 onChange", () => {
     const onChange = vi.fn();
     const { container } = render(<PlainTextEditor documentId="a" value={"a\r\nb\nc"} language="text" ariaLabel="x" onChange={onChange} />);

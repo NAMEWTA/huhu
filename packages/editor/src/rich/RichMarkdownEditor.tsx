@@ -1,6 +1,6 @@
 // RichMarkdownEditor：封装 vendor 的 TiptapEditor / SourceEditor（design §3.2 / §3.3 / §3.4）。
 // 数据流：宿主传入 `value`（DocumentSession 的缓冲）→ LocalDocProvider 装载 Y.Doc（Y.Text('source') 为真源）；
-// 编辑 → Y.Text 变化 → 防抖 300 ms → `onChange(全文)` 交给会话；会话把外部版本（载入 / 合并 / 恢复草稿）经 `value` 带回，
+// 编辑 → Y.Text 变化 → 同步 → `onChange(全文)` 交给会话；会话把外部版本（载入 / 合并 / 恢复草稿）经 `value` 带回，
 // 只有与“最近交给会话的文本”不同的 `value` 才会被当作外部变化，用 replaceRawBody 写回（不进撤销栈）。
 // 无编辑 = Y.Text 不变 = 不触发 onChange = 不写盘（B10）。
 import { hasMixedMarkdownLineEndings, markdownFileBody, observeMarkdownFileHistory, restoreMarkdownFileEnvelope } from "../host/markdown-file-envelope";
@@ -21,7 +21,8 @@ import { peekPendingSourceNavigation } from "@/editor/source-editor-navigation";
 import { VIEW_IN_SOURCE_EVENT, type ViewInSourceDetail } from "@/editor/view-in-source-event";
 import { matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
 import { isOverlayLayerOpen } from "@/lib/overlay-layers";
-import { FindReplaceController } from "@/editor/find-replace/FindReplaceController";
+import { InlineFind, type FindHandle } from "./InlineFind";
+import { Button } from "@huhu/ui";
 import { getMarkdownSourceViewForDoc, subscribeFullPageCmViewRegistry } from "@/editor/full-page-cm-views";
 import { PropertyPanel } from "@/components/PropertyPanel";
 import { documentHistory } from "@/editor/document-history";
@@ -76,6 +77,7 @@ function ReadonlyProperties({ provider, heading, managedKeys, managedHint }: { p
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
 export interface RichEditorPort extends EditorPort {
+  openFind?(): void;
   pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
   prepareModeChange?(next: EditorViewMode): void;
@@ -121,7 +123,7 @@ export interface RichMarkdownEditorProps {
   className?: string;
 }
 
-class Boundary extends Component<{ onError?(e: Error): void; children: ReactNode }, { error: Error | null }> {
+export class Boundary extends Component<{ value: string; mode: EditorViewMode; onError?(e: Error): void; children: ReactNode }, { error: Error | null }> {
   override state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
     return { error };
@@ -129,10 +131,14 @@ class Boundary extends Component<{ onError?(e: Error): void; children: ReactNode
   override componentDidCatch(error: Error, _info: ErrorInfo) {
     this.props.onError?.(error);
   }
+  override componentDidUpdate(previous: Readonly<typeof this.props>) {
+    if (this.state.error && (previous.value !== this.props.value || previous.mode !== this.props.mode)) this.setState({ error: null });
+  }
   override render() {
     return this.state.error ? (
       <div role="alert" className="ok-editor-error">
         {this.state.error.message}
+        <Button onClick={() => this.setState({ error: null })}>重新打开编辑器</Button>
       </div>
     ) : (
       this.props.children
@@ -145,6 +151,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const { docName, value, onChange, mode = "rich", variant = "document", readOnly = false, placeholder, properties, onPort, className, fontSize, contentWidth, referenceSearch, ariaLabel } = props;
   const [provider, setProvider] = useState<LocalDocProvider | null>(null);
   useRememberedPassages(docName, mode, value, props.rememberedPassages);
+  const find = useRef<FindHandle>(null);
   const editorScope = useRef<HTMLDivElement>(null);
   const { onRevealSource } = props;
   const enableEmojiPicker = mode === "rich" && !readOnly;
@@ -212,9 +219,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const lastEmitted = useRef(markdownFileBody(value));
   const lastDeliveredFile = useRef<string | undefined>(undefined);
   const mixedEnvelope = useRef<string | null>(null);
-  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const queued = useRef(false);
-  // 组合进行中延后自动交付。显式 flush 和卸载仍会交付当前文本。
+  // 会话即时接收事务。组合结束通知只控制后台读盘和保存时机。
   const composing = useRef(false);
   const compositionListeners = useRef(new Set<() => void>());
   const ytextRef = useRef<Y.Text | null>(null);
@@ -224,12 +229,9 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   modeRef.current = mode;
   const [richReady, setRichReady] = useState(false);
 
-  const emitNow = useCallback(() => {
-    if (pending.current) clearTimeout(pending.current);
-    pending.current = null;
+  const deliver = useCallback(() => {
     const yt = ytextRef.current;
     if (!yt) return;
-    providerRef.current?.settleNow(); // 大文档的桥结算可能被推迟：先结算再读 Y.Text
     const text = yt.toString();
     if (text === lastEmitted.current) return;
     lastEmitted.current = text;
@@ -238,9 +240,13 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     lastDeliveredFile.current = fileText;
     onChangeRef.current(fileText);
   }, []);
+  const emitNow = useCallback(() => {
+    providerRef.current?.settleNow();
+    deliver();
+  }, [deliver]);
 
   useEffect(() => {
-    const inEditor = (e: Event) => e.target instanceof Element && e.target.closest(".ProseMirror") !== null && editorScope.current?.contains(e.target);
+    const inEditor = (e: Event) => e.target instanceof Element && e.target.closest(".ProseMirror, .cm-content") !== null && editorScope.current?.contains(e.target);
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
     const start = (e: Event) => {
       if (!inEditor(e)) return;
@@ -250,7 +256,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     const end = (e: Event) => {
       if (!inEditor(e)) return;
       clearTimeout(settleTimer);
-      // 让 ProseMirror 先处理 compositionend 及随后的 DOM 变更，再交付并恢复后台读取。
+      // 让编辑器先处理 compositionend 及随后的 DOM 变更，再恢复后台读写。
       settleTimer = setTimeout(() => {
         emitNow();
         composing.current = false;
@@ -284,13 +290,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       const stopFileHistory = observeMarkdownFileHistory(yt, mixedEnvelope, () => documentHistory(p.document));
       const observer = (_event: Y.YTextEvent, tr: Y.Transaction) => {
         if (tr.origin === FILE_LOAD_ORIGIN) return;
-        // 同一事务批内合并为一次交付（微任务）：会话的文本始终与编辑器保持同步，退出前 flush 不依赖定时器
-        if (composing.current || queued.current) return;
-        queued.current = true;
-        queueMicrotask(() => {
-          queued.current = false;
-          if (!composing.current) emitNow();
-        });
+        deliver();
       };
       yt.observe(observer);
       disposeObserve = () => {
@@ -301,7 +301,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     };
     const cancelSync = pooled.whenSynced(onSynced);
     return () => {
-      // 卸载前把还在防抖里的编辑交给会话（防止“输入后立刻关闭丢最后字符”）
+      // 卸载前结算仍在桥内的编辑（防止“输入后立刻关闭丢最后字符”）
       emitNow();
       cancelSync();
       providerRef.current = null;
@@ -311,7 +311,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       setRichReady(false);
       pooled.release();
     };
-  }, [docName, emitNow, variant]);
+  }, [docName, deliver, emitNow, variant]);
 
   // 需要富文本（非源码模式，或已构建过）时确保富文本表示就绪后再挂 Tiptap
   useEffect(() => {
@@ -483,6 +483,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
         if (mode === "source") cm()?.focus();
         else tip()?.commands.focus();
       },
+      openFind: () => find.current?.open(),
       pickAttachment() {
         const editor = tip();
         if (editor && !isRead() && mode !== "source") openFilePickerAndUpload({ editor });
@@ -630,9 +631,21 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
         ...(contentWidth === undefined ? {} : { ["--editor-ok-measure" as string]: contentWidth === null ? "100%" : `${contentWidth}px` }),
       }}
     >
-      <Boundary {...(props.onError ? { onError: props.onError } : {})}>
+      <Boundary key={docName} value={value} mode={mode} {...(props.onError ? { onError: props.onError } : {})}>
         <Suspense fallback={null}>
           {variant === "document" && props.assetActions && mode !== "source" ? <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} /> : null}
+          {provider && variant === "document" ? (
+            <InlineFind
+              key={`find:${docName}`}
+              ref={find}
+              scope={editorScope}
+              docName={docName}
+              source={showSource}
+              readOnly={propertiesReadOnly}
+              chinese={isChinese}
+              separateUndo={() => documentHistory(provider.document).stopCapturing()}
+            />
+          ) : null}
           {provider ? (
             <div style={variant === "document" ? { flex: "1 1 0", minHeight: 0, position: "relative" } : { display: "contents" }}>
               <div className="editor-ok-scroll" hidden={showSource} data-testid={showSource ? undefined : "editor-scroll-container"}>
@@ -653,7 +666,6 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
                   <div role="status" aria-label={isChinese ? "正在打开文档" : t`Loading document`} className="editor-ok-loading" />
                 ) : null}
               </div>
-              {richReady && variant === "document" ? <FindReplaceController activeDocName={docName} isSourceMode={mode !== "rich" || readOnly} /> : null}
               {richReady && enableEmojiPicker ? <EmojiInsertPopover scope={editorScope} /> : null}
               {showSource ? (
                 <div data-testid="editor-scroll-container" style={{ height: "100%", overflow: "auto" }}>

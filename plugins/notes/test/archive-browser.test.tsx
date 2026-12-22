@@ -4,7 +4,8 @@ import { EngineProvider } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
-import { act, useState, type ReactNode } from "react";
+import type { RichEditorPort } from "@huhu/editor/rich";
+import { act, useEffect, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ArchiveBrowser } from "../src/ui/archives/ArchiveBrowser.js";
 import { ArchiveView } from "../src/ui/archives/ArchivesViews.js";
@@ -383,6 +384,126 @@ test("回收站不可用：只进入永久删除确认，行保持", async () =>
   expect(container.querySelector("[data-collapsing]")).toBeNull();
 });
 
+// Exercise the real ArchiveView → BodyEditor → DocumentSession path with a controllable IME port.
+vi.mock("@huhu/editor/rich", () => ({
+  CompactMarkdownInput({ value, onChange, onPort }: { value: string; onChange(text: string): void; onPort(port: Pick<RichEditorPort, "flush" | "isComposing" | "onCompositionSettled"> | null): void }) {
+    const composing = useRef(false);
+    const settled = useRef(new Set<() => void>());
+    useEffect(() => {
+      onPort({
+        flush: async () => {},
+        isComposing: () => composing.current,
+        onCompositionSettled(listener) {
+          settled.current.add(listener);
+          return () => settled.current.delete(listener);
+        },
+      });
+      return () => onPort(null);
+    }, [onPort]);
+    return (
+      <textarea
+        defaultValue={value}
+        onInput={(event) => onChange(event.currentTarget.value)}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={() => {
+          composing.current = false;
+          for (const listener of settled.current) listener();
+        }}
+      />
+    );
+  },
+}));
+
+async function mountRecord(session: DocumentSession) {
+  const id = session.id.vaultId;
+  const original = contacts[0]!;
+  const noop = () => undefined;
+  await act(async () => {
+    root.render(
+      <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
+        <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
+          <ArchiveView
+            path={original.path}
+            directory={{ path: "", expanded: [], navigate: noop, open: noop, rename: noop, remove: noop }}
+            session={session}
+            snapshot={session.getSnapshot()}
+            autosave
+            onOpenType={noop}
+            onOpenFile={noop}
+            onOpenFolder={noop}
+            onGone={removed}
+          />
+        </ArchiveNavigationContext.Provider>
+      </EngineProvider>,
+    );
+  });
+  await waitFor(() => expect(container.querySelector("h2")?.textContent).toBe(original.name));
+}
+
+test("档案正文组合中会话同步但不写盘，取消无写入，确认仅保存最终正文与原有字段", async () => {
+  const id = vault();
+  const original = contacts[0]!;
+  const path = original.path + "index.md";
+  const header = '---\n电话: "123"\n---\n\n';
+  const baseline = header + "base";
+  const writes: unknown[] = [];
+  const session = new DocumentSession({
+    id: { vaultId: id, path, epoch: 1 },
+    pollMs: 0,
+    engine: {
+      async call<T>(name: string, input: unknown): Promise<T> {
+        if (name === "notes.read") return { path, text: baseline, version: "v1" } as T;
+        if (name === "notes.save") {
+          writes.push(input);
+          return { version: "v2" } as T;
+        }
+        if (name === "notes.draft.get") return null as T;
+        throw new Error(name);
+      },
+    },
+  });
+  await session.load();
+  handlers["archives.read"] = () => ok({ ...original, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
+  await mountRecord(session);
+  const body = () => container.querySelector<HTMLTextAreaElement>('[data-testid="archive-body"] textarea');
+  await waitFor(() => expect(body()?.value).toBe("base"));
+  const field = body()!;
+  const compose = (type: string) =>
+    act(() => {
+      field.dispatchEvent(new CompositionEvent(type, { bubbles: true }));
+    });
+  const change = (text: string) =>
+    act(() => {
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(session.currentText()).toBe(header + text);
+    });
+  vi.useFakeTimers();
+  try {
+    for (const finalText of ["base", "base你"]) {
+      compose("compositionstart");
+      change("base-ni");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(writes).toEqual([]);
+      change(finalText);
+      // Force the timer to expire while still composing. Only the settlement notification may resume autosave.
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(writes).toEqual([]);
+      compose("compositionend");
+      await vi.advanceTimersByTimeAsync(1000);
+      if (finalText === "base") expect(writes).toEqual([]);
+    }
+    expect(writes).toEqual([expect.objectContaining({ path, expectedVersion: "v1", text: header + "base你" })]);
+    expect(session.getSnapshot().state).toBe("saved");
+  } finally {
+    vi.useRealTimers();
+    await act(async () => root.render(null));
+    await session.dispose();
+  }
+});
+
 test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询刷新后仍提交原修订", async (entry) => {
   const original = contacts[0]!;
   const replacement = record(original.name, "789");
@@ -394,27 +515,7 @@ test.each(["列表", "详情"])("%s确认绑定打开时展示的档案，查询
     id = vault();
     handlers["archives.read"] = () => ok({ ...original, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
     const session = new DocumentSession({ id: { vaultId: id, path: original.path + "index.md", epoch: 1 }, engine: { call: vi.fn() } });
-    const noop = () => undefined;
-    await act(async () => {
-      root.render(
-        <EngineProvider endpoint={{ baseUrl: "http://archive-browser.test", vaultId: id, host: { kind: "browser" as const, sessionId: "test-session", draftScopeId: "test-draft-scope", generation: "test-generation" } }}>
-          <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
-            <ArchiveView
-              path={original.path}
-              directory={{ path: "", expanded: [], navigate: noop, open: noop, rename: noop, remove: noop }}
-              session={session}
-              snapshot={session.getSnapshot()}
-              autosave
-              onOpenType={noop}
-              onOpenFile={noop}
-              onOpenFolder={noop}
-              onGone={removed}
-            />
-          </ArchiveNavigationContext.Provider>
-        </EngineProvider>,
-      );
-    });
-    await waitFor(() => expect(container.querySelector("h2")?.textContent).toBe(original.name));
+    await mountRecord(session);
     await click(buttonNamed("删除档案"));
   }
 

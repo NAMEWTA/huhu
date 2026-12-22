@@ -767,7 +767,7 @@ function BodyEditor({ path, session, text }: { path: string; session: DocumentSe
     (editor: RichEditorPort | null) => {
       detach.current?.();
       port.current = editor;
-      detach.current = editor ? session.attachDrainer(() => editor.flush()) : undefined;
+      detach.current = editor ? session.attachDrainer(() => editor.flush(), editor) : undefined;
     },
     [session],
   );

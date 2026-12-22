@@ -1,7 +1,7 @@
 import { Button, CrossfadeSwitch, Segmented } from "@huhu/ui";
 import { host, useCapability, useEngine, useHasCapability } from "@huhu/workbench";
 import { RefreshCw, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
 import { useFlushedMode } from "../documents/useFlushedMode.js";
 import { FileToolbar } from "./FileChrome.js";
@@ -47,7 +47,11 @@ export function HtmlView({ path }: { path: string }) {
   }, [mode]);
   // Both views are siblings of one surface: they cross-fade, and only the active one is mounted. The document session lives here, so unsaved edits survive the switch.
   const pane =
-    mode === "source" ? <TextFileView path={path} language="text" toolbarLead={toggle} /> : <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} source={snap.text} unsaved={snap.hasUnsaved} loaded={snap.loaded} />;
+    mode === "source" ? (
+      <TextFileView path={path} language="text" toolbarLead={toggle} />
+    ) : (
+      <HtmlPreviewPane path={path} toggle={toggle} version={snap.baseVersion} source={snap.text} unsaved={snap.hasUnsaved || snap.writeUnconfirmed} loaded={snap.loaded} />
+    );
   return (
     <div ref={root} className="notes-viewer-switch">
       <CrossfadeSwitch className="notes-viewer-switch" activeKey={mode} panes={[{ key: mode, node: pane }]} />
@@ -60,12 +64,15 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
   const api = host();
   const hasWebPreview = useHasCapability("notes.preview.grant");
   const web = engine.endpoint.host.kind === "browser" && hasWebPreview;
-  const [grant, setGrant] = useState<{ url: string; nonce: string } | null>(null);
+  const [issued, setGrant] = useState<{ url: string; nonce: string; request: object } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const supported = Boolean(api?.previewGrant) || web;
 
+  // Detach the old iframe before its desktop grant is revoked, even on refresh.
+  const identity = useMemo(() => ({}), [engine, path, version, source, refresh, supported, loaded, unsaved]);
+  const grant = issued?.request === identity ? issued : null;
   useEffect(() => {
     if (!supported || !loaded || unsaved) return;
     let alive = true;
@@ -89,7 +96,7 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
         if (!r.ok) return setError(r.reason);
         mine = r.nonce;
         setBlocked(0);
-        setGrant({ url: r.url, nonce: r.nonce });
+        setGrant({ url: r.url, nonce: r.nonce, request: identity });
       },
       (error: unknown) => {
         if (alive) setError(error instanceof Error ? error.message : String(error));
@@ -99,10 +106,9 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
       alive = false;
       controller.abort();
       if (mine) void api?.previewRevoke?.(mine);
-      setGrant(null);
     };
     // version / refresh 变化 → 重新签发（保存后预览更新）
-  }, [api, engine, path, version, source, refresh, loaded, unsaved, supported]);
+  }, [api, engine, path, version, source, identity, loaded, unsaved, supported]);
 
   useEffect(() => {
     if (!api?.onPreviewBlocked || !grant) return;

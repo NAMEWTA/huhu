@@ -51,6 +51,7 @@ test("F01 / F02：TXT / JSON 编辑写回原文件；无效 JSON 不被清空；
     // TXT：编辑 → 自动保存 → 磁盘一致
     await openFile(page, "说明");
     await typeAtEnd(page, "第二行");
+    await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => readFileSync(`${vault}/说明.txt`, "utf8")).toBe("第一行\n第二行");
 
     // JSON：制造语法错误，内容不被清空；诊断显示；格式化按钮禁用；磁盘上是用户键入的内容（不被“修复”）
@@ -101,9 +102,15 @@ test("F01 / F02：TXT / JSON 编辑写回原文件；无效 JSON 不被清空；
     await expect(page.locator(".cm-content")).toHaveCount(0);
     expect(readFileSync(`${vault}/gbk.txt`).equals(before)).toBe(true);
 
-    // 混合换行：只读提示
+    await expect(page.getByTestId("file-readonly-note")).toHaveCount(0);
+    // 混合换行：先只读，明确选择统一换行后再写入。
     await openFile(page, "混合");
     await expect(page.getByTestId("file-readonly-note")).toBeVisible();
+    await expect(page.getByTestId("file-encoding-unsupported")).toHaveCount(0);
+    expect(readFileSync(`${vault}/混合.txt`, "utf8")).toBe("a\r\nb\nc");
+    await page.getByRole("button", { name: "统一为 CRLF" }).click();
+    await expect.poll(() => readFileSync(`${vault}/混合.txt`, "utf8")).toBe("a\r\nb\r\nc");
+    await expect(page.getByTestId("file-readonly-note")).toHaveCount(0);
   } finally {
     await close();
   }

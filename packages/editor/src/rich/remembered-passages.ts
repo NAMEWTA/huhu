@@ -1,20 +1,16 @@
-import { Compartment, StateEffect, StateField } from "@codemirror/state";
 import { Decoration as SourceDecoration, EditorView } from "@codemirror/view";
 import type { KnowledgePassage } from "@huhu/contracts";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { useEffect } from "react";
+import { useMemo } from "react";
+import { markLayer, useMarks, useSurface } from "./editor-marks";
 import { buildTextIndex, findRangeInIndex } from "@/comments/anchor-search";
-import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
-import { getMarkdownSourceViewForDoc, subscribeFullPageCmViewRegistry } from "@/editor/full-page-cm-views";
 import { commentQuoteText } from "@inkeep/open-knowledge-core/comments/leaf-text";
 import { findAllPassages } from "@inkeep/open-knowledge-core/comments/passage-match";
 import type { EditorViewMode } from "./RichMarkdownEditor";
 
 const className = "editor-remembered-passage";
-const pluginKey = new PluginKey<DecorationSet>("huhu-remembered-passages");
-const compartment = new Compartment();
+const remembered = markLayer("huhu-remembered-passages");
 
 export function rememberedPassageDecorations(doc: ProseMirrorNode, passages: readonly KnowledgePassage[]) {
   const index = buildTextIndex(doc);
@@ -29,67 +25,22 @@ export function rememberedPassageDecorations(doc: ProseMirrorNode, passages: rea
 }
 
 export function useRememberedPassages(docName: string, mode: EditorViewMode, value: string, passages: readonly KnowledgePassage[] | undefined) {
-  useEffect(() => {
-    const matching = passages?.filter(({ exact, start, end }) => value.slice(start, end) === exact);
-    if (!matching?.length) return;
-    if (mode === "source") {
-      let current: EditorView | null = null;
-      const clear = () => {
-        if (current?.dom.isConnected && compartment.get(current.state) !== undefined) {
-          current.dispatch({ effects: compartment.reconfigure([]) });
-        }
-        current = null;
-      };
-      const attach = () => {
-        const view = getMarkdownSourceViewForDoc(docName);
-        if (!view || view === current) return;
-        clear();
-        current = view;
-        const sourceOffset = (offset: number) => (value.includes("\r") ? value.slice(0, offset).replace(/\r\n?/g, "\n").length : offset);
-        const ranges = matching.flatMap(({ exact, start, end }) => {
-          const from = sourceOffset(start);
-          const to = sourceOffset(end);
-          return view.state.sliceDoc(from, to) === exact.replace(/\r\n?/g, "\n") ? [SourceDecoration.mark({ tagName: "mark", class: className }).range(from, to)] : [];
-        });
-        const field = StateField.define({
-          create: () => SourceDecoration.set(ranges, true),
-          update: (decorations, tx) => (tx.docChanged ? SourceDecoration.none : decorations),
-          provide: (state) => EditorView.decorations.from(state),
-        });
-        view.dispatch({ effects: compartment.get(view.state) === undefined ? StateEffect.appendConfig.of(compartment.of(field)) : compartment.reconfigure(field) });
-      };
-      attach();
-      const stop = subscribeFullPageCmViewRegistry(attach);
-      return () => {
-        stop();
-        clear();
-      };
-    }
-
-    let current = getEditorForDoc(docName);
-    const clear = () => {
-      if (current && !current.isDestroyed) current.unregisterPlugin(pluginKey);
-    };
-    const attach = () => {
-      const editor = getEditorForDoc(docName);
-      if (!editor || editor.isDestroyed || pluginKey.get(editor.state)) return;
-      current = editor;
-      editor.registerPlugin(
-        new Plugin<DecorationSet>({
-          key: pluginKey,
-          state: {
-            init: (_, state) => rememberedPassageDecorations(state.doc, matching),
-            apply: (transaction, currentMarks) => (transaction.docChanged ? rememberedPassageDecorations(transaction.doc, matching) : currentMarks),
-          },
-          props: { decorations: (state) => pluginKey.getState(state) },
-        }),
-      );
-    };
-    attach();
-    const stop = subscribeEditorRegistry(attach);
-    return () => {
-      stop();
-      clear();
-    };
-  }, [docName, mode, value, passages]);
+  const surface = useSurface(docName, mode === "source");
+  const marks = useMemo(() => {
+    if (!surface) return null;
+    const matching = passages?.filter(({ exact, start, end }) => end > start && value.slice(start, end) === exact) ?? [];
+    if (!(surface instanceof EditorView)) return !surface.isDestroyed && matching.length ? rememberedPassageDecorations(surface.state.doc, matching) : DecorationSet.empty;
+    if (!matching.length) return SourceDecoration.none;
+    const crlf = value.includes("\r");
+    const offset = (pos: number) => (crlf ? value.slice(0, pos).replace(/\r\n/g, "\n").length : pos) - Number(value.startsWith("\uFEFF"));
+    return SourceDecoration.set(
+      matching.flatMap(({ exact, start, end }) => {
+        const from = offset(start);
+        const to = offset(end);
+        return from >= 0 && to <= surface.state.doc.length && from < to && surface.state.sliceDoc(from, to) === exact.replace(/\r\n?/g, "\n") ? [SourceDecoration.mark({ tagName: "mark", class: className }).range(from, to)] : [];
+      }),
+      true,
+    );
+  }, [surface, value, passages]);
+  useMarks(passages ? surface : null, remembered, marks);
 }
