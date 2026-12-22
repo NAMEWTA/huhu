@@ -1,4 +1,5 @@
 import { futureReminderTime, TaskDtoSchema, TaskPatchSchema, type TaskFolderTree } from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { agentById, dispatchTargetReason } from "@huhu/plugin-homecli/shared";
@@ -6,16 +7,17 @@ import { normalizeTag, type TaskDto, type TaskHistorySelection } from "@huhu/con
 import { Button } from "@huhu/ui/controls";
 import { useExecutionTargets, waitingTarget } from "./execution-targets.js";
 import { Banner, ConflictResolver, CopyFeedbackButton, KeyValueGrid, copyText, Segmented, Combobox, CalendarDateField, DateTimeField, Field, FormDialog, IconButton, Select } from "@huhu/ui";
-import { registerDirtyDoc, CapabilityError, createRequestId, host, useCapability, useDiscoveredCapabilities, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
+import { registerDirtyDoc, CapabilityError, createRequestId, createPlanIntentId, host, useCapability, useDiscoveredCapabilities, useEngine, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ExitRequest } from "@huhu/workbench";
 import { Bot, User, FolderOpen, X } from "lucide-react";
 import { type ReactNode, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { draftFromTask, draftToWritable, emptyDraft, validateDraft, type TaskDraft } from "../shared/draft.js";
 import { taskDetailDrafts, type PendingAgentEdit, mergeDetail, detailPatch, registerTaskDetailSession, type TaskDetailSession, type TaskDetailSnapshot } from "./detail-draft.js";
 import { conflictFields, rescueText } from "./task-fields.js";
-import { draftSessionActive, NewTaskDraft, pendingCreate, rejectedWrite, taskReceipt, useTaskDraft, type CreateIntent } from "./task-drafts.js";
+import { draftSessionActive, NewTaskDraft, pendingCreate, rejectedWrite, taskReceipt, useTaskDraft, type CreateIntent, type QuickSource } from "./task-drafts.js";
 import { t } from "./i18n.js";
 import { confirmsComposition } from "./TaskQuickAdd.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
+import { recoverTaskReminder } from "./TaskReminderPlans.js";
 import { TaskMarkdownInput } from "./compact.js";
 
 interface Space {
@@ -137,6 +139,7 @@ export function TaskEditor({
   task,
   initial,
   draftScope,
+  quickSource,
   candidates,
   folders,
   onClose,
@@ -152,16 +155,17 @@ export function TaskEditor({
   task: TaskDto | null;
   initial?: Partial<EditorDraft>;
   draftScope?: string;
+  quickSource?: QuickSource | undefined;
   candidates?: readonly TaskDto[];
   folders: TaskFolderTree["folders"];
-  onClose(draft?: EditorDraft): void;
+  onClose(): void;
   onClosed?(): void;
   onOpenPath?(path: string): void;
   retainEditingTask?(task: TaskDto | null): void;
   detail?: { locked: boolean; lockReason: ReactNode; actions: ReactNode; status: ReactNode; completion: ReactNode; reminders: ReactNode; dependencies: ReactNode };
   writable?: boolean;
-  onCreate?(input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] }, reminderAt: string | null | undefined, intentKey: string): Promise<TaskDto>;
-  onSaved(saved: TaskDto): void;
+  onCreate?(input: ReturnType<typeof draftToWritable> & { prerequisiteIds?: string[] }, reminderAt: string | null | undefined, intent: CreateIntent): Promise<TaskDto>;
+  onSaved(saved: TaskDto, source?: QuickSource): void;
 }) {
   const engine = useEngine();
   const { edits } = taskDetailDrafts(engine);
@@ -172,6 +176,7 @@ export function TaskEditor({
   const { persist } = slot;
   const [recovery, setRecovery] = useState<string | null>(null);
   const [creating, setCreating] = useState<CreateIntent | null>(null);
+  const [confirmedTask, setConfirmedTask] = useState<TaskDto | null>(null);
   const [reviewLater, setReviewLater] = useState(false);
   const [draftInvalid, setDraftInvalid] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -248,7 +253,9 @@ export function TaskEditor({
   const providerId = useId();
   const targetId = useId();
   const titleInput = useRef<HTMLInputElement>(null);
-  const initialDraft = useRef(draft);
+  // A restored form owns its original source, never the quick text visible when it reopened.
+  const source = useRef(quickSource);
+  const keepNew = (value: EditorDraft, intent: CreateIntent | null) => persist({ draft: value, intent, source: source.current });
   const observedVersion = useRef(task?.version);
   const [problems, setProblems] = useState<string[]>(pending?.problems ?? []);
   const [saving, setSaving] = useState(false);
@@ -316,10 +323,8 @@ export function TaskEditor({
     try {
       const current = await readDraft();
       const next = includeTag(current);
-      const original = start ? draftFromTask(start) : initialDraft.current;
-      const changed = JSON.stringify(next) !== JSON.stringify(original);
-      if (!start && slot.ready && !draftInvalid && (dirty || restored || creating) && !(await persist({ draft: next, intent: creating }))) return;
-      if (!frozen.current) onClose(changed || restored || creating ? next : undefined);
+      if (!start && slot.ready && !draftInvalid && (dirty || restored || creating) && !(await keepNew(next, creating))) return;
+      if (!frozen.current) onClose();
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
     }
@@ -400,6 +405,7 @@ export function TaskEditor({
     }
     try {
       const saved = NewTaskDraft.parse(JSON.parse(slot.initial));
+      source.current = saved.source;
       replaceDraft(saved.draft);
       setPlanning(!!(saved.draft.prerequisiteId || saved.draft.reminderAt));
       setCreating(saved.intent);
@@ -418,7 +424,7 @@ export function TaskEditor({
   const keepLocal = () => {
     if (!slot.ready || draftInvalid || recovery) return Promise.resolve(false);
     const value = snapshot();
-    if (!start) return savingRef.current ? Promise.resolve(false) : persist({ draft: liveDraft(), intent: creating });
+    if (!start) return savingRef.current ? Promise.resolve(false) : keepNew(liveDraft(), creating);
     return persist(value && { ...value, draft: liveDraft() });
   };
   // Include changes made while waiting for a receipt. Never submit a new task from a checkpoint.
@@ -595,16 +601,26 @@ export function TaskEditor({
     try {
       const original = base.current;
       if (!original && creating) {
-        const result = await taskReceipt(engine, "tasks.create", creating);
-        if (frozen.current || !draftSessionActive(engine) || !writeAllowed.current) return false;
+        const active = () => !frozen.current && draftSessionActive(engine) && writeAllowed.current;
+        const result = creating.taskId ? await engine.call<TaskDto>("tasks.read", { id: creating.taskId }) : await taskReceipt(engine, "tasks.create", creating);
+        if (!active()) return false;
+        if (creating.taskId && (!result || result.id !== creating.taskId)) throw new Error("读取的任务与原任务不匹配。");
         if (result) {
-          await persist(null);
-          if (!frozen.current) onSaved(result);
+          const current = liveDraft();
+          if (current.reminderAt) {
+            const intent = { ...creating, taskId: result.id, reminderIntentId: creating.reminderIntentId ?? createPlanIntentId() };
+            setConfirmedTask(result);
+            setCreating(intent);
+            if (!(await keepNew(current, intent)) || !active()) return false;
+            await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active);
+          }
+          if (!active() || !(await persist(null))) return false;
+          if (!frozen.current) onSaved(result, source.current);
           return true;
         }
         if (result === null) {
           setCreating(null);
-          await persist({ draft: liveDraft(), intent: null });
+          await keepNew(liveDraft(), null);
           setFailure("原创建操作已失败，请检查草稿后重新提交。");
           return false;
         }
@@ -734,22 +750,22 @@ export function TaskEditor({
         setFailure(!canRemind || !timeZone.zone ? "当前无法创建提醒，请清除提醒或恢复权限和时区后再保存。" : "请选择未来的提醒时间。");
         return false;
       }
-      const intent = creating ?? { intentKey: createRequestId() };
-      if (!(await persist({ draft: current, intent })) || frozen.current || !writeAllowed.current || !draftSessionActive(engine)) return false;
+      const intent = creating ?? { intentKey: createRequestId(), ...(reminderAt && { reminderIntentId: createPlanIntentId() }) };
+      if (!(await keepNew(current, intent)) || frozen.current || !writeAllowed.current || !draftSessionActive(engine)) return false;
       let saved: TaskDto;
       try {
-        saved = await onCreate({ ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) }, reminderAt, intent.intentKey);
+        saved = await onCreate({ ...draftToWritable(current), ...(prerequisiteId && { prerequisiteIds: [prerequisiteId] }) }, reminderAt, intent);
       } catch (cause) {
         const next = pendingCreate(intent, cause);
         if (!frozen.current) {
           setCreating(next);
-          await persist({ draft: current, intent: next });
+          await keepNew(current, next);
         }
         throw cause;
       }
       if (frozen.current || !draftSessionActive(engine)) return false;
       await persist(null);
-      if (!frozen.current) onSaved(saved);
+      if (!frozen.current) onSaved(saved, source.current);
       return true;
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
@@ -758,7 +774,28 @@ export function TaskEditor({
   }
   const err = (k: string): string | null => (problems.includes(k) ? (t.editor.errors[k] ?? null) : null);
 
-  const copyDraft = async (value: EditorDraft) => (await copyText(rescueText(value, folders), host()?.copyText)) === "copied";
+  const [exportText, setExportText] = useState("");
+  const [exportResult, setExportResult] = useState("");
+  const copyDraft = async (value: EditorDraft) => {
+    const text = rescueText(value, folders);
+    const desktopHost = host();
+    setExportResult("");
+    // The desktop IPC resolves without writing above this UTF-16 length.
+    if (desktopHost?.copyText && text.length > 100_000) {
+      setExportText(text);
+      return false;
+    }
+    setExportText("");
+    return (await copyText(text, desktopHost?.copyText)) === "copied";
+  };
+  async function exportDraft() {
+    try {
+      const saved = await host()?.saveTextFile("任务草稿.txt", exportText);
+      setExportResult(saved ? "完整草稿已另存为文本文件。" : "草稿未保存，请重新选择保存位置。");
+    } catch {
+      setExportResult("保存失败，请重试。");
+    }
+  }
   const storageIssue = slot.error || (draftInvalid ? "无法读取本机草稿，请检查草稿后重试。" : "");
   const storageBanner = storageIssue ? (
     <Banner
@@ -872,9 +909,9 @@ export function TaskEditor({
           }}
           onKeyDown={(e) => {
             if (composingTag.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
-            if (e.key === "Enter" && tagInput.trim()) {
+            if (e.key === "Enter" && (!start || tagInput.trim())) {
               e.preventDefault();
-              addTag(tagInput);
+              if (tagInput.trim()) addTag(tagInput);
             } else if (e.key === "Backspace" && tagInput === "" && draft.tags.length > 0) set("tags", draft.tags.slice(0, -1));
           }}
           onBlur={() => {
@@ -1197,6 +1234,12 @@ export function TaskEditor({
         </div>
         {detail.lockReason}
         {storageBanner}
+        {exportText && (
+          <Banner tone="danger" action={<Button onClick={() => void exportDraft()}>另存完整草稿</Button>}>
+            完整草稿超过桌面剪贴板的 100,000 字符上限，未复制。请另存为文本文件。
+            {exportResult && <span role="status">{exportResult}</span>}
+          </Banner>
+        )}
         {!writable && (
           <Banner
             tone="danger"
@@ -1320,24 +1363,42 @@ export function TaskEditor({
       testId="task-editor"
       title={t.editor.newTitle}
       initialFocusRef={titleInput}
-      error={failure ? `${t.editor.saveFailed}：${failure}` : null}
+      error={failure ? (creating?.taskId ? failure : `${t.editor.saveFailed}：${failure}`) : null}
       onClose={requestClose}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-      actions={(id) => (
+      onSubmit={(event) => event.preventDefault()}
+      actions={() => (
         <>
           <Button onClick={requestClose}>{t.editor.cancel}</Button>
-          <Button type="submit" form={id} variant="primary" disabled={!slot.ready || draftInvalid || !writable} loading={saving} data-testid="task-save">
-            {creating ? "核对并重试创建" : t.editor.save}
+          <Button type="button" onClick={() => void save()} variant="primary" disabled={!slot.ready || draftInvalid || !writable} loading={saving} data-testid="task-save">
+            {creating?.taskId ? "核对并续办提醒" : creating ? "核对并重试创建" : t.editor.save}
           </Button>
         </>
       )}
       main={
         <>
           {storageBanner}
-          {creating ? <Banner>将先核对原操作。若未查到记录，会沿用原标识重试创建。请在详情核对提醒。</Banner> : restored ? <Banner tone="blue">已恢复本机草稿，确认保存后才会创建任务。</Banner> : null}
+          {creating?.taskId ? (
+            <Banner
+              action={
+                confirmedTask && (
+                  <Button
+                    disabled={saving}
+                    onClick={async () => {
+                      if (!savingRef.current && (await persist(null)) && !frozen.current) onSaved(confirmedTask, source.current);
+                    }}
+                  >
+                    放弃续办提醒并打开任务
+                  </Button>
+                )
+              }
+            >
+              任务已创建。原提醒时间为 {scheduleZone ? formatVaultInstant(draft.reminderAt, scheduleZone, { includeYear: true }) : draft.reminderAt}，将先核对已有提醒。
+            </Banner>
+          ) : creating ? (
+            <Banner>将先核对原操作。若未查到记录，会沿用原标识重试创建。创建成功后会核对随单提醒。</Banner>
+          ) : restored ? (
+            <Banner tone="blue">已恢复本机草稿，确认保存后才会创建任务。</Banner>
+          ) : null}
           <div
             className="tasks-editor"
             inert={!slot.ready || draftInvalid || saving || !!creating || !writable}

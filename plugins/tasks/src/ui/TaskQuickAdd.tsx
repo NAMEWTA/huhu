@@ -1,11 +1,11 @@
 import { EntryInput, RoundSubmitButton } from "@huhu/ui/controls";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { AnchoredPopover, Button, IconButton, QuickEntryForm, Select } from "@huhu/ui";
-import { createRequestId, useEngine } from "@huhu/workbench";
+import { createRequestId, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ArrowUp, Folder, Plus } from "lucide-react";
 import { useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
 import { z } from "zod";
-import { CreateIntent, draftSessionActive, pendingCreate, taskReceipt, useTaskDraft } from "./task-drafts.js";
+import { CreateIntent, draftSessionActive, pendingCreate, taskReceipt, useTaskDraft, useQuickRecovery, type QuickSource } from "./task-drafts.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import { t } from "./i18n.js";
 
@@ -24,16 +24,23 @@ export const confirmsComposition = (event: Pick<KeyboardEvent, "key" | "nativeEv
 
 const QuickRecord = z.object({
   text: z.string(),
-  revision: z.int().nonnegative(),
+  revision: z.string(),
   target: z.string().nullable().optional(),
   attempt: CreateIntent.extend({ title: z.string(), folderId: z.string().nullable(), due: z.string().optional() }).optional(),
 });
 type QuickDraft = z.infer<typeof QuickRecord> & { sending?: boolean; error?: string };
-const EMPTY_DRAFT: QuickDraft = { text: "", revision: 0 };
+const EMPTY_DRAFT: QuickDraft = { text: "", revision: "" };
 
 export function useTaskQuickDraft(scope: string, defaultTarget: string | null, due: string | undefined, readOnly: boolean, onCreated: (task: TaskDto) => void) {
   const engine = useEngine();
-  const { ready, initial, persist, error, retry } = useTaskDraft(engine, "tasks-quick/" + scope);
+  const resource = "tasks-quick/" + scope;
+  const { ready, initial, persist, error, retry } = useTaskDraft(engine, resource);
+  const failed = useQuickRecovery(engine);
+  const operations = useRef(new Map<string, symbol>());
+  useLayoutEffect(() => {
+    const owners = operations.current;
+    return () => owners.clear();
+  }, [engine, engine.endpoint, engine.connectionGeneration]);
   const drafts = useRef(new Map<string, QuickDraft>());
   const writable = useRef(!readOnly);
   useLayoutEffect(() => {
@@ -60,7 +67,7 @@ export function useTaskQuickDraft(scope: string, defaultTarget: string | null, d
     drafts.current.set(scope, next);
     refresh();
     const { text, revision, target, attempt } = next;
-    return persist(text || attempt || target !== undefined ? { text, revision, target, attempt } : null);
+    return persist(text || attempt || target !== undefined ? { text, revision, target, attempt } : null, revision);
   }
   const folderId = draft.attempt ? draft.attempt.folderId : draft.target === undefined ? defaultTarget : draft.target;
   return {
@@ -72,18 +79,24 @@ export function useTaskQuickDraft(scope: string, defaultTarget: string | null, d
     retryRead: error && !ready ? retry : undefined,
     checking: !!draft.attempt,
     isSending: () => !ready || !!drafts.current.get(scope)?.sending || !!drafts.current.get(scope)?.attempt,
-    error: error || draft.error || (draft.attempt && !draft.sending ? `请先核对「${draft.attempt.title}」，查不到原操作时将重试创建。` : ""),
-    onDraft: (text: string) => update((current) => ({ ...current, text, revision: current.revision + 1, error: "" })),
-    onTarget: (target: string | null) => update((current) => ({ ...current, target, revision: current.revision + 1, error: "" })),
-    clearSubmittedText: () => update((current) => (current.revision === draft.revision && !current.attempt ? { ...current, text: "", revision: current.revision + 1, error: "" } : current)),
+    error: error || (failed && "快速任务草稿尚未保存。连接恢复后会自动重试，请先保留当前页面。") || draft.error || (draft.attempt && !draft.sending ? `请先核对「${draft.attempt.title}」，查不到原操作时将重试创建。` : ""),
+    onDraft: (text: string) => update((current) => ({ ...current, text, revision: randomUuidV4(), error: "" })),
+    onTarget: (target: string | null) => update((current) => ({ ...current, target, revision: randomUuidV4(), error: "" })),
+    source: draft.text ? { resource, revision: draft.revision } : undefined,
+    clearSubmittedText: (source: QuickSource | undefined) =>
+      update((current) => (source?.resource === resource && current.revision === source.revision && !current.attempt ? { ...current, text: "", revision: randomUuidV4(), error: "" } : current)),
     async onSubmit() {
       if (!ready || readOnly || drafts.current.get(scope)?.sending || (!draft.attempt && titleProblem(draft.text))) return;
       const attempt = draft.attempt ?? { title: draft.text.trim(), folderId, due, intentKey: createRequestId() };
+      const token = Symbol();
+      operations.current.set(resource, token);
+      const owns = () => operations.current.get(resource) === token && draftSessionActive(engine);
       let submitted = false;
       try {
         if (!(await update((current) => ({ ...current, sending: true, attempt, error: "" })))) return;
-        const saved = draft.attempt ? await taskReceipt(engine, "tasks.create", attempt) : undefined;
-        if (!draftSessionActive(engine)) return;
+        if (!owns()) return;
+        const saved = draft.attempt ? await taskReceipt(engine, "tasks.create", attempt, undefined, owns) : undefined;
+        if (!owns()) return;
         if (saved === null) {
           await update((current) => ({ ...current, attempt: undefined, error: "原创建操作已失败，请检查草稿后重新提交。" }));
           return;
@@ -91,17 +104,18 @@ export function useTaskQuickDraft(scope: string, defaultTarget: string | null, d
         if (!saved && !writable.current) return;
         submitted = !saved;
         const created = saved ?? (await engine.call<TaskDto>("tasks.create", { title: attempt.title, folderId: attempt.folderId, ...(attempt.due && { due: attempt.due }) }, { write: true, intentKey: attempt.intentKey }));
-        if (!draftSessionActive(engine)) return;
-        await update((current) => ({ ...current, attempt: undefined, ...(current.text.trim() === attempt.title && current.target === draft.target && { text: "", revision: current.revision + 1 }) }));
-        onCreated(created);
+        if (!owns()) return;
+        await update((current) => ({ ...current, attempt: undefined, ...(current.text.trim() === attempt.title && current.target === draft.target && { text: "", revision: randomUuidV4() }) }));
+        if (owns()) onCreated(created);
       } catch (cause) {
-        if (!draftSessionActive(engine)) return;
+        if (!owns()) return;
         const failure = cause instanceof Error ? cause.message : String(cause);
         const pending = submitted ? pendingCreate(attempt, cause) : attempt;
         await update((current) => ({ ...current, attempt: pending ? { ...attempt, ...pending } : undefined, error: failure }));
       } finally {
         const entry = drafts.current.get(scope);
-        if (entry) {
+        if (entry && owns()) {
+          operations.current.delete(resource);
           entry.sending = false;
           refresh();
         }

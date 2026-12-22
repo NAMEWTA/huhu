@@ -20,6 +20,7 @@ import {
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
+import { hasPendingQuickDraft, type QuickSource } from "./task-drafts.js";
 import { reminderWrite } from "./TaskReminderPlans.js";
 import { taskFolderScope } from "../shared/folders.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
@@ -53,7 +54,7 @@ const EMPTY_FOLDER_SCOPE: ReadonlySet<string | null> = new Set();
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
-type EditorInput = { scope: string; initial: Partial<EditorDraft>; clearQuickDraft(): void };
+type EditorInput = { scope: string; initial: Partial<EditorDraft>; source: QuickSource | undefined; clearQuickDraft(source: QuickSource | undefined): void };
 type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
@@ -117,7 +118,7 @@ const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) =
 
 function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const engine = useEngine();
-  const leave = useCallback((request: ExitRequest) => checkTaskDetailLeave(engine, request), [engine]);
+  const leave = useCallback((request: ExitRequest) => !hasPendingQuickDraft(engine) && checkTaskDetailLeave(engine, request), [engine]);
   const paneActive = useCrossfadePaneActive();
 
   useLayoutEffect(() => {
@@ -167,7 +168,6 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [sidebarHidden, setSidebarHidden] = useStoredSidebarHidden();
   const [navOpen, setNavOpen] = useState(false);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
-  const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: EditorDraft; clearQuickDraft(): void } | undefined>>({});
   const detailedOpen = useRef(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -672,11 +672,11 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   function openDetailed() {
     if (!writable || detailedOpen.current || quick.isSending()) return;
     detailedOpen.current = true;
-    const saved = detailsDrafts[draftScope];
     openEditor({
       scope: draftScope,
-      initial: saved?.draft ?? { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
-      clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
+      initial: { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
+      source: quick.source,
+      clearQuickDraft: quick.clearSubmittedText,
     });
   }
   useLayoutEffect(() => {
@@ -1217,13 +1217,14 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           candidates={tasks}
           writable={writable}
           draftScope={editor.scope}
-          onCreate={async (input, reminderAt, intentKey) => {
+          quickSource={editor.source}
+          onCreate={async (input, reminderAt, intent) => {
             if (!writable) throw new Error(t.readOnlyVault);
-            const saved = await engine.call<TaskDto>("tasks.create", input, { write: true, intentKey });
+            const saved = await engine.call<TaskDto>("tasks.create", input, { write: true, intentKey: intent.intentKey });
             // 任务已有回执。提醒的失败只能重试提醒，不能让新建表单再提交任务。
             if (reminderAt) {
               try {
-                const reminder = reminderWrite(engine, saved.id);
+                const reminder = reminderWrite(engine, saved.id, intent.reminderIntentId);
                 const plan = await reminder.save(engine.call.bind(engine), { taskId: saved.id, scheduledFor: reminderAt });
                 if (!plan) {
                   const { error, pending } = reminder.snapshot();
@@ -1236,15 +1237,13 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             }
             return saved;
           }}
-          onClose={(draft) => {
+          onClose={() => {
             detailedOpen.current = false;
-            if (draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
             setEditor({ ...editor, open: false });
           }}
-          onSaved={(saved) => {
+          onSaved={(saved, source) => {
             detailedOpen.current = false;
-            setDetailsDrafts((current) => ({ ...current, [editor.scope]: undefined }));
-            editor.clearQuickDraft();
+            editor.clearQuickDraft(source);
             setEditor({ ...editor, open: false });
             depart(() => {
               detailNeighbors.current = [saved.id];

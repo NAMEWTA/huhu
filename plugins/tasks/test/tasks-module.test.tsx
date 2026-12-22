@@ -40,6 +40,8 @@ const fixture = vi.hoisted(() => ({
   deletionPreview: undefined as unknown,
   picker: undefined as undefined | (() => Promise<string | null>),
   copyText: undefined as undefined | ((text: string) => Promise<void>),
+  saveTextFile: undefined as undefined | ((name: string, text: string) => Promise<boolean>),
+  request: 0,
   targets: {} as Record<string, unknown>,
   refetch: vi.fn(),
   width: 1280,
@@ -88,12 +90,13 @@ vi.mock("@huhu/workbench", async () => ({
   useModuleIcons: () => ({ automations: true }),
   writeAutomationPlanLink: (await import("../../../packages/workbench/src/state/automation-navigation.js")).writeAutomationPlanLink,
   createPlanIntentId: () => "plan-intent",
-  host: () => (fixture.picker ? { pickOpenPath: fixture.picker, copyText: fixture.copyText } : undefined),
+  host: () => (fixture.picker ? { pickOpenPath: fixture.picker, copyText: fixture.copyText, saveTextFile: fixture.saveTextFile } : undefined),
   CapabilityError: MockCapabilityError,
   onOpenTaskRequest: (await import("../../../packages/workbench/src/state/open-request.js")).onOpenTaskRequest,
   requestOpenPath: fixture.openPath,
   queryKey: (...args: unknown[]) => args,
-  createRequestId: () => "intent",
+  createRequestId: () => "intent-" + ++fixture.request,
+  randomUuidV4: (await import("../../../packages/workbench/src/engine-client/client.js")).randomUuidV4,
   useCapability: (capability: string, input?: { id?: string }, options?: { enabled?: boolean }) => ({
     data:
       capability === "automations.plans.list"
@@ -234,6 +237,9 @@ beforeEach(() => {
   fixture.deletionPreview = undefined;
   fixture.picker = undefined;
   fixture.copyText = undefined;
+  fixture.saveTextFile = undefined;
+  fixture.request = 0;
+  fixture.engine.connectionGeneration = 1;
   fixture.targets = {};
   fixture.flush.mockReset().mockResolvedValue(undefined);
   fixture.engine.endpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "browser", sessionId: "t2", generation: "one", draftScopeId: "default" } };
@@ -945,7 +951,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   render();
   await openMenu("复制分类", source.id);
   await click(button("复制", get("task-copy-dialog")));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.copy", { folderId: source.id, parentId: null, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.copy", { folderId: source.id, parentId: null, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent-1" });
   expect(get("task-copy-dialog").hasAttribute("data-closing")).toBe(true);
   expect(get("task-copy-receipt")).toBeNull();
   await settle();
@@ -971,7 +977,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   expect(fixture.engine.call).toHaveBeenCalledTimes(1);
   change(parent, duplicate.id);
   await click(button("保存分类"));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", { id: source.id, parentId: duplicate.id, expectedVersion: source.version, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.folders.move", { id: source.id, parentId: duplicate.id, expectedVersion: source.version, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent-2" });
 
   await settle();
   expect(folderLine(source.id).querySelector('[data-testid="task-folder-link"]')?.getAttribute("title")).toBe("目标 / 源 / 源");
@@ -988,7 +994,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   expect(fixture.engine.call).toHaveBeenLastCalledWith(
     "tasks.folders.delete",
     { folderId: source.id, expectedTreeVersion: "preview-tree", expectedGraphVersion: "preview-graph", tasks: [{ id: task.id, expectedVersion: "preview-task-version" }] },
-    { write: true, intentKey: "intent" },
+    { write: true, intentKey: "intent-3" },
   );
   await settle();
   expect(get("task-delete-receipt").textContent).toContain("回收站拒收");
@@ -1006,7 +1012,7 @@ test("分类复制、移动校验、删除预览版本及刷新后原操作恢�
   expect(fixture.engine.call).toHaveBeenLastCalledWith(
     "tasks.deletions.resume",
     { operationId: receipt.operationId, confirmations: [{ id: task.id, confirmation: { revision: "trash-revision", token: "9079e090-46fd-40cc-8dc7-00a06280c458" } }] },
-    { write: true, intentKey: "intent" },
+    { write: true, intentKey: "intent-4" },
   );
   await settle();
   expect(get("task-delete-receipt").textContent).toContain("已永久删除");
@@ -1057,7 +1063,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
       ],
       expectedGraphVersion: a.graphVersion,
     },
-    { write: true, intentKey: "intent" },
+    { write: true, intentKey: "intent-1" },
   );
   await click(button("确认", get("task-chain-dialog")));
   expect(get("task-chain-dialog").hasAttribute("data-closing")).toBe(true);
@@ -1078,14 +1084,14 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   expect(fixture.engine.call).toHaveBeenLastCalledWith(
     "tasks.batch.setStatus",
     { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "completed", confirmedEarlyTasks: [{ id: b.id, reasons: b.waitingReasons }] },
-    { write: true, intentKey: "intent" },
+    { write: true, intentKey: "intent-2" },
   );
 
   await select();
   await click(bulk("重开"));
   await click(button("确认", get("task-status-dialog")));
   await settle();
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.setStatus", { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "open" }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.setStatus", { tasks: [a, b, done].map(({ id, version }) => ({ id, expectedVersion: version })), status: "open" }, { write: true, intentKey: "intent-3" });
 
   await click(group("ended-f").querySelector("button")!);
   await select();
@@ -1109,7 +1115,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
       ],
       folderId: "target",
     },
-    { write: true, intentKey: "intent" },
+    { write: true, intentKey: "intent-5" },
   );
 
   await settle();
@@ -1131,7 +1137,7 @@ test("批量仅全选当前可见行，串联按顺序，成环与冲突可见�
   });
   await click(bulk("删除"));
   await click(button("确认", get("task-batch-delete-dialog")));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.delete", { tasks: [{ id: done.id, expectedVersion: done.version }], expectedGraphVersion: done.graphVersion }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.batch.delete", { tasks: [{ id: done.id, expectedVersion: done.version }], expectedGraphVersion: done.graphVersion }, { write: true, intentKey: "intent-6" });
   await settle();
   expect(get("task-delete-receipt").textContent).toContain("已移入回收站");
 });
@@ -1169,7 +1175,7 @@ test("父分类批选在列表和图切换时保留可见勾选，只提交仍�
 
   await click(button("完成", element('[aria-label="批量操作"]')));
   await click(button("确认", get("task-status-dialog")));
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.batch.setStatus", { tasks: [{ id: t2.id, expectedVersion: t2.version }], status: "completed" }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.batch.setStatus", { tasks: [{ id: t2.id, expectedVersion: t2.version }], status: "completed" }, { write: true, intentKey: "intent-1" });
 });
 
 test("按 ID 聚合分类、同名分支分开，折叠选中分类只改变导航", async () => {
@@ -1344,7 +1350,7 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await click(get("task-quick-send"));
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", { title: created.title, folderId: null, due: "2027-01-04" }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", { title: created.title, folderId: null, due: "2027-01-04" }, { write: true, intentKey: "intent-1" });
   render();
   expect(marks(created.id)).toEqual(["due"]);
   await click(button("今天", get("task-calendar")));
@@ -1494,7 +1500,7 @@ test("U05 新建草稿保留前置，目标失效时阻止提交并允许清除"
   expect(fixture.engine.call).not.toHaveBeenCalled();
   await click(button("清除前置", get("task-editor")));
   await click(get("task-save"));
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.create", expect.objectContaining({ title: "印刷" }), { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.create", expect.objectContaining({ title: "印刷" }), { write: true, intentKey: "intent-1" });
   expect(fixture.engine.call.mock.calls[0]![1]).not.toHaveProperty("prerequisiteIds");
 });
 
@@ -1601,10 +1607,10 @@ test.each(["success", "error"] as const)("日历日期切换后，迟到的 %s �
     expect(host.textContent).toContain("回执丢失");
     fixture.engine.readOperation.mockRejectedValueOnce(new MockCapabilityError("NOT_FOUND", "未受理"));
     await click(get("task-quick-send"));
-    expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.create", intentKey: "intent" });
+    expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.create", intentKey: "intent-1" });
     expect(fixture.engine.call.mock.calls[1]).toEqual(fixture.engine.call.mock.calls[0]);
   }
-  expect(fixture.engine.call).toHaveBeenNthCalledWith(1, "tasks.create", { title: created.title, folderId: null, due: first }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenNthCalledWith(1, "tasks.create", { title: created.title, folderId: null, due: first }, { write: true, intentKey: "intent-1" });
 });
 
 test("滤选取消和应用都保留共享离场，取消丢弃未应用选项", async () => {
@@ -1814,7 +1820,7 @@ test("详情不展示排序值，差量保存只提交修改的正文", async ()
   expect(get("task-detail").textContent).not.toMatch(/排序优先级|最早可做时间/);
   typeInput(get("task-body").querySelector("textarea")!, "新的待办正文");
   await blurDetail(get("task-body").querySelector("textarea")!);
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.update", { id: original.id, expectedVersion: original.version, baseEditHash: "base", patch: { body: "新的待办正文" } }, { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.update", { id: original.id, expectedVersion: original.version, baseEditHash: "base", patch: { body: "新的待办正文" } }, { write: true, intentKey: "intent-1" });
   expect(get("detail-save")).toBeNull();
 });
 
@@ -1970,7 +1976,7 @@ test("失效同步冻结 Agent 正文差量及在途操作，不触发额外写�
       expectedVersion: "before",
       baseEditHash: "before-hash",
       patch: { body: "草稿" },
-      inFlight: { capability: "tasks.update", intentKey: "intent", patch: { body: "草稿" } },
+      inFlight: { capability: "tasks.update", intentKey: "intent-1", patch: { body: "草稿" } },
     });
   });
   await act(async () => receipt.resolve(task));
@@ -2218,8 +2224,8 @@ test("Plus 双击保留原始标题和直属分类，创建失败后按同一意
   await click(get("task-save"));
   expect(fixture.engine.call).toHaveBeenCalledTimes(2);
   expect(fixture.engine.call.mock.calls[0]).toEqual(fixture.engine.call.mock.calls[1]);
-  expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.create", intentKey: "intent" });
-  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", expect.objectContaining({ title: "待写的任务", folderId: target.id }), { write: true, intentKey: "intent" });
+  expect(fixture.engine.readOperation).toHaveBeenCalledWith({ capability: "tasks.create", intentKey: "intent-1" });
+  expect(fixture.engine.call).toHaveBeenLastCalledWith("tasks.create", expect.objectContaining({ title: "待写的任务", folderId: target.id }), { write: true, intentKey: "intent-1" });
   expect(quick.value).toBe("");
 });
 
@@ -2244,7 +2250,7 @@ test("当前分类下新建子分类只填名称，失败保留原输入和写�
   expect(form.textContent).toContain("暂时无法保存");
   expect(name.value).toBe(" 周报 ");
   await click(save);
-  expect(fixture.engine.call.mock.calls).toEqual(Array.from({ length: 2 }, () => ["tasks.folders.create", { name: "周报", parentId: parent.id, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent" }]));
+  expect(fixture.engine.call.mock.calls).toEqual(Array.from({ length: 2 }, () => ["tasks.folders.create", { name: "周报", parentId: parent.id, expectedTreeVersion: "tree-v1" }, { write: true, intentKey: "intent-1" }]));
   await settle();
   expect(get("task-page-title").textContent).toBe("周报");
 });
@@ -2309,7 +2315,7 @@ test("分类删除首次无缓存，预览到达后冻结版本和计数，刷�
       expectedGraphVersion: "graph-initial",
       tasks: [{ id: "a", expectedVersion: "v1" }],
     },
-    { write: true, intentKey: "intent" },
+    { write: true, intentKey: "intent-1" },
   );
   expect(dialog.textContent).toContain("请重新预览后确认删除");
   await click(button("重新预览删除", dialog));
@@ -2479,7 +2485,7 @@ test("新任务失焦、关窗与重开只保留草稿，切换身份不可见�
   expect(fixture.engine.call).not.toHaveBeenCalled();
   fixture.engine.call.mockResolvedValueOnce(makeTask("saved", { title: "离线整理材料" }));
   await click(get("task-save"));
-  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.create", expect.objectContaining({ title: "离线整理材料" }), { write: true, intentKey: "intent" });
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.create", expect.objectContaining({ title: "离线整理材料" }), { write: true, intentKey: "intent-1" });
 });
 
 test("并发修改冲突可通过宿主复制完整本地字段，拒绝和成功均有反馈，取消离开保留编辑", async () => {
@@ -2519,8 +2525,10 @@ test("断线未决更新在原身份重开后先查原意图，再比对最新�
   await click(get("task-open"));
   typeInput(get<HTMLInputElement>("detail-title"), "离线标题");
   await blurDetail(get("detail-title"));
+  const firstKey = fixture.engine.call.mock.calls[0]![2].intentKey;
+  expect(firstKey).toBe("intent-1");
   const stored = browserDraftStorage(original, "tasks/offline")!;
-  expect(JSON.parse(stored.read()!)).toMatchObject({ inFlight: { intentKey: "intent", capability: "tasks.update" }, patch: { title: "离线标题" } });
+  expect(JSON.parse(stored.read()!)).toMatchObject({ inFlight: { intentKey: firstKey, capability: "tasks.update" }, patch: { title: "离线标题" } });
   act(() => root.render(null));
   const switchTo = (scope: string) => {
     const endpoint: EngineEndpoint = { ...original, host: { kind: "browser", generation: "again", sessionId: "login-" + scope, draftScopeId: scope } };
@@ -2542,14 +2550,15 @@ test("断线未决更新在原身份重开后先查原意图，再比对最新�
   const latest = { ...task, title: "远端标题", version: "v2", editHash: "b" };
   fixture.engine.call.mockResolvedValueOnce(latest).mockResolvedValueOnce({ ...latest, title: "离线标题", version: "v3" });
   await click(button("核对草稿与原操作"));
-  expect(fixture.engine.readOperation).toHaveBeenLastCalledWith({ capability: "tasks.update", intentKey: "intent" });
+  expect(fixture.engine.readOperation).toHaveBeenLastCalledWith({ capability: "tasks.update", intentKey: firstKey });
   expect(fixture.engine.readOperation.mock.invocationCallOrder[1]).toBeLessThan(fixture.engine.call.mock.invocationCallOrder[1]!);
   expect(fixture.engine.call.mock.calls[1]).toEqual(["tasks.read", { id: task.id }]);
   const table = host.querySelector('table[aria-label="字段冲突对比"]')!;
   expect(table.textContent).toContain("离线标题");
   expect(table.textContent).toContain("远端标题");
   await click(button("基于最新版本重提"));
-  expect(fixture.engine.call.mock.calls[2]).toEqual(["tasks.update", { id: task.id, expectedVersion: "v2", baseEditHash: "b", patch: { title: "离线标题" } }, { write: true, intentKey: "intent" }]);
+  expect(fixture.engine.call.mock.calls[2]).toEqual(["tasks.update", { id: task.id, expectedVersion: "v2", baseEditHash: "b", patch: { title: "离线标题" } }, { write: true, intentKey: firstKey }]);
+  expect(fixture.request).toBe(1);
   expect(recovered.read()).toBeNull();
 });
 
@@ -2594,4 +2603,238 @@ test("失联回执完成后保留发送期间撤回的字段，以最新版本�
   expect([...table.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual([task.title, latest.title]);
   expect(storage.read()).not.toBeNull();
   expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.update", "tasks.read"]);
+});
+
+function desktopDrafts() {
+  const values = new Map<string, string>();
+  const state = { offline: false };
+  fixture.engine.endpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "desktop", token: "desktop-test" } };
+  activateDrafts(null);
+  fixture.engine.call.mockImplementation(async (cap: string, input: { resource: string; value: string | null; title: string }) => {
+    if (cap === "tasks.create") return makeTask("created", { title: input.title });
+    if (state.offline) throw new Error("引擎不可达");
+    if (cap === "tasks.drafts.read") return { value: values.get(input.resource) ?? null };
+    if (cap !== "tasks.drafts.write") throw new Error(cap);
+    if (input.value === null) values.delete(input.resource);
+    else values.set(input.resource, input.value);
+    return { saved: input.value !== null };
+  });
+  return { values, state };
+}
+
+test("桌面快速栏断线写失败保护离开与关窗，换连接代次保留最后修订，恢复后无须击键即可补写回读", async () => {
+  const { localExitRequest, checkExitParticipants } = await import("../../../packages/workbench/src/state/exit-participants.js");
+  const { values, state } = desktopDrafts();
+  const input = () => get<HTMLInputElement>("task-quick-title");
+  const windowRequest = { ...localExitRequest("vault"), reason: "window" as const };
+  const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](localExitRequest("navigation"));
+  await act(async () => render());
+  await act(async () => typeInput(input(), "上次落盘"));
+  state.offline = true;
+  await act(async () => typeInput(input(), "中间修订"));
+  await act(async () => typeInput(input(), "最后修订"));
+  expect(host.textContent).toContain("尚未保存");
+  expect(await leave()).toBe(false);
+  expect(await checkExitParticipants(windowRequest)).toBe(false);
+  expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("上次落盘");
+  fixture.engine.connectionGeneration++;
+  await act(async () => render());
+  expect(input().value).toBe("最后修订");
+  expect(await checkExitParticipants(windowRequest)).toBe(false);
+  state.offline = false;
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("最后修订");
+  expect(host.textContent).not.toContain("尚未保存");
+  expect(await leave()).toBe(true);
+  expect(await checkExitParticipants(windowRequest)).toBe(true);
+  fixture.engine.connectionGeneration++;
+  await act(async () => render());
+  expect(input().value).toBe("最后修订");
+  expect(fixture.engine.call.mock.calls.at(-1)).toEqual(["tasks.drafts.read", { resource: "tasks-quick/next" }]);
+  expect(fixture.engine.call.mock.calls.some(([cap]) => cap === "tasks.create")).toBe(false);
+});
+
+test.each(["desktop", "browser"])("%s 从存储独立恢复的详情 A 不消费新快速草稿 B", async (kind) => {
+  if (kind === "desktop") desktopDrafts();
+  else fixture.engine.call.mockResolvedValue(makeTask("created", { title: "详情 A" }));
+  const reload = async () => {
+    act(() => root.render(null));
+    await act(async () => render());
+  };
+  const input = () => get<HTMLInputElement>("task-quick-title");
+  await act(async () => render());
+  await click(get("task-new"));
+  typeInput(editorTitle(), "详情 A");
+  await click(button("取消", get("task-editor")));
+  await settle();
+  await reload();
+  await act(async () => typeInput(input(), "快速草稿 B"));
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("详情 A");
+  await click(get("task-save"));
+  expect(input().value).toBe("快速草稿 B");
+  await reload();
+  expect(input().value).toBe("快速草稿 B");
+  expect(fixture.engine.call.mock.calls.filter(([cap]) => cap === "tasks.create")).toEqual([["tasks.create", expect.objectContaining({ title: "详情 A" }), { write: true, intentKey: "intent-1" }]]);
+});
+
+test("新建详情空标签、加标签后再回车及原生隐式提交都不建单，确认按钮才创建", async () => {
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), "仅确认建单");
+  const tag = get("task-editor").querySelector<HTMLInputElement>('[placeholder="输入标签，回车添加"]')!;
+  async function enter() {
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    await act(async () => void tag.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(true);
+    expect(fixture.engine.call).not.toHaveBeenCalled();
+  }
+  await enter();
+  typeInput(tag, "本地标签");
+  await enter();
+  expect(tag.value).toBe("");
+  await enter();
+  await act(async () => void tag.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  const confirm = get<HTMLButtonElement>("task-save");
+  expect(confirm.type).toBe("button");
+  await click(confirm);
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith("tasks.create", expect.objectContaining({ title: "仅确认建单", tags: ["本地标签"] }), expect.objectContaining({ write: true }));
+});
+
+test.each([false, true])("桌面按完整草稿判断 100,000 字符复制上限，超限可另存且不截断（超限 %s）", async (tooLong) => {
+  const { rescueText } = await import("../src/ui/task-fields.js");
+  const { draftFromTask } = await import("../src/shared/draft.js");
+  const task = makeTask("large", { body: "", tags: ["必须保留"] });
+  const title = "待抢救标题";
+  const empty = { ...draftFromTask(task), title };
+  task.body = "文".repeat(tooLong ? 100_000 : 100_000 - rescueText(empty, []).length);
+  const expected = rescueText({ ...empty, body: task.body }, []);
+  let clipboard = "";
+  const copy = vi.fn(async (text: string) => {
+    if (text.length <= 100_000) clipboard = text;
+  });
+  const save = vi.fn(async (_name: string, _text: string) => true).mockResolvedValueOnce(false);
+  fixture.picker = vi.fn();
+  fixture.copyText = copy;
+  fixture.saveTextFile = save;
+  fixture.tasks = [task];
+  fixture.engine.call.mockRejectedValueOnce(new MockCapabilityError("VERSION_CONFLICT", "冲突")).mockResolvedValueOnce({ ...task, title: "另端标题", version: "v2" });
+  render();
+  await click(get("task-open"));
+  typeInput(get<HTMLInputElement>("detail-title"), title);
+  await blurDetail();
+  const control = button("复制本地修改");
+  await click(control);
+  if (tooLong) {
+    expect(expected.length).toBeGreaterThan(100_000);
+    expect(copy).not.toHaveBeenCalled();
+    expect(control.title).not.toBe("已复制");
+    expect(host.textContent).toContain("超过桌面剪贴板");
+    expect(host.textContent).toContain("未复制");
+    await click(button("另存完整草稿"));
+    expect(host.textContent).toContain("草稿未保存");
+    await click(button("另存完整草稿"));
+    expect(save.mock.calls[1]).toEqual(["任务草稿.txt", expected]);
+    expect(host.textContent).toContain("完整草稿已另存");
+  } else {
+    expect(clipboard.length).toBe(100_000);
+    expect(clipboard).toBe(expected);
+    expect(control.title).toBe("已复制");
+    expect(save).not.toHaveBeenCalled();
+  }
+});
+
+test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"])("已建单响应丢失后按原提醒时间核对且仅补缺失提醒（%s）", async (mode) => {
+  const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const storage = browserDraftStorage(fixture.engine.endpoint!, "tasks-new/next")!;
+  const task = makeTask("created", { title: "带提醒的任务" });
+  const scheduledFor = "2099-12-18T01:30:00.000Z";
+  const calls = fixture.engine.call;
+  calls.mockRejectedValueOnce(new Error("已建单，响应丢失"));
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), task.title);
+  await click(get("task-planning"));
+  for (const [part, value] of Object.entries({ year: "2099", month: "12", day: "18", hour: "09", minute: "30" })) {
+    const segment = get("task-create-reminder").querySelector<HTMLElement>(`[data-segment="${part}"]`)!;
+    await act(() => segment.focus());
+    for (const digit of value) await act(() => segment.dispatchEvent(new InputEvent("beforeinput", { data: digit, inputType: "insertText", bubbles: true, cancelable: true })));
+  }
+  await click(get("task-save"));
+  expect(calls).toHaveBeenCalledOnce();
+  const key = calls.mock.calls[0]![2].intentKey;
+  expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { intentKey: key, reminderIntentId: "plan-intent" }, draft: { reminderAt: scheduledFor } });
+  const reopen = async () => {
+    act(() => root.render(null));
+    render();
+    await click(get("task-new"));
+    expect(editorTitle().value).toBe(task.title);
+    await click(get("task-save"));
+  };
+  fixture.engine.readOperation.mockResolvedValueOnce({ capability: "tasks.create", state: "completed", operationId: "created", result: { ok: true, data: { id: task.id } } });
+  calls.mockResolvedValueOnce(task);
+  if (mode === "核对失败后重开") {
+    calls.mockRejectedValueOnce(new Error("读取提醒失败"));
+    await reopen();
+    expect(get("task-editor").textContent).toContain("任务已创建");
+    expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId: "plan-intent" }, draft: { reminderAt: scheduledFor } });
+    expect(calls.mock.calls.map(([cap]) => cap)).toEqual(["tasks.create", "tasks.read", "automations.plans.list"]);
+    calls.mockResolvedValueOnce(task);
+  }
+  const plan = { planId: "one", nextAt: scheduledFor };
+  calls.mockResolvedValueOnce({ plans: [], nextCursor: "page2" }).mockResolvedValueOnce({ plans: mode === "已存在" ? [plan] : [], nextCursor: null });
+  if (mode === "补写回执丢失") {
+    calls.mockRejectedValueOnce(new Error("提醒已落盘但响应丢失"));
+    await reopen();
+    expect(JSON.parse(storage.read()!)).toMatchObject({ intent: { taskId: task.id, reminderIntentId: "plan-intent" }, draft: { reminderAt: scheduledFor } });
+    expect(get("task-editor").textContent).toContain("核对并续办提醒");
+    calls
+      .mockResolvedValueOnce(task)
+      .mockResolvedValueOnce({ plans: [], nextCursor: "page2" })
+      .mockResolvedValueOnce({ plans: [plan], nextCursor: null });
+  } else calls.mockResolvedValueOnce({ outcome: "completed", plan });
+  await reopen();
+  expect(fixture.engine.readOperation).toHaveBeenCalledExactlyOnceWith({ capability: "tasks.create", intentKey: key });
+  expect(calls.mock.calls.filter(([cap]) => cap === "tasks.create")).toHaveLength(1);
+  const list = calls.mock.calls.filter(([cap]) => cap === "automations.plans.list");
+  expect(list.at(-1)![1]).toEqual({ limit: 100, reminderTaskId: task.id, cursor: "page2" });
+  const writes = calls.mock.calls.filter(([cap]) => cap === "automations.plans.createUser");
+  expect(writes).toEqual(
+    mode === "已存在"
+      ? []
+      : [["automations.plans.createUser", expect.objectContaining({ target: { kind: "task", id: task.id }, trigger: { kind: "once", at: scheduledFor }, intentId: "plan-intent" }), { write: true, idempotencyKey: "plan-intent" }]],
+  );
+  expect(storage.read()).toBeNull();
+});
+
+test("旧修订晚到成功不释放新修订的退出保护，另一资料库的同名资源不会取得或补写它", async () => {
+  const { values, state } = desktopDrafts();
+  const first = deferred<{ saved: true }>();
+  const input = () => get<HTMLInputElement>("task-quick-title");
+  const { localExitRequest } = await import("../../../packages/workbench/src/state/exit-participants.js");
+  const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](localExitRequest("navigation"));
+  await act(async () => render());
+  fixture.engine.call.mockReturnValueOnce(first.promise);
+  await act(async () => typeInput(input(), "写入中"));
+  state.offline = true;
+  await act(async () => typeInput(input(), "等待补写"));
+  await act(async () => first.resolve({ saved: true }));
+  expect(await leave()).toBe(false);
+  act(() => root.render(null));
+  const original = fixture.engine.endpoint!;
+  state.offline = false;
+  fixture.engine.endpoint = { ...original, vaultId: "other" };
+  await act(async () => render());
+  expect(input().value).toBe("");
+  expect(await leave()).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(values.size).toBe(0);
+  fixture.engine.endpoint = original;
+  fixture.engine.connectionGeneration++;
+  await act(async () => render());
+  expect(input().value).toBe("等待补写");
+  expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("等待补写");
+  expect(await leave()).toBe(true);
 });

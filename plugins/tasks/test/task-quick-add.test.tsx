@@ -306,3 +306,36 @@ test("核对原创建期间撤权，即使回执不存在也不得重发", async
   expect(input().value).toBe("核对期间切换只读");
   expect(send().disabled).toBe(true);
 });
+
+test.each(["核对成功", "核对失败", "回读成功", "回读失败"])("同一会话重挂后旧实例的%s不触碰新输入和通知", async (mode) => {
+  const late = deferred<unknown>();
+  const task = makeTask("old", { title: "旧输入" });
+  const receipt = { capability: "tasks.create", state: "completed", operationId: "old-op", result: { ok: true, data: { id: task.id } } };
+  const reading = mode.startsWith("回读");
+  fixture.call.mockRejectedValueOnce(new Error("响应断开")).mockReturnValueOnce(reading ? late.promise : Promise.resolve(task));
+  fixture.readOperation.mockReturnValueOnce(reading ? Promise.resolve(receipt) : late.promise);
+  const reload = async () => {
+    await act(async () => root.render(null));
+    await act(async () => root.render(<Harness />));
+  };
+  await act(async () => root.render(<Harness />));
+  type(task.title);
+  await act(async () => send().click());
+  await act(async () => send().click());
+  expect(fixture.readOperation).toHaveBeenCalledOnce();
+  expect(fixture.call).toHaveBeenCalledTimes(reading ? 2 : 1);
+  await reload();
+  type("新输入");
+  const before = JSON.stringify(localStorage);
+  await act(async () => {
+    if (mode.endsWith("成功")) late.resolve(reading ? task : receipt);
+    else late.reject(new Error("迟到的错误"));
+  });
+  expect(input().value).toBe("新输入");
+  expect(JSON.stringify(localStorage)).toBe(before);
+  expect(onCreated).not.toHaveBeenCalled();
+  expect(fixture.call).toHaveBeenCalledTimes(reading ? 2 : 1);
+  await reload();
+  expect(input().value).toBe("新输入");
+  expect(host.textContent).not.toContain("迟到的错误");
+});

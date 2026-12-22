@@ -40,9 +40,19 @@ test("桌面新建失焦和关闭只留本机草稿，重新打开确认后只�
   expect(files()).toHaveLength(1);
   await plus.click();
   await expect(name).toHaveValue(title);
-  await editor.getByTestId("task-save").click();
+  const tag = editor.getByPlaceholder("输入标签，回车添加");
+  await tag.press("Enter");
+  await expect(editor).toBeVisible();
+  expect(await saved()).toHaveLength(0);
+  await tag.fill("归档");
+  await tag.press("Enter");
+  await expect(tag).toHaveValue("");
+  await tag.press("Enter");
+  await expect(editor).toBeVisible();
+  expect(await saved()).toHaveLength(0);
+  await editor.getByTestId("task-save").press("Enter");
   await expect(editor).toBeHidden();
-  expect(await saved()).toHaveLength(1);
+  expect(await saved()).toMatchObject([{ title, tags: ["归档"] }]);
   expect(files()).toHaveLength(0);
 });
 
