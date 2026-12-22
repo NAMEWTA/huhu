@@ -8,6 +8,7 @@ import { tasksHomeWidget } from "../shared/home-widget.js";
 import { TasksHomeWidget, TasksHomeWidgetConfig } from "./HomeWidget.js";
 import { t } from "./i18n.js";
 
+export { bindTaskQuickDraftVault, TaskQuickDraftConnection } from "./task-drafts.js";
 export { TaskRunDetails, taskRunLabel } from "./TaskDispatchPanel.js";
 
 export function createTasksContributions(openTasks: (onOpen: () => void) => void) {

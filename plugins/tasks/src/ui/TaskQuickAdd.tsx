@@ -5,7 +5,7 @@ import { createRequestId, randomUuidV4, useEngine } from "@huhu/workbench";
 import { ArrowUp, Folder, Plus } from "lucide-react";
 import { useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent } from "react";
 import { z } from "zod";
-import { CreateIntent, draftSessionActive, pendingCreate, taskReceipt, useTaskDraft, useQuickRecovery, type QuickSource } from "./task-drafts.js";
+import { CreateIntent, draftSessionActive, pendingCreate, taskReceipt, useTaskDraft, useQuickDraftFailed, type QuickSource } from "./task-drafts.js";
 import { FolderOptions } from "./TaskFolderEditor.js";
 import { t } from "./i18n.js";
 
@@ -35,7 +35,7 @@ export function useTaskQuickDraft(scope: string, defaultTarget: string | null, d
   const engine = useEngine();
   const resource = "tasks-quick/" + scope;
   const { ready, initial, persist, error, retry } = useTaskDraft(engine, resource);
-  const failed = useQuickRecovery(engine);
+  const failed = useQuickDraftFailed(engine);
   const operations = useRef(new Map<string, symbol>());
   useLayoutEffect(() => {
     const owners = operations.current;

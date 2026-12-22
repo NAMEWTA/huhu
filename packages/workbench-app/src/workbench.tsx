@@ -13,7 +13,7 @@ import { createSafeContributions } from "@huhu/plugin-safe/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
 import { contributions as sshUi, SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
 import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
-import { createTasksContributions, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
+import { bindTaskQuickDraftVault, createTasksContributions, TaskQuickDraftConnection, TaskRunDetails, taskRunLabel } from "@huhu/plugin-tasks/ui";
 import {
   AppShell,
   bindVaultExitScope,
@@ -77,17 +77,20 @@ function useMailUnread() {
 }
 
 /** 按插件启用状态过滤 rail / 标签 / 命令（启停无需刷新页面）。 */
-function PluginFilter({ registry, resetList, onVaultName }: { registry: ContributionRegistry; resetList: RefObject<(() => void) | null>; onVaultName(name: string): void }) {
-  const { vaultId } = useEngine();
+function PluginFilter({ ready, registry, resetList, onVaultName }: { ready: boolean; registry: ContributionRegistry; resetList: RefObject<(() => void) | null>; onVaultName(name: string): void }) {
+  const { vaultId, endpoint } = useEngine();
   const qc = useQueryClient();
-  const vault = useCapability<{ name: string }>("vault.info");
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info");
   useLayoutEffect(() => onVaultName(vault.data?.name ?? "HUHU"), [onVaultName, vault.data?.name]);
   const plugins = useCapability<PluginStatus[]>("plugins.list");
+  const [listGeneration, setListGeneration] = useState(0);
   useLayoutEffect(() => {
     resetList.current = () => {
       registry.setEnabledPlugins("pending");
       // Cancel a pre-disconnect request so its response cannot republish the previous list.
       void qc.resetQueries({ queryKey: queryKey(vaultId, "plugins.list"), exact: true });
+      // A fast reconnect may batch pending and success into a single render.
+      setListGeneration((generation) => generation + 1);
     };
     return () => {
       resetList.current = null;
@@ -97,7 +100,8 @@ function PluginFilter({ registry, resetList, onVaultName }: { registry: Contribu
   useLayoutEffect(() => {
     registry.setEnabledPlugins(plugins.data?.filter(hasPluginContributions).map(({ id }) => id) ?? "pending", new Map(plugins.data?.flatMap((plugin) => (plugin.reasonCode ? [[plugin.id, plugin.reasonCode] as const] : []))));
   }, [plugins.data, registry]);
-  return null;
+  const canWriteDrafts = ready && endpoint.host.kind === "desktop" && vault.isSuccess && vault.data.readOnly === false && plugins.isSuccess && plugins.data.some((plugin) => plugin.id === "tasks" && plugin.runtimeState === "active");
+  return canWriteDrafts ? <TaskQuickDraftConnection key={listGeneration} /> : null;
 }
 
 function WorkbenchCommandPalette({ registry, ui }: Pick<CommandPaletteProps, "registry" | "ui">) {
@@ -143,13 +147,19 @@ interface AppProps {
 
 export function WorkbenchApp(props: AppProps) {
   const endpoint = props.endpoint;
-  const scope = endpoint ? (endpoint.host.kind === "browser" ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}` : `desktop:${endpoint.vaultId}`) : undefined;
-  const currentScope = useRef(scope);
-  if (scope !== undefined) currentScope.current = scope;
-  const exitScope = currentScope.current;
+  const currentScope = useRef<{ key: string; desktopVaultId: string | undefined }>(undefined);
+  const exitScope = endpoint ? (endpoint.host.kind === "browser" ? `browser:${endpoint.vaultId}:${endpoint.host.sessionId}` : `desktop:${endpoint.vaultId}`) : currentScope.current?.key;
+  const desktopVaultId = endpoint ? (endpoint.host.kind === "desktop" ? endpoint.vaultId : undefined) : currentScope.current?.desktopVaultId;
   useInsertionEffect(() => {
-    if (exitScope) return bindVaultExitScope(exitScope);
-  }, [exitScope]);
+    if (!exitScope) return;
+    currentScope.current = { key: exitScope, desktopVaultId };
+    const releaseExit = bindVaultExitScope(exitScope);
+    const releaseDrafts = desktopVaultId === undefined ? undefined : bindTaskQuickDraftVault(desktopVaultId);
+    return () => {
+      releaseDrafts?.();
+      releaseExit();
+    };
+  }, [exitScope, desktopVaultId]);
   return (
     <>
       <WorkbenchToaster />
@@ -410,7 +420,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}
-      {endpoint ? <PluginFilter registry={registry} resetList={resetPluginList} onVaultName={setVaultName} /> : null}
+      {endpoint ? <PluginFilter ready={shellState === "ready"} registry={registry} resetList={resetPluginList} onVaultName={setVaultName} /> : null}
       {endpoint ? <FocusPauseOnClose /> : null}
       {endpoint ? (
         <ReminderToasts

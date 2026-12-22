@@ -2,22 +2,25 @@
 import { createRequire } from "node:module";
 import { switchBrowserDraftScope as activateDrafts } from "../../../packages/workbench/src/state/browser-drafts.js";
 import { URL as FileURL } from "node:url";
-import type { EngineEndpoint, ExitParticipant } from "@huhu/workbench";
+import type { EngineClient, EngineEndpoint, ExitParticipant } from "@huhu/workbench";
 import type { TaskDto, TaskFolderTree } from "@huhu/contracts";
 import { act, useLayoutEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
+import { checkExitParticipants as canExit, localExitRequest as exitRequest } from "../../../packages/workbench/src/state/exit-participants.js";
 import { requestOpenTask } from "../../../packages/workbench/src/state/open-request.js";
 import { filterStorageKey } from "../src/ui/device-prefs.js";
 import type { TaskGraphViewProps } from "../src/ui/TaskGraphView.js";
 import { deferred, makeTask } from "./ui-task-fixture.js";
 
-const fixtureCapabilities = ["automations.plans.list", "automations.plans.update", "automations.plans.createUser"];
+const fixtureCapabilities = ["tasks.drafts.read", "tasks.drafts.write", "automations.plans.list", "automations.plans.update", "automations.plans.createUser"];
 const fixture = vi.hoisted(() => ({
   zone: { zone: "Asia/Taipei" as string | null, lastKnownZone: "Asia/Taipei" as string | null, error: null as Error | null, retry: vi.fn() },
+  draftRead: true,
   engine: { vaultId: "vault", connectionGeneration: 1, endpoint: undefined as EngineEndpoint | undefined, readOperation: vi.fn(), call: vi.fn() },
   cache: {
     invalidateQueries: vi.fn(),
+    resetQueries: vi.fn(),
     getQueryData: vi.fn(),
     getQueryState: vi.fn(),
     setQueryData: vi.fn(),
@@ -120,7 +123,7 @@ vi.mock("@huhu/workbench", async () => ({
     refetch: fixture.refetch,
   }),
   useEngine: () => fixture.engine,
-  useHasCapability: (name: string) => fixtureCapabilities.includes(name),
+  useHasCapability: (name: string) => (name !== "tasks.drafts.read" || fixture.draftRead) && fixtureCapabilities.includes(name),
   useDiscoveredCapabilities: () => ({ data: fixtureCapabilities.map((name) => ({ name })) }),
   usePlanSubmission: (await import("../../../packages/workbench/src/AutomationPlanFields.js")).usePlanSubmission,
   useQueryClient: () => fixture.cache,
@@ -184,6 +187,9 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const { MotionProvider } = await import("@huhu/ui");
 const { TasksModule } = await import("../src/ui/TasksModule.js");
 
+const { bindTaskQuickDraftVault, TaskQuickDraftConnection, taskDraftStorage } = await import("../src/ui/task-drafts.js");
+const desktopCleanups = new Set<() => void>();
+
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let animations: FakeAnimation[];
@@ -241,6 +247,8 @@ beforeEach(() => {
   fixture.saveTextFile = undefined;
   fixture.request = 0;
   fixture.planRequest = 0;
+  fixture.draftRead = true;
+  fixture.engine.vaultId = "vault";
   fixture.engine.connectionGeneration = 1;
   fixture.targets = {};
   fixture.flush.mockReset().mockResolvedValue(undefined);
@@ -254,14 +262,18 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
-afterEach(() => {
+afterEach(async () => {
   act(() => root.unmount());
+  const desktop = desktopCleanups.size > 0;
+  for (const release of desktopCleanups) release();
+  desktopCleanups.clear();
   activateDrafts(null);
   host.remove();
   removeFakeAnimate();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  if (desktop) await expectExit(true);
 });
 
 test("首次读取时区失败只显示读取状态与重试，不渲染工作台", () => {
@@ -2607,29 +2619,62 @@ test("失联回执完成后保留发送期间撤回的字段，以最新版本�
   expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.update", "tasks.read"]);
 });
 
+const quickResource = "tasks-quick/next";
+const quickKey = (vaultId = "vault", resource = quickResource) => JSON.stringify([vaultId, resource]);
+const switchVault = () => canExit(exitRequest("vault"));
+const closeWindow = () => canExit({ ...exitRequest("vault"), reason: "window" });
+async function expectExit(allowed: boolean) {
+  expect(await switchVault()).toBe(allowed);
+  expect(await closeWindow()).toBe(allowed);
+  const { signal, waitForUser } = exitRequest("vault");
+  expect(await canExit({ signal, waitForUser })).toBe(allowed);
+}
+
 function desktopDrafts() {
   const values = new Map<string, string>();
   const state = { offline: false };
-  fixture.engine.endpoint = { baseUrl: location.origin, vaultId: "vault", host: { kind: "desktop", token: "desktop-test" } };
   activateDrafts(null);
-  fixture.engine.call.mockImplementation(async (cap: string, input: { resource: string; value: string | null; title: string }) => {
-    if (cap === "tasks.create") return makeTask("created", { title: input.title });
-    if (state.offline) throw new Error("引擎不可达");
-    if (cap === "tasks.drafts.read") return { value: values.get(input.resource) ?? null };
-    if (cap !== "tasks.drafts.write") throw new Error(cap);
-    if (input.value === null) values.delete(input.resource);
-    else values.set(input.resource, input.value);
-    return { saved: input.value !== null };
-  });
-  return { values, state };
+  function client(vaultId = "vault") {
+    const call = vi.fn().mockImplementation(async (cap: string, input: { resource: string; value: string | null; title: string }) => {
+      if (cap === "tasks.create") return makeTask("created", { title: input.title });
+      if (state.offline) throw new Error("引擎不可达");
+      const key = quickKey(vaultId, input.resource);
+      if (cap === "tasks.drafts.read") return { value: values.get(key) ?? null };
+      if (cap !== "tasks.drafts.write") throw new Error(cap);
+      if (input.value === null) values.delete(key);
+      else values.set(key, input.value);
+      return { saved: input.value !== null };
+    });
+    const generation = fixture.engine.connectionGeneration + 1;
+    fixture.engine = { ...fixture.engine, call, vaultId, connectionGeneration: generation, endpoint: { baseUrl: location.origin, vaultId, host: { kind: "desktop", token: "desktop-" + generation } } };
+    return fixture.engine;
+  }
+  function bind() {
+    const release = bindTaskQuickDraftVault(fixture.engine.vaultId);
+    desktopCleanups.add(release);
+    return release;
+  }
+  function connect() {
+    const provider = createRoot(document.createElement("div"));
+    act(() => provider.render(<TaskQuickDraftConnection />));
+    const disconnect = () => {
+      desktopCleanups.delete(disconnect);
+      act(() => provider.unmount());
+    };
+    desktopCleanups.add(disconnect);
+    return disconnect;
+  }
+  const store = (resource = quickResource) => taskDraftStorage(fixture.engine as unknown as EngineClient, resource);
+  const first = client();
+  const unbind = bind();
+  const disconnect = connect();
+  return { values, state, client, bind, connect, first, store, unbind, disconnect };
 }
 
 test("桌面快速栏断线写失败保护离开与关窗，换连接代次保留最后修订，恢复后无须击键即可补写回读", async () => {
-  const { localExitRequest, checkExitParticipants } = await import("../../../packages/workbench/src/state/exit-participants.js");
-  const { values, state } = desktopDrafts();
+  const { values, state, disconnect, client, connect } = desktopDrafts();
   const input = () => get<HTMLInputElement>("task-quick-title");
-  const windowRequest = { ...localExitRequest("vault"), reason: "window" as const };
-  const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](localExitRequest("navigation"));
+  const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](exitRequest("navigation"));
   await act(async () => render());
   await act(async () => typeInput(input(), "上次落盘"));
   state.offline = true;
@@ -2637,19 +2682,23 @@ test("桌面快速栏断线写失败保护离开与关窗，换连接代次保�
   await act(async () => typeInput(input(), "最后修订"));
   expect(host.textContent).toContain("尚未保存");
   expect(await leave()).toBe(false);
-  expect(await checkExitParticipants(windowRequest)).toBe(false);
-  expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("上次落盘");
-  fixture.engine.connectionGeneration++;
+  expect(await closeWindow()).toBe(false);
+  expect(JSON.parse(values.get(quickKey())!).text).toBe("上次落盘");
+  disconnect();
+  client();
+  const detach = connect();
   await act(async () => render());
   expect(input().value).toBe("最后修订");
-  expect(await checkExitParticipants(windowRequest)).toBe(false);
+  expect(await closeWindow()).toBe(false);
   state.offline = false;
   await act(() => vi.advanceTimersByTimeAsync(3100));
-  expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("最后修订");
+  expect(JSON.parse(values.get(quickKey())!).text).toBe("最后修订");
   expect(host.textContent).not.toContain("尚未保存");
   expect(await leave()).toBe(true);
-  expect(await checkExitParticipants(windowRequest)).toBe(true);
-  fixture.engine.connectionGeneration++;
+  expect(await closeWindow()).toBe(true);
+  detach();
+  client();
+  connect();
   await act(async () => render());
   expect(input().value).toBe("最后修订");
   expect(fixture.engine.call.mock.calls.at(-1)).toEqual(["tasks.drafts.read", { resource: "tasks-quick/next" }]);
@@ -2843,53 +2892,221 @@ test.each(["缺失", "已存在", "核对失败后重开", "补写回执丢失"]
   expect(storage.read()).toBeNull();
 });
 
-test("旧修订晚到成功不释放新修订的退出保护，另一资料库的同名资源不会取得或补写它", async () => {
-  const { values, state } = desktopDrafts();
+test.each(["成功", "失败"])("旧修订晚到%s不释放新修订，掉线后保持 A 绑定，B 的同名草稿独立", async (outcome) => {
+  const { values, state, unbind, disconnect, client, bind, connect } = desktopDrafts();
   const first = deferred<{ saved: true }>();
   const input = () => get<HTMLInputElement>("task-quick-title");
-  const { localExitRequest, checkExitParticipants } = await import("../../../packages/workbench/src/state/exit-participants.js");
-  const switchVault = () => checkExitParticipants(localExitRequest("vault"));
-  const closeWindow = () => checkExitParticipants({ ...localExitRequest("vault"), reason: "window" });
-  const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](localExitRequest("navigation"));
+  const leave = () => fixture.registerLeaveGuard.mock.calls.at(-1)![0](exitRequest("navigation"));
   await act(async () => render());
   fixture.engine.call.mockReturnValueOnce(first.promise);
   await act(async () => typeInput(input(), "写入中"));
+  await expectExit(false);
   state.offline = true;
   await act(async () => typeInput(input(), "等待补写"));
-  await act(async () => first.resolve({ saved: true }));
+  await expectExit(false);
+  await act(async () => {
+    if (outcome === "成功") first.resolve({ saved: true });
+    else first.reject(new Error("旧写入失败"));
+  });
   expect(await leave()).toBe(false);
-  expect(await switchVault()).toBe(false);
-  expect(await closeWindow()).toBe(false);
+  await expectExit(false);
   act(() => root.render(null));
-  const original = fixture.engine.endpoint!;
+  disconnect();
+  await expectExit(false);
+  unbind();
   state.offline = false;
-  fixture.engine.endpoint = { ...original, vaultId: "other" };
-  const beforeOther = fixture.engine.call.mock.calls.length;
+  values.set(quickKey("other"), JSON.stringify({ text: "B 的原值", revision: "b" }));
+  const other = client("other");
+  const releaseB = bind();
+  const detachB = connect();
   await act(async () => render());
-  expect(input().value).toBe("");
+  expect(input().value).toBe("B 的原值");
   expect(await leave()).toBe(true);
   await act(() => vi.advanceTimersByTimeAsync(3100));
-  expect(values.size).toBe(0);
-  expect(fixture.engine.call.mock.calls.slice(beforeOther)).toEqual([["tasks.drafts.read", { resource: "tasks-quick/next" }]]);
+  expect(values.size).toBe(1);
+  expect(other.call.mock.calls).toEqual([["tasks.drafts.read", { resource: quickResource }]]);
   expect(await closeWindow()).toBe(false);
   expect(await switchVault()).toBe(true);
+  act(() => root.render(null));
+  detachB();
+  releaseB();
   const writing = deferred<{ saved: true }>();
-  fixture.engine.call.mockImplementationOnce(async (_cap: string, input: { resource: string; value: string }) => {
+  const next = client();
+  next.call.mockResolvedValueOnce({ value: null }).mockImplementationOnce(async (_cap: string, input: { resource: string; value: string }) => {
     const result = await writing.promise;
-    values.set(input.resource, input.value);
+    values.set(quickKey("vault", input.resource), input.value);
     return result;
   });
-  fixture.engine.endpoint = original;
-  fixture.engine.connectionGeneration++;
+  bind();
+  connect();
   await act(async () => render());
   expect(input().value).toBe("等待补写");
-  expect(await switchVault()).toBe(false);
-  expect(await closeWindow()).toBe(false);
+  await expectExit(false);
   await act(async () => writing.resolve({ saved: true }));
-  expect(await switchVault()).toBe(true);
-  expect(await closeWindow()).toBe(true);
-  expect(JSON.parse(values.get("tasks-quick/next")!).text).toBe("等待补写");
+  await expectExit(true);
+  expect(JSON.parse(values.get(quickKey())!).text).toBe("等待补写");
+  expect(JSON.parse(values.get(quickKey("other"))!).text).toBe("B 的原值");
   expect(await leave()).toBe(true);
+});
+
+const quickSnapshot = (revision: string, withAttempt = false) =>
+  JSON.stringify({
+    revision,
+    text: "相同标题",
+    target: "folder-B",
+    ...(withAttempt && { attempt: { title: "相同标题", folderId: "folder-B", intentKey: "original", operationId: "op" } }),
+  });
+
+test("旧连接排队工作不发出且不报成功，接管者只补同修订带 attempt 的最后快照", async () => {
+  const { values, first, client, connect, store, disconnect } = desktopDrafts();
+  const delayed = deferred<{ saved: true }>();
+  first.call.mockReturnValueOnce(delayed.promise);
+  const initial = store().write(quickSnapshot("r"), "r");
+  await act(async () => {});
+  expect(first.call).toHaveBeenCalledTimes(1);
+  const latest = quickSnapshot("r", true);
+  const queued = store().write(latest, "r");
+  const settled = Promise.allSettled([initial, queued]);
+  const next = client();
+  connect();
+  disconnect();
+  await expectExit(false);
+  expect(next.call).not.toHaveBeenCalled();
+  await act(async () => delayed.resolve({ saved: true }));
+  expect((await settled).map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+  expect(first.call).toHaveBeenCalledTimes(1);
+  expect(next.call.mock.calls).toEqual([["tasks.drafts.write", { resource: quickResource, value: latest }, { write: true, idempotencyKey: expect.any(String) }]]);
+  expect(values.get(quickKey())).toBe(latest);
+  await expectExit(true);
+});
+
+test("新连接扫描早于旧回执，旧写已落盘仍由新连接直读确认，不重写也不回放业务", async () => {
+  const { values, first, client, connect, store, unbind, bind, disconnect } = desktopDrafts();
+  const snapshot = quickSnapshot("r1", true);
+  const delayed = deferred<{ saved: true }>();
+  const read = deferred<{ value: string }>();
+  first.call.mockReturnValueOnce(delayed.promise);
+  const sent = store().write(snapshot, "r1");
+  await act(async () => {});
+  const next = client();
+  next.call.mockReturnValueOnce(read.promise);
+  bind();
+  connect();
+  unbind();
+  disconnect();
+  expect(next.call).not.toHaveBeenCalled();
+  await expectExit(false);
+  values.set(quickKey(), snapshot);
+  delayed.resolve({ saved: true });
+  await expect(sent).rejects.toThrow();
+  await act(async () => {});
+  expect(next.call.mock.calls).toEqual([["tasks.drafts.read", { resource: quickResource }]]);
+  await expectExit(false);
+  await act(async () => read.resolve({ value: values.get(quickKey())! }));
+  await expectExit(true);
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(next.call).toHaveBeenCalledTimes(1);
+});
+
+test("回执丢失时读权限不足或读失败不重写，完整值不一致时沿用首次幂等键；清空 saved:false 结清", async () => {
+  const { values, first, store, connect } = desktopDrafts();
+  const snapshot = quickSnapshot("r", true);
+  values.set(quickKey(), quickSnapshot("r"));
+  first.call.mockRejectedValueOnce(new Error("回执丢失"));
+  await expect(store().write(snapshot, "r")).rejects.toThrow();
+  const original = first.call.mock.calls[0]!;
+  expect(original[2]).toMatchObject({ write: true, idempotencyKey: expect.any(String) });
+  fixture.draftRead = false;
+  connect();
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(first.call).toHaveBeenCalledTimes(1);
+  await expectExit(false);
+  first.call.mockRejectedValueOnce(new Error("读失败"));
+  fixture.draftRead = true;
+  connect();
+  await act(async () => {});
+  expect(first.call.mock.calls.slice(1)).toEqual([["tasks.drafts.read", { resource: quickResource }]]);
+  await expectExit(false);
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(first.call.mock.calls.slice(2)).toEqual([["tasks.drafts.read", { resource: quickResource }], original]);
+  expect(values.get(quickKey())).toBe(snapshot);
+  await expectExit(true);
+  first.call.mockRejectedValueOnce(new MockCapabilityError("READ_ONLY_VAULT", "未受理"));
+  await expect(store().write(null, "clear")).rejects.toThrow();
+  await expectExit(false);
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(first.call.mock.calls[4]).toEqual(["tasks.drafts.write", { resource: quickResource, value: null }, { write: true, idempotencyKey: expect.any(String) }]);
+  expect(first.call.mock.calls.slice(5)).toEqual([first.call.mock.calls[4]]);
+  expect(values.has(quickKey())).toBe(false);
+  await expectExit(true);
+});
+
+test("未知写入已保存或已清空时只读确认，旧读取跨连接返回不能带旧权限续写", async () => {
+  const { values, first, store, client, connect } = desktopDrafts();
+  const saved = quickSnapshot("r1");
+  first.call.mockRejectedValueOnce(new Error("未知"));
+  await expect(store().write(saved, "r1")).rejects.toThrow();
+  const read = deferred<{ value: null }>();
+  first.call.mockReturnValueOnce(read.promise);
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(first.call.mock.calls[1]?.[0]).toBe("tasks.drafts.read");
+  const next = client();
+  connect();
+  values.set(quickKey(), saved);
+  await act(async () => read.resolve({ value: null }));
+  expect(first.call).toHaveBeenCalledTimes(2);
+  expect(next.call.mock.calls).toEqual([["tasks.drafts.read", { resource: quickResource }]]);
+  await expectExit(true);
+  next.call.mockRejectedValueOnce(new Error("清空回执丢失"));
+  await expect(store().write(null, "clear")).rejects.toThrow();
+  values.delete(quickKey());
+  await expectExit(false);
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(next.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.drafts.read", "tasks.drafts.write", "tasks.drafts.read"]);
+  await expectExit(true);
+});
+
+test.each(["旧先卸载", "新先卸载"])("同库同代重复挂载，%s不误撤现任或复活旧连接，按资源各补写一次", async (order) => {
+  const { first, values, store, client, bind, connect, disconnect, unbind } = desktopDrafts();
+  const reject = new MockCapabilityError("READ_ONLY_VAULT", "未受理");
+  const another = "tasks-quick/today";
+  first.call.mockRejectedValue(reject);
+  await expect(store().write(quickSnapshot("next"), "next")).rejects.toThrow();
+  await expect(store(another).write(quickSnapshot("today"), "today")).rejects.toThrow();
+  const releaseNew = bind();
+  const detachNew = connect();
+  await act(async () => {});
+  expect(first.call).toHaveBeenCalledTimes(4);
+  const next = client();
+  if (order === "旧先卸载") {
+    next.call.mockRejectedValueOnce(reject).mockRejectedValueOnce(reject);
+    connect();
+    await act(async () => {});
+    disconnect();
+    unbind();
+    detachNew();
+    await expectExit(false);
+    expect(next.call.mock.calls).toEqual(first.call.mock.calls.slice(0, 2));
+    next.call.mockClear();
+    await act(() => vi.advanceTimersByTimeAsync(3100));
+  } else {
+    detachNew();
+    releaseNew();
+    expect(await switchVault()).toBe(true);
+    expect(await closeWindow()).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(3100));
+    expect(first.call).toHaveBeenCalledTimes(4);
+    bind();
+    connect();
+  }
+  await act(async () => {});
+  expect(next.call.mock.calls).toEqual(first.call.mock.calls.slice(0, 2));
+  expect(values.get(quickKey())).toBe(quickSnapshot("next"));
+  expect(values.get(quickKey("vault", another))).toBe(quickSnapshot("today"));
+  await act(() => vi.advanceTimersByTimeAsync(3100));
+  expect(first.call).toHaveBeenCalledTimes(4);
+  expect(next.call).toHaveBeenCalledTimes(2);
+  await expectExit(true);
 });
 
 test("他端删除已建任务后重开可重试，确认放弃只清本地续办记录，同范围可以再新建", async () => {

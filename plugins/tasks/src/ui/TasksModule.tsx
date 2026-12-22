@@ -101,9 +101,9 @@ export function TasksModule(props: TasksModuleProps) {
   const { registerLeaveGuard } = props;
   useLayoutEffect(() => {
     if (!active) return;
-    const leave = (request: ExitRequest) => !hasPendingQuickDraft(engine) && checkTaskDetailLeave(engine, request);
+    const leave = (request: ExitRequest) => checkTaskDetailLeave(engine, request);
     const off = registerExitParticipant(leave);
-    const offModule = registerLeaveGuard?.(leave);
+    const offModule = registerLeaveGuard?.((request) => !hasPendingQuickDraft(engine) && leave(request));
     return () => {
       off();
       offModule?.();

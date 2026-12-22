@@ -1,19 +1,51 @@
 import { TaskExecutionSchema, TaskTypeSchema, type TaskDto } from "@huhu/contracts";
-import { browserDraftStorage, browserSessionLifetime, CapabilityError, registerExitParticipant, type EngineClient } from "@huhu/workbench";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { browserDraftStorage, browserSessionLifetime, CapabilityError, randomUuidV4, registerExitParticipant, useEngine, useHasCapability, type EngineClient } from "@huhu/workbench";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { WriteQueue } from "../shared/write-queue.js";
 
 // A desktop reconnect replaces the client. Order writes by vault and resource across clients.
 const local = new WriteQueue();
-type PendingQuick = { vaultId: string; resource: string; revision: string; value: string | null; failed: boolean };
+const storageError = "无法暂存任务草稿，请保留当前页面并检查本机存储。";
+type PendingQuick = {
+  vaultId: string;
+  resource: string;
+  revision: string;
+  // The entire serialised snapshot, including target and attempt (which can change without a new revision).
+  value: string | null;
+  idempotencyKey: string;
+  failed: boolean;
+  inFlight: boolean;
+  uncertain: boolean;
+};
+type VaultScope = { vaultId: string };
+type Connection = { scope: VaultScope; engine: EngineClient; generation: number; readable: boolean; stop(): void };
+let activeVault: VaultScope | undefined;
+let connection: Connection | undefined;
 const pending = new Map<string, PendingQuick>();
 const listeners = new Set<() => void>();
 let releaseExit: (() => void) | undefined;
+
+// This binding outlives the provider while the desktop is disconnected.
+export function bindTaskQuickDraftVault(vaultId: string) {
+  const scope = { vaultId };
+  connection?.stop();
+  activeVault = scope;
+  return () => {
+    if (activeVault !== scope) return;
+    connection?.stop();
+    activeVault = undefined;
+  };
+}
+
 function notify() {
-  // Only destruction of the renderer loses every vault's buffered text. The active
-  // module owns navigation and vault changes, including the route back to a failed vault.
-  if (pending.size && !releaseExit) releaseExit = registerExitParticipant(({ reason }) => reason === "navigation" || reason === "vault" || !pending.size);
+  if (pending.size && !releaseExit) {
+    releaseExit = registerExitParticipant(({ reason }) => {
+      if (reason === "navigation") return true;
+      if (reason === "vault") return ![...pending.values()].some((item) => item.vaultId === activeVault?.vaultId);
+      return pending.size === 0;
+    });
+  }
   if (!pending.size) {
     releaseExit?.();
     releaseExit = undefined;
@@ -32,43 +64,122 @@ function pendingFor(engine: EngineClient) {
 export function hasPendingQuickDraft(engine: EngineClient) {
   return pendingFor(engine).length > 0;
 }
+export function useQuickDraftFailed(engine: EngineClient) {
+  return useSyncExternalStore(subscribe, () => pendingFor(engine).some((item) => item.failed));
+}
 
-function writeQuick(engine: EngineClient, key: string, record: PendingQuick) {
-  pending.set(key, record);
-  notify();
+function owns(owner: Connection, record: PendingQuick) {
+  return (
+    connection === owner &&
+    activeVault === owner.scope &&
+    owner.scope.vaultId === record.vaultId &&
+    owner.engine.connectionGeneration === owner.generation &&
+    owner.engine.endpoint.vaultId === record.vaultId &&
+    owner.engine.endpoint.host.kind === "desktop" &&
+    (!record.uncertain || owner.readable)
+  );
+}
+
+function canRetry(owner: Connection, record: PendingQuick) {
+  return record.failed && !record.inFlight && owns(owner, record);
+}
+
+function retry(owner: Connection, key: string, record: PendingQuick) {
+  if (canRetry(owner, record)) void sendQuick(owner, key, record).catch(() => {});
+}
+
+function sendQuick(owner: Connection, key: string, record: PendingQuick) {
+  record.inFlight = true;
+  const assertCurrent = () => {
+    if (pending.get(key) !== record || !owns(owner, record)) throw new Error(storageError);
+  };
   return local.run(key, async () => {
+    const { resource, value, idempotencyKey } = record;
     try {
-      await engine.call("tasks.drafts.write", { resource: record.resource, value: record.value }, { write: true });
-      if (pending.get(key) === record) pending.delete(key);
+      assertCurrent();
+      if (record.uncertain) {
+        // Read the engine directly: the public store would return this buffer or queue behind us.
+        const stored = await owner.engine.call<{ value: string | null }>("tasks.drafts.read", { resource });
+        assertCurrent();
+        if (stored.value === value) {
+          pending.delete(key);
+          return;
+        }
+        if (stored.value !== null && typeof stored.value !== "string") throw new Error(storageError);
+      }
+      try {
+        const receipt = await owner.engine.call<{ saved: boolean }>("tasks.drafts.write", { resource, value }, { write: true, idempotencyKey });
+        assertCurrent();
+        if (receipt.saved !== (value !== null)) throw new Error(storageError);
+      } catch (error) {
+        record.uncertain = !owns(owner, record) || !rejectedWrite(error);
+        throw error;
+      }
+      pending.delete(key);
     } catch (error) {
       record.failed = true;
       throw error;
     } finally {
+      record.inFlight = false;
+      // A replacement connection may already have scanned while this request was in flight.
+      if (pending.get(key) === record && connection && connection !== owner) retry(connection, key, record);
       notify();
     }
   });
 }
 
-function retryQuickDrafts(engine: EngineClient) {
-  if (engine.endpoint.host.kind !== "desktop") return;
-  for (const [key, record] of pending) {
-    if (record.vaultId === engine.endpoint.vaultId && record.failed) {
-      // writeQuick keeps the exact revision buffered on rejection.
-      void writeQuick(engine, key, { ...record, failed: false }).catch(() => {});
-    }
+function writeQuick(engine: EngineClient, key: string, record: PendingQuick) {
+  pending.set(key, record);
+  const owner = connection;
+  if (!owner || owner.engine !== engine || !owns(owner, record)) {
+    record.failed = true;
+    notify();
+    return Promise.reject(new Error(storageError));
   }
+  const write = sendQuick(owner, key, record);
+  notify();
+  return write;
 }
-export function useQuickRecovery(engine: EngineClient) {
-  const failed = useSyncExternalStore(subscribe, () => pendingFor(engine).some((item) => item.failed));
-  useEffect(() => retryQuickDrafts(engine), [engine, engine.endpoint, engine.connectionGeneration]);
-  useEffect(() => {
-    if (!failed) return;
-    const timer = setInterval(() => retryQuickDrafts(engine), 3000);
-    return () => clearInterval(timer);
-  }, [failed, engine, engine.endpoint, engine.connectionGeneration]);
-  return failed;
+
+export function TaskQuickDraftConnection() {
+  const engine = useEngine();
+  const writable = useHasCapability("tasks.drafts.write");
+  const readable = useHasCapability("tasks.drafts.read");
+  const { endpoint, connectionGeneration: generation } = engine;
+  useLayoutEffect(() => {
+    const scope = activeVault;
+    if (!writable || !scope || endpoint.host.kind !== "desktop" || scope.vaultId !== endpoint.vaultId) return;
+    connection?.stop();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const owner: Connection = {
+      scope,
+      engine,
+      generation,
+      readable,
+      stop() {
+        unsubscribe();
+        clearTimeout(timer);
+        timer = undefined;
+        if (connection === owner) connection = undefined;
+      },
+    };
+    const scan = () => {
+      timer = undefined;
+      for (const [key, record] of pending) retry(owner, key, record);
+    };
+    const unsubscribe = subscribe(() => {
+      if (![...pending.values()].some((record) => canRetry(owner, record))) {
+        clearTimeout(timer);
+        timer = undefined;
+      } else if (timer === undefined) timer = setTimeout(scan, 3000);
+    });
+    connection = owner;
+    scan();
+    return owner.stop;
+  }, [engine, endpoint, generation, writable, readable]);
+  return null;
 }
-const storageError = "无法暂存任务草稿，请保留当前页面并检查本机存储。";
+
 export function draftSessionActive(engine: EngineClient) {
   return !browserSessionLifetime(engine.endpoint)?.signal.aborted;
 }
@@ -92,7 +203,7 @@ export function taskDraftStorage(engine: EngineClient, resource: string) {
       return local.run(key, async () => (await engine.call<{ value: string | null }>("tasks.drafts.read", { resource })).value);
     },
     write: (value: string | null, revision?: string) => {
-      if (revision !== undefined) return writeQuick(engine, key, { vaultId, resource, revision, value, failed: false });
+      if (revision !== undefined) return writeQuick(engine, key, { vaultId, resource, revision, value, idempotencyKey: randomUuidV4(), failed: false, inFlight: false, uncertain: false });
       return local.run(key, async () => {
         await engine.call("tasks.drafts.write", { resource, value }, { write: true });
       });
