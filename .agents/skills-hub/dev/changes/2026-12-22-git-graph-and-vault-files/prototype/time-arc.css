@@ -1,0 +1,572 @@
+/* The sky is the only illustrated surface. Outer fields retain the selected workbench theme. */
+dialog.time-dialog {
+  width: min(506px, calc(100% - 24px));
+}
+#time {
+  gap: 16px;
+}
+.time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.time-row label {
+  font-size: var(--fs-compact);
+}
+.time-row small {
+  margin-left: auto;
+}
+.time-row input,
+.time-row select {
+  min-width: min(154px, 100%);
+}
+#sky {
+  --glow: 255, 170, 90;
+  --light: #fff3ba;
+  --ink: #f7f8f8;
+  --soft: #c4c7cb;
+  --tint: #ffbe82;
+  --dusk: #2c2425;
+  --dome: #1c2023;
+  --rim: #ff8b501a;
+  container-type: inline-size;
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--dome);
+  border-radius: calc(var(--r-card) + 6px);
+  box-shadow:
+    inset 0 1px 2px #ffffff26,
+    0 4px 12px #07112414;
+}
+#sky::before,
+#sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+#sky::before {
+  background:
+    radial-gradient(82% 49% at 50% 58%, transparent 32%, var(--dome) 100%),
+    radial-gradient(77% 43% at 50% 64%, var(--rim), transparent 86%), var(--dusk);
+}
+#sky::after {
+  opacity: 0;
+  background:
+    radial-gradient(circle at 12% 47%, #fff8 0.6px, transparent 1.1px),
+    radial-gradient(circle at 23% 40%, #c6d6ff99 0.8px, transparent 1.3px),
+    radial-gradient(circle at 8% 54%, #d9b8ff99 0.6px, transparent 1px),
+    radial-gradient(circle at 42% 34%, #fff6 0.7px, transparent 1.1px),
+    radial-gradient(circle at 56% 24%, #ddd8ff73 0.7px, transparent 1.2px),
+    radial-gradient(circle at 68% 39%, #fff8 0.9px, transparent 1.4px),
+    radial-gradient(circle at 61% 42%, #fff6 0.5px, transparent 1px),
+    radial-gradient(circle at 82% 44%, #ddcdff80 0.6px, transparent 1.3px),
+    radial-gradient(circle at 89% 51%, #daeaff99 0.7px, transparent 1.2px);
+}
+#sky[data-phase="night"] {
+  --glow: 141, 169, 255;
+  --light: #e1ebff;
+  --tint: #becdff;
+  --dome: #141b2c;
+  --dusk: #1e2a44;
+  --rim: #8f8fff24;
+  --soft: #c0c9de;
+}
+#sky[data-phase="night"]::after {
+  opacity: 1;
+}
+#sky[data-phase="day"] {
+  --glow: 255, 203, 100;
+  --light: #fff8cd;
+  --tint: #ffdc8b;
+  --dome: #142b37;
+  --dusk: #234755;
+  --rim: #93dfed2b;
+  --soft: #c4d9df;
+}
+#sky[data-phase="evening"] {
+  --glow: 255, 121, 73;
+  --light: #ffe6ad;
+  --tint: #ffad87;
+  --dome: #261e2c;
+  --dusk: #48283c;
+  --rim: #ff81503b;
+  --soft: #dec7d4;
+}
+#sky button {
+  color: inherit;
+  border: none;
+  background: transparent;
+}
+#sky button:hover:enabled {
+  background: #ffffff12;
+}
+#sky :focus-visible {
+  outline: 2px solid var(--light);
+  outline-offset: 0;
+}
+#skyArt:has(:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -6px;
+  border-radius: inherit;
+  outline: 2px solid var(--light);
+  pointer-events: none;
+}
+.sky-head,
+.sky-readout,
+.snap-label,
+.sky-symbol,
+.sky-meter {
+  display: flex;
+  align-items: center;
+}
+.sky-head {
+  margin: 3.3% 6% 0;
+  gap: 8px;
+  font-size: var(--fs-body);
+}
+.sky-symbol .ico {
+  width: 1.42em;
+  height: 1.42em;
+  color: var(--tint);
+  filter: drop-shadow(0 0 7px rgba(var(--glow), 0.52));
+}
+.sky-meter {
+  gap: clamp(2px, 1cqw, 5px);
+  margin: 0 1.5% 0 auto;
+  opacity: 0;
+}
+.sky-meter i {
+  border-radius: 3px;
+  width: 2.5px;
+  height: 14px;
+  background: var(--tint);
+}
+.sky-meter i:nth-child(2n) {
+  animation-delay: -420ms !important;
+}
+.sky-meter i:nth-child(3n) {
+  animation-delay: -780ms !important;
+}
+.snap-label {
+  position: relative;
+  gap: 10px;
+  cursor: pointer;
+  min-height: max(var(--hit-min), 36px);
+  color: var(--soft);
+  font-size: var(--fs-compact);
+  white-space: nowrap;
+}
+#snap {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 40px;
+  height: 23px;
+  border-radius: 20px;
+  background: #ffffff38;
+  cursor: pointer;
+}
+#snap::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#snap:checked {
+  background: var(--ink);
+}
+#snap:checked::before {
+  background: var(--dome);
+  transform: translateX(17px);
+}
+.sky-readout {
+  position: relative;
+  margin: 1.6% 4.5% 0 5.8%;
+  gap: 4px;
+  z-index: 1;
+}
+#sky .sky-readout button {
+  width: max(36px, var(--hit-min));
+  height: max(36px, var(--hit-min));
+  color: var(--soft);
+  border-radius: 50%;
+}
+.sky-readout .ico {
+  width: 19px;
+  height: 19px;
+}
+.time-digits {
+  position: relative;
+  margin-right: auto;
+  font:
+    500 clamp(36px, 14.5cqw, 72px)/1.12 Arial,
+    sans-serif;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  width: 2.5em;
+}
+#hour {
+  width: 100%;
+  font: inherit;
+  letter-spacing: inherit;
+  border: none;
+  color: inherit;
+  margin: 0;
+  background: transparent;
+  padding: 0;
+  display: block;
+  height: 1.12em;
+  font-variant-numeric: tabular-nums;
+}
+#hour:valid:not(:focus) {
+  color: transparent;
+}
+#hour:focus,
+#hour:invalid {
+  background: #ffffff0e;
+}
+#hour:invalid {
+  outline: 2px solid #ffa3a3;
+}
+.time-digits:has(#hour:focus, #hour:invalid) .roll-digits {
+  visibility: hidden;
+}
+.roll-digits {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, #000 14% 86%, transparent);
+}
+.roll-digits span {
+  position: relative;
+}
+.roll-digits span[data-old]::before {
+  content: attr(data-old);
+  position: absolute;
+  inset: 0;
+  transform: translateY(var(--offset, 100%));
+}
+#skyArt {
+  position: relative;
+  width: 96%;
+  margin: -2.1% auto 3%;
+  aspect-ratio: 3;
+  border-radius: var(--r-control);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#skyArt > * {
+  pointer-events: none;
+}
+.orbit,
+#sky .sky-point,
+.sky-labels,
+#day {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+#day {
+  opacity: 0;
+}
+.sky-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  font-size: clamp(11px, 3cqw, 14px);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--soft);
+}
+.sky-labels span {
+  width: 10%;
+  text-align: center;
+}
+.sky-guide {
+  position: absolute;
+  width: 1px;
+  top: var(--y);
+  left: var(--x);
+  bottom: 16%;
+  background: repeating-linear-gradient(var(--tint) 0 1.5px, transparent 1.5px 4px);
+}
+.sky-guide::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(-42%, 50%);
+  background: var(--tint);
+  box-shadow: 0 0 6px rgba(var(--glow), 0.52);
+}
+.sky-point {
+  transform: translate(var(--x), var(--y));
+}
+.orb {
+  position: absolute;
+  width: clamp(12px, 4.1cqw, 21px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.65);
+  background: white;
+  box-shadow:
+    0 0 1.1cqw 0.7cqw var(--light),
+    0 0 3.2cqw 1.7cqw rgb(var(--glow)),
+    0 0 7.8cqw 3.7cqw rgba(var(--glow), 0.62),
+    0 0 19cqw 9cqw rgba(var(--glow), 0.23);
+}
+.orb::before,
+.orb::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+.orb::before {
+  inset: -870% -1300%;
+  background:
+    radial-gradient(ellipse 16% 6%, var(--light), rgba(var(--glow), 0.48) 31%, transparent 91%),
+    radial-gradient(ellipse 10% 17%, var(--light), rgba(var(--glow), 0.32) 42%, transparent),
+    radial-gradient(ellipse, rgba(var(--glow), 0.18), transparent 69%);
+  transform: rotate(var(--slope));
+  z-index: -1;
+  mix-blend-mode: screen;
+}
+.orb::after {
+  inset: -92%;
+  border: 1px dotted #ffffff61;
+  box-shadow: 0 0 0 0.5cqw rgba(var(--glow), 0.12);
+  background: radial-gradient(closest-side, transparent 81%, rgba(var(--glow), 0.17), transparent);
+}
+.orb svg {
+  display: none;
+}
+#sky[data-phase="night"] .orb {
+  background: #455784;
+  transform: translate(-50%, -50%) scale(0.94);
+  box-shadow:
+    0 0 2cqw 0.55cqw rgba(var(--glow), 0.75),
+    0 0 5cqw 2cqw rgba(var(--glow), 0.43),
+    0 0 13cqw 6cqw rgba(var(--glow), 0.19);
+}
+#sky[data-phase="night"] .orb::before {
+  opacity: 0.38;
+}
+#sky[data-phase="night"] .orb::after {
+  inset: -53%;
+}
+#sky[data-phase="night"] .orb svg {
+  display: block;
+  width: 135%;
+  position: absolute;
+  top: -20%;
+  left: -15%;
+  fill: white;
+  filter: drop-shadow(0 0 3px #e2ecff99);
+}
+#sky.is-active .orb {
+  transform: translate(-50%, -50%);
+}
+#sky.is-active[data-phase="night"] .orb {
+  transform: translate(-50%, -50%) scale(1.18);
+}
+.sky-beam {
+  width: 88%;
+  height: 1px;
+  position: relative;
+  background: #ffffff17;
+  margin: 4.8% auto 0;
+}
+.sky-beam::after {
+  content: "";
+  position: absolute;
+  width: 32%;
+  top: -3px;
+  height: 7px;
+  background: radial-gradient(ellipse, rgba(var(--glow), 0.54), transparent 70%);
+  opacity: 0;
+}
+.sky-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 2.8% 3.8% 3.8%;
+}
+#sky .sky-shortcuts button {
+  padding: 4px 0;
+  gap: clamp(6px, 1.9cqw, 11px);
+  font-size: var(--fs-meta);
+  text-align: left;
+  line-height: 1.45;
+  font-weight: 400;
+  color: var(--soft);
+  min-height: max(46px, var(--hit-min));
+}
+.sky-shortcuts strong {
+  display: block;
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+.quick-icon {
+  padding: 7px;
+  border-radius: 50%;
+  display: flex;
+  color: #ffb09b;
+  background: #ffffff12;
+}
+.sky-shortcuts button:nth-child(2) .quick-icon {
+  color: #ffdfa6;
+}
+.sky-shortcuts button:last-child .quick-icon {
+  color: #cdbaff;
+}
+@container (max-width: 318px) {
+  #skyArt {
+    margin-block: 0 6%;
+  }
+  .sky-shortcuts .quick-icon {
+    padding: 4px;
+  }
+  #sky .sky-shortcuts button {
+    gap: 4px;
+  }
+  .sky-labels {
+    transform: translateY(3px);
+  }
+}
+@container (max-width: 275px) {
+  #sky .sky-shortcuts button {
+    flex-direction: column;
+    gap: 2px;
+    text-align: center;
+  }
+  .sky-meter {
+    display: none;
+  }
+  .snap-label {
+    margin-left: auto;
+  }
+}
+@media (max-width: 400px) {
+  #time {
+    padding: 12px;
+    gap: 12px;
+  }
+  .time-row {
+    gap: 4px 8px;
+  }
+  .time-row input,
+  .time-row select {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sky,
+  #snap {
+    transition: background-color var(--dur-med);
+  }
+  .orb,
+  #snap::before {
+    transition: transform var(--dur-med) var(--ease-out);
+  }
+  .sky-meter,
+  #sky::after {
+    transition: opacity var(--dur-med);
+  }
+  .is-active .sky-meter {
+    opacity: 1;
+  }
+  .is-active .sky-meter i {
+    animation: sky-bars 0.85s ease-in-out infinite alternate;
+  }
+  .is-active .orb::after {
+    animation: sky-pulse 1.45s ease-in-out infinite alternate;
+  }
+  .is-active .sky-beam::after {
+    animation: sky-sweep 850ms ease-out;
+  }
+  .is-active .quick-icon {
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+}
+@keyframes sky-bars {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes sky-pulse {
+  to {
+    transform: scale(1.23);
+    opacity: 0.45;
+  }
+}
+@keyframes sky-sweep {
+  0% {
+    transform: translateX(-55%);
+    opacity: 0;
+  }
+  20%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(274%);
+    opacity: 0;
+  }
+}
+@media (forced-colors: active) {
+  #sky {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  #sky .orbit,
+  .sky-labels,
+  .sky-point,
+  .sky-guide,
+  .roll-digits {
+    display: none;
+  }
+  #sky #day {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #skyArt:has(:focus-visible)::after {
+    display: none;
+  }
+  #sky #snap {
+    appearance: auto;
+  }
+  #snap::before {
+    content: none;
+  }
+  #sky #hour {
+    color: FieldText;
+  }
+  #skyArt {
+    aspect-ratio: auto;
+    height: 54px;
+    margin-block: 3%;
+  }
+}
