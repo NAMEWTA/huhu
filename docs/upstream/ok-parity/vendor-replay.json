@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "d2f11d1fb97a10aa7d4538689453d5606051fde6969c9f0d5e82cb4310e1712c",
+      "sha256": "581da8059ef9855369c5adeb23a0a227ea87ed6e736686b58b3f3ae8b505f2d9",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -1091,7 +1091,7 @@
       "target": "app/src/components/file-tree-icon-sprite.ts",
       "upstream": "packages/app/src/components/file-tree-icon-sprite.ts",
       "blob": "4840ad23e057d0197f7032167cb8a7c8d67781b7",
-      "sha256": "468d8ce1f188541bda341a52fa1565fdc06eae2cda366c330aa4f1482e87e976",
+      "sha256": "888daf267f42d48a0edafc4788b463195316675421ee643cf1e4f9b038e4c272",
       "method": "patch",
       "description": "PATCHES.md:73 - P-S5-09 `app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：由共享图标表生成树的 sprite、扩展名类别和文件夹图形，保留 OK 的扩展名角标。受限标识使用本地锁图形。"
     },
@@ -5913,7 +5913,7 @@
       "target": "app/src/env.d.ts",
       "upstream": "packages/app/src/env.d.ts",
       "blob": "500f40d9ead4aab2a02bc3e9842c02688bd1358f",
-      "sha256": "75fedac52f32c18f6fd2904abaddd10fae1af4483432f2b46a81744efb5c4bae",
+      "sha256": "bd36605d7b8c64b8018c857091257e878e5c5e891798cb2a79b0f5cdb1333c55",
       "method": "patch",
       "description": "PATCHES.md:39 - P-S2a-05 上游资源拷贝：`app/src/globals.css`、app/src/cmd-f.css、app/src/color-themes.generated.css（保留来源文件，Huhu 样式构建不导入）、`app/src/env.d.ts`、app/src/fontsource.d.ts、`app/src/locales/en/messages.po`、`app/src/locales/zh-Hans/messages.po`。"
     },
