@@ -6,6 +6,7 @@ import { z } from "zod";
 import { secretArgument } from "./diagnostics.js";
 
 const sourceFile = ".huhu/mcp/sources.json";
+const credentialBinding = z.object({ reference: z.string().min(1) });
 const safeSource = McpSourceSchema.refine(({ configuration }) => configuration.transport !== "stdio" || ![configuration.command, ...configuration.args].some(secretArgument));
 const dataSchema = z.strictObject({
   format: z.literal(1),
@@ -53,7 +54,8 @@ export class McpSourceStore {
       const raw = storedData.parse(JSON.parse(saved.bytes.toString("utf8")));
       const sources = raw.sources.flatMap((row, index) => {
         const parsed = safeSource.safeParse(row);
-        if (parsed.success) return [parsed.data];
+        // The stable namespace is reserved for the ID assigned at creation.
+        if (parsed.success && parsed.data.sourceId.trim() && raw.namespaces[parsed.data.namespace] === parsed.data.sourceId) return [parsed.data];
         rejected.set(index, row);
         return [];
       });
@@ -66,10 +68,18 @@ export class McpSourceStore {
   read() {
     const { data, version, rejected } = this.load();
     const rejectedIds = new Set<string>();
+    const rejectedReferences = new Set<string>();
     for (const row of rejected.values()) {
-      if (row && typeof row === "object" && "sourceId" in row && typeof row.sourceId === "string") rejectedIds.add(row.sourceId);
+      if (!row || typeof row !== "object") continue;
+      if ("sourceId" in row && typeof row.sourceId === "string" && row.sourceId.trim()) rejectedIds.add(row.sourceId);
+      // A damaged ID or transport must not invalidate a surviving binding.
+      if (!("configuration" in row) || !row.configuration || typeof row.configuration !== "object") continue;
+      for (const field of ["authentication", "credentialEnvironment"]) {
+        const binding = credentialBinding.safeParse(Reflect.get(row.configuration, field));
+        if (binding.success) rejectedReferences.add(binding.data.reference);
+      }
     }
-    return { data, version, rejectedCount: rejected.size, rejectedIds };
+    return { data, version, rejectedCount: rejected.size, rejectedIds, rejectedReferences };
   }
 
   source(id: string): McpSource {

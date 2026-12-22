@@ -133,12 +133,17 @@ export class McpCredentials {
     }
   }
 
-  async discard(reference: string, revision?: string): Promise<void> {
+  async discard(reference: string, revision?: string, sourceVersion?: string | null): Promise<void> {
     try {
       const owner = this.owner;
       if (!owner) return;
       const known = revision ?? (await owner.list()).find((entry) => entry.entityId === reference)?.revision;
-      if (known) await owner.delete(reference, known);
+      if (known)
+        await owner.delete(reference, known, undefined, () => {
+          // Recheck at the credential commit, including explicit unbinds and import cleanup.
+          const current = this.store.read();
+          return (sourceVersion === undefined || current.version === sourceVersion) && !current.rejectedReferences.has(reference);
+        });
     } catch {
       // Unreferenced material is unreachable. Reconcile on the next module activation.
     }
@@ -147,13 +152,13 @@ export class McpCredentials {
   async reconcile() {
     const owner = this.owner;
     if (!owner || this.store.files.readOnly) return;
-    const { data, rejectedCount, rejectedIds } = this.store.read();
-    // Retain credentials belonging to quarantined rows. An unidentifiable
-    // owner makes orphan deletion unsafe, but recovery can still proceed.
-    if (rejectedIds.size === rejectedCount) {
+    const { data, rejectedCount, version } = this.store.read();
+    // A damaged row cannot prove ownership, even with a plausible ID.
+    // Recovery retains all committed definitions and their material.
+    if (rejectedCount === 0) {
       const references = new Set(data.sources.map(credentialReference));
       for (const entry of await owner.list()) {
-        if (!rejectedIds.has(entry.definition.sourceId) && !references.has(entry.entityId)) await this.discard(entry.entityId, entry.revision);
+        if (!references.has(entry.entityId)) await this.discard(entry.entityId, entry.revision, version);
       }
     }
     await owner.recover();

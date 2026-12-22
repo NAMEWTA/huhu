@@ -212,16 +212,16 @@ async function approve(f: Awaited<ReturnType<typeof fixture>>, source: Source) {
   await f.call("mcp.executionApproval.confirm", { ...input, configurationFingerprint });
 }
 
-async function exposure(f: Awaited<ReturnType<typeof fixture>>, source: Source, name: string, selected: boolean) {
+async function exposure(f: Awaited<ReturnType<typeof fixture>>, source: Source, name: string, selected: boolean, kind?: "resource" | "resource-template") {
   const { catalogRevision, policyRevision } = await f.call<Catalog>("mcp.catalog.list", { sourceId: source.sourceId });
   return f.call("mcp.policy.update", {
     expectedCatalogRevision: catalogRevision,
     expectedPolicyRevision: policyRevision,
-    choices: [{ sourceId: source.sourceId, upstreamIdentity: name, selected }],
+    choices: [{ sourceId: source.sourceId, upstreamIdentity: name, selected, ...(kind && { kind }) }],
   });
 }
 
-function writes(journal: string): { type: string; pid?: number; helperPid?: number; args?: object; name?: string; keys?: string[] }[] {
+function writes(journal: string): { type: string; pid?: number; helperPid?: number; args?: object; name?: string; uri?: string; keys?: string[] }[] {
   return readFileSync(journal, "utf8")
     .trim()
     .split("\n")
@@ -1392,6 +1392,100 @@ test("credential options are blocked at every ingress while ordinary key fields 
   expect(JSON.parse(readFileSync(file, "utf8")).sources).toContainEqual(invalid);
 });
 
+async function boundSourcePair() {
+  const directory = root();
+  const host = credentialHost();
+  const upstream = await localUpstream("streamable-http", { authorization: "Bearer fixture-reopen" });
+  cleanup.push(() => upstream.close());
+  const first = await fixture(directory, false, host);
+  const bind = async (namespace: string) => {
+    const source = await first.call<Source>("mcp.sources.create", { displayName: namespace, namespace, configuration: remoteConfig(upstream.url) });
+    const bound = await first.call<{ source: McpSource }>("mcp.credentials.put", { ...sourceRef(source), account: namespace, header: "Authorization", value: "Bearer fixture-reopen" });
+    return bound.source;
+  };
+  const target = await bind("target");
+  const healthy = await bind("healthy");
+  await first.close();
+  const file = path.join(directory, ".huhu/mcp/sources.json");
+  const definitions = path.join(directory, ".huhu/module-credentials");
+  const credentials = () => readdirSync(definitions).flatMap((name) => JSON.parse(readFileSync(path.join(definitions, name), "utf8")).entries);
+  return { open: () => fixture(directory, false, host), file, target, healthy, credentials };
+}
+
+test.each(["empty", "blank", "missing", "mismatched", "mismatched-invalid"])("a bound source survives quarantine and vault reopen with ID damage (%s)", async (damage) => {
+  const { open, file, target, healthy, credentials } = await boundSourcePair();
+  const original = credentials();
+  expect(original).toHaveLength(2);
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  const damaged = saved.sources[0];
+  expect(damaged).toEqual(target);
+  if (damage === "missing") delete damaged.sourceId;
+  else damaged.sourceId = damage === "empty" ? "" : damage === "blank" ? "   " : randomUUID();
+  if (damage === "mismatched-invalid") damaged.displayName = "";
+  writeFileSync(file, JSON.stringify(saved));
+
+  const reopened = await open();
+  const { rejectedIds, rejectedReferences } = reopened.runtime.store.read();
+  expect(rejectedIds).toEqual(new Set(damage.startsWith("mismatched") ? [damaged.sourceId] : []));
+  expect(rejectedReferences).toEqual(new Set([damaged.configuration.authentication.reference]));
+  expect(credentials()).toEqual(original);
+  expect(await reopened.call("mcp.sources.list")).toMatchObject({ rejectedCount: 1, sources: [{ source: healthy, credential: { state: "configured" } }] });
+  expect(await reopened.call("mcp.sources.check", sourceRef(healthy))).toMatchObject({ state: "ready" });
+  const renamed = await reopened.call<Source>("mcp.sources.update", { ...sourceRef(healthy), displayName: "Renamed", configuration: healthy.configuration });
+  await reopened.close();
+  const updated = JSON.parse(readFileSync(file, "utf8"));
+  expect(updated.sources[0]).toEqual(damaged);
+  updated.sources[0] = target;
+  writeFileSync(file, JSON.stringify(updated));
+  const repaired = await open();
+  expect(await repaired.call("mcp.sources.list")).toMatchObject({
+    rejectedCount: 0,
+    sources: [
+      { source: target, credential: { state: "configured", account: "target" } },
+      { source: renamed, credential: { state: "configured" } },
+    ],
+  });
+  expect(await repaired.call("mcp.sources.check", sourceRef(target))).toMatchObject({ state: "ready", toolCount: 1 });
+  expect(credentials()).toEqual(original);
+});
+
+test("quarantine protects referenced and orphaned credentials until the damaged row is removed", async () => {
+  const { open, file, healthy, credentials } = await boundSourcePair();
+  const original = credentials();
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  // The first binding has lost its entire source. A broken second record
+  // still points at the same credential as a healthy row.
+  saved.sources[0] = { sourceId: "", configuration: { credentialEnvironment: { reference: saved.sources[1].configuration.authentication.reference } } };
+  writeFileSync(file, JSON.stringify(saved));
+  const reopened = await open();
+  expect(credentials()).toEqual(original);
+  await reopened.call("mcp.credentials.remove", sourceRef(healthy));
+  expect(await reopened.call("mcp.sources.get", { sourceId: healthy.sourceId })).toMatchObject({ credential: { state: "unconfigured" } });
+  expect(credentials()).toEqual(original);
+  await reopened.close();
+  const edited = JSON.parse(readFileSync(file, "utf8"));
+  edited.sources.shift();
+  writeFileSync(file, JSON.stringify(edited));
+  const repaired = await open();
+  expect(await repaired.call("mcp.sources.list")).toMatchObject({ rejectedCount: 0 });
+  expect(credentials()).toEqual([]);
+});
+
+test.runIf(process.platform === "win32")("Windows .cmd forwards literal argv without interpreting special characters as commands", async () => {
+  const directory = root();
+  const f = await fixture(directory);
+  const script = path.join(directory, "record argv.cmd");
+  writeFileSync(script, '@echo off\r\n"' + process.execPath + '" "%~dp0record.cjs" %*\r\n');
+  writeFileSync(path.join(directory, "record.cjs"), 'require("node:fs").writeFileSync("argv.json",JSON.stringify(process.argv.slice(2)));');
+  const args = ["two words", "left&right", 'literal"quote', "100%", "%SystemRoot%", "a^b", "value & echo unexpected>unexpected.txt & rem end", "last"];
+  const source = await f.call<Source>("mcp.sources.create", { namespace: "argv", displayName: "Argument recorder", configuration: { transport: "stdio", command: script, cwd: directory, args, environment: {} } });
+  await approve(f, source);
+  const result = await f.call("mcp.sources.check", sourceRef(source));
+  const received = JSON.parse(readFileSync(path.join(directory, "argv.json"), "utf8"));
+  expect({ argv: received, unexpected: existsSync(path.join(directory, "unexpected.txt")) }).toEqual({ argv: args, unexpected: false });
+  expect(result).toMatchObject({ exit: { code: 0 } });
+});
+
 test.runIf(process.platform === "win32").each(["cmd", "bat"])("Windows .%s launcher preserves spaced arguments, redacts diagnostics and reaps its descendants", async (ext) => {
   const folder = root();
   const directory = path.join(folder, "local tools");
@@ -1417,22 +1511,25 @@ test.runIf(process.platform === "win32").each(["cmd", "bat"])("Windows .%s launc
   await expect.poll(() => [start.pid!, start.helperPid!].filter(running)).toEqual([]);
 });
 
-async function heldSource(hold: "tools" | "content", taskActive?: () => boolean) {
+async function prepareHeldSource(hold: "tools" | "content" | "resources", taskActive?: () => boolean) {
   const directory = root();
   const f = await fixture(directory);
   const gate = path.join(directory, "gate");
   const journal = path.join(directory, "events.ndjson");
   const definition = path.join(directory, "definition.json");
-  writeFileSync(definition, JSON.stringify({ names: ["echo", "other"], hold, gate }));
+  writeFileSync(definition, JSON.stringify({ names: ["echo", "other"], hold, gate, catalog: hold === "resources" }));
   const configuration = { transport: "stdio", command: process.execPath, args: [path.resolve("plugins/mcp/test/fixtures/held-stdio.cjs"), journal, definition], environment: {} };
   const disabled = await f.call<Source>("mcp.sources.create", { namespace: "held", displayName: "Held", configuration });
   await approve(f, disabled);
   const source = await f.call<Source>("mcp.sources.setEnabled", { ...sourceRef(disabled), enabled: true });
   expect(await f.call("mcp.sources.check", sourceRef(source))).toMatchObject({ state: "ready" });
-  await exposure(f, source, "echo", true);
-  await exposure(f, source, "other", true);
-  const { configurationFingerprint } = await f.call<{ configurationFingerprint: string }>("mcp.executionApproval.preview", sourceRef(source));
-  const revoke = () => f.call("mcp.executionApproval.revoke", { ...sourceRef(source), configurationFingerprint });
+  if (hold === "resources") {
+    await exposure(f, source, "fixture://note/1", true, "resource");
+    await exposure(f, source, "fixture://note/{id}", true, "resource-template");
+  } else {
+    await exposure(f, source, "echo", true);
+    await exposure(f, source, "other", true);
+  }
   writeFileSync(gate, "hold");
   f.setPublishing(true);
   const lifetime = new AbortController();
@@ -1441,20 +1538,59 @@ async function heldSource(hold: "tools" | "content", taskActive?: () => boolean)
     signal: lifetime.signal,
     ...(taskActive && { taskActive, taskTools: [{ sourceId: source.sourceId, sourceRevision: source.revision, upstreamIdentity: "echo" }] }),
   };
+  const waiting = () => expect.poll(() => existsSync(gate + ".waiting"), { timeout: 3000 }).toBe(true);
+  const listeners = () => f.runtime["accessChecks"].size;
+  const release = () => rmSync(gate, { force: true });
+  return { f, source, journal, principal, lifetime, waiting, listeners, release };
+}
+
+async function heldSource(hold: "tools" | "content", taskActive?: () => boolean) {
+  const { f, source, journal, principal, lifetime, waiting, listeners, release } = await prepareHeldSource(hold, taskActive);
+  const { configurationFingerprint } = await f.call<{ configurationFingerprint: string }>("mcp.executionApproval.preview", sourceRef(source));
+  const revoke = () => f.call("mcp.executionApproval.revoke", { ...sourceRef(source), configurationFingerprint });
   const send = (name = "echo") => f.runtime.call(principal, "held__" + name, { value: "test" });
   const settled = send().then(
     () => null,
     (error: unknown) => error,
   );
-  await expect.poll(() => existsSync(gate + ".waiting"), { timeout: 3000 }).toBe(true);
-  const listeners = () => f.runtime["accessChecks"].size;
+  await waiting();
   const calls = () =>
     writes(journal)
       .filter(({ type }) => type === "call")
       .map(({ name }) => name);
-  const release = () => rmSync(gate, { force: true });
   return { f, source, revoke, lifetime, send, settled, listeners, calls, release };
 }
+
+test("withdrawing an exact resource cancels its cold discovery waiter even if a matching template stays published", async () => {
+  const { f, source, journal, principal, waiting, listeners, release } = await prepareHeldSource("resources");
+  const raw = "fixture://note/1";
+  const uri = "mcp-source://held/" + raw;
+  const peer = "mcp-source://held/fixture://note/2";
+  let failure: unknown;
+  const pending = f.runtime.read(principal, uri).catch((error: unknown) => {
+    failure = error;
+  });
+  await waiting();
+  const other = f.runtime.read(principal, peer);
+  try {
+    expect(listeners()).toBe(2);
+    await exposure(f, source, raw, false, "resource");
+    await exposure(f, source, raw, true, "resource");
+    await expect.poll(() => failure, { timeout: 1000 }).toMatchObject({ code: "CAPABILITY_NOT_EXPOSED", details: { reason: "not-exposed", sourceId: source.sourceId } });
+    expect(listeners()).toBe(1);
+    expect(writes(journal).filter((event) => event.type === "read")).toEqual([]);
+  } finally {
+    release();
+    await Promise.allSettled([pending, other]);
+  }
+  expect(await other).toMatchObject({ contents: [{ uri: peer, text: "resource" }] });
+  expect(
+    writes(journal)
+      .filter((event) => event.type === "read")
+      .map((event) => event.uri),
+  ).toEqual(["fixture://note/2"]);
+  expect(listeners()).toBe(0);
+});
 
 test("a delegated task expiring during discovery releases its access listener without sending", async () => {
   let active = true;

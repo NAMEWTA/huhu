@@ -48,6 +48,15 @@ type Connection = {
 };
 type Retry = { fingerprint: string; service: AbortSignal; attempts: number; cancel(): void };
 
+type ResourceIdentity = Pick<McpDirectoryEntry, "kind" | "identity">;
+function resourceEntry(entries: readonly ResourceIdentity[], uri: string) {
+  const exact = entries.find((entry) => entry.kind === "resource" && entry.identity === uri);
+  if (exact) return exact;
+  const templates = entries.filter((entry) => entry.kind === "resource-template" && matchesTemplate(entry.identity, uri));
+  if (templates.length > 1) throw mcpRouteError("ambiguous-entry");
+  return templates[0];
+}
+
 async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   if (signal.aborted) {
     void promise.catch(() => undefined);
@@ -711,21 +720,27 @@ export class McpSourceRuntime implements ExternalMcpTools {
 
   async read(principal: McpSessionPrincipal, publicUri: string): Promise<ReadResourceResult> {
     const ownsUri = (source: McpSource) => publicUri.startsWith(resourcePrefix(source.namespace));
+    let requested: ResourceIdentity | undefined;
     await this.ensureCatalogs(principal, (source, data) => {
       if (!ownsUri(source)) return false;
-      const uri = publicUri.slice(resourcePrefix(source.namespace).length);
-      return data.policy.selected.some((entry) => entry.sourceId === source.sourceId && (entry.kind === "resource" ? entry.upstreamIdentity === uri : entry.kind === "resource-template" && matchesTemplate(entry.upstreamIdentity, uri)));
+      const selected = data.policy.selected.filter((entry) => entry.sourceId === source.sourceId);
+      // Pin the same exact resource or template for every access check.
+      // Before first discovery after restart only the saved selections exist.
+      if (!requested) {
+        const cached = this.catalogs.get(source.sourceId)?.entries;
+        const entries = cached?.length ? cached : selected.map(({ kind, upstreamIdentity }) => ({ kind, identity: upstreamIdentity }));
+        requested = resourceEntry(entries, publicUri.slice(resourcePrefix(source.namespace).length));
+      }
+      const target = requested;
+      return !!target && selected.some((entry) => entry.kind === target.kind && entry.upstreamIdentity === target.identity);
     });
     const data = this.store.read().data;
     const source = data.sources.find(ownsUri);
     if (!source) throw mcpRouteError("unknown-entry");
     const uri = publicUri.slice(resourcePrefix(source.namespace).length);
-    const entries = this.catalogs.get(source.sourceId)?.entries ?? [];
-    const exact = entries.find((entry) => entry.kind === "resource" && entry.identity === uri);
-    const templates = exact ? [] : entries.filter((entry) => entry.kind === "resource-template" && matchesTemplate(entry.identity, uri));
-    if (templates.length > 1) throw mcpRouteError("ambiguous-entry");
-    const entry = exact ?? templates[0];
+    const entry = resourceEntry(this.catalogs.get(source.sourceId)?.entries ?? [], uri);
     if (!entry) throw mcpRouteError("unknown-entry");
+    if (requested && (requested.kind !== entry.kind || requested.identity !== entry.identity)) throw mcpRouteError("not-exposed", { sourceId: source.sourceId });
     const reply = await this.invoke(principal, entry.kind, this.publicKey(source, entry.kind, entry.identity, data), uri);
     return ReadResourceResultSchema.parse(reply);
   }
