@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gitHistoryEnvironment, historyCounts, readHistoryBlob, type HistoryFileContent } from "@huhu/ui/git-history";
+import { gitHistoryEnvironment, historyCounts, readHistoryBlob, type HistoryFileContent } from "@huhu/contracts/git-history";
 import { HuhuError, errors } from "@huhu/contracts";
 import { CREATION_STAGE_PREFIX, isVaultLocalPath, directoryInstance, readAsset, resolveInVault, versionOf } from "@huhu/vault";
 import { z } from "zod";

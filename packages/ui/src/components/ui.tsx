@@ -129,8 +129,16 @@ export interface IconButtonProps extends ActionProps {
 }
 
 /** 图标按钮的可操作名称独立于 glyph 和反馈状态。 */
-export function SecretVisibilityButton({ visible, onChange }: { visible: boolean; onChange(visible: boolean): void }) {
-  return <IconButton icon={visible ? EyeOff : Eye} label={visible ? "隐藏密钥" : "显示密钥"} aria-pressed={visible} onClick={() => onChange(!visible)} />;
+export function SecretVisibilityButton({ visible, onChange, subject = "密钥", disabled }: { visible: boolean; onChange(visible: boolean): void; subject?: string; disabled?: boolean }) {
+  return (
+    <IconButton
+      icon={visible ? EyeOff : Eye}
+      label={`${visible ? "隐藏" : "显示"}${subject}`}
+      disabled={disabled}
+      aria-pressed={visible}
+      onClick={() => onChange(!visible)}
+    />
+  );
 }
 
 export function IconButton({ icon: Icon, label, variant, active, disclosure, controlSize, className: _className, style: _style, rowAction, onClick, ...rest }: IconButtonProps) {

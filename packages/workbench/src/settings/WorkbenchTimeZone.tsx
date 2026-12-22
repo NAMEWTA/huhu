@@ -1,5 +1,6 @@
 import type { Settings } from "@huhu/contracts";
-import { Button, isValidVaultTimeZone } from "@huhu/ui";
+import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
+import { Button } from "@huhu/ui";
 import { useCapability } from "../engine-client/react.js";
 
 export function useWorkbenchTimeZone() {

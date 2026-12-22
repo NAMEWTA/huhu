@@ -10,7 +10,8 @@ import {
   type PublicHostStatus,
   type WorkbenchAccessKey,
 } from "@huhu/contracts";
-import { Disclosure, formatVaultInstant, Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, Field, SearchBox, Select, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Disclosure, Badge, Button, ChoiceSwitch, CopyFeedbackButton, CrossfadeSwitch, DataTable, Dialog, Field, SearchBox, Select, SettingsGroup, SettingsRow, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import { Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { host } from "./host.js";

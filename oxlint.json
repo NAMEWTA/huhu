@@ -1,5 +1,11 @@
 {
-  "jsPlugins": ["./scripts/lint-scheduling.mjs", "./scripts/lint-shared-layout.mjs", "./scripts/lint-date-inputs.mjs", "./scripts/lint-homecli-terminal.mjs"],
+  "jsPlugins": [
+    "./scripts/lint-scheduling.mjs",
+    "./scripts/lint-shared-layout.mjs",
+    "./scripts/lint-date-inputs.mjs",
+    "./scripts/lint-homecli-terminal.mjs",
+    "./scripts/lint-plugin-boundaries.mjs"
+  ],
   "categories": {
     "correctness": "error"
   },
@@ -40,6 +46,7 @@
     {
       "files": ["plugins/*/src/engine/**", "plugins/*/src/shared/**"],
       "rules": {
+        "huhu-plugin-boundaries/no-ui-dependency": "error",
         "huhu-scheduling/no-private-periodic-timer": "error",
         "huhu-scheduling/no-direct-notification-fallback": "error"
       }
@@ -60,7 +67,7 @@
                 "message": "插件间使用公开包入口或共享合同"
               },
               {
-                "group": ["react", "react-dom", "@huhu/ui", "@huhu/workbench", "@huhu/plugin-*/ui"],
+                "group": ["react", "react-dom", "@huhu/ui", "@huhu/ui/**", "@huhu/workbench", "@huhu/plugin-*/ui"],
                 "message": "插件 engine 不得导入 UI"
               },
               {
@@ -109,7 +116,7 @@
           {
             "patterns": [
               {
-                "group": ["node:*", "react", "react-dom", "@huhu/kernel", "@huhu/plugin-*/engine", "@huhu/plugin-*/ui"],
+                "group": ["node:*", "react", "react-dom", "@huhu/ui", "@huhu/ui/**", "@huhu/kernel", "@huhu/plugin-*/engine", "@huhu/plugin-*/ui"],
                 "message": "shared 只承载宿主无关的模型、规则与契约"
               },
               {

@@ -3,7 +3,7 @@ import { Button, Badge } from "@huhu/ui";
 import { requestOpenAgentSession, requestOpenMailDelivery, requestOpenTask, createPlanIntentId, useWorkbenchTimeZone, useCapability, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { useRef, useState } from "react";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { t } from "./i18n.js";
 

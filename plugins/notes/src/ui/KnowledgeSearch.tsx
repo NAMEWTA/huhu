@@ -1,5 +1,6 @@
 import type { KnowledgeCapabilityInput, KnowledgeCapabilityOutput, KnowledgeRef } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, SearchBox, Segmented, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, CrossfadeSwitch, Dialog, EmptyState, Field, SearchBox, Segmented, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Clock3, Filter } from "lucide-react";
 import { useId, useState } from "react";

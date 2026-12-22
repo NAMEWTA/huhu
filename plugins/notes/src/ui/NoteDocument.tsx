@@ -1,5 +1,6 @@
 import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
-import { formatVaultInstant, Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, SearchBox, Segmented, Select, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Banner, Button, controlMotion, Dialog, IconButton, ReviewDiff, SearchBox, Segmented, Select, useRetainedValue } from "@huhu/ui";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, MessageSquarePlus, Download, MoreHorizontal, PanelRight, Redo2, Save, Search, Star, Undo2 } from "lucide-react";
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";

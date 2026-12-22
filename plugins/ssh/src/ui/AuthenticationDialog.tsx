@@ -1,5 +1,6 @@
 import type { DialogPresentation } from "@huhu/ui";
-import { formatVaultInstant, Button, Dialog, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, Dialog, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { SshAuthenticationPrompt } from "../shared/trust.js";

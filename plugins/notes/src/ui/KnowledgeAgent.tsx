@@ -1,5 +1,6 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, KnowledgeCapabilityOutput, KnowledgeRef, ToolAccessSnapshot } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, Badge, Banner, Button, ChoiceSwitch, DataTable, EmptyState, Field, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, createRequestId, useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "@huhu/workbench";
 import { ArrowUpRight, Play, Server, Terminal } from "lucide-react";
 import { useId, useState } from "react";

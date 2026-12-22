@@ -48,4 +48,5 @@
 @import "./components/completion-feedback.css" layer(components);
 @import "./components/quick-entry-form.css" layer(components);
 @import "./components/detail-controls.css" layer(components);
+@import "./components/shared-fields.css" layer(components);
 @import "./vendor-overrides.css";

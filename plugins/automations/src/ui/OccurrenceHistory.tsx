@@ -3,7 +3,7 @@ import { Button, DataTable, Dialog, SearchBox, Select, SlideDrawer, useRetainedV
 import { useCapability, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 

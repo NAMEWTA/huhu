@@ -1,4 +1,5 @@
-import { formatVaultInstant, FileIcon } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { FileIcon } from "@huhu/ui";
 import { MermaidBlock } from "@huhu/editor";
 import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";

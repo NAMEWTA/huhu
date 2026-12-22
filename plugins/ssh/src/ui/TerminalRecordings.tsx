@@ -1,4 +1,5 @@
-import { formatVaultInstant, Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Select, Button, EmptyState, PageHead, SearchBox } from "@huhu/ui";
 import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { RecordingContent, RecordingSummary } from "../shared/recordings.js";

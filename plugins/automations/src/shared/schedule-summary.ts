@@ -1,4 +1,4 @@
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { PlanScheduleSchema, type PlanFieldPolicy, type PlanSchedule } from "@huhu/contracts";
 import { intervalMinutes } from "./cron.js";
 
@@ -30,9 +30,7 @@ function scheduleLabel(expression: string): string {
 export function describeCron(expression: string, _zone?: string | null): string {
   return scheduleLabel(expression);
 }
-export function formatMoment(value: string, zone?: string | null): string {
-  return formatVaultInstant(value, zone);
-}
+
 const kindLabels = { once: "一次性", interval: "间隔", calendar: "日历", cron: "Cron" };
 const units = { seconds: "秒", minutes: "分钟", hours: "小时" };
 const frequencies = { daily: "每日", weekly: "每周", monthly: "每月" };
@@ -40,7 +38,7 @@ const frequencies = { daily: "每日", weekly: "每周", monthly: "每月" };
 function describeSchedule(schedule: PlanSchedule, zone: string): string {
   switch (schedule.kind) {
     case "once":
-      return `一次性 · ${formatMoment(schedule.at, zone)}`;
+      return `一次性 · ${formatVaultInstant(schedule.at, zone)}`;
     case "interval":
       if (schedule.unit === "seconds" && schedule.every % 3600 === 0) return "每 " + schedule.every / 3600 + " 小时";
       if (schedule.unit === "seconds" && schedule.every % 60 === 0) return "每 " + schedule.every / 60 + " 分钟";

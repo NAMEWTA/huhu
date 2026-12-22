@@ -1,5 +1,6 @@
 import { PlainTextEditor, diagnoseJson, detectPlainFormat, lineSeparatorFor, type PlainTextEditorHandle } from "@huhu/editor";
-import { formatVaultInstant, Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Banner, Button, Dialog, ReviewDiff, useRetainedValue } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";

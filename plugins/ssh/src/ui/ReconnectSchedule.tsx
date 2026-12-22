@@ -1,5 +1,5 @@
 import { useWorkbenchTimeZone } from "@huhu/workbench";
-import { formatVaultInstant } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import type { ReconnectProgress } from "../shared/preferences.js";
 
 export function ReconnectSchedule({ progress }: { progress: ReconnectProgress }) {

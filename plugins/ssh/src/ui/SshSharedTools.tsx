@@ -1,5 +1,6 @@
 import type { CapabilityCatalogEntry, GatewayMcpStatus, ToolAccessSnapshot } from "@huhu/contracts";
-import { formatVaultInstant, useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { useTextCopy, Badge, Button, SearchBox, Segmented } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { useState } from "react";
 

@@ -1,4 +1,5 @@
-import { formatVaultInstant, AdjustableSeparator, AnchoredPopover, CopyFeedbackButton, Disclosure, Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { AdjustableSeparator, AnchoredPopover, CopyFeedbackButton, Disclosure, Badge, Button, CrossfadeSwitch, Dialog, EmptyState, IconButton, Segmented, SlideDrawer } from "@huhu/ui";
 import { ArrowLeftRight, Info, Maximize, Minimize, PanelRight, Plus, RefreshCw, RotateCcw, Terminal, Unplug, X } from "lucide-react";
 import { useWorkbenchTimeZone, terminalToken, host as desktopHost, queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";

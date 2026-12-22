@@ -1,5 +1,6 @@
 import { SshManagementGrantSchema, sshManagementGrantActive, type WorkbenchAccessKey, type ToolAccessResources, type GatewayMcpStatus, type SshManagementGrant, type ToolAccessSnapshot } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, Select, Button, CalendarDateField, DataTable, Dialog } from "@huhu/ui";
 import { useWorkbenchTimeZone, CapabilityError, host as desktopHost, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { useState } from "react";
 import type { Host } from "./host-record.js";

@@ -1,5 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { formatVaultInstant, controlMotion, Button, Disclosure, Hint, IconButton } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { controlMotion, Button, Disclosure, Hint, IconButton } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
 import { ChevronRight, CornerDownRight, GitBranch, Inbox, Monitor, Plus, Server, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";

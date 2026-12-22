@@ -1,6 +1,6 @@
 import "./sync-page.css";
 import { Badge, Banner, Button, Card, ChangeFileTree, GitFileComparison, Segmented, useCrossfadePaneActive, type CommitGraphSelection } from "@huhu/ui";
-import type { GitHistoryResponse } from "@huhu/ui/git-history";
+import type { GitHistoryResponse } from "@huhu/contracts/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { GitBranch } from "lucide-react";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";

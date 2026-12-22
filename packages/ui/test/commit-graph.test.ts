@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, test } from "vitest";
 import { buildPatchRows } from "../src/components/ReviewDiff.js";
 import { commitSelection, graphPaths, graphRefs, graphRows, laneX } from "../src/components/commit-graph-model.js";
-import { gitHistoryEnvironment, historyCounts, readGitHistory } from "../src/git-history/read.js";
+import { gitHistoryEnvironment, historyCounts, readGitHistory } from "@huhu/contracts/git-history";
 import { initGraphRepository, seedCommitGraph } from "./commit-graph-fixture.js";
 
 const allow = (path: string) => !path.startsWith("restricted");

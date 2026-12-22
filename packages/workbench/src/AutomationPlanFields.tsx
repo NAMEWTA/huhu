@@ -1,6 +1,7 @@
 import { TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import type { HcObservationOption, PluginStatus, PlanDetailSchema, PlanSchedule, PlanFieldView, PlanMutationResultSchema } from "@huhu/contracts";
-import { DialogPresence, Disclosure, Button, CalendarDateField, ClockField, Dialog, formatVaultInstant, ScheduledInstantField, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, Disclosure, Button, CalendarDateField, ClockField, Dialog, ScheduledInstantField, Select } from "@huhu/ui";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";

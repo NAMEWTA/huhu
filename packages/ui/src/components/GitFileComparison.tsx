@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { HistoryFileContent } from "../git-history/read.js";
+import type { HistoryFileContent } from "@huhu/contracts/git-history";
 import { ReviewDiff } from "./ReviewDiff.js";
 import { Segmented } from "./Segmented.js";
 

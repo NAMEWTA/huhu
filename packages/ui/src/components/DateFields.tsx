@@ -30,7 +30,7 @@ import {
   TextContext,
   TimeField as AriaTimeField,
 } from "react-aria-components";
-import { isAbsoluteInstant, isValidVaultTimeZone } from "../vault-time.js";
+import { isAbsoluteInstant, isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 import { readHostDate, readHostDateTime, resolveWallTime, writeHostDateTime, type HostDateTime, type Occurrence } from "./date-values.js";
 import { AnchoredPopover } from "./AnchoredPopover.js";
 import { TimeArc } from "./TimeArc.js";

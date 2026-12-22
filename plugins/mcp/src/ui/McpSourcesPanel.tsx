@@ -1,5 +1,6 @@
 import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceDeletePreview, type McpSourcesView, type McpSourceView } from "@huhu/contracts";
-import { formatVaultInstant, Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Badge, Banner, Button, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { host, useCapability, useEngine, useQueryClient, useWorkbenchTimeZone } from "@huhu/workbench";
 import type { McpAvailability } from "./tool-directory.js";

@@ -1,4 +1,5 @@
-import { formatVaultInstant, Button, Disclosure, controlMotion, CopyFeedbackButton, IconButton } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, Disclosure, controlMotion, CopyFeedbackButton, IconButton } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useEngine } from "@huhu/workbench";
 import { ArrowLeft, Pin, PinOff } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";

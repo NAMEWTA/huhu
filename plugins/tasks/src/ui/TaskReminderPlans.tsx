@@ -2,7 +2,8 @@ import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
 import { TASK_AUTOMATION_ACTIONS, createTaskReminderWrite, futureReminderTime, type PlanListPageSchema, type PlanSchedule, type TaskDto } from "@huhu/contracts";
 import { ContentButton } from "@huhu/ui/controls";
-import { AnchoredPopover, ChoiceSwitch, Button, DateTimeField, IconButton, isLaterDstOverlap, Select, formatVaultInstant } from "@huhu/ui";
+import { isLaterDstOverlap, formatVaultInstant } from "@huhu/contracts/vault-time";
+import { AnchoredPopover, ChoiceSwitch, Button, DateTimeField, IconButton, Select } from "@huhu/ui";
 import {
   CapabilityError,
   createPlanIntentId,

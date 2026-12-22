@@ -8,6 +8,7 @@ const production = fileURLToPath(new URL("../oxlint.json", import.meta.url));
 const oxlint = fileURLToPath(new URL("../node_modules/oxlint/bin/oxlint", import.meta.url));
 const config = process.argv[2] ? path.resolve(process.argv[2]) : production;
 const forbiddenImport = "eslint(no-restricted-imports)";
+const uiDependency = "huhu-plugin-boundaries(no-ui-dependency)";
 const periodicTimer = "huhu-scheduling(no-private-periodic-timer)";
 const directNotification = "huhu-scheduling(no-direct-notification-fallback)";
 const nativeDate = "huhu-date-inputs(no-native-date-input)";
@@ -31,6 +32,18 @@ const cases = [
   { file: "packages/check/src/any.ts", source: "export const value: any = 1;", code: "typescript(no-explicit-any)" },
   { file: "packages/check/src/deep.ts", source: 'import value from "@huhu/tasks/src/private"; export { value };', code: forbiddenImport },
   { file: "plugins/check/src/engine/react.ts", source: 'import value from "react"; export { value };', code: forbiddenImport },
+  { file: "plugins/check/src/engine/controls.ts", source: 'import { Button } from "@huhu/ui/controls"; export { Button };', code: forbiddenImport },
+  { file: "plugins/check/src/engine/nested.ts", source: 'export * from "@huhu/ui/nested/widget";', code: forbiddenImport },
+  { file: "plugins/check/src/engine/history.ts", source: 'export { readGitHistory } from "@huhu/contracts/git-history";' },
+  { file: "plugins/check/src/shared/ui.ts", source: 'export { Dialog } from "@huhu/ui";', code: forbiddenImport },
+  { file: "plugins/check/src/shared/controls.ts", source: 'import { Button } from "@huhu/ui/controls"; export { Button };', code: forbiddenImport },
+  { file: "plugins/check/src/shared/time.ts", source: 'export { formatVaultInstant } from "@huhu/contracts/vault-time";' },
+  { file: "plugins/check/src/engine/lazy.ts", source: 'export const load = () => import("@huhu/ui/controls");', code: forbiddenImport },
+  { file: "plugins/check/src/shared/inline.ts", source: 'export type Props = import("@huhu/ui/nested/widget").Props;', code: uiDependency },
+  { file: "plugins/check/src/engine/literal.cjs", source: 'module.exports = require(`@huhu/ui/nested/widget`);', code: uiDependency },
+  { file: "plugins/check/src/engine/alias.ts", source: 'import ui = require("@huhu/ui"); export { ui };', code: forbiddenImport },
+  { file: "plugins/check/src/shared/prefix.ts", source: 'export const value = require("@huhu/ui-kit");' },
+  { file: "plugins/check/src/ui/allowed-ui.ts", source: 'export const ui = require("@huhu/ui"); export type Props = import("@huhu/ui/controls").ButtonProps;' },
   { file: "plugins/check/src/engine/view.ts", source: 'import value from "../ui/Screen.js"; export { value };', code: forbiddenImport },
   { file: "plugins/check/src/engine/other.ts", source: 'import value from "@huhu/plugin-mcp/ui"; export { value };', code: forbiddenImport },
   { file: "plugins/check/src/shared/fs.ts", source: 'import value from "node:fs"; export { value };', code: forbiddenImport },
@@ -81,16 +94,31 @@ const cases = [
   { file: "plugins/tasks/src/ui/clock.ts", source: "export const watch = (render: () => void) => setInterval(render, 1_000);" },
 ];
 
+for (const layer of ["engine", "shared"]) {
+  const dir = `plugins/check/src/${layer}`;
+  for (const { name, specifier, type, code } of [
+    { name: "ui", specifier: "@huhu/ui", type: "DialogProps", code: uiDependency },
+    { name: "controls", specifier: "@huhu/ui/controls", type: "ButtonProps", code: uiDependency },
+    { name: "time", specifier: "@huhu/contracts/vault-time", type: "VaultInstantOptions" },
+    { name: "history", specifier: "@huhu/contracts/git-history", type: "GitHistoryRequest" },
+  ]) {
+    cases.push(
+      { file: `${dir}/require-${name}.ts`, source: `export const value = require("${specifier}");`, code },
+      { file: `${dir}/require-${name}.cjs`, source: `module.exports = require("${specifier}");`, code },
+      { file: `${dir}/type-${name}.ts`, source: `export type Value = import("${specifier}").${type};`, code },
+    );
+  }
+}
+
 const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-lint-rules-")));
 try {
   const sandboxConfig = path.join(sandbox, "oxlint.json");
   // The production directory selectors are relative to the config.
   copyFileSync(config, sandboxConfig);
   mkdirSync(path.join(sandbox, "scripts"));
-  copyFileSync(new URL("./lint-homecli-terminal.mjs", import.meta.url), path.join(sandbox, "scripts/lint-homecli-terminal.mjs"));
-  copyFileSync(new URL("./lint-scheduling.mjs", import.meta.url), path.join(sandbox, "scripts/lint-scheduling.mjs"));
-  copyFileSync(new URL("./lint-shared-layout.mjs", import.meta.url), path.join(sandbox, "scripts/lint-shared-layout.mjs"));
-  copyFileSync(new URL("./lint-date-inputs.mjs", import.meta.url), path.join(sandbox, "scripts/lint-date-inputs.mjs"));
+  for (const plugin of JSON.parse(readFileSync(production, "utf8")).jsPlugins) {
+    copyFileSync(path.join(path.dirname(production), plugin), path.join(sandbox, plugin));
+  }
   for (const { file, source } of cases) {
     const destination = path.join(sandbox, file);
     mkdirSync(path.dirname(destination), { recursive: true });
@@ -127,7 +155,11 @@ try {
   }
 
   check(cases, "生产配置");
-  const withoutScheduling = JSON.parse(readFileSync(sandboxConfig, "utf8"));
+  const withoutUiBoundary = JSON.parse(readFileSync(sandboxConfig, "utf8"));
+  for (const { rules } of withoutUiBoundary.overrides) delete rules["huhu-plugin-boundaries/no-ui-dependency"];
+  writeFileSync(sandboxConfig, JSON.stringify(withoutUiBoundary));
+  check(cases.filter(({ code }) => code !== uiDependency), "移除 UI 依赖门禁后的配置");
+  const withoutScheduling = JSON.parse(readFileSync(config, "utf8"));
   for (const { rules } of withoutScheduling.overrides) {
     delete rules["huhu-scheduling/no-private-periodic-timer"];
     delete rules["huhu-scheduling/no-direct-notification-fallback"];
@@ -143,7 +175,7 @@ try {
     cases.filter(({ code }) => code !== periodicTimer && code !== directNotification && code !== terminal),
     "移除终端门禁后的配置",
   );
-  console.log("lint 样例及调度、终端规则删除反证通过");
+  console.log(`lint 样例 ${cases.length} 项及 UI 依赖、调度、终端规则删除反证通过`);
 } finally {
   rmSync(sandbox, { recursive: true, force: true });
 }

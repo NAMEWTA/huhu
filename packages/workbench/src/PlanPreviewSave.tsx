@@ -1,5 +1,6 @@
 import type { PlanDraft, PlanFieldError, PlanPreviewSchema } from "@huhu/contracts";
-import { Button, formatVaultInstant } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button } from "@huhu/ui";
 import { useEffect, useState } from "react";
 import type { z } from "zod";
 import { useCapability } from "./engine-client/react.js";

@@ -6,7 +6,7 @@ import { ArrowUpRight, CircleAlert, Plus, RotateCcw, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 
 type Selection = { kind: "task"; id: string } | { kind: "terminal"; id: string; planId: string };
 type Navigate = ((module: string) => void) | undefined;

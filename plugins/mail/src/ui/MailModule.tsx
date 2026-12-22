@@ -1,9 +1,9 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import type { Settings } from "@huhu/contracts";
+import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 import {
   ActionMenu,
   IconButton,
-  isValidVaultTimeZone,
   useTextCopy,
   type DialogPresentation,
   DialogPresence,

@@ -1,6 +1,6 @@
 import { ArrowLeft, Folder, GitBranch, ListFilter, RotateCw, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { GitHistoryRequest, GitHistoryResponse } from "../git-history/read.js";
+import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
 import { ChangeFileTree } from "./ChangeFileTree.js";
 import { commitSelection, graphRefs, graphRows } from "./commit-graph-model.js";
 import { CommitGraphTable, commitTime } from "./CommitGraphTable.js";

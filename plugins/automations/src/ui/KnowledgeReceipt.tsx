@@ -3,7 +3,7 @@ import { Button, controlMotion } from "@huhu/ui";
 import { useCapability, useHasCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { useEffect, useRef } from "react";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 
 type Job = KnowledgeCapabilityOutput<"knowledge.jobs.read">;
 type Summary = z.infer<typeof AutomationPlanSummarySchema>;

@@ -27,7 +27,7 @@ import { PlanBatch } from "./PlanBatch.js";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
 import { blockedLabel, nextTriggerText } from "./plan-presentation.js";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 import { TerminalPlanApproval } from "./TerminalApproval.js";

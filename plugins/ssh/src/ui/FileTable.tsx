@@ -1,7 +1,8 @@
 import { useWorkbenchTimeZone } from "@huhu/workbench";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { GripVertical } from "lucide-react";
-import { formatVaultInstant, Button, FileIcon } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, FileIcon } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import { fileColumnDefaults, fileColumnLimits, saveDevicePreferences, saveFileColumnWidth, useDevicePreferences, type FileColumn } from "./device-preferences.js";
