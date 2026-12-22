@@ -1,7 +1,9 @@
 # 项目长期知识
 
-- 查模块事实、调用入口和实现边界，先读[业务与模块背景](context/AGENTS.md)。跨模块查[长期知识索引](index.md)。
-- 处理异常、验证失败和复现，读[错误排查](errors/AGENTS.md)。核对历史选型与后续约束，读[项目取舍](decisions/AGENTS.md)。
-- 查资源预算与任务环境，读[开发环境](../context/AGENTS.md)。核对完整实施过程，读[历史归档](../archive/AGENTS.md)。
+按问题选择已有分类的 `AGENTS.md`，再读命中的主题。术语读 `./glossary.md`，跨类与项目自定义主题查 `./index.md`。
 
-维护时先查重。每项现行事实保留一个归属。替代既有决定时保留原依据、已取代部分和仍有效的条件。增删主题或改名时同步本层索引与上级导航。
+- 功能、接口、统一导出（barrel）及调用方读 `./subsystems/AGENTS.md`。
+- 错误信号与恢复经验读 `./errors/AGENTS.md`。取舍和替代关系读 `./decisions/AGENTS.md`。
+- 业务背景读 `./context/AGENTS.md`。学习导读读 `./learning/AGENTS.md`。本机环境读 `../context/AGENTS.md`。
+
+有内容才建目录。新增、改名、合并或退役时同步本层及上级导航。先查重，同一事实保留一个归属。现行契约原地更新，反转保留前驱与理由，部分替代保留有效约束。完整过程读 `../archive/AGENTS.md`。
