@@ -2,11 +2,11 @@
 
 ## 当前接续点
 
-**状态为正式执行中（Wave 1 推进中）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 4/24（A01、A02、A03、A04 完成；A05 复审返修中、A06 实施中）、B 0/15**。
+**状态为正式执行中（Wave 1 推进中）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 5/24（A01–A05 完成；A06、A07 实施中）、B 0/15**。
 
 - **已核事实与启动基线**。启动时工作区 4 份编排与全 GPT 团队配置差异已提交至 `main`（`f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5`，产品源码与 `v0.0.23` / `81ed9dc1d` 零差异）。双原型指纹校验通过（A `32a9bf4d`、B2 `60eba7ee`）。已建立 Herdr Core 共享主题 `.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/`，目标补丁版本基线确认 `0.0.23` → `v0.0.24`（远端无 `v0.0.24` 标签或草稿）。
-- **上一项证据**。A04 已通过独立终审 `APPROVE`（关闭 B1/M1–M4/T1 与 15 组内存反例）并双亲合入整合线 `2c4dc2ced`（富文本 HTML+纯文本双轨发信、>2 MiB 大信占位与按需拉取、K06 按 `(vaultId, draftId, revision)` 未知回查、6 个游离根文件迁至 `shared/`），报告见 [A04 报告](../2026-12-22-product-perfection-overhaul/evidences/04-mail-richtext-oversized-and-outbox-recovery.md)。
-- **已解除依赖与下一步**。`wt-slot-2` 已回收复用并派发 `t1gp` 实施 A06（知识库三视图统一内联查找、纯文本视图与编辑器稳定性）；`t1gn` 正在 `wt-slot-1` 完成 A05 二轮复审精准修复（S1/S3/S4），待交付交 `t1gq` 复审合并后继续派发 A07/A08/A09/A10。
+- **上一项证据**。A05 已通过三轮独立审查终审 `APPROVE` 并双亲合入整合线 `1a4595a7e`（K03 判定完好、零兼容移除 `legacyRing`、跨环境账户缓存 PID 租约安全 GC、改密双框与 `<PasswordInput>`、加盐摘要防误清 Web 剪贴板、全局 `safe.lock` 工厂接入与离场跳过回执；Mail+Safe 跨插件导出测试 8/8 原封不动通过），报告见 [A05 报告](../2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md)。
+- **已解除依赖与下一步**。`wt-slot-1` 已回收复用并派发 `t1gn` 实施 A07（待办任务可视化 `<ConflictResolver>`、新建与已有保存分域及双宿主离线草稿）；`t1gp` 正在 `wt-slot-2` 实施 A06（知识库三视图内联查找、纯文本视图与编辑器稳定性）；接下来继续推进 A08/A09/A10 并执行 Wave 1 组级门禁。
 - **本批分支与工作树台账**（硬上限 4 worktree / 7 存活会话，所有分支最终逐级双亲合回 `main`）：
 
 | 分支 | 直接父分支 | 基线 SHA | 工作树槽位 | 状态 / 最终 SHA / 合并 SHA |
@@ -15,8 +15,9 @@
 | `feat/a02-desktop-minify` | `feat/workbench-delivery-integration` | `05cd30b9ebdb4fd11aa644b546be158f81107c6f` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `30b6605f8e32e21945a81fddf59cc79556b1cfe7` · 合并 `4c4800fe99c692d84eb3a25a090021156e1dc6cb` |
 | `feat/a03-shared-ui-primitives` | `feat/workbench-delivery-integration` | `05cd30b9ebdb4fd11aa644b546be158f81107c6f` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `49ddd7f7f3af22f555f505014f20da2c78e89ad8` · 合并 `0169d534dabb672d5949a4e146a07b5797c412f2` |
 | `feat/a04-mail-richtext` | `feat/workbench-delivery-integration` | `4c4800fe99c692d84eb3a25a090021156e1dc6cb` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `db49a893fa582a051fdae28d416afa2f0f7ef360` · 合并 `2c4dc2cedd47b2c9cb6d9ca82797b68fe67fd74e` |
-| `feat/a05-safe-master-pw-gc` | `feat/workbench-delivery-integration` | `0169d534dabb672d5949a4e146a07b5797c412f2` | `temp/skills-hub/worktree/wt-slot-1` | 复审返修中（A05） |
-| `feat/a06-notes-inline-find` | `feat/workbench-delivery-integration` | `2c4dc2cedd47b2c9cb6d9ca82797b68fe67fd74e` | `temp/skills-hub/worktree/wt-slot-2` | 实施中（A06） |
+| `feat/a05-safe-master-pw-gc` | `feat/workbench-delivery-integration` | `0169d534dabb672d5949a4e146a07b5797c412f2` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `75524269460ca10585619eef45ae0996de00375f` · 合并 `1a4595a7ee4f149191b4a7150842cbf30c3ec8e2` |
+| `feat/a06-notes-inline-find` | `feat/workbench-delivery-integration` | `ad6545586804da4573b07026d15b124c1a3150c2` | `temp/skills-hub/worktree/wt-slot-2` | 实施中（A06） |
+| `feat/a07-tasks-conflict-drafts` | `feat/workbench-delivery-integration` | `1a4595a7ee4f149191b4a7150842cbf30c3ec8e2` | `temp/skills-hub/worktree/wt-slot-1` | 实施中（A07） |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |

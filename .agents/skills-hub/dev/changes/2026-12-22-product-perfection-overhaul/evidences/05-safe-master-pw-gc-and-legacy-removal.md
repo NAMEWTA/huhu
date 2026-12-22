@@ -1,0 +1,34 @@
+# A05 保险箱改密双框校验、移除 legacyRing、安全对象 GC 与代次清敏验收报告
+
+- **原票**：[05-safe-master-pw-gc-and-legacy-removal.md](../tasks/05-safe-master-pw-gc-and-legacy-removal.md)
+- **分支与提交链**：
+  - 实施分支 `feat/a05-safe-master-pw-gc`（父分支 `feat/workbench-delivery-integration` 基线 `0169d534dabb672d5949a4e146a07b5797c412f2`）：`89dd994a5b01b3be080db8205587f365b3b37e27`（首版交付）→ `9327d60c97191208b232e97d261d99f5340505e5`（首审 6 项返修）→ 终提交 `75524269460ca10585619eef45ae0996de00375f`（二轮复审 S1/S3/S4 闭环）
+  - 整合双亲合并提交：`1a4595a7ee4f149191b4a7150842cbf30c3ec8e2`（`parents = ad6545586 755242694`，验证树 `a1898aacf8deffa1145bb1f5a300037cb261e5c3`）
+- **实施与独立审查回执**：
+  - 实施（`t1gn` / `gpt-6.3-astra` `xhigh`）：[report03.md](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gn/report03.md) · [report04.md](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gn/report04.md) · [report05.md](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gn/report05.md)
+  - 独立审查（`t1gq` / `gpt-6.3-astra` `high`）：首审 [report01.md](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gq/report01.md)（`REQUEST_CHANGES`：S1 Blocker + S2/S3/S4/N1 Major + N2 Minor）→ 二审 [report02.md](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gq/report02.md)（`REQUEST_CHANGES`：S2/N1/N2 关闭，收窄至 S1/S3/S4）→ 终审 [report03.md](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gq/report03.md)（**`APPROVE`**，6 项全闭环，0 新问题，K03 完好）
+- **平台与环境**：Windows 11 x64，Node `v24.21.0`，pnpm `12.10.1`，Vitest `3.2.7`，空闲 RAM `33.9–34.2 GiB`。
+
+## 交付与实测结果
+
+1. **K03 红线与 B4 零兼容 / 跨进程安全对象 GC**：
+   - `plugins/safe/src/engine/index.ts` 原访问判定与 reveal 前后风险复核（原 138–151 行 → 现 140–153 行）**逐行完好保留**；新增 `safe.entries.summaryList` 仅限已授权当前会话读取（`exposable: false`），不返回密码明文、保留标题/网址/账号/手机/邮箱/标签/备注检索，同步更新描述符与 `huhu-plugin.json`。
+   - 彻底删除 `legacyRing` 旧环读取器与旧环解锁测试；“仅有旧环”、“新旧环并存”、“清单损坏（含非法 JSON 及已判定认证失败的伪造 revision）”均显式拒绝解锁、初始化、修改、备份导出与 Git 快照，磁盘原文件字节零变更；进程内按 `(realRoot, manifestBytesSha256)` 登记认证失败指纹，不阻断正常锁定库备份。
+   - 安全对象 GC：恢复单 `SafeFiles` 实例串行队列解除跨实例导出阻塞（原 Mail+Safe 跨插件测试 `plugins/mail/test/draft-attachments-engine.test.ts` 8/8 原封不动通过），新增 `plugins/safe/src/engine/export-lease.ts` 以同进程非阻塞计数 + 基于 `os.userInfo().homedir`（免疫 `TEMP`/`TMP`/`TMPDIR`/`HOME`/`USERPROFILE` 差异、零写入只读库、拒绝库内路径与符号链接/联接越界）的跨进程 PID 租约保护在途导出；存在活跃导出、存活 PID、`EPERM`、异常租约或 Git/同步配置时保守保留旧 `.bin`，无活跃占用且通过对象认证/硬链接/文件身份核验后安全回收。
+2. **B3 改密双框、`<PasswordInput>` 与剪贴板诚实契约**：
+   - `SafeSettingsPage.tsx` 强制新主密码双框一致与强度校验（≥10 字符含大小写字母与数字）；`UnlockScreen` 仅在认证真正成功后清空输入；`EntryEditor.tsx` 接入 `@huhu/ui` 的 `<PasswordInput>` 与 `<ConfirmDialog>`，存量密码不进草稿，显隐/生成不跳过重授；读屏标签与状态播报不含明文。
+   - 桌面沿用宿主 30s 串行防误清并展示倒计时；Web 如实说明局限并提供手动清空，`plugins/safe/src/ui/clipboard-proof.ts` 为每次复制生成 16 字节随机盐与加盐 SHA-256 摘要（无明文落存，编码工作缓冲与未交付摘要在中止、拒权、迟到完成、替换与卸载全路径清零），清空前经 `safe.entries.get` 复核权限/会话而不重复 `reveal`，逐字节恒定时间比对原复制内容，区分密码变更前后且拒权不报假成功。
+3. **全局 `safe.lock`、代次清敏与样式收敛**：
+   - 按 Lead 授权将 `packages/workbench-app/src/workbench.tsx` 静态 `safeUi` 切换为 `createSafeContributions` 工厂模式绑定当前引擎，注册全局 `safe.lock` 命令；`safe.lock` 返回 `{ locked, generation }`，同步更新调用方与 `tests/e2e/shell.spec.ts:1001`（不补旧兼容字段）。
+   - `SafeModule.tsx` / `useSafeStatus.ts` 锁定时先同步卸载敏感视图与内存、递增代次再发锁定请求，拦截旧代次晚到响应；离场锁定被引擎因策略关闭跳过时依据同代 `locked: false` 权威回执解除等待屏障；解锁态断流兜底仅精确刷新 `safe.status`。
+   - 统一 `safe-*` 类名，按 Lead 授权同步删除 `packages/workbench/src/shell/shell.css` 失效 `.hu-safe-detail` 旧规则；未拆解 `PersonalWorkspace.tsx`（留归 A21）。
+4. **验证结果与待办边界**：
+   - 实施者定向单测累计：首版 6 文件 **91/91 通过**；首审返修 7 文件（含跨进程子进程测试与原封不动 `plugins/mail/test/draft-attachments-engine.test.ts` 8/8）**108/108 通过** + 14 文件定向 Oxlint 0 诊断；二轮修复 4 文件 **93/93 通过**（含 5 组独立覆写环境变量的跨进程租约测试与 48 字节摘要清零测试）+ 6 文件定向 Oxlint 0 诊断（0 失败，0 跳过）。
+   - Lead 整合树 `wt-integration` @ `1a4595a7e` 实跑核验：`node scripts/check-lint-rules.mjs`（91/91 + 规则删除反证通过）、`node scripts/check-css-classes.mjs`（1,738 类 / 55 例外通过）、`node scripts/check-css-duplicates.mjs`（27/27 通过）。
+   - 待 Lead 在 Wave 1 组级门禁与 A24 隔离桌面串行执行的 E2E：
+     - `tests/e2e/shell.spec.ts`：`保险箱：多账号创建、编辑、显隐与锁定清除`
+     - `tests/e2e/workflows/safe-tags.spec.ts`：全部 10 条用例（含改密校验与全局命令锁定、离场当帧清敏与策略变更快返恢复、复制连续防误清等）
+
+## 结论
+
+A05 全部交付与三轮独立审查闭环（终审 `APPROVE`，K03 零削弱），已双亲合入 `feat/workbench-delivery-integration`（`1a4595a7e`），**验收通过**。
