@@ -1,0 +1,36 @@
+# 09 MCP 脱敏 stderr、按源网络策略、配置指纹重授与三页签精修 — 交付证据
+
+## 交付范围与提交链
+
+- **工树与分支**：`temp/skills-hub/worktree/wt-slot-1`，分支 `feat/a09-mcp-stderr-policy-reauth`（直接父分支 `feat/workbench-delivery-integration`，基线 `045345f799c83da3c02671b7eaccbef58eac4e27`）。
+- **分支提交演进**：
+  - `e14f68ad0`：首轮实施（`diagnostics.ts` 脱敏、`network.ts` 按源网络/逐跳校验、`store.ts`/`runtime.ts`/`routing.ts` 指纹重授与在途中断、`oauth.ts` 取消重登与粘贴回调、`exportPortableMcpSources` 白名单导出、三页签 UI 与 150+ 虚拟目录、`GatewayGrantPanelContribution` 扩展点解耦 `SshHostGrants`）。
+  - `2ca3e02b4`：第 1 轮返修（修复 B1 驼峰明文参数漏检、M1 发现期撤权、M2 OAuth 自连检查、M3 普通参数 `--sort-key`/`--primary-key` 误杀与逐行隔离、M4 预览并发竞态、M5 非 EOF 残行裁切、m1 在线改名重连最新来源、N1/N2 Windows `.cmd`/`.bat` 启动器与补测）。
+  - `2e0b5d68b`：第 2 轮收口（修复 M3 隔离行凭据保护、M1 精确资源与模板重叠发现期撤权，并保留 Windows 批处理特殊字符实测首个失败证据）。
+  - `5c19896133c8aa3d34354a56b18e75524aaf9f0f`（分支最终提交）：经 Lead 追加授权修复 `plugins/mcp/src/engine/windows-command.ts`（对照仓内 HomeCLI `historyInvocation` 策略杜绝 Windows 批处理命令注入，完整透传字面 argv）。
+- **双亲合并入整合线**：`9edc7f0db19388e0c207ae8baf46c55a360d65d6`（父 1 `83c8832e432aff0ca6c101c7c446ea95808c3f34`，父 2 `5c19896133c8aa3d34354a56b18e75524aaf9f0f`，`workbench.tsx` 与 A07/A08 零冲突自动合并）。
+- **独立审查记录**：`t1gs/report01.md` → `report02.md` → 终审 `t1gs/report03.md`（`APPROVE`）。
+
+## 行为与红线核验
+
+1. **脱敏 `stderr`、明文凭据拦截与 Windows 批处理安全启动**：
+   - `GroupStdioTransport` 与 `diagnostics.ts` 限量 4096 字节聚合、清除控制序列，区分正常 EOF 与被迫提前结束（非 EOF / 溢出均按最后完整换行截断并标 `truncated: true`，避免半行秘密或半个 UTF-8 字符泄漏），按完整选项名分词识别驼峰/连字符/下划线凭据参数并脱敏原值，且不误杀 `--sort-key=name`、`--primary-key`；坏来源逐行隔离并在存在隔离行时暂停清理孤立凭据。
+   - `windows-command.ts` 仅对已解析的 `.cmd`/`.bat` 使用系统 `cmd.exe /d /s /e:on /v:off /c` + 成对引号 + `%%cd:~,%` 防环境变量展开，拒绝 NUL/CR/LF/Ctrl-Z、带引号路径与超 8191 字符输入，缺失批处理在 spawn 前拒绝；原生 `.exe`/`.com` 维持 `shell: false`、隐藏窗口与仅按所属存活正 PID 调用 `taskkill.exe /PID … /T /F`。Windows 实机验证通用 `.cmd` / 通用 `.bat` / `node_modules/.bin` npm 风格 `.cmd` / 原生 `node.exe` 均完整透传原 8 项与新增 16 项参数且零意外标记文件（安全边界：不延伸至批处理脚本内部自行去引号、开启延迟展开或二次 `call` 解释）。
+2. **按源网络策略、逐跳校验、配置指纹重授与 OAuth 重登**：
+   - HTTP/SSE/OAuth 统一经 `network.ts` 按源分区校验：主动配置的本机回环/私网字面地址源内放行；域名逐地址解析（拒绝混合内外网与 DNS 返回的 IPv4 映射 IPv6）并用已验地址拨号；同源 GET/HEAD 最多 4 跳（第 5 跳拒绝）、每跳重验且禁止重放 POST；全链贯穿实时 Engine MCP 入口自连检查；跨域 OAuth 仅允公网 HTTPS。
+   - 本机许可绑定 `(sourceRevision, configFingerprint)` 及宿主/库实例，配置往返改回递增连接代次强制重授；仅改显示名/启停且配置相同时条件推进原许可，在线改名后自动重连使用最新来源；冷发现等待、发送前与交付前统一精确优先撤权中断（含精确资源与模板重叠场景），已送达未知结果严守 K06 不换键重发；OAuth 支持预注册客户端 ID、固定回调端口、取消重登与异机粘贴回环 URL 单次兑换（绝不请求粘贴 URL）。
+3. **A22 可移植导出契约、三页签 UI 与 `grantPanels` 解耦**：
+   - `@huhu/plugin-mcp/engine` 导出 `exportPortableMcpSources`，严格只产出 `{ format: 1, sources: [{ namespace, transport }] }`，逐项白名单新建对象，绝不泄漏 `cwd`、命令路径、参数秘密、URL、请求头、env、认证/令牌、本机标识、启停、许可或工具开放决定。
+   - 三页签（「服务与策略」/「工具目录」/「外部来源」）统一中文导航，分离展示 Web 密钥与工具密钥，工具目录 ≥150 条虚拟化，跨页保留筛选，`useEngineEvents` 联动刷新并丢弃并发过时预览；客户端版本取 `plugins/mcp/package.json`（清除硬编码 `"0.0.1"`）；`GatewayGrantPanelContribution` 扩展点解耦 `SshHostGrants`（工作台以 `kernel` 注册，SSH 停用时仍可查看并撤销主机授权）。
+
+## 验证证据
+
+- **实施者定向单测（`t1gn/report10..13.md`，Windows 11 / Node v24.21.0 / Vitest 3.2.7）**：
+  - 最终提交 `5c1989613` 涉及 3 个测试文件：`mcp-sources.test.ts` **52/52**、`stdio.test.ts` **12/12**、`mcp-routing.test.ts` **18/18**（合计 **82/82**，先保留 `report12.md` 75/76 的 Windows 批处理首次失败，修复后全部转绿），定向 Oxlint **0 诊断**。
+  - 前序同分支全套受影响 8 文件（`report11.md`）：`tool-directory.test.ts` 5/5、`network.test.ts` 6/6、`mcp-sources-panel.test.ts` 12/12、`settings-pages.test.ts` 9/9、`system-motion.test.tsx` 22/22 全过；`check-css-classes.mjs` 与 `check-css-duplicates.mjs` 均通过。
+- **Lead 整合树合并后实测（`wt-integration` @ `9edc7f0db`，`FreeRAM=33.61 GiB`，`C: 42.98 GiB / 81.9%`，`D: 249.29 GiB / 73.2%`，全机互斥锁串行执行）**：
+  - `packages/workbench-app/test/settings-pages.test.ts`：**9/9 通过**。
+  - `packages/workbench-app/test/system-motion.test.tsx`：**22/22 通过**。
+- **待 Lead 后续验收与统筹（未运行，不宣称已过）**：
+  - Wave 1 组级门禁串行执行 6 份 MCP 相关 Playwright E2E spec（重点含 `mcp-aggregation.spec.ts` 的 UX14 SSH 停用撤销回读、P3 181 条虚拟目录滚动/键盘、A09 三页签/脱敏复制/配置变更重授回读，以及 `gateway-availability.spec.ts`、`gateway-package-boundaries.spec.ts`、`acceptance.spec.ts`、`u02-shell.spec.ts`、`ux-matrix.spec.ts`）。
+  - `README.md:54` 与 `docs/mcp.md:4,116` 旧英文标签更新纳入 A24 文档同步。

@@ -15,9 +15,9 @@
 - 150+ 工具目录使用虚拟化渲染；委派到期或撤权时在途与新调用立即拒绝。
 
 ## 验收
-- [ ] stdio 子进程异常退出时展示结构化原因与脱敏截断 `stderr`（含模拟密钥输入被替换为脱敏占位，原密钥零泄漏）；Windows 退出仅回收所属子进程树；由 `plugins/mcp` 单测验证。
-- [ ] 用户主动配置的本机回环 MCP 正常放行，恶意重定向跨向未授权内网/远端在逐跳校验中被拦截；来源配置改动导致 `configFingerprint` 变化后旧许可立即失效并要求重授；OAuth 取消后可干净重登；由单测验证。
-- [ ] 可移植导出单测证明输出绝不含 `cwd`、本机命令路径、参数秘密、密钥与本机授权（为 `22` 交付稳定契约）；3 子页签、虚拟化工具目录与 `useEngineEvents` 联动由单测及拟新增 Playwright spec 验证。
+- [x] stdio 子进程异常退出时展示结构化原因与脱敏截断 `stderr`（含模拟密钥与驼峰参数均被替换为脱敏占位，原密钥零泄漏）；Windows `.cmd`/`.bat`/npm 风格脚本与原生 `.exe` 零注入且完整透传字面 argv，退出仅回收所属子进程树；由 `plugins/mcp` 单测（`stdio.test.ts` 12/12、`mcp-sources.test.ts` 52/52）验证。
+- [x] 用户主动配置的本机回环 MCP 正常放行，恶意重定向跨向未授权内网/远端与 OAuth 自连在逐跳校验中被拦截；来源配置改动导致 `configFingerprint` 变化后旧许可立即失效并要求重授；OAuth 取消后可干净重登；由单测（`network.test.ts` 6/6、`mcp-routing.test.ts` 18/18、`mcp-sources.test.ts` 52/52）验证。
+- [x] 可移植导出单测证明 `exportPortableMcpSources` 绝不含 `cwd`、本机命令路径、参数秘密、密钥与本机授权（为 `22` 交付稳定契约）；3 子页签、虚拟化工具目录与 `useEngineEvents` 联动及 `grantPanels` 扩展点由单测（`mcp-sources-panel.test.ts` 12/12、`settings-pages.test.ts` 9/9、`system-motion.test.tsx` 22/22）验证（对应 Playwright E2E 纳入 Wave 1 组级门禁由 Lead 串行执行）。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run plugins/mcp/test/<文件>`；提交 Playwright spec 名单交 Lead 串行执行。
