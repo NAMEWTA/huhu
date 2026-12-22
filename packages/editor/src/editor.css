@@ -78,7 +78,7 @@
     background: var(--muted-bg);
     animation: var(--motion-skeleton);
   }
-  .ok-root .editor-inline-find {
+  .editor-inline-find {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -91,7 +91,7 @@
     max-height: 45%;
     overflow: auto;
   }
-  .ok-root .editor-inline-find textarea {
+  .editor-inline-find textarea {
     flex: 1 1 9rem;
     min-width: 5rem;
     resize: none;
@@ -102,22 +102,22 @@
     color: inherit;
     line-height: 1.5;
   }
-  .ok-root .editor-inline-find textarea:focus-visible {
+  .editor-inline-find textarea:focus-visible {
     outline: 2px solid var(--accent);
   }
-  .ok-root .editor-inline-find textarea:disabled {
+  .editor-inline-find textarea:disabled {
     color: var(--muted);
     background: var(--muted-bg);
   }
-  .ok-root .editor-inline-find [role="status"] {
+  .editor-inline-find [role="status"] {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .ok-root .editor-ok-document .editor-find-match {
+  .editor-ok-document .editor-find-match {
     background-color: var(--warning-bg);
     color: var(--warning-text);
   }
-  .ok-root .editor-ok-document .editor-find-match-active {
+  .editor-ok-document .editor-find-match-active {
     outline: 2px solid var(--accent);
     background-color: var(--accent-soft);
     color: var(--text);
