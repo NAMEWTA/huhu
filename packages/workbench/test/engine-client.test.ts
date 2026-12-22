@@ -159,6 +159,27 @@ class FakeWS {
 }
 
 describe("EventStream", () => {
+  test("重连通知中同步关闭事件流，不再安排重连定时器", () => {
+    vi.useFakeTimers();
+    FakeWS.instances = [];
+    const stream = new EventStream(endpoint, {
+      WebSocketImpl: FakeWS as never,
+      onEvent: () => {},
+      onResync: () => {},
+      onState(state) {
+        if (state === "reconnecting") stream.close();
+      },
+    });
+    try {
+      stream.start();
+      FakeWS.instances[0]!.onclose?.();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      stream.close();
+      vi.useRealTimers();
+    }
+  });
+
   test("浏览器事件流使用同源 cookie 建连", () => {
     FakeWS.instances = [];
     const stream = new EventStream(browserEndpoint, { onEvent: () => {}, onResync: () => {}, WebSocketImpl: FakeWS as never });

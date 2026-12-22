@@ -29,6 +29,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
     vaultId: "vault-ledger",
+    endpoint: { host: { kind: "desktop" } },
     call: async (capability: string, input: Record<string, unknown>, options?: unknown) => {
       harness.calls.push({ capability, input, options });
       if (capability === "ledger.imports.preview") {

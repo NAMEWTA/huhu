@@ -202,6 +202,7 @@ export class EventStream {
     ws.onclose = () => {
       if (this.closed) return;
       this.o.onState?.("reconnecting");
+      if (this.closed) return;
       this.timer = setTimeout(() => this.connect(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
     };
   }

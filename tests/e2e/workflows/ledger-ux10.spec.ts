@@ -1,10 +1,13 @@
 import { chromium, expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { ledgerBusinessDate, ledgerBusinessDayRange } from "../../../packages/contracts/src/ledger.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
-import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+import { call, engineReady, waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 
 async function seedLedger(page: Page) {
   await engineReady(page);
@@ -115,6 +118,150 @@ test("账本即时筛选、流水撤销和独立 Web 报表下钻", async () => 
       await browser.close();
     }
   } finally {
+    await close();
+  }
+});
+
+async function startSingleDelete(page: Page) {
+  const { bookId } = await seedLedger(page);
+  await page.getByTestId("ledger-nav-records").click();
+  const rows = () => call<RecordsPage>(page, "ledger.records.list", { bookId });
+  const before = await rows();
+  const original = before.rows.find((row) => row.title === "零钞支出")!;
+  const menu = "零钞支出的更多操作";
+  const trigger = page.getByRole("button", { name: menu, exact: true });
+  await trigger.click();
+  await page.getByRole("menu", { name: menu }).getByRole("menuitem", { name: "删除流水", exact: true }).click();
+  await expect(trigger).toHaveCount(0);
+  return { bookId, rows, before, original };
+}
+
+const pendingDialog = (page: Page) => page.getByRole("dialog", { name: "离开前处理待删除的流水" });
+
+async function settleForCleanup(page: Page) {
+  if (page.isClosed()) return;
+  const undoLeave = pendingDialog(page).getByRole("button", { name: "撤销删除并离开" });
+  if (await undoLeave.isVisible()) await undoLeave.click().catch(() => {});
+  const undo = page.getByRole("button", { name: "撤销", exact: true });
+  if (await undo.isVisible()) await undo.click().catch(() => {});
+}
+
+test("流水单删后立即切到知识库，第 4 秒撤销仍保留原版本", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true, notes: true }));
+  try {
+    let confirmations = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/v1/call") && request.postDataJSON()?.capability === "ledger.records.confirmBatch") confirmations++;
+    });
+    const { rows, before } = await startSingleDelete(page);
+    // Start measuring after the row disappears so this crosses the original deadline.
+    const afterDeadline = await page.evaluate(() => performance.now() + 5200);
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await expect(page.getByTestId("notes-module")).toBeVisible();
+    await expect(page.getByText("待删除 1 笔流水", { exact: true })).toBeVisible();
+    expect(await rows()).toEqual(before);
+    await expect(page.getByText("1 秒后删除", { exact: true })).toBeVisible({ timeout: 6000 });
+    await page.getByRole("button", { name: "撤销", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "账本", exact: true }).first().click();
+    await page.getByTestId("ledger-nav-records").click();
+    await expect(page.getByRole("cell", { name: "零钞支出", exact: true })).toBeVisible();
+    await page.waitForFunction((deadline) => performance.now() >= deadline, afterDeadline);
+    expect(await rows()).toEqual(before);
+    expect(confirmations).toBe(0);
+  } finally {
+    await settleForCleanup(page);
+    await close();
+  }
+});
+
+test("流水单删后切到首页，到期仅删除原流水", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  try {
+    const { rows, before, original } = await startSingleDelete(page);
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    await expect(page.getByTestId("home-dashboard")).toBeVisible();
+    await expect(page.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
+    expect(await rows()).toEqual(before);
+    await expect.poll(async () => (await rows()).rows, { timeout: 12000 }).toEqual(before.rows.filter((row) => row.record.id !== original.record.id));
+  } finally {
+    await settleForCleanup(page);
+    await close();
+  }
+});
+
+test("跨页待删期间流水被外部更新，拒绝删除并保留新版本", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  try {
+    const { bookId, rows, before, original } = await startSingleDelete(page);
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    const { id, revision, bookId: _book, ...record } = original.record;
+    await call(page, "ledger.records.update", { bookId, expectedRevision: before.book.revision, recordId: id, recordRevision: revision, title: "已更新的支出", record: { ...record, memo: "外部修订" } });
+    const changed = await rows();
+    expect(changed.rows.find((row) => row.record.id === id)?.record.revision).not.toBe(revision);
+    await expect(page.getByText(/已拒绝删除并保留最新版本/)).toBeVisible({ timeout: 12000 });
+    expect(await rows()).toEqual(changed);
+    await page.getByRole("button", { name: "账本", exact: true }).first().click();
+    await page.getByTestId("ledger-nav-records").click();
+    await expect(page.getByRole("cell", { name: "已更新的支出", exact: true })).toBeVisible();
+  } finally {
+    await settleForCleanup(page);
+    await close();
+  }
+});
+
+test("切库前取消离开后继续倒计时，再撤销删除并切库，返回原库版本不变", async () => {
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  const next = await mkdtemp(path.join(tmpdir(), "huhu-ledger-switch-"));
+  try {
+    await app.evaluate(({ dialog }, target) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [target] });
+    }, next);
+    const { before, rows } = await startSingleDelete(page);
+    const dialog = pendingDialog(page);
+    const switchVault = async () => {
+      await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+      await page.getByTestId("vault-open-other").click();
+      await expect(dialog).toBeVisible();
+    };
+    await switchVault();
+    await expect(dialog.getByRole("button", { name: "取消离开" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
+    expect(await rows()).toEqual(before);
+    await switchVault();
+    await dialog.getByRole("button", { name: "撤销删除并离开" }).click();
+    await waitForVaultSwitch(page, next);
+    await expect(page.getByText("待删除 1 笔流水", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "切换资料库", exact: true }).click();
+    await page
+      .getByTestId("vault-recent-item")
+      .filter({ hasText: path.basename(vault) })
+      .click();
+    await waitForVaultSwitch(page, vault);
+    await expect.poll(rows).toEqual(before);
+  } finally {
+    await settleForCleanup(page);
+    await close();
+    await rm(next, { recursive: true, force: true });
+  }
+});
+
+test("关窗时立即删除并离开，关闭后仅原流水已删除", async () => {
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ledger: true }));
+  try {
+    const { bookId, before, original } = await startSingleDelete(page);
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+    const dialog = pendingDialog(page);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "撤销删除并离开" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "取消离开" })).toBeFocused();
+    await Promise.all([page.waitForEvent("close"), dialog.getByRole("button", { name: "立即删除并离开" }).click()]);
+    const saved = JSON.parse(await readFile(path.join(vault, ".huhu", "ledger", "books", bookId, "state.json"), "utf8"));
+    expect(saved.records).toEqual(before.rows.filter((row) => row.record.id !== original.record.id).map((row) => row.record));
+  } finally {
+    await settleForCleanup(page);
     await close();
   }
 });

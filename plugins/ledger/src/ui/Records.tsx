@@ -27,6 +27,7 @@ import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import { RecordKind, type AccountsView, type BatchPreview, type InputBatch, type RecordFilters, type RecordsPage, type RecordView } from "../shared/entries.js";
 import type { CsvResult } from "../shared/imports.js";
+import { useRecordDeletion } from "./record-deletion.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { FinancialNotes } from "./FinancialNotes.js";
@@ -180,8 +181,8 @@ const RecordsList = memo(function RecordsList({
   const data = records.data ?? (updating ? lastRows?.data : undefined);
   const [attachment, setAttachment] = useState<string>();
   const [financialRecord, setFinancialRecord] = useState<RecordView>();
-  const [pendingDelete, setPendingDelete] = useState<string>();
-  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { owner: deletion, pending, reviewPhase, review } = useRecordDeletion();
+  const pendingDelete = pending?.vaultId === vaultId && pending.bookId === book.id ? pending : undefined;
   const [importOpen, setImportOpen] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationTarget>();
   const [selection, setSelection] = useState<RecordView[]>([]);
@@ -200,12 +201,6 @@ const RecordsList = memo(function RecordsList({
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
   const feedback = useWorkbenchFeedback("reminders");
-  useEffect(
-    () => () => {
-      if (deleteTimer.current) clearTimeout(deleteTimer.current);
-    },
-    [book.id],
-  );
   const locked = readOnly || book.status === "archived";
   if (paging.key !== filterKey) {
     setPage(1);
@@ -272,6 +267,14 @@ const RecordsList = memo(function RecordsList({
   async function submitBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || !batchAction) return;
+    // Confirm the frozen preview selection, even if the table has changed.
+    const blocked = batch
+      ? batch.input.action.kind === "delete" && batch.input.selection.some(({ recordId }) => deletion.blocksDelete(batch.input.bookId, recordId))
+      : batchAction === "delete" && selection.some(({ record }) => deletion.blocksDelete(book.id, record.id));
+    if (blocked) {
+      action.setError("请先核对待删流水的删除结果。");
+      return;
+    }
     if (batch) {
       if (await action.run("ledger.records.confirmBatch", { ...batch.input, previewId: batch.preview.previewId })) {
         setSelection([]);
@@ -293,7 +296,25 @@ const RecordsList = memo(function RecordsList({
     if (preview) setBatch({ input, preview });
   }
 
-  if (!view) return <LedgerLayout title="流水">{accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}</LedgerLayout>;
+  const reviewBanner = review && (
+    <Banner
+      tone="blue"
+      action={
+        <Button onClick={() => deletion.recheck(review)} disabled={review.phase === "checking"}>
+          {review.phase === "checking" ? "正在核对…" : "重新核对删除结果"}
+        </Button>
+      }
+    >
+      有一笔流水的删除结果尚未确认。{review.reason}
+    </Banner>
+  );
+  if (!view)
+    return (
+      <LedgerLayout title="流水">
+        {reviewBanner}
+        {accountError ? <Banner tone="danger">{accountError}</Banner> : <Banner tone="blue">正在读取资金账户…</Banner>}
+      </LedgerLayout>
+    );
   const currencyOptions = [...new Set([...currencies, book.defaultCurrency, ...view.accounts.map(({ currency }) => currency)])];
   const optionAccounts = view.accounts.map(({ id, name }) => (
     <option key={id} value={id}>
@@ -398,41 +419,11 @@ const RecordsList = memo(function RecordsList({
     ) : null;
 
   const displayBook = data?.book ?? book;
-  async function deleteOne(record: LedgerRecord) {
-    const latest = await action.run<RecordsPage>("ledger.records.list", { bookId: book.id, pageSize: 1 }, false);
-    if (!latest) return false;
-    const input = {
-      ...bookVersion(latest.book),
-      selection: [{ recordId: record.id, recordRevision: record.revision }],
-      action: { kind: "delete" as const },
-    };
-    const preview = await action.run<BatchPreview>("ledger.records.previewBatch", input, false);
-    if (!preview) return false;
-    return Boolean(await action.run("ledger.records.confirmBatch", { ...input, previewId: preview.previewId }));
-  }
 
-  function scheduleDelete(row: RecordView) {
-    if (deleteTimer.current || pendingDelete || locked) return;
-    setPendingDelete(row.record.id);
-    deleteTimer.current = setTimeout(() => {
-      deleteTimer.current = null;
-      void deleteOne(row.record).then((removed) => {
-        setPendingDelete(undefined);
-        if (removed) setSelection((previous) => previous.filter(({ record }) => record.id !== row.record.id));
-        else feedback("无法删除流水，请刷新后重试。", "error");
-      });
-    }, 5000);
-    feedback("将在 5 秒后删除流水。", "info", {
-      action: {
-        label: "撤销",
-        onClick: () => {
-          if (!deleteTimer.current) return;
-          clearTimeout(deleteTimer.current);
-          deleteTimer.current = null;
-          setPendingDelete(undefined);
-        },
-      },
-    });
+  function scheduleDelete({ record }: RecordView) {
+    if (!locked && !deletion.blocksDelete(book.id, record.id) && deletion.start(book.id, record.id, record.revision)) {
+      setSelection((previous) => previous.filter(({ record: selected }) => selected.id !== record.id));
+    }
   }
 
   async function clone(row: RecordView) {
@@ -441,10 +432,7 @@ const RecordsList = memo(function RecordsList({
       feedback("已复制流水。", "success", {
         action: {
           label: "撤销",
-          onClick: () =>
-            void deleteOne(copy).then((removed) => {
-              if (!removed) feedback("无法撤销复制，流水可能已变更。", "error");
-            }),
+          onClick: () => void deletion.undoClone(copy),
         },
       });
   }
@@ -542,6 +530,7 @@ const RecordsList = memo(function RecordsList({
       )}
       {!narrow && !moreOpen && range.error && <Banner tone="danger">{range.error}</Banner>}
       {!batchAction && action.error && <Banner tone="danger">{action.error}</Banner>}
+      {reviewBanner}
       <section className="ledger-record-table">
         <div className="hu-toolbar">
           <h3>流水明细</h3>
@@ -560,7 +549,7 @@ const RecordsList = memo(function RecordsList({
         ) : null}
         <DataTable
           label="流水明细"
-          rows={records.isError ? [] : (data?.rows.filter(({ record }) => record.id !== pendingDelete) ?? [])}
+          rows={records.isError ? [] : (data?.rows.filter(({ record }) => Boolean(reviewPhase) || !pendingDelete || record.id !== pendingDelete.recordId || record.revision !== pendingDelete.version) ?? [])}
           rowKey={(row) => row.record.id}
           loading={records.isPending && !data}
           loadingLabel="正在读取流水…"
@@ -637,10 +626,10 @@ const RecordsList = memo(function RecordsList({
           rowActions={(row) => (
             <RecordActions
               row={row}
-              locked={locked || pendingDelete === row.record.id}
+              locked={locked}
               edit={() => editRecord(row)}
               items={[
-                { id: "clone", label: "复制", disabled: locked || action.working || pendingDelete === row.record.id, run: () => void clone(row) },
+                { id: "clone", label: "复制", disabled: locked || action.working, run: () => void clone(row) },
                 { id: "attachments", label: "票据附件", run: () => setAttachment(row.record.id) },
                 { id: "notes", label: "财务笔记", run: () => setFinancialRecord(row) },
                 ...(row.record.type === "transfer" ? [] : [{ id: "reconcile", label: row.offset ? "撤销平账" : "平账", disabled: locked, run: () => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id }) }]),
@@ -656,7 +645,7 @@ const RecordsList = memo(function RecordsList({
                       },
                     ]
                   : []),
-                { id: "delete", label: pendingDelete === row.record.id ? "等待删除" : "删除流水", tone: "danger", disabled: locked || action.working || Boolean(pendingDelete), run: () => scheduleDelete(row) },
+                { id: "delete", label: "删除流水", tone: "danger", disabled: locked || action.working || Boolean(pending), run: () => scheduleDelete(row) },
               ]}
             />
           )}

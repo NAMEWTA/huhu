@@ -1,5 +1,5 @@
 import { anchoredMonthDate, errors } from "@huhu/contracts";
-import { LoanInstallment, type LoanTerms } from "../shared/loans.js";
+import { LoanInstallment, type LoanTerms } from "./loans.js";
 
 const round = (numerator: bigint, denominator: bigint) => (numerator + denominator / 2n) / denominator;
 

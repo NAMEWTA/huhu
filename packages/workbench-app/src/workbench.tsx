@@ -5,7 +5,7 @@ import { hasPluginContributions, parseWebLocation, type PluginStatus } from "@hu
 import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
 import { contributions as automationsUi, PlanScheduleControls, describePlanTrigger } from "@huhu/plugin-automations/ui";
 import { createHomecliContributions } from "@huhu/plugin-homecli/ui";
-import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
+import { createLedgerContributions, LedgerDeletionConnection, notifyLedgerConnection } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
 import { createMcpContributions } from "@huhu/plugin-mcp/ui";
 import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
@@ -204,6 +204,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   const handleConnection = useCallback<NonNullable<AppProps["onConnection"]>>(
     (status) => {
       if (currentEndpoint.current !== endpoint) return;
+      notifyLedgerConnection(endpoint, status);
       if (!browser && status === "reconnecting") resetPluginList.current?.();
       onConnection?.(status);
     },
@@ -417,6 +418,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
   );
   const withFilter = (
     <>
+      {endpoint ? <LedgerDeletionConnection /> : null}
       {endpoint ? <DocumentSessionConnection /> : null}
       {endpoint && !browser && host() ? <SshStartup /> : null}
       {shell}

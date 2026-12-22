@@ -87,7 +87,7 @@ HomiBook 固定为 v1.2.4 `5d3d71713de805c95245378408b73f101f69659a`，完整提
 | `frontend/src/components/StatsTimeView.tsx` | [报表图表](../../plugins/ledger/src/ui/ReportCharts.tsx) 迁入按业务日或月分组的支出分类堆叠柱图、期间雷达和分类下钻。 |
 | `frontend/src/components/AnalysisPanel.tsx` | [报表](../../plugins/ledger/src/ui/Reports.tsx) 迁入收入及支出的分类和账户环图，图元与表格共用明细过滤条件。 |
 | `frontend/src/components/BudgetDetailSheet.tsx` | [预算明细](../../plugins/ledger/src/ui/Budgets.tsx) 迁入分类环图及堆叠柱图，复用 Engine 的预算匹配与分页。 |
-| `packages/core/src/financial-health.ts` | [评分规则](../../plugins/ledger/src/domain/financial-health.ts) 使用精确整数比率移植分段评分；缺少收入时所有指标为数据不足。 [报表 Engine](../../plugins/ledger/src/engine/reports.ts) 按所选期间、业务时区及单币种计算。 |
+| `packages/core/src/financial-health.ts` | [评分规则](../../plugins/ledger/src/shared/financial-health.ts) 使用精确整数比率移植分段评分；缺少收入时所有指标为数据不足。 [报表 Engine](../../plugins/ledger/src/engine/reports.ts) 按所选期间、业务时区及单币种计算。 |
 
 ECharts 配置使用 [Huhu token 及容器尺寸](../../plugins/ledger/src/ui/LedgerChart.tsx)。金融金额继续以最小单位整数字符串传输，图表坐标才转换成 ECharts 数值，Tooltip 和同页数据表读原始金额。时点资产包含所有正的账户余额，时点负债包含每个账户负余额的绝对值，以及该时点已开始、尚无对应还款流水的贷款本金。还款账户是资金来源，贷款本金从相应期次收据冲减。
 

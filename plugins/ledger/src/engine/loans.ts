@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { errors, isHuhuError, ledgerBusinessDate, ledgerBusinessDayRange } from "@huhu/contracts";
 import { canonicalJson, type CapabilityContext } from "@huhu/kernel";
 import type { z } from "zod";
-import { loanSchedule } from "../domain/loans.js";
+import { loanSchedule } from "../shared/loan-schedule.js";
 import { loanPeriodId, type ConfirmLoan, type Loan, type LoanHistory, type LoanList, type LoanPayment, type PreviewLoan, type SaveLoan } from "../shared/loans.js";
 import { requireActiveBook, validateLedgerAccount } from "./accounts.js";
 import { saveRecord } from "./records.js";

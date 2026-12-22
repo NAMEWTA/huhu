@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { loanSchedule } from "../src/domain/loans.js";
+import { loanSchedule } from "../src/shared/loan-schedule.js";
 import { LoanTerms } from "../src/shared/loans.js";
 
 const base = { principalMinor: "10000", annualRatePercent: "12", startOn: "2024-01-31", months: 2 } as const;
