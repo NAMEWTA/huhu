@@ -1,4 +1,5 @@
 import type { MessageEnvelopeObject } from "imapflow";
+import addressParser from "nodemailer/lib/addressparser";
 import { z } from "zod";
 import { draftRecipient } from "./draft-content.js";
 import { addresses, mailboxes, rootHeaders } from "./prepare-reply.js";
@@ -41,6 +42,9 @@ export async function cachedPublicMail(entry: { publicMail?: z.infer<typeof publ
 }
 
 export function publicMailHeaders(headers: Awaited<ReturnType<typeof rootHeaders>>) {
+  // Count even empty From fields and groups before mailboxes flattens groups and filters addresses.
+  const rawFrom = headers.get("From").length === 1 ? addressParser(headers.getFirst("From")) : [];
+  const singleMailbox = rawFrom.length === 1 && !!rawFrom[0]?.address;
   const from = mailboxes(headers, "From");
   const participants = [...new Set([...from.map(({ address }) => address), ...addresses(headers, "To"), ...addresses(headers, "Cc")])];
   const senderNames = [...new Set(from.flatMap(({ name }) => (name ? [name.slice(0, 200)] : [])))].slice(0, 10);
@@ -48,5 +52,5 @@ export function publicMailHeaders(headers: Awaited<ReturnType<typeof rootHeaders
   const id = field && !duplicates.length ? rfcMessageId.safeParse(field.slice(field.indexOf(":") + 1).trim()) : undefined;
   const date = Date.parse(headers.getFirst("Date"));
   const timestamp = Number.isFinite(date) ? z.iso.datetime().safeParse(new Date(date).toISOString()) : undefined;
-  return { participants, senderNames, ...(from.length === 1 && { from: from[0]!.address }), ...(id && id.success && { internetId: id.data }), ...(timestamp?.success && { date: timestamp.data }) };
+  return { participants, senderNames, ...(singleMailbox && from.length === 1 && { from: from[0]!.address }), ...(id && id.success && { internetId: id.data }), ...(timestamp?.success && { date: timestamp.data }) };
 }
