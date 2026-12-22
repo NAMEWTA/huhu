@@ -36,7 +36,8 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
         const rows = [];
         let more = false;
         if (!exists) return { uidValidity, messages: [], through: same?.through ?? 0, initial: !same, more, canIdle };
-        let first = Math.max(1, exists - IMAP_WINDOW + 1);
+        const windowStart = Math.max(1, exists - IMAP_WINDOW + 1);
+        let first = windowStart;
         if (same) {
           for (let start = 0; start < same.cached.length; start += FETCH_PAGE) {
             rows.push(
@@ -75,18 +76,29 @@ export function fetchImapMessages(request: MailDiscoveryRequest, folder: string,
           }
           rows.push(...page);
         }
-        // Backfill holes below the watermark within the same bounded window. These are never arrivals.
-        if (same && rows.length < Math.min(IMAP_WINDOW, exists)) {
-          const present = new Set(rows.map(({ uid }) => uid));
-          for (let start = Math.max(1, exists - IMAP_WINDOW + 1); start < first; start += FETCH_PAGE) {
-            const page = await client.fetchAll(`${start}:${Math.min(first - 1, start + FETCH_PAGE - 1)}`, headers);
+        // A cached UID may have moved outside the latest sequence window. Only
+        // positions inside it can account for old messages below the watermark.
+        if (same && first > windowStart) {
+          const covered = new Set(rows.map(({ seq }) => seq));
+          for (let start = windowStart; start < first; start += FETCH_PAGE) {
+            const end = Math.min(first - 1, start + FETCH_PAGE - 1);
+            const missing = new Set<number>();
+            for (let seq = start; seq <= end; seq++) if (!covered.has(seq)) missing.add(seq);
+            if (!missing.size) continue;
+            const page = await client.fetchAll(`${start}:${end}`, headers);
             stable();
-            rows.push(...page.filter(({ uid, size }) => uid <= same.through && !present.has(uid) && size !== undefined && size > MAX_IMAP_SOURCE_BYTES));
+            for (const row of page) {
+              if (!missing.delete(row.seq)) continue;
+              if (row.uid > same.through) throw new MailAccountError("mailbox-changed");
+              rows.push(row);
+            }
+            if (missing.size) throw new MailAccountError("mailbox-changed");
           }
         }
         if (new Set(rows.map(({ uid }) => uid)).size !== rows.length) throw new MailAccountError("message-read");
         const retained = new Map(same?.cached.map(({ uid, size }) => [uid, size]));
-        const ordered = rows.sort((a, b) => (same ? a.uid - b.uid : b.uid - a.uid));
+        // Keep every new UID in a paged catch-up, including the pages before the latest window.
+        const ordered = rows.filter(({ seq, uid }) => seq >= windowStart || (same && uid > same.through)).sort((a, b) => (same ? a.uid - b.uid : b.uid - a.uid));
         const messages: ImapSyncMessage[] = [];
         let through = same?.through ?? 0;
         let bytes = 0;

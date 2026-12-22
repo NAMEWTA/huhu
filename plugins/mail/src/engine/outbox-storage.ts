@@ -17,6 +17,8 @@ export const messageId = z
   .refine((id) => z.email().safeParse(id.slice(1, -1)).success);
 const identity = z.strictObject({ format: z.literal(1), operationId: operationIdSchema, draftId: uuid, revision: uuid, messageId });
 export const lineage = z.strictObject({ parentOperationId: operationIdSchema, parentMessageId: messageId, originalOperationId: operationIdSchema, originalMessageId: messageId });
+const renderedPart = z.string().max(2 * 1024 * 1024);
+export const renderedBody = z.strictObject({ text: renderedPart, html: renderedPart });
 const intentSchema = identity.extend({
   retry: lineage.optional(),
   claimedAt: z.iso.datetime(),
@@ -25,7 +27,7 @@ const intentSchema = identity.extend({
   graph: z.strictObject({ clientId: z.string().min(1), subject: z.string().min(1) }).optional(),
   smtp: z.strictObject({ host: z.string().min(1), port: z.number().int().min(1).max(65_535), security: z.enum(["tls", "starttls", "none"]) }),
   draft: storedDraftContent,
-  text: z.string().max(2 * 1024 * 1024),
+  text: renderedPart,
   result: smtpResultSchema.safeExtend({ finishedAt: z.iso.datetime() }).nullable(),
 });
 const deletedSchema = identity.extend({
@@ -210,7 +212,13 @@ export class OutboxStorage {
     }
   }
 
-  async write(record: OutboxRecord, expectedVersion: string | null): Promise<{ version: string }> {
+  async write(value: OutboxRecord, expectedVersion: string | null): Promise<{ version: string }> {
+    let record: OutboxRecord;
+    try {
+      record = parseOutboxRecord(value);
+    } catch {
+      throw new HuhuError("INVALID_INPUT", "投递记录未通过完整性校验，无法保存。", { details: { reason: "invalid-outbox-record" } });
+    }
     try {
       const source = outboxRecordPath(record.operationId);
       const result = await this.files.write(source, Buffer.from(JSON.stringify(record) + "\n"), { expectedVersion });

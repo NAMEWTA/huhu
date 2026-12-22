@@ -16,7 +16,7 @@ import { mailIntents } from "../src/engine/tool-intents.js";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
 import { mailAttachmentPackagePaths, openMailAccounts, type MailDraftAttachments, type MailOutboxService } from "../src/engine/index.js";
 import { outboxReceipt } from "../src/engine/outbox.js";
-import { operationIdFor } from "../src/engine/outbox-storage.js";
+import { operationIdFor, OutboxStorage } from "../src/engine/outbox-storage.js";
 import { forwardSeed, newTopicSeed } from "../src/engine/prepare-forward.js";
 import { replySeed, type ReplySeed } from "../src/engine/prepare-reply.js";
 import { openImapFixture } from "./fixtures/imap.js";
@@ -1620,6 +1620,46 @@ engineTest(
     });
   },
   120_000,
+);
+
+engineTest(
+  "冻结前拒绝百分号编码或 HTML 转义后超限的正文，不污染发件箱和后续投递",
+  async () => {
+    await fixture(async ({ smtp, password, open }) => {
+      const engine = await open({ create: true });
+      const { accountId } = await account(engine, smtp.port, password);
+      const { outbox } = services(engine);
+      for (const node of [
+        { type: "text", text: "link", marks: [{ type: "link", attrs: { href: "https://example.test/" + "文".repeat(240_000) } }] },
+        { type: "text", text: "&".repeat(430_000) },
+      ]) {
+        const body = { type: "doc", content: [{ type: "paragraph", content: [node] }] };
+        const draftId = randomUUID();
+        const saved = await call(engine, "mail.drafts.save", { draftId, expectedRevision: null, draft: { ...content, accountId, body } });
+        assert(saved.ok);
+        const { revision } = saved.data as { revision: string };
+        const operationId = operationIdFor(draftId, revision);
+        expect(await call(engine, "mail.outbox.submit", { draftId, expectedRevision: revision })).toMatchObject({
+          ok: false,
+          error: { code: "INVALID_INPUT", details: { reason: "rendered-body-too-large" } },
+        });
+        expect(smtp.counts.connections).toBe(0);
+        expect(existsSync(path.join(engine.vault.root, outboxDir, operationId + ".json"))).toBe(false);
+        expect(outbox.status({ operationId })).toBeNull();
+        expect(outbox.list()).toEqual([]);
+      }
+      const { operationId } = await outbox.submit(await save(engine, accountId));
+      await expect.poll(() => outbox.status({ operationId })).toMatchObject({ state: "accepted" });
+      expect(smtp.counts.data).toBe(1);
+      const storage = new OutboxStorage(engine.vault.files);
+      const current = storage.read(operationId);
+      assert(current && !("deleted" in current.record));
+      await expect(storage.write({ ...current.record, revision: randomUUID() }, current.version)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+      expect(storage.read(operationId)?.version).toBe(current.version);
+      expect(await call(engine, "mail.outbox.list", {})).toMatchObject({ ok: true, data: { operations: [{ operationId, state: "accepted" }] } });
+    });
+  },
+  30_000,
 );
 
 engineTest(

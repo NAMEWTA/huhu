@@ -307,6 +307,7 @@ test("Web 邮件往来按接受者分组，逐地址显示结果并回到原投�
 test("富文本发信已受理但响应丢失时保留草稿，按原版本回查且只投递一次", async () => {
   const workbench = await openGraphWorkbench();
   const { page, accountId, sentMail, call } = workbench;
+  const releaseStatus = Promise.withResolvers<void>();
   try {
     await page.getByRole("button", { name: "写信", exact: true }).click();
     const composer = page.getByRole("form", { name: "写信" });
@@ -325,7 +326,8 @@ test("富文本发信已受理但响应丢失时保留草稿，按原版本回�
     let submits = 0;
     let operationId = "";
     let original = { draftId: "", expectedRevision: "" };
-    const lookups: string[] = [];
+    let listed = false;
+    let verifying = false;
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request().postDataJSON();
       if (request.capability === "mail.outbox.submit") {
@@ -338,9 +340,13 @@ test("富文本发信已受理但响应丢失时保留草稿，按原版本回�
       }
       if (operationId && request.capability === "mail.outbox.list") {
         if (offline) return route.abort("failed");
-        lookups.push("list");
+        listed = true;
       }
-      if (operationId && request.capability === "mail.outbox.status") lookups.push(request.input.operationId);
+      if (!offline && operationId && request.capability === "mail.outbox.status" && request.input.operationId === operationId && !verifying) {
+        expect(listed).toBe(true);
+        verifying = true;
+        await releaseStatus.promise;
+      }
       return route.continue();
     });
     const send = composer.getByRole("button", { name: "发送邮件", exact: true });
@@ -353,16 +359,23 @@ test("富文本发信已受理但响应丢失时保留草稿，按原版本回�
     await expect.poll(() => call("mail.outbox.status", { operationId })).toMatchObject({ state: "accepted", draftId: original.draftId, revision: original.expectedRevision });
     offline = false;
     await check.click();
+    await expect.poll(() => verifying).toBe(true);
+    await expect(composer).toBeVisible();
+    await expect(send).toBeDisabled();
+    await expect(check).toBeDisabled();
+    expect(submits).toBe(1);
+    releaseStatus.resolve();
     await expect(composer).toBeHidden();
-    await expect(page.getByRole("list", { name: "收件人投递结果" })).toContainText("服务端已接受");
-    expect(lookups[0]).toBe("list");
-    expect(lookups).toContain(operationId);
+    await expect(page.getByRole("button", { name: /Lost response/ })).toHaveAttribute("aria-pressed", "true");
+    const delivery = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Lost response", exact: true }) });
+    await expect(delivery.getByRole("list", { name: "收件人投递结果" }).getByRole("listitem")).toHaveText(["receipt@example.test · 服务端已接受"]);
     expect(submits).toBe(1);
     expect(sentMail).toHaveLength(1);
     const mime = sentMail[0]!.replace(/=\r?\n/g, "").replaceAll("=3D", "=");
     expect(mime).toContain("Read guide <https://example.test/guide>");
     expect(mime).toContain('<a href="https://example.test/guide"><strong>Read guide</strong></a>');
   } finally {
+    releaseStatus.resolve();
     await workbench.close();
   }
 });

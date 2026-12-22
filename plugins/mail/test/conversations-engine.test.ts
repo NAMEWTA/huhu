@@ -54,7 +54,8 @@ engineTest(
     const imapA = await openImapFixture({ mailboxes, windows: { INBOX: inbox, Sent: sentWindow }, folders });
     const bSource = fixtureMail("B canonical", 42, 3, [`From: Beta Sender <${alice}>`, `To: ${bEmail}`, `Cc: ${bob}`, "Content-Type: text/html; charset=utf-8"], sharedId);
     bSource.source = bSource.source.replace("Body for B canonical", '<p>Body for B canonical, blue folder &amp; text.</p><script>blocked-search-script</script><img src="https://never-fetch.invalid/pixel">');
-    const imapB = await openImapFixture({ message: bSource });
+    const bInbox = { uidValidity: 12, messages: [bSource] };
+    const imapB = await openImapFixture({ windows: { INBOX: bInbox } });
     const smtp = await loopbackSmtp(password);
     let engine: RunningEngine | undefined;
 
@@ -329,6 +330,41 @@ engineTest(
         await engine.vault.files.write(mailboxSource, mailbox.bytes, { expectedVersion: badSnapshot.version });
       }
 
+      const crossId = `<${randomUUID()}@example.invalid>`;
+      const rejected = "rejected-copy@example.invalid";
+      const crossSend = await seedSent("Cross account", [bEmail, rejected], [], [blind], { messageId: crossId, states: ["accepted", "not-delivered", "accepted"] });
+      bInbox.messages.push(fixtureMail("Received by B", 43, 17, [`From: ${aEmail}`, `To: ${bEmail}, ${rejected}`, `Bcc: ${blind}`], crossId));
+      const received = (await refresh(b)).message;
+      assert(received);
+      for (const view of [{}, { accountId: b }]) {
+        const { conversations } = await call<ConversationsPage>("mail.conversations.list", view);
+        const cross = conversations.find(({ participants }) => participants.includes(bEmail));
+        assert(cross);
+        expect(cross.participants).toEqual([aEmail, bEmail].sort());
+        expect(conversations.flatMap(({ participants }) => participants)).not.toContain(rejected);
+        expect(JSON.stringify(conversations)).not.toContain(blind);
+        const timeline = await call<{ messages: unknown[] }>("mail.conversations.messages", { ...view, conversationId: cross.conversationId });
+        expect(timeline.messages).toContainEqual(expect.objectContaining({ accountId: b, localMessageId: received.localMessageId }));
+        if ("accountId" in view) {
+          expect(timeline.messages).toHaveLength(1);
+          expect(JSON.stringify(timeline)).not.toContain(rejected);
+        } else {
+          expect(timeline.messages).toContainEqual(
+            expect.objectContaining({
+              accountId: a,
+              operationId: crossSend,
+              delivery: {
+                operationId: crossSend,
+                recipients: [
+                  { address: bEmail, state: "accepted" },
+                  { address: rejected, state: "not-delivered" },
+                ],
+              },
+            }),
+          );
+        }
+      }
+      expect(await call("mail.conversations.search", { accountId: b, text: rejected })).toMatchObject({ total: 0 });
       const self = await seedSent("Note to myself", [aEmail], [], []);
       await seedSent("Between accounts", [bEmail], [], [blind]);
       const local = (await call<ConversationsPage>("mail.conversations.list", {})).conversations;

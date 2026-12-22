@@ -4,10 +4,17 @@ import { draftRecipient } from "./draft-content.js";
 import { addresses, mailboxes, rootHeaders } from "./prepare-reply.js";
 import { rfcMessageId } from "../shared/reply-context.js";
 
-export const publicMail = z.strictObject({ participants: z.array(draftRecipient), senderNames: z.array(z.string().min(1).max(200)).max(10).optional(), internetId: rfcMessageId.optional(), date: z.iso.datetime().optional() });
+export const publicMail = z.strictObject({
+  participants: z.array(draftRecipient),
+  from: draftRecipient.optional(),
+  senderNames: z.array(z.string().min(1).max(200)).max(10).optional(),
+  internetId: rfcMessageId.optional(),
+  date: z.iso.datetime().optional(),
+});
 
 export function publicMailEnvelope(envelope: MessageEnvelopeObject = {}) {
   const from = envelope.from ?? [];
+  const sender = from.length === 1 ? draftRecipient.safeParse(from[0]?.address) : undefined;
   const participants = [
     ...new Set(
       [...from, ...(envelope.to ?? []), ...(envelope.cc ?? [])].flatMap(({ address }) => {
@@ -20,7 +27,7 @@ export function publicMailEnvelope(envelope: MessageEnvelopeObject = {}) {
   const id = rfcMessageId.safeParse(envelope.messageId);
   const time = envelope.date && new Date(envelope.date);
   const date = time && Number.isFinite(time.getTime()) ? z.iso.datetime().safeParse(time.toISOString()) : undefined;
-  return { participants, senderNames, ...(id.success && { internetId: id.data }), ...(date?.success && { date: date.data }) };
+  return { participants, senderNames, ...(sender?.success && { from: sender.data }), ...(id.success && { internetId: id.data }), ...(date?.success && { date: date.data }) };
 }
 
 export async function readPublicMail(source: Buffer) {
@@ -41,5 +48,5 @@ export function publicMailHeaders(headers: Awaited<ReturnType<typeof rootHeaders
   const id = field && !duplicates.length ? rfcMessageId.safeParse(field.slice(field.indexOf(":") + 1).trim()) : undefined;
   const date = Date.parse(headers.getFirst("Date"));
   const timestamp = Number.isFinite(date) ? z.iso.datetime().safeParse(new Date(date).toISOString()) : undefined;
-  return { participants, senderNames, ...(id && id.success && { internetId: id.data }), ...(timestamp?.success && { date: timestamp.data }) };
+  return { participants, senderNames, ...(from.length === 1 && { from: from[0]!.address }), ...(id && id.success && { internetId: id.data }), ...(timestamp?.success && { date: timestamp.data }) };
 }

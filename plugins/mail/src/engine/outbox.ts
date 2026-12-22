@@ -16,6 +16,7 @@ import {
   operationIdSchema,
   OutboxStorage,
   recipientsOf,
+  renderedBody,
   retryOperationIdFor,
   retryRecipientKey,
   selectedRecipientKeys,
@@ -311,7 +312,9 @@ export class MailOutbox {
       throw unavailable("sender-not-available", "请选择已启用 SMTP 的发件账号");
     }
     if (!graph && !transport) throw unavailable("smtp-transport-unavailable", "SMTP 传输尚未装配");
-    const { text, html } = renderDraftBody(draft.body);
+    const rendered = renderedBody.safeParse(renderDraftBody(draft.body));
+    if (!rendered.success) throw unavailable("rendered-body-too-large", "邮件正文转换后超过长度限制，请缩短正文或链接后重试。");
+    const { text, html } = rendered.data;
     const intent: OutboxIntent = {
       format: 1,
       operationId,

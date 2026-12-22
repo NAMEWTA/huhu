@@ -1,7 +1,7 @@
 import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 
-export type FixtureImapMessage = { uidValidity: number; uid?: number; subject: string; source: string; seen?: boolean; deleted?: boolean; refuseRead?: boolean; ignoreRead?: boolean };
+export type FixtureImapMessage = { emptyEnvelope?: boolean; uidValidity: number; uid?: number; subject: string; source: string; seen?: boolean; deleted?: boolean; refuseRead?: boolean; ignoreRead?: boolean };
 
 /** Folder discovery adaptation of the S0.2 synthetic IMAP endpoint. */
 export async function openImapFixture(
@@ -59,7 +59,7 @@ export async function openImapFixture(
         rows
           .map(
             ({ message, seq }) =>
-              `* ${seq} FETCH (UID ${uidOf(message)} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} ENVELOPE (NIL "${message.subject}" (("Sender" NIL "sender" "example.test")) NIL NIL NIL NIL ((NIL NIL "blind" "example.test")) NIL NIL))\r\n`,
+              `* ${seq} FETCH (UID ${uidOf(message)} FLAGS (${flags(message)}) RFC822.SIZE ${Buffer.byteLength(message.source)} ENVELOPE ${message.emptyEnvelope ? "(NIL NIL NIL NIL NIL NIL NIL NIL NIL NIL)" : `(NIL "${message.subject}" (("Sender" NIL "sender" "example.test")) NIL NIL NIL NIL ((NIL NIL "blind" "example.test")) NIL NIL)`})\r\n`,
           )
           .join("") + `${tag} OK FETCH\r\n`,
       );

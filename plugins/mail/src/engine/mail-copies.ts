@@ -9,6 +9,11 @@ export function mailCopyIdentity({ message, internetId }: { message: MailCopyOrd
   return JSON.stringify(internetId ? [message.accountId, internetId] : [message.accountId, message.source, localKey(message)]);
 }
 
+// This is evidence for participant selection only. The copy identity remains account-scoped.
+export function addressedCopyKey(internetId: string, sender: string, recipient: string) {
+  return JSON.stringify([internetId, sender, recipient]);
+}
+
 export function compareMailMessages(a: MailCopyOrder, b: MailCopyOrder) {
   return (b.date ?? "").localeCompare(a.date ?? "") || a.source.localeCompare(b.source) || (a.source === "imap" && b.source === "imap" ? b.uid - a.uid : 0) || localKey(a).localeCompare(localKey(b));
 }

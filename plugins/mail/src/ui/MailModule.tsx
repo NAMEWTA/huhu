@@ -52,6 +52,7 @@ import { MailAccountRow, type MailAccountAction, type MailAccountStatus } from "
 import { MailCacheSettings } from "./MailCacheSettings.js";
 import { MailAiApprovals } from "./MailAiApprovals.js";
 import { MailAiSettings } from "./MailAiSettings.js";
+import { submissionPending } from "./outbox-recovery.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailComposer } from "./MailComposer.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
@@ -756,6 +757,7 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
   const renderComposer = (presentation?: DialogPresentation) =>
     composer && (
       <MailComposer
+        key={composer.draft ? JSON.stringify([engine.vaultId, composer.draft.draftId, composer.draft.revision]) : "new"}
         {...(presentation && { presentation })}
         onNavigate={onNavigate}
         draft={composer.draft}
@@ -965,7 +967,13 @@ function MailWorkspace({ registerLeaveGuard, onNavigate }: Pick<ModuleProps, "re
                 <article className="hu-mail-detail">
                   <h3>{draft.subject || "未填写主题"}</h3>
                   <p>{rows.find((row) => row.accountId === draft.accountId)?.definition.settings.email ?? "未选发件人"}</p>
-                  <MailDraftPlans key={draft.draftId} draftId={draft.draftId} revision={draft.revision} writable={!readOnly} onNavigate={onNavigate} />
+                  <MailDraftPlans
+                    key={draft.draftId}
+                    draftId={draft.draftId}
+                    revision={draft.revision}
+                    writable={!readOnly && !submissionPending(engine.vaultId, draft.draftId, draft.revision) && !deliveries.data?.operations.some((record) => record.draftId === draft.draftId)}
+                    onNavigate={onNavigate}
+                  />
                   <Button variant="primary" loading={loadingDraft} onClick={() => void resume(draft.draftId)}>
                     {readOnly ? "查看草稿" : "继续编辑"}
                   </Button>

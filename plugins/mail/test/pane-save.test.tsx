@@ -181,7 +181,7 @@ it("collapses Cc and Bcc in the composer until the toggle opens them", async () 
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
 });
 
-it("取消离开时未保存的草稿和分栏宽度都保留，反馈归邮件模块", async () => {
+it.each([true, false])("取消离开时未保存的草稿和分栏宽度都保留，反馈归邮件模块（宽度写入成功 %s）", async (saved) => {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
@@ -209,17 +209,18 @@ it("取消离开时未保存的草稿和分栏宽度都保留，反馈归邮件�
   await act(async () => {
     await delay(0);
     cancel.abort();
-    firstWrite.resolve(failedWrite());
+    firstWrite.resolve(saved ? ok(mergeSettings(defaults, { mail: { accountWidth: 440 } })) : failedWrite());
     expect(await leave).toBe(false);
   });
   expect(save).not.toHaveBeenCalled();
   expect(mail.width()).toBe("440");
   expect(subject().value).toBe("仍在编辑");
   expect(button("保存草稿").disabled).toBe(false);
-  await act(() => button("重试保存分栏").click());
+  if (saved) expect(button("重试保存分栏")).toBeUndefined();
+  else await act(() => button("重试保存分栏").click());
   await act(async () => expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true));
   expect(save).toHaveBeenCalledTimes(1);
-  expect(mail.writes).toEqual([{ accountWidth: 440 }, { accountWidth: 440 }]);
+  expect(mail.writes).toEqual(saved ? [{ accountWidth: 440 }] : [{ accountWidth: 440 }, { accountWidth: 440 }]);
 });
 
 it("successful module departure closes only the saved composer and lets Mail resume the draft from its library", async () => {

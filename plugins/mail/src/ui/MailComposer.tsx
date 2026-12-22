@@ -6,12 +6,12 @@ import { CapabilityError, createRequestId, host, useEngine, useHasCapability, ty
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { MAX_DRAFT_ATTACHMENT_BYTES, type DesktopDraftAttachmentHost, type DraftAttachmentError, type DraftAttachmentState, type SelectDraftAttachmentResult } from "../shared/desktop-attachments.js";
 import type { DraftContent } from "../engine/draft-content.js";
 import { missingForwardAttachments } from "../shared/forward-context.js";
-import { outcomeUncertain, recoverSubmission, type RecoveredSubmission } from "./outbox-recovery.js";
+import { markSubmission, outcomeUncertain, recoverSubmission, submissionPending, type RecoveredSubmission } from "./outbox-recovery.js";
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailField } from "./MailAccountDialog.js";
 import type { Draft, MailAccount } from "./mail-types.js";
@@ -123,7 +123,8 @@ export function MailComposer({
   const [editorError, setEditorError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState("");
-  const [recovery, setRecovery] = useState<RecoveredSubmission>();
+  const submission = useRef<AbortController | null>(null);
+  const [recovery, setRecovery] = useState<RecoveredSubmission | undefined>(() => (draft && submissionPending(engine.vaultId, draftId, draft.revision) ? { state: "unknown", revision: draft.revision } : undefined));
   const [busy, setBusy] = useState<"lookup" | "save" | "send" | "discard" | "prepare-attachment" | "attach" | "remove" | null>(null);
   const busyRef = useRef(false);
   const confirmedAction = useRef<"save" | "discard" | null>(null);
@@ -325,27 +326,47 @@ export function MailComposer({
     }
   }
 
-  async function lookup(revision: string) {
+  async function lookup(revision: string, signal: AbortSignal) {
     setBusy("lookup");
-    const result = await recoverSubmission(engine, draftId, revision);
+    const result = await recoverSubmission(engine, draftId, revision, signal);
+    if (signal.aborted) return;
+    if (result.state !== "unknown") markSubmission(engine.vaultId, draftId, revision, false);
     setRecovery(result);
     if (result.state === "committed") onSent(result.operationId);
     else onChanged("");
   }
 
   async function recheck() {
-    if (busyRef.current || !recovery) return;
+    const signal = submission.current?.signal;
+    if (!signal || signal.aborted || busyRef.current || !recovery) return;
     busyRef.current = true;
     try {
-      await lookup(recovery.revision);
+      await lookup(recovery.revision, signal);
     } finally {
-      busyRef.current = false;
-      setBusy(null);
+      if (!signal.aborted) {
+        busyRef.current = false;
+        setBusy(null);
+      }
     }
   }
 
+  const resumeLookup = useEffectEvent(() => {
+    if (recovery?.state === "unknown") void recheck();
+  });
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    submission.current = controller;
+    resumeLookup();
+    return () => {
+      controller.abort();
+      submission.current = null;
+      busyRef.current = false;
+    };
+  }, [engine, draftId]);
+
   async function run(action: "save" | "send" | "discard", close = false) {
-    if (busyRef.current || readOnly || recovery) return false;
+    const signal = submission.current?.signal;
+    if (!signal || signal.aborted || busyRef.current || readOnly || recovery) return false;
     busyRef.current = true;
     setBusy(action);
     setError(null);
@@ -356,18 +377,26 @@ export function MailComposer({
         onClose();
         return true;
       }
-      const expectedRevision = await persist();
+      const expectedRevision = await persist(signal);
+      if (signal.aborted) return false;
       if (action === "send") {
+        markSubmission(engine.vaultId, draftId, expectedRevision, true);
         let receipt: { operationId: string };
         try {
-          receipt = await engine.call<{ operationId: string }>("mail.outbox.submit", { draftId, expectedRevision }, { write: true });
+          receipt = await engine.call<{ operationId: string }>("mail.outbox.submit", { draftId, expectedRevision }, { write: true, signal });
+          if (signal.aborted) return false;
           if (!receipt?.operationId) throw new Error("未收到投递记录标识。");
         } catch (error) {
-          if (!outcomeUncertain(error)) throw error;
+          if (signal.aborted) return false;
+          if (!outcomeUncertain(error)) {
+            markSubmission(engine.vaultId, draftId, expectedRevision, false);
+            throw error;
+          }
           setRecovery({ state: "unknown", revision: expectedRevision });
-          await lookup(expectedRevision);
+          await lookup(expectedRevision, signal);
           return false;
         }
+        markSubmission(engine.vaultId, draftId, expectedRevision, false);
         onSent(receipt.operationId);
       } else {
         onChanged("草稿已保存");
@@ -375,12 +404,15 @@ export function MailComposer({
       }
       return true;
     } catch (err) {
+      if (signal.aborted) return false;
       if (action === "send") onChanged("");
       setError(draftError(err));
       return false;
     } finally {
-      busyRef.current = false;
-      setBusy(null);
+      if (!signal.aborted) {
+        busyRef.current = false;
+        setBusy(null);
+      }
     }
   }
 

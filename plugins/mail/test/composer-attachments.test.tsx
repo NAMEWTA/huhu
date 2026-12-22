@@ -5,21 +5,34 @@ import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-const harness = vi.hoisted(() => ({ outcome: "unknown", calls: [] as { capability: string; input: unknown; options: unknown }[], release: undefined as undefined | (() => void), receipt: undefined as undefined | Promise<void> }));
+const harness = vi.hoisted(() => ({
+  vaultId: "vault-mail",
+  schedule: false,
+  status: undefined as Promise<void> | undefined,
+  outcome: "unknown",
+  calls: [] as { capability: string; input: unknown; options: unknown }[],
+  release: undefined as undefined | (() => void),
+  receipt: undefined as undefined | Promise<void>,
+}));
 
 vi.mock("@huhu/workbench", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@huhu/workbench")>();
   const engine = {
-    vaultId: "vault-mail",
+    get vaultId() {
+      return harness.vaultId;
+    },
     endpoint: { baseUrl: "http://mail-fixture.test", vaultId: "vault-mail", host: { kind: "browser", sessionId: "fixture", draftScopeId: "fixture", generation: "fixture" } },
     call: async (capability: string, input: unknown, options: unknown) => {
       harness.calls.push({ capability, input, options });
       if (capability === "mail.outbox.submit") {
+        if (harness.outcome === "offline") throw new actual.CapabilityError("TIMEOUT", "等待响应超时");
         if (harness.outcome === "sending") throw new actual.CapabilityError("INTERNAL", "调用被中断，结果未知", { outcome: "unknown" });
         if (harness.outcome === "mismatch") return null;
         throw new TypeError("response lost after acceptance");
       }
       const original = { draftId: "d1", revision: "r1", operationId: "original" };
+      if (capability === "mail.outbox.list" && harness.outcome === "offline") throw new TypeError("offline");
+      if (capability === "mail.outbox.list" && harness.outcome === "empty") return { operations: [] };
       if (capability === "mail.outbox.list")
         return {
           operations: [
@@ -29,6 +42,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
             ...(harness.outcome === "missing" ? [] : [original]),
           ],
         };
+      if (capability === "mail.outbox.status" && harness.status) await harness.status;
       if (capability === "mail.outbox.status")
         return {
           ...original,
@@ -47,10 +61,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       return null;
     },
   };
-  return { ...actual, useHasCapability: () => true, useEngine: () => engine, useQueryClient: () => ({ invalidateQueries: async () => undefined }) };
+  return {
+    ...actual,
+    useWorkbenchTimeZone: () => ({ zone: "UTC" }),
+    useCapability: (name: string) => ({
+      data: name === "mail.drafts.automationChoices" ? { drafts: harness.schedule ? [{ revision: "r1", sender: "owner@example.test", recipientSummary: "first@example.test" }] : [] } : { plans: [] },
+    }),
+    useHasCapability: () => true,
+    useEngine: () => engine,
+    useQueryClient: () => ({ invalidateQueries: async () => undefined }),
+  };
 });
 
-vi.mock("../src/ui/MailDraftPlans.js", () => ({ MailDraftPlans: () => null }));
+const { EngineProvider } = await import("@huhu/workbench");
 
 const { MailComposer } = await import("../src/ui/MailComposer.js");
 
@@ -81,6 +104,9 @@ beforeEach(() => {
   });
   // 收起动画停在半途，直到测试放行。
   harness.calls = [];
+  harness.vaultId = "vault-mail";
+  harness.schedule = false;
+  harness.status = undefined;
   harness.receipt = undefined;
   harness.release = undefined;
   (Element.prototype as unknown as { animate: unknown }).animate = function () {
@@ -208,4 +234,101 @@ test.each(["accepted", "partially-accepted", "not-delivered", "missing", "unknow
   expect(calls().filter(({ capability }) => capability === "mail.outbox.submit")).toHaveLength(1);
   expect(calls().some(({ capability }) => capability === "mail.outbox.retry")).toBe(false);
   expect(JSON.stringify(calls())).not.toContain("intentKey");
+});
+
+test("TIMEOUT 后跨账号重开禁发和禁建计划，切库丢弃晚到回执，恢复后只定位原操作", async () => {
+  harness.schedule = true;
+  harness.outcome = "offline";
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal("fetch", async () => Response.json({ ok: true, data: {} }));
+  const sent = vi.fn();
+  const changed = vi.fn();
+  const closed = vi.fn();
+  const accounts = ["a", "b"].map((accountId) => ({
+    accountId,
+    definition: { settings: { smtpEnabled: true, email: accountId + "@example.test", label: accountId } },
+    authState: { "account-password": "configured" },
+  }));
+  const render = async (vaultId: string, selected: string, revision = "r1") => {
+    harness.vaultId = vaultId;
+    const endpoint = { baseUrl: "http://mail-fixture.test", vaultId, host: { kind: "desktop" as const, token: "fixture" } };
+    await act(() =>
+      root.render(
+        <EngineProvider endpoint={endpoint}>
+          <MailComposer
+            key={JSON.stringify([vaultId, revision, selected])}
+            inline
+            draft={{ ...draft, revision, accountId: "a", to: ["first@example.test"], attachments: [] } as never}
+            accounts={accounts as never}
+            initialAccountId={selected}
+            readOnly={false}
+            previousDelivery={false}
+            registerLeaveGuard={() => () => undefined}
+            onChanged={changed}
+            onSenderChange={() => undefined}
+            onClose={closed}
+            onSent={sent}
+          />
+        </EngineProvider>,
+      ),
+    );
+    await settle();
+  };
+  const button = (label: string) => [...document.querySelectorAll("button")].find((node) => node.textContent?.trim() === label)!;
+  const assertPending = async () => {
+    expect(button("发送邮件").disabled).toBe(true);
+    expect(button("回查投递状态")).toBeDefined();
+    const schedule = button("定时发送");
+    if (schedule.getAttribute("aria-expanded") === "false") await click(schedule);
+    expect(button("预览计划")).toBeUndefined();
+    expect(host.textContent).not.toContain("有效发送窗口");
+  };
+  await render("pending-vault", "a");
+  await click(button("定时发送"));
+  expect(button("预览计划")).toBeDefined();
+  await click(button("发送邮件"));
+  await click(button("确认发送"));
+  await assertPending();
+  await click(button("关闭写信"));
+  expect(closed).toHaveBeenCalledOnce();
+  await act(() => root.render(null));
+  await render("pending-vault", "b");
+  await assertPending();
+  harness.outcome = "empty";
+  await click(button("回查投递状态"));
+  await assertPending();
+  harness.outcome = "missing";
+  await click(button("回查投递状态"));
+  await assertPending();
+  const late = Promise.withResolvers<void>();
+  harness.status = late.promise;
+  harness.outcome = "accepted";
+  await click(button("回查投递状态"));
+  const pendingStatus = harness.calls.at(-1)!;
+  expect(pendingStatus.capability).toBe("mail.outbox.status");
+  const { signal } = pendingStatus.options as { signal: AbortSignal };
+  expect(signal.aborted).toBe(false);
+  await render("different-vault", "a");
+  expect(signal.aborted).toBe(true);
+  expect(button("发送邮件").disabled).toBe(false);
+  changed.mockClear();
+  await act(async () => late.resolve());
+  expect(sent).not.toHaveBeenCalled();
+  expect(changed).not.toHaveBeenCalled();
+  await render("pending-vault", "a", "r2");
+  expect(button("发送邮件").disabled).toBe(false);
+  harness.status = undefined;
+  harness.outcome = "empty";
+  await render("pending-vault", "a");
+  await assertPending();
+  harness.outcome = "accepted";
+  await click(button("回查投递状态"));
+  expect(sent).toHaveBeenCalledExactlyOnceWith("original");
+  expect(harness.calls.filter(({ capability }) => capability === "mail.outbox.submit")).toHaveLength(1);
+  expect(harness.calls.filter(({ capability }) => capability === "automations.plans.createUser")).toHaveLength(0);
 });
