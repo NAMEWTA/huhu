@@ -110,7 +110,7 @@
     "ipaddr.js": "2.4.0",
     "katex": "0.16.47",
     "lowlight": "3.3.0",
-    "lucide-react": "1.24.0",
+    "lucide-react": "^1.70.0",
     "markdownlint": "0.41.1",
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-math": "3.0.0",
