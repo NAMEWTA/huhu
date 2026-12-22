@@ -2,22 +2,32 @@
 
 ## 当前接续点
 
-2026-12-22 · 本轮交付到准备完成。基线 main `85b92d71173942c8f0127d5af38023515f997a15`。核对时 A 目录为前次工作区未跟踪文件，B 和本编排是本轮新增。3 个目录都要随交接保留，不能假定干净检出里已有它们。不得删除或覆盖原材料。没有产品改动、已交付实施票或本批代理预留。
+**状态为待用户发送执行 Goal。** 本轮只完善[提示词](README.md)与[批次契约](spec.md)。实施 A 0/24、B 0/15。未派发实施、未建立本批分支、未执行升版、发版或归档。收到明确执行指令前保持此状态，不因读到 README 内的授权句启动。
 
-**下一项是 A01**。当前可以核对两套原型、39 张原票、测试数据方案和环境。A 的 [启动清单](../2026-12-22-product-perfection-overhaul/plan.md) 与 [确认记录](../2026-12-22-product-perfection-overhaul/prototype-review.md) 要求审毕整套材料并明确放行，已有 8+1 方向决定不等于整套体验获准。B 的[确认记录](../2026-12-22-git-graph-and-vault-files/prototype-review.md)已登记用户对 B1 交互方式的认可，日期选择图被单独指出需要精修。保留该认可，B2 的[时间图](../2026-12-22-git-graph-and-vault-files/prototype/index.html#time)及关联反馈仍待查看。本次要求截止实施准备。收到后续实施指令时先核实其覆盖范围，已有明确认可直接复用，只限制实际依赖未确认体验的部分，不重复访谈。
+- **已核事实**。产品规划基线为 `85b92d71173942c8f0127d5af38023515f997a15`。三份规划已随 `9e591f9213eaeca08f765bbc19a251ef4db67c01` 提交到 `main`。本次编辑前的工作区另有[全 GPT 团队配置](../../context/team/huhu-development-gpt.md)未提交调整，启动时重新核对该文件与其余差异，保留用户最新选择。
+- **放行范围**。A 已选 8+1 方向，见[启动清单](../2026-12-22-product-perfection-overhaul/plan.md)及[原型记录](../2026-12-22-product-perfection-overhaul/prototype-review.md)。B 已认可原交互方式，[时间图](../2026-12-22-git-graph-and-vault-files/prototype/index.html#time)修订见[B2 记录](../2026-12-22-git-graph-and-vault-files/prototype-review.md)。用户实际发送完整 Goal 后，按该指令登记两套原型和正式发布授权，满足 A 计划与 A24 所要求的后续放行，不重复索取。若另给较窄指令，以实际指令为准。
+- **放行后第一步**。盘点仓库、在途操作、发布基线与资源，建立 A、B 共用整合线，Lead 先做 A01。保留 E1–E3 可比基线后才修改产品。版本、分支、工作区和授权均以执行时回读为准。
+- **后续更新**。Lead 在此维护当前阶段、成员进度链接、上一项证据、已解除依赖、阻塞及恢复条件、下一项和资源占用。执行到合并或发布时补入实际分支记录、目标版本、产品 SHA、运行链接及归档位置。恢复先核实上次动作结果，尤其是已合并、已推送、已创建草稿或已发布的情况。
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |
 | A 产品重构 · 24 票 | [入口](../2026-12-22-product-perfection-overhaul/README.md) · [决定](../2026-12-22-product-perfection-overhaul/decisions.md) · [规格](../2026-12-22-product-perfection-overhaul/spec.md) · [计划](../2026-12-22-product-perfection-overhaul/plan.md) · [原型](../2026-12-22-product-perfection-overhaul/prototype/index.html) | SHA-256 `32a9bf4df833071f688711a08a8be862de0bc1465cc7a1dffd575562f0be9edd`，8 文件，原有方向 Q1–8 含 Q3-Mono，以 A 为准 |
 | B 版本历史与文件 · 15 票 | [入口](../2026-12-22-git-graph-and-vault-files/README.md) · [决定](../2026-12-22-git-graph-and-vault-files/decisions.md) · [规格](../2026-12-22-git-graph-and-vault-files/spec.md) · [计划](../2026-12-22-git-graph-and-vault-files/plan.md) · [原型](../2026-12-22-git-graph-and-vault-files/prototype/index.html) | SHA-256 `60eba7ee23bf905c95878a49f0a54a5000430a8b75bd9c0b4905ae5a4767ab30`，14 文件，B2 仅精修提醒时间图与关联控件。对照[四时段](../2026-12-22-git-graph-and-vault-files/source/time-arc-B2.png) |
-| 本批次 | [优先级、交接与组合验收](spec.md) · [可复制的 Goal](README.md) | 只组织交付顺序，产品验收仍归各自原票，最终在一个候选上合验 |
+| 本批次 | [优先级、交接与组合验收](spec.md) · [可复制的 Goal](README.md) | 统筹实施、组合验收、全分支合回主线、正式发布、复盘和归档。各票结果仍归原票 |
 
 ## 启动和恢复
 
-1. 用 `git status --short --branch` 与 `git worktree list --porcelain` 确认主检出、差异与整合点。先保护上述未跟踪资料。对 A、B 各运行 `node .agents/skills/dev-prototype/scripts/fingerprint.mjs <成员路径>/prototype --expect <上表完整值>`。如指纹已更新，回各自确认记录定位实际范围。不要把个人评审目录、源图或本机临时材料混进产品提交。
-2. 查本节、各成员计划和当前原票的实际变更、同名报告、实测提交。以工作区和可回读结果核实。对已交付票只补变化和缺证，不因换会话重新实施。A 的实施与整合分支按原计划创建，B 接同一整合线。开新检出前确保接收者能读未提交的规划资料。
-3. 依下表先找到最靠前且依赖已实际交付的原票。使用 dev-build 读该票、成员规格、固定原型和输出契约。按票实施、补文档和定向测试，再由 Lead 复核合入。后续票只读实际移交的符号和契约，不照旧基线重造文件。
-4. 某一票受阻，记录具体未满足条件和所有者，继续已获准、可独立交付且不会踩写入范围的票。每次合入或阻塞变化更新顶部接续点，写明整合版本、刚验票及其报告、解锁项、剩余阻塞、下一动作和真实资源占用。详细进度只维护在成员自己的票或原进度位置。归档移动后同步修正引用。
+1. 先用 `git status --short --branch`、`git worktree list --porcelain` 和分支历史核实仓库、主检出、远端、各工作树与正在进行的 Git 操作。检查各树的已暂存、未暂存、未跟踪文件和必要的忽略项。核对远端主线、当前版本、发布记录、草稿与标签。记录本批负责的路径和既有修改，后续逐一结清。
+2. 对 A、B 分别运行 `node .agents/skills/dev-prototype/scripts/fingerprint.mjs <成员路径>/prototype --expect <上表完整值>`。若有差异，按实际资源和确认记录核实受影响部分。读成员规格、计划、原票、实测提交与同名报告，已有有效结果直接复用，缺证只补缺口。
+3. 依下表找最早就绪的原票。使用 `$dev-build` 按原契约实施，`$dev-review` 独立审查，`$dev-verify` 验收真实结果。每次交付、合并、验证或阻塞变化都刷新顶部接续点。详细进度维护在原票，有实际结果才写同名报告。受阻时继续其余已获准且输入就绪的工作。
+
+## 全 GPT 团队与 Herdr Core
+
+以[指定角色表](../../context/team/huhu-development-gpt.md)为准。主会话始终是 Lead。用 [dev-parallel](../../../../skills/dev-parallel/SKILL.md) 界定写入范围，按 [tools-herdr-core](../../../../skills/tools-herdr-core/SKILL.md) 与执行主机的 `hc --skill` 派发。前次文档审查的终端与回执仅供追溯。
+
+- **选人**。按本次读取的全 GPT 配置，Codex `gpt-6.3-astra` 保持 Standard，实施与顾问用 `xhigh`，需同时检验多因交互或多项约束的顾问用 `max`，独立 Diff 审查和调查协助用 `high`。启动时复核角色表，显式传模型和档位。不可用时报告影响，未经授权不替换。每份待审差异交独立于实施者的会话只读核对。
+- **派发**。先检查全机预算，为复用的集成工作树留空间。逐个启动，启动后复测。一个会话同时只领一项任务，同一文件只给一个写入者。worker 不再派发。实施者每次只跑一个受影响的单测文件，编写 E2E 用例交给 Lead。Lead 负责合并、E2E、截图、全仓检查、构建、打包和发布。
+- **接续**。多工作树共用本批 Herdr Core 文件协作目录。首派起用 `topic.md`、`manifest.tsv`、`taskNN.md` 和 `reportNN.md` 关联完整终端地址、工作树、原票、写入边界、验收条件和交回内容。Lead 验证真实 diff、回执与原票证据后再标记完成。超时先核对终端与产物，禁止重复派发。相同 Bug 两次修复未果，第三次动手前暂停该项，带复现和两次尝试交只读顾问。
 
 ## 推荐的串行路径
 
@@ -34,7 +44,7 @@
 | B 文件路径 | [B05](../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) → [B06](../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) → [B07](../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) → [B08](../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) → [B09](../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) → [B10](../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 文档历史、.agents、规则、菜单和图片在同一工作台回读，跨主体负例通过 |
 | B 任务与设置 | [B11](../2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md) → [B13](../2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md) → [B12](../2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md) → [B14](../2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md) → [B15](../2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md) | 按 B2 的全天日弧接入共享时间字段，再验提醒容器，四个插件/壳层场景和所有截图来源均覆盖 |
 | A 工程收口 | [A23](../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 对已含 B 的候选重新核对 TS、行数、检查、CI 和资产。不得为 B 放宽 A 的门槛 |
-| 共同终验 | [A24](../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | [批次规格](spec.md)的组合旅程与 A24 在同一候选完成。汇总三个层次的证据 |
+| 共同终验 | [A24](../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | [批次规格](spec.md)的组合旅程与 A24 使用包含版本变更的同一产品提交。制品证据随发行补齐，继续下方主线与发布核对 |
 
 B 没有给 A 原票新增反向实现依赖。把 B 插在 W4 与 W5 之间是为避开格式提交和目录拆解，并让 A23、A24 直接覆盖最终产品。若 A23 已先落地，保留它，B 落地后只复核受影响的门禁与最终候选。若只收到 A 的授权，按 A 自己的终点交付并记录 B 未完成，不能以本编排阻止已授权工作。
 
@@ -48,8 +58,39 @@ B 没有给 A 原票新增反向实现依赖。把 B 插在 W4 与 W5 之间是�
 | A15–18 | 所有 B 界面，特别是 B08、12–15 | 实际主题和尺寸、共享浮层及滚动所有者、首页编辑事务已核对。B 只拥有新增内容，壳层冲突按 A |
 | A01、14 与 B 各票 | A23、24 | 同输入复测，确认禁用插件的代码未回首屏。检查 B 的媒体与编辑器、测试类型、临时夹具、手册和截图 |
 
-## 资源和终点
+## 从分支到正式发布
+
+以下步骤属于完整 Goal，贯穿上面的票据顺序。A24 先完成同一产品候选的本地终验，依赖标签工作流的制品验证在发布阶段补齐。所有步骤由 Lead 对照[批次通过条件](spec.md)核验。
+
+### 1. 逐条合回 main
+
+**无论累计使用多少个 worktree，本批每一条分支都必须 merge 回 `main`。** 允许按直接父分支逐级合入。每次创建、接手、复用或交回工作树，随原票或本节记录路径、分支、直接父分支、基线和最终提交。保留已回收分支记录，复用同一路径时另记新分支。临时 detached 检出若产生交付提交，先建立可追溯引用再合入。
+
+1. 交回前按路径核对差异和暂存清单，完整提交各检出的可交付改动。包含启动时已有的改动、本轮规划与团队配置、实现、测试、文档和验收记录。排除凭据、真实用户资料、受忽略的运行原件与生成物。其他会话尚在写入或归属不清的内容先保护、核实并单列，禁止用清空、藏匿差异或强删工作树制造干净状态。
+2. 从叶子开始，按[逐级合并方法](../../../../skills/dev-worktree/references/parent-merge.md)在独立集成树逐条合并。记录父分支原提交、子分支最终提交、验证通过的双亲合并提交以及测试依据。用 `git rev-list --parents -n 1 <合并提交>` 核对顺序，确认父分支未变后再推进。已有祖先关系时回读证明即可。冲突按 A 优先与 `$dev-merge-conflict` 处理，保留 B 未冲突能力并复验。
+3. 每条子分支含后续返修都要进入直接父分支，整合分支最终合回 `main`。对登记的每个最终 SHA 执行 `git merge-base --is-ancestor <SHA> main`，刷新远端引用后再逐一查 `origin/main`。补交的新提交要重新核验。回收前保存对应关系。仅有 PR、squash、cherry-pick、文件内容相同或分支已删除都不能替代合并证明。
+
+### 2. 只升一次补丁版本，锁定产品提交
+
+- 按[正式发布手册](../../../ops/projects/huhu/github/runbook.md)核对根 [package.json](../../../../../package.json)、最新正式版、远端 `main`、草稿和标签。对已确认的发行基线只增加一次 patch，主次版本不变。准备时根版本为 `0.0.23`，对应示例 `v0.0.24`。若基线变动，先确认是否属于本批。版本冲突或目标被其他批次占用，查清归属再继续，不覆盖标签、不自动多升一次。
+- A23 和 A24 涉及产品的改动、文档与随包技能全部整合后，把根版本、`node scripts/sync-version.mjs` 的同步结果一起纳入候选。执行 `node scripts/sync-version.mjs --check`，核对工作区包、内置插件和 CLI。把全部应交付改动提交，并按上节合入主线。发布前固定包含合并结果和版本变更的产品提交。
+- 回收闲置 worker 和已交接的多余检出，预留唯一验收工作树。对冻结的产品提交按 A24 和批次规格串行终验。验收期间保持检出干净，先将产出保存在约定的临时目录，验后再整理正式报告。若主线前进或产品变化，重新整合，说明证据影响并复验。禁止强推或拿旧提交的绿色结果为新包作证。
+
+### 3. 推送与公开发行
+
+用 `$ops-deploy` 和 `$ops-execute` 建立或接续同一 [GitHub 发布记录](../../../ops/projects/huhu/github/runbook.md)。目标限于 `NAMEWTA/huhu` 的正式 GitHub Release。核实远端基线未漂移后，将验收通过的 `main` 与指向同一产品提交的新版本标签推至 `origin`。回读主线、解引用标签和各分支落地关系，逐项跟踪 [ci](../../../../../.github/workflows/ci.yml) 的主线、标签运行及 [release](../../../../../.github/workflows/release.yml) 至终态。
+
+按手册检查草稿的版本、说明、预发布属性与附件，补齐 A24 的跨平台制品证据。核对通过后正式公开，并回读正式版、最新版本、标签和所有摘要。记录首败、复验、运行编号、产品 SHA、发布 URL 和制品结论。超时或断线时先查同一提交、版本和运行，已发布则继续缺失检查和收尾。失败保留原证据和未完成状态，禁止移动已发布标签。
+
+### 4. 整批反思、知识提升与归档
+
+1. 核实 39 票、组合验收、全部分支合入、远端与正式版后，按 [dev-reflect](../../../../skills/dev-reflect/SKILL.md) 对 A、B 和本编排共同反思一次。对照原始决定、独立审查、首败、修复、反例和发布结果，区分接受、拒绝、待办及理由。必交项有缺口时回原票补齐，留在活跃目录。
+2. 用 [dev-archive](../../../../skills/dev-archive/SKILL.md) 复用这次反思。按[知识导航](../../notes/AGENTS.md)查重，更新子系统契约、关键取舍、故障恢复和必要术语。写清适用条件、动作、反例与核验依据，更新受影响的目录入口和索引。保留单次授权的边界，不复制私聊和凭据，不把临时方案写成长期规则。
+3. 到达交付条件后补齐两份成员根 `evidence.md`，批次根 `evidence.md` 引用两者、同候选组合结果和发布记录。按[归档规范](../../archive/AGENTS.md)移动 A、B 与本编排至 `dev/archive/changes/implemented/`，按各自主类型加前缀并保留创建日期。带齐原型、确认记录、来源、报告，修复相互引用和外部入链，重验原型指纹与链接。
+4. 把后续证据、发布记录、复盘、知识、索引和归档变动一并提交，涉及新分支仍逐级合回 `main`。再次推送并核实本地与远端主线一致，产品提交是最终主线的祖先。标签仍指向产品提交。回收本任务资源后再交付最终清单，分别给出产品、归档两个提交和验证结果。
+
+## 资源和证据
 
 Lead 统一遵守[根指令](../../../../../AGENTS.md)与[环境复测](../../context/environment.md)。本轮未另开工作树或代理，旧测量不代表下一轮预算。一次只运行一项验证或重负载。每次核对进程、内存、实际写入卷和缓存。定向单测等至少 12 GiB，重负载至少 20 GiB，相关卷至少 40 GiB 且使用率不超过 85%，inode 使用率不超过 90%，运行中触发根限额即停止本任务高负载。整机上限含主检出 4 worktree、含 Lead 7 个 CLI。另行派发须有相应授权、资源与独立写入边界，每次先查 `hc ls --all` 和实际进程。优先串行。
 
-目标为两项产品实施、文档、验证与可恢复交接。没有本次以外的提交、推送、PR、发版或生产授权。结束前回收本任务临时资源，复核工作树、进程、磁盘和同名报告。组合原件归 `temp/skills-hub/dev/2026-12-22-workbench-delivery-program/`。两成员各自到达终点后写各自的 `evidence.md`。批次只在组合验收通过后写本目录的 `evidence.md`，引用两份结论及相同候选的组合结果。
+组合运行原件归 `temp/skills-hub/dev/2026-12-22-workbench-delivery-program/`。发版原件与正式记录按发布手册分开保存。结束时复核 `git worktree list --porcelain`、`hc ls --all`、进程和磁盘。已验收且不再复用的临时终端、集成树、分支及可再生文件依归属安全回收。保留的对象记路径、占用、原因和恢复条件。
