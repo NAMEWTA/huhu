@@ -8,7 +8,7 @@ import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { errors } from "@huhu/contracts";
-import { OperationLog, Vault, findVaultRoot, machineId, publicationIdentity, versionOf } from "../src/index.js";
+import { exportPackage, importPackage, OperationLog, Vault, findVaultRoot, machineId, publicationIdentity, versionOf } from "../src/index.js";
 import { publishByMove, renameNoReplace } from "../src/rename.js";
 
 vi.mock("../src/rename.js", async (original) => {
@@ -351,18 +351,23 @@ describe("Vault 生命周期", () => {
     expect(existsSync(path.join(root, ".huhu/writer.lock"))).toBe(false);
   });
 
-  test.each(["seal", "lost", "in-flight"])("普通创建后台清理在 %s 时取消或等待，不越过租约删除", async (point) => {
+  test.each(["seal", "lost", "in-flight", "in-flight-busy", "takeover-close", "replaced", "busy"])("普通创建后台清理在 %s 时只由持锁者安全收尾", async (point) => {
     const root = tmp();
     const a = await Vault.open(root, { create: true });
     const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
     const entered = Promise.withResolvers<void>(),
       resume = Promise.withResolvers<void>();
     vi.mocked(publishByMove).mockReturnValueOnce(false);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const busy = Object.assign(new Error("stage busy"), { code: "EBUSY" });
     let calls = 0;
     vi.mocked(rm).mockImplementation(async (...args) => {
-      if (++calls === 1) throw new Error("busy");
-      entered.resolve();
-      await resume.promise;
+      if (++calls === 1 || point === "busy") throw busy;
+      if (calls === 2 && (point.startsWith("in-flight") || point === "seal")) {
+        entered.resolve();
+        await resume.promise;
+        if (point === "in-flight-busy") throw busy;
+      }
       return actual.rm(...args);
     });
     let b: Vault | undefined;
@@ -370,22 +375,48 @@ describe("Vault 生命周期", () => {
       await a.files.write("created", Buffer.from("done"), { expectedVersion: null });
       const name = readdirSync(root).find((n) => n.startsWith(".huhu-create-"))!;
       expect(a.files.receipts.isTemporaryFile(name)).toBe(true);
-      if (point === "lost") {
+      const stage = path.join(root, name);
+      const target = path.join(root, "created");
+      expect(fs.statSync(target).nlink).toBe(2);
+      if (point === "lost" || point === "takeover-close") {
         renameSync(path.join(root, ".huhu/writer.lock"), path.join(root, ".huhu/old.lock"));
         b = await Vault.open(root);
-        await vi.waitFor(() => expect(a.files.receipts.isTemporaryFile(name)).toBe(false));
-      } else if (point === "in-flight") {
-        await entered.promise;
+        if (point === "lost") await vi.waitFor(() => expect(a.files.receipts.isTemporaryFile(name)).toBe(false));
+        await a.close();
+        expect(calls).toBe(1);
+        expect(readFileSync(stage, "utf8")).toBe("done");
+      } else if (point === "replaced") {
+        rmSync(stage);
+        writeFileSync(stage, "other");
+        await a.close();
+        expect(calls).toBe(1);
+        expect(readFileSync(stage, "utf8")).toBe("other");
+      } else if (point === "busy") {
+        await a.close();
+        expect(calls).toBe(2);
+        expect(readFileSync(stage, "utf8")).toBe("done");
+        expect(warning).toHaveBeenCalledWith(expect.stringContaining("stage cleanup"), expect.stringContaining(name), busy);
+      } else {
+        if (point.startsWith("in-flight")) await entered.promise;
         const closing = a.close();
-        await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+        await Promise.race([entered.promise, closing]);
+        if (calls > 1) await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
         resume.resolve();
         await closing;
-      } else {
-        await a.close();
-        await new Promise((resolve) => setTimeout(resolve, 350));
+        b = await Vault.open(root);
+        if (point === "seal") {
+          const zip = path.join(tmp(), "copy.zip");
+          const restored = path.join(tmp(), "restored");
+          const manifest = await exportPackage(b.root, zip);
+          expect(manifest.files.map((file) => file.path)).toContain("created");
+          importPackage(zip, restored);
+          expect(readFileSync(path.join(restored, "created"))).toEqual(Buffer.from("done"));
+          await new Promise((resolve) => setTimeout(resolve, 350));
+        }
+        expect(calls).toBe(point === "in-flight-busy" ? 3 : 2);
+        expect(existsSync(stage)).toBe(false);
+        expect(fs.statSync(target).nlink).toBe(1);
       }
-      expect(calls).toBe(point === "in-flight" ? 2 : 1);
-      expect(existsSync(path.join(root, name))).toBe(point !== "in-flight");
       expect(a.files.receipts.isTemporaryFile(name)).toBe(false);
       expect(readFileSync(path.join(root, "created"), "utf8")).toBe("done");
     } finally {
@@ -393,6 +424,7 @@ describe("Vault 生命周期", () => {
       await a.close();
       await b?.close();
       vi.mocked(rm).mockReset();
+      warning.mockRestore();
     }
   });
 
@@ -791,6 +823,12 @@ describe("Vault 生命周期", () => {
       b ??= await Vault.open(root);
       try {
         expect(b.files.read("item.md")?.bytes.toString()).toBe(phase === "create" ? undefined : "old");
+        const left = readdirSync(root).filter((name) => name.startsWith(".huhu-create-"));
+        if (stop === "close" || phase === "queue") expect(left).toEqual([]);
+        else {
+          expect(left).toHaveLength(1);
+          expect(readFileSync(path.join(root, left[0]!), "utf8")).toBe("stale");
+        }
         await b.files.write("item.md", Buffer.from("winner"));
         await expect(a.files.write("item.md", Buffer.from("stale"))).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
         expect(readFileSync(target, "utf8")).toBe("winner");

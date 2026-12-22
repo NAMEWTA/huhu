@@ -398,7 +398,7 @@ export class OperationLog {
     const { opId } = j.record;
     j.hook(hooks.beforeCommit);
     const previous = this.load(opId);
-    if (previous && (previous.state === "prepared" || previous.state === "needs_attention" || (previous.state === "committed" && previous.retainCommitProof) || this.staging(previous, undefined, undefined, true).length)) {
+    if (previous && (previous.state === "prepared" || previous.state === "needs_attention" || (previous.state === "committed" && previous.retainCommitProof) || this.staging(previous, undefined, undefined, true).problems.length)) {
       throw new HuhuError("WRITE_PARTIAL", "原操作仍待核实，请查看恢复详情", { details: { opId, state: previous.state }, recovery: [{ action: "open-health", label: "查看恢复详情" }] });
     }
     if (j.record.steps[0]) this.checkStepVersion(j.record.steps[0]);
@@ -634,10 +634,10 @@ export class OperationLog {
 
   private rollbackCreation(j: Journal, step: StepRecord) {
     const target = this.entryPath(step.path);
-    if (!present(target)) return;
     const stage = this.entryPath(step.creationStage!);
     const parent = path.dirname(stage);
     requireEvidence(directoryIdentity(parent) === step.stageParentIdentity && replacementPath(path.dirname(target)) === parent, "创建父目录已变化");
+    if (!present(target)) return;
     this.verifyNew(step, target, stage);
     j.move(target, stage + "-rollback", step.path);
     this.verifyNew(step, stage + "-rollback", stage);
@@ -705,7 +705,7 @@ export class OperationLog {
       // Persist each reversal before an earlier write can re-use this path.
       j.step(i, { undone: true });
     }
-    problems.push(...this.staging(j.record));
+    problems.push(...this.staging(j.record).problems);
     j.save((next) => {
       if (problems.length) {
         next.state = "needs_attention";
@@ -719,15 +719,24 @@ export class OperationLog {
 
   // A dry run examines *all* registered names, including prepared steps.
   // Only a settled record may supply a journal for destructive cleanup.
-  private staging(op: OpRecord, j?: Journal, only?: ReadonlySet<string>, refuseExisting = false): Diagnostic[] {
+  private staging(op: OpRecord, j?: Journal, only?: ReadonlySet<string>, refuseExisting = false) {
+    let cleared = 0;
     const problems: Diagnostic[] = [];
     for (const [i, s] of op.steps.entries()) {
       if (only && !only.has(s.path) && !(s.from && only.has(s.from))) continue;
       let relative = s.path;
       const at = (name: string) => this.stagePath(op, i, name);
-      const locate = (name: string) => {
+      const locate = (name: string, parentIdentity: string | undefined) => {
         relative = at(name);
         const file = this.entryPath(relative);
+        // A planned name may precede its parent registration. Once registered,
+        // only that same directory can prove the entry is absent.
+        if (parentIdentity !== undefined) {
+          requireEvidence(directoryIdentity(path.dirname(file)) === parentIdentity, "暂存父目录身份不符");
+        } else {
+          requireEvidence(s.phase === "prepared" && !s.creationStageIdentity && !s.renameStageDirectoryIdentity && !present(file), "暂存父目录身份未登记");
+          return;
+        }
         if (!present(file)) return;
         requireEvidence(!refuseExisting, "仍有待清理条目");
         requireEvidence(this.hasExactName(relative), "暂存条目拼写不符");
@@ -744,9 +753,9 @@ export class OperationLog {
         if (s.creationStage) {
           const stage = s.creationStage;
           for (const name of created(s) ? [stage, stage + "-rollback"] : [stage]) {
-            const file = locate(name);
+            const file = locate(name, s.stageParentIdentity);
             if (!file) continue;
-            requireEvidence(path.basename(stage).startsWith(CREATION_STAGE_PREFIX) && directoryIdentity(path.dirname(file)) === s.stageParentIdentity, "暂存父目录身份不符");
+            requireEvidence(path.basename(stage).startsWith(CREATION_STAGE_PREFIX), "暂存文件名称不符");
             let peer: string | undefined;
             if (created(s)) {
               const later = op.steps.slice(i + 1).findIndex((other) => other.retained?.originalIdentity === s.creationStageIdentity);
@@ -760,16 +769,16 @@ export class OperationLog {
           }
         }
         if (s.renameStage) {
-          const directory = locate(path.posix.dirname(s.renameStage));
+          const directory = locate(path.posix.dirname(s.renameStage), s.renameParentIdentity);
           if (directory) {
-            requireEvidence(directoryIdentity(path.dirname(directory)) === s.renameParentIdentity && directoryIdentity(directory) === s.renameStageDirectoryIdentity, "中转目录身份不符");
+            requireEvidence(directoryIdentity(directory) === s.renameStageDirectoryIdentity, "中转目录身份不符");
             requireEvidence(readdirSync(directory).length === 0, "中转目录非空");
             remove(directory, true);
           }
         }
         if (s.retained) {
           const r = s.retained;
-          const directory = locate(r.dir);
+          const directory = locate(r.dir, r.parentIdentity);
           if (!directory) continue;
           const verifyDir = () =>
             requireEvidence(path.basename(directory).startsWith(CREATION_STAGE_PREFIX) && directoryIdentity(path.dirname(directory)) === r.parentIdentity && directoryIdentity(directory) === r.dirIdentity, "保留目录身份不符");
@@ -790,43 +799,43 @@ export class OperationLog {
           verifyDir();
           if (j) requireEvidence(readdirSync(directory).length === 0, "保留目录非空");
           remove(directory, true);
+          if (j) cleared++;
         }
       } catch (error) {
         j?.scope.checkLost();
         problems.push({ step: i, path: relative, reason: String(error) });
       }
     }
-    return problems;
+    return { problems, cleared };
   }
 
-  private clean(j: Journal, only?: ReadonlySet<string>): boolean {
-    const diagnostics = this.staging(j.record, j, only);
+  private clean(j: Journal, only?: ReadonlySet<string>) {
+    const { problems: diagnostics, cleared } = this.staging(j.record, j, only);
     if (diagnostics.length) {
       console.error("[huhu] operation cleanup deferred", j.record.opId, diagnostics);
       if (JSON.stringify(diagnostics) !== JSON.stringify(j.record.diagnostics))
         j.save((next) => {
           next.diagnostics = diagnostics;
         });
-      return false;
+      return { complete: false, cleared };
     }
     if (!only && j.record.diagnostics)
       j.save((next) => {
         delete next.diagnostics;
       });
-    return true;
+    return { complete: true, cleared };
   }
 
   purgeRetained(paths: ReadonlySet<string>): number {
     this.files.admitOperation();
     let cleared = 0;
     for (const op of this.list()) {
-      const selected = op.steps.filter((s) => paths.has(s.path) || (s.from && paths.has(s.from)));
-      if (!selected.length) continue;
+      if (!op.steps.some((s) => paths.has(s.path) || (s.from && paths.has(s.from)))) continue;
       this.inspect(op, (j) => {
         if (op.state === "prepared" || op.state === "needs_attention") throw new HuhuError("WRITE_PARTIAL", "待恢复操作仍持有需清理的版本", { retryable: true });
-        const count = selected.filter((s) => s.retained && present(this.entryPath(this.stagePath(op, op.steps.indexOf(s), s.retained.dir)))).length;
-        if (!this.clean(j, paths)) throw errors.permissionDenied("仍有待清理的操作副本");
-        cleared += count;
+        const result = this.clean(j, paths);
+        if (!result.complete) throw errors.permissionDenied("仍有待清理的操作副本");
+        cleared += result.cleared;
       });
     }
     return cleared;
@@ -842,7 +851,7 @@ export class OperationLog {
       if (op.state === "needs_attention") continue;
       this.inspect(op, (j) => {
         if (op.state === "prepared") results.push(this.rollbackReserved(j));
-        else if (this.clean(j) && !(op.state === "committed" && op.retainCommitProof)) {
+        else if (this.clean(j).complete && !(op.state === "committed" && op.retainCommitProof)) {
           const file = this.logPath(op.opId);
           if (this.now() - statSync(file).mtimeMs > RETENTION_MS) {
             j.check();

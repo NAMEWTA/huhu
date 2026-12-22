@@ -312,8 +312,7 @@ class WriterFiles extends VaultFiles {
   }
   async shutdown(release: () => Promise<void>) {
     this.sealed = true;
-    this.cancelCleanup();
-    if (this.pending.size) await Promise.allSettled(this.pending);
+    await this.drainWrites();
     await release();
   }
 }

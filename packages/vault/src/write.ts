@@ -86,7 +86,7 @@ export class VaultFiles {
   ) {}
 
   private loss?: { cause: unknown };
-  private readonly retries = new Map<NodeJS.Timeout, () => void>();
+  private readonly retries = new Map<NodeJS.Timeout, { stage: Stage; target: string; release: () => void }>();
   protected readonly pending = new Set<Promise<unknown>>();
 
   protected get draining(): boolean {
@@ -99,15 +99,26 @@ export class VaultFiles {
 
   protected invalidate(cause: unknown): void {
     this.loss ??= { cause };
-    this.cancelCleanup();
+    for (const cleanup of this.takeRetries()) cleanup.release();
   }
 
-  protected cancelCleanup(): void {
-    for (const [timer, release] of this.retries) {
-      clearTimeout(timer);
-      release();
-    }
+  private takeRetries() {
+    const waiting = [...this.retries.values()];
+    for (const timer of this.retries.keys()) clearTimeout(timer);
     this.retries.clear();
+    return waiting;
+  }
+
+  protected async drainWrites(): Promise<void> {
+    const waiting = this.takeRetries();
+    if (this.pending.size) await Promise.allSettled(this.pending);
+    for (const { stage, target, release } of waiting) {
+      try {
+        await this.finishStageCleanup(stage, target);
+      } finally {
+        release();
+      }
+    }
   }
 
   assertWritable(): void {
@@ -482,16 +493,21 @@ export class VaultFiles {
       if (release) {
         let deferred = false;
         try {
-          if (evidence && !this.loss && !this.draining) {
-            check();
-            if (matchesStage(evidence, published ? target : undefined)) {
+          if (evidence && !this.loss) {
+            if (this.draining) yield this.finishStageCleanup(evidence, published ? target : undefined);
+            else {
               check();
-              if (sync) rmSync(stage);
-              else yield rm(stage);
+              if (matchesStage(evidence, published ? target : undefined)) {
+                check();
+                if (sync) rmSync(stage);
+                else yield rm(stage);
+              }
             }
           }
         } catch {
-          if (published && evidence && !this.loss && !this.draining) {
+          // Shutdown can begin while the first unlink is in flight.
+          if (evidence && this.draining) yield this.finishStageCleanup(evidence, published ? target : undefined);
+          else if (published && evidence && !this.loss) {
             this.retryStageCleanup(evidence, target, release, 1);
             deferred = true;
           }
@@ -499,6 +515,24 @@ export class VaultFiles {
           if (!deferred) release();
         }
       }
+    }
+  }
+
+  // Only a previously accepted write may finish after sealing. This probe
+  // checks the actual lease without admitting any new publication.
+  private async finishStageCleanup(stage: Stage, target?: string): Promise<void> {
+    if (this.loss) return;
+    try {
+      if (!matchesStage(stage, target)) return;
+      try {
+        this.verifyHeld();
+      } catch (cause) {
+        this.invalidate(cause);
+        return;
+      }
+      await rm(stage.path);
+    } catch (error) {
+      console.warn("[huhu] stage cleanup failed before writer release", path.relative(this.root, stage.path), error);
     }
   }
 
@@ -520,15 +554,19 @@ export class VaultFiles {
         release();
         return;
       }
-      const removal = rm(stage.path).then(release, () => {
-        if (attempt < 5) this.retryStageCleanup(stage, target, release, attempt + 1);
-        else release();
+      const removal = rm(stage.path).then(release, async (error) => {
+        if (this.draining) await this.finishStageCleanup(stage, target);
+        else if (!this.loss) {
+          if (attempt < 5) return this.retryStageCleanup(stage, target, release, attempt + 1);
+          console.warn("[huhu] stage cleanup retries exhausted", path.relative(this.root, stage.path), error);
+        }
+        release();
       });
       this.pending.add(removal);
       void removal.finally(() => this.pending.delete(removal));
     }, 200 * attempt);
     timer.unref();
-    this.retries.set(timer, release);
+    this.retries.set(timer, { stage, target, release });
   }
 }
 

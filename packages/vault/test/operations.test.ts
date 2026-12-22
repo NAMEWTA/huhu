@@ -705,7 +705,7 @@ describe("多文件操作", () => {
     }
   });
 
-  test.each(["directory", "hardlink", "junction", "modified", "outside", "parent"])("恢复 prepared 暂存时发现 %s，保留现场、路径及原因", async (fault) => {
+  test.each(["directory", "hardlink", "junction", "modified", "outside", "parent", "moved-empty", "moved-missing"])("恢复 prepared 暂存时发现 %s，保留现场、路径及原因", async (fault) => {
     const { root, ops } = init();
     const files = new VaultFiles(root);
     const log = new OperationLog(files, ops);
@@ -726,7 +726,7 @@ describe("多文件操作", () => {
     await expect(log.run("hold", "edit", [{ action: "write", path: "child/file", bytes: Buffer.from("data") }])).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
     const op = log.load("hold")!;
     const step = op.steps[0]!;
-    const stage = path.join(root, step.creationStage!);
+    let stage = path.join(root, step.creationStage!);
     if (fault === "hardlink") fs.linkSync(stage, stage + "-foreign");
     if (fault === "modified") writeFileSync(stage, "evil");
     if (fault === "directory" || fault === "junction") {
@@ -738,10 +738,12 @@ describe("多文件操作", () => {
       step.creationStage = "../ops/hold.json";
       writeFileSync(path.join(ops, "hold.json"), JSON.stringify(op));
     }
-    if (fault === "parent") {
+    if (fault === "parent" || fault.startsWith("moved-")) {
       fs.renameSync(path.join(root, "child"), path.join(root, "elsewhere"));
-      mkdirSync(path.join(root, "child"));
-      fs.renameSync(path.join(root, "elsewhere", path.basename(stage)), stage);
+      if (fault !== "moved-missing") mkdirSync(path.join(root, "child"));
+      const moved = path.join(root, "elsewhere", path.basename(stage));
+      if (fault === "parent") fs.renameSync(moved, stage);
+      else stage = moved;
     }
     const next = new OperationLog(new VaultFiles(root), ops);
     const before = fs.lstatSync(stage, { bigint: true });
@@ -749,7 +751,85 @@ describe("多文件操作", () => {
     expect(next.recover()).toEqual([]);
     expect(fs.lstatSync(stage, { bigint: true }).ino).toBe(before.ino);
     expect(() => next.purgeRetained(new Set(["child/file"]))).toThrow();
+    if (fault.startsWith("moved-")) {
+      await expect(next.run("hold", "retry", [{ action: "delete", path: "a.md" }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
+      expect(readFileSync(stage, "utf8")).toBe("data");
+      expect(next.load("hold")?.steps).toEqual(op.steps);
+      expect(read(root, "a.md")).toBe("A-old");
+    }
   });
+
+  for (const recreate of [false, true]) {
+    test.each(["delete", "rename", "rollback"])("终态 %s 的父目录整体移走，原位重建 " + recreate + "，保留证据并阻止重交和过期", async (kind) => {
+      const { root, ops } = init();
+      const child = path.join(root, "child");
+      const moved = path.join(root, "moved");
+      mkdirSync(child);
+      if (kind !== "rollback") writeFileSync(path.join(child, "a.md"), "original");
+      const files = new VaultFiles(root);
+      const log = new OperationLog(files, ops);
+      const state = kind === "rollback" ? "rolled_back" : "committed";
+      const real = await vi.importActual<typeof fs>("node:fs");
+      const probe = vi.spyOn(files, "assertWritable");
+      vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+        const terminal = JSON.parse(readFileSync(from, "utf8")).state === state;
+        real.renameSync(from, to);
+        if (terminal)
+          probe.mockImplementationOnce(() => {
+            throw new Error("lost before cleanup");
+          });
+      });
+      try {
+        const task = log.run(
+          "settled",
+          kind,
+          [
+            kind === "delete"
+              ? { action: "delete", path: "child/a.md" }
+              : kind === "rename"
+                ? { action: "rename", caseOnly: true, from: "child/a.md", path: "child/A.md" }
+                : { action: "write", path: "child/a.md", bytes: Buffer.from("new") },
+          ],
+          {
+            beforeFinalize() {
+              if (kind === "rollback") throw new Error("rollback requested");
+            },
+          },
+        );
+        if (kind === "rollback") await expect(task).rejects.toMatchObject({ code: "WRITE_PARTIAL" });
+        else await expect(task).resolves.toMatchObject({ state });
+      } finally {
+        vi.mocked(fs.renameSync).mockReset();
+        probe.mockRestore();
+      }
+      const before = log.load("settled")!;
+      const step = before.steps[0]!;
+      const expected = step.retained?.dir ?? (step.renameStage ? path.posix.dirname(step.renameStage) : step.creationStage!);
+      fs.renameSync(child, moved);
+      if (recreate) mkdirSync(child);
+      const snapshot = () =>
+        readdirSync(moved, { recursive: true })
+          .sort()
+          .map((name) => {
+            const file = path.join(moved, name);
+            const info = fs.lstatSync(file, { bigint: true });
+            return [name, info.ino, info.isFile() ? readFileSync(file, "utf8") : null];
+          });
+      const left = snapshot();
+      expect(left.length).toBeGreaterThan(0);
+      const next = new OperationLog(new VaultFiles(root), ops, () => Date.now() + 31 * 86400_000);
+      expect(next.recover()).toEqual([]);
+      expect(next.load("settled")).toMatchObject({ state, steps: before.steps, diagnostics: [{ step: 0, path: expected, reason: expect.any(String) }] });
+      const saved = read(ops, "settled.json");
+      expect(next.recover()).toEqual([]);
+      expect(() => next.purgeRetained(new Set(["child/a.md"]))).toThrow();
+      await expect(next.run("settled", "retry", [{ action: "delete", path: "a.md" }])).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state } });
+      expect(read(ops, "settled.json")).toBe(saved);
+      expect(snapshot()).toEqual(left);
+      expect(existsSync(child)).toBe(recreate);
+      if (recreate) expect(readdirSync(child)).toEqual([]);
+    });
+  }
 
   test.each(["write", "delete", "rename"] as const)("在途条件写先于多文件 %s 提交，旧版本不得同时成功", async (action) => {
     const { root, ops } = init();
