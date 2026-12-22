@@ -61,6 +61,14 @@ type Context = Pick<CapabilityContext, "signal" | "assertCapabilityCurrent">;
 const bytes = (data: unknown) => Buffer.from(JSON.stringify(data) + "\n");
 const write = (path: string, data: unknown, expectedVersion: string | null): OpStep => ({ action: "write", path, bytes: bytes(data), expectedVersion });
 
+// Facts shared by readers must never become a writable draft. change() clones the
+// previous snapshot before applying an operation.
+function freezeFacts(value: unknown) {
+  if (!value || typeof value !== "object" || Object.isFrozen(value)) return;
+  for (const child of Object.values(value)) freezeFacts(child);
+  Object.freeze(value);
+}
+
 const tails = new WeakMap<VaultFiles, Promise<void>>();
 
 export function withLedgerSnapshot<T>(files: VaultFiles, operation: () => T | Promise<T>): Promise<T> {
@@ -83,6 +91,8 @@ export class LedgerStore {
   private readonly operations: OperationLog;
   private pending?: { index: IndexSnapshot; bookId: string; state: Versioned<StoredBookState> | null };
   private recoveryRequired = false;
+  private cachedIndex?: IndexSnapshot;
+  private readonly books = new Map<string, Versioned<StoredBookState>>();
 
   constructor(
     readonly files: VaultFiles,
@@ -129,7 +139,12 @@ export class LedgerStore {
     this.requireReady();
     if (this.pending) return this.pending.index;
     const current = this.files.read(indexPath);
-    return current ? { data: indexSchema.parse(JSON.parse(current.bytes.toString("utf8"))), version: current.version } : { data: { format: 1, ids: [], activeBookId: null, restores: {} }, version: null };
+    const version = current?.version ?? null;
+    if (this.cachedIndex?.version === version) return this.cachedIndex;
+    const data: BookIndex = current ? indexSchema.parse(JSON.parse(current.bytes.toString("utf8"))) : { format: 1, ids: [], activeBookId: null, restores: {} };
+    for (const id of this.books.keys()) if (!data.ids.includes(id)) this.books.delete(id);
+    this.cachedIndex = { data, version };
+    return this.cachedIndex;
   }
 
   private state(bookId: string): Versioned<StoredBookState> {
@@ -137,13 +152,23 @@ export class LedgerStore {
     if (this.pending?.bookId === bookId && this.pending.state) return this.pending.state;
     const saved = this.files.read(bookPath(bookId));
     if (!saved) throw new HuhuError("WRITE_PARTIAL", "缺少账本事实文件");
+    const cached = this.books.get(bookId);
+    if (cached?.version === saved.version) return cached;
     const state = stateSchema.parse(JSON.parse(saved.bytes.toString("utf8")));
     if (state.book.id !== bookId) throw new HuhuError("WRITE_PARTIAL", "账本文件与索引不一致");
-    return { data: state, version: saved.version };
+    freezeFacts(state);
+    const entry = { data: state, version: saved.version };
+    this.books.set(bookId, entry);
+    return entry;
+  }
+
+  readModel(bookId: string) {
+    const { data, version } = this.state(bookId);
+    return { state: { ...data, zone: this.zone() }, sourceVersion: version };
   }
 
   snapshot(bookId: string): BookState {
-    return { ...this.state(bookId).data, zone: this.zone() };
+    return this.readModel(bookId).state;
   }
 
   businessDate(zone: string): string {

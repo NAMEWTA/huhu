@@ -1,7 +1,7 @@
 import { ledgerBusinessDate, type LedgerRecord } from "@huhu/contracts";
 import type { z } from "zod";
-import { financialHealth, scoreSavings } from "../domain/financial-health.js";
-import { loanSchedule } from "../domain/loans.js";
+import { financialHealth, scoreSavings } from "../shared/financial-health.js";
+import { loanSchedule } from "../shared/loan-schedule.js";
 import { reportPeriods, type ReportQuery, type ReportView } from "../shared/reports.js";
 import { balanceCheckpoints } from "./accounts.js";
 import { expenseBudgetTotals } from "./budgets.js";

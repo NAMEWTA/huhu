@@ -1,4 +1,4 @@
-import type { ReportView } from "../shared/reports.js";
+import type { ReportView } from "./reports.js";
 
 type Charts = NonNullable<ReportView["series"][number]["charts"]>;
 type Metric = Charts["health"][number];

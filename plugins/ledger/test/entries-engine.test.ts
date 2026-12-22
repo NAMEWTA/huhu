@@ -236,6 +236,21 @@ test("archive blocks new category references and batch edits or deletion must ma
   expect(await f.engine.call<RecordsPage>("ledger.records.list", { bookId: f.book.id })).toMatchObject({ total: 0 });
 });
 
+test("单删预览后发生并发编辑，旧确认和刷新账本后的旧流水版本都被拒绝", async () => {
+  const f = await setup();
+  const original = await f.create("原支出", f.expense);
+  const selected = { recordId: original.id, recordRevision: original.revision };
+  const book = version((await f.view()).book);
+  const deletion = { ...book, selection: [selected], action: { kind: "delete" } };
+  const { previewId } = await f.engine.call<BatchPreview>("ledger.records.previewBatch", deletion);
+  const updated = await f.engine.call<LedgerRecord>("ledger.records.update", { ...book, ...selected, title: "已修订", record: { ...f.expense, amountMinor: "2300" } });
+  expect(updated.revision).not.toBe(original.revision);
+  const conflict = { ok: false, error: { code: "VERSION_CONFLICT" } };
+  expect(await f.engine.invoke("ledger.records.confirmBatch", { ...deletion, previewId })).toMatchObject(conflict);
+  expect(await f.engine.invoke("ledger.records.previewBatch", { ...deletion, ...version((await f.view()).book) })).toMatchObject(conflict);
+  expect(await f.engine.call("ledger.records.get", { bookId: f.book.id, recordId: original.id })).toMatchObject({ record: updated, title: "已修订" });
+});
+
 test("managed attachment commits with its reference, survives reopen and edit, clones by identity and reports missing bytes", async () => {
   const f = await setup();
   const record = await f.create("带凭证支出", f.expense);

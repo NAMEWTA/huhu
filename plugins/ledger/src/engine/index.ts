@@ -1,5 +1,5 @@
 import { errors, LedgerAccount, LedgerBalanceBase, LedgerBook, LedgerOffsetGroup, LedgerRecord } from "@huhu/contracts";
-import { bindCapability, defineCapabilityDescriptor as descriptor, durableExternal, type CapabilityContext, type Dispatcher, type PluginEntry } from "@huhu/kernel";
+import { bindCapability, canonicalJson, defineCapabilityDescriptor as descriptor, durableExternal, type CapabilityContext, type Dispatcher, type PluginEntry } from "@huhu/kernel";
 import type { OpStep } from "@huhu/vault";
 import { z } from "zod";
 import { BookList, BookName, BookRef, BookVersion, CreateBook, RemovalPreview } from "../shared/books.js";
@@ -40,12 +40,13 @@ import { duplicateCandidates, offsetCandidates } from "./reconciliation-matches.
 import { addOffset, groupView, merge, previewMerge, previewOffset, undoOffset } from "./reconciliation.js";
 import { HolidayData, HolidayQuery, ReportQuery, ReportView, ReportsPreferences, SaveHolidayData, SaveReportsPreferences } from "../shared/reports.js";
 import { report } from "./reports.js";
+import { aggregate } from "./derived-index.js";
 import { EditRecurringCalendar, OpenRecurring, RecurringKey, RecurringList, RecurringPeriod, RecurringPreview, RecurringRow, RetryRecurring } from "../shared/recurring.js";
 import { LedgerRecurring } from "./recurring.js";
 import { Budget, BudgetDetail, BudgetDetailQuery, BudgetOverview, BudgetQuery, CopyBudgetResult, CopyBudgets, RemoveBudget, SaveBudgets } from "../shared/budgets.js";
 import { budgetDetail, budgetOverview, copyBudgets, removeBudget, saveBudgets } from "./budgets.js";
 import { ConfirmLoan, Loan, LoanHistory, LoanInstallment, LoanList, LoanPayment, LoanTerms, PreviewLoan, RemoveLoan, SaveLoan } from "../shared/loans.js";
-import { loanSchedule } from "../domain/loans.js";
+import { loanSchedule } from "../shared/loan-schedule.js";
 import { confirmLoan, loanList, previewLoan, removeLoan, saveLoan } from "./loans.js";
 import { BackupPreview, BackupRef, ClearLegacyOffset, ConfirmBackup, ExportBackup, ExportedBackup, InspectBackup } from "../shared/backups.js";
 import { LedgerBackups } from "./backup/index.js";
@@ -207,6 +208,12 @@ export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<
     await store.idle();
     return store.snapshot(bookId);
   };
+  const projection = async (bookId: string) => {
+    await store.idle();
+    const { state, sourceVersion } = store.readModel(bookId);
+    const read = <T>(businessDay: string, query: string, schema: z.ZodType<T>, compute: () => T) => aggregate(store.files, { vaultId: api.vault.vaultId, bookId, sourceVersion, businessDay, timeZone: state.zone }, query, schema, compute);
+    return { state, read };
+  };
   const currentSnapshot = async ({ bookId, expectedRevision }: { bookId: string; expectedRevision: string }) => {
     const state = await snapshot(bookId);
     if (state.book.revision !== expectedRevision) throw errors.versionConflict(state.book.revision);
@@ -237,17 +244,23 @@ export function apply(ctx: Parameters<PluginEntry["apply"]>[0], api: Parameters<
   api.defineCapability(bindCapability(descriptors.remove, (context, { bookId, expectedRevision, confirmedName }) => store.remove(context, bookId, expectedRevision, confirmedName)));
   api.defineCapability(
     bindCapability(descriptors.accounts, async (_context, { bookId }) => {
-      const state = await snapshot(bookId);
-      return accountsView(state, store.businessDate(state.zone));
+      const { state, read } = await projection(bookId);
+      const day = store.businessDate(state.zone);
+      return read(day, "accounts", AccountsView, () => accountsView(state, day));
     }),
   );
-  api.defineCapability(bindCapability(descriptors.report, async (_context, input) => report(await snapshot(input.bookId), input)));
+  api.defineCapability(
+    bindCapability(descriptors.report, async (_context, input) => {
+      const { state, read } = await projection(input.bookId);
+      return read(store.businessDate(state.zone), "report:" + canonicalJson(input), ReportView, () => report(state, input));
+    }),
+  );
   api.defineCapability(
     bindCapability(descriptors.overviewActivity, async (_context, { bookId }) => {
-      const state = await snapshot(bookId);
+      const { state, read } = await projection(bookId);
       const loans = loanList(store, state);
       const businessDate = loans.businessDate;
-      const budgetTotals = budgetOverview(state, { bookId, year: businessDate.slice(0, 4), month: businessDate.slice(5, 7) }).totals;
+      const budgetTotals = read(businessDate, "budgetTotals", OverviewActivity.shape.budgetTotals, () => budgetOverview(state, { bookId, year: businessDate.slice(0, 4), month: businessDate.slice(5, 7) }).totals);
       const schedules = recurring.list(state).rows;
       const enabled = schedules.flatMap(({ plan }) => (plan?.intent === "enabled" ? [plan] : []));
       const nextTimes = enabled.flatMap(({ availability, nextAt }) => (availability.state === "ready" && nextAt ? [nextAt] : [])).sort();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { errors, ledgerBusinessDate, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
 import { z } from "zod";
-import { loanSchedule } from "../../domain/loans.js";
+import { loanSchedule } from "../../shared/loan-schedule.js";
 import type { BackupDecision, BackupModule } from "../../shared/backups.js";
 import { LoanDefinition, loanPeriodId } from "../../shared/loans.js";
 import { RecurringRule, recurringPlanId } from "../../shared/recurring.js";
