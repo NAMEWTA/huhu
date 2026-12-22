@@ -41,6 +41,11 @@ export default defineConfig({
   renderer: {
     ...workbenchViteOptions(resolve(import.meta.dirname, "../..")),
     root: "src/renderer",
-    build: { outDir: "out/renderer", rollupOptions: { input: "src/renderer/index.html" } },
+    build: {
+      outDir: "out/renderer",
+      minify: true,
+      cssMinify: true,
+      rollupOptions: { input: "src/renderer/index.html" },
+    },
   },
 });
