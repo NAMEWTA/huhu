@@ -5,7 +5,7 @@ import { contributions as automationsUi } from "@huhu/plugin-automations/ui";
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
 import { createNotesContributions } from "@huhu/plugin-notes/ui";
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
-import { contributions as safeUi } from "@huhu/plugin-safe/ui";
+import { createSafeContributions } from "@huhu/plugin-safe/ui";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import { createTasksContributions } from "@huhu/plugin-tasks/ui";
 import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
@@ -13,6 +13,7 @@ import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
 import { ContributionRegistry } from "@huhu/workbench";
 import { describe, expect, test } from "vitest";
 
+const safeUi = createSafeContributions(() => null);
 const plugins: { id: string; manifest: { id: string; contributes: { settingsPages: string[] } }; ui: Parameters<ContributionRegistry["register"]>[0] }[] = [
   { id: "homecli", manifest: homecliManifest, ui: homecliUi },
   { id: "automations", manifest: automationsManifest, ui: automationsUi },
@@ -31,6 +32,17 @@ describe("设置页：清单与 UI 注册对齐（SF-06）", () => {
       expect(p.plugin).toBe(id);
       expect(p.icon).toBeTruthy();
     }
+  });
+
+  test("保险箱全局命令与清单对齐并随插件启停", () => {
+    const registry = new ContributionRegistry();
+    registry.register(safeUi);
+    const commands = () => registry.getSnapshot().commands.map(({ id }) => id);
+    expect(commands()).toEqual([]);
+    registry.setEnabledPlugins(["safe"]);
+    expect(commands()).toEqual(safeManifest.contributes.commands);
+    registry.setEnabledPlugins([]);
+    expect(commands()).toEqual([]);
   });
 
   test("插件页随插件启停出现 / 消失；系统页始终在前", () => {

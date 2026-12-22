@@ -169,12 +169,13 @@
   .safe-account-label {
     min-inline-size: 0;
   }
-  .safe-grid .hu-safe-detail {
+  .safe-grid .safe-detail {
     padding: 0 clamp(12px, 2cqw, 28px) 18px;
     background: var(--bg);
   }
-  .hu-safe-detail .shell-card-head {
-    padding-inline: 0;
+  .safe-detail .shell-card-head {
+    align-items: flex-start;
+    padding: 22px 0;
   }
   .safe-record {
     max-inline-size: 660px;
@@ -331,14 +332,14 @@
   .safe-row-tags {
     margin-block-start: 4px;
   }
-  .hu-secret-value {
+  .safe-secret-value {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     min-inline-size: 0;
     gap: 4px;
   }
-  .hu-secret-value code {
+  .safe-secret-value code {
     flex: 1 1 7rem;
     min-inline-size: 0;
     overflow-wrap: anywhere;

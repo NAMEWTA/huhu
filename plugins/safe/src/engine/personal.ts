@@ -70,6 +70,7 @@ const EntryHeader = EntryRef.extend({ name: RequiredText, url: OptionalUrl, tagI
 export const StoredEntry = EntryHeader.extend({ accounts: z.array(StoredAccount).min(1) });
 export const EntryDetail = EntryHeader.extend({ accounts: z.array(StoredAccount.omit({ password: true }).extend({ hasPassword: z.boolean() })) });
 export const EntryIndex = z.object({ revision: z.int().nonnegative(), entries: z.array(EntryRef) });
+export const EntrySummaryList = EntryIndex.extend({ entries: z.array(EntryDetail) });
 export const CreateEntryReceipt = EntryRef.extend({ accountIds: z.array(z.uuid()), status: z.literal("saved") });
 export const UpdateEntryReceipt = EntryRef;
 export const UpdateAccountReceipt = EntryRef.extend({ accountId: z.uuid(), hasPassword: z.boolean() });

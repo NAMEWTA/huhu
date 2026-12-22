@@ -16,6 +16,7 @@ import {
   DeleteTag,
   EntryDetail,
   EntryIndex,
+  EntrySummaryList,
   GetEntry,
   ListEntries,
   RevealAccount,
@@ -72,6 +73,7 @@ const caps = {
   createEntry: tool("entries.create", "新建保险箱条目", "write", CreateEntry, CreateEntryReceipt),
   updateEntry: tool("entries.update", "编辑保险箱条目", "write", UpdateEntry, UpdateEntryReceipt),
   listEntries: tool("entries.list", "列出保险箱条目索引", "read", ListEntries, EntryIndex),
+  summaryList: tool("entries.summaryList", "批量读取保险箱条目摘要", "read", ListEntries, EntrySummaryList, { exposable: false }),
   getEntry: tool("entries.get", "读取保险箱条目摘要", "read", GetEntry, EntryDetail),
   createAccount: tool("accounts.create", "向保险箱条目新增账号", "write", CreateAccount, UpdateAccountReceipt, { exposable: false }),
   updateAccount: tool("accounts.update", "编辑指定账号", "write", UpdateAccount, UpdateAccountReceipt),
@@ -85,7 +87,7 @@ const caps = {
   status: tool("status", "读取保险箱状态与会话代", "read", Empty, Status),
   setup: tool("setup", "设置保险箱主密码", "admin", Password, Ok),
   unlock: tool("unlock", "以主密码解锁保险箱", "admin", Password, Ok),
-  lock: tool("lock", "锁定保险箱", "admin", Lifecycle.extend({ reason: z.literal("leave").optional() }), Ok),
+  lock: tool("lock", "锁定保险箱", "admin", Lifecycle.extend({ reason: z.literal("leave").optional() }), Status.pick({ locked: true, generation: true })),
   changePassword: tool("changePassword", "修改保险箱主密码", "admin", Lifecycle.extend({ oldPassword: z.string(), newPassword: z.string() }), Ok),
   settings: tool("settings.update", "修改保险箱锁定设置", "admin", Lifecycle.extend({ autoLockMinutes: z.number().optional(), lockOnLeave: z.boolean().optional() }), Ok),
   audit: tool(
@@ -175,6 +177,7 @@ export function apply(
   personal(caps.createEntry, (access, input) => safe.createEntry(input, access));
   personal(caps.updateEntry, (access, input) => safe.updateEntry(input, access));
   personal(caps.listEntries, (access, input) => safe.listEntries(input.session, access));
+  personal(caps.summaryList, (access, input) => safe.summaryList(input.session, access));
   personal(caps.getEntry, (access, input) => safe.getEntry(input.session, input.entryId, access));
   personal(caps.createAccount, (access, input) => safe.createAccount(input, access));
   personal(caps.updateAccount, (access, input) => safe.updateAccount(input, access));
@@ -203,8 +206,7 @@ export function apply(
   });
   register(caps.lock, (access, input, context) => {
     checkSession(context, input.session, false);
-    safe.lock(input.reason, access.subject);
-    return { ok: true };
+    return safe.lock(input.reason, access.subject);
   });
   register(caps.changePassword, async (access, input, context) => {
     checkSession(context, input.session, true);

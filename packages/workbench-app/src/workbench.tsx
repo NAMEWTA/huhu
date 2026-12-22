@@ -9,7 +9,7 @@ import { createLedgerContributions } from "@huhu/plugin-ledger/ui";
 import { createMailContributions, requestMailNotification } from "@huhu/plugin-mail/ui";
 import { createMcpContributions } from "@huhu/plugin-mcp/ui";
 import { DocumentSessionConnection, createNotesContributions } from "@huhu/plugin-notes/ui";
-import { contributions as safeUi } from "@huhu/plugin-safe/ui";
+import { createSafeContributions } from "@huhu/plugin-safe/ui";
 import { readSshFileWindow, readSshTerminalWindow, readSshToolWindow } from "@huhu/plugin-ssh/shared";
 import { contributions as sshUi, SshFileWindow, SshStartup, SshTerminalWindow, SshToolWindow, SshWorkspaceWindow } from "@huhu/plugin-ssh/ui";
 import { contributions as versioningUi } from "@huhu/plugin-versioning/ui";
@@ -254,7 +254,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
     });
     const mail = createMailContributions(() => ui.getState().openModule("mail"));
     r.register({ ...mail, modules: mail.modules.map((module) => ({ ...module, badge: useMailUnread })) });
-    r.register(safeUi);
+    r.register(createSafeContributions(() => (currentEndpoint.current === endpoint && r.hasVisiblePlugin("safe") ? client : null)));
     r.register(createHomecliContributions(() => ui.getState().openModule("homecli")));
     r.register(automationsUi);
     r.register(sshUi);
@@ -351,7 +351,7 @@ function WorkbenchShell({ endpoint, state, onVaultChange, onRestartEngine, onCon
       ],
     });
     return r;
-  }, [endpoint, openNotification, ui]);
+  }, [client, endpoint, openNotification, ui]);
 
   useEffect(() => {
     if (endpoint && readAutomationOccurrenceLink(endpoint.vaultId) && ui.getState().activeModule !== "automations") {

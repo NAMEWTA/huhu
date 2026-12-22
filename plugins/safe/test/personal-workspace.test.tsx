@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
+import { webcrypto } from "node:crypto";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import type { EngineClient } from "@huhu/workbench";
 import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
+import * as ui from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -18,6 +21,11 @@ const harness = vi.hoisted(() => ({
   revealImpl: undefined as undefined | ((signal: AbortSignal) => Promise<{ password: string }>),
   lockImpl: undefined as undefined | (() => Promise<unknown>),
   status: undefined as unknown,
+  connected: true,
+  authorize: vi.fn(async () => ({ accounts: [{ accountId: A1 }, { accountId: A2 }] })),
+  client: null as EngineClient | null,
+  invalidate: vi.fn(async (_options: unknown) => undefined),
+  authenticate: vi.fn(async () => ({ ok: true })),
   failCatalog: false,
   nextCatalogRead: undefined as Promise<void> | undefined,
   createWrite: undefined as Promise<void> | undefined,
@@ -34,21 +42,22 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       harness.calls.push({ capability, input });
       switch (capability) {
         case "safe.lock":
-          return harness.lockImpl?.();
-        case "safe.entries.list":
+          if (!harness.lockImpl) throw new Error("未模拟保险箱锁定回执");
+          return harness.lockImpl();
+        case "safe.status":
+          return harness.status;
+        case "safe.unlock":
+        case "safe.changePassword":
+          return harness.authenticate();
+        case "safe.entries.summaryList": {
           if (harness.failCatalog) throw new Error("catalog unavailable");
           if (harness.nextCatalogRead) {
             const pending = harness.nextCatalogRead;
             harness.nextCatalogRead = undefined;
             await pending;
           }
-          return { revision: 1, entries: harness.entries.map(({ entryId, revision }) => ({ entryId, revision })) };
-        case "safe.tags.list":
-          return { revision: 1, tags: [] };
-        case "safe.entries.get": {
-          const entry = harness.entries.find(({ entryId }) => entryId === input["entryId"])!;
           const stamp = "2026-12-02T08:00:00.000Z";
-          return {
+          const entries = harness.entries.map((entry) => ({
             ...entry,
             url: "https://example.test",
             tagIds: [],
@@ -58,14 +67,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
               { accountId: entry.entryId.endsWith("1") ? A1 : A2, account: entry.name + "-账号", phone: "", email: "", note: "私人备注", hasPassword: true, createdAt: stamp, updatedAt: stamp },
               ...(harness.extraAccount ? [{ accountId: "extra", account: "备用账号", phone: "", email: "", note: "", hasPassword: false, createdAt: stamp, updatedAt: stamp }] : []),
             ],
-          };
+          }));
+          return { revision: 1, entries };
         }
+        case "safe.tags.list":
+          return { revision: 1, tags: [] };
         case "safe.entries.create": {
           await harness.createWrite;
           const entryId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3";
           harness.entries.push({ entryId, revision: 2, name: String(input["name"]) });
           return { entryId, accountId: A2, revision: 2, catalogRevision: 2 };
         }
+        case "safe.entries.get":
+          return harness.authorize();
         case "safe.accounts.reveal":
           return harness.revealImpl?.(options!.signal) ?? { password: SECRET };
         case "safe.accounts.update":
@@ -78,7 +92,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       }
     },
   };
-  const queries = { invalidateQueries: async () => undefined };
+  harness.client = { ...engine } as unknown as EngineClient;
+  const queries = { invalidateQueries: harness.invalidate };
   return {
     ...actual,
     useEngine: () => engine,
@@ -95,7 +110,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
   };
 });
 
+const { createSafeContributions } = await import("../src/ui/index.js");
+const contributions = createSafeContributions(() => (harness.connected ? harness.client : null));
 const { SafeModule } = await import("../src/ui/SafeModule.js");
+const { SafeSettingsPage } = await import("../src/ui/SafeSettingsPage.js");
 const { PersonalWorkspace } = await import("../src/ui/PersonalWorkspace.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
@@ -144,7 +162,11 @@ beforeEach(() => {
   harness.deleteImpl = undefined;
   harness.revealImpl = undefined;
   harness.lockImpl = undefined;
+  harness.invalidate.mockClear();
+  harness.authenticate.mockClear();
   harness.status = undefined;
+  harness.connected = true;
+  harness.authorize.mockClear();
   harness.failCatalog = false;
   harness.nextCatalogRead = undefined;
   harness.createWrite = undefined;
@@ -361,7 +383,7 @@ test("单栏删除账号后重读失败，可在当前账号列表重新读取",
   const retry = [...accounts.querySelectorAll("button")].find((node) => node.textContent?.trim() === "重新读取");
   expect(retry?.closest('[inert], [aria-hidden="true"]')).toBeNull();
 
-  const reads = () => harness.calls.filter(({ capability }) => capability === "safe.entries.list").length;
+  const reads = () => harness.calls.filter(({ capability }) => capability === "safe.entries.summaryList").length;
   const failedReads = reads();
   harness.failCatalog = false;
   await click(retry);
@@ -530,10 +552,34 @@ test.each(["full", "reduced"] as const)("外壳离开 Safe 当帧脱敏和中止
   expect(copyText).not.toHaveBeenCalled();
   expect(host.textContent).not.toContain("迟到明文");
   harness.status = { ...status, generation: session.generation + 1, locked: true };
-  await act(() => lock.resolve({ ok: true }));
+  await act(() => lock.resolve({ locked: true, generation: session.generation + 1 }));
   await show("safe");
   expect(host.querySelector('[data-testid="safe-locked"]')).not.toBeNull();
   expect(locks()).toHaveLength(1);
+});
+
+test("离场后快返须等待权威回执，其他客户端关掉离场锁定后同代恢复操作", async () => {
+  const generation = 23;
+  const status = { ...unlockedStatus, generation, lockOnLeave: true };
+  harness.status = status;
+  const response = deferred<{ locked: boolean; generation: number }>();
+  harness.lockImpl = () => response.promise;
+  await renderSafe();
+  await openFirstDetail();
+  await reveal();
+  await act(() => root.render(<p>工作台</p>));
+  expect(harness.calls.at(-1)).toEqual({ capability: "safe.lock", input: { session: { ...SESSION, generation }, reason: "leave" } });
+  harness.status = { ...status, lockOnLeave: false };
+  await renderSafe();
+  expect(host.textContent).toContain("正在锁定保险箱");
+  expect(host.textContent).not.toContain(SECRET);
+  await act(() => response.resolve({ locked: false, generation }));
+  await settle();
+  expect(host.textContent).not.toContain("正在锁定保险箱");
+  expect(harness.invalidate).toHaveBeenCalledWith({ queryKey: ["vault-safe", "safe.status", {}], exact: true });
+  expect(rows()).toBe(2);
+  await openFirstDetail();
+  await reveal();
 });
 
 const accountRows = () => [...host.querySelectorAll<HTMLButtonElement>('[data-testid="safe-account-row"]')];
@@ -659,4 +705,408 @@ test("初设示例可切换且不创建保险箱或读取任何凭据", async ()
   await click(button("返回初设"));
   expect(host.querySelector('[data-testid="safe-setup"]')).not.toBeNull();
   expect(harness.calls).toHaveLength(0);
+});
+
+const unlockedStatus = { ...SESSION, generation: 30, initialized: true, locked: false, corrupt: false, autoLockMinutes: 5, cooldownSeconds: 0, lockOnLeave: false };
+
+function renderSafe() {
+  return act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <SafeModule section="all" onSection={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
+}
+
+test("改密双框及强度校验阻止无效写入，认证失败保留草稿，成功才清空三框", async () => {
+  harness.status = unlockedStatus;
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <SafeSettingsPage />
+      </MotionProvider>,
+    ),
+  );
+  const form = host.querySelector("form")!;
+  const inputs = form.querySelectorAll<HTMLInputElement>("input");
+  expect([...inputs].map((node) => node.autocomplete)).toEqual(["current-password", "new-password", "new-password"]);
+  const submit = () => act(() => void form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await typeFixture(inputs[0]!, "current");
+  await typeFixture(inputs[1]!, "weakpassword");
+  await typeFixture(inputs[2]!, "weakpassword");
+  expect(host.textContent).toContain("强度不足");
+  expect(button("修改主密码")?.disabled).toBe(true);
+  await submit();
+  await typeFixture(inputs[1]!, SECRET);
+  expect(host.textContent).toContain("两次输入的新主密码不一致");
+  await submit();
+  expect(harness.calls).toEqual([]);
+  await typeFixture(inputs[2]!, SECRET);
+  harness.authenticate.mockRejectedValueOnce(new Error("当前主密码不正确"));
+  await submit();
+  expect(inputs[2]!.value).toBe(SECRET);
+  expect(host.textContent).toContain("当前主密码不正确");
+  await typeFixture(inputs[0]!, "correct");
+  await submit();
+  expect(harness.calls.at(-1)).toEqual({ capability: "safe.changePassword", input: { oldPassword: "correct", newPassword: SECRET, session: { ...SESSION, generation: 30 } } });
+  expect([...inputs].every((node) => !node.value)).toBe(true);
+  expect(host.textContent).toContain("主密码已修改");
+  expect(harness.invalidate).toHaveBeenLastCalledWith({ queryKey: ["vault-safe", "safe.status", {}], exact: true });
+  await typeFixture(inputs[1]!, SECRET);
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, generation: 31, reason: "auto" } }));
+  expect(host.querySelector("form")).toBeNull();
+});
+
+test("解锁等待和失败都保留输入，认证完成才清空，锁定时不轮询", async () => {
+  vi.useFakeTimers();
+  harness.status = { ...unlockedStatus, locked: true };
+  await renderSafe();
+  const field = host.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!;
+  await typeFixture(field, SECRET);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(harness.invalidate).not.toHaveBeenCalled();
+  harness.authenticate.mockRejectedValueOnce(new Error("主密码不正确"));
+  await click(button("解锁保险箱"));
+  expect(field.value).toBe(SECRET);
+  const response = deferred<{ ok: boolean }>();
+  harness.authenticate.mockImplementationOnce(() => response.promise);
+  await click(button("解锁保险箱"));
+  expect(field.value).toBe(SECRET);
+  expect(field.readOnly).toBe(true);
+  await act(() => response.resolve({ ok: true }));
+  expect(field.value).toBe("");
+});
+
+test("手动锁定先卸载明文并中断迟到请求，拒收后不能借旧缓存重进", async () => {
+  harness.status = unlockedStatus;
+  await renderSafe();
+  await openFirstDetail();
+  await reveal();
+  const delayed = deferred<{ password: string }>();
+  let signal: AbortSignal | undefined;
+  harness.revealImpl = (current) => {
+    signal = current;
+    return delayed.promise;
+  };
+  const copyText = vi.fn();
+  vi.stubGlobal("huhuHost", { copyText });
+  await click(button("复制密码"));
+  let purged = false;
+  harness.lockImpl = async () => {
+    purged = !document.body.textContent?.includes(SECRET) && !document.querySelector('[data-testid="safe-unlocked"]') && !!signal?.aborted;
+    throw new Error("暂时无法锁定");
+  };
+  await click(button("手动锁定"));
+  expect(purged).toBe(true);
+  expect(host.textContent).toContain("重试锁定");
+  await act(() => delayed.resolve({ password: SECRET }));
+  expect(copyText).not.toHaveBeenCalled();
+  expect(rows()).toBe(0);
+  harness.lockImpl = async () => ({ locked: true, generation: unlockedStatus.generation + 1 });
+  await click(button("重试锁定"));
+  expect(harness.calls.filter(({ capability }) => capability === "safe.lock")).toHaveLength(2);
+  expect(rows()).toBe(0);
+});
+
+test("新一代目录拒绝迟到的旧摘要，搜索标题、账号、备注均不逐条读取", async () => {
+  const stale = deferred<void>();
+  harness.nextCatalogRead = stale.promise;
+  await mount("reduced");
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <PersonalWorkspace {...SESSION} generation={2} onSessionEnded={() => undefined} />
+      </MotionProvider>,
+    ),
+  );
+  await settle();
+  expect(rows()).toBe(2);
+  harness.entries = [];
+  await act(() => stale.resolve());
+  const field = host.querySelector<HTMLInputElement>('input[placeholder="搜索名称、账号、标签或备注…"]')!;
+  for (const [term, count] of [
+    ["第二条", 1],
+    ["-账号", 2],
+    ["私人备注", 2],
+    [SECRET, 0],
+  ] as const) {
+    await typeFixture(field, term);
+    expect(rows()).toBe(count);
+  }
+  expect(harness.calls.filter(({ capability }) => capability.startsWith("safe.entries.")).map(({ capability }) => capability)).toEqual(["safe.entries.summaryList", "safe.entries.summaryList"]);
+});
+
+test("编辑器只生成及显示新草稿，保存后每次显示存量密码都重授", async () => {
+  await mount("reduced");
+  await openFirstDetail();
+  await click(button("编辑账号"));
+  const field = host.querySelector<HTMLInputElement>('dialog input[autocomplete="new-password"]')!;
+  expect(field.value).toBe("");
+  await click(button("生成随机密码"));
+  const generated = field.value;
+  expect(generated).toMatch(/^[a-zA-Z0-9_-]{24}$/);
+  await click(host.querySelector('dialog button[aria-label="显示密码"]'));
+  expect(field.type).toBe("text");
+  expect(harness.calls.some(({ capability }) => capability === "safe.accounts.reveal")).toBe(false);
+  await click(host.querySelector('dialog button[aria-label="隐藏密码"]'));
+  await click(host.querySelector('[data-testid="safe-save"]'));
+  await settle();
+  expect(harness.calls.find(({ capability }) => capability === "safe.accounts.update")?.input).toMatchObject({ password: { kind: "set", value: generated } });
+  await reveal();
+  await click(button("隐藏密码"));
+  await reveal();
+  expect(harness.calls.filter(({ capability }) => capability === "safe.accounts.reveal")).toHaveLength(2);
+  await click(button("编辑账号"));
+  await click(button("生成随机密码"));
+  await click(button("清空密码"));
+  expect(button("生成随机密码")?.disabled).toBe(true);
+  await click(host.querySelector('[data-testid="safe-save"]'));
+  expect(harness.calls.filter(({ capability }) => capability === "safe.accounts.update").at(-1)?.input).toMatchObject({ password: { kind: "clear" } });
+});
+
+async function clickClipboard(name: "复制密码" | "清空剪贴板") {
+  await click(button(name));
+  // Web Crypto completes outside the click's React batch.
+  await vi.waitFor(async () => {
+    await settle();
+    expect(button(name)?.getAttribute("aria-busy")).not.toBe("true");
+  });
+}
+
+test("Web 复制拒权不报成功，手动清空需重授且不覆盖后来复制的内容", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  const writeText = vi.fn(async (_value: string) => undefined);
+  const readText = vi.fn(async () => SECRET);
+  vi.stubGlobal("navigator", { clipboard: { readText, writeText } });
+  await mount("reduced");
+  await openFirstDetail();
+  expect(host.textContent).toContain("无法保证自动清空");
+  writeText.mockRejectedValueOnce(new Error("denied"));
+  await clickClipboard("复制密码");
+  expect(host.textContent).toContain("剪贴板访问被拒绝");
+  expect(host.textContent).not.toContain("已复制密码");
+  expect(button("清空剪贴板")?.disabled).toBe(true);
+  await clickClipboard("复制密码");
+  expect(host.textContent).toContain("已复制密码");
+  readText.mockRejectedValueOnce(new Error("denied"));
+  await clickClipboard("清空剪贴板");
+  expect(host.textContent).toContain("无法清空剪贴板");
+  readText.mockResolvedValueOnce("newer");
+  await clickClipboard("清空剪贴板");
+  expect(host.textContent).toContain("剪贴板内容已改变");
+  expect(writeText).not.toHaveBeenCalledWith("");
+  await clickClipboard("复制密码");
+  await clickClipboard("清空剪贴板");
+  expect(writeText).toHaveBeenLastCalledWith("");
+  expect(host.textContent).toContain("已清空剪贴板");
+  expect(harness.calls.filter(({ capability }) => capability === "safe.accounts.reveal")).toHaveLength(3);
+  expect(harness.authorize).toHaveBeenCalledTimes(3);
+  for (const node of host.querySelectorAll('[role="status"],[aria-label]')) {
+    expect(node.getAttribute("aria-label")).not.toBe(SECRET);
+    if (node.getAttribute("role") === "status") expect(node.textContent).not.toContain(SECRET);
+  }
+});
+
+test.each([true, false])("Web 清空只认该次复制内容，账号密码已更新，剪贴板仍为原值 %s", async (original) => {
+  const replacement = "different-password";
+  const writeText = vi.fn(async (_value: string) => undefined);
+  const readText = vi.fn(async () => (original ? SECRET : replacement));
+  vi.stubGlobal("crypto", webcrypto);
+  vi.stubGlobal("navigator", { clipboard: { readText, writeText } });
+  await mount("reduced");
+  await openFirstDetail();
+  await clickClipboard("复制密码");
+  expect(writeText).toHaveBeenCalledWith(SECRET);
+  harness.revealImpl = async () => ({ password: replacement });
+  await clickClipboard("清空剪贴板");
+  expect(writeText.mock.calls).toEqual(original ? [[SECRET], [""]] : [[SECRET]]);
+  expect(host.textContent).toContain(original ? "已清空剪贴板" : "剪贴板内容已改变");
+  expect(harness.authorize).toHaveBeenCalledOnce();
+  expect(harness.calls.filter(({ capability }) => capability === "safe.accounts.reveal")).toHaveLength(1);
+  expect(host.innerHTML).not.toContain(SECRET);
+  expect(host.innerHTML).not.toContain(replacement);
+});
+
+test.each(["写入待决时锁定", "写入被拒绝", "卸载后摘要才完成"])("Web 复制未交付的盐与摘要全部清零：%s", async (scenario) => {
+  let salt: Uint8Array | undefined;
+  const digest = new Uint8Array(32).fill(0x52);
+  const calculation = deferred<ArrayBuffer>();
+  const write = deferred<void>();
+  const writeText = vi.fn(async () => {
+    if (scenario === "写入被拒绝") throw new Error("denied");
+    if (scenario === "写入待决时锁定") await write.promise;
+  });
+  vi.stubGlobal("crypto", {
+    getRandomValues(bytes: Uint8Array) {
+      salt = bytes.fill(0x31);
+      return salt;
+    },
+    subtle: { digest: () => calculation.promise },
+  });
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  await mount("reduced");
+  await openFirstDetail();
+  if (scenario !== "卸载后摘要才完成") calculation.resolve(digest.buffer);
+  await click(button("复制密码"));
+  expect(writeText).toHaveBeenCalledWith(SECRET);
+  expect(salt).toHaveLength(16);
+  if (scenario === "写入待决时锁定") {
+    expect(salt?.[0]).toBe(0x31);
+    expect(digest[0]).toBe(0x52);
+    await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, reason: "auto" } }));
+    expect(button("清空剪贴板")).toBeUndefined();
+  } else if (scenario === "卸载后摘要才完成") {
+    await act(() => root.render(null));
+    expect(salt).toEqual(new Uint8Array(16));
+    await act(() => calculation.resolve(digest.buffer));
+  } else {
+    expect(host.textContent).toContain("剪贴板访问被拒绝");
+    expect(button("清空剪贴板")?.disabled).toBe(true);
+  }
+  expect(salt).toEqual(new Uint8Array(16));
+  expect(digest).toEqual(new Uint8Array(32));
+  await act(() => write.resolve());
+  expect(host.textContent).not.toContain("已复制密码");
+});
+
+test("Web 缺少摘要能力时仍可复制，但不允许不经核对清空", async () => {
+  const writeText = vi.fn(async (_value: string) => undefined);
+  vi.stubGlobal("crypto", {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  await mount("reduced");
+  await openFirstDetail();
+  await clickClipboard("复制密码");
+  expect(writeText).toHaveBeenCalledWith(SECRET);
+  expect(button("清空剪贴板")?.disabled).toBe(true);
+  expect(host.textContent).toContain("无法核对");
+});
+
+test("Web 清空重授失败不读取或覆盖剪贴板，锁定时丢弃待处理的清空", async () => {
+  const writeText = vi.fn(async (_value: string) => undefined);
+  const pending = deferred<string>();
+  const readText = vi.fn(() => pending.promise);
+  vi.stubGlobal("crypto", webcrypto);
+  vi.stubGlobal("navigator", { clipboard: { readText, writeText } });
+  await mount("reduced");
+  await openFirstDetail();
+  await clickClipboard("复制密码");
+  harness.authorize.mockRejectedValueOnce(new Error("拒绝授权"));
+  await clickClipboard("清空剪贴板");
+  expect(readText).not.toHaveBeenCalled();
+  expect(host.textContent).toContain("无法清空");
+  await click(button("清空剪贴板"));
+  expect(readText).toHaveBeenCalledOnce();
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, reason: "auto" } }));
+  await act(() => pending.resolve(SECRET));
+  expect(writeText.mock.calls).toEqual([[SECRET]]);
+  expect(button("清空剪贴板")).toBeUndefined();
+});
+
+test("桌面连续复制不同密码均交宿主串行定时清空，旧倒计时到期不误清", async () => {
+  const copyText = vi.fn(async () => undefined);
+  vi.stubGlobal("huhuHost", { copyText });
+  await mount("reduced");
+  await openFirstDetail();
+  vi.useFakeTimers();
+  await click(button("复制密码"));
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(host.textContent).toContain("10 秒后自动清除");
+  harness.revealImpl = async () => ({ password: "another" });
+  await click(button("复制密码"));
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(copyText.mock.calls).toEqual([
+    [SECRET, { clearAfterMs: 30_000 }],
+    ["another", { clearAfterMs: 30_000 }],
+  ]);
+  expect(host.textContent).toContain("20 秒后自动清除");
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(host.querySelector('[data-testid="safe-clipboard-countdown"]')).toBeNull();
+  expect(button("清空剪贴板")).toBeUndefined();
+});
+
+test("全局锁定命令在其他页面读取当前会话代，切断连接后丢弃迟到状态", async () => {
+  const command = contributions.commands.find(({ id }) => id === "safe.lock")!;
+  expect(command.plugin).toBe("safe");
+  const feedback = vi.spyOn(ui, "showWorkbenchFeedback");
+  const session = { ...SESSION, generation: 35 };
+  harness.lockImpl = async () => ({ locked: true, generation: session.generation + 1 });
+  harness.status = { ...unlockedStatus, ...session };
+  await act(() => root.render(<div>工作台</div>));
+  await act(() => command.run());
+  expect(harness.calls).toEqual([
+    { capability: "safe.status", input: {} },
+    { capability: "safe.lock", input: { session } },
+  ]);
+  expect(feedback).toHaveBeenCalledWith("保险箱已锁定", "success");
+  const delayed = deferred<typeof session>();
+  harness.status = delayed.promise;
+  await act(() => command.run());
+  harness.connected = false;
+  await act(() => delayed.resolve(session));
+  expect(harness.calls.filter(({ capability }) => capability === "safe.lock")).toHaveLength(1);
+  expect(feedback).toHaveBeenCalledOnce();
+});
+
+test("全局锁定命令在当前页立即清敏，解锁中只刷新精确的状态查询", async () => {
+  harness.status = { ...unlockedStatus, generation: 40 };
+  await renderSafe();
+  await openFirstDetail();
+  await reveal();
+  const pending = deferred<{ locked: boolean; generation: number }>();
+  harness.lockImpl = () => pending.promise;
+  await act(() => contributions.commands[0]!.run());
+  expect(host.textContent).not.toContain(SECRET);
+  expect(host.textContent).not.toContain("私人备注");
+  expect(harness.calls.at(-1)).toEqual({ capability: "safe.lock", input: { session: { ...SESSION, generation: 40 } } });
+  await act(() => pending.resolve({ locked: true, generation: 41 }));
+  expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+  expect(harness.invalidate.mock.calls).toEqual([[{ queryKey: ["vault-safe", "safe.status", {}], exact: true }]]);
+});
+
+test("断流兜底只在解锁时精确刷新状态，实例改变后不接受旧锁定事件", async () => {
+  harness.status = { ...unlockedStatus, generation: 41 };
+  vi.useFakeTimers();
+  await renderSafe();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(harness.invalidate.mock.calls).toEqual([[{ queryKey: ["vault-safe", "safe.status", {}], exact: true }]]);
+  harness.status = { ...unlockedStatus, instanceId: A2 };
+  await renderSafe();
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, generation: 42, reason: "manual" } }));
+  expect(rows()).toBe(2);
+  harness.status = { ...unlockedStatus, instanceId: A2, locked: true };
+  await renderSafe();
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(harness.invalidate).toHaveBeenCalledTimes(1);
+});
+
+test("设置页手动锁定先移除三框草稿，再发送锁定请求", async () => {
+  harness.status = { ...unlockedStatus, generation: 45 };
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <SafeSettingsPage />
+      </MotionProvider>,
+    ),
+  );
+  for (const input of host.querySelectorAll<HTMLInputElement>('input[type="password"]')) await typeFixture(input, SECRET);
+  let removed = false;
+  harness.lockImpl = async () => {
+    removed = !host.querySelector('input[type="password"]') && !host.innerHTML.includes(SECRET);
+    return { locked: true, generation: 46 };
+  };
+  await click(button("立即锁定"));
+  expect(removed).toBe(true);
+  expect(harness.calls).toEqual([{ capability: "safe.lock", input: { session: { ...SESSION, generation: 45 } } }]);
+});
+
+test.each([
+  ["keyring.json", "旧格式"],
+  ["manifest.json", "清单"],
+])("异常文件 %s 显示原因并阻断重新初始化", async (file, message) => {
+  harness.status = { ...unlockedStatus, initialized: true, locked: true, corrupt: true, corruptFile: file };
+  await renderSafe();
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(message);
+  expect(host.querySelector('[data-testid="safe-setup"]')).toBeNull();
+  expect(harness.calls).toEqual([]);
 });
