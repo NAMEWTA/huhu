@@ -6,17 +6,17 @@ import { z } from "zod";
 import { secretArgument } from "./diagnostics.js";
 
 const sourceFile = ".huhu/mcp/sources.json";
+const safeSource = McpSourceSchema.refine(({ configuration }) => configuration.transport !== "stdio" || ![configuration.command, ...configuration.args].some(secretArgument));
 const dataSchema = z.strictObject({
   format: z.literal(1),
   revision: z.int().nonnegative(),
-  // A vault can be edited outside this engine. Do not forward embedded credentials
-  // to previews, editors, manual exports or diagnostics through that path.
-  sources: z.array(McpSourceSchema.refine(({ configuration }) => configuration.transport !== "stdio" || ![configuration.command, ...configuration.args].some(secretArgument))),
+  sources: z.array(safeSource),
   namespaces: z.record(z.string(), z.string()),
   connectionRevisions: z.record(z.string(), z.int().nonnegative()),
   publicKeys: z.record(z.string(), z.string()).default({}),
   policy: McpPublishPolicySchema,
 });
+const storedData = dataSchema.extend({ sources: z.array(z.unknown()) });
 type Data = z.infer<typeof dataSchema>;
 
 const emptyData = (): Data => ({ format: 1, revision: 0, sources: [], namespaces: {}, connectionRevisions: {}, publicKeys: {}, policy: { revision: 0, catalogRevision: 0, selected: [] } });
@@ -43,20 +43,41 @@ export class McpSourceStore {
     private readonly local: { path: string; vaultInstance: string; hostId: string } | undefined,
   ) {}
 
-  read(): { data: Data; version: string | null } {
+  // Invalid records never leave the store. Preserve their slots on unrelated
+  // writes so a single externally edited source cannot erase its neighbours.
+  private load() {
+    const rejected = new Map<number, unknown>();
     try {
       const saved = this.files.read(sourceFile);
-      if (!saved) return { data: emptyData(), version: null };
-      return { data: dataSchema.parse(JSON.parse(saved.bytes.toString("utf8"))), version: saved.version };
+      if (!saved) return { data: emptyData(), version: null, rejected };
+      const raw = storedData.parse(JSON.parse(saved.bytes.toString("utf8")));
+      const sources = raw.sources.flatMap((row, index) => {
+        const parsed = safeSource.safeParse(row);
+        if (parsed.success) return [parsed.data];
+        rejected.set(index, row);
+        return [];
+      });
+      return { data: { ...raw, sources }, version: saved.version, rejected };
     } catch {
       throw errors.invalidInput("MCP 来源配置无法读取");
     }
   }
 
+  read() {
+    const { data, version, rejected } = this.load();
+    const rejectedIds = new Set<string>();
+    for (const row of rejected.values()) {
+      if (row && typeof row === "object" && "sourceId" in row && typeof row.sourceId === "string") rejectedIds.add(row.sourceId);
+    }
+    return { data, version, rejectedCount: rejected.size, rejectedIds };
+  }
+
   source(id: string): McpSource {
-    const source = this.read().data.sources.find(({ sourceId }) => sourceId === id);
-    if (!source) throw errors.notFound("MCP 来源不存在");
-    return source;
+    const { data, rejectedIds } = this.read();
+    const source = data.sources.find((item) => item.sourceId === id);
+    if (source) return source;
+    if (rejectedIds.has(id)) throw errors.invalidInput("来源配置无效或含明文凭据，已拒绝读取");
+    throw errors.notFound("MCP 来源不存在");
   }
 
   fingerprint(source: McpSource, data = this.read().data): string {
@@ -68,10 +89,12 @@ export class McpSourceStore {
   async change(context: CapabilityContext, update: (data: Data) => void, validate = () => {}): Promise<Data> {
     this.files.assertWritable();
     checkMutation(context);
-    const { data, version } = this.read();
+    const { data, version, rejected } = this.load();
     update(data);
     data.revision++;
-    await this.files.write(sourceFile, Buffer.from(JSON.stringify(dataSchema.parse(data)) + "\n"), {
+    const saved = storedData.parse(dataSchema.parse(data));
+    for (const [index, row] of rejected) saved.sources.splice(index, 0, row);
+    await this.files.write(sourceFile, Buffer.from(JSON.stringify(saved) + "\n"), {
       expectedVersion: version,
       beforeCommit: () => {
         checkMutation(context);

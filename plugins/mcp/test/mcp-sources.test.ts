@@ -1,7 +1,11 @@
+import type { McpSourceRuntime } from "../src/engine/runtime.js";
+import { createServer, type IncomingMessage } from "node:http";
+import { channel } from "node:diagnostics_channel";
+import type { AddressInfo } from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors, type McpSource, type McpSourceDeletePreview } from "@huhu/contracts";
@@ -155,7 +159,7 @@ async function fixture(directory: string, readOnly = false, options: { localRoot
     await vault.close();
   };
   cleanup.push(close);
-  const invoke = (capability: string, input: unknown = {}) => dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() });
+  const invoke = (capability: string, input: unknown = {}, subject = "desktop") => dispatcher.call("desktop", { capability, input, requestId: randomUUID(), idempotencyKey: randomUUID() }, undefined, subject);
   async function call<T>(capability: string, input?: unknown): Promise<T> {
     const result = await invoke(capability, input);
     if (!result.ok) throw Error(JSON.stringify(result.error));
@@ -172,6 +176,7 @@ async function fixture(directory: string, readOnly = false, options: { localRoot
     plugins,
     vault,
     audit,
+    runtime: lifecycle.getService<McpSourceRuntime>(MCP_SOURCES_SERVICE)!,
     setPublishing(enabled: boolean) {
       service?.abort();
       service = enabled ? new AbortController() : undefined;
@@ -1243,8 +1248,12 @@ test("approval and diagnostics bind to the exact source revision and never resur
   const directory = root();
   const f = await fixture(directory);
   const script = path.join(directory, "fail.cjs");
-  writeFileSync(script, 'process.stderr.write("无法启动\\nAuthorization: Bearer fakeSensitive\\n");process.exitCode=23;');
-  const configuration = { transport: "stdio", command: process.execPath, args: [script], environment: {} };
+  vi.stubEnv("HUHU_TEST_MCP_VALUE", "fakeSensitiveValue");
+  cleanup.push(() => {
+    vi.unstubAllEnvs();
+  });
+  writeFileSync(script, 'process.stderr.write("无法启动\\nAuthorization: Bearer fakeSensitive\\n"+process.env.FIXTURE+"\\n");process.exitCode=23;');
+  const configuration = { transport: "stdio", command: process.execPath, args: [script], environment: { FIXTURE: "HUHU_TEST_MCP_VALUE" } };
   const source = await f.call<Source>("mcp.sources.create", { namespace: "broken", displayName: "Broken", configuration });
   const preview = (entry: Source) => f.call<{ sourceRevision: number; configurationFingerprint: string; approved: boolean }>("mcp.executionApproval.preview", sourceRef(entry));
   const first = await preview(source);
@@ -1253,7 +1262,7 @@ test("approval and diagnostics bind to the exact source revision and never resur
   const result = await f.call("mcp.sources.check", sourceRef(source));
   const diagnostics = await f.call("mcp.diagnostics.get", { sourceId: source.sourceId });
   for (const output of [result, diagnostics]) {
-    expect(output).toMatchObject({ exit: { code: 23, stderr: "无法启动\n[已脱敏]" } });
+    expect(output).toMatchObject({ exit: { code: 23, stderr: "无法启动\n[已脱敏]\n[已脱敏]" } });
     expect(JSON.stringify(output)).not.toContain("fakeSensitive");
   }
   const update = (entry: Source, args: string[]) => f.call<Source>("mcp.sources.update", { ...sourceRef(entry), displayName: "Broken", configuration: { ...configuration, args } });
@@ -1275,19 +1284,244 @@ test("pre-registered public OAuth clients can cancel and complete one fresh call
   cleanup.push(() => provider.stop());
   const f = await fixture(root(), false, credentialHost());
   const source = await f.call<Source>("mcp.sources.create", { displayName: "OAuth", namespace: "provider", configuration: remoteConfig(provider.url, "oauth") });
-  const begin = async () => {
-    const login = await f.call<{ attemptId: string; authorizationUrl: string }>("mcp.oauth.begin", { ...sourceRef(source), account: "Work", clientId });
+  const self = await f.call<Source>("mcp.sources.create", { displayName: "Self", namespace: "self", configuration: remoteConfig(f.endpoint, "oauth") });
+  expect(await f.invoke("mcp.oauth.begin", { ...sourceRef(self), account: "Work", clientId })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "MCP 来源不能指回当前 Engine 入口" } });
+  const begin = async (callbackPort?: number) => {
+    const login = await f.call<{ attemptId: string; authorizationUrl: string }>("mcp.oauth.begin", { ...sourceRef(source), account: "Work", clientId, ...(callbackPort && { callbackPort }) });
     expect(new URL(login.authorizationUrl).searchParams.get("client_id")).toBe(clientId);
     const callbackUrl = (await fetch(login.authorizationUrl, { redirect: "manual" })).headers.get("location")!;
     return { attemptId: login.attemptId, callbackUrl };
   };
   const cancelled = await begin();
   await f.call("mcp.oauth.cancel", { attemptId: cancelled.attemptId });
-  const fresh = await begin();
+  const port = Number(new URL(cancelled.callbackUrl).port);
+  const retry = await begin(port);
+  expect(new URL(retry.callbackUrl).port).toBe(String(port));
+  await f.call("mcp.oauth.cancel", { attemptId: retry.attemptId });
+  const fresh = await begin(port);
+  expect(new URL(fresh.callbackUrl).port).toBe(String(port));
+  for (const capability of ["mcp.oauth.status", "mcp.oauth.cancel", "mcp.oauth.begin"]) {
+    expect(await f.invoke(capability, capability === "mcp.oauth.begin" ? fresh : { attemptId: fresh.attemptId }, "another-subject")).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+  }
+  expect(await f.call("mcp.oauth.status", { attemptId: fresh.attemptId })).toMatchObject({ state: "waiting" });
+  let visits = 0;
+  const sentinel = createServer((_req, res) => {
+    visits++;
+    res.end();
+  });
+  sentinel.listen(0, "127.0.0.1");
+  await once(sentinel, "listening");
+  cleanup.push(() => {
+    sentinel.close();
+  });
+  const wrong = new URL(fresh.callbackUrl);
+  wrong.port = String((sentinel.address() as AddressInfo).port);
+  expect(await f.invoke("mcp.oauth.begin", { ...fresh, callbackUrl: wrong.href })).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+  expect(visits).toBe(0);
+  const requests = channel("http.server.request.start");
+  const observe = (message: unknown) => {
+    const { request } = message as { request: IncomingMessage };
+    if (request.socket.localPort === port) visits++;
+  };
+  requests.subscribe(observe);
+  cleanup.push(() => {
+    requests.unsubscribe(observe);
+  });
   for (const attempt of [cancelled, { ...fresh, callbackUrl: cancelled.callbackUrl }]) {
     expect(await f.invoke("mcp.oauth.begin", attempt)).toMatchObject({ ok: false });
   }
   expect(await f.call("mcp.oauth.begin", fresh)).toMatchObject({ state: "complete" });
   expect(await f.invoke("mcp.oauth.begin", fresh)).toMatchObject({ ok: false });
+  expect(visits).toBe(0);
   expect(provider.exchanges).toBe(1);
+});
+
+test("credential options are blocked at every ingress while ordinary key fields and other sources survive a corrupt row", async () => {
+  const directory = root();
+  const f = await fixture(directory);
+  const file = path.join(directory, ".huhu/mcp/sources.json");
+  const normal = { transport: "stdio", command: "sort-key", args: ["--sort-key=name", "--primary-key", "key", "--monkey", "--public-key=pub"], environment: {} };
+  const good = await f.call<Source>("mcp.sources.create", { displayName: "Good", namespace: "good", configuration: normal });
+  const other = await f.call<Source>("mcp.sources.create", { displayName: "Other", namespace: "other", configuration: { ...normal, command: "token" } });
+  const cases = [
+    ["--accessToken=demoA09"],
+    ["--accessToken", "demoA09"],
+    ["--clientSecret=demoA09"],
+    ["--client_secret=demoA09"],
+    ["--api-key", "demoA09"],
+    ["runner --clientSecret=demoA09"],
+    ["--clientSecret", "demoA09"],
+    ["--access-token", "demoA09"],
+    ["--apiKey=demoA09"],
+    ["--api_key", "demoA09"],
+    ["--password", "demoA09"],
+    ["key=demoA09"],
+  ];
+  for (const args of cases) {
+    const configuration = { ...normal, args };
+    const create = await f.invoke("mcp.sources.create", { displayName: "Bad", namespace: "bad", configuration });
+    const update = await f.invoke("mcp.sources.update", { ...sourceRef(good), displayName: "Good", configuration });
+    const preview = await f.call<ImportPreview>("mcp.sources.importPreview", { text: JSON.stringify({ mcpServers: { bad: { command: "fixture", args }, ordinary: { command: "primary-key", args: normal.args } } }) });
+    for (const result of [create, update]) expect(result).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    expect(preview.entries.map((entry) => entry.state)).toEqual(["blocked", "ready"]);
+    expect(JSON.stringify([create, update, preview])).not.toContain("demoA09");
+    expect(readFileSync(file, "utf8")).not.toContain("demoA09");
+  }
+  const saved = JSON.parse(readFileSync(file, "utf8"));
+  const invalid = saved.sources[1];
+  for (const args of cases) {
+    invalid.configuration.args = args;
+    writeFileSync(file, JSON.stringify(saved));
+    const list = await f.call("mcp.sources.list");
+    expect(list).toMatchObject({ rejectedCount: 1, sources: [{ source: { sourceId: good.sourceId, configuration: normal } }] });
+    const outputs = [list, await f.call("mcp.sources.export"), await f.call("mcp.executionApproval.preview", sourceRef(good))];
+    for (const [capability, input] of [
+      ["mcp.sources.get", { sourceId: other.sourceId }],
+      ["mcp.diagnostics.get", { sourceId: other.sourceId }],
+      ["mcp.sources.check", sourceRef(other)],
+      ["mcp.executionApproval.preview", sourceRef(other)],
+    ] as const) {
+      const refused = await f.invoke(capability, input);
+      expect(refused).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+      outputs.push(refused);
+    }
+    expect(JSON.stringify(outputs)).not.toContain("demoA09");
+  }
+  await f.call("mcp.sources.update", { ...sourceRef(good), displayName: "Renamed", configuration: normal });
+  expect(await f.call("mcp.sources.get", { sourceId: good.sourceId })).toMatchObject({ source: { displayName: "Renamed", configuration: normal } });
+  expect(JSON.parse(readFileSync(file, "utf8")).sources).toContainEqual(invalid);
+});
+
+test.runIf(process.platform === "win32").each(["cmd", "bat"])("Windows .%s launcher preserves spaced arguments, redacts diagnostics and reaps its descendants", async (ext) => {
+  const folder = root();
+  const directory = path.join(folder, "local tools");
+  mkdirSync(directory);
+  const f = await fixture(folder);
+  const script = path.join(directory, "start service." + ext);
+  const journal = path.join(directory, "child & log.ndjson");
+  const definition = path.join(directory, "config.json");
+  writeFileSync(definition, JSON.stringify({ helper: true }));
+  writeFileSync(script, '@echo off\r\nif "%~1"=="failed start" (\r\n  echo failed 1>&2\r\n  echo Authorization: Bearer fakeWinArg 1>&2\r\n  exit /b 31\r\n)\r\n"' + process.execPath + '" %*\r\n');
+  const launcher = ext === "cmd" ? { command: script } : { command: path.basename(script), cwd: path.relative(process.cwd(), directory) };
+  const create = (namespace: string, args: string[]) => f.call<Source>("mcp.sources.create", { namespace, displayName: namespace, configuration: { transport: "stdio", ...launcher, args, environment: {} } });
+  const fail = await create("failure", ["failed start", "independent"]);
+  await approve(f, fail);
+  const result = await f.call("mcp.sources.check", sourceRef(fail));
+  expect(result).toMatchObject({ exit: { code: 31, stderr: expect.stringContaining("[已脱敏]") } });
+  expect(JSON.stringify(result)).not.toContain("fakeWinArg");
+  const ok = await create("child", [path.resolve("tests/fixtures/mcp-stdio.cjs"), journal, definition]);
+  await approve(f, ok);
+  expect(await f.call("mcp.sources.check", sourceRef(ok))).toMatchObject({ state: "ready" });
+  const start = writes(journal)[0]!;
+  expect(start.helperPid).toBeGreaterThan(0);
+  await expect.poll(() => [start.pid!, start.helperPid!].filter(running)).toEqual([]);
+});
+
+async function heldSource(hold: "tools" | "content", taskActive?: () => boolean) {
+  const directory = root();
+  const f = await fixture(directory);
+  const gate = path.join(directory, "gate");
+  const journal = path.join(directory, "events.ndjson");
+  const definition = path.join(directory, "definition.json");
+  writeFileSync(definition, JSON.stringify({ names: ["echo", "other"], hold, gate }));
+  const configuration = { transport: "stdio", command: process.execPath, args: [path.resolve("plugins/mcp/test/fixtures/held-stdio.cjs"), journal, definition], environment: {} };
+  const disabled = await f.call<Source>("mcp.sources.create", { namespace: "held", displayName: "Held", configuration });
+  await approve(f, disabled);
+  const source = await f.call<Source>("mcp.sources.setEnabled", { ...sourceRef(disabled), enabled: true });
+  expect(await f.call("mcp.sources.check", sourceRef(source))).toMatchObject({ state: "ready" });
+  await exposure(f, source, "echo", true);
+  await exposure(f, source, "other", true);
+  const { configurationFingerprint } = await f.call<{ configurationFingerprint: string }>("mcp.executionApproval.preview", sourceRef(source));
+  const revoke = () => f.call("mcp.executionApproval.revoke", { ...sourceRef(source), configurationFingerprint });
+  writeFileSync(gate, "hold");
+  f.setPublishing(true);
+  const lifetime = new AbortController();
+  const principal = {
+    identity: { caller: "http" as const, entry: "mcp-http" as const, credentialId: "credential", clientSessionId: "session", vaultInstance: directory, serviceGeneration: "test" },
+    signal: lifetime.signal,
+    ...(taskActive && { taskActive, taskTools: [{ sourceId: source.sourceId, sourceRevision: source.revision, upstreamIdentity: "echo" }] }),
+  };
+  const send = (name = "echo") => f.runtime.call(principal, "held__" + name, { value: "test" });
+  const settled = send().then(
+    () => null,
+    (error: unknown) => error,
+  );
+  await expect.poll(() => existsSync(gate + ".waiting"), { timeout: 3000 }).toBe(true);
+  const listeners = () => f.runtime["accessChecks"].size;
+  const calls = () =>
+    writes(journal)
+      .filter(({ type }) => type === "call")
+      .map(({ name }) => name);
+  const release = () => rmSync(gate, { force: true });
+  return { f, source, revoke, lifetime, send, settled, listeners, calls, release };
+}
+
+test("a delegated task expiring during discovery releases its access listener without sending", async () => {
+  let active = true;
+  const { f, source, settled, listeners, calls, release } = await heldSource("tools", () => active);
+  expect(listeners()).toBe(1);
+  active = false;
+  await expect(settled).resolves.toMatchObject({ code: "PERMISSION_DENIED", details: { reason: "permission-denied" } });
+  expect(listeners()).toBe(0);
+  expect(calls()).toEqual([]);
+  expect(f.audit.list()).toContainEqual(expect.objectContaining({ mcp: expect.objectContaining({ sourceId: source.sourceId, result: "permission-denied" }) }));
+  release();
+});
+
+test("withdrawal during cold discovery is latched across republication without cancelling another waiter", async () => {
+  const { f, source, send, settled, listeners, calls, release } = await heldSource("tools");
+  const other = send("other");
+  expect(listeners()).toBe(2);
+  await exposure(f, source, "echo", false);
+  await exposure(f, source, "echo", true);
+  await expect.poll(() => settled, { timeout: 1000 }).toMatchObject({ code: "CAPABILITY_NOT_EXPOSED", details: { reason: "not-exposed", sourceId: source.sourceId } });
+  expect(calls()).toEqual([]);
+  expect(listeners()).toBe(1);
+  expect(f.audit.list()).toContainEqual(expect.objectContaining({ mcp: expect.objectContaining({ sourceId: source.sourceId, publicEntry: "held__echo", result: "not-exposed" }) }));
+  release();
+  expect(await other).toMatchObject({ structuredContent: { value: "test" } });
+  expect(calls()).toEqual(["other"]);
+  expect(listeners()).toBe(0);
+});
+
+test.each(["tools", "content"] as const)("real approval revocation while waiting on %s rejects the original call and releases the listener", async (hold) => {
+  const { f, source, revoke, settled, listeners, calls, release } = await heldSource(hold);
+  expect(listeners()).toBe(1);
+  await revoke();
+  await approve(f, source);
+  await expect(settled).resolves.toMatchObject({ code: "PERMISSION_DENIED", details: { reason: "approval-required", sourceId: source.sourceId } });
+  expect(listeners()).toBe(0);
+  expect(calls()).toEqual(hold === "tools" ? [] : ["echo"]);
+  expect(f.audit.list()).toContainEqual(expect.objectContaining({ code: "PERMISSION_DENIED", mcp: expect.objectContaining({ sourceId: source.sourceId, result: "approval-required" }) }));
+  release();
+});
+
+test("session abort after sending preserves the audit request ID without replay", async () => {
+  const { f, source, lifetime, settled, listeners, calls, release } = await heldSource("content");
+  lifetime.abort();
+  const result = await settled;
+  const recorded = f.audit.list().find((row) => row.mcp?.result === "upstream-result-unknown");
+  expect(recorded?.mcp?.requestId).toEqual(expect.any(String));
+  expect(result).toMatchObject({ code: "RUN_UNKNOWN", retryable: false, details: { reason: "upstream-result-unknown", sourceId: source.sourceId, correlationId: recorded!.mcp!.requestId } });
+  expect(listeners()).toBe(0);
+  expect(calls()).toEqual(["echo"]);
+  release();
+});
+
+test("a live rename keeps the current connection and automatically reconnects on first disconnect", async () => {
+  const directory = root();
+  const f = await fixture(directory);
+  const { source, journal } = await readySource(f, directory, "rename");
+  f.setPublishing(true);
+  const rpc = await f.client();
+  await rpc("tools/list");
+  const starts = () => writes(journal).filter((row) => row.type === "start").length;
+  const original = starts();
+  const { source: saved } = await f.call<{ source: McpSource }>("mcp.sources.get", { sourceId: source.sourceId });
+  await f.call("mcp.sources.update", { ...sourceRef(source), displayName: "After", configuration: saved.configuration });
+  expect(starts()).toBe(original);
+  expect((await rpc("tools/call", { name: "rename__echo", arguments: { value: "fixture-disconnect" } })).error?.data.code).toBe("RUN_UNKNOWN");
+  await expect.poll(starts, { timeout: 3500 }).toBe(original + 1);
+  await expect.poll(() => f.call("mcp.sources.get", { sourceId: source.sourceId })).toMatchObject({ state: "ready", approved: true, source: { displayName: "After" } });
+  expect(starts()).toBe(original + 1);
 });

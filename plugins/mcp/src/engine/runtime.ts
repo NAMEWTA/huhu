@@ -270,8 +270,8 @@ export class McpSourceRuntime implements ExternalMcpTools {
         : setTimeout(() => {
             if (service.aborted || this.lifetime.signal.aborted) return;
             try {
-              this.assertCurrent(source, catalog.fingerprint, service);
-              void this.refreshLive(source, this.live(source)).catch(() => undefined);
+              const latest = this.assertCurrent(source, catalog.fingerprint, service);
+              void this.refreshLive(latest, this.live(latest)).catch(() => undefined);
             } catch {
               this.clearRetry(id);
             }
@@ -327,11 +327,12 @@ export class McpSourceRuntime implements ExternalMcpTools {
     return connection;
   }
 
-  private assertCurrent(source: McpSource, fingerprint: string, signal: AbortSignal): void {
+  private assertCurrent(source: McpSource, fingerprint: string, signal: AbortSignal) {
     signal.throwIfAborted();
     const latest = this.store.source(source.sourceId);
     if (latest.enabled !== source.enabled || this.store.fingerprint(latest) !== fingerprint) throw mcpRouteError("stale-route");
     this.requireApproved(latest);
+    return latest;
   }
 
   private refreshLive(source: McpSource, connection: Connection): Promise<Catalog> {
@@ -448,46 +449,65 @@ export class McpSourceRuntime implements ExternalMcpTools {
 
   private async ensureCatalogs(principal: McpSessionPrincipal, matchesSource?: (source: McpSource, data: ReturnType<McpSourceStore["read"]>["data"]) => boolean) {
     if (principal.taskActive && !principal.taskActive()) throw mcpRouteError("permission-denied");
-    if (principal.signal.aborted) throw mcpRouteError("cancelled-before-send");
+    if (principal.signal.aborted) throw mcpRouteError(principal.taskTools ? "permission-denied" : "cancelled-before-send");
     const service = this.options.publishSignal();
     if (!service || service.aborted) return;
     const data = this.store.read().data;
+    const candidates = data.sources.filter(
+      (source) => source.enabled && (!principal.taskTools || principal.taskTools.some((tool) => tool.sourceId === source.sourceId && tool.sourceRevision === source.revision)) && (!matchesSource || matchesSource(source, data)),
+    );
+    // Discovery is shared. Latch revocation for this waiter only, even if
+    // another caller restores publication before the upstream replies.
+    const lease = new AbortController();
+    const verify = () => {
+      if (!matchesSource || lease.signal.aborted) return;
+      try {
+        const current = this.store.read().data;
+        for (const source of candidates) {
+          const latest = current.sources.find((item) => item.sourceId === source.sourceId);
+          if (!latest?.enabled) throw mcpRouteError("source-disabled", { sourceId: source.sourceId });
+          if (!matchesSource(latest, current)) throw mcpRouteError("not-exposed", { sourceId: source.sourceId });
+          if (latest.revision !== source.revision || this.store.fingerprint(latest, current) !== this.store.fingerprint(source, data)) throw mcpRouteError("stale-route", { sourceId: source.sourceId });
+          this.requireApproved(latest);
+        }
+      } catch (error) {
+        lease.abort(error);
+      }
+    };
+    if (matchesSource) this.accessChecks.add(verify);
+    const timer = watchDelegation(principal, lease);
     const refreshes = Promise.all(
-      data.sources
-        .filter((source) => source.enabled)
-        .map(async (source) => {
-          if (principal.taskTools && !principal.taskTools.some((tool) => tool.sourceId === source.sourceId && tool.sourceRevision === source.revision)) return;
-          if (matchesSource && !matchesSource(source, data)) return;
-          const catalog = this.catalogs.get(source.sourceId);
-          const active = this.connections.get(source.sourceId);
-          if (catalog?.fingerprint === this.store.fingerprint(source) && catalog.state === "ready" && active?.discovered && !active.lifetime.aborted) return;
-          const retry = this.retries.get(source.sourceId);
-          if (!active && retry?.service === service && retry.fingerprint === this.store.fingerprint(source)) return;
-          try {
-            await this.refreshLive(source, this.live(source));
-          } catch (error) {
-            if (service.aborted || this.options.publishSignal() !== service) return;
-            if (isHuhuError(error) && error.details?.reason === "stale-route") return;
-            const latest = this.store.read().data.sources.find(({ sourceId }) => sourceId === source.sourceId);
-            if (latest?.enabled && this.store.fingerprint(latest) === this.store.fingerprint(source)) {
-              this.retry(source, service, this.failed(source, error));
-            }
+      candidates.map(async (source) => {
+        const catalog = this.catalogs.get(source.sourceId);
+        const active = this.connections.get(source.sourceId);
+        if (catalog?.fingerprint === this.store.fingerprint(source) && catalog.state === "ready" && active?.discovered && !active.lifetime.aborted) return;
+        const retry = this.retries.get(source.sourceId);
+        if (!active && retry?.service === service && retry.fingerprint === this.store.fingerprint(source)) return;
+        try {
+          await this.refreshLive(source, this.live(source));
+        } catch (error) {
+          if (service.aborted || this.options.publishSignal() !== service) return;
+          if (isHuhuError(error) && error.details?.reason === "stale-route") return;
+          const latest = this.store.read().data.sources.find(({ sourceId }) => sourceId === source.sourceId);
+          if (latest?.enabled && this.store.fingerprint(latest) === this.store.fingerprint(source)) {
+            this.retry(source, service, this.failed(source, error));
           }
-        }),
+        }
+      }),
     );
     const snapshotBudget = matchesSource ? undefined : AbortSignal.timeout(listWaitMs);
-    const lease = new AbortController();
-    const timer = watchDelegation(principal, lease);
     const signal = AbortSignal.any([principal.signal, service, lease.signal, ...(snapshotBudget ? [snapshotBudget] : [])]);
     try {
       await untilAborted(refreshes, signal);
+      lease.signal.throwIfAborted();
     } catch (error) {
-      if (principal.signal.aborted) throw mcpRouteError("cancelled-before-send");
+      if (principal.signal.aborted) throw mcpRouteError(principal.taskTools ? "permission-denied" : "cancelled-before-send");
       if (service.aborted) throw mcpRouteError("service-unavailable");
       lease.signal.throwIfAborted();
       if (!snapshotBudget?.aborted) throw error;
     } finally {
       clearInterval(timer);
+      this.accessChecks.delete(verify);
     }
   }
 
@@ -691,7 +711,11 @@ export class McpSourceRuntime implements ExternalMcpTools {
 
   async read(principal: McpSessionPrincipal, publicUri: string): Promise<ReadResourceResult> {
     const ownsUri = (source: McpSource) => publicUri.startsWith(resourcePrefix(source.namespace));
-    await this.ensureCatalogs(principal, ownsUri);
+    await this.ensureCatalogs(principal, (source, data) => {
+      if (!ownsUri(source)) return false;
+      const uri = publicUri.slice(resourcePrefix(source.namespace).length);
+      return data.policy.selected.some((entry) => entry.sourceId === source.sourceId && (entry.kind === "resource" ? entry.upstreamIdentity === uri : entry.kind === "resource-template" && matchesTemplate(entry.upstreamIdentity, uri)));
+    });
     const data = this.store.read().data;
     const source = data.sources.find(ownsUri);
     if (!source) throw mcpRouteError("unknown-entry");
@@ -717,7 +741,12 @@ export class McpSourceRuntime implements ExternalMcpTools {
     try {
       if (kind === "tool" && principal.recovered) throw mcpRouteError("recovered-session");
       if (kind === "tool" || kind === "prompt") {
-        await this.ensureCatalogs(principal, (source, data) => data.policy.selected.some((entry) => entry.sourceId === source.sourceId && entry.kind === kind && this.publicKey(source, kind, entry.upstreamIdentity, data) === publicKey));
+        await this.ensureCatalogs(principal, (source, data) => {
+          const entry = data.policy.selected.find((entry) => entry.sourceId === source.sourceId && entry.kind === kind && this.publicKey(source, kind, entry.upstreamIdentity, data) === publicKey);
+          if (!entry) return false;
+          if (!mcp.sourceId) mcp = { ...identity, sourceId: source.sourceId, sourceName: source.displayName, configRevision: source.revision, upstreamEntry: entry.upstreamIdentity.slice(0, 128), publicEntry: publicKey.slice(0, 128) };
+          return true;
+        });
       }
       const reply = await this.routing(principal, requestId, (route, source) => {
         mcp = {
@@ -729,7 +758,7 @@ export class McpSourceRuntime implements ExternalMcpTools {
           catalogRevision: route.catalogRevision,
           configRevision: route.configRevision,
         };
-      }).call(principal, { kind, publicKey, input });
+      }).call(principal, { kind, publicKey, input, correlationId: requestId });
       if (reply.origin !== "external") throw mcpRouteError("unknown-entry");
       code = "isError" in reply.result && reply.result.isError ? "UPSTREAM_TOOL_ERROR" : "OK";
       return reply.result;

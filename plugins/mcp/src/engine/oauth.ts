@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { errors, type McpSource } from "@huhu/contracts";
 import { discoverOAuthServerInfo, exchangeAuthorization, registerClient, startAuthorization } from "@modelcontextprotocol/sdk/client/auth.js";
 import { credentialFailure, expiry, type McpCredentials, type OAuthMaterial } from "./credentials.js";
+import type { EngineEndpoint } from "./network.js";
 import { oauthFetch, oauthUrl } from "./oauth-network.js";
 
 type LoginState = "waiting" | "exchanging" | "complete" | "cancelled" | "expired" | "failed";
@@ -40,6 +41,7 @@ export class McpOAuth {
 
   constructor(
     private readonly credentials: McpCredentials,
+    private readonly endpoint: EngineEndpoint,
     private readonly publish: (source: McpSource, account: string, material: OAuthMaterial, context: CapabilityContext, isCurrent: () => boolean) => Promise<void>,
   ) {}
 
@@ -55,7 +57,7 @@ export class McpOAuth {
       if (!previous) throw errors.invalidInput("等待完成的 OAuth 登录已达上限");
       this.attempts.delete(previous.id);
     }
-    const sourceUrl = oauthUrl(source.configuration.url, new URL(source.configuration.url));
+    const sourceUrl = oauthUrl(source.configuration.url, new URL(source.configuration.url), this.endpoint);
     let entry: Attempt | undefined;
     const server = createServer((req, res) => {
       if (!entry) return res.writeHead(503).end();
@@ -100,15 +102,15 @@ export class McpOAuth {
     };
     try {
       const signal = AbortSignal.any([context.signal, controller.signal, AbortSignal.timeout(15_000)]);
-      const fetchFn = oauthFetch(sourceUrl, signal);
+      const fetchFn = oauthFetch(sourceUrl, signal, this.endpoint);
       const discovery = await discoverOAuthServerInfo(sourceUrl, { fetchFn });
-      const issuer = oauthUrl(discovery.authorizationServerUrl, sourceUrl);
+      const issuer = oauthUrl(discovery.authorizationServerUrl, sourceUrl, this.endpoint);
       const metadata = discovery.authorizationServerMetadata;
       if (!metadata || (!registration.clientId && !metadata.registration_endpoint)) throw errors.invalidInput("此 OAuth 服务需要预注册客户端 ID");
       for (const endpoint of [metadata.authorization_endpoint, metadata.token_endpoint, !registration.clientId && metadata.registration_endpoint]) {
-        if (endpoint) oauthUrl(endpoint, sourceUrl);
+        if (endpoint) oauthUrl(endpoint, sourceUrl, this.endpoint);
       }
-      const resource = discovery.resourceMetadata ? oauthUrl(discovery.resourceMetadata.resource, sourceUrl) : sourceUrl;
+      const resource = discovery.resourceMetadata ? oauthUrl(discovery.resourceMetadata.resource, sourceUrl, this.endpoint) : sourceUrl;
       if (resource.origin !== sourceUrl.origin || (!sourceUrl.pathname.startsWith(resource.pathname.replace(/\/$/, "") + "/") && sourceUrl.pathname !== resource.pathname)) {
         throw errors.permissionDenied("OAuth 资源与来源目标不符");
       }
@@ -126,7 +128,7 @@ export class McpOAuth {
             },
           });
       const start = await startAuthorization(issuer, { metadata, clientInformation: client, redirectUrl: redirect, state: attempt.proof, resource });
-      const link = oauthUrl(start.authorizationUrl, sourceUrl);
+      const link = oauthUrl(start.authorizationUrl, sourceUrl, this.endpoint);
       if (link.origin !== issuer.origin && link.origin !== sourceUrl.origin) throw errors.permissionDenied("OAuth 授权页与签发方不匹配");
       if (signal.aborted || !isCurrent()) throw errors.versionConflict(String(source.revision));
       attempt.redeem = async (code) => {
@@ -139,7 +141,7 @@ export class McpOAuth {
           codeVerifier: start.codeVerifier,
           redirectUri: redirect,
           resource,
-          fetchFn: oauthFetch(sourceUrl, exchangeSignal),
+          fetchFn: oauthFetch(sourceUrl, exchangeSignal, this.endpoint),
         });
         if (!isCurrent()) throw errors.versionConflict(String(source.revision));
         await this.publish(source, account, { kind: "oauth", issuer: issuer.href, client, metadata, resource: resource.href, tokens, expiresAt: expiry(tokens.expires_in) }, { ...context, signal: exchangeSignal }, isCurrent);

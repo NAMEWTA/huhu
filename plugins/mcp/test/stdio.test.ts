@@ -15,10 +15,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function source(platform: NodeJS.Platform = "linux") {
+async function source(platform: NodeJS.Platform = "linux", args = ["--token", "fakeArgValue", "--api-key=fakeKeyValue"]) {
   const child = Object.assign(new EventEmitter(), { pid: 91234, exitCode: null, signalCode: null, kill: vi.fn(), stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough() });
   vi.mocked(spawn).mockReturnValueOnce(child as unknown as ChildProcess);
-  const transport = new GroupStdioTransport({ command: "fixture", args: ["--token", "fakeArgValue", "--api-key=fakeKeyValue"], env: { AUTH: "fakeEnvValue" } }, platform);
+  const transport = new GroupStdioTransport({ command: "fixture", args, env: { AUTH: "fakeEnvValue" } }, platform);
   const onerror = vi.fn();
   const onclose = vi.fn();
   transport.onerror = onerror;
@@ -64,6 +64,7 @@ test("a surviving stdio group still receives SIGKILL after the grace period", as
 
 test("Windows targets only a live owned PID tree, even on repeated close", async () => {
   const { child, transport } = await source("win32");
+  expect(spawn).toHaveBeenCalledWith(expect.any(String), expect.any(Array), expect.objectContaining({ shell: false, windowsHide: true, windowsVerbatimArguments: false }));
   vi.mocked(execFile).mockImplementationOnce((...args) => {
     const done = args.at(-1);
     if (typeof done === "function") done(null, "", "");
@@ -104,4 +105,24 @@ test("an exited process records its signal and truncates an unfinished first lin
   await vi.waitFor(() => expect(onclose).toHaveBeenCalledOnce());
   expect(transport.exit).toEqual({ code: null, signal: "SIGTERM", error: null, stderr: "[已脱敏]", truncated: true });
   expect(execFile).not.toHaveBeenCalled();
+});
+
+test("a child echoing only credential option values never leaks them through a normal EOF", async () => {
+  const { child, transport, onclose } = await source("win32", ["--accessToken=valOne", "--clientSecret=valTwo", "--apiKey", "-valThree", "--access_token", "valFour", "--client-secret=valFive", "key=valSix"]);
+  child.stderr.end("failed\nvalOne\nvalTwo\n-valThree\nvalFour\nvalFive\nvalSix");
+  child.emit("exit", 1, null);
+  await vi.waitFor(() => expect(onclose).toHaveBeenCalledOnce());
+  expect(transport.exit).toMatchObject({ truncated: false, stderr: ["failed", ...Array(6).fill("[已脱敏]")].join("\n") });
+});
+
+test.each(["invalid", "timeout", "close"])("early stderr shutdown (%s) never emits an unfinished line or partial character", async (reason) => {
+  const { child, transport, onclose } = await source("win32");
+  child.stderr.write("完整行\nAuthorization: Basic bad\nfakeEnv");
+  child.stderr.write(Buffer.from("密").subarray(0, 2));
+  Object.assign(child, { exitCode: 7 });
+  if (reason === "invalid") child.stdout.write("not json\n");
+  else if (reason === "timeout") child.emit("exit", 7, null);
+  else await transport.close();
+  await vi.waitFor(() => expect(onclose).toHaveBeenCalledOnce());
+  expect(transport.exit).toMatchObject({ stderr: "完整行\n[已脱敏]", truncated: true, error: reason === "invalid" ? "INVALID_OUTPUT" : null });
 });

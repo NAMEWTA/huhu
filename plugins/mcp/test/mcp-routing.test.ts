@@ -255,7 +255,7 @@ test.each(["expiry", "revocation"])("delegation %s cuts off a pending reply and 
   if (reason === "revocation") lifetime.abort();
   await expect(reply).rejects.toMatchObject({ details: { reason: "permission-denied" } });
   pending.resolve(native);
-  await expect(routing.call(task, request)).rejects.toBeDefined();
+  await expect(routing.call(task, request)).rejects.toMatchObject({ details: { reason: "permission-denied" } });
   expect(send).toHaveBeenCalledOnce();
 });
 

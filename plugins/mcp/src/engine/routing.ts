@@ -16,6 +16,7 @@ export type McpRouteRequest = {
   readonly kind: McpEntryKind;
   readonly publicKey: string;
   readonly input: unknown;
+  readonly correlationId?: string;
 };
 
 export type McpUpstreamResult = CallToolResult | ReadResourceResult | GetPromptResult;
@@ -52,7 +53,7 @@ export function watchDelegation(principal: McpSessionPrincipal, controller: Abor
 
 function checkSession(snapshot: McpRoutingSnapshot, principal: McpSessionPrincipal): void {
   const { identity } = principal;
-  if (principal.signal.aborted) throw mcpRouteError("cancelled-before-send");
+  if (principal.signal.aborted) throw mcpRouteError(principal.taskTools ? "permission-denied" : "cancelled-before-send");
   if (!snapshot.available) throw mcpRouteError("service-unavailable");
   if (snapshot.vaultInstance !== identity.vaultInstance || snapshot.serviceGeneration !== identity.serviceGeneration) throw mcpRouteError("stale-session");
 }
@@ -163,7 +164,10 @@ export function createMcpRouting(backend: McpRoutingBackend) {
       });
       const timer = watchDelegation(principal, revoked);
       const cancelled = Promise.withResolvers<never>();
-      const abort = () => cancelled.reject(revoked.signal.reason ?? mcpRouteError(principal.taskTools ? "permission-denied" : sent ? "upstream-result-unknown" : "cancelled-before-send"));
+      const abort = () => {
+        const reason = principal.taskTools ? "permission-denied" : sent ? "upstream-result-unknown" : "cancelled-before-send";
+        cancelled.reject(revoked.signal.reason ?? mcpRouteError(reason, sent && route.origin === "external" ? { sourceId: route.sourceId, ...(request.correlationId && { correlationId: request.correlationId }) } : undefined));
+      };
       signal.addEventListener("abort", abort, { once: true });
       try {
         if (route.origin === "builtin") {

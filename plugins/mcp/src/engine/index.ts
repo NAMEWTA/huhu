@@ -143,7 +143,8 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
               vaultInstance: options.vaultInstance,
             },
       );
-      const credentials = new McpCredentials(store, options.credentialHost);
+      const endpoint = () => options.endpoint?.();
+      const credentials = new McpCredentials(store, endpoint, options.credentialHost);
       const runtime = new McpSourceRuntime(
         store,
         {
@@ -179,7 +180,7 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
         if (previous) await credentials.discard(previous);
         return next;
       };
-      const oauth = new McpOAuth(credentials, async (source, identity, material, context, isCurrent) => {
+      const oauth = new McpOAuth(credentials, endpoint, async (source, identity, material, context, isCurrent) => {
         await replaceCredential(source, identity, material, context, isCurrent);
       });
       const importer = new McpSourceImport(store, credentials, (sources) => {
@@ -256,8 +257,8 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
       };
       api.defineCapability(
         bindCapability(descriptors.list, async () => {
-          const { data } = store.read();
-          return { revision: data.revision, sources: await Promise.all(data.sources.map(present)), readOnly: store.files.readOnly, credentialHostAvailable: credentials.available };
+          const { data, rejectedCount } = store.read();
+          return { revision: data.revision, rejectedCount, sources: await Promise.all(data.sources.map(present)), readOnly: store.files.readOnly, credentialHostAvailable: credentials.available };
         }),
       );
       api.defineCapability(bindCapability(descriptors.get, (_context, input) => present(store.source(input.sourceId))));

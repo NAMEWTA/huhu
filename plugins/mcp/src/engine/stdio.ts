@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { join } from "node:path";
+import { windowsCommand } from "./windows-command.js";
 import { StderrCapture } from "./diagnostics.js";
 import type { ProcessExit } from "../shared/source-view.js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -48,9 +49,13 @@ export class GroupStdioTransport implements Transport {
 
   start(): Promise<void> {
     const { command, args = [], cwd, env } = this.parameters;
-    const child = spawn(command, args, {
+    const environment = { ...getDefaultEnvironment(), ...env };
+    const launch = this.platform === "win32" ? windowsCommand(command, args, cwd, environment) : { command, args, windowsVerbatimArguments: false };
+    const child = spawn(launch.command, launch.args, {
       cwd,
-      env: { ...getDefaultEnvironment(), ...env },
+      env: environment,
+      shell: false,
+      windowsVerbatimArguments: launch.windowsVerbatimArguments,
       detached: this.platform !== "win32",
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
@@ -123,7 +128,7 @@ export class GroupStdioTransport implements Transport {
     if (this.closed) return this.closed;
     const child = this.child;
     if (this.reason.error || this.reason.signal || this.reason.code !== null || child) {
-      this.failure = { ...this.reason, ...this.stderr.finish(this.parameters) };
+      this.failure = { ...this.reason, ...this.stderr.finish(this.parameters, child?.stderr.readableEnded === true || !child?.pid) };
     }
     this.closed = Promise.resolve().then(async () => {
       if (!child) return;

@@ -15,6 +15,7 @@ function ranges(subnets: string[]) {
 }
 const loopback = ranges(["127.0.0.0/8", "::1/128"]);
 const privateNetwork = ranges(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"]);
+const mapped = ranges(["::ffff:0:0/96"]);
 const forbidden = ranges(["0.0.0.0/8", "169.254.0.0/16", "192.0.0.0/24", "198.18.0.0/15", "224.0.0.0/3", "::/96", "64:ff9b::/96", "64:ff9b:1::/48", "fe80::/10", "fec0::/10", "ff00::/8", "2002::/16", "2001::/32"]);
 const host = (url: URL) => url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
 
@@ -25,6 +26,8 @@ function zone(ip: string) {
   if (forbidden.check(ip, family)) return "blocked";
   return "public";
 }
+
+export type EngineEndpoint = () => string | null | undefined;
 
 type Purpose = "streamable-http" | "sse" | "oauth";
 const denied = () => errors.permissionDenied("MCP 网络目标超出来源许可范围");
@@ -47,13 +50,14 @@ export function assertTarget(source: URL, target: URL, purpose: Purpose, endpoin
 
 // Validate every DNS answer and dial that resolution, keeping Host and TLS
 // verification on the logical name. A second OS lookup could change the zone.
-async function issue(url: URL, request: Request): Promise<Response> {
+async function issue(url: URL, request: Request, recheck: () => void): Promise<Response> {
   const name = host(url);
   const addresses = isIP(name) ? [{ address: name, family: isIP(name) }] : await lookup(name, { all: true, order: "ipv4first" });
   const pinned = addresses[0];
-  if (!pinned || addresses.some(({ address }) => zone(address) !== zone(name))) throw denied();
+  if (!pinned || addresses.some(({ address, family }) => zone(address) !== zone(name) || (!isIP(name) && family === 6 && mapped.check(address, "ipv6")))) throw denied();
   const body = request.body ? Buffer.from(await request.arrayBuffer()) : undefined;
   request.signal.throwIfAborted();
+  recheck();
   const headers = Object.fromEntries(request.headers);
   headers["accept-encoding"] = "identity";
   delete headers["host"];
@@ -94,13 +98,14 @@ async function issue(url: URL, request: Request): Promise<Response> {
   });
 }
 
-export async function sourceFetch(source: URL, purpose: Purpose, input: RequestInfo | URL, init?: RequestInit, endpoint?: () => string | null | undefined) {
+export async function sourceFetch(source: URL, purpose: Purpose, input: RequestInfo | URL, init?: RequestInit, endpoint?: EngineEndpoint) {
   const request = new Request(input, init);
   let target = new URL(request.url);
   for (let hop = 0; ; hop++) {
     request.signal.throwIfAborted();
-    assertTarget(source, target, purpose, endpoint?.());
-    const response = await issue(target, request);
+    const check = () => assertTarget(source, target, purpose, endpoint?.());
+    check();
+    const response = await issue(target, request, check);
     if (![301, 302, 303, 307, 308].includes(response.status)) return response;
     await response.body?.cancel();
     const location = response.headers.get("location");

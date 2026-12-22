@@ -2,7 +2,7 @@ import { type McpCatalogView, type McpEntryKind, type McpSource, type McpSourceD
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Badge, Banner, Button, ConfirmDialog, CopyFeedbackButton, KeyValueGrid, CrossfadeSwitch, DataTable, Dialog, Select, useRetainedValue } from "@huhu/ui";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
-import { host, useCapability, useEngine, useEngineEvents, useQueryClient, useWorkbenchTimeZone } from "@huhu/workbench";
+import { host, queryKey, useCapability, useEngine, useEngineEvents, useQueryClient, useWorkbenchTimeZone } from "@huhu/workbench";
 import type { McpAvailability } from "./tool-directory.js";
 import { ToolPolicyCatalog, type BuiltinToolCatalog } from "./ToolPolicyCatalog.js";
 import type { ApprovalPreview, SourcesView } from "../shared/source-view.js";
@@ -64,6 +64,10 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
   const [login, setLogin] = useState<Login | null>(null);
   const [busy, setBusy] = useState(false);
   const operating = useRef(false);
+  const previewVersion = useRef(0);
+  useLayoutEffect(() => {
+    previewVersion.current++;
+  }, [engine, page, selected]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const formId = useId();
@@ -91,6 +95,7 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
     if (event.type !== "entity.changed") return;
     const payload = event.payload as Record<string, unknown>;
     if (payload["kind"] !== "mcp-source") return;
+    if (payload["id"] === selected) previewVersion.current++;
     void sources.refetch({ cancelRefetch: false });
     void catalog.refetch({ cancelRefetch: false });
     if (!operating.current && dialog === "confirm" && payload["id"] === selected) {
@@ -154,15 +159,37 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
     setConfirm(null);
     setPolicy(null);
   }
-  async function confirmApproval(view: McpSourceView) {
+  async function confirmApproval(view: SourcesView["sources"][number]) {
+    const version = previewVersion.current;
     const preview = await run<ApprovalPreview>("mcp.executionApproval.preview", ref(view.source));
-    if (!preview || preview.source.configuration.transport !== "stdio") return;
-    const { source, approved, configurationFingerprint, sourceRevision } = preview;
-    if (sourceRevision !== view.source.revision || source.sourceId !== view.source.sourceId || approved !== view.approved) {
+    if (!preview) return;
+    // run has refreshed the query, but React may not have rendered its result yet.
+    const state = queries.getQueryState<SourcesView>(queryKey(engine.vaultId, "mcp.sources.list"));
+    const latest = state?.data?.sources.find((entry) => entry.source.sourceId === view.source.sourceId);
+    const { approved, configurationFingerprint, sourceRevision } = preview;
+    if (
+      version !== previewVersion.current ||
+      state?.status !== "success" ||
+      state.isInvalidated ||
+      state.data?.readOnly ||
+      latest?.source.configuration.transport !== "stdio" ||
+      preview.source.sourceId !== view.source.sourceId ||
+      [view, latest].some(
+        (entry) =>
+          entry.source.revision !== sourceRevision ||
+          entry.approved !== approved ||
+          entry.execution?.sourceRevision !== sourceRevision ||
+          entry.execution.configurationFingerprint !== configurationFingerprint ||
+          entry.execution.authorizedFingerprint !== preview.authorizedFingerprint ||
+          entry.execution.approved !== approved,
+      ) ||
+      preview.source.revision !== sourceRevision
+    ) {
       setNotice("许可或来源已变化，请重新核对。");
       return;
     }
-    const config = source.configuration;
+    const config = latest.source.configuration;
+    const { source } = latest;
     setConfirm({
       title: approved ? "撤销本机许可" : "授予本机许可",
       text: `${source.displayName} · 修订 ${sourceRevision} · ${config.command} ${JSON.stringify(config.args)} · 配置指纹 ${configurationFingerprint}`,
@@ -378,6 +405,7 @@ export function McpSourcesPanel({ page, onPage, kind, service, builtin }: { page
                 </Button>
               </div>
             </div>
+            {sources.data?.rejectedCount ? <Banner>已隔离 {sources.data.rejectedCount} 个无效来源。请检查来源配置，其余来源仍可使用。</Banner> : null}
             {sources.data?.readOnly ? <p role="status">资料库以只读方式打开，可以查看配置和目录。</p> : null}
             {sources.isPending ? (
               <p role="status">正在读取外部来源…</p>

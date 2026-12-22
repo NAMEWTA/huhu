@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
 import type { McpCatalogView, McpSourceDeletePreview, McpSourcesView } from "@huhu/contracts";
 import { McpSection } from "../src/ui/McpSection.js";
+import { StderrCapture } from "../src/engine/diagnostics.js";
 import { ContributionRegistry, EngineClient, EngineProvider, EventStream } from "@huhu/workbench";
 import { McpSourcesPanel } from "../src/ui/McpSourcesPanel.js";
 
@@ -94,7 +95,7 @@ async function waitFor(condition: () => void) {
 }
 
 async function clickButton(container: ParentNode, label: string) {
-  const button = [...container.querySelectorAll("button")].find((element) => element.textContent === label);
+  const button = [...container.querySelectorAll("button")].find((element) => element.textContent?.trim() === label);
   expect(button).toBeDefined();
   expect(button?.disabled).toBe(false);
   await act(async () => {
@@ -206,6 +207,58 @@ test.each(["empty", "error"])("renders %s deletion effects", async (state) => {
   }
 });
 
+function sourceEvents() {
+  let socket!: WebSocket;
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      constructor() {
+        socket = this as unknown as WebSocket;
+      }
+      close() {}
+    },
+  );
+  vi.spyOn(EngineClient.prototype, "capabilities").mockResolvedValue([]);
+  return (op: string) => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ type: "entity.changed", seq: 1, vaultId: endpoint.vaultId, payload: { kind: "mcp-source", id: source.sourceId, op } }) }));
+}
+
+test.each(["updated", "deleted", "revision", "fingerprint", "approval"])("drops a pending approval preview after %s even before opening the dialog", async (change) => {
+  const emitChange = sourceEvents();
+  const initial = { ...source, configuration: { transport: "stdio", command: "node", args: ["fixture.js"], environment: {} } };
+  const execution = { sourceRevision: source.revision, approved: false, configurationFingerprint: "original", authorizedFingerprint: null };
+  const preview = Promise.withResolvers<unknown>();
+  const row = { ...list.sources[0], source: initial, approved: false, execution };
+  let changed = false;
+  const call = vi.fn(async (name: string) => {
+    if (name === "mcp.sources.list") {
+      const latest = {
+        ...row,
+        source: { ...initial, revision: change === "revision" ? 10 : 9 },
+        approved: change === "approval",
+        execution: { ...execution, sourceRevision: change === "revision" ? 10 : 9, approved: change === "approval", configurationFingerprint: change === "fingerprint" ? "changed" : "original" },
+      };
+      return { ...list, rejectedCount: 1, sources: !changed ? [row] : change === "deleted" ? [] : [latest] };
+    }
+    if (name === "mcp.executionApproval.preview") return preview.promise;
+    if (name === "mcp.catalog.list") return emptyCatalog;
+    if (name === "gateway.get") return { mcp: { enabled: false }, toolAccess: { state: "ready", revision: 1 } };
+    if (name === "vault.info") return { readOnly: false };
+    return [];
+  });
+  const panel = await mount(call, true, new ContributionRegistry());
+  await clickButton(panel, "外部来源");
+  await waitFor(() => expect(panel.textContent).toContain("目标来源"));
+  await clickButton(panel, "目标来源");
+  await clickButton(panel, "核对命令并授权");
+  expect(call).toHaveBeenCalledWith("mcp.executionApproval.preview", expect.objectContaining({ sourceId: source.sourceId }), expect.anything());
+  changed = true;
+  if (change === "updated" || change === "deleted") await act(async () => emitChange(change));
+  await act(async () => preview.resolve({ ...execution, source: initial }));
+  await waitFor(() => expect(panel.textContent).toContain("许可或来源已变化"));
+  expect(document.querySelector("dialog")).toBeNull();
+  expect(panel.textContent).toContain("已隔离 1 个无效来源");
+});
+
 test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale confirmation on a live source update", async () => {
   const registry = new ContributionRegistry();
   registry.setEnabledPlugins(["example"]);
@@ -218,17 +271,7 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
       },
     ],
   });
-  let socket!: WebSocket;
-  vi.stubGlobal(
-    "WebSocket",
-    class {
-      constructor() {
-        socket = this as unknown as WebSocket;
-      }
-      close() {}
-    },
-  );
-  vi.spyOn(EngineClient.prototype, "capabilities").mockResolvedValue([]);
+  const emitChange = sourceEvents();
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(300);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(900);
   const writeText = vi.fn(async () => {});
@@ -236,7 +279,10 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
   let revision = 1;
   const current = () => ({ ...source, revision, configuration: { transport: "stdio", command: "node", args: ["fixture.js"], environment: {} } });
   const execution = () => ({ sourceRevision: revision, approved: false, configurationFingerprint: "配置-" + revision, authorizedFingerprint: "旧许可" });
-  const stderr = "连接失败\n[已脱敏]";
+  const capture = new StderrCapture();
+  capture.append(Buffer.from("连接失败\nfixtureOnlyValue\n"));
+  const { stderr } = capture.finish({ command: "node", args: ["--clientSecret=fixtureOnlyValue"] }, true);
+  expect(stderr).toBe("连接失败\n[已脱敏]");
   const panel = await mount(
     async (name) => {
       switch (name) {
@@ -311,11 +357,12 @@ test("MCP tabs separate grant subjects, virtualize 160 tools and drop stale conf
   expect(panel.textContent).toContain("当前配置指纹配置-1");
   expect(panel.textContent).toContain("已授权指纹旧许可");
   await clickButton(panel, "复制脱敏诊断");
+  expect(panel.textContent).not.toContain("fixtureOnlyValue");
   expect(writeText).toHaveBeenCalledExactlyOnceWith(stderr);
   await clickButton(panel, "核对命令并授权");
   await waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("配置-1"));
   revision++;
-  await act(async () => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify({ type: "entity.changed", seq: 1, vaultId: endpoint.vaultId, payload: { kind: "mcp-source", id: source.sourceId, op: "updated" } }) })));
+  await act(async () => emitChange("updated"));
   await waitFor(() => {
     expect(document.querySelector("dialog[open]")).toBeNull();
     expect(panel.textContent).toContain("当前配置指纹配置-2");
