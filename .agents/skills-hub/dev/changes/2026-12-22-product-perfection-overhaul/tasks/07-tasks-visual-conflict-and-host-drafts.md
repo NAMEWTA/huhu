@@ -15,9 +15,9 @@
 - 断线期间产生未决写入的，在原身份重连后须先按原 `intentKey` 查询 `/api/v1/operations` 确认是否已落盘，再与服务端最新版本进入可视化冲突对比。
 
 ## 验收
-- [ ] 触发并发修改冲突时渲染字段级可视化差异表（零原始 `JSON.stringify`），用户可复制抢救、取消离开留在原页或基于新版本重新提交；由单测及拟新增 E2E spec 验证。
-- [ ] 新任务失焦不触发新建，主动提交才建单；已有任务失焦保存、撤权拒写与现有 `alignment-workbench.spec.ts` 回归全绿；由单测与 Lead 串行执行 E2E 验证。
-- [ ] 模拟断线留稿 → 离线重开 → Web 切换身份（旧稿不可见） → 切回原身份重连按原 `intentKey` 查回结果再对照最新版本全闭环通过；由单测及 E2E spec 验证。
+- [x] 触发并发修改冲突时渲染字段级可视化差异表（零原始 `JSON.stringify`），用户可复制抢救、取消离开留在原页或基于新版本重新提交；由单测及拟新增 E2E spec 验证。
+- [x] 新任务失焦不触发新建，主动提交才建单；已有任务失焦保存、撤权拒写与现有 `alignment-workbench.spec.ts` 回归全绿；由单测与 Lead 串行执行 E2E 验证。
+- [x] 模拟断线留稿 → 离线重开 → Web 切换身份（旧稿不可见） → 切回原身份重连按原 `intentKey` 查回结果再对照最新版本全闭环通过；由单测及 E2E spec 验证。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run plugins/tasks/test/<文件>`；E2E 交 Lead 执行 `pnpm e2e tests/e2e/workflows/alignment-workbench.spec.ts` 及新增任务冲突/离线草稿 spec。
