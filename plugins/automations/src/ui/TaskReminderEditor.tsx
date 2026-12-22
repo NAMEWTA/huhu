@@ -1,5 +1,6 @@
 import { createTaskReminderWrite, futureReminderTime, TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
-import { Button, DateTimeField, Field, FormDialog, isLaterDstOverlap, Select } from "@huhu/ui";
+import { isLaterDstOverlap } from "@huhu/contracts/vault-time";
+import { Button, DateTimeField, Field, FormDialog, Select } from "@huhu/ui";
 import { CapabilityError, createPlanIntentId, useCapability, useDraftDismissal, useEngine, usePlanSubmission, useWorkbenchTimeZone, WorkbenchTimeZoneStatus, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { reminderLabels, reminderSchedule, type ReminderRule } from "./plan-presentation.js";

@@ -1,4 +1,5 @@
-import { formatVaultInstant, type DialogPresentation, Button, Dialog } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
 import { FileAttributes, type FileProperties, type FileSession } from "../shared/files.js";

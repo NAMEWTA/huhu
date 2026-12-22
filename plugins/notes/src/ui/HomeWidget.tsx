@@ -1,5 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { formatVaultInstant, Button, EmptyState } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, EmptyState } from "@huhu/ui";
 import { useWorkbenchTimeZone, requestOpenPath, useCapability, useEngine, useQuickActions, WidgetReadStatus, type HomeWidgetContribution } from "@huhu/workbench";
 import { ArrowRight, FileText, NotebookPen, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps } from "react";

@@ -33,7 +33,7 @@ test("切换库区只改变失效时刻的显示，跨过授权边界时自动�
   const grant = { subject: "cli" as const, expiresOn: "2026-12-16" };
   const policy = { state: "ready" as const, revision: 1, choices: {}, resources: { "ssh.management": [grant], "ssh.hosts": ["host-1"] } };
   const render = () =>
-    act(() =>
+    act(async () =>
       root.render(
         <MotionProvider preference="reduced">
           <SshHostGrants policy={policy} desktop writable={false} tokens={[]} />

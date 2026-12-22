@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { HistoryRef } from "../git-history/read.js";
+import type { HistoryRef } from "@huhu/contracts/git-history";
 import { graphPaths, laneX, type GraphRow } from "./commit-graph-model.js";
 
 const ink = (color: number) => `var(--lane-${color})`;

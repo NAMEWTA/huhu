@@ -1,5 +1,5 @@
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
-  formatVaultInstant,
   Button,
   CollapsibleHeader,
   Dialog,

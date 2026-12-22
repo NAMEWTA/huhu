@@ -1,6 +1,6 @@
 import type { AutomationPlanSummarySchema, PlanSchedule, PlanTrigger } from "@huhu/contracts";
 import type { z } from "zod";
-import { formatVaultInstant } from "@huhu/ui/vault-time";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { describeCron } from "../shared/schedule-summary.js";
 
 export const blockedLabel = {

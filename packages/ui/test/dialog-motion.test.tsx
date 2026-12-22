@@ -298,6 +298,17 @@ test("Esc, the close button and the backdrop ask once; the backdrop only when al
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+test("a regular Dialog still dismisses on press even with the confirmation layout", async () => {
+  const onClose = vi.fn();
+  await act(() => root.render(<Dialog open title="提示" layout="confirmation" dismissOnBackdrop onClose={onClose}>说明</Dialog>));
+  const body = dialog()!;
+  expect(body.hasAttribute("closedby")).toBe(false);
+  act(() => void body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(onClose).toHaveBeenCalledOnce();
+  act(() => void body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
 test("while closing, further close requests are ignored", async () => {
   const onClose = vi.fn();
   await act(() => root.render(<Harness onClose={onClose} />));
@@ -315,6 +326,7 @@ test("busy ignores Esc, the close button and the backdrop", async () => {
   click("invoker");
   cancelEvent();
   act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: -10, clientY: -10 })));
   const close = host.querySelector<HTMLButtonElement>("button[aria-label=关闭]")!;
   expect(close.disabled).toBe(true);
   act(() => close.click());

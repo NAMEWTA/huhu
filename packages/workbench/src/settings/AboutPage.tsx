@@ -1,4 +1,5 @@
-import { Disclosure, formatVaultInstant, SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Disclosure, SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
 import { BookOpen, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useCapability } from "../engine-client/react.js";

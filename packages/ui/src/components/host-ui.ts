@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import { z } from "zod";
-import { isValidVaultTimeZone } from "../vault-time.js";
+import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 
 /** Nested modals can join the top layer once their containing dialog is open. */
 export const NativeDialogActive = createContext(true);

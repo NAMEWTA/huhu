@@ -1,4 +1,5 @@
-import { formatVaultInstant, controlMotion, IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { controlMotion, IconButton, Button, ChoiceSwitch, Select, SettingsGroup, SettingsRow, useWorkbenchFeedback } from "@huhu/ui";
 import { useWorkbenchTimeZone, host, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
 import { ChevronRight, ExternalLink, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";

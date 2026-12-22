@@ -1,5 +1,6 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
-import { formatVaultInstant, DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, DateTimeField, Dialog, EmptyState, Field, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 

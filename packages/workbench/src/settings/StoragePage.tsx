@@ -1,5 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { formatVaultInstant, CopyFeedbackButton, SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, CrossfadeSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { CopyFeedbackButton, SettingsGroup, SettingsRow, Badge, Button, ChoiceSwitch, CrossfadeSwitch, Dialog, EmptyState, Field, IconButton, SearchBox, Segmented, Select } from "@huhu/ui";
 import { Braces, CheckCircle2, Database, Download, FileText, Folder, FolderOpen, PackageOpen, RefreshCw, Search, ShieldCheck, Upload, ChevronRight } from "lucide-react";
 import type { Settings } from "@huhu/contracts";
 import { useMemo, useRef, useState } from "react";

@@ -1,5 +1,6 @@
 import { Button } from "@huhu/ui/controls";
-import { Badge, formatVaultInstant, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, Select, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Badge, CrossfadeSwitch, DataTable, Dialog, EmptyState, IconButton, PageHead, SearchBox, Select, showWorkbenchFeedback, useWorkbenchFeedback } from "@huhu/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";

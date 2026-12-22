@@ -1,0 +1,83 @@
+.hu-password-input,
+.hu-key-value-grid dd {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--space-1);
+}
+.hu-password-input > input,
+.hu-key-value-grid dd > span:first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.hu-key-value-grid {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.hu-key-value-grid > div {
+  display: grid;
+  grid-template-columns: min(32%, 11rem) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+.hu-key-value-grid dt,
+.hu-conflict-resolver :is(thead, em) {
+  color: var(--muted);
+}
+.hu-key-value-grid dd {
+  margin: 0;
+}
+.hu-key-value-grid dd > span:first-child,
+.hu-conflict-resolver td {
+  white-space: pre-wrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hu-key-value-grid dd:not(:hover, :focus-within) > span[data-truncate] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.hu-conflict-resolver table {
+  table-layout: fixed;
+  inline-size: 100%;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+.hu-conflict-resolver :is(th, td) {
+  padding: var(--space-2);
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.hu-conflict-resolver th {
+  font-weight: 600;
+}
+.hu-conflict-resolver th:first-child {
+  inline-size: 22%;
+}
+.hu-conflict-resolver td:first-of-type {
+  background: var(--accent-soft);
+}
+.hu-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  margin-block-start: var(--space-3);
+}
+.hu-shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+.hu-shortcut-kbd > kbd {
+  min-inline-size: 1.4em;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel);
+  border-block-end-width: 2px;
+}

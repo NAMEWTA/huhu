@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./git-history": "./src/git-history/read.ts",
+    "./vault-time": "./src/vault-time.ts",
     "./execution-receipt/engine": {
       "types": "./src/execution-receipt-engine.ts",
       "node": "./src/execution-receipt-engine.ts"

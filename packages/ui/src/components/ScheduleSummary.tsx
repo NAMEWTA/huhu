@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { formatVaultInstant, isValidVaultTimeZone } from "../vault-time.js";
+import { formatVaultInstant, isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 import { DateTimeField } from "./DateFields.js";
 
 export function ScheduleSummary({ summary }: { summary: string }) {

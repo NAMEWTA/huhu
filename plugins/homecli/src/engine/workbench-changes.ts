@@ -1,6 +1,6 @@
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { gitHistoryEnvironment, gitHistoryRequest, gitHistoryResponse, readGitHistory } from "@huhu/ui/git-history";
+import { gitHistoryEnvironment, gitHistoryRequest, gitHistoryResponse, readGitHistory } from "@huhu/contracts/git-history";
 import { protectedKindOf } from "@huhu/vault";
 import { bindCapability, defineCapabilityDescriptor, type CapabilityContext, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";

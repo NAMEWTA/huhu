@@ -1,5 +1,6 @@
 import { sshManagementGrantActive, type SshManagementGrant, type ToolAccessResources, type ToolAccessSnapshot } from "@huhu/contracts";
-import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Field, Select, SwipeActionRow, formatVaultInstant, useRetainedValue } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Badge, Banner, Button, CalendarDateField, DataTable, Dialog, Field, Select, SwipeActionRow, useRetainedValue } from "@huhu/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";

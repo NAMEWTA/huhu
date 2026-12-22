@@ -1,4 +1,4 @@
-import { gitHistoryPath, gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
+import { gitHistoryPath, gitHistoryRequest, gitHistoryResponse } from "@huhu/contracts/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";

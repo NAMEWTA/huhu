@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CommitGraph, type LoadGitHistory } from "../src/components/CommitGraph.js";
 import { GitFileComparison } from "../src/components/GitFileComparison.js";
-import type { GitHistoryResponse, HistoryCommit } from "../src/git-history/read.js";
+import type { GitHistoryResponse, HistoryCommit } from "@huhu/contracts/git-history";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };

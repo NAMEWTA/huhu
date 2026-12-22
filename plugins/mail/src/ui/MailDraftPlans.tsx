@@ -1,5 +1,6 @@
 import type { PlanListPageSchema } from "@huhu/contracts";
-import { formatVaultInstant, ScheduleSummary, ScheduledInstantField } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { ScheduleSummary, ScheduledInstantField } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { AutomationPlanLink, PlanPreviewSave, SourcePlanFields, useCapability, useHasCapability, usePlanSubmission, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
+import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/contracts/git-history";
 import { errors } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_FILES, CREATION_STAGE_PREFIX, directoryInstance, isAutomationDatabasePath, isVaultLocalPath, LOCAL_VAULT_DIR, normalizeRelPath, protectedKindOf, resolveInVault } from "@huhu/vault";
 import { GitRunner } from "./git.js";

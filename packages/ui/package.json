@@ -6,8 +6,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./controls": "./src/controls.ts",
-    "./vault-time": "./src/vault-time.ts",
-    "./git-history": "./src/git-history/read.ts",
     "./styles.css": "./src/styles/index.css"
   },
   "scripts": {

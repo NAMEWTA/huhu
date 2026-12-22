@@ -1,6 +1,7 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { formatVaultInstant, DialogPresence, IconButton, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, IconButton, MasterDetailPane, SlideDrawer, Badge, Button, CalendarDateRangeField, DataTable, Dialog, Field, SearchBox, TabStrip, stripTabId, useNarrowNavigation, type DateRange } from "@huhu/ui";
 import { Folder, List, PanelLeft, Play } from "lucide-react";
 import {
   useWorkbenchTimeZone,

@@ -1,4 +1,5 @@
-import { Card, formatVaultInstant } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Card } from "@huhu/ui";
 import { Button, Disclosure } from "@huhu/ui/controls";
 import { useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { Fragment } from "react";

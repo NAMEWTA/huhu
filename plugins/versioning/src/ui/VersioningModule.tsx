@@ -1,6 +1,7 @@
 import type { Settings } from "@huhu/contracts";
 import { EntryInput } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
   Badge,
   Button,
@@ -17,7 +18,6 @@ import {
   ReviewPatch,
   Segmented,
   buildDiffRows,
-  formatVaultInstant,
   useCrossfadePaneActive,
   useNarrowNavigation,
   useWorkbenchFeedback,

@@ -1,6 +1,6 @@
 import { decodeKnowledgeRef, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
-  formatVaultInstant,
   DialogPresence,
   type DialogPresentation,
   ActionMenu,

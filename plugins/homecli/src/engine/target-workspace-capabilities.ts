@@ -1,5 +1,5 @@
 import { errors } from "@huhu/contracts";
-import { gitHistoryRequest, gitHistoryResponse } from "@huhu/ui/git-history";
+import { gitHistoryRequest, gitHistoryResponse } from "@huhu/contracts/git-history";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { machineTerminalId, machineTerminalView, targetPaneTerminal } from "../shared/machines.js";

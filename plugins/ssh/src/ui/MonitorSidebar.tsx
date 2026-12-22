@@ -1,4 +1,5 @@
-import { formatVaultInstant, DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";

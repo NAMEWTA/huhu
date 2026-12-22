@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type ReactNode, type RefObject } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState, type FormEventHandler, type KeyboardEventHandler, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
@@ -11,7 +11,7 @@ export interface DialogProps {
   title: string;
   ariaLabel?: string;
   description?: string;
-  /** Esc 或点右上角关闭。点背景不关闭（表单里误点会丢草稿）。 */
+  /** Esc 或点右上角关闭。表单默认不允许点背景关闭，避免误丢草稿。 */
   onClose(): void;
   children: ReactNode;
   /** 底部操作区（按钮）。 */
@@ -31,7 +31,8 @@ export interface DialogProps {
   compact?: boolean;
   /** Bring the heading and body in on narrow screens while keeping standard action spacing. */
   narrowGutters?: "compact";
-  dismissOnBackdrop?: boolean;
+  /** true 在遮罩按下时关闭。ConfirmDialog 使用 click，要求在遮罩按下并抬起。 */
+  dismissOnBackdrop?: boolean | "click";
   /** 对话框内操作失败的提示：显示在对话框里（页面上的提示会被遮罩盖住）。 */
   error?: string | null | undefined;
   /** 忙碌时 Esc、关闭按钮和遮罩都被忽略，防止写入中途收起。 */
@@ -42,6 +43,12 @@ export interface DialogProps {
 }
 
 const isUnfocused = (active: Element | null, dialog: HTMLDialogElement) => !active || active === dialog.ownerDocument.body || active === dialog.ownerDocument.documentElement || dialog.contains(active);
+
+function onBackdrop(event: PointerEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
+}
 
 function restoreFocus(dialog: HTMLDialogElement, explicit: HTMLElement | null | undefined, invoker: Element | null, fallback?: () => HTMLElement | null) {
   const active = dialog.ownerDocument.activeElement;
@@ -96,6 +103,12 @@ export function Dialog({
   const invoker = useRef<Element | null>(null);
   const node = useRef<HTMLDialogElement | null>(null);
   const focusedTarget = useRef<HTMLElement | null>(null);
+  const backdropPointer = useRef<number | null>(null);
+  const closedBy = dismissOnBackdrop === "click" ? (open && active && !busy ? "any" : "none") : undefined;
+  const fallback = closedBy === "any" && typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype);
+  useLayoutEffect(() => {
+    backdropPointer.current = null;
+  }, [fallback]);
 
   useLayoutEffect(() => {
     const d = ref.current;
@@ -243,6 +256,7 @@ export function Dialog({
       aria-labelledby={ariaLabel ? undefined : titleId}
       aria-label={ariaLabel}
       aria-busy={busy || undefined}
+      closedby={closedBy}
       data-dialog-narrow-gutters={narrowGutters}
       data-testid={testId}
       onCancel={(e) => {
@@ -257,15 +271,18 @@ export function Dialog({
         }
         if (!event.defaultPrevented && event.target instanceof Element && event.target.closest("dialog") === event.currentTarget) onKeyDown?.(event);
       }}
-      onPointerDown={
-        dismissOnBackdrop
-          ? (event) => {
-              if (event.target !== event.currentTarget) return;
-              const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-              if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) request();
-            }
-          : undefined
-      }
+      onPointerDown={(event) => {
+        if (dismissOnBackdrop === true && onBackdrop(event)) request();
+        if (fallback) backdropPointer.current = event.button === 0 && onBackdrop(event) ? event.pointerId : null;
+      }}
+      onPointerCancel={() => {
+        backdropPointer.current = null;
+      }}
+      onPointerUp={(event) => {
+        const pressed = backdropPointer.current;
+        backdropPointer.current = null;
+        if (fallback && pressed !== null && pressed === event.pointerId && onBackdrop(event)) request();
+      }}
     >
       <NativeDialogActive.Provider value={active && open && present}>
         <div className="hu-modal-head">

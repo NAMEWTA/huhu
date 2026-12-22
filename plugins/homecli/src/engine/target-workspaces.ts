@@ -1,5 +1,5 @@
 import { protectedKindOf } from "@huhu/vault";
-import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/ui/git-history";
+import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/contracts/git-history";
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { worktreeContent } from "./worktree-content.js";
 import { isDeepStrictEqual } from "node:util";

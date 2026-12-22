@@ -1,6 +1,7 @@
 import { hasPluginContributions, homeWidgetType, type PluginStatus, kernelHomeWidgets, type DashboardBoard, type HomeWidgetDefinition } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { formatVaultInstant, IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { IconButton, MetricButton, PageHead, Select, useCrossfadePaneActive } from "@huhu/ui";
 import { Activity, CheckCircle2, LayoutGrid, ListTodo, NotebookPen, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
 import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand/vanilla";

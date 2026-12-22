@@ -1,5 +1,6 @@
 import type { PlanOccurrenceLink } from "@huhu/contracts";
-import { Button, CollapsibleRow, EmptyState, formatVaultInstant } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Button, CollapsibleRow, EmptyState } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { Bell, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";

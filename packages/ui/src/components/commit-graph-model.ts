@@ -1,4 +1,4 @@
-import type { HistoryCommit, HistoryRef } from "../git-history/read.js";
+import type { HistoryCommit, HistoryRef } from "@huhu/contracts/git-history";
 
 type Lane = { id: string; color: number };
 

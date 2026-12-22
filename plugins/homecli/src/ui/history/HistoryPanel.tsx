@@ -1,4 +1,5 @@
-import { formatVaultInstant, ActionListItem, Badge, Button, EmptyState, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { ActionListItem, Badge, Button, EmptyState, controlMotion, Dialog, DialogPresence, IconButton, Select } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine, useEngineEvents } from "@huhu/workbench";
 import { History, Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";

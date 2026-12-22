@@ -1,5 +1,6 @@
 import { useWorkbenchTimeZone } from "@huhu/workbench";
-import { formatVaultInstant, Badge, Button, EmptyState, PageHead, SearchBox, Select } from "@huhu/ui";
+import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { Badge, Button, EmptyState, PageHead, SearchBox, Select } from "@huhu/ui";
 import { Clock, FolderOpen, Globe, Pencil, Play, Plus, Server } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { hostSearchTerms, matchesHostSearch } from "../shared/host-directory.js";

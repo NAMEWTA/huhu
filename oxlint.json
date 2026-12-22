@@ -60,7 +60,7 @@
                 "message": "插件间使用公开包入口或共享合同"
               },
               {
-                "group": ["react", "react-dom", "@huhu/ui", "@huhu/workbench", "@huhu/plugin-*/ui"],
+                "group": ["react", "react-dom", "@huhu/ui", "@huhu/ui/**", "@huhu/workbench", "@huhu/plugin-*/ui"],
                 "message": "插件 engine 不得导入 UI"
               },
               {
@@ -109,7 +109,7 @@
           {
             "patterns": [
               {
-                "group": ["node:*", "react", "react-dom", "@huhu/kernel", "@huhu/plugin-*/engine", "@huhu/plugin-*/ui"],
+                "group": ["node:*", "react", "react-dom", "@huhu/ui", "@huhu/ui/**", "@huhu/kernel", "@huhu/plugin-*/engine", "@huhu/plugin-*/ui"],
                 "message": "shared 只承载宿主无关的模型、规则与契约"
               },
               {
