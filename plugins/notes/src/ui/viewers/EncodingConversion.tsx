@@ -52,6 +52,7 @@ export function EncodingConversion({ path, onConverted, onConversionError }: { p
   return (
     <div className="hu-empty-state" data-testid="file-encoding-unsupported">
       <p>{unsupportedEncoding}</p>
+      {info?.encodings.length ? <p>请选择原文件编码并核对解码预览。{readOnly ? "只读资料库仅支持预览。" : "确认转换后将写入原文件。"}</p> : null}
       {info && info.encodings.length > 0 ? (
         <>
           <form

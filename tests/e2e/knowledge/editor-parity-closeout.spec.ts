@@ -34,16 +34,16 @@ test("查找替换快捷键打开查找栏、定位下一个匹配并一次替�
     await prose(page).getByText("alpha beta alpha", { exact: true }).click();
     await page.keyboard.press("ControlOrMeta+f");
     const bar = page.getByTestId("find-replace-bar");
-    const find = bar.locator("#ok-find-input");
+    const find = bar.getByRole("textbox").first();
     await expect(find).toBeFocused();
     await find.fill("alpha");
     await expect(bar.getByRole("status")).toHaveText("1 / 2");
     await page.keyboard.press("F3");
     await expect(bar.getByRole("status")).toHaveText("2 / 2");
-    await expect(prose(page).locator(".ok-find-match-active")).toHaveText("alpha");
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText("alpha");
 
     await page.keyboard.press("Control+h");
-    const replace = bar.locator("#ok-replace-input");
+    const replace = bar.getByRole("textbox").last();
     await expect(replace).toBeVisible();
     await replace.fill("gamma");
     const beforeComposition = await bar.getByRole("status").textContent();
@@ -56,7 +56,50 @@ test("查找替换快捷键打开查找栏、定位下一个匹配并一次替�
     await expect(bar).toHaveCount(0);
     await reopenSavedNote(page, file, "gamma beta gamma\n");
     await expect(prose(page)).toContainText("gamma beta gamma");
-    await expect(prose(page).locator(".ok-find-match")).toHaveCount(0);
+    await expect(prose(page).locator(".editor-find-match")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("阅读与源码共用内联查找，跨行命中、组合输入与撤销保留 CRLF", async () => {
+  const { page, vault, close } = await openApp();
+  const file = path.join(vault, filename);
+  const original = "第一行\r\n\r\n第二行\r\n";
+  try {
+    writeFileSync(file, original);
+    await openNote(page);
+    const toolbar = page.getByTestId("note-toolbar");
+    await toolbar.getByRole("tab", { name: "阅读" }).click();
+    await prose(page).click();
+    await page.keyboard.press("ControlOrMeta+f");
+    const bar = page.getByTestId("find-replace-bar");
+    const input = bar.getByRole("textbox").first();
+    await input.fill("第一行\n第二行");
+    await expect(bar.getByRole("status")).toHaveText("1 / 1");
+    await expect(bar.getByRole("textbox").last()).toBeDisabled();
+    await expect(prose(page).locator(".editor-find-match-active")).toHaveText(["第一行", "第二行"]);
+    await page.keyboard.press("Escape");
+    await expect(prose(page)).toBeFocused();
+    await toolbar.getByRole("tab", { name: "源码" }).click();
+    const source = page.getByTestId("markdown-editor").locator(".cm-content");
+    await source.click();
+    await page.keyboard.press("ControlOrMeta+f");
+    await input.fill("一行\r\n\r\n第二");
+    await expect(bar.getByRole("status")).toHaveText("1 / 1");
+    const replacement = bar.getByRole("textbox").last();
+    await replacement.fill("三");
+    await replacement.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(source).toContainText("第二行");
+    await replacement.press("Enter");
+    await expect(source).toContainText("第三行");
+    await page.keyboard.press("Escape");
+    await expect(source).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(file, "utf8")).toBe("第三行\r\n");
+    await page.keyboard.press("ControlOrMeta+z");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(file, "utf8")).toBe(original);
   } finally {
     await close();
   }
@@ -83,7 +126,7 @@ test("设置页 Ctrl+F 不打开隐藏笔记的查找栏", async () => {
     await expect(bar).toHaveCount(0);
     await prose(page).focus();
     await page.keyboard.press("ControlOrMeta+f");
-    await expect(bar.locator("#ok-find-input")).toBeFocused();
+    await expect(bar.getByRole("textbox").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(bar).toHaveCount(0);
   } finally {
@@ -118,7 +161,7 @@ test("查找替换仅在相关快捷键查询浮层，浮层仍优先处理按�
     expect(await count(), "在查找栏关闭时输入").toBe(0);
 
     await page.keyboard.press("ControlOrMeta+f");
-    const find = bar.locator("#ok-find-input");
+    const find = bar.getByRole("textbox").first();
     await expect(find).toBeFocused();
     const afterOpen = await count();
     expect(afterOpen).toBeGreaterThan(0);

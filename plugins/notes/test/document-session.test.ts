@@ -301,12 +301,12 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     }
   });
 
-  test("flush 先排空“编辑 → 会话”的防抖，磁盘含最后一个字符（输入后立刻关闭）", async () => {
+  test("flush 先结算编辑器桥的待处理输入，磁盘含最后一个字符（输入后立刻关闭）", async () => {
     const eng = new FakeEngine({ "a.md": "abc" });
     const s = mk(eng);
     await s.load();
     let pending = "abc";
-    s.attachDrainer(() => s.setText(pending, "editor")); // 模拟编辑器 300 ms 防抖里还没交给会话的内容
+    s.attachDrainer(() => s.setText(pending, "editor")); // 模拟编辑器桥中尚待结算的内容
     pending = "abcd";
     expect(s.currentText()).toBe("abc");
     expect(await s.flush()).toBe(true);
@@ -1549,6 +1549,54 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     } finally {
       read.resolve();
     }
+  });
+
+  test.each(["提交", "取消"])("组合输入%s前会话同步更新，自动保存只写结算后的正文", async (result) => {
+    const engine = new FakeEngine({ "a.md": "原稿" });
+    const session = mk(engine, "a.md", { autosave: () => true, autosaveMs: 500 });
+    await session.load();
+    let composing = true;
+    let settle!: () => void;
+    const detach = session.attachDrainer(() => {}, {
+      isComposing: () => composing,
+      onCompositionSettled: (listener) => {
+        settle = listener;
+        return () => {};
+      },
+    });
+    session.setText("原稿ni", "editor");
+    expect(session.currentText()).toBe("原稿ni");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(engine.disk("a.md")).toBe("原稿");
+    const finalText = result === "提交" ? "原稿你" : "原稿";
+    session.setText(finalText, "editor");
+    expect(session.currentText()).toBe(finalText);
+    await vi.advanceTimersByTimeAsync(510);
+    expect(engine.disk("a.md")).toBe("原稿");
+    composing = false;
+    settle();
+    await vi.advanceTimersByTimeAsync(510);
+    expect(engine.disk("a.md")).toBe(finalText);
+    expect(engine.calls.filter((name) => name === "notes.save")).toHaveLength(result === "提交" ? 1 : 0);
+    detach();
+  });
+
+  test("每笔编辑立即进入会话，撤销回基线停止轮询，再编辑后断流仍能发现冲突", async () => {
+    const engine = new FakeEngine({ "a.md": "原稿" });
+    const session = mk(engine, "a.md", { pollMs: 500, autosave: () => false });
+    await session.load();
+    const initial = session.getSnapshot().dirtyRevision;
+    for (const [index, next] of ["第一笔", "第二笔", "原稿"].entries()) {
+      session.setText(next, "editor");
+      expect(session.getSnapshot()).toMatchObject({ text: next, dirtyRevision: initial + index + 1, state: index === 2 ? "saved" : "dirty" });
+    }
+    await vi.advanceTimersByTimeAsync(600);
+    expect(session.getSnapshot().state).toBe("saved");
+    session.setText("源码修改", "source");
+    expect(session.currentText()).toBe("源码修改");
+    engine.externalWrite("a.md", "事件未送达的外部版本");
+    await vi.advanceTimersByTimeAsync(510);
+    expect(session.getSnapshot()).toMatchObject({ text: "源码修改", state: "conflict" });
   });
 
   test("兜底轮询：dirty 且磁盘版本变化 → 冲突", async () => {

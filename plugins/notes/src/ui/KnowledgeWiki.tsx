@@ -4,7 +4,7 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, type DialogPresentation, Badge, Banner, Button, DataTable, Dialog, EmptyState, Field, Select, type DataTableColumn } from "@huhu/ui";
 import { useWorkbenchTimeZone, createPlanIntentId, useCapability, useEngine, useEngineEvents, useQueryClient, writeAutomationPlanLink } from "@huhu/workbench";
 import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
-import { lazy, Suspense, useId, useRef, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { ModelSettings } from "./KnowledgeJobs.js";
 import { generatedBlocks, wikiBuildStageNames, type WikiActivity, type WikiPages } from "../shared/wiki.js";
 
@@ -338,7 +338,7 @@ export function KnowledgeWiki({
               </section>
             </>
           ) : current ? (
-            <WikiArticle key={current.ref + current.freshness.state} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
+            <WikiArticle key={current.ref} page={current} pages={rows} open={open} select={focusPage} writable={writable} />
           ) : !rows.length && !catalog.isLoading && !catalog.error ? (
             <div className="notes-kn-wiki-empty" data-testid="wiki-empty">
               <EmptyState
@@ -633,6 +633,35 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
     { enabled: !historical || showHistory },
   );
   const article = (!historical || showHistory) && !document.error && !document.isFetching ? document.data : undefined;
+  const articleRoot = useRef<HTMLElement>(null);
+  const scrollTop = useRef(0);
+  useLayoutEffect(() => {
+    const pane = articleRoot.current?.closest<HTMLElement>(".notes-wiki-content");
+    if (!pane) return;
+    if (!article) return;
+    // Reading permission and freshness may temporarily remove the body. Restore
+    // only the position, never the old content, once the new body has layout.
+    const restore = () => {
+      pane.scrollTop = scrollTop.current;
+      if (pane.scrollTop >= scrollTop.current) observer.disconnect();
+    };
+    const observer = new ResizeObserver(restore);
+    if (scrollTop.current && articleRoot.current) observer.observe(articleRoot.current);
+    restore();
+    const remember = () => {
+      scrollTop.current = pane.scrollTop;
+    };
+    pane.addEventListener("scroll", remember);
+    return () => {
+      observer.disconnect();
+      pane.removeEventListener("scroll", remember);
+    };
+  }, [article]);
+  useLayoutEffect(() => {
+    setConfirm(false);
+    setRef(undefined);
+    setShowHistory(false);
+  }, [page.freshness.state]);
   const editable = writable && !historical && !!article && !article.historical && article.freshness.state === "current";
   const restorable = editable && older && ["entity", "topic", "relation", "metric"].includes(page.category);
   async function restore() {
@@ -668,7 +697,7 @@ function WikiArticle({ page, pages, writable, select, open }: { page: Page; page
     if (target) select(target.id);
   };
   return (
-    <article className="notes-kn-stack" aria-label={page.title}>
+    <article ref={articleRoot} className="notes-kn-stack" aria-label={page.title}>
       <header className="notes-kn-stack">
         <div className="notes-knowledge-memory-actions">
           <Badge tone="blue">{category[page.category]}</Badge>

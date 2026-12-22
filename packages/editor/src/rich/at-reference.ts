@@ -12,6 +12,7 @@ export interface ReferenceCandidate {
   kind: "file" | "folder";
 }
 
+let referenceMenuId = 0;
 const key = new PluginKey("huhuAtReference");
 
 export function registerAtReference(editor: Editor, search: (query: string) => readonly ReferenceCandidate[]) {
@@ -23,17 +24,43 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
   let position: (() => void) | undefined;
   let stopPosition: (() => void) | undefined;
 
+  let invoker: HTMLElement | null = null;
+  let previousActive: string | null = null;
+  let previousControls: string | null = null;
+  const syncActive = () => {
+    const row = menu?.children.item(index);
+    if (row && invoker) {
+      row.classList.add("editor-ref-item-active");
+      row.setAttribute("aria-selected", "true");
+      invoker.setAttribute("aria-activedescendant", row.id);
+      row.scrollIntoView?.({ block: "nearest" });
+    } else invoker?.removeAttribute("aria-activedescendant");
+  };
+  const move = (next: number) => {
+    if (!menu || next === index) return;
+    const old = menu.children.item(index);
+    old?.classList.remove("editor-ref-item-active");
+    old?.setAttribute("aria-selected", "false");
+    index = next;
+    syncActive();
+  };
   const paint = () => {
     if (!menu) return;
     menu.replaceChildren();
     menu.hidden = items.length === 0;
     items.forEach((c, i) => {
       const row = document.createElement("div");
-      row.className = `editor-ref-item${i === index ? " editor-ref-item-active" : ""}`;
+      row.id = menu!.id + "-" + i;
+      row.className = "editor-ref-item";
+      row.title = c.path;
+      row.addEventListener("mouseenter", () => move(i));
       row.setAttribute("role", "option");
       row.setAttribute("aria-selected", String(i === index));
       appendFileIcon(row, c.path, c.kind === "folder", 14);
-      row.append(document.createTextNode(c.path));
+      const label = document.createElement("span");
+      label.className = "editor-ref-path";
+      label.textContent = c.path;
+      row.append(label);
       const tag = document.createElement("span");
       tag.className = "editor-ref-kind";
       tag.textContent = c.kind === "folder" ? "文件夹" : "文件";
@@ -44,6 +71,7 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
       });
       menu?.append(row);
     });
+    syncActive();
   };
   // Suggestion only updates when the match changes. The host index can change
   // while the caret is stationary, including during Suggestion's async update.
@@ -66,6 +94,13 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
     stopPosition?.();
     stopPosition = undefined;
     position = undefined;
+    if (invoker && menu && invoker.getAttribute("aria-controls") === menu.id) {
+      if (previousControls === null) invoker.removeAttribute("aria-controls");
+      else invoker.setAttribute("aria-controls", previousControls);
+      if (previousActive === null) invoker.removeAttribute("aria-activedescendant");
+      else invoker.setAttribute("aria-activedescendant", previousActive);
+    }
+    invoker = null;
     menu?.remove();
     menu = null;
     suggestion = null;
@@ -88,16 +123,22 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
       onStart: (p: SuggestionProps<ReferenceCandidate>) => {
         if (editor.isDestroyed || !key.getState(editor.state)?.active) return;
         if (menu) close();
-        const invoker = editor.view.dom;
-        const container = invokerOverlayContainer(invoker);
+        const anchorElement = editor.view.dom;
+        const container = invokerOverlayContainer(anchorElement);
         if (!container) return;
         menu = document.createElement("div");
+        invoker = anchorElement;
+        previousActive = invoker.getAttribute("aria-activedescendant");
+        previousControls = invoker.getAttribute("aria-controls");
+        menu.id = "editor-ref-menu-" + ++referenceMenuId;
+        invoker.setAttribute("aria-controls", menu.id);
+        menu.setAttribute("aria-label", "引用文件或文件夹");
         menu.className = "editor-ref-menu";
         menu.setAttribute("role", "listbox");
         menu.setAttribute("data-testid", "editor-ref-menu");
         container.append(menu);
         const popup = menu;
-        const anchor = { contextElement: invoker, getBoundingClientRect: () => readCaret() ?? invoker.getBoundingClientRect() };
+        const anchor = { contextElement: anchorElement, getBoundingClientRect: () => readCaret() ?? anchorElement.getBoundingClientRect() };
         const collision = container.matches("dialog[open]") ? { boundary: container, padding: 8 } : { padding: 8 };
         position = () => {
           if (popup.hidden || !readCaret()) return;
@@ -142,13 +183,11 @@ export function registerAtReference(editor: Editor, search: (query: string) => r
         if (dismissChildOnEscape(p.event, p.view.dom, () => exitSuggestion(p.view, key))) return true;
         if (items.length === 0) return false;
         if (p.event.key === "ArrowDown") {
-          index = (index + 1) % items.length;
-          paint();
+          move((index + 1) % items.length);
           return true;
         }
         if (p.event.key === "ArrowUp") {
-          index = (index - 1 + items.length) % items.length;
-          paint();
+          move((index - 1 + items.length) % items.length);
           return true;
         }
         if (p.event.key === "Enter" || p.event.key === "Tab") {

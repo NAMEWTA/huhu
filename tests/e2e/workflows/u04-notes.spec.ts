@@ -290,10 +290,12 @@ test("U04 五项分类键盘漫游，同名路径筛选、文内查找和全文�
     await toolbar.getByRole("tab", { name: "阅读" }).click();
     await expect(page.getByTestId("notes-reading-pane")).toContainText("校订稿");
     await toolbar.getByRole("button", { name: "查找文字" }).click();
-    const find = page.getByRole("dialog", { name: "查找文字" });
-    await find.getByLabel("文内查找").fill("校订稿");
-    await find.getByRole("button", { name: /校订稿/ }).click();
-    await expect(editor.locator(".cm-content")).toContainText("校订稿");
+    const find = page.getByTestId("find-replace-bar");
+    await find.getByRole("textbox").first().fill("校订稿");
+    await expect(find.getByRole("textbox").last()).toBeDisabled();
+    await expect(editor.locator(".editor-find-match-active")).toHaveText("校订稿");
+    await page.keyboard.press("Escape");
+    await expect(editor).toHaveAttribute("data-editor-mode", "preview");
     expect(readFileSync(path.join(vault, "参考资料/旅行书单.md"), "utf8")).toContain("校订稿");
     await filter.fill("coastmarkerunique");
     await expect(rows).toHaveCount(0);
@@ -302,7 +304,7 @@ test("U04 五项分类键盘漫游，同名路径筛选、文内查找和全文�
     await page.getByRole("button", { name: "从模板新建", exact: true }).click();
     await page.getByTestId("new-note-dialog").getByLabel("文件名").fill("取消创建");
     await page.keyboard.press("Escape");
-    await expect(editor.locator(".cm-content")).toContainText("校订稿");
+    await expect(page.getByTestId("notes-reading-pane")).toContainText("校订稿");
     expect(existsSync(path.join(vault, "参考资料/取消创建.md"))).toBe(false);
   } finally {
     await close();

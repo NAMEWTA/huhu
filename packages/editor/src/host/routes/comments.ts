@@ -117,7 +117,11 @@ const notAvailable = (what: string): never => {
 const UNSUPPORTED = new Set(["queue", "unqueue", "dispatch-prepare-batch", "dispatch-complete-batch", "dispatch-prepare", "dispatch-complete"]);
 
 export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
-  const meta = (c: HuhuComment) => toThreadMeta(c, deps.docNameOf);
+  const paths = new Map<string, string>();
+  const meta = (c: HuhuComment) => {
+    paths.set(c.id, c.documentPath);
+    return toThreadMeta(c, deps.docNameOf);
+  };
   const flushSelection = async (docName: string, selection: CommentSelectionRevision): Promise<string> => {
     const verify = () => {
       const live = deps.selectionRevision?.(selection.path);
@@ -133,8 +137,10 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
   return {
     "GET /api/comments": async ({ url }) => {
       const doc = url.searchParams.get("doc");
-      const list = await deps.port.list(doc ? deps.pathOf(doc) : undefined);
-      return { threads: list.map(meta) };
+      const path = doc ? deps.pathOf(doc) : undefined;
+      const list = await deps.port.list(path);
+      for (const [id, known] of paths) if (!path || known === path) paths.delete(id);
+      return { threads: list.filter((c) => !path || c.documentPath === path).map(meta) };
     },
     "POST /api/comments": async ({ body }) => {
       const b = body as CreateBody;
@@ -166,10 +172,12 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
           return meta(await deps.port.update(b.id, b.body ?? "", b.expectedVersion));
         case "replace": {
           // 重新选择位置：先把编辑落盘，再按引用文字在已保存文本里解析
-          const current = (await deps.port.list()).find((c) => c.id === b.id);
-          if (b.selection && current?.documentPath !== b.selection.path) throw new Error("文档已改变，请重新选择");
-          const sourceVersion = current && b.selection ? await flushSelection(deps.docNameOf(current.documentPath), b.selection) : undefined;
-          if (current && !b.selection) await deps.flush(deps.docNameOf(current.documentPath));
+          const path = b.selection?.path ?? paths.get(b.id);
+          if (!path) throw new Error("缺少批注文档，请重新选择");
+          const current = (await deps.port.list(path)).find((c) => c.id === b.id && c.documentPath === path);
+          if (!current) throw new Error("未找到当前文档的批注，请重新选择");
+          const sourceVersion = b.selection ? await flushSelection(deps.docNameOf(current.documentPath), b.selection) : undefined;
+          if (!b.selection) await deps.flush(deps.docNameOf(current.documentPath));
           return meta(
             await deps.port.relocate(b.id, {
               ...(b.quote !== undefined ? { quote: b.quote } : {}),
@@ -186,6 +194,7 @@ export function commentRoutes(deps: CommentRouteDeps): HostRoutes {
     "DELETE /api/comment": async ({ url }) => {
       const id = url.searchParams.get("id") ?? "";
       await deps.port.delete(id);
+      paths.delete(id);
       return { threadId: id };
     },
   };

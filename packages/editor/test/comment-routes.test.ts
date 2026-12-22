@@ -75,6 +75,15 @@ describe("路由", () => {
     await call(routes, "GET", "/api/comments");
     expect(calls).toEqual(["list:笔记/一.md", "list:*"]);
   });
+  test("重新定位只读选区文档，拒绝同 ID 的异文档批注", async () => {
+    const { routes, calls, port } = mk();
+    const result = await call(routes, "POST", "/api/comment", { action: "replace", id: "c1", quote: "新句子", selection: { path: "其它.md" } });
+    expect(result.status).toBe(500);
+    expect(calls).toEqual(["list:其它.md"]);
+    expect(port.relocate).not.toHaveBeenCalled();
+    const filtered = await call(routes, "GET", "/api/comments?doc=其它");
+    expect(filtered.json.threads).toEqual([]);
+  });
   test("POST /api/comments 创建：先 flush 该文档，再把引用文字 + 上下文交给引擎（不传 PM 坐标）", async () => {
     const { routes, calls, flushed } = mk();
     await call(routes, "POST", "/api/comments", { docName: "笔记/一", quote: "一套能力", prefix: "这里有", suffix: "，值得", body: "这里要展开", queue: true });
@@ -146,7 +155,7 @@ describe("路由", () => {
     await call(routes, "POST", "/api/comment", { action: "replace", id: "c1", quote: "新句子", prefix: "p", suffix: "s" });
     const del = await call(routes, "DELETE", "/api/comment?id=c1");
     expect(del.json).toEqual({ threadId: "c1" });
-    expect(calls).toEqual(["update:c1:已补充:v1", "list:*", 'relocate:c1:{"quote":"新句子","prefix":"p","suffix":"s"}', "delete:c1"]);
+    expect(calls).toEqual(["update:c1:已补充:v1", "list:笔记/一.md", 'relocate:c1:{"quote":"新句子","prefix":"p","suffix":"s"}', "delete:c1"]);
     expect(flushed).toEqual(["笔记/一"]);
   });
   test("AI 派发、队列、解决和回复动作不接：返回带 title 的错误，不改任何数据", async () => {
