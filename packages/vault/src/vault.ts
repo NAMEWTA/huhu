@@ -251,21 +251,25 @@ async function acquireWriter(root: string) {
     }
     if (!owns()) throw new Error("写者锁已更换");
     process.once("exit", onExit);
+    const files = new WriterFiles(root, {
+      stop,
+      assertHeld() {
+        if (stopped || !owns()) throw errors.readOnlyVault();
+      },
+    });
     timer = setInterval(() => {
       try {
-        if (!owns()) return;
+        if (!owns()) return files.invalidate(errors.readOnlyVault());
         const now = new Date();
         utimesSync(marker, now, now);
-      } catch {
-        stop();
+      } catch (cause) {
+        files.invalidate(cause);
         console.error("[huhu] writer lock verification failed");
       }
     }, 5000).unref();
     return {
+      files,
       close: async () => release(),
-      assertHeld() {
-        if (stopped || !owns()) throw errors.readOnlyVault();
-      },
     };
   } catch (error) {
     try {
@@ -283,16 +287,32 @@ class WriterFiles extends VaultFiles {
   private sealed = false;
   constructor(
     root: string,
-    private readonly assertHeld: () => void,
+    private readonly writer: { assertHeld(): void; stop(): void },
   ) {
     super(root);
   }
+  protected override get draining() {
+    return this.sealed;
+  }
+  protected override verifyHeld() {
+    this.writer.assertHeld();
+  }
+  override invalidate(cause: unknown) {
+    super.invalidate(cause);
+    this.writer.stop();
+  }
   override assertWritable() {
-    if (this.sealed) throw errors.readOnlyVault();
-    this.assertHeld();
+    super.assertWritable();
+    try {
+      this.verifyHeld();
+    } catch (cause) {
+      this.invalidate(cause);
+      throw cause;
+    }
   }
   async shutdown(release: () => Promise<void>) {
     this.sealed = true;
+    this.cancelCleanup();
     if (this.pending.size) await Promise.allSettled(this.pending);
     await release();
   }
@@ -411,7 +431,7 @@ export class Vault {
       }
     }
     if (!writer) return new Vault(real, info, true, new VaultFiles(real, new ReceiptLog(), true), null, stateDir);
-    const files = new WriterFiles(real, writer.assertHeld);
+    const { files } = writer;
     const release = writer.close;
     return new Vault(real, info, false, files, () => files.shutdown(release), stateDir);
   }
