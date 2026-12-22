@@ -633,19 +633,18 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       <Boundary {...(props.onError ? { onError: props.onError } : {})}>
         <Suspense fallback={null}>
           {variant === "document" && props.assetActions && mode !== "source" ? <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} /> : null}
-          {provider && showProperties ? (
-            <div className="editor-ok-properties" data-testid="editor-properties" style={{ flex: "0 0 auto" }}>
-              {propertiesReadOnly ? (
-                <ReadonlyProperties provider={provider} heading={propertyHeading} managedKeys={propertyKeys} managedHint={managedHint} />
-              ) : (
-                <PropertyPanel provider={provider as never} heading={propertyHeading} readOnlyKeys={propertyKeys} readOnlyHint={managedHint} addLabel={isChinese ? "添加笔记属性" : "Add note property"} />
-              )}
-            </div>
-          ) : null}
           {provider ? (
             <div style={variant === "document" ? { flex: "1 1 0", minHeight: 0, position: "relative" } : { display: "contents" }}>
-              {/* 富文本 / 阅读：Tiptap（其 chrome 是 h-full，内容挂在滚动容器 portal 里）；源码模式整块隐藏 */}
-              <div hidden={showSource} data-testid={showSource ? undefined : "editor-scroll-container"} style={{ height: "100%", overflow: "auto" }}>
+              <div className="editor-ok-scroll" hidden={showSource} data-testid={showSource ? undefined : "editor-scroll-container"}>
+                {showProperties ? (
+                  <div className="editor-ok-properties" data-testid="editor-properties">
+                    {propertiesReadOnly ? (
+                      <ReadonlyProperties provider={provider} heading={propertyHeading} managedKeys={propertyKeys} managedHint={managedHint} />
+                    ) : (
+                      <PropertyPanel provider={provider as never} heading={propertyHeading} readOnlyKeys={propertyKeys} readOnlyHint={managedHint} addLabel={isChinese ? "添加笔记属性" : "Add note property"} />
+                    )}
+                  </div>
+                ) : null}
                 {richReady ? (
                   <DocumentProvider host={activeDocumentHost}>
                     <TiptapEditor key={`t-${docName}`} provider={provider as never} isSourceMode={showSource} compact={variant === "compact"} portalTarget={portal} {...(placeholder ? { placeholder } : {})} />

@@ -1017,7 +1017,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   const rowDecorationIndex = buildRowDecorationIndex(documents);
   const rowDecorationIndexRef = useRef(rowDecorationIndex);
-  const activeAncestorTreePathsRef = useRef<string[]>([]);
   const pendingCreateRef = useRef<PendingCreate | null>(null);
   const cleanupPendingCreateRef = useRef<
     (pending: PendingCreate, options: PendingCreateCleanupOptions) => Promise<void>
@@ -1299,9 +1298,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     );
     if (expandingAll.current) return [...nextFolderPaths];
     const expanded = collectExpandedFolderTreePaths();
-    for (const ancestor of activeAncestorTreePathsRef.current) {
-      expanded.add(ancestor);
-    }
     return [...expanded].filter(
       (path) => nextFolderPaths.has(path) && hasExpandedAncestry(path, expanded),
     );
@@ -1605,7 +1601,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     const collapse = treeCommand.kind === 'collapse';
     setFoldedAt(collapse ? baseActiveTreePath : null);
     if (collapse) {
-      activeAncestorTreePathsRef.current = [];
       model.resetPaths(treePathsRef.current, { initialExpandedPaths: [] });
     } else if (treeCommand.kind === 'expand') {
       model.resetPaths(treePathsRef.current, { initialExpandedPaths: folderTreePathsRef.current });
@@ -1619,18 +1614,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     creationDirClearedRef.current = creationDirCleared;
     for (const listener of handleListenersRef.current) listener();
   }, [creationDirCleared]);
-
-  useEffect(() => {
-    return model.subscribe(() => {
-      if (model.isSearchOpen()) return;
-      for (const ancestor of activeAncestorTreePathsRef.current) {
-        const item = asDirectoryHandle(model.getItem(ancestor));
-        if (item && !item.isExpanded()) {
-          item.expand();
-        }
-      }
-    });
-  }, [model]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the subscription reads the latest hook callback through its ref and only the Pierre model controls its lifetime.
   useEffect(() => {
@@ -2229,13 +2212,9 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
 
   function collapseSubtree(treePath: string) {
     const root = folderPathToTreeDirectoryPath(treePath);
-    const activeAncestors = new Set(activeAncestorTreePathsRef.current);
     startTransition(() => {
       for (const folderPath of [...folderTreePathsRef.current].reverse()) {
-        if (
-          (folderPath === root || folderPath.startsWith(root)) &&
-          !activeAncestors.has(folderPath)
-        ) {
+        if (folderPath === root || folderPath.startsWith(root)) {
           const item = asDirectoryHandle(model.getItem(folderPath));
           if (item) {
             item.collapse();
@@ -2243,14 +2222,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
         }
       }
     });
-  }
-
-  function selectedRenderedTreePath(): string | null {
-    const shadow = fileTreeHostRef.current?.querySelector(FILE_TREE_TAG_NAME)?.shadowRoot;
-    const selectedRow = shadow?.querySelector<HTMLElement>(
-      '[aria-selected="true"][data-item-path]',
-    );
-    return selectedRow?.dataset.itemPath ?? null;
   }
 
   useLayoutEffect(() => {
@@ -2264,7 +2235,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     showOkFoldersRef.current = showOkFolders;
     treePathsRef.current = treePaths;
     folderTreePathsRef.current = folderTreePaths;
-    activeAncestorTreePathsRef.current = activeAncestorTreePaths;
     observeExpandedFolderPathsRef.current = observeExpandedFolderPaths;
     cleanupPendingCreateRef.current = cleanupPendingCreate;
     uploadExternalFilesRef.current = (files, parentDir, uploadBusyPath) => {
@@ -2286,13 +2256,9 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
           ? pendingExactFileSelection
           : selectedTreePath;
         pendingExactFileSelectionRef.current = null;
-        queueMicrotask(() => {
-          const renderedTreePath = hasPendingExactFileSelection ? null : selectedRenderedTreePath();
-          activateTreePath(
-            normalizeSelectionPath(renderedTreePath ?? targetTreePath),
-            documentsRef.current,
-          );
-        });
+        // A virtual row can still show the previous selection until the next paint.
+        // Reopening that file would dismiss the drawer on a folder tap.
+        queueMicrotask(() => activateTreePath(targetTreePath, documentsRef.current));
       }
     };
     handleRenameErrorRef.current = (message) => {
@@ -2533,10 +2499,8 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
         });
       },
       collapseAll() {
-        const activeAncestors = new Set(activeAncestorTreePathsRef.current);
         startTransition(() => {
           for (const folderPath of [...folderTreePathsRef.current].reverse()) {
-            if (activeAncestors.has(folderPath)) continue;
             const item = asDirectoryHandle(model.getItem(folderPath));
             if (item) {
               item.collapse();

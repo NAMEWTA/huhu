@@ -357,7 +357,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const q = query.trim().toLowerCase();
   const searching = !!q && canSearch && textQuery === query && shell.sidebar.context === "files";
   const fullText = useCapability<{ hits: { path: string }[]; indexing: boolean }>("vault.search", { query: textQuery.trim(), limit: 200 }, { enabled: searching });
-  // 非 Markdown 文件的元信息来自索引（vault.indexSnapshot）：只用于搜索结果、FileViewer 与标签存活判断；树本身直接列举文件系统
+  // 文件树按需列举目录，未展开子树的文件数与附件元信息来自同一索引快照。
   const indexEntries = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
   const fileRefs: NoteRef[] = useMemo(
     () =>
@@ -734,19 +734,19 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     requestAnimationFrame(() => document.getElementById(inspectorId)?.querySelector<HTMLButtonElement>('[data-testid="note-inspector-close"]')?.focus());
   };
   const attachmentInspector = (
-    <span className="notes-kn-attachment-details">
-      <Button
-        icon={PanelRight}
-        aria-expanded={inspector}
-        aria-controls={inspector ? inspectorId : undefined}
-        onClick={(event) => {
-          if (!inspector) setInspectorTab("sources");
-          toggleInspector(event.currentTarget);
-        }}
-      >
-        文档详情
-      </Button>
-    </span>
+    <Button
+      icon={PanelRight}
+      title={n.inspector}
+      aria-label={n.inspector}
+      aria-expanded={inspector}
+      aria-controls={inspector ? inspectorId : undefined}
+      onClick={(event) => {
+        if (!inspector) setInspectorTab("sources");
+        toggleInspector(event.currentTarget);
+      }}
+    >
+      <span className="notes-file-action-label">{n.inspector}</span>
+    </Button>
   );
   const detail =
     visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
@@ -1036,18 +1036,16 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                   ) : selectedFile?.file ? (
                     <>
                       {archiveReturn}
-                      {attachmentInspector}
                       <Suspense fallback={<p role="status">{t.loading}</p>}>
-                        <FileViewer ownsCommands={active && knowledgeView === "files"} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} onOpenFile={openLinked} />
+                        <FileViewer inspector={attachmentInspector} ownsCommands={active && knowledgeView === "files"} path={selectedFile.path} size={selectedFile.file.size} mtimeMs={selectedFile.file.mtimeMs} onOpenFile={openLinked} />
                       </Suspense>
                       {detail}
                     </>
                   ) : tab?.kind === "file" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
                     <>
                       {archiveReturn}
-                      {!restrictedFile && attachmentInspector}
                       <Suspense fallback={<p role="status">{t.loading}</p>}>
-                        <UnindexedFileViewer ownsCommands={active && knowledgeView === "files"} key={tab.path} path={tab.path} onOpenFile={openLinked} />
+                        <UnindexedFileViewer inspector={!restrictedFile && attachmentInspector} ownsCommands={active && knowledgeView === "files"} key={tab.path} path={tab.path} onOpenFile={openLinked} />
                       </Suspense>
                       {detail}
                     </>

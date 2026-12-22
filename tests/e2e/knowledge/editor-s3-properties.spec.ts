@@ -34,7 +34,11 @@ test("S3：属性显示、只改属性不丢正文与其它键、改正文保留
     const last = panel.getByLabel("field15 的值", { exact: true });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
-    expect(await panel.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const scroll = page.getByTestId("editor-scroll-container");
+    await expect(scroll.getByTestId("editor-properties")).toHaveCount(1);
+    expect(await panel.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+    await prose(page).getByText("段落一", { exact: true }).scrollIntoViewIfNeeded();
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await expect(prose(page).getByText("段落一", { exact: true })).toBeInViewport();
     expect(await panel.evaluate((element) => element.compareDocumentPosition(document.querySelector('[data-testid="markdown-editor"] .ProseMirror')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
     const inspector = page.getByRole("button", { name: "文档详情", exact: true });

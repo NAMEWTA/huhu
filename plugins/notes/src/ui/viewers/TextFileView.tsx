@@ -97,8 +97,8 @@ function TextEditorBody({ path, language, toolbarLead, sidecar }: { path: string
       <FileToolbar path={path}>
         {toolbarLead}
         {language === "json" ? (
-          <Button icon={Braces} title={v.formatHint} data-testid="file-format-json" disabled={!loaded || readOnly || diag?.ok === false} onClick={format}>
-            {v.format}
+          <Button icon={Braces} title={v.formatHint} aria-label={v.format} data-testid="file-format-json" disabled={!loaded || readOnly || diag?.ok === false} onClick={format}>
+            <span className="notes-file-action-label">{v.format}</span>
           </Button>
         ) : null}
       </FileToolbar>

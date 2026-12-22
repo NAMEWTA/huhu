@@ -3,7 +3,7 @@ import { Button } from "@huhu/ui/controls";
 import { useEngine, useEngineEvents, useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
 import { EyeOff, Eye } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createFilesDeps, indexedFolderCounts, listedFolderCount, type ListedDirState } from "./filesDeps.js";
+import { createFilesDeps, folderFileCounts, indexedFolderCounts, type ListedDirState } from "./filesDeps.js";
 import { addHiddenRule, removeHiddenRule } from "./hiddenPaths.js";
 import { r } from "./i18n.js";
 import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
@@ -61,16 +61,13 @@ export function ResourceTree(p: ResourceTreeProps) {
     }
   }, [hidden.length]);
   const rules = useMemo(() => (showHidden ? [] : hidden), [hidden, showHidden]);
-  const indexed = useMemo(() => indexedFolderCounts(p.indexEntries ?? [], rules, p.visibleFilePaths), [p.indexEntries, rules, p.visibleFilePaths]);
+  const indexed = useMemo(() => p.indexEntries && indexedFolderCounts(p.indexEntries, rules, p.visibleFilePaths), [p.indexEntries, rules, p.visibleFilePaths]);
   const folderCount = useMemo(() => {
-    const counts = new Map<string, string>();
-    for (const [dir, listing] of loaded) {
-      if (dir) counts.set(dir, listedFolderCount(listing, rules, p.visibleFilePaths));
-    }
+    const counts = folderFileCounts(indexed, loaded, rules, p.visibleFilePaths);
     return (dir: string) => {
-      const text = counts.get(dir) ?? indexed.get(dir)?.toString();
+      const text = counts(dir);
       if (!text) return;
-      const description = locale === "en" ? `${text} direct files` : `${text} 个直属文件`;
+      const description = locale === "en" ? `${text} files including subfolders` : `${text} 个文件（含子目录）`;
       return { text, description };
     };
   }, [indexed, rules, loaded, locale, p.visibleFilePaths]);

@@ -118,15 +118,15 @@ function HtmlPreviewPane({ path, toggle, version, source, unsaved, loaded }: { p
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }} data-testid="html-preview">
       <FileToolbar path={path}>
         {toggle}
-        <Button icon={RefreshCw} data-testid="html-refresh" onClick={reload}>
-          {v.htmlRefresh}
+        <Button icon={RefreshCw} aria-label={v.htmlRefresh} title={v.htmlRefresh} data-testid="html-refresh" onClick={reload}>
+          <span className="notes-file-action-label">{v.htmlRefresh}</span>
         </Button>
-        {blocked > 0 ? (
-          <span className="small muted" data-testid="html-blocked" role="status">
-            <ShieldCheck size={12} aria-hidden /> {v.htmlBlocked(blocked)}
-          </span>
-        ) : null}
       </FileToolbar>
+      {blocked > 0 ? (
+        <span className="small muted" data-testid="html-blocked" role="status">
+          <ShieldCheck size={12} aria-hidden /> {v.htmlBlocked(blocked)}
+        </span>
+      ) : null}
       {unsaved ? (
         <p className="hu-hint-text" role="status" style={{ margin: "6px 12px" }}>
           {v.htmlSaving}

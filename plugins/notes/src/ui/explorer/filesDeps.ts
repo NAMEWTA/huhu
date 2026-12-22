@@ -23,31 +23,51 @@ export interface ListedDirState {
   truncated: boolean;
 }
 
-/** 未展开的目录用现有索引预览，不逐个读取子目录。只计直属文件。 */
+/** 每份快照只扫描一次文件，再按目录汇总到祖先。点文件可见，点目录及其后代不可见。 */
 export function indexedFolderCounts(entries: readonly { path: string; type: "file" | "dir" }[], hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null = null) {
-  const counts = new Map<string, number>();
+  const direct = new Map<string, number>();
   for (const { path, type } of entries) {
     if (type === "file" && visibleFilePaths && !visibleFilePaths.has(path)) continue;
+    const dir = type === "dir" ? path : dirOf(path);
+    if (!dir || dir.startsWith(".") || dir.includes("/.")) continue;
     if (hidden.length && isHiddenPath(path, hidden)) continue;
-    if (type === "dir") {
-      if (!counts.has(path)) counts.set(path, 0);
-    } else {
-      const slash = path.lastIndexOf("/");
-      if (slash < 0) continue;
-      const dir = path.slice(0, slash);
-      counts.set(dir, (counts.get(dir) ?? 0) + 1);
-    }
+    direct.set(dir, (direct.get(dir) ?? 0) + Number(type === "file"));
+  }
+  const counts = new Map<string, number>();
+  for (const [dir, files] of direct) {
+    for (let parent = dir; parent; parent = dirOf(parent)) counts.set(parent, (counts.get(parent) ?? 0) + files);
   }
   return counts;
 }
 
-/** 已列举的目录以实际列表为准。截断时显示下限，未列举、未索引的目录不显示 0。 */
-export function listedFolderCount(state: ListedDirState, hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null = null): string {
-  let files = 0;
-  for (const entry of state.entries) {
-    if (entry.kind !== "dir" && (!visibleFilePaths || visibleFilePaths.has(entry.path)) && !isHiddenPath(entry.path, hidden)) files++;
-  }
-  return String(files) + (state.truncated ? "+" : "");
+/** 按需合并已读目录与未展开子树。只读内存，子目录不完整时祖先也显示下限。 */
+export function folderFileCounts(indexed: ReadonlyMap<string, number> | undefined, loaded: ReadonlyMap<string, ListedDirState>, hidden: readonly string[], visibleFilePaths: ReadonlySet<string> | null) {
+  type Count = { files: number; partial: boolean };
+  const cache = new Map<string, Count>();
+  const count = (dir: string): Count | undefined => {
+    const cached = cache.get(dir);
+    if (cached) return cached;
+    const listing = loaded.get(dir);
+    // 索引由文件反推目录，因此已知快照中不含任何文件的目录没有条目。
+    if (!listing) return indexed && { files: indexed.get(dir) ?? 0, partial: false };
+    let files = 0;
+    let partial = listing.truncated;
+    for (const entry of listing.entries) {
+      if (hidden.length && isHiddenPath(entry.path, hidden)) continue;
+      if (entry.kind === "dir") {
+        const child = count(entry.path);
+        files += child?.files ?? 0;
+        partial ||= child?.partial ?? true;
+      } else if (!visibleFilePaths || visibleFilePaths.has(entry.path)) files++;
+    }
+    const result = { files, partial };
+    cache.set(dir, result);
+    return result;
+  };
+  return (dir: string) => {
+    const total = count(dir);
+    return total && String(total.files) + (total.partial ? "+" : "");
+  };
 }
 
 export interface FilesDepsOptions {

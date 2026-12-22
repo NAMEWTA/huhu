@@ -2,7 +2,8 @@ import { ContentButton } from "@huhu/ui/controls";
 import { FileIcon } from "@huhu/ui";
 import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
 import { useEngine } from "@huhu/workbench";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { FileInspector } from "./FileChrome.js";
 import { IMAGE_LIMIT, IMAGE_MIME, chooseViewer, humanSize, limitLabel } from "./dispatch.js";
 import { rememberImage } from "./image-handoff.js";
 import { v } from "./strings.js";
@@ -51,6 +52,7 @@ export function ImageCatalog({
   onOpen(entry: { path: string; size: number; mtimeMs: number }, image: HTMLImageElement | null): void;
 }) {
   const engine = useEngine();
+  const inspector = useContext(FileInspector);
   const key = `${engine.vaultId}\u0000${dir}`;
   const [listing, setListing] = useState<Listing | null>(null);
   const [thumbnails, setThumbnails] = useState<Record<string, Thumbnail>>({});
@@ -121,7 +123,10 @@ export function ImageCatalog({
 
   return (
     <div ref={root} className="notes-image-catalog" data-testid="image-catalog">
-      <h2 className="notes-image-catalog-title">{v.catalogTitle(dir)}</h2>
+      <div className="notes-image-catalog-heading">
+        <h2 title={dir}>{v.catalogTitle(dir)}</h2>
+        {inspector}
+      </div>
       {current && "error" in current ? (
         <p role="alert" className="hu-field-error">
           {v.catalogLoadFailed(current.error)}

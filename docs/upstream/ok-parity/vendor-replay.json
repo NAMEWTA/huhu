@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b9b8719d5139b84d2fe0f39c15583e3d5a338f5e7930a70bbc97b16eabb7eebf",
+      "sha256": "d2f11d1fb97a10aa7d4538689453d5606051fde6969c9f0d5e82cb4310e1712c",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -562,7 +562,7 @@
       "blob": "78354b4370ad488a1aa38d1aff7e19639fd79c24",
       "sha256": "cbb8a1130c16e8af346ccc9e08bc3b205d20a60f049491cacd86b4ff2ff95261",
       "method": "patch",
-      "description": "PATCHES.md:698 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
+      "description": "PATCHES.md:699 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
     },
     {
       "target": "app/src/components/CopyButton.dom.test.tsx",
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "9bf8d3433162b9f8c14d4a64652d2ea6cc860876d0fce4b0442cc1904044ffb8",
+      "sha256": "690018df9b517cbdd0e0f9b7f2fc62af289349e14099d740d720d17a38381ce9",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -716,7 +716,7 @@
       "blob": "6a69017fa184820031440fd511eba60959972dd7",
       "sha256": "685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de",
       "method": "patch",
-      "description": "PATCHES.md:698 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
+      "description": "PATCHES.md:699 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。"
     },
     {
       "target": "app/src/components/OkBlob.tsx",
@@ -2171,9 +2171,9 @@
       "target": "app/src/components/use-selection-mirror.ts",
       "upstream": "packages/app/src/components/use-selection-mirror.ts",
       "blob": "708306108e98b7316ab5528e640b040a5dbfe5aa",
-      "sha256": "e634ac9413031996b81108c231b8cec48ff455075d72ff51b2606b6c81cc15e9",
+      "sha256": "c95fd4448a0da44b6f3632508b2eec6646e271cedf79dd6eef87225ef0967d28",
       "method": "patch",
-      "description": "PATCHES.md:697 - `app/src/components/use-selection-mirror.ts` 在显式定位时只选中目标文件，等虚拟行就绪后移入键盘焦点。普通刷新不重复定位。"
+      "description": "PATCHES.md:697 - `app/src/components/use-selection-mirror.ts` 在首次导航和显式定位时按需展开祖先，定位等虚拟行就绪后移入键盘焦点。`FileTree.tsx` 在列表刷新、单击、键盘或子树收起时保留手动折叠结果。"
     },
     {
       "target": "app/src/editor/ComposerMentionInput.tsx",

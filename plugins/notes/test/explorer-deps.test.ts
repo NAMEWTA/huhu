@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { composeMoves, createFilesDeps, indexedFolderCounts, listedFolderCount, LIST_MAX_PAGES, type EngineLike, type FilesDepsOptions } from "../src/ui/explorer/filesDeps.js";
+import { composeMoves, createFilesDeps, folderFileCounts, indexedFolderCounts, LIST_MAX_PAGES, type EngineLike, type FilesDepsOptions, type ListedDirState } from "../src/ui/explorer/filesDeps.js";
 import { addHiddenRule, isHiddenPath, removeHiddenRule } from "../src/ui/explorer/hiddenPaths.js";
 
 function fakeEngine(handlers: Record<string, (input: { path: string; targetDir: string; newName: string; folder: string; name: string }) => unknown>) {
@@ -39,7 +39,7 @@ describe("A02：hiddenPaths 规则", () => {
   });
 });
 
-test("目录数字只计可见直属文件，区分空目录、未知和截断", () => {
+test("目录数字累计各层可见文件，列举父层后不重复计数，截断标记向上传递", () => {
   const hidden = ["会议/草稿.md"];
   const counts = indexedFolderCounts(
     [
@@ -47,12 +47,15 @@ test("目录数字只计可见直属文件，区分空目录、未知和截断",
       { path: "会议/草稿.md", type: "file" },
       { path: "会议", type: "dir" },
       { path: "会议/往期/纪要.md", type: "file" },
+      { path: "会议/往期/附件/.说明", type: "file" },
+      { path: "会议/往期/.cache/索引", type: "file" },
+      { path: "会议二/其他.md", type: "file" },
       { path: "会议/空", type: "dir" },
     ],
     hidden,
   );
-  expect(counts.get("会议")).toBe(1);
-  expect(counts.get("会议/往期")).toBe(1);
+  expect(counts.get("会议")).toBe(3);
+  expect(counts.get("会议/往期")).toBe(2);
   expect(counts.get("会议/空")).toBe(0);
   expect(counts.has("未索引")).toBe(false);
   const entries = [
@@ -60,8 +63,15 @@ test("目录数字只计可见直属文件，区分空目录、未知和截断",
     { path: "会议/草稿.md", kind: "file" },
     { path: "会议/新建.txt", kind: "file" },
   ] as const;
-  expect(listedFolderCount({ entries: [...entries], truncated: true }, hidden)).toBe("1+");
-  expect(listedFolderCount({ entries: [...entries], truncated: false }, [])).toBe("2");
+  const loaded = new Map<string, ListedDirState>([["会议", { entries: [...entries], truncated: false }]]);
+  expect(folderFileCounts(counts, loaded, hidden, null)("会议")).toBe("3");
+  expect(folderFileCounts(undefined, loaded, hidden, null)("会议")).toBe("1+");
+  expect(folderFileCounts(undefined, loaded, hidden, null)("会议/未知")).toBeUndefined();
+  loaded.set("会议/往期", { entries: [{ path: "会议/往期/变更.pdf", kind: "file" }], truncated: true });
+  const partial = folderFileCounts(counts, loaded, hidden, null);
+  expect(partial("会议/往期")).toBe("1+");
+  expect(partial("会议")).toBe("2+");
+  expect(folderFileCounts(counts, loaded, ["会议/往期"], null)("会议")).toBe("2");
 });
 
 describe("A07：重命名 / 移动走同一业务能力", () => {
@@ -196,12 +206,14 @@ test("标签只筛选文件，目录保持原样，隐藏规则和截断下限�
     { path: "A/document.pdf", type: "file" },
     { path: "A/B/note.md", type: "file" },
   ] as const;
-  expect([...indexedFolderCounts(entries, hidden, matching)]).toEqual([
-    ["A", 1],
+  const indexed = indexedFolderCounts(entries, hidden, matching);
+  expect([...indexed]).toEqual([
+    ["A", 2],
     ["A/B", 1],
     ["C", 0],
   ]);
-  const listing = { entries: entries.slice(3, 6).map(({ path, type }) => ({ path, kind: type })), truncated: true };
-  expect(listedFolderCount(listing, hidden, matching)).toBe("1+");
-  expect(listedFolderCount(listing, [], matching)).toBe("2+");
+  const listing = { entries: [entries[1], ...entries.slice(3, 6)].map(({ path, type }) => ({ path, kind: type })), truncated: true };
+  const loaded = new Map([["A", listing]]);
+  expect(folderFileCounts(indexed, loaded, hidden, matching)("A")).toBe("2+");
+  expect(folderFileCounts(indexedFolderCounts(entries, [], matching), loaded, [], matching)("A")).toBe("3+");
 });

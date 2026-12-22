@@ -5,7 +5,7 @@ import { FileWarning, RotateCcw, Search, ZoomIn, ZoomOut } from "lucide-react";
 import * as pdfjsLib from "pdfjs-dist";
 import type { EventBus, PDFViewer as PdfJsViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./pdf.css";
 import { createPdfDocumentLoader, type PdfDocumentLoader } from "../../vendor/orca/pdf/pdf-document-loader.js";
 import { applyPdfScalePreference, stepPdfScalePreference, type PdfScalePreference } from "../../vendor/orca/pdf/pdf-scale-preference.js";
@@ -38,7 +38,13 @@ const decodeBase64 = (b64: string): Uint8Array => {
  * PDF 查看器（F03）：ORCA 的 PDF.js 会话（vendor/orca/pdf）+ Huhu 自己的外壳。
  * 字节经 `vault.readRange` 分段读取（不整文件进内存）；状态以 (vaultId, path) 为键隔离；卸载 / 换文件 / 外部修改时销毁 worker、observer 与监听。
  */
-export function PdfView({ path, ownsCommands }: { path: string; ownsCommands: boolean }) {
+interface PdfViewProps {
+  path: string;
+  ownsCommands: boolean;
+  footer: ReactNode;
+}
+
+export function PdfView({ path, ownsCommands, footer }: PdfViewProps) {
   const engine = useEngine();
   const [generation, setGeneration] = useState(0);
   const [externalChange, setExternalChange] = useState(false);
@@ -55,12 +61,13 @@ export function PdfView({ path, ownsCommands }: { path: string; ownsCommands: bo
       path={path}
       externalChange={externalChange}
       ownsCommands={ownsCommands}
+      footer={footer}
       onReload={() => (setExternalChange(false), setGeneration((g) => g + 1))}
     />
   );
 }
 
-function PdfDocumentView({ vaultId, path, externalChange, ownsCommands, onReload }: { vaultId: string; path: string; externalChange: boolean; ownsCommands: boolean; onReload: () => void }) {
+function PdfDocumentView({ vaultId, path, externalChange, ownsCommands, onReload, footer }: PdfViewProps & { vaultId: string; externalChange: boolean; onReload: () => void }) {
   const engine = useEngine();
   const rootRef = useRef<HTMLDivElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -207,9 +214,7 @@ function PdfDocumentView({ vaultId, path, externalChange, ownsCommands, onReload
           {Math.round(scale * 100)}%
         </span>
         <IconButton icon={Search} label={v.find} onClick={openFind} />
-        <span className="notes-pdf-name" title={name}>
-          {name}
-        </span>
+        {footer}
       </div>
     </div>
   );

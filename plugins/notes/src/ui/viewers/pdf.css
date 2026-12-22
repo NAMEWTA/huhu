@@ -58,12 +58,14 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-  .notes-pdf-name {
-    margin-left: 8px;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .notes-pdf-bar .notes-file-metadata {
+    margin-inline-start: auto;
+    padding: 0;
+  }
+  @container notes-doc (max-width: 620px) {
+    .notes-pdf-bar {
+      padding-inline: var(--space-1);
+    }
   }
   .notes-pdf-banner {
     display: flex;

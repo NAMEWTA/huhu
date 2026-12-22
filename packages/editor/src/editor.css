@@ -110,15 +110,21 @@
     color: var(--muted);
     font-size: 11px;
   }
-  /* 顶部属性面板（OK PropertyPanel）：与正文之间留出分隔，宽度跟随正文可读宽度 */
+  .editor-ok-scroll {
+    height: 100%;
+    overflow: auto;
+  }
+  /* 属性和正文随同一页滚动。短文仍可点击正文下方的留白。 */
+  .editor-ok-document .editor-ok-scroll:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
   .editor-ok-properties {
-    max-width: var(--editor-ok-measure, 1024px);
-    margin-inline: auto;
+    flex: none;
     width: 100%;
     padding: 4px 0 8px;
     border-bottom: 1px solid var(--line);
   }
-  /* 属性和正文各自滚动，长属性表也要为正文保留编辑空间。 */
   .editor-ok-properties textarea[data-key] {
     field-sizing: content;
     height: auto;
@@ -196,10 +202,6 @@
   }
   .editor-property-date [data-slot="calendar"] {
     margin-inline: auto;
-  }
-  .editor-ok-document > .editor-ok-properties {
-    max-block-size: 50%;
-    overflow-y: auto;
   }
 }
 

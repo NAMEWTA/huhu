@@ -184,8 +184,13 @@
   }
 
   /* 笔记设置里的字号 / 可读宽度（宿主经 style 设置这两个变量；缺省沿用 OK 的默认值） */
-  .editor-ok-surface .tiptap-editor:where(.ok-root *) {
+  .editor-ok-surface .tiptap-editor:where(.ok-root *),
+  .editor-ok-surface .editor-content-aligned:where(.ok-root *) {
     --content-max-width: var(--editor-ok-measure, 1024px);
+  }
+  .editor-ok-surface:not(.editor-ok-compact) .tiptap-editor:where(.ok-root *) {
+    flex: 1 0 auto;
+    height: auto;
   }
   .editor-ok-surface .ProseMirror:where(.ok-root *) {
     font-size: var(--editor-ok-font-size, inherit);

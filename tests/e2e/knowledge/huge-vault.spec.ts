@@ -11,7 +11,7 @@ import { treeFileRows, treeFolder, treeItem, treeSettled } from "../helpers/tree
 // Linux 无显示环境时，在 pnpm 前加 xvfb-run -a。
 test.skip(process.env["HUHU_E2E_HUGE_VAULT"] !== "1", "按需运行大 Vault 文件树验收");
 
-test("10 万文件 Vault：统计直属文件，平铺大目录正确标记部分结果", async () => {
+test("10 万文件 Vault：统计目录文件，平铺大目录正确标记部分结果", async () => {
   test.setTimeout(300_000);
   const vault = mkdtempSync(path.join(tmpdir(), "huhu-huge-e2e-"));
   try {

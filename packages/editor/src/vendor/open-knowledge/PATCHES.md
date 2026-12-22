@@ -683,7 +683,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - `core/src/handoff/terminal-launch.test.ts` 在 Windows 用非分离的 PowerShell 子进程读取解析器输出，保留 Bash 的分离启动和真实解析断言。
 
-## 文件夹直属文件数
+## 文件夹递归文件数
 
 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-extension-badge.ts` 通过现有虚拟行观察器同步宿主提供的文件数和无障碍说明。文件行继续显示扩展名，复用行时移除过期计数。
 
@@ -694,7 +694,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 工作台操作与属性编辑
 
 - `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起、展开和定位请求。批量展开限制目录读取并发，收起后不再处理过期队列。
-- `app/src/components/use-selection-mirror.ts` 在显式定位时只选中目标文件，等虚拟行就绪后移入键盘焦点。普通刷新不重复定位。
+- `app/src/components/use-selection-mirror.ts` 在首次导航和显式定位时按需展开祖先，定位等虚拟行就绪后移入键盘焦点。`FileTree.tsx` 在列表刷新、单击、键盘或子树收起时保留手动折叠结果。
+- `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
 - `app/src/components/PropertyWidgets.tsx` 日期选择器从当月开始，支持手动输入、相对日期及返回原值。打开面板不写入。
 - `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。

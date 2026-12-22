@@ -12,6 +12,8 @@ vi.mock("../src/ui/viewers/TextFileView.js", () => ({ TextFileView: ({ path }: {
 vi.mock("../src/ui/viewers/HtmlPreview.js", () => ({ HtmlView: ({ path }: { path: string }) => <div data-testid="html-view">{path}</div> }));
 vi.mock("../src/ui/viewers/PdfView.js", () => ({ PdfView: ({ path }: { path: string }) => <div data-testid="pdf-view">{path}</div> }));
 vi.mock("@huhu/editor", () => ({ MermaidBlock: () => null }));
+const feedback = vi.hoisted(() => vi.fn());
+vi.mock("@huhu/ui", async (original) => ({ ...(await original<typeof import("@huhu/ui")>()), useWorkbenchFeedback: () => feedback }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))("react-dom/client") as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
@@ -48,6 +50,7 @@ beforeEach(() => {
   calls = [];
   handlers = {};
   opened.mockClear();
+  feedback.mockClear();
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
@@ -105,6 +108,32 @@ it("keeps the other viewers on their own paths", async () => {
   await waitFor(() => expect(container.querySelector('[data-testid="pdf-view"]')!.textContent).toBe("docs/a.pdf"));
   await show(<FileViewer path="docs/a.bin" size={10} mtimeMs={5} ownsCommands />);
   expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("没有文本预览");
+  expect(reads()).toEqual([]);
+});
+
+it("keeps the inspector and external action in the same header and allows retry after a host error", async () => {
+  const path = "docs/手册.pdf";
+  const openVaultFile = vi.fn().mockRejectedValueOnce(new Error("unavailable")).mockResolvedValueOnce("revealed");
+  vi.stubGlobal("huhuHost", { openVaultFile });
+  handlers["vault.list"] = () => ok({ entries: [{ name: "手册.pdf", path, kind: "file", size: 256, mtimeMs: 1 }] });
+  await show(<UnindexedFileViewer path={path} ownsCommands inspector={<span data-testid="inspector" />} />);
+  const bar = () => container.querySelector('[data-testid="file-toolbar"]');
+  await waitFor(() => expect(bar()?.querySelector('[data-testid="inspector"]')).toBeTruthy());
+  expect(bar()?.querySelector(".notes-filename")?.getAttribute("title")).toBe(path);
+  const action = bar()!.querySelector<HTMLButtonElement>('[data-testid="file-open-external"]')!;
+  await act(async () => action.click());
+  expect(feedback).toHaveBeenCalledWith("无法打开", "error");
+  await act(async () => action.click());
+  expect(openVaultFile.mock.calls).toEqual([[path], [path]]);
+  expect(feedback).toHaveBeenLastCalledWith("这种文件不会被直接运行，已在文件夹中显示", "info");
+});
+
+it("hides both file actions for protected paths", async () => {
+  vi.stubGlobal("huhuHost", { openVaultFile: vi.fn() });
+  handlers["vault.list"] = () => ok({ entries: [{ name: "private.txt", path: "private.txt", kind: "file", protected: "internal" }] });
+  await show(<UnindexedFileViewer path="private.txt" ownsCommands inspector={<span data-testid="inspector" />} />);
+  await waitFor(() => expect(container.querySelector('[data-viewer="protected"]')).toBeTruthy());
+  expect(container.querySelector('[data-testid="inspector"], [data-testid="file-open-external"]')).toBeNull();
   expect(reads()).toEqual([]);
 });
 

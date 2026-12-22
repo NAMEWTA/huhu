@@ -32,12 +32,12 @@ test("虚拟行复用时更新目录计数，切到文件后清除目录说明",
   const row = root.appendChild(document.createElement("div"));
   row.dataset.type = "item";
   row.dataset.itemPath = "会议/";
-  const count = (path: string) => (path === "会议" ? { text: "2", description: "2 个直属文件" } : undefined);
+  const count = (path: string) => (path === "会议" ? { text: "2", description: "2 个文件（含子目录）" } : undefined);
   applyExtensionBadges(root, count);
   applyExtensionBadges(root, count);
   expect(row.querySelectorAll("[data-ok-ext-badge]")).toHaveLength(1);
   expect(row.textContent).toBe("2");
-  expect(row.getAttribute("aria-description")).toBe("2 个直属文件");
+  expect(row.getAttribute("aria-description")).toBe("2 个文件（含子目录）");
   row.dataset.itemPath = "README";
   applyExtensionBadges(root, count);
   expect(row.querySelector("[data-ok-ext-badge]")).toBeNull();

@@ -2,10 +2,10 @@ import { formatVaultInstant, FileIcon } from "@huhu/ui";
 import { MermaidBlock } from "@huhu/editor";
 import type { ProtectedKind, VaultListOutput } from "@huhu/contracts";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import "./viewers.css";
 import { chooseViewer, humanSize } from "./dispatch.js";
-import { FileRevealVault, FileToolbar } from "./FileChrome.js";
+import { FileInspector, FileRevealVault, FileToolbar } from "./FileChrome.js";
 import { HtmlView } from "./HtmlPreview.js";
 import { ImageView, UnknownView } from "./ImageAndUnknown.js";
 import { TextFileView } from "./TextFileView.js";
@@ -14,58 +14,74 @@ import { v } from "./strings.js";
 // PDF.js 与其 worker 只在打开 PDF 时加载（冷启动不付代价）
 const PdfView = lazy(() => import("./PdfView.js").then((m) => ({ default: m.PdfView })));
 
-/** 非 Markdown 文件的查看器入口（取代 FileCard）：按 `chooseViewer` 分派到编辑 / PDF / HTML / 图片 / 元信息视图。 */
-export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile }: { path: string; size: number; mtimeMs: number; ownsCommands: boolean; onOpenFile?: (path: string) => void }) {
+interface ViewerProps {
+  path: string;
+  ownsCommands: boolean;
+  inspector?: ReactNode;
+  onOpenFile?: (path: string) => void;
+}
+
+/** 非 Markdown 文件的查看器入口。 */
+export function FileViewer({ path, size, mtimeMs, ownsCommands, onOpenFile, inspector }: ViewerProps & { size: number; mtimeMs: number }) {
   const { zone } = useWorkbenchTimeZone();
   const choice = chooseViewer(path, size);
   const isMermaid = choice.ext === "mmd" || choice.ext === "mermaid";
+  const modified = formatVaultInstant(mtimeMs, zone);
+  const footer = (
+    <div className="notes-file-metadata">
+      <span data-testid="file-size-footer">{humanSize(size)}</span>
+      <span className="notes-file-modified" title={modified}>
+        {modified}
+      </span>
+      <FileRevealVault />
+    </div>
+  );
   return (
-    <section className="notes-document-area" data-testid="file-card" data-viewer={choice.kind}>
-      {choice.kind === "text" || choice.kind === "json" ? (
-        <TextFileView
-          key={path}
-          path={path}
-          language={choice.kind}
-          {...(isMermaid
-            ? {
-                sidecar: (text: string) => (
-                  <div style={{ overflow: "auto", maxHeight: "45%", padding: "0 12px" }} data-testid="file-mermaid">
-                    <MermaidBlock source={text} />
-                  </div>
-                ),
+    <FileInspector.Provider value={inspector}>
+      <section className="notes-document-area notes-doc-container" data-testid="file-card" data-viewer={choice.kind}>
+        {choice.kind === "text" || choice.kind === "json" ? (
+          <TextFileView
+            key={path}
+            path={path}
+            language={choice.kind}
+            {...(isMermaid
+              ? {
+                  sidecar: (text: string) => (
+                    <div style={{ overflow: "auto", maxHeight: "45%", padding: "0 12px" }} data-testid="file-mermaid">
+                      <MermaidBlock source={text} />
+                    </div>
+                  ),
+                }
+              : {})}
+          />
+        ) : choice.kind === "html" ? (
+          <HtmlView key={path} path={path} />
+        ) : choice.kind === "pdf" ? (
+          <>
+            <FileToolbar path={path} />
+            <Suspense
+              fallback={
+                <p className="hu-hint-text" style={{ margin: 16 }}>
+                  {v.reading}
+                </p>
               }
-            : {})}
-        />
-      ) : choice.kind === "html" ? (
-        <HtmlView key={path} path={path} />
-      ) : choice.kind === "pdf" ? (
-        <Suspense
-          fallback={
-            <p className="hu-hint-text" style={{ margin: 16 }}>
-              {v.reading}
-            </p>
-          }
-        >
-          <PdfViewWithChrome path={path} ownsCommands={ownsCommands} />
-        </Suspense>
-      ) : choice.kind === "image" ? (
-        <ImageView key={path} path={path} ext={choice.ext} size={size} mtimeMs={mtimeMs} active={ownsCommands} {...(onOpenFile && { onOpenFile })} />
-      ) : (
-        <UnknownView path={path} size={size} mtimeMs={mtimeMs} reason={choice.reason ?? "unsupported"} ext={choice.ext} />
-      )}
-      {choice.kind !== "image" ? (
-        <div className="row small muted" style={{ padding: "6px 12px", gap: 12 }}>
-          <span data-testid="file-size-footer">{humanSize(size)}</span>
-          <span>{formatVaultInstant(mtimeMs, zone)}</span>
-          <FileRevealVault />
-        </div>
-      ) : null}
-    </section>
+            >
+              <PdfView path={path} ownsCommands={ownsCommands} footer={footer} />
+            </Suspense>
+          </>
+        ) : choice.kind === "image" ? (
+          <ImageView key={path} path={path} ext={choice.ext} size={size} mtimeMs={mtimeMs} active={ownsCommands} {...(onOpenFile && { onOpenFile })} />
+        ) : (
+          <UnknownView path={path} size={size} mtimeMs={mtimeMs} reason={choice.reason ?? "unsupported"} ext={choice.ext} />
+        )}
+        {choice.kind !== "image" && choice.kind !== "pdf" ? footer : null}
+      </section>
+    </FileInspector.Provider>
   );
 }
 
 /** 资源索引可能落后于磁盘。打开已知的非 Markdown 路径时，从真实父目录读取元信息。 */
-export function UnindexedFileViewer({ path, ownsCommands, onOpenFile }: { path: string; ownsCommands: boolean; onOpenFile?: (path: string) => void }) {
+export function UnindexedFileViewer({ path, ownsCommands, onOpenFile, inspector }: ViewerProps) {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const [metadata, setMetadata] = useState<{ size: number; mtimeMs: number; protection: ProtectedKind | undefined; unavailable: string | undefined } | null | undefined>(undefined);
@@ -112,14 +128,5 @@ export function UnindexedFileViewer({ path, ownsCommands, onOpenFile }: { path: 
       </section>
     );
   }
-  return <FileViewer path={path} size={metadata.size} mtimeMs={metadata.mtimeMs} ownsCommands={ownsCommands} {...(onOpenFile && { onOpenFile })} />;
-}
-
-function PdfViewWithChrome({ path, ownsCommands }: { path: string; ownsCommands: boolean }) {
-  return (
-    <>
-      <FileToolbar path={path} />
-      <PdfView path={path} ownsCommands={ownsCommands} />
-    </>
-  );
+  return <FileViewer path={path} inspector={inspector} size={metadata.size} mtimeMs={metadata.mtimeMs} ownsCommands={ownsCommands} {...(onOpenFile && { onOpenFile })} />;
 }

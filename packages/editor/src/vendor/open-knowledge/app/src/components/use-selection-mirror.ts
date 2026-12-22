@@ -107,32 +107,37 @@ export function useSelectionMirror(
     }
     const activeSelectionChanged = lastActiveSelectionIdRef.current !== activeSelectionId;
     lastActiveSelectionIdRef.current = activeSelectionId;
+    if (activeSelectionChanged) lastReadyTreePathRef.current = null;
+    const locating = locate && locate !== lastLocate.current;
+    const rowBecameReady = lastReadyTreePathRef.current !== activeTreePath;
     const ancestorPaths = activeAncestorTreePathsSignature
       ? activeAncestorTreePathsSignature.split('\0')
       : [];
     for (const ancestor of ancestorPaths) {
       const item = asDirectoryHandle(model.getItem(ancestor));
       if (item && !item.isExpanded()) {
+        // Initial navigation may need multiple lazy listings. After it arrives, a
+        // refresh must respect a manual collapse until the next navigation.
+        if (!locating && !rowBecameReady) {
+          releaseSelectionSuppression();
+          return;
+        }
         item.expand();
       }
     }
     const item = model.getItem(activeTreePath);
     if (!item) {
-      lastReadyTreePathRef.current = null;
       deselectAllTreeItems(model);
       releaseSelectionSuppression();
       return;
     }
-    const locating = locate && locate !== lastLocate.current;
     if (locating || !(model.getSelectedPaths().length > 1 && item.isSelected())) {
       selectOnlyTreeItem(model, item);
     }
     if (!ready) {
-      lastReadyTreePathRef.current = null;
       releaseSelectionSuppression();
       return;
     }
-    const rowBecameReady = lastReadyTreePathRef.current !== activeTreePath;
     lastReadyTreePathRef.current = activeTreePath;
     if (locating) {
       model.scrollToPath(activeTreePath, { offset: 'nearest', focus: true });

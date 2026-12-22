@@ -18,7 +18,9 @@
 - **`editor-cache` 会驱逐在屏的实例**（超过 10 个挂载）：紧凑变体（`compact-` 前缀）不缓存（补丁 P-S2c-01）。
 - **样式**：`.ok-root` 作用域与 `vendor.ok-*` 子层，见 [design-system.md](design-system.md)。
 - **资源目录**：文件树的数据源是 `vault.list`（逐目录列举，不过滤，受保护目录仅元信息）；`vault.indexEntries`（原 `vault.tree`）是平铺索引条目，给 `@` 候选 / MCP `huhu://notes/recent` / tasks 引用用；`notes.files` 已删除。`hiddenPaths`（Vault 的 `stateDir/notes/ui-preferences.json`，`notes.hidden.get/set`）**只用于文件树视图**，搜索 / `@` / 双链 / 已打开标签 / 评论不使用。
-- **文件筛选**。文件区底部按 YAML 标签精确过滤，再点已选标签可清除。保留目录、展开状态和真实目录读取结果。目录计数只计算匹配的直属文件，分页截断用加号表示下限。「标签列表」保留按标签查看全部笔记的平铺入口。搜索与属性筛选取交集。模板新建时先选模板和目录，路径预览与创建服务共用去除末尾一次 `.md` 的规则，正文按原规则追加。
+- **文件筛选**。文件区底部按 YAML 标签精确过滤，再点已选标签可清除。保留目录、展开状态和真实目录读取结果。目录数字累计全部可见层级中的匹配文件，已列举目录按实际子项合并未展开子树的索引统计，子树不完整时祖先也带加号。首次导航与主动定位展开相应层级，刷新须保留手动收起的祖先。「标签列表」保留按标签查看全部笔记的平铺入口。搜索与属性筛选取交集。模板新建时先选模板和目录，路径预览与创建服务共用去除末尾一次 `.md` 的规则，正文按原规则追加。
+- **文档空间**。实时预览与阅读共用一个容纳属性和正文的滚动区。变更布局后，验证在属性区滚轮下移、回到页首编辑、模式切换后的章节定位。附件操作由各格式的文件栏承载，桌面打开结果走工作台反馈。验证长文件名与窄栏时同时检查按钮焦点和完整路径提示。
+- **文件树选择**。虚拟行重绘前仍可能标记上一次选择，打开目标应取本次选择事件的路径。验证目录展开用 `treeFolder` 定位真实树行，避免选到吸顶副本。用触摸再验一次，点目录后列表应留在原处，点文件后应关闭列表并展示目标文件。见 `tests/e2e/knowledge/document-space.spec.ts`。
 - **标签与侧栏**：`DocTab`（file / archives-home / archive-type / archive-record）与 `shellState` reducer（`plugins/notes/src/ui/tabs/`）；档案 = 文件夹笔记（见 [archives.md](archives.md)），同一 `index.md` 同一会话。
 - **HTML 预览**：`<iframe sandbox="allow-scripts">` + `huhu-preview` 协议（路径守卫 + CSP + nonce 授权表，主进程）。已知未缓解：`<link rel="dns-prefetch">` 可能泄露主机名（`evidence/s7/sp-7.md`）。
 

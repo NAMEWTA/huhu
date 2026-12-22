@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp } from "../helpers/launch.js";
-import { openNoteProperties, treeItem, treeSettled } from "../helpers/tree.js";
+import { openNoteProperties, treeFolder, treeItem, treeSettled } from "../helpers/tree.js";
 
 async function goToNotes(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
@@ -102,14 +102,14 @@ test("底部标签就地筛文件，空目录和展开状态保留，清除筛�
     writeFileSync(path.join(vault, "附件.txt"), "附件");
     await goToNotes(page);
     const tree = page.getByTestId("notes-resource-tree");
-    const dir = tree.locator('[data-item-path="分类/"]').first();
+    const dir = treeFolder(page, "分类");
     await dir.click();
     await expect(treeItem(page, "其他.md")).toBeVisible();
     const tag = page.getByRole("group", { name: "按标签筛选文件" }).getByRole("button", { name: "材料", exact: true });
     await tag.press("Enter");
     await expect(tag).toHaveAttribute("aria-pressed", "true");
     await expect(dir).toHaveAttribute("aria-expanded", "true");
-    await expect(dir).toHaveAttribute("aria-description", "1 个直属文件");
+    await expect(dir).toHaveAttribute("aria-description", "1 个文件（含子目录）");
     await expect(treeItem(page, "保留.md")).toBeVisible();
     await expect(treeItem(page, "其他.md")).toHaveCount(0);
     await expect(treeItem(page, "附件.txt")).toHaveCount(0);

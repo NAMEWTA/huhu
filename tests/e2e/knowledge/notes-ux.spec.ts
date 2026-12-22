@@ -41,7 +41,7 @@ test("知识库切换只替换正文，文件夹计数和文档标签保留，�
     const folder = treeFolder(page, "会议");
     const count = folder.locator("[data-ok-ext-badge]");
     await expect(count).toHaveText("2");
-    await expect(folder).toHaveAccessibleDescription("2 个直属文件");
+    await expect(folder).toHaveAccessibleDescription("2 个文件（含子目录）");
     await folder.click();
     await expect(folder).toHaveAttribute("aria-expanded", "true");
     await expect(count).toHaveText("2");
