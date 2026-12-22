@@ -227,6 +227,92 @@ engineTest(
       expect(opens()).toBe(whilePaused);
       expect(await schedule()).toMatchObject({ accounts: [{ minutes: 1, plan: { planId: paused.planId, intent: "paused" } }] });
       expect((await refresh()).message?.uid).toBe(234);
+      // A first sync can encounter a deleted message below the watermark. When it
+      // becomes visible it belongs in the list but must not trigger an arrival.
+      const large = message(42);
+      large.source += "x".repeat(2 * 1024 * 1024);
+      const older = { ...large, uid: 41, subject: "Older", deleted: true };
+      box.uidValidity = 44;
+      box.messages = [older, large, { ...large, uid: 43, deleted: true }];
+      const priorBodies = bodyFetches().length;
+      const priorNotices = published.length;
+      const first = (await refresh()).message!;
+      const bytes = Buffer.byteLength(large.source);
+      expect(first).toMatchObject({ uid: 42, pendingBytes: bytes });
+      const key = { ...folder, localMessageId: first.localMessageId };
+      const placeholder = { state: "download-required", bytes };
+      for (const read of ["mail.messages.loadSource", "mail.messages.loadBody", "mail.conversations.loadBody"]) expect(await call(read, key)).toEqual(placeholder);
+      expect(await call("mail.conversations.list", { accountId })).toMatchObject({ conversations: [{ participants: ["sender@example.test"], count: 1, latest: first }] });
+      older.deleted = false;
+      await refresh();
+      expect(await call("mail.conversations.list", { accountId })).toMatchObject({ conversations: [{ count: 2 }] });
+      expect(bodyFetches()).toHaveLength(priorBodies);
+      fault = async () => {
+        throw new Error("offline");
+      };
+      expect(await request("mail.messages.downloadSource", key)).toMatchObject({ ok: false });
+      expect(await call("mail.messages.loadSource", key)).toEqual(placeholder);
+      fault = undefined;
+      expect(await call("mail.messages.downloadSource", key)).toEqual({ state: "ready" });
+      expect(await call("mail.messages.downloadSource", key)).toEqual({ state: "ready" });
+      const source = await call<{ source: string }>("mail.messages.loadSource", key);
+      expect(Buffer.from(source.source, "base64").toString()).toBe(large.source);
+      await refresh();
+      expect(bodyFetches()).toHaveLength(priorBodies + 2);
+      large.source += "!";
+      expect((await refresh()).message).toMatchObject({ uid: 42, pendingBytes: bytes + 1 });
+      expect(await call("mail.messages.loadBody", key)).toEqual({ ...placeholder, bytes: bytes + 1 });
+      expect(published).toHaveLength(priorNotices);
+      box.uidValidity = 45;
+      expect(await call("mail.messages.downloadSource", key)).toEqual({ state: "needs-refresh" });
+      // A cached UID outside the current sequence window cannot cover a hole inside it.
+      box.messages = Array.from({ length: 200 }, (_, index) => message(index + 1));
+      const restored = box.messages[149]!;
+      restored.deleted = true;
+      await refresh();
+      const windowList = () => call<{ conversations: { conversationId: string; count: number }[] }>("mail.conversations.list", { accountId });
+      expect(await windowList()).toMatchObject({ conversations: [{ count: 199 }] });
+      restored.deleted = false;
+      restored.source = restored.source.padEnd(3 * 1024 * 1024, "x");
+      box.messages.push(message(201));
+      const beforeBackfill = bodyFetches().length;
+      await refresh();
+      const {
+        conversations: [group],
+      } = await windowList();
+      assert(group);
+      expect(group.count).toBe(200);
+      const windowPage = (offset: number) => call<{ messages: { uid: number; localMessageId: string; pendingBytes?: number }[] }>("mail.conversations.messages", { accountId, conversationId: group.conversationId, offset, limit: 100 });
+      const latestWindow = [...(await windowPage(0)).messages, ...(await windowPage(100)).messages];
+      expect(latestWindow.map(({ uid }) => uid).sort((a, b) => a - b)).toEqual(Array.from({ length: 200 }, (_, index) => index + 2));
+      const recovered = latestWindow.find(({ uid }) => uid === 150);
+      assert(recovered);
+      expect(recovered.pendingBytes).toBe(3 * 1024 * 1024);
+      expect(bodyFetches()).toHaveLength(beforeBackfill + 1);
+      expect(published).toHaveLength(priorNotices + 1);
+      expect(await call("mail.notifications.target", { id: published.at(-1) })).toMatchObject({ ...folder, uid: 201 });
+      const recoveredKey = { ...folder, localMessageId: recovered.localMessageId };
+      expect(await call("mail.messages.downloadSource", recoveredKey)).toEqual({ state: "ready" });
+      expect(Buffer.from((await call<{ source: string }>("mail.messages.loadSource", recoveredKey)).source, "base64").toString()).toBe(restored.source);
+
+      box.uidValidity = 46;
+      const anonymous = { ...message(1), emptyEnvelope: true, source: "Subject: No public address\r\nBcc: blind@example.test\r\n\r\nOnly body " + "x".repeat(2 * 1024 * 1024) };
+      box.messages = [anonymous];
+      const anonymousMessage = (await refresh()).message!;
+      const anonymousKey = { ...folder, localMessageId: anonymousMessage.localMessageId };
+      const target = { ...anonymousKey, source: "imap", uid: 1, uidValidity: "46" };
+      const verifyAnonymous = async () => {
+        expect(await windowList()).toMatchObject({ conversations: [{ participants: ["fixture@example.test"], count: 1, latest: { localMessageId: anonymousKey.localMessageId } }] });
+        expect(await call("mail.conversations.findMessage", { target })).toMatchObject({ message: target });
+      };
+      await verifyAnonymous();
+      expect(await call("mail.messages.downloadSource", anonymousKey)).toEqual({ state: "ready" });
+      await verifyAnonymous();
+      await refresh();
+      await verifyAnonymous();
+      const loaded = await call<{ body: { text: string } }>("mail.conversations.loadBody", anonymousKey);
+      expect(loaded.body.text.startsWith("Only body ")).toBe(true);
+      expect(published).toHaveLength(priorNotices + 1);
       await changeSchedule("resume");
 
       const resetting = deferred();
@@ -259,7 +345,7 @@ engineTest(
       expect(await schedule()).toMatchObject({ available: true, accounts: [] });
       expect(await call("mail.notifications.target", { id: published[0] })).toBeNull();
       expect(opens()).toBe(beforeSwitch);
-      expect(published).toHaveLength(4);
+      expect(published).toHaveLength(priorNotices + 1);
     } finally {
       injection.options = undefined;
       injection.now = undefined;

@@ -4,14 +4,14 @@ import { setImmediate } from "node:timers/promises";
 import { errors, isWorkbenchCaller } from "@huhu/contracts";
 import { bindCapability, defineCapabilityDescriptor, type HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { mailDayFormatter } from "../mail-calendar.js";
-import { isPublicMailFolder } from "../mail-folder-visibility.js";
+import { mailDayFormatter } from "../shared/mail-calendar.js";
+import { isPublicMailFolder } from "../shared/mail-folder-visibility.js";
 import type { AccountRemovals } from "./account-removals.js";
 import type { openMailAccounts } from "./accounts.js";
 import { draftRecipient } from "./draft-content.js";
-import { compareMailCopies, compareMailMessages, mailCopyIdentity, mailFolderRank } from "./mail-copies.js";
+import { addressedCopyKey, compareMailCopies, compareMailMessages, mailCopyIdentity, mailFolderRank } from "./mail-copies.js";
 import { gmailSummary, graphSummary, imapSummary, readMailboxMetadata, readMailboxSearch, receivedLocation, receivedTarget } from "./message-cache.js";
-import { operationIdSchema, OutboxStorage, publicDelivery } from "./outbox-storage.js";
+import { operationIdSchema, OutboxStorage, publicDelivery, type VisibleDelivery } from "./outbox-storage.js";
 import { makeMailSearchText, searchWords } from "./search-text.js";
 import { smtpResultSchema } from "./smtp.js";
 
@@ -52,7 +52,7 @@ export type LocatedMessage = z.infer<typeof locatedMessage>;
 export type MailSearchPage = z.infer<typeof searchOutput>;
 
 type SearchBody = { matches: boolean; excerpt: string };
-type Candidate = { message: ConversationMessage; addresses: string[]; senderNames?: string[]; internetId?: string; rank: number; body?: SearchBody };
+type Candidate = { message: ConversationMessage; addresses: string[]; from?: string; senderNames?: string[]; internetId?: string; rank: number; body?: SearchBody };
 type VisibleMessage = Pick<Candidate, "message" | "body"> & { publicAddresses: Set<string>; senderNames: string[]; outgoingCopies?: ConversationMessage[] };
 type ConversationGroups = Map<string, { participants: string[]; entries: VisibleMessage[] }>;
 
@@ -92,12 +92,12 @@ function groupCandidates(candidates: Candidate[], own: ReadonlySet<string>, outg
   const localDay = time && mailDayFormatter(time.zone);
   const groups: ConversationGroups = new Map();
   for (const { entry, addresses } of unique.values()) {
-    if (!addresses.size) continue;
+    if (!entry.publicAddresses.size) continue;
     if (time && localDay) {
       const day = entry.message.date && localDay(new Date(entry.message.date));
       if (!day || day < time.from || day > time.through) continue;
     }
-    const participants = [...addresses].sort();
+    const participants = [...(addresses.size ? addresses : entry.publicAddresses)].sort();
     const id = createHash("sha256")
       .update(JSON.stringify([scope ?? null, participants]))
       .digest("hex");
@@ -235,9 +235,10 @@ export function registerConversations(
   async function readGroups({ accountId: scope, time }: Pick<z.infer<typeof pageInput>, "accountId" | "time">, request: AbortSignal, text?: string, remember = true) {
     const signal = AbortSignal.any([request, lifetime, cache.signal()]);
     const rows = (await accounts?.list()) ?? [];
-    const own = new Set(rows.map(({ definition }) => definition.settings.email.trim().toLowerCase()));
+    const owners = new Map(rows.map(({ accountId, definition }) => [accountId, definition.settings.email.trim().toLowerCase()]));
+    const own = new Set(owners.values());
     const selected = rows.filter(({ accountId }) => !scope || scope === accountId);
-    const selectedVersions = new Map(selected.map(({ accountId, revision }) => [accountId, revision]));
+    const versions = new Map(rows.map(({ accountId, revision }) => [accountId, revision]));
     const candidates: Candidate[] = [];
     const stamps: unknown[] = rows.map(({ accountId, revision }) => [accountId, revision]);
     let indexed = 0;
@@ -256,7 +257,10 @@ export function registerConversations(
           const body = text ? bodyMatch(bodies?.get(summary.localMessageId) ?? "", text) : undefined;
           candidates.push({
             message,
-            addresses: info.participants,
+            // With no public addresses the mailbox owner remains the only known
+            // participant, both before and after an explicit source download.
+            addresses: !info.participants.length && summary.transport === "imap" ? [owners.get(account.accountId)!] : info.participants,
+            ...(info.from && { from: info.from }),
             rank,
             ...(info.senderNames && { senderNames: info.senderNames }),
             ...(info.internetId && { internetId: info.internetId }),
@@ -266,21 +270,43 @@ export function registerConversations(
       }
     }
     const outgoing = new Map<string, ReturnType<typeof publicDelivery>>();
+    const localDeliveries: VisibleDelivery[] = [];
     for await (const { stamp, value } of outbox.conversationMetadata(signal)) {
       const { message, internetId, ...sent } = value;
-      if (!selectedVersions.has(message.accountId)) continue;
-      stamps.push([message.operationId, stamp]);
+      if (!versions.has(message.accountId)) continue;
+      const local = owners.get(message.accountId) === sent.from && sent.accepted.some((address) => own.has(address));
+      if (local) localDeliveries.push(value);
+      if (local || !scope || message.accountId === scope) stamps.push([message.operationId, stamp]);
+      if (scope && message.accountId !== scope) continue;
       outgoing.set(mailCopyIdentity({ message, internetId }), sent);
       if (sent.accepted.length) {
         const body = text ? bodyMatch(await outbox.searchText(message.operationId, stamp, signal, remember), text) : undefined;
         candidates.push({ message, addresses: [], internetId, rank: 3, ...(body && { body }) });
       }
     }
-    const active = await activeVersions(selectedVersions, signal);
+    const active = await activeVersions(versions, signal);
     const key = JSON.stringify([scope, time]);
     const stamp = JSON.stringify([...stamps, [...active]]);
     const cached = text ? undefined : grouped.get(key);
     if (cached?.stamp === stamp) return cached.groups;
+    // A receiving account can use a verified public acceptance to filter the
+    // original To/Cc intent, but must never inherit the sender's delivery details.
+    const acceptedCopies = new Map<string, string[] | null>();
+    for (const { message, from, accepted, internetId } of localDeliveries) {
+      if (!active.has(message.accountId)) continue;
+      const participants = [from, ...accepted];
+      for (const recipient of accepted) {
+        if (recipient === from || !own.has(recipient)) continue;
+        const id = addressedCopyKey(internetId, from, recipient);
+        acceptedCopies.set(id, acceptedCopies.has(id) ? null : participants);
+      }
+    }
+    for (const candidate of candidates) {
+      const recipient = owners.get(candidate.message.accountId);
+      if (!recipient || !candidate.internetId || !candidate.from || !candidate.addresses.includes(recipient)) continue;
+      const participants = acceptedCopies.get(addressedCopyKey(candidate.internetId, candidate.from, recipient));
+      if (participants) candidate.addresses = participants;
+    }
     const groups = groupCandidates(
       candidates.filter(({ message }) => active.has(message.accountId)),
       own,
@@ -365,16 +391,8 @@ export function registerConversations(
       const rows = (await accounts?.list()) ?? [];
       signal.throwIfAborted();
       lifetime.throwIfAborted();
-      const own = new Set(rows.map(({ definition }) => definition.settings.email.trim().toLowerCase()));
       const record = outbox.read(input.operationId)?.record;
-      if (
-        removals.read(input.accountId) ||
-        !rows.some(({ accountId }) => accountId === input.accountId) ||
-        !record ||
-        "deleted" in record ||
-        record.draft.accountId !== input.accountId ||
-        !publicDelivery(record).accepted.some((address) => !own.has(address))
-      )
+      if (removals.read(input.accountId) || !rows.some(({ accountId }) => accountId === input.accountId) || !record || "deleted" in record || record.draft.accountId !== input.accountId || !publicDelivery(record).accepted.length)
         throw errors.notFound("此邮件已不在公开对话中。");
       return { text: record.text };
     }),

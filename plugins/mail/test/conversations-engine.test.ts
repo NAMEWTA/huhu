@@ -4,16 +4,31 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { CapabilityResultSchema } from "@huhu/contracts";
 import { ModuleCredentials } from "@huhu/kernel";
+import { ImapFlow, type MessageEnvelopeObject } from "imapflow";
 import { assert, expect, test as engineTest, vi } from "vitest";
 import { boot, type RunningEngine } from "./fixtures/engine.js";
 import { accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
 import { openMailAccounts } from "../src/engine/accounts.js";
 import type { ConversationMessagesPage, ConversationsPage, LocatedMessage, MailSearchPage } from "../src/engine/conversations.js";
-import { mailDayWindow } from "../src/mail-calendar.js";
+import { mailDayWindow } from "../src/shared/mail-calendar.js";
 import { operationIdFor, OutboxStorage, retryOperationIdFor, retryRecipientKey } from "../src/engine/outbox-storage.js";
+import { readPublicMail } from "../src/engine/public-mail.js";
 import type { MailSmtpResult } from "../src/engine/smtp.js";
 import { openImapFixture, type FixtureImapMessage } from "./fixtures/imap.js";
 import { loopbackSmtp } from "./fixtures/smtp.js";
+
+engineTest.each([
+  "From: a@example.test, second!tag@example.test",
+  'From: a@example.test, "other box"@example.test',
+  "From: a@example.test\r\nFrom: second!tag@example.test",
+  "From: a@example.test\r\nFrom:",
+  "From: a@example.test, Empty:;",
+  "From: Empty:;\r\nFrom: a@example.test",
+])("公开地址过滤不能把多义 From 变成唯一发件人 %s", async (field) => {
+  const info = await readPublicMail(Buffer.from(`${field}\r\nSender: a@example.test\r\n\r\nBody`));
+  expect(info.participants).toEqual(["a@example.test"]);
+  expect(info).not.toHaveProperty("from");
+});
 
 engineTest(
   "真实 IMAP 缓存先归并再分页，保持公开联系人和原来源且零 SMTP",
@@ -54,7 +69,8 @@ engineTest(
     const imapA = await openImapFixture({ mailboxes, windows: { INBOX: inbox, Sent: sentWindow }, folders });
     const bSource = fixtureMail("B canonical", 42, 3, [`From: Beta Sender <${alice}>`, `To: ${bEmail}`, `Cc: ${bob}`, "Content-Type: text/html; charset=utf-8"], sharedId);
     bSource.source = bSource.source.replace("Body for B canonical", '<p>Body for B canonical, blue folder &amp; text.</p><script>blocked-search-script</script><img src="https://never-fetch.invalid/pixel">');
-    const imapB = await openImapFixture({ message: bSource });
+    const bInbox = { uidValidity: 12, messages: [bSource] };
+    const imapB = await openImapFixture({ windows: { INBOX: bInbox } });
     const smtp = await loopbackSmtp(password);
     let engine: RunningEngine | undefined;
 
@@ -328,6 +344,101 @@ engineTest(
       } finally {
         await engine.vault.files.write(mailboxSource, mailbox.bytes, { expectedVersion: badSnapshot.version });
       }
+
+      const crossId = `<${randomUUID()}@example.invalid>`;
+      const rejected = "rejected-copy@example.invalid";
+      const crossSend = await seedSent("Cross account", [bEmail, rejected], [], [blind], { messageId: crossId, states: ["accepted", "not-delivered", "accepted"] });
+      bInbox.messages.push(fixtureMail("Received by B", 43, 17, [`From: ${aEmail}`, `To: ${bEmail}, ${rejected}`, `Bcc: ${blind}`], crossId));
+      const received = (await refresh(b)).message;
+      assert(received);
+      for (const view of [{}, { accountId: b }]) {
+        const { conversations } = await call<ConversationsPage>("mail.conversations.list", view);
+        const cross = conversations.find(({ participants }) => participants.includes(bEmail));
+        assert(cross);
+        expect(cross.participants).toEqual([aEmail, bEmail].sort());
+        expect(conversations.flatMap(({ participants }) => participants)).not.toContain(rejected);
+        expect(JSON.stringify(conversations)).not.toContain(blind);
+        const timeline = await call<{ messages: unknown[] }>("mail.conversations.messages", { ...view, conversationId: cross.conversationId });
+        expect(timeline.messages).toContainEqual(expect.objectContaining({ accountId: b, localMessageId: received.localMessageId }));
+        if ("accountId" in view) {
+          expect(timeline.messages).toHaveLength(1);
+          expect(JSON.stringify(timeline)).not.toContain(rejected);
+        } else {
+          expect(timeline.messages).toContainEqual(
+            expect.objectContaining({
+              accountId: a,
+              operationId: crossSend,
+              delivery: {
+                operationId: crossSend,
+                recipients: [
+                  { address: bEmail, state: "accepted" },
+                  { address: rejected, state: "not-delivered" },
+                ],
+              },
+            }),
+          );
+        }
+      }
+      expect(await call("mail.conversations.search", { accountId: b, text: rejected })).toMatchObject({ total: 0 });
+
+      // An independent message can share a sent Message-ID without sharing its recipients.
+      const third = "third@example.test";
+      const external = "x@example.test";
+      const envelopes = new Map<number, MessageEnvelopeObject>();
+      const originals: string[] = [];
+      for (const [index, second] of ["second!tag@example.test", '"other box"@example.test'].entries()) {
+        const uid = 44 + index;
+        const messageId = `<${randomUUID()}@example.test>`;
+        originals.push(await seedSent(`Original ${uid}`, [bEmail, third], [], [], { messageId }));
+        const incoming = fixtureMail(`Independent ${uid}`, uid, 18 + index, [`From: ${aEmail}, ${second}`, `Sender: ${aEmail}`, `To: ${bEmail}, ${external}`], messageId);
+        incoming.source = incoming.source.padEnd(2 * 1024 * 1024 + 1, "x");
+        bInbox.messages.push(incoming);
+        envelopes.set(uid, { messageId, from: [{ address: aEmail }, { address: second }], sender: [{ address: aEmail }], to: [{ address: bEmail }, { address: external }] });
+      }
+      // The loopback server has a fixed ENVELOPE. Supply just these two envelopes at the IMAP boundary.
+      const fetchAll = ImapFlow.prototype.fetchAll;
+      const fetchHeaders = vi.spyOn(ImapFlow.prototype, "fetchAll").mockImplementation(async function (this: ImapFlow, ...args) {
+        const rows = await fetchAll.apply(this, args);
+        for (const row of rows) {
+          const envelope = envelopes.get(row.uid);
+          if (envelope) row.envelope = { ...row.envelope, ...envelope };
+        }
+        return rows;
+      });
+      try {
+        await refresh(b);
+      } finally {
+        fetchHeaders.mockRestore();
+      }
+      async function verifyIndependent(pending: boolean) {
+        for (const view of [{}, { accountId: b }]) {
+          const found = await call<ConversationsPage>("mail.conversations.list", { ...view, contact: external });
+          expect(found).toMatchObject({ total: 1, conversations: [{ participants: [external], count: 2 }] });
+          const { messages } = await call<ConversationMessagesPage>("mail.conversations.messages", { ...view, conversationId: found.conversations[0]!.conversationId });
+          expect(messages).toMatchObject([45, 44].map((uid) => ({ source: "imap", accountId: b, uid })));
+          for (const message of messages) {
+            assert(message.source === "imap");
+            expect(message.pendingBytes).toBe(pending ? 2 * 1024 * 1024 + 1 : undefined);
+          }
+          const sentHits = await call<MailSearchPage>("mail.conversations.search", { ...view, text: third });
+          expect(sentHits.hits.map(({ target }) => target)).toEqual("accountId" in view ? [] : expect.arrayContaining(originals.map((operationId) => ({ source: "sent", accountId: a, operationId }))));
+          expect(sentHits.total).toBe("accountId" in view ? 0 : 2);
+          expect(await call("mail.conversations.search", { ...view, text: external })).toMatchObject({ total: 2, hits: [45, 44].map((uid) => ({ participants: [external], target: { accountId: b, uid } })) });
+        }
+      }
+      await verifyIndependent(true);
+      const independent = await call<MailSearchPage>("mail.conversations.search", { accountId: b, text: external });
+      for (const { target } of independent.hits) {
+        assert(target.source === "imap");
+        expect(await call("mail.messages.downloadSource", key(target))).toEqual({ state: "ready" });
+      }
+      await verifyIndependent(false);
+
+      const self = await seedSent("Note to myself", [aEmail], [], []);
+      await seedSent("Between accounts", [bEmail], [], [blind]);
+      const local = (await call<ConversationsPage>("mail.conversations.list", {})).conversations;
+      expect(local).toEqual(expect.arrayContaining([expect.objectContaining({ participants: [aEmail], latest: expect.objectContaining({ operationId: self }) }), expect.objectContaining({ participants: [aEmail, bEmail].sort() })]));
+      expect(await call("mail.conversations.sentBody", { accountId: a, operationId: self })).toEqual({ text: "Local body for Note to myself" });
     } finally {
       try {
         if (engine?.moduleCredentialHost) {

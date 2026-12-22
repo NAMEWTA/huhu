@@ -3,7 +3,7 @@ import { Button, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MailSubsetPreview } from "../engine/subset-data.js";
-import { maxMailArchiveBytes } from "../mail-subset-limit.js";
+import { maxMailArchiveBytes } from "../shared/mail-subset-limit.js";
 
 type RestoreSelection = { accountIds: string[]; keepSeparateAccountIds: string[] };
 

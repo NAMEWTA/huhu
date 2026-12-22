@@ -2,7 +2,7 @@ import { lookup } from "node:dns";
 import { get } from "node:https";
 import { BlockList, isIP } from "node:net";
 import { parseFragment } from "parse5";
-import { isMailBodyElement, remoteImageUrl, type MailHtmlNode } from "../mail-html-tree.js";
+import { isMailBodyElement, remoteImageUrl, type MailHtmlNode } from "../shared/mail-html-tree.js";
 
 export const maxRemoteImages = 8;
 export const remoteImageTypes = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"] as const;

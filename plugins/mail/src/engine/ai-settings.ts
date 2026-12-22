@@ -14,7 +14,7 @@ import {
   type HuhuApi,
 } from "@huhu/kernel";
 import { z } from "zod";
-import { mailAiExcerptLimit, mailAiModes, mailAiQuestionLimit, type MailAiMode } from "../mail-ai.js";
+import { mailAiExcerptLimit, mailAiModes, mailAiQuestionLimit, type MailAiMode } from "../shared/mail-ai.js";
 import type { AccountRemovals } from "./account-removals.js";
 import type { MailAccountOwner, openMailAccounts } from "./accounts.js";
 import { aiEndpoint, mailCompletion, type AiMessage, type AiResult } from "./ai-transport.js";

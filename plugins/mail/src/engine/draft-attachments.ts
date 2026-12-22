@@ -3,7 +3,7 @@ import { closeSync, fstatSync, openSync, readdirSync, readSync, unlinkSync } fro
 import { HuhuError } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
-import { MAX_DRAFT_ATTACHMENT_BYTES } from "../desktop-attachments.js";
+import { MAX_DRAFT_ATTACHMENT_BYTES } from "../shared/desktop-attachments.js";
 
 export { MAX_DRAFT_ATTACHMENT_BYTES };
 const maxDraftBytes = 2 * MAX_DRAFT_ATTACHMENT_BYTES;

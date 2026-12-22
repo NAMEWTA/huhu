@@ -1,4 +1,4 @@
-import { mailFolderRole } from "../mail-folder-visibility.js";
+import { mailFolderRole } from "../shared/mail-folder-visibility.js";
 import { isInbox, type MailFolder } from "./account-definition.js";
 
 export type MailCopyOrder = { accountId: string; date: string | null } & ({ source: "imap"; uid: number; localMessageId: string } | { source: "gmail" | "graph"; localMessageId: string } | { source: "sent"; operationId: string });
@@ -7,6 +7,11 @@ const localKey = (message: MailCopyOrder) => (message.source === "sent" ? messag
 
 export function mailCopyIdentity({ message, internetId }: { message: MailCopyOrder; internetId?: string }) {
   return JSON.stringify(internetId ? [message.accountId, internetId] : [message.accountId, message.source, localKey(message)]);
+}
+
+// This is evidence for participant selection only. The copy identity remains account-scoped.
+export function addressedCopyKey(internetId: string, sender: string, recipient: string) {
+  return JSON.stringify([internetId, sender, recipient]);
 }
 
 export function compareMailMessages(a: MailCopyOrder, b: MailCopyOrder) {
