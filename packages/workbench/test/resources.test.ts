@@ -79,9 +79,10 @@ describe("A04 `@` 候选来自索引查询，不依赖树的展开状态", () =>
     { path: "Big/deep/needle.pdf", type: "file" as const, mtimeMs: 1 },
     { path: ".huhu/state.json", type: "file" as const },
   ];
-  test("未展开的大目录里的文件仍然可被找到；内部目录不出现", () => {
-    const c = buildCandidates(tree);
-    expect(c.some((x) => x.path.startsWith(".huhu"))).toBe(false);
+  test("未展开的大目录里的文件仍然可被找到；内部目录不出现，档案附件可引用", () => {
+    const c = buildCandidates([...tree, { path: ".huhu/notes/archives/通讯录/张三/可引用.html", type: "file" as const }]);
+    expect(c.some((x) => x.path === ".huhu/state.json")).toBe(false);
+    expect(searchCandidates(c, "可引用")[0]?.path).toBe(".huhu/notes/archives/通讯录/张三/可引用.html");
     expect(searchCandidates(c, "needle")[0]?.path).toBe("Big/deep/needle.pdf");
     expect(searchCandidates(c, "f19999")[0]?.path).toBe("Big/f19999.md");
   });

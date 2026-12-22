@@ -762,7 +762,7 @@ test("保险箱改密校验与回读，在工作台使用全局命令锁定", as
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByTestId("command-palette");
     await palette.getByRole("combobox").fill("立即锁定保险箱");
-    await palette.getByRole("option").filter({ hasText: "立即锁定保险箱" }).click();
+    await page.getByRole("listbox", { name: "搜索结果" }).getByRole("option").filter({ hasText: "立即锁定保险箱" }).click();
     await expect.poll(() => call("safe.status")).toMatchObject({ locked: true });
     await page.getByRole("button", { name: "保险箱", exact: true }).first().click();
     const unlockInput = page.getByTestId("safe-locked").getByLabel("主密码", { exact: true });

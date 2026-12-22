@@ -1,3 +1,5 @@
+import { archiveSegments } from "@huhu/contracts";
+
 /** `@` 引用补全的候选与搜索（沿用上游文件名优先的分档，多词按各词分数相加）。 */
 export interface ResourceCandidate {
   kind: "file" | "folder";
@@ -23,11 +25,11 @@ export function scorePath(path: string, query: string): number | null {
   return null;
 }
 
-/** 来自 vault.indexEntries：文件 + 文件夹。只有 Vault 内的路径可选；`.huhu/` 等内部目录不出现。 */
+/** 来自 vault.indexEntries：文件 + 文件夹。只有 Vault 内的路径可选；`.huhu/` 等内部目录不出现（档案记录与附件除外）。 */
 export function buildCandidates(tree: readonly { path: string; type: "file" | "dir"; mtimeMs?: number }[]): ResourceCandidate[] {
   const out: ResourceCandidate[] = [];
   for (const e of tree) {
-    if (e.path.startsWith(".huhu/") || e.path === ".huhu") continue; // 内部目录不是用户资料
+    if (e.path === ".huhu" || (e.path.startsWith(".huhu/") && (archiveSegments(e.path)?.length ?? 0) < 2)) continue; // 内部目录不是用户资料（档案记录及其附件可引用）
     out.push({ kind: e.type === "dir" ? "folder" : "file", path: e.path, label: basename(e.path), ...(e.mtimeMs !== undefined ? { mtimeMs: e.mtimeMs } : {}) });
   }
   return out.sort((a, b) => a.path.localeCompare(b.path) || a.kind.localeCompare(b.kind));

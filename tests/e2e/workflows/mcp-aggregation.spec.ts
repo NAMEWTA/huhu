@@ -742,6 +742,7 @@ test("P3 正式来源页面添加服务、预览发布并访问真实资源和�
     await selectEntry("catalog_page__review");
     await page.getByRole("tab", { name: "外部来源", exact: true }).click();
     await detail.getByRole("button", { name: "启用来源", exact: true }).click();
+    await expect(detail.getByRole("button", { name: "停用来源", exact: true })).toBeVisible();
     await call(page, "gateway.mcp.update", { enabled: true });
     const { token } = await call<{ token: string }>(page, "access.keys.create", { purpose: "tool", name: "UI catalog" });
     const rpc = await openClient(page, token);

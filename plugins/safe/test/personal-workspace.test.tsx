@@ -1110,3 +1110,17 @@ test.each([
   expect(host.querySelector('[data-testid="safe-setup"]')).toBeNull();
   expect(harness.calls).toEqual([]);
 });
+
+test("锁定事件先切到解锁页后，状态代数递增不清空正在输入的主密码", async () => {
+  harness.status = { ...unlockedStatus, generation: 50 };
+  await renderSafe();
+  await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, generation: 50, reason: "manual" } }));
+  const input = host.querySelector<HTMLInputElement>('[data-testid="safe-locked"] input[type="password"]');
+  expect(input).not.toBeNull();
+  await typeFixture(input!, "typing-master-password");
+  harness.status = { ...unlockedStatus, locked: true, generation: 51 };
+  await renderSafe();
+  const after = host.querySelector<HTMLInputElement>('[data-testid="safe-locked"] input[type="password"]');
+  expect(after?.value).toBe("typing-master-password");
+  expect(button("解锁保险箱")?.disabled).toBe(false);
+});

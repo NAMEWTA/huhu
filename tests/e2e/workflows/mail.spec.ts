@@ -294,7 +294,8 @@ test("Web 邮件往来按接受者分组，逐地址显示结果并回到原投�
     await expect(results.getByRole("listitem")).toHaveText([`${to[0]} · 服务端已接受`, `${to[1]} · 明确未投递`, `${to[2]} · 待核实`]);
     await expect(results).not.toContainText(blind);
     await page.getByRole("button", { name: "在发件箱核对投递", exact: true }).click();
-    const delivery = page.getByRole("article").filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
+    const outbox = page.getByRole("dialog", { name: "发件箱" });
+    const delivery = outbox.getByRole("article").filter({ has: page.getByRole("heading", { name: subject, exact: true }) });
     await expect(delivery).toContainText("尚未确认邮件服务商是否接收");
     await expect(delivery).not.toContainText(messageId);
     await expect(delivery.getByRole("list", { name: "收件人投递结果" })).toContainText(to[2]! + " · 待核实");
@@ -366,8 +367,9 @@ test("富文本发信已受理但响应丢失时保留草稿，按原版本回�
     expect(submits).toBe(1);
     releaseStatus.resolve();
     await expect(composer).toBeHidden();
-    await expect(page.getByRole("button", { name: /Lost response/ })).toHaveAttribute("aria-pressed", "true");
-    const delivery = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Lost response", exact: true }) });
+    const outbox = page.getByRole("dialog", { name: "发件箱" });
+    await expect(outbox.getByRole("button", { name: /Lost response/ })).toHaveAttribute("aria-pressed", "true");
+    const delivery = outbox.getByRole("article").filter({ has: page.getByRole("heading", { name: "Lost response", exact: true }) });
     await expect(delivery.getByRole("list", { name: "收件人投递结果" }).getByRole("listitem")).toHaveText(["receipt@example.test · 服务端已接受"]);
     expect(submits).toBe(1);
     expect(sentMail).toHaveLength(1);

@@ -100,7 +100,7 @@ async function firstScreen(page: Page) {
   expect(first.firstRailFrame).toContain("plugins");
   expect(first.firstRailFrame.filter((id) => all.includes(id))).toEqual([]);
   expect(first.pending.filter((id) => all.includes(id))).toEqual([]);
-  expect(first.seen.filter((id) => all.includes(id)).sort()).toEqual(defaults);
+  expect(first.seen.filter((id) => all.includes(id)).sort()).toEqual([...defaults, "mcp"].sort());
   const list = await call<PluginStatus[]>(page, "plugins.list", {});
   expect(list.map(({ id }) => id).sort()).toEqual(all);
   await moduleButton(page, "plugins").click();

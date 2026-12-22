@@ -45,6 +45,9 @@ export default defineConfig({
       outDir: "out/renderer",
       minify: true,
       cssMinify: true,
+      // electron-vite sets renderer target to Electron's Chromium version, causing Lightning CSS to
+      // fold animation-timeline into the animation shorthand, which Chromium 152 rejects.
+      cssTarget: ["chrome111", "edge111", "firefox114", "safari16.4"],
       rollupOptions: { input: "src/renderer/index.html" },
     },
   },

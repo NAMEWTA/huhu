@@ -136,7 +136,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
             <Audit />
           ) : locked ? (
             <UnlockScreen
-              key={`${st.instanceId}:${st.generation}`}
+              key={st.instanceId}
               onUnlock={(password) => act<{ ok: true }>("safe.unlock", { password, session })}
               error={error}
               cooldown={st.cooldownSeconds}

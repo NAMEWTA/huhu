@@ -339,9 +339,9 @@ export function createMcpSourcePlugin(options: McpSourceRuntimeOptions & { appro
           await store.change(context, (data) => {
             data.sources = data.sources.map((source) => (source.sourceId === input.sourceId ? next : source));
           });
+          await store.advanceApproval(context, previous, next).catch(() => undefined);
           runtime.invalidate(input.sourceId);
           oauth.cancelSource(input.sourceId);
-          await store.advanceApproval(context, previous, next).catch(() => undefined);
           emit(input.sourceId);
           return next;
         }),
