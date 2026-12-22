@@ -27,12 +27,16 @@ type PlanPage = z.infer<typeof PlanListPageSchema>;
 type ReminderWrite = ReturnType<typeof createTaskReminderWrite>;
 const pendingWrites = new WeakMap<ReturnType<typeof useEngine>, Map<string, ReminderWrite>>();
 
-export function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string) {
+export function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: string, initialIntentId?: string) {
   const writes = pendingWrites.get(engine) ?? new Map<string, ReminderWrite>();
   pendingWrites.set(engine, writes);
   const existing = writes.get(taskId);
   if (existing) return existing;
-  const write = createTaskReminderWrite(createPlanIntentId, CapabilityError);
+  const write = createTaskReminderWrite(() => {
+    const id = initialIntentId ?? createPlanIntentId();
+    initialIntentId = undefined;
+    return id;
+  }, CapabilityError);
   write.subscribe(() => {
     if (write.snapshot().pending) writes.set(taskId, write);
     else if (writes.get(taskId) === write) writes.delete(taskId);
@@ -49,6 +53,38 @@ export function reminderSchedule(at: string, rule: Rule, zone: string): PlanSche
   const local = new TZDate(at, zone);
   return { kind: "calendar", frequency: rule, time: format(local, "HH:mm"), startOn: format(local, "yyyy-MM-dd"), ...(rule === "weekly" && { weekdays: [local.getDay()] }) };
 }
+async function readReminderPages(engine: ReturnType<typeof useEngine>, taskId: string, first: string | undefined, active: () => boolean, signal?: AbortSignal) {
+  const seen = new Set<string>();
+  const rows: Reminder[] = [];
+  let cursor = first;
+  do {
+    if (!active()) throw new Error("已停止核对提醒。");
+    if (cursor && seen.has(cursor)) throw new Error("提醒列表游标重复，请重新读取。");
+    if (cursor) seen.add(cursor);
+    const page: PlanPage = await engine.call("automations.plans.list", { limit: 100, reminderTaskId: taskId, ...(cursor && { cursor }) }, signal ? { signal } : undefined);
+    rows.push(...page.plans);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return rows;
+}
+
+// Creation may have reached the task store, the reminder store, or both.
+export async function recoverTaskReminder(engine: ReturnType<typeof useEngine>, task: TaskDto, scheduledFor: string, intentId: string, active: () => boolean) {
+  const rows = await readReminderPages(engine, task.id, undefined, active);
+  if (!active()) throw new Error("已停止核对提醒。");
+  const writes = pendingWrites.get(engine);
+  const pending = writes?.get(task.id)?.snapshot().pending;
+  if (rows.some((row) => row.nextAt && Date.parse(row.nextAt) === Date.parse(scheduledFor))) {
+    if (pending?.intentId === intentId) writes?.delete(task.id);
+    return;
+  }
+  if (rows.some((row) => !row.nextAt) || (pending && pending.intentId !== intentId)) throw new Error("已有提醒的时间或结果无法确认，请先在任务详情核对。");
+  if (task.readOnly || task.status !== "open" || !futureReminderTime(scheduledFor)) throw new Error("当前任务或原计划时间已不允许添加提醒，请在任务详情核对。");
+  const write = reminderWrite(engine, task.id, intentId);
+  const plan = await write.save(engine.call.bind(engine), { taskId: task.id, scheduledFor });
+  if (!plan) throw new Error(write.snapshot().error || "提醒保存结果尚待核对。");
+}
+
 function useReminders(taskId: string, enabled: boolean) {
   const engine = useEngine();
   const first = useCapability<PlanPage>("automations.plans.list", { limit: 100, reminderTaskId: taskId }, { enabled });
@@ -59,16 +95,7 @@ function useReminders(taskId: string, enabled: boolean) {
     if (!enabled || !cursor) return;
     const controller = new AbortController();
     async function load() {
-      const seen = new Set<string>();
-      const rows: Reminder[] = [];
-      let next = cursor;
-      while (next && !controller.signal.aborted) {
-        if (seen.has(next)) throw new Error("提醒列表游标重复，请重新读取。");
-        seen.add(next);
-        const page: PlanPage = await engine.call("automations.plans.list", { limit: 100, reminderTaskId: taskId, cursor: next }, { signal: controller.signal });
-        rows.push(...page.plans);
-        next = page.nextCursor;
-      }
+      const rows = await readReminderPages(engine, taskId, cursor ?? undefined, () => !controller.signal.aborted, controller.signal);
       if (!controller.signal.aborted) setTail({ stamp, rows });
     }
     void load().catch((error) => {

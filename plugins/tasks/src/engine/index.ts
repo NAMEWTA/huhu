@@ -65,6 +65,7 @@ import { TaskAutomationReceiptView, TaskAutomationRuns } from "./automation-runs
 import { TaskDispatch, type TaskDispatchExecutor } from "./dispatch.js";
 import { DispatchInput, DispatchLookup, DispatchReceipt, DispatchStore, fingerprint, RecentTaskRun, RetryDispatch, StopLookup, StopReceipt, TaskDispatchView, TaskRunSummary } from "./dispatch-store.js";
 import { GitHubSources, githubSourceDescriptors } from "./github-sources.js";
+import { draftDescriptors, registerLocalDrafts } from "./local-drafts.js";
 import { TaskNativeReplies, TaskReplyInput, TaskReplyLookup, TaskReplyView, TaskSupplementInput, TaskSupplementLookup, TaskSupplementView } from "./native-replies.js";
 import { TaskQuestionView, TaskReceiptInbox } from "./receipt-inbox.js";
 import { GitHubDeliveries, resultDeliveryDescriptors, TaskMailDeliveries } from "./result-delivery.js";
@@ -105,6 +106,7 @@ const capacity = z.object({ limit: count.nullable(), occupied: count.nullable() 
 
 export const taskToolDescriptors = {
   ...githubSourceDescriptors,
+  ...draftDescriptors,
   ...resultDeliveryDescriptors,
   automationReceipt: defineCapabilityDescriptor({
     name: "tasks.automation.receipt",
@@ -749,6 +751,7 @@ export interface TasksOptions {
 
 /** tasks 插件入口（architecture.md §5）：注册任务能力；资源随作用域释放。 */
 export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void {
+  registerLocalDrafts(api);
   const now = opts.now ?? (() => new Date());
   const svc = new TasksService({
     repo: api.vault.repo,

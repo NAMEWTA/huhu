@@ -6,7 +6,6 @@ import {
   requestOpenPath,
   registerExitParticipant,
   type ExitRequest,
-  createRequestId,
   onOpenTaskRequest,
   queryKey,
   SystemDeleteDialog,
@@ -21,6 +20,7 @@ import {
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { indexDependencies } from "../shared/dependency-index.js";
+import { hasPendingQuickDraft, type QuickSource } from "./task-drafts.js";
 import { reminderWrite } from "./TaskReminderPlans.js";
 import { taskFolderScope } from "../shared/folders.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
@@ -38,7 +38,7 @@ import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
 import { TaskFolderMenu, type FolderMenuOrigin } from "./TaskFolderMenu.js";
 import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
 import { CalendarBody, CompletedBody, FolderBody, FolderMenuButton, GraphPage, NavToggle, NextBody, NextHeaderActions, PageShell, SearchBody, type FoldState, type ListStatus } from "./TaskPages.js";
-import { TaskQuickAdd, useTaskQuickDrafts } from "./TaskQuickAdd.js";
+import { TaskQuickAdd, useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
@@ -54,7 +54,7 @@ const EMPTY_FOLDER_SCOPE: ReadonlySet<string | null> = new Set();
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
 
-type EditorInput = { scope: string; initial: Partial<EditorDraft>; clearQuickDraft(): void };
+type EditorInput = { scope: string; initial: Partial<EditorDraft>; source: QuickSource | undefined; clearQuickDraft(source: QuickSource | undefined): void };
 type EditorState = EditorInput & { open: boolean; session: number };
 type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
 type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
@@ -94,7 +94,21 @@ const taskOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-tas
 type TasksModuleProps = ModuleProps & { onCreateReady?(show: () => void): () => void };
 
 export function TasksModule(props: TasksModuleProps) {
+  const engine = useEngine();
+  const { endpoint, connectionGeneration } = engine;
+  const owner = endpoint.host.kind === "browser" ? [endpoint.vaultId, endpoint.host.draftScopeId, endpoint.host.sessionId] : [endpoint.vaultId, connectionGeneration];
   const active = useCrossfadePaneActive();
+  const { registerLeaveGuard } = props;
+  useLayoutEffect(() => {
+    if (!active) return;
+    const leave = (request: ExitRequest) => checkTaskDetailLeave(engine, request);
+    const off = registerExitParticipant(leave);
+    const offModule = registerLeaveGuard?.((request) => !hasPendingQuickDraft(engine) && leave(request));
+    return () => {
+      off();
+      offModule?.();
+    };
+  }, [active, engine, registerLeaveGuard]);
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const today = useTaskToday(zone);
@@ -107,27 +121,16 @@ export function TasksModule(props: TasksModuleProps) {
   }
   return (
     <TaskReferenceScope active={active}>
-      <TasksWorkbench {...props} today={today} zone={zone} timeZone={timeZone} />
+      <TasksWorkbench key={JSON.stringify(owner)} {...props} today={today} zone={zone} timeZone={timeZone} />
     </TaskReferenceScope>
   );
 }
 
 const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) => `${task.id}:${task.inputRevision}:${task.inputHash}`;
 
-function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
+function TasksWorkbench({ onNavigate, onCreateReady, today, zone, timeZone }: TasksModuleProps & { today: string; zone: string; timeZone: ReturnType<typeof useWorkbenchTimeZone> }) {
   const engine = useEngine();
-  const leave = useCallback((request: ExitRequest) => checkTaskDetailLeave(engine, request), [engine]);
   const paneActive = useCrossfadePaneActive();
-
-  useLayoutEffect(() => {
-    if (!paneActive) return;
-    const off = registerExitParticipant(leave);
-    const offModule = registerLeaveGuard?.(leave);
-    return () => {
-      off();
-      offModule?.();
-    };
-  }, [paneActive, registerLeaveGuard, leave]);
   const depart = useCallback((action: () => void) => leaveTaskDetail(engine, action), [engine]);
   const qc = useQueryClient();
   const feedback = useWorkbenchFeedback(TASK_STATUS_FEEDBACK);
@@ -166,9 +169,6 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const [sidebarHidden, setSidebarHidden] = useStoredSidebarHidden();
   const [navOpen, setNavOpen] = useState(false);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
-  const quickDrafts = useTaskQuickDrafts(created);
-  const [detailsDrafts, setDetailsDrafts] = useState<Record<string, { draft: EditorDraft; clearQuickDraft(): void } | undefined>>({});
-  const detailedAttempts = useRef(new Map<string, { input: string; intentKey: string }>());
   const detailedOpen = useRef(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
   const [editor, setEditor] = useState<EditorState | null>(null);
@@ -492,7 +492,7 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   const due = page === "calendar" ? day : undefined;
   const draftScope = page === "folder" ? `folder:${folderId ?? "root"}` : due ? `calendar:${due}` : page;
   const defaultTarget = page === "folder" ? folderId : page === "next" ? (folders.find(({ id }) => filter.folders.includes(id))?.id ?? null) : null;
-  const quick = quickDrafts(draftScope, defaultTarget, due, !writable);
+  const quick = useTaskQuickDraft(draftScope, defaultTarget, due, !writable, created);
   const targetName = (id: string | null) => (id === null ? t.folderRoot : (folders.find((folder) => folder.id === id)?.path.join(" / ") ?? t.folderMissing));
 
   function created(task: TaskDto) {
@@ -673,19 +673,19 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
   function openDetailed() {
     if (!writable || detailedOpen.current || quick.isSending()) return;
     detailedOpen.current = true;
-    const saved = detailsDrafts[draftScope];
     openEditor({
       scope: draftScope,
-      initial: saved?.draft ?? { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
-      clearQuickDraft: saved?.clearQuickDraft ?? quick.clearSubmittedText,
+      initial: { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
+      source: quick.source,
+      clearQuickDraft: quick.clearSubmittedText,
     });
   }
   useLayoutEffect(() => {
-    if (paneActive && (vault.data || vault.error)) return onCreateReady?.(openDetailed);
+    if (paneActive && !quick.loading && (vault.data || vault.error)) return onCreateReady?.(openDetailed);
   });
 
   const createAction = (
-    <Button icon={Plus} variant="primary" disabled={!writable || quick.sending} aria-haspopup="dialog" data-testid="task-new" onClick={openDetailed}>
+    <Button icon={Plus} variant="primary" disabled={!writable || quick.loading || quick.checking || quick.sending} aria-haspopup="dialog" data-testid="task-new" onClick={openDetailed}>
       {t.create}
     </Button>
   );
@@ -1217,18 +1217,15 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
           folders={folders}
           candidates={tasks}
           writable={writable}
-          onCreate={async (input, reminderAt) => {
+          draftScope={editor.scope}
+          quickSource={editor.source}
+          onCreate={async (input, reminderAt, intent) => {
             if (!writable) throw new Error(t.readOnlyVault);
-            const encoded = JSON.stringify(input);
-            const previous = detailedAttempts.current.get(editor.scope);
-            const attempt = previous?.input === encoded ? previous : { input: encoded, intentKey: createRequestId() };
-            detailedAttempts.current.set(editor.scope, attempt);
-            const saved = await engine.call<TaskDto>("tasks.create", input, { write: true, intentKey: attempt.intentKey });
-            detailedAttempts.current.delete(editor.scope);
+            const saved = await engine.call<TaskDto>("tasks.create", input, { write: true, intentKey: intent.intentKey });
             // 任务已有回执。提醒的失败只能重试提醒，不能让新建表单再提交任务。
             if (reminderAt) {
               try {
-                const reminder = reminderWrite(engine, saved.id);
+                const reminder = reminderWrite(engine, saved.id, intent.reminderIntentId);
                 const plan = await reminder.save(engine.call.bind(engine), { taskId: saved.id, scheduledFor: reminderAt });
                 if (!plan) {
                   const { error, pending } = reminder.snapshot();
@@ -1241,15 +1238,13 @@ function TasksWorkbench({ registerLeaveGuard, onNavigate, onCreateReady, today, 
             }
             return saved;
           }}
-          onClose={(draft) => {
+          onClose={() => {
             detailedOpen.current = false;
-            if (draft) setDetailsDrafts((current) => ({ ...current, [editor.scope]: { draft, clearQuickDraft: editor.clearQuickDraft } }));
             setEditor({ ...editor, open: false });
           }}
-          onSaved={(saved) => {
+          onSaved={(saved, source) => {
             detailedOpen.current = false;
-            setDetailsDrafts((current) => ({ ...current, [editor.scope]: undefined }));
-            editor.clearQuickDraft();
+            editor.clearQuickDraft(source);
             setEditor({ ...editor, open: false });
             depart(() => {
               detailNeighbors.current = [saved.id];

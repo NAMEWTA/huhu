@@ -232,6 +232,34 @@ test("关系图只为当前范围内可批选的节点提供复选框", async ()
   expect(onOpen).not.toHaveBeenCalled();
 });
 
+test("画布首帧宽度为零时等待测量，首次可见后按实际宽度排版和取景", async () => {
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(0);
+  const observers = new Set<() => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class extends FakeResizeObserver {
+      constructor(private readonly measure: () => void) {
+        super();
+      }
+      override observe(element?: Element) {
+        if (element?.classList.contains("tasks-graph-wrap")) observers.add(this.measure);
+      }
+      override disconnect() {
+        observers.delete(this.measure);
+      }
+    },
+  );
+  await mount({ across: false, selectedId: null });
+  expect(fixture.layouts).toEqual([]);
+  expect(fixture.viewport).not.toHaveBeenCalled();
+  width.mockReturnValue(140);
+  await act(async () => {
+    for (const measure of observers) measure();
+  });
+  expect(fixture.layouts.map((item) => item.width)).toEqual([104]);
+  expect(fixture.viewport).toHaveBeenCalledOnce();
+});
+
 test("宽屏横排、窄屏竖排；竖排节点变窄", async () => {
   await mount({ across: true });
   expect(get("task-graph").dataset["direction"]).toBe("across");

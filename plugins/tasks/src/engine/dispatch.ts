@@ -62,7 +62,7 @@ import {
   type TaskSupplementLookup,
   type TaskSupplementView,
 } from "./native-replies.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 import { responseCommentActor, sameResponseActor, type ResponseActor } from "./response-actor.js";
 import type { z } from "zod";
 

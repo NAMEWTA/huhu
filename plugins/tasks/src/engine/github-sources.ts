@@ -8,7 +8,7 @@ import { fingerprint } from "./dispatch-store.js";
 import { TaskReplyInput, TaskReplyLookup } from "./native-replies.js";
 import { GitHubDeliveries, resultDeliveryDescriptors } from "./result-delivery.js";
 import type { TasksService } from "./service.js";
-import { WriteQueue } from "./write-queue.js";
+import { WriteQueue } from "../shared/write-queue.js";
 
 const sourceId = z.uuidv4();
 const eventId = z.string().regex(/^\d{1,40}$/u);
