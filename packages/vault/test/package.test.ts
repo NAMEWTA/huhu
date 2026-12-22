@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { unzipSync, zipSync } from "fflate";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, test } from "vitest";
 import { exportPackage, importPackage, readBoundedZip } from "../src/index.js";
 
@@ -252,6 +252,67 @@ describe("数据包", () => {
   });
 });
 
+test("分块解压期间可取消并完全清理暂存目录，随后重试可发布", async () => {
+  const root = makeVault(),
+    out = tmp();
+  const archive = path.join(out, "large.zip"),
+    target = path.join(out, "restored");
+  const payload = randomBytes(3 * 1024 * 1024);
+  writeFileSync(path.join(root, "large.bin"), payload);
+  await exportPackage(root, archive);
+  const stop = new AbortController();
+  const pending = importPackage(archive, target, { signal: stop.signal });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(readdirSync(out).some((p) => p.startsWith(".huhu-import-"))).toBe(true);
+  stop.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(readdirSync(out)).toEqual(["large.zip"]);
+  const done = await importPackage(archive, target, { signal: new AbortController().signal });
+  expect(done.vaultId).toBe("vault-abc123");
+  expect(sha(readFileSync(path.join(target, "large.bin")))).toBe(sha(payload));
+});
+test("暂存回调取消绝不发布，原空目录保留", async () => {
+  const stop = new AbortController(),
+    target = tmp();
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  await expect(
+    importPackage(archive, target, {
+      signal: stop.signal,
+      validateStaging() {
+        stop.abort();
+      },
+    }),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(readdirSync(target)).toEqual([]);
+});
+test("拒绝与中央目录不一致的流式数据描述符", async () => {
+  const out = tmp();
+  const archive = path.join(out, "descriptor.zip");
+  await exportPackage(makeVault(), archive);
+  const bytes = readFileSync(archive);
+  const descriptor = bytes.indexOf(Buffer.from([80, 75, 7, 8]));
+  expect(descriptor).toBeGreaterThan(0);
+  bytes.writeUInt32LE(0xffffffff, descriptor + 12);
+  writeFileSync(archive, bytes);
+  expect(() => importPackage(archive, path.join(out, "target"))).toThrow(/zip/);
+  expect(readdirSync(out)).toEqual(["descriptor.zip"]);
+});
+test.each(["size", "truncated", "local-name", "duplicate"])("拒绝 ZIP 条目 %s 异常且清理暂存", (mode) => {
+  const archive = evilZip({ ".huhu/vault.json": VJ, "a.md": "1", "b.md": "1" });
+  const bytes = readFileSync(archive);
+  const central = bytes.indexOf(Buffer.from([80, 75, 1, 2]));
+  if (mode === "size") bytes.writeUInt32LE(200 * 1024 * 1024 + 1, central + 24);
+  if (mode === "local-name") bytes[30] = 97;
+  if (mode === "duplicate") {
+    bytes.write("a.md", bytes.indexOf("b.md"));
+    bytes.write("a.md", bytes.lastIndexOf("b.md"));
+  }
+  writeFileSync(archive, mode === "truncated" ? bytes.subarray(0, -3) : bytes);
+  const parent = tmp();
+  expect(() => importPackage(archive, path.join(parent, "target"))).toThrow();
+  expect(readdirSync(parent)).toEqual([]);
+});
 describe("导出的安全与内存", () => {
   test("同一进程同时导出到相同路径，只发表一份完整的数据包", async () => {
     const root = makeVault();

@@ -49,6 +49,11 @@ test("Web 数据包经同一 Vault 导出、独占领取并从服务器或本机
     const [choice] = await call<{ filename: string; version: string }[]>("list", {}, second.principal);
     expect(choice?.filename).toBe("主机数据.zip");
     await expect(call("restore", { filename: "主机数据.zip", version: "stale", restoreName: "副本" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    const controller = new AbortController();
+    const restoring = call("restore", { filename: choice!.filename, version: choice!.version, restoreName: "取消副本" }, { ...first.principal, signal: controller.signal });
+    controller.abort();
+    await expect(restoring).rejects.toMatchObject({ name: "AbortError" });
+    expect(existsSync(path.join(path.dirname(saved.path), "取消副本"))).toBe(false);
     const server = await call<{ targetDir: string }>("restore", { filename: choice!.filename, version: choice!.version, restoreName: "服务器副本" });
     const upload = await call<{ handle: string }>("upload", { filename: "本机数据.zip", bytes: binary.byteLength, restoreName: "上传副本" });
     const received = await f.request("/api/v1/transfers/" + upload.handle, {

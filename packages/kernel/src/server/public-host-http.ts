@@ -1,3 +1,4 @@
+import { httpFailure } from "./capability-http.js";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { MCP_HTTP_PATH } from "@huhu/contracts";
 import { createMcpHttpHandler, type McpSessions } from "./http-app.js";
@@ -51,7 +52,7 @@ function publicRoute(pathname: string): Route | undefined {
 
 function send(res: ServerResponse, status: number, message: string, json = false): void {
   res.writeHead(status, { "cache-control": "no-store", "content-type": json ? "application/json" : "text/plain; charset=utf-8" });
-  res.end(json ? JSON.stringify({ error: message }) : message);
+  res.end(json ? JSON.stringify(httpFailure(status, message)) : message);
 }
 
 /** Build with each public generation's MCP registry and the Engine's Tool token table. */

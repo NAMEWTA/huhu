@@ -1,8 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Vault, findVaultRoot, machineId } from "../src/index.js";
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return { ...fs, rmSync: vi.fn(fs.rmSync) };
+});
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -75,6 +80,53 @@ describe("Vault 生命周期", () => {
     await c.close();
     expect(existsSync(path.join(d, ".huhu/writer.pid"))).toBe(false);
   });
+  test("发布 writer.pid 失败仍释放锁，重复关闭不能删除同进程新写者的 PID", async () => {
+    const root = tmp();
+    const pid = path.join(root, ".huhu/writer.pid");
+    mkdirSync(pid, { recursive: true });
+    await expect(Vault.open(root, { create: true })).rejects.toThrow();
+    expect(existsSync(path.join(root, ".huhu/writer.lock"))).toBe(false);
+    rmSync(pid, { recursive: true });
+    const first = await Vault.open(root);
+    await Promise.all([first.close(), first.close()]);
+    const second = await Vault.open(root);
+    try {
+      await first.close();
+      expect(readFileSync(pid, "utf8")).toBe(String(process.pid));
+      await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+      writeFileSync(pid, "123");
+    } finally {
+      await second.close();
+    }
+    expect(readFileSync(pid, "utf8")).toBe("123");
+  });
+
+  test("删除 PID 时仍持锁，删除失败也必须解锁", async () => {
+    const root = tmp();
+    const v = await Vault.open(root, { create: true });
+    const lock = path.join(root, ".huhu/writer.lock");
+    vi.mocked(rmSync).mockImplementationOnce((file) => {
+      expect(file).toBe(path.join(root, ".huhu/writer.pid"));
+      expect(existsSync(lock)).toBe(true);
+      throw Object.assign(new Error("PID busy"), { code: "EBUSY" });
+    });
+    await expect(v.close()).rejects.toThrow("PID busy");
+    expect(existsSync(lock)).toBe(false);
+    const reopened = await Vault.open(root);
+    await reopened.close();
+  });
+
+  test("原子更换的同值 PID 不再属于旧实例", async () => {
+    const root = tmp();
+    const v = await Vault.open(root, { create: true });
+    const pid = path.join(root, ".huhu/writer.pid");
+    writeFileSync(pid + ".new", String(process.pid));
+    renameSync(pid + ".new", pid);
+    await v.close();
+    expect(readFileSync(pid, "utf8")).toBe(String(process.pid));
+    expect(existsSync(path.join(root, ".huhu/writer.lock"))).toBe(false);
+  });
+
   test("过新的 formatVersion → 拒绝写入打开", async () => {
     const d = tmp();
     mkdirSync(path.join(d, ".huhu"));

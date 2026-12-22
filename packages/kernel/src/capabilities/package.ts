@@ -145,14 +145,15 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
     }
   }
 
-  function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal) {
+  async function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal) {
     signal.throwIfAborted();
     if (!path.isAbsolute(zipPath) || !path.isAbsolute(targetDir) || zipPath.includes("\0") || targetDir.includes("\0")) throw errors.invalidInput("路径必须是绝对路径");
     if (!existsSync(zipPath) || !statSync(zipPath).isFile()) throw errors.invalidInput("数据包文件不存在");
     const root = realpathSync(vault.root);
     const target = realish(targetDir);
     if (within(root, target) || within(target, root)) throw errors.invalidInput("目标目录不能在当前 Vault 里面，也不能包含它");
-    const r = importPackage(zipPath, targetDir, {
+    const r = await importPackage(zipPath, targetDir, {
+      signal,
       regenerateId: true,
       ...(prepareStaging && { prepareStaging }),
       validateStaging: (...args) => {
@@ -369,11 +370,11 @@ export function registerPackageCapabilities(registry: CapabilityRegistry, vault:
               session,
               maxBytes: maxUploadBytes,
               expectedSize: bytes,
-              complete(file, signal) {
+              async complete(file, signal) {
                 signal.throwIfAborted();
                 vault.files.assertWritable();
                 if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
-                return Promise.resolve(restoreReport.parse(restoreTo(file.path, target, signal)));
+                return restoreReport.parse(await restoreTo(file.path, target, signal));
               },
             }),
           };

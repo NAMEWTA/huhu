@@ -1,0 +1,36 @@
+import { test, expect, vi, afterEach } from "vitest";
+import { TaskMcpCredentials } from "../src/server/task-mcp.js";
+afterEach(() => {
+  vi.useRealTimers();
+});
+test("共用一只计时器，错峰启动仍按各自截止点失效，撤权立即清理", () => {
+  vi.useFakeTimers();
+  const table = new TaskMcpCredentials();
+  const scope = { tools: [], live: () => true, current: () => true, submitted: () => false };
+  const first = table.issue(scope);
+  expect(table.principal(first)).toBeDefined();
+  vi.advanceTimersByTime(137);
+  const cleanup = vi.fn();
+  const late = table.issue({ ...scope, live: () => false, cleanup });
+  let allowed = true;
+  const other = table.issue({ ...scope, current: () => allowed });
+  expect(table.principal(other)).toBeDefined();
+  expect(vi.getTimerCount()).toBe(1);
+  allowed = false;
+  table.recheck();
+  expect(table.principal(other)).toBeUndefined();
+  vi.advanceTimersByTime(59999);
+  expect(cleanup).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(cleanup).toHaveBeenCalledOnce();
+  expect(table.principal(late)).toBeUndefined();
+  vi.advanceTimersByTime(30 * 60000 - 60138);
+  expect(table.principal(first)).toBeDefined();
+  vi.advanceTimersByTime(1);
+  expect(table.principal(first)).toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+  table.issue(scope);
+  table.close();
+  table.close();
+  expect(vi.getTimerCount()).toBe(0);
+});

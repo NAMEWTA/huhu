@@ -22,11 +22,14 @@ export class EventBus {
 
   publish<T extends EventType>(type: T, payload: EventPayload<T>): HuhuEvent<T> {
     const event: HuhuEvent<T> = { id: `evt-${++this.counter}`, vaultId: this.vaultId(), type, at: this.now().toISOString(), payload };
+    // 只记录事件类型和序号，不泄露载荷或订阅者异常中的凭据。
+    const failed = () => console.error(`[huhu] event subscriber failed (${type}, ${event.id})`);
     for (const l of this.listeners) {
       try {
-        l(event as HuhuEvent);
+        const result: unknown = l(event as HuhuEvent);
+        if (result && typeof result === "object") void Promise.resolve(result).catch(failed);
       } catch {
-        // 订阅者异常不得影响发布者与其他订阅者
+        failed();
       }
     }
     return event;
@@ -169,7 +172,7 @@ export function createHuhuContext(deps: RootDeps): { root: Context; facade: Plug
             if (isAutomationPlanEvent(event.type, event.payload)) {
               if (event.payload.sourcePlugin !== pluginId || !authority || (authority.origin === "external" && !authority.grants().includes("automations.register"))) return;
             }
-            fn(event);
+            return fn(event);
           });
           return () => off?.();
         });

@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import path from "node:path";
 import { ARCHIVE_ROOT, errors, newVaultId } from "@huhu/contracts";
-import { Zip, ZipDeflate, unzipSync } from "fflate";
+import { Zip, ZipDeflate } from "fflate";
+import { packageKey, packageEntries, extractEntry } from "./stream-zip.js";
 import { z } from "zod";
 import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, isVaultLocalPath, normalizeRelPath } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
@@ -38,6 +39,7 @@ function localState(relative: string): boolean {
   if (isVaultLocalPath(relative)) return true;
   const [root, directory, detail] = relative.toLowerCase().split("/");
   if (root !== HUHU_DIR) return false;
+  if (directory === "writer.pid" || directory === "writer.lock" || /^writer\.pid\.[a-f0-9-]+\.tmp$/.test(directory ?? "")) return true;
   // Skip the retired namespace without opening files that can contain machine paths or credentials.
   if (directory === "agent-cli") return true;
   return (
@@ -56,7 +58,6 @@ function collect(root: string, includeAttachments: boolean, includeFile?: (relat
       if (ent.isSymbolicLink() || ent.name.startsWith(CREATION_STAGE_PREFIX) || localState(childRel)) continue;
       if (ent.isDirectory()) {
         if (!rel && IGNORED_ROOT.has(ent.name)) continue;
-        if (rel === HUHU_DIR && ent.name === "writer.lock") continue;
         walk(childRel);
       } else if (ent.isFile()) {
         if (ent.name === ".DS_Store" || ent.name === "Thumbs.db" || childRel === `${HUHU_DIR}/writer.lock`) continue;
@@ -155,85 +156,119 @@ function reject(msg: string): never {
   throw errors.invalidInput(`数据包无效：${msg}`);
 }
 
-/**
- * 导入数据包到空目录 `targetRoot`：先完整校验，再解压到临时目录，最后移动；任何失败都不留文件。
- * 目标已含同 id 的 Vault 时生成新 id（`existingVaultIds`）。
- */
-export function importPackage(
-  zipPath: string,
-  targetRoot: string,
-  opts: { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging; prepareStaging?: PreparePackageStaging } = {},
-): { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> } {
-  const target = lstatSync(targetRoot, { throwIfNoEntry: false });
-  if (target && (!target.isDirectory() || readdirSync(targetRoot).length > 0)) reject("目标目录必须为空");
-  const zipBytes = readFileSync(zipPath);
-  let entries: Record<string, Uint8Array>;
-  try {
-    let expanded = 0;
-    entries = unzipSync(zipBytes, {
-      filter(file) {
-        if (file.originalSize > MAX_FILE_BYTES) reject(`文件过大：${file.name}`);
-        if (file.name !== PACKAGE_MANIFEST) expanded += file.originalSize;
-        if (expanded > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
-        return true;
-      },
-    });
-  } catch (e) {
-    if (e instanceof Error && e.name === "HuhuError") throw e;
-    return reject("不是有效的 zip 文件");
-  }
-  const rawManifest = entries[PACKAGE_MANIFEST];
-  if (!rawManifest) reject("缺少 huhu-package.json");
-  const parsed = ManifestSchema.safeParse(JSON.parse(Buffer.from(rawManifest).toString("utf8")));
-  if (!parsed.success) reject("清单格式错误");
-  const manifest = parsed.data;
+type ImportOptions = { existingVaultIds?: string[]; regenerateId?: boolean; validateStaging?: ValidatePackageStaging; prepareStaging?: PreparePackageStaging };
+type Imported = { vaultId: string; files: number; knowledge?: z.infer<typeof PackageKnowledgeRestore> };
 
-  const seen = new Set<string>();
-  let total = 0;
-  for (const f of manifest.files) {
-    let rel: string;
-    try {
-      rel = normalizeRelPath(f.path);
-    } catch {
-      return reject(`非法路径：${f.path}`);
+// All callers consume one streaming extractor. Signal-aware callers also yield
+// between chunks so an abort can arrive while a large entry is being written.
+export function importPackage(zipPath: string, targetRoot: string, opts: ImportOptions & { signal: AbortSignal }): Promise<Imported>;
+export function importPackage(zipPath: string, targetRoot: string, opts?: ImportOptions): Imported;
+export function importPackage(zipPath: string, targetRoot: string, opts: ImportOptions & { signal?: AbortSignal } = {}) {
+  const steps = restore(zipPath, targetRoot, opts);
+  if (opts.signal) return runImport(steps, opts.signal);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+async function runImport(steps: Generator<void, Imported>, signal: AbortSignal) {
+  signal.throwIfAborted();
+  for (let step = steps.next(); ; step = steps.next()) {
+    if (step.done) return step.value;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    if (signal.aborted) steps.throw(signal.reason);
+  }
+}
+
+function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { signal?: AbortSignal }): Generator<void, Imported> {
+  const target = lstatSync(targetRoot, { bigint: true, throwIfNoEntry: false });
+  if (target && (!target.isDirectory() || readdirSync(targetRoot).length)) reject("目标目录必须为空");
+  const fd = openSync(zipPath, "r");
+  let tmp: string | undefined;
+  try {
+    const entries = yield* packageEntries(fd, PACKAGE_MANIFEST, MAX_FILE_BYTES, MAX_TOTAL_BYTES);
+    const metadata = entries.get(PACKAGE_MANIFEST);
+    if (!metadata) reject("缺少 huhu-package.json");
+    const manifest = yield* readManifest(fd, metadata);
+    const seen = new Set<string>();
+    let total = 0;
+    for (const f of manifest.files) {
+      const key = packageKey(f.path);
+      if (seen.has(key)) reject("重复路径：" + f.path);
+      seen.add(key);
+      if (f.size > MAX_FILE_BYTES) reject("文件过大：" + f.path);
+      total += f.size;
+      if (total > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
+      const entry = entries.get(f.path);
+      if (!entry || f.path === PACKAGE_MANIFEST) reject("缺少文件：" + f.path);
+      if (entry.size !== f.size) reject("哈希不符：" + f.path);
     }
-    if (rel !== f.path) reject(`路径不规范：${f.path}`);
-    if (seen.has(f.path.toLowerCase())) reject(`重复路径：${f.path}`);
-    seen.add(f.path.toLowerCase());
-    if (f.size > MAX_FILE_BYTES) reject(`文件过大：${f.path}`);
-    total += f.size;
-    if (total > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
-    const data = entries[f.path];
-    if (!data) reject(`缺少文件：${f.path}`);
-    if (data.length !== f.size || createHash("sha256").update(data).digest("hex") !== f.sha256) reject(`哈希不符：${f.path}`);
-  }
-  for (const name of Object.keys(entries)) {
-    if (name !== PACKAGE_MANIFEST && !seen.has(name.toLowerCase())) reject(`清单之外的文件：${name}`);
-  }
-  if (!seen.has(`${HUHU_DIR}/vault.json`)) reject("缺少 .huhu/vault.json");
-
-  const parent = path.dirname(path.resolve(targetRoot));
-  mkdirSync(parent, { recursive: true });
-  const tmp = mkdtempSync(path.join(parent, ".huhu-import-"));
-  try {
-    const restorable = manifest.files.filter(({ path: relative }) => !localState(relative));
-    for (const f of restorable) {
-      const dest = path.join(tmp, ...f.path.split("/"));
-      mkdirSync(path.dirname(dest), { recursive: true });
-      writeFileSync(dest, entries[f.path] as Uint8Array);
+    for (const name of entries.keys()) {
+      if (name !== PACKAGE_MANIFEST && !seen.has(packageKey(name))) reject("清单之外的文件：" + name);
+    }
+    if (!entries.has(HUHU_DIR + "/vault.json")) reject("缺少 .huhu/vault.json");
+    const parent = path.dirname(path.resolve(targetRoot));
+    mkdirSync(parent, { recursive: true });
+    tmp = mkdtempSync(path.join(parent, ".huhu-import-"));
+    const restored = new Map<string, string>();
+    for (const [i, f] of manifest.files.entries()) {
+      if (i % 32 === 0) yield;
+      const digest = createHash("sha256");
+      let output: number | undefined;
+      if (!localState(f.path)) {
+        const dest = path.join(tmp, f.path);
+        mkdirSync(path.dirname(dest), { recursive: true });
+        output = openSync(dest, "wx", 0o600);
+        restored.set(f.path, f.sha256);
+      }
+      try {
+        yield* extractEntry(fd, entries.get(f.path)!, (chunk) => {
+          digest.update(chunk);
+          if (output !== undefined) for (let pos = 0; pos < chunk.length;) pos += writeSync(output, chunk, pos, chunk.length - pos);
+        });
+      } finally {
+        if (output !== undefined) closeSync(output);
+      }
+      if (digest.digest("hex") !== f.sha256) reject("哈希不符：" + f.path);
     }
     const vjPath = path.join(tmp, HUHU_DIR, "vault.json");
     const vj = VaultJsonSchema.parse(JSON.parse(readFileSync(vjPath, "utf8")));
-    opts.validateStaging?.(new VaultFiles(tmp, undefined, true), new Map(restorable.map(({ path, sha256 }) => [path, sha256])));
+    opts.signal?.throwIfAborted();
+    opts.validateStaging?.(new VaultFiles(tmp, undefined, true), restored);
+    opts.signal?.throwIfAborted();
     const knowledge = opts.prepareStaging?.(new VaultFiles(tmp), vj.id);
     if (opts.regenerateId || opts.existingVaultIds?.includes(vj.id)) {
       vj.id = newVaultId();
       writeFileSync(vjPath, JSON.stringify(vj, null, 2) + "\n");
     }
-    if (target) rmdirSync(targetRoot);
+    opts.signal?.throwIfAborted();
+    if (target) {
+      const current = lstatSync(targetRoot, { bigint: true });
+      if (current.dev !== target.dev || current.ino !== target.ino || current.birthtimeNs !== target.birthtimeNs) reject("目标目录已变化");
+      rmdirSync(targetRoot);
+    }
     renameNoReplace(tmp, targetRoot, targetRoot);
-    return { vaultId: vj.id, files: restorable.length, ...(knowledge && { knowledge }) };
+    tmp = undefined;
+    return { vaultId: vj.id, files: restored.size, ...(knowledge && { knowledge }) };
   } finally {
-    rmSync(tmp, { recursive: true, force: true });
+    try {
+      closeSync(fd);
+    } finally {
+      if (tmp) rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+}
+
+function* readManifest(fd: number, entry: Parameters<typeof extractEntry>[1]) {
+  const bytes = Buffer.allocUnsafe(entry.size);
+  let offset = 0;
+  yield* extractEntry(fd, entry, (chunk) => {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  });
+  try {
+    return ManifestSchema.parse(JSON.parse(bytes.toString("utf8")));
+  } catch {
+    return reject("清单格式错误");
   }
 }

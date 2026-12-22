@@ -103,6 +103,23 @@ describe("EngineClient", () => {
     await expect(c.call("bad")).rejects.toMatchObject({ name: "CapabilityError", code: "NOT_FOUND" });
     expect(CapabilityError).toBeDefined();
   });
+  test("429 错误保留重试间隔、错误码和原始详情，目录和回执也能解码", async () => {
+    const error = { code: "INTERNAL", message: "过载", retryable: true, details: { retryAfterMs: 1300, outcome: "rejected" } };
+    const c = new EngineClient(endpoint, async () => Response.json({ ok: false, error }, { status: 429, headers: { "Retry-After": "2" } }));
+    for (const run of [() => c.call("x", {}, { write: true }), () => c.capabilities(new AbortController().signal), () => c.readOperation({ capability: "x", intentKey: "original" })]) {
+      await expect(run()).rejects.toMatchObject({ ...error, retryAfterMs: 1300 });
+    }
+  });
+  test.each([400, 413, 429, 502])("HTTP %i 非 JSON 也有明确错误与写入状态", async (status) => {
+    const c = new EngineClient(endpoint, async () => new Response("not-json", { status, headers: status === 429 ? { "Retry-After": "3" } : {} }));
+    await expect(c.call("write", {}, { write: true })).rejects.toMatchObject({
+      code: expect.any(String),
+      message: expect.any(String),
+      retryable: status === 429,
+      details: { outcome: status === 502 ? "unknown" : "rejected" },
+      ...(status === 429 && { retryAfterMs: 3000 }),
+    });
+  });
   test("401 → UNAUTHENTICATED", async () => {
     const c = new EngineClient(endpoint, (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch);
     await expect(c.call("x")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });

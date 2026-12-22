@@ -1,3 +1,4 @@
+import { httpFailure } from "./capability-http.js";
 import { once } from "node:events";
 import { mkdtemp, open, rm } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -129,17 +130,17 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
     res.setHeader("cache-control", "no-store");
     res.setHeader("x-content-type-options", "nosniff");
     const handle = transferPath.exec(req.url?.split("?", 1)[0] ?? "")?.[1];
-    if (!handle) return reply(res, 404, { error: "传输句柄不可用" });
+    if (!handle) return reply(res, 404, httpFailure(404, "传输句柄不可用"));
     const session = webSessions.authenticate(req.headers.cookie, ingress);
-    if (!session) return reply(res, 401, { error: "会话不可用" });
+    if (!session) return reply(res, 401, httpFailure(401, "会话不可用"));
     if (req.method !== "GET" && req.method !== "PUT") {
       res.setHeader("allow", "GET, PUT");
-      return reply(res, 405, { error: "方法不受支持" });
+      return reply(res, 405, httpFailure(405, "方法不受支持"));
     }
     const upload = req.method === "PUT";
-    if (upload && req.headers["content-type"] !== octetStream) return reply(res, 415, { error: "需要二进制上传内容" });
+    if (upload && req.headers["content-type"] !== octetStream) return reply(res, 415, httpFailure(415, "需要二进制上传内容"));
     const claim = handles.claim(handle, upload ? "upload" : "download", session);
-    if (!claim) return reply(res, 404, { error: "传输句柄不可用" });
+    if (!claim) return reply(res, 404, httpFailure(404, "传输句柄不可用"));
 
     const connection = new AbortController();
     const abortOnClose = () => {
@@ -163,8 +164,9 @@ export function createTransferHttpHandler({ handles, webSessions, stagingRoot }:
       if (res.destroyed) return;
       if (res.headersSent) return void res.destroy();
       const failure = signal.aborted ? new TransferError(403, "传输授权已结束") : transferFailure(error);
-      reply(res, failure.status, { error: failure.message });
+      reply(res, failure.status, httpFailure(failure.status, failure.message));
     } finally {
+      claim.retire();
       signal.removeEventListener("abort", cancelStream);
       res.removeListener("close", abortOnClose);
     }

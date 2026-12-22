@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { accessSync, chmodSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -90,6 +90,37 @@ function lockIsFresh(lockPath: string, ms: number): boolean {
     return Date.now() - statSync(lockPath).mtimeMs < ms;
   } catch {
     return false;
+  }
+}
+
+// PID alone cannot distinguish two opens in the same process.
+function instance(file: string) {
+  const stat = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  return stat && [stat.dev, stat.ino, stat.birthtimeNs].join(":");
+}
+
+function publishOwner(root: string, lock: string, unlock: () => Promise<void>) {
+  const file = ownerFile(root);
+  const tmp = file + "." + randomUUID() + ".tmp";
+  const acquired = instance(lock);
+  if (!acquired) throw new Error("写者锁已丢失");
+  try {
+    writeFileSync(tmp, String(process.pid), { flag: "wx", mode: 0o600 });
+    if (instance(lock) !== acquired) throw new Error("写者锁已更换");
+    const owner = instance(tmp);
+    renameSync(tmp, file);
+    return async () => {
+      let owned = true;
+      try {
+        owned = instance(lock) === acquired;
+        if (!owned) return;
+        if (owner && instance(file) === owner && readFileSync(file, "utf8") === String(process.pid)) rmSync(file, { force: true });
+      } finally {
+        if (owned) await unlock();
+      }
+    };
+  } finally {
+    rmSync(tmp, { force: true });
   }
 }
 
@@ -210,14 +241,16 @@ export class Vault {
           // 持锁的 Engine 已崩溃（pid 不存在）：回收陈旧锁，而不是等 15 秒。
           // 锁刚被刷新过时先等待（最多 3 秒），避免与"刚刚获取锁、尚未写 pid 文件"的新写者竞争。
           if ((e as { code?: string }).code !== "ELOCKED" || !ownerIsDead(real)) throw e;
+          const stale = instance(lockOpts.lockfilePath);
           const deadline = Date.now() + 3_000;
           while (lockIsFresh(lockOpts.lockfilePath, 2_000) && Date.now() < deadline) await sleep(200);
-          if (!ownerIsDead(real)) throw e;
+          if (!stale || stale !== instance(lockOpts.lockfilePath) || !ownerIsDead(real)) throw e;
           rmSync(lockOpts.lockfilePath, { recursive: true, force: true });
           release = await acquire();
         }
-        writeFileSync(ownerFile(real), String(process.pid));
+        release = publishOwner(real, lockOpts.lockfilePath, release);
       } catch (e) {
+        await release?.();
         if ((e as { code?: string }).code === "ELOCKED") {
           throw new HuhuError("READ_ONLY_VAULT", "Vault 正被另一个 HUHU 实例使用，可以只读打开", { recovery: [{ action: "open-readonly", label: "只读打开" }] });
         }
@@ -227,9 +260,10 @@ export class Vault {
     return new Vault(real, info, opts.readOnly === true, new VaultFiles(real, new ReceiptLog(), opts.readOnly === true), release, stateDir);
   }
 
-  async close(): Promise<void> {
-    if (this.release) rmSync(ownerFile(this.root), { force: true });
-    await this.release?.();
+  private closing?: Promise<void>;
+  close(): Promise<void> {
+    // The owner record must be removed while the writer lock is still held.
+    return (this.closing ??= this.release?.() ?? Promise.resolve());
   }
 }
 

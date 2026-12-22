@@ -340,7 +340,7 @@ test("按端点和方法分发，带过期 Cookie 的混用凭据业务请求也
   ] as const) {
     const response = await request(pathname, { method, headers: mixed });
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "ambiguous-credentials" });
+    expect(await response.json()).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials" } });
   }
   const endpoints = [
     ["POST", "/api/v1/call", "capability"],
@@ -435,7 +435,7 @@ test("真实 /mcp 处理器保留 Tool 认证、JSON-RPC 方法错误和会话�
   for (const credential of [null, desktop, task]) {
     const rejected = await mcpRequest(endpoint, credential, initializeMcp, undefined, { headers: { cookie: `${cookieName}=old-session` } });
     expect(rejected.status).toBe(401);
-    expect(await rejected.json()).toEqual({ error: "未授权" });
+    expect(await rejected.json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", message: "未授权" } });
   }
   const originRejected = await mcpRequest(endpoint, tool, initializeMcp, undefined, { headers: { origin: proxy } });
   expect(originRejected.status).toBe(403);
@@ -576,7 +576,7 @@ test("HTTPS 反代按匹配的公开来源设置和清除 Secure Cookie，业务
       headers: { ...proxyHeaders, cookie: candidate, authorization: `Bearer ${tool.token}` },
     });
     expect(mixed.status).toBe(400);
-    expect(JSON.parse(mixed.body)).toEqual({ error: "ambiguous-credentials" });
+    expect(JSON.parse(mixed.body)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT", message: "ambiguous-credentials" } });
   }
   const otherCookieName = await httpResponse(base + "/api/v1/capabilities", {
     headers: { ...proxyHeaders, cookie: `${cookieName}=unrelated-on-https`, authorization: `Bearer ${tool.token}` },

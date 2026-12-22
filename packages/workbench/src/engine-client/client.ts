@@ -54,6 +54,8 @@ export class CapabilityError extends Error {
     readonly code: string,
     message: string,
     readonly details?: Record<string, unknown>,
+    readonly retryable = false,
+    readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = "CapabilityError";
@@ -81,21 +83,46 @@ export class EngineClient {
     return lifetime && signal ? AbortSignal.any([lifetime.signal, signal]) : (lifetime?.signal ?? signal);
   }
 
-  private rejectExpired(response: Response) {
-    if (response.status !== 401) return;
-    browserSessionLifetime(this.endpoint)?.abort();
-    throw new CapabilityError("UNAUTHENTICATED", this.endpoint.host.kind === "desktop" ? "引擎令牌失效" : "浏览器会话已失效");
+  private async decode(res: Response, write = false): Promise<unknown> {
+    if (res.status === 401) {
+      browserSessionLifetime(this.endpoint)?.abort();
+      throw new CapabilityError("UNAUTHENTICATED", this.endpoint.host.kind === "desktop" ? "引擎令牌失效" : "浏览器会话已失效", write ? { outcome: "unknown" } : undefined);
+    }
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      /* A proxy or an interrupted stream may not return JSON. */
+    }
+    const error = json && typeof json === "object" && "ok" in json && json.ok === false && "error" in json ? json.error : null;
+    const structured =
+      error && typeof error === "object" && "code" in error && typeof error.code === "string" && "message" in error && typeof error.message === "string"
+        ? (error as { code: string; message: string; details?: Record<string, unknown>; retryable?: boolean; retryAfterMs?: number })
+        : undefined;
+    if (res.ok && !structured && json !== undefined) return json;
+    const limited = res.status === 429;
+    const header = res.headers.get("retry-after")?.trim();
+    const fromHeader = header ? (/^\d+$/.test(header) ? Number(header) * 1000 : Math.max(0, Date.parse(header) - Date.now())) : undefined;
+    const delay = structured?.retryAfterMs ?? structured?.details?.["retryAfterMs"] ?? fromHeader;
+    const retryAfterMs = typeof delay === "number" && Number.isFinite(delay) && delay >= 0 ? delay : undefined;
+    const rejected = [400, 403, 404, 405, 413, 415, 429].includes(res.status);
+    const details = structured ? structured.details : write ? { outcome: rejected ? "rejected" : "unknown" } : undefined;
+    throw new CapabilityError(
+      structured?.code ?? (res.status === 403 ? "PERMISSION_DENIED" : rejected && !limited ? "INVALID_INPUT" : "INTERNAL"),
+      structured?.message ?? (limited ? "并发调用过多" : `引擎返回了无法解析的响应（HTTP ${res.status}）`),
+      retryAfterMs === undefined ? details : { ...details, retryAfterMs },
+      structured?.retryable ?? limited,
+      retryAfterMs,
+    );
   }
 
   async capabilities(signal: AbortSignal): Promise<{ name: string }[]> {
     const headers = new Headers();
     if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
     const response = await this.fetchImpl(`${this.endpoint.baseUrl}/api/v1/capabilities?view=names`, { headers, signal: this.signalFor(signal)! });
-    this.rejectExpired(response);
-    if (!response.ok) throw new Error("无法读取当前会话的能力目录");
-    const result: unknown = await response.json();
+    const result = await this.decode(response);
     if (!Array.isArray(result) || !result.every((entry): entry is { name: string } => typeof entry === "object" && entry !== null && "name" in entry && typeof entry.name === "string" && entry.name.length > 0)) {
-      throw new Error("引擎返回了无效的能力目录");
+      throw new CapabilityError("INTERNAL", "引擎返回了无效的能力目录");
     }
     return result.map(({ name }) => ({ name }));
   }
@@ -127,14 +154,8 @@ export class EngineClient {
   }
 
   private async result<T>(res: Response, write = false): Promise<T> {
-    this.rejectExpired(res);
-    let json: CapabilityResult<T>;
-    try {
-      json = (await res.json()) as CapabilityResult<T>;
-    } catch {
-      throw new CapabilityError("INTERNAL", `引擎返回了无法解析的响应（HTTP ${res.status}）`, write ? { outcome: "unknown" } : undefined);
-    }
-    if (!json.ok) throw new CapabilityError(json.error.code, json.error.message, json.error.details);
+    const json = (await this.decode(res, write)) as CapabilityResult<T> | null;
+    if (json?.ok !== true || !("data" in json)) throw new CapabilityError("INTERNAL", `引擎返回了无法解析的响应（HTTP ${res.status}）`, write ? { outcome: "unknown" } : undefined);
     return json.data;
   }
 }

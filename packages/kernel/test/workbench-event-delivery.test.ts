@@ -97,9 +97,7 @@ async function fixture() {
     const sent = send.mock.calls.length - before;
     const memory = process.memoryUsage();
     const sockets = counts();
-    // Ordinary events only. The current loop scans eventClients for each visible group.
-    const estimatedVisits = calls.filter((call) => call.allowed).length * sockets.eventConnections;
-    console.info("P06", JSON.stringify({ id: event.id, ...sockets, calls, estimatedVisits, sent, elapsedMs, heapUsed: memory.heapUsed, rss: memory.rss }));
+    console.info("P06", JSON.stringify({ id: event.id, ...sockets, calls, sent, elapsedMs, heapUsed: memory.heapUsed, rss: memory.rss }));
     return { event, calls, sent };
   }
   function listeners() {

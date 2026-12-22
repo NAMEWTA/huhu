@@ -44,34 +44,59 @@ export class VaultWatcher {
   private removeReceiptListener: (() => void) | undefined;
   private confirmedRemoved = new Set<string>();
   private closed = false;
+  private starting = true;
+  private startupDeletes = new Set<string>();
+  private subscribing: Promise<void> | undefined;
+  private retiring: Promise<void> | undefined;
   mode: "native" | "polling" = "native";
 
   constructor(private readonly o: WatcherOptions) {}
 
-  async start(): Promise<void> {
-    this.snapshot = takeSnapshot(this.o.root);
-    this.removeReceiptListener = this.o.receipts.onRemoval((relative) => {
-      if (isIgnored(relative)) return;
-      // The item may return before the native delete/create events are flushed.
-      const removed = (candidate: string) => candidate === relative || candidate.startsWith(relative + "/");
-      this.pending.add(relative);
-      for (const entry of this.snapshot.keys()) {
-        if (!removed(entry)) continue;
-        this.confirmedRemoved.add(entry);
-        this.pending.add(entry);
-      }
-      this.heldCreated = this.heldCreated.filter(({ path }) => !removed(path));
-      this.recentlyDeleted = this.recentlyDeleted.filter(({ path }) => !removed(path));
-      this.schedule();
-    });
-    if (this.o.forcePolling) {
-      this.degrade("强制轮询");
-      return;
-    }
+  async start(initialize?: (snapshot: Map<string, FileInfo>) => Promise<boolean>, signal?: AbortSignal): Promise<void> {
+    if (this.closed || this.removeReceiptListener) throw new Error("监听器不可重复启动");
     try {
-      await this.subscribeNative();
-    } catch (e) {
-      this.degrade(e instanceof Error ? e.message : String(e));
+      signal?.throwIfAborted();
+      this.removeReceiptListener = this.o.receipts.onRemoval((relative) => {
+        if (isIgnored(relative)) return;
+        // The item may return before the native delete/create events are flushed.
+        const removed = (candidate: string) => candidate === relative || candidate.startsWith(relative + "/");
+        this.pending.add(relative);
+        for (const entry of this.snapshot.keys()) {
+          if (!removed(entry)) continue;
+          this.confirmedRemoved.add(entry);
+          this.pending.add(entry);
+        }
+        this.heldCreated = this.heldCreated.filter(({ path }) => !removed(path));
+        this.recentlyDeleted = this.recentlyDeleted.filter(({ path }) => !removed(path));
+        this.schedule();
+      });
+      if (this.o.forcePolling) this.degrade("强制轮询");
+      else {
+        try {
+          this.subscribing = this.subscribeNative();
+          await this.subscribing;
+        } catch (e) {
+          this.degrade(e instanceof Error ? e.message : String(e));
+        }
+      }
+      if (this.closed) return;
+      this.snapshot = takeSnapshot(this.o.root, "fallback", signal);
+      if (initialize && !(await initialize(this.snapshot))) {
+        signal?.throwIfAborted();
+        throw new Error("资料库索引建立已取消");
+      }
+      signal?.throwIfAborted();
+      if (this.closed) return;
+      // Native callbacks can arrive on either side of an entry's enumeration.
+      // Treat creates already in the snapshot and deletes already absent as events too.
+      this.flush(true);
+      this.starting = false;
+      this.startupDeletes.clear();
+      // A failed subscription leaves no event buffer to cover a lengthy build.
+      if (initialize && this.mode === "polling") this.poll();
+    } catch (error) {
+      await this.close();
+      throw error;
     }
   }
 
@@ -81,12 +106,14 @@ export class VaultWatcher {
     const subscription = await watcher.subscribe(
       real,
       (err, events) => {
+        if (this.closed || this.mode !== "native") return;
         if (err) return this.degrade(String(err.message ?? err));
         for (const e of events) {
           const rel = path.relative(real, e.path).split(path.sep).join("/");
           if (!rel || rel.startsWith("..") || (isIgnored(rel) && !moduleAncestor(rel))) continue;
           this.pending.add(rel);
-          if (process.platform === "linux" && e.type === "create") this.nativeCreates.add(rel);
+          if (e.type === "create") this.nativeCreates.add(rel);
+          if (this.starting && e.type === "delete") this.startupDeletes.add(rel);
         }
         this.schedule();
       },
@@ -124,7 +151,7 @@ export class VaultWatcher {
   private degrade(reason: string): void {
     if (this.mode === "polling" || this.closed) return;
     this.mode = "polling";
-    void this.subscription?.unsubscribe().catch(() => undefined);
+    this.retiring = this.subscription?.unsubscribe().catch(() => undefined);
     this.subscription = null;
     this.o.onDegraded?.(reason);
     this.pollTimer = setInterval(() => this.poll(), this.o.pollMs ?? 30_000);
@@ -132,18 +159,23 @@ export class VaultWatcher {
 
   /** 全量 stat 比较（轮询模式与测试使用）。 */
   poll(): void {
+    if (this.closed || this.starting) return;
     const next = takeSnapshot(this.o.root);
     const paths = new Set([...this.snapshot.keys(), ...next.keys()]);
     for (const p of paths) {
       const a = this.snapshot.get(p);
-      const b = next.get(p);
-      if (!a !== !b || (a && b && (a.mtimeMs !== b.mtimeMs || a.size !== b.size))) this.pending.add(p);
+      let b = next.get(p);
+      if (a && b && a.size === b.size && a.mtimeMs === b.mtimeMs && (a.hash !== null || a.revision !== b.revision) && !b.hash) {
+        b = infoOf(path.join(this.o.root, p), true) ?? b;
+        next.set(p, b);
+      }
+      if (!a || !b || a.identity !== b.identity || a.size !== b.size || a.revision !== b.revision || a.hash !== b.hash) this.pending.add(p);
     }
     this.flush(true, next);
   }
 
   private schedule(): void {
-    if (this.timer) return;
+    if (this.starting || this.closed || this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.flush();
@@ -177,7 +209,7 @@ export class VaultWatcher {
           const entry = lstatSync(absolute);
           if (entry.isDirectory() || entry.isSymbolicLink()) dirs.push(p);
           // inotify adds the new directory itself, but misses children created before that watch.
-          if (entry.isDirectory() && nativeCreates.has(p)) {
+          if (entry.isDirectory() && process.platform === "linux" && nativeCreates.has(p)) {
             for (const child of readdirSync(absolute, { withFileTypes: true })) {
               const rel = `${p}/${child.name}`;
               if (isIgnored(rel) && !moduleAncestor(rel)) continue;
@@ -187,6 +219,7 @@ export class VaultWatcher {
           }
         } catch {
           dirs.push(p);
+          if (this.startupDeletes.has(p)) changes.push({ path: p, change: "deleted" });
           // Some native backends report a removed directory without its file descendants.
           const prefix = `${p}/`;
           for (const tracked of this.snapshot.keys()) {
@@ -204,8 +237,8 @@ export class VaultWatcher {
       }
       this.snapshot.set(p, after);
       if (this.isEcho(p)) continue;
-      if (before && !restoredAfterRemoval) {
-        if (before.mtimeMs !== after.mtimeMs || before.size !== after.size || before.hash !== after.hash) changes.push({ path: p, change: "modified" });
+      if (before && !restoredAfterRemoval && !(this.starting && nativeCreates.has(p))) {
+        if ((!polled && before.hash === null) || before.identity !== after.identity || before.revision !== after.revision || before.size !== after.size || before.hash !== after.hash) changes.push({ path: p, change: "modified" });
       } else created.push({ path: p, info: after });
     }
 
@@ -253,12 +286,20 @@ export class VaultWatcher {
   }
 
   async close({ flush = false } = {}): Promise<void> {
-    if (flush) this.flush(true);
+    try {
+      if (flush) this.flush(true);
+    } finally {
+      await this.dispose();
+    }
+  }
+  private async dispose() {
     this.closed = true;
     this.removeReceiptListener?.();
     if (this.timer) clearTimeout(this.timer);
     if (this.holdTimer) clearTimeout(this.holdTimer);
     if (this.pollTimer) clearInterval(this.pollTimer);
+    await this.subscribing?.catch(() => undefined);
+    await this.retiring;
     await this.refreshingSubscription;
     const subscription = this.subscription;
     this.subscription = null;

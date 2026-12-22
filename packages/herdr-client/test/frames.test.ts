@@ -403,7 +403,7 @@ describe("attachTerminal 审计回归", () => {
     const c = await core((s) => {
       const reply = encodeFrame({ channel: 0, kind: FrameKind.DATA, payload: Buffer.from(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { channel: 7 } })) });
       s.write(reply);
-      setTimeout(() => s.write(encodeFrame({ channel: 7, kind: FrameKind.DATA, payload: Buffer.alloc(1000) })), 50);
+      setTimeout(() => s.write(Buffer.concat(Array.from({ length: 100 }, () => encodeFrame({ channel: 7, kind: FrameKind.DATA, payload: Buffer.alloc(10) })))), 50);
       const dec = new FrameDecoder();
       s.on("data", (d) => {
         for (const f of dec.push(d)) if (f.channel === 7 && f.kind === FrameKind.CREDIT) credits.push(f.payload.readUInt32LE(0));
@@ -420,4 +420,12 @@ describe("attachTerminal 审计回归", () => {
     t.close();
     c.close();
   });
+});
+
+test("帧解码器跨空帧和逐字节分片保留独立载荷", () => {
+  const decoder = new FrameDecoder();
+  const expected = [Buffer.alloc(0), Buffer.alloc(32000, 12), Buffer.from("next")].map((payload, i) => ({ channel: i, kind: FrameKind.DATA, payload }));
+  const bytes = Buffer.concat(expected.map(encodeFrame));
+  const got = Array.from(bytes).flatMap((byte) => decoder.push(Buffer.from([byte])));
+  expect(got).toEqual(expected);
 });

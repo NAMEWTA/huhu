@@ -1,5 +1,5 @@
 import type { IncomingMessage } from "node:http";
-import { CapabilityOperationLookupSchema, CapabilityRequestSchema, errors, isWorkbenchCaller, toJsonSchema, type Caller } from "@huhu/contracts";
+import { CapabilityOperationLookupSchema, CapabilityRequestSchema, HuhuError, errors, isWorkbenchCaller, toJsonSchema, type Caller } from "@huhu/contracts";
 import { type Context, type Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { Dispatcher } from "../dispatcher.js";
@@ -8,6 +8,7 @@ import { MAX_BODY_BYTES, MAX_CONCURRENT_PER_TOKEN } from "./ingress.js";
 interface Principal {
   caller: Caller;
   subject?: string;
+  credentialId?: string;
   signal?: AbortSignal;
 }
 
@@ -31,14 +32,27 @@ export function discoverCapabilities(dispatcher: Dispatcher, caller: Caller) {
 }
 
 export const unknownTool = (name: string) => ({ ok: false as const, error: errors.capabilityNotFound(name).toJSON() });
-const revokedSession = { ok: false as const, error: errors.permissionDenied("当前会话已撤销").toJSON() };
+export function httpFailure(status: number, message: string, issues?: unknown, retryAfterMs = 1000) {
+  const code = status === 401 || status === 403 ? "PERMISSION_DENIED" : status === 404 ? "NOT_FOUND" : status === 429 || status >= 500 ? "INTERNAL" : "INVALID_INPUT";
+  const details = {
+    httpStatus: status,
+    outcome: status >= 500 ? "unknown" : "rejected",
+    ...(status === 429 && { reason: "rate-limited", retryAfterMs }),
+    ...(issues !== undefined && { issues }),
+  };
+  return { ok: false as const, error: new HuhuError(code, message, { retryable: status === 429 || status >= 500, details }).toJSON() };
+}
+const revokedSession = httpFailure(401, "当前会话已撤销");
 
 /** 两个监听器共用请求契约和 Dispatcher，认证由各自的宿主提供。 */
-export function registerCapabilityHttp(app: Hono<CapabilityHttpEnv>, dispatcher: Dispatcher, authorize: AuthorizeCapabilityHttp, inflight = new Map<Caller, number>()): void {
+export function registerCapabilityHttp(app: Hono<CapabilityHttpEnv>, dispatcher: Dispatcher, authorize: AuthorizeCapabilityHttp, inflight = new Map<string, number>()): void {
+  app.onError((_error, c) => c.json(httpFailure(500, "引擎请求处理失败"), 500));
+  app.notFound((c) => c.json(httpFailure(404, "接口不存在"), 404));
   const authenticate = createMiddleware<CapabilityHttpEnv>(async (c, next) => {
+    c.header("cache-control", "no-store");
     const admitted = authorize(c);
     if (admitted instanceof Response) return admitted;
-    if (c.req.header("mcp-session-id") !== undefined) return c.json({ error: "MCP 会话只能用于 /mcp" }, 400);
+    if (c.req.header("mcp-session-id") !== undefined) return c.json(httpFailure(400, "MCP 会话只能用于 /mcp"), 400);
     c.set("principal", admitted);
     await next();
   });
@@ -48,7 +62,7 @@ export function registerCapabilityHttp(app: Hono<CapabilityHttpEnv>, dispatcher:
     c.header("cache-control", "no-store");
     const { caller, subject, signal } = c.get("principal");
     const declared = Number(c.req.header("content-length") ?? 0);
-    if (Number.isNaN(declared) || declared > MAX_BODY_BYTES) return c.json({ error: "请求体过大" }, 413);
+    if (Number.isNaN(declared) || declared > MAX_BODY_BYTES) return c.json(httpFailure(413, "请求体过大"), 413);
 
     // 无 Content-Length 的请求也按实际字节限制读取。
     const chunks: Uint8Array[] = [];
@@ -61,7 +75,7 @@ export function registerCapabilityHttp(app: Hono<CapabilityHttpEnv>, dispatcher:
         total += value.byteLength;
         if (total > MAX_BODY_BYTES) {
           await reader.cancel();
-          return c.json({ error: "请求体过大" }, 413);
+          return c.json(httpFailure(413, "请求体过大"), 413);
         }
         chunks.push(value);
       }
@@ -70,22 +84,26 @@ export function registerCapabilityHttp(app: Hono<CapabilityHttpEnv>, dispatcher:
     try {
       body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     } catch {
-      return c.json({ error: "请求不是合法 JSON" }, 400);
+      return c.json(httpFailure(400, "请求不是合法 JSON"), 400);
     }
     const req = CapabilityRequestSchema.safeParse(body);
-    if (!req.success) return c.json({ error: "请求格式错误", issues: req.error.issues }, 400);
+    if (!req.success) return c.json(httpFailure(400, "请求格式错误", req.error.issues), 400);
     if (signal?.aborted) return c.json(revokedSession, 401);
-    const n = inflight.get(caller) ?? 0;
-    if (n >= MAX_CONCURRENT_PER_TOKEN) return c.json({ error: "并发调用过多" }, 429);
-    inflight.set(caller, n + 1);
+    const { credentialId } = c.get("principal");
+    // Web cookies for one key share its subject. Local credentials without an
+    // explicit subject have separate quotas even when their caller is equal.
+    const bucket = JSON.stringify([caller.startsWith("web:") ? "web" : caller, subject && subject !== caller ? subject : (credentialId ?? caller)]);
+    const n = inflight.get(bucket) ?? 0;
+    if (n >= MAX_CONCURRENT_PER_TOKEN) return c.json(httpFailure(429, "并发调用过多"), 429, { "retry-after": "1" });
+    inflight.set(bucket, n + 1);
     try {
       const requestSignal = signal ? AbortSignal.any([c.req.raw.signal, signal]) : c.req.raw.signal;
       const result = await dispatcher.call(caller, req.data, requestSignal, subject);
-      return signal?.aborted ? c.json(revokedSession, 401) : c.json(result);
+      return signal?.aborted ? c.json({ ok: false, error: new HuhuError("PERMISSION_DENIED", "当前会话已撤销，操作结果请按原标识核对", { details: { outcome: "unknown" } }).toJSON() }, 401) : c.json(result);
     } finally {
-      const remaining = (inflight.get(caller) ?? 1) - 1;
-      if (remaining > 0) inflight.set(caller, remaining);
-      else inflight.delete(caller);
+      const remaining = (inflight.get(bucket) ?? 1) - 1;
+      if (remaining > 0) inflight.set(bucket, remaining);
+      else inflight.delete(bucket);
     }
   });
 
