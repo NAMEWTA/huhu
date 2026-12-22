@@ -445,6 +445,32 @@ test("30 秒持续未决只追加 1、2、4 秒三次核权和查回，普通刷
   expect(business(a)).toEqual(initial);
 });
 
+test("Web 重同步清空并重读相同的 vault.info，耗尽的自动核对预算不重开", async () => {
+  const a = client("A");
+  await show(a);
+  const key = await remove(a);
+  const initial = business(a);
+  await advance(30000);
+  expect(a.reads).toHaveLength(4);
+  const main = Socket.opened[0]!;
+  for (let round = 0; round < 2; round++) {
+    const before = count(a, "vault.info");
+    await act(async () => main.send("resync"));
+    await show(a);
+    await advance(30000);
+    expect(count(a, "vault.info")).toBeGreaterThan(before);
+    expect(a.reads).toHaveLength(4);
+    expect(reviews()[0]?.disabled).toBe(false);
+  }
+  a.receipt = async () => ({ state: "completed" });
+  await click(reviews()[0]);
+  expect(a.reads).toHaveLength(5);
+  await exits(true);
+  checkKey(a, key);
+  expect(business(a)).toEqual(initial);
+  expect(count(a, confirm)).toBe(1);
+});
+
 test.each(["disabled", "readOnly", "vault", ...required])("新核权拒绝 %s，旧成功缓存不放行，也不循环查证", async (reason) => {
   const a = client();
   await show(a);

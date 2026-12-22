@@ -171,7 +171,7 @@ afterEach(async () => {
   });
   await act(async () => {
     if (activeOwner.review()?.phase === "review") {
-      client.readOperation.mockResolvedValue({ state: "completed" });
+      client.readOperation.mockResolvedValue({ capability: batch, state: "completed" });
       activeOwner.recheck();
     }
     root.unmount();
@@ -418,7 +418,7 @@ test.each(["accepted", "unknown", "lookup-error"])("确认失联首次复核 %s�
   lostReply();
   if (state === "lookup-error") client.readOperation.mockRejectedValueOnce(new Error("unavailable"));
   else client.readOperation.mockResolvedValueOnce({ state });
-  client.readOperation.mockResolvedValueOnce({ state: "completed" });
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
   await advance(5100);
   const intentKey = client.call.mock.calls[2]![2].intentKey;
   expect(activeOwner.target()?.intentKey).toBe(intentKey);
@@ -469,7 +469,7 @@ test("重连先于权限加载，原意图在重新授权后可复核，重复�
     finish();
   });
   expect(activeOwner.target()?.intentKey).toBe(key);
-  client.readOperation.mockResolvedValueOnce({ state: "failed", result: { ok: false, error: { message: "原账本只读" } } });
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "failed", result: { ok: false, error: { message: "原账本只读" } } });
   await act(async () => {
     activeOwner.recheck();
   });
@@ -483,7 +483,7 @@ test("重连先于权限加载，原意图在重新授权后可复核，重复�
 test("复核明确 failed 显示原始原因，不再占用待删位", async () => {
   await leaveRecords();
   lostReply();
-  client.readOperation.mockResolvedValueOnce({ state: "failed", result: { ok: false, error: { message: "原账本已归档" } } });
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "failed", result: { ok: false, error: { message: "原账本已归档" } } });
   await advance(5100);
   expect(activeOwner.target()).toBeUndefined();
   expect(document.body.textContent).toContain("原账本已归档");
@@ -507,7 +507,7 @@ test("原确认在途时连接替换，旧等待退出，新连接只能用原�
   await click("立即删除并离开");
   const intentKey = old.call.mock.calls[2]![2].intentKey;
   client = connect();
-  client.readOperation.mockResolvedValueOnce({ state: "accepted" }).mockResolvedValueOnce({ state: "completed" });
+  client.readOperation.mockResolvedValueOnce({ state: "accepted" }).mockResolvedValueOnce({ capability: batch, state: "completed" });
   await render(true);
   expect(activeOwner.target()?.intentKey).toBe(intentKey);
   await advance(1);
@@ -659,7 +659,7 @@ test("账户和授权缓存未就绪时横幅可主动核权，和提示共用 c
   client.readOperation.mockImplementationOnce(
     () =>
       new Promise((resolve) => {
-        finish = () => resolve({ state: "completed" });
+        finish = () => resolve({ capability: batch, state: "completed" });
       }),
   );
   await act(async () => {
@@ -688,7 +688,7 @@ test("原键查回明确无权时停发，离线操作不发请求，恢复后�
   expect(document.body.textContent).toContain("账本连接已断开");
   expect(client.readOperation).toHaveBeenCalledTimes(2);
   expect(client.capabilities).toHaveBeenCalledTimes(2);
-  client.readOperation.mockResolvedValueOnce({ state: "completed" });
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
   await act(async () => {
     window.dispatchEvent(new Event("online"));
   });
@@ -696,6 +696,111 @@ test("原键查回明确无权时停发，离线操作不发请求，恢复后�
   expect(client.readOperation).toHaveBeenLastCalledWith({ capability: batch, intentKey: key }, expect.any(AbortSignal));
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
   expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
+});
+
+test.each(["只读", "缺确认权限", "回执拒绝"])("稳定连接下独立核权遇到%s，三项授权重新读全后才核对原键", async (cause) => {
+  const key = await loseConfirmation();
+  const { queries, vaultId, catalog } = client;
+  const plugins = queryKey(vaultId, "plugins.list");
+  const info = queryKey(vaultId, "vault.info");
+  const keys = [plugins, info, catalog];
+  const values = keys.map((k) => queries.getQueryData(k));
+  let release!: () => void;
+  const beforeDenial = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reads = values.map((data, i) =>
+    vi.fn(async () => {
+      if (i === 2) await beforeDenial;
+      return data;
+    }),
+  );
+  const stops = keys.map((k, i) => new QueryObserver(queries, { queryKey: k, queryFn: reads[i]!, staleTime: Infinity }).subscribe(() => {}));
+  const refetch = (k: readonly unknown[]) => queries.refetchQueries({ queryKey: k, exact: true });
+  try {
+    // This result arrives after the denial, but its request predates it.
+    const late = refetch(catalog);
+    if (cause === "只读") client.call.mockResolvedValueOnce(values[0]).mockResolvedValueOnce({ id: vaultId, readOnly: true });
+    if (cause === "缺确认权限") client.capabilities.mockResolvedValueOnce([{ name: "ledger.records.list" }, { name: preview }]);
+    if (cause === "回执拒绝") client.readOperation.mockRejectedValueOnce(new CapabilityError("PERMISSION_DENIED", "当前主体暂时不能查回"));
+    await click("重新核对删除结果");
+    const deniedCount = cause === "回执拒绝" ? 2 : 1;
+    const checkStopped = async () => {
+      await click("重新核对删除结果");
+      await rejectExits();
+      await advance(30000);
+      expect(client.capabilities).toHaveBeenCalledTimes(2);
+      expect(client.readOperation).toHaveBeenCalledTimes(deniedCount);
+      expect(activeOwner.blocksDelete("book-a", "record-a")).toBe(true);
+      expect(keys.map((k) => queries.getQueryState(k)?.status)).toEqual(["success", "success", "success"]);
+    };
+    await checkStopped();
+    await act(async () => {
+      release();
+      await late;
+      await refetch(plugins);
+      await refetch(info);
+    });
+    await checkStopped();
+    await act(async () => {
+      queries.setQueryData(catalog, values[2]);
+    });
+    await checkStopped();
+    await act(async () => {
+      await refetch(catalog);
+    });
+    expect(reads.map((read) => read.mock.calls.length)).toEqual([1, 1, 2]);
+    expect(client.capabilities).toHaveBeenCalledTimes(3);
+    expect(client.readOperation).toHaveBeenCalledTimes(deniedCount + 1);
+    await click("重新核对删除结果");
+    await rejectExits();
+    expect(client.readOperation).toHaveBeenCalledTimes(deniedCount + 4);
+    client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
+    await click("重新核对删除结果");
+    expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(Array(deniedCount + 5).fill({ capability: batch, intentKey: key }));
+    expect(activeOwner.target()).toBeUndefined();
+    for (const reason of ["vault", "window"] as const) expect(await checkExitParticipants({ ...localExitRequest("vault"), reason })).toBe(true);
+    expect(business()).toEqual(["ledger.records.list", preview, batch]);
+  } finally {
+    release();
+    for (const stop of stops) stop();
+  }
+});
+
+test("重试到期时暂缺库信息，补回同值只用完原有次数", async () => {
+  const key = await loseConfirmation();
+  const info = queryKey(client.vaultId, "vault.info");
+  const original = client.queries.getQueryData(info);
+  await act(async () => client.queries.removeQueries({ queryKey: info }));
+  await advance(3000);
+  expect(client.readOperation).toHaveBeenCalledOnce();
+  await act(async () => {
+    client.queries.setQueryData(info, original);
+  });
+  expect(client.readOperation).toHaveBeenCalledTimes(2);
+  await advance(1999);
+  expect(client.readOperation).toHaveBeenCalledTimes(2);
+  await advance(1);
+  expect(client.readOperation).toHaveBeenCalledTimes(3);
+  await advance(30000);
+  expect(client.readOperation.mock.calls.map(([lookup]) => lookup)).toEqual(Array(4).fill({ capability: batch, intentKey: key }));
+  client.readOperation.mockResolvedValueOnce({ state: "completed", capability: batch });
+  await click("重新核对删除结果");
+  expect(business()).toEqual(["ledger.records.list", preview, batch]);
+});
+
+test.each(["completed", "failed"])("缺失能力名的 %s 不能放行退出或解除原键保护", async (state) => {
+  const key = await loseConfirmation();
+  client.readOperation.mockResolvedValue({ state });
+  await rejectExits();
+  await click("重新核对删除结果");
+  expect(activeOwner.target()?.intentKey).toBe(key);
+  expect(activeOwner.blocksDelete("book-a", "record-a")).toBe(true);
+  expect(document.body.textContent).not.toContain("已核实，流水已删除");
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
+  await click("重新核对删除结果");
+  expect(activeOwner.target()).toBeUndefined();
+  expect(business()).toEqual(["ledger.records.list", preview, batch]);
 });
 
 test("未命中、无效输出、能力错配和超时都不能解除原键保护", async () => {
@@ -714,7 +819,7 @@ test("未命中、无效输出、能力错配和超时都不能解除原键保�
   await advance(5000);
   expect(request.aborted).toBe(true);
   expect(button("重新核对删除结果").disabled).toBe(false);
-  client.readOperation.mockResolvedValue({ state: "completed" });
+  client.readOperation.mockResolvedValue({ capability: batch, state: "completed" });
   await click("重新核对删除结果");
   expect(activeOwner.target()).toBeUndefined();
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
@@ -750,7 +855,7 @@ test.each(["预览变更", "确认删除"])("未决断连后不重挂流水页�
   await click(step);
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
   await click("取消");
-  client.readOperation.mockResolvedValue({ state: "completed" });
+  client.readOperation.mockResolvedValue({ capability: batch, state: "completed" });
   await click("重新核对删除结果");
   expect(client.readOperation.mock.calls.map(([lookup]) => lookup.intentKey)).toEqual([key, key, key, key, key]);
   expect(await checkExitParticipants(localExitRequest("vault"))).toBe(true);
@@ -778,7 +883,7 @@ test.each(["自动", "手动"])("写后仅靠 HTTP %s查回，临时流迟到 cl
     first.sendEvent("engine.closing", {});
   });
   expect(button("重新核对删除结果").disabled).toBe(false);
-  client.readOperation.mockResolvedValue({ state: "completed" });
+  client.readOperation.mockResolvedValue({ capability: batch, state: "completed" });
   if (mode === "自动") await advance(901);
   else await click("重新核对删除结果");
   await advance(30000);
@@ -807,7 +912,7 @@ test("流水页卸载后临时断连，延迟授权也会自动重建原键复�
   await advance(1);
   expect(activeOwner.target()?.intentKey).toBe(key);
   await rejectExits();
-  client.readOperation.mockResolvedValue({ state: "completed" });
+  client.readOperation.mockResolvedValue({ capability: batch, state: "completed" });
   await click("重新核对删除结果");
   expect(client.readOperation).toHaveBeenLastCalledWith({ capability: batch, intentKey: key }, expect.any(AbortSignal));
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
@@ -838,7 +943,7 @@ test("同库 Web Key A → B → A，B 独立操作，A 以新会话在流水页
   await advance(1);
   expect(button("重新核对删除结果")).toBeDefined();
   await rejectExits();
-  client.readOperation.mockResolvedValueOnce({ state: "completed" });
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
   await click("重新核对删除结果");
   expect(client.readOperation.mock.calls).toEqual(Array(4).fill([{ capability: batch, intentKey: key }, expect.any(AbortSignal)]));
   expect(business()).toEqual([]);
@@ -930,7 +1035,7 @@ test("确认失联按同一意图查回执，不重发写入", async () => {
     .mockResolvedValueOnce({ book: { revision: "r" } })
     .mockResolvedValueOnce({ previewId: "p" })
     .mockRejectedValueOnce(new TypeError("offline"));
-  client.readOperation.mockResolvedValueOnce({ state: "completed" });
+  client.readOperation.mockResolvedValueOnce({ capability: batch, state: "completed" });
   await advance(7000);
   expect(client.readOperation).toHaveBeenCalledWith({ capability: batch, intentKey: client.call.mock.calls[2]![2].intentKey }, expect.any(AbortSignal));
   expect(business()).toEqual(["ledger.records.list", preview, batch]);

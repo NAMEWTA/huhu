@@ -4,11 +4,11 @@ import { Button } from "@huhu/ui/controls";
 import { browserSessionLifetime, CapabilityError, createRequestId, useEngineEvents, type EngineEndpoint, registerExitParticipant, useEngine, useQueryClient, type EngineClient, type ExitRequest } from "@huhu/workbench";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { BatchPreview, RecordsPage } from "../shared/entries.js";
-import { accessFailure, confirmDeletion, deletionAccess, deletionScope, isAuthorityQuery, verifyDeletionAccess, watchDeletionConnection } from "./deletion-connection.js";
+import { accessFailure, confirmDeletion, deletionAccess, deletionAuthorityKeys, deletionScope, isAuthorityQuery, verifyDeletionAccess, watchDeletionConnection } from "./deletion-connection.js";
 
 type Target = { vaultId: string; bookId: string; recordId: string; version: string; intentKey: string };
 type Choice = "delete" | "undo" | "cancel";
-type Notice = { target: Target; seconds: number; reason?: string | undefined; phase: "waiting" | "leaving" | "deleting" | "review" | "checking" };
+type Notice = { target: Target; seconds: number; reason?: string | undefined; waitingForAccess?: boolean; phase: "waiting" | "leaving" | "deleting" | "review" | "checking" };
 type Receipt = { capability?: string; state: string; result?: CapabilityResult<unknown> };
 
 // A receipt can outlive the client. Keep only operation coordinates by
@@ -55,8 +55,8 @@ class RecordDeletion {
   private connected = true;
   private offline = false;
   private disabled = false;
-  private denied: string | undefined;
-  private ready = false;
+  private denied: { reason: string; reads: WeakMap<object, "fetching" | "success"> } | undefined;
+  private retryDue = false;
   private attempt: Attempt | undefined;
   private retry: ReturnType<typeof setTimeout> | undefined;
   private retryIndex = 0;
@@ -114,15 +114,28 @@ class RecordDeletion {
     this.connected = true;
     this.offline = engine.endpoint.host.kind === "browser" && !navigator.onLine;
     const online = () => {
+      if (!this.offline) return;
       this.offline = false;
+      this.denied = undefined;
       this.accessChanged();
     };
     const offline = () => {
       this.offline = true;
       this.accessChanged();
     };
-    const unsubscribe = this.queries.getQueryCache().subscribe(({ type, query }) => {
-      if (binding === token && (type === "updated" || type === "removed") && isAuthorityQuery(query.queryKey, engine)) this.accessChanged();
+    const cache = this.queries.getQueryCache();
+    const unsubscribe = cache.subscribe((event) => {
+      if (binding !== token || (event.type !== "updated" && event.type !== "removed") || !isAuthorityQuery(event.query.queryKey, engine)) return;
+      const reads = this.denied?.reads;
+      // Only count successful reads started after the denial. Cached success,
+      // manual writes and late responses from earlier reads are not evidence.
+      if (reads && event.type === "updated") {
+        const { query, action } = event;
+        if (action.type === "fetch") reads.set(query, "fetching");
+        else if (action.type === "success" && !action.manual && reads.get(query) === "fetching") reads.set(query, "success");
+        else if (action.type === "error" || action.type === "success") reads.delete(query);
+      }
+      this.accessChanged();
     });
     let disposed = false;
     function dispose() {
@@ -153,12 +166,16 @@ class RecordDeletion {
   connectionChanged(connected: boolean) {
     if (!this.active() || this.connected === connected) return;
     this.connected = connected;
-    if (connected) this.disabled = false;
+    if (connected) {
+      this.disabled = false;
+      this.denied = undefined;
+    }
     this.accessChanged();
   }
 
   pluginChanged(active: boolean) {
     if (!this.active()) return;
+    if (active && this.disabled) this.denied = undefined;
     this.disabled = !active;
     this.accessChanged();
   }
@@ -171,8 +188,6 @@ class RecordDeletion {
 
   private accessChanged() {
     const { denied, pending } = this.access();
-    const wasReady = this.ready;
-    this.ready = !denied && !pending;
     const notice = this.current;
     if (!notice) return;
     if (!this.review()) {
@@ -181,13 +196,30 @@ class RecordDeletion {
     }
     if (denied) {
       this.cancelCheck();
-      this.publish({ ...notice, phase: "review", reason: denied });
-    } else if (this.ready && (!wasReady || this.lastReviewed !== notice.target)) {
-      this.denied = undefined;
-      void this.check(notice.target, "recover");
-    } else if (pending && !this.attempt && notice.reason !== pending) {
-      this.publish({ ...notice, reason: pending });
+      this.lastReviewed = undefined;
+      this.publish({ target: notice.target, phase: "review", seconds: 0, reason: denied });
+      return;
     }
+    // Web resync can briefly evict vault.info without changing permissions.
+    // Keep the existing backoff and resume only a retry that came due.
+    if (pending) {
+      if (!this.attempt && !this.denied && notice.reason !== pending) this.publish({ ...notice, reason: pending, waitingForAccess: true });
+      return;
+    }
+    if (this.denied) {
+      const { reads } = this.denied;
+      const cache = this.queries.getQueryCache();
+      const refreshed = Object.values(deletionAuthorityKeys(this.engine)).every((queryKey) => {
+        const query = cache.find({ queryKey, exact: true });
+        return query && reads.get(query) === "success";
+      });
+      if (!refreshed) return;
+      this.denied = undefined;
+      this.lastReviewed = undefined;
+    }
+    if (this.lastReviewed !== notice.target) void this.check(notice.target, "recover");
+    else if (this.retryDue) void this.check(notice.target, "retry");
+    else if (notice.waitingForAccess) this.publish({ target: notice.target, phase: "review", seconds: 0 });
   }
 
   private interrupt(reason: string) {
@@ -354,6 +386,7 @@ class RecordDeletion {
 
   private cancelCheck() {
     clearTimeout(this.retry);
+    this.retryDue = false;
     const attempt = this.attempt;
     this.attempt = undefined;
     attempt?.controller.abort();
@@ -369,15 +402,17 @@ class RecordDeletion {
     if (!token || !this.active(token) || unresolved.get(this.scope) !== target || this.review()?.target !== target) return Promise.resolve(false);
     if (this.attempt) return this.attempt.done;
     const access = this.access();
-    const denied = access.denied ?? this.denied;
+    const denied = access.denied ?? this.denied?.reason;
     if (denied || (source !== "manual" && access.pending)) {
-      this.publish({ target, phase: "review", seconds: 0, reason: denied ?? access.pending });
+      if (source === "retry" && !denied) this.retryDue = true;
+      this.publish({ target, phase: "review", seconds: 0, reason: denied ?? access.pending, waitingForAccess: !denied });
       return Promise.resolve(false);
     }
     if (source === "recover" || source === "manual") {
       clearTimeout(this.retry);
       this.retryIndex = 0;
     }
+    this.retryDue = false;
     this.lastReviewed = target;
     const controller = new AbortController();
     const { signal } = controller;
@@ -435,13 +470,14 @@ class RecordDeletion {
         if (signal.aborted || !current()) return;
         const reply = await token.engine.readOperation<Receipt>({ capability: confirmDeletion, intentKey: target.intentKey }, signal);
         if (signal.aborted || !current()) return;
-        complete(reply?.capability !== undefined && reply.capability !== confirmDeletion ? undefined : reply);
+        complete(reply?.capability === confirmDeletion ? reply : undefined);
       } catch (error) {
         if (signal.aborted || !current()) return;
         // Stop any remaining permission reads when one of the three fails.
         controller.abort();
-        this.denied = accessFailure(error);
-        complete(undefined, this.denied ?? "暂时无法核对");
+        const reason = accessFailure(error);
+        if (reason) this.denied = { reason, reads: new WeakMap() };
+        complete(undefined, reason ?? "暂时无法核对");
       }
     };
     void run();

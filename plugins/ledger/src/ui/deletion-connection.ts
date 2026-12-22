@@ -33,15 +33,24 @@ export async function verifyDeletionAccess(engine: EngineClient, signal: AbortSi
   return vault;
 }
 
+export function deletionAuthorityKeys({ vaultId, connectionGeneration }: EngineClient) {
+  return {
+    plugins: queryKey(vaultId, "plugins.list"),
+    info: queryKey(vaultId, "vault.info"),
+    capabilities: queryKey(vaultId, "capabilities.discovered", { connection: connectionGeneration }),
+  };
+}
+
 // PluginFilter and QuickActionsProvider own these queries across ordinary pages.
 // Browser resync evicts vault.info. Only a fresh probe may fill that gap.
 const missingVault = "无法确认资料库是否可写";
 export function deletionAccess(engine: EngineClient, queries: Queries, verifiedVault?: Vault): { denied?: string; pending?: string } {
-  const { vaultId, endpoint, connectionGeneration } = engine;
+  const { vaultId, endpoint } = engine;
   if (browserSessionLifetime(endpoint)?.signal.aborted || (endpoint.host.kind === "browser" && !navigator.onLine)) return { denied: "账本连接不可用" };
-  const plugins = queries.getQueryState<PluginStatus[]>(queryKey(vaultId, "plugins.list"));
-  const info = queries.getQueryState<Vault>(queryKey(vaultId, "vault.info"));
-  const capabilities = queries.getQueryState<Catalog>(queryKey(vaultId, "capabilities.discovered", { connection: connectionGeneration }));
+  const keys = deletionAuthorityKeys(engine);
+  const plugins = queries.getQueryState<PluginStatus[]>(keys.plugins);
+  const info = queries.getQueryState<Vault>(keys.info);
+  const capabilities = queries.getQueryState<Catalog>(keys.capabilities);
   const failure = accessFailure(plugins?.error) ?? accessFailure(info?.error) ?? accessFailure(capabilities?.error);
   if (failure) return { denied: failure };
   const vault = info?.status === "success" ? info.data : info?.status === "error" ? undefined : verifiedVault;
