@@ -22,7 +22,11 @@ export function KeyValueGrid({ items, writeText }: KeyValueGridProps) {
         <div key={label}>
           <dt>{label}</dt>
           <dd>
-            <span data-truncate={truncate || undefined} title={truncate ? String(value) : undefined}>
+            <span
+              data-truncate={truncate || undefined}
+              tabIndex={truncate && !copyable && !action ? 0 : undefined}
+              title={truncate ? String(value) : undefined}
+            >
               {value}
             </span>
             {copyable && <CopyFeedbackButton label={`复制${label}`} value={String(value)} writeText={writeText} />}
