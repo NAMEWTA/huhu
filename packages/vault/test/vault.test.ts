@@ -8,7 +8,7 @@ import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { errors } from "@huhu/contracts";
-import { Vault, findVaultRoot, machineId, versionOf } from "../src/index.js";
+import { OperationLog, Vault, findVaultRoot, machineId, publicationIdentity, versionOf } from "../src/index.js";
 import { renameNoReplace } from "../src/rename.js";
 
 vi.mock("../src/rename.js", async (original) => {
@@ -374,6 +374,105 @@ describe("Vault 生命周期", () => {
       await a.close();
     }
   });
+
+  for (const first of ["create", "replace"]) {
+    test.each(["takeover", "takeover-close", "verify", "close"])("第二步覆盖在 fsync 挂起，首步 " + first + " 在 %s 后只由持锁者回滚", async (stop) => {
+      const root = tmp();
+      const a = await Vault.open(root, { create: true });
+      const lock = path.join(a.stateDir, "writer.lock");
+      const operations = path.join(a.stateDir, "operations");
+      const dir = path.join(root, "notes");
+      mkdirSync(dir);
+      if (first === "replace") writeFileSync(path.join(dir, "copy.md"), "before");
+      writeFileSync(path.join(dir, "identities.json"), "original");
+      const log = new OperationLog(a.files, operations);
+      const parked = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+      const pending = log
+        .run(
+          "copy",
+          "notes.copy",
+          [
+            { action: "write", path: "notes/copy.md", bytes: Buffer.from("published"), expectedVersion: first === "create" ? null : versionOf(Buffer.from("before")) },
+            { action: "write", path: "notes/identities.json", bytes: Buffer.from("staged"), expectedVersion: versionOf(Buffer.from("original")) },
+          ],
+          {
+            afterStep(i) {
+              if (i !== 0) return;
+              vi.mocked(open).mockImplementationOnce(async (...args) => {
+                const file = await actual.open(...args);
+                const sync = file.sync.bind(file);
+                vi.spyOn(file, "sync").mockImplementationOnce(async () => {
+                  await sync();
+                  parked.resolve();
+                  await resume.promise;
+                });
+                return file;
+              });
+            },
+          },
+        )
+        .then(
+          () => null,
+          (error: unknown) => error,
+        );
+      const snapshot = (folder: string) =>
+        readdirSync(folder, { recursive: true })
+          .sort()
+          .map((name) => {
+            const file = path.join(folder, name);
+            const stat = lstatSync(file, { bigint: true });
+            return { name, identity: publicationIdentity(stat), text: stat.isFile() ? readFileSync(file, "utf8") : null };
+          });
+      let b: Vault | undefined;
+      try {
+        await Promise.race([
+          parked.promise,
+          pending.then((error) => {
+            throw error ?? new Error("事务没有停在第二步");
+          }),
+        ]);
+        if (stop.startsWith("takeover")) {
+          renameSync(lock, lock + ".old");
+          b = await Vault.open(root);
+          await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+        }
+        const entries = snapshot(dir);
+        const journal = snapshot(operations);
+        expect(entries.map((entry) => entry.text)).toEqual(expect.arrayContaining(["published", "original", "staged", ...(first === "replace" ? ["before"] : [])]));
+        expect(log.load("copy")).toMatchObject({ state: "prepared", steps: [{ done: true }, { done: false }] });
+        if (stop === "verify")
+          vi.mocked(lstatSync).mockImplementationOnce(() => {
+            throw new Error("lease probe failed");
+          });
+        const closing = stop.endsWith("close") ? a.close() : undefined;
+        if (closing) await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+        resume.resolve();
+        expect(await pending).toMatchObject({ code: "WRITE_PARTIAL", details: { opId: "copy" } });
+        await (closing ?? a.close());
+        b ??= await Vault.open(root);
+        const next = new OperationLog(b.files, operations);
+        if (stop === "close") {
+          expect(next.load("copy")?.state).toBe("rolled_back");
+        } else {
+          expect(snapshot(operations)).toEqual(journal);
+          expect(snapshot(dir)).toEqual(entries);
+          expect(next.recover()).toMatchObject([{ opId: "copy", state: "rolled_back" }]);
+        }
+        expect(next.recover()).toEqual([]);
+        expect(readdirSync(dir).sort()).toEqual(first === "create" ? ["identities.json"] : ["copy.md", "identities.json"]);
+        expect(b.files.read("notes/copy.md")?.bytes.toString()).toBe(first === "create" ? undefined : "before");
+        expect(b.files.read("notes/identities.json")?.bytes.toString()).toBe("original");
+        await expect(Vault.open(root)).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+      } finally {
+        resume.resolve();
+        await pending;
+        await a.close();
+        await b?.close();
+      }
+    });
+  }
 
   for (const stop of ["close", "takeover", "verify"]) {
     test.each(["queue", "unconditional", "version", "create"])("排队或刷新中的旧写不能越过 " + stop + " 发布 %s", async (phase) => {

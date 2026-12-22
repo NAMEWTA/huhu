@@ -14,7 +14,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
-  return { ...actual, rmSync: vi.fn(actual.rmSync), renameSync: vi.fn(actual.renameSync) };
+  return { ...actual, rmSync: vi.fn(actual.rmSync), renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync) };
 });
 
 import { createRequire } from "node:module";
@@ -420,6 +420,70 @@ describe("多文件操作", () => {
     expect(read(root, "d.md")).toBe("C-old");
     expect(read(root, "c.md")).toBeNull();
   });
+  test.each(["rollback", "journal", "cleanup"])("一次租约核验异常立即停止操作，不降级为普通条目冲突 %s", async (phase) => {
+    const { root, ops } = init();
+    const files = new VaultFiles(root);
+    const log = new OperationLog(files, ops);
+    const interrupted = new Error("lease not verified");
+    const probe = vi.spyOn(files, "assertWritable");
+    const failNextCheck = () =>
+      probe.mockImplementationOnce(() => {
+        throw interrupted;
+      });
+    const real = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const move = moves.renameNoReplace;
+    const spy = vi.spyOn(moves, "renameNoReplace").mockImplementation((from, to, label) => {
+      move(from, to, label);
+      if (phase === "rollback" && path.basename(to) === "discarded") failNextCheck();
+    });
+    try {
+      const result = log.run(
+        "fence",
+        "edit",
+        [
+          { action: "write", path: "a.md", bytes: Buffer.from("A-new") },
+          { action: "write", path: "b.md", bytes: Buffer.from("B-new") },
+        ],
+        {
+          afterPublish(index) {
+            if (phase !== "journal" || index !== 1) return;
+            vi.mocked(fs.writeFileSync).mockImplementationOnce((...args) => {
+              real.writeFileSync(...args);
+              failNextCheck();
+            });
+          },
+          beforeFinalize() {
+            if (phase === "rollback") throw new Error("rollback requested");
+            if (phase === "cleanup")
+              vi.mocked(fs.rmSync).mockImplementationOnce((...args) => {
+                real.rmSync(...args);
+                failNextCheck();
+              });
+          },
+        },
+      );
+      if (phase === "cleanup") await expect(result).resolves.toMatchObject({ state: "committed" });
+      else await expect(result).rejects.toMatchObject({ code: "WRITE_PARTIAL", cause: interrupted, details: { opId: "fence" } });
+      const fresh = new OperationLog(new VaultFiles(root), ops);
+      const record = fresh.load("fence")!;
+      expect(record.state).toBe(phase === "cleanup" ? "committed" : "prepared");
+      expect(read(root, "a.md")).toBe("A-new");
+      expect(read(root, "b.md")).toBe(phase === "rollback" ? null : "B-new");
+      if (phase === "journal") expect(record.steps[1]).toMatchObject({ phase: "accepted", done: false });
+      if (phase === "cleanup") expect(existsSync(path.join(root, record.steps[0]!.retained!.dir))).toBe(true);
+      expect(fresh.retainedOriginal(record.steps[1]!)?.toString()).toBe("B-old");
+      expect(fresh.recover().map((op) => op.state)).toEqual(phase === "cleanup" ? [] : ["rolled_back"]);
+      expect(read(root, "a.md")).toBe(phase === "cleanup" ? "A-new" : "A-old");
+      expect(read(root, "b.md")).toBe(phase === "cleanup" ? "B-new" : "B-old");
+      expect(readdirSync(root).sort()).toEqual(["a.md", "b.md", "c.md", "e.md"]);
+    } finally {
+      spy.mockRestore();
+      probe.mockRestore();
+      vi.mocked(fs.writeFileSync).mockReset();
+      vi.mocked(fs.rmSync).mockReset();
+    }
+  });
+
   test("步骤失败回滚并抛 WRITE_PARTIAL", async () => {
     const { root, ops } = init();
     const log = new OperationLog(new VaultFiles(root), ops);

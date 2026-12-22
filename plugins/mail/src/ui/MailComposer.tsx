@@ -858,7 +858,7 @@ export function MailComposer({
           </Button>
         </footer>
       </form>
-      <MailDraftPlans key={draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy && !recovery && !previousDelivery} onNavigate={onNavigate} />
+      <MailDraftPlans key={draftId} draftId={draftId} revision={dirty ? null : revision} writable={!readOnly && !busy && !recovery && !previousDelivery && !unverified} onNavigate={onNavigate} />
     </>
   );
   return (

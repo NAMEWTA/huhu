@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
 import { CREATION_STAGE_PREFIX, normalizeRelPath } from "./paths.js";
@@ -27,6 +28,7 @@ interface StepRecord {
   done: boolean;
   phase?: "prepared" | "accepted" | "confirmed";
   retained?: RetainedEntry;
+  pendingReplacement?: { path: string; identity: string };
 }
 
 interface RetainedEntry {
@@ -59,6 +61,19 @@ export interface OpRecord {
   retainCommitProof?: true;
 }
 
+// A lease failure must escape the best-effort handlers for conflicting
+// entries and deferred cleanup. The next writer must see the last durable log.
+class OperationLeaseLost extends HuhuError {
+  constructor(opId: string, cause: unknown) {
+    super("WRITE_PARTIAL", "无法确认资料库写锁，操作已停止，请由持锁实例核对恢复记录", {
+      details: { opId },
+      recovery: [{ action: "open-health", label: "查看恢复详情" }],
+    });
+    this.cause = cause;
+  }
+}
+
+const replacementPath = process.platform === "win32" ? realpathSync.native : realpathSync;
 const RETENTION_MS = 30 * 24 * 3600 * 1000;
 
 function stepPaths(steps: readonly { path: string; from?: string }[]): string[] {
@@ -113,10 +128,36 @@ export class OperationLog {
   private backupDir(opId: string): string {
     return path.join(this.dir, "backups", opId);
   }
+
+  private readonly rollingBack = new WeakSet<OpRecord>();
+
+  // The transaction already reserves its paths. The synchronous path guard
+  // would conflict with that reservation, so recheck just the writer lease.
+  private assertLease(op: OpRecord): void {
+    try {
+      const files = this.files;
+      // WriterFiles seals new writes while close waits for withCommit. Only
+      // rollback inside that reservation may still use its live lease probe.
+      if (this.rollingBack.has(op) && "assertHeld" in files && typeof files.assertHeld === "function") files.assertHeld();
+      else files.assertWritable();
+    } catch (cause) {
+      throw new OperationLeaseLost(op.opId, cause);
+    }
+  }
+
+  private move(op: OpRecord, from: string, to: string, label: string): void {
+    this.assertLease(op);
+    renameNoReplace(from, to, label);
+  }
+
   private save(op: OpRecord): void {
+    this.assertLease(op);
     mkdirSync(this.dir, { recursive: true });
     const tmp = this.logPath(op.opId) + ".tmp";
-    writeFileSync(tmp, JSON.stringify(op, null, 2), { flush: true });
+    const bytes = JSON.stringify(op, null, 2);
+    this.assertLease(op);
+    writeFileSync(tmp, bytes, { flush: true });
+    this.assertLease(op);
     renameSync(tmp, this.logPath(op.opId));
   }
 
@@ -202,6 +243,7 @@ export class OperationLog {
     try {
       hooks.afterPrepare?.();
       for (const [i, s] of steps.entries()) {
+        this.files.assertWritable();
         const rec = records[i] as StepRecord;
         // 执行前确认目标仍是 prepare 时的版本，绝不覆盖第三方改动
         this.checkStepVersion(rec);
@@ -227,17 +269,15 @@ export class OperationLog {
               throw error;
             }
           } else {
-            await write(s.path, s.bytes, {
-              expectedVersion: rec.beforeVersion,
-              ...fence,
-              publishReplacement: (stage, target, retainStage) => this.changeExisting(op, rec, target, untrack, { path: stage, retainStage }),
-            });
+            await this.replace(op, rec, s.bytes, untrack, fence?.beforeCommit);
           }
         } else if (s.action === "delete") {
           const target = this.entryPath(s.path);
           if (lstatSync(target, { throwIfNoEntry: false })) this.changeExisting(op, rec, target, untrack);
         } else {
-          mkdirSync(path.dirname(this.files.abs(s.path)), { recursive: true });
+          const parent = path.dirname(this.files.abs(s.path));
+          this.assertLease(op);
+          mkdirSync(parent, { recursive: true });
           const source = this.entryPath(s.from);
           rec.renameIdentity = entryIdentity(source);
           if (!rec.renameIdentity) throw new HuhuError("INVALID_INPUT", `源条目所在卷无法提供稳定文件身份，无法安全移动：${s.from}`);
@@ -247,28 +287,39 @@ export class OperationLog {
           if (rec.renameStage) {
             const temporary = this.entryPath(rec.renameStage);
             const stageDirectory = path.dirname(temporary);
+            this.assertLease(op);
             mkdirSync(stageDirectory, { mode: 0o700 });
             rec.renameStageDirectoryIdentity = entryIdentity(stageDirectory);
             this.save(op);
             this.checkStepVersion(rec);
-            renameNoReplace(source, temporary, s.from);
+            this.move(op, source, temporary, s.from);
             from = temporary;
           }
           if (this.files.exists(s.path)) throw errors.nameConflict(s.path);
           if (!rec.renameStage) this.checkStepVersion(rec);
-          renameNoReplace(from, this.entryPath(s.path), s.path);
+          this.move(op, from, this.entryPath(s.path), s.path);
         }
         hooks.afterPublish?.(i);
+        this.files.assertWritable();
         rec.done = true;
         if (rec.phase === "accepted") rec.phase = "confirmed";
         this.save(op);
         hooks.afterStep?.(i);
       }
       hooks.beforeFinalize?.();
+      this.files.assertWritable();
       op.state = "committed";
       this.save(op);
-      this.clearStaging(op);
+      try {
+        this.clearStaging(op);
+      } catch (error) {
+        // The committed receipt is already durable. The next holder cleans
+        // the remainder without reporting this successful edit as failed.
+        if (!(error instanceof OperationLeaseLost)) throw error;
+      }
     } catch (e) {
+      if (e instanceof OperationLeaseLost) throw e;
+      this.rollingBack.add(op);
       const restored = this.rollbackReserved(op);
       if (restored.state === "rolled_back" && !records.some((rec) => rec.done) && e instanceof HuhuError && (e.code === "NAME_CONFLICT" || e.code === "VERSION_CONFLICT")) throw e;
       throw new HuhuError("WRITE_PARTIAL", e instanceof HuhuError ? e.message : "多文件操作未能完成，已尝试回滚", {
@@ -276,6 +327,7 @@ export class OperationLog {
         recovery: [{ action: "open-health", label: "查看恢复详情" }],
       });
     } finally {
+      this.rollingBack.delete(op);
       for (const release of untrack) release();
     }
     return op;
@@ -285,43 +337,87 @@ export class OperationLog {
     return normalizeRelPath(path.relative(realpathSync(this.files.root), absolute).split(path.sep).join("/"));
   }
 
-  private changeExisting(op: OpRecord, step: StepRecord, target: string, untrack: (() => void)[], replacement?: { path: string; retainStage(): void }): void {
+  // The operation owns this stage before fsync. A plain replacement would
+  // unlink it on failure before the journal's publisher ever received it.
+  private async replace(op: OpRecord, step: StepRecord, bytes: Uint8Array, untrack: (() => void)[], beforeCommit?: () => void): Promise<void> {
+    const target = replacementPath(this.files.abs(step.path));
+    const previous = statSync(target);
+    const stage = path.join(path.dirname(target), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
+    const relative = this.relative(stage);
+    untrack.push(this.files.receipts.trackTemporaryFile(relative));
+    this.files.assertWritable();
+    const file = await open(stage, "wx", previous.mode);
+    try {
+      const identity = publicationIdentity(await file.stat({ bigint: true }));
+      if (!identity) throw errors.invalidInput(`卷无法识别替换文件：${step.path}`);
+      step.pendingReplacement = { path: relative, identity };
+      this.files.assertWritable();
+      this.save(op);
+      await file.writeFile(bytes);
+      this.files.assertWritable();
+      if (process.getuid && (previous.uid !== process.getuid() || previous.gid !== process.getgid?.())) {
+        await file.chown(previous.uid, previous.gid).catch((error: NodeJS.ErrnoException) => {
+          if (error.code !== "EPERM" && error.code !== "EINVAL") throw error;
+        });
+      }
+      this.files.assertWritable();
+      await file.chmod(previous.mode);
+      this.files.assertWritable();
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    this.files.assertWritable();
+    beforeCommit?.();
+    this.files.assertWritable();
+    this.checkStepVersion(step);
+    if (replacementPath(this.files.abs(step.path)) !== target || !ownsEntry(stage, step.pendingReplacement.identity)) throw errors.versionConflict(step.beforeVersion!);
+    this.files.receipts.record(step.path, step.afterVersion!);
+    try {
+      this.changeExisting(op, step, target, untrack);
+    } catch (error) {
+      this.files.receipts.forget(step.path, step.afterVersion!);
+      throw error;
+    }
+  }
+
+  private changeExisting(op: OpRecord, step: StepRecord, target: string, untrack: (() => void)[]): void {
     const original = lstatSync(target, { throwIfNoEntry: false });
     const identity = entryIdentity(target);
     if ((!original?.isFile() && !original?.isSymbolicLink()) || !identity) throw errors.invalidInput(`无法保留原始文件条目：${step.path}`);
     const logicalTarget = this.relative(target);
     const dir = path.posix.join(path.posix.dirname(logicalTarget), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
     const absoluteDir = this.files.abs(dir);
+    this.assertLease(op);
     mkdirSync(absoluteDir, { mode: 0o700 });
     const dirIdentity = entryIdentity(absoluteDir);
     if (!dirIdentity) throw errors.invalidInput(`卷无法识别操作暂存目录：${step.path}`);
     const saved = path.join(absoluteDir, "original");
-    const replacementIdentity = replacement && entryIdentity(replacement.path);
-    if (replacement && !replacementIdentity) throw errors.invalidInput(`卷无法识别替换文件：${step.path}`);
+    const replacement = step.pendingReplacement;
     const retained: RetainedEntry = {
       target: logicalTarget,
       dir,
       dirIdentity,
       originalIdentity: identity,
-      ...(replacement && replacementIdentity && { replacement: { path: this.relative(replacement.path), identity: replacementIdentity } }),
+      ...(replacement && { replacement }),
     };
     untrack.push(...[dir, `${dir}/original`, `${dir}/discarded`].map((p) => this.files.receipts.trackTemporaryFile(p)));
     step.retained = retained;
+    delete step.pendingReplacement;
     step.phase = "accepted";
     this.save(op);
-    replacement?.retainStage();
     this.checkStepVersion(step);
-    if ((replacement && realpathSync(this.files.abs(step.path)) !== target) || entryIdentity(target) !== identity) {
+    if ((replacement && replacementPath(this.files.abs(step.path)) !== target) || entryIdentity(target) !== identity) {
       throw new HuhuError("VERSION_CONFLICT", `文件条目在发布前被替换：${step.path}`, { details: { path: step.path, currentVersion: this.files.currentVersion(step.path) } });
     }
-    renameNoReplace(target, saved, step.path);
+    this.move(op, target, saved, step.path);
     // An outside writer can race the validation. The moved entry is still intact.
     if (entryIdentity(saved) !== identity || (original.isFile() && this.files.currentVersion(`${dir}/original`) !== step.beforeVersion)) {
-      renameNoReplace(saved, target, step.path);
+      this.move(op, saved, target, step.path);
       throw new HuhuError("VERSION_CONFLICT", `文件在发布期间被修改：${step.path}`, { details: { path: step.path, currentVersion: this.files.currentVersion(step.path) } });
     }
-    if (replacement && retained.replacement) {
-      renameNoReplace(replacement.path, target, step.path);
+    if (retained.replacement) {
+      this.move(op, this.entryPath(retained.replacement.path), target, step.path);
       const published = entryIdentity(target);
       if (published && published !== retained.replacement.identity && published === tunneledReplacementIdentity(retained)) {
         retained.replacement.identity = published;
@@ -350,35 +446,45 @@ export class OperationLog {
   }
 
   private clearStaging(op: OpRecord, only?: ReadonlySet<string>): void {
+    const remove = (entry: string, directory = false) => {
+      this.assertLease(op);
+      if (directory) rmdirSync(entry);
+      else rmSync(entry);
+    };
     for (const [i, s] of op.steps.entries()) {
       if (only && !only.has(s.path) && (!s.from || !only.has(s.from))) continue;
       const at = (relative: string) => this.entryPath(this.stagePath(op, i, relative));
       try {
+        if (s.pendingReplacement) {
+          const stage = at(s.pendingReplacement.path);
+          if (ownsEntry(stage, s.pendingReplacement.identity)) remove(stage);
+        }
         if (s.creationStage && s.creationStageIdentity) {
           for (const relative of [s.creationStage, `${s.creationStage}-rollback`]) {
             const stage = at(relative);
-            if (ownsEntry(stage, s.creationStageIdentity)) rmSync(stage);
+            if (ownsEntry(stage, s.creationStageIdentity)) remove(stage);
           }
         }
         if (s.renameStage && s.renameStageDirectoryIdentity) {
           const dir = at(path.posix.dirname(s.renameStage));
-          if (ownsEntry(dir, s.renameStageDirectoryIdentity) && readdirSync(dir).length === 0) rmdirSync(dir);
+          if (ownsEntry(dir, s.renameStageDirectoryIdentity) && readdirSync(dir).length === 0) remove(dir, true);
         }
         if (s.retained) {
           const { dir, dirIdentity, originalIdentity, replacement } = s.retained;
           const directory = at(dir);
           if (!ownsEntry(directory, dirIdentity)) continue;
           const original = path.join(directory, "original");
-          if (ownsEntry(original, originalIdentity) && this.matchesVersion(original, s.beforeVersion)) rmSync(original);
+          if (ownsEntry(original, originalIdentity) && this.matchesVersion(original, s.beforeVersion)) remove(original);
           const discarded = path.join(directory, "discarded");
-          if (ownsReplacement(discarded, s.retained, s.afterVersion)) rmSync(discarded);
+          if (ownsReplacement(discarded, s.retained, s.afterVersion)) remove(discarded);
           if (replacement) {
             const unpublished = at(replacement.path);
-            if (ownsReplacement(unpublished, s.retained, s.afterVersion)) rmSync(unpublished);
+            if (ownsReplacement(unpublished, s.retained, s.afterVersion)) remove(unpublished);
           }
-          if (readdirSync(directory).length === 0) rmdirSync(directory);
+          if (readdirSync(directory).length === 0) remove(directory, true);
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof OperationLeaseLost) throw error;
         // 事务已结算；留待下次启动清理，且不得因目录后来改动而阻断。
       }
     }
@@ -403,7 +509,7 @@ export class OperationLog {
     return entry?.isSymbolicLink() === true || (entry?.isFile() === true && versionOf(readFileSync(absolute)) === version);
   }
 
-  private rollbackRetained(step: StepRecord, retained: RetainedEntry): boolean {
+  private rollbackRetained(op: OpRecord, step: StepRecord, retained: RetainedEntry): boolean {
     const { dir, dirIdentity, originalIdentity, replacement } = retained;
     const target = this.entryPath(retained.target);
     if (ownsEntry(target, originalIdentity)) return this.matchesVersion(target, step.beforeVersion);
@@ -416,9 +522,9 @@ export class OperationLog {
       const discarded = path.join(directory, "discarded");
       if (hasTarget) {
         if (!ownsReplacement(target, retained, step.afterVersion)) return false;
-        renameNoReplace(target, discarded, step.path);
+        this.move(op, target, discarded, step.path);
         if (!ownsReplacement(discarded, retained, step.afterVersion)) {
-          renameNoReplace(discarded, target, step.path);
+          this.move(op, discarded, target, step.path);
           return false;
         }
       } else if (!ownsReplacement(discarded, retained, step.afterVersion) && !ownsReplacement(this.entryPath(replacement.path), retained, step.afterVersion)) {
@@ -428,20 +534,20 @@ export class OperationLog {
     } else if (hasTarget) {
       return false;
     }
-    renameNoReplace(original, target, step.path);
+    this.move(op, original, target, step.path);
     return true;
   }
 
-  private rollbackCreation(step: StepRecord, stage: string): boolean {
+  private rollbackCreation(op: OpRecord, step: StepRecord, stage: string): boolean {
     const target = this.entryPath(step.path);
     if (!lstatSync(target, { throwIfNoEntry: false })) return true;
     if (!ownsEntry(target, step.creationStageIdentity) || !this.matchesVersion(target, step.afterVersion)) {
       return !step.creationStageIdentity && !step.done;
     }
     const discarded = this.entryPath(`${stage}-rollback`);
-    renameNoReplace(target, discarded, step.path);
+    this.move(op, target, discarded, step.path);
     if (ownsEntry(discarded, step.creationStageIdentity) && this.matchesVersion(discarded, step.afterVersion)) return true;
-    renameNoReplace(discarded, target, step.path);
+    this.move(op, discarded, target, step.path);
     return false;
   }
 
@@ -452,6 +558,7 @@ export class OperationLog {
   }
 
   private rollbackReserved(op: OpRecord): OpRecord {
+    this.assertLease(op);
     const attention: string[] = [];
     const blockedSources: string[] = [];
     for (let i = op.steps.length - 1; i >= 0; i--) {
@@ -459,10 +566,11 @@ export class OperationLog {
       if (s.phase === "prepared") continue;
       if (stepPaths([s]).some((target) => blockedSources.some((from) => atOrBelow(folded(target), from)))) continue;
       try {
-        if (s.action === "rename" && this.rollbackRename(s)) continue;
-        if (s.retained && this.rollbackRetained(s, s.retained)) continue;
-        if (s.creationStage && this.rollbackCreation(s, s.creationStage)) continue;
-      } catch {
+        if (s.action === "rename" && this.rollbackRename(op, s)) continue;
+        if (s.retained && this.rollbackRetained(op, s, s.retained)) continue;
+        if (s.creationStage && this.rollbackCreation(op, s, s.creationStage)) continue;
+      } catch (error) {
+        if (error instanceof OperationLeaseLost) throw error;
         // A racing name or inaccessible stage is retained for manual recovery.
       }
       attention.push(s.path);
@@ -481,7 +589,7 @@ export class OperationLog {
     return op;
   }
 
-  private rollbackRename(s: StepRecord): boolean {
+  private rollbackRename(op: OpRecord, s: StepRecord): boolean {
     if (!s.from || s.renameIdentity === undefined) return false;
     if (s.renameIdentity === null) return true;
     const source = this.entryPath(s.from);
@@ -493,11 +601,11 @@ export class OperationLog {
     let at = stage && ownsEntry(stage, s.renameIdentity) ? stage : (!s.renameStage || this.hasExactName(s.path)) && ownsEntry(dest, s.renameIdentity) ? dest : null;
     if (!at || (!lstatSync(at).isSymbolicLink() && this.files.currentVersion(at === stage ? s.renameStage! : s.path) !== s.afterVersion)) return false;
     if (stage && at === dest && ownsEntry(path.dirname(stage), s.renameStageDirectoryIdentity) && !lstatSync(stage, { throwIfNoEntry: false })) {
-      renameNoReplace(dest, stage, s.renameStage!);
+      this.move(op, dest, stage, s.renameStage!);
       at = stage;
     }
     if ((stage && at !== stage) || this.files.exists(s.from) || lstatSync(source, { throwIfNoEntry: false })) return false;
-    renameNoReplace(at, source, s.from);
+    this.move(op, at, source, s.from);
     return true;
   }
 
@@ -526,7 +634,9 @@ export class OperationLog {
       else if (op.state === "committed" || op.state === "rolled_back") {
         this.clearStaging(op);
         if (!(op.state === "committed" && op.retainCommitProof) && this.now() - statSync(this.logPath(op.opId)).mtimeMs > RETENTION_MS) {
+          this.assertLease(op);
           rmSync(this.logPath(op.opId), { force: true });
+          this.assertLease(op);
           rmSync(this.backupDir(op.opId), { recursive: true, force: true });
         }
       }
