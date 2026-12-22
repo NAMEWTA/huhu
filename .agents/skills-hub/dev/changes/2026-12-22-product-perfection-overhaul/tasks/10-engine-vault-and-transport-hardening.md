@@ -13,9 +13,9 @@
 - 流式 `importPackage` 保持对 `PlanDatabase` 的显式排除（`package.test.ts:92`），并保留临时目录原子清理与遇同名目标拒绝覆盖保护。
 
 ## 验收
-- [ ] `boot.ts` 启动中途抛错能彻底回滚锁、watcher 与已启资源，取消 `VaultIndex` 首建不留孤儿句柄；`Vault.close()` 单写者锁并发与异常回归全绿；由 `packages/vault` 与 `apps/engine` 定向单测验证。
-- [ ] `VaultWatcher` 先订阅缓冲再枚举补漏，验证枚举期间外部写入零丢失、轮询降级与重订阅正常、随包技能单字节篡改仍能检出；由 `packages/vault` 单测验证。
-- [ ] HTTP 限流 `429` 返回完整结构化信封与重试字段；WS 断连释放缓冲与 O(1) 环形队列、流式 `importPackage`（含取消清理与 `PlanDatabase` 排除）、`HerdrClient` 信用合并、SSH 续传跳过偏移、`NotificationStore`/`GatewayAudit` 增量落盘均有定向单测通过。
+- [x] `boot.ts` 启动中途抛错能彻底回滚锁、watcher 与已启资源，取消 `VaultIndex` 首建不留孤儿句柄；`Vault.close()` 单写者锁并发与异常回归全绿；由 `packages/vault` 与 `apps/engine` 定向单测验证。
+- [x] `VaultWatcher` 先订阅缓冲再枚举补漏，验证枚举期间外部写入零丢失、轮询降级与重订阅正常、随包技能单字节篡改仍能检出；由 `packages/vault` 单测验证。
+- [x] HTTP 限流 `429` 返回完整结构化信封与重试字段；WS 断连释放缓冲与 O(1) 环形队列、流式 `importPackage`（含取消清理与 `PlanDatabase` 排除）、`HerdrClient` 信用合并、SSH 续传跳过偏移、`NotificationStore`/`GatewayAudit` 增量落盘均有定向单测通过。
 
 ## 验证入口
 - 实施者逐文件运行 `pnpm exec vitest run` 覆盖 `packages/vault`、`packages/kernel`、`apps/engine`、`packages/cli` 受影响测试文件。

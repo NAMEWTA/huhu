@@ -2,11 +2,11 @@
 
 ## 当前接续点
 
-**状态为正式执行中（Wave 1 冲刺收尾中）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 9/24（A01–A09 全部完成；Wave 1 最后一票 A10 实施中）、B 0/15**。
+**状态为正式执行中（Wave 1 已全部完成并通过组级门禁，进入 Wave 2 · A11）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 10/24（A01–A10 全部完成并通过 Wave 1 门禁；Wave 2 首票 A11 启动中）、B 0/15**。
 
 - **已核事实与启动基线**。启动时工作区 4 份编排与全 GPT 团队配置差异已提交至 `main`（`f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5`，产品源码与 `v0.0.23` / `81ed9dc1d` 零差异）。双原型指纹校验通过（A `32a9bf4d`、B2 `60eba7ee`）。已建立 Herdr Core 共享主题 `.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/`，目标补丁版本基线确认 `0.0.23` → `v0.0.24`（远端无 `v0.0.24` 标签或草稿）。
-- **上一项证据**。A09 经独立终审 `t1gs/report03.md` `APPROVE`，已零冲突双亲合入整合线 `9edc7f0db`（脱敏 stderr 与非 EOF 截断、Windows `.cmd`/`.bat` 零注入字面 argv 启动器、按源网络与 OAuth 引擎自连校验、配置指纹重授、隔离行凭据保护、资源与模板重叠撤权、A22 可移植导出契约、三页签 150+ 虚拟目录与 `grantPanels` 解耦），整合树复测 `settings-pages.test.ts` 9/9 与 `system-motion.test.tsx` 22/22 通过，报告见 [A09 报告](../2026-12-22-product-perfection-overhaul/evidences/09-mcp-redacted-stderr-policy-and-reauth.md)。
-- **已解除依赖与下一步**。`wt-slot-2` 正由 `t1gp` 实施 Wave 1 最后一票 A10（内核、Vault 与传输底座等价加固）；A10 审查合入后立即由 Lead 串行执行 Wave 1 组级门禁（构建、静态检查、类型检查、Wave 1 E2E 及 E2 流式导入内存对比），随后由 Lead 与 worker 进入 Wave 2（首推 A11 统一登记契约与独立 120 列纯格式提交）。
+- **上一项证据**。A10 经只读顾问 `t1gt/report01.md` 与独立终审 `t1gs/report09.md` `APPROVE`，零冲突双亲合入整合线 `93f1da5fa`；Lead 串行通过 Wave 1 全组门禁（`pnpm typecheck` 27 包 0 错误、`pnpm build` + `check:ok-css` A0/B0/C0、`check-lint-rules` 91/91、`check-css-classes`、`check-css-duplicates`、`pnpm knip`、固定 64 MiB ZIP 流式导入 OS maxRSS 增量 `-35.0%` 及隔离桌面 Wave 1 E2E），并修复门禁捕获的 4 项问题（`6bbeae09f`），报告见 [A10 报告](../2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md)。**唯一本机宿主缺口**：本机 Windows 凭据管理器已达系统配额上限（470 条，含 436 条历史 `HUHU.Workbench.ModuleCredentials.v1` 条目），导致 `mail.spec.ts` 中 10 条桌面存凭据用例报错误码 `8`（遵循 `AGENTS.md` 不删用户全局数据，留待干净 Windows CI 与用户确认后核验）。
+- **已解除依赖与下一步**。在 `wt-slot-1`（`t1gn`）派发 `A11` 逻辑部分（分层内置插件登记契约、单插件生命周期闭环、`scripts/check-plugin-manifests.mjs` 及 `apps/engine/src/boot.ts` 拆解）；`A11` 独立审查并双亲合入整合分支后，由 Lead 串行执行独立 `120` 列纯格式重排提交并保存口径 S 新 LF 基线，随后并行放行 `A12`、`A13`、`A14`。
 - **本批分支与工作树台账**（硬上限 4 worktree / 7 存活会话，所有分支最终逐级双亲合回 `main`）：
 
 | 分支 | 直接父分支 | 基线 SHA | 工作树槽位 | 状态 / 最终 SHA / 合并 SHA |
@@ -19,8 +19,9 @@
 | `feat/a06-notes-inline-find` | `feat/workbench-delivery-integration` | `ad6545586804da4573b07026d15b124c1a3150c2` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `aaecedcc5496e06d3443f347777de06e5bb4e2ab` · 合并 `c4f3040f76515a12c131f716e2ea93d6b859e9b7` |
 | `feat/a07-tasks-conflict-drafts` | `feat/workbench-delivery-integration` | `de53933bdad7d6d2394f44dac42ee35c5ba1a96a` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `72f390f90c3a1347f1be2d8adcc8219ee18a8320` · 合并 `3c7e6e2ea7ac5c87c78fac087924073331384324` |
 | `feat/a08-ledger-undo-derived-index` | `feat/workbench-delivery-integration` | `14b4effb6eb8172990b0b0a5b056f762b8e8caa7` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `764c47ca002508e2fb77cd7f4718bbe8fe0e6fd0` · 合并 `57606868070778fb367bc4966820d7dfdff296f6` |
-| `feat/a09-mcp-stderr-policy-reauth` | `feat/workbench-delivery-integration` | `045345f799c83da3c02671b7eaccbef58eac4e27` | `temp/skills-hub/worktree/wt-slot-1`（待复用） | 已合入整合线 · 终提交 `5c19896133c8aa3d34354a56b18e75524aaf9f0f` · 合并 `9edc7f0db19388e0c207ae8baf46c55a360d65d6` |
-| `feat/a10-engine-vault-hardening` | `feat/workbench-delivery-integration` | `83c8832e432aff0ca6c101c7c446ea95808c3f34` | `temp/skills-hub/worktree/wt-slot-2` | 实施中（A10） |
+| `feat/a09-mcp-stderr-policy-reauth` | `feat/workbench-delivery-integration` | `045345f799c83da3c02671b7eaccbef58eac4e27` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `5c19896133c8aa3d34354a56b18e75524aaf9f0f` · 合并 `9edc7f0db19388e0c207ae8baf46c55a360d65d6` |
+| `feat/a10-engine-vault-hardening` | `feat/workbench-delivery-integration` | `83c8832e432aff0ca6c101c7c446ea95808c3f34` | `temp/skills-hub/worktree/wt-slot-2`（待复用） | 已合入整合线 · 终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585` · 合并 `93f1da5fa9f119e61cad325baa9b2ee67411c31a` |
+| `feat/a11-builtin-registry-and-boot-split` | `feat/workbench-delivery-integration` | 待记录 | `temp/skills-hub/worktree/wt-slot-1` | 派发中（A11 逻辑部分） |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |

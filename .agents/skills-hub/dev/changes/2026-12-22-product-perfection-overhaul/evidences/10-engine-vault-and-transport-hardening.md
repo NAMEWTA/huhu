@@ -1,0 +1,49 @@
+# 10 内核、Vault 与传输底座等价加固 — 交付证据
+
+- **票据**：[tasks/10-engine-vault-and-transport-hardening.md](../tasks/10-engine-vault-and-transport-hardening.md)
+- **分支与提交**：
+  - 实施分支：`feat/a10-engine-vault-hardening`（基线 `83c8832e4`，最终提交 `2ec11a8ec503e1f73f8552a8fa30cd2806476585`）
+  - 只读顾问回执：[`t1gt/report01.md`](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gt/report01.md)（租约身份回收与首次租约核验失败永久停写方案）
+  - 独立审查回执：[`t1gs/report09.md`](../../../../tools/herdr-core/2026-12-22-workbench-delivery-program/t1gs/report09.md)（`APPROVE`）
+  - 双亲合并提交：`93f1da5fa9f119e61cad325baa9b2ee67411c31a`（零冲突合入 `feat/workbench-delivery-integration`）
+  - Lead 整合清理提交：`f428289f4`（移除未使用的 `write-file-atomic` / `@types/write-file-atomic` 依赖并同步 `pnpm-lock.yaml`）、`1d88ad00e`、`1c19c7e82`、`346f96d9a`（修复 Wave 1 全仓 `typecheck` 与 `check:ok-css` 漂移）、`6bbeae09f`（修复 Wave 1 E2E 门禁捕获的 4 项问题：Desktop Lightning CSS `cssTarget` 折叠 `animation-timeline`、Safe `UnlockScreen` `key` 重挂载、MCP `setEnabled` 先 `advanceApproval` 再 `invalidate`、以及 `candidates.ts` 放行档案附件 `@` 引用）
+- **验证平台**：Windows 11 Pro x64（Node `v24.21.0`，pnpm `12.10.1`，独立桌面 `WinSta0\HuhuIso_*`）
+
+## 核心交付核对
+
+1. **启动回滚、单写者锁与 `VaultIndex` 首建取消（K09）**：
+   - `apps/engine/src/boot.ts` 改为 `defer` / `onStop` 栈式回滚，启动中途异常或 `AbortSignal` 取消时彻底释放锁、watcher、索引、服务与临时文件；`VaultIndex` 支持首建取消与 `close()` 清理。
+   - `packages/vault` 统一经 `VaultFiles.withOperation` 与首次租约核验失败不可逆停写门闩保护普通写、暂存恢复与锁清理；严格保留 `Vault.close()` 持锁期间删除 `writer.pid` 再在 `finally` 释放锁的顺序。
+2. **`VaultWatcher` 先订阅缓冲再枚举补漏与字节级技能校验（K09）**：
+   - `VaultWatcher.start()` 先建立原生订阅与事件缓冲，再单次枚举补漏；保留轮询降级、重订阅与取消重开；`syncBundledSkills` 保持字节级 SHA-256 校验，单字节篡改可检出。
+3. **HTTP/WS 传输与存储增量化（F10 / F13）**：
+   - 统一 HTTP 错误信封与按主体限流（`429` 完整保留结构化信封与 `retryAfterMs` / `Retry-After`）。
+   - WS 断连释放大缓冲并切换 O(1) 环形队列（256 × 4 MiB 帧预算，24h 会话寿命单列）。
+   - `HerdrClient` 信用合并、CLI SSH 续传跳过已上传偏移、`NotificationStore` 与 `GatewayAudit` 增量落盘。
+4. **流式 `importPackage` 对比基线（E2 固定 64 MiB ZIP 双侧实测）**：
+   - 原始记录：`temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/a10-streaming-import-compare.json`
+   - 固定测试包：`67,127,288 B`（SHA-256 `a6f322f5da07cbbfa5997a26a54597763d0a71397ed6495521c92090fa6f9b17`，9 个条目解压后 9/9 SHA-256 校验通过）
+   - 基线 `main`（`f5f3dffdc5`）：OS `maxRSS` 峰值 `256.57 MB`（增量 `+135.18 MB`），导入后 RSS `255.83 MB`，耗时 `131.91 ms`，1 成功 / 0 失败。
+   - A10 流式解压（`346f96d9a`）：OS `maxRSS` 峰值 **`211.01 MB`**（增量 **`+87.86 MB`**，峰值增量下降 **35.0% / -47.32 MB**），导入后 RSS **`132.10 MB`**（常驻下降 **-123.73 MB**），耗时 `727.53 ms`，1 成功 / 0 失败。
+   - 中途 `AbortSignal` 取消实测：`7.54 ms` 立即中止，`targetExists: false`，`leftoverStaging: []`；`PlanDatabase` 排除规则保持通过。
+
+## Wave 1 组级整合门禁验证结果（Lead 串行执行）
+
+- **静态与构建门禁（全部通过）**：
+  - `pnpm typecheck`（27 工作区项目，`--workspace-concurrency=1`）：**通过（0 错误）**
+  - `pnpm build`（CLI + Web + Desktop `electron-vite`）+ `pnpm check:ok-css`：**通过（7.97s，A 0 / B 0 / C 0）**
+  - `node scripts/check-lint-rules.mjs`（91/91）、`node scripts/check-css-classes.mjs`（1,742 类 / 55 例外）、`node scripts/check-css-duplicates.mjs`（27/27）、`pnpm knip`（0 冗余）：**全部通过**
+- **隔离桌面 Wave 1 Playwright E2E 门禁（`--workers=1`，`WinSta0\HuhuIso_*`）**：
+  - `tests/e2e/shell.spec.ts`（保险箱多账号与锁定）：**1/1 通过**
+  - `tests/e2e/workflows/safe-tags.spec.ts`：**10/10 通过**（发现并修复 A05 真实回归：`SafeModule.tsx` `UnlockScreen` `key` 包含 `generation` 导致锁定后状态刷新清空正在输入的密码，已补单测 `personal-workspace.test.tsx` 45/45）
+  - `tests/e2e/workflows/tasks-conflict-drafts.spec.ts`：**3/3 通过**
+  - `tests/e2e/workflows/ledger-ux10.spec.ts`：**7/7 通过**
+  - `tests/e2e/workflows/mail.spec.ts`：**14/14 可执行用例通过**（7/7 Graph/Web 含富文本双轨与响应丢失回查 + 7/7 非钥匙串桌面用例含 9 MiB 流式附件上传与原生附件导入）；另 **10 条桌面 IMAP 存凭据用例受本机 Windows 凭据管理器配额阻塞**（`TotalTargets=470`，含 436 条历史遗留 `HUHU.Workbench.ModuleCredentials.v1` 条目，`CredWriteW` 返回错误码 `8` `ERROR_NOT_ENOUGH_MEMORY`；遵循 `AGENTS.md` 不删除用户本机全局数据原则，留待干净 Windows CI 与用户确认后核验）
+  - `tests/e2e/knowledge/editor-parity-closeout.spec.ts`：**25/25 通过**
+  - `tests/e2e/workflows/u04-notes.spec.ts`：**6/6 通过**
+  - `tests/e2e/workflows/archives-tabs.spec.ts` + `viewers.spec.ts` + `comments-s4.spec.ts`：**29/29 通过**（发现并修复 A02 真实回归：Desktop `electron.vite.config.ts` 未指定 `cssTarget` 导致 Lightning CSS 将 `animation-timeline` 折叠进 Chromium 152 不支持的 `animation` 简写；并修复既有 `candidates.ts` 对 `.huhu/notes/archives/` 档案附件 `@` 引用的误过滤）
+  - `tests/e2e/workflows/mcp-aggregation.spec.ts`：**12/12 可执行用例通过**（1 跳过，需桌面 OAuth 钥匙串；发现并修复 A09 真实竞态：`mcp.sources.setEnabled` 须先 `advanceApproval` 再 `runtime.invalidate`，`mcp-sources.test.ts` 52/52 通过）
+  - `tests/e2e/workflows/gateway-availability.spec.ts` + `gateway-package-boundaries.spec.ts`：**5 通过 / 1 跳过**
+  - `tests/e2e/workflows/public-host-routing.spec.ts`（同端口与双 registry）：**1/1 通过**
+  - `tests/e2e/workflows/plugin-cold-start.spec.ts`（旅程 1）：**1/1 通过**（同步 `mcp` 默认核心插件 Rail 预期）
+  - `tests/e2e/workflows/acceptance.spec.ts`（关闭前提示导出数据包）：**1/1 通过**
