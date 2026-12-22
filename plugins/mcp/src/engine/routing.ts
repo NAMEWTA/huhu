@@ -163,22 +163,25 @@ export function createMcpRouting(backend: McpRoutingBackend) {
         }
       });
       const timer = watchDelegation(principal, revoked);
-      const cancelled = Promise.withResolvers<never>();
+      let rejectCancelled!: (reason?: unknown) => void;
+      const cancelled = new Promise<never>((_, reject) => {
+        rejectCancelled = reject;
+      });
       const abort = () => {
         const reason = principal.taskTools ? "permission-denied" : sent ? "upstream-result-unknown" : "cancelled-before-send";
-        cancelled.reject(revoked.signal.reason ?? mcpRouteError(reason, sent && route.origin === "external" ? { sourceId: route.sourceId, ...(request.correlationId && { correlationId: request.correlationId }) } : undefined));
+        rejectCancelled(revoked.signal.reason ?? mcpRouteError(reason, sent && route.origin === "external" ? { sourceId: route.sourceId, ...(request.correlationId && { correlationId: request.correlationId }) } : undefined));
       };
       signal.addEventListener("abort", abort, { once: true });
       try {
         if (route.origin === "builtin") {
-          const result = await Promise.race([backend.invokeBuiltin(route, request.input, signal === principal.signal ? principal : { ...principal, signal }), cancelled.promise]);
+          const result = await Promise.race([backend.invokeBuiltin(route, request.input, signal === principal.signal ? principal : { ...principal, signal }), cancelled]);
           verify();
           return { origin: "builtin", result };
         }
-        const send = await Promise.race([backend.prepareExternal(route, signal), cancelled.promise]);
+        const send = await Promise.race([backend.prepareExternal(route, signal), cancelled]);
         verify();
         sent = true;
-        const result = await Promise.race([send(request.input), cancelled.promise]);
+        const result = await Promise.race([send(request.input), cancelled]);
         verify();
         return { origin: "external", result };
       } finally {

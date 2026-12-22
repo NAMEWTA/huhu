@@ -157,21 +157,23 @@ export function attachWorkbenchStreams(server: Server, options: StreamOptions) {
       let journal = replay;
       if (options.filterEvent) {
         const key = journalKey(principal);
-        let scope = scoped.get(key);
-        if (!scope) {
-          scope = { principal, replay: new EventReplay(), clients: new Set() };
-          scoped.set(key, scope);
+        let current = scoped.get(key);
+        if (!current) {
+          const created: EventJournal = { principal, replay: new EventReplay(), clients: new Set() };
+          scoped.set(key, created);
           if (key !== "desktop") {
             const forget = () => {
-              clearTimeout(scope.expiry);
-              active.delete(scope);
-              scope.replay.releaseFrames();
+              clearTimeout(created.expiry);
+              active.delete(created);
+              created.replay.releaseFrames();
               scoped.delete(key);
             };
             signal.addEventListener("abort", forget, { once: true });
-            scope.dispose = () => signal.removeEventListener("abort", forget);
+            created.dispose = () => signal.removeEventListener("abort", forget);
           }
+          current = created;
         }
+        const scope = current;
         clearTimeout(scope.expiry);
         scope.clients.add(ws);
         scope.principal = principal;

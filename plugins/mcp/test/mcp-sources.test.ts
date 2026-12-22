@@ -1704,7 +1704,7 @@ test("a live rename keeps the current connection and automatically reconnects on
   const { source: saved } = await f.call<{ source: McpSource }>("mcp.sources.get", { sourceId: source.sourceId });
   await f.call("mcp.sources.update", { ...sourceRef(source), displayName: "After", configuration: saved.configuration });
   expect(starts()).toBe(original);
-  expect((await rpc("tools/call", { name: "rename__echo", arguments: { value: "fixture-disconnect" } })).error?.data.code).toBe("RUN_UNKNOWN");
+  expect((await rpc("tools/call", { name: "rename__echo", arguments: { value: "fixture-disconnect" } })).error?.data?.code).toBe("RUN_UNKNOWN");
   await expect.poll(starts, { timeout: 3500 }).toBe(original + 1);
   await expect.poll(() => f.call("mcp.sources.get", { sourceId: source.sourceId })).toMatchObject({ state: "ready", approved: true, source: { displayName: "After" } });
   expect(starts()).toBe(original + 1);

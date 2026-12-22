@@ -79,7 +79,7 @@ export class StderrCapture {
     for (const raw of stripVTControlCharacters(text).split(/\r?\n/)) {
       const line = raw.replaceAll(/\p{Cc}/gu, " ");
       if (/-----BEGIN .*PRIVATE KEY-----/.test(line)) privateKey = true;
-      const sensitive = privateKey || credentials.test(line) || secretArgument(line) || (continuation && /^\s/.test(line));
+      const sensitive: boolean = privateKey || credentials.test(line) || secretArgument(line) || (continuation && /^\s/.test(line));
       if (/-----END .*PRIVATE KEY-----/.test(line)) privateKey = false;
       continuation = sensitive;
       const hidden = sensitive || hideNext || secrets.some((value) => line.includes(value)) || /(?:^|\s)[\w+/=-]{32,}(?:\s|$)/.test(line);

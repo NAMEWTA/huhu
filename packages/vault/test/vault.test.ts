@@ -351,12 +351,22 @@ describe("Vault 生命周期", () => {
     expect(existsSync(path.join(root, ".huhu/writer.lock"))).toBe(false);
   });
 
+  function deferred<T = void>() {
+    let resolve!: (value: T | PromiseLike<T>) => void;
+    let reject!: (reason?: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  }
+
   test.each(["seal", "lost", "in-flight", "in-flight-busy", "takeover-close", "replaced", "busy"])("普通创建后台清理在 %s 时只由持锁者安全收尾", async (point) => {
     const root = tmp();
     const a = await Vault.open(root, { create: true });
     const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-    const entered = Promise.withResolvers<void>(),
-      resume = Promise.withResolvers<void>();
+    const entered = deferred<void>(),
+      resume = deferred<void>();
     vi.mocked(publishByMove).mockReturnValueOnce(false);
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
     const busy = Object.assign(new Error("stage busy"), { code: "EBUSY" });
@@ -431,8 +441,8 @@ describe("Vault 生命周期", () => {
   test("普通写入已交给系统改名，关闭等到回执后才交出写锁", async () => {
     const root = tmp();
     const a = await Vault.open(root, { create: true });
-    const parked = Promise.withResolvers<void>();
-    const resume = Promise.withResolvers<void>();
+    const parked = deferred<void>();
+    const resume = deferred<void>();
     const rename = fs.rename;
     const pending = vi.spyOn(fs, "rename").mockImplementationOnce((from, to, callback) => {
       rename(from, to, (error) => {
@@ -463,7 +473,7 @@ describe("Vault 生命周期", () => {
   });
 
   const tree = (folder: string) =>
-    readdirSync(folder, { recursive: true })
+    readdirSync(folder, { recursive: true, encoding: "utf8" })
       .sort()
       .map((name) => {
         const file = path.join(folder, name);
@@ -567,8 +577,8 @@ describe("Vault 生命周期", () => {
       if (first === "replace") writeFileSync(path.join(dir, "copy"), "before");
       writeFileSync(path.join(dir, "ids"), "old");
       const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
-      const parked = Promise.withResolvers<void>();
-      const resume = Promise.withResolvers<void>();
+      const parked = deferred<void>();
+      const resume = deferred<void>();
       let interrupted: ReturnType<typeof tree>[] | undefined;
       const interrupt = () => {
         renameSync(path.join(a.stateDir, "writer.lock"), path.join(a.stateDir, "old.lock"));
@@ -678,8 +688,8 @@ describe("Vault 生命周期", () => {
       if (first === "replace") writeFileSync(path.join(dir, "copy.md"), "before");
       writeFileSync(path.join(dir, "identities.json"), "original");
       const log = new OperationLog(a.files, operations);
-      const parked = Promise.withResolvers<void>();
-      const resume = Promise.withResolvers<void>();
+      const parked = deferred<void>();
+      const resume = deferred<void>();
       const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
       const pending = log
         .run(
@@ -710,7 +720,7 @@ describe("Vault 生命周期", () => {
           (error: unknown) => error,
         );
       const snapshot = (folder: string) =>
-        readdirSync(folder, { recursive: true })
+        readdirSync(folder, { recursive: true, encoding: "utf8" })
           .sort()
           .map((name) => {
             const file = path.join(folder, name);
@@ -773,8 +783,8 @@ describe("Vault 生命周期", () => {
       const lock = path.join(root, ".huhu/writer.lock");
       const target = path.join(root, "item.md");
       if (phase !== "create") writeFileSync(target, "old");
-      const parked = Promise.withResolvers<void>();
-      const resume = Promise.withResolvers<void>();
+      const parked = deferred<void>();
+      const resume = deferred<void>();
       let blocker: Promise<void> | undefined;
       if (phase === "queue") {
         blocker = a.files.withCommit(["item.md"], async () => {

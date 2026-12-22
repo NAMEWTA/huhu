@@ -326,14 +326,23 @@ describe("VaultFiles", () => {
 });
 
 const read = (root: string, f: string) => (existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), "utf8") : null);
+function deferred<T = void>() {
+  let resolve!: (value: T | PromiseLike<T>) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 describe("多文件操作", () => {
   test("同一 opId 的不同路径共用日志预约，保留提交凭据时不得覆盖或过期", async () => {
     const { root, ops } = init();
     const files = new VaultFiles(root);
     const log = new OperationLog(files, ops, () => Date.now() + 31 * 86400_000);
-    const gate = Promise.withResolvers<void>(),
-      started = Promise.withResolvers<void>();
+    const gate = deferred<void>(),
+      started = deferred<void>();
     const actual = await vi.importActual<typeof fsPromises>("node:fs/promises");
     vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
       started.resolve();
@@ -808,7 +817,7 @@ describe("多文件操作", () => {
       fs.renameSync(child, moved);
       if (recreate) mkdirSync(child);
       const snapshot = () =>
-        readdirSync(moved, { recursive: true })
+        readdirSync(moved, { recursive: true, encoding: "utf8" })
           .sort()
           .map((name) => {
             const file = path.join(moved, name);
