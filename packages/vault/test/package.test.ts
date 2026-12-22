@@ -1,11 +1,11 @@
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
+import { renameSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { unzipSync, zipSync } from "fflate";
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { errors } from "@huhu/contracts";
+import { errors, HuhuError } from "@huhu/contracts";
 import { renameNoReplace } from "../src/rename.js";
 import { exportPackage, importPackage, readBoundedZip } from "../src/index.js";
 import { MAX_ENTRIES, MAX_DIRECTORY_BYTES, MAX_MANIFEST_BYTES } from "../src/package/stream-zip.js";
@@ -120,6 +120,35 @@ test.each(["size", "packed", "disk", "disks", "length", "gap", "entries", "direc
   const parent = tmp();
   expect(() => importPackage(archive, path.join(parent, "target"))).toThrow(reason);
   expect(readdirSync(parent)).toEqual([]);
+});
+test.each([false, true])("先筛选源卷文件，再校验可移植名称，入选 %s", async (selected) => {
+  const root = makeVault();
+  const hidden = "unselected-private.md.";
+  writeFileSync(path.toNamespacedPath(path.join(root, hidden)), "private");
+  expect(readdirSync(root)).toContain(hidden);
+  const zip = path.join(tmp(), "selection.zip");
+  const task = exportPackage(root, zip, { includeFile: (name) => selected || name !== hidden });
+  if (selected) {
+    await expect(task).rejects.toThrow(/非法路径/);
+    expect(existsSync(zip)).toBe(false);
+  } else {
+    const output = await task;
+    expect(JSON.stringify(output)).not.toContain(hidden);
+    expect(Object.keys(unzipSync(readFileSync(zip)))).not.toContain(hidden);
+  }
+});
+test("未入选的计算条目不做规范检查也不消耗预算，已选计算条目仍覆盖源文件", async () => {
+  const root = makeVault();
+  const zip = path.join(tmp(), "selection.zip");
+  const computedFiles = new Map<string, Uint8Array>([
+    ["secret:private", Buffer.from("hidden")],
+    ["笔记.md", Buffer.from("selected")],
+  ]);
+  for (let i = 0; i < 130; i++) computedFiles.set("secret" + i + "a".repeat(65000), new Uint8Array());
+  const manifest = await exportPackage(root, zip, { computedFiles, includeFile: (name) => !name.startsWith("secret") });
+  expect(JSON.stringify(manifest)).not.toContain("secret");
+  expect(manifest.files.filter((f) => f.path === "笔记.md")).toHaveLength(1);
+  expect(Buffer.from(unzipSync(readFileSync(zip))["笔记.md"]!).toString()).toBe("selected");
 });
 test("导出同样限制中央目录预算，拒绝后无半成品", async () => {
   const root = makeVault(),
@@ -373,7 +402,7 @@ test.skipIf(process.platform !== "win32").each(["success", "abort", "conflict"])
       mkdirSync(target);
       writeFileSync(path.join(target, "winner"), "original");
     }
-    throw errors.invalidInput("暂时拒绝移动");
+    throw new HuhuError("INVALID_INPUT", "暂时拒绝移动", { details: { systemCode: 5 } });
   });
   const restore = importPackage(archive, target, { signal: stop.signal });
   if (mode === "success") {
@@ -386,6 +415,58 @@ test.skipIf(process.platform !== "win32").each(["success", "abort", "conflict"])
     if (mode === "conflict") expect(readFileSync(path.join(target, "winner"), "utf8")).toBe("original");
   }
   expect(readdirSync(out)).toEqual(mode === "abort" ? [] : ["target"]);
+});
+test.skipIf(process.platform !== "win32").each([1, 17, 50, 87, 183, "EINVAL", "EXDEV", "EEXIST", "INVALID_INPUT"])("独占移动错误 %s 不得重试", async (code) => {
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const failure = typeof code === "number" ? new HuhuError("INVALID_INPUT", "拒绝", { details: { systemCode: code } }) : Object.assign(new Error("拒绝"), { code });
+  const move = vi
+    .mocked(renameNoReplace)
+    .mockClear()
+    .mockImplementationOnce(() => {
+      throw failure;
+    });
+  const out = tmp();
+  await expect(importPackage(archive, path.join(out, "target"), { signal: new AbortController().signal })).rejects.toBe(failure);
+  expect(move).toHaveBeenCalledOnce();
+  expect(readdirSync(out)).toEqual([]);
+});
+test.each(["failure", "abort", "wait", "wait-abort"])("暂存路径已被替换，失败和取消不删除替代目录 %s", async (mode) => {
+  const archive = evilZip({ ".huhu/vault.json": VJ });
+  const out = tmp();
+  const stop = new AbortController();
+  const victim = (stage: string) => {
+    renameSync(stage, path.join(out, "aside"));
+    mkdirSync(stage);
+    writeFileSync(path.join(stage, "other"), "preserve");
+    if (mode.endsWith("abort")) stop.abort();
+  };
+  const delayed = mode.startsWith("wait") && process.platform === "win32";
+  const move = vi.mocked(renameNoReplace).mockClear();
+  if (delayed)
+    move.mockImplementationOnce((stage) => {
+      queueMicrotask(() => victim(stage));
+      throw Object.assign(new Error("busy"), { code: "EACCES" });
+    });
+  const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const result = importPackage(archive, path.join(out, "target"), {
+      signal: stop.signal,
+      validateStaging(files) {
+        if (delayed) return;
+        victim(files.root);
+        if (!stop.signal.aborted) throw errors.invalidInput("validation failed");
+      },
+    });
+    if (mode.endsWith("abort")) await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    else await expect(result).rejects.toThrow(delayed ? /暂存目录已更换/ : /validation failed/);
+    expect(move).toHaveBeenCalledTimes(delayed ? 1 : 0);
+    expect(existsSync(path.join(out, "target"))).toBe(false);
+    const kept = readdirSync(out).find((item) => item.startsWith(".huhu-import-"))!;
+    expect(readFileSync(path.join(out, kept, "other"), "utf8")).toBe("preserve");
+    expect(diagnostic).toHaveBeenCalledOnce();
+  } finally {
+    diagnostic.mockRestore();
+  }
 });
 test("暂存回调取消绝不发布，原空目录保留", async () => {
   const stop = new AbortController(),

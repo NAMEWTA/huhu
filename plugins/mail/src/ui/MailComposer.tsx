@@ -1,8 +1,8 @@
 import { mailSize } from "./MailPresentation.js";
 import { type DialogPresentation, DialogPresence, Banner, CollapsibleRow, controlMotion, Dialog, Select } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import type { CapabilityResult } from "@huhu/contracts";
-import { CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
+import { CapabilityResultSchema } from "@huhu/contracts";
+import { browserSessionLifetime, CapabilityError, createRequestId, host, useEngine, useHasCapability, type ModuleProps } from "@huhu/workbench";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorContent, useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -15,6 +15,29 @@ import { markSubmission, outcomeUncertain, recoverSubmission, submissionPending,
 import { MailDraftPlans } from "./MailDraftPlans.js";
 import { MailField } from "./MailAccountDialog.js";
 import type { Draft, MailAccount } from "./mail-types.js";
+
+// Freezing a Web session unmounts the composer. Keep only the original
+// operation identity, isolated by the same browser draft scope across logins.
+const pendingAttachment = z.object({ handle: z.string(), expectedRevision: z.string() });
+type PendingAttachment = z.infer<typeof pendingAttachment>;
+const pendingInMemory = new Map<string, PendingAttachment>();
+function pendingUpload(key: string) {
+  try {
+    return pendingAttachment.safeParse(JSON.parse(sessionStorage.getItem(key) ?? "null")).data ?? pendingInMemory.get(key);
+  } catch {
+    return pendingInMemory.get(key);
+  }
+}
+function rememberUpload(key: string, pending?: PendingAttachment) {
+  if (pending) pendingInMemory.set(key, pending);
+  else pendingInMemory.delete(key);
+  try {
+    if (pending) sessionStorage.setItem(key, JSON.stringify(pending));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // The current tab still retains the original handle in memory.
+  }
+}
 
 const emailAddress = z.email();
 const emptyBody: Draft["body"] = { type: "doc", content: [{ type: "paragraph" }] };
@@ -110,6 +133,8 @@ export function MailComposer({
   const forwarding = !!forward;
   const newTopic = !!seed && !reply && !forwarding;
   const [draftId] = useState(() => draft?.draftId ?? newDraftId());
+  const uploadKey = engine.endpoint.host.kind === "browser" ? "huhu.mail.attachment." + JSON.stringify([engine.vaultId, engine.endpoint.host.draftScopeId, draftId]) : "";
+  const [unverified, setUnverified] = useState(() => (uploadKey ? pendingUpload(uploadKey) : undefined));
   const [revision, setRevision] = useState(draft?.revision ?? null);
   const revisionRef = useRef(revision);
   const [attachments, setAttachments] = useState(draft?.attachments ?? []);
@@ -240,7 +265,7 @@ export function MailComposer({
   }
 
   async function addAttachment(file?: File) {
-    if (!attachmentEnabled || busyRef.current || (!picker && !file)) return;
+    if (unverified || !attachmentEnabled || busyRef.current || (!picker && !file)) return;
     if (file && file.size > MAX_DRAFT_ATTACHMENT_BYTES) {
       setError(attachmentError["too-large"]);
       return;
@@ -261,7 +286,7 @@ export function MailComposer({
       setBusy("attach");
       signal.addEventListener("abort", cancel, { once: true });
       const result = picker ? await picker.selectAndAdd({ operationId, vaultId: engine.vaultId, draftId, expectedRevision }) : await uploadAttachment(file!, expectedRevision, signal);
-      if (signal.aborted || result.status === "cancelled") return;
+      if (signal.aborted || result.status === "cancelled" || result.status === "unknown") return;
       if (result.status === "failed") setError(attachmentError[result.reason]);
       else if (result.draft.draftId !== draftId) setError(attachmentError.failed);
       else {
@@ -283,24 +308,56 @@ export function MailComposer({
     }
   }
 
-  async function uploadAttachment(file: File, expectedRevision: string, signal: AbortSignal): Promise<SelectDraftAttachmentResult> {
+  async function uploadAttachment(file: File, expectedRevision: string, signal: AbortSignal): Promise<SelectDraftAttachmentResult | { status: "unknown" }> {
     const { handle } = await engine.call<{ handle: string }>("mail.drafts.beginAttachmentUpload", { draftId, expectedRevision, name: file.name, size: file.size }, { write: true });
-    let completed = false;
+    let cancel = true;
+    const transfer = new AbortController();
+    const interrupt = () => transfer.abort(signal.reason);
+    const unknown = () => {
+      cancel = false;
+      const pending = { handle, expectedRevision };
+      rememberUpload(uploadKey, pending);
+      setUnverified(pending);
+      return { status: "unknown" as const };
+    };
     try {
       signal.throwIfAborted();
-      const response = await fetch(new URL(`/api/v1/mail/attachments/${encodeURIComponent(handle)}`, engine.endpoint.baseUrl), {
-        method: "POST",
-        headers: { "content-type": "application/octet-stream" },
-        body: file,
-        signal,
-      });
-      if (response.status === 401) return { status: "failed", reason: "unavailable" };
-      const result = (await response.json()) as CapabilityResult<SelectDraftAttachmentResult>;
-      if (!result.ok) throw new CapabilityError(result.error?.code ?? "INTERNAL", result.error?.message ?? attachmentError.failed, result.error?.details);
-      completed = true;
-      return result.data;
+      signal.addEventListener("abort", interrupt, { once: true });
+      let response: Response;
+      try {
+        response = await fetch(new URL(`/api/v1/mail/attachments/${encodeURIComponent(handle)}`, engine.endpoint.baseUrl), {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream" },
+          redirect: "error",
+          credentials: "same-origin",
+          body: file,
+          signal: transfer.signal,
+        });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return unknown();
+      }
+      if (response.status === 401) {
+        // Unmounting the editor must not discard this response's rejection evidence.
+        signal.removeEventListener("abort", interrupt);
+        cancel = false;
+        browserSessionLifetime(engine.endpoint)?.abort();
+      }
+      const result = CapabilityResultSchema.safeParse(await response.json().catch(() => null));
+      if (!result.success) return unknown();
+      if (!result.data.ok) {
+        const { code, message, details } = result.data.error;
+        if (details?.["outcome"] === "unknown" || (response.status === 401 && details?.["outcome"] !== "rejected")) return unknown();
+        if (response.status === 401) throw new CapabilityError("UNAUTHENTICATED", "浏览器会话已失效，本次附件上传未提交。", details);
+        throw new CapabilityError(code, message, details);
+      }
+      const saved = result.data.data as SelectDraftAttachmentResult | null;
+      if (!response.ok || saved?.status !== "attached" || saved.draft?.draftId !== draftId || !saved.draft.revision) return unknown();
+      cancel = false;
+      return saved;
     } finally {
-      if (!completed) await engine.call("mail.drafts.cancelAttachmentUpload", { handle }, { write: true, signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
+      signal.removeEventListener("abort", interrupt);
+      if (cancel) await engine.call("mail.drafts.cancelAttachmentUpload", { handle }, { write: true, signal: AbortSignal.timeout(5_000) }).catch(() => undefined);
     }
   }
 
@@ -455,7 +512,7 @@ export function MailComposer({
   });
   const senderOptions = accounts.filter((account) => (reply ? account.accountId === accountId : account.definition.settings.smtpEnabled));
   const senderInList = senderOptions.some((account) => account.accountId === accountId);
-  const blocked = !!recovery || editorError || !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
+  const blocked = !!unverified || !!recovery || editorError || !canSend || previousDelivery || attachmentIssue || missingSource.length > 0;
 
   function send() {
     if (blocked || busyRef.current || readOnly) return;
@@ -605,6 +662,24 @@ export function MailComposer({
           </Banner>
         )}
         {reply && !sender && <Banner>此回复的来源邮箱当前不可用。</Banner>}
+        {unverified && (
+          <Banner
+            action={
+              <Button
+                type="button"
+                disabled={!!busy || browserSessionLifetime(engine.endpoint)?.signal.aborted}
+                onClick={() => {
+                  rememberUpload(uploadKey);
+                  setUnverified(undefined);
+                }}
+              >
+                已核对附件
+              </Button>
+            }
+          >
+            <span role="alert">附件上传结果未知。请先刷新并核对原草稿的附件状态，勿盲目重传。</span>
+          </Banner>
+        )}
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="hu-mail-compose-content">
           <fieldset className="hu-mail-fields" disabled={readOnly || !!recovery || busy !== null}>
@@ -706,7 +781,7 @@ export function MailComposer({
                 <div className="hu-mail-row">
                   <h3 id={attachmentsId}>附件</h3>
                   {attachmentEnabled && (
-                    <Button type="button" loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
+                    <Button type="button" disabled={!!unverified} loading={busy === "prepare-attachment" || busy === "attach"} onClick={() => (picker ? void addAttachment() : attachmentInput.current?.click())}>
                       添加附件
                     </Button>
                   )}

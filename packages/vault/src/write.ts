@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { link, open, rm } from "node:fs/promises";
+import fs, { closeSync, existsSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { open, rm } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
-import writeFileAtomic from "write-file-atomic";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
 import { filesystemIdentity } from "./identity.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
@@ -99,12 +99,14 @@ export class VaultFiles {
       writeFileSync(path.join(recovery, "path.txt"), rel + "\n", { flag: "wx", flush: true });
       writeFileSync(path.join(recovery, "inspected"), inspected, { flag: "wx", flush: true });
       writeFileSync(staged, converted, { flag: "wx", mode: statSync(target).mode & 0o777, flush: true });
+      this.assertWritable();
       renameNoReplace(target, original, rel);
       detached = true;
       if (!lstatSync(original).isFile()) throw errors.invalidInput("原文件已被其他条目替换");
       const current = readAsset(recovery, "original", 0, limit, undefined, limit).bytes;
       if (!current.equals(inspected)) throw errors.versionConflict(versionOf(current));
       this.receipts.record(rel, version);
+      this.assertWritable();
       renameNoReplace(staged, target, rel);
       return version;
     } catch (error) {
@@ -114,6 +116,7 @@ export class VaultFiles {
         throw error;
       }
       try {
+        this.assertWritable();
         renameNoReplace(original, target, rel);
       } catch {
         // The destination was reclaimed or became unavailable. Keep the detached entry.
@@ -124,19 +127,34 @@ export class VaultFiles {
     }
   }
 
+  protected readonly pending = new Set<Promise<unknown>>();
+
+  private async reserve<T>(paths: string[], work: () => T | Promise<T>): Promise<T> {
+    const commit = queueCommit(paths, () => {
+      this.assertWritable();
+      return work();
+    });
+    this.pending.add(commit);
+    try {
+      return await commit;
+    } finally {
+      this.pending.delete(commit);
+    }
+  }
+
   async write(rel: string, bytes: Uint8Array, opts: WriteOptions = {}): Promise<{ version: string }> {
     this.assertWritable();
     const target = this.abs(rel);
     const content = Buffer.from(bytes);
     const options = { ...opts };
-    return queueCommit([target], () => this.writeChecked(rel, content, options));
+    return this.reserve([target], () => this.writeChecked(rel, content, options));
   }
 
   /** OperationLog retains the same reservation until all steps and any rollback finish. */
   withCommit<T>(paths: readonly string[], work: (write: VaultFiles["write"]) => T | Promise<T>): Promise<T> {
     this.assertWritable();
     const members = new Set(paths.map((rel) => this.abs(rel)));
-    return queueCommit([...members], () =>
+    return this.reserve([...members], () =>
       work((rel, bytes, opts = {}) => {
         if (!members.has(this.abs(rel))) throw new Error("Write path is outside the reserved commit");
         return this.writeChecked(rel, Buffer.from(bytes), opts);
@@ -160,34 +178,21 @@ export class VaultFiles {
   }
 
   private async writeChecked(rel: string, bytes: Buffer, { expectedVersion, beforeCommit, creationStage, publishReplacement }: WriteOptions): Promise<{ version: string }> {
+    this.assertWritable();
     const p = this.abs(rel);
     this.checkVersion(rel, expectedVersion);
     mkdirSync(path.dirname(p), { recursive: true });
     const version = versionOf(bytes);
-    if (typeof expectedVersion === "string") return this.replaceChecked(rel, p, bytes, version, expectedVersion, { beforeCommit, publishReplacement });
+    if (expectedVersion !== null) return this.replaceChecked(rel, p, bytes, version, expectedVersion, { beforeCommit, publishReplacement });
     beforeCommit?.();
+    this.assertWritable();
     this.receipts.record(rel, version);
-    let untrackTemporaryFile: (() => void) | undefined;
     try {
-      // Keep local revocation and the protected publication in one event-loop turn.
-      if (expectedVersion === null) {
-        if (beforeCommit) this.createExclusiveSync(rel, p, bytes, creationStage);
-        else await this.createExclusive(rel, p, bytes, creationStage);
-      } else if (beforeCommit) {
-        writeFileAtomic.sync(p, bytes);
-      } else {
-        await writeFileAtomic(p, Buffer.from(bytes), {
-          tmpfileCreated: (file) => {
-            const temporaryPath = path.posix.join(path.posix.dirname(rel), path.basename(file));
-            untrackTemporaryFile = this.receipts.trackTemporaryFile(temporaryPath);
-          },
-        });
-      }
+      if (beforeCommit) this.createExclusiveSync(rel, p, bytes, creationStage);
+      else await this.createExclusive(rel, p, bytes, creationStage);
     } catch (e) {
       this.receipts.forget(rel, version);
       throw e;
-    } finally {
-      untrackTemporaryFile?.();
     }
     return { version };
   }
@@ -197,39 +202,49 @@ export class VaultFiles {
     absolute: string,
     bytes: Buffer,
     version: string,
-    expectedVersion: string,
+    expectedVersion: string | undefined,
     hooks: { beforeCommit: WriteOptions["beforeCommit"]; publishReplacement: WriteOptions["publishReplacement"] },
   ): Promise<{ version: string }> {
-    const target = replacementPath(absolute);
-    const previous = statSync(target);
+    // Unconditional writes need the same final lease check as versioned ones.
+    const previous = statSync(absolute, { throwIfNoEntry: false });
+    const target = previous ? replacementPath(absolute) : absolute;
     const stage = path.join(path.dirname(target), `${CREATION_STAGE_PREFIX}${randomUUID()}`);
     const untrack = this.receipts.trackTemporaryFile(path.relative(realpathSync(this.root), stage).split(path.sep).join("/"));
     let ownsStage = false;
     try {
-      const file = await open(stage, "wx", previous.mode);
+      const file = await open(stage, "wx", previous?.mode);
       ownsStage = true;
       try {
+        this.assertWritable();
         await file.writeFile(bytes);
-        if (process.getuid && (previous.uid !== process.getuid() || previous.gid !== process.getgid?.())) {
+        this.assertWritable();
+        if (previous && process.getuid && (previous.uid !== process.getuid() || previous.gid !== process.getgid?.())) {
           await file.chown(previous.uid, previous.gid).catch((error: NodeJS.ErrnoException) => {
             if (error.code !== "EPERM" && error.code !== "EINVAL") throw error;
           });
         }
-        await file.chmod(previous.mode);
+        if (previous) await file.chmod(previous.mode);
         await file.sync();
       } finally {
         await file.close();
       }
       for (let attempt = 0; ; attempt++) {
+        this.assertWritable();
         hooks.beforeCommit?.();
         this.checkVersion(rel, expectedVersion);
-        if (replacementPath(this.abs(rel)) !== target) throw errors.versionConflict(expectedVersion);
+        const current = this.abs(rel);
+        if ((existsSync(current) ? replacementPath(current) : current) !== target) throw errors.versionConflict(expectedVersion ?? "");
         this.receipts.record(rel, version);
         try {
+          this.assertWritable();
           if (hooks.publishReplacement) {
             hooks.publishReplacement(stage, target, () => {
               ownsStage = false;
             });
+          } else if (expectedVersion === undefined && !hooks.beforeCommit) {
+            // The reservation (and writer lease) stays held until the OS
+            // completes this unconditional rename, even if close starts now.
+            await promisify(fs.rename)(stage, target);
           } else renameSync(stage, target);
           ownsStage = false;
           return { version };
@@ -240,8 +255,9 @@ export class VaultFiles {
           if (process.platform !== "win32" || hooks.publishReplacement || attempt >= 7 || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
           // At most 1.27 s of backoff. Neither staged nor original bytes may drift.
           await delay(10 * 2 ** attempt);
+          this.assertWritable();
           const staged = lstatSync(stage);
-          if (!staged.isFile() || staged.nlink !== 1 || staged.size !== bytes.length || !readFileSync(stage).equals(bytes)) throw errors.versionConflict(expectedVersion);
+          if (!staged.isFile() || staged.nlink !== 1 || staged.size !== bytes.length || !readFileSync(stage).equals(bytes)) throw errors.versionConflict(expectedVersion ?? "");
         }
       }
     } finally {
@@ -265,6 +281,7 @@ export class VaultFiles {
       ownsStage = true;
       try {
         const stat = await file.stat({ bigint: true });
+        this.assertWritable();
         const identity = publicationIdentity(stat);
         stageIdentity = filesystemIdentity(stat);
         if (creationStage) {
@@ -272,17 +289,21 @@ export class VaultFiles {
           creationStage.recordIdentity(identity);
           journaled = true;
         }
+        this.assertWritable();
         await file.writeFile(bytes);
+        this.assertWritable();
         await file.sync();
       } finally {
         await file.close();
       }
+      this.assertWritable();
       if (publishByMove(absoluteStage, p, rel)) ownsStage = false;
       else {
         try {
-          await link(absoluteStage, p);
+          linkSync(absoluteStage, p);
         } catch (error) {
           if (!linkUnsupported(error)) throw error;
+          this.assertWritable();
           renameNoReplace(absoluteStage, p, rel);
           ownsStage = false;
         }
@@ -334,12 +355,14 @@ export class VaultFiles {
       } finally {
         closeSync(fd);
       }
+      this.assertWritable();
       if (publishByMove(absoluteStage, p, rel)) ownsStage = false;
       else {
         try {
           linkSync(absoluteStage, p);
         } catch (error) {
           if (!linkUnsupported(error)) throw error;
+          this.assertWritable();
           renameNoReplace(absoluteStage, p, rel);
           ownsStage = false;
         }

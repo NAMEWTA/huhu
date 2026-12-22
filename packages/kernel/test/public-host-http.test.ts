@@ -238,18 +238,24 @@ async function fixture(options: Pick<PublicHostHttpOptions, "handlers"> & { poli
   };
 }
 
-test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请求的独立上限", async () => {
+test.each(["receiving", "committing", "published"])("公开 Host 邮件附件撤权保留阶段和原句柄 %s", async (phase) => {
   let revoke: (() => void) | undefined;
   const calls: string[] = [];
   const handle = randomUUID();
   const { base, keys, request } = await fixture({
-    async uploadMailAttachment(caller, id, body, length, signal) {
+    async uploadMailAttachment(caller, id, body, length, signal, beginCommit) {
       calls.push(caller);
       expect(id).toBe(handle);
+      if (phase === "receiving" && revoke) {
+        revoke();
+        signal.throwIfAborted();
+      }
       const bytes = Buffer.from(await new Response(body).arrayBuffer());
       signal.throwIfAborted();
       expect(length).toBe(bytes.length);
+      beginCommit();
       revoke?.();
+      if (phase === "committing") signal.throwIfAborted();
       return { size: bytes.length, digest: createHash("sha256").update(bytes).digest("hex") };
     },
   });
@@ -271,7 +277,7 @@ test("公开 Host 将邮件二进制附件交给签发会话，保留 JSON 请�
   };
   const after = await upload({ cookie }, "x");
   expect(after.status).toBe(401);
-  expect(await after.json()).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: "unknown", handle } } });
+  expect(await after.json()).toMatchObject({ ok: false, error: { retryable: false, details: { outcome: phase === "receiving" ? "rejected" : "unknown", handle } } });
   const before = await upload({ cookie }, "x");
   expect(before.status).toBe(401);
   expect(await before.json()).toMatchObject({ ok: false, error: { details: { outcome: "rejected" } } });

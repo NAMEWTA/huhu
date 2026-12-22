@@ -271,6 +271,56 @@ test("公开监听换代后旧附件句柄失效，新会话可立即登记", as
   expect((await next.upload(await reserve(next, input), "x")).status).toBe(200);
 });
 
+test.each(["receiving", "published"])("真实邮件草稿上传撤权按正文与提交阶段区分 %s", async (phase) => {
+  const engine = await browserSessions();
+  const owner = await engine.join();
+  const observer = await engine.join(engine.createKey());
+  const input = await saveDraft(owner);
+  const handle = await reserve(owner, input);
+  const paused = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const original = MailDrafts.prototype.addUploadedAttachment;
+  const spy = vi.spyOn(MailDrafts.prototype, "addUploadedAttachment").mockImplementationOnce(async function (this: MailDrafts, ...args) {
+    if (phase === "receiving") {
+      const task = original.apply(this, args);
+      paused.resolve();
+      return task;
+    }
+    const result = await original.apply(this, args);
+    paused.resolve();
+    await resume.promise;
+    return result;
+  });
+  const upload =
+    phase === "receiving"
+      ? owner.uploadStream(
+          handle,
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(Uint8Array.of(1));
+            },
+            async pull(controller) {
+              await resume.promise;
+              controller.close();
+            },
+          }),
+        )
+      : owner.upload(handle, "x");
+  try {
+    await paused.promise;
+    expect((await owner.logout()).status).toBe(204);
+  } finally {
+    resume.resolve();
+    spy.mockRestore();
+  }
+  const response = await upload;
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED", retryable: false, details: { handle, outcome: phase === "receiving" ? "rejected" : "unknown" } } });
+  const { draft } = data<{ draft: { revision: string; attachments?: unknown[] } }>(await observer.call("mail.drafts.get", { draftId: input.draftId }));
+  expect(draft.attachments ?? []).toHaveLength(phase === "receiving" ? 0 : 1);
+  expect(draft.revision === input.expectedRevision).toBe(phase === "receiving");
+});
+
 test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、时限和已登记字节数", async () => {
   const engine = await browserSessions();
   const crossVault = await (await browserSessions()).join();
@@ -348,7 +398,9 @@ test("Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、�
     release.resolve();
     write.mockRestore();
   }
-  expect((await interruptedCommit).status).toBe(401);
+  const interrupted = await interruptedCommit;
+  expect(interrupted.status).toBe(401);
+  expect(await interrupted.json()).toMatchObject({ ok: false, error: { retryable: false, details: { handle: beforeCommit, outcome: "unknown" } } });
   expect(engine.vault.files.read(temporaryPath)).toBeNull();
 
   const timeout = globalThis.setTimeout;

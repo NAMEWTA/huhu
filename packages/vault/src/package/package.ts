@@ -7,7 +7,7 @@ import { packageKey, packageEntries, extractEntry, checkDirectory, MAX_ENTRIES, 
 import { z } from "zod";
 import { CREATION_STAGE_PREFIX, isAutomationDatabasePath, isVaultLocalPath, normalizeRelPath } from "../paths.js";
 import { renameNoReplace } from "../rename.js";
-import { publishDirectory } from "./publish-directory.js";
+import { publishDirectory, stagedDirectory } from "./publish-directory.js";
 import { HUHU_DIR, VaultJsonSchema } from "../vault.js";
 import { VaultFiles } from "../write.js";
 
@@ -97,20 +97,23 @@ export async function exportPackage(
     names.add(key);
   };
   const includes = (relative: string) => opts.includeFile?.(relative) !== false;
+  const selected = new Map<string, Uint8Array>();
   for (const [relative, bytes] of computed) {
+    if (!includes(relative)) continue;
     const key = packageKey(relative);
     if (normalizeRelPath(relative) !== relative || localState(relative) || key === PACKAGE_MANIFEST || key === `${HUHU_DIR}/vault.json` || key === `${HUHU_DIR}/writer.lock` || reserved.has(key) || bytes.length > MAX_FILE_BYTES) {
       throw errors.invalidInput("计算的数据包条目无效");
     }
     admit(relative);
     reserved.add(key);
+    selected.set(relative, bytes);
   }
   const files = collect(root, opts.includeAttachments ?? true, (relative) => {
-    if (reserved.has(packageKey(relative)) || !includes(relative)) return false;
+    if (reserved.has(relative.normalize("NFC").toLowerCase()) || !includes(relative)) return false;
     admit(relative);
     return true;
   });
-  for (const relative of computed.keys()) if (includes(relative)) files.push(relative);
+  for (const relative of selected.keys()) files.push(relative);
   files.sort();
   const entries: PackageManifest["files"] = [];
   const cancelled = () => {
@@ -144,8 +147,8 @@ export async function exportPackage(
     for (const rel of files) {
       cancelled();
       const file = path.join(root, rel);
-      if (!computed.has(rel) && lstatSync(file).size > MAX_FILE_BYTES) reject("文件过大：" + rel);
-      const bytes = computed.get(rel) ?? readFileSync(file);
+      if (!selected.has(rel) && lstatSync(file).size > MAX_FILE_BYTES) reject("文件过大：" + rel);
+      const bytes = selected.get(rel) ?? readFileSync(file);
       if (bytes.length > MAX_FILE_BYTES) reject("文件过大：" + rel);
       total += bytes.length;
       if (total > MAX_TOTAL_BYTES) reject("解压后总大小超过 4 GiB");
@@ -212,7 +215,7 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
   const target = lstatSync(targetRoot, { bigint: true, throwIfNoEntry: false });
   if (target && (!target.isDirectory() || readdirSync(targetRoot).length)) reject("目标目录必须为空");
   const fd = openSync(zipPath, "r");
-  let tmp: string | undefined;
+  let stage: ReturnType<typeof stagedDirectory> | undefined;
   try {
     const entries = yield* packageEntries(fd, PACKAGE_MANIFEST, MAX_FILE_BYTES, MAX_TOTAL_BYTES);
     const metadata = entries.get(PACKAGE_MANIFEST);
@@ -237,10 +240,12 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
     if (!entries.has(HUHU_DIR + "/vault.json")) reject("缺少 .huhu/vault.json");
     const parent = path.dirname(path.resolve(targetRoot));
     mkdirSync(parent, { recursive: true });
-    tmp = mkdtempSync(path.join(parent, ".huhu-import-"));
+    const tmp = mkdtempSync(path.join(parent, ".huhu-import-"));
+    stage = stagedDirectory(tmp);
     const restored = new Map<string, string>();
     for (const [i, f] of manifest.files.entries()) {
       if (i % 32 === 0) yield;
+      stage.verify();
       const digest = createHash("sha256");
       let output: number | undefined;
       if (!localState(f.path)) {
@@ -259,17 +264,21 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
       }
       if (digest.digest("hex") !== f.sha256) reject("哈希不符：" + f.path);
     }
+    stage.verify();
     const vjPath = path.join(tmp, HUHU_DIR, "vault.json");
     const vj = VaultJsonSchema.parse(JSON.parse(readFileSync(vjPath, "utf8")));
     opts.signal?.throwIfAborted();
     opts.validateStaging?.(new VaultFiles(tmp, undefined, true), restored);
     opts.signal?.throwIfAborted();
+    stage.verify();
     const knowledge = opts.prepareStaging?.(new VaultFiles(tmp), vj.id);
+    stage.verify();
     if (opts.regenerateId || opts.existingVaultIds?.includes(vj.id)) {
       vj.id = newVaultId();
       writeFileSync(vjPath, JSON.stringify(vj, null, 2) + "\n");
     }
     opts.signal?.throwIfAborted();
+    stage.verify();
     if (target) {
       const current = lstatSync(targetRoot, { bigint: true });
       if (current.dev !== target.dev || current.ino !== target.ino || current.birthtimeNs !== target.birthtimeNs) reject("目标目录已变化");
@@ -277,20 +286,18 @@ function* restore(zipPath: string, targetRoot: string, opts: ImportOptions & { s
     }
     // Do not introduce a cancellation window after removing an empty target.
     if (process.platform === "win32" && opts.signal && !target) {
-      const stage = tmp;
-      const original = lstatSync(stage, { bigint: true });
-      yield* publishDirectory(stage, targetRoot, targetRoot, () => {
-        const current = lstatSync(stage, { bigint: true, throwIfNoEntry: false });
-        return !!current && current.isDirectory() && current.dev === original.dev && current.ino === original.ino && current.birthtimeNs === original.birthtimeNs;
-      });
-    } else renameNoReplace(tmp, targetRoot, targetRoot);
-    tmp = undefined;
+      yield* publishDirectory(tmp, targetRoot, targetRoot, stage.verify);
+    } else {
+      stage.verify();
+      renameNoReplace(tmp, targetRoot, targetRoot);
+    }
+    stage = undefined;
     return { vaultId: vj.id, files: restored.size, ...(knowledge && { knowledge }) };
   } finally {
     try {
       closeSync(fd);
     } finally {
-      if (tmp) rmSync(tmp, { recursive: true, force: true });
+      stage?.cleanup();
     }
   }
 }
