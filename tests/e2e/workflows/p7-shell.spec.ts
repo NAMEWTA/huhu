@@ -230,8 +230,8 @@ test("P7 U03 空资料库保留默认卡片，取消自定义不写布局", asyn
     await scene(desktop, "empty", button(page, "关闭欢迎卡片"));
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
     const current = home(page);
-    await expect.soft(rail(page)).toHaveCSS("width", coarse ? "53px" : "37px");
-    await expect.soft(current).toHaveCSS("width", coarse ? "44px" : "28px");
+    await expect.soft(rail(page)).toHaveCSS("width", coarse ? "53px" : "45px");
+    await expect.soft(current).toHaveCSS("width", coarse ? "44px" : "41px");
     const hit = (await current.boundingBox())!;
     const glyph = (await current.locator("svg").boundingBox())!;
     expect.soft(glyph.width).toBe(coarse ? 18 : 15);

@@ -105,6 +105,7 @@ export function ModuleRail({
       previous.current = { group, button, mark };
       if (next !== scroll) group.scrollTop = next;
       if (mark.style.top !== `${top}px`) mark.style.top = `${top}px`;
+      if (mark.style.height !== `${height}px`) mark.style.height = `${height}px`;
       if (!moved || reduced || !height || typeof mark.animate !== "function") return;
       motion.current?.cancel();
       const near = from?.group === group && Math.abs(delta) <= height * 4;
@@ -118,7 +119,15 @@ export function ModuleRail({
     const observer = new ResizeObserver(reveal);
     observer.observe(group);
     observer.observe(button);
-    return () => observer.disconnect();
+    // The previous label may still be folding above us after a rapid switch.
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (event.propertyName === "grid-template-rows") reveal();
+    };
+    group.addEventListener("transitionend", onTransitionEnd);
+    return () => {
+      observer.disconnect();
+      group.removeEventListener("transitionend", onTransitionEnd);
+    };
   }, [active, order, reduced]);
 
   function group(items: ModuleContribution[], className: string, actions?: ReactNode) {

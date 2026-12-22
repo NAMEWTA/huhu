@@ -38,7 +38,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test("主题按钮以单个图标显示当前模式，连按始终顺时针转动且保留焦点", async () => {
+test("主题按钮以单个图标显示当前模式，粒子中途反向并保留焦点，减少动效直接落定", async () => {
   const change = vi.fn();
   const render = (dark: boolean, reduced = false) =>
     act(() =>
@@ -51,35 +51,39 @@ test("主题按钮以单个图标显示当前模式，连按始终顺时针转�
   await render(false);
   const button = host.querySelector("button")!;
   const icon = button.querySelector("svg")!;
-  const cancel = vi.fn();
-  const animate = vi.fn(() => ({ cancel }));
-  Object.defineProperty(icon, "animate", { value: animate });
+  const shape = () => icon.querySelector("path")!.getAttribute("d");
+  const sun = shape();
+  expect(sun).toBeTruthy();
   expect(button.querySelectorAll("svg")).toHaveLength(1);
   expect(button.title).toBe("切换到深色");
-  expect(icon.style.rotate).toBe("");
   button.focus();
   button.click();
   expect(change).toHaveBeenLastCalledWith(true);
   await render(true);
   expect(button.getAttribute("aria-pressed")).toBe("true");
   expect(button.title).toBe("切换到浅色");
-  expect(icon.style.rotate).toBe("1turn");
+  vi.advanceTimersByTime(190);
+  const middle = shape();
+  expect(middle).not.toBe(sun);
   button.click();
   expect(change).toHaveBeenLastCalledWith(false);
   await render(false);
-  expect(icon.style.rotate).toBe("2turn");
-  expect(animate).toHaveBeenCalledTimes(2);
-  expect(cancel).toHaveBeenCalledTimes(1);
+  expect(shape()).toBe(middle);
+  vi.advanceTimersByTime(450);
+  expect(shape()).toBe(sun);
   expect(document.activeElement).toBe(button);
   expect(button.querySelector("svg")).toBe(icon);
 
-  await render(false, true);
-  expect(cancel).toHaveBeenCalledTimes(2);
   button.click();
+  await render(true);
+  vi.advanceTimersByTime(100);
   await render(true, true);
+  const moon = shape();
+  expect(moon).not.toBe(sun);
+  expect(moon).not.toBe(middle);
+  vi.advanceTimersByTime(500);
+  expect(shape()).toBe(moon);
   expect(change).toHaveBeenCalledTimes(3);
-  expect(animate).toHaveBeenCalledTimes(2);
-  expect(icon.style.rotate).toBe("2turn");
   expect(button.getAttribute("aria-pressed")).toBe("true");
 });
 

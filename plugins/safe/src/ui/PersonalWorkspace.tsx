@@ -1,9 +1,9 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
-import { DialogPresence, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
+import { DialogPresence, controlMotion, copyDeferredText, Badge, Button, CopyFeedbackButton, Dialog, EmptyState, Field, IconButton, MasterDetailPane, PageHead, SearchBox, SwipeActionRow, type MasterDetailLayout } from "@huhu/ui";
 import { InitialAvatar, useInitialTransition } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents, type EngineClient, type ModuleProps } from "@huhu/workbench";
-import { ChevronRight, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import type { EntryDetail, EntryIndex, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
@@ -63,7 +63,7 @@ async function readCatalog(engine: EngineClient, session: SafeSession, signal: A
   throw new Error("Safe changed while reading");
 }
 
-export function PersonalWorkspace({ instanceId, generation, onSessionEnded, registerLeaveGuard }: SafeSession & { onSessionEnded(): void; registerLeaveGuard?: ModuleProps["registerLeaveGuard"] }) {
+export function PersonalWorkspace({ headerActions, instanceId, generation, onSessionEnded, registerLeaveGuard }: SafeSession & { headerActions?: ReactNode; onSessionEnded(): void; registerLeaveGuard?: ModuleProps["registerLeaveGuard"] }) {
   const engine = useEngine();
   const session = { instanceId, generation };
   const lifetime = useRef<AbortController | null>(null);
@@ -360,8 +360,10 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
         signal.throwIfAborted();
         catalogEpoch.current++;
         setCatalog((current) => current && { ...current, entries: current.entries.filter(({ entryId }) => entryId !== target.entryId) });
-        setSelection(null);
-        setPane("entries");
+        if (selection?.entryId === target.entryId) {
+          setSelection(null);
+          setPane("entries");
+        }
         setLeaving({ kind: "entry", row: target, index: entryRows.findIndex(({ entryId }) => entryId === target.entryId) });
       } else {
         const { account: removed } = removal;
@@ -446,12 +448,20 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
 
   return (
     <div className="safe-layout">
-      <div className="safe-workspace-actions">
-        <Button disabled={!catalog} onClick={() => setManagingTags(true)}>
-          标签管理
-        </Button>
-        <div role="status">{saved ? "已保存到保险箱" : null}</div>
-      </div>
+      <PageHead
+        title="保险箱"
+        actions={
+          <>
+            <span role="status" className="safe-save-status">
+              {saved ? "已保存到保险箱" : null}
+            </span>
+            <Button icon={Tags} aria-label="标签管理" title="标签管理" disabled={!catalog} onClick={() => setManagingTags(true)}>
+              <span className="safe-action-label">标签管理</span>
+            </Button>
+            {headerActions}
+          </>
+        }
+      />
       <SecretGate.Provider value={!detailVisible ? "hidden" : secretsVisible ? "available" : "masked"}>
         <div className={`safe-grid ${controlMotion.fadeIn}`} data-view={view} data-testid="safe-unlocked">
           <MasterDetailPane
@@ -524,6 +534,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                     variant="divided"
                     label={item.name}
                     testId="safe-entry-row"
+                    moreAction="delete"
+                    onEdit={() => openEditor({ kind: "entry", entry: item })}
                     collapsing={leaving?.kind === "entry" && leaving.row.entryId === item.entryId}
                     onCollapsed={finishLeaving}
                     onDelete={() => confirmRemove({ kind: "entry", entry: item })}
@@ -545,8 +557,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                     >
                       <KeyRound size={18} aria-hidden />
                       <span className="hu-flex-fill safe-entry-label">
-                        <strong>{item.name}</strong>
-                        <small>
+                        <strong title={item.name}>{item.name}</strong>
+                        <small title={item.url}>
                           {item.url || "未填网址"} · {item.accounts.length} 个账号
                         </small>
                         {item.tagIds.length ? <span className="safe-tag-strip safe-row-tags">{renderTags(item)}</span> : null}
@@ -556,7 +568,6 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                           </small>
                         ) : null}
                       </span>
-                      <ChevronRight size={14} aria-hidden />
                     </Button>
                   </SwipeActionRow>
                 ))}
@@ -577,7 +588,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                     {entry ? (
                       <>
                         <div className="shell-card-head">
-                          <h2 ref={entryHeading} tabIndex={-1} data-detail-focus="">
+                          <h2 ref={entryHeading} title={entry.name} tabIndex={-1} data-detail-focus="">
                             {entry.name}
                           </h2>
                           <div className="safe-panel-actions">
@@ -606,6 +617,8 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                                   variant="divided"
                                   label={item.account}
                                   testId="safe-account-swipe-row"
+                                  moreAction="delete"
+                                  onEdit={() => openEditor({ kind: "account", entry, account: item })}
                                   collapsing={leaving?.kind === "account" && leaving.row.accountId === item.accountId}
                                   onCollapsed={finishLeaving}
                                   onDelete={() => confirmRemove({ kind: "account", entry, account: item })}
@@ -626,12 +639,12 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                                   >
                                     <InitialAvatar name={item.account} />
                                     <span className="safe-account-label">
-                                      <strong>
+                                      <strong title={item.account}>
                                         {index + 1}. {item.account}
                                       </strong>
                                       <small>{item.hasPassword ? "已设置密码" : "未设置密码"}</small>
                                     </span>
-                                    {selected?.hit === item ? <Badge>匹配</Badge> : <ChevronRight size={14} aria-hidden />}
+                                    {selected?.hit === item && <Badge>匹配</Badge>}
                                   </Button>
                                 </SwipeActionRow>
                               </li>
@@ -649,7 +662,7 @@ export function PersonalWorkspace({ instanceId, generation, onSessionEnded, regi
                     {entry && account ? (
                       <CurrentDetail>
                         <div className="shell-card-head">
-                          <h2 ref={accountHeading} tabIndex={-1} data-detail-focus="">
+                          <h2 ref={accountHeading} title={account.account} tabIndex={-1} data-detail-focus="">
                             {account.account}
                           </h2>
                           <div className="safe-panel-actions">

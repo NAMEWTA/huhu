@@ -1,8 +1,35 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  .safe-content > .hu-page-head {
-    padding: 12px 18px;
-    flex-wrap: wrap;
+  .safe-content {
+    container: safe-page / inline-size;
+  }
+  .safe-content .hu-page-head {
+    padding: 6px 14px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .safe-save-status,
+  .safe-password-policy {
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  @container safe-page (max-width: 34rem) {
+    .safe-save-status {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+  @container safe-page (max-width: 26rem) {
+    .safe-action-label {
+      display: none;
+    }
+    .safe-content .hu-page-head {
+      padding-inline: 8px;
+    }
   }
   .safe-auth {
     display: flex;
@@ -94,7 +121,8 @@
     justify-content: space-between;
   }
   .safe-grid .shell-card-head {
-    padding: 15px 14px 12px;
+    padding: 10px 14px;
+    flex-wrap: nowrap;
   }
   .safe-grid h2,
   .safe-account-head h3 {
@@ -105,6 +133,9 @@
   }
   .safe-grid h2 {
     flex: 1 1 5rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .safe-entries {
     padding-inline: 7px;
@@ -170,12 +201,8 @@
     border-radius: 10px;
     min-inline-size: 0;
     margin: 0;
-    padding: 12px;
   }
-  .safe-account-card select {
-    max-inline-size: 100%;
-    min-inline-size: 0;
-  }
+  .safe-single-account,
   .safe-editor-fields {
     display: grid;
     gap: 12px;
@@ -186,6 +213,9 @@
   .safe-editor-create :is(.safe-account-card, .safe-tag-editor) {
     gap: 8px;
     padding: 8px 10px;
+  }
+  .safe-single-account {
+    margin: 0;
   }
   .safe-editor-create .hu-form-body > [role="status"]:empty {
     margin: 0;
@@ -218,7 +248,7 @@
   .safe-form-pair > * {
     min-inline-size: 0;
   }
-  .safe-workspace-actions,
+  .safe-password-policy,
   .safe-tag-strip,
   .safe-tag-manager-row {
     display: flex;
@@ -227,8 +257,7 @@
     gap: 8px;
     min-inline-size: 0;
   }
-  .safe-workspace-actions {
-    padding: 6px 18px;
+  .safe-password-policy {
     justify-content: space-between;
   }
   .safe-tag-editor {
@@ -284,8 +313,20 @@
     --safe-tag-bg: var(--tag-4-bg);
     --safe-tag-text: var(--tag-4-text);
   }
-  .safe-tag-manager-row {
-    justify-content: space-between;
+  .safe-tag-manager-row,
+  .safe-panel-actions {
+    flex-wrap: nowrap;
+  }
+  .safe-tag-manager-row > span:first-child {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .safe-tag-manager-row .safe-tag-badge {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
   }
   .safe-row-tags {
     margin-block-start: 4px;

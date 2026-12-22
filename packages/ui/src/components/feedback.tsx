@@ -87,7 +87,10 @@ export function CopyFeedbackButton({
         <IconButton {...button} {...(rowAction && { rowAction })} controlSize="micro" label={label} />
       ) : (
         <Button {...button} variant="ghost" controlSize="compact" aria-label={label}>
-          <span>{text}</span>
+          <span className="hu-copy-caption" aria-hidden="true">
+            <span>{text}</span>
+            {successMessage === undefined && <span>已复制</span>}
+          </span>
         </Button>
       )}
       <span role="status" className="hu-copy-feedback-status" data-visible={showStatus || undefined}>

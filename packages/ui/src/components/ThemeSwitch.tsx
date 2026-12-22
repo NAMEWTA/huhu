@@ -1,18 +1,52 @@
 import type { LucideProps } from "lucide-react";
-import { forwardRef, useId, useLayoutEffect, useRef } from "react";
+import { forwardRef, useLayoutEffect, useRef } from "react";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
+// Pair pixels by angle so that a reversal retraces the same arc. A single SVG path
+// keeps the hit box and currentColor intact, including in forced colors.
+type Pixel = [number, number];
+const sun: Pixel[] = [];
+const moon: Pixel[] = [
+  [4, -4],
+  [2, -2],
+];
+for (let y = -6; y <= 6; y++) {
+  for (let x = -6; x <= 6; x++) {
+    const a = Math.abs(x);
+    const b = Math.abs(y);
+    if (Math.hypot(x, y) < 2.65 || (a === b && a >= 3 && a <= 4) || (a * b === 0 && a + b >= 4 && a + b <= 5)) sun.push([x, y]);
+    if (Math.hypot(x + 0.5, y) < 5.25 && Math.hypot(x - 2, y + 2) > 4.6) moon.push([x, y]);
+  }
+}
+for (const points of [sun, moon]) points.sort(([x, y], [u, v]) => Math.atan2(y, x) - Math.atan2(v, u));
+const count = Math.max(sun.length, moon.length);
+const frames = 24;
+const paths: string[] = [];
+
+function glyph(frame: number) {
+  if (paths[frame]) return paths[frame];
+  const t = frame / frames;
+  const spread = Math.sin(Math.PI * t);
+  const side = 1 - 0.25 * spread;
+  let path = "";
+  for (let i = 0; i < count; i++) {
+    const [x, y] = sun[Math.floor((i * sun.length) / count)]!;
+    const [u, v] = moon[Math.floor((i * moon.length) / count)]!;
+    const phase = 2.4 * i + 3.2 * t;
+    const radius = spread * (1.5 + ((i * 37) % 11) * 0.25);
+    const left = x + (u - x) * t + radius * Math.cos(phase) - side / 2;
+    const top = y + (v - y) * t + radius * Math.sin(phase) - side / 2;
+    path += `M${left.toFixed(2)} ${top.toFixed(2)}h${side.toFixed(2)}v${side.toFixed(2)}h-${side.toFixed(2)}Z`;
+  }
+  paths[frame] = path;
+  return path;
+}
+
 const ThemeIcon = forwardRef<SVGSVGElement, LucideProps>(function ThemeIcon(props, ref) {
-  const mask = useId();
   return (
-    <svg {...props} ref={ref} viewBox="0 0 24 24" fill="currentColor">
-      <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
-        <rect width="24" height="24" fill="var(--on-solid)" />
-        <circle className="hu-theme-cutout" cx="12" cy="12" r="8.5" fill="var(--shadow-ink)" />
-      </mask>
-      <circle className="hu-theme-disc" cx="12" cy="12" r="9.5" mask={`url(#${mask})`} />
-      <path className="hu-theme-rays" d="M12 1.75v2.5 M12 19.75v2.5 M1.75 12h2.5 M19.75 12h2.5 M4.75 4.75l1.8 1.8 M17.45 17.45l1.8 1.8 M4.75 19.25l1.8-1.8 M17.45 6.55l1.8-1.8" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    <svg {...props} ref={ref} viewBox="-6.5 -6.5 13 13" fill="currentColor" stroke="none">
+      <path />
     </svg>
   );
 });
@@ -25,30 +59,32 @@ interface ThemeSwitchProps {
 
 export function ThemeSwitch({ dark, onChange, ...props }: ThemeSwitchProps) {
   const { reduced } = useMotionPolicy();
-  const turns = useRef(0);
-  const pulse = useRef<Animation | undefined>(undefined);
-  useLayoutEffect(() => () => pulse.current?.cancel(), [reduced]);
+  const button = useRef<HTMLButtonElement>(null);
+  const target = dark ? frames : 0;
+  const current = useRef(target);
+  useLayoutEffect(() => {
+    const path = button.current!.querySelector("path")!;
+    const start = current.current;
+    if (reduced || start === target) {
+      current.current = target;
+      path.setAttribute("d", glyph(target));
+      return;
+    }
+    const started = performance.now();
+    const duration = ((MOTION_TOKENS.enter + MOTION_TOKENS.move) * Math.abs(target - start)) / frames;
+    let request: number;
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - started) / duration));
+      const next = Math.round(start + (target - start) * t * t * (3 - 2 * t));
+      if (next !== current.current) {
+        current.current = next;
+        path.setAttribute("d", glyph(next));
+      }
+      if (t < 1) request = requestAnimationFrame(tick);
+    };
+    request = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(request);
+  }, [reduced, target]);
 
-  return (
-    <IconButton
-      {...props}
-      icon={ThemeIcon}
-      label="切换明暗主题"
-      title={dark ? "切换到浅色" : "切换到深色"}
-      aria-pressed={dark}
-      data-theme-toggle={reduced ? "still" : "animated"}
-      onClick={(event) => {
-        onChange(!dark);
-        const icon = event.currentTarget.querySelector("svg");
-        if (!reduced && icon) {
-          // 角度只增加。连按时 CSS 从当前角度继续顺时针转，不会回跳到起点。
-          icon.style.rotate = `${++turns.current}turn`;
-          pulse.current?.cancel();
-          pulse.current = icon.animate([{ scale: 1, easing: "ease-out" }, { scale: 0.85, offset: 0.19, easing: "ease-in-out" }, { scale: 1.04, offset: 0.76, easing: "ease-out" }, { scale: 1 }], {
-            duration: MOTION_TOKENS.enter + MOTION_TOKENS.move,
-          });
-        }
-      }}
-    />
-  );
+  return <IconButton {...props} ref={button} icon={ThemeIcon} label="切换明暗主题" title={dark ? "切换到浅色" : "切换到深色"} aria-pressed={dark} data-theme-toggle={reduced ? "still" : "animated"} onClick={() => onChange(!dark)} />;
 }

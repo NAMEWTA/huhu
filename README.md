@@ -10,14 +10,14 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 
 ## 下载与首次使用
 
-[正式版 v0.0.22](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.22) 提供下列文件。桌面安装包未签名。请从同一版本下载 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.22/SHA256SUMS.txt)，核对文件名和摘要。升级前请先备份资料库，包括隐藏目录 `.huhu/`。项目目前不提供旧数据格式的迁移。
+[正式版 v0.0.23](https://github.com/NAMEWTA/huhu/releases/tag/v0.0.23) 提供下列文件。桌面安装包未签名。请从同一版本下载 [SHA256SUMS.txt](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/SHA256SUMS.txt)，核对文件名和摘要。升级前请先备份资料库，包括隐藏目录 `.huhu/`。项目目前不提供旧数据格式的迁移。
 
 | 平台 | 选择文件 | 核对 SHA-256 |
 | --- | --- | --- |
-| Windows x64 | [安装程序](https://github.com/NAMEWTA/huhu/releases/download/v0.0.22/HUHU-0.0.22-win32-x64.exe) | PowerShell 运行 `Get-FileHash .\HUHU-0.0.22-win32-x64.exe` |
-| Apple 芯片 Mac | [磁盘映像](https://github.com/NAMEWTA/huhu/releases/download/v0.0.22/HUHU-0.0.22-darwin-arm64.dmg)，将应用拖到「应用程序」 | `shasum -a 256 HUHU-0.0.22-darwin-arm64.dmg` |
-| Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.22/HUHU-0.0.22-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.22/HUHU-0.0.22-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.22-linux-x64.*` |
-| Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.22/HUHU-0.0.22-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
+| Windows x64 | [安装程序](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-win32-x64.exe) | PowerShell 运行 `Get-FileHash .\HUHU-0.0.23-win32-x64.exe` |
+| Apple 芯片 Mac | [磁盘映像](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-darwin-arm64.dmg)，将应用拖到「应用程序」 | `shasum -a 256 HUHU-0.0.23-darwin-arm64.dmg` |
+| Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.23-linux-x64.*` |
+| Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
 
 1. 打开 HUHU，选择 **打开资料库文件夹** 或 **新建空白资料库**。下次启动会直接回到[上次选择的资料库](docs/workbench.md#从上次的资料库继续)。要先试用，可点右上角 **工作台导览** 旁的 **打开示例资料库**。
 2. 进入 **知识库**，点击 **新建笔记**。在日期后输入名称，选择空白或模板，核对保存路径。创建后直接在编辑器写正文。详情见[档案与文件树](docs/workbench.md#编辑属性和档案)。
@@ -33,7 +33,7 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 | 运行计划 | **自动化** 汇总计划、触发记录和运行结果。受阻时先看原因和来源，展开固定条件查看受管字段。 |
 | 启动终端 | **HomeCLI** 按机器、Space 和会话组织分栏终端。宿主需安装 Herdr Core 的 `hc`。可按实际安装情况选择 Codex、Claude Code、Pi、Antigravity CLI 或 Shell。 |
 | 维护远程主机 | **远程连接** 独立管理 SSH 主机、跳板、SFTP、端口转发与监控。主机配置与 HomeCLI 分开。 |
-| 日常管理 | [**账本**](docs/workbench.md#用一个账本管理多个账户) 按账户记录收支、查预算和报表。**邮件** 按账号和联系人收发邮件。**保险箱** 管理登录项。**版本与同步** 查看文件历史、恢复文件或配置 Git 同步。 |
+| 日常管理 | [**账本**](docs/workbench.md#用一个账本管理多个账户) 按账户记录收支、查预算和报表。**邮件** 按账号和联系人收发邮件。[**保险箱**](docs/workbench.md#管理保险箱里的账号) 管理登录项。**版本与同步** 查看文件历史、恢复文件或配置 Git 同步。 |
 | 组织工作区 | 在 **工作台** 添加、移动和缩放首页卡片。用 **设置 → 网页与远程访问** 创建网页访问密钥，在浏览器打开首登链接。 |
 | 接入工具 | **能力网关** 管理 CLI、服务端和桌面宿主。**MCP 管理** 提供服务配置、工具目录和外部来源。插件启用、工具开放和调用者授权分别生效。 |
 

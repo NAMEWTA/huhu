@@ -253,7 +253,6 @@ test("H10.1 保存并排序跨行终端高亮规则，命令补全和锁定工�
       await expect(rule(2).getByLabel("规则内容")).toHaveValue("welcome");
       await expect(rule(3).getByLabel("规则内容")).toHaveValue("range-42");
       await expect(rule(3).getByLabel("启用")).not.toBeChecked();
-      await settings.getByRole("button", { name: "range-42的操作", exact: true }).click();
       await settings.getByRole("button", { name: "删除 range-42", exact: true }).click();
       const confirm = page.getByRole("dialog", { name: "删除高亮规则「range-42」？", exact: true });
       await expect(confirm.getByRole("button", { name: "取消", exact: true })).toBeFocused();

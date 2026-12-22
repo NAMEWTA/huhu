@@ -344,7 +344,12 @@
       transition: --shell-rail-offset var(--motion-move) var(--ease-out);
     }
     html:not([data-motion="reduced"]) .rail .shell-nav-label {
-      transition: opacity var(--motion-enter) var(--ease-out);
+      transition:
+        opacity var(--motion-enter) var(--ease-out),
+        translate var(--motion-enter) var(--ease-out);
+    }
+    html:not([data-motion="reduced"]) .rail:not([data-expanded]) [data-module-id] {
+      transition: grid-template-rows var(--motion-enter) var(--ease-out);
     }
   }
   .hu-app > .shell-window-titlebar {
@@ -611,8 +616,42 @@
   .rail [aria-current="page"] .shell-nav-label {
     font-weight: 600;
   }
+  /* The selected module grows along the rail. The workspace width stays fixed. */
+  .rail:not([data-expanded]) {
+    --rail-inset: clamp(2px, (var(--rail-w) - 41px) / 2, 4.5px);
+  }
+  .rail:not([data-expanded]) [data-module-id] {
+    block-size: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--rail-hit) 0fr;
+  }
+  .rail:not([data-expanded]) [data-brand-menu] {
+    inline-size: var(--rail-hit);
+  }
+  .rail:not([data-expanded]) [aria-current="page"] {
+    grid-template-rows: var(--rail-hit) 1fr;
+  }
   .rail:not([data-expanded]) .shell-nav-label {
+    min-block-size: 0;
+    padding-inline: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    text-align: center;
+    font-size: var(--fs-meta);
+    line-height: 1.25;
     opacity: 0;
+    translate: 0 calc(-4px * var(--motion-distance));
+    align-self: stretch;
+  }
+  .rail:not([data-expanded]) .shell-nav-label::after {
+    content: "";
+    display: block;
+    block-size: 5px;
+  }
+  .rail:not([data-expanded]) [aria-current="page"] .shell-nav-label {
+    opacity: 1;
+    translate: none;
   }
   .rail:not([data-expanded]) small,
   .rail[data-expanded] .shell-rail-dot {
@@ -680,7 +719,7 @@
   .shell-rail-mark::before {
     content: "";
     position: absolute;
-    inset-inline-start: -4px;
+    inset-inline-start: max(-4px, -1 * var(--rail-inset));
     inset-block: 28%;
     inline-size: 2px;
     border-radius: 2px;

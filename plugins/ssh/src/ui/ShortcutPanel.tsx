@@ -251,6 +251,8 @@ export function ShortcutPanel() {
             {(entry, controls) => (
               <SwipeActionRow
                 label={entry.name}
+                moreAction="delete"
+                onEdit={() => editEntry(entry)}
                 disabled={busy}
                 collapsing={removing.isCollapsing(entry)}
                 onCollapsed={() => {
@@ -260,10 +262,7 @@ export function ShortcutPanel() {
                 onDelete={() => confirmRemoval(entry, snapshot)}
               >
                 <div className="ssh-workspace-controls">
-                  <span>{entry.name}</span>
-                  <Button type="button" disabled={busy} aria-label={`编辑 ${entry.name}`} onClick={() => editEntry(entry)}>
-                    编辑
-                  </Button>
+                  <span title={entry.name}>{entry.name}</span>
                   {controls && <SortableControls controls={controls} label={` ${entry.name}`} />}
                 </div>
               </SwipeActionRow>

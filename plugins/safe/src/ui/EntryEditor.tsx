@@ -280,7 +280,7 @@ export function EntryEditor({
           </>
         ) : (
           <>
-            <Button disabled={busy !== null} onClick={requestClose}>
+            <Button variant="ghost" disabled={busy !== null} onClick={requestClose}>
               取消编辑
             </Button>
             <Button type="submit" form={formId} variant="primary" disabled={conflict || busy === "reload" || !!newTag} loading={busy === "save"} data-testid="safe-save">
@@ -389,8 +389,8 @@ export function EntryEditor({
               ) : null}
               {base.kind === "create" && <p className="safe-edit-context">本次一起保存 {fields.accounts.length} 个账号，至少保留一个。</p>}
               {fields.accounts.map((account, index) => (
-                <fieldset className="hu-card hu-stack safe-account-card" key={account.key} data-account-key={account.key}>
-                  <legend>{base.kind === "create" ? `账号 ${index + 1}` : "账号信息"}</legend>
+                <fieldset className={base.kind === "create" ? "hu-card hu-stack safe-account-card" : "hu-stack safe-single-account"} key={account.key} data-account-key={account.key}>
+                  {base.kind === "create" && <legend>账号 {index + 1}</legend>}
                   <AccountFields draft={account} creating={base.kind !== "account"} onChange={(next) => update({ ...fields, accounts: fields.accounts.map((item) => (item.key === next.key ? next : item)) })} />
                   {base.kind === "create" && fields.accounts.length > 1 ? (
                     <Button
@@ -445,36 +445,41 @@ export function EntryEditor({
 }
 
 function AccountFields({ draft, creating, onChange }: { draft: AccountDraft; creating: boolean; onChange(next: AccountDraft): void }) {
+  const policy = useId();
   return (
     <>
       <div className="safe-form-pair">
         <FormField label="账号（必填）">{(id) => <input id={id} required pattern={String.raw`.*\S.*`} value={draft.account} onChange={(event) => onChange({ ...draft, account: event.target.value })} />}</FormField>
-        <FormField label="手机号">{(id) => <input id={id} type="tel" value={draft.phone} onChange={(event) => onChange({ ...draft, phone: event.target.value })} />}</FormField>
+        <FormField label={creating ? "密码" : "新密码"}>
+          {(id) => (
+            <input
+              id={id}
+              type="password"
+              autoComplete="off"
+              disabled={draft.clearPassword}
+              aria-describedby={creating ? undefined : policy}
+              value={draft.password}
+              onChange={(event) => onChange({ ...draft, password: event.target.value })}
+            />
+          )}
+        </FormField>
       </div>
-      <div className="safe-form-pair">
-        <FormField label="邮箱">{(id) => <input id={id} type="email" value={draft.email} onChange={(event) => onChange({ ...draft, email: event.target.value })} />}</FormField>
-        <FormField label="备注">{(id) => <textarea id={id} rows={2} value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} />}</FormField>
-      </div>
-      {!creating ? (
-        <div className="row">
-          <span>清空密码</span>
-          <ChoiceSwitch checked={draft.clearPassword} label="清空密码" onChange={(clearPassword) => onChange({ ...draft, password: "", clearPassword })} />
+      {!creating && (
+        <div className="safe-password-policy">
+          <span id={policy} aria-live="polite">
+            {draft.clearPassword ? "保存后清空密码" : draft.password ? "保存后替换密码" : "留空保留原密码"}
+          </span>
+          <div className="row">
+            <span>清空密码</span>
+            <ChoiceSwitch checked={draft.clearPassword} label="清空密码" onChange={(clearPassword) => onChange({ ...draft, password: "", clearPassword })} />
+          </div>
         </div>
-      ) : null}
-      {!creating && <p aria-live="polite">{draft.clearPassword ? "保存后清空密码" : draft.password ? "保存后替换密码" : "留空保留原密码"}</p>}
-      <FormField label={creating ? "密码" : "新密码"}>
-        {(id) => (
-          <input
-            id={id}
-            type="password"
-            autoComplete="off"
-            disabled={draft.clearPassword}
-            placeholder={!creating && !draft.clearPassword ? "留空保留原密码" : undefined}
-            value={draft.password}
-            onChange={(event) => onChange({ ...draft, password: event.target.value })}
-          />
-        )}
-      </FormField>
+      )}
+      <div className="safe-form-pair">
+        <FormField label="手机号">{(id) => <input id={id} type="tel" value={draft.phone} onChange={(event) => onChange({ ...draft, phone: event.target.value })} />}</FormField>
+        <FormField label="邮箱">{(id) => <input id={id} type="email" value={draft.email} onChange={(event) => onChange({ ...draft, email: event.target.value })} />}</FormField>
+      </div>
+      <FormField label="备注">{(id) => <textarea id={id} rows={2} value={draft.note} onChange={(event) => onChange({ ...draft, note: event.target.value })} />}</FormField>
     </>
   );
 }

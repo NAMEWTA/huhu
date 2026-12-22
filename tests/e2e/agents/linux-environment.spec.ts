@@ -309,7 +309,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     }
     await create.getByRole("button", { name: "保存启动环境", exact: true }).click();
     await expect(create).toBeHidden();
-    await settings.getByRole("button", { name: "编辑启动环境 " + profileName, exact: true }).press("Enter");
+    await settings.getByRole("button", { name: "编辑 启动环境 " + profileName, exact: true }).press("Enter");
     const edit = page.getByRole("dialog", { name: "编辑启动环境", exact: true });
     const ordinaryValue = edit.getByRole("group", { name: "普通变量 2", exact: true }).getByLabel("变量值", { exact: true });
     await expect(ordinaryValue).toHaveValue("original");

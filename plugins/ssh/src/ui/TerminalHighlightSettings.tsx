@@ -49,6 +49,7 @@ export function TerminalHighlightSettings({ label, rules, change }: { label: str
           const errorId = `ssh-highlight-${rule.id}-error`;
           return (
             <SwipeActionRow
+              moreAction="delete"
               label={name}
               disabled={Boolean(exit)}
               collapsing={exit?.row.id === rule.id}

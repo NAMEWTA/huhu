@@ -36,7 +36,7 @@ test("UX04 Electron 窗口下限、快速收集与干净资料库无重载切换
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(821, 720));
     await expect(page.getByTestId("workbench-nav-button")).toBeFocused();
     const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-    await expect(rail).toHaveCSS("width", coarse ? "53px" : "37px");
+    await expect(rail).toHaveCSS("width", coarse ? "53px" : "45px");
     await expect(page.getByTestId("section-nav-button")).toHaveCount(0);
 
     await page.keyboard.press("ControlOrMeta+Shift+n");

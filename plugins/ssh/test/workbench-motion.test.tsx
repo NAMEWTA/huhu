@@ -559,7 +559,6 @@ test("高亮规则的行尾入口要求确认，取消和 Esc 无写入", async 
   await render(<HighlightFixture change={change} />);
   const row = container.querySelector<HTMLElement>('[data-sortable-id="a"]')!;
   const ask = async () => {
-    await click(button("A的操作", row));
     await click(button("删除 A", row));
     const dialog = container.querySelector<HTMLDialogElement>("dialog[open]")!;
     expect(dialog.textContent).toContain("删除高亮规则「A」");

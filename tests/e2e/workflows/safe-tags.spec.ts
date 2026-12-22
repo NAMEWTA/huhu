@@ -49,6 +49,133 @@ async function desktopCall(page: Page) {
   };
 }
 
+test("保险箱操作同排，行内编辑独立于选中项，账号字段顺序与回读", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setup(page);
+    const call = await desktopCall(page);
+    const session = await call<{ instanceId: string; generation: number }>("safe.status");
+    await call("safe.entries.create", {
+      session,
+      expectedRevision: 0,
+      name: "云端协作",
+      url: "https://example.test",
+      accounts: [
+        { account: "editor@example.test", password: secretWord },
+        { account: "工作室的备用账号（仅供排版与打印测试）", password: "" },
+      ],
+    });
+    await call("safe.entries.create", { session, expectedRevision: 1, name: "自然观察资料归档与协作平台（测试）", accounts: [{ account: "记录员", password: "" }] });
+    await page.getByRole("button", { name: "手动锁定" }).click();
+    await unlock(page);
+    const safe = page.getByTestId("safe-module");
+    const entry = safe.getByTestId("safe-item").filter({ hasText: "云端协作" });
+    await entry.click();
+    const accounts = safe.getByTestId("safe-account-row");
+    await accounts.first().click();
+    const detail = safe.getByTestId("safe-account-detail");
+    await expect(detail).toContainText("editor@example.test");
+    const header = safe.locator(".hu-page-head");
+    const checkHeader = async () => {
+      await expect(header.getByRole("button")).toHaveCount(3);
+      const heights = await header.evaluate((node) => {
+        const controls = Array.from(node.querySelectorAll("h1,button"), (el) => el.getBoundingClientRect());
+        return { sameRow: Math.max(...controls.map((r) => r.top)) < Math.min(...controls.map((r) => r.bottom)), fits: node.scrollWidth <= node.clientWidth };
+      });
+      expect(heights).toEqual({ sameRow: true, fits: true });
+    };
+    await checkHeader();
+    await expect(safe.getByRole("button", { name: /的操作$/ })).toHaveCount(0);
+    await expect(safe.getByRole("button", { name: /^编辑 / })).toHaveCount(4);
+    await expect(safe.getByRole("button", { name: /^删除 / })).toHaveCount(4);
+    await page.screenshot({ path: test.info().outputPath("safe.png"), animations: "disabled" });
+    await safe.getByRole("button", { name: "新增账号" }).click();
+    const editor = page.getByTestId("safe-item-dialog");
+    await expect(editor.getByLabel("账号（必填）")).toBeFocused();
+    await editor.screenshot({ path: test.info().outputPath("add.png"), animations: "disabled" });
+    const fields = ["账号（必填）", "密码", "手机号", "邮箱", "备注"].map((name) => editor.getByLabel(name, { exact: true }));
+    for (const field of fields.slice(1)) {
+      await page.keyboard.press("Tab");
+      await expect(field).toBeFocused();
+    }
+    const [login, password, phone, email, note] = await Promise.all(fields.map((field) => field.evaluate((el) => el.getBoundingClientRect().toJSON() as { x: number; y: number; width: number })));
+    expect(login!.y).toBe(password!.y);
+    expect(phone!.y).toBe(email!.y);
+    expect(phone!.y).toBeGreaterThan(login!.y);
+    expect(note!.y).toBeGreaterThan(phone!.y);
+    expect(note!.x).toBe(login!.x);
+    expect(note!.width).toBeGreaterThanOrEqual(login!.width * 2);
+    await editor.getByRole("button", { name: "取消编辑" }).click();
+    await expect(editor).toBeHidden();
+
+    await safe.getByRole("button", { name: /^编辑 自然观察/ }).press("Enter");
+    await expect(editor.getByLabel("名称（必填）")).toHaveValue(/^自然观察/);
+    await editor.getByRole("button", { name: "取消编辑" }).click();
+    await expect(editor).toBeHidden();
+    await expect(entry).toHaveAttribute("aria-current", "true");
+    await safe.getByRole("button", { name: /^编辑 工作室/ }).press("Enter");
+    await expect(fields[0]!).toHaveValue(/^工作室/);
+    await fields[2]!.fill("01012345678");
+    await fields[3]!.fill("print@example.test");
+    await fields[4]!.fill("排版\n校对");
+    await editor.getByRole("button", { name: "保存", exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect(detail).toContainText("print@example.test");
+    await expect(accounts.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await header.getByRole("button", { name: "手动锁定" }).click();
+    await unlock(page);
+    await entry.click();
+    await safe.getByRole("button", { name: /^编辑 工作室/ }).click();
+    await expect(fields[2]!).toHaveValue("01012345678");
+    await expect(fields[3]!).toHaveValue("print@example.test");
+    await expect(fields[4]!).toHaveValue("排版\n校对");
+    await page.setViewportSize({ width: 360, height: 750 });
+    await expect.poll(() => editor.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await editor.screenshot({ path: test.info().outputPath("narrow-editor.png"), animations: "disabled" });
+    await editor.getByRole("button", { name: "取消编辑" }).click();
+    await expect(editor).toBeHidden();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
+    await checkHeader();
+    const actions = safe.getByTestId("safe-account-swipe-row").first();
+    const edit = actions.getByRole("button", { name: /^编辑 / });
+    const remove = actions.getByRole("button", { name: /^删除 / });
+    await expect(edit).toBeVisible();
+    await expect(remove).toBeVisible();
+    await edit.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("narrow.png"), animations: "disabled" });
+    for (const action of [edit, remove]) {
+      const box = (await action.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    const box = (await accounts.first().boundingBox())!;
+    const y = box.y + box.height / 2;
+    const x = box.x + box.width * 0.8;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const dx of [10, 35, 65, 100]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - dx, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(actions).toHaveAttribute("data-open", "");
+    await expect(actions.getByRole("button", { name: "收起 editor@example.test 的删除操作" })).toBeVisible();
+    await expect(page.getByTestId("safe-remove-confirmation")).toHaveCount(0);
+    await remove.click();
+    const confirmation = page.getByTestId("safe-remove-confirmation");
+    await expect(confirmation).toBeVisible();
+    await confirmation.getByRole("button", { name: "取消" }).click();
+    await expect(confirmation).toBeHidden();
+    await expect(accounts).toHaveCount(2);
+    await cdp.detach();
+    await header.getByRole("button", { name: "标签管理" }).focus();
+    await expect(header.getByRole("button", { name: "标签管理" })).toBeFocused();
+    await header.getByRole("button", { name: "标签管理" }).press("Enter");
+    await expect(page.getByRole("dialog", { name: "标签管理" })).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
 test("保险箱标签：复用、随条目保存、改名变色、冲突和解除关联", async () => {
   const { page, vault, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
@@ -421,7 +548,7 @@ test("保险箱标签：多标签交集、账号命中、无标签及锁定清�
   }
 });
 
-test("保险箱条目行：揭示删除键后先确认，取消保留条目，确认后行高收起，锁定后明文清空", async () => {
+test("保险箱条目行：直接删除先确认，取消保留条目，确认后行高收起，锁定后明文清空", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   try {
     await setup(page);
@@ -433,13 +560,13 @@ test("保险箱条目行：揭示删除键后先确认，取消保留条目，�
     const rows = page.getByTestId("safe-item");
     await expect(rows).toHaveCount(1);
 
-    // 07：「…」揭示删除键（键盘可达），删除键只请求确认，初始焦点在取消上。
-    await page.getByRole("button", { name: "待删除条目的操作" }).click();
-    await page.getByRole("button", { name: "删除 待删除条目" }).click();
+    const remove = page.getByRole("button", { name: "删除 待删除条目" });
+    await remove.press("Enter");
     const confirmation = page.getByTestId("safe-remove-confirmation");
     await expect(confirmation.getByRole("button", { name: "取消" })).toBeFocused();
     await confirmation.getByRole("button", { name: "取消" }).click();
     await expect(confirmation).toBeHidden();
+    await expect(remove).toBeFocused();
     await expect(rows).toHaveCount(1);
 
     // 展开账号并显示明文后锁定：任何转场层里都不能残留明文。
@@ -453,7 +580,6 @@ test("保险箱条目行：揭示删除键后先确认，取消保留条目，�
     await expect(page.getByTestId("safe-item")).toHaveCount(0);
 
     await unlock(page);
-    await page.getByRole("button", { name: "待删除条目的操作" }).click();
     await page.getByRole("button", { name: "删除 待删除条目" }).click();
     await page.getByTestId("safe-remove-confirmation").getByRole("button", { name: "确认删除条目" }).click();
     await expect(rows).toHaveCount(0);
@@ -503,11 +629,12 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
     await safe.evaluate(
       (button, secrets) => {
         const observer = new MutationObserver(() => {
-          const leaving = document.querySelector('[data-pane="safe"][data-layer="leaving"]');
-          if (!leaving) return;
+          // The workbench switches modules instantly. Sample the first home commit
+          // before paint, while the original lock request is still blocked.
+          if (!document.querySelector('.shell-page-surface > [data-pane="home"][data-layer="active"]')) return;
           observer.disconnect();
-          const text = leaving.textContent ?? "";
-          document.documentElement.dataset["safeExitRedacted"] = String(leaving.childElementCount === 0 && text === "" && secrets.every((secret) => !text.includes(secret)));
+          const text = document.body.textContent ?? "";
+          document.documentElement.dataset["safeExitRedacted"] = String(!document.querySelector('[data-pane="safe"]') && secrets.every((secret) => !text.includes(secret)));
           (button as HTMLElement).click();
         });
         observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-layer"] });
@@ -516,8 +643,8 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
     );
     await home.click();
     await lockStarted.promise;
-    await expect(safe).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("html")).toHaveAttribute("data-safe-exit-redacted", "true");
+    await expect(safe).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("safe-account-detail")).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "正在锁定保险箱" })).toBeVisible();
     release.resolve();
@@ -646,7 +773,7 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
 
     await accounts.nth(1).press("Enter");
     await expect(accounts.nth(1)).toHaveAttribute("aria-pressed", "true");
-    await expect(accounts.nth(1)).toHaveCSS("box-shadow", /inset/);
+    await expect(page.getByTestId("safe-account-swipe-row").nth(1).locator(".hu-swipe-row-face")).toHaveCSS("box-shadow", /inset/);
     await expect(accounts.nth(2)).toHaveAttribute("aria-pressed", "false");
     await expect(detail.getByRole("button", { name: "复制备注" })).toBeVisible();
     await edit.click();

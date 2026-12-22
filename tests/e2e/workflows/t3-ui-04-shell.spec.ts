@@ -93,7 +93,7 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
     await page.setViewportSize({ width: 821, height: 700 });
     await expect(settings).toHaveCount(0);
     await expect(section).toBeFocused();
-    await expect(rail).toHaveCSS("width", "37px");
+    await expect(rail).toHaveCSS("width", "45px");
     await expect(breadcrumb.locator(".hu-breadcrumb")).toBeHidden();
     await expect(sidebar.getByTestId("settings-nav-shortcuts")).toHaveAttribute("aria-current", "page");
     await section.click();

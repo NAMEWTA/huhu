@@ -28,10 +28,14 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
     const rail = page.locator('[data-region="rail"]');
     const home = rail.locator('[data-module-id="home"]');
     await expect(home).toHaveAttribute("aria-current", "page");
-    await expect(rail).toHaveCSS("width", "37px");
+    await expect(rail).toHaveCSS("width", "45px");
     await expect(rail).toHaveCSS("height", "900px");
     await expect(home).toHaveCSS("border-radius", "8px");
     await expect(home.locator("svg")).toHaveCSS("width", "15px");
+    const label = home.locator(".shell-nav-label");
+    await expect(label).toHaveText("工作台");
+    await expect(label).toHaveCSS("opacity", "1");
+    await expect(rail.locator('[data-module-id="tasks"] .shell-nav-label')).toHaveCSS("opacity", "0");
     const geometry = await rail.evaluate((node) => {
       const box = (selector: string) => node.querySelector(selector)!.getBoundingClientRect();
       const button = box('[data-module-id="home"]');
@@ -42,7 +46,19 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
         bottom: innerHeight - box(".hu-rail-bottom").bottom,
       };
     });
-    expect(geometry).toEqual({ y: 40, size: [28, 28], pitch: 30, bottom: 8 });
+    expect(geometry.y).toBe(40);
+    expect(geometry.bottom).toBe(8);
+    expect(geometry.size[0]).toBe(41);
+    expect(geometry.size[1]).toBeGreaterThan(28);
+    expect(geometry.pitch).toBe(geometry.size[1]! + 2);
+    await expect
+      .poll(() =>
+        home.evaluate((el) => {
+          const mark = el.parentElement!.querySelector(".shell-rail-mark")!;
+          return Math.abs(mark.getBoundingClientRect().height - el.getBoundingClientRect().height);
+        }),
+      )
+      .toBeLessThan(1);
     const tabs = page.getByTestId("workbench-tabs");
     await expect(tabs).toHaveCSS("height", "40px");
     await expect(tabs.locator(".hu-tabstrip-item[data-selected]")).toHaveCSS("height", "30px");
@@ -70,6 +86,11 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
     await expect(home).toBeFocused();
 
     await rail.locator('[data-module-id="settings"]').click();
+    await expect(label).toHaveCSS("opacity", "0");
+    await expect(home).toHaveCSS("height", "28px");
+    const settings = rail.locator('[data-module-id="settings"] .shell-nav-label');
+    await expect(settings).toHaveText("设置");
+    await expect(settings).toHaveCSS("opacity", "1");
     await page.getByTestId("settings-nav-appearance").click();
     await page.getByTestId("theme-vercel").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "vercel");
@@ -159,7 +180,7 @@ test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通�
     await notes.getByRole("button", { name: "返回文档" }).click();
     await expect(notes).toHaveAttribute("data-knowledge-view", "files");
     await trigger.click();
-    await expect(rail).toHaveCSS("width", "37px");
+    await expect(rail).toHaveCSS("width", "45px");
     await page.getByTestId("rail-module-health").click();
     await page.getByTestId("health-nav-notifications").click();
     const inbox = page.locator(".shell-diagnostic-inbox");
@@ -188,7 +209,7 @@ test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通�
   });
 });
 
-test("U02 明暗按钮原位转一圈，跟随系统、键盘操作与减少动效均保持一致", async () => {
+test("U02 明暗按钮原位重组像素，跟随系统、键盘操作与减少动效均保持一致", async () => {
   await withWorkbench(async (page, owner) => {
     const button = page.getByRole("button", { name: "切换明暗主题", exact: true });
     const icon = button.locator("svg");
@@ -199,40 +220,52 @@ test("U02 明暗按钮原位转一圈，跟随系统、键盘操作与减少动�
     await expect(button).toHaveCSS("height", "32px");
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
     await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(icon).toHaveCSS("rotate", "0deg");
+    const path = icon.locator("path");
+    const shape = () => path.getAttribute("d");
+    await expect(button).toHaveAttribute("data-theme-toggle", "animated");
     await expect.poll(mode).toBe("system");
 
     const bounds = await button.boundingBox();
     await button.click({ position: { x: 2, y: 2 } });
     await expect(button).toHaveAttribute("title", "切换到深色");
-    await expect(icon).toHaveCSS("transition-property", "rotate");
-    await expect(icon).toHaveCSS("transition-duration", "0.42s");
-    await expect(icon).toHaveCSS("rotate", "360deg");
     await expect.poll(mode).toBe("light");
+    const settled = () =>
+      path.evaluate(async (node) => {
+        let value = node.getAttribute("d");
+        for (let i = 0; i < 6; i++) {
+          await new Promise(requestAnimationFrame);
+          if (node.getAttribute("d") !== value) return false;
+        }
+        return true;
+      });
+    await expect.poll(settled).toBe(true);
+    const sun = await shape();
     await button.press("Enter");
-    await expect(icon).toHaveCSS("rotate", "720deg");
+    await expect.poll(shape).not.toBe(sun);
+    await expect.poll(settled).toBe(true);
+    const moon = await shape();
     await expect(button).toBeFocused();
     expect(await button.boundingBox()).toEqual(bounds);
     await expect.poll(mode).toBe("dark");
 
     await button.click();
-    await icon.evaluate((svg) => {
-      for (const animation of svg.getAnimations({ subtree: true })) animation.pause();
-    });
+    await expect(button).toHaveAttribute("aria-pressed", "false");
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced");
     await expect.poll(() => icon.evaluate((svg) => svg.getAnimations({ subtree: true }).length)).toBe(0);
-    await expect(icon).toHaveCSS("rotate", "1080deg");
+    await expect.poll(shape).toBe(sun);
+    await expect(button).toHaveAttribute("data-theme-toggle", "still");
     await button.press("Space");
     await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(await shape()).toBe(moon);
     await button.press("Space");
     await expect(button).toHaveAttribute("aria-pressed", "false");
-    await expect(icon).toHaveCSS("rotate", "1080deg");
+    await expect.poll(shape).toBe(sun);
     expect(await icon.evaluate((svg) => svg.getAnimations({ subtree: true }).length)).toBe(0);
     await expect.poll(mode).toBe("light");
     await page.reload();
     await engineReady(page);
     await expect(button).toHaveAttribute("aria-pressed", "false");
-    await expect(icon).toHaveCSS("rotate", "0deg");
+    await expect.poll(shape).toBe(sun);
   });
 });

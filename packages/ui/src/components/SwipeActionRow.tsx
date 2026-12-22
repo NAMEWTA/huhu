@@ -1,6 +1,7 @@
-import { Check, MoreHorizontal, Trash2 } from "lucide-react";
+import { Check, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
 import * as React from "react";
 import { CollapsibleRow } from "./CollapsibleRow.js";
+import { IconButton } from "./ui.js";
 import { useMotionPolicy } from "./motion.js";
 
 export interface SwipeRightAction {
@@ -25,6 +26,8 @@ export interface SwipeActionRowProps extends React.AriaAttributes {
   children: React.ReactNode;
   /** The object's name: the revealed button reads "删除 <label>" and the "…" button is named "<label>的操作". */
   label: string;
+  /** A separate, always visible edit action on the closed face. */
+  onEdit?(): void;
   /**
    * The user pressed the revealed delete button. This only requests the confirmation (07); the row never deletes
    * itself. The invoker is the dialog's return target, optionally the persistent trigger when the panel closes.
@@ -59,6 +62,7 @@ const LEAD_RATIO = 1.4;
 export function SwipeActionRow({
   children,
   label,
+  onEdit,
   onDelete,
   disabled = false,
   disabledReason,
@@ -255,6 +259,11 @@ export function SwipeActionRow({
     [],
   );
 
+  const direct = moreAction === "delete";
+  const requestDelete = direct && !open;
+  const TriggerIcon = requestDelete ? Trash2 : direct ? X : MoreHorizontal;
+  const triggerLabel = requestDelete ? `删除 ${label}` : direct ? `收起 ${label} 的删除操作` : `${label}的操作`;
+
   return (
     <CollapsibleRow
       {...rest}
@@ -301,23 +310,19 @@ export function SwipeActionRow({
         ) : null}
         <div className="hu-swipe-row-face" onClickCapture={guardClick}>
           <div className="hu-swipe-row-content">{children}</div>
-          {moreAction === "delete" && !open ? (
-            <button
-              ref={moreRef}
-              type="button"
-              className="hu-swipe-row-more hu-icon-btn"
-              aria-label={`删除 ${label}`}
-              title={disabled ? disabledReason : `删除 ${label}`}
-              disabled={disabled}
-              onClick={(event) => onDelete(event.currentTarget)}
-            >
-              <Trash2 size={16} aria-hidden />
-            </button>
-          ) : (
-            <button ref={moreRef} type="button" className="hu-swipe-row-more hu-icon-btn" aria-label={`${label}的操作`} title={`${label}的操作`} aria-expanded={open} onClick={toggle}>
-              <MoreHorizontal size={16} aria-hidden />
-            </button>
-          )}
+          {onEdit && !open && <IconButton icon={Pencil} rowAction="always" label={`编辑 ${label}`} onClick={onEdit} disabled={disabled} title={disabled ? disabledReason : undefined} />}
+          <button
+            ref={moreRef}
+            type="button"
+            className="hu-swipe-row-more hu-icon-btn"
+            aria-label={triggerLabel}
+            title={requestDelete && disabled ? disabledReason : triggerLabel}
+            aria-expanded={requestDelete ? undefined : open}
+            disabled={requestDelete && disabled}
+            onClick={requestDelete ? (event) => onDelete(event.currentTarget) : toggle}
+          >
+            <TriggerIcon size={16} aria-hidden />
+          </button>
         </div>
         <button
           ref={trailRef}

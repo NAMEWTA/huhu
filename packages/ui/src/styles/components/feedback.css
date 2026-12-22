@@ -104,21 +104,32 @@
   }
 }
 
-.hu-copy-feedback :is(.hu-copy-idle, .hu-copy-done, .hu-copy-pending) {
+.hu-copy-caption {
+  display: grid;
+  overflow: hidden;
+  min-inline-size: 0;
+}
+.hu-copy-caption > span {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+.hu-copy-feedback :is(.hu-copy-idle, .hu-copy-done, .hu-copy-pending),
+.hu-copy-caption > span {
   transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-  scale: calc(1 - 0.35 * var(--motion-distance));
   transition:
     opacity var(--motion-opacity-fast) var(--ease-out),
-    scale var(--motion-spatial-fast) var(--ease-spring-settle);
+    translate var(--motion-spatial-fast) var(--ease-out);
 }
-.hu-copy-feedback:not([data-status="success"], [data-status="pending"]) .hu-copy-idle,
-.hu-copy-feedback[data-status="success"] .hu-copy-done,
-.hu-copy-feedback[data-status="pending"] .hu-copy-pending {
-  opacity: 1;
-  scale: 1;
+.hu-copy-feedback:is([data-status="success"], [data-status="pending"]) .hu-copy-idle,
+.hu-copy-feedback[data-status="success"] .hu-copy-caption > :first-child:not(:only-child) {
+  translate: 0 calc(-100% * var(--motion-distance));
+  opacity: 0;
+}
+.hu-copy-feedback:not([data-status="success"]) :is(.hu-copy-done, .hu-copy-caption > :nth-child(2)) {
+  translate: 0 calc(100% * var(--motion-distance));
+  opacity: 0;
 }
 .hu-copy-feedback:not([data-status="pending"]) .hu-copy-pending {
+  opacity: 0;
   animation: none;
 }

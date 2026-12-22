@@ -169,28 +169,26 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
       setLocking(false);
     }
   }
+  const personal = usable && section !== "audit";
+  const actions = (
+    <>
+      {onNavigate && (
+        <Button icon={Settings} aria-label="设置" title="设置" data-testid="safe-open-settings" onClick={() => onNavigate("settings", "safe")}>
+          <span className="safe-action-label">设置</span>
+        </Button>
+      )}
+      {usable && (
+        <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void lockNow()}>
+          <span className="safe-action-label">{t.lock}</span>
+        </Button>
+      )}
+    </>
+  );
   return (
     <div className="hu-module-layout" data-testid="safe-module">
       <div className="hu-view-content safe-content">
-        <PageHead
-          title="保险箱"
-          description="管理网站和应用的个人账号。"
-          actions={
-            <>
-              {onNavigate ? (
-                <Button icon={Settings} data-testid="safe-open-settings" onClick={() => onNavigate("settings", "safe")}>
-                  设置
-                </Button>
-              ) : null}
-              {usable ? (
-                <Button icon={Lock} onClick={() => void lockNow()}>
-                  {t.lock}
-                </Button>
-              ) : null}
-            </>
-          }
-        />
-        <div className={usable && section !== "audit" ? "safe-workspace" : "hu-scroll hu-page-gutter"}>
+        {!personal && <PageHead title="保险箱" actions={actions} />}
+        <div className={personal ? "safe-workspace" : "hu-scroll hu-page-gutter"}>
           {st.corrupt ? (
             <div role="alert" className="hu-callout danger">
               <p>保险箱数据损坏，暂时无法打开。</p>
@@ -226,6 +224,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
                 </p>
               ) : null}
               <PersonalWorkspace
+                headerActions={actions}
                 key={`${st.instanceId}:${st.generation}`}
                 registerLeaveGuard={registerLeaveGuard}
                 instanceId={st.instanceId}

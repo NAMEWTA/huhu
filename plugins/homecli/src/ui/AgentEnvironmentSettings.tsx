@@ -64,7 +64,9 @@ export function AgentEnvironmentSettings() {
       {rows.map((profile) => (
         <SwipeActionRow
           key={profile.id}
-          label={profile.name}
+          label={`启动环境 ${profile.name}`}
+          moreAction="delete"
+          onEdit={() => setEditing(profile)}
           disabled={deletingNow || Boolean(exit && !exit.done)}
           collapsing={exit?.profile.id === profile.id}
           onCollapsed={() => setExit((current) => current && { ...current, done: true })}
@@ -73,13 +75,7 @@ export function AgentEnvironmentSettings() {
             setDeleting(profile);
           }}
         >
-          <SettingsRow title={profile.name} description={providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider}>
-            <div className="row">
-              <Button onClick={() => setEditing(profile)} aria-label={`编辑启动环境 ${profile.name}`}>
-                编辑
-              </Button>
-            </div>
-          </SettingsRow>
+          <SettingsRow title={profile.name} description={providers.find(({ id }) => id === profile.provider)?.label ?? profile.provider} fullWidth />
         </SwipeActionRow>
       ))}
       <DialogPresence>

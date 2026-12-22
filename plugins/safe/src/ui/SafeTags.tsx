@@ -1,5 +1,6 @@
-import { type DialogPresentation, Select, Button, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Select, Button, Dialog, IconButton } from "@huhu/ui";
 import { CapabilityError, useDraftDismissal, useEngine, type ModuleProps } from "@huhu/workbench";
+import { Pencil, Trash2 } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SafeSession, Tag, TagFields } from "../engine/personal.js";
 import { SAFE_TAG_COLORS, type SafeTagColor } from "../shared/tag-colors.js";
@@ -202,16 +203,13 @@ export function TagManager({
             {tags.length ? (
               tags.map((tag) => (
                 <div key={tag.tagId} className="safe-tag-manager-row" data-testid="safe-tag-row">
-                  <span>
-                    <TagBadge tag={tag} /> · {counts.get(tag.tagId) ?? 0} 个条目
+                  <span title={tag.name}>
+                    <TagBadge tag={tag} />
                   </span>
-                  <div className="safe-tag-strip">
-                    <Button aria-label={`编辑 ${tag.name}`} onClick={() => open({ kind: "update", tag })}>
-                      编辑
-                    </Button>
-                    <Button aria-label={`删除 ${tag.name}`} variant="danger" onClick={() => open({ kind: "delete", tag })}>
-                      删除
-                    </Button>
+                  <span>{counts.get(tag.tagId) ?? 0} 个条目</span>
+                  <div className="safe-panel-actions">
+                    <IconButton rowAction="always" icon={Pencil} label={`编辑 ${tag.name}`} onClick={() => open({ kind: "update", tag })} />
+                    <IconButton rowAction="always" icon={Trash2} label={`删除 ${tag.name}`} onClick={() => open({ kind: "delete", tag })} />
                   </div>
                 </div>
               ))

@@ -226,11 +226,10 @@ test("凭据访问记录按本库时间跨日显示，保留拒绝结果和原�
   expect(host.textContent).not.toContain(SECRET);
 });
 
-test("Safe 条目行的「…」揭示删除按钮，确认框初始焦点在取消，拒收时条目与行都保留", async () => {
+test("条目行直接请求确认，焦点在取消，拒收时条目与行都保留", async () => {
   await mount();
   expect(rows()).toBe(2);
   harness.deleteImpl = () => Promise.reject(new Error("回收站拒收了这次删除"));
-  await click(button("第一条的操作"));
   await click(button("删除 第一条"));
   const dialog = document.querySelector('[data-testid="safe-remove-confirmation"]');
   expect(dialog?.textContent).toContain("「第一条」");
@@ -244,8 +243,12 @@ test("Safe 条目行的「…」揭示删除按钮，确认框初始焦点在取
 
 test("收到删除回执后才收起该行，随后重新读取目录", async () => {
   await mount();
-  await click(button("第一条的操作"));
+  await openFirstDetail();
+  await reveal();
+  const detail = () => host.querySelector('[data-testid="safe-account-detail"]');
+  expect(detail()?.textContent).toContain("第二条-账号");
   await click(button("删除 第一条"));
+  expect(host.textContent).not.toContain(SECRET);
   harness.entries = harness.entries.slice(1);
   await click(button("确认删除条目"));
   await settle();
@@ -253,12 +256,13 @@ test("收到删除回执后才收起该行，随后重新读取目录", async ()
   expect(harness.calls.some(({ capability }) => capability === "safe.entries.delete")).toBe(true);
   expect(rows()).toBe(1);
   expect(host.textContent).not.toContain("第一条");
+  expect(detail()?.textContent).toContain("第二条-账号");
+  expect(host.textContent).not.toContain(SECRET);
 });
 
 test("减少动效下删除回执立即收起，动画停在半途也不留行", async () => {
   hold = true;
   await mount("reduced");
-  await click(button("第一条的操作"));
   await click(button("删除 第一条"));
   harness.entries = harness.entries.slice(1);
   await click(button("确认删除条目"));
@@ -307,10 +311,8 @@ test.each(["条目", "账号"])("成功删除%s后收缩完成立即移除，重
   harness.extraAccount = true;
   await mount();
   hold = true;
-  const names = kind === "条目" ? ["第一条的操作", "删除 第一条"] : ["第一条-账号的操作", "删除 第一条-账号"];
   if (kind === "账号") await click([...host.querySelectorAll('[data-testid="safe-item"]')].find((node) => node.textContent?.includes("第一条")));
-  await click(button(names[0]!));
-  await click(button(names[1]!));
+  await click(button(kind === "条目" ? "删除 第一条" : "删除 第一条-账号"));
   const receipt = deferred<{ revision: number }>();
   harness.deleteImpl = () => receipt.promise;
   const row = () =>
@@ -341,7 +343,6 @@ test("单栏删除账号后重读失败，可在当前账号列表重新读取",
   expect(accounts.closest('[inert], [aria-hidden="true"]')).toBeNull();
   expect(accounts.querySelectorAll('[data-testid="safe-account-row"]')).toHaveLength(2);
 
-  await click(button("备用账号的操作"));
   await click(button("删除 备用账号"));
   harness.failCatalog = true;
   harness.deleteImpl = async () => {
