@@ -2,18 +2,19 @@
 
 ## 当前接续点
 
-**状态为正式执行中（Wave 1 启动）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 1/24（A01 完成）、B 0/15**。
+**状态为正式执行中（Wave 1 推进中）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 2/24（A01、A02 完成；A03 复审中、A04 实施中）、B 0/15**。
 
 - **已核事实与启动基线**。启动时工作区 4 份编排与全 GPT 团队配置差异已提交至 `main`（`f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5`，产品源码与 `v0.0.23` / `81ed9dc1d` 零差异）。双原型指纹校验通过（A `32a9bf4d`、B2 `60eba7ee`）。已建立 Herdr Core 共享主题 `.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/`，目标补丁版本基线确认 `0.0.23` → `v0.0.24`（远端无 `v0.0.24` 标签或草稿）。
-- **上一项证据**。A01（E1–E3 性能基线）已在 Windows 独立 Win32 桌面与无头 Chromium 串行采样通过，正式报告见 [A01 报告](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)。
-- **已解除依赖与下一步**。A01 完结后放行 Wave 1（A02–A10）；优先并行启动 A03（共享 UI 原语/去 `git-history`/清 61 条过时 CSS 基线，解除 A05/07/09/15/22 依赖）与 A02（桌面压缩与 Babel `include`），随后接续 A04/06/08/10 与 A05/07/09。
+- **上一项证据**。A02 已双亲合入整合线 `4c4800fe9`（Desktop 入口原始字节 `9,583,088 B → 5,031,241 B`，`-47.5%`；根 `pnpm build` `71.1s → 40.6s`，`check:ok-css` 0/0/0），报告见 [A02 报告](../2026-12-22-product-perfection-overhaul/evidences/02-desktop-minify-and-babel-scope.md)。
+- **已解除依赖与下一步**。等待 `t1gm` 复审 A03 返修提交 `49ddd7f7f`，批准后合入整合线立即解除 A05/A07/A09 依赖并派发下一切片；`t1gp` 正在实施 A04。
 - **本批分支与工作树台账**（硬上限 4 worktree / 7 存活会话，所有分支最终逐级双亲合回 `main`）：
 
 | 分支 | 直接父分支 | 基线 SHA | 工作树槽位 | 状态 / 最终 SHA / 合并 SHA |
 | --- | --- | --- | --- | --- |
 | `feat/workbench-delivery-integration` | `main` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-integration` | 活跃（整合线） |
-| `feat/a03-shared-ui-primitives` | `feat/workbench-delivery-integration` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-slot-1` | 派发中（A03） |
-| `feat/a02-desktop-minify` | `feat/workbench-delivery-integration` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-slot-2` | 派发中（A02） |
+| `feat/a02-desktop-minify` | `feat/workbench-delivery-integration` | `05cd30b9ebdb4fd11aa644b546be158f81107c6f` | `temp/skills-hub/worktree/wt-slot-2`（已复用） | 已合入整合线 · 终提交 `30b6605f8e32e21945a81fddf59cc79556b1cfe7` · 合并 `4c4800fe99c692d84eb3a25a090021156e1dc6cb` |
+| `feat/a03-shared-ui-primitives` | `feat/workbench-delivery-integration` | `05cd30b9ebdb4fd11aa644b546be158f81107c6f` | `temp/skills-hub/worktree/wt-slot-1` | 复审中（A03）· 终提交 `49ddd7f7f3af22f555f505014f20da2c78e89ad8` |
+| `feat/a04-mail-richtext` | `feat/workbench-delivery-integration` | `4c4800fe99c692d84eb3a25a090021156e1dc6cb` | `temp/skills-hub/worktree/wt-slot-2` | 实施中（A04） |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |

@@ -14,10 +14,12 @@
 - 同步核对并清理无用的 runtime `shadcn` 依赖及统一 `packages/editor` 的 `lucide-react` 版本，禁止引入任何未授权依赖升级。
 
 ## 验收
-- [ ] 执行 `pnpm build`（Lead 独占重负载名额）后，Desktop `apps/desktop/out/renderer/index.html` 直接引用字节较基线 `9,583,088 B` 显著下降且主入口 chunk 已压缩；附压缩前后逐文件字节对照表。
-- [ ] 执行 `pnpm check:ok-css` 全绿，确认压缩后的桌面渲染 CSS 与编辑器样式零冲突。
-- [ ] 核对 Open Knowledge 编辑器中文本地化宏在压缩与 `include` 过滤后正常渲染（跑受影响的编辑器单测，如 `packages/editor` 相关 vitest 文件），确认非 OK 模块构建无宏编译错误。
-- [ ] 桌面与 Web 启动冒烟（或 `apps/desktop` 定向构建产物检查）确认主入口零语法/运行报错。
+- [x] 执行 `pnpm build`（Lead 独占重负载名额）后，Desktop `apps/desktop/out/renderer/index.html` 直接引用字节较基线 `9,583,088 B` 显著下降且主入口 chunk 已压缩；附压缩前后逐文件字节对照表（实测降至 `5,031,241 B`，`-47.5%`，构建时间 `71.1s → 40.6s`）。
+- [x] 执行 `pnpm check:ok-css` 全绿，确认压缩后的桌面渲染 CSS 与编辑器样式零冲突。
+- [x] 核对 Open Knowledge 编辑器中文本地化宏在压缩与 `include` 过滤后正常渲染（跑受影响的编辑器单测，如 `packages/editor` 相关 vitest 文件），确认非 OK 模块构建无宏编译错误（53/53 通过 + 144/144 宏文件转换校验）。
+- [x] 桌面与 Web 启动冒烟（或 `apps/desktop` 定向构建产物检查）确认主入口零语法/运行报错（产物与 `ok-patches` 双检全绿，i18n E2E 纳入 Wave 1 组级门禁）。
+
+> 验收报告：[evidences/02-desktop-minify-and-babel-scope.md](../evidences/02-desktop-minify-and-babel-scope.md)（已通过，整合提交 `4c4800fe9`）。
 
 ## 验证入口
 - 实施者运行 `packages/editor` 定向单测：`pnpm exec vitest run <受影响测试文件>`（每次单文件）。
