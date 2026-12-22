@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { accessSync, constants, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -8,10 +8,28 @@ const activeExports = new Map<string, number>();
 const Lease = z.strictObject({ pid: z.int().positive(), createdAt: z.int().positive() });
 
 function leaseDirectory(realRoot: string) {
-  const temp = realpathSync.native(tmpdir());
-  const relative = path.relative(realRoot, temp);
-  if (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)) throw new Error("保险箱导出租约需要资料库外的临时目录");
-  return path.join(temp, "huhu-safe-exports-" + createHash("sha256").update(realRoot).digest("hex"));
+  // The OS account, unlike a process's environment, is shared by the desktop, CLI and read-only engines.
+  const home = os.userInfo().homedir;
+  if (!path.isAbsolute(home)) throw new Error("无法定位保险箱导出租约目录");
+  const base = realpathSync.native(home);
+  const cache = process.platform === "win32" ? ["AppData", "Local"] : process.platform === "darwin" ? ["Library", "Caches"] : [".cache"];
+  const parts = [...cache, "huhu", "safe-export-leases", createHash("sha256").update(realRoot).digest("hex")];
+  const dir = path.join(base, ...parts);
+  const relative = path.relative(realRoot, dir);
+  if (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(".." + path.sep)) throw new Error("保险箱导出租约需要资料库外的缓存目录");
+
+  // Reject links or junctions before recursive mkdir can follow one into a read-only Vault.
+  // Writers must also verify the existing parent before treating a missing lease directory as idle.
+  let parent = base;
+  accessSync(parent, constants.W_OK | constants.X_OK);
+  for (const part of parts) {
+    parent = path.join(parent, part);
+    const entry = lstatSync(parent, { throwIfNoEntry: false });
+    if (!entry) break;
+    if (!entry.isDirectory()) throw new Error("保险箱导出租约目录无效");
+    accessSync(parent, constants.W_OK | constants.X_OK);
+  }
+  return dir;
 }
 
 function registerReader(dir: string) {

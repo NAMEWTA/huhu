@@ -3,8 +3,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import os, { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { VaultFiles } from "../../../packages/vault/src/write.js";
@@ -27,7 +27,8 @@ const deriveWithoutGate = deriveKek;
 const local = { subject: "desktop", check: () => undefined };
 
 function leaseDir(root: string) {
-  return path.join(tmpdir(), "huhu-safe-exports-" + createHash("sha256").update(realpathSync.native(root)).digest("hex"));
+  const cache = process.platform === "win32" ? "AppData/Local" : process.platform === "darwin" ? "Library/Caches" : ".cache";
+  return path.join(os.userInfo().homedir, cache, "huhu", "safe-export-leases", createHash("sha256").update(realpathSync.native(root)).digest("hex"));
 }
 
 function currentSession(safe: Safe) {
@@ -531,14 +532,22 @@ describe("个人条目与旧数据保全", () => {
     expect([1, 2, 3, 4].map((n) => existsSync(file(n)))).toEqual([false, false, false, true]);
   });
 
-  test("跨进程只读导出选定旧对象后，写入可发布，释放后下一次发布才回收", async () => {
+  test("不同临时目录和主目录环境变量的跨进程只读导出共享租约，释放后下一次发布才回收", async () => {
     const { safe, files, root } = setup();
     await safe.setup(PW);
     const session = currentSession(safe);
     const { entryId } = await safe.createEntry(personalEntry(safe, "original"), local);
     const object = (version: number) => `.huhu/safe/current/entries/${entryId}-${version}.bin`;
     const tsx = createRequire(path.resolve(import.meta.dirname, "../../../apps/cli/package.json")).resolve("tsx");
+    const env = { ...process.env };
+    for (const key of ["TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE"]) {
+      for (const name of Object.keys(env)) if (name.toUpperCase() === key) delete env[name];
+      const external = mkdtempSync(path.join(tmpdir(), "huhu-reader-" + key + "-"));
+      dirs.push(external);
+      env[key] = external;
+    }
     const child = spawn(process.execPath, ["--import", pathToFileURL(tsx).href, fileURLToPath(new URL("./export-reader.ts", import.meta.url)), root, object(1)], {
+      env,
       windowsHide: true,
       timeout: 20_000,
       stdio: ["ignore", "ignore", "pipe", "ipc"],
@@ -585,6 +594,34 @@ describe("个人条目与旧数据保全", () => {
     expect(readdirSync(root)).toEqual([]);
   });
 
+  test.each(["无法查询", "位于库内", "缓存路径异常", "缓存目录链接到库内"])("系统用户目录%s时拒绝导出，独立发布保留旧密文", async (reason) => {
+    const { safe, files, root } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
+    const info = os.userInfo();
+    const userInfo = vi.spyOn(os, "userInfo");
+    if (reason === "无法查询")
+      userInfo.mockImplementation(() => {
+        throw new Error("no profile");
+      });
+    else if (reason === "位于库内") userInfo.mockReturnValue({ ...info, homedir: root });
+    else {
+      const home = mkdtempSync(path.join(tmpdir(), "huhu-profile-"));
+      dirs.push(home);
+      userInfo.mockReturnValue({ ...info, homedir: home });
+      const base = path.dirname(leaseDir(root));
+      mkdirSync(path.dirname(base), { recursive: true });
+      if (reason === "缓存目录链接到库内") symlinkSync(root, base, process.platform === "win32" ? "junction" : "dir");
+      else writeFileSync(base, "occupied");
+    }
+    const before = readdirSync(root, { recursive: true });
+    await expect(withSafePackageSnapshot(new VaultFiles(root, undefined, true), async () => undefined)).rejects.toThrow();
+    expect(readdirSync(root, { recursive: true })).toEqual(before);
+    await safe.updateEntry({ session, entryId, expectedRevision: 1, name: "第二版" }, local);
+    expect([1, 2].map((revision) => existsSync(files.abs(`.huhu/safe/current/entries/${entryId}-${revision}.bin`)))).toEqual([true, true]);
+  });
+
   test("无法解析或无权探测的租约保留旧对象，只清理明确失效的租约", async () => {
     const { safe, files, root } = setup();
     await safe.setup(PW);
@@ -594,7 +631,7 @@ describe("个人条目与旧数据保全", () => {
     const update = (expectedRevision: number) => safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
     const dir = leaseDir(root);
     const file = path.join(dir, randomUUID() + ".lease");
-    mkdirSync(dir);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
     try {
       writeFileSync(file, "{incomplete");
       await update(1);

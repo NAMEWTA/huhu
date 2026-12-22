@@ -26,7 +26,7 @@ import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef
 import type { z } from "zod";
 import type { EntryDetail, EntrySummaryList, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
-import { clipboardProof, matchesCopy, type ClipboardProof } from "./clipboard-proof.js";
+import { clearClipboardProof, createClipboardProof, matchesCopy, type ClipboardProof } from "./clipboard-proof.js";
 import { TagBadge, TagManager } from "./SafeTags.js";
 
 export type PersonalEntry = z.output<typeof EntryDetail>;
@@ -814,13 +814,7 @@ function PasswordValue({
   const password = revealed?.mask === mask ? revealed.value : null;
   const [pending, setPending] = useState<"reveal" | "copy" | "clear" | null>(null);
   const [proof, setProof] = useState<ClipboardProof | null>(null);
-  useLayoutEffect(
-    () => () => {
-      proof?.salt.fill(0);
-      proof?.digest.fill(0);
-    },
-    [proof],
-  );
+  useLayoutEffect(() => () => clearClipboardProof(proof), [proof]);
   const [feedback, setFeedback] = useState("");
   const [clearAt, setClearAt] = useState(0);
   const [clipboardSeconds, setClipboardSeconds] = useState(0);
@@ -910,7 +904,11 @@ function PasswordValue({
         async () => {
           const value = await readPassword();
           signal.throwIfAborted();
-          if (!desktop?.copyText) pendingProof = clipboardProof(value);
+          if (!desktop?.copyText) {
+            pendingProof = createClipboardProof(value, signal);
+            // Abort also runs in finally on a denied write. A late digest still belongs to this operation.
+            signal.addEventListener("abort", () => void pendingProof?.then(clearClipboardProof), { once: true });
+          }
           return value;
         },
         desktop?.copyText
@@ -927,6 +925,7 @@ function PasswordValue({
         const copied = await pendingProof;
         signal.throwIfAborted();
         setProof(copied ?? null);
+        pendingProof = undefined; // The component now owns the proof.
         if (!copied) setFeedback("此浏览器无法核对剪贴板内容，请手动复制其他文本覆盖。");
       } else {
         setClipboardSeconds(30);

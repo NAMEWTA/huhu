@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import type { EngineClient } from "@huhu/workbench";
 import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
+import * as ui from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -41,7 +42,8 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
       harness.calls.push({ capability, input });
       switch (capability) {
         case "safe.lock":
-          return harness.lockImpl?.();
+          if (!harness.lockImpl) throw new Error("未模拟保险箱锁定回执");
+          return harness.lockImpl();
         case "safe.status":
           return harness.status;
         case "safe.unlock":
@@ -926,6 +928,48 @@ test.each([true, false])("Web 清空只认该次复制内容，账号密码已�
   expect(host.innerHTML).not.toContain(replacement);
 });
 
+test.each(["写入待决时锁定", "写入被拒绝", "卸载后摘要才完成"])("Web 复制未交付的盐与摘要全部清零：%s", async (scenario) => {
+  let salt: Uint8Array | undefined;
+  const digest = new Uint8Array(32).fill(0x52);
+  const calculation = deferred<ArrayBuffer>();
+  const write = deferred<void>();
+  const writeText = vi.fn(async () => {
+    if (scenario === "写入被拒绝") throw new Error("denied");
+    if (scenario === "写入待决时锁定") await write.promise;
+  });
+  vi.stubGlobal("crypto", {
+    getRandomValues(bytes: Uint8Array) {
+      salt = bytes.fill(0x31);
+      return salt;
+    },
+    subtle: { digest: () => calculation.promise },
+  });
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  await mount("reduced");
+  await openFirstDetail();
+  if (scenario !== "卸载后摘要才完成") calculation.resolve(digest.buffer);
+  await click(button("复制密码"));
+  expect(writeText).toHaveBeenCalledWith(SECRET);
+  expect(salt).toHaveLength(16);
+  if (scenario === "写入待决时锁定") {
+    expect(salt?.[0]).toBe(0x31);
+    expect(digest[0]).toBe(0x52);
+    await act(() => harness.listener?.({ type: "safe.locked", vaultId: "vault-safe", payload: { ...SESSION, reason: "auto" } }));
+    expect(button("清空剪贴板")).toBeUndefined();
+  } else if (scenario === "卸载后摘要才完成") {
+    await act(() => root.render(null));
+    expect(salt).toEqual(new Uint8Array(16));
+    await act(() => calculation.resolve(digest.buffer));
+  } else {
+    expect(host.textContent).toContain("剪贴板访问被拒绝");
+    expect(button("清空剪贴板")?.disabled).toBe(true);
+  }
+  expect(salt).toEqual(new Uint8Array(16));
+  expect(digest).toEqual(new Uint8Array(32));
+  await act(() => write.resolve());
+  expect(host.textContent).not.toContain("已复制密码");
+});
+
 test("Web 缺少摘要能力时仍可复制，但不允许不经核对清空", async () => {
   const writeText = vi.fn(async (_value: string) => undefined);
   vi.stubGlobal("crypto", {});
@@ -984,7 +1028,9 @@ test("桌面连续复制不同密码均交宿主串行定时清空，旧倒计�
 test("全局锁定命令在其他页面读取当前会话代，切断连接后丢弃迟到状态", async () => {
   const command = contributions.commands.find(({ id }) => id === "safe.lock")!;
   expect(command.plugin).toBe("safe");
+  const feedback = vi.spyOn(ui, "showWorkbenchFeedback");
   const session = { ...SESSION, generation: 35 };
+  harness.lockImpl = async () => ({ locked: true, generation: session.generation + 1 });
   harness.status = { ...unlockedStatus, ...session };
   await act(() => root.render(<div>工作台</div>));
   await act(() => command.run());
@@ -992,12 +1038,14 @@ test("全局锁定命令在其他页面读取当前会话代，切断连接后�
     { capability: "safe.status", input: {} },
     { capability: "safe.lock", input: { session } },
   ]);
+  expect(feedback).toHaveBeenCalledWith("保险箱已锁定", "success");
   const delayed = deferred<typeof session>();
   harness.status = delayed.promise;
   await act(() => command.run());
   harness.connected = false;
   await act(() => delayed.resolve(session));
   expect(harness.calls.filter(({ capability }) => capability === "safe.lock")).toHaveLength(1);
+  expect(feedback).toHaveBeenCalledOnce();
 });
 
 test("全局锁定命令在当前页立即清敏，解锁中只刷新精确的状态查询", async () => {

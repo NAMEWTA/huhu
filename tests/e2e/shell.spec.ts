@@ -998,7 +998,7 @@ test("保险箱：多账号创建、编辑、显隐与锁定清除", async () =>
     await page.getByRole("button", { name: "编辑账号" }).click();
     await dialog.getByLabel("新密码").fill("draft-secret-not-saved");
     await expect(dialog.getByRole("button", { name: "锁定保险箱" })).toHaveCount(0);
-    expect(await call(page, "safe.lock", {})).toMatchObject({ ok: true });
+    expect(await call(page, "safe.lock", {})).toMatchObject({ locked: true, generation: expect.any(Number) });
     await expect(page.getByTestId("safe-locked")).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(row).toHaveCount(0);
