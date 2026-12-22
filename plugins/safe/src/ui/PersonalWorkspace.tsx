@@ -26,6 +26,7 @@ import { Fragment, createContext, useContext, useEffect, useLayoutEffect, useRef
 import type { z } from "zod";
 import type { EntryDetail, EntrySummaryList, SafeSession, Tag, TagList, UpdateEntryReceipt } from "../engine/personal.js";
 import { EntryEditor, type EditTarget, type SaveReceipt } from "./EntryEditor.js";
+import { clipboardProof, matchesCopy, type ClipboardProof } from "./clipboard-proof.js";
 import { TagBadge, TagManager } from "./SafeTags.js";
 
 export type PersonalEntry = z.output<typeof EntryDetail>;
@@ -680,6 +681,11 @@ export function PersonalWorkspace({ headerActions, instanceId, generation, onSes
                               getSessionSignal={() => lifetime.current?.signal}
                               onSessionEnded={endSession}
                               request={(signal) => engine.call("safe.accounts.reveal", { session, entryId: entry.entryId, accountId: account.accountId }, { signal })}
+                              authorizeClear={async (signal) => {
+                                // This personal read rechecks the caller and session without returning the current password.
+                                const current = await engine.call<PersonalEntry>("safe.entries.get", { session, entryId: entry.entryId }, { signal });
+                                if (!current.accounts.some((item) => item.accountId === account.accountId)) throw new Error("账号已移除");
+                              }}
                             />
                           </Field>
                           <Field divided label="手机号">
@@ -793,19 +799,28 @@ function PasswordValue({
   mask,
   hasPassword,
   request,
+  authorizeClear,
   getSessionSignal,
   onSessionEnded,
 }: {
   mask: number;
   hasPassword: boolean;
   request(signal: AbortSignal): Promise<{ password: string }>;
+  authorizeClear(signal: AbortSignal): Promise<void>;
   getSessionSignal(): AbortSignal | undefined;
   onSessionEnded(): void;
 }) {
   const [revealed, setRevealed] = useState<{ value: string; mask: number } | null>(null);
   const password = revealed?.mask === mask ? revealed.value : null;
   const [pending, setPending] = useState<"reveal" | "copy" | "clear" | null>(null);
-  const [canClear, setCanClear] = useState(false);
+  const [proof, setProof] = useState<ClipboardProof | null>(null);
+  useLayoutEffect(
+    () => () => {
+      proof?.salt.fill(0);
+      proof?.digest.fill(0);
+    },
+    [proof],
+  );
   const [feedback, setFeedback] = useState("");
   const [clearAt, setClearAt] = useState(0);
   const [clipboardSeconds, setClipboardSeconds] = useState(0);
@@ -873,22 +888,31 @@ function PasswordValue({
         return;
       }
       if (action === "clear") {
-        // Reauthorize instead of keeping a plaintext copy for comparison.
-        const value = await readPassword();
+        if (!proof) return;
+        await authorizeClear(signal);
+        signal.throwIfAborted();
         const current = await readClipboardText();
         signal.throwIfAborted();
         if (current.status !== "read") throw new Error("Clipboard unavailable");
-        if (current.text !== value) setFeedback("剪贴板内容已改变，未清空。");
+        const matches = await matchesCopy(proof, current.text);
+        signal.throwIfAborted();
+        if (!matches) setFeedback("剪贴板内容已改变，未清空。");
         else {
           if ((await copyText("")) !== "copied") throw new Error("Clipboard write failed");
           signal.throwIfAborted();
           setFeedback("已清空剪贴板。");
         }
-        setCanClear(false);
+        setProof(null);
         return;
       }
+      let pendingProof: Promise<ClipboardProof | null> | undefined;
       const result = await copyDeferredText(
-        readPassword,
+        async () => {
+          const value = await readPassword();
+          signal.throwIfAborted();
+          if (!desktop?.copyText) pendingProof = clipboardProof(value);
+          return value;
+        },
         desktop?.copyText
           ? async (value) => {
               signal.throwIfAborted();
@@ -899,8 +923,12 @@ function PasswordValue({
       );
       if (result !== "copied") throw new DOMException("Clipboard write failed", result === "unavailable" ? "NotSupportedError" : "NotAllowedError");
       signal.throwIfAborted();
-      if (!desktop?.copyText) setCanClear(true);
-      else {
+      if (!desktop?.copyText) {
+        const copied = await pendingProof;
+        signal.throwIfAborted();
+        setProof(copied ?? null);
+        if (!copied) setFeedback("此浏览器无法核对剪贴板内容，请手动复制其他文本覆盖。");
+      } else {
         setClipboardSeconds(30);
         setClearAt(Date.now() + 30_000);
       }
@@ -947,7 +975,7 @@ function PasswordValue({
       {visible && !host()?.copyText && (
         <div className="safe-readable-field">
           <span>Web 端请手动清空剪贴板。关闭页面或拒绝授权后，无法保证自动清空。</span>
-          <Button controlSize="compact" disabled={!canClear || !!pending} loading={pending === "clear"} onClick={() => void act("clear")}>
+          <Button controlSize="compact" disabled={!proof || !!pending} loading={pending === "clear"} onClick={() => void act("clear")}>
             清空剪贴板
           </Button>
         </div>

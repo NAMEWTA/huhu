@@ -54,11 +54,11 @@ test("桌面 HTTP 入口设置、离开锁定、切换 Vault 和重开；损坏�
   expect(await call(engine, "safe.setup", { password: PASSWORD })).toMatchObject({ ok: true });
   const active = await status(engine);
   expect(active).toMatchObject({ instanceId: uninitialized.instanceId, generation: uninitialized.generation + 1, locked: false });
-  expect(await call(engine, "safe.lock", { reason: "leave" })).toMatchObject({ ok: true });
+  expect(await call(engine, "safe.lock", { reason: "leave" })).toMatchObject({ ok: true, data: { locked: false, generation: active.generation } });
   expect(await status(engine)).toEqual(active);
   expect(locks).toEqual([]);
   expect(await call(engine, "safe.settings.update", { lockOnLeave: true, autoLockMinutes: 1 })).toMatchObject({ ok: true });
-  expect(await call(engine, "safe.lock", { reason: "leave" })).toMatchObject({ ok: true });
+  expect(await call(engine, "safe.lock", { reason: "leave" })).toMatchObject({ ok: true, data: { locked: true, generation: active.generation + 1 } });
   expect(await status(engine)).toMatchObject({ locked: true, lockOnLeave: true, generation: active.generation + 1 });
   expect(locks).toEqual([{ instanceId: active.instanceId, generation: active.generation + 1, reason: "leave" }]);
   await engine.shutdown();

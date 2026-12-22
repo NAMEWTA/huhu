@@ -1793,10 +1793,6 @@
     grid-template-columns: repeat(4, 1fr);
     gap: 10px;
   }
-  .hu-safe-detail .shell-card-head {
-    align-items: flex-start;
-    padding: 22px;
-  }
   .hu-health-hero {
     padding: 27px;
     display: flex;

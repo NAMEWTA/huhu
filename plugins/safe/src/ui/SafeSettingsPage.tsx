@@ -3,12 +3,12 @@ import { CapabilityError, useEngine } from "@huhu/workbench";
 import type { ModuleProps } from "@huhu/workbench";
 import { Info, Lock, Unlock } from "lucide-react";
 import { useId, useState } from "react";
-import { damagedSafeMessage, requestLock, useSafeStatus, type SafeStatus } from "./useSafeStatus.js";
+import { damagedSafeMessage, useSafeStatus, type SafeStatus } from "./useSafeStatus.js";
 
 /** 保险箱设置页（safe 插件）：锁定策略与主密码。 */
 export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const engine = useEngine();
-  const { status, refresh, locked, lock, lockError } = useSafeStatus();
+  const { status, refresh, locked, lock, lockError, lockSession } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
   async function act<T>(capability: string, input: Record<string, unknown>): Promise<T | null> {
     if (!status.data) return null;
@@ -31,7 +31,7 @@ export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
         {lockError ? (
           <>
             <p role="alert">{lockError}</p>
-            <Button onClick={() => void requestLock(engine, lock.session, lock.leave)}>重试锁定</Button>
+            <Button onClick={() => void lockSession(lock.session, lock.leave)}>重试锁定</Button>
           </>
         ) : (
           <p role="status">正在锁定保险箱…</p>
@@ -52,11 +52,10 @@ export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
         </div>
       </div>
     );
-  return <LockSettings key={`${st.instanceId}:${st.generation}`} st={st} act={act} error={error} />;
+  return <LockSettings key={`${st.instanceId}:${st.generation}`} st={st} act={act} error={error} onLock={() => void lockSession(st)} />;
 }
 
-function LockSettings({ st, act, error }: { st: SafeStatus; act<T>(c: string, i: Record<string, unknown>): Promise<T | null>; error: string | null }) {
-  const engine = useEngine();
+function LockSettings({ st, act, error, onLock }: { st: SafeStatus; act<T>(c: string, i: Record<string, unknown>): Promise<T | null>; error: string | null; onLock(): void }) {
   const id = useId();
   const [oldPw, setOldPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -140,7 +139,7 @@ function LockSettings({ st, act, error }: { st: SafeStatus; act<T>(c: string, i:
             <Button type="submit" variant="primary" disabled={!valid} loading={saving}>
               修改主密码
             </Button>
-            <Button icon={Lock} variant="ghost" onClick={() => void requestLock(engine, st)}>
+            <Button icon={Lock} variant="ghost" onClick={onLock}>
               立即锁定
             </Button>
           </div>

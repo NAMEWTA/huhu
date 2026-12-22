@@ -1,5 +1,9 @@
-import { createHash } from "node:crypto";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -21,6 +25,10 @@ const FAST = { N: 2 ** 10, r: 8, p: 1 }; // 测试用低成本参数；生产为
 const PW = "correct horse battery";
 const deriveWithoutGate = deriveKek;
 const local = { subject: "desktop", check: () => undefined };
+
+function leaseDir(root: string) {
+  return path.join(tmpdir(), "huhu-safe-exports-" + createHash("sha256").update(realpathSync.native(root)).digest("hex"));
+}
 
 function currentSession(safe: Safe) {
   const { instanceId, generation } = safe.status();
@@ -267,17 +275,34 @@ describe("设置与解锁", () => {
     expect(readFileSync(file, "utf8")).toBe(original);
   });
   test("能通过文件校验和的清单篡改仍会被数据密钥认证拒绝", async () => {
-    const { safe, dir } = setup();
+    const { safe, root, dir, files, makeSafe } = setup();
     await safe.setup(PW);
     safe.lock();
     const file = path.join(dir, "current", "manifest.json");
+    const valid = readFileSync(file);
     const { checksum: _, ...manifest } = JSON.parse(readFileSync(file, "utf8")) as { checksum: string; revision: number };
     manifest.revision++;
     const original = JSON.stringify({ ...manifest, checksum: createHash("sha256").update(JSON.stringify(manifest)).digest("hex") });
     writeFileSync(file, original);
+    const contents = () =>
+      readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((item) => item.isFile())
+        .map((item) => [item.name, readFileSync(path.join(item.parentPath, item.name))]);
+    const before = contents();
     await expect(safe.unlock(PW)).rejects.toThrow(/manifest.json.*损坏/);
     expect(safe.status()).toMatchObject({ corrupt: true, locked: true, cooldownSeconds: 0 });
-    expect(readFileSync(file, "utf8")).toBe(original);
+    const output = path.join(root, "invalid.zip");
+    const exportPackage = vi.fn(async () => writeFileSync(output, "must not publish"));
+    await expect(withSafePackageSnapshot(new VaultFiles(root, undefined, true), exportPackage)).rejects.toThrow(/manifest.json.*损坏/);
+    expect(exportPackage).not.toHaveBeenCalled();
+    expect(existsSync(output)).toBe(false);
+    expect(() => safeGitSnapshots(files).capture()).toThrow(/manifest.json.*损坏/);
+    await expect(makeSafe().setup(PW)).rejects.toThrow(/manifest.json.*损坏/);
+    await expect(safe.changePassword(PW, "replacement")).rejects.toThrow(/manifest.json.*损坏/);
+    expect(contents()).toEqual(before);
+    writeFileSync(file, valid);
+    expect(await withSafePackageSnapshot(files, async (required) => required.size)).toBe(2);
+    await safe.unlock(PW);
   });
 });
 
@@ -418,15 +443,15 @@ describe("个人条目与旧数据保全", () => {
     expect((await safe.listTags(currentSession(safe), local)).tags[0]?.name).toBe("修改");
   });
 
-  test("导出和发布按同一资料库排队，任何一方在途时都不会回收被引用的对象", async () => {
-    const { safe, root, dir, files } = setup();
+  test("共用同一文件服务的导出和发布排队，任何一方在途时都不会回收被引用的对象", async () => {
+    const { safe, dir, files } = setup();
     await safe.setup(PW);
     const session = currentSession(safe);
     const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
     const old = `.huhu/safe/current/entries/${entryId}-1.bin`;
     const entered = signal(),
       release = signal();
-    const snapshot = withSafePackageSnapshot(new VaultFiles(root), async (required) => {
+    const snapshot = withSafePackageSnapshot(files, async (required) => {
       entered.resolve();
       await release.promise;
       expect(required.get(old)).toBe(
@@ -463,6 +488,134 @@ describe("个人条目与旧数据保全", () => {
     await updating;
     expect(await reading).toContain(`.huhu/safe/current/entries/${entryId}-2.bin`);
     expect(existsSync(files.abs(old))).toBe(false);
+  });
+
+  test("不同文件服务的重叠导出不阻塞写入，最后一个读者释放前保留旧密文", async () => {
+    const { safe, files, root } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
+    const file = (version: number) => files.abs(`.huhu/safe/current/entries/${entryId}-${version}.bin`);
+    const update = (expectedRevision: number) => safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
+    const first = signal(),
+      second = signal(),
+      release = signal(),
+      last = signal();
+    const a = withSafePackageSnapshot(new VaultFiles(root, undefined, true), async () => {
+      first.resolve();
+      await release.promise;
+    });
+    const b = withSafePackageSnapshot(new VaultFiles(root, undefined, true), async () => {
+      second.resolve();
+      await last.promise;
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("独立文件服务的写入被导出阻塞")), 3000);
+      });
+      await Promise.race([Promise.all([first.promise, second.promise]).then(() => update(1)), timeout]);
+      expect(existsSync(file(1))).toBe(true);
+      release.resolve();
+      await a;
+      await update(2);
+      expect(existsSync(file(1))).toBe(true);
+      expect(existsSync(file(2))).toBe(true);
+    } finally {
+      clearTimeout(timer);
+      release.resolve();
+      last.resolve();
+      await Promise.all([a, b]);
+    }
+    await update(3);
+    expect([1, 2, 3, 4].map((n) => existsSync(file(n)))).toEqual([false, false, false, true]);
+  });
+
+  test("跨进程只读导出选定旧对象后，写入可发布，释放后下一次发布才回收", async () => {
+    const { safe, files, root } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    const { entryId } = await safe.createEntry(personalEntry(safe, "original"), local);
+    const object = (version: number) => `.huhu/safe/current/entries/${entryId}-${version}.bin`;
+    const tsx = createRequire(path.resolve(import.meta.dirname, "../../../apps/cli/package.json")).resolve("tsx");
+    const child = spawn(process.execPath, ["--import", pathToFileURL(tsx).href, fileURLToPath(new URL("./export-reader.ts", import.meta.url)), root, object(1)], {
+      windowsHide: true,
+      timeout: 20_000,
+      stdio: ["ignore", "ignore", "pipe", "ipc"],
+    });
+    let error = "";
+    child.stderr!.setEncoding("utf8").on("data", (chunk: string) => {
+      error += chunk;
+    });
+    const closed = once(child, "close");
+    try {
+      expect(await Promise.race([once(child, "message").then(([value]) => value), closed.then(() => error)])).toBe("selected");
+      const leases = readdirSync(leaseDir(root));
+      expect(leases).toHaveLength(1);
+      expect(JSON.parse(readFileSync(path.join(leaseDir(root), leases[0]!), "utf8"))).toMatchObject({ pid: child.pid, createdAt: expect.any(Number) });
+      await safe.updateEntry({ session, entryId, expectedRevision: 1, name: "第二版" }, local);
+      expect(existsSync(files.abs(object(1)))).toBe(true);
+      expect(existsSync(files.abs(object(2)))).toBe(true);
+    } finally {
+      if (child.connected) child.send("read");
+      const [code] = await closed;
+      expect(code, error).toBe(0);
+    }
+    expect(existsSync(leaseDir(root))).toBe(false);
+    await safe.updateEntry({ session, entryId, expectedRevision: 2, name: "第三版" }, local);
+    expect([1, 2, 3].map((n) => existsSync(files.abs(object(n))))).toEqual([false, false, true]);
+  }, 30_000);
+
+  test("导出在选定文件之前就有租约，回调失败也会释放且只读库不落盘", async () => {
+    const { root } = setup();
+    const reader = new VaultFiles(root, undefined, true);
+    const capture = SafeStore.prototype.packageFiles;
+    const files = vi.spyOn(SafeStore.prototype, "packageFiles").mockImplementation(function (this: SafeStore) {
+      expect(readdirSync(leaseDir(root))).toHaveLength(1);
+      return capture.call(this);
+    });
+    await expect(
+      withSafePackageSnapshot(reader, async () => {
+        expect(readdirSync(leaseDir(root))).toHaveLength(1);
+        throw new Error("导出回调中断");
+      }),
+    ).rejects.toThrow("导出回调中断");
+    expect(files).toHaveBeenCalledOnce();
+    expect(existsSync(leaseDir(root))).toBe(false);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test("无法解析或无权探测的租约保留旧对象，只清理明确失效的租约", async () => {
+    const { safe, files, root } = setup();
+    await safe.setup(PW);
+    const session = currentSession(safe);
+    const { entryId } = await safe.createEntry(personalEntry(safe, "initial"), local);
+    const old = files.abs(`.huhu/safe/current/entries/${entryId}-1.bin`);
+    const update = (expectedRevision: number) => safe.updateEntry({ session, entryId, expectedRevision, name: "版本" + expectedRevision }, local);
+    const dir = leaseDir(root);
+    const file = path.join(dir, randomUUID() + ".lease");
+    mkdirSync(dir);
+    try {
+      writeFileSync(file, "{incomplete");
+      await update(1);
+      expect(existsSync(old)).toBe(true);
+      expect(readFileSync(file, "utf8")).toBe("{incomplete");
+      const pid = 2147483647;
+      writeFileSync(file, JSON.stringify({ pid, createdAt: Date.now() }));
+      const probe = vi.spyOn(process, "kill");
+      for (const code of ["EPERM", "ESRCH"]) {
+        probe.mockImplementationOnce(() => {
+          throw Object.assign(new Error(code), { code });
+        });
+        await update(code === "EPERM" ? 2 : 3);
+        expect(probe).toHaveBeenLastCalledWith(pid, 0);
+        expect(existsSync(file)).toBe(code === "EPERM");
+        expect(existsSync(old)).toBe(code === "EPERM");
+      }
+    } finally {
+      rmSync(file, { force: true });
+      rmdirSync(dir);
+    }
   });
 
   test.each(["Git 跟踪", "同步排除", "另有硬链接", "归属不明"] as const)("%s 时保留本地旧密文", async (reason) => {

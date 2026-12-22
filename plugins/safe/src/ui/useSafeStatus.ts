@@ -40,7 +40,7 @@ function createLockState() {
       listeners.add(update);
       return () => listeners.delete(update);
     },
-    publish(lock: Lock) {
+    publish(lock: Lock | undefined) {
       current = lock;
       for (const update of listeners) update();
     },
@@ -56,20 +56,26 @@ function lockState(engine: EngineClient) {
   return state;
 }
 
-export function requestLock(engine: EngineClient, { instanceId, generation }: Session, leave = false, isCurrent = () => true) {
+function requestLock(engine: EngineClient, { instanceId, generation }: Session, options: { leave?: boolean; refresh?: () => Promise<void>; isCurrent?: () => boolean }) {
+  const { leave = false, refresh, isCurrent } = options;
   const state = lockState(engine);
   const session = { instanceId, generation };
   // React commits the removal of all sensitive views before the write, even during a crossfade.
   const cleared = [...state.views].filter(([view]) => invalidates(view, session)).map(([, cleared]) => cleared);
-  const result = Promise.all(cleared)
+  const result: Lock["result"] = Promise.all(cleared)
     .then(() => {
-      if (!isCurrent()) throw new Error("资料库连接或插件状态已改变");
-      return engine.call("safe.lock", { session, ...(leave && { reason: "leave" }) }, { write: true });
+      if (isCurrent && !isCurrent()) throw new Error("资料库连接或插件状态已改变");
+      return engine.call<Pick<SafeStatus, "locked" | "generation">>("safe.lock", { session, ...(leave && { reason: "leave" }) }, { write: true });
     })
-    .then(
-      () => null,
-      (cause: unknown) => (cause instanceof Error ? cause.message : "无法锁定保险箱"),
-    );
+    .then((receipt) => {
+      if (receipt.locked) return null;
+      if (!leave || receipt.locked !== false || receipt.generation !== generation) return "未能确认保险箱已锁定";
+      // Only this request's authoritative skip can reopen the same generation.
+      if (state.snapshot()?.result === result) state.publish(undefined);
+      return null;
+    })
+    .catch((cause: unknown) => (cause instanceof Error ? cause.message : "无法锁定保险箱"));
+  if (leave) void result.then(() => refresh?.());
   state.publish({ session, leave, result });
   return result;
 }
@@ -81,7 +87,7 @@ export async function lockCurrentSafe(getEngine: () => EngineClient | null) {
     const state = lockState(engine);
     const session = state.views.keys().next().value ?? (await engine.call<Session>("safe.status", {}));
     if (getEngine() !== engine) return;
-    const error = await requestLock(engine, session, false, () => getEngine() === engine);
+    const error = await requestLock(engine, session, { isCurrent: () => getEngine() === engine });
     if (getEngine() === engine) showWorkbenchFeedback(error ?? "保险箱已锁定", error ? "error" : "success");
   } catch {
     if (getEngine() === engine) showWorkbenchFeedback("无法确认保险箱状态，请重试。", "error");
@@ -95,6 +101,7 @@ export function useSafeStatus() {
   const state = lockState(engine);
   const pending = useSyncExternalStore(state.subscribe, state.snapshot);
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "safe.status"), exact: true }), [engine, qc]);
+  const lockSession = useCallback((session: Session, leave = false) => requestLock(engine, session, { leave, refresh }), [engine, refresh]);
   const [lastLock, setLastLock] = useState<Session | null>(null);
   const [failure, setFailure] = useState<{ lock: Lock; message: string }>();
   useEngineEvents((event) => {
@@ -126,7 +133,7 @@ export function useSafeStatus() {
     let live = true;
     void lock.result.then((message) => {
       if (live && message) setFailure({ lock, message });
-      void refresh();
+      if (!lock.leave) void refresh();
     });
     return () => {
       live = false;
@@ -138,5 +145,5 @@ export function useSafeStatus() {
     return () => clearInterval(id);
   }, [unlocked, refresh]);
   const lockError = failure && failure.lock === lock ? failure.message : undefined;
-  return { status, refresh, unlocked, locked, setLastLock, lock, lockError };
+  return { status, refresh, unlocked, locked, setLastLock, lock, lockError, lockSession };
 }

@@ -1,6 +1,6 @@
 import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
-import { damagedSafeMessage, requestLock, useSafeStatus, type Session } from "./useSafeStatus.js";
+import { damagedSafeMessage, useSafeStatus, type Session } from "./useSafeStatus.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { controlMotion, Badge, Button, DataTable, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
 import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
@@ -49,26 +49,26 @@ export function SafeModule(props: ModuleProps) {
 function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
   const active = useCrossfadePaneActive();
-  const { status, refresh, locked, unlocked, setLastLock, lock, lockError } = useSafeStatus();
+  const { status, refresh, locked, unlocked, setLastLock, lock, lockError, lockSession } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
   const leaveSession = unlocked && status.data?.lockOnLeave ? status.data : null;
-  const leaving = !active && leaveSession !== null;
 
-  // The active signal reaches the retained tree before paint. Unmount covers instant navigation and Vault changes.
+  // Only an active pane can arm leave. A skipped request must not re-arm its own exit layer.
   const leaveRef = useRef<Session | null>(null);
   useLayoutEffect(() => {
-    leaveRef.current = leaveSession ? { instanceId: leaveSession.instanceId, generation: leaveSession.generation } : null;
-    if (leaving && leaveRef.current) {
-      void requestLock(engine, leaveRef.current, true);
+    if (active) {
+      leaveRef.current = leaveSession ? { instanceId: leaveSession.instanceId, generation: leaveSession.generation } : null;
+    } else if (leaveRef.current) {
+      void lockSession(leaveRef.current, true);
       leaveRef.current = null;
     }
   });
   useLayoutEffect(
     () => () => {
-      if (leaveRef.current) void requestLock(engine, leaveRef.current, true);
+      if (leaveRef.current) void lockSession(leaveRef.current, true);
       leaveRef.current = null;
     },
-    [engine],
+    [lockSession],
   );
   async function act<T>(capability: string, input: unknown): Promise<T | null> {
     setError(null);
@@ -106,7 +106,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
         </Button>
       )}
       {unlocked && (
-        <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void requestLock(engine, session)}>
+        <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void lockSession(session)}>
           <span className="safe-action-label">{t.lock}</span>
         </Button>
       )}
@@ -123,11 +123,11 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
             </div>
           ) : !st.initialized ? (
             <Setup onSetup={(password) => act("safe.setup", { password, session })} error={error} />
-          ) : leaving || lock ? (
-            lock && lockError ? (
+          ) : lock ? (
+            lockError ? (
               <>
                 <p role="alert">{lockError}</p>
-                <Button onClick={() => void requestLock(engine, lock.session, lock.leave)}>重试锁定</Button>
+                <Button onClick={() => void lockSession(lock.session, lock.leave)}>重试锁定</Button>
               </>
             ) : (
               <p role="status">正在锁定保险箱…</p>

@@ -599,7 +599,10 @@ test("保险箱条目行：直接删除先确认，取消保留条目，确认�
   }
 });
 
-test("保险箱离场当帧清除明文，锁库回执前快返也无法复用会话", async () => {
+test("保险箱离场当帧清除明文，锁库回执前快返也无法复用会话", async () => verifyLeaveLock(false));
+test("保险箱离场后另一客户端关闭锁定策略，快返收到同代跳过回执才恢复操作", async () => verifyLeaveLock(true));
+
+async function verifyLeaveLock(disableWhileLeaving: boolean) {
   const { page, close } = await openApp({}, withPluginChoices({ safe: true }));
   const lockStarted = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -658,14 +661,28 @@ test("保险箱离场当帧清除明文，锁库回执前快返也无法复用�
     await expect(safe).toHaveAttribute("aria-selected", "true");
     await expect(page.getByTestId("safe-account-detail")).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "正在锁定保险箱" })).toBeVisible();
-    release.resolve();
-    await expect(page.getByTestId("safe-locked")).toBeVisible();
-    expect(await call("safe.status")).toMatchObject({ locked: true });
+    if (disableWhileLeaving) {
+      const active = await call<{ instanceId: string; generation: number }>("safe.status");
+      const current = { instanceId: active.instanceId, generation: active.generation };
+      await call("safe.settings.update", { session: current, lockOnLeave: false });
+      expect(await call("safe.status")).toMatchObject({ ...current, locked: false, lockOnLeave: false });
+      await expect(page.getByTestId("safe-unlocked")).toHaveCount(0);
+      release.resolve();
+      await expect(page.getByTestId("safe-new")).toBeEnabled();
+      await page.getByTestId("safe-item").click();
+      await page.getByTestId("safe-account-row").click();
+      await expect(page.getByTestId("secret-value")).toHaveText("••••••••");
+      expect(await call("safe.status")).toMatchObject({ ...current, locked: false });
+    } else {
+      release.resolve();
+      await expect(page.getByTestId("safe-locked")).toBeVisible();
+      expect(await call("safe.status")).toMatchObject({ locked: true });
+    }
   } finally {
     release.resolve();
     await close();
   }
-});
+}
 
 test("J14 初设、错误解锁与访问记录只使用隔离的演示库", async () => {
   test.setTimeout(75_000);

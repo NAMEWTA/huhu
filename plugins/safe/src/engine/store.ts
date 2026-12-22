@@ -5,6 +5,7 @@ import { HuhuError, errors } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { KDF_PARAMS, hasSealedEnvelope, isSealedSize, open, seal } from "./crypto.js";
+import { hasExportReader, withExportLease } from "./export-lease.js";
 import { StoredEntry, TagDirectory, type Tag, type TagFields } from "./personal.js";
 
 export const SAFE_FORMAT = 1;
@@ -66,6 +67,7 @@ export type CurrentSafe = {
   file: string;
   version: string;
   manifest: z.infer<typeof StoredManifest>;
+  manifestFingerprint: string;
 };
 export type EntryPrecondition = { kind: "create" | "update"; expectedRevision: number };
 type SafeState = { kind: "empty" } | { kind: "corrupt"; file: typeof KEYRING | typeof MANIFEST } | ({ kind: "ready" } & CurrentSafe);
@@ -85,11 +87,20 @@ function manifestContext(manifest: z.infer<typeof Manifest>): string {
   return `huhu-safe/v${manifest.format}/${manifest.vaultKeyId}/manifest:${JSON.stringify(manifest)}`;
 }
 
+// A locked snapshot has no data key. Never re-admit bytes that this process already rejected.
+const damagedManifests = new Set<string>();
+function manifestFingerprint(root: string, sha256: string): string {
+  const key = realpathSync.native(root) + "\0" + sha256;
+  if (damagedManifests.has(key)) throw corruptStore(MANIFEST);
+  return key;
+}
+
 export function authenticateManifest(store: CurrentSafe, dk: Buffer): void {
   const { authentication, checksum: _, ...manifest } = store.manifest;
   try {
     open(dk, Buffer.from(authentication, "base64"), manifestContext(manifest));
   } catch {
+    damagedManifests.add(store.manifestFingerprint);
     throw corruptStore(MANIFEST);
   }
 }
@@ -157,24 +168,23 @@ function currentPaths(dir: string, manifest: CurrentSafe["manifest"]): string[] 
   return [`${dir}/current/${KEYRING}`, `${dir}/current/${MANIFEST}`, ...Object.entries(manifest.entries).map(([id, revision]) => entryPath(dir, id, revision)), ...(manifest.tags === null ? [] : [tagsPath(dir, manifest.tags)])];
 }
 
-const pendingSafeIo = new Map<string, Promise<void>>();
+const pendingSafeIo = new WeakMap<SafeFiles, Promise<void>>();
 
 function withSafeSnapshot<T>(files: SafeFiles, operation: () => Promise<T>): Promise<T> {
-  const root = realpathSync.native(files.root);
-  const committed = (pendingSafeIo.get(root) ?? Promise.resolve()).then(operation);
+  const committed = (pendingSafeIo.get(files) ?? Promise.resolve()).then(operation);
   const tail = committed.then(
     () => undefined,
     () => undefined,
   );
-  pendingSafeIo.set(root, tail);
+  pendingSafeIo.set(files, tail);
   void tail.then(() => {
-    if (pendingSafeIo.get(root) === tail) pendingSafeIo.delete(root);
+    if (pendingSafeIo.get(files) === tail) pendingSafeIo.delete(files);
   });
   return committed;
 }
 
 export function withSafePackageSnapshot<T>(files: SafeFiles, read: (required: ReadonlyMap<string, string>) => Promise<T>): Promise<T> {
-  return withSafeSnapshot(files, () => read(new SafeStore(files, path.join(files.root, SAFE_DIR)).packageFiles()));
+  return withSafeSnapshot(files, () => withExportLease(files.root, () => read(new SafeStore(files, path.join(files.root, SAFE_DIR)).packageFiles())));
 }
 
 export function validateSafePackage(files: SafeFiles): void {
@@ -233,18 +243,19 @@ export class SafeStore {
       const storedRing = this.readJson(file);
       const ring = parseCurrentRing(storedRing.value);
       checkedFile = MANIFEST;
-      const manifest = parseManifest(this.readJson(`${base}/${MANIFEST}`).value, ring);
-      return { kind: "ready", ring, manifest, version: storedRing.version, file };
+      const storedManifest = this.readJson(`${base}/${MANIFEST}`);
+      const manifest = parseManifest(storedManifest.value, ring);
+      return { kind: "ready", ring, manifest, manifestFingerprint: manifestFingerprint(this.files.root, storedManifest.sha256), version: storedRing.version, file };
     } catch {
       return { kind: "corrupt", file: checkedFile };
     }
   }
 
-  private readJson(file: string): { value: unknown; version: string } {
+  private readJson(file: string): { value: unknown; version: string; sha256: string } {
     if (!entryAt(this.files.abs(file))?.isFile()) throw new Error("Missing Safe file");
-    const stored = this.files.read(file);
+    const stored = this.files.read(file, "sha256");
     if (!stored) throw new Error("Missing Safe file");
-    return { value: JSON.parse(stored.bytes.toString("utf8")) as unknown, version: stored.version };
+    return { value: JSON.parse(stored.bytes.toString("utf8")) as unknown, version: stored.version, sha256: stored.sha256 };
   }
 
   async initialize(ring: z.infer<typeof CurrentRing>, dk: Buffer, guard: () => void): Promise<void> {
@@ -342,6 +353,7 @@ export class SafeStore {
       if (!entryAt(this.files.abs(file))?.isFile()) throw corruptStore(`${forOperation}所需的保险箱文件`);
       const snapshot = this.files.read(file, "sha256");
       if (!snapshot || (file.endsWith(".bin") && !hasSealedEnvelope(snapshot.bytes))) throw corruptStore(`${forOperation}所需的保险箱文件`);
+      if (file === `${this.relativeDir}/current/${MANIFEST}` && manifestFingerprint(this.files.root, snapshot.sha256) !== state.manifestFingerprint) throw errors.versionConflict(snapshot.version);
       required.set(file, capture(snapshot));
     }
     this.assertVersion(state);
@@ -467,6 +479,9 @@ export class SafeStore {
     return next;
   }
 
+  // Only authenticated replacements may be retried after a reader leaves. Never sweep the directory.
+  private readonly deferredCollection = new Map<string, string>();
+
   private collectReplaced(previous: CurrentSafe, published: PendingFile, dk: Buffer): void {
     try {
       // Git may promise to retain a previous generation locally, even after removing it from its index.
@@ -477,7 +492,12 @@ export class SafeStore {
       authenticateManifest(current, dk);
       const before = previous.manifest;
       const retained = new Set(currentPaths(this.relativeDir, current.manifest).map((file) => file.toLowerCase()));
-      // Only consider paths in the authenticated prior manifest. Never sweep the directory.
+      for (const [id, revision] of Object.entries(before.entries)) {
+        if (current.manifest.entries[id] !== revision) this.deferredCollection.set(this.entryFile(id, revision), entryContext(before, id, revision));
+      }
+      if (before.tags !== null && before.tags !== current.manifest.tags) this.deferredCollection.set(this.tagsFile(before.tags), tagsContext(before, before.tags));
+      // Any export starting after this check can only select the already published manifest.
+      if (!this.deferredCollection.size || hasExportReader(this.files.root)) return;
       const collect = (file: string, context: string) => {
         if (retained.has(file.toLowerCase())) return;
         const target = this.files.abs(file);
@@ -494,10 +514,10 @@ export class SafeStore {
         if (checked.dev !== stat.dev || checked.ino !== stat.ino || checked.ctimeNs !== stat.ctimeNs || checked.nlink !== 1n) return;
         rmSync(target);
       };
-      for (const [id, revision] of Object.entries(before.entries)) {
-        if (current.manifest.entries[id] !== revision) collect(this.entryFile(id, revision), entryContext(before, id, revision));
+      for (const [file, context] of this.deferredCollection) {
+        this.deferredCollection.delete(file);
+        collect(file, context);
       }
-      if (before.tags !== null && before.tags !== current.manifest.tags) collect(this.tagsFile(before.tags), tagsContext(before, before.tags));
     } catch {
       // An unreadable, replaced or busy object stays on disk. The new generation is already committed.
     }

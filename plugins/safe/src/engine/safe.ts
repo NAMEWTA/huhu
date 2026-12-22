@@ -64,7 +64,6 @@ export class Safe {
   private readonly store: SafeStore;
   private readonly instanceId = randomUUID();
   private session: { key: Buffer; identity: string } | null = null;
-  private damagedManifest: string | null = null;
   private generation = 0;
   private stopped = false;
   private keyOperationPending = false;
@@ -81,17 +80,13 @@ export class Safe {
   }
   private storageState(): ReturnType<SafeStore["load"]> {
     const state = this.store.load();
-    if (state.kind === "ready" && state.manifest.checksum === this.damagedManifest) {
-      if (this.session) this.invalidate("corrupt");
-      return { kind: "corrupt", file: "manifest.json" };
-    }
     if (!this.session) return state;
     if (state.kind !== "ready" || this.session.identity !== state.ring.keyCheck) {
       this.invalidate("corrupt");
       return state;
     }
     try {
-      this.checkManifest(state, this.session.key);
+      authenticateManifest(state, this.session.key);
       return state;
     } catch {
       this.invalidate("corrupt");
@@ -235,15 +230,6 @@ export class Safe {
     return state;
   }
 
-  private checkManifest(store: CurrentSafe, dk: Buffer): void {
-    try {
-      authenticateManifest(store, dk);
-    } catch (error) {
-      this.damagedManifest = store.manifest.checksum;
-      throw error;
-    }
-  }
-
   private async withKeyOperation(access: SafeAccess | undefined, operation: (guard: () => void) => Promise<void>): Promise<void> {
     const generation = this.generation;
     const guard = () => {
@@ -288,7 +274,7 @@ export class Safe {
     }
     try {
       if (!checkMatches(dk, ring.keyCheck)) throw corruptStore("keyring.json");
-      this.checkManifest(store, dk);
+      authenticateManifest(store, dk);
       this.failures = 0;
       this.cooldownUntil = 0;
       return dk;
@@ -298,12 +284,13 @@ export class Safe {
     }
   }
 
-  lock(reason: Exclude<EventPayload<"safe.locked">["reason"], "corrupt"> = "manual", subject: string = reason): void {
-    if (this.stopped || (reason === "leave" && !this.status().lockOnLeave)) return;
+  lock(reason: Exclude<EventPayload<"safe.locked">["reason"], "corrupt"> = "manual", subject: string = reason) {
+    if (this.stopped || (reason === "leave" && !this.status().lockOnLeave)) return { locked: this.session === null, generation: this.generation };
     if (reason === "close") this.stopped = true;
     const wasUnlocked = this.session !== null;
     this.invalidate(reason);
     if (wasUnlocked) this.auditLifecycle("lock", subject);
+    return { locked: true, generation: this.generation };
   }
 
   private invalidate(reason?: EventPayload<"safe.locked">["reason"]): void {
