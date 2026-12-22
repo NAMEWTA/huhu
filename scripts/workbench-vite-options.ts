@@ -17,7 +17,22 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
   process.env.LINGUI_CONFIG ??= configPath;
   return {
     // OK 的 Tailwind 产出由 okScopePlugin 限定到 .ok-root 和 vendor.ok-* 子层。
-    plugins: [react(), offlineEmojiAssets(), createPdfjsViewerAssetsPlugin(workspaceRoot), babel({ plugins: [linguiMacro], presets: [] } as never), lingui({ configPath }), tailwindcss()],
+    plugins: [
+      react(),
+      offlineEmojiAssets(),
+      createPdfjsViewerAssetsPlugin(workspaceRoot),
+      babel({
+        // 除 OK 上游外，宿主的脚注提示和文档加载提示也使用 Lingui 宏。
+        include: [
+          /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/][^?]+\.[jt]sx?(?:$|\?)/,
+          /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]rich[\\/](?:OkRoot|RichMarkdownEditor)\.tsx(?:$|\?)/,
+        ],
+        plugins: [linguiMacro],
+        presets: [],
+      } as never),
+      lingui({ configPath }),
+      tailwindcss(),
+    ],
     css: { postcss: { plugins: [okScopePlugin()] } },
     resolve: { alias: okAliases(editorRoot) },
   };

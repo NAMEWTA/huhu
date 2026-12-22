@@ -2,6 +2,7 @@
 import { FILE_TREE_TAG_NAME } from "@pierre/trees";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Bot, Link2, Lock } from "lucide-react";
 import { createRef } from "react";
 import { Toaster } from "sonner";
 import { expect, test, vi } from "vitest";
@@ -10,6 +11,7 @@ import { DocumentProvider } from "../src/host/document-context";
 import { hostFetch, registerHostRoutes } from "../src/host/host-fetch";
 import { filesRoutes, type HostFsEntry } from "../src/host/routes/files";
 import { applyExtensionBadges } from "../src/vendor/open-knowledge/app/src/components/file-tree-extension-badge";
+import { AGENT_DECORATION_ICON_ID, FILE_TREE_DECORATION_SYMBOLS, LINK_DECORATION_ICON_ID, RESTRICTED_DECORATION_ICON_ID } from "../src/vendor/open-knowledge/app/src/components/file-tree-icon-sprite";
 import { FileTree, type FileTreeHandle } from "../src/vendor/open-knowledge/app/src/components/FileTree";
 import { PageListProvider } from "../src/vendor/open-knowledge/app/src/components/PageListContext";
 import { ExternalHandoffGateProvider } from "../src/vendor/open-knowledge/app/src/components/handoff/ExternalHandoffGate";
@@ -26,6 +28,21 @@ const target = { kind: "doc", docName: "source", target: "source" } as const;
 const path = "source.md";
 const destination = "renamed.md";
 const newEntry = (path: string): HostFsEntry => ({ name: path, path, kind: "file", size: 5, mtimeMs: 1_700_000_000_000 });
+
+test.each([
+  { id: LINK_DECORATION_ICON_ID, Icon: Link2 },
+  { id: AGENT_DECORATION_ICON_ID, Icon: Bot },
+  { id: RESTRICTED_DECORATION_ICON_ID, Icon: Lock },
+])("文件树标识 $id 与 Lucide 图标图形一致", ({ id, Icon }) => {
+  const sprite = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${FILE_TREE_DECORATION_SYMBOLS}</svg>`, "image/svg+xml");
+  const symbol = sprite.getElementById(id)!;
+  const view = render(<Icon />);
+  const icon = view.container.querySelector("svg")!;
+  expect(symbol.getAttribute("viewBox")).toBe(icon.getAttribute("viewBox"));
+  expect(symbol.getAttribute("stroke")).toBe("currentColor");
+  expect(Array.from(symbol.children)).toEqual(Array.from(icon.children));
+  view.unmount();
+});
 
 test("虚拟行复用时更新目录计数，切到文件后清除目录说明", () => {
   const root = document.createElement("div");
