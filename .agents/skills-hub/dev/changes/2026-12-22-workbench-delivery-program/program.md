@@ -2,12 +2,18 @@
 
 ## 当前接续点
 
-**状态为待用户发送执行 Goal。** 本轮只完善[提示词](README.md)与[批次契约](spec.md)。实施 A 0/24、B 0/15。未派发实施、未建立本批分支、未执行升版、发版或归档。收到明确执行指令前保持此状态，不因读到 README 内的授权句启动。
+**状态为正式执行中（Wave 1 启动）。** 2026-12-22 20:01 UTC+8 已收到用户完整 Goal 授权（确认采用 A `32a9bf4d` 与 B2 `60eba7ee` 两个原型覆盖体验，放行两份计划及全部 39 张票、全分支合回 `main`、补丁升版 `v0.0.24` 正式发版、联合复盘/知识/归档回推与资源回收；冲突一律以 A 为准）。当前进度：**A 1/24（A01 完成）、B 0/15**。
 
-- **已核事实**。产品规划基线为 `85b92d71173942c8f0127d5af38023515f997a15`。三份规划已随 `9e591f9213eaeca08f765bbc19a251ef4db67c01` 提交到 `main`。本次编辑前的工作区另有[全 GPT 团队配置](../../context/team/huhu-development-gpt.md)未提交调整，启动时重新核对该文件与其余差异，保留用户最新选择。
-- **放行范围**。A 已选 8+1 方向，见[启动清单](../2026-12-22-product-perfection-overhaul/plan.md)及[原型记录](../2026-12-22-product-perfection-overhaul/prototype-review.md)。B 已认可原交互方式，[时间图](../2026-12-22-git-graph-and-vault-files/prototype/index.html#time)修订见[B2 记录](../2026-12-22-git-graph-and-vault-files/prototype-review.md)。用户实际发送完整 Goal 后，按该指令登记两套原型和正式发布授权，满足 A 计划与 A24 所要求的后续放行，不重复索取。若另给较窄指令，以实际指令为准。
-- **放行后第一步**。盘点仓库、在途操作、发布基线与资源，建立 A、B 共用整合线，Lead 先做 A01。保留 E1–E3 可比基线后才修改产品。版本、分支、工作区和授权均以执行时回读为准。
-- **后续更新**。Lead 在此维护当前阶段、成员进度链接、上一项证据、已解除依赖、阻塞及恢复条件、下一项和资源占用。执行到合并或发布时补入实际分支记录、目标版本、产品 SHA、运行链接及归档位置。恢复先核实上次动作结果，尤其是已合并、已推送、已创建草稿或已发布的情况。
+- **已核事实与启动基线**。启动时工作区 4 份编排与全 GPT 团队配置差异已提交至 `main`（`f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5`，产品源码与 `v0.0.23` / `81ed9dc1d` 零差异）。双原型指纹校验通过（A `32a9bf4d`、B2 `60eba7ee`）。已建立 Herdr Core 共享主题 `.agents/skills-hub/tools/herdr-core/2026-12-22-workbench-delivery-program/`，目标补丁版本基线确认 `0.0.23` → `v0.0.24`（远端无 `v0.0.24` 标签或草稿）。
+- **上一项证据**。A01（E1–E3 性能基线）已在 Windows 独立 Win32 桌面与无头 Chromium 串行采样通过，正式报告见 [A01 报告](../2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md)。
+- **已解除依赖与下一步**。A01 完结后放行 Wave 1（A02–A10）；优先并行启动 A03（共享 UI 原语/去 `git-history`/清 61 条过时 CSS 基线，解除 A05/07/09/15/22 依赖）与 A02（桌面压缩与 Babel `include`），随后接续 A04/06/08/10 与 A05/07/09。
+- **本批分支与工作树台账**（硬上限 4 worktree / 7 存活会话，所有分支最终逐级双亲合回 `main`）：
+
+| 分支 | 直接父分支 | 基线 SHA | 工作树槽位 | 状态 / 最终 SHA / 合并 SHA |
+| --- | --- | --- | --- | --- |
+| `feat/workbench-delivery-integration` | `main` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-integration` | 活跃（整合线） |
+| `feat/a03-shared-ui-primitives` | `feat/workbench-delivery-integration` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-slot-1` | 派发中（A03） |
+| `feat/a02-desktop-minify` | `feat/workbench-delivery-integration` | `f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5` | `temp/skills-hub/worktree/wt-slot-2` | 派发中（A02） |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |

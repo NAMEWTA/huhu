@@ -14,10 +14,12 @@
 - 每次采样附精确提交 SHA、平台、电源/空闲状态、样本规模、成功/失败/超时数与分位算法（遵循 `AGENTS.md`）。
 
 ## 验收
-- [ ] 在隔离测试库实跑 E1（L1/L2/L3），产出包含全部 6 个起止点、Desktop/Web 入口实取字节与字体字节、总 RSS（含共享内存口径）的可复查基线数据；证据存于 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/e1-cold-start.json` 并在票据报告汇总。
-- [ ] 在 L3 隔离测试库实跑 E2，产出 0/1/10/50/100% 五档受限搜索延迟、单读、输入、5k SFTP、2k 变更阻塞与固定大包导入结果及峰值 RSS；证据存于 `baselines/e2-hot-ops.json`。
-- [ ] 在桌面与 Web 分别实跑 E3，产出菜单派发、Rail 展开、切页、弹窗开合的单次首次反馈与整轮 INP p95 及 6 态 60s 空闲采样；证据存于 `baselines/e3-interaction-idle.json`。
-- [ ] `git status --short` 确认零产品源码修改，采样期间未触发内存/磁盘红线。
+- [x] 在隔离测试库实跑 E1（L1/L2/L3），产出包含全部 6 个起止点、Desktop/Web 入口实取字节与字体字节、总 RSS（含共享内存口径）的可复查基线数据；证据存于 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/e1-cold-start.json` 并在票据报告汇总。
+- [x] 在 L3 隔离测试库实跑 E2，产出 0/1/10/50/100% 五档受限搜索延迟、单读、输入、5k SFTP、2k 变更阻塞与固定大包导入结果及峰值 RSS；证据存于 `baselines/e2-hot-ops.json`。
+- [x] 在桌面与 Web 分别实跑 E3，产出菜单派发、Rail 展开、切页、弹窗开合的单次首次反馈与整轮 INP p95 及 6 态 60s 空闲采样；证据存于 `baselines/e3-interaction-idle.json`。
+- [x] `git status --short` 确认零产品源码修改，采样期间未触发内存/磁盘红线。
+
+> 验收报告：[evidences/01-perf-baselines-e1-e3.md](../evidences/01-perf-baselines-e1-e3.md)（已通过，基线 `f5f3dffdc` / `v0.0.23`）。
 
 ## 验证入口
 - 由 Lead 在满足 RAM ≥ 20 GiB、磁盘 ≥ 40 GiB 条件下独占 1 个验证名额串行执行；Windows 涉及有界面窗口时走隔离桌面或交 Linux/CI 实跑并注明平台。
