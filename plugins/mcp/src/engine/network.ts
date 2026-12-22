@@ -98,7 +98,7 @@ async function issue(url: URL, request: Request, recheck: () => void): Promise<R
   });
 }
 
-export async function sourceFetch(source: URL, purpose: Purpose, input: RequestInfo | URL, init?: RequestInit, endpoint?: EngineEndpoint) {
+export async function sourceFetch(source: URL, purpose: Purpose, input: string | URL | Request, init?: RequestInit, endpoint?: EngineEndpoint) {
   const request = new Request(input, init);
   let target = new URL(request.url);
   for (let hop = 0; ; hop++) {
@@ -109,7 +109,7 @@ export async function sourceFetch(source: URL, purpose: Purpose, input: RequestI
     if (![301, 302, 303, 307, 308].includes(response.status)) return response;
     await response.body?.cancel();
     const location = response.headers.get("location");
-    const next = location && URL.parse(location, target);
+    const next = location && URL.parse(location, target.href);
     // Never replay tool submissions, credentials or code exchanges on redirects.
     if (!next || hop >= 4 || next.origin !== target.origin || !["GET", "HEAD"].includes(request.method)) throw denied();
     target = next;
