@@ -62,6 +62,14 @@ test("a surviving stdio group still receives SIGKILL after the grace period", as
   expect(onerror).not.toHaveBeenCalled();
 });
 
+test("Windows never hands an unresolved batch file to native spawn", async () => {
+  for (const extension of ["cmd", "bat"]) {
+    const transport = new GroupStdioTransport({ command: import.meta.dirname + "/fixtures/missing-launcher." + extension, args: ["one & two"] }, "win32");
+    await expect(async () => transport.start()).rejects.toMatchObject({ code: "INVALID_INPUT", message: expect.stringContaining("批处理") });
+  }
+  expect(spawn).not.toHaveBeenCalled();
+});
+
 test("Windows targets only a live owned PID tree, even on repeated close", async () => {
   const { child, transport } = await source("win32");
   expect(spawn).toHaveBeenCalledWith(expect.any(String), expect.any(Array), expect.objectContaining({ shell: false, windowsHide: true, windowsVerbatimArguments: false }));

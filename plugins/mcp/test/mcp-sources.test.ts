@@ -1471,19 +1471,67 @@ test("quarantine protects referenced and orphaned credentials until the damaged 
   expect(credentials()).toEqual([]);
 });
 
+const windowsArgv = () => ["two words", "left&right", 'literal"quote', "100%", "%SystemRoot%", "a^b", "value & echo unexpected>unexpected.txt & rem end", "last"];
+
 test.runIf(process.platform === "win32")("Windows .cmd forwards literal argv without interpreting special characters as commands", async () => {
   const directory = root();
   const f = await fixture(directory);
   const script = path.join(directory, "record argv.cmd");
   writeFileSync(script, '@echo off\r\n"' + process.execPath + '" "%~dp0record.cjs" %*\r\n');
   writeFileSync(path.join(directory, "record.cjs"), 'require("node:fs").writeFileSync("argv.json",JSON.stringify(process.argv.slice(2)));');
-  const args = ["two words", "left&right", 'literal"quote', "100%", "%SystemRoot%", "a^b", "value & echo unexpected>unexpected.txt & rem end", "last"];
+  const args = windowsArgv();
   const source = await f.call<Source>("mcp.sources.create", { namespace: "argv", displayName: "Argument recorder", configuration: { transport: "stdio", command: script, cwd: directory, args, environment: {} } });
   await approve(f, source);
   const result = await f.call("mcp.sources.check", sourceRef(source));
   const received = JSON.parse(readFileSync(path.join(directory, "argv.json"), "utf8"));
   expect({ argv: received, unexpected: existsSync(path.join(directory, "unexpected.txt")) }).toEqual({ argv: args, unexpected: false });
   expect(result).toMatchObject({ exit: { code: 0 } });
+});
+
+test.runIf(process.platform === "win32").each(["bat", "cmd", "npm", "exe"])("Windows %s preserves argv through a real launcher, including literal shell syntax", async (kind) => {
+  const directory = root();
+  const f = await fixture(directory);
+  const recorder = path.join(directory, "record.cjs");
+  writeFileSync(recorder, 'require("node:fs").writeFileSync("argv.json",JSON.stringify(process.argv.slice(2)));');
+  let command = process.execPath;
+  if (kind === "npm") {
+    // Match npm cmd-shim's final compound line and its %* expansion.
+    const bin = path.join(directory, "node_modules", ".bin");
+    mkdirSync(bin, { recursive: true });
+    command = path.join(bin, "record.cmd");
+    writeFileSync(command, ["@ECHO off", "SETLOCAL", 'SET "dp0=%~dp0"', 'SET "_prog=' + process.execPath + '"', 'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%" "%dp0%..\\..\\record.cjs" %*', ""].join("\r\n"));
+  } else if (kind !== "exe") {
+    command = path.join(directory, "record & %SystemRoot% (test)." + kind);
+    writeFileSync(command, '@echo off\r\n"' + process.execPath + '" "%~dp0record.cjs" %*\r\n');
+  }
+  const extra = ["", '"', 'a""b', "trailing slash\\", 'a\\"b', 'x "y" & z', " ^ !NAME! | (a) < b > c ", "100%%", "%~dp0", "%1", "%*", "%CD%", "%cd:~,%", 'a" & (b) | <c> ^d', "中文 空格", "last"];
+  for (const [namespace, args] of [
+    ["original", windowsArgv()],
+    ["combined", extra],
+  ] as const) {
+    const source = await f.call<Source>("mcp.sources.create", { namespace, displayName: namespace, configuration: { transport: "stdio", command, cwd: directory, args: kind === "exe" ? [recorder, ...args] : args, environment: {} } });
+    await approve(f, source);
+    const before = readdirSync(directory);
+    const result = await f.call("mcp.sources.check", sourceRef(source));
+    expect(readdirSync(directory).filter((name) => !before.includes(name) && name !== "argv.json")).toEqual([]);
+    expect(result).toMatchObject({ exit: { code: 0 } });
+    expect(existsSync(path.join(directory, "unexpected.txt"))).toBe(false);
+    expect(JSON.parse(readFileSync(path.join(directory, "argv.json"), "utf8"))).toEqual(args);
+  }
+});
+
+test.runIf(process.platform === "win32")("Windows rejects unsafe or overlong batch input before starting the script", async () => {
+  const directory = root();
+  const f = await fixture(directory);
+  const command = path.join(directory, "never.cmd");
+  writeFileSync(command, "@echo started>unexpected.txt\r\n");
+  for (const [index, arg] of ["a\nb", "a\rb", "a\0b", "a\x1ab", "a".repeat(8200), "%".repeat(1500)].entries()) {
+    const namespace = "unsafe" + index;
+    const source = await f.call<Source>("mcp.sources.create", { namespace, displayName: namespace, configuration: { transport: "stdio", command, cwd: directory, args: [arg], environment: {} } });
+    await approve(f, source);
+    expect(await f.call("mcp.sources.check", sourceRef(source))).toMatchObject({ state: "offline", diagnostic: expect.stringContaining("批处理"), exit: null });
+    expect(existsSync(path.join(directory, "unexpected.txt"))).toBe(false);
+  }
 });
 
 test.runIf(process.platform === "win32").each(["cmd", "bat"])("Windows .%s launcher preserves spaced arguments, redacts diagnostics and reaps its descendants", async (ext) => {
